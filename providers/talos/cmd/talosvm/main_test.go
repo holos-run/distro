@@ -45,7 +45,7 @@ func TestRunRejects(t *testing.T) {
 		want string
 	}{
 		{"no command", nil, full, "no command"},
-		{"unknown command", []string{"apply"}, full, "unknown command"},
+		{"unknown command", []string{"frobnicate"}, full, "unknown command"},
 		{"stray argument", []string{"list", "extra"}, full, "takes no arguments"},
 		{"no endpoint", []string{"list", "-cluster", "treasury"}, without("PROXMOX_URL"), "PROXMOX_URL"},
 		{"http endpoint", []string{"list", "-cluster", "treasury"}, map[string]string{"PROXMOX_URL": "http://r620a:8006", "PROXMOX_TOKEN_ID": "a@pve!b", "PROXMOX_TOKEN_SECRET": "x"}, "want https"},
@@ -168,8 +168,8 @@ func committedCluster(t *testing.T, name string) config {
 
 // Every committed config is valid for both layers and names the directory it
 // is in, since -cluster finds it by that name and overrides what it says. Each
-// states its own version and first address, since cluster.sh reads the version
-// from the file alone and a file without an address would land on slot 1's, and
+// states its own version and first address, since the cluster steps take the
+// version from the file alone and a file without an address would land on slot 1's, and
 // no two clusters share an address.
 func TestCommittedClusters(t *testing.T) {
 	dir, err := os.Getwd()
@@ -254,9 +254,15 @@ func TestCartography(t *testing.T) {
 		size          infra.Size
 		diskGiB       int
 	}
+	// The disk is the config's, which the Talos layer asks of compute's
+	// disks when it creates the VMs.
 	var got []vm
-	for _, s := range specs {
-		got = append(got, vm{s.Name, s.Address.String(), s.Size, s.Disks[0].SizeGiB})
+	for i, s := range specs {
+		disk := cfg.Pools[0].DiskGiB
+		if i == 0 {
+			disk = cfg.ControlPlane.DiskGiB
+		}
+		got = append(got, vm{s.Name, s.Address.String(), s.Size, disk})
 	}
 	cp, worker := infra.Size{Cores: 2, MemoryMiB: 8192}, infra.Size{Cores: 4, MemoryMiB: 16384}
 	want := []vm{
@@ -343,6 +349,56 @@ func TestMissingClusterConfig(t *testing.T) {
 				t.Errorf("%s from %s: err = %v, want it to reach the endpoint check", cmd, wd, err)
 			}
 		}
+	}
+}
+
+// The cluster steps build from the config too: each refuses a cluster with no
+// file, and one whose file states no Talos version, since the version decides
+// the client, the machine configs and the installer. gen, apply and up then
+// need the Proxmox endpoint; bootstrap and labels read gen's inventory and go
+// on without it, as far as the check of the talosctl they are given.
+func TestClusterSteps(t *testing.T) {
+	root := fakeRepo(t, map[string]string{
+		"lab":       `{"talosVersion":"v1.14.7","firstAddress":"10.20.0.90"}`,
+		"unversion": `{"firstAddress":"10.20.0.90"}`,
+	})
+	t.Chdir(root)
+	// A kubectl to find, and a talosctl that is not Talos's.
+	bin := t.TempDir()
+	for _, name := range []string{"kubectl", "talosctl"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin)
+	home := t.TempDir()
+	getenv := env(map[string]string{"HOME": home})
+	steps := []string{"gen", "apply", "bootstrap", "labels", "up"}
+	for _, cmd := range steps {
+		run := func(cluster string) error {
+			return run(context.Background(), []string{cmd, "-cluster", cluster}, io.Discard, io.Discard, getenv)
+		}
+		if err := run("nosuch"); err == nil || !strings.Contains(err.Error(), filepath.Join(root, clusterConfigDir, "nosuch", clusterConfigFile)) {
+			t.Errorf("%s of a cluster with no file: %v", cmd, err)
+		}
+		if err := run("unversion"); err == nil || !strings.Contains(err.Error(), "talosvm.json sets no talosVersion") {
+			t.Errorf("%s of a cluster with no talosVersion: %v", cmd, err)
+		}
+		err := run("lab")
+		want := "PROXMOX_URL"
+		if cmd == "bootstrap" || cmd == "labels" {
+			want = "talosctl is unknown, want v1.14.7; to install it:"
+		}
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v, want %q", cmd, err, want)
+		}
+	}
+	if err := run(context.Background(), []string{"gen"}, io.Discard, io.Discard, getenv); err == nil || !strings.Contains(err.Error(), "cluster is required") {
+		t.Errorf("gen without a cluster: %v", err)
+	}
+	// A step refused for its talosctl has made nothing, as before.
+	if _, err := os.Stat(filepath.Join(home, ".config")); !os.IsNotExist(err) {
+		t.Errorf("a refused step made the state directory: %v", err)
 	}
 }
 

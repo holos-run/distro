@@ -1,34 +1,57 @@
 // Command talosvm creates, lists, resizes, restarts and destroys the Talos
-// VMs of one cluster on Proxmox VE.
+// machines of one cluster, which on Proxmox VE are VMs, and turns them into a
+// Talos Kubernetes cluster.
 //
-//	go run ./providers/talos/cmd/talosvm create  -cluster <name> [-config file] [-workers n] [-first-address a] [-snippets-dir dir] [-dry-run]
-//	go run ./providers/talos/cmd/talosvm list    -cluster <name> [-config file] [-json]
-//	go run ./providers/talos/cmd/talosvm resize  -cluster <name> [-config file] [-workers n] [-nodes a,b] [-shrink] [-dry-run]
-//	go run ./providers/talos/cmd/talosvm restart -cluster <name> [-config file] [-mode reboot|power-cycle] [-nodes a,b] [-timeout 15m] [-dry-run]
-//	go run ./providers/talos/cmd/talosvm destroy -cluster <name> [-config file] [-yes]
+//	go run ./providers/talos/cmd/talosvm create    -cluster <name> [-config file] [-workers n] [-first-address a] [-snippets-dir dir] [-dry-run]
+//	go run ./providers/talos/cmd/talosvm list      -cluster <name> [-config file] [-json]
+//	go run ./providers/talos/cmd/talosvm gen       -cluster <name> [-config file]
+//	go run ./providers/talos/cmd/talosvm apply     -cluster <name> [-config file]
+//	go run ./providers/talos/cmd/talosvm bootstrap -cluster <name> [-config file]
+//	go run ./providers/talos/cmd/talosvm labels    -cluster <name> [-config file]
+//	go run ./providers/talos/cmd/talosvm up        -cluster <name> [-config file]
+//	go run ./providers/talos/cmd/talosvm resize    -cluster <name> [-config file] [-workers n] [-nodes a,b] [-shrink] [-dry-run]
+//	go run ./providers/talos/cmd/talosvm restart   -cluster <name> [-config file] [-mode reboot|power-cycle] [-nodes a,b] [-timeout 15m] [-dry-run]
+//	go run ./providers/talos/cmd/talosvm destroy   -cluster <name> [-config file] [-yes]
 //	go run ./providers/talos/cmd/talosvm check
 //
 // It is the one place that wires the two layers together: the Talos layer,
-// providers/talos, decides what the VMs are, and the Proxmox provider,
-// providers/proxmox, makes them through the infra.Compute contract. The
-// subcommands, flags, environment and output are the program's from before
-// the two were split.
+// providers/talos, decides what the machines are, and the Proxmox provider,
+// providers/proxmox, makes them through the infra.Compute contract and the
+// optional capabilities beside it, each of which the Talos layer asserts
+// where it needs one.
 //
 // The VMs boot an Image Factory nocloud ISO carrying the qemu-guest-agent,
 // gvisor and kata-containers extensions, take a static /32 address from a
-// cloud-init network snippet, and wait in Talos maintenance mode; talosctl
-// applies machine configuration afterwards. The snippets are files written
-// into the garage NFS export, mounted at -snippets-dir on the machine that
-// runs talosvm, because the Proxmox API cannot upload them. See
-// providers/talos/README.md and providers/proxmox/README.md.
+// cloud-init network snippet the Proxmox provider renders, and wait in Talos
+// maintenance mode. The snippets are files written into the garage NFS
+// export, mounted at -snippets-dir on the machine that runs talosvm, because
+// the Proxmox API cannot upload them. See providers/talos/README.md and
+// providers/proxmox/README.md.
+//
+// gen, apply, bootstrap and labels, or up for all four, turn those machines
+// into a cluster with talosctl and the patches in providers/talos/patches:
+// gen writes the cluster's secrets, once, and every node's machine config;
+// apply applies each node's config; bootstrap bootstraps etcd and writes the
+// admin kubeconfig; labels sets each pool's adminLabels on its nodes. The
+// cluster's Talos version is talosVersion in its committed config, for the
+// client check, the machine configs and the installer tag. The client is
+// $TALOSCTL when it is set, else talosctl-<version> on PATH, else talosctl,
+// and it must be that version; the refusal prints how to install it.
+// $INSTALLER, when set, is the installer image, in place of the one gen reads
+// from the schematic the control plane booted with. Secrets, machine configs,
+// talosconfig and kubeconfig live outside the repository in
+// $HOLOS_TALOS_DIR/<cluster> (default ~/.config/holos/talos), directories 0700
+// and files 0600. bootstrap and labels read gen's inventory there and need no
+// Proxmox credentials.
 //
 // Each cluster's config is committed at
 // providers/talos/clusters/<cluster>/talosvm.json, and -cluster finds it from
 // the repository root, wherever under the repository the program runs. -config
-// names another file instead. create and resize refuse a cluster with no file,
-// since building from the defaults would put a mistyped name at treasury's
-// addresses. list, restart and destroy use the file when it is there and go on
-// without it.
+// names another file instead. create, resize and the cluster steps refuse a
+// cluster with no file, since building from the defaults would put a mistyped
+// name at treasury's addresses. list, restart and destroy use the file when it
+// is there and go on without it. A cluster that needs a control plane patch of
+// its own puts it beside its config, as controlplane.yaml; none does today.
 //
 // resize sets the cores and memory of the cluster's existing VMs to the sizes
 // the config gives them, with PUT /nodes/{node}/qemu/{vmid}/config. Proxmox
@@ -79,12 +102,17 @@ import (
 const usage = `usage: talosvm <command> [flags]
 
 commands:
-  create   create and start the VMs the config asks for that do not exist yet
-  list     list this cluster's VMs, their addresses and Proxmox nodes
-  resize   set the cores and memory of this cluster's VMs to the config's sizes
-  restart  restart the workers, or -nodes, one at a time, and wait for each to be back
-  destroy  print, or with -yes send, the calls that delete this cluster's VMs
-  check    check that the API token holds every privilege talosvm needs
+  create     create and start the VMs the config asks for that do not exist yet
+  list       list this cluster's VMs, their addresses and Proxmox nodes
+  gen        generate the cluster's secrets, once, and every node's machine config
+  apply      apply each node's machine config
+  bootstrap  bootstrap etcd and write the admin kubeconfig
+  labels     set each pool's adminLabels on its nodes
+  up         gen, apply, bootstrap, labels
+  resize     set the cores and memory of this cluster's VMs to the config's sizes
+  restart    restart the workers, or -nodes, one at a time, and wait for each to be back
+  destroy    print, or with -yes send, the calls that delete this cluster's VMs
+  check      check that the API token holds every privilege talosvm needs
 
 Run talosvm <command> -h for the flags of one command.
 `
@@ -202,7 +230,8 @@ func clusterConfigPath(cluster string) (string, error) {
 
 // decodeConfig reads the config file over cfg: explicit when it is given,
 // otherwise the committed file of the named cluster. Explicit or not, a file
-// that is there but cannot be read or decoded is an error.
+// that is there but cannot be read or decoded is an error. It returns the
+// file's path, or "" when it read none.
 //
 // Without either name there is no file to read, and Validate reports the
 // missing cluster where the command needs one. An invalid cluster name is left
@@ -210,28 +239,73 @@ func clusterConfigPath(cluster string) (string, error) {
 // a repository root that cannot be found, is an error only when required: a
 // command that builds from the file must not fall back to the defaults, and
 // one that only finds the cluster's VMs by name does not need it.
-func decodeConfig(cfg *config, explicit, cluster string, required bool) error {
+func decodeConfig(cfg *config, explicit, cluster string, required bool) (string, error) {
 	if explicit != "" || cluster == "" {
-		return talos.Decode(explicit, cfg)
+		return explicit, talos.Decode(explicit, cfg)
 	}
 	if !talos.ValidClusterName(cluster) {
-		return nil
+		return "", nil
 	}
 	path, err := clusterConfigPath(cluster)
 	if err != nil {
 		if required {
-			return err
+			return "", err
 		}
-		return nil
+		return "", nil
 	}
 	err = talos.Decode(path, cfg)
 	if !errors.Is(err, os.ErrNotExist) {
-		return err
+		return path, err
 	}
 	if required {
-		return fmt.Errorf("cluster %s has no config: %s does not exist; add that file or pass -config", cluster, path)
+		return "", fmt.Errorf("cluster %s has no config: %s does not exist; add that file or pass -config", cluster, path)
 	}
-	return nil
+	return "", nil
+}
+
+// clusterSteps are the commands that turn a cluster's machines into a
+// cluster. bootstrap and labels read gen's inventory and so need no compute.
+var clusterSteps = map[string]struct{ compute bool }{
+	"gen": {true}, "apply": {true}, "bootstrap": {false}, "labels": {false}, "up": {true},
+}
+
+// clusterOptions is where a cluster step keeps the cluster's state and which
+// talosctl and kubectl it runs, from the environment: HOLOS_TALOS_DIR, or
+// ~/.config/holos/talos, holds a directory a cluster; TALOSCTL names the
+// client, which is otherwise talosctl-<version> when PATH has one, and else
+// talosctl; INSTALLER names the installer image. What a talosctl or kubectl
+// that succeeded wrote to its standard error goes to stderr, as at the shell.
+func clusterOptions(cfg talos.Config, configPath string, getenv func(string) string, stderr io.Writer) (talos.ClusterOptions, error) {
+	dir := getenv("HOLOS_TALOS_DIR")
+	if dir == "" {
+		home := getenv("HOME")
+		if home == "" {
+			return talos.ClusterOptions{}, errors.New("HOLOS_TALOS_DIR and HOME are both unset: nowhere to keep the cluster's secrets")
+		}
+		dir = filepath.Join(home, ".config", "holos", "talos")
+	}
+	talosctl := getenv("TALOSCTL")
+	if talosctl == "" {
+		talosctl = "talosctl"
+		if _, err := exec.LookPath("talosctl-" + cfg.TalosVersion); err == nil {
+			talosctl = "talosctl-" + cfg.TalosVersion
+		}
+	}
+	kubectl, err := exec.LookPath("kubectl")
+	if err != nil {
+		return talos.ClusterOptions{}, fmt.Errorf("kubectl: %w", err)
+	}
+	o := talos.ClusterOptions{
+		StateDir:   filepath.Join(dir, cfg.Cluster),
+		ConfigPath: configPath,
+		Installer:  getenv("INSTALLER"),
+		Talosctl:   talosctl,
+	}
+	if configPath != "" {
+		o.OwnPatch = filepath.Join(filepath.Dir(configPath), "controlplane.yaml")
+	}
+	o.Tools = talos.ExecTools{KubectlPath: kubectl, TalosctlPath: talosctl, Env: []string{"TALOSCONFIG=" + o.Talosconfig()}, Stderr: stderr}
+	return o, nil
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) error {
@@ -262,6 +336,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		workers = fs.Int("workers", -1, workersUsage)
 	case "list":
 		asJSON = fs.Bool("json", false, "print JSON instead of a table")
+	case "gen", "apply", "bootstrap", "labels", "up":
 	case "resize":
 		dryRun = fs.Bool("dry-run", false, "print the API calls resize would send and send none")
 		nodes = fs.String("nodes", "", "comma-separated VMs to resize (default every VM the config asks for)")
@@ -293,13 +368,31 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return fmt.Errorf("%s takes no arguments, got %q", cmd, fs.Args())
 	}
 
+	_, clusterStep := clusterSteps[cmd]
+	// The commands that build from the config refuse a cluster without
+	// one, and so validate it before anything else.
+	builds := cmd == "create" || cmd == "resize" || clusterStep
 	cfg := defaultConfig()
+	path := ""
 	if configPath != nil {
-		if err := decodeConfig(&cfg, *configPath, *cluster, cmd == "create" || cmd == "resize"); err != nil {
+		if clusterStep {
+			// A cluster is generated with the Talos version its file
+			// states, never the default's: the version decides the
+			// client, the machine configs and the installer.
+			cfg.TalosVersion = ""
+		}
+		var err error
+		if path, err = decodeConfig(&cfg, *configPath, *cluster, builds); err != nil {
 			return err
 		}
 		if *cluster != "" {
 			cfg.Cluster = *cluster
+		}
+		if clusterStep && cfg.TalosVersion == "" {
+			if path == "" {
+				return errors.New("cluster is required: name the cluster with -cluster or in the config")
+			}
+			return fmt.Errorf("%s sets no talosVersion", path)
 		}
 	}
 	if firstAddress != nil && *firstAddress != "" {
@@ -311,7 +404,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		}
 		cfg.Pools[0].Count = *workers
 	}
-	if cmd == "create" || cmd == "resize" {
+	if builds {
 		// Validate before reading the token, so a config mistake shows
 		// up even without credentials in the environment.
 		if err := errors.Join(cfg.TalosConfig.Validate(proxmox.CheckNodeAddress), cfg.ProxmoxConfig.Validate()); err != nil {
@@ -355,6 +448,24 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		ro.Tools = tools
 	}
 
+	var co talos.ClusterOptions
+	if clusterStep {
+		var err error
+		if co, err = clusterOptions(cfg.TalosConfig, path, getenv, stderr); err != nil {
+			return err
+		}
+		// Everything a cluster step writes is the cluster's secrets or
+		// its admin credentials.
+		defer restrictUmask()()
+		if !clusterSteps[cmd].compute {
+			r := &talos.Runner{Config: cfg.TalosConfig, Out: stdout, Err: stderr}
+			if cmd == "bootstrap" {
+				return r.Bootstrap(ctx, co)
+			}
+			return r.Labels(ctx, co)
+		}
+	}
+
 	endpoint := getenv("PROXMOX_URL")
 	if u, err := url.Parse(endpoint); endpoint == "" || err != nil || u.Scheme != "https" || u.Host == "" {
 		// The value itself is not echoed: it could carry credentials.
@@ -394,7 +505,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		if err != nil {
 			return err
 		}
-		return list(vms, *asJSON, stdout, stderr)
+		return list(vms, sizingOf(ctx, compute, cfg.Cluster), *asJSON, stdout, stderr)
+	case "gen":
+		return r.Gen(ctx, co)
+	case "apply":
+		return r.Apply(ctx, co)
+	case "up":
+		return r.Up(ctx, co)
 	case "resize":
 		return r.Resize(ctx, zo)
 	case "restart":

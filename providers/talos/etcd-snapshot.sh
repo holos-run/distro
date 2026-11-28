@@ -24,7 +24,7 @@
 #   ETCD_SNAPSHOT_MOUNT       the mount that must be there
 #   ETCD_SNAPSHOT_DIR         the directory on it
 #   ETCD_SNAPSHOT_MAX_AGE     the age in seconds check fails past
-#   HOLOS_TALOS_DIR           as for cluster.sh
+#   HOLOS_TALOS_DIR           as for talosvm up
 #
 # Nothing is ever written to local disk in the mount's place: without the
 # mount both verbs fail, and run never makes the directory above

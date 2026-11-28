@@ -75,7 +75,7 @@ func vmID(vmid int) infra.ID { return infra.ID{Kind: "vmid", Value: strconv.Itoa
 // safely. The Kubernetes layer validates its config first, so this is the
 // provider's own guard on what ends up in a VM name, a tag, a property
 // string or a file name.
-func checkSpecs(cluster string, specs []infra.VMSpec) error {
+func checkSpecs(cluster string, specs []infra.MachineSpec) error {
 	var errs []error
 	add := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
 	if !label.MatchString(cluster) || len(cluster) > 30 {
@@ -98,10 +98,15 @@ func checkSpecs(cluster string, specs []infra.VMSpec) error {
 		if !plainName(s.Network) {
 			add("VM %s: network %q: want a plain name", s.Name, s.Network)
 		}
+		if s.Image.Kind != infra.ImageBootISO {
+			add("VM %s: image %q is a %s: Proxmox boots a VM from a %s", s.Name, s.Image.Name, s.Image.Kind, infra.ImageBootISO)
+		}
 		if !plainName(s.Image.Name) || strings.Contains(s.Image.Name, "/") || s.Image.URL == "" {
 			add("VM %s: image %q from %q: want a plain file name and a URL", s.Name, s.Image.Name, s.Image.URL)
 		}
-		if len(s.Disks) != 1 || s.Disks[0].SizeGiB < 1 {
+		if disks, err := specDisks(s); err != nil {
+			add("VM %s: %w", s.Name, err)
+		} else if len(disks) != 1 || disks[0].SizeGiB < 1 {
 			add("VM %s: want exactly one disk, the system disk, of at least 1 GiB", s.Name)
 		}
 		if err := CheckNodeAddress(s.Address); err != nil {
@@ -117,7 +122,7 @@ func checkSpecs(cluster string, specs []infra.VMSpec) error {
 // on three hosts land one per host after it. Placement depends only on the
 // specs and the node list, so a VM removed by hand comes back on the same
 // node when create runs again.
-func place(specs []infra.VMSpec, nodes []string) ([]string, error) {
+func place(specs []infra.MachineSpec, nodes []string) ([]string, error) {
 	if len(nodes) == 0 {
 		return nil, errors.New("no Proxmox nodes to place VMs on")
 	}
@@ -164,8 +169,8 @@ func place(specs []infra.VMSpec, nodes []string) ([]string, error) {
 //     by the create call: Proxmox only warns when start-after-create fails
 //     and the task still ends well, so the plan starts it with a call of its
 //     own, whose failure is an error.
-func CreateParams(c Config, cluster string, s infra.VMSpec, mac string, vmid int) url.Values {
-	disk := fmt.Sprintf("%s:%d,discard=on", c.DiskStorage, s.Disks[0].SizeGiB)
+func CreateParams(c Config, cluster string, s infra.MachineSpec, mac string, vmid int) url.Values {
+	disk := fmt.Sprintf("%s:%d,discard=on", c.DiskStorage, systemDiskGiB(s))
 	if c.DiskSSD {
 		disk += ",ssd=1"
 	}
@@ -195,6 +200,15 @@ func CreateParams(c Config, cluster string, s infra.VMSpec, mac string, vmid int
 		"agent":       {"enabled=1"},
 		"onboot":      {"1"},
 	}
+}
+
+// systemDiskGiB is the size of a spec's system disk, which checkSpecs has
+// found to be there.
+func systemDiskGiB(s infra.MachineSpec) int {
+	if disks, err := specDisks(s); err == nil && len(disks) > 0 {
+		return disks[0].SizeGiB
+	}
+	return 0
 }
 
 // isoVolID is an image's volume ID in the ISO storage.
@@ -240,7 +254,7 @@ type existingVM struct {
 // an error, and the whole run stops before any change, because creating a
 // second VM with the same name would confuse every later step and taking
 // over the existing one could destroy it later.
-func Reconcile(specs []infra.VMSpec, rs []pve.Resource, cluster string) (create []int, skip []existingVM, err error) {
+func Reconcile(specs []infra.MachineSpec, rs []pve.Resource, cluster string) (create []int, skip []existingVM, err error) {
 	byName := map[string][]pve.Resource{}
 	for _, r := range rs {
 		byName[r.Name] = append(byName[r.Name], r)
@@ -434,13 +448,15 @@ func AllocateVMIDs(next, n int, guests []pve.Resource) []int {
 type readFunc func(path, header string) (string, bool, error)
 
 // createPlan is the provider's infra.Plan: everything create knows once it
-// has read Proxmox. vms is specs as the VMs they are or will be; create
-// holds the indexes of the specs to create, and existing the rest.
+// has read Proxmox. vms is specs as the VMs they are or will be, and nics
+// each one's NIC, with the MAC allocate gives it; create holds the indexes of
+// the specs to create, and existing the rest.
 type createPlan struct {
 	config   Config
 	cluster  string
-	specs    []infra.VMSpec
-	vms      []infra.VM
+	specs    []infra.MachineSpec
+	vms      []infra.Machine
+	nics     []NIC
 	create   []int
 	existing []existingVM
 	guests   []pve.Resource
@@ -448,7 +464,7 @@ type createPlan struct {
 	read     readFunc
 }
 
-func (p *createPlan) VMs() []infra.VM { return slices.Clone(p.vms) }
+func (p *createPlan) Machines() []infra.Machine { return slices.Clone(p.vms) }
 
 // maxMACAttempts bounds the search for a free MAC; with three fresh bytes
 // per attempt it is only reached if something is badly wrong.
@@ -524,7 +540,7 @@ func (p *createPlan) allocate(nets map[int]GuestNet) error {
 			a.rewrite = true
 		}
 		addrs[s.Address] = append(addrs[s.Address], holder{vm.VMID, s.Name})
-		p.vms[a.i].NIC.MAC = mac
+		p.nics[a.i].MAC = mac
 	}
 
 	for k, i := range p.create {
@@ -548,7 +564,7 @@ func (p *createPlan) allocate(nets map[int]GuestNet) error {
 			continue
 		}
 		macs[mac] = append(macs[mac], holder{vmid, s.Name + " (created by this run)"})
-		p.vms[i].NIC.MAC = mac
+		p.nics[i].MAC = mac
 	}
 	if len(errs) > 0 {
 		return fmt.Errorf("refusing to create: %w", errors.Join(errs...))
@@ -560,39 +576,30 @@ func (p *createPlan) snippet(vm string) (path, header string) {
 	return filepath.Join(p.dir, SnippetName(p.cluster, vm)), SnippetHeader(p.cluster, vm)
 }
 
-// Calls returns the plan's calls, which follow the ISO downloads, given
-// each VM's config and the new VMs' VMIDs:
+// Calls returns the plan's calls, which follow the ISO downloads, given the
+// new VMs' VMIDs. A VM's snippet is its network config, rendered from its
+// NIC:
 //
 //   - An existing VM whose snippet is missing has it written again. An
 //     existing VM that is stopped is started.
 //   - A new VM gets its snippet, then a create call, then a start call.
 //   - A snippet file is only ever overwritten if it is the provider's for
 //     the same cluster and VM.
-func (p *createPlan) Calls(configs map[string]string, vmids []int) ([]Call, error) {
+func (p *createPlan) Calls(vmids []int) ([]Call, error) {
 	var errs []error
 	var calls []Call
-	config := func(name string) (string, bool) {
-		c, ok := configs[name]
-		if !ok {
-			errs = append(errs, fmt.Errorf("no config for VM %s", name))
-		}
-		return c, ok
-	}
 
 	for _, a := range p.existing {
 		s, vm := p.specs[a.i], a.vm
 		if a.rewrite {
-			if body, ok := config(s.Name); ok {
-				path, header := p.snippet(s.Name)
-				mac := p.vms[a.i].NIC.MAC
-				calls = append(calls, Call{
-					Method:  WriteFile,
-					Path:    path,
-					Content: snippetContent(p.cluster, s.Name, body),
-					Header:  header,
-					What:    fmt.Sprintf("write the missing network snippet of %s, %s/32 on MAC %s", s.Name, s.Address, mac),
-				})
-			}
+			path, header := p.snippet(s.Name)
+			calls = append(calls, Call{
+				Method:  WriteFile,
+				Path:    path,
+				Content: snippetContent(p.cluster, s.Name, NetworkConfig(p.nics[a.i])),
+				Header:  header,
+				What:    fmt.Sprintf("write the missing network snippet of %s, %s/32 on MAC %s", s.Name, s.Address, p.nics[a.i].MAC),
+			})
 		}
 		if vm.Status == "stopped" {
 			calls = append(calls, startCall(vm.Node, strconv.Itoa(vm.VMID), s.Name))
@@ -600,14 +607,10 @@ func (p *createPlan) Calls(configs map[string]string, vmids []int) ([]Call, erro
 	}
 
 	for k, i := range p.create {
-		s, vm := p.specs[i], p.vms[i]
+		s, vm, mac := p.specs[i], p.vms[i], p.nics[i].MAC
 		vmid := vmids[k]
-		body, ok := config(s.Name)
-		if !ok {
-			continue
-		}
 		path, header := p.snippet(s.Name)
-		content := snippetContent(p.cluster, s.Name, body)
+		content := snippetContent(p.cluster, s.Name, NetworkConfig(p.nics[i]))
 		have, found, err := p.read(path, header)
 		if err != nil {
 			errs = append(errs, err)
@@ -621,14 +624,14 @@ func (p *createPlan) Calls(configs map[string]string, vmids []int) ([]Call, erro
 				Path:    path,
 				Content: content,
 				Header:  header,
-				What:    fmt.Sprintf("write the network snippet of %s, %s/32 on MAC %s", s.Name, s.Address, vm.NIC.MAC),
+				What:    fmt.Sprintf("write the network snippet of %s, %s/32 on MAC %s", s.Name, s.Address, mac),
 			})
 		}
 		calls = append(calls, Call{
 			Method:  http.MethodPost,
 			Path:    "/nodes/" + url.PathEscape(vm.Zone) + "/qemu",
-			Params:  CreateParams(p.config, p.cluster, s, vm.NIC.MAC, vmid),
-			What:    fmt.Sprintf("create %s vmid %d on %s at %s (%d cores, %d MiB, %d GiB)", s.Name, vmid, vm.Zone, s.Address, s.Cores, s.MemoryMiB, s.Disks[0].SizeGiB),
+			Params:  CreateParams(p.config, p.cluster, s, mac, vmid),
+			What:    fmt.Sprintf("create %s vmid %d on %s at %s (%d cores, %d MiB, %d GiB)", s.Name, vmid, vm.Zone, s.Address, s.Cores, s.MemoryMiB, systemDiskGiB(s)),
 			Timeout: taskTimeout,
 		}, startCall(vm.Zone, strconv.Itoa(vmid), s.Name))
 	}
@@ -717,17 +720,16 @@ func powerCycleCalls(name, vmid, node string, timeout time.Duration) (shutdown, 
 }
 
 // resizeCall sets a VM's cores and memory, sending only what differs from
-// what its config holds for its next start, and never balloon, so
+// next, what its config holds for its next start, and never balloon, so
 // ballooning stays off as create left it, nor the disk, which Proxmox can
 // grow but not shrink. ok is false when nothing differs. r is the VM as
 // Proxmox lists it now, which names its node and VMID.
-func resizeCall(r pve.Resource, z infra.Resize) (c Call, ok bool) {
-	vm, size := z.VM, z.Size
+func resizeCall(r pve.Resource, next, size infra.Size) (c Call, ok bool) {
 	params := url.Values{}
-	if vm.Sizing.Next.Cores != size.Cores {
+	if next.Cores != size.Cores {
 		params.Set("cores", strconv.Itoa(size.Cores))
 	}
-	if vm.Sizing.Next.MemoryMiB != size.MemoryMiB {
+	if next.MemoryMiB != size.MemoryMiB {
 		params.Set("memory", strconv.Itoa(size.MemoryMiB))
 	}
 	if len(params) == 0 {

@@ -5,7 +5,8 @@ ingress Gateway's address, not an HAProxy load balancer); amended
 2026-10-31 (the control plane joins the pod network); amended 2026-11-01
 (the pod network label goes); amended 2026-11-01 (the Gateway webhook path
 is retired); amended 2026-11-25 (a cluster may name its endpoint); amended
-2026-11-25 (a pool may have taints and labels)
+2026-11-25 (a pool may have taints and labels); amended 2026-11-28 (the
+script's steps move into `talosvm`)
 
 ## Context
 
@@ -389,3 +390,38 @@ taint, and the admin label only says which nodes an admin put in the pool: what
 selects it does not land on a node that put itself there. A node that registers
 again comes back without the label until `cluster.sh labels` runs, so what
 selects it stays `Pending`, which fails closed.
+
+## Amendment, 2026-11-28: the script's steps move into talosvm
+
+`providers/talos/cluster.sh` is gone. Its steps are subcommands of `talosvm`:
+`talosvm gen`, `apply`, `bootstrap`, `labels` and `up`, each with
+`-cluster <name>`. Wherever this record says `cluster.sh <step>`, the command
+is now `talosvm <step>`.
+
+The reason is the compute contract, `infra.Compute`, which was reshaped around
+machines so that a second provider, Docker, can implement it
+(Newcomer_Onboarding/reshape-the-compute-contract-around-machines). What a
+machine config says depends on the provider: where machines install Talos to a
+disk, as Proxmox VMs do, it names the installer image and the install disk, and
+where they run from their image, as containers do, it names neither. The
+contract states each such difference as an optional Go interface, which the
+Talos layer asserts where it needs one, and a shell script cannot assert a Go
+interface. The script already ran `talosvm` for its inventory.
+
+This amends two passages:
+
+- Under "Machine configuration is talosctl with committed patches", "a small
+  script" and "There is no program". There is a program now, and it is still a
+  thin wrapper with no state store: it runs `talosctl gen config` with the
+  committed patches, the patches are still the whole policy, and anyone can
+  still run `talosctl` by hand with the same result. On Proxmox it generates
+  the machine configs the script did, byte for byte, and takes the same steps
+  in the same order with the same refusals.
+- Under "Consequences", a cluster is `talosvm create`, then `talosvm up`.
+
+One refusal went with the script and one widened. The script refused a config
+key in another case than its own, such as `Endpoint`, because it and `talosvm`
+read the file differently; one program reads it now, so there is nothing to
+disagree with. And a config file that sets no `pools` is now checked against
+the default pool, so a worker in any other pool is refused, where the script
+checked nothing for such a file.

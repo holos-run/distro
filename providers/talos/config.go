@@ -15,11 +15,27 @@ import (
 // DefaultTalosVersion is the Talos release the distro targets.
 const DefaultTalosVersion = "v1.14.4"
 
-// Size is the shape of one VM.
+// Size is the shape of one machine. DiskGiB is its system disk, which needs
+// a compute provider with disks; zero asks for none, as on a provider whose
+// machines run from their image.
 type Size struct {
 	Cores     int `json:"cores"`
 	MemoryMiB int `json:"memoryMiB"`
 	DiskGiB   int `json:"diskGiB"`
+}
+
+// PublishedPort is one port of a machine reachable at an address and port of
+// the host its machines run on, which needs a compute provider with published
+// ports.
+type PublishedPort struct {
+	// HostAddress is the host's address the port is bound to, 127.0.0.1
+	// when it is left out, which keeps the port to the host itself.
+	HostAddress string `json:"hostAddress,omitempty"`
+	// HostPort is the port on the host, and Port the machine's.
+	HostPort int `json:"hostPort"`
+	Port     int `json:"port"`
+	// Protocol is tcp, the default, or udp.
+	Protocol string `json:"protocol,omitempty"`
 }
 
 // ControlPlane is the control plane group. The plan is one control plane VM,
@@ -34,6 +50,10 @@ type ControlPlane struct {
 	// Addresses, when set, gives each VM of the group its address, in
 	// order, instead of taking the next ones after Config.FirstAddress.
 	Addresses []string `json:"addresses,omitempty"`
+	// PublishedPorts, when set, are ports of the group's one machine
+	// published on the host. A host port goes to one machine, so a group
+	// that sets them has a count of one.
+	PublishedPorts []PublishedPort `json:"publishedPorts,omitempty"`
 }
 
 // Pool is a group of identical workers. Each worker carries a pool label,
@@ -49,13 +69,14 @@ type Pool struct {
 	Zones []string `json:"nodes,omitempty"`
 	// Addresses works as it does for the control plane.
 	Addresses []string `json:"addresses,omitempty"`
+	// PublishedPorts works as it does for the control plane.
+	PublishedPorts []PublishedPort `json:"publishedPorts,omitempty"`
 	// Taints, Labels and AdminLabels are for the pool's nodes, in the form
-	// kubectl takes: key=value:Effect and key=value. Nothing here uses them:
-	// cluster.sh reads all three from the file, so Validate and the script
-	// accept the same strings. The kubelet registers with the taints. Talos
-	// sets the labels as the node, so a node can change its own. cluster.sh
-	// sets the admin labels with the admin kubeconfig, and NodeRestriction
-	// keeps a node from changing them.
+	// kubectl takes: key=value:Effect and key=value. Gen writes the taints
+	// and labels into each node's machine config: the kubelet registers
+	// with the taints, and Talos sets the labels as the node, so a node can
+	// change its own. Labels sets the admin labels with the admin
+	// kubeconfig, and NodeRestriction keeps a node from changing them.
 	Taints      []string `json:"taints,omitempty"`
 	Labels      []string `json:"labels,omitempty"`
 	AdminLabels []string `json:"adminLabels,omitempty"`
@@ -68,22 +89,22 @@ type Pool struct {
 // so a file need only say what differs from the garage. Nothing in it is
 // secret.
 type Config struct {
-	// Cluster names the Talos cluster. It prefixes every VM name and is the
-	// group compute keeps the cluster's VMs in. Clusters share the garage,
-	// so it has no default.
+	// Cluster names the Talos cluster. It prefixes every machine name and
+	// is the group compute keeps the cluster's machines in. Clusters share
+	// the garage, so it has no default.
 	Cluster string `json:"cluster"`
-	// TalosVersion picks the Image Factory ISO, with the leading v.
+	// TalosVersion picks the image the machines start from, the talosctl
+	// that generates their configs and the installer, with the leading v.
 	TalosVersion string `json:"talosVersion"`
 	// Endpoint, when set, is the DNS name of the cluster's Kubernetes
 	// endpoint, and so of its service account issuer, in place of the control
-	// plane's address. Nothing here uses it or KubernetesVersion: cluster.sh
-	// reads both from the file, so Validate and the script accept the same
-	// strings. They are pointers so that an empty string is refused, not
-	// taken for a field left out: a cluster keeps the endpoint it is
-	// generated with.
+	// plane's address. Gen uses it and KubernetesVersion. They are pointers
+	// so that an empty string is refused, not taken for a field left out: a
+	// cluster keeps the endpoint it is generated with.
 	Endpoint *string `json:"endpoint,omitempty"`
 	// KubernetesVersion, when set, is the Kubernetes release the cluster is
-	// generated with, without a leading v, in place of cluster.sh's default.
+	// generated with, without a leading v, in place of
+	// DefaultKubernetesVersion.
 	KubernetesVersion *string `json:"kubernetesVersion,omitempty"`
 	// Network names the network the nodes attach to. On Proxmox it is the
 	// bridge of the SDN vnet the node subnet lives on, which is why the key
@@ -155,27 +176,25 @@ var version = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`)
 
 // endpointName is a lowercase DNS name of at least two labels, with no trailing
 // dot. Its last label starts with a letter, so an IPv4 address is not one.
-// cluster.sh holds the same pattern.
 var endpointName = regexp.MustCompile(`\A([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?\z`)
 
 // kubernetesVersion is a Kubernetes release such as 1.37.1, as talosctl takes
-// it. cluster.sh holds the same pattern.
+// it.
 var kubernetesVersion = regexp.MustCompile(`\A[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?\z`)
 
 // poolTaint is a taint as kubectl takes it, whose value may be empty or left
-// out. cluster.sh holds the same pattern.
+// out.
 var poolTaint = regexp.MustCompile(`\A([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*/)?[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?(=([A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?)?)?:(NoSchedule|PreferNoSchedule|NoExecute)\z`)
 
 // poolLabel is a label as kubectl takes it, whose value may be empty or left
-// out. cluster.sh holds the same pattern.
+// out.
 var poolLabel = regexp.MustCompile(`\A([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*/)?[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?(=([A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?)?)?\z`)
 
-// What a pool's labels may not be is nodePoolLabel, which cluster.sh sets, and
-// any of Kubernetes's own, reservedLabel, but those kubeletLabel matches. Most
-// of them NodeRestriction refuses from a node, and with each every other label
+// What a pool's labels may not be is nodePoolLabel, which gen sets, and any
+// of Kubernetes's own, reservedLabel, but those kubeletLabel matches. Most of
+// them NodeRestriction refuses from a node, and with each every other label
 // Talos sets in the same request. The rest, region and zone among them, are set
-// by cluster.sh or the kubelet. No node may set an adminLabel. cluster.sh holds
-// all four.
+// by gen or the kubelet. No node may set an adminLabel.
 const nodePoolLabel = "holos.run/nodepool"
 
 var (
@@ -184,8 +203,8 @@ var (
 	adminLabel    = regexp.MustCompile(`\A([a-z0-9.-]+\.)?node-restriction\.kubernetes\.io/`)
 )
 
-// maxName is the length of the longest DNS name, and cluster.sh's limit on
-// every string it checks.
+// maxName is the length of the longest DNS name, and the limit on every
+// string Validate checks against a pattern.
 const maxName = 253
 
 // ValidClusterName reports whether name can name a cluster. It decides what
@@ -228,6 +247,7 @@ func (c Config) Validate(checkAddress func(netip.Addr) error) error {
 		add("controlPlane.count %d: want an odd number, at least 1, for etcd quorum", cp.Count)
 	}
 	errs = append(errs, cp.Size.validate("controlPlane")...)
+	errs = append(errs, validatePorts("controlPlane", cp.Count, cp.PublishedPorts)...)
 
 	seen := map[string]bool{}
 	for i, p := range c.Pools {
@@ -247,6 +267,7 @@ func (c Config) Validate(checkAddress func(netip.Addr) error) error {
 			add("%s.count %d: want zero or more", where, p.Count)
 		}
 		errs = append(errs, p.Size.validate(where)...)
+		errs = append(errs, validatePorts(where, p.Count, p.PublishedPorts)...)
 		errs = append(errs, p.validateNodes(where)...)
 	}
 	if len(errs) == 0 {
@@ -259,9 +280,8 @@ func (c Config) Validate(checkAddress func(netip.Addr) error) error {
 	return errors.Join(errs...)
 }
 
-// validateNodes checks the pool's taints and labels. cluster.sh checks the same
-// when it reads them. A node may have one taint of a key and effect, and one
-// label of a key.
+// validateNodes checks the pool's taints and labels. A node may have one
+// taint of a key and effect, and one label of a key.
 func (p Pool) validateNodes(where string) []error {
 	var errs []error
 	list := func(field string, entries []string, pattern *regexp.Regexp, want string, refuse func(key string) string) {
@@ -288,7 +308,7 @@ func (p Pool) validateNodes(where string) []error {
 	list("labels", p.Labels, poolLabel, "want a label such as example.com/key=value", func(key string) string {
 		switch {
 		case key == nodePoolLabel:
-			return "cluster.sh sets this label"
+			return "talosvm sets this label"
 		case adminLabel.MatchString(key):
 			return "a node may not set this label on itself; put it in adminLabels"
 		case reservedLabel.MatchString(key) && !kubeletLabel.MatchString(key):
@@ -314,11 +334,60 @@ func (s Size) validate(where string) []error {
 	if s.MemoryMiB < 2048 {
 		errs = append(errs, fmt.Errorf("%s.memoryMiB %d: Talos needs at least 2048", where, s.MemoryMiB))
 	}
-	// Talos's own partitions need about 10 GiB before any workload.
-	if s.DiskGiB < 10 {
+	// Talos's own partitions need about 10 GiB before any workload. Zero
+	// asks for no disk, which Runner checks against what compute's machines
+	// are: a machine that installs Talos to its disk needs one.
+	if s.DiskGiB != 0 && s.DiskGiB < 10 {
 		errs = append(errs, fmt.Errorf("%s.diskGiB %d: Talos needs at least 10", where, s.DiskGiB))
 	}
 	return errs
+}
+
+// validatePorts checks a group's published ports.
+func validatePorts(where string, count int, ports []PublishedPort) []error {
+	var errs []error
+	if len(ports) > 0 && count != 1 {
+		errs = append(errs, fmt.Errorf("%s.publishedPorts: a host port goes to one machine, and count is %d", where, count))
+	}
+	seen := map[string]bool{}
+	for i, p := range ports {
+		at := fmt.Sprintf("%s.publishedPorts[%d]", where, i)
+		q, err := p.infra()
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", at, err))
+			continue
+		}
+		key := fmt.Sprintf("%s %s:%d", q.Protocol, q.HostAddress, q.HostPort)
+		if seen[key] {
+			errs = append(errs, fmt.Errorf("%s: %s is published twice", at, key))
+		}
+		seen[key] = true
+	}
+	return errs
+}
+
+// infra is the port as compute takes it, with the defaults filled in.
+func (p PublishedPort) infra() (infra.PublishedPort, error) {
+	q := infra.PublishedPort{HostAddress: netip.AddrFrom4([4]byte{127, 0, 0, 1}), HostPort: p.HostPort, Port: p.Port, Protocol: "tcp"}
+	if p.HostAddress != "" {
+		a, err := netip.ParseAddr(p.HostAddress)
+		if err != nil {
+			return q, fmt.Errorf("hostAddress %q: want an IP address", p.HostAddress)
+		}
+		q.HostAddress = a
+	}
+	if p.Protocol != "" {
+		q.Protocol = p.Protocol
+	}
+	switch {
+	case q.Protocol != "tcp" && q.Protocol != "udp":
+		return q, fmt.Errorf("protocol %q: want tcp or udp", p.Protocol)
+	case p.HostPort < 1 || p.HostPort > 65535:
+		return q, fmt.Errorf("hostPort %d: want a port from 1 to 65535", p.HostPort)
+	case p.Port < 1 || p.Port > 65535:
+		return q, fmt.Errorf("port %d: want a port from 1 to 65535", p.Port)
+	}
+	return q, nil
 }
 
 // addresses assigns every VM its address, in Specs order: the control plane
@@ -374,8 +443,8 @@ func (c Config) addresses(check func(netip.Addr) error) ([]netip.Addr, error) {
 	return out, errors.Join(errs...)
 }
 
-// Labels. Compute records them on each VM and reports them back; the Talos
-// patches turn the pool into a node label.
+// Labels. Compute records them on each machine and reports them back; gen
+// turns the pool into a node label.
 const (
 	// LabelRole is RoleControlPlane or RoleWorker.
 	LabelRole = "role"
@@ -388,22 +457,22 @@ const (
 	controlPlaneName = "cp"
 )
 
-// Specs expands the config into the VMs it asks for, named <cluster>-cp-<n>
-// and <cluster>-<pool>-<n> from 1, with their role and pool labels, sizes,
-// network, address and zones. The image and description are the caller's to
-// fill in. The config must be valid.
-func (c Config) Specs() ([]infra.VMSpec, error) {
+// Specs expands the config into the machines it asks for, named
+// <cluster>-cp-<n> and <cluster>-<pool>-<n> from 1, with their role and pool
+// labels, sizes, network, address and zones. The image, the description and
+// the options, which are compute's to make, are the caller's to fill in: see
+// Runner.specs. The config must be valid.
+func (c Config) Specs() ([]infra.MachineSpec, error) {
 	addrs, err := c.addresses(nil)
 	if err != nil {
 		return nil, err
 	}
-	var specs []infra.VMSpec
+	var specs []infra.MachineSpec
 	add := func(name string, labels []infra.Label, s Size, zones []string) {
-		specs = append(specs, infra.VMSpec{
+		specs = append(specs, infra.MachineSpec{
 			Name:    name,
 			Labels:  labels,
 			Size:    infra.Size{Cores: s.Cores, MemoryMiB: s.MemoryMiB},
-			Disks:   []infra.Disk{{SizeGiB: s.DiskGiB}},
 			Network: c.Network,
 			Address: addrs[len(specs)],
 			Zones:   zones,

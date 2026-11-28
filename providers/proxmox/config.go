@@ -31,7 +31,7 @@ type Config struct {
 	// for SSD-backed storage. discard=on is always set.
 	DiskSSD bool `json:"diskSSD"`
 	// Nameserver and SearchDomain are the node network's resolver and
-	// search domain, which every VM's NIC reports for its guest to set.
+	// search domain, which every VM's network snippet has its guest set.
 	Nameserver   string `json:"nameserver"`
 	SearchDomain string `json:"searchDomain"`
 }

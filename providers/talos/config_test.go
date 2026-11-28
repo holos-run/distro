@@ -2,14 +2,11 @@ package talos
 
 import (
 	"fmt"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"go.holos.run/distro/providers/infra"
 )
 
 // treasury is the default config for the cluster treasury, on a network the
@@ -53,31 +50,6 @@ func TestValidateReportsEverything(t *testing.T) {
 	for _, want := range []string{"cluster", "talosVersion", "endpoint", "kubernetesVersion", "controlPlane.count", "controlPlane.memoryMiB", "bridge", "reserved", "used twice"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error does not mention %s:\n%v", want, err)
-		}
-	}
-}
-
-// cluster.sh reads endpoint, kubernetesVersion and the pools' lists itself, and
-// its patterns are these.
-func TestClusterScriptPatterns(t *testing.T) {
-	script, err := os.ReadFile("cluster.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{
-		"\nENDPOINT_PATTERN='" + endpointName.String() + "'\n",
-		"\nKUBERNETES_VERSION_PATTERN='" + kubernetesVersion.String() + "'\n",
-		"\nPOOL_TAINT_PATTERN='" + poolTaint.String() + "'\n",
-		"\nPOOL_LABEL_PATTERN='" + poolLabel.String() + "'\n",
-		"\nRESERVED_LABEL_PATTERN='" + reservedLabel.String() + "'\n",
-		"\nKUBELET_LABEL_PATTERN='" + kubeletLabel.String() + "'\n",
-		"\nADMIN_LABEL_PATTERN='" + adminLabel.String() + "'\n",
-		"\nPOOL_LABEL=" + nodePoolLabel + "\n",
-		fmt.Sprintf(" length <= %d and test($pattern) then .\n    else \"\" | halt_error(1)", maxName),
-		fmt.Sprintf(" length <= %d and test($pattern) then . else \"\\($at): \\($want)\"", maxName),
-	} {
-		if !strings.Contains(string(script), want) {
-			t.Errorf("cluster.sh does not hold %q", want)
 		}
 	}
 }
@@ -204,51 +176,18 @@ func TestSpecs(t *testing.T) {
 	}
 	var got []string
 	for _, s := range specs {
-		got = append(got, fmt.Sprintf("%s %v %d/%d/%v %s %s %v", s.Name, s.Labels, s.Cores, s.MemoryMiB, s.Disks, s.Network, s.Address, s.Zones))
+		got = append(got, fmt.Sprintf("%s %v %d/%d/%v %s %s %v", s.Name, s.Labels, s.Cores, s.MemoryMiB, s.Options, s.Network, s.Address, s.Zones))
 	}
+	// No options: a disk is asked of compute's disks, by Runner.
 	want := []string{
-		"treasury-cp-1 [{role controlplane}] 2/8192/[{32}] k8s 10.20.0.50 []",
-		"treasury-general-1 [{role worker} {pool general}] 4/16384/[{64}] k8s 10.20.0.51 []",
-		"treasury-general-2 [{role worker} {pool general}] 4/16384/[{64}] k8s 10.20.0.52 []",
-		"treasury-general-3 [{role worker} {pool general}] 4/16384/[{64}] k8s 10.20.0.53 []",
-		"treasury-microvm-1 [{role worker} {pool microvm}] 8/16384/[{100}] k8s 10.20.0.120 [r620c]",
+		"treasury-cp-1 [{role controlplane}] 2/8192/[] k8s 10.20.0.50 []",
+		"treasury-general-1 [{role worker} {pool general}] 4/16384/[] k8s 10.20.0.51 []",
+		"treasury-general-2 [{role worker} {pool general}] 4/16384/[] k8s 10.20.0.52 []",
+		"treasury-general-3 [{role worker} {pool general}] 4/16384/[] k8s 10.20.0.53 []",
+		"treasury-microvm-1 [{role worker} {pool microvm}] 8/16384/[] k8s 10.20.0.120 [r620c]",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("Specs =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-}
-
-// The network config is the shape the garage's maintenance-mode Talos VMs
-// already boot with: a /32 and an on-link default route to the gateway,
-// byte for byte what talosvm wrote before the split for the same NIC.
-func TestNetworkConfig(t *testing.T) {
-	nic := infra.NIC{
-		MAC: "BC:24:11:D1:BA:A5", Address: netip.MustParsePrefix("10.20.0.50/32"), Gateway: netip.MustParseAddr("10.20.0.1"), MTU: 8950,
-		Nameservers: []netip.Addr{netip.MustParseAddr("192.168.2.1")}, SearchDomains: []string{"lan"},
-	}
-	got := NetworkConfig(nic)
-	want := `version: 2
-ethernets:
-  net0:
-    match:
-      macaddress: "BC:24:11:D1:BA:A5"
-    addresses:
-      - 10.20.0.50/32
-    mtu: 8950
-    routes:
-      - to: 0.0.0.0/0
-        via: 10.20.0.1
-        on-link: true
-    nameservers:
-      addresses: [192.168.2.1]
-      search: [lan]
-`
-	if got != want {
-		t.Errorf("NetworkConfig =\n%s\nwant\n%s", got, want)
-	}
-	nic.Nameservers = append(nic.Nameservers, netip.MustParseAddr("192.168.2.2"))
-	if got := NetworkConfig(nic); !strings.Contains(got, "      addresses: [192.168.2.1, 192.168.2.2]\n") {
-		t.Errorf("two nameservers:\n%s", got)
 	}
 }
 

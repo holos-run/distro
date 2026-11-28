@@ -92,8 +92,8 @@ import (
 	pins: pin.#Pins
 
 	// kubernetesVersion is the version Talos runs: kubernetesVersion in the
-	// cluster's talosvm.json, or else the default in
-	// providers/talos/cluster.sh. Charts see it as
+	// cluster's talosvm.json, or else DefaultKubernetesVersion in
+	// providers/talos/cluster.go. Charts see it as
 	// Capabilities.KubeVersion.
 	kubernetesVersion: string | *"1.37.1"
 
@@ -102,7 +102,7 @@ import (
 	// gives it. Talos sets it to the control plane endpoint, not the in-cluster
 	// https://kubernetes.default.svc, so a component that verifies those
 	// tokens itself, as Substrate's API server does, is told it here. Recorded,
-	// not chosen: it is the endpoint providers/talos/cluster.sh generates the
+	// not chosen: it is the endpoint talosvm gen (providers/talos) generates the
 	// cluster with, https://<name>:6443 with the DNS name endpoint in the
 	// cluster's talosvm.json gives, or else the control plane's address.
 	serviceAccountIssuer: =~"^https://"

@@ -17,27 +17,35 @@ import (
 // pending size could not be read, without failing the rest.
 func TestList(t *testing.T) {
 	size := infra.Size{Cores: 4, MemoryMiB: 8192}
-	vm := func(name, id, zone, addr string, labels ...infra.Label) infra.VM {
-		v := infra.VM{
+	vm := func(name, id, zone, addr string, labels ...infra.Label) infra.Machine {
+		v := infra.Machine{
 			Name: name, ID: infra.ID{Kind: "vmid", Value: id}, Labels: labels, Region: "garage", Zone: zone, Status: "running",
-			Size: size, Sizing: infra.Sizing{Now: size, Next: size},
+			Size: size,
 		}
 		if addr != "" {
-			v.NIC.Address = netip.MustParsePrefix(addr + "/32")
+			v.Address = netip.MustParseAddr(addr)
 		}
 		return v
 	}
 	worker := []infra.Label{{Key: "role", Value: "worker"}, {Key: "pool", Value: "general"}}
-	vms := []infra.VM{
+	vms := []infra.Machine{
 		vm("treasury-cp-1", "104", "r620a", "10.20.0.50", infra.Label{Key: "role", Value: "controlplane"}),
 		vm("treasury-general-1", "105", "r620b", "10.20.0.51", worker...),
 		vm("treasury-general-2", "106", "r620c", "", worker...),
 	}
-	vms[1].Sizing.Next = infra.Size{Cores: 8, MemoryMiB: 16384}
-	vms[2].Sizing, vms[2].SizingErr = infra.Sizing{}, errors.New("VM treasury-general-2 vmid 106: its config has no memory")
+	// sizing is what compute's resize capability reads for each VM.
+	sizing := func(m infra.Machine) (infra.Sizing, error) {
+		switch m.Name {
+		case "treasury-general-1":
+			return infra.Sizing{Now: size, Next: infra.Size{Cores: 8, MemoryMiB: 16384}}, nil
+		case "treasury-general-2":
+			return infra.Sizing{}, errors.New("VM treasury-general-2 vmid 106: its config has no memory")
+		}
+		return infra.Sizing{Now: size, Next: size}, nil
+	}
 
 	var out, warn bytes.Buffer
-	if err := list(vms, false, &out, &warn); err != nil {
+	if err := list(vms, sizing, false, &out, &warn); err != nil {
 		t.Fatal(err)
 	}
 	want := `NAME                VMID  REGION  NODE   ROLE          POOL     ADDRESS     STATUS   CORES  MEMORY   PENDING
@@ -53,7 +61,7 @@ treasury-general-2  106   garage  r620c  worker        general              runn
 	}
 
 	out.Reset()
-	if err := list(vms, true, &out, &warn); err != nil {
+	if err := list(vms, sizing, true, &out, &warn); err != nil {
 		t.Fatal(err)
 	}
 	var rows []map[string]any
@@ -65,7 +73,19 @@ treasury-general-2  106   garage  r620c  worker        general              runn
 		t.Errorf("json = %s", out.String())
 	}
 	out.Reset()
-	if err := list(nil, true, &out, &warn); err != nil || strings.TrimSpace(out.String()) != "[]" {
+	if err := list(nil, sizing, true, &out, &warn); err != nil || strings.TrimSpace(out.String()) != "[]" {
 		t.Errorf("empty json = %q, %v", out.String(), err)
+	}
+
+	// A compute that cannot resize has no pending sizes to show, and none
+	// is unknown.
+	out.Reset()
+	warn.Reset()
+	if err := list(vms, nil, false, &out, &warn); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "treasury-general-1  105   garage  r620b  worker        general  10.20.0.51  running  4      8192MiB  -\n") ||
+		strings.Contains(out.String(), "?") || warn.Len() != 0 {
+		t.Errorf("table without sizing =\n%s%s", out.String(), warn.String())
 	}
 }
