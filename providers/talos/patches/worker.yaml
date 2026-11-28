@@ -1,0 +1,31 @@
+# Applied to worker nodes only. The control plane keeps no volumes: its taint
+# keeps workloads off it, and local-path's provisioner keeps off it too
+# (holos/components/local-path).
+#
+# The directory local-path keeps its volumes in. A user volume of type
+# directory is a directory on the node's EPHEMERAL partition, the one /var is
+# on, which Talos makes and bind-mounts at /var/mnt/<name>: here
+# /var/mnt/local-path-provisioner. It takes no disk, partition or size, so the
+# document is valid for a VM with one disk and for Talos in a container alike,
+# and like any directory on /var it has no quota of its own.
+#
+# It is a user volume, and not a plain directory, for the kubelet. The kubelet
+# runs in its own mount namespace and sees little of the host's /var. It
+# checks there that a volume's path exists, for a `local` volume always, and a
+# pod whose path it does not see stays in ContainerCreating. Talos propagates
+# a user volume's mount into the kubelet. A directory that is only made under
+# /var/mnt is not enough: /var/mnt itself is read-only in the kubelet, and
+# local-path's helper pod failed there with "read-only file system". Talos
+# 1.14's KubeletConfig document has no extraMounts, and talosctl validate
+# refuses the older machine.kubelet.extraMounts beside it, so a user volume is
+# the only form that keeps the KubeletConfig document, which the node patch of
+# a tainted pool needs. Talos's local storage guide gives local-path a user
+# volume of this name too, there with a disk of its own.
+#
+# The name is half of a path. LocalPathDir in
+# holos/components/local-path/local-path.cue is /var/mnt/ and this name, and
+# holos/rendertest checks that the two agree.
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: local-path-provisioner
+volumeType: directory

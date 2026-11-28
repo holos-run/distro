@@ -161,6 +161,15 @@ For control plane nodes (`patches/controlplane.yaml`):
   Substrate's pod certificate controller and kagent's chart still ask for
   v1beta1.
 
+For worker nodes (`patches/worker.yaml`):
+
+- **local-path's volume directory**: a `UserVolumeConfig` of type
+  `directory`, `local-path-provisioner`. Talos mounts it at
+  `/var/mnt/local-path-provisioner` and propagates the mount into the kubelet,
+  which runs in its own mount namespace and must see a volume's path. Talos
+  1.14 has no kubelet `extraMounts` beside its `KubeletConfig` document. The
+  control plane has no such volume, so it keeps none of local-path's.
+
 Per node, written by the script:
 
 - `topology.kubernetes.io/region`: the Proxmox cluster name, and

@@ -1400,11 +1400,24 @@ local-path is installed beside it but not used without a compelling reason:
 the garage models GKE and EKS, whose clusters provision network block
 storage and ship no host-path provisioner. `local-path` vendors the v0.0.37
 release manifest unmodified, and Kustomize patches put its volumes in
-`/var/local-path-provisioner` (Talos's `/opt`, the release's default, is an
-overlay), label `local-path-storage` privileged (its helper pods mount the
+`/var/mnt/local-path-provisioner` (Talos's `/opt`, the release's default, is
+an overlay), label `local-path-storage` privileged (its helper pods mount the
 node's directory as a hostPath), and keep the provisioner off the control
 plane. Its class is `WaitForFirstConsumer` and not the default: a volume is a
 directory on one node, and its pod is pinned there.
+
+The directory is a Talos user volume, `local-path-provisioner`, which the
+workers' machine config makes
+([`patches/worker.yaml`](../providers/talos/README.md#patches)). The kubelet
+runs in its own mount namespace and checks there that a volume's path exists.
+Talos propagates a user volume into the kubelet, so a `volumeType: local`
+volume works as the manifest's hostPath volumes do. The control plane has no
+such volume, and the kubelet cannot make the directory there, `/var/mnt` being
+read-only to it, so it keeps none of local-path's. The path is written twice, in `components/local-path` and as the
+volume's name in the patch; `holos/rendertest` checks that they agree. A
+cluster generated before the patch takes the volume as [Bringing a cluster
+up](../providers/talos/README.md#bringing-a-cluster-up) ends, before this
+path is synced.
 
 ### CloudNativePG
 
@@ -5950,8 +5963,10 @@ annotation is listed as an exception instead; none has one.
 `holos/rendertest` holds Go tests over the committed tree for what the CUE
 alone does not hold to, which CI's Go job runs with the rest of `go test
 ./...`: that every `WorkerPool` of the `microvm` class selects its nodes by
-the class's admin label alone (The microVM class, under Substrate, above). Two
-more, `TestClaimSandboxClass` and `TestSiteData`, need `cue`, `holos` and the
+the class's admin label alone (The microVM class, under Substrate, above), and
+that every cluster's local-path keeps its volumes in the directory the
+workers' machine config makes (Storage, above). Two more,
+`TestClaimSandboxClass` and `TestSiteData`, need `cue`, `holos` and the
 Substrate submodules, which the Go job lacks, so they run only with
 `RENDERTEST_TOOLS=1`, which CI's Render job sets in a step of its own after
 the render; with the variable set, a missing tool or an empty submodule fails
