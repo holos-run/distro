@@ -206,7 +206,15 @@ func TestCommittedClusters(t *testing.T) {
 		if cfg.Cluster != e.Name() {
 			t.Errorf("%s: cluster = %q, want the directory's name", e.Name(), cfg.Cluster)
 		}
-		if err := errors.Join(cfg.TalosConfig.Validate(proxmox.CheckNodeAddress), cfg.ProxmoxConfig.Validate()); err != nil {
+		// A cluster on a provider talosvm does not wire in, docker, is
+		// valid for the Talos layer alone, with no provider's address rule
+		// and none of Proxmox's settings: the Docker provider is to add its
+		// own when it is wired in.
+		valid := errors.Join(cfg.TalosConfig.Validate(proxmox.CheckNodeAddress), cfg.ProxmoxConfig.Validate())
+		if cfg.Provider == providerDocker {
+			valid = cfg.TalosConfig.Validate(nil)
+		}
+		if err := valid; err != nil {
 			t.Errorf("%s: %v", e.Name(), err)
 			continue
 		}
@@ -222,7 +230,7 @@ func TestCommittedClusters(t *testing.T) {
 			owners[s.Address] = e.Name()
 		}
 	}
-	for _, name := range []string{"cartography", "marina", "treasury"} {
+	for _, name := range []string{"cartography", "marina", "tidepool", "treasury"} {
 		if !seen[name] {
 			t.Errorf("no committed config for %s", name)
 		}
@@ -273,6 +281,71 @@ func TestCartography(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("specs = %+v\nwant %+v", got, want)
+	}
+}
+
+// tidepool is the laptop cluster, Talos containers on Docker: one control plane
+// and one general worker at fixed addresses on its Docker network, sized by
+// memory limit with no disk, and the worker publishing the ingress gateway's
+// node ports on the host. talosvm wires in no Docker provider, so every
+// command refuses it, naming the file, before it talks to Proxmox, and so
+// does a config naming a provider talosvm does not know.
+func TestTidepool(t *testing.T) {
+	cfg := committedCluster(t, "tidepool")
+	if cfg.Provider != providerDocker {
+		t.Errorf("provider = %q, want %q", cfg.Provider, providerDocker)
+	}
+	if cfg.TalosVersion != "v1.14.7" {
+		t.Errorf("talosVersion = %q", cfg.TalosVersion)
+	}
+	if v := cfg.KubernetesVersion; v == nil || *v != "1.37.2" {
+		t.Errorf("kubernetesVersion = %v, want 1.37.2", v)
+	}
+	if cfg.Endpoint != nil {
+		t.Errorf("endpoint = %q, want none: the issuer is the control plane's address", *cfg.Endpoint)
+	}
+	specs, err := cfg.Specs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	type vm struct {
+		name, address string
+		size          infra.Size
+	}
+	var got []vm
+	for _, s := range specs {
+		got = append(got, vm{s.Name, s.Address.String(), s.Size})
+	}
+	want := []vm{
+		{"tidepool-cp-1", "10.213.17.10", infra.Size{Cores: 2, MemoryMiB: 3584}},
+		{"tidepool-general-1", "10.213.17.11", infra.Size{Cores: 4, MemoryMiB: 7168}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("specs = %+v\nwant %+v", got, want)
+	}
+	if cfg.ControlPlane.DiskGiB != 0 || cfg.Pools[0].DiskGiB != 0 {
+		t.Errorf("diskGiB = %d and %d, want none: a container runs from its image", cfg.ControlPlane.DiskGiB, cfg.Pools[0].DiskGiB)
+	}
+	ports := map[int]int{}
+	for _, p := range cfg.Pools[0].PublishedPorts {
+		if p.HostAddress != "" {
+			t.Errorf("publishedPorts: %d bound to %s, want loopback, the default", p.HostPort, p.HostAddress)
+		}
+		ports[p.HostPort] = p.Port
+	}
+	if !reflect.DeepEqual(ports, map[int]int{443: 30443, 80: 30080}) {
+		t.Errorf("publishedPorts = %v, want 443 to 30443 and 80 to 30080, the hostPort ingress's node ports", ports)
+	}
+
+	for _, cmd := range []string{"create", "list", "gen", "up", "resize", "restart", "destroy"} {
+		if err := runCommand(cmd, "tidepool"); err == nil || !strings.Contains(err.Error(), `names provider "docker", which talosvm does not wire in yet`) {
+			t.Errorf("%s tidepool: err = %v, want the Docker provider refused", cmd, err)
+		}
+	}
+	root := fakeRepo(t, map[string]string{"lab": `{"provider": "kvm", "firstAddress": "10.20.0.60"}`})
+	t.Chdir(root)
+	if err := runCommand("create", "lab"); err == nil || !strings.Contains(err.Error(), `provider "kvm": want proxmox or docker`) {
+		t.Errorf("create lab: err = %v, want the unknown provider refused", err)
 	}
 }
 

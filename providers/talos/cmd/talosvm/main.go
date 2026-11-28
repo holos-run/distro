@@ -51,7 +51,13 @@
 // cluster with no file, since building from the defaults would put a mistyped
 // name at treasury's addresses. list, restart and destroy use the file when it
 // is there and go on without it. A cluster that needs a control plane patch of
-// its own puts it beside its config, as controlplane.yaml; none does today.
+// its own puts it beside its config, as controlplane.yaml. tidepool's, its
+// kubelet reservations, is read by nothing until the Docker provider, since
+// talosvm refuses tidepool's provider before gen.
+//
+// A config may name its compute provider, "provider": "proxmox" or "docker".
+// Only Proxmox is wired in, so every command refuses a file naming docker, as
+// tidepool's does, before anything else; the Docker provider is a later item.
 //
 // resize sets the cores and memory of the cluster's existing VMs to the sizes
 // the config gives them, with PUT /nodes/{node}/qemu/{vmid}/config. Proxmox
@@ -145,8 +151,39 @@ type (
 
 // config is the config file.
 type config struct {
+	// Provider names the compute provider that makes the cluster's machines:
+	// proxmox, which a file that leaves it out means, or docker, Talos
+	// containers on one machine's Docker, which tidepool names. talosvm
+	// wires in Proxmox alone, so every command refuses a file naming docker
+	// before it reads anything else of it or talks to Proxmox; the Docker
+	// provider, a later item, wires itself in here with its own half of the
+	// file.
+	Provider string `json:"provider,omitempty"`
 	TalosConfig
 	ProxmoxConfig
+}
+
+// Providers talosvm knows by name. Only providerProxmox is wired in.
+const (
+	providerProxmox = "proxmox"
+	providerDocker  = "docker"
+)
+
+// checkProvider refuses a config whose provider talosvm does not wire in, and
+// one it does not know.
+func (c config) checkProvider(path string) error {
+	where := path
+	if where == "" {
+		where = "the config"
+	}
+	switch c.Provider {
+	case "", providerProxmox:
+		return nil
+	case providerDocker:
+		return fmt.Errorf("%s names provider %q, which talosvm does not wire in yet: it builds clusters on Proxmox alone, and the Docker provider is a later item", where, c.Provider)
+	default:
+		return fmt.Errorf("%s: provider %q: want %s or %s", where, c.Provider, providerProxmox, providerDocker)
+	}
 }
 
 // defaultConfig is the garage: the Talos layer's defaults, the provider's,
@@ -383,6 +420,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		}
 		var err error
 		if path, err = decodeConfig(&cfg, *configPath, *cluster, builds); err != nil {
+			return err
+		}
+		if err := cfg.checkProvider(path); err != nil {
 			return err
 		}
 		if *cluster != "" {

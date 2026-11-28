@@ -1,0 +1,50 @@
+# tidepool's control plane, a Talos container with a memory limit of 3.5 GiB
+# (memoryMiB in talosvm.json). A container's limit does not change the node's
+# /proc/meminfo, so the kubelet reads the host's memory as its capacity, about
+# 15.6 GiB on a 16 GB machine (16370312Ki in the gVisor spike), and the
+# scheduler overcommits the node while the container's OOM killer, which may
+# pick etcd or the kubelet, fires before the kubelet evicts anything.
+#
+# This file holds what does not depend on the host: the reservations. The
+# hard eviction threshold does, and so it is not here. The kubelet measures
+# memory.available as its capacity, the host's MemTotal, less the working set
+# of its root cgroup, which in a container is the container's own. To evict at
+# a margin below the limit the threshold has to be
+#
+#   memory.available = MemTotal - (limit - margin)
+#
+# which the Docker provider (a later item) is to work out from the host's
+# MemTotal and this node's limit when it makes the node, and add to the
+# kubelet's evictionHard with the kubelet's other default signals restated,
+# since a kubelet given any evictionHard sets the signals it leaves out to
+# zero. On the spike's 16 GiB host, MemTotal 15986 MiB, with a margin of 398
+# MiB: 15986 - (3584 - 398) = 12800Mi, evicting at 3186 MiB, and allocatable is
+# then limit - margin - reservations = 3584 - 398 - 768 = 2418 MiB on any host.
+# A static threshold is wrong on every other host: on one whose MemTotal reads
+# 15.0 GiB, 12800Mi evicts below the expected working set and never leaves
+# MemoryPressure, and on a larger one it evicts above the limit, after the OOM
+# killer. Until then the kubelet keeps its default, 100Mi.
+#
+# The control plane's static pods, the API server above all at 1 to 2 GiB, are
+# never evicted; what a threshold evicts are the DaemonSets' pods.
+#
+# systemReserved restates Talos's defaults beside memory, pid among them:
+# Talos fills its defaults only when the map is empty.
+#
+# Nothing reads this file yet. talosvm gen would apply a cluster's own
+# controlplane.yaml after the shared patches, but talosvm refuses a config
+# naming provider docker before gen, so the Docker provider is to apply it,
+# and worker.yaml beside it. Its patch set also leaves out the shared
+# SysctlConfig's net.ipv4.neigh.default.gc_thresh1 to 3, which do not exist in
+# a container's network namespace (patches/all.yaml): that is the provider's
+# to do, since the shared patch is every cluster's.
+apiVersion: v1alpha1
+kind: KubeletConfig
+config:
+  systemReserved:
+    cpu: 50m
+    memory: 512Mi
+    ephemeral-storage: 256Mi
+    pid: "100"
+  kubeReserved:
+    memory: 256Mi

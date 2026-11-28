@@ -234,17 +234,20 @@ jobs:
       # localPath, plain and hostPort renders with no ceph-csi, no Quay and
       # no load balancer pool, and passes contract-check, and cue vet refuses
       # a cluster that states none of a union, or both arms of one, a ceph
-      # cluster on a site without Ceph and a binding of a product that needs
-      # Quay on a plain cluster (README.md, Clusters). Its site, cluster and
-      # claim are in a copy of the module too.
+      # cluster on a site without Ceph, a binding of a product that needs
+      # Quay on a plain cluster, and an issuer under the ingressDomain of a
+      # cluster on a dns rewrite site (README.md, Clusters). Its site,
+      # cluster and claim are in a copy of the module too.
       #
       # TestClusterSource runs here too. It checks a cluster's source, the
       # repository, revision and signing keys its Argo CD syncs with: a
       # cluster whose fork.cue names another repository, at another revision,
       # with no keys, renders every Application at that URL and revision and
-      # every AppProject with no signatureKeys, and cue vet refuses a cluster
-      # with no source, or one naming fork.repoURL with no fork.cue
-      # (README.md, Argo CD). Its cluster and claim are TestClusterVariants'.
+      # every AppProject with no signatureKeys, tidepool follows fork.cue,
+      # unsigned, where there is one and upstream, signed, where there is
+      # none, and cue
+      # vet refuses a cluster with no source, or one naming fork.repoURL with
+      # no fork.cue (README.md, Argo CD). Its cluster and claim are TestClusterVariants'.
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"

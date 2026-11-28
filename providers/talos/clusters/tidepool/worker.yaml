@@ -1,0 +1,33 @@
+# tidepool's worker, a Talos container with a memory limit of 7 GiB (memoryMiB
+# in talosvm.json), for the reason controlplane.yaml beside this file gives:
+# the kubelet reads the host's memory, about 15.6 GiB on a 16 GB machine
+# (16370312Ki, 15986 MiB, in the gVisor spike), as its capacity.
+#
+# The reservations stand for Talos, containerd, the kubelet and the shims,
+# about 1000 MiB of the worker's working set in the spike. The hard eviction
+# threshold depends on the host and is the Docker provider's to work out, by
+# the formula controlplane.yaml gives:
+#
+#   memory.available = MemTotal - (limit - margin)
+#
+# On the spike's 16 GiB host, with a margin of 654 MiB: 15986 - (7168 - 654) =
+# 9472Mi, evicting at 6514 MiB, and allocatable is then limit - margin -
+# reservations = 7168 - 654 - 1024 = 5490 MiB on any host. A static 9472Mi is
+# wrong on every other host, as controlplane.yaml says. Allocatable is what
+# the scheduler compares the pods' memory requests with, which this file does
+# not size: whether the platform's requests fit it is not settled here.
+#
+# Nothing reads this file yet. talosvm gen has no worker counterpart to a
+# cluster's controlplane.yaml, and refuses provider docker anyway; the Docker
+# provider, a later item, applies this one to the worker with
+# --config-patch-worker after the shared patches.
+apiVersion: v1alpha1
+kind: KubeletConfig
+config:
+  systemReserved:
+    cpu: 50m
+    memory: 512Mi
+    ephemeral-storage: 256Mi
+    pid: "100"
+  kubeReserved:
+    memory: 512Mi
