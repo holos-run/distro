@@ -6,9 +6,10 @@ import (
 	"strings"
 )
 
-// Argo CD syncs the platform from the deploy/ tree of holos-run/distro, this
-// component included, once it has been applied by hand (README.md,
-// "Bootstrap Argo CD"). argocd-apps holds what it syncs: the AppProject and
+// Argo CD syncs the platform from the deploy/ tree of its cluster's source
+// (Cluster.source), holos-run/distro in the garage, this component included,
+// once it has been applied by hand (README.md, "Bootstrap Argo CD").
+// argocd-apps holds what it syncs: the AppProject and
 // an Application per component.
 //
 // The chart is argo-helm's argo-cd, pinned with the Argo CD it ships
@@ -368,10 +369,12 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			// clone of a second repository that nothing synced reads.
 			params: "reposerver.enable.git.submodule": "false"
 
-			// The keys that sign main's commits (ArgoCD.signingKeys), in Argo
-			// CD's keyring, so the platform AppProject can require them.
+			// The keys the cluster's commits are signed with
+			// (Cluster.source.signingKeys), in Argo CD's keyring, so its
+			// AppProjects can require them. A cluster with none has an empty
+			// keyring.
 			gpg: keys: {
-				for ID, K in ArgoCD.signingKeys {
+				for ID, K in Cluster.source.signingKeys {
 					(ID): strings.TrimSpace(K.publicKey)
 				}
 			}
@@ -384,7 +387,8 @@ holos: spec: artifacts: [(#HelmArtifact & {
 	// bound claim's owner may change their claim's Application
 	// (components/project), and so name a value file by URL, which the repo
 	// server would fetch, unsigned, from any address it reaches, past the
-	// signed commits the claim's AppProject requires. helm.valuesFileSchemes
+	// signed commits the claim's AppProject requires on a cluster with
+	// signing keys (Cluster.source). helm.valuesFileSchemes
 	// lists the schemes allowed, http and https when the key is missing; an
 	// empty value allows none, so a value file must be a path in the
 	// repository. The chart drops an empty value from configs.cm, so the key

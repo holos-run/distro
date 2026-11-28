@@ -24,6 +24,10 @@ import "list"
 // a conflict (README.md, "Taking objects over from the hand applies").
 let SyncOptions = ["ServerSideApply=true"]
 
+// Source is where the cluster syncs from and the keys it requires
+// (#Cluster.source, clusters.cue).
+let Source = Cluster.source
+
 // BoundClaims are the claims with a binding on this cluster (clusterBindings,
 // collections.cue). Read here, where the cluster is known, and not in
 // #ProjectRegistrations, which reads projects alone because #Cluster.components
@@ -66,23 +70,27 @@ let OwnerSyncPolicy = {
 holos: spec: artifacts: [(#ResourcesArtifact & {
 	resources: {
 		// The project every platform Application belongs to. Argo CD syncs a
-		// commit only if it is signed by one of signatureKeys, whose public
-		// keys the argocd component puts in Argo CD's keyring. Wave -1, so the
-		// root Application creates it before the Applications that name it.
+		// commit only if it is signed by one of signatureKeys, the cluster's
+		// keys (Cluster.source), whose public keys the argocd component puts
+		// in Argo CD's keyring; a cluster with none renders no signatureKeys,
+		// and any commit syncs. Wave -1, so the root Application creates it
+		// before the Applications that name it.
 		AppProject: (ArgoCD.project): {
 			metadata: {
 				namespace: ArgoCD.namespace
 				annotations: "argocd.argoproj.io/sync-wave": "-1"
 			}
 			spec: {
-				description: "The \(Brand.name) platform's components, synced from \(ArgoCD.repoURL)"
-				sourceRepos: [ArgoCD.repoURL]
+				description: "The \(Brand.name) platform's components, synced from \(Source.repoURL)"
+				sourceRepos: [Source.repoURL]
 				destinations: [{
 					server:    "https://kubernetes.default.svc"
 					namespace: "*"
 				}]
 				clusterResourceWhitelist: [{group: "*", kind: "*"}]
-				signatureKeys: [for K in ArgoCD.signingKeys {keyID: K.id}]
+				if len(Source.signingKeys) > 0 {
+					signatureKeys: [for K in Source.signingKeys {keyID: K.id}]
+				}
 			}
 		}
 
@@ -114,8 +122,8 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 					project: ArgoCD.project
 					destination: server: "https://kubernetes.default.svc"
 					source: {
-						repoURL:        ArgoCD.repoURL
-						targetRevision: ArgoCD.targetRevision
+						repoURL:        Source.repoURL
+						targetRevision: Source.targetRevision
 						// The component's OutputDir (components/component.cue).
 						path: "holos/deploy/clusters/\(Cluster.name)/components/\(C.name)"
 					}
@@ -123,11 +131,11 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 						ignoreDifferences: Ignore
 					}
 					syncPolicy: {
-						// Every commit on main is synced as it is seen, and a
-						// change made by hand is reverted. Pruning deletes only
-						// objects carrying this Application's tracking
-						// annotation, so taking over objects applied by hand
-						// deletes nothing.
+						// Every commit on the source's revision is synced as
+						// it is seen, and a change made by hand is reverted.
+						// Pruning deletes only objects carrying this
+						// Application's tracking annotation, so taking over
+						// objects applied by hand deletes nothing.
 						automated: {
 							prune:    true
 							selfHeal: true

@@ -61,6 +61,7 @@ func siteData(with map[string]string) string {
 
 clusters: "` + siteCluster + `": {
 	site: sites."` + siteName + `"
+	source: upstream
 	components: ["substrate", "substrate-shim", "kagent-crds", "kagent"]
 	storage: ceph: {pool: "` + siteCluster + `-rbd", user: "` + siteCluster + `"}
 	registry: quay: {}

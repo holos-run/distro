@@ -209,6 +209,19 @@ import (
 		nodeInterface: string | *"eth0"
 	}
 
+	// source is where the cluster's Argo CD syncs from, the repository and the
+	// revision, and the keys a commit there must be signed with (#Source,
+	// argocd.cue). Every Application and AppProject the platform renders on
+	// the cluster reads it, the platform's (components/argocd-apps) and each
+	// claim's (components/project), and the argocd component puts its keys
+	// in Argo CD's keyring. It has no default, so a cluster states which
+	// repository it follows and whether a commit must be signed, and nothing
+	// is assumed of one that does not: the garage's clusters write upstream,
+	// holos-run/distro's main with its two keys, and a cluster that follows a
+	// newcomer's fork names fork.repoURL, from the generated fork.cue, with
+	// signingKeys: {}, no signature check (README.md, Signed commits).
+	source!: #Source
+
 	// A cluster states three variants, each a union of which it writes
 	// exactly one arm: storage, where its volumes are; registry, where its
 	// images are; and ingress, how its ingress Gateway is reached. None has a
@@ -447,6 +460,8 @@ clusters: treasury: {
 		"toolhive-operator",
 		"toolhive",
 	]
+	// It syncs holos-run/distro's main, signed with either key.
+	source: upstream
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}
@@ -481,6 +496,8 @@ clusters: cartography: {
 		"toolhive-operator",
 		"toolhive",
 	]
+	// It syncs holos-run/distro's main, signed with either key.
+	source: upstream
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}
@@ -519,6 +536,8 @@ clusters: marina: {
 	sandboxClasses: ["gvisor", "microvm"]
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
+	// It syncs holos-run/distro's main, signed with either key.
+	source: upstream
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}

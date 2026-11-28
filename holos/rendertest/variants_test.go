@@ -24,9 +24,11 @@ const (
 )
 
 // variantsFields are the fields of the test's cluster, in the order it states
-// them. It takes the four optional components Planboard needs, so a binding
+// them. It syncs upstream, as the garage's clusters do, which
+// TestClusterSource replaces. It takes the four optional components Planboard needs, so a binding
 // of Planboard would land on it but for its registry.
 var variantsFields = []struct{ name, cue string }{
+	{"source", `source: upstream`},
 	{"components", `components: ["substrate", "substrate-shim", "kagent-crds", "kagent"]`},
 	{"storage", `storage: localPath: {}`},
 	{"registry", `registry: plain: host: "registry.example.com:5000"`},
