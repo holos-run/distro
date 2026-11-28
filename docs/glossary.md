@@ -12,6 +12,15 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   pod resolves the zone (`dns`, forwarded to the site's resolvers or rewritten in the cluster) and
   its Ceph cluster, if it has one ([Clusters](../holos/README.md#clusters)).
 
+**variant**
+: One of the three unions every cluster states in `holos/clusters.cue`, with no default: `storage`
+  (`ceph`, the site's Ceph with the cluster's pool and user, or `localPath`, a node's own disk),
+  `registry` (`quay`, the platform's own Quay, or `plain`, a registry at a host the platform does
+  not run) and `ingress` (`loadBalancer`, a block of the site's address range, or `hostPort`, a
+  NodePort on pinned ports, for a provider to publish on the host). The garage's clusters are on
+  `ceph`, `quay` and `loadBalancer`; a laptop cluster, Talos in Docker, is on the other three
+  ([Clusters](../holos/README.md#clusters)).
+
 **garage**
 : The lab site the distro runs in: three Proxmox hosts, `r620a` to `r620c`, on the network
   10.20.0.0/24, with an OpenWrt router as its resolver. `sites.garage` in `holos/clusters.cue`
@@ -68,7 +77,10 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 **stack**
 : The platform's components as levels, by priority, with `required` at the bottom and `optional`
   at the top. A cluster takes the stack up to `standard`, plus the optional components it names in
-  `components` and the ProjectClaims that select it. "Above" only ever means further up the stack,
+  `components` and the ProjectClaims that select it, less the entries that require an arm of a
+  [variant](#sites-and-clusters) it is not on (`requires`): `ceph-csi-rbd` only where `storage`
+  is `ceph`, `quay` only where `registry` is `quay`. So not every cluster takes Quay and Ceph.
+  `requires` is not a level of the stack. "Above" only ever means further up the stack,
   toward `optional`, never more important. Stack order is not sync order: the registry's order is,
   and `hello`, `standard`, syncs before `ceph-csi-rbd`, `important`
   ([The stack](../holos/README.md#the-stack)).

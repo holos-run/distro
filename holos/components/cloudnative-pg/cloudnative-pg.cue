@@ -4,7 +4,7 @@ import "encoding/yaml"
 
 // cloudnative-pg is the CloudNativePG operator, its CRDs and its webhooks. It
 // runs no PostgreSQL itself: every consumer writes its own Cluster in its
-// own namespace, on the default StorageClass, ceph-rbd.
+// own namespace, on the default StorageClass (Storage, components/storage.cue).
 //
 // The operator is the one the pinned chart ships (Cluster.pins.cloudNativePG),
 // the cloudnative-pg chart at https://cloudnative-pg.github.io/charts, with the
@@ -102,7 +102,7 @@ holos: spec: artifacts: [(#HelmArtifact & {
 		InjectCA & {target: {kind: "ValidatingWebhookConfiguration", name: "cnpg-validating-webhook-configuration"}},
 		// Argo CD neither prunes nor deletes the CRDs. Deleting one deletes
 		// every resource of its kind, and a Cluster owns its volumes, which
-		// ceph-rbd reclaims with Delete, so removing or renaming this
+		// the default class reclaims with Delete, so removing or renaming this
 		// component would otherwise drop every consumer's database.
 		{
 			target: {

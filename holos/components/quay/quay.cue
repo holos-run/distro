@@ -247,12 +247,12 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 	resources: {
 		Namespace: (NS): metadata: labels: Istio.ambient
 
-		// The database: one instance, one volume on the default class,
-		// ceph-rbd, and a bootstrap initdb that creates the quay database
+		// The database: one instance, one volume on the default class
+		// (Storage), and a bootstrap initdb that creates the quay database
 		// owned by quay, with the password from quay-db, as keycloak's. Quay
 		// needs pg_trgm, which postInitApplicationSQL creates once, as the
 		// superuser, in the new database. Argo CD does not prune it: the
-		// Cluster owns its volume, which ceph-rbd reclaims with Delete, and
+		// Cluster owns its volume, which the class reclaims with Delete, and
 		// the database holds every manifest and tag. No PodDisruptionBudget,
 		// for the reason keycloak-db has none: with one instance it allows
 		// no disruption, and a drain would hang.

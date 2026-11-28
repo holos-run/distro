@@ -16,7 +16,8 @@ import (
 //   - the project's namespace, named for it, in the mesh;
 //   - its owner, editor and viewer groups in the realm, the user of each of
 //     its owners, editors and viewers, and their membership in the groups;
-//   - its Quay organization, with a team synced from each group;
+//   - on a cluster that runs Quay, its Quay organization, with a team synced
+//     from each group;
 //   - the RoleBinding that gives the owner group ownerAccess, admin by
 //     default, in the namespace, and nowhere else;
 //   - its Argo CD AppProject, confined to the namespace, and its
@@ -368,27 +369,31 @@ if ProjectName != "" {holos: spec: artifacts: [
 			// default is the upstream name (Quay.credentials). Orphan, as demo is, so removing the claim leaves the
 			// organization and its images in Quay. Team membership follows the
 			// groups claim at each login, so a person added to a group joins
-			// the team when they next log in to Quay.
-			Organization: (NAME): {
-				metadata: {
-					namespace: NAME
-					labels:    Labels
-				}
-				spec: {
-					name:           NAME
-					email:          "quay+\(NAME)@\(Cluster.site.emailDomain)"
-					deletionPolicy: "Orphan"
-					credentialsSecretRef: name: Quay.credentials.controller
-					syncedTeams: [
-						{
-							name:      Quay.ownersTeam
-							oidcGroup: Keycloak.groups.owners.path
-							role:      "admin"
-						},
-						for ROLE in #ProjectRoles {
-							Projects.teams[ROLE] & {oidcGroup: Groups[ROLE].claim}
-						},
-					]
+			// the team when they next log in to Quay. Only on a cluster that
+			// runs Quay (Quay.enabled): on one whose registry is plain the
+			// claim has no organization (#Cluster.registry, clusters.cue).
+			if Quay.enabled {
+				Organization: (NAME): {
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+					}
+					spec: {
+						name:           NAME
+						email:          "quay+\(NAME)@\(Cluster.site.emailDomain)"
+						deletionPolicy: "Orphan"
+						credentialsSecretRef: name: Quay.credentials.controller
+						syncedTeams: [
+							{
+								name:      Quay.ownersTeam
+								oidcGroup: Keycloak.groups.owners.path
+								role:      "admin"
+							},
+							for ROLE in #ProjectRoles {
+								Projects.teams[ROLE] & {oidcGroup: Groups[ROLE].claim}
+							},
+						]
+					}
 				}
 			}
 

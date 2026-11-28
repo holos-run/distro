@@ -4,14 +4,15 @@ import "encoding/yaml"
 
 // ceph-csi-rbd is ceph-csi's RBD driver against the Ceph cluster the site's
 // hosts run (#Site.ceph, clusters.cue), and the ceph-rbd
-// StorageClass, the cluster's default. Volumes are ReadWriteOnce RBD images
+// StorageClass, the cluster's default, on a cluster whose storage is ceph
+// (#Cluster.storage), which alone takes it (registry.cue). Volumes are ReadWriteOnce RBD images
 // in the cluster's pool, replicated across the hosts, so a volume survives
 // losing a host and follows its pod to any worker. CephFS is left out: the
 // Ceph cluster has no filesystem and nothing needs ReadWriteMany.
 //
 // The driver creates nothing on the Ceph side. It authenticates as
-// client.<Cluster.ceph.user>, whose key is in Secret
-// <CephCSINamespace>/<Cluster.ceph.secret>. The repository is public, so the
+// client.<Cluster.storage.ceph.user>, whose key is in Secret
+// <CephCSINamespace>/<Cluster.storage.ceph.secret>. The repository is public, so the
 // key is never rendered. It is a platform secret of the same name in the
 // management namespace, seabank-prj-platform, written there once per cluster
 // at bootstrap from ceph auth get-key (README.md, "Storage"), and an
@@ -50,11 +51,12 @@ let offControlPlane = {
 	}]
 }
 
-// Ceph is the site's Ceph cluster, read from clusterCeph (clusters.cue) and
-// not from Cluster.site.ceph, which a site may leave out: on a cluster whose
-// site has none the entry is a sentence that says so, and the render fails
-// with it.
-let Ceph = clusterCeph[Cluster.name]
+// Ceph is the site's Ceph cluster, read from Cluster.cephCluster
+// (clusters.cue) and not from Cluster.site.ceph, which a site may leave out:
+// on a cluster whose site has none it is a sentence that says so, and the
+// render fails with it. Share is the cluster's own pool and user in it.
+let Ceph = Cluster.cephCluster
+let Share = Cluster.storage.ceph
 
 holos: spec: artifacts: [(#HelmArtifact & {
 	namespace: CephCSINamespace
@@ -81,10 +83,10 @@ holos: spec: artifacts: [(#HelmArtifact & {
 
 		storageClass: {
 			create: true
-			name:   "ceph-rbd"
+			name:   Storage.classes.ceph
 			annotations: "storageclass.kubernetes.io/is-default-class": "true"
 			clusterID: Ceph.fsid
-			pool:      Cluster.ceph.pool
+			pool:      Share.pool
 			// The features the Talos kernel's RBD client maps; the chart's
 			// default is layering alone.
 			imageFeatures:        "layering,exclusive-lock,object-map,fast-diff"
@@ -94,10 +96,10 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			// The chart sets no volumeBindingMode, so binding is Immediate,
 			// the API's default: an RBD image attaches to any node, so
 			// there is no reason to wait for the pod's.
-			provisionerSecret:       Cluster.ceph.secret
-			controllerExpandSecret:  Cluster.ceph.secret
-			controllerPublishSecret: Cluster.ceph.secret
-			nodeStageSecret:         Cluster.ceph.secret
+			provisionerSecret:       Share.secret
+			controllerExpandSecret:  Share.secret
+			controllerPublishSecret: Share.secret
+			nodeStageSecret:         Share.secret
 		}
 
 		// No snapshot classes until CNPG backups need them.
@@ -138,16 +140,16 @@ holos: spec: artifacts: [(#HelmArtifact & {
 	resources: (#ScopedSecretStore & {
 		name:      "platform"
 		namespace: CephCSINamespace
-		secrets: [Cluster.ceph.secret]
+		secrets: [Share.secret]
 	}).resources
 
-	resources: ExternalSecret: (Cluster.ceph.secret): {
+	resources: ExternalSecret: (Share.secret): {
 		metadata: namespace: CephCSINamespace
 		spec: {
 			refreshInterval: "1h"
 			secretStoreRef: {kind: "SecretStore", name: "platform"}
 			target: creationPolicy: "Owner"
-			dataFrom: [{extract: key: Cluster.ceph.secret}]
+			dataFrom: [{extract: key: Share.secret}]
 		}
 	}
 

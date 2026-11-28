@@ -19,9 +19,10 @@ import (
 // it through ztunnel, over HBONE from the mesh and in plaintext from outside.
 //
 // Every credential is generated in the cluster (#GeneratedSecret): rustfs-root,
-// the root user RustFS starts with, and rustfs-quay and, on a cluster that
-// names substrate, rustfs-substrate, and, on one that runs the microVM class,
-// rustfs-substrate-assets, an access key and a secret key for each consumer.
+// the root user RustFS starts with, and, on a cluster whose registry is quay,
+// rustfs-quay, on one that names substrate, rustfs-substrate, and on one that
+// runs the microVM class, rustfs-substrate-assets, an access key and a secret
+// key for each consumer.
 // The rustfs-register Job reads them all and registers the consumers' buckets,
 // users and policies; it mints nothing. The consumers' copies, in
 // their own namespaces, are made by the per-namespace stores, not here.
@@ -38,14 +39,15 @@ let Endpoint = "http://rustfs-svc.\(Name).svc:9000"
 // Consumers are the buckets the Job registers, one per consumer, each with a
 // user whose keys are Secret rustfs-<bucket> and a policy of the same name
 // that allows that user to list, read, write and delete objects in that
-// bucket and nothing else. substrate is one on a cluster that names it, and
+// bucket and nothing else. quay is one on a cluster whose registry is quay
+// (Quay.enabled), substrate one on a cluster that names it, and
 // substrate-assets, the microVM class's assets, on a cluster that runs the
 // class (Substrate.microvm): its key is the operator's, who stages the files
 // from outside the cluster with it, and nothing in the cluster reads it.
 let MicroVM = Substrate.microvm
 let Consumers = [
 	if Takes.substrate {"substrate"},
-	"quay",
+	if Quay.enabled {"quay"},
 	if MicroVM.enabled {MicroVM.assets.bucket},
 ]
 
@@ -126,13 +128,15 @@ holos: spec: artifacts: [(#HelmArtifact & {
 		// yet. A route would go on the ingress Gateway.
 		ingress: enabled: false
 
-		// The volume is on the default class, ceph-rbd, replicated across
-		// the hosts and expandable in place. Argo CD neither prunes nor
-		// deletes it: ceph-rbd reclaims with Delete, so removing or renaming
-		// this component would otherwise drop every bucket. The chart's
-		// helm.sh/resource-policy: keep only Helm reads.
+		// The volume is on the cluster's default class (Storage,
+		// components/storage.cue), which the chart must be told by name:
+		// ceph-rbd, replicated across the hosts and expandable in place,
+		// where the cluster's storage is ceph. Argo CD neither prunes nor
+		// deletes it: both classes reclaim with Delete, so removing or
+		// renaming this component would otherwise drop every bucket. The
+		// chart's helm.sh/resource-policy: keep only Helm reads.
 		storageclass: {
-			name:            "ceph-rbd"
+			name:            Storage.defaultClass
 			dataStorageSize: "50Gi"
 			pvcAnnotations: data: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
 		}

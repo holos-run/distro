@@ -62,6 +62,21 @@ import proj "go.holos.run/distro/holos/projects"
 	// cluster its claim selects.
 	components!: [...string]
 
+	// requires are the arms of a cluster's unions the product works on alone
+	// (#Cluster.variant), by union, as a registry entry's are
+	// (#Registration.requires): planboard's registry is quay, since its images
+	// are in the claim's Quay organization. Unlike a missing component, an arm
+	// the cluster is not on does not keep a binding off the cluster quietly: a
+	// binding of the product that lands there fails cue vet and its render,
+	// with a sentence naming the product and the cluster (productVariants,
+	// collections.cue), since the cluster can never take it. Most products
+	// require nothing.
+	requires: {
+		storage?:  "ceph" | "localPath"
+		registry?: "quay" | "plain"
+		ingress?:  "loadBalancer" | "hostPort"
+	}
+
 	// #Values is the schema of the product's entry in a binding's values, with
 	// its defaults by convention, for the root to resolve against the binding
 	// (bindingValues, collections.cue). It is a definition, so a struct written

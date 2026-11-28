@@ -60,10 +60,10 @@ let PostgreSQLImage = "ghcr.io/cloudnative-pg/postgresql:\(Cluster.pins.keycloak
 
 holos: spec: artifacts: [(#ResourcesArtifact & {
 	resources: {
-		// The database: one instance, one volume on the default class,
-		// ceph-rbd, and a bootstrap initdb that creates the keycloak database
+		// The database: one instance, one volume on the default class
+		// (Storage), and a bootstrap initdb that creates the keycloak database
 		// owned by keycloak, with the password from keycloak-db. Argo CD
-		// does not prune it: the Cluster owns its volume, which ceph-rbd
+		// does not prune it: the Cluster owns its volume, which the class
 		// reclaims with Delete, so the Cluster dropping out of the render
 		// while the Application stays would otherwise drop every realm.
 		// Nothing here stands in

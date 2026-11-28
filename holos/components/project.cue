@@ -44,7 +44,8 @@ Projects: {
 
 	// people are the realm's users a claim may name, by username: the
 	// platform's people, whom keycloak-realm's import creates (Keycloak.users,
-	// the site's owners, and Quay's controller user), the owners, editors
+	// the site's owners, and Quay's controller user where the cluster runs
+	// Quay), the owners, editors
 	// and viewers of every project the cluster takes, and the people of the
 	// collection the cluster has (clusterPeople). A username is one person on a
 	// cluster, where one Keycloak holds it: two emails for one username conflict
@@ -70,7 +71,9 @@ Projects: {
 		for U in Keycloak.users {
 			(U.username): {email: U.email, platform: true}
 		}
-		(Quay.controller.username): {email: Quay.controller.email, platform: true, service: true}
+		if Quay.enabled {
+			(Quay.controller.username): {email: Quay.controller.email, platform: true, service: true}
+		}
 		for P in clusterProjects[Cluster.name]
 		for MEMBERS in [P.owners, P.editors, P.viewers]
 		for O in MEMBERS {
@@ -177,7 +180,9 @@ Projects: {
 		// organizations nor of anyone who logs in to Quay: the platform's
 		// people, the owners, editors and viewers of every project on the
 		// cluster and the people of the collection it has. Only on that
-		// cluster: a person is not reserved where they do not exist.
+		// cluster: a person is not reserved where they do not exist. On a
+		// cluster that runs no Quay (Quay.enabled) the platform has no
+		// organizations and no superusers, so these reserve nothing.
 		for O in Quay.organizations {(O.name): true}
 		for U in Quay.superUsers {(U): true}
 		for U, _ in people {(U): true}

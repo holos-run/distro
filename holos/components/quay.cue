@@ -5,7 +5,19 @@ package holos
 // client, its superusers and the organizations the platform controller makes in it. Anything
 // that pushes to, pulls from or reconciles Quay reads it here, as
 // cmd/quay-bootstrap's defaults do by hand.
+//
+// Quay runs only on a cluster whose registry is quay (#Cluster.registry,
+// clusters.cue), which alone takes the quay entry (registry.cue). What couples
+// to Quay elsewhere renders only where enabled: the realm's controller user
+// (components/keycloak-realm), a claim's Organization (components/project),
+// the names Quay reserves (Projects, components/project.cue), RustFS's quay
+// bucket (components/rustfs) and the gateway's quay host. On a plain cluster
+// host, organizations and superUsers are absent or empty, so a component that
+// reads them anyway fails rather than names a Quay that is not there.
 Quay: {
+	// enabled is whether the cluster runs Quay.
+	enabled: Cluster.variant.registry == "quay"
+
 	// version is Quay's release, and image the projectquay image, the tag
 	// kept for the reader and the index digest the tag pointed to. The tag
 	// has no leading v. 3.18 is for version-bump-before-the-day to weigh.
@@ -22,8 +34,10 @@ Quay: {
 	// host and url are Quay's one public name, its SERVER_HOSTNAME, which
 	// pods, the workers' kubelets and the laptop resolve alike, to the
 	// gateway. Every image is named host/<organization>/<repository>.
-	host: IngressGateway.hosts.quay
-	url:  "https://\(host)"
+	if enabled {
+		host: IngressGateway.hosts.quay
+		url:  "https://\(host)"
+	}
 
 	// clientId is the confidential client Quay logs in through, which a
 	// platform controller Client in Quay's namespace creates in the realm, and
@@ -50,13 +64,17 @@ Quay: {
 	// superUsers are Quay's SUPER_USERS, matched on preferred_username: the
 	// controller's user, and the platform's people, the site's owners
 	// (Keycloak.users).
-	superUsers: [controller.username, for U, _ in Keycloak.users {U}]
+	superUsers: [...string]
+	if enabled {
+		superUsers: [controller.username, for U, _ in Keycloak.users {U}]
+	}
 
 	// organizations are the platform controller's Organizations in Quay's
 	// namespace. demo holds the actor's public repository (Q13); the
 	// Substrate and kagent images are on ghcr.io, not here (docs/forks.md).
 	// Each syncs one team, platformowners, from the platform owners' group,
-	// as admin. A name here is reserved on every cluster (Projects.reserved);
+	// as admin. A name here is reserved on every cluster that runs Quay
+	// (Projects.reserved), and there are none where Quay does not run;
 	// rendered is whether the quay component makes the Organization on this
 	// one, so demo, whose image only Substrate's actors run, renders where the
 	// cluster names substrate.
@@ -64,7 +82,9 @@ Quay: {
 		name:     NAME
 		rendered: bool | *true
 	}
-	organizations: demo: rendered: Takes.substrate
+	if enabled {
+		organizations: demo: rendered: Takes.substrate
+	}
 
 	// ownersTeam is the synced team every organization has. It is not
 	// owners: Quay makes a team owners in every new organization, with its

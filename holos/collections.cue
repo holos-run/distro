@@ -308,6 +308,35 @@ clusterBindings: {
 	}
 }
 
+// productVariants checks the arms each product requires (#Product.requires)
+// against each cluster that takes a binding of it, by cluster and then registry
+// name, product-<product>-<claim>: the claim's name where the cluster is on
+// every arm the product requires (#Cluster.variant), and otherwise also a
+// sentence naming the product, the claim and the cluster, which conflicts with
+// the name and fails cue vet, as claimSandboxClasses does. A product's
+// component folds its entry into the claim's name (components/product-planboard),
+// so its render fails with the sentence too:
+//
+//	productVariants.tidepool."product-planboard-choria": conflicting values
+//	"product planboard, bound to claim choria, requires registry quay, which
+//	cluster tidepool is not on: its registry is plain (clusters.cue)" and
+//	"choria"
+productVariants: {
+	for CLUSTER, BINDINGS in clusterBindings {
+		(CLUSTER): {
+			for ENTRY, E in productBindings
+			if BINDINGS[E.binding] != _|_ {
+				let VARIANT = clusters[CLUSTER].variant
+				(ENTRY): E.project
+				for UNION, ARM in products[E.product].requires
+				if VARIANT[UNION] != ARM {
+					(ENTRY): "product \(E.product), bound to claim \(E.project), requires \(UNION) \(ARM), which cluster \(CLUSTER) is not on: its \(UNION) is \(VARIANT[UNION]) (clusters.cue)"
+				}
+			}
+		}
+	}
+}
+
 // bindingGaps reports a binding that does not land on a cluster its claim lands
 // on, by cluster, binding and missing component, each a required field nothing
 // sets. So it fails cue vet the way a registry entry without a priority does:

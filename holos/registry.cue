@@ -5,7 +5,9 @@ import "list"
 // registry lists the platform's components in sync order. Each has a level in
 // the stack, its priority (#Registration), and a cluster takes the stack up to
 // standard, the optional entries it names (#Cluster.components, clusters.cue),
-// the claims that select it and the bindings it takes (collections.cue).
+// the claims that select it and the bindings it takes (collections.cue), but
+// for an entry that requires an arm of a union the cluster is not on, such as
+// ceph-csi-rbd on a cluster whose storage is localPath (requires).
 // clusterRegistry, below, is that list for each cluster:
 // platform/platform.cue renders it, and every entry in it gets an Argo CD
 // Application (components/argocd-apps) whose sync wave is its index there,
@@ -31,7 +33,8 @@ registry: [...#Registration]
 	// priority is the component's level in the stack, in Debian's Priority
 	// vocabulary: required at the bottom, then important, then standard, and
 	// optional at the top. A cluster takes the stack up to standard, plus the
-	// optional entries it names (#Cluster.components): the cluster picks its
+	// optional entries it names (#Cluster.components), less the entries that
+	// require an arm of a union it is not on (requires): the cluster picks its
 	// components, as a Debian machine picks its packages, and a component
 	// never names clusters; only a claim does, by label. Nothing may depend on
 	// a component above it in the stack, further up toward optional: that is
@@ -44,6 +47,22 @@ registry: [...#Registration]
 	// passing. Left out, it fails cue vet, which says only that some
 	// instances are incomplete; cue vet -c names the entry.
 	priority!: "required" | "important" | "standard" | "optional"
+	// requires are the arms of the cluster's unions the entry works on alone
+	// (#Cluster.variant, clusters.cue), by union: ceph-csi-rbd's storage is
+	// ceph, quay's registry is quay. A cluster on another arm does not take
+	// the entry, whatever its priority, and one that states it takes the entry
+	// as its priority says. It is not a level of the stack: an entry at
+	// standard that requires an arm is still standard, the rule that nothing
+	// depends on an entry further up the stack stands, and what depends on an
+	// entry that requires an arm requires that arm too, or renders its part of
+	// the dependence only where the cluster is on it, as the realm's
+	// svc-quay-controller does (components/keycloak-realm). Most entries work
+	// on every arm and require nothing.
+	requires: {
+		storage?:  #Variants.storage
+		registry?: #Variants.registry
+		ingress?:  #Variants.ingress
+	}
 	// parameters are the component's CUE tags, beside clusterName, which
 	// every component gets (platform/platform.cue): project, for a
 	// ProjectClaim's, and project and product, for a binding's.
@@ -76,7 +95,9 @@ registry: [...#Registration]
 // clusterRegistry is the registry as each cluster takes it, by cluster name,
 // in the registry's order: every entry up to standard, and of the optional
 // ones those the cluster names, the claims that select it and the bindings it
-// takes (clusterProjects and clusterBindings, collections.cue). A cluster's sync
+// takes (clusterProjects and clusterBindings, collections.cue), less any
+// entry that requires an arm of a union the cluster is not on
+// (#Registration.requires). A cluster's sync
 // waves are indexes into its own list, so an entry it does not take can never
 // move them, and components/argocd-apps is the only place that reads the index.
 //
@@ -94,7 +115,8 @@ clusterRegistry: {
 		])
 		(NAME): [
 			for C in registry
-			if C.priority != "optional" || list.Contains(Taken, C.name) {C},
+			if C.priority != "optional" || list.Contains(Taken, C.name)
+			if len([for UNION, ARM in C.requires if CLUSTER.variant[UNION] != ARM {UNION}]) == 0 {C},
 		]
 	}
 }
@@ -181,17 +203,20 @@ registry: [
 	// agents and the Gateway.
 	{name: "hello", priority: "standard"},
 	// ceph-csi-rbd is the Ceph RBD driver and the default StorageClass,
-	// ceph-rbd. It needs pod networking, the CRDs of external-secrets and the
-	// management namespace, where bootstrap writes its key by hand and from
-	// which its ExternalSecret copies it; it comes ahead of every component
-	// that claims a volume.
-	{name: "ceph-csi-rbd", priority: "important"},
-	// local-path is the node-local fallback StorageClass, not the default.
+	// ceph-rbd, on a cluster whose storage is ceph. It needs pod networking,
+	// the CRDs of external-secrets and the management namespace, where
+	// bootstrap writes its key by hand and from which its ExternalSecret
+	// copies it; it comes ahead of every component that claims a volume.
+	{name: "ceph-csi-rbd", priority: "important", requires: storage: "ceph"},
+	// local-path is the node-local StorageClass, on every cluster: the
+	// fallback, not the default, where storage is ceph, and the default where
+	// it is localPath (Storage, components/storage.cue). It too comes ahead of
+	// every component that claims a volume.
 	{name: "local-path", priority: "important"},
-	// rustfs is the S3 store, RustFS standalone. It claims a ceph-rbd
-	// volume and generates its keys with ExternalSecrets, so it comes after
-	// ceph-csi-rbd and external-secrets; its Job registers the consumers'
-	// buckets and users once RustFS is up.
+	// rustfs is the S3 store, RustFS standalone. It claims a volume of the
+	// default class and generates its keys with ExternalSecrets, so it comes
+	// after the storage entries and external-secrets; its Job registers the
+	// consumers' buckets and users once RustFS is up.
 	{name: "rustfs", priority: "standard"},
 	// keycloak-operator is the Keycloak Operator, its CRDs and the keycloak
 	// namespace. It needs only the mesh's node agents.
@@ -316,7 +341,8 @@ registry: [
 	// signer, which waits on substrate's key pools, and its HTTPRoutes are
 	// in substrate's namespace. So it comes straight after substrate.
 	{name: "substrate-shim", priority: "optional"},
-	// quay is the registry: its CloudNativePG cluster, Redis, the Quay
+	// quay is the registry, on a cluster whose registry is quay: its
+	// CloudNativePG cluster, Redis, the Quay
 	// Deployment and route, its Keycloak Client, the copies of the RustFS
 	// keys and of holos-controller's Quay credential, and on a cluster that
 	// names substrate, the demo Organization and Repository holos-controller
@@ -331,7 +357,7 @@ registry: [
 	// waits on that by hand at a bootstrap: the projects, whose Quay
 	// organizations need that credential anyway, and kagent, which waits on
 	// a step of its own, and comes after them for that reason.
-	{name: "quay", priority: "standard"},
+	{name: "quay", priority: "standard", requires: registry: "quay"},
 	// The ProjectClaim collection's components, project-<name>, one per
 	// claim in projects/ (collections.cue), on the clusters the claim
 	// selects, each the project's namespace,
