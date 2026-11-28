@@ -3,10 +3,14 @@ package products
 // planboard is R.I. Pienaar's Planboard and its agent, on Agent Substrate and
 // kagent: a board that serves a planning repository, as an actor in the claim's
 // atespace, and an agent that writes to the repository, on kagent's Claude
-// harness. So a cluster takes it only with the four components below, and the
-// component that renders it is components/product-planboard.
+// harness. So a cluster takes it only with the four components below, and a
+// registry of quay, and the component that renders it is
+// components/product-planboard.
 products: planboard: {
 	components: ["substrate", "substrate-shim", "kagent-crds", "kagent"]
+	// Its images, the board's, the agent's and the plugin's, are in the claim's
+	// Quay organization, in repositories the binding makes there.
+	requires: registry: "quay"
 
 	#Values: {
 		#project: _

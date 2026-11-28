@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// toolsVar is the environment variable that runs TestClaimSandboxClass and
-// TestSiteData, which CI's Render job sets: that job has cue, holos and helm
+// toolsVar is the environment variable that runs TestClaimSandboxClass,
+// TestSiteData and TestClusterVariants, which CI's Render job sets: that job has cue, holos and helm
 // on PATH and the Substrate submodules checked out, which the tests need and
 // the Go job does not have.
 const toolsVar = "RENDERTEST_TOOLS"

@@ -269,7 +269,7 @@ is one more reason to keep to the table below.
 Ten addresses per slot fit one control plane and up to nine workers, or three
 control planes and seven workers. A cluster takes its slot with
 `firstAddress` in its committed `providers/talos/clusters/<cluster>/talosvm.json`,
-and its block with `loadBalancer` in `holos/clusters.cue`. Block n goes with
+and its block with `ingress: loadBalancer` in `holos/clusters.cue`. Block n goes with
 slot n, so the blocks run out first: slot 6 has none.
 
 ## Before the first run
@@ -390,8 +390,8 @@ scp root@r620a.lan:/etc/pve/pve-root-ca.pem ~/.config/holos/pve-root-ca.pem
 
 ## Ceph pool and user
 
-Each cluster has an RBD pool and a Ceph user of its own, `ceph.pool` and
-`ceph.user` in [`holos/clusters.cue`](../../holos/clusters.cue), so a cluster's
+Each cluster has an RBD pool and a Ceph user of its own, `storage.ceph.pool`
+and `storage.ceph.user` in [`holos/clusters.cue`](../../holos/clusters.cue), so a cluster's
 key reaches its own volumes and no other's. ceph-csi creates no pool and no
 user, so these commands make them, once per cluster, before its bootstrap reads
 the key. They run as root on any one host, with `ceph_pool` and

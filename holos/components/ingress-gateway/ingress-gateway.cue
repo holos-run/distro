@@ -5,8 +5,10 @@ import "encoding/yaml"
 // The ingress Gateway (IngressGateway, components/ingress.cue): one Gateway
 // of class istio on the private domain, for every platform service, each an
 // HTTPRoute on its HTTPS listener. istiod deploys the gateway for it, a
-// Deployment, a LoadBalancer Service at the reserved address and a
-// ServiceAccount, and owns them; none is rendered here.
+// Deployment, a Service and a ServiceAccount, and owns them; none is rendered
+// here. The Service is a LoadBalancer at the reserved address where the
+// cluster's ingress is loadBalancer, and a NodePort on the pinned node ports
+// where it is hostPort (#Cluster.ingress, clusters.cue).
 //
 // Also the HTTPRoutes of components installed before the Gateway API CRDs,
 // so that each of those can still be applied by hand at bootstrap: Argo CD's.
@@ -53,8 +55,21 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		// deployment key into the Deployment it generates (a strategic merge
 		// patch). Two replicas, preferably on two nodes, so draining a worker
 		// does not drop the gateway.
+		//
+		// Where the cluster's ingress is hostPort, istiod also merges the
+		// service key into the Service, a NodePort by the Gateway's
+		// annotation below: each listener's port gets its pinned node port,
+		// matched by port. The status port's is left to the API server.
 		ConfigMap: (IG.parameters): {
 			metadata: namespace: IG.namespace
+			if IG.nodePorts != _|_ {
+				data: service: yaml.Marshal({
+					spec: ports: [
+						{port: 443, nodePort: IG.nodePorts.https},
+						{port: 80, nodePort: IG.nodePorts.http},
+					]
+				})
+			}
 			data: deployment: yaml.Marshal({
 				spec: {
 					replicas: 2
@@ -75,12 +90,21 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 				// it as, the name its mesh identity comes from. Without it the
 				// name would be <name>-istio, a side effect of the class.
 				annotations: "gateway.istio.io/service-account": IG.serviceAccount
+				// A NodePort, not istiod's default LoadBalancer, where the
+				// cluster's ingress is hostPort: there is no pool to draw
+				// an address from.
+				if IG.nodePorts != _|_ {
+					annotations: "networking.istio.io/service-type": "NodePort"
+				}
 			}
 			spec: {
 				gatewayClassName: "istio"
 				// istiod sets it as the Service's loadBalancerIP, which
-				// Cilium's LB IPAM honors from the cluster's pool.
-				addresses: [{type: "IPAddress", value: IG.address}]
+				// Cilium's LB IPAM honors from the cluster's pool. None where
+				// the cluster's ingress is hostPort.
+				if IG.address != _|_ {
+					addresses: [{type: "IPAddress", value: IG.address}]
+				}
 				infrastructure: parametersRef: {
 					group: ""
 					kind:  "ConfigMap"

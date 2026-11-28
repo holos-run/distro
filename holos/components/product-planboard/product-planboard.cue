@@ -312,7 +312,15 @@ if ProjectName != "" {
 	// cluster cannot run fails here too, with that sentence, even in a render
 	// of this component alone, which would otherwise put a pool of the class
 	// in a cluster that has no nodes for it.
-	let CLAIM = ProjectName & claimSandboxClasses[Cluster.name][ProjectName]
+	//
+	// It is also the binding's entry in productVariants (collections.cue): the
+	// claim's name where the cluster is on the arms Planboard requires, a
+	// registry of quay, and otherwise a conflict with a sentence naming the
+	// product, the claim and the cluster, so a binding on a cluster whose
+	// registry is plain fails here rather than name images in a Quay that is
+	// not there.
+	let CLAIM = ProjectName & claimSandboxClasses[Cluster.name][ProjectName] &
+	productVariants[Cluster.name]["product-\(ProductName)-\(ProjectName)"]
 	let Labels = {"holos.run/project": CLAIM}
 
 	// Secrets are what the owner makes in their namespace by hand (README.md,

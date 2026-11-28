@@ -728,10 +728,10 @@ _Resources: #Resources & {
 	}
 
 	// The database, in place of upstream's bundled StatefulSet: one
-	// instance, one volume on the default class, ceph-rbd, as keycloak-db
+	// instance, one volume on the default class (Storage), as keycloak-db
 	// and quay-db, and no PodDisruptionBudget, since with one instance it
 	// allows no disruption and a drain would hang. Argo CD does not prune
-	// it: the Cluster owns its volume, which ceph-rbd reclaims with Delete.
+	// it: the Cluster owns its volume, which the class reclaims with Delete.
 	// kagent shares it, with roles and a schema of its own.
 	//
 	// initdb makes database substrate, owned by a login nothing uses, whose

@@ -86,8 +86,8 @@ import (
 
 	// ceph is the Ceph cluster the site's hosts run, which ceph-csi-rbd
 	// provisions volumes from. The driver creates no pool and no user. A site
-	// with no Ceph cluster leaves it out, and a cluster whose volumes are in
-	// Ceph cannot run there (clusterCeph).
+	// with no Ceph cluster leaves it out, and a cluster whose storage is ceph
+	// cannot run there (#Cluster.cephCluster).
 	ceph?: {
 		// fsid names the Ceph cluster; ceph-csi calls it the clusterID.
 		fsid: =~"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
@@ -126,8 +126,9 @@ import (
 	}
 
 	// components names the optional entries of the registry the cluster
-	// takes, beside the stack up to standard, which every cluster takes
-	// (#Registration.priority). A name outside #OptionalComponents, whether a
+	// takes, beside the stack up to standard, which every cluster takes but
+	// for the entries that require an arm of a union it is not on
+	// (#Registration.priority and requires). A name outside #OptionalComponents, whether a
 	// typo, an entry further down the stack, a claim or a binding, fails cue
 	// vet. The order here does not matter: a cluster syncs them in the registry's
 	// order (clusterRegistry, registry.cue).
@@ -208,47 +209,189 @@ import (
 		nodeInterface: string | *"eth0"
 	}
 
+	// A cluster states three variants, each a union of which it writes
+	// exactly one arm: storage, where its volumes are; registry, where its
+	// images are; and ingress, how its ingress Gateway is reached. None has a
+	// default, so a cluster that states none of a union, or both arms of one,
+	// fails cue vet, and nothing a cluster lacks is assumed of it. The garage
+	// has Ceph, Quay and a load balancer range; a laptop cluster, Talos in
+	// Docker, has none of the three. A registry entry that works on one arm
+	// alone says so (#Registration.requires, registry.cue), and a cluster on
+	// the other arm does not take it; variant, below, is the arm each union
+	// takes, by name, for an entry or a component to compare with.
+	//
+	// Each arm also rules the other out by name, as an optional field of
+	// bottom. The arms are closed, which should rule out an arm that does not
+	// have the field the cluster writes, but the evaluator leaves the plain
+	// arm standing beside {quay: {}} in the platform instance, and the quay
+	// arm beside {plain: ...}, and variant would then be ambiguous; cue vet
+	// ./... fails with an unresolved disjunction, on the garage's clusters
+	// and on a plain one, and holos/rendertest's TestClusterVariants with it.
+	// The storage and ingress arms are ruled out without the guard today; they
+	// carry it too, so that every union has one shape.
+
+	// storage is where the cluster's volumes are, and which StorageClass is
+	// the default (Storage, components/storage.cue). Every component claims
+	// its volumes on the default class, so none names a class itself.
+	//
+	// ceph is the cluster's share of the site's Ceph cluster: the RBD pool its
+	// volumes are images in and the Ceph client it authenticates as, whose
+	// caps are profile rbd on that pool. The client's key is never in git. It
+	// is a platform secret, <secret>, in the management namespace, put there
+	// once per cluster at bootstrap from ceph auth get-key, and an
+	// ExternalSecret copies it into the driver's namespace under the same name
+	// (README.md, "Storage"). Each cluster on the site takes a pool and a user
+	// of its own, <cluster>-rbd and <cluster>; treasury's are the exception
+	// recorded on its entry. The cluster takes ceph-csi-rbd, whose ceph-rbd is
+	// the default class, and the site must have a Ceph cluster for the pool to
+	// be in (cephCluster, below).
+	//
+	// localPath is a node's own disk: the cluster takes no ceph-csi-rbd, and
+	// local-path, which every cluster takes, is the default class. A volume is
+	// a directory on one worker and its pod is pinned there, so it does not
+	// survive losing that worker.
+	storage!: {
+		localPath?: _|_
+		ceph!: {
+			pool!:  string
+			user!:  string
+			secret: string | *"ceph-client-\(user)"
+		}
+	} | {
+		ceph?: _|_
+		localPath!: {}
+	}
+
+	// cephCluster is the site's Ceph cluster, on a cluster whose storage is
+	// ceph, which ceph-csi-rbd reads (components/ceph-csi-rbd). A site may
+	// leave its ceph out (#Site.ceph), and a cluster that keeps its volumes in
+	// Ceph cannot run there, so then it is also a sentence naming the cluster
+	// and the site, which conflicts with the Ceph cluster's shape and fails
+	// cue vet, as claimSandboxClasses does (collections.cue):
+	//
+	//	clusters.example.cephCluster: conflicting values
+	//	{fsid:string,monitors:[...string]} and "cluster example provisions its
+	//	volumes from Ceph, which its site lab does not have: sites.lab states
+	//	no ceph (clusters.cue)"
+	//
+	// It is beside storage, not in its ceph arm: a conflict there would only
+	// rule the arm out, and cue vet would report an empty disjunction instead
+	// of the sentence. The render of ceph-csi-rbd fails with the sentence too.
+	if storage.ceph != _|_ {
+		cephCluster: {
+			fsid: string
+			monitors: [...string]
+		}
+		if site.ceph != _|_ {
+			cephCluster: site.ceph
+		}
+		if site.ceph == _|_ {
+			cephCluster: "cluster \(name) provisions its volumes from Ceph, which its site \(site.name) does not have: sites.\(site.name) states no ceph (clusters.cue)"
+		}
+	}
+
+	// registry is where the images of the cluster's claims and products are.
+	//
+	// quay is the platform's own Quay on the cluster (Quay,
+	// components/quay.cue): the cluster takes the quay entry, and with it
+	// everything that couples to Quay renders, the realm's
+	// svc-quay-controller, the platform controller's Quay credential, a
+	// claim's Organization and the names Quay reserves. A product whose images
+	// are in Quay lands only here (#Product.requires, collections.cue).
+	//
+	// plain is a registry the platform does not run, at host, such as one
+	// beside a laptop's Docker. The cluster takes no Quay and none of what
+	// couples to it: a claim gets no Organization. host is recorded for the
+	// plain-registry work, a later item, which is to pull a claim's images
+	// from it; nothing renders from it yet. A product whose images are in Quay
+	// refuses the cluster (productVariants, collections.cue).
+	registry!: {
+		plain?: _|_
+		quay!: {}
+	} | {
+		quay?: _|_
+		plain!: {
+			// host is the registry's name, with a port where it is not 443.
+			host!: =~"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?$"
+		}
+	}
+
+	// ingress is how the ingress Gateway (components/ingress.cue) is reached
+	// from outside the cluster.
+	//
 	// loadBalancer is the cluster's block of the site's ingress range
 	// (10.20.0.30 to .49 in the garage, five blocks of four addresses).
 	// Cilium LB IPAM hands these out to LoadBalancer Services and announces
-	// them with ARP.
-	loadBalancer: {
-		start: net.IPv4 & string
-		stop:  net.IPv4 & string
-		// gateway is the ingress Gateway's address (components/ingress.cue),
-		// the block's first unless set. It is reserved, not left to LB IPAM:
-		// cilium-resources gives it a pool of its own that only the gateway's
-		// Service draws from, so the private zone's *.<ingressDomain> record
-		// stays right across a recreate of the Gateway or the cluster.
-		gateway: net.IPv4 & string | *start
+	// them with ARP (components/cilium-resources), and the gateway's Service
+	// is a LoadBalancer at a reserved address.
+	//
+	// hostPort is for a cluster with no address range of its own, such as
+	// Talos in Docker: no pool and no L2 announcement policy render, the
+	// Gateway asks for no address, and its Service is a NodePort on pinned
+	// ports, nodePorts. Publishing them on the host, so that
+	// https://<service>.<ingressDomain> on the host's port 443 reaches the
+	// gateway's HTTPS listener, is the provider's job: the Docker Compute
+	// provider's, a later item. Nothing here or in providers/ does it yet.
+	ingress!: {
+		hostPort?: _|_
+		loadBalancer!: {
+			start: net.IPv4 & string
+			stop:  net.IPv4 & string
+			// gateway is the ingress Gateway's address, the block's first
+			// unless set. It is reserved, not left to LB IPAM:
+			// cilium-resources gives it a pool of its own that only the
+			// gateway's Service draws from, so the private zone's
+			// *.<ingressDomain> record stays right across a recreate of the
+			// Gateway or the cluster.
+			gateway: net.IPv4 & string | *start
 
-		// The block runs from start to stop and gateway lies in it, so a bad
-		// value fails cue vet rather than leaving the gateway's Service
-		// Pending. The addresses are compared as numbers.
-		_n: {
-			start: (#IPv4Number & {ip: loadBalancer.start}).n
-			stop: (#IPv4Number & {ip: loadBalancer.stop}).n
-			gateway: (#IPv4Number & {ip: loadBalancer.gateway}).n
+			// The block runs from start to stop and gateway lies in it, so a
+			// bad value fails cue vet rather than leaving the gateway's
+			// Service Pending. The addresses are compared as numbers.
+			_n: {
+				start: (#IPv4Number & {ip: loadBalancer.start}).n
+				stop: (#IPv4Number & {ip: loadBalancer.stop}).n
+				gateway: (#IPv4Number & {ip: loadBalancer.gateway}).n
+			}
+			_stopNotBeforeStart: true & _n.start <= _n.stop
+			_gatewayInBlock:     true & _n.start <= _n.gateway && _n.gateway <= _n.stop
 		}
-		_stopNotBeforeStart: true & _n.start <= _n.stop
-		_gatewayInBlock:     true & _n.start <= _n.gateway && _n.gateway <= _n.stop
+	} | {
+		loadBalancer?: _|_
+		hostPort!: {
+			// nodePorts are the gateway Service's node ports, by listener:
+			// https for its HTTPS listeners on 443, the platform's and the
+			// claims' alike, and http for the listener on 80 that redirects
+			// to HTTPS. They are pinned, not left to the API server, so a
+			// provider can publish them on the host, 443 to https and 80 to
+			// http, before the cluster exists, as the Docker Compute provider
+			// is to (a later item). Each is in Kubernetes' default node port
+			// range.
+			nodePorts: {
+				https: int & >=30000 & <=32767 | *30443
+				http:  int & >=30000 & <=32767 | *30080
+			}
+		}
 	}
 
-	// ceph is the cluster's share of the site's Ceph cluster: the RBD pool
-	// its volumes are images in and the Ceph client it authenticates as,
-	// whose caps are profile rbd on that pool. The client's key is never in
-	// git. It is a platform secret, <secret>, in the management namespace,
-	// put there once per cluster at bootstrap from ceph auth get-key, and an
-	// ExternalSecret copies it into the driver's namespace under the same
-	// name (README.md, "Storage"). Each cluster on the site takes a pool and
-	// a user of its own, <cluster>-rbd and <cluster>; treasury's are the
-	// exception recorded on its entry. The site must have a Ceph cluster for
-	// the pool to be in (clusterCeph).
-	ceph: {
-		pool:   string
-		user:   string
-		secret: string | *"ceph-client-\(user)"
+	// variant is the arm each union takes, by name: what a registry entry's
+	// requires and a product's are compared with (clusterRegistry, registry.cue;
+	// productVariants, collections.cue), and what a component reads where it
+	// renders differently by arm. It follows the unions and is not set.
+	let Unions = {"storage": storage, "registry": registry, "ingress": ingress}
+	variant: #Variants & {
+		for UNION, ARMS in Unions {
+			(UNION): [for ARM, _ in ARMS {ARM}][0]
+		}
 	}
+}
+
+// #Variants are the arms of #Cluster's unions, by union: the values a
+// cluster's variant takes and a registry entry or a product requires.
+#Variants: {
+	storage:  "ceph" | "localPath"
+	registry: "quay" | "plain"
+	ingress:  "loadBalancer" | "hostPort"
 }
 
 // #IPv4Number is an IPv4 address as a number, to compare addresses by: as
@@ -270,36 +413,6 @@ pinFiles: [string]: true
 pinFiles: {
 	for NAME, _ in clusters {(NAME): pin.pins[NAME] != _|_}
 	for NAME, _ in pin.pins {(NAME): clusters[NAME] != _|_}
-}
-
-// clusterCeph is the Ceph cluster each cluster's volumes are in, by cluster
-// name: its site's (#Site.ceph), which a site may leave out. Every cluster
-// takes ceph-csi-rbd (registry.cue) and states its share (#Cluster.ceph), so
-// one on a site with no Ceph cluster cannot work, and its entry here is also
-// a sentence naming the cluster and the site, which conflicts with the Ceph
-// cluster's shape and fails cue vet, as claimSandboxClasses does
-// (collections.cue):
-//
-//	clusterCeph.example: conflicting values {fsid:string,monitors:[...string]}
-//	and "cluster example provisions its volumes from Ceph, which its site lab
-//	does not have: sites.lab states no ceph (clusters.cue)"
-//
-// ceph-csi-rbd reads its cluster's entry (components/ceph-csi-rbd), so the
-// render of that component fails with the sentence too, where holos render
-// platform passes over a root field alone.
-clusterCeph: {
-	for NAME, C in clusters {
-		(NAME): {
-			fsid: string
-			monitors: [...string]
-		}
-		if C.site.ceph != _|_ {
-			(NAME): C.site.ceph
-		}
-		if C.site.ceph == _|_ {
-			(NAME): "cluster \(NAME) provisions its volumes from Ceph, which its site \(C.site.name) does not have: sites.\(C.site.name) states no ceph (clusters.cue)"
-		}
-	}
 }
 
 sites: garage: {
@@ -334,7 +447,10 @@ clusters: treasury: {
 		"toolhive-operator",
 		"toolhive",
 	]
-	loadBalancer: {
+	// Its images are in its own Quay, and its ingress Gateway is at its
+	// block's first address.
+	registry: quay: {}
+	ingress: loadBalancer: {
 		start: "10.20.0.30"
 		stop:  "10.20.0.33"
 	}
@@ -344,7 +460,7 @@ clusters: treasury: {
 	// Volumes are images in k8s-rbd, as client.k8s. These names are a recorded
 	// exception to <cluster>-rbd and <cluster>: they came first, and the rename
 	// planned in the Talos_Kubernetes_Layer planning project died with it.
-	ceph: {
+	storage: ceph: {
 		pool: "k8s-rbd"
 		user: "k8s"
 	}
@@ -365,7 +481,10 @@ clusters: cartography: {
 		"toolhive-operator",
 		"toolhive",
 	]
-	loadBalancer: {
+	// Its images are in its own Quay, and its ingress Gateway is at its
+	// block's first address.
+	registry: quay: {}
+	ingress: loadBalancer: {
 		start: "10.20.0.34"
 		stop:  "10.20.0.37"
 	}
@@ -373,7 +492,7 @@ clusters: cartography: {
 	serviceAccountIssuer: "https://10.20.0.60:6443"
 	apiServer: address: "10.20.0.60"
 	// Volumes are images in cartography-rbd, as client.cartography.
-	ceph: {
+	storage: ceph: {
 		pool: "cartography-rbd"
 		user: "cartography"
 	}
@@ -400,7 +519,10 @@ clusters: marina: {
 	sandboxClasses: ["gvisor", "microvm"]
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
-	loadBalancer: {
+	// Its images are in its own Quay, and its ingress Gateway is at its
+	// block's first address.
+	registry: quay: {}
+	ingress: loadBalancer: {
 		start: "10.20.0.38"
 		stop:  "10.20.0.41"
 	}
@@ -410,7 +532,7 @@ clusters: marina: {
 	serviceAccountIssuer: "https://api.marina.bank.internal:6443"
 	apiServer: address: "10.20.0.70"
 	// Volumes are images in marina-rbd, as client.marina.
-	ceph: {
+	storage: ceph: {
 		pool: "marina-rbd"
 		user: "marina"
 	}

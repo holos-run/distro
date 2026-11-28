@@ -116,9 +116,9 @@ jobs:
       # The tests need nothing but the checkout and Go: the HTTP servers,
       # kubectl and talosctl they talk to are fakes in the tests, and
       # contract-check's test reads holos/deploy as committed, which the
-      # Render job checks is the render. Two are the exception and are
-      # skipped here: holos/rendertest's TestClaimSandboxClass and
-      # TestSiteData run cue and holos against the module, Substrate
+      # Render job checks is the render. Three are the exception and are
+      # skipped here: holos/rendertest's TestClaimSandboxClass, TestSiteData
+      # and TestClusterVariants run cue and holos against the module, Substrate
       # submodules included, which this job has none of, so they run only with
       # RENDERTEST_TOOLS=1, which the Render job sets (its rendertest step).
       - name: test
@@ -228,10 +228,19 @@ jobs:
       # none of the garage's, and cue vet refuses a site that leaves one out
       # (README.md, Clusters). Its site, cluster, claim and binding are in a
       # copy of the module too.
+      #
+      # TestClusterVariants runs here too. It checks the three unions every
+      # cluster states, storage, registry and ingress: a cluster on
+      # localPath, plain and hostPort renders with no ceph-csi, no Quay and
+      # no load balancer pool, and passes contract-check, and cue vet refuses
+      # a cluster that states none of a union, or both arms of one, a ceph
+      # cluster on a site without Ceph and a binding of a product that needs
+      # Quay on a plain cluster (README.md, Clusters). Its site, cluster and
+      # claim are in a copy of the module too.
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants' ./holos/rendertest
 
       # ADR 0003's Service contract, checked over the render just shown to be
       # the committed one: every webhook configuration, conversion webhook

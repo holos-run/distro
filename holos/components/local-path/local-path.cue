@@ -7,10 +7,12 @@ import (
 
 // local-path is Rancher's local-path-provisioner and its local-path
 // StorageClass: a volume is a directory on one node's disk, and its pod is
-// pinned to that node. It is installed as the fallback but not used without
-// a compelling reason; ceph-rbd is the default class (README.md, "Storage").
-// The class is not the default: the release manifest gives it no default
-// annotation, and nothing here adds one.
+// pinned to that node. Every cluster takes it. Where the cluster's storage is
+// ceph it is the fallback, not used without a compelling reason, and not the
+// default: ceph-rbd is (README.md, "Storage"), and the release manifest gives
+// local-path no default annotation. Where the storage is localPath it is the
+// default class, and a patch below adds the annotation (Storage,
+// components/storage.cue).
 //
 // vendor/<version>/local-path-storage.yaml is the release's manifest,
 // unmodified, for each version a cluster pins (Cluster.pins.localPath); the
@@ -83,6 +85,18 @@ holos: spec: artifacts: [(#FileArtifact & {
 						paths: [LocalPathDir]
 					}]
 				}), "", "  ")
+			})
+		},
+		if Storage.defaultClass == Storage.classes.localPath {
+			// The default class, where the cluster's storage is localPath.
+			target: {kind: "StorageClass", name: Storage.classes.localPath}
+			patch: yaml.Marshal({
+				apiVersion: "storage.k8s.io/v1"
+				kind:       "StorageClass"
+				metadata: {
+					name: Storage.classes.localPath
+					annotations: "storageclass.kubernetes.io/is-default-class": "true"
+				}
 			})
 		},
 		{

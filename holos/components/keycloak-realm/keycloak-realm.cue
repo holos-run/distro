@@ -16,8 +16,9 @@ import (
 //   - A KeycloakRealmImport creates the realm with what the controller cannot
 //     reconcile: the groups client scope, the kubectl, argocd and
 //     svc-seabank-controller clients, svc-seabank-controller's
-//     admin roles, a user for each of the site's owners (Keycloak.users) and
-//     the service user svc-quay-controller.
+//     admin roles, a user for each of the site's owners (Keycloak.users) and,
+//     on a cluster that runs Quay (Quay.enabled), the service user
+//     svc-quay-controller.
 //     The Keycloak Operator imports it once, when the realm does not exist,
 //     and never again: a change to it here reaches a running cluster only by
 //     deleting the realm and the import (README.md, "The realm").
@@ -38,7 +39,8 @@ import (
 //     and whose password is the client's secret.
 //   - seabank-user-<username>, each owner's login.
 //   - svc-quay-controller, the Quay superuser's login, which
-//     cmd/quay-bootstrap reads to mint the platform controller's Quay token.
+//     cmd/quay-bootstrap reads to mint the platform controller's Quay token,
+//     where the cluster runs Quay.
 //
 // The controller reads its credential from its own namespace, so an
 // ExternalSecret copies svc-seabank-controller there as
@@ -150,7 +152,9 @@ let Placeholders = {
 	for P in PlatformUsers {
 		(P.placeholder): secret: {name: P.secret, key: "password"}
 	}
-	SVC_QUAY_CONTROLLER_PASSWORD: secret: {name: QuayUser.username, key: "password"}
+	if Quay.enabled {
+		SVC_QUAY_CONTROLLER_PASSWORD: secret: {name: QuayUser.username, key: "password"}
+	}
 }
 
 // ArgoCDURL is Argo CD's URL, the base of its redirects.
@@ -362,21 +366,25 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 								}]
 							}
 						},
-						QuayUser & {
-							// The import is one-shot, so on a realm
-							// imported before this user was added it is
-							// created once by hand, through the admin API
-							// (README.md, Quay). It holds the realm's
-							// default role, as an owner does, and no group:
-							// Quay makes it a superuser by name.
-							enabled:       true
-							emailVerified: true
-							realmRoles: ["default-roles-\(KC.realm)"]
-							credentials: [{
-								type:      "password"
-								value:     "${SVC_QUAY_CONTROLLER_PASSWORD}"
-								temporary: false
-							}]
+						if Quay.enabled {
+							QuayUser & {
+								// The import is one-shot, so on a realm
+								// imported before this user was added it
+								// is created once by hand, through the
+								// admin API (README.md, Quay). It holds the
+								// realm's default role, as an owner does,
+								// and no group: Quay makes it a superuser
+								// by name. Only on a cluster that runs
+								// Quay (Quay.enabled).
+								enabled:       true
+								emailVerified: true
+								realmRoles: ["default-roles-\(KC.realm)"]
+								credentials: [{
+									type:      "password"
+									value:     "${SVC_QUAY_CONTROLLER_PASSWORD}"
+									temporary: false
+								}]
+							}
 						},
 					]
 				}
@@ -580,11 +588,13 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		}).resources
 	}
 
-	resources: (#GeneratedSecret & {
-		name:      QuayUser.username
-		namespace: Namespace
-		username:  QuayUser.username
-	}).resources
+	if Quay.enabled {
+		resources: (#GeneratedSecret & {
+			name:      QuayUser.username
+			namespace: Namespace
+			username:  QuayUser.username
+		}).resources
+	}
 }).artifact]
 
 // CABundleScript patches the Instance's caBundle with the private root, the

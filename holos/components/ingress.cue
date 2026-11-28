@@ -12,7 +12,7 @@ IngressGateway: {
 	// its own mesh proxy and speaks HBONE to ambient workloads itself.
 	namespace: "istio-ingress"
 	// name is the Gateway's. istiod names the Deployment and the
-	// LoadBalancer Service it creates <name>-istio, which is service, the
+	// Service it creates <name>-istio, which is service, the
 	// Service CoreDNS answers the cluster's hostnames with where the site's
 	// DNS is a rewrite (components/coredns).
 	name:    "ingress"
@@ -33,8 +33,17 @@ IngressGateway: {
 	parameters: "ingress-gateway"
 
 	// address is the gateway's LoadBalancer address, reserved in the cluster's
-	// block (clusters.cue), where the private zone's *.<domain> record points.
-	address: Cluster.loadBalancer.gateway
+	// block (clusters.cue), where the private zone's *.<domain> record points,
+	// on a cluster whose ingress is loadBalancer. On one whose ingress is
+	// hostPort the gateway has no address of its own: its Service is a
+	// NodePort on nodePorts, which a provider is to publish on the host (the
+	// Docker Compute provider, a later item).
+	if Cluster.ingress.loadBalancer != _|_ {
+		address: Cluster.ingress.loadBalancer.gateway
+	}
+	if Cluster.ingress.hostPort != _|_ {
+		nodePorts: Cluster.ingress.hostPort.nodePorts
+	}
 
 	// domain is the cluster's ingress domain, Cluster.ingressDomain:
 	// <cluster>.<privateDomain> unless the cluster sets it (clusters.cue).
@@ -53,7 +62,7 @@ IngressGateway: {
 		hello:    _
 		kagent:   _
 		keycloak: _
-		quay:     _
+		if Quay.enabled {quay: _}
 		secrets:  _
 		toolhive: _
 	}

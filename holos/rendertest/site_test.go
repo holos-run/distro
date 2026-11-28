@@ -22,9 +22,9 @@ const (
 // It shares nothing with the garage: a zone of localhost, as a laptop's is, an
 // email domain that is not the zone, two owners, the second with a username
 // that is not a valid environment variable's name, the rewrite DNS variant,
-// and a Ceph cluster of its own, which every cluster needs for now
-// (clusterCeph, clusters.cue). The addresses are RFC 5737's and the domains
-// RFC 2606's.
+// and a Ceph cluster of its own, which its cluster's storage, ceph, needs
+// (#Cluster.cephCluster, clusters.cue). The addresses are RFC 5737's and the
+// domains RFC 2606's.
 var siteFields = []struct{ name, cue string }{
 	{"privateDomain", `privateDomain: "localhost"`},
 	{"emailDomain", `emailDomain: "example.com"`},
@@ -42,8 +42,9 @@ var siteFields = []struct{ name, cue string }{
 // siteData is the test's site and its cluster, a file of package holos at the
 // module's root. A field named in with is stated as it is there, and left out
 // where that is empty. The cluster takes the four optional components
-// Planboard needs (products/planboard.cue), so the claim's binding lands on
-// it.
+// Planboard needs and a registry of quay (products/planboard.cue), so the
+// claim's binding lands on it, and its storage is ceph and its ingress
+// loadBalancer, the garage's arms. TestClusterVariants renders the others.
 func siteData(with map[string]string) string {
 	var b strings.Builder
 	b.WriteString("package holos\n\nsites: \"" + siteName + "\": {\n")
@@ -61,10 +62,11 @@ func siteData(with map[string]string) string {
 clusters: "` + siteCluster + `": {
 	site: sites."` + siteName + `"
 	components: ["substrate", "substrate-shim", "kagent-crds", "kagent"]
-	loadBalancer: {start: "192.0.2.30", stop: "192.0.2.33"}
+	storage: ceph: {pool: "` + siteCluster + `-rbd", user: "` + siteCluster + `"}
+	registry: quay: {}
+	ingress: loadBalancer: {start: "192.0.2.30", stop: "192.0.2.33"}
 	serviceAccountIssuer: "https://192.0.2.50:6443"
 	apiServer: address: "192.0.2.50"
-	ceph: {pool: "` + siteCluster + `-rbd", user: "` + siteCluster + `"}
 }
 `)
 	return b.String()
@@ -74,6 +76,13 @@ clusters: "` + siteCluster + `": {
 // (pinFiles, clusters.cue): marina's, under the test cluster's name.
 func sitePins(t *testing.T) string {
 	t.Helper()
+	return clusterPins(t, siteCluster)
+}
+
+// clusterPins is a file of pins for a test's cluster, named cluster: marina's,
+// under that name.
+func clusterPins(t *testing.T, cluster string) string {
+	t.Helper()
 	data, err := os.ReadFile(filepath.Join("..", "pins", "marina.cue"))
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +91,7 @@ func sitePins(t *testing.T) string {
 	if strings.Count(string(data), entry) != 1 {
 		t.Fatalf("holos/pins/marina.cue: want one %q", entry)
 	}
-	return strings.Replace(string(data), entry, `pins: "`+siteCluster+`": {`, 1)
+	return strings.Replace(string(data), entry, `pins: "`+cluster+`": {`, 1)
 }
 
 // siteClaimData is a claim on the test's cluster, whose Quay organization's
@@ -136,8 +145,9 @@ func siteModule(t *testing.T, with map[string]string) string {
 //
 // It then checks what a site must state: one without an email domain, an
 // owner or a DNS variant, or with both variants, fails cue vet, and a cluster
-// on a site with no Ceph cluster fails cue vet and the render of ceph-csi-rbd
-// with a sentence naming the cluster and the site (clusterCeph).
+// whose storage is ceph on a site with no Ceph cluster fails cue vet and the
+// render of ceph-csi-rbd with a sentence naming the cluster and the site
+// (#Cluster.cephCluster).
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does and for
 // the same reason; the render runs helm and kubectl too, which holos reports

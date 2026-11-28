@@ -53,8 +53,8 @@ ceph_user=k8s
 `cluster` is the cluster the commands act on. `domain` is its
 `ingressDomain`, the zone every service is named in, `<service>.$domain`.
 `root_ca` is the file its private root is exported to (The private CA,
-below). `ceph_pool` and `ceph_user` are its `ceph.pool` and `ceph.user` in
-`clusters.cue`. `ceph_user` is the bare name, as `clusters.cue` has it and
+below). `ceph_pool` and `ceph_user` are its `storage.ceph.pool` and
+`storage.ceph.user` in `clusters.cue`. `ceph_user` is the bare name, as `clusters.cue` has it and
 as the Secret's `userID` holds it: `cartography`, not `client.cartography`.
 The commands add `client.` where Ceph wants the full name, and the Secret is
 `ceph-client-$ceph_user`.
@@ -109,11 +109,12 @@ and IP addresses, such as the gateway's 10.20.0.30, are treasury's.
 
 `clusters.cue` holds everything that differs between clusters: the site the
 cluster runs in, the Kubernetes networks Talos configured, the node uplink,
-the cluster's block of LoadBalancer addresses, the optional components it
-takes, and any labels of its own. Components read their cluster as `Cluster`;
-none names a cluster, an address or a person. Every cluster in `clusters` gets
-the registry's stack up to `standard`, the optional components it names and
-the ProjectClaims that select it (The stack, below), rendered to
+its storage, registry and ingress (Variants, below), the optional components
+it takes, and any labels of its own. Components read their cluster as
+`Cluster`; none names a cluster, an address or a person. Every cluster in
+`clusters` gets the registry's stack up to `standard`, less the entries that
+require a variant it is not on, the optional components it names and the
+ProjectClaims that select it (The stack, below), rendered to
 `deploy/clusters/<cluster>/components/<component>/`, one file per resource.
 
 A site, `sites.<name>` (`#Site`), is what its clusters share:
@@ -137,8 +138,8 @@ A site, `sites.<name>` (`#Site`), is what its clusters share:
   no resolver to forward to: CoreDNS answers every name under the cluster's
   `ingressDomain` with the ingress Gateway's Service (CoreDNS, below).
 - `ceph`, the Ceph cluster its hosts run, which a site with none leaves out.
-  Every cluster provisions its volumes from Ceph for now, so a cluster on such
-  a site fails `cue vet` with a sentence that says so (`clusterCeph`).
+  A cluster whose `storage` is `ceph` on such a site fails `cue vet` with a
+  sentence naming the cluster and the site (`#Cluster.cephCluster`).
 
 A site that leaves out `emailDomain`, `dns` or an owner's name fails `cue vet`,
 and so `render.sh`, which says only that some instances are incomplete;
@@ -161,6 +162,60 @@ does not spell them out; treasury's are `holos.run/cluster-name: treasury` and
 `holos.run/site: garage`. A cluster adds its own with
 `metadata: labels: "example.com/tier": "lab"`.
 
+### Variants
+
+Every cluster states three unions, writing exactly one arm of each. None has
+a default, so a cluster that states none of a union, or both arms of one,
+fails `cue vet` (`cue vet -c` names the field), and nothing a cluster lacks
+is assumed of it:
+
+| Union | Arms | What the arm brings |
+| --- | --- | --- |
+| `storage` | `ceph: {pool, user}` | `ceph-csi-rbd`, whose `ceph-rbd` is the default class, against the site's Ceph |
+| | `localPath: {}` | no `ceph-csi-rbd`; `local-path` is the default class |
+| `registry` | `quay: {}` | `quay`, and everything that couples to it |
+| | `plain: host: "<host>[:<port>]"` | no Quay; `host` is recorded for the plain-registry work (a later item) and nothing renders from it yet |
+| `ingress` | `loadBalancer: {start, stop, gateway?}` | LB IPAM pools, an L2 announcement policy and a Gateway at a reserved address |
+| | `hostPort: {nodePorts?}` | a NodePort gateway Service on pinned ports, `https: 30443` and `http: 30080` by default |
+
+The garage's clusters are on `ceph`, `quay` and `loadBalancer`, and write all
+three out. A laptop cluster, Talos in Docker, is on the other three.
+
+A registry entry that works on one arm alone says so with `requires`
+(`#Registration`, The stack, below): `ceph-csi-rbd` requires `storage: "ceph"`
+and `quay` `registry: "quay"`, and a cluster on the other arm does not take
+them. `local-path` is on every cluster: the fallback where storage is `ceph`,
+and the default class where it is `localPath`. Every component claims its
+volumes on the default class (`Storage`, `components/storage.cue`): CloudNativePG
+clusters leave the class out, and `rustfs`, whose chart must name one, names
+`Storage.defaultClass`.
+
+What couples to Quay renders only where `registry` is `quay` (`Quay.enabled`,
+`components/quay.cue`): the realm import's `svc-quay-controller`, the platform
+controller's Quay credential, which the `quay` component copies, a claim's
+`Organization`, the names Quay reserves (`Projects.reserved`), RustFS's `quay`
+bucket and the gateway's `quay` host. A product whose images are in Quay says
+so with its own `requires` (`#Product`, `products/products.cue`), as
+`planboard` does, and a binding of it on a `plain` cluster fails `cue vet` and
+the render of its component with a sentence naming the product, the claim and
+the cluster (`productVariants`, `collections.cue`):
+
+```
+productVariants.tidepool."product-planboard-choria": conflicting values
+"product planboard, bound to claim choria, requires registry quay, which
+cluster tidepool is not on: its registry is plain (clusters.cue)" and "choria"
+```
+
+Where `ingress` is `hostPort`, `cilium-resources` renders no pool and no L2
+policy, the ingress `Gateway` asks for no address, and its Service, which
+istiod makes, is a NodePort by the Gateway's
+`networking.istio.io/service-type` annotation, with the node ports merged in
+from the `service` key of its parameters ConfigMap. Publishing them on the
+host, 443 to `nodePorts.https` and 80 to `nodePorts.http`, is the provider's
+job: the Docker Compute provider's, a later item. Nothing does it yet.
+
+### Garage clusters
+
 The garage's ingress range is 10.20.0.30 to .49, five blocks of four
 addresses. `treasury` has the first, 10.20.0.30 to .33, `cartography` the
 second, .34 to .37, and `marina` the third, .38 to .41. A new cluster takes the
@@ -170,11 +225,12 @@ user, which have no defaults:
 ```cue
 clusters: example: {
 	site: sites.garage
-	loadBalancer: {start: "10.20.0.42", stop: "10.20.0.45"}
+	storage: ceph: {pool: "example-rbd", user: "example"}
+	registry: quay: {}
+	ingress: loadBalancer: {start: "10.20.0.42", stop: "10.20.0.45"}
 	// With no endpoint in talosvm.json: "https://10.20.0.80:6443".
 	serviceAccountIssuer: "https://api.example.bank.internal:6443"
 	apiServer: address: "10.20.0.80"
-	ceph: {pool: "example-rbd", user: "example"}
 }
 ```
 
@@ -195,7 +251,7 @@ this one does, needs a second, more specific line for the name, at its control
 plane's address, `/api.example.bank.internal/10.20.0.80`. The whole procedure is
 under Adding a cluster, below.
 
-The ingress Gateway's address, `loadBalancer.gateway`, the block's first
+The ingress Gateway's address, `ingress.loadBalancer.gateway`, the block's first
 unless set, is reserved, so the private zone's wildcard record stays right
 when the Gateway or the cluster is recreated. `cilium-resources` splits the
 block into two `CiliumLoadBalancerIPPool`s that do not overlap:
@@ -215,12 +271,12 @@ single pool had: narrowing a pool in place carries the gateway's allocation
 over, where removing or renaming it releases the address first and the
 Service would lose it, however briefly, until the new pool appeared.
 
-`#Cluster.loadBalancer` requires the block to run forward and `gateway` to lie
+`ingress.loadBalancer` requires the block to run forward and `gateway` to lie
 in it, comparing the addresses as numbers, so a bad value fails `cue vet`.
 `holos render platform` does not report it: it renders no components and
 exits 0, which is why the render procedure runs `cue vet` first.
 
-To change the gateway's address, set `loadBalancer.gateway` (or the block)
+To change the gateway's address, set `ingress.loadBalancer.gateway` (or the block)
 and render; the Gateway's `spec.addresses` and both pools follow. Then
 change the cluster's router line, `/<cluster>.bank.internal/<address>`, to
 match.
@@ -291,7 +347,7 @@ clusters: treasury: components: [
 A cluster that sets no `components` takes none of them. Each name must be an
 optional entry (`#OptionalComponents`), so a typo, a component further down
 the stack, such as `quay`, or a claim, such as `project-payments`, fails
-`cue vet`. As with `#Cluster.loadBalancer`, `holos render platform` does not
+`cue vet`. As with `ingress.loadBalancer`, `holos render platform` does not
 report it: it renders no components and exits 0.
 
 A ProjectClaim's entry is `optional` too, but no cluster names it: a claim
@@ -302,6 +358,14 @@ any other cluster it selects, a claim renders the rest of what it stands for.
 A binding's entry is `optional` and named by no cluster either: it follows its
 claim onto the clusters that name its products' components (Products and
 bindings, below).
+
+An entry may also require an arm of a cluster's unions (Variants, above):
+`requires: storage: "ceph"` on `ceph-csi-rbd`, `requires: registry: "quay"` on
+`quay`. A cluster on another arm does not take the entry, whatever its
+priority, so not every cluster takes Ceph and Quay. `requires` is not a level
+of the stack: `quay` is still `standard`, and the rule below stands. What
+depends on an entry that requires an arm renders only where the cluster is on
+that arm, as a claim's `Organization` does.
 
 `clusterRegistry`, in `registry.cue`, is the result: the registry as each
 cluster takes it, keyed by cluster, in the registry's order.
@@ -336,9 +400,10 @@ through `Takes` (`components/component.cue`):
 | Argo CD's `MCPServer` health check | `toolhive` |
 | A claim's atespace objects | `substrate` and `substrate-shim` |
 
-A name stays reserved on every cluster, whether its objects render there or not
-(`Projects.reserved`), so a claim cannot take `demo` on a cluster with no
-`demo` `Organization`.
+A name stays reserved on every cluster that runs Quay, whether its objects
+render there or not (`Projects.reserved`), so a claim cannot take `demo` on a
+cluster with no `demo` `Organization`. A cluster whose registry is `plain` has
+no Quay organizations to reserve.
 
 ### Adding a cluster
 
@@ -365,7 +430,8 @@ entries have no hand step.
    cluster is to have one, such as `api.<cluster>.bank.internal`: it is fixed
    when step 8 generates the cluster, and it needs a record of its own in step 6.
 2. **Add the cluster.** Its entry in `clusters.cue`, as in the example under
-   Clusters, above, with the optional components it takes in `components`. Its
+   Garage clusters, above, with its three variants and the optional
+   components it takes in `components`. Its
    config at `providers/talos/clusters/<cluster>/talosvm.json`
    ([Config](../providers/talos/README.md#config)), with `cluster`,
    `talosVersion` and `firstAddress`: `talosvm create` and `talosvm up` refuse a
@@ -1219,11 +1285,14 @@ which works with Argo CD:
 
 One Gateway API `Gateway`, `istio-ingress/ingress` of class `istio`, for
 every platform service (`IngressGateway` in `components/ingress.cue`). istiod
-deploys it: a Deployment and a `LoadBalancer` Service both named
-`ingress-istio`, which it owns; none is rendered.
+deploys it: a Deployment and a Service both named `ingress-istio`, which it
+owns; none is rendered. The Service is a `LoadBalancer` where the cluster's
+`ingress` is `loadBalancer`, as the garage's are, and a `NodePort` where it
+is `hostPort` (Variants, above).
 
-- **Address.** `spec.addresses` requests 10.20.0.30, the cluster's
-  `loadBalancer.gateway`, which the cluster's pool reserves for the gateway
+- **Address.** Where `ingress` is `loadBalancer`, `spec.addresses` requests
+  10.20.0.30, the cluster's
+  `ingress.loadBalancer.gateway`, which the cluster's pool reserves for the gateway
   (see Clusters). istiod sets it as the Service's `loadBalancerIP`, LB IPAM
   allocates it from that pool, and one worker answers ARP for it. The private
   zone's `*.treasury.bank.internal` points there. The request is
@@ -1238,6 +1307,13 @@ deploys it: a Deployment and a `LoadBalancer` Service both named
   address without any request, since it is the only address its Service can
   take; the request makes a mismatch show as a Pending Service with a reason
   rather than a different address.
+- **Node ports.** Where `ingress` is `hostPort`, the Gateway requests no
+  address and carries `networking.istio.io/service-type: NodePort`, and the
+  parameters ConfigMap's `service` key, which istiod merges into the Service,
+  pins the node ports by listener port: 443 to `nodePorts.https`, 30443 by
+  default, and 80 to `nodePorts.http`, 30080. The status port's is left to the
+  API server. Publishing the two on the host's 443 and 80 is the provider's
+  job (the Docker Compute provider, a later item); nothing does it yet.
 - **Hostnames.** Every service is `<service>.<ingressDomain>`, named in
   `IngressGateway.hosts`, one label under the cluster's `ingressDomain`
   (`clusters.cue`), which is `<cluster>.<privateDomain>` unless a cluster
@@ -1291,14 +1367,20 @@ deploys it: a Deployment and a `LoadBalancer` Service both named
 
 ### Storage
 
-Ceph RBD is the default StorageClass and the answer for every volume.
-`ceph-csi-rbd` runs ceph-csi's RBD driver against the Ceph cluster the
+A cluster's `storage` is `ceph` or `localPath` (Variants, under Clusters,
+above), and every component claims its volumes on the default class, which
+that decides (`Storage`, `components/storage.cue`): `ceph-rbd` where it is
+`ceph`, as on every garage cluster, and `local-path` where it is `localPath`.
+The rest of this section is the `ceph` arm but for local-path, at its end.
+
+On a `ceph` cluster Ceph RBD is the default StorageClass and the answer for
+every volume. `ceph-csi-rbd` runs ceph-csi's RBD driver against the Ceph cluster the
 Proxmox hosts already run (Tentacle, three monitors on the hosts'
 10.15.15.0/24 mesh, size-3 pools), so a volume is replicated across the
 hosts, survives losing one, and follows its pod to any worker.
 `clusters.cue` has the Ceph cluster as the site's (`ceph.fsid`,
-`ceph.monitors`) and the pool and Ceph user as the cluster's (`ceph.pool`,
-`ceph.user`). `cartography` uses pool `cartography-rbd` as
+`ceph.monitors`) and the pool and Ceph user as the cluster's
+(`storage.ceph.pool`, `storage.ceph.user`). `cartography` uses pool `cartography-rbd` as
 `client.cartography`, `marina` uses `marina-rbd` as `client.marina`, and
 `treasury` uses `k8s-rbd` as `client.k8s`, a recorded exception to those names.
 A user's caps are `profile rbd`, limited to its own pool on the OSDs and the
@@ -1336,7 +1418,7 @@ which the chart always renders, is patched out until CNPG backups need it.
 The Ceph user's key is never in git, since the repository is public. Ceph
 keeps it, outside the cluster, so `ceph auth get-key client.$ceph_user` reads
 it again for a rebuilt cluster. It is a platform secret,
-`ceph-client-$ceph_user` (`Cluster.ceph.secret`), with keys `userID`, the bare
+`ceph-client-$ceph_user` (`Cluster.storage.ceph.secret`), with keys `userID`, the bare
 name, and `userKey`, in the management
 namespace, `seabank-prj-platform`, written there once per cluster at bootstrap
 (Bootstrap Argo CD, below). It carries the label
@@ -1398,15 +1480,17 @@ as its controller (`externalsecret_controller.go`, `applyOwnership`); it is
 refused only when another `ExternalSecret` controls it. The key is the same,
 so the driver sees no change. Check it as above.
 
-local-path is installed beside it but not used without a compelling reason:
-the garage models GKE and EKS, whose clusters provision network block
+local-path is on every cluster. On a `ceph` cluster it is installed beside
+ceph-rbd but not used without a compelling reason: the garage models GKE and EKS, whose clusters provision network block
 storage and ship no host-path provisioner. `local-path` vendors the v0.0.37
 release manifest unmodified, and Kustomize patches put its volumes in
 `/var/mnt/local-path-provisioner` (Talos's `/opt`, the release's default, is
 an overlay), label `local-path-storage` privileged (its helper pods mount the
 node's directory as a hostPath), and keep the provisioner off the control
-plane. Its class is `WaitForFirstConsumer` and not the default: a volume is a
-directory on one node, and its pod is pinned there.
+plane. Its class is `WaitForFirstConsumer`, and not the default where storage
+is `ceph`: a volume is a directory on one node, and its pod is pinned there.
+Where storage is `localPath`, a further patch makes it the default, and it is
+the cluster's only class.
 
 The directory is a Talos user volume, `local-path-provisioner`, which the
 workers' machine config makes
@@ -5989,8 +6073,21 @@ group, a `kubectl` user and a Quay superuser, the derived emails to be in the
 site's `emailDomain`, the planning agent's among them and not in the claim's
 zone, and the Corefile to rewrite the cluster's hostnames and forward no zone.
 It then expects `cue vet` to refuse a site with no `emailDomain`, no owner, no
-`dns` variant or both, and a cluster on a site with no `ceph`, whose
-`ceph-csi-rbd` render fails with the same sentence (Clusters, above).
+`dns` variant or both, and a cluster whose `storage` is `ceph` on a site with
+no `ceph`, whose `ceph-csi-rbd` render fails with the same sentence (Clusters,
+above).
+
+`TestClusterVariants` adds a cluster on `localPath`, `plain` and `hostPort`
+(Variants, above), with a claim, and renders it whole. It expects no
+`ceph-csi-rbd` and no `quay`, neither rendered nor an `Application`; no file
+naming `ceph-rbd`, ceph-csi, `svc-quay-controller`, a `quay.holos.run` object,
+RustFS's `quay` key or the gateway's `quay` host; no LB IPAM pool and no L2
+policy; `local-path` the default class, with RustFS's volume on it; the
+Gateway with no address and a `NodePort` Service on 30443 and 30080; and the
+tree to pass `contract-check`. It then expects `cue vet` to refuse the cluster
+without each union or with both arms of one, with `storage: ceph` on its site,
+which has no Ceph, and with a binding of `planboard`, whose component's render
+fails with the same sentence.
 
 ```sh
 RENDERTEST_TOOLS=1 go test -v ../holos/rendertest
