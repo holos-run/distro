@@ -32,6 +32,10 @@ type fakeCompute struct {
 	log    []string
 	// specs is what the last Plan was given.
 	specs []infra.MachineSpec
+	// placements is what the last Plan was given beside them.
+	placements []infra.Placement
+	// offline are zones Plan refuses a placement in.
+	offline []string
 	// sizing is each machine's Sizing, by name, and sizingErr what reading
 	// it fails with.
 	sizing    map[string]infra.Sizing
@@ -196,14 +200,21 @@ type fakePlan struct {
 
 func (p *fakePlan) Machines() []infra.Machine { return slices.Clone(p.vms) }
 
-func (f *fakeCompute) Plan(ctx context.Context, group string, specs []infra.MachineSpec) (infra.Plan, error) {
+func (f *fakeCompute) Plan(ctx context.Context, group string, specs []infra.MachineSpec, placements []infra.Placement) (infra.Plan, error) {
 	if err := f.Check(ctx); err != nil {
 		return nil, err
 	}
 	if group != f.group {
 		return nil, fmt.Errorf("fake holds group %s, not %s", f.group, group)
 	}
-	f.specs = specs
+	f.specs, f.placements = specs, placements
+	for _, pl := range placements {
+		for _, z := range pl.Zones {
+			if slices.Contains(f.offline, z) {
+				return nil, fmt.Errorf("%s: zone %s is offline", pl.For, z)
+			}
+		}
+	}
 	zones := []string{"r620a", "r620b", "r620c"}
 	p := &fakePlan{specs: specs}
 	for i, s := range specs {

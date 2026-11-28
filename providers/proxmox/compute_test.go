@@ -286,7 +286,7 @@ func garageNIC(mac string, addr netip.Addr) NIC {
 // create does with the contract what the Kubernetes layer's create does:
 // plan, then create.
 func create(ctx context.Context, c infra.Compute, specs []infra.MachineSpec) error {
-	plan, err := c.Plan(ctx, "treasury", specs)
+	plan, err := c.Plan(ctx, "treasury", specs, nil)
 	if err != nil {
 		return err
 	}
@@ -345,7 +345,7 @@ func TestComputeContract(t *testing.T) {
 	ctx := context.Background()
 	specs := treasurySpecs(3, 8192)
 
-	plan, err := compute.Plan(ctx, "treasury", specs)
+	plan, err := compute.Plan(ctx, "treasury", specs, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -419,7 +419,7 @@ func TestComputeContract(t *testing.T) {
 	if len(f.calls) != 0 {
 		t.Errorf("rerun sent %v", f.calls)
 	}
-	plan, err = compute.Plan(ctx, "treasury", specs)
+	plan, err = compute.Plan(ctx, "treasury", specs, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -668,7 +668,7 @@ func TestPlanRefusesBadSpecs(t *testing.T) {
 		c, _ := newCompute(t, f)
 		specs := treasury()
 		tc.edit(&specs[1])
-		if _, err := c.Plan(context.Background(), "treasury", specs); err == nil || !strings.Contains(err.Error(), tc.want) {
+		if _, err := c.Plan(context.Background(), "treasury", specs, nil); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: Plan = %v, want %q", tc.name, err, tc.want)
 		}
 	}
@@ -705,7 +705,7 @@ func TestPlanChecksConfig(t *testing.T) {
 	f := newFake()
 	c, _ := newCompute(t, f)
 	c.Config.Nameserver = "dns.lan"
-	if _, err := c.Plan(context.Background(), "treasury", treasury()); err == nil || !strings.Contains(err.Error(), `nameserver "dns.lan"`) {
+	if _, err := c.Plan(context.Background(), "treasury", treasury(), nil); err == nil || !strings.Contains(err.Error(), `nameserver "dns.lan"`) {
 		t.Errorf("Plan = %v, want the nameserver refused", err)
 	}
 }
@@ -732,6 +732,41 @@ func TestCreateRejectsOfflineNode(t *testing.T) {
 	specs[2].Zones = []string{"old"}
 	if err := create(context.Background(), c, specs); err == nil || !strings.Contains(err.Error(), `"old" is not an online`) {
 		t.Errorf("Create err = %v, want old offline", err)
+	}
+}
+
+// A group pinned to an offline node is refused though it has no VM yet, as
+// talosvm create refused it before the provider was split from the Talos
+// layer: a pool with count 0 hands Plan no spec, only its placement. Pinned
+// to online nodes, it changes nothing about the plan.
+func TestPlanChecksPlacementOfEmptyGroup(t *testing.T) {
+	ctx := context.Background()
+	f := newFake()
+	c, _ := newCompute(t, f)
+	c.DryRun = true
+	empty := []infra.Placement{{For: "pools[1].nodes", Zones: []string{"r620c", "old"}}}
+	_, err := c.Plan(ctx, "treasury", treasury(), empty)
+	if want := `pools[1].nodes: proxmox node "old" is not an online cluster node (online: [r620a r620b r620c])`; err == nil || err.Error() != want {
+		t.Errorf("Plan with an empty group on an offline node = %v, want %s", err, want)
+	}
+	// With no VM asked for at all, the placement is still checked.
+	if _, err := c.Plan(ctx, "treasury", nil, empty); err == nil || !strings.Contains(err.Error(), `pools[1].nodes: proxmox node "old" is not an online`) {
+		t.Errorf("Plan of no VMs with an empty group on an offline node = %v", err)
+	}
+	if len(f.calls) != 0 {
+		t.Errorf("sent %v", f.calls)
+	}
+
+	without, err := c.Plan(ctx, "treasury", treasury(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	with, err := c.Plan(ctx, "treasury", treasury(), []infra.Placement{{For: "pools[1].nodes", Zones: []string{"r620c"}}})
+	if err != nil {
+		t.Fatalf("Plan with an empty group on an online node: %v", err)
+	}
+	if !slices.EqualFunc(with.Machines(), without.Machines(), func(a, b infra.Machine) bool { return a.Name == b.Name && a.Zone == b.Zone }) {
+		t.Errorf("an empty group's placement moved VMs:\n%v\nwant\n%v", with.Machines(), without.Machines())
 	}
 }
 

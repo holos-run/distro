@@ -71,7 +71,14 @@ type Compute interface {
 	// another address than its spec asks for, when a spec's image is not of
 	// the provider's kind, or when a spec carries an option that is not the
 	// provider's own.
-	Plan(ctx context.Context, group string, specs []MachineSpec) (Plan, error)
+	//
+	// Placements are where the caller intends to place the group's
+	// machines, for every part of the group it pins to zones, whether or
+	// not specs has a machine of that part yet. Plan refuses a zone it
+	// could not place a machine in now, so a part with no machines stops
+	// the caller as early as one with machines does. A spec's own Zones are
+	// checked the same way.
+	Plan(ctx context.Context, group string, specs []MachineSpec, placements []Placement) (Plan, error)
 
 	// Create carries out plan: it starts the group's machines that exist and
 	// are stopped, and makes and starts the rest, each at its spec's size
@@ -124,6 +131,20 @@ type MachineSpec struct {
 	// of the provider's optional interfaces, so a caller can only ask for
 	// what the provider has.
 	Options []Option
+}
+
+// Placement is the zones a caller intends to place some of a group's
+// machines in, such as those of one pool of workers. It asks for no machine:
+// a caller hands Plan one for each part of the group it pins to zones, a part
+// with no machines included, so the provider can refuse zones it cannot use
+// before any machine is asked for there.
+type Placement struct {
+	// For is what the zones are for, such as a field of a config, and names
+	// them in a refusal.
+	For string
+	// Zones are the zones the machines may be placed in. A Placement with
+	// none asks for nothing to be checked.
+	Zones []string
 }
 
 // Label is one key and value recorded on a machine.

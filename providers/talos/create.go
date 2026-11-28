@@ -53,19 +53,34 @@ func (r *Runner) checkDryRun() error {
 }
 
 // group is the control plane or a pool, as the config's capability checks
-// see it.
+// and its placements see it.
 type group struct {
 	where string
 	count int
 	Size
 	ports []PublishedPort
+	zones []string
 }
 
 // groups is the control plane and each pool, in Specs order.
 func (c Config) groups() []group {
-	out := []group{{"controlPlane", c.ControlPlane.Count, c.ControlPlane.Size, c.ControlPlane.PublishedPorts}}
+	out := []group{{where: "controlPlane", count: c.ControlPlane.Count, Size: c.ControlPlane.Size, ports: c.ControlPlane.PublishedPorts, zones: c.ControlPlane.Zones}}
 	for i, p := range c.Pools {
-		out = append(out, group{fmt.Sprintf("pools[%d]", i), p.Count, p.Size, p.PublishedPorts})
+		out = append(out, group{where: fmt.Sprintf("pools[%d]", i), count: p.Count, Size: p.Size, ports: p.PublishedPorts, zones: p.Zones})
+	}
+	return out
+}
+
+// Placements is the zones of the control plane and of every pool that names
+// any, a pool with a count of zero included: compute checks them all, so a
+// pool pinned to zones compute cannot use is refused before it has a
+// machine.
+func (c Config) Placements() []infra.Placement {
+	var out []infra.Placement
+	for _, g := range c.groups() {
+		if len(g.zones) > 0 {
+			out = append(out, infra.Placement{For: g.where + ".nodes", Zones: g.zones})
+		}
 	}
 	return out
 }
@@ -122,7 +137,8 @@ func (r *Runner) options() ([][]infra.Option, error) {
 // the config, asks compute for the capabilities the config needs, names the
 // image of the kind compute's machines start from, and has compute plan the
 // machines, which checks every address, gives each new machine its placement,
-// and refuses any conflict before anything changes. It then has compute
+// checks the placement of every group, one with no machines included, and
+// refuses any conflict before anything changes. It then has compute
 // create them. How a machine learns its address is compute's business; it
 // comes up in Talos maintenance mode, where gen and apply find it.
 func (r *Runner) Create(ctx context.Context) error {
@@ -173,7 +189,7 @@ func (r *Runner) Create(ctx context.Context) error {
 		specs[i].Description = description
 		specs[i].Options = options[i]
 	}
-	plan, err := r.Compute.Plan(ctx, c.Cluster, specs)
+	plan, err := r.Compute.Plan(ctx, c.Cluster, specs, c.Placements())
 	if err != nil {
 		return err
 	}
