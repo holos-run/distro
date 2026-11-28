@@ -127,9 +127,10 @@ func specDisks(s infra.MachineSpec) ([]infra.Disk, error) {
 func (c *Compute) InstallDisk() string { return "/dev/sda" }
 
 // nodes returns the nodes VMs are placed on: the configured list, checked to
-// be online, or every online node sorted by name. A spec's zones must be
-// online too.
-func (c *Compute) nodes(ctx context.Context, specs []infra.MachineSpec) ([]string, error) {
+// be online, or every online node sorted by name. The zones of every
+// placement must be online too, whether or not a VM is asked for there, and
+// so must a spec's.
+func (c *Compute) nodes(ctx context.Context, specs []infra.MachineSpec, placements []infra.Placement) ([]string, error) {
 	all, err := c.pve.Nodes(ctx)
 	if err != nil {
 		return nil, err
@@ -143,13 +144,26 @@ func (c *Compute) nodes(ctx context.Context, specs []infra.MachineSpec) ([]strin
 		}
 	}
 	slices.Sort(names)
-	want := slices.Clone(c.Config.Nodes)
-	for _, s := range specs {
-		want = append(want, s.Zones...)
+	offline := func(n string) error {
+		return fmt.Errorf("proxmox node %q is not an online cluster node (online: %v)", n, names)
 	}
-	for _, n := range want {
+	for _, n := range c.Config.Nodes {
 		if !online[n] {
-			return nil, fmt.Errorf("proxmox node %q is not an online cluster node (online: %v)", n, names)
+			return nil, offline(n)
+		}
+	}
+	for _, p := range placements {
+		for _, n := range p.Zones {
+			if !online[n] {
+				return nil, fmt.Errorf("%s: %w", p.For, offline(n))
+			}
+		}
+	}
+	for _, s := range specs {
+		for _, n := range s.Zones {
+			if !online[n] {
+				return nil, fmt.Errorf("VM %s: %w", s.Name, offline(n))
+			}
 		}
 	}
 	if len(c.Config.Nodes) > 0 {
@@ -221,11 +235,14 @@ func report(v pve.Resource, region string, nic NIC) infra.Machine {
 // Plan reads Proxmox and works out what Create does with specs. It checks
 // everything it can before anything changes: its config, the specs, the snippets
 // directory, the token's privileges, the node list, name, address and MAC
-// conflicts, and that no existing VM's address would change. A VM that
-// exists is reported as it is, with its size; a new one with the node and
-// address it gets. Each VM's MAC is worked out here too, and stays in the
-// plan, for the VM's net0 and its network snippet.
-func (c *Compute) Plan(ctx context.Context, cluster string, specs []infra.MachineSpec) (infra.Plan, error) {
+// conflicts, and that no existing VM's address would change. The node list
+// is the config's nodes, the zones of every placement, which are the nodes a
+// group of VMs is pinned to even when it has no VM yet, and each spec's
+// zones: all must be online. A VM that exists is reported as it is, with its
+// size; a new one with the node and address it gets. Each VM's MAC is worked
+// out here too, and stays in the plan, for the VM's net0 and its network
+// snippet.
+func (c *Compute) Plan(ctx context.Context, cluster string, specs []infra.MachineSpec, placements []infra.Placement) (infra.Plan, error) {
 	// The config is checked here too, since a Compute need not come from
 	// talosvm, which checks it first: a bad nameserver would otherwise go
 	// missing from every NIC.
@@ -241,7 +258,7 @@ func (c *Compute) Plan(ctx context.Context, cluster string, specs []infra.Machin
 	if err := c.Check(ctx); err != nil {
 		return nil, err
 	}
-	nodes, err := c.nodes(ctx, specs)
+	nodes, err := c.nodes(ctx, specs, placements)
 	if err != nil {
 		return nil, err
 	}

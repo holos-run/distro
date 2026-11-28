@@ -60,7 +60,9 @@ VMs are spread round robin over the online nodes, or the config's `nodes`, in
 the order the Kubernetes layer asks for them, so one control plane and three
 workers on three hosts put the control plane on the first host and the
 workers one per host after it. A group of VMs can be pinned to nodes of its
-own.
+own. The Kubernetes layer hands `Plan` the nodes of every group it pins, as
+placements, whether or not the group has a VM yet, and all of them must be
+online.
 
 ### How the provider knows its own VMs
 
@@ -446,9 +448,10 @@ waits for each task.
 `create` first checks the config and posts the schematic to Image Factory,
 which names the ISO and changes nothing on Proxmox. Then, before any call,
 the provider checks the snippets directory, the token's privileges, that the
-nodes are online, that no name is taken by a VM it does not own, that no
-address or MAC is in use and that no existing VM's address would change, and
-that `local-zfs` and `garage` (with ISO and snippets content) are on every
+nodes are online (the config's `nodes` and those every group is pinned to, a
+group with no VMs included), that no name is taken by a VM it does not own,
+that no address or MAC is in use and that no existing VM's address would
+change, and that `local-zfs` and `garage` (with ISO and snippets content) are on every
 target node. It then downloads the ISO into `garage` through one node with Proxmox's own
 `download-url`, unless a file of the same name is already there; the name
 carries the Talos version and a schematic ID prefix, so an upgrade is a new

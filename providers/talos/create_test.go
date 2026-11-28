@@ -104,6 +104,43 @@ func TestCreateContract(t *testing.T) {
 	}
 }
 
+// create hands compute the placement of the control plane and of every pool
+// that names zones, a pool with no machines included, so compute can refuse
+// zones it cannot use before the pool has a machine. A group that names no
+// zones has no placement.
+func TestCreatePassesPlacementOfEmptyPool(t *testing.T) {
+	cfg := treasury()
+	cfg.ControlPlane.Zones = []string{"r620a"}
+	cfg.Pools = append(cfg.Pools, Pool{Name: "microvm", Count: 0, Size: Size{Cores: 4, MemoryMiB: 8192, DiskGiB: 64}, Zones: []string{"r620c", "old"}})
+	f := newFakeCompute("treasury")
+	r, out := newRunner(t, f, cfg)
+	if err := r.Create(context.Background()); err != nil {
+		t.Fatalf("Create: %v\n%s", err, out)
+	}
+	want := []infra.Placement{
+		{For: "controlPlane.nodes", Zones: []string{"r620a"}},
+		{For: "pools[1].nodes", Zones: []string{"r620c", "old"}},
+	}
+	if !slices.EqualFunc(f.placements, want, func(a, b infra.Placement) bool { return a.For == b.For && slices.Equal(a.Zones, b.Zones) }) {
+		t.Errorf("placements = %v, want %v", f.placements, want)
+	}
+	// The empty pool asks for no machine.
+	if len(f.specs) != 4 {
+		t.Errorf("specs = %d machines, want 4", len(f.specs))
+	}
+
+	// What compute refuses of a placement stops create before any change.
+	f = newFakeCompute("treasury")
+	f.offline = []string{"old"}
+	r, _ = newRunner(t, f, cfg)
+	if err := r.Create(context.Background()); err == nil || !strings.Contains(err.Error(), "pools[1].nodes: zone old is offline") {
+		t.Errorf("Create with an empty pool in an offline zone = %v", err)
+	}
+	if len(f.log) != 0 {
+		t.Errorf("compute changed %v", f.log)
+	}
+}
+
 // create says how an existing VM reaches the config's size: resize, when
 // nothing or something else is pending; a power cycle, when the config's
 // size is pending; nothing, once it runs with it.

@@ -102,6 +102,9 @@ needs, and names the image of the kind compute states: for Proxmox, a boot
 ISO, so it posts the schematic to Image Factory, which names the ISO the VMs
 boot. Then it asks compute to plan the VMs: compute checks every address,
 gives each new VM its node, and refuses any conflict before anything changes.
+With the VMs it hands compute the `nodes` of the control plane and of every
+pool, a pool with `count: 0` included, so a pool pinned to a host compute
+cannot use is refused before it has a VM.
 Then it has compute make them. How a VM learns its address is compute's
 business: Proxmox renders each VM's network config and attaches it as a
 snippet ([Node network](../proxmox/README.md#node-network)). A VM that exists
@@ -358,7 +361,8 @@ provider's node network and first node address.
   with the control plane. Empty means every online node, sorted by name;
   naming them keeps placement stable when a host is down, and `create` refuses
   the whole run while a named node is offline. `controlPlane` and each pool
-  take their own `nodes` to pin a group.
+  take their own `nodes` to pin a group, and `create` refuses the whole run
+  while one of those is offline too, even for a pool with `count: 0`.
 - `firstAddress` is the cluster's first node address. VMs take consecutive
   addresses in the order `cp-1`, then each pool's workers. `controlPlane` and
   each pool take an `addresses` list instead, one per VM.
