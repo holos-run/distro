@@ -116,11 +116,11 @@ jobs:
       # The tests need nothing but the checkout and Go: the HTTP servers,
       # kubectl and talosctl they talk to are fakes in the tests, and
       # contract-check's test reads holos/deploy as committed, which the
-      # Render job checks is the render. One is the exception and is skipped
-      # here: holos/rendertest's TestClaimSandboxClass runs cue and holos
-      # against the module, Substrate submodules included, which this job has
-      # none of, so it runs only with RENDERTEST_TOOLS=1, which the Render job
-      # sets (its rendertest step).
+      # Render job checks is the render. Two are the exception and are
+      # skipped here: holos/rendertest's TestClaimSandboxClass and
+      # TestSiteData run cue and holos against the module, Substrate
+      # submodules included, which this job has none of, so they run only with
+      # RENDERTEST_TOOLS=1, which the Render job sets (its rendertest step).
       - name: test
         run: go test ./...
 
@@ -220,10 +220,18 @@ jobs:
       # binding, with the claim, the class and the cluster in the message
       # (README.md, A claim's runtime). It runs on a copy of the module with
       # a claim and a binding of its own, which never reach deploy/.
+      #
+      # TestSiteData runs here for the same reason. It checks that a site's
+      # owners, email domain and DNS are its own data and no component's: a
+      # cluster on a second site, with another email domain, other owners and
+      # the rewrite DNS variant, renders whole with that site's values and
+      # none of the garage's, and cue vet refuses a site that leaves one out
+      # (README.md, Clusters). Its site and cluster are in a copy of the
+      # module too.
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run TestClaimSandboxClass ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData' ./holos/rendertest
 
       # ADR 0003's Service contract, checked over the render just shown to be
       # the committed one: every webhook configuration, conversion webhook

@@ -1,6 +1,9 @@
 package holos
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
 // CoreDNS is the cluster DNS server. Talos deploys CoreDNS itself unless
 // told not to, but its KubeCoreDNSConfig sets only enabled and image, and
@@ -21,6 +24,20 @@ CoreDNSNamespace: "kube-system"
 
 let Net = Cluster.network
 let Site = Cluster.site
+
+// DNS is how the site resolves the names under its private zone
+// (#Site.dns, clusters.cue), where the ingress Gateway's hostnames are: by
+// forwarding the zone to the site's resolvers, or by a rewrite here.
+let DNS = Site.dns
+
+// GatewayService is the ingress Gateway's Service, by its cluster name, and
+// IngressNames the regular expression matching every name under the
+// cluster's ingressDomain, of any number of labels, as a query's name
+// arrives: in lower case, with its trailing dot. Not the domain itself,
+// which is no service's hostname, and not the site's private zone: with a
+// zone of localhost that would answer for localhost. too.
+let GatewayService = "\(IngressGateway.service).\(IngressGateway.namespace).svc.\(Net.dnsDomain)"
+let IngressNames = "\\.\(regexp.ReplaceAll("\\.", Cluster.ingressDomain, "\\."))\\.$"
 
 holos: spec: artifacts: [(#HelmArtifact & {
 	namespace: CoreDNSNamespace
@@ -76,6 +93,18 @@ holos: spec: artifacts: [(#HelmArtifact & {
 					{name: "ready"},
 					{name: "log", parameters: ".", configBlock: "class error"},
 					{name: "prometheus", parameters: "0.0.0.0:9153"},
+					// Where the site's DNS is a rewrite, every name under
+					// the cluster's ingressDomain is asked of the
+					// kubernetes plugin as the ingress Gateway's Service,
+					// so a pod reaches <service>.<ingressDomain> at the
+					// Gateway's cluster IP, and answer auto puts the name
+					// asked for back in the answer. The rewrite plugin
+					// runs before the kubernetes plugin whatever their
+					// order here.
+					if DNS.rewrite != _|_ {
+						name:       "rewrite"
+						parameters: "name regex \(IngressNames) \(GatewayService) answer auto"
+					},
 					{
 						name:       "kubernetes"
 						parameters: "\(Net.dnsDomain) in-addr.arpa ip6.arpa"
@@ -87,7 +116,7 @@ holos: spec: artifacts: [(#HelmArtifact & {
 					},
 					// Everything else goes to the node's resolver. On Talos
 					// that is host DNS (forwardKubeDNSToHost), which forwards
-					// to the site's resolvers.
+					// to the resolvers the node was given.
 					{name: "forward", parameters: ". /etc/resolv.conf", configBlock: "max_concurrent 1000"},
 					{
 						name:        "cache"
@@ -102,22 +131,30 @@ holos: spec: artifacts: [(#HelmArtifact & {
 					{name: "loadbalance"},
 				]
 			},
-			// The site's private zone goes straight to the site's resolvers,
-			// which hold the records for the ingress Gateway's hostnames.
-			// Explicit rather than left to host DNS, so it does not depend on
-			// how the nodes' resolvers are set.
-			{
+			// Where the site's DNS is forward, the site's private zone goes
+			// straight to the site's resolvers, which hold the records for
+			// the ingress Gateway's hostnames. Explicit rather than left to
+			// host DNS, so it does not depend on how the nodes' resolvers are
+			// set.
+			if DNS.forward != _|_ {
 				zones: [{zone: "\(Site.privateDomain).", use_tcp: true}]
 				port: 53
 				plugins: [
 					{name: "errors"},
 					{name: "log", parameters: ".", configBlock: "class error"},
 					{name: "prometheus", parameters: "0.0.0.0:9153"},
-					{name: "forward", parameters: ". \(strings.Join(Site.resolvers, " "))"},
+					{name: "forward", parameters: ". \(strings.Join(DNS.forward.resolvers, " "))"},
 					{name: "cache", parameters: "30"},
 					{name: "loop"},
 					{name: "reload"},
 				]
+			},
+			// A site states one of the two, which cue vet holds it to
+			// (#Site.dns). A render that did not vet first fails here on a
+			// site that states neither, rather than write a Corefile that
+			// resolves no hostname of the ingress Gateway.
+			if DNS.forward == _|_ && DNS.rewrite == _|_ {
+				zones: [...] & "site \(Site.name) states neither dns.forward nor dns.rewrite, so CoreDNS cannot resolve the names under \(Cluster.ingressDomain) (clusters.cue)"
 			},
 		]
 	}

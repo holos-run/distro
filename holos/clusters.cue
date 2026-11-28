@@ -3,6 +3,8 @@ package holos
 import (
 	"list"
 	"net"
+	"strings"
+	"struct"
 
 	pin "go.holos.run/distro/holos/pins"
 	proj "go.holos.run/distro/holos/projects"
@@ -14,22 +16,77 @@ import (
 // cluster"); platform/platform.cue renders each cluster's own list of
 // components, clusterRegistry (registry.cue).
 
-// #Site is a place clusters run, with the network services they share.
+// #Site is a place clusters run: the people who own the platform there, the
+// domains its hostnames and its emails are in, and the network services its
+// clusters share.
 #Site: {
 	name: string
 	// privateDomain is the site's private DNS zone. Every platform hostname
-	// is under it, in its cluster's ingressDomain (#Cluster), and the LAN
-	// resolver points each *.<ingressDomain> at that cluster's ingress
-	// Gateway, except the name of a named API endpoint
-	// (serviceAccountIssuer), which it points at the control plane. Email
-	// addresses are identities, not hostnames, and are <user>@<privateDomain>
-	// on every cluster of the site.
+	// is under it, in its cluster's ingressDomain (#Cluster), and dns, below,
+	// is how a pod resolves one. Email addresses are identities, not
+	// hostnames, and are no part of it: they are in emailDomain.
 	privateDomain: string
-	// resolvers serve privateDomain. CoreDNS forwards the zone to them.
-	resolvers: [...net.IPv4 & string] & [_, ...]
+
+	// emailDomain is the domain of the email addresses the platform derives
+	// on every cluster of the site, <user>@<emailDomain>: Quay's controller
+	// user's (components/quay.cue), each Quay organization's,
+	// quay+<organization>@<emailDomain> (components/quay, components/project),
+	// and the automation organization's, which cmd/quay-bootstrap is given as
+	// -email-domain. It is required and has no default, privateDomain least
+	// of all: a zone need not be a domain anyone has mail in, as localhost is
+	// not. It is the domain half of an email (proj.#Email), in lower case and
+	// dotted. A person's email is their own, an owner's below as a claim's
+	// member's, and need not be in it.
+	emailDomain!: =~"^[^@[:space:]A-Z]+\\.[^@[:space:]A-Z]+$"
+
+	// owners are the platform's people on the site, keyed by email, at least
+	// one. On every cluster of the site keycloak-realm's import creates each
+	// of them in the realm, with their name and a generated password, and the
+	// platform controller puts them in the platform's owner group
+	// (Keycloak.users and Keycloak.groups.owners, components/keycloak.cue),
+	// whose members are Argo CD admins and cluster admins;
+	// holos-authenticator lets each use kubectl
+	// (PlatformAuthenticator.users), and Quay makes each a superuser
+	// (Quay.superUsers). No component names a person: an owner is here, and
+	// anyone else is in the people collection or a claim.
+	owners: [EMAIL=string]: #SiteOwner & {email: EMAIL}
+	owners: struct.MinFields(1)
+
+	// dns is how a pod resolves the names under privateDomain, where the
+	// ingress Gateway's hostnames are, and a site states which of the two: it
+	// has no default.
+	//
+	// forward is for a site whose own resolvers serve the zone, as the
+	// garage's router does. They hold a *.<ingressDomain> record for each
+	// cluster, pointing at its ingress Gateway, and one for the name of a
+	// named API endpoint (serviceAccountIssuer), pointing at the control
+	// plane, and CoreDNS forwards privateDomain to them (components/coredns).
+	//
+	// rewrite is for a site with no resolver to forward to, such as a laptop.
+	// CoreDNS answers every name under the cluster's ingressDomain itself,
+	// with the address of the ingress Gateway's Service. It is scoped to
+	// ingressDomain and never to privateDomain: with a zone of localhost it
+	// would otherwise answer for localhost. itself, and for every other
+	// cluster's names. It serves pods alone, so whatever else must resolve a
+	// name, a browser or kubectl on the host, does so by its own means. It
+	// has no exception for a named API endpoint: a serviceAccountIssuer under
+	// ingressDomain would resolve, for a pod, to the ingress Gateway and not
+	// the control plane, so a cluster on such a site names its API endpoint
+	// outside ingressDomain or by address.
+	dns!: {
+		forward!: {
+			// resolvers serve privateDomain.
+			resolvers!: [...net.IPv4 & string] & [_, ...]
+		}
+	} | {
+		rewrite!: {}
+	}
+
 	// ceph is the Ceph cluster the site's hosts run, which ceph-csi-rbd
-	// provisions volumes from. The driver creates no pool and no user.
-	ceph: {
+	// provisions volumes from. The driver creates no pool and no user. A site
+	// with no Ceph cluster leaves it out, and a cluster whose volumes are in
+	// Ceph cannot run there (clusterCeph).
+	ceph?: {
 		// fsid names the Ceph cluster; ceph-csi calls it the clusterID.
 		fsid: =~"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 		// monitors are the monitors' v1 addresses, port 6789. The kernel
@@ -37,6 +94,18 @@ import (
 		// otherwise, so these work for the provisioner and the node plugin.
 		monitors: [...string] & [_, ...]
 	}
+}
+
+// #SiteOwner is one of a site's owners (#Site.owners): the email and the
+// username a claim's member has, with the same derivation (proj.#Owner), so
+// the username is the email's local part unless set, and the name the realm
+// import gives the user. The name is required because the realm requires it:
+// Keycloak's VERIFY_PROFILE form stops a user with no name at first login.
+#SiteOwner: {
+	proj.#Owner
+
+	firstName!: strings.MinRunes(1)
+	lastName!:  strings.MinRunes(1)
 }
 
 #Cluster: {
@@ -171,7 +240,8 @@ import (
 	// ExternalSecret copies it into the driver's namespace under the same
 	// name (README.md, "Storage"). Each cluster on the site takes a pool and
 	// a user of its own, <cluster>-rbd and <cluster>; treasury's are the
-	// exception recorded on its entry.
+	// exception recorded on its entry. The site must have a Ceph cluster for
+	// the pool to be in (clusterCeph).
 	ceph: {
 		pool:   string
 		user:   string
@@ -200,9 +270,46 @@ pinFiles: {
 	for NAME, _ in pin.pins {(NAME): clusters[NAME] != _|_}
 }
 
+// clusterCeph is the Ceph cluster each cluster's volumes are in, by cluster
+// name: its site's (#Site.ceph), which a site may leave out. Every cluster
+// takes ceph-csi-rbd (registry.cue) and states its share (#Cluster.ceph), so
+// one on a site with no Ceph cluster cannot work, and its entry here is also
+// a sentence naming the cluster and the site, which conflicts with the Ceph
+// cluster's shape and fails cue vet, as claimSandboxClasses does
+// (collections.cue):
+//
+//	clusterCeph.example: conflicting values {fsid:string,monitors:[...string]}
+//	and "cluster example provisions its volumes from Ceph, which its site lab
+//	does not have: sites.lab states no ceph (clusters.cue)"
+//
+// ceph-csi-rbd reads its cluster's entry (components/ceph-csi-rbd), so the
+// render of that component fails with the sentence too, where holos render
+// platform passes over a root field alone.
+clusterCeph: {
+	for NAME, C in clusters {
+		(NAME): {
+			fsid: string
+			monitors: [...string]
+		}
+		if C.site.ceph != _|_ {
+			(NAME): C.site.ceph
+		}
+		if C.site.ceph == _|_ {
+			(NAME): "cluster \(NAME) provisions its volumes from Ceph, which its site \(C.site.name) does not have: sites.\(C.site.name) states no ceph (clusters.cue)"
+		}
+	}
+}
+
 sites: garage: {
 	privateDomain: "bank.internal"
-	resolvers: ["192.168.2.1"]
+	emailDomain:   "bank.internal"
+	owners: "jeff@bank.internal": {
+		firstName: "Jeff"
+		lastName:  "McCune"
+	}
+	// The router, an OpenWRT dnsmasq, serves the zone
+	// (providers/proxmox/README.md, "DNS").
+	dns: forward: resolvers: ["192.168.2.1"]
 	// The Proxmox hosts' Ceph: r620a to c, monitors on the hosts'
 	// 10.15.15.0/24 mesh, which the k8s vnet routes to through the hosts.
 	ceph: {

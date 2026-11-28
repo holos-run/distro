@@ -43,8 +43,8 @@ Projects: {
 	}
 
 	// people are the realm's users a claim may name, by username: the
-	// platform's people, whom keycloak-realm's import or a person by hand
-	// creates (Keycloak.users, and Quay's controller user), the owners, editors
+	// platform's people, whom keycloak-realm's import creates (Keycloak.users,
+	// the site's owners, and Quay's controller user), the owners, editors
 	// and viewers of every project the cluster takes, and the people of the
 	// collection the cluster has (clusterPeople). A username is one person on a
 	// cluster, where one Keycloak holds it: two emails for one username conflict

@@ -37,17 +37,20 @@ Quay: {
 	// controller is the realm user Quay's superuser credential acts as: the
 	// keycloak-realm component imports it, with a generated password in
 	// Secret <username> in keycloak, and cmd/quay-bootstrap logs in as it to
-	// mint the platform controller's OAuth token (Q57).
+	// mint the platform controller's OAuth token (Q57). Its email is in the
+	// site's emailDomain, as every email the platform makes up is
+	// (#Site.emailDomain, clusters.cue).
 	controller: {
 		username:  "svc-quay-controller"
-		email:     "\(username)@\(Cluster.site.privateDomain)"
+		email:     "\(username)@\(Cluster.site.emailDomain)"
 		firstName: "Quay"
 		lastName:  "Controller"
 	}
 
 	// superUsers are Quay's SUPER_USERS, matched on preferred_username: the
-	// controller's user, and jeff, the platform's owner.
-	superUsers: [controller.username, "jeff"]
+	// controller's user, and the platform's people, the site's owners
+	// (Keycloak.users).
+	superUsers: [controller.username, for U, _ in Keycloak.users {U}]
 
 	// organizations are the platform controller's Organizations in Quay's
 	// namespace. demo holds the actor's public repository (Q13); the

@@ -96,8 +96,10 @@ which is the same for every cluster on the site (Storage, below).
 
 The same names stand for their values outside the shell too: a URL to open
 in a browser, such as `https://argocd.$domain`, or a path in an instruction,
-is your cluster's. Email addresses are identities on the site's zone, such
-as `jeff@bank.internal`, on every cluster, and never take `$domain`.
+is your cluster's. Email addresses are identities, not hostnames, such as
+`jeff@bank.internal`, on every cluster, and never take `$domain`. The ones the
+platform derives are in the site's `emailDomain` (Clusters, below), which in
+the garage is `bank.internal`, as its zone is.
 Expected-output comments follow `$domain` and `$cluster` too. Prose that
 describes the platform as it runs names `treasury`, the garage's first cluster,
 and its hosts, such as `keycloak.treasury.bank.internal`, and recorded logs
@@ -106,14 +108,49 @@ and IP addresses, such as the gateway's 10.20.0.30, are treasury's.
 ## Clusters
 
 `clusters.cue` holds everything that differs between clusters: the site the
-cluster runs in (its private DNS zone and resolvers), the Kubernetes networks
-Talos configured, the node uplink, the cluster's block of LoadBalancer
-addresses, the optional components it takes, and any labels of its own.
-Components read their cluster as `Cluster`; none names a cluster or an
-address. Every cluster in `clusters` gets the registry's stack up to
-`standard`, the optional components it names and the ProjectClaims that
-select it (The stack, below), rendered to
+cluster runs in, the Kubernetes networks Talos configured, the node uplink,
+the cluster's block of LoadBalancer addresses, the optional components it
+takes, and any labels of its own. Components read their cluster as `Cluster`;
+none names a cluster, an address or a person. Every cluster in `clusters` gets
+the registry's stack up to `standard`, the optional components it names and
+the ProjectClaims that select it (The stack, below), rendered to
 `deploy/clusters/<cluster>/components/<component>/`, one file per resource.
+
+A site, `sites.<name>` (`#Site`), is what its clusters share:
+
+- `privateDomain`, its private DNS zone, which every hostname is under.
+- `emailDomain`, the domain of the emails the platform derives,
+  `<user>@<emailDomain>`: `svc-quay-controller`'s and each Quay
+  organization's. It is required and has no default, and is not the zone: an
+  email is an identity, and a zone such as `localhost` is no domain anyone has
+  mail in. The garage's is `bank.internal`, the same as its zone.
+- `owners`, the platform's people, keyed by email with a first and last name,
+  at least one. Each is a user the realm import creates with a generated
+  password, a member of `/platform/owners`, a `kubectl` user and a Quay
+  superuser, on every cluster of the site (The realm, below). The garage's is
+  `jeff@bank.internal`.
+- `dns`, how a pod resolves the names under the zone, one of two, with no
+  default. `forward: resolvers: [...]` is the garage's: its router serves the
+  zone, and CoreDNS forwards the zone to it. `rewrite: {}` is for a site with
+  no resolver to forward to: CoreDNS answers every name under the cluster's
+  `ingressDomain` with the ingress Gateway's Service (CoreDNS, below).
+- `ceph`, the Ceph cluster its hosts run, which a site with none leaves out.
+  Every cluster provisions its volumes from Ceph for now, so a cluster on such
+  a site fails `cue vet` with a sentence that says so (`clusterCeph`).
+
+A site that leaves out `emailDomain`, `dns` or an owner's name fails `cue vet`,
+and so `render.sh`, which says only that some instances are incomplete;
+`cue vet -c` names the field.
+
+```cue
+sites: example: {
+	privateDomain: "example.internal"
+	emailDomain:   "example.com"
+	owners: "alice@example.com": {firstName: "Alice", lastName: "Smith"}
+	dns: forward: resolvers: ["192.0.2.53"]
+	ceph: {fsid: "...", monitors: ["192.0.2.1:6789"]}
+}
+```
 
 `metadata.labels` is what a claim's `clusterSelector` selects on, under
 Kubernetes' rules for a label's key and value. Every cluster gets two from
@@ -383,10 +420,12 @@ entries have no hand step.
     minutes of the namespaces syncing (Bringing Substrate up, under Substrate,
     below).
 12. **Quay's credential.** Once Quay's pod is up,
-    `quay-bootstrap token -quay-url https://quay.$domain` (Bringing Quay up,
-    under Quay, below). That block's step 1 is only for a realm imported before
-    `svc-quay-controller` was added, so a new cluster skips it. Every run passes
-    `-quay-url`, whose default is treasury's.
+    `quay-bootstrap token -quay-url https://quay.$domain -email-domain
+    bank.internal` (Bringing Quay up, under Quay, below). That block's step 1
+    is only for a realm imported before `svc-quay-controller` was added, so a
+    new cluster skips it. Every run passes `-quay-url`, whose default is
+    treasury's, and `-email-domain`, the site's `emailDomain`, which has no
+    default.
 13. **The workers' trust.** The `TrustedRootsConfig` patch and `talosvm restart`
     (Trusting the root on the workers, under Quay, below). A rebuild does this
     even when it restored the root, since the patch went with the old nodes.
@@ -432,7 +471,7 @@ entries have no hand step.
 | --- | --- |
 | `cilium` | Cilium 1.20.4 from its Helm chart, in `kube-system`: CNI, kube-proxy replacement, LB IPAM and L2 announcements |
 | `cilium-resources` | The cluster's two `CiliumLoadBalancerIPPool`s, one reserving the gateway's address and one for the rest of the block, a `CiliumL2AnnouncementPolicy` on `eth0`, and the `allow-ambient-hostprobes` `CiliumClusterwideNetworkPolicy` |
-| `coredns` | CoreDNS from the CoreDNS project's Helm chart, replacing the one Talos deploys, with the site's private zone forwarded to its resolvers |
+| `coredns` | CoreDNS from the CoreDNS project's Helm chart, replacing the one Talos deploys, with the site's private zone forwarded to its resolvers, or the cluster's hostnames rewritten to the ingress Gateway's Service where the site's `dns` is `rewrite` |
 | `argocd` | Argo CD v3.5.7 from argo-helm's `argo-cd` chart 10.11.7, in `argocd`, syncing this repository's `main` |
 | `gateway-api` | The Gateway API v1.6.3 CRDs, standard channel, vendored from the release, ahead of Istio |
 | `cert-manager` | cert-manager v1.21.3 from Jetstack's OCI chart, in `cert-manager`, with its CRDs and its webhook, and its own approver off |
@@ -522,7 +561,25 @@ given. The chart's CoreDNS is 1.14.7, the version Talos 1.14.4 deploys.
 The Corefile has two server blocks: `.` resolves cluster names and forwards
 the rest to the node's resolver (Talos host DNS, which forwards to the LAN
 resolver), and `bank.internal.` forwards straight to 192.168.2.1, so the
-private zone does not depend on how the nodes' resolvers are set.
+private zone does not depend on how the nodes' resolvers are set. That second
+block is the site's `dns: forward` (`clusters.cue`), the garage's.
+
+A site whose `dns` is `rewrite` has no resolver that serves its zone, so its
+clusters' Corefile has the `.` block alone, with one more line:
+
+```
+rewrite name regex \.<ingressDomain>\.$ ingress-istio.istio-ingress.svc.cluster.local answer auto
+```
+
+Every name under the cluster's `ingressDomain`, of any number of labels, is
+asked of the `kubernetes` plugin as the ingress Gateway's Service, so a pod
+reaches `<service>.<ingressDomain>` at the Gateway's cluster IP, and `answer
+auto` puts the name asked for back in the answer. The pattern is the cluster's
+`ingressDomain`, with its dots escaped, and never the site's zone: with a zone
+of `localhost` it would otherwise answer for `localhost.` itself, and for
+another cluster's names. The domain itself is not rewritten, and nothing
+outside the cluster resolves a name this way. No garage cluster renders it;
+`holos/rendertest`'s `TestSiteData` renders a cluster that does.
 
 ### Admission webhooks
 
@@ -1184,7 +1241,8 @@ deploys it: a Deployment and a `LoadBalancer` Service both named
   (`clusters.cue`), which is `<cluster>.<privateDomain>` unless a cluster
   sets it (the Cluster_Qualified_Hostnames planning project): treasury's
   are `hello.treasury.bank.internal`, `argocd.treasury.bank.internal` and so
-  on. Email addresses stay `<user>@<privateDomain>` on every cluster. The
+  on. Email addresses are not hostnames and are in neither: the ones the
+  platform derives are `<user>@<emailDomain>`, the site's (Clusters, above). The
   router answers NXDOMAIN for a name in no cluster's subdomain
   (`providers/proxmox/README.md`, "DNS"), so `Could not resolve host:
   <service>.bank.internal` from curl, or the like from docker or a browser,
@@ -1867,21 +1925,27 @@ field for the device grant, so the realm comes in two halves (interview Q50):
     and the realm attribute
     `allowedProtocolMapperTypesForClientAdministrators` naming the mapper
     the controller writes.
-  - the user `jeff`, `jeff@bank.internal`, with the realm role
+  - a user for each of the site's owners (`#Site.owners`, `clusters.cue`,
+    read as `Keycloak.users`), in the garage the one user `jeff`,
+    `jeff@bank.internal`, with the realm role
     `default-roles-default`. An imported user gets only the roles it lists, and
     without that role's `offline_access` Keycloak refuses the Secrets
-    Manager's login, which asks for that scope.
-  - the service user `svc-quay-controller`, `svc-quay-controller@bank.internal`,
+    Manager's login, which asks for that scope. Its password is generated, in
+    Secret `seabank-user-<username>`, and reaches the import as the
+    placeholder `<USERNAME>_PASSWORD`.
+  - the service user `svc-quay-controller`,
+    `svc-quay-controller@<emailDomain>`, so `svc-quay-controller@bank.internal`,
     Quay's superuser, which `cmd/quay-bootstrap` logs in to Quay as (Quay,
     below). Its first and last name and its verified email are set, so
     Keycloak never interposes its `VERIFY_PROFILE` form, and it holds
-    `default-roles-default` as `jeff` does. A realm imported before it was
+    `default-roles-default` as an owner does. A realm imported before it was
     added has it only once it is created by hand (Quay, below).
 - the platform controller's resources, in `keycloak` beside the import: the
   `Instance` `default`, the `Group` `platform-owners` at path
-  `platform/owners`, and the `GroupMembership` `platform-owners` putting
-  `jeff@bank.internal` in it. The controller finds a member by email among
-  the realm's users, so the imported user needs no `User` resource. All three
+  `platform/owners`, and the `GroupMembership` `platform-owners` putting the
+  site's owners, `jeff@bank.internal`, in it. The controller finds a member by
+  email among the realm's users, so an imported user needs no `User`
+  resource. All three
   are in the `Instance`'s namespace, so there is no `ReferenceGrant`. The
   controller creates the parent group `/platform`, which it does not own.
 
@@ -2145,9 +2209,10 @@ takes this path:
   a token but not on the list is dropped, and logged, rather than refusing
   the whole request, which the API server would do for a group the
   impersonator may not impersonate. A user not on `users` is refused by the
-  API server with 403. `users` is `jeff` (`Keycloak.users.jeff`, the one
-  user the realm import creates) and the owners of every project on the
-  cluster, and `groups` is `/platform/owners` and those projects' owner
+  API server with 403. `users` is the site's owners (`Keycloak.users`, in the
+  garage `jeff`, the one user the realm import creates) and the owners of
+  every project on the cluster, and `groups` is `/platform/owners` and those
+  projects' owner
   groups; the owners and their groups come from the ProjectClaim collection
   (Projects, below), so an owner on another cluster is on neither list here.
 - **What a group may do** is a binding of its own: `ClusterRoleBinding`
@@ -2202,10 +2267,17 @@ Substrate shim.
 - **A person**: as the owner of a project, through its claim (Projects,
   below). A person with a login and no access, in the people collection
   (People, below), is not on this list until a claim makes them an owner.
-  To put someone on it without a project, add them to `Keycloak.users` and
-  their username to `PlatformAuthenticator.users`, and create them in the
-  realm by hand, as `svc-quay-controller` was (Quay, below). The realm import
-  creates only `jeff`; it does not read the rest of `Keycloak.users`.
+  The only other people on it are the site's owners (`#Site.owners`,
+  `clusters.cue`), and an owner is more than a `kubectl` user: a member of
+  `/platform/owners`, so cluster admin and Argo CD admin, and a Quay
+  superuser. The realm import creates each owner when it creates the realm
+  and never again, so one added to a site whose clusters are running is
+  created in each realm by hand, as `svc-quay-controller` was (Quay, below),
+  with the password the render generates for them in `keycloak`,
+  `seabank-user-<username>`. Create the user, with the owner's email, before
+  the change that adds them is merged: the owner group's membership is by
+  email, so until a realm user holds that email, whoever takes it holds the
+  group.
 - **A group**: add its full path to `PlatformAuthenticator.groups`, and bind
   it to what it may do, with a binding of its own.
 
@@ -3849,7 +3921,8 @@ OLM and adds nothing once the database is CloudNativePG.
   ID token at login (ADR 0002). It trusts the private root from the
   namespace's `private-ca` ConfigMap, mounted at
   `/conf/stack/extra_ca_certs/private-ca.crt`; it has no option to skip
-  verification. `SUPER_USERS` is `svc-quay-controller` and `jeff`, with
+  verification. `SUPER_USERS` is `svc-quay-controller` and the site's owners
+  (`Quay.superUsers`), in the garage `jeff`, with
   `FEATURE_SUPERUSERS_FULL_ACCESS`, so they administer organizations they
   did not make. A user's Quay name is their `preferred_username`.
 - **The route.** `HTTPRoute` `quay`, every path to `quay:8080`, plain HTTP
@@ -3931,7 +4004,7 @@ kubectl -n keycloak get secret svc-quay-controller -o jsonpath='{.data.password}
 
 # 2. The controller's token, then its copy.
 cd ..   # the repository's root
-go run ./cmd/quay-bootstrap token -quay-url https://quay.$domain
+go run ./cmd/quay-bootstrap token -quay-url https://quay.$domain -email-domain bank.internal
 kubectl -n seabank-controller annotate externalsecret seabank-controller-quay-creds force-sync=$(date +%s) --overwrite
 
 # 3. Only on a cluster with substrate: nothing else renders an organization or
@@ -4019,7 +4092,7 @@ later.
 
 - **The controller's token.** Delete `quay-controller-token` in
   `seabank-prj-platform` and run `quay-bootstrap token -quay-url
-  https://quay.$domain`; the copy follows within the hour, or at once with the `force-sync` above. The old token stays live
+  https://quay.$domain -email-domain bank.internal`; the copy follows within the hour, or at once with the `force-sync` above. The old token stays live
   in Quay until the Application is deleted (organization
   `platform-automation`, Applications), which deletes every token it issued;
   the next `token` run makes a new one.
@@ -4032,8 +4105,8 @@ later.
 - **`svc-quay-controller`'s password.** The import set it once. Rotate the
   Secret (Generated secrets, above), then set the user's password to it
   through the admin API (`PUT $a/users/<id>/reset-password`), then run
-  `quay-bootstrap token -quay-url https://quay.$domain` only if the token must
-  be replaced too.
+  `quay-bootstrap token -quay-url https://quay.$domain -email-domain
+  bank.internal` only if the token must be replaced too.
 
 None of these has been exercised on a cluster yet.
 
@@ -4066,7 +4139,7 @@ kubectl -n quay logs deploy/quay -c quay | grep -i -m3 'migrat'
 #    through Keycloak, log out, and log in again (no 400 on the code exchange).
 
 # 3. The command converges, and the secret is listed under Platform.
-go run ./cmd/quay-bootstrap token -quay-url https://quay.$domain | tail -1   # ... no change
+go run ./cmd/quay-bootstrap token -quay-url https://quay.$domain -email-domain bank.internal | tail -1   # ... no change
 kubectl -n seabank-prj-platform get secret -l app.kubernetes.io/managed-by=holos.run
   # ceph-client-$ceph_user, quay-controller-token
 
@@ -4167,7 +4240,8 @@ Q66), and on any other cluster it renders nothing:
 - **The namespace** `<name>`, in ambient, labeled `holos.run/project: <name>`.
 - **Keycloak**: the groups `/projects/<name>/roles/owner`, `editor` and
   `viewer`; a `User` for each owner, editor and viewer who is neither one of
-  the platform's people (`Keycloak.users`, such as `jeff`) nor in the people
+  the platform's people (`Keycloak.users`, the site's owners, such as `jeff`)
+  nor in the people
   collection on this cluster (People, below), who have one already; a
   `GroupMembership` `<name>-roles-<role>` for the owners and, when the claim
   names any, for its editors and for its viewers (Editors and viewers, below);
@@ -5876,16 +5950,29 @@ annotation is listed as an exception instead; none has one.
 `holos/rendertest` holds Go tests over the committed tree for what the CUE
 alone does not hold to, which CI's Go job runs with the rest of `go test
 ./...`: that every `WorkerPool` of the `microvm` class selects its nodes by
-the class's admin label alone (The microVM class, under Substrate, above). One
-more, `TestClaimSandboxClass`, needs `cue`, `holos` and the Substrate
-submodules, which the Go job lacks, so it runs only with `RENDERTEST_TOOLS=1`,
-which CI's Render job sets in a step of its own after the render; with the
-variable set, a missing tool or an empty submodule fails it, and without it
-the test is skipped. It adds a claim and its Planboard binding to a copy of the
+the class's admin label alone (The microVM class, under Substrate, above). Two
+more, `TestClaimSandboxClass` and `TestSiteData`, need `cue`, `holos` and the
+Substrate submodules, which the Go job lacks, so they run only with
+`RENDERTEST_TOOLS=1`, which CI's Render job sets in a step of its own after
+the render; with the variable set, a missing tool or an empty submodule fails
+them, and without it they are skipped.
+
+`TestClaimSandboxClass` adds a claim and its Planboard binding to a copy of the
 module and expects `microvm` on treasury to fail `cue vet` and the renders of
 `project-<claim>` and `product-planboard-<claim>`, with the claim, the class
 and the cluster in the message, and `microvm` on marina and the default on
 treasury to pass (A claim's runtime, under Projects, above).
+
+`TestSiteData` adds a second site to a copy of the module, with a zone of
+`localhost`, another email domain, two owners and the `rewrite` DNS variant,
+and a cluster and a claim on it, and renders that cluster whole. It expects no
+file of the cluster's tree to hold the garage's owner, zone or resolver, each
+owner to be a realm user, a member of the owner group, a `kubectl` user and a
+Quay superuser, the derived emails to be in the site's `emailDomain`, and the
+Corefile to rewrite the cluster's hostnames and forward no zone. It then
+expects `cue vet` to refuse a site with no `emailDomain`, no owner, no `dns`
+variant or both, and a cluster on a site with no `ceph`, whose `ceph-csi-rbd`
+render fails with the same sentence (Clusters, above).
 
 ```sh
 RENDERTEST_TOOLS=1 go test -v ../holos/rendertest
@@ -6238,8 +6325,9 @@ claim's `owner`, in the claim's `AppProject`, which its owner group logs in to
 the same way and which reaches the claim's own `Application` alone (Owners in
 Argo CD, above). Nobody else from Keycloak gets a role.
 
-That member is the realm's one user, `jeff` (`jeff@bank.internal`), imported
-with the realm and put in `/platform/owners` by the platform controller (The realm,
+That member is the garage's one owner (`sites.garage.owners`, `clusters.cue`),
+`jeff` (`jeff@bank.internal`), imported with the realm and put in
+`/platform/owners` by the platform controller (The realm,
 above). Log in as `jeff`, with the generated password from the `keycloak`
 namespace:
 

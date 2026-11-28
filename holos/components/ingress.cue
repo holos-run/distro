@@ -12,8 +12,11 @@ IngressGateway: {
 	// its own mesh proxy and speaks HBONE to ambient workloads itself.
 	namespace: "istio-ingress"
 	// name is the Gateway's. istiod names the Deployment and the
-	// LoadBalancer Service it creates <name>-istio.
-	name: "ingress"
+	// LoadBalancer Service it creates <name>-istio, which is service, the
+	// Service CoreDNS answers the cluster's hostnames with where the site's
+	// DNS is a rewrite (components/coredns).
+	name:    "ingress"
+	service: "\(name)-istio"
 	// serviceAccount is the gateway Deployment's ServiceAccount, which istiod
 	// creates under the name the Gateway's gateway.istio.io/service-account
 	// annotation gives, and the gateway's mesh identity is named after. The
@@ -39,7 +42,7 @@ IngressGateway: {
 	// <service>.<cluster>.<privateDomain> (the Cluster_Qualified_Hostnames
 	// planning project), one label under the domain, so the listener's one
 	// wildcard certificate covers them all. Email addresses are not
-	// hostnames: they stay under the site's zone, Cluster.site.privateDomain.
+	// hostnames: they are in the site's emailDomain, Cluster.site.emailDomain.
 	domain:   Cluster.ingressDomain
 	wildcard: "*.\(domain)"
 

@@ -339,11 +339,11 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			}
 
 			// /platform/owners, the group the keycloak-realm component makes
-			// and puts jeff in, is admin; nobody else from Keycloak gets a
-			// role (policy.default stays empty). A group is matched by the
-			// full path the groups claim carries, leading slash and all.
-			// scopes, the claims a policy line's subject is matched
-			// against, is the chart's default, [groups], stated.
+			// and puts the site's owners in, is admin; nobody else from
+			// Keycloak gets a role (policy.default stays empty). A group is
+			// matched by the full path the groups claim carries, leading
+			// slash and all. scopes, the claims a policy line's subject is
+			// matched against, is the chart's default, [groups], stated.
 			rbac: {
 				"policy.csv": "g, \(Keycloak.groups.owners.path), role:admin\n"
 				scopes:       "[\(Keycloak.groupsClaim)]"
