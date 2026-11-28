@@ -31,12 +31,14 @@ import (
 	// on every cluster of the site, <user>@<emailDomain>: Quay's controller
 	// user's (components/quay.cue), each Quay organization's,
 	// quay+<organization>@<emailDomain> (components/quay, components/project),
-	// and the automation organization's, which cmd/quay-bootstrap is given as
-	// -email-domain. It is required and has no default, privateDomain least
-	// of all: a zone need not be a domain anyone has mail in, as localhost is
-	// not. It is the domain half of an email (proj.#Email), in lower case and
-	// dotted. A person's email is their own, an owner's below as a claim's
-	// member's, and need not be in it.
+	// the automation organization's, which cmd/quay-bootstrap is given as
+	// -email-domain, and the planning agent's of a claim bound to planboard,
+	// planboard-agent@<emailDomain> (components/product-planboard). It is
+	// required and has no default, privateDomain least of all: a zone need
+	// not be a domain anyone has mail in, as localhost is not. It is the
+	// domain half of an email (proj.#Email), in lower case and dotted. A
+	// person's email is their own, an owner's below as a claim's member's,
+	// and need not be in it.
 	emailDomain!: =~"^[^@[:space:]A-Z]+\\.[^@[:space:]A-Z]+$"
 
 	// owners are the platform's people on the site, keyed by email, at least

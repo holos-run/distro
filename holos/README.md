@@ -120,10 +120,12 @@ A site, `sites.<name>` (`#Site`), is what its clusters share:
 
 - `privateDomain`, its private DNS zone, which every hostname is under.
 - `emailDomain`, the domain of the emails the platform derives,
-  `<user>@<emailDomain>`: `svc-quay-controller`'s and each Quay
-  organization's. It is required and has no default, and is not the zone: an
-  email is an identity, and a zone such as `localhost` is no domain anyone has
-  mail in. The garage's is `bank.internal`, the same as its zone.
+  `<user>@<emailDomain>`: `svc-quay-controller`'s, each Quay organization's
+  and the planning agent's of a claim bound to `planboard`,
+  `planboard-agent@<emailDomain>`. It is
+  required and has no default, and is not the zone: an email is an identity,
+  and a zone such as `localhost` is no domain anyone has mail in. The
+  garage's is `bank.internal`, the same as its zone.
 - `owners`, the platform's people, keyed by email with a first and last name,
   at least one. Each is a user the realm import creates with a generated
   password, a member of `/platform/owners`, a `kubectl` user and a Quay
@@ -5490,7 +5492,7 @@ still lets anyone it admits create objects of their own there (below):
 
 | Object | Name | What it is |
 | --- | --- | --- |
-| `Harness` | `claude` | The Claude harness, with the claim's `planboard-agent` image by digest: kagent's `claude-harness` with `planboard` copied in (Building the Planboard images, below). Its `env` is the agent's git and Planboard identity, `<claim> planning agent` and `planboard-agent@<claim>.<domain>`, as `PLANBOARD_USER` and git's author and committer, and the binding's repository, as `REPO_URL`, `REPO_REF` and `PLANBOARD_ROOT=/data/workspace/repo<path>`. `workerPoolRef` `<class>`, the claim's `runtime.sandboxClass`, `gvisor` by default, and snapshots under `s3://substrate/<claim>/` |
+| `Harness` | `claude` | The Claude harness, with the claim's `planboard-agent` image by digest: kagent's `claude-harness` with `planboard` copied in (Building the Planboard images, below). Its `env` is the agent's git and Planboard identity, `<claim> planning agent` and `planboard-agent@<emailDomain>`, the site's (Clusters, above), so `planboard-agent@bank.internal` in the garage, as `PLANBOARD_USER` and git's author and committer (two claims' agents on a site share the address and differ by name), and the binding's repository, as `REPO_URL`, `REPO_REF` and `PLANBOARD_ROOT=/data/workspace/repo<path>`. `workerPoolRef` `<class>`, the claim's `runtime.sandboxClass`, `gvisor` by default, and snapshots under `s3://substrate/<claim>/` |
 | `ModelConfig` | `<claim>-planning`, `<claim>-planning-test` | Anthropic, the binding's `model`, `claude-sonnet-5-5` unless it says `claude-haiku-5-5`, and `claude-haiku-5-5`, the newest of each the API listed when pinned, with the key from the owner's `planboard-anthropic` |
 | `AgentTemplate` | `<claim>-planning`, `<claim>-planning-test` | One per model, since the model is the template's. The `planboard` plugin from the claim's `planboard-plugin` image by digest, and the system prompt (`AgentPrompt` in `components/product-planboard/product-planboard.cue`) |
 | `Agent` | `<claim>-planning`, `<claim>-planning-test` | Each template on `claude`, with the `EgressPolicy` `github`. The first is the agent people plan with, on Sonnet unless the binding says Haiku; the second is on Haiku, for every test |
@@ -5980,14 +5982,15 @@ treasury to pass (A claim's runtime, under Projects, above).
 
 `TestSiteData` adds a second site to a copy of the module, with a zone of
 `localhost`, another email domain, two owners and the `rewrite` DNS variant,
-and a cluster and a claim on it, and renders that cluster whole. It expects no
-file of the cluster's tree to hold the garage's owner, zone or resolver, each
-owner to be a realm user, a member of the owner group, a `kubectl` user and a
-Quay superuser, the derived emails to be in the site's `emailDomain`, and the
-Corefile to rewrite the cluster's hostnames and forward no zone. It then
-expects `cue vet` to refuse a site with no `emailDomain`, no owner, no `dns`
-variant or both, and a cluster on a site with no `ceph`, whose `ceph-csi-rbd`
-render fails with the same sentence (Clusters, above).
+and a cluster, a claim on it and a binding of `planboard`, and renders that
+cluster whole. It expects no file of the cluster's tree to hold the garage's
+owner, zone or resolver, each owner to be a realm user, a member of the owner
+group, a `kubectl` user and a Quay superuser, the derived emails to be in the
+site's `emailDomain`, the planning agent's among them and not in the claim's
+zone, and the Corefile to rewrite the cluster's hostnames and forward no zone.
+It then expects `cue vet` to refuse a site with no `emailDomain`, no owner, no
+`dns` variant or both, and a cluster on a site with no `ceph`, whose
+`ceph-csi-rbd` render fails with the same sentence (Clusters, above).
 
 ```sh
 RENDERTEST_TOOLS=1 go test -v ../holos/rendertest

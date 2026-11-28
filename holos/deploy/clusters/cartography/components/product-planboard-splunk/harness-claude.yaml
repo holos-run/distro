@@ -13,11 +13,11 @@ spec:
         - name: GIT_AUTHOR_NAME
           value: splunk planning agent
         - name: GIT_AUTHOR_EMAIL
-          value: planboard-agent@splunk.cartography.bank.internal
+          value: planboard-agent@bank.internal
         - name: GIT_COMMITTER_NAME
           value: splunk planning agent
         - name: GIT_COMMITTER_EMAIL
-          value: planboard-agent@splunk.cartography.bank.internal
+          value: planboard-agent@bank.internal
         - name: REPO_URL
           value: https://github.com/holos-run/splunk-planning
         - name: REPO_REF
