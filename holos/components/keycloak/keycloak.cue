@@ -58,6 +58,10 @@ let Admin = "admin"
 // operator upgrade does not move the database to a new major version by itself.
 let PostgreSQLImage = "ghcr.io/cloudnative-pg/postgresql:\(Cluster.pins.keycloak.postgresql)"
 
+// Sizing is the cluster's (#Cluster.sizing), under a name the resources'
+// Cluster kind does not hide.
+let Sizing = Cluster.sizing
+
 holos: spec: artifacts: [(#ResourcesArtifact & {
 	resources: {
 		// The database: one instance, one volume on the default class
@@ -89,8 +93,16 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 					owner:    Owner
 					secret: name: DB
 				}
+				// 256Mi of memory, unless the cluster asks for less
+				// (#Cluster.sizing).
 				resources: {
-					requests: {cpu: "100m", memory: "256Mi"}
+					requests: cpu: "100m"
+					if Sizing.memoryRequests.keycloakDatabase != _|_ {
+						requests: memory: Sizing.memoryRequests.keycloakDatabase
+					}
+					if Sizing.memoryRequests.keycloakDatabase == _|_ {
+						requests: memory: "256Mi"
+					}
 					limits: memory: "1Gi"
 				}
 			}

@@ -426,7 +426,72 @@ import (
 			(UNION): [for ARM, _ in ARMS {ARM}][0]
 		}
 	}
+
+	// sizing is how many replicas of the platform's own pods run, and what
+	// memory the ones that ask for far more than they use request, where a
+	// cluster departs from the stack as the garage runs it. The scheduler
+	// places a pod by its requests, not by what it uses, so a small cluster
+	// whose pods ask for more than its workers' allocatable leaves some
+	// Pending. A cluster that states nothing renders as the garage does.
+	sizing: {
+		// replicas are the counts of the platform's replicated pods. Two
+		// is the stack's choice where draining a node must not drop the
+		// service, the pods spread over two nodes when there are two; one
+		// is for a cluster with a single worker, where a second copy buys
+		// nothing but memory. Each one's PodDisruptionBudget, where it has
+		// one, allows one pod unavailable, so a single replica never blocks
+		// a drain.
+		replicas: {
+			// ingressGateway is the ingress Gateway's Deployment, which
+			// istiod generates (components/ingress-gateway).
+			ingressGateway: int & >=1 | *2
+			// authenticator is the platform authenticator's manager, and
+			// authenticatorGateway the Gateway in front of the API server
+			// that calls it (components/holos-authenticator).
+			authenticator:        int & >=1 | *2
+			authenticatorGateway: int & >=1 | *2
+			// coredns is CoreDNS's Deployment (components/coredns).
+			coredns: int & >=1 | *2
+			// ateAPIServer and ateIDPServer are Substrate's API server
+			// and IdP, and shimGateway the Gateway the Substrate shim
+			// reaches actors through (components/substrate,
+			// components/substrate-shim).
+			ateAPIServer: int & >=1 | *2
+			ateIDPServer: int & >=1 | *2
+			shimGateway:  int & >=1 | *2
+			// gvisorWorkers is the platform's gVisor WorkerPool's
+			// workers, and every claim's copy of it
+			// (Substrate.workerPool).
+			gvisorWorkers: int & >=1 | *3
+		}
+		// memoryRequests replace the memory request of a container that
+		// asks for far more than it uses. Each is left out unless set, and
+		// the component then renders its chart's or upstream's request.
+		memoryRequests: {
+			// istiod, 2048Mi in Istio's chart (components/istiod).
+			istiod?: #MemoryQuantity
+			// ztunnel, 512Mi in Istio's chart, on every node
+			// (components/ztunnel).
+			ztunnel?: #MemoryQuantity
+			// keycloakOperator, 450Mi in the release's Deployment
+			// (components/keycloak-operator).
+			keycloakOperator?: #MemoryQuantity
+			// keycloakDatabase and substrateDatabase are the
+			// CloudNativePG clusters' instances, 256Mi each
+			// (components/keycloak, components/substrate).
+			keycloakDatabase?:  #MemoryQuantity
+			substrateDatabase?: #MemoryQuantity
+			// ateEgressSDSMint is the sdsmint sidecar of Substrate's
+			// egress gateway, atenet-egress, 512Mi upstream
+			// (components/substrate).
+			ateEgressSDSMint?: #MemoryQuantity
+		}
+	}
 }
+
+// #MemoryQuantity is a memory request in binary units, as the platform
+// writes them.
+#MemoryQuantity: =~"^[1-9][0-9]*(Ki|Mi|Gi)$"
 
 // #Variants are the arms of #Cluster's unions, by union: the values a
 // cluster's variant takes and a registry entry or a product requires.
@@ -623,13 +688,10 @@ sites: laptop: {
 // It runs the gVisor class alone. Its sizes, a 3.5 GiB control plane and a
 // 7 GiB worker, are its talosvm.json's; its kubelet reservations are the
 // patches beside it, and the eviction threshold that goes with them is the
-// Docker provider's to work out from the host. Whether the pods' memory
-// requests fit the worker's allocatable is not settled here. The trims the
-// gVisor spike measured, one replica in place of two for the ingress gateway,
-// the authenticator and its waypoint, ate-api-server, ate-idp-server, CoreDNS
-// and the Substrate shim, and one gVisor worker in place of three
-// (Substrate.workerPool), are not cluster data today, so tidepool renders
-// them as every cluster does.
+// Docker provider's to work out from the host. Its control plane keeps its
+// NoSchedule taint, so every pod but a DaemonSet's is on the one worker, and
+// sizing, below, makes their memory requests fit the worker's allocatable,
+// which holos/rendertest's TestTidepoolWorkerMemoryRequests holds it to.
 clusters: tidepool: {
 	site: sites.laptop
 	// A claim selects it by holos.run/cluster-name: tidepool, as every
@@ -673,4 +735,32 @@ clusters: tidepool: {
 	// above).
 	serviceAccountIssuer: "https://10.213.17.10:6443"
 	apiServer: address: "10.213.17.10"
+	// One worker, so one of each replicated pod and one gVisor worker, the
+	// trims the gVisor spike measured (the Newcomer_Onboarding planning
+	// project). The memory requests are the working sets the spike read on
+	// marina, a mostly idle cluster of six nodes, with headroom: istiod,
+	// Istio CNI and ztunnel came to 161 MiB together on a worker, the Keycloak
+	// operator to 279 MiB, Keycloak's database to 121 MiB, and the whole of
+	// ate-system, sdsmint among ten containers and its database, to 445 MiB.
+	// Keycloak keeps its 1Gi, which its 752 MiB fills three quarters of.
+	sizing: {
+		replicas: {
+			ingressGateway:       1
+			authenticator:        1
+			authenticatorGateway: 1
+			coredns:              1
+			ateAPIServer:         1
+			ateIDPServer:         1
+			shimGateway:          1
+			gvisorWorkers:        1
+		}
+		memoryRequests: {
+			istiod:            "256Mi"
+			ztunnel:           "128Mi"
+			keycloakOperator:  "320Mi"
+			keycloakDatabase:  "192Mi"
+			substrateDatabase: "192Mi"
+			ateEgressSDSMint:  "128Mi"
+		}
+	}
 }

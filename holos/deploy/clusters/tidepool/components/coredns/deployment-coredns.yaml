@@ -14,7 +14,7 @@ metadata:
     app.kubernetes.io/name: coredns
     app.kubernetes.io/version: "v1.14.7_sha256-7efd3c635b03efd68c4e8398fc45f0d993d0e9ab016f72c1"
 spec:
-  replicas: 2
+  replicas: 1
   strategy:
     type: RollingUpdate
     rollingUpdate:

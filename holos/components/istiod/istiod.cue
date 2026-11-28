@@ -42,6 +42,13 @@ holos: spec: artifacts: [(#HelmArtifact & {
 		// autoscaler that cannot read metrics reports Degraded in Argo CD.
 		autoscaleEnabled: false
 
+		// The memory istiod asks for, where the cluster sets less than the
+		// chart's 2048Mi (#Cluster.sizing). Its CPU request stays the
+		// chart's, which Istio merges beneath.
+		if Cluster.sizing.memoryRequests.istiod != _|_ {
+			resources: requests: memory: Cluster.sizing.memoryRequests.istiod
+		}
+
 		// The validator fails closed from the start. helm template renders
 		// Ignore, istiod switches it to Fail once the webhook answers, and
 		// Argo CD's self-heal would switch it back, the two taking turns

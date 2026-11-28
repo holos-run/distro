@@ -4,7 +4,7 @@ metadata:
   name: ate-idp-server
   namespace: ate-system
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: ate-idp-server

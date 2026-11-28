@@ -68,7 +68,7 @@ spec:
         resources:
           requests:
             cpu: 200m
-            memory: 512Mi
+            memory: 128Mi
         securityContext:
           # K8S docs are clear that CAP_SYS_ADMIN *or* privileged: true
           # both force this to `true`: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/

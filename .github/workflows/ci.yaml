@@ -115,9 +115,10 @@ jobs:
 
       # The tests need nothing but the checkout and Go: the HTTP servers,
       # kubectl and talosctl they talk to are fakes in the tests, and
-      # contract-check's test reads holos/deploy as committed, which the
-      # Render job checks is the render. Four are the exception and are
-      # skipped here: holos/rendertest's TestClaimSandboxClass, TestSiteData,
+      # contract-check's test and holos/rendertest's committed-tree tests,
+      # TestTidepoolWorkerMemoryRequests among them, read holos/deploy as
+      # committed, which the Render job checks is the render. Four are the
+      # exception and are skipped here: holos/rendertest's TestClaimSandboxClass, TestSiteData,
       # TestClusterVariants and TestClusterSource run cue and holos against
       # the module, Substrate submodules included, which this job has none
       # of, so they run only with RENDERTEST_TOOLS=1, which the Render job sets (its rendertest step).

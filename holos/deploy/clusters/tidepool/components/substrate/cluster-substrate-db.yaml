@@ -24,7 +24,7 @@ spec:
       memory: 1Gi
     requests:
       cpu: 100m
-      memory: 256Mi
+      memory: 192Mi
   storage:
     size: 10Gi
   superuserSecret:

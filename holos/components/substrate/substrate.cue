@@ -58,6 +58,10 @@ let DB = S.database
 let Pool = S.workerPool
 let MicroVM = S.microvm
 
+// Sizing is the cluster's (#Cluster.sizing), under a name the resources'
+// Cluster kind does not hide.
+let Sizing = Cluster.sizing
+
 // PostgreSQLImage is the database's, which the role Job runs psql from
 // (Substrate.database.image).
 let PostgreSQLImage = DB.image
@@ -592,6 +596,34 @@ let Patches = [
 			initContainers: [{name: "objectstore-plugin", env: S3Env}]
 		}
 	}).out,
+
+	// The cluster's sizing, beyond ate-setup's render (#Cluster.sizing):
+	// how many API servers and IdPs run, two each upstream, whose
+	// PodDisruptionBudgets allow one unavailable whatever the count, and
+	// the memory egress's sdsmint sidecar asks for, where the cluster sets
+	// less than upstream's 512Mi. Its limit and GOMEMLIMIT stay upstream's.
+	for NAME, REPLICAS in {
+		"ate-api-server": Sizing.replicas.ateAPIServer
+		"ate-idp-server": Sizing.replicas.ateIDPServer
+	} {
+		(#StrategicPatch & {
+			apiVersion: "apps/v1"
+			kind:       "Deployment"
+			name:       NAME
+			body: spec: replicas: REPLICAS
+		}).out
+	},
+	if Sizing.memoryRequests.ateEgressSDSMint != _|_ {
+		(#StrategicPatch & {
+			apiVersion: "apps/v1"
+			kind:       "Deployment"
+			name:       "atenet-egress"
+			body: spec: template: spec: initContainers: [{
+				name: "sdsmint"
+				resources: requests: memory: Sizing.memoryRequests.ateEgressSDSMint
+			}]
+		}).out
+	},
 ]
 
 // Images rewrites each ko:// reference to its ghcr.io image by digest. An image
@@ -764,8 +796,16 @@ _Resources: #Resources & {
 				serverTLSSecret: Secrets.serverTLS
 				serverCASecret:  Secrets.serverTLS
 			}
+			// 256Mi of memory, unless the cluster asks for less
+			// (#Cluster.sizing).
 			resources: {
-				requests: {cpu: "100m", memory: "256Mi"}
+				requests: cpu: "100m"
+				if Sizing.memoryRequests.substrateDatabase != _|_ {
+					requests: memory: Sizing.memoryRequests.substrateDatabase
+				}
+				if Sizing.memoryRequests.substrateDatabase == _|_ {
+					requests: memory: "256Mi"
+				}
 				limits: memory: "1Gi"
 			}
 		}

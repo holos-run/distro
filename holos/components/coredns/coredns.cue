@@ -57,7 +57,7 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			name:      "kube-dns"
 			clusterIP: Net.dnsServiceIP
 		}
-		replicaCount:      2
+		replicaCount:      Cluster.sizing.replicas.coredns
 		priorityClassName: "system-cluster-critical"
 		podDisruptionBudget: maxUnavailable: 1
 		// One replica per worker where there are enough workers.

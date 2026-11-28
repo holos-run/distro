@@ -139,13 +139,14 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 
 		// The gateway Deployment's customization, which istiod merges into
 		// the Deployment it generates (a strategic merge patch): two
-		// replicas, preferably on two nodes, as the ingress Gateway's, and
+		// replicas, preferably on two nodes, as the ingress Gateway's,
+		// unless the cluster runs fewer (#Cluster.sizing), and
 		// the client certificate and the router's trust bundle in the proxy.
 		ConfigMap: (AG.parameters): {
 			metadata: namespace: AG.namespace
 			data: deployment: yaml.Marshal({
 				spec: {
-					replicas: 2
+					replicas: Cluster.sizing.replicas.shimGateway
 					template: spec: {
 						topologySpreadConstraints: [{
 							maxSkew:           1

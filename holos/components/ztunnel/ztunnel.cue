@@ -15,5 +15,10 @@ holos: spec: artifacts: [(#HelmArtifact & {
 		profile:  "ambient"
 		image:    Istio.images.ztunnel
 		affinity: Istio.offControlPlane
+		// The memory ztunnel asks for, where the cluster sets less than the
+		// chart's 512Mi (#Cluster.sizing).
+		if Cluster.sizing.memoryRequests.ztunnel != _|_ {
+			resources: requests: memory: Cluster.sizing.memoryRequests.ztunnel
+		}
 	}
 }).artifact]
