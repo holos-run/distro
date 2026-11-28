@@ -18,8 +18,9 @@ import (
 	"go.holos.run/distro/providers/proxmox/preflight"
 )
 
-// Compute is the infra.Compute of one Proxmox VE cluster. A group of the
-// contract is a cluster here, recorded in each VM's cluster tag.
+// Compute is the infra.Compute of one Proxmox VE cluster. A machine of the
+// contract is a VM here, and a group is a cluster, recorded in each VM's
+// cluster tag.
 type Compute struct {
 	pve    *pve.Client
 	Config Config
@@ -28,14 +29,22 @@ type Compute struct {
 	Out         io.Writer
 	// Err, when set, takes warnings.
 	Err io.Writer
-	// DryRun makes Create, Resize and Destroy print the calls they would
-	// send and send none of them. Everything before that, reading Proxmox
+	// DryRun makes Create, Resize, PowerCycle and Destroy print the calls
+	// they would send and send none of them. Everything before that, reading Proxmox
 	// and the snippets, still happens, since none of it changes anything
 	// and the printed calls are only exact because of it.
 	DryRun bool
 }
 
-var _ infra.Compute = (*Compute)(nil)
+// The contract's core, and the capabilities a VM has. Published ports are
+// not among them.
+var (
+	_ infra.Compute           = (*Compute)(nil)
+	_ infra.Disks             = (*Compute)(nil)
+	_ infra.InstallableImage  = (*Compute)(nil)
+	_ infra.PowerCycleResizer = (*Compute)(nil)
+	_ infra.DryRunner         = (*Compute)(nil)
+)
 
 // New returns a Compute for the Proxmox API at endpoint, any node of the
 // cluster, with the garage's config. Plain http is accepted for tests; the
@@ -56,6 +65,10 @@ func New(endpoint, tokenID, secret string, hc *http.Client) (*Compute, error) {
 func NewHTTPClient(caFile string, insecure bool) (*http.Client, error) {
 	return pve.NewHTTPClient(caFile, insecure)
 }
+
+// InDryRun reports DryRun, so a caller in a dry run of its own can tell that
+// this provider will send nothing before it calls it.
+func (c *Compute) InDryRun() bool { return c.DryRun }
 
 // String names the provider in the Kubernetes layer's messages.
 func (c *Compute) String() string { return "Proxmox" }
@@ -81,10 +94,42 @@ func (c *Compute) Check(ctx context.Context) error {
 // network.
 func (c *Compute) CheckAddress(a netip.Addr) error { return CheckNodeAddress(a) }
 
+// ImageKind is a boot ISO: a VM boots it from a CD-ROM drive until its
+// system disk holds an installed system, and reads its network settings from
+// the cloud-init drive beside it.
+func (c *Compute) ImageKind() infra.ImageKind { return infra.ImageBootISO }
+
+// diskOption is the option WithDisks makes.
+type diskOption []infra.Disk
+
+func (diskOption) Capability() infra.Capability { return infra.CapDisks }
+
+// WithDisks asks for a VM with these disks. A VM has exactly one, its system
+// disk, which Plan checks.
+func (c *Compute) WithDisks(disks []infra.Disk) infra.Option { return diskOption(slices.Clone(disks)) }
+
+// specDisks returns the disks a spec's options ask for, and refuses an
+// option that is not this provider's.
+func specDisks(s infra.MachineSpec) ([]infra.Disk, error) {
+	var disks []infra.Disk
+	for _, o := range s.Options {
+		d, ok := o.(diskOption)
+		if !ok {
+			return nil, fmt.Errorf("an option for %s, which Proxmox lacks or did not make (%T)", o.Capability(), o)
+		}
+		disks = append(disks, d...)
+	}
+	return disks, nil
+}
+
+// InstallDisk is the system disk as the guest names it: scsi0, the first
+// disk on the VM's one SCSI controller.
+func (c *Compute) InstallDisk() string { return "/dev/sda" }
+
 // nodes returns the nodes VMs are placed on: the configured list, checked to
 // be online, or every online node sorted by name. A spec's zones must be
 // online too.
-func (c *Compute) nodes(ctx context.Context, specs []infra.VMSpec) ([]string, error) {
+func (c *Compute) nodes(ctx context.Context, specs []infra.MachineSpec) ([]string, error) {
 	all, err := c.pve.Nodes(ctx)
 	if err != nil {
 		return nil, err
@@ -141,8 +186,8 @@ func (c *Compute) guestNets(ctx context.Context, guests []pve.Resource) (map[int
 }
 
 // nic is a NIC on the node network, with addr its address when known.
-func (c *Compute) nic(network, mac string, addr netip.Addr) infra.NIC {
-	n := infra.NIC{
+func (c *Compute) nic(network, mac string, addr netip.Addr) NIC {
+	n := NIC{
 		Network: network, MAC: mac, Subnet: NodeSubnet, Gateway: Gateway, MTU: VnetMTU,
 		SearchDomains: []string{c.Config.SearchDomain},
 	}
@@ -156,24 +201,31 @@ func (c *Compute) nic(network, mac string, addr netip.Addr) infra.NIC {
 	return n
 }
 
-// report is one of the cluster's VMs as the contract reports it, with its
-// size read from its pending list.
-func (c *Compute) report(ctx context.Context, v pve.Resource, region string, nic infra.NIC) infra.VM {
-	vm := infra.VM{
-		Name: v.Name, ID: vmID(v.VMID), Labels: Labels(v), Region: region, Zone: v.Node, Status: v.Status, NIC: nic,
-		Size: infra.Size{Cores: int(v.MaxCPU), MemoryMiB: int(v.MaxMem >> 20)},
+// located puts a NIC's network, address and subnet on a machine.
+func located(m infra.Machine, nic NIC) infra.Machine {
+	m.Network, m.Subnet = nic.Network, nic.Subnet
+	if nic.Address.IsValid() {
+		m.Address = nic.Address.Addr()
 	}
-	vm.Sizing, vm.SizingErr = c.sizing(ctx, v)
-	return vm
+	return m
+}
+
+// report is one of the cluster's VMs as the contract reports it.
+func report(v pve.Resource, region string, nic NIC) infra.Machine {
+	return located(infra.Machine{
+		Name: v.Name, ID: vmID(v.VMID), Labels: Labels(v), Region: region, Zone: v.Node, Status: v.Status,
+		Size: infra.Size{Cores: int(v.MaxCPU), MemoryMiB: int(v.MaxMem >> 20)},
+	}, nic)
 }
 
 // Plan reads Proxmox and works out what Create does with specs. It checks
 // everything it can before anything changes: its config, the specs, the snippets
 // directory, the token's privileges, the node list, name, address and MAC
 // conflicts, and that no existing VM's address would change. A VM that
-// exists is reported as it is, with its size; a new one with the node, MAC
-// and address it gets.
-func (c *Compute) Plan(ctx context.Context, cluster string, specs []infra.VMSpec) (infra.Plan, error) {
+// exists is reported as it is, with its size; a new one with the node and
+// address it gets. Each VM's MAC is worked out here too, and stays in the
+// plan, for the VM's net0 and its network snippet.
+func (c *Compute) Plan(ctx context.Context, cluster string, specs []infra.MachineSpec) (infra.Plan, error) {
 	// The config is checked here too, since a Compute need not come from
 	// talosvm, which checks it first: a bad nameserver would otherwise go
 	// missing from every NIC.
@@ -214,17 +266,19 @@ func (c *Compute) Plan(ctx context.Context, cluster string, specs []infra.VMSpec
 		return nil, err
 	}
 	p := &createPlan{
-		config: c.Config, cluster: cluster, specs: specs, vms: make([]infra.VM, len(specs)),
+		config: c.Config, cluster: cluster, specs: specs, vms: make([]infra.Machine, len(specs)), nics: make([]NIC, len(specs)),
 		create: create, existing: existing, guests: guests, dir: c.SnippetsDir, read: readOwnedSnippet,
 	}
 	for _, i := range create {
 		s := specs[i]
-		p.vms[i] = infra.VM{Name: s.Name, Labels: s.Labels, Region: region, Zone: zones[i], NIC: c.nic(s.Network, "", s.Address)}
+		p.nics[i] = c.nic(s.Network, "", s.Address)
+		p.vms[i] = located(infra.Machine{Name: s.Name, Labels: s.Labels, Region: region, Zone: zones[i]}, p.nics[i])
 	}
 	for _, a := range existing {
 		// The VM is on the bridge its spec names, since create never
 		// changes an existing VM's net0.
-		p.vms[a.i] = c.report(ctx, a.vm, region, c.nic(specs[a.i].Network, "", specs[a.i].Address))
+		p.nics[a.i] = c.nic(specs[a.i].Network, "", specs[a.i].Address)
+		p.vms[a.i] = report(a.vm, region, p.nics[a.i])
 	}
 	if err := p.allocate(nets); err != nil {
 		return nil, err
@@ -235,10 +289,10 @@ func (c *Compute) Plan(ctx context.Context, cluster string, specs []infra.VMSpec
 // Create carries out a plan Plan made. It checks the storages on the nodes
 // new VMs go to, looks for the ISO there, and gives the new VMs their VMIDs,
 // then builds the full list of calls: the ISO download where it is missing,
-// each snippet with the VM's config, and the create and start calls. It
+// each VM's network snippet, and the create and start calls. It
 // prints the list, and unless this is a dry run sends the calls one at a
 // time, waiting for each task.
-func (c *Compute) Create(ctx context.Context, plan infra.Plan, configs map[string]string) error {
+func (c *Compute) Create(ctx context.Context, plan infra.Plan) error {
 	p, ok := plan.(*createPlan)
 	if !ok {
 		return fmt.Errorf("proxmox: create was given a plan it did not make (%T)", plan)
@@ -297,7 +351,7 @@ func (c *Compute) Create(ctx context.Context, plan infra.Plan, configs map[strin
 		}
 		vmids = AllocateVMIDs(next, len(p.create), p.guests)
 	}
-	vmCalls, err := p.Calls(configs, vmids)
+	vmCalls, err := p.Calls(vmids)
 	if err != nil {
 		return err
 	}
@@ -400,9 +454,8 @@ func (c *Compute) vmNet(ctx context.Context, v pve.Resource) (bridge, mac string
 
 // List returns the cluster's VMs, by name. Region and Zone are the Proxmox
 // cluster and node. A VM's address is left out when the snippets mount is
-// not there to read, and its Sizing when its pending list cannot be read,
-// which one VM's failure does not stop the rest of the list for.
-func (c *Compute) List(ctx context.Context, cluster string) ([]infra.VM, error) {
+// not there to read.
+func (c *Compute) List(ctx context.Context, cluster string) ([]infra.Machine, error) {
 	if cluster == "" {
 		return nil, fmt.Errorf("cluster is required: name the cluster with -cluster or in the config")
 	}
@@ -414,13 +467,13 @@ func (c *Compute) List(ctx context.Context, cluster string) ([]infra.VM, error) 
 	if err != nil {
 		return nil, err
 	}
-	vms := []infra.VM{}
+	vms := []infra.Machine{}
 	for _, v := range OwnedVMs(guests, cluster) {
 		bridge, mac, addr, err := c.vmNet(ctx, v)
 		if err != nil {
 			return nil, err
 		}
-		vms = append(vms, c.report(ctx, v, region, c.nic(bridge, mac, addr)))
+		vms = append(vms, report(v, region, c.nic(bridge, mac, addr)))
 	}
 	return vms, nil
 }
@@ -428,12 +481,13 @@ func (c *Compute) List(ctx context.Context, cluster string) ([]infra.VM, error) 
 // Resize sets the cores and memory of each VM with PUT
 // /nodes/{node}/qemu/{vmid}/config, printing the calls first, as create
 // does. The call carries only what differs from what the VM's config holds
-// for its next start; a VM that already holds its new size gets none. Every
-// VM must be the cluster's, as Proxmox lists it now, or nothing is sent.
+// for its next start, which is read again here; a VM that already holds its
+// new size gets none. Every VM must be the cluster's, as Proxmox lists it
+// now, or nothing is sent.
 func (c *Compute) Resize(ctx context.Context, cluster string, resizes []infra.Resize) error {
-	vms := make([]infra.VM, len(resizes))
+	vms := make([]infra.Machine, len(resizes))
 	for i, z := range resizes {
-		vms[i] = z.VM
+		vms[i] = z.Machine
 	}
 	rs, err := c.owned(ctx, cluster, vms)
 	if err != nil {
@@ -441,7 +495,11 @@ func (c *Compute) Resize(ctx context.Context, cluster string, resizes []infra.Re
 	}
 	var calls []Call
 	for i, z := range resizes {
-		if call, ok := resizeCall(rs[i], z); ok {
+		g, err := c.sizing(ctx, rs[i])
+		if err != nil {
+			return err
+		}
+		if call, ok := resizeCall(rs[i], g.Next, z.Size); ok {
 			calls = append(calls, call)
 		}
 	}
@@ -458,7 +516,7 @@ func (c *Compute) Resize(ctx context.Context, cluster string, resizes []infra.Re
 // cluster's VM or a hand-made one, and one whose VMID now names another VM.
 // The ownership check sits beside the call, as it does for destroy, so a VM
 // a caller built by hand is no way around it.
-func (c *Compute) owned(ctx context.Context, cluster string, vms []infra.VM) ([]pve.Resource, error) {
+func (c *Compute) owned(ctx context.Context, cluster string, vms []infra.Machine) ([]pve.Resource, error) {
 	if cluster == "" || !label.MatchString(cluster) {
 		return nil, fmt.Errorf("cluster %q: want the cluster the VMs belong to", cluster)
 	}
@@ -482,7 +540,7 @@ func (c *Compute) owned(ctx context.Context, cluster string, vms []infra.VM) ([]
 		out[i] = guests[k]
 	}
 	if len(errs) > 0 {
-		return nil, fmt.Errorf("refusing to change: %w", errors.Join(errs...))
+		return nil, fmt.Errorf("refusing: %w", errors.Join(errs...))
 	}
 	return out, nil
 }
@@ -490,19 +548,24 @@ func (c *Compute) owned(ctx context.Context, cluster string, vms []infra.VM) ([]
 // PowerCycle shuts the VM down and starts it again through the Proxmox API,
 // which starts a new QEMU process: a changed VM config, such as new memory,
 // applies only this way, since a reboot inside the guest keeps the running
-// process and the hardware it was started with. It prints nothing; the
-// caller prints PowerCycleCalls. The VM must be the cluster's, as Proxmox
-// lists it now. A dry run checks that and sends nothing.
-func (c *Compute) PowerCycle(ctx context.Context, cluster string, vm infra.VM, timeout time.Duration) error {
-	rs, err := c.owned(ctx, cluster, []infra.VM{vm})
+// process and the hardware it was started with. It prints its two calls
+// first, as create does. The VM must be the cluster's, as Proxmox lists it
+// now. A dry run checks that, prints the calls and sends none.
+func (c *Compute) PowerCycle(ctx context.Context, cluster string, vm infra.Machine, timeout time.Duration) error {
+	rs, err := c.owned(ctx, cluster, []infra.Machine{vm})
 	if err != nil {
 		return err
 	}
-	if c.DryRun {
-		return nil
-	}
 	r := rs[0]
 	shutdown, start := powerCycleCalls(r.Name, strconv.Itoa(r.VMID), r.Node, timeout)
+	for i, call := range []Call{shutdown, start} {
+		c.logf("# %d/2 %s", i+1, call.What)
+		c.logf("%s", call)
+	}
+	if c.DryRun {
+		c.logf("dry run: sent none of these 2 calls")
+		return nil
+	}
 	// A rerun of restart refuses a stopped VM, so either failure says to
 	// start it by hand.
 	if err := c.call(ctx, shutdown); err != nil {
@@ -512,12 +575,6 @@ func (c *Compute) PowerCycle(ctx context.Context, cluster string, vm infra.VM, t
 		return fmt.Errorf("%w; the VM is stopped: start it in Proxmox", err)
 	}
 	return nil
-}
-
-// PowerCycleCalls returns PowerCycle's two calls as a dry run prints them.
-func (c *Compute) PowerCycleCalls(vm infra.VM, timeout time.Duration) []string {
-	shutdown, start := powerCycleCalls(vm.Name, vm.ID.Value, vm.Zone, timeout)
-	return []string{shutdown.String(), start.String()}
 }
 
 // Destroy stops and deletes the cluster's VMs and their disks, and removes

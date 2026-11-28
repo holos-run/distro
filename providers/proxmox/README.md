@@ -2,7 +2,12 @@
 
 The Proxmox provider is the infrastructure layer on the garage's Proxmox VE
 9.2 hosts: the compute contract, `infra.Compute` in
-[`providers/infra`](../infra/infra.go), made of Proxmox VMs. It owns
+[`providers/infra`](../infra/infra.go), whose machines here are Proxmox VMs.
+Beside the contract's core it has three of its optional capabilities
+([`capabilities.go`](../infra/capabilities.go)): disks, an installable image,
+since a VM boots an ISO, installs to its disk and upgrades in place, and
+resize with a power cycle. It lacks published ports: a VM has an address of
+its own, which the LAN routes to. It owns
 everything about Proxmox: the API client, the ownership tags, placement
 across the nodes, VMIDs, the node network's facts and reserved ranges, each
 VM's MAC, the cloud-init snippets and their `cicustom` attachment, the ISO
@@ -10,9 +15,10 @@ download, and the API token with its privilege list.
 
 It knows nothing of Talos or Kubernetes. The Kubernetes layer,
 [`providers/talos`](../talos/README.md), says what VMs it wants: their names,
-sizes, addresses, the image they boot, their role and pool as labels, and
-each VM's network config, which this provider writes into a snippet and
-attaches without building it. The one thing it reads back from its own
+sizes, addresses, the ISO they boot, their disk, and their role and pool as
+labels. How a VM learns its address is this provider's business: it renders
+each VM's cloud-init network config from the NIC it gives the VM, writes it
+into a snippet and attaches it. The one thing it reads back from its own
 snippets is the node address it gave the VM, since Proxmox keeps no other
 record of it. The program that wires the two together, `talosvm`, lives
 with the Kubernetes layer; its usage, the image, resizing, restarting and
@@ -98,9 +104,10 @@ writes nocloud network-config version 1, whose gateway Talos turns into a
 plain default route, which the kernel refuses for a gateway outside a /32. So
 each VM gets a network-config version 2 snippet, the shape the garage's
 maintenance-mode Talos VMs already boot with. The provider writes the first
-line; the rest is the network config the Kubernetes layer renders from the
-address, MAC, gateway, MTU, nameserver and search domain the VM's NIC
-reports:
+line; the rest is the network config it renders (`NetworkConfig` in
+[`netconfig.go`](netconfig.go)) from the VM's NIC: the address its spec asks
+for, the MAC the provider gives it, and the vnet's gateway, MTU, nameserver
+and search domain:
 
 ```yaml
 # Written by talosvm for cluster treasury, VM treasury-cp-1.
@@ -470,7 +477,9 @@ pending until it is stopped and started.
 
 `restart -mode power-cycle` shuts the VM down and starts it again through the
 API: `status/shutdown` with `forceStop=1` and `timeout` the
-`-shutdown-timeout`, then `status/start`. A power cycle that fails in the
+`-shutdown-timeout`, then `status/start`. The provider prints both calls
+before it sends them, and with `-dry-run` prints them and sends none. A power
+cycle that fails in the
 shutdown can leave the VM still shutting down, and one that fails in the
 start leaves it stopped; the error says to start it in Proxmox.
 

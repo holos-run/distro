@@ -26,10 +26,9 @@ func newRunner(t *testing.T, c infra.Compute, cfg Config) (*Runner, *bytes.Buffe
 }
 
 // The Talos layer's create through the contract: it asks compute for the
-// config's VMs with the image and labels, renders each VM's network config
-// from the NIC compute planned for it, address, MAC, gateway, MTU and
-// resolvers, and hands those to Create; a rerun reports the VMs that exist
-// and makes none.
+// config's machines with the labels, the image of the kind compute states and
+// the disk compute's disks capability makes an option of, and has compute
+// create them; a rerun reports the machines that exist and makes none.
 func TestCreateContract(t *testing.T) {
 	f := newFakeCompute("treasury")
 	r, out := newRunner(t, f, treasury())
@@ -51,22 +50,19 @@ func TestCreateContract(t *testing.T) {
 	if !slices.Equal(f.log, want) {
 		t.Errorf("log =\n%s\nwant\n%s", strings.Join(f.log, "\n"), strings.Join(want, "\n"))
 	}
-	for _, s := range f.specs {
-		if s.Image.URL != r.Factory.BaseURL+"/image/0123456789abcdef0123/v1.14.4/nocloud-amd64.iso" ||
+	for i, s := range f.specs {
+		if s.Image.Kind != infra.ImageBootISO || s.Image.URL != r.Factory.BaseURL+"/image/0123456789abcdef0123/v1.14.4/nocloud-amd64.iso" ||
 			s.Description != "Created by talosvm (go.holos.run/distro/providers/talos/cmd/talosvm) for cluster treasury.\nTalos v1.14.4, schematic 0123456789abcdef0123." {
 			t.Errorf("spec %s: image %+v, description %q", s.Name, s.Image, s.Description)
 		}
-	}
-	// The config is rendered from what compute planned, which the fake
-	// chose differently from Proxmox: its MAC, MTU and resolvers.
-	cfg := f.configs["treasury-general-2"]
-	for _, w := range []string{`macaddress: "02:00:00:00:01:02"`, "- 10.20.0.52/32", "mtu: 9000", "via: 10.20.0.1", "addresses: [10.20.0.2, 10.20.0.3]", "search: [example]"} {
-		if !strings.Contains(cfg, w) {
-			t.Errorf("config lacks %q:\n%s", w, cfg)
+		// The disk is the one option, made by the fake's own disks.
+		disk := 64
+		if i == 0 {
+			disk = 32
 		}
-	}
-	if len(f.configs) != 4 {
-		t.Errorf("configs for %d VMs", len(f.configs))
+		if d, ok := s.Options[0].(fakeDisks); len(s.Options) != 1 || !ok || !slices.Equal(d, fakeDisks{{SizeGiB: disk}}) {
+			t.Errorf("spec %s: options %v, want one disk of %d GiB", s.Name, s.Options, disk)
+		}
 	}
 
 	// A rerun names the VMs that exist, by compute's ID and zone, and
@@ -149,9 +145,9 @@ func TestCreateSizeHint(t *testing.T) {
 	// which create shrugs off, and general-3 has the config's pending.
 	var warnings bytes.Buffer
 	r.Err = &warnings
-	f.find("treasury-general-1").Sizing.Next.MemoryMiB = 12288
-	f.find("treasury-general-2").SizingErr = errors.New("VM treasury-general-2 id 106: its config has no memory")
-	f.find("treasury-general-3").Sizing.Next.MemoryMiB = 16384
+	f.setNext("treasury-general-1", infra.Size{Cores: 4, MemoryMiB: 12288})
+	f.sizingErr["treasury-general-2"] = errors.New("VM treasury-general-2 id 106: its config has no memory")
+	f.setNext("treasury-general-3", infra.Size{Cores: 4, MemoryMiB: 16384})
 	got := create()
 	if strings.Count(got, resizeHint) != 2 || !strings.Contains(got, cycleHint("treasury-general-3")) || strings.Contains(got, "-nodes treasury-general-1") {
 		t.Errorf("after resize:\n%s", got)
@@ -160,9 +156,9 @@ func TestCreateSizeHint(t *testing.T) {
 		t.Errorf("warnings = %q", warnings.String())
 	}
 	r.Err = nil
-	f.find("treasury-general-1").Sizing.Next.MemoryMiB = 16384
-	f.find("treasury-general-2").SizingErr = nil
-	f.find("treasury-general-2").Sizing.Next.MemoryMiB = 16384
+	f.setNext("treasury-general-1", infra.Size{Cores: 4, MemoryMiB: 16384})
+	delete(f.sizingErr, "treasury-general-2")
+	f.setNext("treasury-general-2", infra.Size{Cores: 4, MemoryMiB: 16384})
 	if got := create(); strings.Contains(got, resizeHint) || !strings.Contains(got, cycleHint("treasury-general-1")) || !strings.Contains(got, cycleHint("treasury-general-2")) {
 		t.Errorf("with the config's size pending:\n%s", got)
 	}

@@ -15,7 +15,8 @@ import (
 // FactoryURL is the public Talos Image Factory.
 const FactoryURL = "https://factory.talos.dev"
 
-// Extensions are the system extensions baked into every node's image.
+// Extensions are the system extensions baked into every node's image, where
+// compute's machines boot an ISO. A container image carries none.
 //
 // They are fixed here rather than configured because the point is that they
 // are present from day one: qemu-guest-agent lets the hypervisor see the
@@ -49,7 +50,8 @@ type Factory struct {
 
 // SchematicID posts the schematic and returns its ID. Posting is how the
 // factory computes the ID, and it is idempotent, so dry runs do it too to
-// print the real ISO name; it changes nothing on the compute provider.
+// print the real ISO name; it changes nothing on the compute provider. It is
+// posted only for a provider whose machines boot an ISO.
 func (f Factory) SchematicID(ctx context.Context) (string, error) {
 	hc := f.HTTP
 	if hc == nil {
@@ -81,12 +83,34 @@ func (f Factory) SchematicID(ctx context.Context) (string, error) {
 	return out.ID, nil
 }
 
-// Platform is the Talos platform of the image. nocloud, not the metal of the
-// Talos Proxmox guide, because the node network has no DHCP: the nocloud
-// platform reads the static address, gateway, resolver and hostname from the
-// cloud-init drive compute attaches, so a VM is reachable in maintenance mode
-// without anyone typing kernel arguments at its console.
+// Platform is the Talos platform of the ISO. nocloud, not the metal of the
+// Talos Proxmox guide, because a provider of boot ISOs hands each machine its
+// network settings as cloud-init NoCloud data (infra.ImageBootISO): the
+// nocloud platform reads the static address, gateway, resolver and hostname
+// from it, so a machine is reachable in maintenance mode without anyone typing
+// kernel arguments at its console.
 const Platform = "nocloud"
+
+// ContainerRepository is where Talos publishes its container image, which a
+// provider that runs a container as a machine starts each one from.
+const ContainerRepository = "ghcr.io/siderolabs/talos"
+
+// ContainerImage is the Talos container image of a release, such as v1.14.4.
+func ContainerImage(talosVersion string) infra.Image {
+	return infra.Image{Kind: infra.ImageContainer, Name: ContainerRepository + ":" + talosVersion}
+}
+
+// validateMode is the mode talosctl validate checks a machine config in, for
+// machines started from an image of this kind.
+func validateMode(kind infra.ImageKind) (string, error) {
+	switch kind {
+	case infra.ImageBootISO:
+		return "cloud", nil
+	case infra.ImageContainer:
+		return "container", nil
+	}
+	return "", fmt.Errorf("talosvm has no Talos image of the kind %q", kind)
+}
 
 // Image names the boot ISO for one schematic and Talos version.
 type Image struct {
@@ -112,13 +136,14 @@ func (i Image) Filename() string {
 	return fmt.Sprintf("talos-%s-%s-%s-amd64.iso", i.TalosVersion, id, Platform)
 }
 
-// Boot is the ISO as the image a VM spec boots.
+// Boot is the ISO as the image a machine spec boots.
 func (i Image) Boot() infra.Image {
-	return infra.Image{Name: i.Filename(), URL: i.ISOURL()}
+	return infra.Image{Kind: infra.ImageBootISO, Name: i.Filename(), URL: i.ISOURL()}
 }
 
-// Installer is the installer image talosctl's machine config must name, so
-// the installed system keeps the same extensions and platform as the ISO.
+// Installer is the installer image the machine config must name where
+// machines install Talos to their disk (infra.InstallableImage), so the
+// installed system keeps the same extensions and platform as the ISO.
 // Image Factory serves one per platform as <platform>-installer.
 func (i Image) Installer() string {
 	host := strings.TrimPrefix(strings.TrimPrefix(i.FactoryURL, "https://"), "http://")

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -13,9 +14,9 @@ import (
 )
 
 // row is one row of list output, whose columns and JSON keys are the
-// program's interface to scripts such as cluster.sh. Region and Zone are the
-// Proxmox cluster and node, which the Talos patches turn into the node's
-// topology.kubernetes.io/region and zone labels. Cores and MemoryMiB are what
+// program's interface to scripts. Region and Zone are the Proxmox cluster and
+// node, which gen turns into the node's topology.kubernetes.io/region and
+// zone labels. Cores and MemoryMiB are what
 // the VM runs with; PendingCores and PendingMemoryMiB, when set, are a new
 // size resize gave it that takes effect when it is next started. A VM whose
 // pending size could not be read has neither, and shows ? in the table.
@@ -36,12 +37,23 @@ type row struct {
 	pendingUnknown   bool
 }
 
-// list prints the cluster's VMs as a table, or as JSON for scripts such as
-// the Talos patch step. The address is blank when the provider could not
-// read it, which it cannot without the snippets mount. One VM's pending
-// size that cannot be read does not keep the rest of the list, which scripts
-// depend on, away: it is a warning on stderr.
-func list(vms []infra.VM, asJSON bool, stdout, stderr io.Writer) error {
+// sizingOf is how list reads a VM's pending size: from compute's resize
+// capability, or nil when compute has none, and then no VM has one.
+func sizingOf(ctx context.Context, compute infra.Compute, cluster string) func(infra.Machine) (infra.Sizing, error) {
+	resizer, ok := compute.(infra.PowerCycleResizer)
+	if !ok {
+		return nil
+	}
+	return func(m infra.Machine) (infra.Sizing, error) { return resizer.Sizing(ctx, cluster, m) }
+}
+
+// list prints the cluster's VMs as a table, or as JSON for scripts. The
+// address is blank when the provider could not read it, which it cannot
+// without the snippets mount. sizing reads a VM's pending size, and is nil
+// for a provider that cannot resize. One VM's pending size that cannot be
+// read does not keep the rest of the list, which scripts depend on, away: it
+// is a warning on stderr.
+func list(vms []infra.Machine, sizing func(infra.Machine) (infra.Sizing, error), asJSON bool, stdout, stderr io.Writer) error {
 	rows := []row{}
 	for _, v := range vms {
 		// The VMID is the Proxmox provider's, the only one wired in.
@@ -51,19 +63,21 @@ func list(vms []infra.VM, asJSON bool, stdout, stderr io.Writer) error {
 			Role: v.Label(talos.LabelRole), Pool: v.Label(talos.LabelPool), Status: v.Status,
 			Cores: v.Size.Cores, MemoryMiB: v.Size.MemoryMiB,
 		}
-		if v.NIC.Address.IsValid() {
-			r.Address = v.NIC.Address.Addr().String()
+		if v.Address.IsValid() {
+			r.Address = v.Address.String()
 		}
-		switch g := v.Sizing; {
-		case v.SizingErr != nil:
-			r.pendingUnknown = true
-			fmt.Fprintf(stderr, "talosvm: warning: reading the pending size of %s: %v\n", v.Name, v.SizingErr)
-		default:
-			if g.Next.Cores != g.Now.Cores {
-				r.PendingCores = g.Next.Cores
-			}
-			if g.Next.MemoryMiB != g.Now.MemoryMiB {
-				r.PendingMemoryMiB = g.Next.MemoryMiB
+		if sizing != nil {
+			switch g, err := sizing(v); {
+			case err != nil:
+				r.pendingUnknown = true
+				fmt.Fprintf(stderr, "talosvm: warning: reading the pending size of %s: %v\n", v.Name, err)
+			default:
+				if g.Next.Cores != g.Now.Cores {
+					r.PendingCores = g.Next.Cores
+				}
+				if g.Next.MemoryMiB != g.Now.MemoryMiB {
+					r.PendingMemoryMiB = g.Next.MemoryMiB
+				}
 			}
 		}
 		rows = append(rows, r)

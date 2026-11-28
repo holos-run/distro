@@ -62,6 +62,14 @@ func (o ResizeOptions) Validate() error {
 	return errors.Join(errs...)
 }
 
+// SizedMachine is one of the cluster's machines with the size its
+// configuration holds now and for its next start, as compute's resize
+// capability read it.
+type SizedMachine struct {
+	infra.Machine
+	Sizing infra.Sizing
+}
+
 // ResizePlan is what resize found and what it has compute change.
 type ResizePlan struct {
 	// Notes say, a line per VM, what resize found.
@@ -88,7 +96,7 @@ type ResizePlan struct {
 // by hand to the control plane's name; a name in o.Nodes that is not a VM of
 // the cluster; and, without o.Shrink, fewer cores or less memory than a VM
 // runs with.
-func PlanResize(c Config, vms []infra.VM, o ResizeOptions) (ResizePlan, error) {
+func PlanResize(c Config, vms []SizedMachine, o ResizeOptions) (ResizePlan, error) {
 	var p ResizePlan
 	var errs, shrinks []error
 	names, want := c.sizes()
@@ -127,10 +135,6 @@ func PlanResize(c Config, vms []infra.VM, o ResizeOptions) (ResizePlan, error) {
 			continue
 		}
 		size := infra.Size{Cores: spec.Cores, MemoryMiB: spec.MemoryMiB}
-		if v.SizingErr != nil {
-			errs = append(errs, fmt.Errorf("VM %s %s: its size was not read", v.Name, v.ID))
-			continue
-		}
 		g := v.Sizing
 		if !o.Shrink && (size.Cores < g.Now.Cores || size.MemoryMiB < g.Now.MemoryMiB) {
 			shrinks = append(shrinks, fmt.Errorf("%s %s from %d cores and %d MiB to %d cores and %d MiB",
@@ -144,7 +148,7 @@ func PlanResize(c Config, vms []infra.VM, o ResizeOptions) (ResizePlan, error) {
 			continue
 		}
 		if changes {
-			p.Resizes = append(p.Resizes, infra.Resize{VM: v, Size: size})
+			p.Resizes = append(p.Resizes, infra.Resize{Machine: v.Machine, Size: size})
 		}
 		// From what it runs with now to what it will run with.
 		change := describeChange(g.Now.Cores, g.Now.MemoryMiB, size.Cores, size.MemoryMiB)
@@ -197,32 +201,47 @@ func describeChange(cores, mem, toCores, toMem int) string {
 // Resize sets the cores and memory of the cluster's existing VMs to the
 // sizes the config gives them, which is how a pool's new size reaches VMs
 // that create, which never changes an existing VM, made at the old one. It
-// checks the config and compute's credentials, lists the cluster's VMs with
-// their current and pending size, prints what it found, and has compute
-// print and, unless this is a dry run, make the changes.
+// needs a compute that can resize with a power cycle, and refuses any other
+// by that name. It checks the config and compute's credentials, lists the
+// cluster's VMs, reads the current and pending size of each, prints what it
+// found, and has compute print and, unless this is a dry run, make the
+// changes.
 //
 // A running VM keeps its old size until it is stopped and started, which
 // restart -mode power-cycle does one node at a time; Resize ends by printing
 // that command for every running VM whose new size is waiting, including
 // ones an earlier resize changed and nothing has restarted since.
 func (r *Runner) Resize(ctx context.Context, o ResizeOptions) error {
+	if err := r.checkDryRun(); err != nil {
+		return err
+	}
 	if err := r.Config.Validate(r.Compute.CheckAddress); err != nil {
 		return err
 	}
 	if err := o.Validate(); err != nil {
 		return err
 	}
-	if err := r.Compute.Check(ctx); err != nil {
-		return err
-	}
-	vms, err := r.Compute.List(ctx, r.Config.Cluster)
+	resizer, err := infra.Need[infra.PowerCycleResizer](r.Compute, infra.CapResize, "resize")
 	if err != nil {
 		return err
 	}
-	for _, v := range vms {
-		if v.SizingErr != nil {
-			return v.SizingErr
+	if _, err := r.options(); err != nil {
+		return err
+	}
+	if err := r.Compute.Check(ctx); err != nil {
+		return err
+	}
+	machines, err := r.Compute.List(ctx, r.Config.Cluster)
+	if err != nil {
+		return err
+	}
+	vms := make([]SizedMachine, len(machines))
+	for i, m := range machines {
+		g, err := resizer.Sizing(ctx, r.Config.Cluster, m)
+		if err != nil {
+			return err
 		}
+		vms[i] = SizedMachine{Machine: m, Sizing: g}
 	}
 	plan, err := PlanResize(r.Config, vms, o)
 	if err != nil {
@@ -232,7 +251,7 @@ func (r *Runner) Resize(ctx context.Context, o ResizeOptions) error {
 		r.logf("%s", n)
 	}
 	if len(plan.Resizes) > 0 {
-		if err := r.Compute.Resize(ctx, r.Config.Cluster, plan.Resizes); err != nil {
+		if err := resizer.Resize(ctx, r.Config.Cluster, plan.Resizes); err != nil {
 			return err
 		}
 	}

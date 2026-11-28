@@ -19,22 +19,26 @@ var (
 // resizeVMs is a treasury cluster made at the old 8 GiB worker size, as
 // compute lists it, plus a VM the config does not ask for. general-2 is
 // stopped, and general-3 has the new size pending from an earlier resize.
-func resizeVMs() []infra.VM {
+func resizeVMs() []SizedMachine {
 	f := newFakeCompute("treasury")
 	f.add("treasury-cp-1", "r620a", "10.20.0.50", infra.Size{Cores: 2, MemoryMiB: 8192}, controlPlane...)
 	for _, n := range []string{"treasury-general-1", "treasury-general-2", "treasury-general-3", "treasury-general-4"} {
 		f.add(n, "r620b", "", infra.Size{Cores: 4, MemoryMiB: 8192}, general...)
 	}
 	f.find("treasury-general-2").Status = "stopped"
-	f.find("treasury-general-3").Sizing.Next.MemoryMiB = 16384
-	return f.vms
+	f.setNext("treasury-general-3", infra.Size{Cores: 4, MemoryMiB: 16384})
+	var out []SizedMachine
+	for _, m := range f.vms {
+		out = append(out, SizedMachine{Machine: m, Sizing: f.sizing[m.Name]})
+	}
+	return out
 }
 
 // resizes is the plan's resizes as "name cores/MiB".
 func resizes(p ResizePlan) []string {
 	var out []string
 	for _, z := range p.Resizes {
-		out = append(out, fmt.Sprintf("%s %d/%d", z.VM.Name, z.Size.Cores, z.Size.MemoryMiB))
+		out = append(out, fmt.Sprintf("%s %d/%d", z.Machine.Name, z.Size.Cores, z.Size.MemoryMiB))
 	}
 	return out
 }
@@ -106,13 +110,6 @@ func TestPlanResize(t *testing.T) {
 	dup = slices.Insert(dup, 3, dup[2])
 	if _, err := PlanResize(treasury(), dup, ResizeOptions{}); err == nil || !strings.Contains(err.Error(), "2 VMs of cluster treasury are named treasury-general-2") {
 		t.Errorf("PlanResize with a duplicate = %v", err)
-	}
-
-	// A VM whose size compute could not read refuses the plan.
-	bad := slices.Clone(vms)
-	bad[1].SizingErr, bad[1].Sizing = errors.New("no memory"), infra.Sizing{}
-	if _, err := PlanResize(treasury(), bad, ResizeOptions{}); err == nil || !strings.Contains(err.Error(), "VM treasury-general-1 id 105: its size was not read") {
-		t.Errorf("PlanResize with an unread size = %v", err)
 	}
 }
 
@@ -286,7 +283,7 @@ func TestResizeRefuses(t *testing.T) {
 		{"shrink", func(r *Runner, _ *fakeCompute) { r.Config.ControlPlane.MemoryMiB = 4096 },
 			"treasury-cp-1 id 104 from 2 cores and 8192 MiB to 2 cores and 4096 MiB"},
 		{"unread size", func(_ *Runner, f *fakeCompute) {
-			f.find("treasury-general-2").SizingErr = errors.New("VM treasury-general-2 id 106: its config has no memory")
+			f.sizingErr["treasury-general-2"] = errors.New("VM treasury-general-2 id 106: its config has no memory")
 		}, "VM treasury-general-2 id 106: its config has no memory"},
 		{"privilege", func(_ *Runner, f *fakeCompute) { f.checkErr = errors.New("the token lacks VM.Config.Memory") }, "VM.Config.Memory"},
 	} {

@@ -253,23 +253,15 @@ func treasuryPlan(t *testing.T) *createPlan {
 		t.Fatal(err)
 	}
 	p := &createPlan{
-		config: Default(), cluster: "treasury", specs: specs, vms: make([]infra.VM, len(specs)),
+		config: Default(), cluster: "treasury", specs: specs, vms: make([]infra.Machine, len(specs)), nics: make([]NIC, len(specs)),
 		guests: tenants(), dir: "/mnt/s", read: ownedFile(map[string]string{}, nil),
 	}
 	for i, s := range specs {
 		p.create = append(p.create, i)
-		p.vms[i] = infra.VM{Name: s.Name, Zone: zones[i], NIC: infra.NIC{Address: netip.PrefixFrom(s.Address, 32)}}
+		p.nics[i] = garageNIC("", s.Address)
+		p.vms[i] = infra.Machine{Name: s.Name, Zone: zones[i], Address: s.Address}
 	}
 	return p
-}
-
-// configs renders every VM's config from the NIC allocate gave it.
-func configs(p *createPlan) map[string]string {
-	out := map[string]string{}
-	for _, vm := range p.vms {
-		out[vm.Name] = render(vm.NIC)
-	}
-	return out
 }
 
 func callStrings(calls []Call) []string {
@@ -285,7 +277,7 @@ func TestPlanCreatesThenStarts(t *testing.T) {
 	if err := p.allocate(map[int]GuestNet{}); err != nil {
 		t.Fatal(err)
 	}
-	calls, err := p.Calls(configs(p), []int{104, 105, 106, 107})
+	calls, err := p.Calls([]int{104, 105, 106, 107})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,15 +294,14 @@ func TestPlanCreatesThenStarts(t *testing.T) {
 	if calls[1].Params.Has("start") {
 		t.Error("create asks Proxmox to start the VM, which hides a failed start")
 	}
-	// The snippet is the header and the config, byte for byte.
-	if want := SnippetHeader("treasury", "treasury-cp-1") + "\n" + configs(p)["treasury-cp-1"]; calls[0].Content != want {
+	// The snippet is the header and the network config of the VM's NIC,
+	// byte for byte, on the MAC its net0 has.
+	mac := MACFor("treasury", "treasury-cp-1", 0)
+	if want := SnippetHeader("treasury", "treasury-cp-1") + "\n" + NetworkConfig(garageNIC(mac, p.specs[0].Address)); calls[0].Content != want {
 		t.Errorf("snippet =\n%s\nwant\n%s", calls[0].Content, want)
 	}
-	// A VM without a config is refused.
-	cs := configs(p)
-	delete(cs, "treasury-general-2")
-	if _, err := p.Calls(cs, []int{104, 105, 106, 107}); err == nil || !strings.Contains(err.Error(), "no config for VM treasury-general-2") {
-		t.Errorf("Calls without a config = %v", err)
+	if got := calls[1].Params.Get("net0"); got != "virtio="+mac+",bridge=k8s,mtu=1" {
+		t.Errorf("net0 = %q, want the snippet's MAC", got)
 	}
 }
 
@@ -335,7 +326,7 @@ func TestPlanRehashesMACs(t *testing.T) {
 	if err := p.allocate(map[int]GuestNet{102: {MACs: []string{MACFor("treasury", "treasury-general-3", 0)}}}); err != nil {
 		t.Fatal(err)
 	}
-	calls, err := p.Calls(configs(p), []int{104, 105, 106, 107})
+	calls, err := p.Calls([]int{104, 105, 106, 107})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,9 +344,10 @@ func TestPlanRehashesMACs(t *testing.T) {
 	if !slices.Equal(macs, want) {
 		t.Errorf("MACs = %v, want %v", macs, want)
 	}
-	for i, vm := range p.VMs() {
-		if vm.NIC.MAC != want[i] {
-			t.Errorf("VMs()[%d].NIC.MAC = %s, want %s", i, vm.NIC.MAC, want[i])
+	// Each snippet matches the MAC its VM's net0 has.
+	for i, nic := range p.nics {
+		if nic.MAC != want[i] {
+			t.Errorf("nics[%d].MAC = %s, want %s", i, nic.MAC, want[i])
 		}
 	}
 }
@@ -369,14 +361,15 @@ func TestPlanExistingVMs(t *testing.T) {
 		specs := treasury()[:1]
 		return &createPlan{
 			config: Default(), cluster: "treasury", specs: specs,
-			vms:      []infra.VM{{Name: specs[0].Name, NIC: infra.NIC{Address: netip.PrefixFrom(specs[0].Address, 32)}}},
+			vms:      []infra.Machine{{Name: specs[0].Name, Address: specs[0].Address}},
+			nics:     []NIC{garageNIC("", specs[0].Address)},
 			existing: []existingVM{{i: 0, vm: cp}},
 			guests:   append(tenants(), cp), dir: "/mnt/s", read: ownedFile(files, nil),
 		}
 	}
 	nets := map[int]GuestNet{104: {Net0MAC: mac, MACs: []string{mac}}}
 	snippet := func(addr string) string {
-		return SnippetHeader("treasury", "treasury-cp-1") + "\n" + render(infra.NIC{MAC: mac, Address: netip.MustParsePrefix(addr + "/32")})
+		return SnippetHeader("treasury", "treasury-cp-1") + "\n" + NetworkConfig(garageNIC(mac, netip.MustParseAddr(addr)))
 	}
 
 	// Snippet there with the same address: nothing to write; the stopped
@@ -385,12 +378,12 @@ func TestPlanExistingVMs(t *testing.T) {
 	if err := p.allocate(nets); err != nil {
 		t.Fatal(err)
 	}
-	calls, err := p.Calls(configs(p), nil)
+	calls, err := p.Calls(nil)
 	if err != nil || !slices.Equal(callStrings(calls), []string{"POST /nodes/r620a/qemu/104/status/start"}) {
 		t.Errorf("same address: %v, %v", callStrings(calls), err)
 	}
-	if p.vms[0].NIC.MAC != mac {
-		t.Errorf("existing VM's MAC = %q, want net0's", p.vms[0].NIC.MAC)
+	if p.nics[0].MAC != mac {
+		t.Errorf("existing VM's MAC = %q, want net0's", p.nics[0].MAC)
 	}
 
 	// The spec now says another address: refused, never rewritten.
@@ -404,7 +397,7 @@ func TestPlanExistingVMs(t *testing.T) {
 	if err := p.allocate(nets); err != nil {
 		t.Fatal(err)
 	}
-	calls, err = p.Calls(configs(p), nil)
+	calls, err = p.Calls(nil)
 	if err != nil || len(calls) != 2 || calls[0].Method != WriteFile || calls[0].Content != snippet("10.20.0.50") {
 		t.Errorf("missing snippet: %v, %v", callStrings(calls), err)
 	}

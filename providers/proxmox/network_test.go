@@ -118,3 +118,38 @@ func TestConfigValidate(t *testing.T) {
 		}
 	}
 }
+
+// The network config is the shape the garage's maintenance-mode Talos VMs
+// already boot with: a /32 and an on-link default route to the gateway,
+// byte for byte what talosvm wrote for the same NIC when the Kubernetes layer
+// rendered it.
+func TestNetworkConfig(t *testing.T) {
+	nic := NIC{
+		MAC: "BC:24:11:D1:BA:A5", Address: netip.MustParsePrefix("10.20.0.50/32"), Gateway: netip.MustParseAddr("10.20.0.1"), MTU: 8950,
+		Nameservers: []netip.Addr{netip.MustParseAddr("192.168.2.1")}, SearchDomains: []string{"lan"},
+	}
+	got := NetworkConfig(nic)
+	want := `version: 2
+ethernets:
+  net0:
+    match:
+      macaddress: "BC:24:11:D1:BA:A5"
+    addresses:
+      - 10.20.0.50/32
+    mtu: 8950
+    routes:
+      - to: 0.0.0.0/0
+        via: 10.20.0.1
+        on-link: true
+    nameservers:
+      addresses: [192.168.2.1]
+      search: [lan]
+`
+	if got != want {
+		t.Errorf("NetworkConfig =\n%s\nwant\n%s", got, want)
+	}
+	nic.Nameservers = append(nic.Nameservers, netip.MustParseAddr("192.168.2.2"))
+	if got := NetworkConfig(nic); !strings.Contains(got, "      addresses: [192.168.2.1, 192.168.2.2]\n") {
+		t.Errorf("two nameservers:\n%s", got)
+	}
+}

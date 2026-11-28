@@ -18,7 +18,7 @@ import (
 // node and no DHCP. Every node address is a /32 and every packet goes to the
 // gateway on the node's own hypervisor, so each VM needs a static address and
 // an on-link default route, which come from a cloud-init network snippet the
-// Kubernetes layer renders from what the VM's NIC reports.
+// provider renders from the VM's NIC (NetworkConfig).
 var (
 	// NodeSubnet is the k8s vnet's subnet.
 	NodeSubnet = netip.MustParsePrefix("10.20.0.0/24")
@@ -26,8 +26,8 @@ var (
 	Gateway = netip.MustParseAddr("10.20.0.1")
 )
 
-// VnetMTU is the k8s vnet's MTU, which each VM's NIC reports for its guest
-// to set.
+// VnetMTU is the k8s vnet's MTU, which each VM's network snippet has its
+// guest set.
 const VnetMTU = 8950
 
 // NodeNetwork is the network the Kubernetes layer's nodes attach to by

@@ -1,19 +1,34 @@
 # Talos provider
 
-The Talos provider is the Kubernetes layer: Talos Linux on the VMs an
+The Talos provider is the Kubernetes layer: Talos Linux on the machines an
 infrastructure provider makes, the way GKE is Kubernetes on GCE. It reaches
-the VMs only through the compute contract, `infra.Compute` in
+the machines only through the compute contract, `infra.Compute` in
 [`providers/infra`](../infra/infra.go), so the same code runs on Proxmox,
-GCE or EC2, and its tests run against a fake compute.
+Docker, GCE or EC2, and its tests run against a fake compute.
 
-It owns the Talos side: the Image Factory schematic and the ISO it names, the
-nocloud network config each guest reads, rendered from the NIC compute
-assigns the VM, the cluster's shape (the control plane and pools, their sizes
-and addresses), the role and pool labels, `restart`, and `cluster.sh` with
-the machine configuration patches. It does not create VMs, disks, buckets or
-hypervisor credentials, and installs no CNI, storage class or platform
-component: the cluster it hands over has its API and registered nodes, which
-are not Ready until the platform installs Cilium.
+It owns the Talos side: the image of the kind compute's machines start from,
+which on Proxmox is an Image Factory ISO with its schematic, the cluster's
+shape (the control plane and pools, their sizes and addresses), the role and
+pool labels, `restart`, and the cluster steps, `gen`, `apply`, `bootstrap` and
+`labels`, with the machine configuration patches. It does not create machines,
+disks, buckets or provider credentials, does not say how a machine learns its
+address, and installs no CNI, storage class or platform component: the cluster
+it hands over has its API and registered nodes, which are not Ready until the
+platform installs Cilium.
+
+The flow is one on every provider: create the machines, find them in
+maintenance mode, generate, apply, bootstrap. What a provider may or may not
+have is an optional interface of the contract
+([`capabilities.go`](../infra/capabilities.go)), which this layer asserts
+where it needs it, and a config or command that needs one the provider lacks
+is refused, naming it:
+
+| Capability | What needs it | Proxmox |
+| --- | --- | --- |
+| disks | a `diskGiB` in the config | yes |
+| an installable image | the installer image and install disk in a machine config; an `INSTALLER` given to `gen` | yes |
+| resize with a power cycle | `resize`, `restart -mode power-cycle`, the pending sizes `list` and `create` show | yes |
+| published ports | `publishedPorts` in the config | no |
 
 The garage's compute is the [Proxmox provider](../proxmox/README.md), which
 covers the API token, the snippets mount, the node network and its address
@@ -24,11 +39,12 @@ plan, the VM settings and the calls each command sends.
 `talosvm` is the one program that wires the Proxmox provider into this layer.
 The garage is rebuilt more than once, so the VMs come from a program rather
 than from hand-made VMs, and the program is small: `talosvm create`, `list`,
-`resize`, `restart` and `destroy`, plus `check` for the API token.
+`resize`, `restart` and `destroy`, plus `check` for the API token, and the
+cluster steps `gen`, `apply`, `bootstrap`, `labels` and `up`.
 
-`talosvm` stops at VMs booted into Talos maintenance mode with a working
-static network. It does not apply Talos machine configuration; that is the
-next step, `talosctl` with the patches below ([Machine
+`talosvm create` stops at VMs booted into Talos maintenance mode with a
+working static network. Applying Talos machine configuration is the next
+step, `talosvm up`, which drives `talosctl` with the patches below ([Machine
 configuration](#machine-configuration)).
 
 ### The image
@@ -81,13 +97,16 @@ exact Proxmox API calls and send none of them
 ([What talosvm sends](../proxmox/README.md#what-talosvm-sends)).
 `-cluster` also picks the cluster's committed config ([Config](#config)).
 
-`create` checks the config and posts the schematic to Image Factory, which
-names the ISO the VMs boot, then asks compute to plan the VMs: compute checks
-every address, gives each new VM its MAC and node, and refuses any conflict
-before anything changes. Then `create` renders each VM's network config from the NIC compute
-planned and has compute make the VMs with it. A VM that exists keeps its
-address, MAC and node; `create` only starts it if it is stopped, and points at
-`resize` when it runs with another size than the config's.
+`create` checks the config, asks compute for the capabilities the config
+needs, and names the image of the kind compute states: for Proxmox, a boot
+ISO, so it posts the schematic to Image Factory, which names the ISO the VMs
+boot. Then it asks compute to plan the VMs: compute checks every address,
+gives each new VM its node, and refuses any conflict before anything changes.
+Then it has compute make them. How a VM learns its address is compute's
+business: Proxmox renders each VM's network config and attaches it as a
+snippet ([Node network](../proxmox/README.md#node-network)). A VM that exists
+keeps its address and node; `create` only starts it if it is stopped, and
+points at `resize` when it runs with another size than the config's.
 
 `list` prints each VM's name, VMID, Proxmox cluster (region) and node (zone),
 role, pool, address, status, cores and memory, and under `PENDING` a new
@@ -257,8 +276,9 @@ shutting down, and one that fails in the start leaves it stopped; a rerun
 refuses a stopped VM, so the error says to start it in Proxmox.
 
 `-dry-run` does the same reads and checks and prints every node's steps,
-with the exact `kubectl` and `talosctl` commands and Proxmox calls, and
-changes nothing.
+with the exact `kubectl` and `talosctl` commands, and changes nothing. In
+`-mode power-cycle` Proxmox prints the calls of each power cycle under its
+step, as it does before it sends them in a real run.
 
 ### Config
 
@@ -311,12 +331,14 @@ provider's node network and first node address.
 
 - `cluster` has no default: every command names the cluster it acts on. A
   committed file's `cluster` is the name of its directory.
-- `talosVersion` picks the Image Factory ISO. `cluster.sh` reads it too, so
-  one cluster can lead another on a patch.
+- `talosVersion` picks the Image Factory ISO, and the cluster steps the
+  `talosctl`, the machine configs and the installer tag by it, so one cluster
+  can lead another on a patch. The cluster steps take it from the file alone,
+  never from the default.
 - `endpoint`, not set by default, is a DNS name for the cluster's Kubernetes
   endpoint: a lowercase name of at least two labels, the last starting with a
   letter, with no scheme, port or trailing dot, such as `api.example.internal`.
-  `cluster.sh gen` generates the cluster with `https://<endpoint>:6443` in place of
+  `talosvm gen` generates the cluster with `https://<endpoint>:6443` in place of
   `https://<control plane address>:6443`, so the kubeconfig, the nodes' machine
   configs and the service account issuer carry the name. Set it before the first
   `gen`: the endpoint and the issuer are fixed when the configs are generated.
@@ -325,13 +347,13 @@ provider's node network and first node address.
   0001](../../docs/adr/0001-talos-cluster-profile.md). `talosctl` stays on the
   address.
 - `kubernetesVersion` is the Kubernetes release `gen` generates the cluster with,
-  such as `1.37.2`, without a leading `v`. Its default is `KUBERNETES_VERSION` in
-  `cluster.sh`.
-- `cluster.sh` reads `endpoint` and `kubernetesVersion` from the file itself, as
-  it does `talosVersion`, and like `create` and `resize` refuses a value that is
-  not of the form above, an empty string included. `null` is the same as leaving
-  the field out. The script also refuses either key in another case, such as
-  `Endpoint`.
+  such as `1.37.2`, without a leading `v`. Its default is
+  `DefaultKubernetesVersion` in [`cluster.go`](cluster.go).
+- Every command that builds from the file, `create`, `resize` and the cluster
+  steps, refuses an `endpoint` or `kubernetesVersion` that is not of the form
+  above, an empty string included. `null` is the same as leaving the field out.
+  One program reads the file, so a key is matched in any case, as Go's JSON
+  does, and a key it does not know is refused.
 - `nodes` is the Proxmox nodes to spread VMs across, round robin, starting
   with the control plane. Empty means every online node, sorted by name;
   naming them keeps placement stable when a host is down, and `create` refuses
@@ -341,12 +363,20 @@ provider's node network and first node address.
   addresses in the order `cp-1`, then each pool's workers. `controlPlane` and
   each pool take an `addresses` list instead, one per VM.
 - The control plane count must be odd, for etcd; sizes must meet the Talos
-  minimums of 2 cores, 2048 MiB and 10 GiB.
+  minimums of 2 cores, 2048 MiB and 10 GiB. `diskGiB` asks compute for a disk,
+  which needs a provider with disks; `0` asks for none, which a provider whose
+  machines install Talos to their disk, as Proxmox's do, refuses.
+- `controlPlane` and each pool take `publishedPorts`, a list of
+  `{"hostAddress", "hostPort", "port", "protocol"}` that maps a port of the
+  host the machines run on to a port of the group's one machine, for a
+  provider whose machines nothing outside the host can reach. `hostAddress`
+  defaults to `127.0.0.1` and `protocol` to `tcp`. It needs a provider with
+  published ports, which Proxmox is not: a VM has an address of its own.
 - A pool takes `taints`, `labels` and `adminLabels` for its nodes, all optional
   ([A pool for one kind of workload](#a-pool-for-one-kind-of-workload)).
-  `cluster.sh` reads them from the file itself and checks them as `create` and
-  `resize` do. It refuses a pool with a key it does not know, and a cluster with
-  a worker whose pool the file does not have, which would register untainted.
+  The cluster steps check them as `create` and `resize` do, and refuse a
+  cluster with a worker whose pool the file does not have, which would register
+  untainted.
 
 ### A pool for one kind of workload
 
@@ -365,7 +395,7 @@ A microVM pool is a second pool entry:
 | --- | --- | --- | --- |
 | `taints` | `key=value:Effect` | the kubelet, as the node registers | one taint of a key and effect |
 | `labels` | `key=value` | Talos, with the node's own credentials | any label but `holos.run/nodepool` and Kubernetes's own; of those only `node.kubernetes.io/` and `kubelet.kubernetes.io/` |
-| `adminLabels` | `key=value` | `cluster.sh labels`, with the admin kubeconfig | `node-restriction.kubernetes.io/` labels alone |
+| `adminLabels` | `key=value` | `talosvm labels`, with the admin kubeconfig | `node-restriction.kubernetes.io/` labels alone |
 
 The value may be empty, and then its `=` may be left out. `gen` writes the first
 two into each node's config; `labels` sets the third once the nodes have joined.
@@ -378,7 +408,7 @@ two into each node's config; `labels` sets the third once the nodes have joined.
   configuration either, so only this repository's checks see a wrong taint.
 - **A node that registers again loses its admin labels**, as one that was reset,
   or whose Node was deleted, does. It fails closed: workers that select the label
-  find no node and stay `Pending`. `cluster.sh labels` sets them again.
+  find no node and stay `Pending`. `talosvm labels` sets them again.
 - **A label taken out of `adminLabels` stays on its nodes.** `labels` removes
   none; take it off with `kubectl label`.
 - **None of this is access control** beyond what [ADR
@@ -413,7 +443,7 @@ for a in $(echo "$new"); do
   until talosctl get machinestatus -n "$a" --insecure >/dev/null 2>&1; do sleep 5; done
 done
 
-providers/talos/cluster.sh gen "$cluster"
+go run ./providers/talos/cmd/talosvm gen -cluster "$cluster"
 
 # What apply would change on each node that is already configured.
 export TALOSCONFIG=~/.config/holos/talos/$cluster/talosconfig
@@ -423,8 +453,8 @@ jq -r '.[] | "\(.name) \(.address)"' ~/.config/holos/talos/$cluster/nodes.json |
   talosctl apply-config -n "$a" -e "$a" --dry-run --file ~/.config/holos/talos/$cluster/nodes/$n.yaml </dev/null
 done
 
-providers/talos/cluster.sh apply "$cluster"
-providers/talos/cluster.sh labels "$cluster"
+go run ./providers/talos/cmd/talosvm apply -cluster "$cluster"
+go run ./providers/talos/cmd/talosvm labels -cluster "$cluster"
 kubectl --kubeconfig ~/.config/holos/talos/$cluster/kubeconfig get nodes \
   -o custom-columns='NAME:.metadata.name,TAINTS:.spec.taints[*].key'
 
@@ -446,11 +476,17 @@ them all, which is what the dry run is for.
 
 ## Machine configuration
 
-`talosvm` stops at VMs in Talos maintenance mode. `cluster.sh` turns them
-into a Kubernetes cluster with `talosctl` and the patches committed here, as
-[ADR 0001](../../docs/adr/0001-talos-cluster-profile.md) decided. There is
-no program: `cluster.sh` is a thin wrapper that reads the node inventory from
-`talosvm list -json` and runs `talosctl`.
+`talosvm create` stops at VMs in Talos maintenance mode. The cluster steps,
+`talosvm gen`, `apply`, `bootstrap` and `labels`, or `up` for all four, turn
+them into a Kubernetes cluster with `talosctl` and the patches committed here,
+as [ADR 0001](../../docs/adr/0001-talos-cluster-profile.md) decided. They are
+a thin wrapper: they read the node inventory from compute, as `talosvm list`
+does, and run `talosctl` and `kubectl`. They were a shell script,
+`cluster.sh`, until the compute contract was reshaped around machines; they
+moved into `talosvm` so that what depends on the provider, the installer image
+and install disk and the mode `talosctl validate` checks a config in, is asked
+of the contract's optional interfaces. On Proxmox they generate the configs
+the script did, byte for byte, and take the same steps in the same order.
 
 The result is one control plane node and the workers, bootstrapped, with no
 CNI and no kube-proxy. Every node stays `NotReady` until Cilium is installed,
@@ -510,14 +546,14 @@ in maintenance mode.
 
 ### Secrets and state
 
-Everything `cluster.sh` writes lives outside the repository, in
-`~/.config/holos/talos/<cluster>/` (or `$HOLOS_TALOS_DIR/<cluster>/`). The
-script sets `umask 077`, so directories are 0700 and files 0600:
+Everything the cluster steps write lives outside the repository, in
+`~/.config/holos/talos/<cluster>/` (or `$HOLOS_TALOS_DIR/<cluster>/`). They
+run with a umask of 077, so directories are 0700 and files 0600:
 
 | File | What it is |
 | --- | --- |
 | `secrets.yaml` | `talosctl gen secrets`: the cluster CAs, tokens and keys. Generated once and reused, so regenerating configs keeps the cluster's identity. |
-| `nodes.json` | The `talosvm list -json` inventory `gen` used. |
+| `nodes.json` | The inventory `gen` used: each machine's name, region, zone, role, pool and address, as compute listed it. |
 | `nodes/<vm>.yaml` | Each node's full machine config, which embeds secrets. |
 | `nodes/<vm>.patch.yaml` | Each node's patch, its labels and taints. |
 | `talosconfig` | Talos API client config, endpoint and node set to the control plane's address, also when the config sets `endpoint`. |
@@ -537,15 +573,16 @@ cluster](../../holos/README.md#rebuilding-a-cluster), which saves the cluster's
 state with `cmd/state` before tearing it down, then uses that procedure from
 step 8 and restores the state inside step 9.
 
-`kubectl`, `jq`, Go and the `talosctl` of the cluster's `talosVersion` are
-needed, and `gen` and `apply` read the inventory with `talosvm list`, which
-needs the Proxmox credentials and the snippets mount described in the [Proxmox
-provider README](../proxmox/README.md#snippets); without
-the mount it leaves addresses blank and the script refuses.
+`kubectl`, Go and the `talosctl` of the cluster's `talosVersion` are needed,
+and `jq` for the commands run by hand below. `gen` and `apply` read the
+inventory from Proxmox, which needs the Proxmox credentials and the snippets
+mount described in the [Proxmox provider README](../proxmox/README.md#snippets);
+without the mount Proxmox cannot tell a VM's address and `gen` refuses.
+`bootstrap` and `labels` read the inventory `gen` saved, and need neither.
 
-`cluster.sh` reads `talosVersion` from the cluster's `talosvm.json`. It runs
-`TALOSCTL` when that is set, else `talosctl-<version>` on `PATH`, else plain
-`talosctl`, and refuses any of them that is not that version, printing the
+The cluster steps take `talosVersion` from the cluster's `talosvm.json`. They
+run `TALOSCTL` when that is set, else `talosctl-<version>` on `PATH`, else plain
+`talosctl`, and refuse any of them that is not that version, printing the
 steps below for it. Install `talosctl` from the Talos release, checking its
 checksum, starting from the repository root with `cluster` set to the cluster's
 name:
@@ -564,7 +601,7 @@ The `talosctl` commands run by hand below mean that binary, under its own name
 or a link named `talosctl`.
 
 Then, from the repository root, with `cluster` set and the Proxmox
-credentials loaded for `talosvm list`:
+credentials loaded:
 
 ```sh
 set -a; . ~/.config/holos/proxmox.env; set +a
@@ -579,7 +616,7 @@ for a in $(go run ./providers/talos/cmd/talosvm list -cluster "$cluster" -json |
   until talosctl get machinestatus -n "$a" --insecure >/dev/null 2>&1; do sleep 5; done
 done
 
-providers/talos/cluster.sh up "$cluster"
+go run ./providers/talos/cmd/talosvm up -cluster "$cluster"
 
 export TALOSCONFIG=~/.config/holos/talos/$cluster/talosconfig
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
@@ -617,7 +654,7 @@ them, then `gen` and `apply`.
 
 Marina has one control plane node, so its etcd is snapshotted every day from
 the operator's machine: the claude VM, host `claude`, 10.20.0.4, which ran
-`cluster.sh` for marina and holds `~/.config/holos/talos/marina/`. Treasury
+the cluster steps for marina and holds `~/.config/holos/talos/marina/`. Treasury
 and cartography have no snapshots. A systemd user timer there,
 `etcd-snapshot@marina.timer`, runs [`etcd-snapshot.sh`](etcd-snapshot.sh),
 which writes two files with one UTC timestamp to the `garage` export, mounted
@@ -726,11 +763,11 @@ and one deleted since comes back with none.
 
 What not to do:
 
-- **Do not run `cluster.sh up` or `cluster.sh bootstrap`.** Both run a plain
+- **Do not run `talosvm up` or `talosvm bootstrap`.** Both run a plain
   `talosctl bootstrap`, which makes an empty etcd, and `--recover-from` is then
   refused until the node is wiped.
-- **Do not run any `cluster.sh` command before the secrets directory is back.**
-  With no `secrets.yaml`, `cluster.sh gen` makes new secrets without asking: a
+- **Do not run any cluster step before the secrets directory is back.**
+  With no `secrets.yaml`, `talosvm gen` makes new secrets without asking: a
   new cluster identity, which no snapshot fits.
 - **Do not run `talosvm destroy`.** It takes the whole cluster, and the private
   root with it. A dead control plane VM is removed by hand in Proxmox.
@@ -814,14 +851,14 @@ kubectl get nodes
 ```
 
 If `create` put the VM on another Proxmox node than before, its zone label is
-the old one. Once the node is back, `cluster.sh gen` writes the new one to its
+the old one. Once the node is back, `talosvm gen` writes the new one to its
 config, and this applies it to that node alone:
 
 ```sh
 "$talosctl" -n $cp apply-config --file $state/nodes/$cluster-cp-1.yaml
 ```
 
-Not `cluster.sh apply`, which sends every node its saved config. The workers'
+Not `talosvm apply`, which sends every node its saved config. The workers'
 saved configs have no [trust of the
 root](../../holos/README.md#trusting-the-root-on-the-workers), which is patched
 in live, so it would go.
@@ -916,7 +953,7 @@ again. Then run [Check](../../holos/README.md#check) and start the timer again:
 ```sh
 set -a; . ~/.config/holos/proxmox.env; set +a
 go run ./providers/talos/cmd/talosvm restart -cluster $cluster -talosctl "$talosctl"
-TALOSCTL="$talosctl" providers/talos/cluster.sh labels $cluster
+TALOSCTL="$talosctl" go run ./providers/talos/cmd/talosvm labels -cluster $cluster
 systemctl --user enable --now etcd-snapshot@$cluster.timer
 systemctl --user start etcd-snapshot@$cluster.service
 providers/talos/etcd-snapshot.sh check $cluster

@@ -396,7 +396,7 @@ func (c *fakeCluster) Talosctl(ctx context.Context, args ...string) ([]byte, err
 }
 
 // computeHook makes the fake compute's power cycles act on the cluster.
-func (c *fakeCluster) computeHook(half string, vm infra.VM) {
+func (c *fakeCluster) computeHook(half string, vm infra.Machine) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.record("compute " + half + " " + vm.Name)
@@ -614,11 +614,13 @@ func TestPodIdentitySince(t *testing.T) {
 }
 
 // A dry run reads and prints every node's steps, in order, and changes
-// nothing: no cordon, no talosctl, no power cycle.
+// nothing: no cordon, no talosctl, no power cycle. In mode power-cycle it has
+// compute, made for a dry run as the command line makes it, log what each
+// power cycle would do.
 func TestRestartDryRun(t *testing.T) {
 	for _, mode := range []string{ModeReboot, ModePowerCycle} {
 		r, out, f, kc := restartFixture(t)
-		r.DryRun = true
+		r.DryRun, f.dryRun = true, true
 		if err := r.Restart(context.Background(), restartOpts(kc, mode)); err != nil {
 			t.Fatalf("%s: Restart: %v\n%s", mode, err, out)
 		}
@@ -628,14 +630,16 @@ func TestRestartDryRun(t *testing.T) {
 				t.Errorf("%s: dry run ran %s", mode, c)
 			}
 		}
-		if len(f.log) != 0 {
-			t.Errorf("%s: dry run changed %v", mode, f.log)
-		}
+		var wantLog []string
 		restart := "  2/6 reboot Talos on treasury-general-1\n      talosctl -n 10.20.0.51 reboot --wait=false\n"
 		if mode == ModePowerCycle {
-			restart = "  2/6 power-cycle VM treasury-general-1 (id 105 on r620b) through the fake\n" +
-				"      shut down id 105 on r620b within 1s\n" +
-				"      start id 105 on r620b\n"
+			restart = "  2/6 power-cycle VM treasury-general-1 (id 105 on r620b) through the fake\n"
+			for _, n := range treasuryWorkers {
+				wantLog = append(wantLog, "would power-cycle "+n+" within 1s")
+			}
+		}
+		if !slices.Equal(f.log, wantLog) {
+			t.Errorf("%s: dry run had compute do %v, want %v", mode, f.log, wantLog)
 		}
 		want := []string{
 			"restart treasury in mode " + mode + ", one at a time: treasury-general-1, treasury-general-2, treasury-general-3",

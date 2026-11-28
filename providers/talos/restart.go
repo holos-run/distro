@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/netip"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -26,7 +28,8 @@ const (
 	// ModePowerCycle shuts the VM down and starts it again through compute,
 	// which on Proxmox starts a new QEMU process. A changed VM config, such
 	// as new memory, applies only this way: a guest reboot keeps the running
-	// process and the hardware it was started with.
+	// process and the hardware it was started with. It needs a compute that
+	// can resize with a power cycle.
 	ModePowerCycle = "power-cycle"
 )
 
@@ -57,8 +60,8 @@ const (
 // ztunnel, without which the mesh's traffic to and from its pods fails.
 var DefaultRequiredDaemonSets = []string{"kube-system/cilium", "istio-system/ztunnel"}
 
-// Tools runs the command-line programs restart drives. ExecTools runs the
-// real ones; the tests use a fake.
+// Tools runs the command-line programs restart and the cluster steps drive.
+// ExecTools runs the real ones; the tests use a fake.
 type Tools interface {
 	Kubectl(ctx context.Context, args ...string) ([]byte, error)
 	Talosctl(ctx context.Context, args ...string) ([]byte, error)
@@ -68,26 +71,38 @@ type Tools interface {
 // environment, so they act with the kubeconfig and talosconfig KUBECONFIG and
 // TALOSCONFIG name, as they would at the shell, and restart needs no
 // Kubernetes or Talos client library. The paths are the programs as
-// exec.LookPath found them.
+// exec.LookPath found them. Env, when set, is added to their environment, as
+// NAME=value: the cluster steps name the cluster's own talosconfig there.
+// Stderr, when set, takes what a program that succeeded wrote to its standard
+// error, such as a warning, which the operator would have seen at the shell;
+// a program that failed has it in its error instead.
 type ExecTools struct {
 	KubectlPath  string
 	TalosctlPath string
+	Env          []string
+	Stderr       io.Writer
 }
 
 func (t ExecTools) Kubectl(ctx context.Context, args ...string) ([]byte, error) {
-	return execTool(ctx, t.KubectlPath, args)
+	return execTool(ctx, t.KubectlPath, args, t.Env, t.Stderr)
 }
 
 func (t ExecTools) Talosctl(ctx context.Context, args ...string) ([]byte, error) {
-	return execTool(ctx, t.TalosctlPath, args)
+	return execTool(ctx, t.TalosctlPath, args, t.Env, t.Stderr)
 }
 
-func execTool(ctx context.Context, bin string, args []string) ([]byte, error) {
+func execTool(ctx context.Context, bin string, args, env []string, passStderr io.Writer) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, bin, args...)
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
 		return nil, &toolError{cmd: filepath.Base(bin) + " " + strings.Join(args, " "), err: err, stderr: stderr.String()}
+	}
+	if passStderr != nil && stderr.Len() > 0 {
+		passStderr.Write(stderr.Bytes())
 	}
 	return stdout.Bytes(), nil
 }
@@ -391,7 +406,7 @@ func orphans(pods []kubePod, node string) (out []kubePod, reasons []string) {
 
 // restartNode is one node to restart.
 type restartNode struct {
-	vm      infra.VM
+	vm      infra.Machine
 	role    string
 	address string // the Talos API address
 
@@ -454,6 +469,8 @@ func (id podIdentity) since(old podIdentity) bool {
 type restarter struct {
 	r *Runner
 	o RestartOptions
+	// cycler is compute as what power-cycles a VM, in that mode.
+	cycler infra.PowerCycleResizer
 }
 
 func (x *restarter) kubectl(ctx context.Context, args ...string) ([]byte, error) {
@@ -505,10 +522,10 @@ func (x *restarter) checkNodes(ctx context.Context) (map[string]kubeNode, error)
 
 // targets returns the VMs to restart: the ones named, in that order, or
 // every worker by name.
-func (x *restarter) targets(owned []infra.VM) ([]infra.VM, error) {
+func (x *restarter) targets(owned []infra.Machine) ([]infra.Machine, error) {
 	cluster := x.r.Config.Cluster
 	if len(x.o.Nodes) == 0 {
-		var out []infra.VM
+		var out []infra.Machine
 		for _, v := range owned {
 			if v.Label(LabelRole) == RoleWorker {
 				out = append(out, v)
@@ -519,10 +536,10 @@ func (x *restarter) targets(owned []infra.VM) ([]infra.VM, error) {
 		}
 		return out, nil
 	}
-	var out []infra.VM
+	var out []infra.Machine
 	var unknown []string
 	for _, n := range x.o.Nodes {
-		i := slices.IndexFunc(owned, func(v infra.VM) bool { return v.Name == n })
+		i := slices.IndexFunc(owned, func(v infra.Machine) bool { return v.Name == n })
 		if i < 0 {
 			unknown = append(unknown, n)
 			continue
@@ -544,14 +561,14 @@ func (x *restarter) targets(owned []infra.VM) ([]infra.VM, error) {
 // and otherwise the Kubernetes node's InternalIP on the VM's subnet. When
 // both are known they must agree, which also catches a kubeconfig of another
 // cluster whose nodes happen to have the same names.
-func talosAddress(nic infra.NIC, n kubeNode) (string, error) {
+func talosAddress(m infra.Machine, n kubeNode) (string, error) {
 	vmAddr := ""
-	if nic.Address.IsValid() {
-		vmAddr = nic.Address.Addr().String()
+	if m.Address.IsValid() {
+		vmAddr = m.Address.String()
 	}
 	nodeAddr := ""
 	for _, a := range n.Status.Addresses {
-		if ip, err := netip.ParseAddr(a.Address); a.Type == "InternalIP" && err == nil && nic.Subnet.Contains(ip) {
+		if ip, err := netip.ParseAddr(a.Address); a.Type == "InternalIP" && err == nil && m.Subnet.Contains(ip) {
 			nodeAddr = a.Address
 			break
 		}
@@ -564,7 +581,7 @@ func talosAddress(nic infra.NIC, n kubeNode) (string, error) {
 	case nodeAddr != "":
 		return nodeAddr, nil
 	}
-	return "", fmt.Errorf("node %s: no address in %s in the VM's config, its snippet or the Kubernetes node", n.Metadata.Name, nic.Subnet)
+	return "", fmt.Errorf("node %s: no address in %s, from compute or the Kubernetes node", n.Metadata.Name, m.Subnet)
 }
 
 // snapshot reads, without changing anything, what the node's restart waits
@@ -721,6 +738,10 @@ type restartStep struct {
 	what string
 	cmds []string
 	do   func(context.Context) error
+	// dry, when set, is what a dry run does at this step: a call of
+	// compute, which made for a dry run logs what it would do and does
+	// nothing.
+	dry func(context.Context) error
 }
 
 func (x *restarter) steps(t *restartNode) []restartStep {
@@ -762,14 +783,22 @@ func (x *restarter) steps(t *restartNode) []restartStep {
 			},
 		})
 	} else {
-		// Compute's error says what state a failed power cycle leaves the
-		// VM in, since a rerun refuses a stopped VM.
-		compute := x.r.Compute
+		// Compute logs the calls of a power cycle itself, before it makes
+		// them, and made for a dry run it logs them and makes none, so a
+		// dry run takes this one step. Restart has checked that compute is
+		// made for one (checkDryRun), and the step checks again. Its error says what state a failed
+		// power cycle leaves the VM in, since a rerun refuses a stopped VM.
+		cycle := func(ctx context.Context) error {
+			return x.cycler.PowerCycle(ctx, x.r.Config.Cluster, t.vm, x.o.ShutdownTimeout)
+		}
 		steps = append(steps, restartStep{
-			what: fmt.Sprintf("power-cycle VM %s (%s on %s) through %s", name, t.vm.ID, t.vm.Zone, compute),
-			cmds: compute.PowerCycleCalls(t.vm, x.o.ShutdownTimeout),
-			do: func(ctx context.Context) error {
-				return compute.PowerCycle(ctx, x.r.Config.Cluster, t.vm, x.o.ShutdownTimeout)
+			what: fmt.Sprintf("power-cycle VM %s (%s on %s) through %s", name, t.vm.ID, t.vm.Zone, x.r.Compute),
+			do:   cycle,
+			dry: func(ctx context.Context) error {
+				if err := x.r.checkDryRun(); err != nil {
+					return err
+				}
+				return cycle(ctx)
 			},
 		})
 	}
@@ -956,7 +985,8 @@ func (x *restarter) waitWorkloads(ctx context.Context, want []string) error {
 // DaemonSet. The node check runs again before each node.
 //
 // A dry run does those reads and prints the steps of every node, and changes
-// nothing. A failure, or the timeout of one node, stops the run there and
+// nothing. In mode power-cycle it has compute, made for a dry run too, log
+// the calls of each power cycle. A failure, or the timeout of one node, stops the run there and
 // does not go on to the next node. A node that fails before step 4 is left
 // cordoned, so nothing new is scheduled onto a node that did not come back;
 // the error says so and what was not restarted.
@@ -967,7 +997,16 @@ func (r *Runner) Restart(ctx context.Context, o RestartOptions) error {
 	if o.Tools == nil {
 		return errors.New("restart: no kubectl and talosctl to run")
 	}
+	if err := r.checkDryRun(); err != nil {
+		return err
+	}
 	x := &restarter{r: r, o: o}
+	if o.Mode == ModePowerCycle {
+		var err error
+		if x.cycler, err = infra.Need[infra.PowerCycleResizer](r.Compute, infra.CapResize, "restart -mode "+ModePowerCycle); err != nil {
+			return err
+		}
+	}
 	if err := r.Compute.Check(ctx); err != nil {
 		return err
 	}
@@ -997,7 +1036,7 @@ func (r *Runner) Restart(ctx context.Context, o RestartOptions) error {
 			continue
 		}
 		var err error
-		if t.address, err = talosAddress(v.NIC, n); err != nil {
+		if t.address, err = talosAddress(v, n); err != nil {
 			errs = append(errs, err)
 			continue
 		}
@@ -1035,6 +1074,11 @@ func (r *Runner) Restart(ctx context.Context, o RestartOptions) error {
 				r.logf("  %d/%d %s", j+1, len(steps), s.what)
 				for _, c := range s.cmds {
 					r.logf("      %s", strings.ReplaceAll(c, "\n", "\n      "))
+				}
+				if s.dry != nil {
+					if err := s.dry(ctx); err != nil {
+						return err
+					}
 				}
 			}
 			continue

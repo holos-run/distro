@@ -84,7 +84,7 @@ grep -E ' pool:|node-stage-secret-name:' deploy/clusters/$cluster/components/cep
 `domain` and `root_ca` follow from `$cluster`, and so do the admin configs,
 while the cluster keeps the default `ingressDomain`,
 `<cluster>.<privateDomain>` (Clusters, below), and was built with
-`providers/talos/cluster.sh` with `HOLOS_TALOS_DIR` unset, so its admin
+`talosvm up` with `HOLOS_TALOS_DIR` unset, so its admin
 kubeconfig and talosconfig are in `~/.config/holos/talos/<cluster>/`. Every block that runs admin commands
 starts by exporting `KUBECONFIG`, and `TALOSCONFIG` where it runs
 `talosctl`, from `$cluster`, so it never acts on whatever cluster the shell
@@ -142,7 +142,7 @@ clusters: example: {
 `serviceAccountIssuer` and `apiServer.address` are recorded, not chosen.
 `apiServer.address` is always the control plane's address, its slot's first,
 which `talosvm.json` sets as `firstAddress`. `serviceAccountIssuer` is the
-endpoint `providers/talos/cluster.sh` generates the cluster with:
+endpoint `talosvm gen` generates the cluster with:
 `https://<address>:6443` on the same address, unless `talosvm.json` sets
 `endpoint`, a DNS name, which makes it `https://<endpoint>:6443`
 ([Config](../providers/talos/README.md#config)). A cluster whose `talosvm.json`
@@ -329,7 +329,7 @@ entries have no hand step.
    Clusters, above, with the optional components it takes in `components`. Its
    config at `providers/talos/clusters/<cluster>/talosvm.json`
    ([Config](../providers/talos/README.md#config)), with `cluster`,
-   `talosVersion` and `firstAddress`: `talosvm create` and `cluster.sh` refuse a
+   `talosVersion` and `firstAddress`: `talosvm create` and `talosvm up` refuse a
    cluster with no committed file. A named endpoint is `endpoint` there and the
    host of `serviceAccountIssuer` in `clusters.cue`, and `kubernetesVersion`,
    when set, is in both. Nothing compares the two files, so compare them by
@@ -355,7 +355,7 @@ entries have no hand step.
    endpoint, add its line too, `/<endpoint>/<control plane address>`, in the
    same change, and make both lookups shown there before step 8: the cluster's
    line alone answers the name with the Gateway's address.
-7. **Install the cluster's `talosctl`.** `cluster.sh` takes `talosctl-<version>`
+7. **Install the cluster's `talosctl`.** `talosvm up` takes `talosctl-<version>`
    for the cluster's `talosVersion`, or a plain `talosctl` of that version, and
    refuses any other, printing the install steps, which are also under
    [Bringing a cluster up](../providers/talos/README.md#bringing-a-cluster-up).
@@ -366,7 +366,7 @@ entries have no hand step.
    means that binary, and `talosvm restart` is passed it, such as
    `-talosctl talosctl-v1.14.7`.
 8. **Make the VMs and the cluster.** `talosvm create`, the wait for maintenance
-   mode and `cluster.sh up`, under [Bringing a cluster
+   mode and `talosvm up`, under [Bringing a cluster
    up](../providers/talos/README.md#bringing-a-cluster-up).
 9. **Bootstrap Argo CD.** The hand applies, the Ceph key and the root, under
    Bootstrap Argo CD, below. On a rebuild, `state restore` runs in this step,
@@ -2768,7 +2768,7 @@ A cluster whose `sandboxClasses` (`clusters.cue`) name `microvm` beside
 Cloud Hypervisor, on nodes with `/dev/kvm` kept for it: the `microvm` pool of
 its `talosvm.json`, tainted `ate.dev/sandboxClass=microvm:NoSchedule` and
 carrying the admin label `node-restriction.kubernetes.io/sandbox-class=microvm`
-that `cluster.sh labels` sets ([A pool for one kind of
+that `talosvm labels` sets ([A pool for one kind of
 workload](../providers/talos/README.md#a-pool-for-one-kind-of-workload)).
 `Substrate.microvm` (`substrate.cue`) names what the class takes. A cluster
 that does not name it renders none of this. A claim asks for the class with
@@ -6174,7 +6174,7 @@ systemctl --user disable --now etcd-snapshot@${cluster:?set cluster first}.timer
 mv /mnt/pve/garage/backups/etcd/${cluster:?} /mnt/pve/garage/backups/etcd/$cluster.old-$(date +%FT%H%M)
 ```
 
-Destroying the VMs leaves two things behind. `cluster.sh gen` reuses a
+Destroying the VMs leaves two things behind. `talosvm gen` reuses a
 `secrets.yaml` it finds, so the state directory must move aside for the new
 cluster to get new secrets. Its RBD images also stay in the cluster's Ceph
 pool, because nothing deletes the PersistentVolumes. Each image is named in
@@ -6335,8 +6335,8 @@ export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 export TALOSCONFIG=~/.config/holos/talos/$cluster/talosconfig
 # 1. Disable Talos's CoreDNS (the patch is already in controlplane.yaml).
 set -a; . ~/.config/holos/proxmox.env; set +a
-providers/talos/cluster.sh gen $cluster
-providers/talos/cluster.sh apply $cluster
+go run ./providers/talos/cmd/talosvm gen -cluster $cluster
+go run ./providers/talos/cmd/talosvm apply -cluster $cluster
 
 # 2. Remove Talos's objects and their inventory entries. This is what
 #    `talosctl upgrade-k8s` would do, without touching the control plane.

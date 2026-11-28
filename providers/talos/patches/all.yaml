@@ -1,5 +1,5 @@
 # Applied to every node, control plane and worker. Nothing here names a
-# cluster, a node or an address; cluster.sh adds those per node.
+# cluster, a node or an address; talosvm gen adds those per node.
 #
 # KubePrism, the node-local API server load balancer on 127.0.0.1:7445. It is
 # on by default in Talos 1.14; stated here because Cilium's kube-proxy

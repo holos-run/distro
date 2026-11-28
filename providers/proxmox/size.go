@@ -62,6 +62,17 @@ func parseMemory(s string) (int, error) {
 	return strconv.Atoi(strings.TrimPrefix(first, "current="))
 }
 
+// Sizing reads the size a VM's config holds now and for its next start. The
+// VM must be the cluster's, as Proxmox lists it now, as for Resize and
+// PowerCycle: it is read where Proxmox has it, not where the caller says.
+func (c *Compute) Sizing(ctx context.Context, cluster string, vm infra.Machine) (infra.Sizing, error) {
+	rs, err := c.owned(ctx, cluster, []infra.Machine{vm})
+	if err != nil {
+		return infra.Sizing{}, err
+	}
+	return c.sizing(ctx, rs[0])
+}
+
 // sizing reads one VM's Sizing.
 func (c *Compute) sizing(ctx context.Context, v pve.Resource) (infra.Sizing, error) {
 	items, err := c.pve.GuestPending(ctx, v)
