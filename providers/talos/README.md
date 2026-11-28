@@ -70,6 +70,21 @@ resolver and hostname (the VM name) from the cloud-init drive Proxmox
 attaches, whose network-config is the VM's snippet, so a VM is reachable in maintenance mode without anyone typing
 kernel arguments at its console.
 
+A provider whose machines are containers, such as the Docker provider
+tidepool will use, starts each machine from the Talos container image, `ghcr.io/siderolabs/talos:<version>`,
+with no extensions. Talos v1.14 and later run as a container only on a host
+kernel of 6.15 or later, 6.14.2 or later on the 6.14 line, or 6.13.11 or later
+on the 6.13 line, because they pass overlayfs layers to the kernel as file
+descriptors; below that a node fails with `FSCONFIG_SET_FD failed: bad file
+descriptor`. `CheckContainerKernel` in [`kernel.go`](kernel.go) refuses such a
+host with an error that names the floor. It goes by the kernel's version
+number alone, so a distribution kernel numbered below the floor that carries
+the backport, such as an Ubuntu 6.14.0 HWE build, is refused too. Debian 13
+with the trixie-backports kernel, Ubuntu 24.04 with its current HWE kernel
+(7.0, `linux-generic-hwe-24.04`), Ubuntu
+26.04 and a current Fedora qualify; Debian 13's stable 6.12 kernel and Ubuntu
+24.04's first 6.8 kernel do not.
+
 ### Usage
 
 `destroy -yes` takes the cluster's private root and the Anthropic key with it.
