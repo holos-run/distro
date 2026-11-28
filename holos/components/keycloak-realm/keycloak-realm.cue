@@ -3,6 +3,7 @@ package holos
 
 import (
 	"list"
+	"regexp"
 	"strings"
 )
 
@@ -15,26 +16,27 @@ import (
 //   - A KeycloakRealmImport creates the realm with what the controller cannot
 //     reconcile: the groups client scope, the kubectl, argocd and
 //     svc-seabank-controller clients, svc-seabank-controller's
-//     admin roles, the user jeff and the service user svc-quay-controller.
+//     admin roles, a user for each of the site's owners (Keycloak.users) and
+//     the service user svc-quay-controller.
 //     The Keycloak Operator imports it once, when the realm does not exist,
 //     and never again: a change to it here reaches a running cluster only by
 //     deleting the realm and the import (README.md, "The realm").
 //   - the platform controller's resources, reconciled for as long as they
 //     exist: the Instance every other resource names, the group
-//     /platform/owners, jeff's membership in it, and a User for each person
-//     of the people collection the cluster has. Later items add their own
-//     Clients and Groups against the same Instance.
+//     /platform/owners, the owners' membership in it, and a User for each
+//     person of the people collection the cluster has. Later items add their
+//     own Clients and Groups against the same Instance.
 //
 // It also writes the credential the platform controller calls the admin API
 // with, and the PostSync Job that gives the Instance the private root (Q52).
 //
-// Three secrets are generated here (#GeneratedSecret), in Keycloak's
+// The secrets are generated here (#GeneratedSecret), in Keycloak's
 // namespace, because the import's placeholders read Secrets in the import's
 // own namespace alone:
 //
 //   - svc-seabank-controller, a login whose username is the client ID
 //     and whose password is the client's secret.
-//   - seabank-user-jeff, jeff's login.
+//   - seabank-user-<username>, each owner's login.
 //   - svc-quay-controller, the Quay superuser's login, which
 //     cmd/quay-bootstrap reads to mint the platform controller's Quay token.
 //
@@ -62,10 +64,8 @@ let Namespace = KC.namespace
 let Clients = KC.clients
 
 // ControllerSecret is the controller client's generated login,
-// svc-seabank-controller, and UserSecret jeff's,
-// seabank-user-jeff.
+// svc-seabank-controller.
 let ControllerSecret = Clients.controller
-let UserSecret = "\(Brand.slug)-user-\(Jeff.username)"
 
 // QuayUser is the service user Quay's SUPER_USERS names and
 // cmd/quay-bootstrap logs in to Quay as (components/quay.cue, interview
@@ -76,10 +76,24 @@ let UserSecret = "\(Brand.slug)-user-\(Jeff.username)"
 // session. Its Secret is named after it.
 let QuayUser = Quay.controller
 
-// The milestone's user (interview Q6), Keycloak.users.jeff, whose username
-// the platform authenticator's impersonator may impersonate too. Its group
-// membership is the controller's, below, not the import's.
-let Jeff = KC.users.jeff
+// PlatformUsers are the platform's people (interview Q6), the site's owners
+// (Keycloak.users), whose usernames the platform authenticator's impersonator
+// may impersonate too, each with the Secret their generated login is in,
+// seabank-user-<username>, and the import's placeholder for its password,
+// <USERNAME>_PASSWORD: the username in upper case with every dash and dot an
+// underscore, since an environment variable's name carries neither. Two
+// owners whose usernames give one placeholder, a-b and a.b, conflict in
+// Placeholders. Their group membership is the controller's, below, not the
+// import's.
+let PlatformUsers = {
+	for U in KC.users {
+		(U.username): {
+			user:        U
+			secret:      "\(Brand.slug)-user-\(U.username)"
+			placeholder: "\(strings.ToUpper(regexp.ReplaceAll("[^a-z0-9]", U.username, "_")))_PASSWORD"
+		}
+	}
+}
 
 // Owners is the group whose members are Argo CD admins (components/argocd),
 // Keycloak.groups.owners, which the Substrate shim's policy reads too. The
@@ -133,7 +147,9 @@ let ControllerMapperTypes = "oidc-usermodel-client-role-mapper"
 // brand-neutral.
 let Placeholders = {
 	SVC_CONTROLLER_CLIENT_SECRET: secret: {name: ControllerSecret, key: "password"}
-	JEFF_PASSWORD: secret: {name: UserSecret, key: "password"}
+	for P in PlatformUsers {
+		(P.placeholder): secret: {name: P.secret, key: "password"}
+	}
 	SVC_QUAY_CONTROLLER_PASSWORD: secret: {name: QuayUser.username, key: "password"}
 }
 
@@ -329,27 +345,29 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 								"query-groups",
 							]
 						},
-						Jeff & {
-							enabled:       true
-							emailVerified: true
-							// An imported user gets only the roles
-							// it lists, not the realm's default
-							// role, and without its offline_access
-							// Keycloak refuses the Secrets Manager's
-							// login, which asks for that scope.
-							realmRoles: ["default-roles-\(KC.realm)"]
-							credentials: [{
-								type:      "password"
-								value:     "${JEFF_PASSWORD}"
-								temporary: false
-							}]
+						for P in PlatformUsers {
+							P.user & {
+								enabled:       true
+								emailVerified: true
+								// An imported user gets only the roles
+								// it lists, not the realm's default
+								// role, and without its offline_access
+								// Keycloak refuses the Secrets Manager's
+								// login, which asks for that scope.
+								realmRoles: ["default-roles-\(KC.realm)"]
+								credentials: [{
+									type:      "password"
+									value:     "${\(P.placeholder)}"
+									temporary: false
+								}]
+							}
 						},
 						QuayUser & {
 							// The import is one-shot, so on a realm
 							// imported before this user was added it is
 							// created once by hand, through the admin API
 							// (README.md, Quay). It holds the realm's
-							// default role, as jeff does, and no group:
+							// default role, as an owner does, and no group:
 							// Quay makes it a superuser by name.
 							enabled:       true
 							emailVerified: true
@@ -393,15 +411,15 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 		}
 
-		// jeff in /platform/owners. The controller finds a member by
-		// email among the realm's users, so the user the import created
-		// is enough, and no User resource is needed.
+		// The site's owners in /platform/owners. The controller finds a
+		// member by email among the realm's users, so the user the import
+		// created is enough, and no User resource is needed.
 		GroupMembership: (Owners.name): {
 			metadata: namespace: HC.instance.namespace
 			spec: {
 				instanceRef: name: HC.instance.name
 				groupRef: name:    Owners.name
-				members: [{email: Jeff.email}]
+				members: [for U in KC.users {email: U.email}]
 			}
 		}
 
@@ -554,11 +572,13 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		username:  Clients.controller
 	}).resources
 
-	resources: (#GeneratedSecret & {
-		name:      UserSecret
-		namespace: Namespace
-		username:  Jeff.username
-	}).resources
+	for P in PlatformUsers {
+		resources: (#GeneratedSecret & {
+			name:      P.secret
+			namespace: Namespace
+			username:  P.user.username
+		}).resources
+	}
 
 	resources: (#GeneratedSecret & {
 		name:      QuayUser.username

@@ -275,7 +275,7 @@ if ProjectName != "" {holos: spec: artifacts: [
 			}
 
 			// Each member's user, unless Keycloak already has them as one of
-			// the platform's people, as jeff, whom the realm import creates, or
+			// the platform's people, a site owner the realm import creates, or
 			// they are in the people collection on this cluster, whose User is
 			// keycloak-realm's: holos-controller finds a member by email, so the
 			// membership needs no User of the claim's. No password: it is set in
@@ -376,7 +376,7 @@ if ProjectName != "" {holos: spec: artifacts: [
 				}
 				spec: {
 					name:           NAME
-					email:          "quay+\(NAME)@\(Cluster.site.privateDomain)"
+					email:          "quay+\(NAME)@\(Cluster.site.emailDomain)"
 					deletionPolicy: "Orphan"
 					credentialsSecretRef: name: Quay.credentials.controller
 					syncedTeams: [

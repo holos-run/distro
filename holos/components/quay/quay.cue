@@ -21,7 +21,8 @@ import (
 // as it does for Keycloak, in the mesh namespace quay. Login is OIDC against
 // the realm default, through the confidential client quay, which a
 // platform controller Client here creates; Keycloak is Quay's only identity
-// store, and SUPER_USERS names the controller's realm user and jeff.
+// store, and SUPER_USERS names the controller's realm user and the site's
+// owners.
 //
 // Quay reads /conf/stack/config.yaml and substitutes no environment, so the
 // ConfigMap holds a template and an init container writes the config into an
@@ -48,8 +49,8 @@ let NS = Q.namespace
 let Name = Q.name
 let Labels = {"app.kubernetes.io/name": Name}
 
-// Site is the cluster's site, whose private zone every organization's email
-// is under. A let, since Cluster inside the resources is CloudNativePG's kind.
+// Site is the cluster's site, whose emailDomain every organization's email
+// is in. A let, since Cluster inside the resources is CloudNativePG's kind.
 let Site = Cluster.site
 
 // DB is the CloudNativePG cluster's name and its owner's Secret's.
@@ -129,7 +130,7 @@ let CAMount = "/conf/stack/extra_ca_certs"
 //   - FEATURE_SUPERUSERS_FULL_ACCESS: SUPER_USERS may administer
 //     organizations they neither own nor belong to, so the platform controller,
 //     acting as svc-quay-controller, can reconcile one somebody else made.
-//     It widens jeff's session the same way.
+//     It widens an owner's session the same way.
 //   - FEATURE_ANONYMOUS_ACCESS, Quay's default, stated: an anonymous pull
 //     of a public repository, the demo actor's, works.
 let Config = {
@@ -551,7 +552,7 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 				metadata: namespace: NS
 				spec: {
 					name:           O.name
-					email:          "quay+\(O.name)@\(Site.privateDomain)"
+					email:          "quay+\(O.name)@\(Site.emailDomain)"
 					deletionPolicy: "Orphan"
 					credentialsSecretRef: name: Q.credentials.controller
 					syncedTeams: [{

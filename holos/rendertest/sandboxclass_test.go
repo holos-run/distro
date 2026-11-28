@@ -9,9 +9,10 @@ import (
 	"testing"
 )
 
-// toolsVar is the environment variable that runs TestClaimSandboxClass, which
-// CI's Render job sets: that job has cue and holos on PATH and the Substrate
-// submodules checked out, which the test needs and the Go job does not have.
+// toolsVar is the environment variable that runs TestClaimSandboxClass and
+// TestSiteData, which CI's Render job sets: that job has cue, holos and helm
+// on PATH and the Substrate submodules checked out, which the tests need and
+// the Go job does not have.
 const toolsVar = "RENDERTEST_TOOLS"
 
 // claimFile and bindingFile are a claim and its Planboard binding the test adds
@@ -44,43 +45,47 @@ bindings: "sandbox-class-test-planboard": {
 }
 `
 
-// module is a copy of the CUE module in holos/ with the test's claim and
-// binding: every entry of holos/ but projects/, bindings/ and deploy/ is a link
-// to the original, and projects/ and bindings/ directories of their own,
-// holding copies of the collection's files and the test's.
-func module(t *testing.T, test string) string {
+// module is a copy of the CUE module in holos/ with the files a test adds,
+// named by their path from the module's root: every entry of holos/ but
+// deploy/ and the directories the files are in is a link to the original, and
+// each of those directories is one of its own, holding copies of the
+// original's CUE files and the test's. A file at the root is written beside
+// the links.
+func module(t *testing.T, files map[string]string) string {
 	t.Helper()
 	src, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
+	copied := map[string]bool{}
+	for name := range files {
+		if d := filepath.Dir(name); d != "." {
+			copied[d] = true
+		}
+	}
 	entries, err := os.ReadDir(src)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		switch e.Name() {
-		case "projects", "bindings", "deploy":
+		if e.Name() == "deploy" || copied[e.Name()] {
 			continue
 		}
 		if err := os.Symlink(filepath.Join(src, e.Name()), filepath.Join(dir, e.Name())); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for collection, extra := range map[string][2]string{
-		"projects": {claimFile, test},
-		"bindings": {bindingFile, binding},
-	} {
-		dst := filepath.Join(dir, collection)
+	for d := range copied {
+		dst := filepath.Join(dir, d)
 		if err := os.Mkdir(dst, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		files, err := filepath.Glob(filepath.Join(src, collection, "*.cue"))
+		originals, err := filepath.Glob(filepath.Join(src, d, "*.cue"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, path := range files {
+		for _, path := range originals {
 			data, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)
@@ -89,7 +94,9 @@ func module(t *testing.T, test string) string {
 				t.Fatal(err)
 			}
 		}
-		if err := os.WriteFile(filepath.Join(dst, extra[0]), []byte(extra[1]), 0o644); err != nil {
+	}
+	for name, data := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -169,7 +176,10 @@ func TestClaimSandboxClass(t *testing.T) {
 		{name: "default on treasury", cluster: "treasury"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := module(t, claim(tc.cluster, tc.runtime))
+			dir := module(t, map[string]string{
+				filepath.Join("projects", claimFile):   claim(tc.cluster, tc.runtime),
+				filepath.Join("bindings", bindingFile): binding,
+			})
 			for _, args := range [][]string{
 				{"cue", "vet", "."},
 				{"holos", "render", "component", "./components/project",

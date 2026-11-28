@@ -384,7 +384,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// The one Backend: k8s.<domain> to this cluster's API server. The
 		// token's aud must be the kubectl client (interview Q61, ADR 0002),
 		// whose ID token kubelogin already caches for the Substrate shim.
-		// The user is usernamePrefix and preferred_username, oidc:jeff
+		// The user is usernamePrefix and preferred_username, oidc:alice
 		// (Q62); the groups are the groups claim's full paths, of which
 		// only HA.groups are forwarded. server.url is what the manager
 		// reports; Envoy dials the API server by the HTTPRoute.

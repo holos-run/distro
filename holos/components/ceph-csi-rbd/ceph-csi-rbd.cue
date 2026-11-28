@@ -3,7 +3,7 @@ package holos
 import "encoding/yaml"
 
 // ceph-csi-rbd is ceph-csi's RBD driver against the Ceph cluster the site's
-// hosts run (Cluster.site.ceph, clusters.cue), and the ceph-rbd
+// hosts run (#Site.ceph, clusters.cue), and the ceph-rbd
 // StorageClass, the cluster's default. Volumes are ReadWriteOnce RBD images
 // in the cluster's pool, replicated across the hosts, so a volume survives
 // losing a host and follows its pod to any worker. CephFS is left out: the
@@ -50,7 +50,11 @@ let offControlPlane = {
 	}]
 }
 
-let Ceph = Cluster.site.ceph
+// Ceph is the site's Ceph cluster, read from clusterCeph (clusters.cue) and
+// not from Cluster.site.ceph, which a site may leave out: on a cluster whose
+// site has none the entry is a sentence that says so, and the render fails
+// with it.
+let Ceph = clusterCeph[Cluster.name]
 
 holos: spec: artifacts: [(#HelmArtifact & {
 	namespace: CephCSINamespace

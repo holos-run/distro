@@ -61,17 +61,20 @@ Keycloak: {
 		// owners is the platform's owner group: Argo CD admins, and the
 		// group the Substrate shim admits to the demo and kagent atespaces
 		// (AteGateway). keycloak-realm makes it, named name in its
-		// namespace, and puts jeff in it.
+		// namespace, and puts the site's owners in it (users).
 		owners: {
 			name: "platform-owners"
 			path: "/platform/owners"
 		}
 	}
 
-	// users are the realm's people whom other components name, by username,
-	// and PlatformAuthenticator.users lists those who may use kubectl.
-	// keycloak-realm's import reads only users.jeff, with his generated
-	// password; anyone else is created in the realm by hand.
+	// users are the platform's people in the realm, by username: the owners
+	// of the cluster's site (#Site.owners, clusters.cue), and nobody else.
+	// keycloak-realm imports each, with a generated password, and puts each
+	// in groups.owners; PlatformAuthenticator.users lets each use kubectl,
+	// and Quay.superUsers makes each a Quay superuser. Keyed by username, so
+	// two owners whose emails give one username conflict here, and the
+	// realm's render fails.
 	users: [USERNAME=string]: {
 		username:  USERNAME
 		email:     string
@@ -79,12 +82,12 @@ Keycloak: {
 		lastName:  string
 	}
 	users: {
-		// jeff is the milestone's user (interview Q6), a member of
-		// groups.owners.
-		jeff: {
-			email:     "jeff@bank.internal"
-			firstName: "Jeff"
-			lastName:  "McCune"
+		for O in Cluster.site.owners {
+			(O.username): {
+				email:     O.email
+				firstName: O.firstName
+				lastName:  O.lastName
+			}
 		}
 	}
 

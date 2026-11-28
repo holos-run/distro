@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"strings"
 	"testing"
 )
 
@@ -132,17 +133,18 @@ func TestEncodeDecodeSecret(t *testing.T) {
 	}
 }
 
-// TestOrgEmail checks that the organization's email stays on the site's
-// zone when Quay's host is cluster-qualified: hostnames carry the cluster,
-// emails do not.
+// TestOrgEmail checks that the organization's email is in -email-domain, the
+// site's emailDomain, whatever Quay's host is: a hostname carries the cluster
+// and the site's zone, an email neither. The flag has no default, so a run
+// without it is refused before it reaches the cluster.
 func TestOrgEmail(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
 		want string
 	}{
-		{[]string{"token", "-quay-url", "https://quay.treasury.bank.internal"}, "svc-quay-controller+platform-automation@bank.internal"},
-		{[]string{"token"}, "svc-quay-controller+platform-automation@bank.internal"},
-		{[]string{"token", "-quay-url", "https://quay.payments.example.internal", "--email-domain", "example.internal"}, "svc-quay-controller+platform-automation@example.internal"},
+		{[]string{"token", "-quay-url", "https://quay.payments.example.internal", "-email-domain", "example.internal"}, "svc-quay-controller+platform-automation@example.internal"},
+		{[]string{"token", "-quay-url", "https://quay.lab.localhost", "--email-domain", "example.com"}, "svc-quay-controller+platform-automation@example.com"},
+		{[]string{"token", "-email-domain", "example.org"}, "svc-quay-controller+platform-automation@example.org"},
 	} {
 		o, err := parseOptions(tc.args, io.Discard)
 		if err != nil {
@@ -150,6 +152,15 @@ func TestOrgEmail(t *testing.T) {
 		}
 		if got := orgEmail(o.emailDomain, o.username, o.automationOrg); got != tc.want {
 			t.Errorf("%v: got %q, want %q", tc.args, got, tc.want)
+		}
+	}
+	for _, args := range [][]string{
+		{"token"},
+		{"token", "-quay-url", "https://quay.payments.example.internal"},
+		{"token", "-email-domain", ""},
+	} {
+		if _, err := parseOptions(args, io.Discard); err == nil || !strings.Contains(err.Error(), "-email-domain is required") {
+			t.Errorf("%v: got %v, want -email-domain is required", args, err)
 		}
 	}
 }

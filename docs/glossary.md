@@ -6,6 +6,12 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 
 ## Sites and clusters
 
+**site**
+: A place clusters run, `sites.<name>` in `holos/clusters.cue`: its private DNS zone, the domain of
+  the emails the platform derives (`emailDomain`), the platform's people there (`owners`), how a
+  pod resolves the zone (`dns`, forwarded to the site's resolvers or rewritten in the cluster) and
+  its Ceph cluster, if it has one ([Clusters](../holos/README.md#clusters)).
+
 **garage**
 : The lab site the distro runs in: three Proxmox hosts, `r620a` to `r620c`, on the network
   10.20.0.0/24, with an OpenWrt router as its resolver. `sites.garage` in `holos/clusters.cue`
@@ -31,8 +37,9 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 : The garage's private DNS zone. Each cluster has a subdomain of it, so every service is
   `<svc>.<cluster>.bank.internal`, such as `keycloak.treasury.bank.internal`, and answers on its
   cluster's ingress gateway, 10.20.0.30 for treasury. A named API endpoint, such as marina's, is
-  under its cluster's subdomain too and answers on the control plane. Email addresses stay
-  `<user>@bank.internal`.
+  under its cluster's subdomain too and answers on the control plane. It is also the garage's
+  `emailDomain`, a field of its own, so the emails the platform derives are `<user>@bank.internal`
+  on every garage cluster and never take a cluster's subdomain.
 
 **talosvm**
 : The program that makes, resizes and restarts the cluster's Proxmox VMs,
@@ -176,8 +183,8 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   browser or the device-code grant.
 
 **`/platform/owners`**
-: The Keycloak group of the platform's operators. Members are Argo CD admins and may reach every
-  atespace through the shim.
+: The Keycloak group of the platform's operators, whose members are the site's `owners`
+  (`holos/clusters.cue`). Members are Argo CD admins and may reach every atespace through the shim.
 
 **SPIFFE ID**
 : A workload identity URI, here `spiffe://cluster.local/ns/<namespace>/sa/<ksa>`, carried in a pod

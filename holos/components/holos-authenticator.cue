@@ -86,8 +86,8 @@ PlatformAuthenticator: {
 	}
 
 	// usernamePrefix is put in front of a token's preferred_username to make
-	// the impersonated user's name (interview Q62): jeff is oidc:jeff, and a
-	// realm user named system:admin would be oidc:system:admin, which holds
+	// the impersonated user's name (interview Q62): alice is oidc:alice, and
+	// a realm user named system:admin would be oidc:system:admin, which holds
 	// nothing.
 	usernamePrefix: "oidc:"
 	usernameClaim:  "preferred_username"
@@ -96,13 +96,13 @@ PlatformAuthenticator: {
 	// the people who may use kubectl at all: a token for anyone else is
 	// verified, and the API server refuses the impersonation with 403. They
 	// are the resourceNames of the impersonator's users rule, each with
-	// usernamePrefix. Each is in Keycloak.users, whom the realm import or
-	// a person by hand creates, or is the owner of a project on this
-	// cluster, whose claim creates or adopts them (#ProjectOwnerUsernames,
-	// collections.cue), each once.
+	// usernamePrefix. Each is one of the platform's people, the site's
+	// owners (Keycloak.users), whom the realm import creates, or is the owner
+	// of a project on this cluster, whose claim creates or adopts them
+	// (#ProjectOwnerUsernames, collections.cue), each once.
 	users: [...string]
 	users: [for U, _ in {
-		(Keycloak.users.jeff.username): true
+		for U, _ in Keycloak.users {(U): true}
 		for U in #ProjectOwnerUsernames[Cluster.name] {(U): true}
 	} {U}]
 

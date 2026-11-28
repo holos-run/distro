@@ -22,11 +22,14 @@
 // the platform owners' grant, so they show under Platform in the Secrets
 // Manager. The defaults that name the platform's own objects, -namespace and
 // -application, are Bank of the Salish Sea's, the brand's defaults
-// (holos/brand.cue); a distribution with another brand passes its own. The
-// command converges: a second run reports no change and writes nothing. The
-// program talks to the cluster through kubectl, with its current context
-// unless -context is given, and trusts the cluster's private root, from
-// ConfigMap private-ca, or -ca-file, beside the system roots.
+// (holos/brand.cue); a distribution with another brand passes its own.
+// -email-domain is the emailDomain of the cluster's site (holos/clusters.cue),
+// which every site states and none inherits, so it is required and has no
+// default here either. The command converges: a second run reports no change
+// and writes nothing. The program talks to the cluster through kubectl, with
+// its current context unless -context is given, and trusts the cluster's
+// private root, from ConfigMap private-ca, or -ca-file, beside the system
+// roots.
 package main
 
 import (
@@ -119,7 +122,7 @@ func parseOptions(args []string, stderr io.Writer) (*options, error) {
 	fs.StringVar(&o.namespace, "namespace", "seabank-prj-platform", "namespace of the platform secrets, the Secrets Manager's management project")
 	fs.StringVar(&o.tokenSecret, "token-secret", "quay-controller-token", "platform secret holding the platform controller's token")
 	fs.StringVar(&o.automationOrg, "automation-org", "platform-automation", "organization holding the OAuth Application")
-	fs.StringVar(&o.emailDomain, "email-domain", "bank.internal", "domain of the organization's email: the site's private zone, not Quay's host's")
+	fs.StringVar(&o.emailDomain, "email-domain", "", "domain of the organization's email: the site's emailDomain (holos/clusters.cue), not Quay's host's; required")
 	switch cmd {
 	case "token":
 		fs.StringVar(&o.username, "username", "svc-quay-controller", "realm user to log in as; a Quay superuser")
@@ -134,6 +137,9 @@ func parseOptions(args []string, stderr io.Writer) (*options, error) {
 	}
 	if fs.NArg() > 0 {
 		return nil, fmt.Errorf("unexpected argument %q", fs.Arg(0))
+	}
+	if o.emailDomain == "" {
+		return nil, errors.New("-email-domain is required: the emailDomain of the cluster's site in holos/clusters.cue")
 	}
 	o.quayURL = strings.TrimRight(o.quayURL, "/")
 	return o, nil
@@ -249,10 +255,11 @@ func runToken(ctx context.Context, k kube, o *options, roots []byte) error {
 
 // orgEmail is the automation organization's email: Quay wants one unique to
 // each namespace, so not the user's own. Its domain is -email-domain, the
-// site's private zone, as every platform email is (components/quay.cue), not
-// Quay's host's: hostnames are <service>.<cluster>.<privateDomain> (the
-// Cluster_Qualified_Hostnames planning project), while emails are identities
-// and stay <user>@<privateDomain>.
+// site's emailDomain, as every email the platform derives is
+// (#Site.emailDomain, holos/clusters.cue), not Quay's host's: a hostname is
+// <service>.<cluster>.<privateDomain> (the Cluster_Qualified_Hostnames
+// planning project), while an email is an identity, in neither the cluster's
+// domain nor the site's zone.
 func orgEmail(domain, username, org string) string {
 	return fmt.Sprintf("%s+%s@%s", username, org, domain)
 }
