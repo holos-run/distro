@@ -489,8 +489,9 @@ does, and run `talosctl` and `kubectl`. They were a shell script,
 `cluster.sh`, until the compute contract was reshaped around machines; they
 moved into `talosvm` so that what depends on the provider, the installer image
 and install disk and the mode `talosctl validate` checks a config in, is asked
-of the contract's optional interfaces. On Proxmox they generate the configs
-the script did, byte for byte, and take the same steps in the same order.
+of the contract's optional interfaces. On Proxmox they generated the configs
+the script did, byte for byte, when they moved, and take the same steps in the
+same order.
 
 The result is one control plane node and the workers, bootstrapped, with no
 CNI and no kube-proxy. Every node stays `NotReady` until Cilium is installed,
@@ -507,6 +508,7 @@ webhooks, below).
 | --- | --- | --- |
 | [`patches/all.yaml`](patches/all.yaml) | every node | KubePrism on `127.0.0.1:7445`; sysctls for sandbox density and user namespaces |
 | [`patches/controlplane.yaml`](patches/controlplane.yaml) | control plane | Flannel deleted, kube-proxy disabled, Talos's CoreDNS disabled; API server `runtime-config=certificates.k8s.io/v1beta1=true` and `enable-aggregator-routing=true` |
+| [`patches/worker.yaml`](patches/worker.yaml) | workers | the user volume `local-path-provisioner`: the directory `/var/mnt/local-path-provisioner`, which the kubelet sees and local-path keeps its volumes in |
 | `clusters/<cluster>/controlplane.yaml` (optional, committed; none today) | the cluster's control plane | whatever that one cluster needs |
 | `nodes/<vm>.patch.yaml` (generated) | one node | `topology.kubernetes.io/region` and `zone`, and on workers `holos.run/nodepool` and the pool's `labels` and `taints` |
 
@@ -653,6 +655,35 @@ kubectl get nodes -o wide --show-labels
 
 All four can be rerun. To change the patches on a running cluster, edit
 them, then `gen` and `apply`.
+
+`apply` sends every node its whole config, so it also takes off what was
+patched in live ([Adding a pool to a running
+cluster](#adding-a-pool-to-a-running-cluster)). To give a running cluster one
+patch alone, patch it onto the nodes it is for. A cluster generated before
+`patches/worker.yaml` existed takes the workers' volume this way, before the
+platform's `local-path` with the path under `/var/mnt` is synced: on a node
+without the volume the kubelet cannot make the directory, `/var/mnt` being
+read-only to it, and local-path's helper pod fails with `read-only file
+system`.
+
+```sh
+# From the repository's root.
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+export TALOSCONFIG=~/.config/holos/talos/$cluster/talosconfig
+for n in $(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' \
+    -o jsonpath='{.items[*].status.addresses[?(@.type=="InternalIP")].address}'); do
+  talosctl -n $n patch mc --mode no-reboot -p @providers/talos/patches/worker.yaml --dry-run   # the diff: one UserVolumeConfig
+  talosctl -n $n patch mc --mode no-reboot -p @providers/talos/patches/worker.yaml
+  talosctl -n $n get volumestatus u-local-path-provisioner                                    # ready
+done
+```
+
+Adding this document needs no reboot, as the dry run says. On marina, Talos
+1.14.7, the volume was ready within seconds and the running kubelet saw it at
+once. Run `gen` next: it writes the same document into the saved configs, and
+until it has, an `apply` of them takes the volume off again. A volume
+local-path made before keeps the path its PersistentVolume names, under
+`/var/local-path-provisioner`.
 
 ### etcd snapshots
 

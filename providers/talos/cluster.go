@@ -28,7 +28,7 @@ const DefaultKubernetesVersion = "1.37.1"
 // are embedded so that gen needs no path to the repository; a cluster that
 // needs a control plane patch of its own names it in ClusterOptions.
 //
-//go:embed patches/all.yaml patches/controlplane.yaml
+//go:embed patches/all.yaml patches/controlplane.yaml patches/worker.yaml
 var patches embed.FS
 
 // Cluster steps: how long gen, apply, bootstrap and labels wait.
@@ -449,7 +449,7 @@ func (r *Runner) gen(ctx context.Context, o ClusterOptions) error {
 		return err
 	}
 	defer os.RemoveAll(base)
-	for _, name := range []string{"all.yaml", "controlplane.yaml"} {
+	for _, name := range []string{"all.yaml", "controlplane.yaml", "worker.yaml"} {
 		data, err := patches.ReadFile("patches/" + name)
 		if err != nil {
 			return err
@@ -480,7 +480,8 @@ func (r *Runner) gen(ctx context.Context, o ClusterOptions) error {
 	}
 	args = append(args,
 		"--config-patch", "@"+filepath.Join(base, "patch-all.yaml"),
-		"--config-patch-control-plane", "@"+filepath.Join(base, "patch-controlplane.yaml"))
+		"--config-patch-control-plane", "@"+filepath.Join(base, "patch-controlplane.yaml"),
+		"--config-patch-worker", "@"+filepath.Join(base, "patch-worker.yaml"))
 	if own {
 		args = append(args, "--config-patch-control-plane", "@"+o.OwnPatch)
 	}

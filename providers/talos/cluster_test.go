@@ -376,12 +376,42 @@ func TestGenNodePatch(t *testing.T) {
 	}
 }
 
+// The workers' patch is local-path's volume directory and nothing else: a user
+// volume of type directory, which Talos mounts at /var/mnt/<name> and shows the
+// kubelet. The patches of every node and of the control plane have none, so
+// the control plane keeps no volumes. holos/rendertest checks that the
+// platform's local-path component names the same directory.
+func TestWorkerPatch(t *testing.T) {
+	read := func(name string) string {
+		data, err := patches.ReadFile("patches/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b strings.Builder
+		for _, line := range strings.SplitAfter(string(data), "\n") {
+			if !strings.HasPrefix(line, "#") {
+				b.WriteString(line)
+			}
+		}
+		return b.String()
+	}
+	const want = "apiVersion: v1alpha1\nkind: UserVolumeConfig\nname: local-path-provisioner\nvolumeType: directory\n"
+	if got := read("worker.yaml"); got != want {
+		t.Errorf("patches/worker.yaml =\n%s\nwant\n%s", got, want)
+	}
+	for _, name := range []string{"all.yaml", "controlplane.yaml"} {
+		if strings.Contains(read(name), "kind: UserVolumeConfig") {
+			t.Errorf("patches/%s has a user volume, want the workers' patch alone to", name)
+		}
+	}
+}
+
 // What gen has talosctl do, in order, on a compute whose machines install
 // Talos to a disk: the secrets once, the configs with the installer image and
 // the install disk compute names, the talosconfig pointed at the control
 // plane's address, and each node's config patched and validated. The
 // arguments are cluster.sh's, with the install disk added, which is talosctl's
-// default spelled out.
+// default spelled out, and the workers' patch.
 func TestGenCalls(t *testing.T) {
 	l := newLab(t, labConfig(microvm))
 	endpoint := "api.lab.example.internal"
@@ -409,7 +439,7 @@ func TestGenCalls(t *testing.T) {
 	}
 	genConfig := "talosctl gen config lab https://api.lab.example.internal:6443 --with-secrets STATE/secrets.yaml --talos-version v1.14 --kubernetes-version 1.37.1" +
 		" --install-image example.com/installer:v1 --install-disk /dev/fake" +
-		" --config-patch @GEN/patch-all.yaml --config-patch-control-plane @GEN/patch-controlplane.yaml --output GEN --force"
+		" --config-patch @GEN/patch-all.yaml --config-patch-control-plane @GEN/patch-controlplane.yaml --config-patch-worker @GEN/patch-worker.yaml --output GEN --force"
 	want := slices.Concat([]string{
 		"talosctl gen secrets -o STATE/secrets.yaml",
 		genConfig,
@@ -458,7 +488,7 @@ func TestGenCalls(t *testing.T) {
 	got := l.talosctl()
 	if want := "talosctl gen config lab https://10.20.0.90:6443 --with-secrets STATE/secrets.yaml --talos-version v1.14 --kubernetes-version 1.37.2" +
 		" --install-image example.com/installer:v1 --install-disk /dev/fake" +
-		" --config-patch @GEN/patch-all.yaml --config-patch-control-plane @GEN/patch-controlplane.yaml --config-patch-control-plane @" + own + " --output GEN --force"; got[0] != want {
+		" --config-patch @GEN/patch-all.yaml --config-patch-control-plane @GEN/patch-controlplane.yaml --config-patch-worker @GEN/patch-worker.yaml --config-patch-control-plane @" + own + " --output GEN --force"; got[0] != want {
 		t.Errorf("rerun's first call =\n%s\nwant\n%s", got[0], want)
 	}
 	// An empty patch of its own is a mistake.
@@ -546,8 +576,10 @@ func TestGenWithoutInstallableImage(t *testing.T) {
 
 // What talosctl makes of the microVM pool's patch: the labels beside those
 // gen always writes, the taint in the kubelet's configuration, and the rest of
-// both documents kept. It needs the talosctl of Marina's version, the first
-// with such a pool, and is skipped without it.
+// both documents kept; and of the workers' patch, local-path's volume
+// directory on every worker and not on the control plane. It needs the
+// talosctl of Marina's version, the first with such a pool, and is skipped
+// without it.
 func TestGenTalosctl(t *testing.T) {
 	const version = "v1.14.7"
 	talosctl, err := exec.LookPath("talosctl-" + version)
@@ -563,7 +595,7 @@ func TestGenTalosctl(t *testing.T) {
 		m := map[string]string{}
 		for _, d := range strings.Split(l.read("nodes/"+node+".yaml"), "\n---\n") {
 			d = strings.TrimSpace(d) + "\n"
-			for _, kind := range []string{"KubeNodeConfig", "KubeletConfig"} {
+			for _, kind := range []string{"KubeNodeConfig", "KubeletConfig", "UserVolumeConfig"} {
 				if strings.Contains(d, "kind: "+kind+"\n") {
 					m[kind] += d
 				}
@@ -598,6 +630,17 @@ defaultRuntimeSeccompProfileEnabled: true
 	}
 	if got := docs("lab-general-1")["KubeletConfig"]; strings.Contains(got, "registerWithTaints") {
 		t.Errorf("general node has taints:\n%s", got)
+	}
+	// Every worker has local-path's volume directory, and the control plane
+	// does not.
+	const volume = "apiVersion: v1alpha1\nkind: UserVolumeConfig\nname: local-path-provisioner\nvolumeType: directory\n"
+	for _, name := range []string{"lab-general-1", "lab-microvm-1", "lab-microvm-2"} {
+		if got := docs(name)["UserVolumeConfig"]; got != volume {
+			t.Errorf("%s: UserVolumeConfig =\n%s\nwant\n%s", name, got, volume)
+		}
+	}
+	if got := docs("lab-cp-1")["UserVolumeConfig"]; got != "" {
+		t.Errorf("control plane has a user volume:\n%s", got)
 	}
 	// The installer image and the disk compute names are in the config.
 	if cp := l.read("nodes/lab-cp-1.yaml"); !strings.Contains(cp, "image: example.com/installer:v1") || !strings.Contains(cp, `match: disk.dev_path == "/dev/fake"`) {

@@ -24,14 +24,20 @@ let Pins = Cluster.pins.localPath
 // enforcement refuses, so the component labels it privileged (ADR 0001).
 LocalPathNamespace: "local-path-storage"
 
-// The volumes' directory on every node. Talos's /opt, the manifest's
+// The volumes' directory on every worker. Talos's /opt, the manifest's
 // default, is an overlay; /var is the node's persistent partition. The
-// kubelet runs in its own mount namespace and does not see this directory,
-// which works for the manifest's hostPath volumes (DirectoryOrCreate) but not
-// for volumeType local, whose path the kubelet checks; that would need a
-// kubelet extraMounts entry in the workers' machine config. /var/mnt, which
-// the kubelet does see, is read-only there.
-LocalPathDir: "/var/local-path-provisioner"
+// kubelet runs in its own mount namespace and sees little of /var, and it
+// checks there that a volume's path exists: for the manifest's hostPath
+// volumes (DirectoryOrCreate) it would make a stray directory and pass, and
+// for volumeType local it would fail. So the directory is a Talos user volume
+// of type directory, which Talos mounts at /var/mnt/<name> and propagates into
+// the kubelet. The workers' machine config patch,
+// providers/talos/patches/worker.yaml, makes the volume
+// local-path-provisioner; this path is /var/mnt/ and that name, and
+// holos/rendertest checks that the two agree. /var/mnt itself is read-only
+// in the kubelet, so a node without the volume, a control plane or a worker
+// generated before the patch, fails the helper pod rather than keep a volume.
+LocalPathDir: "/var/mnt/local-path-provisioner"
 
 // offControlPlane keeps a pod off nodes labeled
 // node-role.kubernetes.io/control-plane, which Talos sets on every control
@@ -61,7 +67,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 			})
 		},
 		{
-			// Every node's volumes under LocalPathDir. The other keys of the
+			// Every worker's volumes under LocalPathDir. The other keys of the
 			// ConfigMap, the helper pod and its scripts, are as released.
 			target: {kind: "ConfigMap", name: "local-path-config"}
 			patch: yaml.Marshal({
