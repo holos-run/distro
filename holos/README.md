@@ -137,7 +137,10 @@ A site, `sites.<name>` (`#Site`), is what its clusters share:
   default. `forward: resolvers: [...]` is the garage's: its router serves the
   zone, and CoreDNS forwards the zone to it. `rewrite: {}` is for a site with
   no resolver to forward to: CoreDNS answers every name under the cluster's
-  `ingressDomain` with the ingress Gateway's Service (CoreDNS, below).
+  `ingressDomain` with the ingress Gateway's Service (CoreDNS, below), so a
+  cluster there names its API endpoint by address or outside `ingressDomain`,
+  which `cue vet` checks (tidepool, below). tidepool's site, `laptop`, is the
+  one on it.
 - `ceph`, the Ceph cluster its hosts run, which a site with none leaves out.
   A cluster whose `storage` is `ceph` on such a site fails `cue vet` with a
   sentence naming the cluster and the site (`#Cluster.cephCluster`).
@@ -283,6 +286,60 @@ To change the gateway's address, set `ingress.loadBalancer.gateway` (or the bloc
 and render; the Gateway's `spec.addresses` and both pools follow. Then
 change the cluster's router line, `/<cluster>.bank.internal/<address>`, to
 match.
+
+### tidepool
+
+`tidepool` is a newcomer's laptop cluster: Talos in Docker on one 16 GB Linux
+machine, one control plane and one worker. It is on the site `laptop`, whose
+zone is `localhost` and whose email domain is `example.com`, both reserved by
+RFC 2606, with `dns: rewrite: {}`, no Ceph, and one owner, a sample admin,
+`admin@example.com`, so the committed render serves every newcomer unchanged.
+`admin` is a name Keycloak keeps in its master realm alone, and Quay, which
+reserves names of its own, is not on tidepool.
+
+- Its names are `<service>.tidepool.localhost`, the default `ingressDomain`.
+- It is on the other arm of every union: `storage: localPath: {}`,
+  `registry: plain: host: "registry.tidepool.localhost:5000"` and
+  `ingress: hostPort: {}`, so its tree has no `ceph-csi-rbd`, no Quay and no
+  load balancer pool.
+- It takes `substrate` and `substrate-shim`, which a claim's atespace needs,
+  and no other optional component, and runs the gVisor class alone.
+- Its nodes are on the Docker network 10.213.17.0/24, `tidepool-cp-1` at .10
+  and `tidepool-general-1` at .11
+  ([`talosvm.json`](../providers/talos/clusters/tidepool/talosvm.json)). The
+  subnet is fixed, since the API server's address and the issuer are baked
+  into the render, and chosen clear of home networks, VPNs, Docker's own pools
+  and talosctl's 10.5.0.0/24.
+- `serviceAccountIssuer` is `https://10.213.17.10:6443`, the control plane's
+  address. On a `dns: rewrite` site a name under `ingressDomain` resolves, for
+  a pod, to the ingress Gateway, and Substrate discovers the issuer from a pod,
+  so a cluster there whose issuer is under its `ingressDomain` fails `cue vet`
+  with a sentence naming the cluster, the issuer and the site
+  (`issuerOutsideIngressDomain`, `clusters.cue`).
+- Its `source` is `upstream`, holos-run/distro's `main` with its two signing
+  keys, when there is no `fork.cue`, and the fork's URL at `main` with no
+  signing keys when `fork.cue` defines `fork.repoURL` (Argo CD and Signed
+  commits, below). The committed render, made upstream with no `fork.cue`,
+  syncs holos-run/distro signed; a fork's render follows the fork unsigned.
+- It carries the label `holos.run/tier: laptop` beside the two every cluster
+  gets, so a claim selects it as `holos.run/cluster-name: tidepool` or any
+  laptop cluster by its tier.
+
+Each node's memory limit is its `talosvm.json`'s, 3.5 GiB for the control
+plane and 7 GiB for the worker. A limit does not change what the kubelet reads
+as the node's memory, which is the host's. tidepool's kubelet reservations are
+its own Talos patches beside it
+([Patches](../providers/talos/README.md#patches)); the hard eviction threshold
+depends on the host, so the Docker provider is to work it out when it makes
+the node. Whether the pods' memory requests fit the worker's allocatable is
+not settled by this render. The trims the gVisor spike measured, one replica
+in place of two for the ingress gateway, the authenticator and its waypoint,
+ate-api-server, ate-idp-server, CoreDNS and the Substrate shim, and one gVisor
+worker in place of three, are not cluster data, so tidepool renders them as
+every cluster does.
+
+Nothing builds tidepool yet: the Docker provider, the plain registry beside
+it and its names and trust are later items.
 
 ### Versions
 
@@ -1092,9 +1149,21 @@ clusters: example: source: {
 }
 ```
 
-Upstream has no `fork.cue` and no cluster that names it; a cluster that does,
-in a clone without the file, fails `cue vet` with `cannot reference optional
-field: fork`. A public fork needs no credential in Argo CD.
+Upstream has no `fork.cue`. A cluster that names `fork.repoURL` bare, in a
+clone without the file, fails `cue vet` with `cannot reference optional
+field: fork`. tidepool names it guarded, so the upstream render vets and syncs
+`upstream`, keys and all, and a fork's follows the fork with none:
+
+```cue
+clusters: tidepool: {
+	if fork.repoURL == _|_ {source: upstream}
+	if fork.repoURL != _|_ {
+		source: {repoURL: fork.repoURL, targetRevision: "main", signingKeys: {}}
+	}
+}
+```
+
+A public fork needs no credential in Argo CD.
 
 GitHub cannot reach the garage to deliver a webhook, so Argo CD polls:
 `timeout.reconciliation` is 30 seconds with no jitter, and a merge to the
@@ -1185,8 +1254,8 @@ the `signingKeys` of the cluster's own source.
 A cluster with no keys, `signingKeys: {}`, has no signature check: its
 `AppProject`s render without `signatureKeys`, its keyring is empty, and every
 commit at the head of its revision syncs, signed or not, by whoever pushed
-it. That is the choice planned for tidepool, a newcomer's laptop cluster (not
-yet in `clusters.cue`) that syncs their own fork, where a key would be one more
+it. That is tidepool's choice once it syncs a newcomer's own fork (tidepool,
+above); without a `fork.cue` it syncs `upstream`, keys and all. On a fork a key would be one more
 thing to set up before the first sync. What it gives up is the second gate: on the garage, a push to `main`
 needs a trusted key as well as write access to the repository, so a stolen
 GitHub session or token, a compromised account, or a commit pushed to the
@@ -6142,8 +6211,9 @@ policy; `local-path` the default class, with RustFS's volume on it; the
 Gateway with no address and a `NodePort` Service on 30443 and 30080; and the
 tree to pass `contract-check`. It then expects `cue vet` to refuse the cluster
 without each union or with both arms of one, with `storage: ceph` on its site,
-which has no Ceph, and with a binding of `planboard`, whose component's render
-fails with the same sentence.
+which has no Ceph, with a binding of `planboard`, whose component's render
+fails with the same sentence, and with a `serviceAccountIssuer` under its
+`ingressDomain`, which its site's `dns: rewrite` would send to the gateway.
 
 `TestClusterSource` gives that cluster another source: a `fork.cue` with
 another repository's URL, which the cluster names as `fork.repoURL`, another
@@ -6151,7 +6221,10 @@ revision and no signing keys (Argo CD, above). It renders the cluster whole
 and expects every `Application`, the platform's and the claim's, to sync that
 URL at that revision, every `AppProject` to name that URL alone and require
 no `signatureKeys`, Argo CD's keyring to be empty, and no file to name
-holos-run/distro or either of its keys. It then expects `cue vet` to refuse
+holos-run/distro or either of its keys. It renders tidepool's `argocd-apps`
+with that `fork.cue` and without it, and expects the fork's URL alone at
+`main` with no `signatureKeys`, and holos-run/distro's alone at `main` with
+`upstream`'s two keys. It then expects `cue vet` to refuse
 the cluster with no `source`, and one that names `fork.repoURL` in a module
 with no `fork.cue`. The garage's clusters render unchanged, which the Render
 job's check of `deploy/` holds to.

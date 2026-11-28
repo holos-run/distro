@@ -42,6 +42,12 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   `marina-microvm-1` and `-2` at .74 and .75, with its ingress gateway at 10.20.0.38. Its API
   endpoint is a name, `api.marina.bank.internal`.
 
+**tidepool**
+: The laptop cluster, on the site `laptop`: Talos in Docker on one machine, control plane
+  `tidepool-cp-1` at 10.213.17.10 and worker `tidepool-general-1` at .11 on the Docker network
+  10.213.17.0/24, with local-path storage, a plain registry and its gateway on the host's loopback.
+  Its data and committed render are in place; the Docker provider that builds it is not yet.
+
 **bank.internal**
 : The garage's private DNS zone. Each cluster has a subdomain of it, so every service is
   `<svc>.<cluster>.bank.internal`, such as `keycloak.treasury.bank.internal`, and answers on its

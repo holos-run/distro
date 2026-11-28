@@ -33,6 +33,7 @@ var variantsFields = []struct{ name, cue string }{
 	{"storage", `storage: localPath: {}`},
 	{"registry", `registry: plain: host: "registry.example.com:5000"`},
 	{"ingress", `ingress: hostPort: {}`},
+	{"serviceAccountIssuer", `serviceAccountIssuer: "https://192.0.2.60:6443"`},
 }
 
 // variantsData is the test's site and its cluster, a file of package holos at
@@ -58,8 +59,7 @@ func variantsData(with map[string]string) string {
 			b.WriteString("\t" + cue + "\n")
 		}
 	}
-	b.WriteString(`	serviceAccountIssuer: "https://192.0.2.60:6443"
-	apiServer: address: "192.0.2.60"
+	b.WriteString(`	apiServer: address: "192.0.2.60"
 }
 `)
 	return b.String()
@@ -122,7 +122,10 @@ func variantsModule(t *testing.T, binding bool, with map[string]string) string {
 // a sentence naming the cluster and the site; and a binding of Planboard, which
 // requires a registry of quay, fails cue vet and the render of its component
 // with a sentence naming the product and the cluster (productVariants,
-// collections.cue).
+// collections.cue). Its site's dns is rewrite, so a serviceAccountIssuer under
+// the cluster's ingressDomain, which a pod would resolve to the ingress
+// Gateway, fails cue vet with a sentence naming the cluster, the issuer and
+// the site (issuerOutsideIngressDomain, clusters.cue).
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestSiteData does and for the same
 // reason, and needs go on PATH too, for contract-check.
@@ -285,6 +288,7 @@ func TestClusterVariants(t *testing.T) {
 	})
 
 	const noCeph = `cluster ` + variantsCluster + ` provisions its volumes from Ceph, which its site ` + variantsSite + ` does not have: sites.` + variantsSite + ` states no ceph (clusters.cue)`
+	const issuerUnderIngress = `cluster ` + variantsCluster + ` names its API endpoint https://api.` + variantsCluster + `.localhost:6443, under its ingressDomain ` + variantsCluster + `.localhost, where site ` + variantsSite + `'s dns rewrite answers with the ingress Gateway, not the control plane`
 	const needsQuay = `product planboard, bound to claim ` + variantsClaim + `, requires registry quay, which cluster ` + variantsCluster + ` is not on: its registry is plain (clusters.cue)`
 	for _, tc := range []struct {
 		name    string
@@ -306,6 +310,16 @@ func TestClusterVariants(t *testing.T) {
 			message: noCeph,
 			args: []string{"holos", "render", "component", "./components/ceph-csi-rbd",
 				"-t", "clusterName=" + variantsCluster, "-t", "holos_component_name=ceph-csi-rbd"},
+		},
+		{
+			name:    "issuer under ingressDomain on a rewrite site",
+			with:    map[string]string{"serviceAccountIssuer": `serviceAccountIssuer: "https://api.` + variantsCluster + `.localhost:6443"`},
+			message: issuerUnderIngress,
+		},
+		{
+			name:    "issuer under ingressDomain in upper case with a trailing dot",
+			with:    map[string]string{"serviceAccountIssuer": `serviceAccountIssuer: "https://API.` + strings.ToUpper(variantsCluster) + `.localhost.:6443"`},
+			message: `cluster ` + variantsCluster + ` names its API endpoint https://API.` + strings.ToUpper(variantsCluster) + `.localhost.:6443, under its ingressDomain ` + variantsCluster + `.localhost`,
 		},
 		{
 			name:    "planboard on plain",

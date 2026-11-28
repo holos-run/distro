@@ -75,8 +75,12 @@ upstream: #Source & {
 //	fork: repoURL: "https://github.com/<owner>/distro.git"
 //
 // and is written from the clone's origin (the one-command-brings-tidepool-up
-// item, which is to add the cluster that reads it). Upstream has no fork.cue
-// and no cluster that reads it. A public fork needs no credential in Argo CD.
+// item). Upstream has no fork.cue. tidepool reads it, guarded, as
+// if fork.repoURL != _|_ (clusters.cue), so it follows the fork, unsigned,
+// where the file is and upstream, with its keys, where it is not, and the
+// upstream render still vets.
+// A cluster that names fork.repoURL unguarded fails cue vet in a clone without
+// the file. A public fork needs no credential in Argo CD.
 fork?: repoURL: #RepoURL
 
 // #RepoURL is a repository Argo CD reads over HTTPS.

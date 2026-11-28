@@ -387,6 +387,35 @@ import (
 		}
 	}
 
+	// On a site whose dns is rewrite, CoreDNS answers every name under
+	// ingressDomain with the ingress Gateway's Service and has no exception
+	// for the API endpoint (#Site.dns), so a serviceAccountIssuer named there
+	// would resolve, for a pod such as Substrate's API server, which discovers
+	// the issuer from inside the cluster, to the gateway and not the control
+	// plane. Such a cluster names its endpoint by the control plane's address,
+	// as tidepool does, or outside ingressDomain. One that does not fails cue
+	// vet with a sentence naming the cluster, the issuer and the site, as
+	// cephCluster does:
+	//
+	//	clusters.example.issuerOutsideIngressDomain: conflicting values bool
+	//	and "cluster example names its API endpoint
+	//	https://api.example.localhost:6443, under its ingressDomain
+	//	example.localhost, where site lab's dns rewrite answers with the
+	//	ingress Gateway, not the control plane: set serviceAccountIssuer to
+	//	https://<control plane address>:6443 or a name outside
+	//	example.localhost (clusters.cue)"
+	//
+	// The field is there only to carry the sentence, and only then.
+	if site.dns.rewrite != _|_ {
+		// The host is compared as DNS compares it: in lower case and
+		// without a trailing dot, so API.Example.localhost. is refused too.
+		let IssuerHost = strings.TrimSuffix(strings.ToLower(strings.Split(strings.Split(strings.TrimPrefix(serviceAccountIssuer, "https://"), "/")[0], ":")[0]), ".")
+		let Domain = strings.TrimSuffix(strings.ToLower(ingressDomain), ".")
+		if IssuerHost == Domain || strings.HasSuffix(IssuerHost, ".\(Domain)") {
+			issuerOutsideIngressDomain: bool & "cluster \(name) names its API endpoint \(serviceAccountIssuer), under its ingressDomain \(ingressDomain), where site \(site.name)'s dns rewrite answers with the ingress Gateway, not the control plane: set serviceAccountIssuer to https://<control plane address>:6443 or a name outside \(ingressDomain) (clusters.cue)"
+		}
+	}
+
 	// variant is the arm each union takes, by name: what a registry entry's
 	// requires and a product's are compared with (clusterRegistry, registry.cue;
 	// productVariants, collections.cue), and what a component reads where it
@@ -555,4 +584,93 @@ clusters: marina: {
 		pool: "marina-rbd"
 		user: "marina"
 	}
+}
+
+// laptop is the site of a newcomer's laptop cluster, tidepool: Talos in Docker
+// on one machine, with no resolver, no Ceph and no mail. Its zone is
+// localhost, which browsers and curl resolve to loopback themselves, and its
+// email domain example.com, both reserved by RFC 2606, so the committed render
+// serves every newcomer unchanged. Its one owner is a sample admin, whose
+// password the realm import generates in the cluster; a newcomer adds
+// themselves as a person with their claim. admin is no name Keycloak reserves
+// in a realm other than master, and Quay, which reserves names of its own, is
+// not on tidepool.
+sites: laptop: {
+	privateDomain: "localhost"
+	emailDomain:   "example.com"
+	owners: "admin@example.com": {
+		firstName: "Sample"
+		lastName:  "Admin"
+	}
+	// No resolver serves localhost: CoreDNS answers every name under a
+	// cluster's ingressDomain itself.
+	dns: rewrite: {}
+}
+
+// tidepool is the laptop cluster: tidepool-cp-1 at 10.213.17.10 and
+// tidepool-general-1 at .11, Talos containers on the Docker network
+// 10.213.17.0/24, whose gateway is .1 (providers/talos/clusters/tidepool). The
+// subnet is fixed, since the API server's address and the issuer are recorded
+// here and baked into the render, and is in the middle of 10.0.0.0/8, clear of
+// the 192.168.0.0/16 and 10.0.0.0/24 home networks use, of Docker's own
+// default pools in 172.17.0.0/12 and 192.168.0.0/16, of Tailscale's
+// 100.64.0.0/10, of talosctl cluster create's 10.5.0.0/24, and of the pod and
+// Service networks, 10.244.0.0/16 and 10.96.0.0/12. The Docker provider's
+// preflight is to check it against the host's routes (a later item).
+//
+// It takes Substrate and its shim, which a claim's atespace needs, and no
+// other optional component: kagent and ToolHive stay off a 16 GB machine.
+// It runs the gVisor class alone. Its sizes, a 3.5 GiB control plane and a
+// 7 GiB worker, are its talosvm.json's; its kubelet reservations are the
+// patches beside it, and the eviction threshold that goes with them is the
+// Docker provider's to work out from the host. Whether the pods' memory
+// requests fit the worker's allocatable is not settled here. The trims the
+// gVisor spike measured, one replica in place of two for the ingress gateway,
+// the authenticator and its waypoint, ate-api-server, ate-idp-server, CoreDNS
+// and the Substrate shim, and one gVisor worker in place of three
+// (Substrate.workerPool), are not cluster data today, so tidepool renders
+// them as every cluster does.
+clusters: tidepool: {
+	site: sites.laptop
+	// A claim selects it by holos.run/cluster-name: tidepool, as every
+	// sample does, or any laptop cluster by its tier.
+	metadata: labels: "holos.run/tier": "laptop"
+	components: [
+		"substrate",
+		"substrate-shim",
+	]
+	// kubernetesVersion in its talosvm.json.
+	kubernetesVersion: "1.37.2"
+	// It syncs upstream, holos-run/distro's main signed with either key,
+	// when there is no holos/fork.cue, and the newcomer's fork at main with
+	// no signing keys when fork.cue names one (README.md, Signed commits).
+	// So the committed render, made upstream with no fork.cue, syncs
+	// holos-run/distro under the garage's signature policy, which a newcomer
+	// can boot but not push to, and a fork's render, once fork.cue is
+	// written, follows the fork with no key to set up. fork is an optional
+	// field (argocd.cue), so the reference is guarded: naming fork.repoURL
+	// bare fails cue vet in a clone without the file.
+	if fork.repoURL == _|_ {
+		source: upstream
+	}
+	if fork.repoURL != _|_ {
+		source: {
+			repoURL:        fork.repoURL
+			targetRevision: "main"
+			signingKeys: {}
+		}
+	}
+	// local-path is its default class, its images are in a plain registry
+	// beside it on the Docker network, which nothing reads yet, and its
+	// gateway is a NodePort the Docker provider publishes on the host's
+	// loopback, 443 and 80.
+	storage: localPath: {}
+	registry: plain: host: "registry.tidepool.localhost:5000"
+	ingress: hostPort: {}
+	// The control plane endpoint, tidepool-cp-1, by address: Substrate
+	// discovers the issuer from a pod, and on this site a name under
+	// tidepool.localhost resolves to the gateway (issuerOutsideIngressDomain,
+	// above).
+	serviceAccountIssuer: "https://10.213.17.10:6443"
+	apiServer: address: "10.213.17.10"
 }

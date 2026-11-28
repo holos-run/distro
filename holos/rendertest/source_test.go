@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -52,6 +53,11 @@ func sourceModule(t *testing.T, fork bool, source string) string {
 // alike, and nothing on it names holos-run/distro or either of its keys. The
 // URL comes from fork.cue, as a newcomer's does. The garage's clusters, which
 // sync upstream, render as committed, which CI's Render job checks.
+//
+// It checks tidepool's source (clusters.cue), which names fork.repoURL only
+// where fork.cue defines it: with the file its argocd-apps names the fork's
+// URL alone at main with no keys, and without it upstream's, holos-run/distro
+// at main with its two keys.
 //
 // It then checks what a cluster must state: one with no source fails cue vet,
 // and so does one that names fork.repoURL in a module with no fork.cue.
@@ -169,6 +175,96 @@ func TestClusterSource(t *testing.T) {
 			t.Error("no ConfigMap argocd-gpg-keys-cm")
 		}
 	})
+
+	// tidepool, in clusters.cue, follows fork.cue where there is one, at main
+	// with no keys, and upstream where there is none, holos-run/distro's main
+	// with its two keys, so the committed render, which has no fork.cue, vets
+	// and renders upstream's policy, and a fork's render its own.
+	for _, tc := range []struct {
+		name string
+		fork bool
+		url  string
+		keys []string
+	}{
+		{name: "tidepool follows fork.cue", fork: true, url: sourceRepoURL},
+		{name: "tidepool without fork.cue", fork: false, url: "https://github.com/holos-run/distro.git", keys: []string{"7716CCA9F8F7BE25", "B5690EEEBB952194"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := sourceModule(t, tc.fork, `source: upstream`)
+			for _, args := range [][]string{
+				{"cue", "vet", "-c", "."},
+				{"holos", "render", "platform", "--selector", "cluster=tidepool,component=argocd-apps"},
+			} {
+				if got, err := run(dir, args...); err != nil {
+					t.Fatalf("%s: %v:\n%s", strings.Join(args[:min(len(args), 4)], " "), err, got)
+				}
+			}
+			type object struct {
+				Kind     string `yaml:"kind"`
+				Metadata struct {
+					Name string `yaml:"name"`
+				} `yaml:"metadata"`
+				Spec struct {
+					Source struct {
+						RepoURL        string `yaml:"repoURL"`
+						TargetRevision string `yaml:"targetRevision"`
+					} `yaml:"source"`
+					SourceRepos   []string `yaml:"sourceRepos"`
+					SignatureKeys []struct {
+						KeyID string `yaml:"keyID"`
+					} `yaml:"signatureKeys"`
+				} `yaml:"spec"`
+			}
+			tree := filepath.Join(dir, "deploy", "clusters", "tidepool")
+			applications, projects := 0, 0
+			err := filepath.WalkDir(tree, func(path string, d fs.DirEntry, err error) error {
+				if err != nil || d.IsDir() || !strings.HasSuffix(path, ".yaml") {
+					return err
+				}
+				data, err := os.ReadFile(path)
+				if err != nil {
+					return err
+				}
+				file := strings.TrimPrefix(path, tree)
+				dec := yaml.NewDecoder(bytes.NewReader(data))
+				for {
+					var o object
+					if err := dec.Decode(&o); errors.Is(err, io.EOF) {
+						break
+					} else if err != nil {
+						return err
+					}
+					switch o.Kind {
+					case "Application":
+						applications++
+						if got := o.Spec.Source; got.RepoURL != tc.url || got.TargetRevision != "main" {
+							t.Errorf("%s: Application %s syncs %s at %s, want %s at main", file, o.Metadata.Name, got.RepoURL, got.TargetRevision, tc.url)
+						}
+					case "AppProject":
+						projects++
+						if len(o.Spec.SourceRepos) != 1 || o.Spec.SourceRepos[0] != tc.url {
+							t.Errorf("%s: AppProject %s sourceRepos %v, want [%s]", file, o.Metadata.Name, o.Spec.SourceRepos, tc.url)
+						}
+						var keys []string
+						for _, k := range o.Spec.SignatureKeys {
+							keys = append(keys, k.KeyID)
+						}
+						slices.Sort(keys)
+						if !slices.Equal(keys, tc.keys) {
+							t.Errorf("%s: AppProject %s signatureKeys %v, want %v", file, o.Metadata.Name, keys, tc.keys)
+						}
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if applications == 0 || projects == 0 {
+				t.Errorf("tidepool's argocd-apps rendered %d Applications and %d AppProjects, want some of each", applications, projects)
+			}
+		})
+	}
 
 	for _, tc := range []struct {
 		name    string
