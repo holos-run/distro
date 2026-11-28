@@ -815,12 +815,16 @@ if ProjectName != "" {
 	// (Kagent.claims, components/kagent).
 
 	// Identity is the agent's name and address in git and in Planboard,
-	// <claim> planning agent and planboard-agent@<the claim's zone>: the
-	// harness image has no git identity, and Planboard's writer names the
-	// author of a claim from PLANBOARD_USER.
+	// <claim> planning agent and planboard-agent@<emailDomain>: the harness
+	// image has no git identity, and Planboard's writer names the author of a
+	// claim from PLANBOARD_USER. The address is in the site's emailDomain, as
+	// every email the platform derives is (#Site.emailDomain, clusters.cue),
+	// and not in the claim's zone, which is a hostname's. The agents of two
+	// claims on a site share it and differ by name: nothing reads the address
+	// to tell claims apart.
 	let Identity = {
 		name:  "\(CLAIM) planning agent"
-		email: "planboard-agent@\(Zone.domain)"
+		email: "planboard-agent@\(Cluster.site.emailDomain)"
 	}
 
 	// AgentEnv is the Harness's env, literal values on the actor's container,

@@ -226,8 +226,8 @@ jobs:
       # cluster on a second site, with another email domain, other owners and
       # the rewrite DNS variant, renders whole with that site's values and
       # none of the garage's, and cue vet refuses a site that leaves one out
-      # (README.md, Clusters). Its site and cluster are in a copy of the
-      # module too.
+      # (README.md, Clusters). Its site, cluster, claim and binding are in a
+      # copy of the module too.
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
