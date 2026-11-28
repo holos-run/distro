@@ -116,11 +116,11 @@ jobs:
       # The tests need nothing but the checkout and Go: the HTTP servers,
       # kubectl and talosctl they talk to are fakes in the tests, and
       # contract-check's test reads holos/deploy as committed, which the
-      # Render job checks is the render. Three are the exception and are
-      # skipped here: holos/rendertest's TestClaimSandboxClass, TestSiteData
-      # and TestClusterVariants run cue and holos against the module, Substrate
-      # submodules included, which this job has none of, so they run only with
-      # RENDERTEST_TOOLS=1, which the Render job sets (its rendertest step).
+      # Render job checks is the render. Four are the exception and are
+      # skipped here: holos/rendertest's TestClaimSandboxClass, TestSiteData,
+      # TestClusterVariants and TestClusterSource run cue and holos against
+      # the module, Substrate submodules included, which this job has none
+      # of, so they run only with RENDERTEST_TOOLS=1, which the Render job sets (its rendertest step).
       - name: test
         run: go test ./...
 
@@ -237,10 +237,18 @@ jobs:
       # cluster on a site without Ceph and a binding of a product that needs
       # Quay on a plain cluster (README.md, Clusters). Its site, cluster and
       # claim are in a copy of the module too.
+      #
+      # TestClusterSource runs here too. It checks a cluster's source, the
+      # repository, revision and signing keys its Argo CD syncs with: a
+      # cluster whose fork.cue names another repository, at another revision,
+      # with no keys, renders every Application at that URL and revision and
+      # every AppProject with no signatureKeys, and cue vet refuses a cluster
+      # with no source, or one naming fork.repoURL with no fork.cue
+      # (README.md, Argo CD). Its cluster and claim are TestClusterVariants'.
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource' ./holos/rendertest
 
       # ADR 0003's Service contract, checked over the render just shown to be
       # the committed one: every webhook configuration, conversion webhook

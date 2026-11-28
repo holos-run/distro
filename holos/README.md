@@ -19,12 +19,12 @@ holos/
 ├── pins/           every cluster's versions and digests: their schema, and a file per cluster
 ├── registry.cue    the components, in sync order
 ├── collections.cue the ProjectClaim, people, product and binding collections, bound into the platform, which claims, people and bindings each cluster takes, and the owners' group and user definitions
-├── argocd.cue      the repository, branch, project and signing keys Argo CD syncs with
+├── argocd.cue      Argo CD's namespace and project, the shape of a cluster's source, and upstream, the garage's
 ├── private-ca.cue  the names of the private CA and its trust bundle, and the shape of its requesters
 ├── istio.cue       the mesh's namespace, charts and trust domain
 ├── substrate.cue   the names Substrate is reached by
 ├── kagent.cue      kagent's namespace and controller identity, which Substrate trusts
-├── signing-keys/   the public keys commits on main are signed with
+├── signing-keys/   the public keys upstream's commits on main are signed with
 ├── projects/       the ProjectClaim collection: its schema, and a file per project
 ├── people/         the people collection: its schema, and a file per person
 ├── products/       the product collection: its schema, and a file per product
@@ -108,9 +108,10 @@ and IP addresses, such as the gateway's 10.20.0.30, are treasury's.
 ## Clusters
 
 `clusters.cue` holds everything that differs between clusters: the site the
-cluster runs in, the Kubernetes networks Talos configured, the node uplink,
-its storage, registry and ingress (Variants, below), the optional components
-it takes, and any labels of its own. Components read their cluster as
+cluster runs in, the repository Argo CD syncs it from and the keys a commit
+there must be signed with (`source`, Argo CD, below), the Kubernetes networks
+Talos configured, the node uplink, its storage, registry and ingress (Variants,
+below), the optional components it takes, and any labels of its own. Components read their cluster as
 `Cluster`; none names a cluster, an address or a person. Every cluster in
 `clusters` gets the registry's stack up to `standard`, less the entries that
 require a variant it is not on, the optional components it names and the
@@ -219,12 +220,14 @@ job: the Docker Compute provider's, a later item. Nothing does it yet.
 The garage's ingress range is 10.20.0.30 to .49, five blocks of four
 addresses. `treasury` has the first, 10.20.0.30 to .33, `cartography` the
 second, .34 to .37, and `marina` the third, .38 to .41. A new cluster takes the
-next free block, and states its control plane's address and its Ceph pool and
-user, which have no defaults:
+next free block, syncs `upstream`, holos-run/distro's `main` signed with either
+key (Signed commits, below), and states its control plane's address and its
+Ceph pool and user, which have no defaults:
 
 ```cue
 clusters: example: {
 	site: sites.garage
+	source: upstream
 	storage: ceph: {pool: "example-rbd", user: "example"}
 	registry: quay: {}
 	ingress: loadBalancer: {start: "10.20.0.42", stop: "10.20.0.45"}
@@ -430,8 +433,8 @@ entries have no hand step.
    cluster is to have one, such as `api.<cluster>.bank.internal`: it is fixed
    when step 8 generates the cluster, and it needs a record of its own in step 6.
 2. **Add the cluster.** Its entry in `clusters.cue`, as in the example under
-   Garage clusters, above, with its three variants and the optional
-   components it takes in `components`. Its
+   Garage clusters, above, with its source, its three variants and the
+   optional components it takes in `components`. Its
    config at `providers/talos/clusters/<cluster>/talosvm.json`
    ([Config](../providers/talos/README.md#config)), with `cluster`,
    `talosVersion` and `firstAddress`: `talosvm create` and `talosvm up` refuse a
@@ -1057,15 +1060,45 @@ to a plugged-in CA, or stops it starting if the set is incomplete.
 ### Argo CD
 
 Argo CD syncs every component a cluster takes from its directory under
-`holos/deploy/clusters/<cluster>/components/` on `main` of
-https://github.com/holos-run/distro.git. The repository is public, so Argo CD
-reads it anonymously: there is no deploy key and no repository Secret.
-`argocd.cue` has the repository, the branch, the project and the signing
-keys.
+`holos/deploy/clusters/<cluster>/components/`, in the repository and at the
+revision of the cluster's `source` (`#Cluster.source`, `clusters.cue`). The
+garage's clusters write `source: upstream` (`argocd.cue`):
+https://github.com/holos-run/distro.git at `main`, with its two signing keys
+(Signed commits, below). The repository is public, so Argo CD reads it
+anonymously: there is no deploy key and no repository Secret. Every
+`Application` and `AppProject` the platform renders on a cluster, the
+platform's and each claim's, reads its cluster's `source`, so a cluster that
+follows another repository or another branch needs no change anywhere else.
+`argocd.cue` also has the namespace and the `platform` project.
+
+A cluster that syncs a newcomer's GitHub fork names the fork's URL as
+`fork.repoURL`, which `fork.cue` beside `argocd.cue` holds alone. No tool
+writes it yet: a later step of the newcomer path writes it from the clone's
+`origin`, so the newcomer edits no file for it. Until then it is written by
+hand:
+
+```cue
+// fork.cue, generated
+package holos
+
+fork: repoURL: "https://github.com/<owner>/distro.git"
+```
+
+```cue
+clusters: example: source: {
+	repoURL:        fork.repoURL
+	targetRevision: "main"
+	signingKeys: {}
+}
+```
+
+Upstream has no `fork.cue` and no cluster that names it; a cluster that does,
+in a clone without the file, fails `cue vet` with `cannot reference optional
+field: fork`. A public fork needs no credential in Argo CD.
 
 GitHub cannot reach the garage to deliver a webhook, so Argo CD polls:
-`timeout.reconciliation` is 30 seconds with no jitter, and a merge to `main`
-is synced in under a minute. `argocd app sync` syncs at once.
+`timeout.reconciliation` is 30 seconds with no jitter, and a merge to the
+cluster's revision, `main` in the garage, is synced in under a minute. `argocd app sync` syncs at once.
 
 `argocd-apps` renders the `platform` `AppProject` and one `Application` per
 entry its cluster takes, its list in `clusterRegistry` (The stack, above):
@@ -1125,22 +1158,42 @@ entry its cluster takes, its list in `clusterRegistry` (The stack, above):
   pruning one whose component left the registry, leaves the component's
   objects in place. Delete them by hand once they are no longer wanted.
 
-The `platform` `AppProject` lists two keys in `signatureKeys`, and Argo CD
-syncs a commit only if it is signed by one of them:
+#### Signed commits
+
+Which signatures a commit needs is the cluster's policy: the keys in its
+`source.signingKeys`. Every `AppProject` the platform renders on the cluster,
+`platform` and each claim's, lists them in `signatureKeys`, and Argo CD syncs
+a commit only if it is signed by one of them. `upstream`, which the garage's
+clusters sync, has two:
 
 - `7716CCA9F8F7BE25`, Jeff McCune's key, for commits pushed to `main`.
 - `B5690EEEBB952194`, GitHub's web-flow key, which signs the merge commit
   when a pull request is merged in GitHub's UI.
 
-Argo CD checks the commit at `main`'s head. Their public keys are in
-`signing-keys/` and the `argocd` component puts them in Argo CD's keyring
+Argo CD checks the commit at the head of the cluster's revision, `main`'s in
+the garage. Their public keys are in `signing-keys/` and the `argocd`
+component puts the cluster's keys in Argo CD's keyring
 (`argocd-gpg-keys-cm`). A head signed by any other key, or not signed, stops
 every `Application` with a `ComparisonError`, and nothing syncs until a
 commit signed by a listed key is on top. A key outside the keyring reports
 `signed with key not in keyring (key_id=<long key ID>)`; one in the keyring
 but not in `signatureKeys` reports `signed with unallowed key`.
 To add a key, export it with `gpg --armor --export <long key ID>` into
-`signing-keys/<long key ID>.asc` and add it to `ArgoCD.signingKeys`.
+`signing-keys/<long key ID>.asc` and add it to `upstream.signingKeys`, or to
+the `signingKeys` of the cluster's own source.
+
+A cluster with no keys, `signingKeys: {}`, has no signature check: its
+`AppProject`s render without `signatureKeys`, its keyring is empty, and every
+commit at the head of its revision syncs, signed or not, by whoever pushed
+it. That is the choice planned for tidepool, a newcomer's laptop cluster (not
+yet in `clusters.cue`) that syncs their own fork, where a key would be one more
+thing to set up before the first sync. What it gives up is the second gate: on the garage, a push to `main`
+needs a trusted key as well as write access to the repository, so a stolen
+GitHub session or token, a compromised account, or a commit pushed to the
+branch by mistake does not reach the cluster. On a cluster with no keys,
+anyone who can push to the fork's branch, or merge to it, deploys to the
+cluster within a minute, and a claim's owner can point their `Application` at
+any commit in the fork (Projects, below).
 
 #### Developing with two signing keys
 
@@ -1155,7 +1208,7 @@ be pushed to `main` by mistake, signed without it being deployable.
 
 Jeff's test key is `8627879688494E44`, an ed25519 signing key with no
 passphrase, on his GitHub account and deliberately not in `signing-keys/` or
-`ArgoCD.signingKeys`. The trusted key stays the default
+`upstream.signingKeys`. The trusted key stays the default
 (`user.signingkey 7716CCA9F8F7BE25`), and a commit names the test key with
 `-S`:
 
@@ -4359,8 +4412,9 @@ Q66), and on any other cluster it renders nothing:
   the groups claim carries: the bare path matches nothing. On a cluster with a
   binding `admin` also covers Istio's `AuthorizationPolicy` and
   `RequestAuthentication` (Istio, above).
-- **Argo CD**: the `AppProject` `<name>`, which may sync only from this
-  repository, at signed commits, into `<name>`, no cluster-scoped kind, and
+- **Argo CD**: the `AppProject` `<name>`, which may sync only from its
+  cluster's source repository, at commits signed by one of its keys when the
+  cluster has any (Signed commits, under Argo CD), into `<name>`, no cluster-scoped kind, and
   neither RBAC nor the platform controller's kinds; and the `Application` `<name>`
   in it, which syncs `deploy/clusters/<cluster>/projects/<name>/`. That
   directory holds only what is rendered for the claim: one `ConfigMap`,
@@ -4482,11 +4536,12 @@ and letting `project-<name>` sync it again from the render. The render's
 `metadata.finalizers` first, since with the resources finalizer an owner added
 the delete cascades to everything in `<name>` it synced.
 
-`update` lets an owner point the `Application` at another path in this
-repository, at another signed commit, with Helm parameters or Kustomize
+`update` lets an owner point the `Application` at another path in the
+cluster's repository, at another commit, with Helm parameters or Kustomize
 patches of their own: a vendored chart, say, with only the objects they
-choose. So the `AppProject` is what bounds it: this repository, commits signed
-with the platform's keys, the namespace `<name>`, no cluster-scoped kind, and
+choose. So the `AppProject` is what bounds it: the cluster's repository,
+commits signed with the cluster's keys where it has any (Signed commits,
+above), the namespace `<name>`, no cluster-scoped kind, and
 none of the kinds it refuses. On a bound claim it refuses six API groups
 whole, since their objects act beyond the namespace or beyond what the
 owner's `admin` there allows:
@@ -4537,7 +4592,8 @@ URL: `argocd-cm` sets `helm.valuesFileSchemes` to `""`, which allows no scheme.
 Otherwise an owner could point the `Application` at a vendored chart with a
 value file at an `http://` address, and the repo server, which has no egress
 rule, would fetch unsigned content from it, past the signed commits the
-`AppProject` requires.
+`AppProject` requires on a cluster with keys. On a cluster with none it still
+keeps every value file in the source repository.
 
 A claim with no binding has no role, so its owners see nothing in Argo CD.
 
@@ -6051,9 +6107,9 @@ alone does not hold to, which CI's Go job runs with the rest of `go test
 ./...`: that every `WorkerPool` of the `microvm` class selects its nodes by
 the class's admin label alone (The microVM class, under Substrate, above), and
 that every cluster's local-path keeps its volumes in the directory the
-workers' machine config makes (Storage, above). Two more,
-`TestClaimSandboxClass` and `TestSiteData`, need `cue`, `holos` and the
-Substrate submodules, which the Go job lacks, so they run only with
+workers' machine config makes (Storage, above). Four more,
+`TestClaimSandboxClass`, `TestSiteData`, `TestClusterVariants` and
+`TestClusterSource`, need `cue`, `holos` and the Substrate submodules, which the Go job lacks, so they run only with
 `RENDERTEST_TOOLS=1`, which CI's Render job sets in a step of its own after
 the render; with the variable set, a missing tool or an empty submodule fails
 them, and without it they are skipped.
@@ -6088,6 +6144,17 @@ tree to pass `contract-check`. It then expects `cue vet` to refuse the cluster
 without each union or with both arms of one, with `storage: ceph` on its site,
 which has no Ceph, and with a binding of `planboard`, whose component's render
 fails with the same sentence.
+
+`TestClusterSource` gives that cluster another source: a `fork.cue` with
+another repository's URL, which the cluster names as `fork.repoURL`, another
+revision and no signing keys (Argo CD, above). It renders the cluster whole
+and expects every `Application`, the platform's and the claim's, to sync that
+URL at that revision, every `AppProject` to name that URL alone and require
+no `signatureKeys`, Argo CD's keyring to be empty, and no file to name
+holos-run/distro or either of its keys. It then expects `cue vet` to refuse
+the cluster with no `source`, and one that names `fork.repoURL` in a module
+with no `fork.cue`. The garage's clusters render unchanged, which the Render
+job's check of `deploy/` holds to.
 
 ```sh
 RENDERTEST_TOOLS=1 go test -v ../holos/rendertest

@@ -141,6 +141,11 @@ let AG = AteGateway
 let IG = IngressGateway
 let Zone = IG.claimed[NAME]
 
+// Source is where the cluster syncs from and the keys it requires
+// (#Cluster.source, clusters.cue), the claim's AppProject and Application as
+// the platform's.
+let Source = Cluster.source
+
 // Bound is whether the claim has a binding on this cluster (clusterBindings,
 // collections.cue), and KeycloakKinds the kinds of keycloak.holos.run the
 // claim's namespace may make in the realm (the ReferenceGrant, below): the
@@ -677,7 +682,8 @@ if ProjectName != "" {holos: spec: artifacts: [
 			}
 
 			// The project's AppProject. Its Application may sync only from
-			// this repository, at commits signed as the platform's are, into
+			// the cluster's repository, at commits signed as the platform's
+			// are where the cluster has keys (Cluster.source), into
 			// the project's namespace alone, and no cluster-scoped kind, since
 			// it has no clusterResourceWhitelist. Within the namespace it may
 			// sync any kind but these, which would let a project grant itself
@@ -706,8 +712,8 @@ if ProjectName != "" {holos: spec: artifacts: [
 			// RoleBinding's subject is, since Argo CD compares the two as
 			// strings.
 			//
-			// update lets the owner point the Application at any path in this
-			// repository, at any signed commit, with Helm parameters or
+			// update lets the owner point the Application at any path in the
+			// repository, at any commit signed as above, with Helm parameters or
 			// Kustomize patches of their own, such as a vendored chart's with
 			// only the objects they choose, so this AppProject is all that
 			// bounds what the owner can sync: any namespaced object of a kind
@@ -770,8 +776,8 @@ if ProjectName != "" {holos: spec: artifacts: [
 					annotations: "argocd.argoproj.io/sync-wave": "-1"
 				}
 				spec: {
-					description: "The project \(NAME), synced from \(ArgoCD.repoURL)"
-					sourceRepos: [ArgoCD.repoURL]
+					description: "The project \(NAME), synced from \(Source.repoURL)"
+					sourceRepos: [Source.repoURL]
 					destinations: [{
 						server:    "https://kubernetes.default.svc"
 						namespace: NAME
@@ -785,7 +791,9 @@ if ProjectName != "" {holos: spec: artifacts: [
 						{group: "security.holos.run", kind: "*"},
 						if Bound for K in BoundBlacklist {K},
 					]
-					signatureKeys: [for K in ArgoCD.signingKeys {keyID: K.id}]
+					if len(Source.signingKeys) > 0 {
+						signatureKeys: [for K in Source.signingKeys {keyID: K.id}]
+					}
 					if Bound {
 						roles: [{
 							name:        "owner"
@@ -800,8 +808,8 @@ if ProjectName != "" {holos: spec: artifacts: [
 			}
 
 			// The project's Application, in its AppProject, syncing its own
-			// directory (Directory, the second artifact below) from main into
-			// its namespace, as the platform's Applications do
+			// directory (Directory, the second artifact below) from the
+			// cluster's source into its namespace, as the platform's Applications do
 			// (components/argocd-apps): automated, with prune and selfHeal,
 			// server-side, and retried. No resources-finalizer, as theirs have
 			// none, so deleting it leaves what it synced.
@@ -817,8 +825,8 @@ if ProjectName != "" {holos: spec: artifacts: [
 						namespace: NAME
 					}
 					source: {
-						repoURL:        ArgoCD.repoURL
-						targetRevision: ArgoCD.targetRevision
+						repoURL:        Source.repoURL
+						targetRevision: Source.targetRevision
 						path:           "holos/deploy/\(Directory)"
 					}
 					syncPolicy: {
