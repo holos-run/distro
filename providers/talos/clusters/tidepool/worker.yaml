@@ -14,8 +14,10 @@
 # 9472Mi, evicting at 6514 MiB, and allocatable is then limit - margin -
 # reservations = 7168 - 654 - 1024 = 5490 MiB on any host. A static 9472Mi is
 # wrong on every other host, as controlplane.yaml says. Allocatable is what
-# the scheduler compares the pods' memory requests with, which this file does
-# not size: whether the platform's requests fit it is not settled here.
+# the scheduler compares the pods' memory requests with: tidepool's sizing in
+# holos/clusters.cue makes them fit, and holos/rendertest's
+# TestTidepoolWorkerMemoryRequests reads this file and talosvm.json to hold
+# them to it.
 #
 # Nothing reads this file yet. talosvm gen has no worker counterpart to a
 # cluster's controlplane.yaml, and refuses provider docker anyway; the Docker

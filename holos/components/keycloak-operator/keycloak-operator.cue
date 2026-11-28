@@ -104,6 +104,12 @@ holos: spec: artifacts: [(#FileArtifact & {
 							allowPrivilegeEscalation: false
 							capabilities: drop: ["ALL"]
 						}
+						// The memory it asks for, where the cluster sets
+						// less than the release's 450Mi (#Cluster.sizing).
+						// The limit stays 450Mi.
+						if Cluster.sizing.memoryRequests.keycloakOperator != _|_ {
+							resources: requests: memory: Cluster.sizing.memoryRequests.keycloakOperator
+						}
 					}]
 				}
 			})

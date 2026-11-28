@@ -161,7 +161,7 @@ spec:
             memory: 768Mi
           requests:
             cpu: 200m
-            memory: 512Mi
+            memory: 128Mi
         restartPolicy: Always
         securityContext:
           allowPrivilegeEscalation: false

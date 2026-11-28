@@ -91,9 +91,10 @@ Substrate: {
 		// SandboxConfig is gvisor-default. kagent's placeholder pool
 		// (components/kagent) names the same class.
 		sandboxClass: "gvisor"
-		// spec is the pool's spec: three workers on the general worker nodes,
-		// with no anti-affinity, from the fork's gVisor worker image, which is
-		// the cluster's (components/substrate.cue). Each
+		// spec is the pool's spec: workers on the general worker nodes, three
+		// unless the cluster runs fewer (#Cluster.sizing), with no
+		// anti-affinity, from the fork's gVisor worker image; the count and
+		// the image are the cluster's (components/substrate.cue). Each
 		// worker reports its whole node as its capacity, so two pools on the
 		// same nodes overcommit them. The substrate component renders it,
 		// and each claim kagent runs agents for on gVisor, its runtime's
@@ -101,7 +102,6 @@ Substrate: {
 		// (components/product-planboard), so a bump moves every gVisor pool
 		// of its cluster at once, and a new replica count every one.
 		spec: {
-			replicas: 3
 			sandboxClasses: [{name: sandboxClass}]
 			template: nodeSelector: "holos.run/nodepool": "general"
 		}

@@ -269,11 +269,12 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// and leader election decides only which one writes their status.
 		// The ext_authz provider does not fail open, so with no replica up
 		// every request through k8s.<domain> gets 403; the talosconfig
-		// kubeconfig still works.
+		// kubeconfig still works. A cluster may run one (#Cluster.sizing),
+		// and is then without k8s.<domain> while it restarts.
 		Deployment: (Name): {
 			metadata: namespace: NS
 			spec: {
-				replicas: 2
+				replicas: Cluster.sizing.replicas.authenticator
 				selector: matchLabels: Labels
 				template: {
 					metadata: labels: Labels
@@ -429,12 +430,13 @@ holos: spec: artifacts: [(#FileArtifact & {
 
 		// The gateway Deployment's customization, which istiod merges into
 		// the Deployment it generates: two replicas, preferably on two
-		// nodes, as the ingress Gateway's.
+		// nodes, as the ingress Gateway's, unless the cluster runs fewer
+		// (#Cluster.sizing).
 		ConfigMap: (GW.parameters): {
 			metadata: namespace: NS
 			data: deployment: yaml.Marshal({
 				spec: {
-					replicas: 2
+					replicas: Cluster.sizing.replicas.authenticatorGateway
 					template: spec: topologySpreadConstraints: [{
 						maxSkew:           1
 						topologyKey:       "kubernetes.io/hostname"

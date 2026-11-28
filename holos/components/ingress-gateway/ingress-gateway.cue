@@ -54,7 +54,8 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		// The gateway Deployment's customization. istiod merges the
 		// deployment key into the Deployment it generates (a strategic merge
 		// patch). Two replicas, preferably on two nodes, so draining a worker
-		// does not drop the gateway.
+		// does not drop the gateway, unless the cluster runs fewer
+		// (#Cluster.sizing).
 		//
 		// Where the cluster's ingress is hostPort, istiod also merges the
 		// service key into the Service, a NodePort by the Gateway's
@@ -72,7 +73,7 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 			data: deployment: yaml.Marshal({
 				spec: {
-					replicas: 2
+					replicas: Cluster.sizing.replicas.ingressGateway
 					template: spec: topologySpreadConstraints: [{
 						maxSkew:           1
 						topologyKey:       "kubernetes.io/hostname"

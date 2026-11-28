@@ -47,6 +47,11 @@ data:
         "trustDomain": "cluster.local"
       },
       "profile": "ambient",
+      "resources": {
+        "requests": {
+          "memory": "256Mi"
+        }
+      },
       "volumeMounts": [
         {
           "mountPath": "/cacerts",
@@ -284,7 +289,7 @@ data:
       "resources": {
         "requests": {
           "cpu": "500m",
-          "memory": "2048Mi"
+          "memory": "256Mi"
         }
       },
       "revision": "",

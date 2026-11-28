@@ -331,12 +331,33 @@ as the node's memory, which is the host's. tidepool's kubelet reservations are
 its own Talos patches beside it
 ([Patches](../providers/talos/README.md#patches)); the hard eviction threshold
 depends on the host, so the Docker provider is to work it out when it makes
-the node. Whether the pods' memory requests fit the worker's allocatable is
-not settled by this render. The trims the gVisor spike measured, one replica
-in place of two for the ingress gateway, the authenticator and its waypoint,
-ate-api-server, ate-idp-server, CoreDNS and the Substrate shim, and one gVisor
-worker in place of three, are not cluster data, so tidepool renders them as
-every cluster does.
+the node.
+
+The control plane keeps its `NoSchedule` taint, so every pod but a
+DaemonSet's lands on the one worker, and the scheduler places pods by their
+memory requests, not by what they use. A cluster's `sizing` (`#Cluster`,
+`clusters.cue`) is where it departs from the garage's counts and requests,
+and a cluster that states none renders as the garage does. tidepool's runs one
+of each replicated pod, the ingress gateway, the authenticator and its
+Gateway, CoreDNS, ate-api-server, ate-idp-server and the Substrate shim's
+Gateway, and one gVisor worker in place of three, the trims the gVisor spike
+measured. It lowers the requests of the pods that ask for far more than they
+use, to the working sets the spike read on marina with headroom:
+
+| Container | Request | tidepool | Working set on marina |
+| --- | --- | --- | --- |
+| istiod | 2048Mi | 256Mi | 161 MiB with Istio CNI and ztunnel |
+| ztunnel | 512Mi | 128Mi | in the 161 MiB |
+| Keycloak operator | 450Mi | 320Mi | 279 MiB |
+| Keycloak's database | 256Mi | 192Mi | 121 MiB |
+| Substrate's database | 256Mi | 192Mi | in ate-system's 445 MiB |
+| atenet-egress's sdsmint | 512Mi | 128Mi | in ate-system's 445 MiB |
+
+Keycloak keeps its 1Gi, of which its 752 MiB is three quarters; its realm
+import's Job inherits the same request on the first boot. `holos/rendertest`'s
+`TestTidepoolWorkerMemoryRequests` adds up what the worker's pods request and
+fails when it is more than the worker's allocatable on a 16 GiB host (Render,
+below).
 
 Nothing builds tidepool yet: the Docker provider, the plain registry beside
 it and its names and trust are later items.
@@ -6176,7 +6197,8 @@ alone does not hold to, which CI's Go job runs with the rest of `go test
 ./...`: that every `WorkerPool` of the `microvm` class selects its nodes by
 the class's admin label alone (The microVM class, under Substrate, above), and
 that every cluster's local-path keeps its volumes in the directory the
-workers' machine config makes (Storage, above). Four more,
+workers' machine config makes (Storage, above), and that tidepool's pods fit
+its worker (below). Four more,
 `TestClaimSandboxClass`, `TestSiteData`, `TestClusterVariants` and
 `TestClusterSource`, need `cue`, `holos` and the Substrate submodules, which the Go job lacks, so they run only with
 `RENDERTEST_TOOLS=1`, which CI's Render job sets in a step of its own after
@@ -6232,6 +6254,21 @@ job's check of `deploy/` holds to.
 ```sh
 RENDERTEST_TOOLS=1 go test -v ../holos/rendertest
 ```
+
+`TestTidepoolWorkerMemoryRequests` reads tidepool's committed tree and adds
+up the memory requests of every pod on its worker: each workload at its
+replicas, a DaemonSet once, native sidecars and init containers as the
+scheduler counts them; the pods operators make from the render, the
+CloudNativePG and Keycloak instances, the realm import's Job, the gVisor
+workers and each Gateway's proxies at istiod's request; and an allowance for
+a claim's waypoint and pods. A pod pinned to the control plane is left out.
+It fails when the total is above the worker's allocatable, its `talosvm.json`
+memory less the kubelet reservations in its `worker.yaml` and the eviction
+margin in [Patches](../providers/talos/README.md#patches), 5490 MiB. On a
+failure, and with `-v`, it logs every workload, largest first. Lower the
+largest with tidepool's `sizing` when it fails. It also fails when a Keycloak
+or istiod's gateway and waypoint requests state no memory, and on a kind it
+has not classified as making pods or not.
 
 ## Bootstrap Argo CD
 

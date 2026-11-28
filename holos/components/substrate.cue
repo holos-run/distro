@@ -48,9 +48,12 @@ Substrate: {
 	// psql from it.
 	database: image: "ghcr.io/cloudnative-pg/postgresql:\(Pins.postgresql)"
 
-	// The platform pool's worker image, which each claim's copy of the pool
-	// takes with its spec.
-	workerPool: spec: workerImage: images["ateworker-gvisor"]
+	// The platform pool's workers, how many and their image, which each
+	// claim's copy of the pool takes with its spec.
+	workerPool: spec: {
+		replicas:    Cluster.sizing.replicas.gvisorWorkers
+		workerImage: images["ateworker-gvisor"]
+	}
 
 	// The microVM class, on a cluster that takes substrate and names the class
 	// in its sandboxClasses: whether it runs, the test pool's worker image, and
