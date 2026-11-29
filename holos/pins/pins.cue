@@ -164,8 +164,15 @@ import "strings"
 	localPath: version: #Version
 
 	// machinesAPI is the holos-run/machines-api release, its server's image,
-	// which the machines-api component runs (components/machines-api.cue).
-	machinesAPI: #Image
+	// which the machines-api component runs (components/machines-api.cue),
+	// and, from the release whose init helper execs an entrypoint, initDigest,
+	// the index digest of that release's machines-init image, which every
+	// actor mounts. With it the server answers the Machine calls on
+	// Substrate; without it, it does not.
+	machinesAPI: {
+		#Image
+		initDigest?: #Digest
+	}
 
 	// oauth2Proxy is the login's in front of kagent's UI and every board.
 	oauth2Proxy: #Image

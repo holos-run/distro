@@ -114,11 +114,11 @@ pins: cartography: {
 
 	localPath: version: "v0.0.37"
 
-	// machines-api v0.3.1, which attaches the Release and Machine CRDs to the release. This cluster
+	// machines-api v0.4.0, which maps each Machine onto a Substrate actor. This cluster
 	// does not take the component, so nothing renders it.
 	machinesAPI: {
-		version: "0.3.1"
-		digest:  "sha256:4669f733dc356244fc030f600bbeb1061e111d4864e9f094e29a351f965e0186"
+		version: "0.4.0"
+		digest:  "sha256:df6be0ddc417d28b2bcb809401307efa8747582dd70c9cefb612c8310c49319a"
 	}
 
 	oauth2Proxy: {

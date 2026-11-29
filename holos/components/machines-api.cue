@@ -1,5 +1,7 @@
 package holos
 
+import "list"
+
 // MachinesAPI names machines-api (the Machines_Service_On_Marina planning
 // project), a Go server from holos-run/machines-api that answers a stock fly
 // CLI on the cluster: the release the machines-api component runs, its
@@ -86,4 +88,56 @@ MachinesAPI: {
 	// organization is the slug of the one organization the server answers
 	// flyctl's organization calls with: the cluster's name.
 	organization: Cluster.name
+
+	// initImage is the init helper's image of the same release,
+	// machines-init, by its own index digest (pins/<cluster>.cue,
+	// machinesAPI.initDigest), which every actor mounts as a read-only image
+	// volume and runs as its command (machines-onto-substrate-actors). A
+	// release from before the helper execs an entrypoint has no digest to
+	// pin, and until a cluster pins one the server is not pointed at
+	// Substrate and answers no Machine call (substrate, below).
+	if Cluster.pins.machinesAPI.initDigest != _|_ {
+		initImage: "ghcr.io/holos-run/machines-init:v\(version)@\(Cluster.pins.machinesAPI.initDigest)"
+	}
+
+	// substrate is how the server reaches Substrate's Control API, where each
+	// Machine is an actor in its app's atespace, as the atespace hook Job does
+	// (#AteAPIJob, components/ate-api-job.cue): the API's Service, with the
+	// pod's own ServiceAccount token projected for the API's audience, and the
+	// trust bundle of the servicedns signer, which signed the API server's
+	// certificate, both in dir. The server's principal is editor of each
+	// opted-in claim's atespace and of no other (principal, above).
+	substrate: {
+		address:   "\(Substrate.api.host):\(Substrate.api.port)"
+		dir:       "/var/run/ate/api"
+		tokenFile: "token"
+		caFile:    "ca.pem"
+		token:     "\(dir)/\(tokenFile)"
+		ca:        "\(dir)/\(caFile)"
+	}
+
+	// registries are the registries a Machine's image may come from, which
+	// the server resolves a tag against to the digest a template names: the
+	// cluster's Quay, whose certificate is from the private root
+	// (registryCAFile, the private-ca bundle trust-manager writes to every
+	// namespace).
+	registries: [Quay.host]
+	registryCADir:  "/etc/private-ca"
+	registryCAFile: "\(registryCADir)/\(PrivateCA.bundleKey)"
+
+	// workerSelector is every template's worker selector: the platform's
+	// gVisor pool, by the two labels Substrate copies from the pool to its
+	// workers, which only that pool carries. On a cluster that also runs the
+	// microVM class an actor with no selector may land on a pool of either
+	// class, and keeps that class for good. Every Machine is on gVisor; a
+	// claim's runtime class (#Project.runtime) is not read yet.
+	workerSelector: {
+		"kagent.dev/worker-pool-namespace": Kagent.namespace
+		"kagent.dev/worker-pool-name":      Substrate.workerPool.name
+	}
+
+	// apps are the claims on the cluster that opt in, whose Machines the
+	// server reconciles at startup: it is granted each one's namespace and
+	// atespace and cannot list them itself.
+	apps: list.SortStrings([for NAME, P in clusterProjects[Cluster.name] if P.machinesAPI {NAME}])
 }
