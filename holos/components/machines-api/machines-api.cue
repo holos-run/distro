@@ -1,6 +1,10 @@
 package holos
 
-import "encoding/yaml"
+import (
+	"encoding/yaml"
+	"list"
+	"strings"
+)
 
 // machines-api is the server that answers a stock fly CLI on the cluster
 // (the Machines_Service_On_Marina planning project), at
@@ -27,9 +31,9 @@ import "encoding/yaml"
 // CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
 // unmodified in vendor/<version>/ for each version a cluster pins. They are
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
-// nothing to check. v0.3.1's, with the sha256 the release's
-// kubectl-machines_v0.3.1_checksums.txt lists for it:
-// https://github.com/holos-run/machines-api/releases/download/v0.3.1/machines-api-crds-v0.3.1.yaml
+// nothing to check. v0.4.0's, with the sha256 the release's
+// kubectl-machines_v0.4.0_checksums.txt lists for it:
+// https://github.com/holos-run/machines-api/releases/download/v0.4.0/machines-api-crds-v0.4.0.yaml
 // sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
 //
 // They render in this component, beside the server, and Argo CD applies a
@@ -114,6 +118,9 @@ holos: spec: artifacts: [(#FileArtifact & {
 							// The kubelet's probes reach an ambient pod from
 							// 169.254.7.127, which cilium-resources' policy
 							// admits.
+							if OnSubstrate.mounts != _|_ {
+								volumeMounts: OnSubstrate.mounts
+							}
 							livenessProbe: httpGet: {
 								path: "/healthz"
 								port: "http"
@@ -132,6 +139,9 @@ holos: spec: artifacts: [(#FileArtifact & {
 								capabilities: drop: ["ALL"]
 							}
 						}]
+						if OnSubstrate.volumes != _|_ {
+							volumes: OnSubstrate.volumes
+						}
 					}
 				}
 			}
@@ -148,6 +158,16 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// Every path goes to the server: the Machines API under /v1, uiex
 		// under /api/v1, GraphQL at /graphql, the registry under /v2, and
 		// /healthz, which tells only the version.
+		//
+		// flyctl's HTTP client repeats a POST on a 502 or a 503, so the server
+		// never answers either after a side effect, and nothing between it and
+		// flyctl may repeat a request it has received. The standard channel's
+		// HTTPRoute has no retry field (gateway-api), so istiod gives this
+		// route its default policy: two retries on connect-failure,
+		// refused-stream, and the gRPC statuses unavailable and cancelled,
+		// and on no HTTP status, since it names no retriable code. Each is a
+		// request that never reached the server or an answer the server does
+		// not give, so no request is repeated once the server has it.
 		HTTPRoute: (Name): {
 			metadata: namespace: NS
 			spec: {
@@ -178,7 +198,9 @@ holos: spec: artifacts: [(#FileArtifact & {
 //   - MACHINES_API_APP_DOMAIN, the domain each app answers in, for the
 //     hostname the server reports. Releases before the one that reads it
 //     ignore it.
-let Env = [
+let Env = list.Concat([Base, *OnSubstrate.env | []])
+
+let Base = [
 	{name: "MACHINES_API_LISTEN", value: ":\(MA.port)"},
 	{name: "MACHINES_API_ISSUER", value: MA.issuer},
 	{name: "MACHINES_API_ISSUER_CA_FILE", value: "\(SATokenDir)/ca.crt"},
@@ -188,3 +210,66 @@ let Env = [
 	{name: "MACHINES_API_ORGANIZATION", value: MA.organization},
 	{name: "MACHINES_API_APP_DOMAIN", value: MA.appDomain},
 ]
+
+// OnSubstrate is what the server needs to answer the Machine calls, each
+// Machine an actor in its app's atespace (MachinesAPI.substrate), on a cluster
+// that pins the release's init helper (MachinesAPI.initImage); empty
+// otherwise, and the server answers no Machine call.
+//
+//   - The volume api: the pod's own ServiceAccount token for Substrate's API,
+//     for the ten minutes that are the shortest the API server issues, which
+//     the kubelet rotates in place and the server reads for each call; and
+//     the servicedns signer's live trust bundle, which the API server's
+//     certificate chains to, as the atespace hook Job projects them
+//     (#AteAPIJob). The API server's NetworkPolicy admits the pod by its
+//     namespace's label (Substrate.api.access, on the namespace above).
+//   - The volume private-ca: trust-manager's bundle of the private root,
+//     which the cluster's Quay's certificate chains to.
+//   - MACHINES_API_SUBSTRATE_ADDRESS, _CA_FILE and _TOKEN_FILE, the API.
+//   - MACHINES_API_INIT_IMAGE, the init helper's image by digest.
+//   - MACHINES_API_REGISTRIES and MACHINES_API_REGISTRY_CA_FILE, the
+//     registries an image may come from and the root their certificates
+//     chain to.
+//   - MACHINES_API_WORKER_SELECTOR, every template's worker selector.
+//   - MACHINES_API_APPS, the opted-in claims, reconciled at startup.
+let OnSubstrate = {
+	let S = MA.substrate
+	let Selector = [for K, V in MA.workerSelector {"\(K)=\(V)"}]
+	if MA.initImage != _|_ {
+		env: [
+			{name: "MACHINES_API_SUBSTRATE_ADDRESS", value: S.address},
+			{name: "MACHINES_API_SUBSTRATE_CA_FILE", value: S.ca},
+			{name: "MACHINES_API_SUBSTRATE_TOKEN_FILE", value: S.token},
+			{name: "MACHINES_API_INIT_IMAGE", value: MA.initImage},
+			{name: "MACHINES_API_REGISTRIES", value: strings.Join(MA.registries, ",")},
+			{name: "MACHINES_API_REGISTRY_CA_FILE", value: MA.registryCAFile},
+			{name: "MACHINES_API_WORKER_SELECTOR", value: strings.Join(list.SortStrings(Selector), ",")},
+			{name: "MACHINES_API_APPS", value: strings.Join(MA.apps, ",")},
+		]
+		mounts: [
+			{name: "api", mountPath: S.dir, readOnly: true},
+			{name: "private-ca", mountPath: MA.registryCADir, readOnly: true},
+		]
+		volumes: [
+			{
+				name: "api"
+				projected: sources: [
+					{serviceAccountToken: {
+						audience:          Substrate.api.audience
+						expirationSeconds: 600
+						path:              S.tokenFile
+					}},
+					{clusterTrustBundle: {
+						signerName: Substrate.signers.serviceDNS
+						labelSelector: matchLabels: "podcert.ate.dev/canarying": "live"
+						path: S.caFile
+					}},
+				]
+			},
+			{
+				name: "private-ca"
+				configMap: name: PrivateCA.bundle
+			},
+		]
+	}
+}
