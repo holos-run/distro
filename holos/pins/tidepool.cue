@@ -56,8 +56,8 @@ pins: tidepool: {
 	}
 
 	holosController: {
-		version: "0.23.1"
-		digest:  "sha256:ab868ca6a07c16c402766ebb5bf647a56acb5e258f3d64762db3b605c9602ebd"
+		version: "0.24.0"
+		digest:  "sha256:71c910f0a3cdcbdf615cf0d3ad9156fe7f1de1458b291a0e8d7571e73a6d662b"
 	}
 
 	istio: {

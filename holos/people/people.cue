@@ -30,9 +30,11 @@
 // person here changes no claim that does not name them, unless the claim has
 // their username for its name, which fails its render.
 //
-// firstName and lastName are here for whoever adds the person, and for what
-// comes after holos-controller 0.23.1: the User resource has no field for
-// either, and none for a password, so they are set in Keycloak by hand.
+// firstName and lastName are here for whoever adds the person, and for
+// rendering into the User once the collection sets them: the User resource
+// had no field for either, nor for a password, before holos-controller
+// 0.24.0, which adds firstName, lastName and passwordSecretRef. Until the
+// collection renders them they are set in Keycloak by hand.
 //
 // It is a package of its own, beside projects/, for the reason that one is:
 // CUE loads only the root-level holos/*.cue files of package holos as ancestors
