@@ -1,13 +1,24 @@
 name: Verify pins
 
-# Checks that every cluster's holosController and holosAuthenticator pin in
-# holos/pins is an image its own repository's release workflow attested, and
-# that the pin's version is the release the digest was published as. It runs
-# on every pull request and every push to main, not only those that touch
-# holos/pins, so a hand edit is caught however it arrives, and a pin whose
-# attestation or tag stops verifying shows on the next run. The behavior is
-# in cmd/verify-pins, which a person runs the same way when moving a pin
-# (holos/README.md, Versions).
+# Checks the holos-run images the platform deploys, holos-controller and
+# holos-authenticator: every cluster's holosController and holosAuthenticator
+# pin in holos/pins, and every reference to either image in the rendered
+# tree, holos/deploy/clusters, must be a digest that its own repository's
+# release workflow attested and that the version beside it tags. The Render
+# job in ci.yaml checks that deploy/ is the render of the CUE, so the two
+# together cover what Argo CD applies. It runs on every pull request and
+# every push to main, not only those that touch holos/pins, so a hand edit is
+# caught however it arrives, and a digest whose attestation or tag stops
+# verifying shows on the next run.
+#
+# The verifier is not the change's own. A pull request's checkout is only
+# data: cmd/verify-pins and holos/tools.sh, which installs the cue it runs,
+# come from a second checkout at the pull request's base commit, or at the
+# commit before a push to main, so one change cannot move a pin and weaken
+# the check that judges it. A change to the verifier is checked by the old
+# one. The behavior is in cmd/verify-pins, which a person runs the same way
+# when moving a pin (holos/README.md, Versions). This check is meant to be a
+# required status check on main.
 on:
   push:
     branches: [main]
@@ -28,7 +39,7 @@ jobs:
     # LAN.
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # contents: read is for the checkout. gh attestation verify reads the
+    # contents: read is for the checkouts. gh attestation verify reads the
     # attestations of holos-run/controller and holos-run/authenticator,
     # public repositories this token has no grant on, so attestations: read,
     # which applies to this repository alone, would add nothing. The images
@@ -36,22 +47,43 @@ jobs:
     permissions:
       contents: read
     steps:
+      # The change: its holos/pins and holos/deploy are what is checked.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: change
+          persist-credentials: false
+
+      # The verifier: the base of the pull request, or main before the push.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: trusted
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           persist-credentials: false
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: go.mod
+          go-version-file: trusted/go.mod
           cache: false
 
-      # cue at the version the render uses, checked against its SHA-256, from
-      # holos/tools.sh, which holds the pin; the program evaluates the pins
-      # package with it.
+      # Until cmd/verify-pins is on main, the base has none, and the change's
+      # own is the only one there is; the warning says so. Once it is on
+      # main, every later base has it, so this branch is not taken again
+      # unless a merged change deletes it.
+      - name: choose the verifier
+        run: |
+          if [ -d trusted/cmd/verify-pins ]; then
+            echo "VERIFIER=${GITHUB_WORKSPACE}/trusted" >> "${GITHUB_ENV}"
+          else
+            echo "::warning::the base commit has no cmd/verify-pins; verifying with the change's own"
+            echo "VERIFIER=${GITHUB_WORKSPACE}/change" >> "${GITHUB_ENV}"
+          fi
+
+      # cue at the version the verifier's tools.sh pins, checked against its
+      # SHA-256, installed in the verifier's checkout.
       - name: install cue
         run: |
-          holos/tools.sh cue
-          holos/tools.sh bin >> "${GITHUB_PATH}"
+          "${VERIFIER}/holos/tools.sh" cue
+          "${VERIFIER}/holos/tools.sh" bin >> "${GITHUB_PATH}"
 
       - name: versions
         run: |
@@ -62,4 +94,6 @@ jobs:
       - name: verify pins
         env:
           GH_TOKEN: ${{ github.token }}
-        run: go run ./cmd/verify-pins
+        run: |
+          cd "${VERIFIER}"
+          go run ./cmd/verify-pins -holos "${GITHUB_WORKSPACE}/change/holos"
