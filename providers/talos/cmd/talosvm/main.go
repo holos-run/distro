@@ -12,13 +12,15 @@
 //	go run ./providers/talos/cmd/talosvm resize    -cluster <name> [-config file] [-workers n] [-nodes a,b] [-shrink] [-dry-run]
 //	go run ./providers/talos/cmd/talosvm restart   -cluster <name> [-config file] [-mode reboot|power-cycle] [-nodes a,b] [-timeout 15m] [-dry-run]
 //	go run ./providers/talos/cmd/talosvm destroy   -cluster <name> [-config file] [-yes]
-//	go run ./providers/talos/cmd/talosvm check
+//	go run ./providers/talos/cmd/talosvm check     [-cluster <name>] [-config file]
 //
 // It is the one place that wires the two layers together: the Talos layer,
-// providers/talos, decides what the machines are, and the Proxmox provider,
-// providers/proxmox, makes them through the infra.Compute contract and the
-// optional capabilities beside it, each of which the Talos layer asserts
-// where it needs one.
+// providers/talos, decides what the machines are, and a compute provider makes
+// them through the infra.Compute contract and the optional capabilities beside
+// it, each of which the Talos layer asserts where it needs one. The provider is
+// the config's: the Proxmox provider, providers/proxmox, whose machines are
+// VMs, or the Docker provider, providers/docker, whose machines are Talos
+// containers on the machine talosvm runs on.
 //
 // The VMs boot an Image Factory nocloud ISO carrying the qemu-guest-agent,
 // gvisor and kata-containers extensions, take a static /32 address from a
@@ -50,14 +52,18 @@
 // names another file instead. create, resize and the cluster steps refuse a
 // cluster with no file, since building from the defaults would put a mistyped
 // name at treasury's addresses. list, restart and destroy use the file when it
-// is there and go on without it. A cluster that needs a control plane patch of
-// its own puts it beside its config, as controlplane.yaml. tidepool's, its
-// kubelet reservations, is read by nothing until the Docker provider, since
-// talosvm refuses tidepool's provider before gen.
+// is there and go on without it. A cluster that needs a control plane or
+// worker patch of its own puts it beside its config, as controlplane.yaml or
+// worker.yaml, as tidepool's kubelet reservations are.
 //
-// A config may name its compute provider, "provider": "proxmox" or "docker".
-// Only Proxmox is wired in, so every command refuses a file naming docker, as
-// tidepool's does, before anything else; the Docker provider is a later item.
+// A config may name its compute provider, "provider": "proxmox", the default,
+// or "docker", as tidepool's does. The Docker provider reaches the Docker
+// daemon at $DOCKER_HOST, which must be a unix:// socket of this machine, or
+// else /var/run/docker.sock, and takes its network's subnet from the config's
+// subnet key. It lacks resize with a power cycle, so resize and restart -mode
+// power-cycle refuse it, naming the capability; destroy prints the calls it
+// would send, and -yes sends them, as on Proxmox. See
+// providers/docker/README.md.
 //
 // resize sets the cores and memory of the cluster's existing VMs to the sizes
 // the config gives them, with PUT /nodes/{node}/qemu/{vmid}/config. Proxmox
@@ -92,15 +98,19 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"syscall"
 	"time"
 
+	"go.holos.run/distro/providers/docker"
+	"go.holos.run/distro/providers/infra"
 	"go.holos.run/distro/providers/proxmox"
 	"go.holos.run/distro/providers/talos"
 )
@@ -108,8 +118,8 @@ import (
 const usage = `usage: talosvm <command> [flags]
 
 commands:
-  create     create and start the VMs the config asks for that do not exist yet
-  list       list this cluster's VMs, their addresses and Proxmox nodes
+  create     create and start the machines the config asks for that do not exist yet
+  list       list this cluster's machines, their addresses and where they run
   gen        generate the cluster's secrets, once, and every node's machine config
   apply      apply each node's machine config
   bootstrap  bootstrap etcd and write the admin kubeconfig
@@ -117,8 +127,8 @@ commands:
   up         gen, apply, bootstrap, labels
   resize     set the cores and memory of this cluster's VMs to the config's sizes
   restart    restart the workers, or -nodes, one at a time, and wait for each to be back
-  destroy    print, or with -yes send, the calls that delete this cluster's VMs
-  check      check that the API token holds every privilege talosvm needs
+  destroy    print, or with -yes send, the calls that delete this cluster's machines
+  check      check the Proxmox API token, or with -cluster a Docker cluster's host
 
 Run talosvm <command> -h for the flags of one command.
 `
@@ -140,37 +150,39 @@ func main() {
 	}
 }
 
-// TalosConfig and ProxmoxConfig are the two halves of the config file: the
-// cluster's shape, which the Talos layer reads, and the provider's settings.
-// They are aliases so that config can embed both, which keeps the file's keys
-// flat, as they were before the split.
+// TalosConfig, ProxmoxConfig and DockerConfig are the parts of the config
+// file: the cluster's shape, which the Talos layer reads, and each provider's
+// settings. They are aliases so that config can embed them, which keeps the
+// file's keys flat, as they were before the split.
 type (
 	TalosConfig   = talos.Config
 	ProxmoxConfig = proxmox.Config
+	DockerConfig  = docker.Config
 )
 
 // config is the config file.
 type config struct {
 	// Provider names the compute provider that makes the cluster's machines:
 	// proxmox, which a file that leaves it out means, or docker, Talos
-	// containers on one machine's Docker, which tidepool names. talosvm
-	// wires in Proxmox alone, so every command refuses a file naming docker
-	// before it reads anything else of it or talks to Proxmox; the Docker
-	// provider, a later item, wires itself in here with its own half of the
-	// file.
+	// containers on one machine's Docker, which tidepool names. A file sets
+	// the settings of its own provider alone.
 	Provider string `json:"provider,omitempty"`
 	TalosConfig
 	ProxmoxConfig
+	DockerConfig
 }
 
-// Providers talosvm knows by name. Only providerProxmox is wired in.
+// Providers talosvm knows by name.
 const (
 	providerProxmox = "proxmox"
 	providerDocker  = "docker"
 )
 
-// checkProvider refuses a config whose provider talosvm does not wire in, and
-// one it does not know.
+// docker reports whether the config names the Docker provider.
+func (c config) docker() bool { return c.Provider == providerDocker }
+
+// checkProvider refuses a config whose provider talosvm does not know, and
+// one that sets another provider's settings, which its own would ignore.
 func (c config) checkProvider(path string) error {
 	where := path
 	if where == "" {
@@ -178,12 +190,32 @@ func (c config) checkProvider(path string) error {
 	}
 	switch c.Provider {
 	case "", providerProxmox:
+		if c.DockerConfig != (docker.Config{}) {
+			return fmt.Errorf("%s sets subnet, a setting of the Docker provider, and its provider is Proxmox", where)
+		}
 		return nil
 	case providerDocker:
-		return fmt.Errorf("%s names provider %q, which talosvm does not wire in yet: it builds clusters on Proxmox alone, and the Docker provider is a later item", where, c.Provider)
+		if !reflect.DeepEqual(c.ProxmoxConfig, proxmox.Default()) {
+			return fmt.Errorf("%s names provider %q and sets Proxmox's settings (nodes, the storages, diskSSD, nameserver or searchDomain), which Docker has no use for", where, c.Provider)
+		}
+		return nil
 	default:
 		return fmt.Errorf("%s: provider %q: want %s or %s", where, c.Provider, providerProxmox, providerDocker)
 	}
+}
+
+// validate checks the config of a command that builds from it, by its
+// provider's rules, before anything reads credentials or talks to the
+// provider.
+func (c config) validate() error {
+	if c.docker() {
+		if err := c.DockerConfig.Validate(); err != nil {
+			return errors.Join(c.TalosConfig.Validate(nil), err)
+		}
+		subnet := netip.MustParsePrefix(c.Subnet)
+		return c.TalosConfig.Validate(func(a netip.Addr) error { return docker.CheckAddress(subnet, a) })
+	}
+	return errors.Join(c.TalosConfig.Validate(proxmox.CheckNodeAddress), c.ProxmoxConfig.Validate())
 }
 
 // defaultConfig is the garage: the Talos layer's defaults, the provider's,
@@ -340,6 +372,7 @@ func clusterOptions(cfg talos.Config, configPath string, getenv func(string) str
 	}
 	if configPath != "" {
 		o.OwnPatch = filepath.Join(filepath.Dir(configPath), "controlplane.yaml")
+		o.OwnWorkerPatch = filepath.Join(filepath.Dir(configPath), "worker.yaml")
 	}
 	o.Tools = talos.ExecTools{KubectlPath: kubectl, TalosctlPath: talosctl, Env: []string{"TALOSCONFIG=" + o.Talosconfig()}, Stderr: stderr}
 	return o, nil
@@ -353,10 +386,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	cmd, args := args[0], args[1:]
 	fs := flag.NewFlagSet("talosvm "+cmd, flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	var configPath, cluster, snippetsDir *string
+	configPath := fs.String("config", "", "JSON config file over the built-in garage defaults (default "+filepath.Join(clusterConfigDir, "<cluster>", clusterConfigFile)+" from the repository root)")
+	cluster := fs.String("cluster", "", "cluster name; picks the default -config and overrides the config's cluster")
+	var snippetsDir *string
 	if cmd != "check" {
-		configPath = fs.String("config", "", "JSON config file over the built-in garage defaults (default "+filepath.Join(clusterConfigDir, "<cluster>", clusterConfigFile)+" from the repository root)")
-		cluster = fs.String("cluster", "", "cluster name; picks the default -config and overrides the config's cluster")
 		snippetsDir = fs.String("snippets-dir", proxmox.DefaultSnippetsDir, "local mount of the snippet storage's snippets directory, where network snippets are written")
 	}
 	caFile := fs.String("ca-file", "", "PEM CA bundle to verify the Proxmox certificate (default ~/.config/holos/pve-root-ca.pem when it exists)")
@@ -410,30 +443,27 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	// one, and so validate it before anything else.
 	builds := cmd == "create" || cmd == "resize" || clusterStep
 	cfg := defaultConfig()
-	path := ""
-	if configPath != nil {
-		if clusterStep {
-			// A cluster is generated with the Talos version its file
-			// states, never the default's: the version decides the
-			// client, the machine configs and the installer.
-			cfg.TalosVersion = ""
+	if clusterStep {
+		// A cluster is generated with the Talos version its file
+		// states, never the default's: the version decides the
+		// client, the machine configs and the installer.
+		cfg.TalosVersion = ""
+	}
+	path, err := decodeConfig(&cfg, *configPath, *cluster, builds)
+	if err != nil {
+		return err
+	}
+	if err := cfg.checkProvider(path); err != nil {
+		return err
+	}
+	if *cluster != "" {
+		cfg.Cluster = *cluster
+	}
+	if clusterStep && cfg.TalosVersion == "" {
+		if path == "" {
+			return errors.New("cluster is required: name the cluster with -cluster or in the config")
 		}
-		var err error
-		if path, err = decodeConfig(&cfg, *configPath, *cluster, builds); err != nil {
-			return err
-		}
-		if err := cfg.checkProvider(path); err != nil {
-			return err
-		}
-		if *cluster != "" {
-			cfg.Cluster = *cluster
-		}
-		if clusterStep && cfg.TalosVersion == "" {
-			if path == "" {
-				return errors.New("cluster is required: name the cluster with -cluster or in the config")
-			}
-			return fmt.Errorf("%s sets no talosVersion", path)
-		}
+		return fmt.Errorf("%s sets no talosVersion", path)
 	}
 	if firstAddress != nil && *firstAddress != "" {
 		cfg.FirstAddress = *firstAddress
@@ -447,7 +477,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	if builds {
 		// Validate before reading the token, so a config mistake shows
 		// up even without credentials in the environment.
-		if err := errors.Join(cfg.TalosConfig.Validate(proxmox.CheckNodeAddress), cfg.ProxmoxConfig.Validate()); err != nil {
+		if err := cfg.validate(); err != nil {
 			return err
 		}
 	}
@@ -506,37 +536,58 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		}
 	}
 
-	endpoint := getenv("PROXMOX_URL")
-	if u, err := url.Parse(endpoint); endpoint == "" || err != nil || u.Scheme != "https" || u.Host == "" {
-		// The value itself is not echoed: it could carry credentials.
-		return errors.New("PROXMOX_URL: want https://host:8006 (set -a; . ~/.config/holos/proxmox.env; set +a)")
-	}
-	ca := *caFile
-	if ca == "" && !*insecure {
-		ca = defaultCAFile(getenv)
-	}
-	hc, err := proxmox.NewHTTPClient(ca, *insecure)
-	if err != nil {
-		return err
-	}
-	compute, err := proxmox.New(endpoint, getenv("PROXMOX_TOKEN_ID"), getenv("PROXMOX_TOKEN_SECRET"), hc)
-	if err != nil {
-		return fmt.Errorf("%w (set PROXMOX_TOKEN_ID and PROXMOX_TOKEN_SECRET)", err)
-	}
-	compute.Config, compute.Out, compute.Err = cfg.ProxmoxConfig, stdout, stderr
-	if snippetsDir != nil {
-		compute.SnippetsDir = *snippetsDir
-	}
 	r := &talos.Runner{
-		Compute: compute,
 		Factory: talos.Factory{BaseURL: talos.FactoryURL, HTTP: &http.Client{Timeout: time.Minute}},
 		Config:  cfg.TalosConfig,
 		Out:     stdout,
 		Err:     stderr,
 	}
-	if dryRun != nil {
-		r.DryRun, compute.DryRun = *dryRun, *dryRun
+	// setDryRun sets compute's own dry run, which destroy turns on unless
+	// -yes is given; checked is what check prints when compute passes.
+	var setDryRun func(bool)
+	var checked string
+	idColumn := "VMID"
+	if cfg.docker() {
+		socket, err := docker.SocketHost(getenv("DOCKER_HOST"))
+		if err != nil {
+			return err
+		}
+		compute := docker.New(socket)
+		compute.Config, compute.Out, compute.Err = cfg.DockerConfig, stdout, stderr
+		compute.Listeners, compute.Routes = hostListeners, hostRoutes
+		r.Compute, setDryRun = compute, func(on bool) { compute.DryRun = on }
+		idColumn = "CONTAINER"
+		checked = fmt.Sprintf("Docker at %s can run Talos containers: it answers, on Linux, rootful, with cgroup v2", socket)
+	} else {
+		endpoint := getenv("PROXMOX_URL")
+		if u, err := url.Parse(endpoint); endpoint == "" || err != nil || u.Scheme != "https" || u.Host == "" {
+			// The value itself is not echoed: it could carry credentials.
+			return errors.New("PROXMOX_URL: want https://host:8006 (set -a; . ~/.config/holos/proxmox.env; set +a)")
+		}
+		ca := *caFile
+		if ca == "" && !*insecure {
+			ca = defaultCAFile(getenv)
+		}
+		hc, err := proxmox.NewHTTPClient(ca, *insecure)
+		if err != nil {
+			return err
+		}
+		compute, err := proxmox.New(endpoint, getenv("PROXMOX_TOKEN_ID"), getenv("PROXMOX_TOKEN_SECRET"), hc)
+		if err != nil {
+			return fmt.Errorf("%w (set PROXMOX_TOKEN_ID and PROXMOX_TOKEN_SECRET)", err)
+		}
+		compute.Config, compute.Out, compute.Err = cfg.ProxmoxConfig, stdout, stderr
+		if snippetsDir != nil {
+			compute.SnippetsDir = *snippetsDir
+		}
+		r.Compute, setDryRun = compute, func(on bool) { compute.DryRun = on }
+		checked = "the token holds every privilege in providers/proxmox/preflight/privileges.txt"
 	}
+	if dryRun != nil {
+		r.DryRun = *dryRun
+		setDryRun(*dryRun)
+	}
+	compute := r.Compute
 	switch cmd {
 	case "create":
 		return r.Create(ctx)
@@ -545,7 +596,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		if err != nil {
 			return err
 		}
-		return list(vms, sizingOf(ctx, compute, cfg.Cluster), *asJSON, stdout, stderr)
+		return list(vms, sizingOf(ctx, compute, cfg.Cluster), idColumn, *asJSON, stdout, stderr)
 	case "gen":
 		return r.Gen(ctx, co)
 	case "apply":
@@ -557,16 +608,39 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	case "restart":
 		return r.Restart(ctx, ro)
 	case "destroy":
-		compute.DryRun = !*yes
+		setDryRun(!*yes)
 		return compute.Destroy(ctx, cfg.Cluster)
 	default:
 		if err := compute.Check(ctx); err != nil {
 			return err
 		}
-		fmt.Fprintln(stdout, "the token holds every privilege in providers/proxmox/preflight/privileges.txt")
+		fmt.Fprintln(stdout, checked)
+		// With a cluster's config on a provider whose machines share the
+		// host, check is the whole preflight: everything create checks
+		// before it changes anything, the host's kernel, memory, CPUs,
+		// subnet and ports among them, without making anything.
+		if sk, ok := compute.(infra.SharedKernel); ok && path != "" {
+			h, err := sk.Host(ctx)
+			if err != nil {
+				return err
+			}
+			if err := talos.CheckContainerKernel(cfg.TalosVersion, h.KernelRelease); err != nil {
+				return err
+			}
+			fmt.Fprintf(stdout, "its kernel, %s, runs Talos %s as a container\n", h.KernelRelease, cfg.TalosVersion)
+			return r.Preflight(ctx)
+		}
 		return nil
 	}
 }
+
+// hostListeners and hostRoutes, when set, are how the Docker provider reads
+// the host's bound sockets and routes, in place of its own: tests set them,
+// so a run against a fake Docker does not depend on the machine it runs on.
+var (
+	hostListeners func() ([]docker.Listener, error)
+	hostRoutes    func() ([]docker.Route, error)
+)
 
 // splitList splits a comma-separated flag, dropping empty entries, so an
 // empty flag is an empty list.

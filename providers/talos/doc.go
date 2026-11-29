@@ -21,11 +21,13 @@
 // providers is asked of the contract's optional interfaces, each asserted
 // where it is needed: disks, for a config's diskGiB; an installable image,
 // for the installer image and install disk a machine config names; resize
-// with a power cycle, for resize and restart -mode power-cycle; and published
-// ports, for a config's publishedPorts. A config or command that needs one
-// compute lacks is refused, naming it.
+// with a power cycle, for resize and restart -mode power-cycle; published
+// ports, for a config's publishedPorts; and a shared kernel, whose machines
+// run on their host's kernel and see its memory, for the host kernel check
+// and the eviction threshold gen sets from a config's evictionMarginMiB. A
+// config or command that needs one compute lacks is refused, naming it.
 //
 // The program talosvm, under cmd/talosvm, is the one place that wires the
-// Proxmox provider in. README.md covers the program, the patches and the
+// providers in: Proxmox, and Docker for a config naming it. README.md covers the program, the patches and the
 // cluster's bring-up, and docs/ the control plane's memory.
 package talos

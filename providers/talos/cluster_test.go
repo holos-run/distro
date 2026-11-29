@@ -96,6 +96,8 @@ type fakeTools struct {
 	down       bool
 	unlabelled string
 	sleeps     int
+	// patchAll is the shared patch the last gen config was given.
+	patchAll string
 }
 
 type fakeKubeNode struct {
@@ -142,6 +144,9 @@ func (f *fakeTools) Talosctl(_ context.Context, args ...string) ([]byte, error) 
 	case strings.HasPrefix(call, "talosctl gen secrets"):
 		write(after(args, "-o"), "secret\n")
 	case strings.HasPrefix(call, "talosctl gen config"):
+		if data, err := os.ReadFile(strings.TrimPrefix(after(args, "--config-patch"), "@")); err == nil {
+			f.patchAll = string(data)
+		}
 		for _, name := range []string{"controlplane.yaml", "worker.yaml", "talosconfig"} {
 			write(filepath.Join(after(args, "--output"), name), name+"\n")
 		}

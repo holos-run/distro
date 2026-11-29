@@ -88,8 +88,9 @@ a well defined target to provide custom, differentiated implementations.
 
 The repository is the Go module `go.holos.run/distro`. Providers live under
 `providers/`, in two layers with the contracts between them in
-`providers/infra/`: infrastructure providers, starting with
-`providers/proxmox/`, make VMs, and Kubernetes providers, starting with
+`providers/infra/`: infrastructure providers, `providers/proxmox/`, which
+makes VMs, and `providers/docker/`, which makes Talos containers on one
+machine, make the machines, and Kubernetes providers, starting with
 `providers/talos/`, turn them into a cluster. Each provider's programs live
 under `providers/<provider>/cmd/<name>` and run from a checkout with
 `go run ./providers/<provider>/cmd/<name>`. Programs that work on the platform

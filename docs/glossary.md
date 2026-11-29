@@ -46,7 +46,8 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 : The laptop cluster, on the site `laptop`: Talos in Docker on one machine, control plane
   `tidepool-cp-1` at 10.213.17.10 and worker `tidepool-general-1` at .11 on the Docker network
   10.213.17.0/24, with local-path storage, a plain registry and its gateway on the host's loopback.
-  Its data and committed render are in place; the Docker provider that builds it is not yet.
+  `talosvm` builds it with the Docker provider (`providers/docker`), on a host whose kernel runs
+  Talos v1.14 as a container.
 
 **bank.internal**
 : The garage's private DNS zone. Each cluster has a subdomain of it, so every service is

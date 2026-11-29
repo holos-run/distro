@@ -45,7 +45,7 @@ func TestList(t *testing.T) {
 	}
 
 	var out, warn bytes.Buffer
-	if err := list(vms, sizing, false, &out, &warn); err != nil {
+	if err := list(vms, sizing, "VMID", false, &out, &warn); err != nil {
 		t.Fatal(err)
 	}
 	want := `NAME                VMID  REGION  NODE   ROLE          POOL     ADDRESS     STATUS   CORES  MEMORY   PENDING
@@ -61,7 +61,7 @@ treasury-general-2  106   garage  r620c  worker        general              runn
 	}
 
 	out.Reset()
-	if err := list(vms, sizing, true, &out, &warn); err != nil {
+	if err := list(vms, sizing, "VMID", true, &out, &warn); err != nil {
 		t.Fatal(err)
 	}
 	var rows []map[string]any
@@ -73,7 +73,7 @@ treasury-general-2  106   garage  r620c  worker        general              runn
 		t.Errorf("json = %s", out.String())
 	}
 	out.Reset()
-	if err := list(nil, sizing, true, &out, &warn); err != nil || strings.TrimSpace(out.String()) != "[]" {
+	if err := list(nil, sizing, "VMID", true, &out, &warn); err != nil || strings.TrimSpace(out.String()) != "[]" {
 		t.Errorf("empty json = %q, %v", out.String(), err)
 	}
 
@@ -81,7 +81,7 @@ treasury-general-2  106   garage  r620c  worker        general              runn
 	// is unknown.
 	out.Reset()
 	warn.Reset()
-	if err := list(vms, nil, false, &out, &warn); err != nil {
+	if err := list(vms, nil, "VMID", false, &out, &warn); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "treasury-general-1  105   garage  r620b  worker        general  10.20.0.51  running  4      8192MiB  -\n") ||

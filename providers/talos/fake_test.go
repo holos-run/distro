@@ -53,6 +53,10 @@ type fakeCompute struct {
 	// dryRun makes Resize and PowerCycle log what they would do and do
 	// nothing, as a provider made for a dry run does.
 	dryRun bool
+	// host is what the fake reports of its host as sharedKernel, and
+	// hostErr what reading it fails with.
+	host    infra.Host
+	hostErr error
 }
 
 var (
@@ -110,6 +114,28 @@ type (
 		infra.PublishedPorts
 	}
 )
+
+// fakeSharedKernel is the fake as a provider like Docker: containers that
+// share the host's kernel and publish ports, without disks, an installable
+// image or resize.
+type fakeSharedKernel struct {
+	core
+	infra.PublishedPorts
+	f *fakeCompute
+}
+
+func (s fakeSharedKernel) Host(context.Context) (infra.Host, error) { return s.f.host, s.f.hostErr }
+
+// sharedKernel is the fake as fakeSharedKernel, on a host whose kernel runs
+// Talos v1.14 as a container and whose memory is the gVisor spike's 16 GiB
+// machine's, unless the fake's host is set.
+func sharedKernel(f *fakeCompute) infra.Compute {
+	f.kind = infra.ImageContainer
+	if f.host == (infra.Host{}) {
+		f.host = infra.Host{KernelRelease: "7.0.0-43-generic", MemoryMiB: 15986}
+	}
+	return fakeSharedKernel{f, f, f}
+}
 
 func containers(f *fakeCompute) infra.Compute {
 	f.kind = infra.ImageContainer

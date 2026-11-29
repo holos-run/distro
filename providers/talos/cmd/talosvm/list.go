@@ -14,15 +14,18 @@ import (
 )
 
 // row is one row of list output, whose columns and JSON keys are the
-// program's interface to scripts. Region and Zone are the Proxmox cluster and
-// node, which gen turns into the node's topology.kubernetes.io/region and
+// program's interface to scripts. The machine's ID is its VMID on Proxmox, as
+// the vmid key, and the ID of its container on Docker, as the id key. Region
+// and Zone are the Proxmox cluster and node, or docker and the Docker host's
+// name, which gen turns into the node's topology.kubernetes.io/region and
 // zone labels. Cores and MemoryMiB are what
 // the VM runs with; PendingCores and PendingMemoryMiB, when set, are a new
 // size resize gave it that takes effect when it is next started. A VM whose
 // pending size could not be read has neither, and shows ? in the table.
 type row struct {
 	Name      string `json:"name"`
-	VMID      int    `json:"vmid"`
+	VMID      int    `json:"vmid,omitempty"`
+	ID        string `json:"id,omitempty"`
 	Region    string `json:"region"`
 	Zone      string `json:"zone"`
 	Role      string `json:"role"`
@@ -53,15 +56,21 @@ func sizingOf(ctx context.Context, compute infra.Compute, cluster string) func(i
 // for a provider that cannot resize. One VM's pending size that cannot be
 // read does not keep the rest of the list, which scripts depend on, away: it
 // is a warning on stderr.
-func list(vms []infra.Machine, sizing func(infra.Machine) (infra.Sizing, error), asJSON bool, stdout, stderr io.Writer) error {
+//
+// idColumn heads the table's ID column, for the kind of ID the provider
+// gives: VMID on Proxmox, CONTAINER on Docker.
+func list(vms []infra.Machine, sizing func(infra.Machine) (infra.Sizing, error), idColumn string, asJSON bool, stdout, stderr io.Writer) error {
 	rows := []row{}
 	for _, v := range vms {
-		// The VMID is the Proxmox provider's, the only one wired in.
-		vmid, _ := strconv.Atoi(v.ID.Value)
 		r := row{
-			Name: v.Name, VMID: vmid, Region: v.Region, Zone: v.Zone,
+			Name: v.Name, Region: v.Region, Zone: v.Zone,
 			Role: v.Label(talos.LabelRole), Pool: v.Label(talos.LabelPool), Status: v.Status,
 			Cores: v.Size.Cores, MemoryMiB: v.Size.MemoryMiB,
+		}
+		if v.ID.Kind == "vmid" {
+			r.VMID, _ = strconv.Atoi(v.ID.Value)
+		} else {
+			r.ID = v.ID.Value
 		}
 		if v.Address.IsValid() {
 			r.Address = v.Address.String()
@@ -88,7 +97,7 @@ func list(vms []infra.Machine, sizing func(infra.Machine) (infra.Sizing, error),
 		return enc.Encode(rows)
 	}
 	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "NAME\tVMID\tREGION\tNODE\tROLE\tPOOL\tADDRESS\tSTATUS\tCORES\tMEMORY\tPENDING")
+	fmt.Fprintf(tw, "NAME\t%s\tREGION\tNODE\tROLE\tPOOL\tADDRESS\tSTATUS\tCORES\tMEMORY\tPENDING\n", idColumn)
 	for _, v := range rows {
 		pool := v.Pool
 		if pool == "" {
@@ -107,8 +116,12 @@ func list(vms []infra.Machine, sizing func(infra.Machine) (infra.Sizing, error),
 		case len(pending) == 0:
 			pending = []string{"-"}
 		}
-		fmt.Fprintf(tw, "%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%dMiB\t%s\n",
-			v.Name, v.VMID, v.Region, v.Zone, v.Role, pool, v.Address, v.Status, v.Cores, v.MemoryMiB, strings.Join(pending, ", "))
+		id := v.ID
+		if id == "" {
+			id = strconv.Itoa(v.VMID)
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%dMiB\t%s\n",
+			v.Name, id, v.Region, v.Zone, v.Role, pool, v.Address, v.Status, v.Cores, v.MemoryMiB, strings.Join(pending, ", "))
 	}
 	return tw.Flush()
 }

@@ -23,14 +23,6 @@ import (
 // Talos sets them.
 const controlPlaneRole = "node-role.kubernetes.io/control-plane"
 
-// evictionMarginMiB is the worker's hard eviction margin below its memory
-// limit, providers/talos/README.md's 654 MiB for tidepool's 7168 MiB worker:
-// the Docker provider is to set memory.available to MemTotal - (limit -
-// margin), and allocatable is then limit - margin - reservations on any host.
-// The margin is in no file a program reads yet; the provider, when it computes
-// the threshold, is where it belongs.
-const evictionMarginMiB = 654
-
 // claimPodsMiB is the allowance for the pods of a newcomer's first claim beside
 // its waypoint, whose request the test reads from istiod's values: its
 // atespace-setup Job, 32Mi (components/ate-api-job.cue), and room for an
@@ -80,9 +72,11 @@ type workload struct {
 // hole in the render or a new operator's resource is not counted as nothing.
 //
 // Allocatable is the worker's memory limit, memoryMiB of its pool in
-// providers/talos/clusters/tidepool/talosvm.json, less the eviction margin
-// (evictionMarginMiB) and the kubelet's systemReserved and kubeReserved memory
-// in worker.yaml beside it. It logs the breakdown, largest first, with -v and
+// providers/talos/clusters/tidepool/talosvm.json, less the pool's
+// evictionMarginMiB there, from which talosvm gen sets the kubelet's
+// memory.available threshold to the host's memory less (limit - margin), and
+// less the kubelet's systemReserved and kubeReserved memory in worker.yaml
+// beside it. It logs the breakdown, largest first, with -v and
 // whenever the total does not fit.
 func TestTidepoolWorkerMemoryRequests(t *testing.T) {
 	allocatable := tidepoolWorkerAllocatable(t)
@@ -116,19 +110,21 @@ func tidepoolWorkerAllocatable(t *testing.T) int {
 	}
 	var vm struct {
 		Pools []struct {
-			Name      string `json:"name"`
-			Count     int    `json:"count"`
-			MemoryMiB int    `json:"memoryMiB"`
+			Name              string `json:"name"`
+			Count             int    `json:"count"`
+			MemoryMiB         int    `json:"memoryMiB"`
+			EvictionMarginMiB int    `json:"evictionMarginMiB"`
 		} `json:"pools"`
 	}
 	if err := json.Unmarshal(data, &vm); err != nil {
 		t.Fatalf("talosvm.json: %v", err)
 	}
-	// One worker: the test counts every pod on it.
-	if len(vm.Pools) != 1 || vm.Pools[0].Count != 1 || vm.Pools[0].MemoryMiB <= 0 {
-		t.Fatalf("talosvm.json has pools %+v, want one pool of one worker with a memoryMiB", vm.Pools)
+	// One worker: the test counts every pod on it. Its margin is required on
+	// Docker, and talosvm refuses a config without one.
+	if len(vm.Pools) != 1 || vm.Pools[0].Count != 1 || vm.Pools[0].MemoryMiB <= 0 || vm.Pools[0].EvictionMarginMiB <= 0 {
+		t.Fatalf("talosvm.json has pools %+v, want one pool of one worker with a memoryMiB and an evictionMarginMiB", vm.Pools)
 	}
-	limit := vm.Pools[0].MemoryMiB
+	limit, margin := vm.Pools[0].MemoryMiB, vm.Pools[0].EvictionMarginMiB
 
 	patch := filepath.Join(dir, "worker.yaml")
 	data, err = os.ReadFile(patch)
@@ -156,7 +152,7 @@ func tidepoolWorkerAllocatable(t *testing.T) int {
 		}
 		reserved += mib
 	}
-	return limit - evictionMarginMiB - reserved
+	return limit - margin - reserved
 }
 
 // object is the part of a rendered object the test reads. Spec is decoded

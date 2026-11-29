@@ -345,7 +345,8 @@ import (
 	// ports, nodePorts. Publishing them on the host, so that
 	// https://<service>.<ingressDomain> on the host's port 443 reaches the
 	// gateway's HTTPS listener, is the provider's job: the Docker Compute
-	// provider's, a later item. Nothing here or in providers/ does it yet.
+	// provider publishes the ports a cluster's talosvm.json lists
+	// (providers/docker).
 	ingress!: {
 		hostPort?: _|_
 		loadBalancer!: {
@@ -379,8 +380,8 @@ import (
 			// to HTTPS. They are pinned, not left to the API server, so a
 			// provider can publish them on the host, 443 to https and 80 to
 			// http, before the cluster exists, as the Docker Compute provider
-			// is to (a later item). Each is in Kubernetes' default node port
-			// range.
+			// does (providers/docker). Each is in Kubernetes' default node
+			// port range.
 			nodePorts: {
 				https: int & >=30000 & <=32767 | *30443
 				http:  int & >=30000 & <=32767 | *30080
@@ -683,18 +684,20 @@ sites: laptop: {
 // the 192.168.0.0/16 and 10.0.0.0/24 home networks use, of Docker's own
 // default pools in 172.17.0.0/12 and 192.168.0.0/16, of Tailscale's
 // 100.64.0.0/10, of talosctl cluster create's 10.5.0.0/24, and of the pod and
-// Service networks, 10.244.0.0/16 and 10.96.0.0/12. The Docker provider's
-// preflight is to check it against the host's routes (a later item).
+// Service networks, 10.244.0.0/16 and 10.96.0.0/12. It is subnet in tidepool's
+// talosvm.json, and the Docker provider checks it against the host's routes and
+// Docker's networks before it makes the network.
 //
 // It takes Substrate and its shim, which a claim's atespace needs, and no
 // other optional component: kagent and ToolHive stay off a 16 GB machine.
 // It runs the gVisor class alone. Its sizes, a 3.5 GiB control plane and a
 // 7 GiB worker, are its talosvm.json's; its kubelet reservations are the
-// patches beside it, and the eviction threshold that goes with them is the
-// Docker provider's to work out from the host. Its control plane keeps its
-// NoSchedule taint, so every pod but a DaemonSet's is on the one worker, and
-// sizing, below, makes their memory requests fit the worker's allocatable,
-// which holos/rendertest's TestTidepoolWorkerMemoryRequests holds it to.
+// patches beside it, and the eviction threshold that goes with them talosvm
+// gen works out from the host and its talosvm.json's evictionMarginMiB. Its
+// control plane keeps its NoSchedule taint, so every pod but a DaemonSet's is
+// on the one worker, and sizing, below, makes their memory requests fit the
+// worker's allocatable, which holos/rendertest's
+// TestTidepoolWorkerMemoryRequests holds it to.
 clusters: tidepool: {
 	site: sites.laptop
 	// A claim selects it by holos.run/cluster-name: tidepool, as every

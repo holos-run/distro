@@ -26,6 +26,8 @@ const (
 	CapResize Capability = "resize with a power cycle"
 	// CapPublishedPorts is PublishedPorts.
 	CapPublishedPorts Capability = "published ports"
+	// CapSharedKernel is SharedKernel.
+	CapSharedKernel Capability = "a shared kernel"
 )
 
 // The image kinds a provider's Compute.ImageKind states.
@@ -165,4 +167,26 @@ type PublishedPort struct {
 	HostPort, Port int
 	// Protocol is tcp or udp.
 	Protocol string
+}
+
+// SharedKernel is a provider whose machines share the kernel of the host they
+// run on, as containers do. A machine's own system then runs on the host's
+// kernel release, not one of its image, and reports the host's memory as its
+// total, whatever its Size: the provider enforces the size as a limit the
+// machine's system cannot see. The layer above reads the host to check its
+// kernel and to work out what the machine's system must be told of its
+// limit.
+type SharedKernel interface {
+	// Host reads the host the group's machines run on.
+	Host(ctx context.Context) (Host, error)
+}
+
+// Host is what a SharedKernel provider's machines see of the host they run
+// on.
+type Host struct {
+	// KernelRelease is the kernel's release, as uname -r prints it.
+	KernelRelease string
+	// MemoryMiB is the host's memory as a machine's system reports its
+	// total.
+	MemoryMiB int
 }

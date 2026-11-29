@@ -23,24 +23,30 @@ have is an optional interface of the contract
 where it needs it, and a config or command that needs one the provider lacks
 is refused, naming it:
 
-| Capability | What needs it | Proxmox |
-| --- | --- | --- |
-| disks | a `diskGiB` in the config | yes |
-| an installable image | the installer image and install disk in a machine config; an `INSTALLER` given to `gen` | yes |
-| resize with a power cycle | `resize`, `restart -mode power-cycle`, the pending sizes `list` and `create` show | yes |
-| published ports | `publishedPorts` in the config | no |
+| Capability | What needs it | Proxmox | Docker |
+| --- | --- | --- | --- |
+| disks | a `diskGiB` in the config | yes | no |
+| an installable image | the installer image and install disk in a machine config; an `INSTALLER` given to `gen` | yes | no |
+| resize with a power cycle | `resize`, `restart -mode power-cycle`, the pending sizes `list` and `create` show | yes | no |
+| published ports | `publishedPorts` in the config | no | yes |
+| a shared kernel | `evictionMarginMiB` in the config, which such a provider requires; the host kernel check in `create`, `gen` and `check` | no | yes |
 
 The garage's compute is the [Proxmox provider](../proxmox/README.md), which
 covers the API token, the snippets mount, the node network and its address
-plan, the VM settings and the calls each command sends.
+plan, the VM settings and the calls each command sends. tidepool's is the
+[Docker provider](../docker/README.md), whose machines are Talos containers on
+one Linux machine, which covers the host it needs, the containers' settings
+and the calls it sends.
 
 ## talosvm
 
-`talosvm` is the one program that wires the Proxmox provider into this layer.
-The garage is rebuilt more than once, so the VMs come from a program rather
-than from hand-made VMs, and the program is small: `talosvm create`, `list`,
-`resize`, `restart` and `destroy`, plus `check` for the API token, and the
-cluster steps `gen`, `apply`, `bootstrap`, `labels` and `up`.
+`talosvm` is the one program that wires a compute provider into this layer:
+the Proxmox provider, or the Docker provider for a cluster whose config names
+`provider: "docker"`. The garage is rebuilt more than once, so the VMs come
+from a program rather than from hand-made VMs, and the program is small:
+`talosvm create`, `list`, `resize`, `restart` and `destroy`, plus `check` for
+the API token, or with `-cluster` for the cluster's provider, and the cluster
+steps `gen`, `apply`, `bootstrap`, `labels` and `up`.
 
 `talosvm create` stops at VMs booted into Talos maintenance mode with a
 working static network. Applying Talos machine configuration is the next
@@ -71,13 +77,15 @@ attaches, whose network-config is the VM's snippet, so a VM is reachable in main
 kernel arguments at its console.
 
 A provider whose machines are containers, such as the Docker provider
-tidepool will use, starts each machine from the Talos container image, `ghcr.io/siderolabs/talos:<version>`,
+tidepool uses, starts each machine from the Talos container image, `ghcr.io/siderolabs/talos:<version>`,
 with no extensions. Talos v1.14 and later run as a container only on a host
 kernel of 6.15 or later, 6.14.2 or later on the 6.14 line, or 6.13.11 or later
 on the 6.13 line, because they pass overlayfs layers to the kernel as file
 descriptors; below that a node fails with `FSCONFIG_SET_FD failed: bad file
 descriptor`. `CheckContainerKernel` in [`kernel.go`](kernel.go) refuses such a
-host with an error that names the floor. It goes by the kernel's version
+host with an error that names the floor; `create`, `gen` and `check -cluster`
+call it with the kernel a provider with a shared kernel reports, before
+anything is made or configured. It goes by the kernel's version
 number alone, so a distribution kernel numbered below the floor that carries
 the backport, such as an Ubuntu 6.14.0 HWE build, is refused too. Debian 13
 with the trixie-backports kernel, Ubuntu 24.04 with its current HWE kernel
@@ -391,20 +399,26 @@ provider's node network and first node address.
   provider whose machines nothing outside the host can reach. `hostAddress`
   defaults to `127.0.0.1` and `protocol` to `tcp`. It needs a provider with
   published ports, which Proxmox is not: a VM has an address of its own.
+  Docker publishes each on a loopback address alone.
+- `controlPlane` and each pool take `evictionMarginMiB`, how far below its
+  memory limit a node's kubelet evicts pods, from 1 to half of `memoryMiB`. It
+  needs a provider with a shared kernel, whose machines see the host's memory,
+  and such a provider requires it: `gen` sets the node's hard eviction
+  threshold from it ([Patches](#patches)).
 - `provider` names the compute provider that makes the machines: `proxmox`,
-  which a file that leaves it out means, or `docker`, Talos containers on one
-  machine's Docker. `talosvm` wires in Proxmox alone, so every command refuses
-  a file naming `docker` before it reads the rest or talks to Proxmox, and a
-  name it does not know is refused too. tidepool's file,
+  which a file that leaves it out means, or `docker`, Talos containers on the
+  Docker of the machine `talosvm` runs on. A name `talosvm` does not know is
+  refused, and so is a file that sets the other provider's keys. A Docker
+  file's one key of its own is `subnet`, its network's IPv4 subnet
+  ([Docker provider](../docker/README.md#config)). tidepool's file,
   [`clusters/tidepool/talosvm.json`](clusters/tidepool/talosvm.json), names
   `docker`: Talos v1.14.7 and Kubernetes 1.37.2, `tidepool-cp-1` at
-  10.213.17.10 with a 3.5 GiB memory limit and `tidepool-general-1` at .11
-  with 7 GiB, no disks, on the Docker network `tidepool` (its `bridge`), and
-  the worker publishing the ingress gateway's node ports on the host's
-  loopback, 443 to 30443 and 80 to 30080. What the file cannot say yet is
-  the Docker provider's to add with its own half of the file: the network's
-  subnet, 10.213.17.0/24, recorded in `holos/clusters.cue`, and whether
-  `cores` is a CPU limit.
+  10.213.17.10 with a 3.5 GiB memory limit, 2 CPUs and a 398 MiB eviction
+  margin, and `tidepool-general-1` at .11 with 7 GiB, 4 CPUs and 654 MiB, no
+  disks, on the Docker network `tidepool` (its `bridge`) with the subnet
+  10.213.17.0/24, which `holos/clusters.cue` records too, and the worker
+  publishing the ingress gateway's node ports on the host's loopback, 443 to
+  30443 and 80 to 30080. `cores` is a CPU limit on Docker.
 - A pool takes `taints`, `labels` and `adminLabels` for its nodes, all optional
   ([A pool for one kind of workload](#a-pool-for-one-kind-of-workload)).
   The cluster steps check them as `create` and `resize` do, and refuse a
@@ -538,9 +552,9 @@ webhooks, below).
 | [`patches/all.yaml`](patches/all.yaml) | every node | KubePrism on `127.0.0.1:7445`; sysctls for sandbox density and user namespaces |
 | [`patches/controlplane.yaml`](patches/controlplane.yaml) | control plane | Flannel deleted, kube-proxy disabled, Talos's CoreDNS disabled; API server `runtime-config=certificates.k8s.io/v1beta1=true` and `enable-aggregator-routing=true` |
 | [`patches/worker.yaml`](patches/worker.yaml) | workers | the user volume `local-path-provisioner`: the directory `/var/mnt/local-path-provisioner`, which the kubelet sees and local-path keeps its volumes in |
-| `clusters/<cluster>/controlplane.yaml` (optional, committed; tidepool's alone) | the cluster's control plane | whatever that one cluster needs; tidepool's, its kubelet reservations, which nothing reads until the Docker provider, since talosvm refuses provider `docker` before `gen` |
-| `clusters/tidepool/worker.yaml` (committed, read by nothing yet) | tidepool's worker | its kubelet reservations, which the Docker provider is to apply with `--config-patch-worker` |
-| `nodes/<vm>.patch.yaml` (generated) | one node | `topology.kubernetes.io/region` and `zone`, and on workers `holos.run/nodepool` and the pool's `labels` and `taints` |
+| `clusters/<cluster>/controlplane.yaml` (optional, committed; tidepool's alone) | the cluster's control plane | whatever that one cluster needs; tidepool's, its kubelet reservations |
+| `clusters/<cluster>/worker.yaml` (optional, committed; tidepool's alone) | the cluster's workers | the same for the workers; tidepool's, its kubelet reservations |
+| `nodes/<vm>.patch.yaml` (generated) | one node | `topology.kubernetes.io/region` and `zone`, and on workers `holos.run/nodepool` and the pool's `labels` and `taints`; on a shared kernel, the node's hard eviction threshold |
 
 The sysctls:
 
@@ -562,22 +576,32 @@ cgroup, so the hard threshold that evicts at a margin below the limit is
 memory.available = MemTotal - (limit - margin)
 ```
 
-which the Docker provider is to work out from the host's MemTotal and each
-node's limit, and set with the kubelet's other default signals restated, since
-a kubelet given any `evictionHard` sets the signals it leaves out to zero. On
+which `gen` works out for each node of a provider with a shared kernel, from
+the host's memory as the provider reports it, the node's `memoryMiB` and its
+group's `evictionMarginMiB`, and writes into the node's patch as
+`evictionHard`, with the kubelet's other default signals restated
+(`imagefs.available` 15%, `imagefs.inodesFree` 5%, `nodefs.available` 10%,
+`nodefs.inodesFree` 5%), since a kubelet given any `evictionHard` sets the
+signals it leaves out to zero. `gen` prints each node's threshold, and refuses
+a host with less memory than a node evicts at. On
 a 16 GiB host whose MemTotal reads 15986 MiB, the worker, with a 7168 MiB
 limit and a 654 MiB margin, gets 15986 - (7168 - 654) = 9472Mi and evicts at
 6514 MiB; the control plane, 3584 MiB and 398 MiB, gets 12800Mi. Allocatable
 is then limit - margin - reservations on any host: 5490 MiB on the worker and
-2418 MiB on the control plane. A static value is wrong on every other host: on
-one reading 15.0 GiB, 9472Mi evicts below the worker's expected working set
-and the node never leaves MemoryPressure, and on a larger one it evicts above
-the limit, after the OOM killer.
+2418 MiB on the control plane. A static value would be wrong on every other
+host: on one reading 15.0 GiB, 9472Mi evicts below the worker's expected
+working set and the node never leaves MemoryPressure, and on a larger one it
+evicts above the limit, after the OOM killer. `holos/rendertest`'s
+`TestTidepoolWorkerMemoryRequests` reads the worker's margin from
+`talosvm.json`.
 
 tidepool's nodes are Talos containers, whose network namespace has no
 neighbor table files, so Talos fails on the three `gc_thresh` sysctls in a
-loop. They are in `patches/all.yaml`, which every cluster takes, so it is the
-Docker provider's patch set that is to leave them out, not tidepool's data.
+loop. They are in `patches/all.yaml`, which every cluster takes, so `gen`
+leaves them out of the shared patch for a provider with a shared kernel, and
+fails if the shared patch stops setting any of them once. The other sysctls
+of the shared patch are set on such a host itself, and stay set after the
+cluster is gone ([Docker provider](../docker/README.md#what-a-container-is)).
 
 The node labels come from `talosvm list`: region is the Proxmox cluster
 (`garage`), zone is the Proxmox node the VM was created on, and the pool is
@@ -587,8 +611,9 @@ keeps its old zone until `gen` and `apply` run again.
 The patches in `patches/` name no cluster, node or address. `gen` adds the
 rest:
 
-- the cluster's own patch, `clusters/<cluster>/controlplane.yaml`, on the
-  control plane, if the file exists;
+- the cluster's own patches, `clusters/<cluster>/controlplane.yaml` on the
+  control plane and `clusters/<cluster>/worker.yaml` on the workers, if the
+  files exist;
 - the cluster name and the endpoint, `https://<control plane address>:6443`, or
   `https://<endpoint>:6443` when the cluster's config sets `endpoint`, with no
   VIP;
@@ -740,6 +765,34 @@ once. Run `gen` next: it writes the same document into the saved configs, and
 until it has, an `apply` of them takes the volume off again. A volume
 local-path made before keeps the path its PersistentVolume names, under
 `/var/local-path-provisioner`.
+
+#### tidepool, on Docker
+
+tidepool comes up the same way, on a Linux machine with rootful Docker and a
+kernel that runs Talos v1.14 as a container, with no Proxmox credentials. The
+machines are containers on that machine's Docker
+([Docker provider](../docker/README.md)), which `create` makes in seconds and
+which reach maintenance mode a few seconds later.
+
+```sh
+go run ./providers/talos/cmd/talosvm check  -cluster tidepool
+go run ./providers/talos/cmd/talosvm create -cluster tidepool
+for a in $(go run ./providers/talos/cmd/talosvm list -cluster tidepool -json | jq -r '.[].address'); do
+  until talosctl get machinestatus -n "$a" --insecure >/dev/null 2>&1; do sleep 2; done
+done
+go run ./providers/talos/cmd/talosvm up -cluster tidepool
+```
+
+`check -cluster tidepool` is the whole preflight: the Docker daemon, the
+kernel, and everything `create` checks, the memory, CPUs, subnet and ports
+among them, without making anything. `gen` prints each node's eviction
+threshold for this host. The machine
+configs apply without a reboot, since nothing is installed, and `bootstrap`
+returns once the API server answers; the nodes stay `NotReady` until the
+platform installs Cilium. On a Ubuntu 26.04 VM with kernel 7.0, Docker 29.1.3
+and 19994 MiB of memory, `create` took 9 seconds with the image pull and `up`
+34 seconds, and the kubelets reported 5490 MiB allocatable on the worker and
+2418 MiB on the control plane, as [Patches](#patches) works out.
 
 ### etcd snapshots
 

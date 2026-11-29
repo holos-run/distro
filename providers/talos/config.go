@@ -54,6 +54,14 @@ type ControlPlane struct {
 	// published on the host. A host port goes to one machine, so a group
 	// that sets them has a count of one.
 	PublishedPorts []PublishedPort `json:"publishedPorts,omitempty"`
+	// EvictionMarginMiB is how far below its memory limit the kubelet of a
+	// machine that shares its host's kernel evicts pods, which needs a
+	// compute provider with a shared kernel, and is required by one. Such a
+	// kubelet reads the host's memory as its capacity, so gen sets its hard
+	// eviction threshold from the host, the limit and this margin
+	// (evictionHard). Allocatable is then memoryMiB less this margin less
+	// the kubelet's reservations, on any host.
+	EvictionMarginMiB int `json:"evictionMarginMiB,omitempty"`
 }
 
 // Pool is a group of identical workers. Each worker carries a pool label,
@@ -71,6 +79,8 @@ type Pool struct {
 	Addresses []string `json:"addresses,omitempty"`
 	// PublishedPorts works as it does for the control plane.
 	PublishedPorts []PublishedPort `json:"publishedPorts,omitempty"`
+	// EvictionMarginMiB works as it does for the control plane.
+	EvictionMarginMiB int `json:"evictionMarginMiB,omitempty"`
 	// Taints, Labels and AdminLabels are for the pool's nodes, in the form
 	// kubectl takes: key=value:Effect and key=value. Gen writes the taints
 	// and labels into each node's machine config: the kubelet registers
@@ -248,6 +258,7 @@ func (c Config) Validate(checkAddress func(netip.Addr) error) error {
 	}
 	errs = append(errs, cp.Size.validate("controlPlane")...)
 	errs = append(errs, validatePorts("controlPlane", cp.Count, cp.PublishedPorts)...)
+	errs = append(errs, validateMargin("controlPlane", cp.Size, cp.EvictionMarginMiB)...)
 
 	seen := map[string]bool{}
 	for i, p := range c.Pools {
@@ -268,6 +279,7 @@ func (c Config) Validate(checkAddress func(netip.Addr) error) error {
 		}
 		errs = append(errs, p.Size.validate(where)...)
 		errs = append(errs, validatePorts(where, p.Count, p.PublishedPorts)...)
+		errs = append(errs, validateMargin(where, p.Size, p.EvictionMarginMiB)...)
 		errs = append(errs, p.validateNodes(where)...)
 	}
 	if len(errs) == 0 {
@@ -341,6 +353,15 @@ func (s Size) validate(where string) []error {
 		errs = append(errs, fmt.Errorf("%s.diskGiB %d: Talos needs at least 10", where, s.DiskGiB))
 	}
 	return errs
+}
+
+// validateMargin checks a group's eviction margin: zero, which asks for
+// none, or a part of its memory that leaves at least half of it.
+func validateMargin(where string, s Size, margin int) []error {
+	if margin < 0 || margin > s.MemoryMiB/2 {
+		return []error{fmt.Errorf("%s.evictionMarginMiB %d: want from 1 to half of memoryMiB, %d, or 0 for none", where, margin, s.MemoryMiB/2)}
+	}
+	return nil
 }
 
 // validatePorts checks a group's published ports.
