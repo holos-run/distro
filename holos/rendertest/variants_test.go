@@ -91,6 +91,7 @@ func variantsModule(t *testing.T, binding bool, with map[string]string) string {
 		"variants-test.cue":                            variantsData(with),
 		filepath.Join("pins", "variants-test.cue"):     clusterPins(t, variantsCluster),
 		filepath.Join("projects", "variants-test.cue"): variantsClaimData,
+		testPeopleFile:                                 testPerson("tenant@example.org"),
 	}
 	if binding {
 		files[filepath.Join("bindings", "variants-test.cue")] = variantsBindingData

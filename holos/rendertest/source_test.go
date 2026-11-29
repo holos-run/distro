@@ -38,6 +38,7 @@ func sourceModule(t *testing.T, fork bool, source string) string {
 		"variants-test.cue":                            variantsData(map[string]string{"source": source}),
 		filepath.Join("pins", "variants-test.cue"):     clusterPins(t, variantsCluster),
 		filepath.Join("projects", "variants-test.cue"): variantsClaimData,
+		testPeopleFile:                                 testPerson("tenant@example.org"),
 	}
 	if fork {
 		files["fork.cue"] = sourceFork

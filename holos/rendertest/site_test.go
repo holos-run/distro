@@ -124,6 +124,7 @@ func siteModule(t *testing.T, with map[string]string) string {
 		filepath.Join("pins", "site-test.cue"):     sitePins(t),
 		filepath.Join("projects", "site-test.cue"): siteClaimData,
 		filepath.Join("bindings", "site-test.cue"): siteBindingData,
+		testPeopleFile:                             testPerson("tenant@example.org"),
 	})
 }
 
@@ -134,9 +135,9 @@ func siteModule(t *testing.T, with map[string]string) string {
 //
 //   - No file of the cluster's tree names the garage's owner, its zone and
 //     email domain or its resolver.
-//   - Each owner is a user of the realm import with a generated password, a
-//     member of the platform's owner group, on holos-authenticator's
-//     allowlist and a Quay superuser.
+//   - Each owner is a User with a generated password, and none is in the
+//     realm import, a member of the platform's owner group, on
+//     holos-authenticator's allowlist and a Quay superuser.
 //   - The emails the platform derives on this cluster are in the site's
 //     emailDomain: Quay's controller user's, a claim's Quay organization's
 //     and the claim's planning agent's, which is its git author and
@@ -203,13 +204,25 @@ func TestSiteData(t *testing.T) {
 		}{
 			{
 				file: "components/keycloak-realm/keycloakrealmimport-default.yaml",
+				not:  []string{"admin@example.com", "second.owner@example.net", "svc-quay-controller", "_PASSWORD"},
+			},
+			{
+				file: "components/keycloak-realm/user-admin.yaml",
 				want: []string{
 					"email: admin@example.com", "username: admin", "firstName: Sample", "lastName: Admin",
-					"ADMIN_PASSWORD:", "value: ${ADMIN_PASSWORD}",
-					"email: second.owner@example.net", "username: second-owner", "firstName: Second", "lastName: Owner",
-					"SECOND_OWNER_PASSWORD:", "value: ${SECOND_OWNER_PASSWORD}",
-					"email: svc-quay-controller@example.com",
+					"passwordSecretRef:\n        name: seabank-user-admin\n",
 				},
+			},
+			{
+				file: "components/keycloak-realm/user-second-owner.yaml",
+				want: []string{
+					"email: second.owner@example.net", "username: second-owner", "firstName: Second", "lastName: Owner",
+					"passwordSecretRef:\n        name: seabank-user-second-owner\n",
+				},
+			},
+			{
+				file: "components/keycloak-realm/user-svc-quay-controller.yaml",
+				want: []string{"email: svc-quay-controller@example.com", "passwordSecretRef:\n        name: svc-quay-controller\n"},
 			},
 			{
 				file: "components/keycloak-realm/password-*-user-admin.yaml",

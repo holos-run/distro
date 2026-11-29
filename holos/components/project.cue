@@ -45,11 +45,11 @@ Projects: {
 	}
 
 	// people are the realm's users a claim may name, by username: the
-	// platform's people, whom keycloak-realm's import creates (Keycloak.users,
+	// platform's people, whose Users keycloak-realm renders (Keycloak.users,
 	// the site's owners, and Quay's controller user where the cluster runs
 	// Quay), the owners, editors
 	// and viewers of every project the cluster takes, and the people of the
-	// collection the cluster has (clusterPeople). A username is one person on a
+	// collection the cluster has by their own selector (clusterPeople). A username is one person on a
 	// cluster, where one Keycloak holds it: two emails for one username conflict
 	// here, and fail the render of each project on the cluster that names it,
 	// rather than leave holos-controller to report a Keycloak conflict, or
@@ -126,6 +126,43 @@ Projects: {
 				and([for NAME, _ in Quay.organizations {!=NAME}])
 				username: USERNAME
 				email:    EMAIL & people[USERNAME].email
+			}
+		}
+	}
+
+	// accounts are everyone who signs in to this cluster's realm as a person,
+	// by username: the site's owners (Keycloak.users), the people of the
+	// collection the cluster has by their own selector (clusterPeople), and
+	// every member of every claim the cluster takes, who is one of either
+	// (claimMembers, collections.cue). Each has the name their User sets, so
+	// Keycloak's profile form never stops a first login, and either secret,
+	// the Secret in keycloak their password is generated into, once per
+	// cluster (keycloak-realm), or identityProvider, the upstream provider
+	// they sign in through instead, which a person may name and an owner may
+	// not. The site's owners and the people with a selector have their User
+	// in keycloak, keycloak-realm's, beside the Secret; any other member has
+	// theirs in the claim's namespace (components/project), whose
+	// ReferenceGrant in keycloak names the Secret so that User may read it.
+	// One person in two claims is one account and one Secret.
+	accounts: [USERNAME=string]: {
+		username:          USERNAME
+		email:             string
+		firstName:         string
+		lastName:          string
+		secret?:           string
+		identityProvider?: _
+	}
+	accounts: {
+		for U in Keycloak.users {
+			(U.username): U & {secret: "\(Brand.slug)-user-\(U.username)"}
+		}
+		for EMAIL, P in PeopleOnCluster {
+			(P.username): {
+				email:     EMAIL
+				firstName: P.firstName
+				lastName:  P.lastName
+				if P.identityProvider != _|_ {identityProvider: P.identityProvider}
+				if P.identityProvider == _|_ {secret: "\(Brand.slug)-user-\(P.username)"}
 			}
 		}
 	}
@@ -239,4 +276,19 @@ Projects: {
 #ProjectDirectory: {
 	project: string
 	path:    "clusters/\(Cluster.name)/projects/\(project)"
+}
+
+// PeopleOnCluster are the people of the collection on this cluster, by email:
+// the ones whose selector selects it (clusterPeople), and the ones a claim the
+// cluster takes names, but for the site's owners, who are Keycloak.users and
+// whose name is the site's (Projects.accounts).
+let PeopleOnCluster = {
+	for EMAIL, P in clusterPeople[Cluster.name] {(EMAIL): P}
+	for C in clusterProjects[Cluster.name]
+	for MEMBERS in [C.owners, C.editors, C.viewers]
+	for EMAIL, _ in MEMBERS
+	if people[EMAIL] != _|_
+	if Cluster.site.owners[EMAIL] == _|_ {
+		(EMAIL): people[EMAIL]
+	}
 }

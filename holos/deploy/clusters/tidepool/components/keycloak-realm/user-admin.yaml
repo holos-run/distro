@@ -1,0 +1,16 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: User
+metadata:
+    name: admin
+    namespace: keycloak
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    email: admin@example.com
+    firstName: Sample
+    instanceRef:
+        name: default
+    lastName: Admin
+    passwordSecretRef:
+        name: seabank-user-admin
+    username: admin

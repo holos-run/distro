@@ -3,7 +3,6 @@ package holos
 
 import (
 	"list"
-	"regexp"
 	"strings"
 )
 
@@ -15,29 +14,39 @@ import (
 //
 //   - A KeycloakRealmImport creates the realm with what the controller cannot
 //     reconcile: the groups client scope, the kubectl, argocd and
-//     svc-seabank-controller clients, svc-seabank-controller's
-//     admin roles, a user for each of the site's owners (Keycloak.users) and,
-//     on a cluster that runs Quay (Quay.enabled), the service user
-//     svc-quay-controller.
+//     svc-seabank-controller clients, and svc-seabank-controller's admin
+//     roles, which Keycloak's import format grants only through an entry for
+//     the client's service-account user. It lists no other user: every person
+//     and service user with a password is a User, below.
 //     The Keycloak Operator imports it once, when the realm does not exist,
 //     and never again: a change to it here reaches a running cluster only by
 //     deleting the realm and the import (README.md, "The realm").
 //   - the platform controller's resources, reconciled for as long as they
 //     exist: the Instance every other resource names, the group
-//     /platform/owners, the owners' membership in it, and a User for each
-//     person of the people collection the cluster has. Later items add their
-//     own Clients and Groups against the same Instance.
+//     /platform/owners, the owners' membership in it, a User for each of the
+//     site's owners (Keycloak.users) and for each person of the people
+//     collection the cluster has by their own selector, and, on a cluster
+//     that runs Quay (Quay.enabled), the service user svc-quay-controller's
+//     User. Later items add their own Clients and Groups against the same
+//     Instance, and each claim its members' Users (components/project).
 //
 // It also writes the credential the platform controller calls the admin API
 // with, and the PostSync Job that gives the Instance the private root (Q52).
 //
 // The secrets are generated here (#GeneratedSecret), in Keycloak's
-// namespace, because the import's placeholders read Secrets in the import's
-// own namespace alone:
+// namespace, once per cluster, so none is in git and a rebuilt cluster has new
+// ones:
 //
 //   - svc-seabank-controller, a login whose username is the client ID
-//     and whose password is the client's secret.
-//   - seabank-user-<username>, each owner's login.
+//     and whose password is the client's secret, which reaches the import
+//     through its placeholder, since the import's placeholders read Secrets
+//     in the import's own namespace alone.
+//   - seabank-user-<username>, the login of each person who signs in to the
+//     realm with a password (Projects.accounts): the site's owners, the
+//     people the cluster has and every member of every claim it takes. A
+//     User here reads its own; a claim's User reads its member's through the
+//     claim's ReferenceGrant in keycloak, which names the Secret
+//     (components/project).
 //   - svc-quay-controller, the Quay superuser's login, which
 //     cmd/quay-bootstrap reads to mint the platform controller's Quay token,
 //     where the cluster runs Quay.
@@ -73,28 +82,20 @@ let ControllerSecret = Clients.controller
 // cmd/quay-bootstrap logs in to Quay as (components/quay.cue, interview
 // Q57a). It logs in through Quay's own Keycloak flow, with the realm's
 // ordinary login form, so it is a user with a password rather than a
-// client. Its first and last name and its verified email are set, so
-// Keycloak's VERIFY_PROFILE form never stands between the program and a
-// session. Its Secret is named after it.
+// client. Its first and last name are set, and the controller verifies its
+// email, so Keycloak's VERIFY_PROFILE form never stands between the program
+// and a session. Its Secret is named after it, which cmd/quay-bootstrap
+// reads.
 let QuayUser = Quay.controller
 
-// PlatformUsers are the platform's people (interview Q6), the site's owners
-// (Keycloak.users), whose usernames the platform authenticator's impersonator
-// may impersonate too, each with the Secret their generated login is in,
-// seabank-user-<username>, and the import's placeholder for its password,
-// <USERNAME>_PASSWORD: the username in upper case with every dash and dot an
-// underscore, since an environment variable's name carries neither. Two
-// owners whose usernames give one placeholder, a-b and a.b, conflict in
-// Placeholders. Their group membership is the controller's, below, not the
-// import's.
-let PlatformUsers = {
-	for U in KC.users {
-		(U.username): {
-			user:        U
-			secret:      "\(Brand.slug)-user-\(U.username)"
-			placeholder: "\(strings.ToUpper(regexp.ReplaceAll("[^a-z0-9]", U.username, "_")))_PASSWORD"
-		}
-	}
+// RealmUsers are the people whose User is here, in the Instance's namespace,
+// beside their Secret, by username (Projects.accounts): the site's owners
+// (Keycloak.users) and the people of the collection the cluster has by their
+// own selector (Projects.collected, which checks each). Every other member of
+// a claim has their User in the claim's namespace (components/project).
+let RealmUsers = {
+	for U in KC.users {(U.username): Projects.accounts[U.username]}
+	for P in Projects.collected {(P.username): Projects.accounts[P.username]}
 }
 
 // Owners is the group whose members are Argo CD admins (components/argocd),
@@ -144,17 +145,13 @@ let ControllerMapperTypes = "oidc-usermodel-client-role-mapper"
 // Placeholders are the import's environment variables, which the operator
 // sets on its import Job from the Secrets named, and which Keycloak puts in
 // place of ${NAME} in the realm as it imports it. The values are never in
-// the resource or in git. An environment variable's name cannot carry a
-// dash, which a brand's slug may have, so the controller client's is
-// brand-neutral.
+// the resource or in git. The one left is the controller client's secret,
+// which the controller cannot set itself, since it calls the admin API with
+// it; every user's password is its User's (passwordSecretRef). An environment
+// variable's name cannot carry a dash, which a brand's slug may have, so the
+// controller client's is brand-neutral.
 let Placeholders = {
 	SVC_CONTROLLER_CLIENT_SECRET: secret: {name: ControllerSecret, key: "password"}
-	for P in PlatformUsers {
-		(P.placeholder): secret: {name: P.secret, key: "password"}
-	}
-	if Quay.enabled {
-		SVC_QUAY_CONTROLLER_PASSWORD: secret: {name: QuayUser.username, key: "password"}
-	}
 }
 
 // ArgoCDURL is Argo CD's URL, the base of its redirects.
@@ -322,6 +319,12 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 						},
 					]
 
+					// The client's service-account user, the one user
+					// the import lists, since Keycloak's import format
+					// grants a client's service account its roles
+					// nowhere else and the controller has no kind for
+					// them. It has no password: Keycloak makes it with the
+					// client, and nobody signs in as it.
 					users: [
 						{
 							// svc-seabank-controller's service account
@@ -348,43 +351,6 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 								"query-clients",
 								"query-groups",
 							]
-						},
-						for P in PlatformUsers {
-							P.user & {
-								enabled:       true
-								emailVerified: true
-								// An imported user gets only the roles
-								// it lists, not the realm's default
-								// role, and without its offline_access
-								// Keycloak refuses the Secrets Manager's
-								// login, which asks for that scope.
-								realmRoles: ["default-roles-\(KC.realm)"]
-								credentials: [{
-									type:      "password"
-									value:     "${\(P.placeholder)}"
-									temporary: false
-								}]
-							}
-						},
-						if Quay.enabled {
-							QuayUser & {
-								// The import is one-shot, so on a realm
-								// imported before this user was added it
-								// is created once by hand, through the
-								// admin API (README.md, Quay). It holds the
-								// realm's default role, as an owner does,
-								// and no group: Quay makes it a superuser
-								// by name. Only on a cluster that runs
-								// Quay (Quay.enabled).
-								enabled:       true
-								emailVerified: true
-								realmRoles: ["default-roles-\(KC.realm)"]
-								credentials: [{
-									type:      "password"
-									value:     "${SVC_QUAY_CONTROLLER_PASSWORD}"
-									temporary: false
-								}]
-							}
 						},
 					]
 				}
@@ -420,8 +386,8 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		}
 
 		// The site's owners in /platform/owners. The controller finds a
-		// member by email among the realm's users, so the user the import
-		// created is enough, and no User resource is needed.
+		// member by email among the realm's users, which their Users, below,
+		// make.
 		GroupMembership: (Owners.name): {
 			metadata: namespace: HC.instance.namespace
 			spec: {
@@ -431,27 +397,58 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 		}
 
-		// Each person of the people collection this cluster has
-		// (holos/people, Projects.collected), and nothing else of theirs: no
-		// group, and no place on holos-authenticator's allowlist. Here, not
-		// in a component of its own, which would add an Application and move
-		// every later sync wave. In the Instance's namespace, so no
-		// ReferenceGrant, as for the Group above. A claim that names the
-		// person renders no User, so this is the one resource for them,
-		// however many claims do. adopt and Orphan as for a project's member
-		// (components/project): the realm may have them already, and removing
-		// them from the collection leaves the user and their password. No
-		// name and no password yet: the kind has had firstName, lastName and
-		// passwordSecretRef since holos-controller 0.24.0, but the collection
-		// does not set them, so both are set by hand (README.md, Adding a
-		// person).
-		for P in Projects.collected {
-			User: (P.username): {
+		// Each of the site's owners and each person of the people collection
+		// this cluster has by their own selector (RealmUsers), and nothing
+		// else of a person's: no group, and no place on holos-authenticator's
+		// allowlist, but an owner's membership above. Here, not in a component
+		// of its own, which would add an Application and move every later sync
+		// wave. In the Instance's namespace, beside the Secret, so no
+		// ReferenceGrant, as for the Group above. A claim that names one of
+		// them renders no User, so this is the one resource for them, however
+		// many claims do. adopt, because the realm may have them already, from
+		// an import that listed them or a claim's User before them, and
+		// Orphan, because a person is not the platform's to delete: removing
+		// them leaves the user and their password. The name is theirs, so
+		// Keycloak's profile form never stops a first login. The password is
+		// the generated one, which the controller sets when the user is made,
+		// adopted or the Secret changes, so each rebuild sets a new one, and a
+		// password the person changes in Keycloak stays until then. A person
+		// who names an upstream identity provider has no password and is
+		// linked to the provider instead (Projects.accounts).
+		for A in RealmUsers {
+			User: (A.username): {
 				metadata: namespace: HC.instance.namespace
 				spec: {
-					email:    P.email
-					username: P.username
+					email:     A.email
+					username:  A.username
+					firstName: A.firstName
+					lastName:  A.lastName
 					instanceRef: name: HC.instance.name
+					if A.secret != _|_ {passwordSecretRef: name: A.secret}
+					if A.identityProvider != _|_ {identityProviderLink: A.identityProvider}
+					adopt:          true
+					deletionPolicy: "Orphan"
+				}
+			}
+		}
+
+		// The Quay superuser, svc-quay-controller, with its generated
+		// password, on a cluster that runs Quay. adopt, because a realm
+		// imported before this User existed has it from the import or from the
+		// hand step that once made it (README.md, Quay), and Orphan, so a
+		// cluster that stops running Quay keeps the user until someone removes
+		// it. The controller's user gets the realm's default role, as a person
+		// does, and no group: Quay makes it a superuser by name.
+		if Quay.enabled {
+			User: (QuayUser.username): {
+				metadata: namespace: HC.instance.namespace
+				spec: {
+					email:     QuayUser.email
+					username:  QuayUser.username
+					firstName: QuayUser.firstName
+					lastName:  QuayUser.lastName
+					instanceRef: name:       HC.instance.name
+					passwordSecretRef: name: QuayUser.username
 					adopt:          true
 					deletionPolicy: "Orphan"
 				}
@@ -582,11 +579,13 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		username:  Clients.controller
 	}).resources
 
-	for P in PlatformUsers {
+	// One login per person who signs in with a password, on this cluster,
+	// whichever User reads it: theirs here, or a claim's (Projects.accounts).
+	for A in Projects.accounts if A.secret != _|_ {
 		resources: (#GeneratedSecret & {
-			name:      P.secret
+			name:      A.secret
 			namespace: Namespace
-			username:  P.user.username
+			username:  A.username
 		}).resources
 	}
 

@@ -7,6 +7,10 @@ spec:
     adopt: true
     deletionPolicy: Orphan
     email: morgan@bank.internal
+    firstName: Morgan
     instanceRef:
         name: default
+    lastName: Reyes
+    passwordSecretRef:
+        name: seabank-user-morgan
     username: morgan

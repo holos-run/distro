@@ -9,7 +9,12 @@ spec:
     adopt: true
     deletionPolicy: Orphan
     email: sam.okafor@bank.internal
+    firstName: Sam
     instanceRef:
         name: default
+        namespace: keycloak
+    lastName: Okafor
+    passwordSecretRef:
+        name: seabank-user-sam-okafor
         namespace: keycloak
     username: sam-okafor

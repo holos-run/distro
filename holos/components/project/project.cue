@@ -2,6 +2,7 @@ package holos
 
 import (
 	"encoding/json"
+	"list"
 	"strings"
 )
 
@@ -93,11 +94,15 @@ let Claimed = {
 // the realm's people (Projects.people, Projects.usernames and Projects.#Person),
 // so a member whose username is another person's, who is one of the platform's
 // people under another username, or who is a platform service user, fails the
-// render, in whichever role they are named. The checks are folded into email,
-// which the role group's membership and the ConfigMap always render, so they
-// hold for a member with no User too. platform is whether Keycloak already has
-// them, and person whether they are in the people collection on this cluster,
-// whose User keycloak-realm renders; neither has a User rendered here.
+// render, in whichever role they are named, and against the people collection
+// (claimMembers, collections.cue), so a member who is neither a person there
+// nor one of the site's owners fails it too, as does one whose username is not
+// the person's. The checks are folded into email, which the role group's
+// membership and the ConfigMap always render, so they hold for a member with
+// no User too. platform is whether they are one of the site's owners, and
+// person whether they are in the people collection on this cluster by their
+// own selector; keycloak-realm renders the User of either, and neither has one
+// rendered here. account is what their User sets (Projects.accounts).
 let Members = {
 	for ROLE in #ProjectRoles {
 		(ROLE): {
@@ -105,12 +110,23 @@ let Members = {
 				(EMAIL): {
 					let USERNAME = O.username & Projects.usernames[EMAIL] & Projects.#Person
 					username: USERNAME
-					email:    EMAIL & Projects.people[USERNAME].email
+					email:    EMAIL & Projects.people[USERNAME].email & claimMembers[Cluster.name][NAME][EMAIL]
 					platform: Projects.people[USERNAME].platform
 					person:   Projects.people[USERNAME].person
+					account:  Projects.accounts[USERNAME]
+					if people[EMAIL] != _|_ {username: people[EMAIL].username}
 				}
 			}
 		}
+	}
+}
+
+// ClaimUsers are the members whose User is the claim's, by username: everyone
+// but the site's owners and the people the cluster has by their own selector,
+// whose User is keycloak-realm's. Someone in two roles is one entry.
+let ClaimUsers = {
+	for MEMBERS in Members for O in MEMBERS if !O.platform if !O.person {
+		(O.username): O
 	}
 }
 
@@ -278,27 +294,45 @@ if ProjectName != "" {holos: spec: artifacts: [
 				}
 			}
 
-			// Each member's user, unless Keycloak already has them as one of
-			// the platform's people, a site owner the realm import creates, or
-			// they are in the people collection on this cluster, whose User is
-			// keycloak-realm's: holos-controller finds a member by email, so the
-			// membership needs no User of the claim's. No password: it is set in
-			// Keycloak by hand (README.md, Projects). adopt, because one person
-			// may be in several projects, each with its own resource for them, and
+			// Each member's user (ClaimUsers), unless they are one of the
+			// site's owners or in the people collection on this cluster by
+			// their own selector, whose User is keycloak-realm's:
+			// holos-controller finds a member by email, so the membership needs
+			// no User of the claim's. The name is the person's, from the people
+			// collection, so Keycloak's profile form never stops their first
+			// login. The password is the one keycloak-realm generates for them in
+			// keycloak, seabank-user-<username>, which the claim's
+			// ReferenceGrant, below, lets this User read; the controller sets
+			// it when it makes or adopts the user and whenever the Secret
+			// changes, as on a rebuild, and leaves a password the person
+			// changes themselves until then. A person who names an upstream
+			// identity provider has no password and is linked to the provider
+			// instead (Projects.accounts). adopt, because one person may be in
+			// several projects, each with its own resource for them, and
 			// Orphan, because a person is not a project's to delete: removing a
-			// claim, or one of its members, leaves the user and their password in
-			// the realm, and takes them only out of the group. Someone in two
-			// roles is one user, and the same fields here unify to one resource.
-			for MEMBERS in Members for O in MEMBERS if !O.platform if !O.person {
+			// claim, or one of its members, leaves the user and their password
+			// in the realm, and takes them only out of the group.
+			for O in ClaimUsers {
 				User: (O.username): {
 					metadata: {
 						namespace: NAME
 						labels:    Labels
 					}
 					spec: {
-						email:          O.email
-						username:       O.username
-						instanceRef:    PlatformController.instance
+						email:       O.email
+						username:    O.username
+						firstName:   O.account.firstName
+						lastName:    O.account.lastName
+						instanceRef: PlatformController.instance
+						if O.account.secret != _|_ {
+							passwordSecretRef: {
+								namespace: Keycloak.namespace
+								name:      O.account.secret
+							}
+						}
+						if O.account.identityProvider != _|_ {
+							identityProviderLink: O.account.identityProvider
+						}
 						adopt:          true
 						deletionPolicy: "Orphan"
 					}
@@ -337,7 +371,16 @@ if ProjectName != "" {holos: spec: artifacts: [
 			// holos-controller's kinds (only get, list and watch on
 			// GroupMemberships, which the controller's
 			// groupmembership-viewer-role aggregates to view), and the
-			// project's AppProject refuses them. Wave -1, so it exists before
+			// project's AppProject refuses them. It also lets the claim's
+			// Users read their members' passwords, each Secret in keycloak by
+			// its name, seabank-user-<username> (ClaimUsers): holos-controller
+			// counts a grant toward a password Secret only if it names it, and
+			// one with no name would reach every Secret in keycloak,
+			// keycloak-admin's among them, so every entry names one. Only the
+			// User reads a Secret through a grant; the other kinds in from
+			// reach the Instance alone. The API server takes at most 16 to
+			// entries, so a claim with more than 15 members who have a User
+			// here fails the render (MaxGrantTo). Wave -1, so it exists before
 			// the resources that need it: a Group reconciled first reports
 			// ReferenceNotGranted until its retry. It must also outlive them:
 			// their finalizers need it to reach the Instance (README.md,
@@ -355,11 +398,18 @@ if ProjectName != "" {holos: spec: artifacts: [
 						kind:      KIND
 						namespace: NAME
 					}]
-					to: [{
-						group: "keycloak.holos.run"
-						kind:  "Instance"
-						name:  PlatformController.instance.name
-					}]
+					to: list.MaxItems(MaxGrantTo) & [
+						{
+							group: "keycloak.holos.run"
+							kind:  "Instance"
+							name:  PlatformController.instance.name
+						},
+						for O in ClaimUsers if O.account.secret != _|_ {
+							group: ""
+							kind:  "Secret"
+							name:  O.account.secret
+						},
+					]
 				}
 			}
 
@@ -877,3 +927,8 @@ if ProjectName != "" {holos: spec: artifacts: [
 		}
 	}).artifact,
 ]}
+
+// MaxGrantTo is the most to entries the ReferenceGrant CRD takes (maxItems in
+// holos-controller's security.holos.run_referencegrants.yaml), so the claim's
+// grant fails the render rather than the sync.
+let MaxGrantTo = 16

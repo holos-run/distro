@@ -9,7 +9,12 @@ spec:
     adopt: true
     deletionPolicy: Orphan
     email: alex@bank.internal
+    firstName: Alex
     instanceRef:
         name: default
+        namespace: keycloak
+    lastName: Splunk
+    passwordSecretRef:
+        name: seabank-user-alex
         namespace: keycloak
     username: alex

@@ -49,7 +49,7 @@ Quay: {
 	}
 
 	// controller is the realm user Quay's superuser credential acts as: the
-	// keycloak-realm component imports it, with a generated password in
+	// keycloak-realm component renders its User, with a generated password in
 	// Secret <username> in keycloak, and cmd/quay-bootstrap logs in as it to
 	// mint the platform controller's OAuth token (Q57). Its email is in the
 	// site's emailDomain, as every email the platform makes up is

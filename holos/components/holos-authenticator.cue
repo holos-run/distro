@@ -96,7 +96,7 @@ PlatformAuthenticator: {
 	// verified, and the API server refuses the impersonation with 403. They
 	// are the resourceNames of the impersonator's users rule, each with
 	// usernamePrefix. Each is one of the platform's people, the site's
-	// owners (Keycloak.users), whom the realm import creates, or is the owner
+	// owners (Keycloak.users), whose Users keycloak-realm renders, or is the owner
 	// of a project on this cluster, whose claim creates or adopts them
 	// (#ProjectOwnerUsernames, collections.cue), each once.
 	users: [...string]

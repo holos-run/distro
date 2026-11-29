@@ -567,7 +567,7 @@ func init() {
 		"external-secrets.io":            {"ExternalSecret", "SecretStore"},
 		"gateway.networking.k8s.io":      {"HTTPRoute", "ReferenceGrant", "TLSRoute"},
 		"generators.external-secrets.io": {"Password"},
-		"keycloak.holos.run":             {"Client", "Group", "GroupMembership", "Instance"},
+		"keycloak.holos.run":             {"Client", "Group", "GroupMembership", "Instance", "User"},
 		"networking.istio.io":            {"DestinationRule"},
 		"networking.k8s.io":              {"NetworkPolicy"},
 		"policy":                         {"PodDisruptionBudget"},
