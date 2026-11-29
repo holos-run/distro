@@ -19,7 +19,7 @@ import (
 // config/crd/holos-controller/bases, and its deploy base,
 // config/deploy/holos-controller without its kustomization.yaml files, are
 // vendored unmodified in vendor/<version>/ for each version a cluster pins.
-// 0.24.0's:
+// 0.24.1's:
 //
 //	crd/keycloak.holos.run_clients.yaml               sha256:bcc80506b2c9ecca973916a706ce01dfea0f207b6498bfe6d12c6b709f53aed7
 //	crd/keycloak.holos.run_groupmemberships.yaml      sha256:2a1725b9a08e542beb75eec96e403680d674aedd0fe348ff6bac1ed1b7b0c13f
