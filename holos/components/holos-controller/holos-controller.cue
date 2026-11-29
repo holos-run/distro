@@ -40,6 +40,11 @@ import (
 //	deploy/rbac/role.yaml                             sha256:c9853ff93ce4987ebf59db90988a6065912055b1e8cc2cadd6a1348dc55a095e
 //	deploy/rbac/service_account.yaml                  sha256:c689a096d5b87f1232b2a4a5e40c44e085570a1ba2b0c9a606cb6ef4751a1300
 //
+// 0.24.2's are 0.24.1's but for one file, whose Group custodians description
+// adds the Keycloak FGAP v2 and manage-realm requirement:
+//
+//	crd/keycloak.holos.run_groups.yaml                sha256:4baa20e6d6ec6a2c62a8360e3ca19fe3a5b4b0686d3a51a4fea30fca32d7f737
+//
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for
 // every kind it serves and needs each kind's CRD to start. The manager
 // registers no admission webhook. Its own resources, the Instance and the
