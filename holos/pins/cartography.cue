@@ -56,8 +56,8 @@ pins: cartography: {
 	}
 
 	holosController: {
-		version: "0.23.0"
-		digest:  "sha256:8d1bc9bad0fa253e7b93ab836dbe7ea937019c0e4b0c631a0014ae7c55ec1d0b"
+		version: "0.23.1"
+		digest:  "sha256:ab868ca6a07c16c402766ebb5bf647a56acb5e258f3d64762db3b605c9602ebd"
 	}
 
 	istio: {

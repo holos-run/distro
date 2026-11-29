@@ -642,7 +642,7 @@ entries have no hand step.
 | `rustfs` | RustFS 1.0.4 standalone from its `rustfs` chart 1.0.4, in the ambient namespace `rustfs`: one pod, one `ceph-rbd` volume, the S3 endpoint `rustfs-svc.rustfs.svc:9000`, generated keys, and a Job that registers the `quay` bucket and user, and `substrate`'s on a cluster that names it |
 | `keycloak-operator` | The Keycloak Operator 26.8.2 from the release's manifests, vendored, in the ambient namespace `keycloak`, with its four CRDs; no `Keycloak` |
 | `keycloak` | Keycloak 26.8.2 in `keycloak`, at `keycloak.treasury.bank.internal`: the `Keycloak` resource, its one-instance CloudNativePG cluster `keycloak-db` on `ceph-rbd`, and its generated admin and database credentials |
-| `seabank-controller` | The platform controller, holos-controller 0.23.0 from `holos-run/controller`'s manifests, vendored, from `components/holos-controller`, in the ambient namespace `seabank-controller`, its objects renamed from the release's `holos-controller` names, with its eight CRDs and the private root in its trust; no resources of its kinds |
+| `seabank-controller` | The platform controller, holos-controller 0.23.1 from `holos-run/controller`'s manifests, vendored, from `components/holos-controller`, in the ambient namespace `seabank-controller`, its objects renamed from the release's `holos-controller` names, with its eight CRDs and the private root in its trust; no resources of its kinds |
 | `keycloak-realm` | The realm `default`: its `KeycloakRealmImport` and generated secrets, the users `jeff` and `svc-quay-controller`, the platform controller's credential, the `Instance`, the group `/platform/owners` and its membership, a `User` for each person in `people/` that selects the cluster (People, below), and the Job that writes the `Instance`'s `caBundle` |
 | `seabank-authenticator` | The platform authenticator, holos-authenticator 0.21.0, from `components/holos-authenticator`, in the ambient namespace `seabank-authenticator`: its `Backend` CRD, vendored, the manager and its RBAC, the impersonator and its grants, the `Backend` for `k8s.treasury.bank.internal`, `/platform/owners` as `cluster-admin`, and the ClusterIP `Gateway` `k8s` behind `ingress`'s `k8s` listener, with the ext_authz policy, the Lua `TrafficExtension` and the TLS to the API server |
 | `secrets-manager` | The Bank of the Salish Sea Secrets Manager, holos-run/secrets-manager v0.20.0, in the ambient namespace `secrets-manager`, at `secrets.treasury.bank.internal`, its Keycloak `Client` `secrets-manager`, and its RBAC |
@@ -2135,7 +2135,7 @@ unset u p
 The platform's realm is `default`, issuer
 `https://keycloak.treasury.bank.internal/realms/default`. It is not part of
 the brand: every distribution names its realm `default`, and the issuer's
-host tells them apart (ADR 0002). holos-controller 0.23.0, the platform
+host tells them apart (ADR 0002). holos-controller 0.23.1, the platform
 controller, has no kind for a realm, a client scope or a protocol mapper, nor a
 field for the device grant, so the realm comes in two halves (interview Q50):
 
@@ -2193,11 +2193,11 @@ field for the device grant, so the realm comes in two halves (interview Q50):
 
 Two components. `seabank-controller`, from `components/holos-controller`,
 is the manager, holos-controller from `holos-run/controller` at tag
-`v0.23.0`: all eight CRDs (`keycloak.holos.run`,
+`v0.23.1`: all eight CRDs (`keycloak.holos.run`,
 `quay.holos.run`, `security.holos.run`; the manager starts a controller for
 every kind) with `Prune=false,Delete=false`, its RBAC and its Deployment,
 vendored unmodified in `components/holos-controller/vendor/<version>/`, with the
-image set to `ghcr.io/holos-run/holos-controller:v0.23.0`
+image set to `ghcr.io/holos-run/holos-controller:v0.23.1`
 pinned by digest. The release names its namespace `holos-controller` and its
 objects `holos-controller-<suffix>`; the component's Kustomize patches give
 them the distribution's names, namespace `seabank-controller`,
@@ -5115,7 +5115,7 @@ selects: a `User` in `keycloak`, in `keycloak-realm`'s `Application`,
 `adopt: true` and `deletionPolicy: Orphan` as an owner's is. On any other
 cluster they do not exist. The selector is a claim's (Projects, above). The
 `User` carries neither a name nor a password, since the kind has no field for
-either at holos-controller 0.23.0, so `firstName` and `lastName` in the file
+either at holos-controller 0.23.1, so `firstName` and `lastName` in the file
 render nothing and step 5 below sets them.
 
 The collection feeds no group, no `RoleBinding` and not holos-authenticator's
