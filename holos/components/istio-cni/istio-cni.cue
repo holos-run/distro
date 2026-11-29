@@ -1,5 +1,7 @@
 package holos
 
+import "strings"
+
 // istio-cni is Istio's CNI node agent, a DaemonSet that chains itself after
 // Cilium and, for pods in ambient namespaces, redirects their traffic to the
 // node's ztunnel. Istio's names are in Istio (istio.cue).
@@ -20,5 +22,28 @@ holos: spec: artifacts: [(#HelmArtifact & {
 		profile:  "ambient"
 		image:    Istio.images["install-cni"]
 		affinity: Istio.offControlPlane
+		// A cluster whose names are localhost or under it, as tidepool's
+		// are, keeps its ambient pods' DNS off ztunnel. ztunnel's DNS proxy
+		// answers every name under .localhost with the loopback itself, as
+		// RFC 6761 lets a resolver, so with the capture on a pod in an
+		// ambient namespace, the authenticator, the controller and Argo CD
+		// among them, dials its own 127.0.0.1 or ::1 for keycloak.<domain>
+		// and never reaches CoreDNS, whose rewrite sends the name to the
+		// ingress Gateway (components/coredns). Without the capture their
+		// queries go to CoreDNS, as a pod's outside the mesh do. The
+		// predicate is talos.UnderLocalhost's, which decides the host's
+		// /etc/hosts line (providers/talos/root.go).
+		//
+		// What the capture does besides is answer a ServiceEntry's hosts
+		// with the address the mesh gives it, which nothing else resolves.
+		// The Planboard product depends on it: its board reaches its actor
+		// through the ShimEntry ServiceEntry (components/product-planboard),
+		// so a Planboard binding cannot work on such a cluster. It cannot be
+		// bound there today, since it requires a quay registry, and
+		// holos/rendertest's TestTidepoolNames fails if any cluster with the
+		// capture off renders a ServiceEntry.
+		if Cluster.ingressDomain == "localhost" || strings.HasSuffix(Cluster.ingressDomain, ".localhost") {
+			ambient: dnsCapture: false
+		}
 	}
 }).artifact]

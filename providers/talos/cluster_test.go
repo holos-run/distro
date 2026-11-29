@@ -98,6 +98,15 @@ type fakeTools struct {
 	sleeps     int
 	// patchAll is the shared patch the last gen config was given.
 	patchAll string
+	// root is the ConfigMap private-ca's ca.crt, or none when empty.
+	root string
+	// stores are the nodes' trust stores, by address, and patchFails the
+	// addresses whose patch fails. A patch with a TrustedRootsConfig adds
+	// its certificates under the document's name, as Talos does, unless
+	// the address is in stale.
+	stores     map[string]string
+	patchFails []string
+	stale      []string
 }
 
 type fakeKubeNode struct {
@@ -175,6 +184,29 @@ func (f *fakeTools) Talosctl(_ context.Context, args ...string) ([]byte, error) 
 		}
 	case strings.HasPrefix(call, "talosctl kubeconfig"):
 		write(args[1], "x\n")
+	case len(args) == 4 && args[0] == "-n" && args[2] == "read":
+		store, ok := f.stores[args[1]]
+		if !ok {
+			return nil, f.fail(call, "no such node")
+		}
+		return []byte(store), nil
+	case len(args) == 8 && args[0] == "-n" && args[2] == "patch":
+		if slices.Contains(f.patchFails, args[1]) {
+			return nil, f.fail(call, "rpc error: code = Unavailable")
+		}
+		doc, err := os.ReadFile(strings.TrimPrefix(args[7], "@"))
+		if err != nil {
+			f.t.Fatal(err)
+		}
+		if slices.Contains(f.stale, args[1]) {
+			return nil, nil
+		}
+		_, certs, _ := strings.Cut(string(doc), "certificates: |\n")
+		var pem strings.Builder
+		for _, l := range strings.Split(certs, "\n") {
+			pem.WriteString(strings.TrimPrefix(l, "  ") + "\n")
+		}
+		f.stores[args[1]] += "\nprivate-ca:\n==========\n" + pem.String()
 	}
 	return nil, nil
 }
@@ -197,6 +229,11 @@ func (f *fakeTools) Kubectl(_ context.Context, args ...string) ([]byte, error) {
 	}
 	args = args[1:]
 	switch {
+	case slices.Equal(args, []string{"-n", "default", "get", "configmap", "private-ca", "-o", "json"}):
+		if f.root == "" {
+			return nil, f.fail(call, `configmaps "private-ca" not found`)
+		}
+		return json.Marshal(map[string]any{"data": map[string]string{"ca.crt": f.root}})
 	case slices.Equal(args, []string{"get", "nodes", "-o", "json"}):
 		f.polls++
 		if f.down {

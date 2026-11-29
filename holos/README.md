@@ -365,8 +365,108 @@ below).
 
 The Docker provider builds tidepool's machines and the Talos layer
 configures them ([tidepool, on Docker](../providers/talos/README.md#tidepool-on-docker)),
-and `plain-registry` runs its registry (The plain registry, below). Its names
-and trust, and one command that brings the whole of it up, are later items.
+and `plain-registry` runs its registry (The plain registry, below). One
+command that brings the whole of it up is a later item.
+
+#### Names and trust on tidepool
+
+A browser, `kubectl` and a pod each reach tidepool's
+`<service>.tidepool.localhost` by name, and the host trusts the certificates
+behind those names, in four pieces.
+
+**The host's port.** The ingress gateway's Service is a `NodePort` on pinned
+ports, the `hostPort` variant (The ingress gateway, below): 443 on 30443 and
+80 on 30080. The Docker provider publishes the worker's two node ports on
+the host's 127.0.0.1:443 and 127.0.0.1:80, from `publishedPorts` in
+tidepool's `talosvm.json`, and nowhere beyond the host. Every listener of the
+gateway is on one of the two: `https`, and the `ate` and `k8s` passthroughs
+beside it, on 443, and the redirect on 80, so the one port serves the
+browser, the actors and `kubectl` alike. Publishing them needs rootful Docker
+and the two ports free on the host; `talosvm check -cluster tidepool` refuses
+rootless Docker, and names the container or socket that holds either port,
+before anything is made. The ports are on IPv4 loopback alone: a client that
+tries `::1` first, as curl does for a `.localhost` name, falls back to
+127.0.0.1.
+
+**Names on the host.** Browsers and curl resolve every name under
+`.localhost` to the loopback address themselves. Go programs built without
+cgo, as `kubectl`, kubelogin, `argocd` and `talosctl` are released, ask DNS,
+which answers `.localhost` only where systemd-resolved's stub is the
+resolver; elsewhere `kubectl` fails with `no such host`. So the platform
+names those programs use go into `/etc/hosts`: `k8s.tidepool.localhost`, the
+API through the authenticator, `keycloak.tidepool.localhost`, which kubelogin
+asks for a token, and `argocd.tidepool.localhost` (`talos.PlatformHosts`).
+`talosctl` dials the nodes by address. A tenant's names, and the platform's
+other names, are opened in a browser and need no line.
+
+**Names in the cluster.** CoreDNS answers every name under
+`tidepool.localhost` with the gateway's Service, the `dns: rewrite` of the
+site (CoreDNS, below), so Argo CD, the authenticator and a claim's proxy reach
+Keycloak at the name the browser uses, and the gateway serves it with the
+same certificate. That needs the pods' queries to reach CoreDNS. In an
+ambient namespace istio-cni sends a pod's DNS to ztunnel's proxy by default,
+and ztunnel answers every name under `.localhost` with the loopback itself,
+so the controller dialled `[::1]:443` for `keycloak.tidepool.localhost` and
+the realm's users were never made. On a cluster whose names are under
+`.localhost` the `istio-cni` component turns that capture off
+(`ambient.dnsCapture: false`), and an ambient pod asks CoreDNS as any other
+pod does. The capture's other use, answering a `ServiceEntry`'s hosts, is
+lost there, and the Planboard product needs it (below). A client in a pod
+that special-cases `.localhost` as curl does reaches its own loopback instead
+and never asks CoreDNS: `curl https://hello.tidepool.localhost` in a pod is
+refused, and `curl --resolve` to the address CoreDNS gives, or a Go or Java
+client, is not. The platform's own callers are Go and Java.
+
+**Trust.** The private root is minted in the cluster and never committed
+(The private CA, below), and it may sign names only under
+`tidepool.localhost`, `svc` and `svc.cluster.local`, and no IP address, which
+is what makes trusting it on one's own machine reasonable. Once
+`private-ca-bundle` is synced, `talosvm root` writes it to a file and prints,
+without running them, the commands that trust it for Debian and Ubuntu, for
+Fedora and for the NSS stores Chromium and Firefox read, with what those
+miss, such as a snap's Chromium, then the `/etc/hosts` line and the commands
+that undo all of it ([The cluster's private
+root](../providers/talos/README.md#the-clusters-private-root)). It is one stop
+for sudo, made by the newcomer or their agent; nothing changes a trust store
+behind their back. `talosvm trust` gives the nodes the root, the hand step of
+the garage (Trusting the root on the workers, under Quay, below).
+
+```sh
+go run ./providers/talos/cmd/talosvm trust -cluster tidepool
+go run ./providers/talos/cmd/talosvm root  -cluster tidepool   # then run what it prints
+curl https://hello.tidepool.localhost/
+```
+
+`holos/rendertest`'s `TestTidepoolNames` holds these pieces together in the
+committed render: the root's domain, a route on the gateway for each name
+`talosvm root` puts in `/etc/hosts`, the listeners on 443 and 80, the node
+ports and `talosvm.json`'s published ports, CoreDNS's rewrite and
+`istio-cni`'s capture turned off. `TestDNSCaptureAndServiceEntries` checks,
+on every cluster, that the capture is off exactly where the domain is under
+`localhost`, and that no such cluster renders a `ServiceEntry`, whose hosts
+only ztunnel's DNS proxy answers: the Planboard product's board reaches its
+actor through one, so it cannot be bound to tidepool on that ground as well.
+
+**A cluster on another machine.** `.localhost` is the machine the browser runs
+on, so a tidepool on a remote machine, a VM or a box under the desk, is
+reached through an SSH forward of its port 443 to the same port here, with
+the root exported there, copied here and trusted here, and the `/etc/hosts`
+line written here:
+
+```sh
+# On the remote machine.
+go run ./providers/talos/cmd/talosvm root -cluster tidepool -out /tmp/tidepool-root-ca.pem
+# Here. Linux lets only root bind 443, hence sudo, with your own key; macOS
+# lets anyone bind a port below 1024 on loopback.
+scp user@remote:/tmp/tidepool-root-ca.pem ~/tidepool-root-ca.pem
+sudo ssh -i ~/.ssh/id_ed25519 -N -L 127.0.0.1:443:127.0.0.1:443 user@remote
+```
+
+then run the commands `root` printed with `~/tidepool-root-ca.pem` in place of
+its path. Forward 443 itself, not a port of your choosing: the gateway routes
+by name alone, but Keycloak sends the browser to
+`https://keycloak.tidepool.localhost/...`, without a port, during every
+sign-in.
 
 ### The plain registry
 
@@ -842,7 +942,11 @@ auto` puts the name asked for back in the answer. The pattern is the cluster's
 `ingressDomain`, with its dots escaped, and never the site's zone: with a zone
 of `localhost` it would otherwise answer for `localhost.` itself, and for
 another cluster's names. The domain itself is not rewritten, and nothing
-outside the cluster resolves a name this way. No garage cluster renders it;
+outside the cluster resolves a name this way. Where the domain is under
+`.localhost`, an ambient pod's query reaches this rewrite only because
+`istio-cni` leaves its DNS to CoreDNS: ztunnel's DNS proxy would answer it
+with the pod's own loopback (Names and trust on tidepool, above). No garage
+cluster renders it;
 `holos/rendertest`'s `TestSiteData` renders a cluster that does.
 
 ### Admission webhooks
@@ -6972,8 +7076,16 @@ claude VM unless a step says otherwise:
    | Step | With the state restored |
    | --- | --- |
    | 10, Trust the new root | Restart `argocd-server`. Export nothing: the laptop and the claude VM keep the root they trust. |
-   | 13, The workers' trust | Still needed. The patch went with the old nodes. |
+   | 13, The workers' trust | Still needed. The patch went with the old nodes. `talosvm trust -cluster $cluster` does it for every node (The cluster's private root, in the Talos README). |
    | 15, The Anthropic key | Skipped if `state restore` listed the key as created or left as is: `kagent/kagent-anthropic` copies it. If it skipped the key, enter it here, even where a binding runs an agent and `kagent` copies no key, since `state save` requires it. |
+
+   `talosvm trust` leaves the root it patched on in `trusted-roots.yaml` in
+   the cluster's Talos state directory, and `gen` puts that file on every
+   node it generates a config for, printing the root's fingerprint. A state
+   directory kept across the rebuild still holds it: with the root restored
+   it is the right one, but where the rebuild makes a new root, remove the
+   file before `talosvm up` and run `talosvm trust` once the new root is
+   there, or the nodes carry the old root as well.
 
 8. **Keep the file.** `~/$cluster-state.json.gpg` holds the cluster's root key.
    It stays on the claude VM beside the only secret key that opens it, so

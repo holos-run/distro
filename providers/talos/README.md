@@ -45,8 +45,10 @@ the Proxmox provider, or the Docker provider for a cluster whose config names
 `provider: "docker"`. The garage is rebuilt more than once, so the VMs come
 from a program rather than from hand-made VMs, and the program is small:
 `talosvm create`, `list`, `resize`, `restart` and `destroy`, plus `check` for
-the API token, or with `-cluster` for the cluster's provider, and the cluster
-steps `gen`, `apply`, `bootstrap`, `labels` and `up`.
+the API token, or with `-cluster` for the cluster's provider, the cluster
+steps `gen`, `apply`, `bootstrap`, `labels` and `up`, and, once the platform
+has minted the cluster's private root, `trust` and `root`
+([The cluster's private root](#the-clusters-private-root)).
 
 `talosvm create` stops at VMs booted into Talos maintenance mode with a
 working static network. Applying Talos machine configuration is the next
@@ -646,6 +648,8 @@ run with a umask of 077, so directories are 0700 and files 0600:
 | `nodes/<vm>.patch.yaml` | Each node's patch, its labels and taints. |
 | `talosconfig` | Talos API client config, endpoint and node set to the control plane's address, also when the config sets `endpoint`. |
 | `kubeconfig` | Cluster admin kubeconfig. Its server is the endpoint: the config's `endpoint`, or else the control plane's address. |
+| `trusted-roots.yaml` | The cluster's private root as a Talos `TrustedRootsConfig`, which `trust` wrote and patched onto the nodes and `gen` applies to every node from then on ([The cluster's private root](#the-clusters-private-root)). |
+| `root-ca.pem` | The private root alone, 0644, which `root` wrote for this machine to trust. |
 
 Back the directory up: without `secrets.yaml` and `talosconfig` the cluster
 can no longer be administered, and no snapshot of its etcd can be restored.
@@ -795,6 +799,13 @@ network while the registry runs on it. Neither the machines nor the registry
 have a restart policy: after the host reboots, `talosvm create` starts the
 machines and `plain-registry up` the registry.
 
+The worker publishes the ingress gateway's node ports on the host's
+127.0.0.1:443 and :80 (`publishedPorts` in its `talosvm.json`), which is how a
+browser and `kubectl` on the host reach `<service>.tidepool.localhost`. Once
+the platform has synced `private-ca-bundle`, `talosvm trust` gives the nodes
+the cluster's private root and `talosvm root` prints how to trust it on the
+host ([The cluster's private root](#the-clusters-private-root)).
+
 `check -cluster tidepool` is the whole preflight: the Docker daemon, the
 kernel, and everything `create` checks, the memory, CPUs, subnet and ports
 among them, without making anything. `gen` prints each node's eviction
@@ -805,6 +816,74 @@ platform installs Cilium. On a Ubuntu 26.04 VM with kernel 7.0, Docker 29.1.3
 and 19994 MiB of memory, `create` took 9 seconds with the image pull and `up`
 34 seconds, and the kubelets reported 5490 MiB allocatable on the worker and
 2418 MiB on the control plane, as [Patches](#patches) works out.
+
+### The cluster's private root
+
+The platform mints each cluster's private root in the cluster, and neither
+the root nor its key is in git ([The private
+CA](../../holos/README.md#the-private-ca)), so the root can be read only from
+a running cluster: trust-manager writes it to the ConfigMap `private-ca`,
+key `ca.crt`, in every namespace once `private-ca-bundle` is synced. Two
+commands take it from there, as the cluster's admin, with the kubeconfig in
+the state directory. Both refuse a root that is anything but one self-signed
+CA certificate, valid now, carrying critical name constraints that permit DNS
+names alone and exclude every IP address: the constraint is what makes
+trusting the root reasonable.
+
+```sh
+go run ./providers/talos/cmd/talosvm trust -cluster tidepool   # the nodes
+go run ./providers/talos/cmd/talosvm root  -cluster tidepool   # this machine: prints, runs nothing
+```
+
+`trust` gives every node the root, the step the garage does by hand
+([Trusting the root on the
+workers](../../holos/README.md#trusting-the-root-on-the-workers)). It writes
+the root as a `TrustedRootsConfig` named `private-ca` to `trusted-roots.yaml`
+in the state directory, patches it onto each node that does not yet trust it
+with `talosctl patch machineconfig --mode no-reboot`, and reads each node's
+`/etc/ssl/certs/ca-certificates.crt` back until the root is in it. A node
+that already trusts the root is left alone, so a second run patches nothing,
+and a node that fails is named and the run exits 1. From then on `gen`
+generates every node's config with `trusted-roots.yaml`, after the cluster's
+own patches, so an `apply` keeps the root rather than taking it off, and
+prints the root's fingerprint as it does. After a rebuild with a new root,
+remove the file before `up` and run `trust` again
+([Rebuilding a cluster](../../holos/README.md#rebuilding-a-cluster)). On
+tidepool, Talos v1.14.7 in a container, the two patches applied without a
+reboot and the run took about a second. containerd reads the trust store
+when it starts, and Talos refuses `talosctl service cri restart`, so a node's
+pulls trust the root from its next start; tidepool pulls nothing through the
+root, its registry being plain HTTP, so nothing waits for that.
+
+`root` writes the root to `root-ca.pem` in the state directory, or to `-out`,
+readable by all, and prints its subject, SHA-256 fingerprint, expiry and the
+names it may sign, then, without running any of them:
+
+- the commands that trust it in the system store, for Debian and Ubuntu
+  (`update-ca-certificates`) and for Fedora (`update-ca-trust`), which curl
+  and Go programs such as `kubectl` read;
+- the commands that trust it in the NSS stores Chromium, Chrome and Firefox
+  read, `~/.pki/nssdb` and every Firefox profile under
+  `~/.config/mozilla/firefox`, where Firefox makes new profiles since it moved
+  to the XDG directories, `~/.mozilla/firefox`, the snap's
+  `~/snap/firefox/common/.mozilla/firefox` and the Flatpak's, found with
+  `find` so a missing directory is no error in sh, bash or zsh, with what
+  they miss: a profile made later, a snap or Flatpak Chromium, and
+  programs that bundle their own roots;
+- for a cluster whose names are under `.localhost`, the `/etc/hosts` line
+  for the platform names Go programs ask DNS for, `k8s`, `keycloak` and
+  `argocd` under the cluster's domain, ending in `# holos <cluster>`, after a
+  `sed` that removes any such line from before, so running it twice leaves
+  one line, and one that ends the file's last line if it is not ended;
+- the commands that undo each of those, removing every certificate of the
+  root's nickname from each NSS store, an older one under it included.
+
+The domain is read from the root's own constraints, so the lines match the
+root being trusted. Trusting a root is the person's decision, made once with
+sudo by them or their agent, so nothing changes a trust store or
+`/etc/hosts` behind their back. What it prints for tidepool, and what was
+shown with it, is in [tidepool's names and
+trust](../../holos/README.md#names-and-trust-on-tidepool).
 
 ### etcd snapshots
 
