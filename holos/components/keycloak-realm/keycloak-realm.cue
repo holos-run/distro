@@ -359,10 +359,16 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 							// user federation, realm roles and the
 							// admin permissions themselves
 							// (README.md, "The realm", says what it
-							// widens and what still limits it). Not
-							// realm-admin, nor any other role:
-							// Keycloak refuses to map an admin role
-							// the caller does not hold.
+							// widens and what still limits it). It
+							// amounts to realm-admin of this realm:
+							// partialImport, which checks only
+							// manage-realm, can give a user any role
+							// here. It is still the narrowest that
+							// works, since the admin-permissions
+							// client's authorization endpoints take
+							// nothing less; what limits it is the
+							// realm boundary and who can read its
+							// Secret.
 							username:               "service-account-\(Clients.controller)"
 							enabled:                true
 							serviceAccountClientId: Clients.controller
