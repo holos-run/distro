@@ -114,11 +114,11 @@ pins: tidepool: {
 
 	localPath: version: "v0.0.37"
 
-	// machines-api v0.3.0, the first release with the Release and Machine CRDs. This cluster
+	// machines-api v0.3.1, which attaches the Release and Machine CRDs to the release. This cluster
 	// does not take the component, so nothing renders it.
 	machinesAPI: {
-		version: "0.3.0"
-		digest:  "sha256:d041506e1ea9a23df9804a3675bfd6ee5da3b541d53f0c397e00479ce6188f49"
+		version: "0.3.1"
+		digest:  "sha256:4669f733dc356244fc030f600bbeb1061e111d4864e9f094e29a351f965e0186"
 	}
 
 	oauth2Proxy: {
