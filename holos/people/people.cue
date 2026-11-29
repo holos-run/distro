@@ -31,7 +31,7 @@
 // their username for its name, which fails its render.
 //
 // firstName and lastName are here for whoever adds the person, and for what
-// comes after holos-controller 0.23.0: the User resource has no field for
+// comes after holos-controller 0.23.1: the User resource has no field for
 // either, and none for a password, so they are set in Keycloak by hand.
 //
 // It is a package of its own, beside projects/, for the reason that one is:
