@@ -1,5 +1,7 @@
 package holos
 
+import "strings"
+
 // Projects holds what the project component (components/project) renders
 // every ProjectClaim with, beside the collection itself (collections.cue):
 // the Quay teams a project's groups sync to, the realm's people a claim
@@ -202,6 +204,26 @@ Projects: {
 		// the claim's zone would never be programmed and its board would have
 		// no host.
 		(AteGateway.label): true
+
+		// The ingress Gateway's host labels, and the platform
+		// authenticator's, which has a listener of its own and so is not
+		// among them. A claim's app answers on a name beside the platform's
+		// services, <claim>.<ingressDomain>
+		// (the-request-path-wake-and-idle-suspend, Machines_Service_On_Marina),
+		// so a claim named secrets or k8s would take the Secrets Manager's
+		// host or the Kubernetes API's.
+		for H, _ in IngressGateway.hosts {(H): true}
+		(strings.TrimSuffix(PlatformAuthenticator.host, ".\(IngressGateway.domain)")): true
+
+		// The label of the cluster's API endpoint, where its issuer is a name
+		// under the ingress domain, as marina's api.marina.bank.internal is: a
+		// claim named api would answer on the API server's name. The label
+		// next to the domain, should the name have more than one.
+		let IssuerHost = strings.TrimSuffix(strings.ToLower(strings.Split(strings.Split(strings.TrimPrefix(Cluster.serviceAccountIssuer, "https://"), "/")[0], ":")[0]), ".")
+		if strings.HasSuffix(IssuerHost, ".\(IngressGateway.domain)") {
+			let Labels = strings.Split(strings.TrimSuffix(IssuerHost, ".\(IngressGateway.domain)"), ".")
+			(Labels[len(Labels)-1]): true
+		}
 	}
 
 	#Unreserved: !~"^(kube|\(Brand.slug)|project)-" & and([for NAME, _ in reserved {!=NAME}])

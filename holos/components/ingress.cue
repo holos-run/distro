@@ -55,13 +55,16 @@ IngressGateway: {
 	domain:   Cluster.ingressDomain
 	wildcard: "*.\(domain)"
 
-	// hosts maps each service the gateway routes to its hostname.
+	// hosts maps each service the gateway routes to its hostname. Each key is
+	// a label beside the claims' own names, so every key is a reserved claim
+	// name (Projects.reserved, components/project.cue).
 	hosts: [NAME=string]: "\(NAME).\(domain)"
 	hosts: {
-		argocd:   _
-		hello:    _
-		kagent:   _
-		keycloak: _
+		argocd:         _
+		hello:          _
+		kagent:         _
+		keycloak:       _
+		"machines-api": _
 		if Quay.enabled {quay: _}
 		secrets:  _
 		toolhive: _

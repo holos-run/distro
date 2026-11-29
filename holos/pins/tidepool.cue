@@ -114,6 +114,13 @@ pins: tidepool: {
 
 	localPath: version: "v0.0.37"
 
+	// machines-api v0.2.0, the first release with the token check. This cluster does not take the
+	// component, so nothing renders it.
+	machinesAPI: {
+		version: "0.2.0"
+		digest:  "sha256:f607d2eb10130bdddee3ea0c3673b92367998f1bdb199db3a87d73019980086d"
+	}
+
 	oauth2Proxy: {
 		version: "v7.15.6"
 		digest:  "sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"

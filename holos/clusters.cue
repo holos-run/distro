@@ -614,7 +614,8 @@ clusters: cartography: {
 // and the microvm pool's marina-microvm-1 and -2 at .74 and .75, on r620b and r620c.
 // It takes the third block of the ingress range and every optional component,
 // and shares only the site with the other two. It is the first whose endpoint is
-// a name.
+// a name. It alone takes machines-api, which is proved here first (the
+// Machines_Service_On_Marina planning project).
 clusters: marina: {
 	site: sites.garage
 	components: [
@@ -625,6 +626,7 @@ clusters: marina: {
 		"toolhive-crds",
 		"toolhive-operator",
 		"toolhive",
+		"machines-api",
 	]
 	// The microvm pool's nodes run the microVM class beside gVisor.
 	sandboxClasses: ["gvisor", "microvm"]
@@ -722,6 +724,7 @@ clusters: tidepool: {
 			signingKeys: {}
 		}
 	}
+
 	// local-path is its default class, its images are in a plain registry
 	// beside it on the Docker network, which nothing reads yet, and its
 	// gateway is a NodePort the Docker provider publishes on the host's

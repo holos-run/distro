@@ -654,6 +654,7 @@ entries have no hand step.
 | `kagent-crds` | kagent's eight `api.kagent.dev` CRDs from the holos-run fork's `kagent-crds` OCI chart, which Argo CD neither prunes nor deletes |
 | `kagent` | kagent from the holos-run fork's `kagent` OCI chart, images by digest, in `kagent` (not in the mesh), at `kagent.treasury.bank.internal` behind oauth2-proxy and Keycloak: the controller, the UI, the read-only tool server and oauth2-proxy; its schema and roles in `substrate-db`, with their role Job and passwords in `ate-system`; its Keycloak `Client` `kagent`, the copy of the platform secret `anthropic-api-key`, a zero-replica placeholder `WorkerPool` `gvisor` naming the platform pool, and the NetworkPolicies that admit only the hop before each pod; on a cluster where a binding runs an agent, the controller's `Role`s in each such claim's namespace too, a login limited to `/platform/owners` and those claims' owner and editor groups, and `kagent` closed to those users: no default `ModelConfig`, tool server, `kagent-api` `RemoteMCPServer`, Anthropic key or management `Role` there (The agent, below) |
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
+| `machines-api` | machines-api from holos-run/machines-api, the release `pins/marina.cue` names, on marina alone, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.marina.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; and on a cluster where a binding names it, its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own |
 | `product-<product>-<claim>` | One per product of a binding in `bindings/` that lands on the cluster, from `components/product-<product>` (Products and bindings, below). `product-planboard-<claim>` is the board: the claim's three public Quay `Repository` objects, the credential provider's `Role` on the two Secrets the owner makes, an `AuthorizationPolicy` for the board's host on the shim's `Gateway`, the Sync hook `planboard-<claim>` in `ate-system`, which makes the actor, a `ConfigMap` of that name beside it, which carries the hook's hash so that a change to the hook starts a sync (The board as an actor, below), the board's `HTTPRoute` on the ingress Gateway, and the login it routes to: oauth2-proxy `planboard-oauth2-proxy` in the claim's namespace, its cookie secret, the Istio `AuthorizationPolicy` that admits the ingress Gateway to it, and the Keycloak public `Client` `planboard-<claim>`, and the waypoint the login reaches the board through: its `Gateway` and parameters `ConfigMap` `planboard-waypoint`, the `ServiceEntry` and `DestinationRule` `planboard-shim` and the `TrafficExtension` `planboard-waypoint`, in the claim's namespace, with the waypoint's `RequestAuthentication` and `AuthorizationPolicy` `planboard` in the claim's own directory (The board's hostname and The board's login, below); and the agent, on kagent's Claude harness: the `Harness` `claude`, the `ModelConfig`, `AgentTemplate` and `Agent` `<claim>-planning` and `<claim>-planning-test`, the `EgressPolicy` `github` and a placeholder `WorkerPool` `<class>` in the claim's namespace, and the `WorkerPool` `<class>-<claim>` in `ate-workers` that its actors run on, `<class>` the claim's `runtime.sandboxClass`, `gvisor` by default (The agent, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
@@ -4432,6 +4433,53 @@ The `demo` organization and repository in steps 4 to 6 render with
 `substrate`. A cluster that does not take it has neither, so those steps do
 not run there as written, and this check leaves its workers' trust unproved.
 
+### machines-api
+
+machines-api (holos-run/machines-api) answers a stock fly CLI on the cluster
+(the Machines_Service_On_Marina planning project), at
+`https://machines-api.marina.bank.internal`, the one host every plane the CLI
+calls points at: the Machines API under `/v1`, uiex under `/api/v1`, GraphQL
+at `/graphql` and the registry under `/v2`. Only marina takes it.
+`MachinesAPI` (`components/machines-api.cue`) holds the release, the names,
+the host, the issuer and the audience; the `machines-api` component renders
+the rest, in the Secrets Manager's shape.
+
+- **The server.** One replica with strategy `Recreate` in the ambient
+  namespace `machines-api`, the release's distroless nonroot image pinned by
+  digest (`pins/marina.cue`, `machinesAPI`), restricted as the Secrets
+  Manager is. It serves plain HTTP on 8080 behind the gateway, which
+  terminates TLS, and the kubelet probes `/healthz`. It acts as its own
+  ServiceAccount, `machines-api`, impersonating no one, and holds no grant
+  yet: a claim that opts in grants it what it needs in the claim's
+  namespace and atespace. The namespace carries `ate.dev/api-access`, which
+  Substrate's API server admits a namespace's pods by.
+- **Its configuration.** The environment, not flags, so a release older
+  than the one reading a setting still starts: `MACHINES_API_ISSUER`,
+  `MACHINES_API_ISSUER_CA_FILE`, `MACHINES_API_ISSUER_TOKEN_FILE`,
+  `MACHINES_API_AUDIENCE`, `MACHINES_API_SERVICE_ACCOUNT` and
+  `MACHINES_API_ORGANIZATION`.
+- **The token.** Every call carries a Kubernetes ServiceAccount token, the
+  bearer on the API planes and the password of registry user `x`. The server
+  verifies it as Substrate's API server does: signed by the cluster's issuer,
+  `https://api.marina.bank.internal:6443` (`Cluster.serviceAccountIssuer`);
+  with the audience `machines-api`; and not expired. It fetches the issuer's
+  discovery document and JWKS with the pod's own ServiceAccount mount,
+  `ca.crt` to trust the API server and the token as the bearer, since Talos
+  has anonymous auth off. The token goes only to the issuer's host, never to
+  another, so the JWKS must be served there too. It accepts a token only for
+  the ServiceAccount `machines-api-app`, which a claim that opts in renders,
+  and the token's namespace is the one app it may act on. The API server's
+  default `system:service-account-issuer-discovery` binding lets any
+  ServiceAccount read the discovery document, so the server needs no grant
+  for it.
+- **The route.** `HTTPRoute` `machines-api` on the gateway's HTTPS listener,
+  every path to the server.
+
+The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
+and the label of a cluster's named API endpoint under its ingress domain,
+`api` on marina, is a name no claim may take (Adding a project, below), since an app answers
+on a name beside the platform's services.
+
 ## Projects
 
 A product engineer gets a project, a namespace they own, with a
@@ -4706,9 +4754,12 @@ A claim with no binding has no role, so its owners see nothing in Argo CD.
    `<name>` is the project's one name: lower case letters, digits and single
    dashes, 2 to 54 characters. It may not be a name the platform uses: a
    component's, a platform namespace, Argo CD's `platform` or `default`, a
-   Quay organization, a person's username, a Substrate atespace, or anything
-   starting `kube-`, `seabank-` or `project-` (`Projects.reserved`,
-   `components/project.cue`). A claim that takes one fails the render.
+   Quay organization, a person's username, a Substrate atespace, a host label
+   of the ingress Gateway such as `secrets` or `machines-api`, `k8s`, the
+   label of the cluster's API endpoint where it is under the ingress domain
+   (`api` on marina), or anything starting `kube-`, `seabank-` or `project-` (`Projects.reserved`,
+   `components/project.cue`). A claim that takes one fails the render, which
+   holos/rendertest's `TestClaimReservedNames` checks.
 
    A member's Keycloak username, which their tokens carry as
    `preferred_username` and which the authenticator impersonates an owner as,
