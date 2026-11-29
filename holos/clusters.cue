@@ -618,9 +618,6 @@ clusters: treasury: {
 	]
 	// It syncs holos-run/distro's main, signed with either key.
 	source: upstream
-	// It is not a production landing zone: machines-api admits the guard
-	// rails marked to admit and writes their findings on the Release.
-	production: false
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}
@@ -657,9 +654,6 @@ clusters: cartography: {
 	]
 	// It syncs holos-run/distro's main, signed with either key.
 	source: upstream
-	// It is not a production landing zone: machines-api admits the guard
-	// rails marked to admit and writes their findings on the Release.
-	production: false
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}
