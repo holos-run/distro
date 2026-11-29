@@ -5,24 +5,23 @@
 #
 # The reservations stand for Talos, containerd, the kubelet and the shims,
 # about 1000 MiB of the worker's working set in the spike. The hard eviction
-# threshold depends on the host and is the Docker provider's to work out, by
+# threshold depends on the host, and talosvm gen works it out for the node by
 # the formula controlplane.yaml gives:
 #
 #   memory.available = MemTotal - (limit - margin)
 #
-# On the spike's 16 GiB host, with a margin of 654 MiB: 15986 - (7168 - 654) =
-# 9472Mi, evicting at 6514 MiB, and allocatable is then limit - margin -
-# reservations = 7168 - 654 - 1024 = 5490 MiB on any host. A static 9472Mi is
-# wrong on every other host, as controlplane.yaml says. Allocatable is what
+# with the margin the pool's evictionMarginMiB in talosvm.json, 654 MiB. On the
+# spike's 16 GiB host: 15986 - (7168 - 654) = 9472Mi, evicting at 6514 MiB, and
+# allocatable is then limit - margin - reservations = 7168 - 654 - 1024 = 5490
+# MiB on any host. A static 9472Mi would be wrong on every other host, as
+# controlplane.yaml says. Allocatable is what
 # the scheduler compares the pods' memory requests with: tidepool's sizing in
 # holos/clusters.cue makes them fit, and holos/rendertest's
 # TestTidepoolWorkerMemoryRequests reads this file and talosvm.json to hold
 # them to it.
 #
-# Nothing reads this file yet. talosvm gen has no worker counterpart to a
-# cluster's controlplane.yaml, and refuses provider docker anyway; the Docker
-# provider, a later item, applies this one to the worker with
-# --config-patch-worker after the shared patches.
+# talosvm gen applies this file to the worker with --config-patch-worker after
+# the shared patches.
 apiVersion: v1alpha1
 kind: KubeletConfig
 config:

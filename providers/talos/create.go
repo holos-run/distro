@@ -58,15 +58,16 @@ type group struct {
 	where string
 	count int
 	Size
-	ports []PublishedPort
-	zones []string
+	ports  []PublishedPort
+	zones  []string
+	margin int
 }
 
 // groups is the control plane and each pool, in Specs order.
 func (c Config) groups() []group {
-	out := []group{{where: "controlPlane", count: c.ControlPlane.Count, Size: c.ControlPlane.Size, ports: c.ControlPlane.PublishedPorts, zones: c.ControlPlane.Zones}}
+	out := []group{{where: "controlPlane", count: c.ControlPlane.Count, Size: c.ControlPlane.Size, ports: c.ControlPlane.PublishedPorts, zones: c.ControlPlane.Zones, margin: c.ControlPlane.EvictionMarginMiB}}
 	for i, p := range c.Pools {
-		out = append(out, group{where: fmt.Sprintf("pools[%d]", i), count: p.Count, Size: p.Size, ports: p.PublishedPorts, zones: p.Zones})
+		out = append(out, group{where: fmt.Sprintf("pools[%d]", i), count: p.Count, Size: p.Size, ports: p.PublishedPorts, zones: p.Zones, margin: p.EvictionMarginMiB})
 	}
 	return out
 }
@@ -88,14 +89,26 @@ func (c Config) Placements() []infra.Placement {
 // options asks compute for what the config needs beyond the contract's core,
 // and returns each machine's options, in Specs order. It is where a config
 // that needs a capability compute lacks is refused, naming the capability:
-// a diskGiB needs disks, and publishedPorts need published ports. A machine
-// that installs Talos to its disk must be given one. It reads nothing, and
-// the config must be valid.
+// a diskGiB needs disks, publishedPorts need published ports, and an
+// evictionMarginMiB needs a shared kernel. A machine that installs Talos to
+// its disk must be given one, and one that shares its host's kernel must be
+// given an eviction margin, since its kubelet would otherwise read the host's
+// memory as its own and never evict before its limit's OOM killer fires. It
+// reads nothing, and the config must be valid.
 func (r *Runner) options() ([][]infra.Option, error) {
 	var out [][]infra.Option
 	var errs []error
 	_, installs := r.Compute.(infra.InstallableImage)
+	_, shares := r.Compute.(infra.SharedKernel)
 	for _, g := range r.Config.groups() {
+		switch {
+		case g.margin > 0:
+			if _, err := infra.Need[infra.SharedKernel](r.Compute, infra.CapSharedKernel, g.where+".evictionMarginMiB"); err != nil {
+				errs = append(errs, err)
+			}
+		case shares:
+			errs = append(errs, fmt.Errorf("%s.evictionMarginMiB is required: a machine of %s shares its host's kernel, so its kubelet reads the host's memory as its own and gen sets its eviction threshold from this margin below the machine's %d MiB limit", g.where, r.Compute, g.MemoryMiB))
+		}
 		var opts []infra.Option
 		switch {
 		case g.DiskGiB > 0:
@@ -142,54 +155,7 @@ func (r *Runner) options() ([][]infra.Option, error) {
 // create them. How a machine learns its address is compute's business; it
 // comes up in Talos maintenance mode, where gen and apply find it.
 func (r *Runner) Create(ctx context.Context) error {
-	c := r.Config
-	if err := r.checkDryRun(); err != nil {
-		return err
-	}
-	if err := c.Validate(r.Compute.CheckAddress); err != nil {
-		return err
-	}
-	specs, err := c.Specs()
-	if err != nil {
-		return err
-	}
-	options, err := r.options()
-	if err != nil {
-		return err
-	}
-	// The image goes into every spec, so it is settled before the plan,
-	// and printed after the machines that exist, as it always was.
-	var image infra.Image
-	var notes []string
-	description := fmt.Sprintf("Created by talosvm (go.holos.run/distro/providers/talos/cmd/talosvm) for cluster %s.\nTalos %s", c.Cluster, c.TalosVersion)
-	switch kind := r.Compute.ImageKind(); kind {
-	case infra.ImageBootISO:
-		// An ISO comes from Image Factory, which builds it for a
-		// schematic.
-		id, err := r.Factory.SchematicID(ctx)
-		if err != nil {
-			return err
-		}
-		img := Image{FactoryURL: r.Factory.BaseURL, SchematicID: id, TalosVersion: c.TalosVersion}
-		image = img.Boot()
-		description += fmt.Sprintf(", schematic %s.", id)
-		notes = append(notes, "schematic "+id)
-		if _, ok := r.Compute.(infra.InstallableImage); ok {
-			notes = append(notes, "installer "+img.Installer())
-		}
-	case infra.ImageContainer:
-		image = ContainerImage(c.TalosVersion)
-		description += "."
-		notes = append(notes, "image "+image.Name)
-	default:
-		return fmt.Errorf("%s starts its machines from a %s, and talosvm has no Talos image of that kind", r.Compute, kind)
-	}
-	for i := range specs {
-		specs[i].Image = image
-		specs[i].Description = description
-		specs[i].Options = options[i]
-	}
-	plan, err := r.Compute.Plan(ctx, c.Cluster, specs, c.Placements())
+	plan, specs, notes, err := r.plan(ctx)
 	if err != nil {
 		return err
 	}
@@ -204,6 +170,89 @@ func (r *Runner) Create(ctx context.Context) error {
 		r.logf("%s", n)
 	}
 	return r.Compute.Create(ctx, plan)
+}
+
+// Preflight is create up to compute's plan, and changes nothing: it checks
+// the config, the capabilities it needs, the host's kernel where compute's
+// machines share it, and everything compute's Plan checks, such as the
+// host's memory, CPUs, subnet and ports on Docker. It reports how many
+// machines create would make.
+func (r *Runner) Preflight(ctx context.Context) error {
+	plan, _, _, err := r.plan(ctx)
+	if err != nil {
+		return err
+	}
+	fresh, exist := 0, 0
+	for _, m := range plan.Machines() {
+		if m.ID.Value == "" {
+			fresh++
+		} else {
+			exist++
+		}
+	}
+	r.logf("create would make %d machines of cluster %s, and %d exist", fresh, r.Config.Cluster, exist)
+	return nil
+}
+
+// plan is what create and preflight share: the config checked, the specs
+// with their image and options, and compute's plan of them, with the notes
+// create prints about the image.
+func (r *Runner) plan(ctx context.Context) (infra.Plan, []infra.MachineSpec, []string, error) {
+	c := r.Config
+	if err := r.checkDryRun(); err != nil {
+		return nil, nil, nil, err
+	}
+	if err := c.Validate(r.Compute.CheckAddress); err != nil {
+		return nil, nil, nil, err
+	}
+	specs, err := c.Specs()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	options, err := r.options()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if _, err := r.host(ctx); err != nil {
+		return nil, nil, nil, err
+	}
+	// The image goes into every spec, so it is settled before the plan,
+	// and printed after the machines that exist, as it always was.
+	var image infra.Image
+	var notes []string
+	description := fmt.Sprintf("Created by talosvm (go.holos.run/distro/providers/talos/cmd/talosvm) for cluster %s.\nTalos %s", c.Cluster, c.TalosVersion)
+	switch kind := r.Compute.ImageKind(); kind {
+	case infra.ImageBootISO:
+		// An ISO comes from Image Factory, which builds it for a
+		// schematic.
+		id, err := r.Factory.SchematicID(ctx)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		img := Image{FactoryURL: r.Factory.BaseURL, SchematicID: id, TalosVersion: c.TalosVersion}
+		image = img.Boot()
+		description += fmt.Sprintf(", schematic %s.", id)
+		notes = append(notes, "schematic "+id)
+		if _, ok := r.Compute.(infra.InstallableImage); ok {
+			notes = append(notes, "installer "+img.Installer())
+		}
+	case infra.ImageContainer:
+		image = ContainerImage(c.TalosVersion)
+		description += "."
+		notes = append(notes, "image "+image.Name)
+	default:
+		return nil, nil, nil, fmt.Errorf("%s starts its machines from a %s, and talosvm has no Talos image of that kind", r.Compute, kind)
+	}
+	for i := range specs {
+		specs[i].Image = image
+		specs[i].Description = description
+		specs[i].Options = options[i]
+	}
+	plan, err := r.Compute.Plan(ctx, c.Cluster, specs, c.Placements())
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return plan, specs, notes, nil
 }
 
 // sizeHint points at what brings an existing machine to the config's size,
@@ -245,4 +294,24 @@ func (r *Runner) sizeHint(ctx context.Context, m infra.Machine, want infra.Size)
 		r.logf("         runs with %d cores and %d MiB, the config asks for %d and %d: talosvm resize -cluster %s sets it",
 			cores, mem, want.Cores, want.MemoryMiB, r.Config.Cluster)
 	}
+}
+
+// host reads the host compute's machines share their kernel with, and
+// refuses one whose kernel the cluster's Talos release cannot run on as a
+// container (CheckContainerKernel), before a machine is made or configured.
+// It returns the zero Host, and reads nothing, for a compute whose machines
+// have kernels of their own.
+func (r *Runner) host(ctx context.Context) (infra.Host, error) {
+	sk, ok := r.Compute.(infra.SharedKernel)
+	if !ok {
+		return infra.Host{}, nil
+	}
+	h, err := sk.Host(ctx)
+	if err != nil {
+		return h, err
+	}
+	if err := CheckContainerKernel(r.Config.TalosVersion, h.KernelRelease); err != nil {
+		return h, err
+	}
+	return h, nil
 }

@@ -36,8 +36,8 @@ IngressGateway: {
 	// block (clusters.cue), where the private zone's *.<domain> record points,
 	// on a cluster whose ingress is loadBalancer. On one whose ingress is
 	// hostPort the gateway has no address of its own: its Service is a
-	// NodePort on nodePorts, which a provider is to publish on the host (the
-	// Docker Compute provider, a later item).
+	// NodePort on nodePorts, which the provider publishes on the host (the
+	// Docker Compute provider, from its cluster's publishedPorts).
 	if Cluster.ingress.loadBalancer != _|_ {
 		address: Cluster.ingress.loadBalancer.gateway
 	}

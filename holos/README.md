@@ -216,7 +216,9 @@ istiod makes, is a NodePort by the Gateway's
 `networking.istio.io/service-type` annotation, with the node ports merged in
 from the `service` key of its parameters ConfigMap. Publishing them on the
 host, 443 to `nodePorts.https` and 80 to `nodePorts.http`, is the provider's
-job: the Docker Compute provider's, a later item. Nothing does it yet.
+job: the Docker Compute provider publishes the ports the cluster's
+`talosvm.json` lists as the worker's `publishedPorts`, on the host's loopback
+([Docker provider](../providers/docker/README.md)).
 
 ### Garage clusters
 
@@ -330,8 +332,9 @@ plane and 7 GiB for the worker. A limit does not change what the kubelet reads
 as the node's memory, which is the host's. tidepool's kubelet reservations are
 its own Talos patches beside it
 ([Patches](../providers/talos/README.md#patches)); the hard eviction threshold
-depends on the host, so the Docker provider is to work it out when it makes
-the node.
+depends on the host, so `talosvm gen` works it out for each node from the
+host's memory, which the Docker provider reads, the node's limit, and its
+`evictionMarginMiB` in `talosvm.json`.
 
 The control plane keeps its `NoSchedule` taint, so every pod but a
 DaemonSet's lands on the one worker, and the scheduler places pods by their
@@ -1511,7 +1514,8 @@ is `hostPort` (Variants, above).
   pins the node ports by listener port: 443 to `nodePorts.https`, 30443 by
   default, and 80 to `nodePorts.http`, 30080. The status port's is left to the
   API server. Publishing the two on the host's 443 and 80 is the provider's
-  job (the Docker Compute provider, a later item); nothing does it yet.
+  job: the Docker Compute provider publishes the worker's `publishedPorts` in
+  tidepool's `talosvm.json`, 443 to 30443 and 80 to 30080, on loopback.
 - **Hostnames.** Every service is `<service>.<ingressDomain>`, named in
   `IngressGateway.hosts`, one label under the cluster's `ingressDomain`
   (`clusters.cue`), which is `<cluster>.<privateDomain>` unless a cluster

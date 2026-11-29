@@ -4,11 +4,12 @@
   "talosVersion": "v1.14.7",
   "kubernetesVersion": "1.37.2",
   "bridge": "tidepool",
+  "subnet": "10.213.17.0/24",
   "firstAddress": "10.213.17.10",
-  "controlPlane": { "count": 1, "cores": 2, "memoryMiB": 3584, "diskGiB": 0 },
+  "controlPlane": { "count": 1, "cores": 2, "memoryMiB": 3584, "diskGiB": 0, "evictionMarginMiB": 398 },
   "pools": [
     {
-      "name": "general", "count": 1, "cores": 4, "memoryMiB": 7168, "diskGiB": 0,
+      "name": "general", "count": 1, "cores": 4, "memoryMiB": 7168, "diskGiB": 0, "evictionMarginMiB": 654,
       "publishedPorts": [
         { "hostPort": 443, "port": 30443 },
         { "hostPort": 80, "port": 30080 }

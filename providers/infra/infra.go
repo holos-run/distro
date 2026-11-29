@@ -16,7 +16,8 @@
 // capabilities.go: each is an optional interface, which the layer above
 // asserts where it needs one.
 //
-// Compute has one implementation, providers/proxmox. Block and Bucket are
+// Compute has two implementations: providers/proxmox, whose machines are VMs,
+// and providers/docker, whose machines are containers on one host. Block and Bucket are
 // contracts only: on Proxmox, block storage is the Ceph cluster the hosts
 // already run, which ceph-csi uses directly, and the bucket is RustFS inside
 // the cluster.

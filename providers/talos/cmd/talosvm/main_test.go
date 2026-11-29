@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -11,7 +12,9 @@ import (
 	"strings"
 	"testing"
 
+	"go.holos.run/distro/providers/docker"
 	"go.holos.run/distro/providers/infra"
+	"go.holos.run/distro/providers/internal/dockerfake"
 	"go.holos.run/distro/providers/proxmox"
 	"go.holos.run/distro/providers/talos"
 )
@@ -206,15 +209,10 @@ func TestCommittedClusters(t *testing.T) {
 		if cfg.Cluster != e.Name() {
 			t.Errorf("%s: cluster = %q, want the directory's name", e.Name(), cfg.Cluster)
 		}
-		// A cluster on a provider talosvm does not wire in, docker, is
-		// valid for the Talos layer alone, with no provider's address rule
-		// and none of Proxmox's settings: the Docker provider is to add its
-		// own when it is wired in.
-		valid := errors.Join(cfg.TalosConfig.Validate(proxmox.CheckNodeAddress), cfg.ProxmoxConfig.Validate())
-		if cfg.Provider == providerDocker {
-			valid = cfg.TalosConfig.Validate(nil)
-		}
-		if err := valid; err != nil {
+		// Each is valid by its own provider's rules: Proxmox's node
+		// addresses and settings, or Docker's subnet and the addresses in
+		// it.
+		if err := cfg.validate(); err != nil {
 			t.Errorf("%s: %v", e.Name(), err)
 			continue
 		}
@@ -285,11 +283,9 @@ func TestCartography(t *testing.T) {
 }
 
 // tidepool is the laptop cluster, Talos containers on Docker: one control plane
-// and one general worker at fixed addresses on its Docker network, sized by
-// memory limit with no disk, and the worker publishing the ingress gateway's
-// node ports on the host. talosvm wires in no Docker provider, so every
-// command refuses it, naming the file, before it talks to Proxmox, and so
-// does a config naming a provider talosvm does not know.
+// and one general worker at fixed addresses on its Docker network's subnet,
+// sized by memory limit with no disk, each with its eviction margin, and the
+// worker publishing the ingress gateway's node ports on the host's loopback.
 func TestTidepool(t *testing.T) {
 	cfg := committedCluster(t, "tidepool")
 	if cfg.Provider != providerDocker {
@@ -303,6 +299,12 @@ func TestTidepool(t *testing.T) {
 	}
 	if cfg.Endpoint != nil {
 		t.Errorf("endpoint = %q, want none: the issuer is the control plane's address", *cfg.Endpoint)
+	}
+	if cfg.Subnet != "10.213.17.0/24" || cfg.Network != "tidepool" {
+		t.Errorf("subnet %q on network %q, want 10.213.17.0/24 on tidepool, as holos/clusters.cue records", cfg.Subnet, cfg.Network)
+	}
+	if !reflect.DeepEqual(cfg.ProxmoxConfig, proxmox.Default()) {
+		t.Errorf("tidepool sets Proxmox's settings: %+v", cfg.ProxmoxConfig)
 	}
 	specs, err := cfg.Specs()
 	if err != nil {
@@ -326,6 +328,11 @@ func TestTidepool(t *testing.T) {
 	if cfg.ControlPlane.DiskGiB != 0 || cfg.Pools[0].DiskGiB != 0 {
 		t.Errorf("diskGiB = %d and %d, want none: a container runs from its image", cfg.ControlPlane.DiskGiB, cfg.Pools[0].DiskGiB)
 	}
+	// providers/talos/README.md's margins, which holos/rendertest's
+	// TestTidepoolWorkerMemoryRequests reads.
+	if cfg.ControlPlane.EvictionMarginMiB != 398 || cfg.Pools[0].EvictionMarginMiB != 654 {
+		t.Errorf("evictionMarginMiB = %d and %d, want 398 and 654", cfg.ControlPlane.EvictionMarginMiB, cfg.Pools[0].EvictionMarginMiB)
+	}
 	ports := map[int]int{}
 	for _, p := range cfg.Pools[0].PublishedPorts {
 		if p.HostAddress != "" {
@@ -337,15 +344,139 @@ func TestTidepool(t *testing.T) {
 		t.Errorf("publishedPorts = %v, want 443 to 30443 and 80 to 30080, the hostPort ingress's node ports", ports)
 	}
 
-	for _, cmd := range []string{"create", "list", "gen", "up", "resize", "restart", "destroy"} {
-		if err := runCommand(cmd, "tidepool"); err == nil || !strings.Contains(err.Error(), `names provider "docker", which talosvm does not wire in yet`) {
-			t.Errorf("%s tidepool: err = %v, want the Docker provider refused", cmd, err)
-		}
-	}
 	root := fakeRepo(t, map[string]string{"lab": `{"provider": "kvm", "firstAddress": "10.20.0.60"}`})
 	t.Chdir(root)
 	if err := runCommand("create", "lab"); err == nil || !strings.Contains(err.Error(), `provider "kvm": want proxmox or docker`) {
 		t.Errorf("create lab: err = %v, want the unknown provider refused", err)
+	}
+}
+
+// tidepoolFile is tidepool's committed config, to run talosvm on against a
+// fake Docker, whose host has nothing bound and no route the subnet overlaps.
+func tidepoolFile(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "clusters", "tidepool", clusterConfigFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// talosvm wires the Docker provider in for a config naming it: create makes
+// tidepool's containers on the Docker at DOCKER_HOST, list shows them with
+// their addresses and container IDs, destroy prints its calls and with -yes
+// sends them, and resize is refused for the capability Docker lacks. Nothing
+// talks to Proxmox, and no Proxmox setting is needed.
+func TestDockerProvider(t *testing.T) {
+	f := dockerfake.New()
+	sock := f.ServeUnix(t)
+	root := fakeRepo(t, map[string]string{"tidepool": tidepoolFile(t)})
+	t.Chdir(root)
+	getenv := env(map[string]string{"DOCKER_HOST": "unix://" + sock})
+	run := func(args ...string) (string, error) {
+		var out bytes.Buffer
+		err := run(context.Background(), args, &out, io.Discard, getenv)
+		return out.String(), err
+	}
+	hostListeners, hostRoutes = func() ([]docker.Listener, error) { return nil, nil }, func() ([]docker.Route, error) { return nil, nil }
+	t.Cleanup(func() { hostListeners, hostRoutes = nil, nil })
+
+	out, err := run("check", "-cluster", "tidepool")
+	if err != nil || out != "Docker at "+sock+" can run Talos containers: it answers, on Linux, rootful, with cgroup v2\nits kernel, 7.0.0-43-generic, runs Talos v1.14.7 as a container\ncreate would make 2 machines of cluster tidepool, and 0 exist\n" || len(f.Calls) != 0 {
+		t.Errorf("check: %v, calls %v\n%s", err, f.Calls, out)
+	}
+	// check is the whole preflight: a host port in use, a route over the
+	// subnet, too few CPUs and too little memory each fail it, and it
+	// makes nothing.
+	for _, tc := range []struct {
+		name  string
+		setup func()
+		want  string
+	}{
+		{"port", func() {
+			hostListeners = func() ([]docker.Listener, error) {
+				return []docker.Listener{{Protocol: "tcp", AddrPort: netip.MustParseAddrPort("0.0.0.0:443")}}, nil
+			}
+		}, "host port 127.0.0.1:443/tcp is in use on the host"},
+		{"route", func() {
+			hostRoutes = func() ([]docker.Route, error) {
+				return []docker.Route{{Interface: "wg0", Prefix: netip.MustParsePrefix("10.213.0.0/16")}}, nil
+			}
+		}, "subnet 10.213.17.0/24 overlaps the host's route to 10.213.0.0/16 on wg0"},
+		{"CPUs", func() { f.Info.NCPU = 2 }, "asks for 4 CPUs, more than the host's 2"},
+		{"memory", func() { f.Info.MemTotal = 8 << 30 }, "more than the host's 8192 MiB"},
+	} {
+		info := f.Info
+		tc.setup()
+		if _, err := run("check", "-cluster", "tidepool"); err == nil || !strings.Contains(err.Error(), tc.want) || len(f.Calls) != 0 {
+			t.Errorf("check with a %s taken: %v, calls %v, want %q", tc.name, err, f.Calls, tc.want)
+		}
+		f.Info = info
+		hostListeners, hostRoutes = func() ([]docker.Listener, error) { return nil, nil }, func() ([]docker.Route, error) { return nil, nil }
+	}
+	if out, err := run("create", "-cluster", "tidepool", "-dry-run"); err != nil || len(f.Calls) != 0 || !strings.Contains(out, "dry run: sent none of these 12 calls") {
+		t.Errorf("create -dry-run: %v, calls %v\n%s", err, f.Calls, out)
+	}
+	if out, err := run("create", "-cluster", "tidepool"); err != nil || len(f.Containers) != 2 || !strings.Contains(out, "image ghcr.io/siderolabs/talos:v1.14.7\n") {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	cp := f.Container("tidepool-cp-1")
+	out, err = run("list", "-cluster", "tidepool")
+	wantList := "NAME                CONTAINER     REGION  NODE    ROLE          POOL     ADDRESS       STATUS   CORES  MEMORY   PENDING\n" +
+		"tidepool-cp-1       " + cp.ID[:12] + "  docker  laptop  controlplane  -        10.213.17.10  running  2      3584MiB  -\n"
+	if err != nil || !strings.HasPrefix(out, wantList) || !strings.Contains(out, "tidepool-general-1") {
+		t.Errorf("list: %v\n%s\nwant it to start\n%s", err, out, wantList)
+	}
+	out, err = run("list", "-cluster", "tidepool", "-json")
+	if err != nil || !strings.Contains(out, `"id": "`+cp.ID[:12]+`"`) || strings.Contains(out, "vmid") {
+		t.Errorf("list -json: %v\n%s", err, out)
+	}
+	if _, err := run("resize", "-cluster", "tidepool"); err == nil || !strings.Contains(err.Error(), "needs resize with a power cycle, which Docker lacks") {
+		t.Errorf("resize: %v", err)
+	}
+	f.Calls = nil
+	if out, err := run("destroy", "-cluster", "tidepool"); err != nil || len(f.Calls) != 0 || !strings.Contains(out, "dry run: sent none of these 11 calls") {
+		t.Errorf("destroy: %v, calls %v\n%s", err, f.Calls, out)
+	}
+	if _, err := run("destroy", "-cluster", "tidepool", "-yes"); err != nil || len(f.Containers) != 0 || len(f.Volumes) != 0 || len(f.Networks) != 1 {
+		t.Errorf("destroy -yes: %v, left %d containers, %d volumes, %d networks", err, len(f.Containers), len(f.Volumes), len(f.Networks))
+	}
+
+	// A host whose kernel is below Talos v1.14's floor is refused before
+	// anything is made.
+	f.Info.KernelVersion = "6.12.113+deb13-amd64"
+	f.Calls = nil
+	if _, err := run("create", "-cluster", "tidepool"); err == nil || !strings.Contains(err.Error(), "Talos v1.14.7 cannot run as a container on host kernel 6.12.113+deb13-amd64") || len(f.Calls) != 0 {
+		t.Errorf("create on kernel 6.12: %v, calls %v", err, f.Calls)
+	}
+	if _, err := run("check", "-cluster", "tidepool"); err == nil || !strings.Contains(err.Error(), "cannot run as a container") {
+		t.Errorf("check on kernel 6.12: %v", err)
+	}
+}
+
+// A file sets its own provider's settings alone, and the Docker provider
+// reaches a local socket alone.
+func TestProviderSettings(t *testing.T) {
+	tp := strings.Replace(tidepoolFile(t), `"subnet": "10.213.17.0/24",`, "", 1)
+	root := fakeRepo(t, map[string]string{
+		"garage":   `{"talosVersion":"v1.14.7","firstAddress":"10.20.0.90","subnet":"10.213.17.0/24"}`,
+		"mixed":    strings.Replace(tidepoolFile(t), `"bridge": "tidepool",`, `"bridge": "tidepool", "nameserver": "1.1.1.1",`, 1),
+		"nosubnet": tp,
+		"tidepool": tidepoolFile(t),
+	})
+	t.Chdir(root)
+	for _, tc := range []struct{ cluster, want string }{
+		{"garage", "sets subnet, a setting of the Docker provider, and its provider is Proxmox"},
+		{"mixed", `names provider "docker" and sets Proxmox's settings`},
+		{"nosubnet", "subnet is required"},
+	} {
+		if err := runCommand("create", tc.cluster); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("create %s: %v, want %q", tc.cluster, err, tc.want)
+		}
+	}
+	err := run(context.Background(), []string{"list", "-cluster", "tidepool"}, io.Discard, io.Discard, env(map[string]string{"DOCKER_HOST": "tcp://10.0.0.1:2375"}))
+	if err == nil || !strings.Contains(err.Error(), `DOCKER_HOST "tcp://10.0.0.1:2375": want unix:///path/to/docker.sock`) {
+		t.Errorf("list over tcp: %v", err)
 	}
 }
 

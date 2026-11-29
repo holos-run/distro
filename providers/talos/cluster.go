@@ -51,8 +51,10 @@ type ClusterOptions struct {
 	// ConfigPath names the cluster's config file in messages.
 	ConfigPath string
 	// OwnPatch, when the file exists, is a control plane patch of the
-	// cluster's own, applied after the shared ones.
-	OwnPatch string
+	// cluster's own, applied after the shared ones, and OwnWorkerPatch the
+	// same for the workers.
+	OwnPatch       string
+	OwnWorkerPatch string
 	// Installer, when set, is the installer image, in place of the one gen
 	// works out from the schematic the control plane booted with.
 	Installer string
@@ -334,13 +336,95 @@ func quote(s string) string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
+// containerOmits are the kernel parameters of patches/all.yaml that a
+// machine sharing its host's kernel leaves out: the neighbor table's, whose
+// files a container's network namespace does not have, so Talos would fail
+// on them in a loop. The parameters it keeps, inotify's and
+// user.max_user_namespaces, are set on the host itself
+// (providers/talos/README.md, Patches).
+var containerOmits = []string{
+	"net.ipv4.neigh.default.gc_thresh1",
+	"net.ipv4.neigh.default.gc_thresh2",
+	"net.ipv4.neigh.default.gc_thresh3",
+}
+
+// omitParams returns a patch without the lines that set the named
+// parameters, and fails unless each is set once, so a change to the shared
+// patch cannot leave one in unnoticed.
+func omitParams(patch []byte, params []string) ([]byte, error) {
+	var out []string
+	found := map[string]int{}
+	for _, line := range strings.SplitAfter(string(patch), "\n") {
+		key, _, ok := strings.Cut(strings.TrimSpace(line), ":")
+		if ok && slices.Contains(params, key) {
+			found[key]++
+			continue
+		}
+		out = append(out, line)
+	}
+	for _, p := range params {
+		if found[p] != 1 {
+			return nil, fmt.Errorf("the shared patch sets %s %d times, want once", p, found[p])
+		}
+	}
+	return []byte(strings.Join(out, "")), nil
+}
+
+// evictionDefaults are the kubelet's own hard eviction signals on Linux, but
+// memory.available, which evictionHard restates: a kubelet given any
+// evictionHard sets every signal it leaves out to zero.
+var evictionDefaults = [][2]string{
+	{"imagefs.available", "15%"},
+	{"imagefs.inodesFree", "5%"},
+	{"nodefs.available", "10%"},
+	{"nodefs.inodesFree", "5%"},
+}
+
+// evictionThreshold is the kubelet's memory.available threshold, in MiB, of
+// a machine that shares its host's kernel. Its kubelet reads the host's
+// memory as its capacity, and measures memory.available as that less its own
+// working set, so to evict at margin below the machine's limit the threshold
+// is the host's memory less the limit, plus the margin. It refuses a host
+// with less memory than the machine evicts at.
+func evictionThreshold(hostMiB, limitMiB, marginMiB int) (int, error) {
+	evictAt := limitMiB - marginMiB
+	if hostMiB <= evictAt {
+		return 0, fmt.Errorf("the host has %d MiB of memory, and a machine with a %d MiB limit and a %d MiB eviction margin evicts at %d MiB", hostMiB, limitMiB, marginMiB, evictAt)
+	}
+	return hostMiB - evictAt, nil
+}
+
+// nodeEviction is the memory.available threshold of a node, in MiB, from its
+// group's limit and margin and the host's memory, or 0 for a node whose
+// group sets no margin.
+func (c Config) nodeEviction(n node, hostMiB int) (int, error) {
+	limit, margin := c.ControlPlane.MemoryMiB, c.ControlPlane.EvictionMarginMiB
+	if n.Role == RoleWorker {
+		p, ok := c.pool(n.Pool)
+		if !ok {
+			return 0, fmt.Errorf("%s: its pool %q is not in the config, so its memory limit and eviction margin are unknown", n.Name, n.Pool)
+		}
+		limit, margin = p.MemoryMiB, p.EvictionMarginMiB
+	}
+	if margin == 0 {
+		return 0, nil
+	}
+	t, err := evictionThreshold(hostMiB, limit, margin)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", n.Name, err)
+	}
+	return t, nil
+}
+
 // nodePatch is the machine config patch of one node. Standard topology
 // labels: region and zone are where compute runs the machine, on Proxmox the
 // cluster and the host. A worker also carries its pool and what the pool
 // sets. A taint goes in the kubelet configuration, as registerWithTaints: a
 // KubeNodeConfig taint would also have Talos keep it up with the node's own
-// credentials, which may not change the node's taints.
-func (c Config) nodePatch(n node) string {
+// credentials, which may not change the node's taints. evictMiB, when it is
+// not 0, is the node's memory.available hard eviction threshold, set with the
+// kubelet's other default signals.
+func (c Config) nodePatch(n node, evictMiB int) string {
 	var b strings.Builder
 	b.WriteString("apiVersion: v1alpha1\nkind: KubeNodeConfig\nlabels:\n")
 	fmt.Fprintf(&b, "  topology.kubernetes.io/region: %s\n", quote(n.Region))
@@ -353,12 +437,22 @@ func (c Config) nodePatch(n node) string {
 		kv := parseKeyValue(l, false)
 		fmt.Fprintf(&b, "  %s: %s\n", quote(kv.key), quote(kv.value))
 	}
+	if len(pool.Taints) > 0 || evictMiB > 0 {
+		b.WriteString("---\napiVersion: v1alpha1\nkind: KubeletConfig\nconfig:\n")
+	}
 	if len(pool.Taints) > 0 {
-		b.WriteString("---\napiVersion: v1alpha1\nkind: KubeletConfig\nconfig:\n  registerWithTaints:\n")
+		b.WriteString("  registerWithTaints:\n")
 		for _, t := range pool.Taints {
 			kv := parseKeyValue(t, true)
 			fmt.Fprintf(&b, "    - key: %s\n      value: %s\n      effect: %s\n", quote(kv.key), quote(kv.value), quote(kv.effect))
 		}
+	}
+	if evictMiB > 0 {
+		b.WriteString("  evictionHard:\n")
+		for _, d := range evictionDefaults {
+			fmt.Fprintf(&b, "    %s: %s\n", d[0], quote(d[1]))
+		}
+		fmt.Fprintf(&b, "    memory.available: %s\n", quote(fmt.Sprintf("%dMi", evictMiB)))
 	}
 	return b.String()
 }
@@ -392,18 +486,38 @@ func (r *Runner) gen(ctx context.Context, o ClusterOptions) error {
 	if o.Installer != "" && !installs {
 		return &infra.LacksError{Provider: r.Compute.String(), Capability: infra.CapInstallableImage, For: "INSTALLER"}
 	}
-	// The cluster's own control plane patch, if it has one, committed beside
-	// its config. The platform's CUE writes nothing there: the base does not
-	// reach into the Kubernetes layer (ADR 0003).
-	own := false
-	if o.OwnPatch != "" {
-		if fi, err := os.Stat(o.OwnPatch); err == nil {
-			if fi.Size() == 0 {
-				return fmt.Errorf("%s is empty", o.OwnPatch)
-			}
-			own = true
+	// The cluster's own control plane and worker patches, if it has them,
+	// committed beside its config. The platform's CUE writes nothing there:
+	// the base does not reach into the Kubernetes layer (ADR 0003).
+	ownPatch := func(path string) (bool, error) {
+		if path == "" {
+			return false, nil
 		}
+		fi, err := os.Stat(path)
+		if err != nil {
+			return false, nil
+		}
+		if fi.Size() == 0 {
+			return false, fmt.Errorf("%s is empty", path)
+		}
+		return true, nil
 	}
+	own, err := ownPatch(o.OwnPatch)
+	if err != nil {
+		return err
+	}
+	ownWorker, err := ownPatch(o.OwnWorkerPatch)
+	if err != nil {
+		return err
+	}
+	// A machine that shares its host's kernel runs only on a kernel its
+	// Talos release can, and its kubelet's eviction threshold depends on
+	// the host's memory.
+	host, err := r.host(ctx)
+	if err != nil {
+		return err
+	}
+	_, shares := r.Compute.(infra.SharedKernel)
 
 	nodes, err := r.inventory(ctx)
 	if err != nil {
@@ -454,6 +568,11 @@ func (r *Runner) gen(ctx context.Context, o ClusterOptions) error {
 		if err != nil {
 			return err
 		}
+		if name == "all.yaml" && shares {
+			if data, err = omitParams(data, containerOmits); err != nil {
+				return err
+			}
+		}
 		if err := os.WriteFile(filepath.Join(base, "patch-"+name), data, 0o600); err != nil {
 			return err
 		}
@@ -485,6 +604,9 @@ func (r *Runner) gen(ctx context.Context, o ClusterOptions) error {
 	if own {
 		args = append(args, "--config-patch-control-plane", "@"+o.OwnPatch)
 	}
+	if ownWorker {
+		args = append(args, "--config-patch-worker", "@"+o.OwnWorkerPatch)
+	}
 	args = append(args, "--output", base, "--force")
 	if _, err := o.Tools.Talosctl(ctx, args...); err != nil {
 		return err
@@ -507,7 +629,16 @@ func (r *Runner) gen(ctx context.Context, o ClusterOptions) error {
 
 	for _, n := range nodes {
 		patch, config := o.state("nodes", n.Name+".patch.yaml"), o.state("nodes", n.Name+".yaml")
-		if err := os.WriteFile(patch, []byte(c.nodePatch(n)), 0o600); err != nil {
+		evict := 0
+		if shares {
+			if evict, err = c.nodeEviction(n, host.MemoryMiB); err != nil {
+				return err
+			}
+			if evict > 0 {
+				r.logf("%s: evicts when less than %d MiB of the host's %d MiB is available, at %d MiB used, its limit less its margin", n.Name, evict, host.MemoryMiB, host.MemoryMiB-evict)
+			}
+		}
+		if err := os.WriteFile(patch, []byte(c.nodePatch(n, evict)), 0o600); err != nil {
 			return err
 		}
 		if _, err := o.Tools.Talosctl(ctx, "machineconfig", "patch", filepath.Join(base, n.Role+".yaml"),
