@@ -8,7 +8,7 @@ import (
 
 // keycloak-realm is the platform's realm, default, at issuer
 // https://keycloak.treasury.bank.internal/realms/default, in two halves,
-// because holos-controller 0.24.0, the platform controller, has no kind for
+// because holos-controller 0.24.1, the platform controller, has no kind for
 // a realm, a client scope or a protocol mapper, and no field for the device
 // grant (interview Q50):
 //
