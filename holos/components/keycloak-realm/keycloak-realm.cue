@@ -441,8 +441,10 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		// however many claims do. adopt and Orphan as for a project's member
 		// (components/project): the realm may have them already, and removing
 		// them from the collection leaves the user and their password. No
-		// name and no password, for which the kind has no field: both are set
-		// by hand (README.md, Adding a person).
+		// name and no password yet: the kind has had firstName, lastName and
+		// passwordSecretRef since holos-controller 0.24.0, but the collection
+		// does not set them, so both are set by hand (README.md, Adding a
+		// person).
 		for P in Projects.collected {
 			User: (P.username): {
 				metadata: namespace: HC.instance.namespace

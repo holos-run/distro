@@ -2257,7 +2257,14 @@ pinned by digest. The release names its namespace `holos-controller` and its
 objects `holos-controller-<suffix>`; the component's Kustomize patches give
 them the distribution's names, namespace `seabank-controller`,
 `Deployment` and `ServiceAccount` `seabank-controller-manager` and so
-on, and the vendored files stay as released. It registers no webhook. It mounts the namespace's
+on, and the vendored files stay as released. Since 0.24.0 its ClusterRole
+can get, list, watch, create, update and delete Secrets in every namespace, for
+the push credential an `Organization`'s `robot` delivers to another namespace:
+RBAC cannot narrow that to the namespaces a ReferenceGrant allows, so the gates
+are in the controller, a grant naming the Secret and the
+`quay.holos.run/robot-owner` annotation it checks before any update or delete,
+and its Secret cache holds only Secrets labelled
+`quay.holos.run/robot-secret=true`, stripped of their data. It registers no webhook. It mounts the namespace's
 `private-ca` ConfigMap at `/etc/ssl/private-ca` and adds it to Go's system
 trust with `SSL_CERT_DIR=/etc/ssl/certs:/etc/ssl/private-ca`, as
 argocd-server does, so the Quay resources need no `caBundle` (Quay, below).
