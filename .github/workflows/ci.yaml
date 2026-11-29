@@ -242,12 +242,15 @@ jobs:
       # TestClusterVariants runs here too. It checks the three unions every
       # cluster states, storage, registry and ingress: a cluster on
       # localPath, plain and hostPort renders with no ceph-csi, no Quay and
-      # no load balancer pool, and passes contract-check, and cue vet refuses
-      # a cluster that states none of a union, or both arms of one, a ceph
-      # cluster on a site without Ceph, a binding of a product that needs
-      # Quay on a plain cluster, and an issuer under the ingressDomain of a
-      # cluster on a dns rewrite site (README.md, Clusters). Its site,
-      # cluster and claim are in a copy of the module too.
+      # no load balancer pool, with atelet rewriting the plain registry's
+      # localhost name to its address and the claim's ConfigMap naming the
+      # registry, and passes contract-check, and cue vet refuses a cluster
+      # that states none of a union, or both arms of one, a ceph cluster on a
+      # site without Ceph, a binding of a product that needs Quay on a plain
+      # cluster, an issuer under the ingressDomain of a cluster on a dns
+      # rewrite site, and a plain registry on localhost with no address
+      # (README.md, Clusters). Its site, cluster and claim are in a copy of
+      # the module too.
       #
       # TestClusterSource runs here too. It checks a cluster's source, the
       # repository, revision and signing keys its Argo CD syncs with: a

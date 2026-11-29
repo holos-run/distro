@@ -313,12 +313,26 @@ import (
 	// claim's Organization and the names Quay reserves. A product whose images
 	// are in Quay lands only here (#Product.requires, collections.cue).
 	//
-	// plain is a registry the platform does not run, at host, such as one
-	// beside a laptop's Docker. The cluster takes no Quay and none of what
-	// couples to it: a claim gets no Organization. host is recorded for the
-	// plain-registry work, a later item, which is to pull a claim's images
-	// from it; nothing renders from it yet. A product whose images are in Quay
+	// plain is a registry the platform does not run, at host, with no
+	// authentication and no TLS, such as the registry:2 container beside a
+	// laptop's Docker cluster that providers/plainregistry runs. The cluster
+	// takes no Quay and none of what couples to it: a claim gets no
+	// Organization and no credential, and its ConfigMap project names the
+	// registry its images are under, <host>/<claim>/<image>
+	// (components/project). Anything that reaches the registry can overwrite
+	// a tag, so a claim deploys by digest. A product whose images are in Quay
 	// refuses the cluster (productVariants, collections.cue).
+	//
+	// A host of localhost:<port> is a registry published on the host's
+	// loopback, which address reaches from the cluster. One image name then
+	// works from three places, each of which reaches a plain HTTP registry its
+	// own way (README.md, "The plain registry"): docker push on the host uses
+	// plain HTTP for localhost by default, with no configuration; containerd
+	// on a node pulls through the cluster's Talos registry mirror, which sends
+	// localhost:<port> to http://<address>:<port>; and atelet, which pulls
+	// actor images itself and reads no containerd configuration, rewrites a
+	// localhost reference to <address>:<port> and pulls it over plain HTTP,
+	// by its --localhost-registry-replacement flag (components/substrate).
 	registry!: {
 		plain?: _|_
 		quay!: {}
@@ -327,6 +341,43 @@ import (
 		plain!: {
 			// host is the registry's name, with a port where it is not 443.
 			host!: =~"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?$"
+			// address is the registry's IPv4 address in the cluster's
+			// network, where host is localhost, which on a node or in a pod
+			// is that machine's own loopback (registryAddress, below).
+			address?: net.IPv4 & string
+		}
+	}
+
+	// A plain registry on the host's loopback is named localhost:<port>,
+	// which the host's Docker pushes to over plain HTTP and for which the
+	// platform renders atelet's rewrite (PlainRegistry,
+	// components/plain-registry.cue), and states its address, at which the
+	// cluster reaches it. One named by a loopback address, such as
+	// 127.0.0.1:5001, or localhost with no port, gets no rewrite, and one
+	// with no address has nowhere to rewrite to, so each fails cue vet with
+	// a sentence naming the cluster and the registry, as cephCluster does:
+	//
+	//	clusters.example.registryAddress: conflicting values bool and
+	//	"cluster example names its plain registry localhost:5001, which is a
+	//	node's and a pod's own loopback: set registry.plain.address to the
+	//	registry's address in the cluster's network (clusters.cue)"
+	//
+	// The checks are beside registry, not in its plain arm, so that cue vet
+	// reports the sentence and not an empty disjunction, and they name no
+	// let, which beside the lets of issuerOutsideIngressDomain turns cue
+	// vet's "field is required but not present" for a cluster with no
+	// registry into a cycle error.
+	if registry.plain != _|_ {
+		if strings.HasPrefix(registry.plain.host, "127.") {
+			registryLoopback: bool & "cluster \(name) names its plain registry \(registry.plain.host) by a loopback address: name it localhost:<port>, which the platform rewrites for atelet (clusters.cue)"
+		}
+		if registry.plain.host == "localhost" {
+			registryLoopback: bool & "cluster \(name) names its plain registry localhost with no port: name it localhost:<port>, the port it is published on (clusters.cue)"
+		}
+		if registry.plain.address == _|_ {
+			if strings.Split(registry.plain.host, ":")[0] == "localhost" {
+				registryAddress: bool & "cluster \(name) names its plain registry \(registry.plain.host), which is a node's and a pod's own loopback: set registry.plain.address to the registry's address in the cluster's network (clusters.cue)"
+			}
 		}
 	}
 
@@ -729,12 +780,29 @@ clusters: tidepool: {
 		}
 	}
 
-	// local-path is its default class, its images are in a plain registry
-	// beside it on the Docker network, which nothing reads yet, and its
-	// gateway is a NodePort the Docker provider publishes on the host's
-	// loopback, 443 and 80.
+	// local-path is its default class, and its gateway is a NodePort the
+	// Docker provider publishes on the host's loopback, 443 and 80.
+	//
+	// Its images are in the plain registry providers/plainregistry runs
+	// beside it, a registry:2 container on the Docker network at
+	// 10.213.17.5, clear of the gateway at .1 and the machines from .10,
+	// listening on 5001 and published on the host's 127.0.0.1:5001. Docker
+	// hands a container attached to the network without an address the next
+	// free one from .2 up, so one attached by hand can take .5 while the
+	// registry is not on the network, and plain-registry up then refuses,
+	// naming it. It sets no restart policy, so after the host reboots
+	// plain-registry up starts it again. 5001 and not
+	// registry:2's 5000, which macOS's AirPlay receiver holds. The name is
+	// localhost:5001, which the host's Docker pushes to over plain HTTP with
+	// no configuration; the nodes' registry mirror,
+	// providers/talos/clusters/tidepool/all.yaml, sends containerd to
+	// http://10.213.17.5:5001 for it; and atelet rewrites it to that address
+	// (README.md, "The plain registry").
 	storage: localPath: {}
-	registry: plain: host: "registry.tidepool.localhost:5000"
+	registry: plain: {
+		host:    "localhost:5001"
+		address: "10.213.17.5"
+	}
 	ingress: hostPort: {}
 	// The control plane endpoint, tidepool-cp-1, by address: Substrate
 	// discovers the issuer from a pod, and on this site a name under

@@ -1,0 +1,26 @@
+# tidepool's plain registry, for containerd on every node: an image named
+# localhost:5001/<repository>, as the host pushes it, is pulled from the
+# registry:2 container providers/plainregistry runs on the cluster's Docker
+# network, at 10.213.17.5:5001, over plain HTTP. holos/clusters.cue names the
+# registry (registry.plain, host and address), plain-registry reads this file
+# for where to run it, and holos/rendertest's TestTidepoolPlainRegistry holds
+# this file to atelet's rewrite of the same name in the committed render.
+#
+# Without the mirror containerd would pull localhost:5001 from the node's own
+# loopback, where nothing listens. skipFallback keeps it from trying there
+# after the mirror fails, which would hide the mirror's error behind a refused
+# connection.
+#
+# The mirror does not reach atelet, which pulls actor images itself with
+# go-containerregistry and reads no containerd configuration. It rewrites the
+# same name to the same address by its --localhost-registry-replacement flag
+# (holos/components/substrate).
+#
+# talosvm gen applies this file to every node with --config-patch, after the
+# shared patches (providers/talos/README.md, Patches).
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: localhost:5001
+endpoints:
+  - url: http://10.213.17.5:5001
+skipFallback: true

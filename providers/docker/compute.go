@@ -15,13 +15,14 @@ import (
 	"strings"
 
 	"go.holos.run/distro/providers/infra"
+	"go.holos.run/distro/providers/internal/dockerapi"
 )
 
 // Compute is the infra.Compute of one machine's Docker. A machine of the
 // contract is a privileged Talos container here, and a group is a Docker
 // network and the containers and volumes labelled with it.
 type Compute struct {
-	c      *client
+	c      *dockerapi.Client
 	Config Config
 	Out    io.Writer
 	// Err, when set, takes warnings.
@@ -47,13 +48,13 @@ var (
 
 // New returns a Compute for the Docker daemon at the socket.
 func New(socket string) *Compute {
-	return NewHTTP("http://docker", unixClient(socket))
+	return &Compute{c: dockerapi.New(socket), Out: io.Discard}
 }
 
 // NewHTTP returns a Compute for the Docker Engine API at baseURL, through
 // hc. It is for tests, which serve a fake API over TCP.
 func NewHTTP(baseURL string, hc *http.Client) *Compute {
-	return &Compute{c: &client{base: strings.TrimSuffix(baseURL, "/"), hc: hc}, Out: io.Discard}
+	return &Compute{c: dockerapi.NewHTTP(baseURL, hc), Out: io.Discard}
 }
 
 // InDryRun reports DryRun.
@@ -118,7 +119,7 @@ func (c *Compute) Check(ctx context.Context) error {
 
 func (c *Compute) info(ctx context.Context) (info, error) {
 	var in info
-	if err := c.c.do(ctx, http.MethodGet, "/info", nil, nil, &in); err != nil {
+	if err := c.c.Do(ctx, http.MethodGet, "/info", nil, nil, &in); err != nil {
 		return in, fmt.Errorf("cannot reach Docker (is it running, and may this user use its socket?): %w", err)
 	}
 	return in, nil
@@ -417,7 +418,7 @@ func (c *Compute) Plan(ctx context.Context, group string, specs []infra.MachineS
 	network := specs[0].Network
 
 	var all []containerSummary
-	if err := c.c.do(ctx, http.MethodGet, "/containers/json", url.Values{"all": {"1"}}, nil, &all); err != nil {
+	if err := c.c.Do(ctx, http.MethodGet, "/containers/json", url.Values{"all": {"1"}}, nil, &all); err != nil {
 		return nil, err
 	}
 	byName := map[string]containerSummary{}
@@ -428,7 +429,7 @@ func (c *Compute) Plan(ctx context.Context, group string, specs []infra.MachineS
 	// The network.
 	var errs []error
 	var net networkResource
-	switch err := c.c.do(ctx, http.MethodGet, "/networks/"+url.PathEscape(network), nil, nil, &net); {
+	switch err := c.c.Do(ctx, http.MethodGet, "/networks/"+url.PathEscape(network), nil, nil, &net); {
 	case notFound(err):
 		p.network = network
 		if err := c.subnetFree(ctx, subnet); err != nil {
@@ -443,9 +444,11 @@ func (c *Compute) Plan(ctx context.Context, group string, specs []infra.MachineS
 	default:
 		// Docker lists only a network's running containers, so a stopped
 		// container of another owner holding an address here is not seen:
-		// whichever of it and ours starts second fails to. Only the
-		// provider attaches containers to the group's network, so this
-		// takes a container attached to it by hand.
+		// whichever of it and ours starts second fails to. Beside the
+		// provider's machines, the plain registry joins the group's network
+		// (providers/plainregistry), at an address no machine has, and a
+		// container may be attached to it by hand; either is refused here
+		// when it holds a machine's address.
 		for _, ep := range net.Containers {
 			a, err := netip.ParsePrefix(ep.IPv4Address)
 			if err != nil {
@@ -474,7 +477,7 @@ func (c *Compute) Plan(ctx context.Context, group string, specs []infra.MachineS
 				continue
 			}
 			var ci containerInspect
-			if err := c.c.do(ctx, http.MethodGet, "/containers/"+url.PathEscape(have.ID)+"/json", nil, nil, &ci); err != nil {
+			if err := c.c.Do(ctx, http.MethodGet, "/containers/"+url.PathEscape(have.ID)+"/json", nil, nil, &ci); err != nil {
 				return nil, err
 			}
 			m := c.report(ci, in.Name, map[string]netip.Prefix{network: subnet})
@@ -496,7 +499,7 @@ func (c *Compute) Plan(ctx context.Context, group string, specs []infra.MachineS
 		for _, v := range volumes {
 			name := volumeName(s.Name, v.suffix)
 			var vol volume
-			switch err := c.c.do(ctx, http.MethodGet, "/volumes/"+url.PathEscape(name), nil, nil, &vol); {
+			switch err := c.c.Do(ctx, http.MethodGet, "/volumes/"+url.PathEscape(name), nil, nil, &vol); {
 			case notFound(err):
 				p.volumes = append(p.volumes, machineVolume{name, s.Name})
 			case err != nil:
@@ -508,7 +511,7 @@ func (c *Compute) Plan(ctx context.Context, group string, specs []infra.MachineS
 			}
 		}
 		if img := s.Image.Name; !slices.Contains(p.pull, img) {
-			switch err := c.c.do(ctx, http.MethodGet, "/images/"+img+"/json", nil, nil, nil); {
+			switch err := c.c.Do(ctx, http.MethodGet, "/images/"+img+"/json", nil, nil, nil); {
 			case notFound(err):
 				p.pull = append(p.pull, img)
 			case err != nil:
@@ -548,7 +551,7 @@ func networkSubnets(n networkResource) string {
 // the host, before the group's network is made with it.
 func (c *Compute) subnetFree(ctx context.Context, subnet netip.Prefix) error {
 	var nets []networkResource
-	if err := c.c.do(ctx, http.MethodGet, "/networks", nil, nil, &nets); err != nil {
+	if err := c.c.Do(ctx, http.MethodGet, "/networks", nil, nil, &nets); err != nil {
 		return err
 	}
 	var errs []error
@@ -725,9 +728,9 @@ func (c *Compute) send(ctx context.Context, calls []call) error {
 	for i, k := range calls {
 		var err error
 		if k.Stream {
-			err = c.c.stream(ctx, k.Method, k.Path, k.Query)
+			err = c.c.Stream(ctx, k.Method, k.Path, k.Query)
 		} else {
-			err = c.c.do(ctx, k.Method, k.Path, k.Query, k.Body, nil)
+			err = c.c.Do(ctx, k.Method, k.Path, k.Query, k.Body, nil)
 		}
 		if err != nil {
 			return fmt.Errorf("call %d/%d, %s: %w", i+1, len(calls), k.What, err)
@@ -816,11 +819,11 @@ func (c *Compute) List(ctx context.Context, group string) ([]infra.Machine, erro
 	var cs []containerSummary
 	q := ownedFilter(group)
 	q.Set("all", "1")
-	if err := c.c.do(ctx, http.MethodGet, "/containers/json", q, nil, &cs); err != nil {
+	if err := c.c.Do(ctx, http.MethodGet, "/containers/json", q, nil, &cs); err != nil {
 		return nil, err
 	}
 	var nets []networkResource
-	if err := c.c.do(ctx, http.MethodGet, "/networks", ownedFilter(group), nil, &nets); err != nil {
+	if err := c.c.Do(ctx, http.MethodGet, "/networks", ownedFilter(group), nil, &nets); err != nil {
 		return nil, err
 	}
 	subnets := map[string]netip.Prefix{}
@@ -837,7 +840,7 @@ func (c *Compute) List(ctx context.Context, group string) ([]infra.Machine, erro
 			continue
 		}
 		var ci containerInspect
-		if err := c.c.do(ctx, http.MethodGet, "/containers/"+url.PathEscape(s.ID)+"/json", nil, nil, &ci); err != nil {
+		if err := c.c.Do(ctx, http.MethodGet, "/containers/"+url.PathEscape(s.ID)+"/json", nil, nil, &ci); err != nil {
 			if notFound(err) {
 				// Removed since the list.
 				continue
@@ -864,17 +867,17 @@ func (c *Compute) Destroy(ctx context.Context, group string) error {
 	var cs []containerSummary
 	q := ownedFilter(group)
 	q.Set("all", "1")
-	if err := c.c.do(ctx, http.MethodGet, "/containers/json", q, nil, &cs); err != nil {
+	if err := c.c.Do(ctx, http.MethodGet, "/containers/json", q, nil, &cs); err != nil {
 		return err
 	}
 	var vols struct {
 		Volumes []volume `json:"Volumes"`
 	}
-	if err := c.c.do(ctx, http.MethodGet, "/volumes", ownedFilter(group), nil, &vols); err != nil {
+	if err := c.c.Do(ctx, http.MethodGet, "/volumes", ownedFilter(group), nil, &vols); err != nil {
 		return err
 	}
 	var nets []networkResource
-	if err := c.c.do(ctx, http.MethodGet, "/networks", ownedFilter(group), nil, &nets); err != nil {
+	if err := c.c.Do(ctx, http.MethodGet, "/networks", ownedFilter(group), nil, &nets); err != nil {
 		return err
 	}
 	slices.SortFunc(cs, func(a, b containerSummary) int { return strings.Compare(a.name(), b.name()) })

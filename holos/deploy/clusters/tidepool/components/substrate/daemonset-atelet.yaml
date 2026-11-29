@@ -26,6 +26,7 @@ spec:
         - --drain-delay=0s
         - --drain-timeout=5m
         - --objectstore-plugin-socket=/run/objectstore-plugin/node.sock
+        - --localhost-registry-replacement=10.213.17.5:5001
         env:
         - name: SSL_CERT_DIR
           value: /etc/ssl/certs:/etc/ssl/private-ca

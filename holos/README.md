@@ -178,7 +178,7 @@ is assumed of it:
 | `storage` | `ceph: {pool, user}` | `ceph-csi-rbd`, whose `ceph-rbd` is the default class, against the site's Ceph |
 | | `localPath: {}` | no `ceph-csi-rbd`; `local-path` is the default class |
 | `registry` | `quay: {}` | `quay`, and everything that couples to it |
-| | `plain: host: "<host>[:<port>]"` | no Quay; `host` is recorded for the plain-registry work (a later item) and nothing renders from it yet |
+| | `plain: {host: "<host>[:<port>]", address?}` | no Quay; a claim's ConfigMap `project` names `host` as its images' registry, and on `localhost` atelet pulls from `address` (The plain registry, below) |
 | `ingress` | `loadBalancer: {start, stop, gateway?}` | LB IPAM pools, an L2 announcement policy and a Gateway at a reserved address |
 | | `hostPort: {nodePorts?}` | a NodePort gateway Service on pinned ports, `https: 30443` and `http: 30080` by default |
 
@@ -301,9 +301,10 @@ reserves names of its own, is not on tidepool.
 
 - Its names are `<service>.tidepool.localhost`, the default `ingressDomain`.
 - It is on the other arm of every union: `storage: localPath: {}`,
-  `registry: plain: host: "registry.tidepool.localhost:5000"` and
+  `registry: plain: {host: "localhost:5001", address: "10.213.17.5"}` and
   `ingress: hostPort: {}`, so its tree has no `ceph-csi-rbd`, no Quay and no
-  load balancer pool.
+  load balancer pool. Its images are in the plain registry beside it (The
+  plain registry, below).
 - It takes `substrate` and `substrate-shim`, which a claim's atespace needs,
   and no other optional component, and runs the gVisor class alone.
 - Its nodes are on the Docker network 10.213.17.0/24, `tidepool-cp-1` at .10
@@ -362,8 +363,64 @@ import's Job inherits the same request on the first boot. `holos/rendertest`'s
 fails when it is more than the worker's allocatable on a 16 GiB host (Render,
 below).
 
-Nothing builds tidepool yet: the Docker provider, the plain registry beside
-it and its names and trust are later items.
+The Docker provider builds tidepool's machines and the Talos layer
+configures them ([tidepool, on Docker](../providers/talos/README.md#tidepool-on-docker)),
+and `plain-registry` runs its registry (The plain registry, below). Its names
+and trust, and one command that brings the whole of it up, are later items.
+
+### The plain registry
+
+A cluster whose `registry` is `plain` pulls its claims' images from a registry
+the platform does not run, with no authentication and no TLS. A claim gets no
+Quay organization and no credential; its ConfigMap `project` names the
+registry its images are under, as `registry`, and its images are
+`<registry>/<claim>/<image>`. Anything that reaches the registry can overwrite
+a tag the cluster then runs, which is acceptable on one person's machine, and
+why the variant is named `plain` and no shared cluster takes it: deploy by
+digest.
+
+tidepool's is a `registry:2` container beside the cluster, on its Docker
+network at 10.213.17.5, listening on 5001 and published on the host's
+127.0.0.1:5001, which
+[`plain-registry`](../providers/plainregistry/README.md) runs after
+`talosvm create` has made the network:
+
+```sh
+go run ./providers/plainregistry/cmd/plain-registry up -cluster tidepool
+docker push localhost:5001/<claim>/<image>:<tag>
+```
+
+The registry has no restart policy, so after the host reboots run
+`plain-registry up` again, once `talosvm create` has started the machines.
+
+Its name is `localhost:5001`, and one image name works from the three places
+that pull it, each of which reaches a plain HTTP registry its own way:
+
+| Client | How it reaches `localhost:5001` over plain HTTP |
+| --- | --- |
+| `docker push` on the host | Docker uses plain HTTP for `localhost` with no configuration, and the port is published there |
+| containerd on a node | the cluster's Talos registry mirror, [`providers/talos/clusters/tidepool/all.yaml`](../providers/talos/clusters/tidepool/all.yaml), sends the name to `http://10.213.17.5:5001`, with no fallback to the node's own loopback |
+| atelet in a pod | atelet pulls actor images itself and reads no containerd configuration, so the mirror does not reach it, and `localhost` in its pod is its own loopback: the `substrate` component gives it `--localhost-registry-replacement=10.213.17.5:5001`, upstream's flag for its kind install, which rewrites a reference on `localhost` to that address and pulls it over plain HTTP |
+
+The address is `registry.plain.address`, which a plain registry on
+`localhost` must state: one that does not fails `cue vet` with a sentence
+naming the cluster and the registry (`registryAddress`, `clusters.cue`). The
+port is 5001 and not `registry:2`'s 5000, which macOS's AirPlay receiver
+holds. `holos/rendertest`'s `TestTidepoolPlainRegistry` holds the committed
+render's atelet flag, the mirror and `talosvm.json` to one name and one
+address, and `plain-registry` reads the mirror for where to run the registry.
+
+A name under `tidepool.localhost`, such as `registry.tidepool.localhost:5000`,
+was the first design, and does not work from the host: Docker 29 with its
+default containerd image store asks such a name for HTTPS even when it
+resolves to 127.0.0.1, so every newcomer would edit `/etc/docker/daemon.json`
+and restart Docker before the cluster exists; and in a pod CoreDNS answers
+every name under `tidepool.localhost` with the ingress gateway (CoreDNS,
+below).
+
+Products whose images are in Quay, Planboard among them, still require a
+`quay` registry and refuse a `plain` cluster: their images would first have to
+be copied into the plain registry under the claim.
 
 ### Versions
 
@@ -3229,7 +3286,14 @@ ConfigMap into atelet at `/etc/ssl/private-ca` and sets `SSL_CERT_DIR` to
 `/etc/ssl/certs:/etc/ssl/private-ca`, as argocd-server and the platform controller
 do, which keeps the image's public roots. Go reads them once, at start, so
 after a rebuild with a new root, restart atelet
-(`kubectl -n ate-system rollout restart ds/atelet`).
+(`kubectl -n ate-system rollout restart ds/atelet`). On a cluster whose
+registry is plain, on `localhost`, as tidepool's is, the demo's image is
+pushed to the plain registry as `localhost:5001/demo/echo`, and atelet reaches
+it by the rewrite The plain registry, above, describes. `docker pull` then
+`docker push` sends only the host's platform, under a digest of its own
+(`sha256:80f8bb74…` for whoami v1.12.0 on amd64, where the index is
+`sha256:c4717a8d…`), so the template names the digest the push printed, or the
+image is copied whole with a tool that keeps the index.
 
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
@@ -6645,12 +6709,15 @@ above).
 naming `ceph-rbd`, ceph-csi, `svc-quay-controller`, a `quay.holos.run` object,
 RustFS's `quay` key or the gateway's `quay` host; no LB IPAM pool and no L2
 policy; `local-path` the default class, with RustFS's volume on it; the
-Gateway with no address and a `NodePort` Service on 30443 and 30080; and the
+Gateway with no address and a `NodePort` Service on 30443 and 30080; atelet
+given `--localhost-registry-replacement` with its plain registry's address
+and port, and the claim's ConfigMap `project` naming the registry; and the
 tree to pass `contract-check`. It then expects `cue vet` to refuse the cluster
 without each union or with both arms of one, with `storage: ceph` on its site,
 which has no Ceph, with a binding of `planboard`, whose component's render
-fails with the same sentence, and with a `serviceAccountIssuer` under its
-`ingressDomain`, which its site's `dns: rewrite` would send to the gateway.
+fails with the same sentence, with a `serviceAccountIssuer` under its
+`ingressDomain`, which its site's `dns: rewrite` would send to the gateway,
+and with a plain registry on `localhost` that states no address.
 
 `TestClusterSource` gives that cluster another source: a `fork.cue` with
 another repository's URL, which the cluster names as `fork.repoURL`, another
@@ -6684,6 +6751,13 @@ failure, and with `-v`, it logs every workload, largest first. Lower the
 largest with tidepool's `sizing` when it fails. It also fails when a Keycloak
 or istiod's gateway and waypoint requests state no memory, and on a kind it
 has not classified as making pods or not.
+
+`TestTidepoolPlainRegistry` reads tidepool's committed atelet, its registry
+mirror and its `talosvm.json`, and fails unless the mirror's name is
+`localhost:<port>`, its one endpoint `http://<address>:<port>` with no
+fallback, atelet's rewrite that same address and port, and the address a
+container's on tidepool's subnet, not the gateway's or a machine's (The plain
+registry, above).
 
 ## Bootstrap Argo CD
 

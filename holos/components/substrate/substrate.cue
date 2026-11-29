@@ -563,6 +563,23 @@ let Patches = [
 			{op: "remove", path: "/args/0"},
 		]
 	}).out,
+	// atelet, on a cluster whose plain registry is on localhost
+	// (PlainRegistry, components/plain-registry.cue): an actor image named
+	// localhost:<port>/<repository>, as the host pushed it, is pulled from
+	// <address>:<port> over plain HTTP. atelet pulls actor images itself and
+	// reads no containerd configuration, so the nodes' registry mirror does
+	// not reach it, and localhost in its pod is the pod's own loopback. The
+	// flag is upstream's, which its kind install sets for the same reason,
+	// and rewrites a reference on localhost, 127.0.0.0/8 or ::1 alone.
+	if PlainRegistry.localhostReplacement != _|_ {
+		(#AppendArgs & {
+			kind:      "DaemonSet"
+			name:      "atelet"
+			index:     0
+			container: "atelet"
+			args: ["--localhost-registry-replacement=\(PlainRegistry.localhostReplacement)"]
+		}).out
+	},
 	// atelet: their host mounts, the S3 backend on its objectstore sidecar,
 	// and the private root. atelet pulls actor images itself, with
 	// go-containerregistry over Go's default TLS, not through containerd, so

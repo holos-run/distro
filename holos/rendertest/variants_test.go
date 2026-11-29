@@ -31,7 +31,7 @@ var variantsFields = []struct{ name, cue string }{
 	{"source", `source: upstream`},
 	{"components", `components: ["substrate", "substrate-shim", "kagent-crds", "kagent"]`},
 	{"storage", `storage: localPath: {}`},
-	{"registry", `registry: plain: host: "registry.example.com:5000"`},
+	{"registry", `registry: plain: {host: "localhost:5001", address: "192.0.2.5"}`},
 	{"ingress", `ingress: hostPort: {}`},
 	{"serviceAccountIssuer", `serviceAccountIssuer: "https://192.0.2.60:6443"`},
 }
@@ -115,6 +115,10 @@ func variantsModule(t *testing.T, binding bool, with map[string]string) string {
 //     the ingress Gateway asks for no address, and istiod is told to make its
 //     Service a NodePort on the pinned ports, 30443 for HTTPS and 30080 for
 //     HTTP.
+//   - The plain registry, on localhost as tidepool's is, is where atelet
+//     rewrites a localhost reference to, its address and port, and the
+//     claim's ConfigMap project names it, as the registry its images are
+//     under.
 //   - The render passes cmd/contract-check, as CI runs it over holos/deploy.
 //
 // It then checks what a cluster must state: one without a storage, a registry
@@ -126,7 +130,12 @@ func variantsModule(t *testing.T, binding bool, with map[string]string) string {
 // collections.cue). Its site's dns is rewrite, so a serviceAccountIssuer under
 // the cluster's ingressDomain, which a pod would resolve to the ingress
 // Gateway, fails cue vet with a sentence naming the cluster, the issuer and
-// the site (issuerOutsideIngressDomain, clusters.cue).
+// the site (issuerOutsideIngressDomain, clusters.cue). A plain registry on
+// localhost with no address, which a node and a pod would look for on their
+// own loopback, fails cue vet with a sentence naming the cluster and the
+// registry (registryAddress), and so does one named by a loopback address or
+// localhost with no port, which gets no rewrite for atelet
+// (registryLoopback).
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestSiteData does and for the same
 // reason, and needs go on PATH too, for contract-check.
@@ -270,6 +279,34 @@ func TestClusterVariants(t *testing.T) {
 			}
 		}
 
+		// atelet rewrites the registry's localhost name to its address.
+		{
+			file := "components/substrate/daemonset-atelet.yaml"
+			data, err := os.ReadFile(filepath.Join(tree, filepath.FromSlash(file)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := "- --localhost-registry-replacement=192.0.2.5:5001\n"; strings.Count(string(data), want) != 1 {
+				t.Errorf("%s: want one %q:\n%s", file, want, data)
+			}
+		}
+		{
+			file := filepath.Join(dir, "deploy", "clusters", variantsCluster, "projects", variantsClaim, "configmap-project.yaml")
+			data, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var configMap struct {
+				Data map[string]string `yaml:"data"`
+			}
+			if err := yaml.Unmarshal(data, &configMap); err != nil {
+				t.Fatalf("%s: %v", file, err)
+			}
+			if got, want := configMap.Data["registry"], "localhost:5001"; got != want {
+				t.Errorf("the claim's ConfigMap project: registry %q, want %q", got, want)
+			}
+		}
+
 		for _, name := range []string{"ceph-csi-rbd", "quay"} {
 			file := filepath.Join(components, "argocd-apps", "application-"+name+".yaml")
 			if _, err := os.Stat(file); !os.IsNotExist(err) {
@@ -321,6 +358,21 @@ func TestClusterVariants(t *testing.T) {
 			name:    "issuer under ingressDomain in upper case with a trailing dot",
 			with:    map[string]string{"serviceAccountIssuer": `serviceAccountIssuer: "https://API.` + strings.ToUpper(variantsCluster) + `.localhost.:6443"`},
 			message: `cluster ` + variantsCluster + ` names its API endpoint https://API.` + strings.ToUpper(variantsCluster) + `.localhost.:6443, under its ingressDomain ` + variantsCluster + `.localhost`,
+		},
+		{
+			name:    "plain registry on localhost with no address",
+			with:    map[string]string{"registry": `registry: plain: host: "localhost:5001"`},
+			message: `cluster ` + variantsCluster + ` names its plain registry localhost:5001, which is a node's and a pod's own loopback: set registry.plain.address to the registry's address in the cluster's network (clusters.cue)`,
+		},
+		{
+			name:    "plain registry on a loopback address",
+			with:    map[string]string{"registry": `registry: plain: {host: "127.0.0.1:5001", address: "192.0.2.5"}`},
+			message: `cluster ` + variantsCluster + ` names its plain registry 127.0.0.1:5001 by a loopback address: name it localhost:<port>, which the platform rewrites for atelet (clusters.cue)`,
+		},
+		{
+			name:    "plain registry on localhost with no port",
+			with:    map[string]string{"registry": `registry: plain: {host: "localhost", address: "192.0.2.5"}`},
+			message: `cluster ` + variantsCluster + ` names its plain registry localhost with no port: name it localhost:<port>, the port it is published on (clusters.cue)`,
 		},
 		{
 			name:    "planboard on plain",

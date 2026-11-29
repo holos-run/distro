@@ -51,10 +51,11 @@ type ClusterOptions struct {
 	// ConfigPath names the cluster's config file in messages.
 	ConfigPath string
 	// OwnPatch, when the file exists, is a control plane patch of the
-	// cluster's own, applied after the shared ones, and OwnWorkerPatch the
-	// same for the workers.
+	// cluster's own, applied after the shared ones, OwnWorkerPatch the
+	// same for the workers, and OwnAllPatch the same for every node.
 	OwnPatch       string
 	OwnWorkerPatch string
+	OwnAllPatch    string
 	// Installer, when set, is the installer image, in place of the one gen
 	// works out from the schematic the control plane booted with.
 	Installer string
@@ -486,8 +487,8 @@ func (r *Runner) gen(ctx context.Context, o ClusterOptions) error {
 	if o.Installer != "" && !installs {
 		return &infra.LacksError{Provider: r.Compute.String(), Capability: infra.CapInstallableImage, For: "INSTALLER"}
 	}
-	// The cluster's own control plane and worker patches, if it has them,
-	// committed beside its config. The platform's CUE writes nothing there:
+	// The cluster's own patches for every node, the control plane and the
+	// workers, if it has them, committed beside its config. The platform's CUE writes nothing there:
 	// the base does not reach into the Kubernetes layer (ADR 0003).
 	ownPatch := func(path string) (bool, error) {
 		if path == "" {
@@ -507,6 +508,10 @@ func (r *Runner) gen(ctx context.Context, o ClusterOptions) error {
 		return err
 	}
 	ownWorker, err := ownPatch(o.OwnWorkerPatch)
+	if err != nil {
+		return err
+	}
+	ownAll, err := ownPatch(o.OwnAllPatch)
 	if err != nil {
 		return err
 	}
@@ -601,6 +606,9 @@ func (r *Runner) gen(ctx context.Context, o ClusterOptions) error {
 		"--config-patch", "@"+filepath.Join(base, "patch-all.yaml"),
 		"--config-patch-control-plane", "@"+filepath.Join(base, "patch-controlplane.yaml"),
 		"--config-patch-worker", "@"+filepath.Join(base, "patch-worker.yaml"))
+	if ownAll {
+		args = append(args, "--config-patch", "@"+o.OwnAllPatch)
+	}
 	if own {
 		args = append(args, "--config-patch-control-plane", "@"+o.OwnPatch)
 	}

@@ -1,13 +1,14 @@
 // Package dockerfake is just enough of the Docker Engine API, held in memory,
-// for every call the Docker compute provider makes: the daemon's info, and
-// containers, networks, volumes and images. It behaves as the daemon does
-// where the provider depends on it: a name is taken once, an address on a
-// network is given once and must be in its subnet, a running container is not
-// removed without force, and a network or volume in use is not removed. It
-// records every call that is not a GET, so tests can tell what was sent.
+// for every call the Docker compute provider and the plain registry make: the
+// daemon's info, and containers, networks, volumes and images. It behaves as
+// the daemon does where they depend on it: a name is taken once, an address
+// on a network is given once and must be in its subnet, a running container
+// is not removed without force, and a network or volume in use is not
+// removed. It records every call that is not a GET, so tests can tell what
+// was sent.
 //
-// It is for the tests of providers/docker and of talosvm, which serve it
-// over TCP and over a unix socket.
+// It is for the tests of providers/docker, providers/plainregistry and
+// talosvm, which serve it over TCP and over a unix socket.
 package dockerfake
 
 import (
@@ -73,11 +74,20 @@ type Container struct {
 	// UsernsMode is as created, "host" to leave a remapped daemon's user
 	// namespace.
 	UsernsMode string
-	// Network and IP are the one network it is on and its address there.
-	Network string
-	IP      string
-	Ports   []Port
-	Mounts  []Mount
+	// Network and IP are the one network it is on and its address there,
+	// and NetworkID that network's ID, which a network of the same name made
+	// again does not have.
+	Network   string
+	NetworkID string
+	IP        string
+	Ports     []Port
+	Mounts    []Mount
+}
+
+// onNetwork reports whether the container is on n, the network of its name
+// and ID, or of its name alone for a container a test made without an ID.
+func (c *Container) onNetwork(n *Network) bool {
+	return c.Network == n.Name && (c.NetworkID == "" || c.NetworkID == n.ID)
 }
 
 // Network is one network.
@@ -313,6 +323,10 @@ func (f *Fake) containers(w http.ResponseWriter, r *http.Request, path string, q
 				w.WriteHeader(http.StatusNotModified)
 				return
 			}
+			if c.Network != "" && c.NetworkID != "" && f.network(c.NetworkID) == nil {
+				fail(w, http.StatusNotFound, "failed to set up container networking: network %s not found", c.NetworkID)
+				return
+			}
 			c.State = "running"
 			w.WriteHeader(http.StatusNoContent)
 		case r.Method == http.MethodPost && action == "stop":
@@ -347,7 +361,7 @@ func inspect(c *Container) map[string]any {
 	}
 	nets := map[string]any{}
 	if c.Network != "" {
-		nets[c.Network] = map[string]any{"IPAddress": ip, "IPAMConfig": map[string]string{"IPv4Address": c.IP}}
+		nets[c.Network] = map[string]any{"IPAddress": ip, "NetworkID": c.NetworkID, "IPAMConfig": map[string]string{"IPv4Address": c.IP}}
 	}
 	return map[string]any{
 		"Id":              c.ID,
@@ -426,12 +440,12 @@ func (f *Fake) create(w http.ResponseWriter, r *http.Request, name string) {
 			return
 		}
 		for _, o := range f.Containers {
-			if o.Network == n.Name && o.IP == ip.String() {
+			if o.onNetwork(n) && o.IP == ip.String() {
 				fail(w, http.StatusForbidden, "Address already in use")
 				return
 			}
 		}
-		c.Network, c.IP = n.Name, ip.String()
+		c.Network, c.NetworkID, c.IP = n.Name, n.ID, ip.String()
 	}
 	for _, m := range b.HostConfig.Mounts {
 		c.Mounts = append(c.Mounts, Mount{Type: m.Type, Source: m.Source, Target: m.Target})
@@ -460,7 +474,7 @@ func (f *Fake) networks(w http.ResponseWriter, r *http.Request, path string, q u
 		// Docker lists a network's running containers alone.
 		eps := map[string]any{}
 		for _, c := range f.Containers {
-			if c.Network == n.Name && c.State == "running" {
+			if c.onNetwork(n) && c.State == "running" {
 				eps[c.ID] = map[string]string{"Name": c.Name, "IPv4Address": c.IP + "/" + strings.SplitN(n.Subnet, "/", 2)[1]}
 			}
 		}
@@ -516,8 +530,10 @@ func (f *Fake) networks(w http.ResponseWriter, r *http.Request, path string, q u
 		case http.MethodGet:
 			writeJSON(w, http.StatusOK, resource(n))
 		case http.MethodDelete:
+			// Docker refuses only while a container on the network runs;
+			// a stopped one keeps an endpoint on a network that is gone.
 			for _, c := range f.Containers {
-				if c.Network == n.Name {
+				if c.onNetwork(n) && (c.State == "running" || c.State == "paused" || c.State == "restarting") {
 					fail(w, http.StatusForbidden, "error while removing network: network %s has active endpoints", n.Name)
 					return
 				}

@@ -157,7 +157,11 @@ with its state.
 removes the group's volumes and its network, naming each container and the
 network by the ID it listed, so a container made since under a name of the
 group's is not touched. The host's kernel parameters stay
-as the cluster left them.
+as the cluster left them. Docker refuses to remove a network a running
+container is on, so a cluster with a plain registry beside it takes
+`plain-registry down` first ([The plain registry](../plainregistry/README.md)):
+the registry joins the group's network but carries labels of its own, so
+`list` and `destroy` leave it alone.
 
 ```sh
 go run ./providers/talos/cmd/talosvm check   -cluster tidepool
