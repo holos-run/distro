@@ -1,5 +1,9 @@
 apiVersion: v1
 data:
+    machinesAPIAudience: machines-api
+    machinesAPIOrganization: marina
+    machinesAPIServiceAccount: machines-api-app
+    machinesAPIURL: https://machines-api.marina.bank.internal
     name: hello-app
     ownerAccess: admin
     ownerGroup: /projects/hello-app/roles/owner

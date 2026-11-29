@@ -5214,12 +5214,21 @@ For a claim that opts in, `project-<name>` also renders:
   group and Istio's networking group, as a bound claim's does, and `Release`
   and `Machine`, so an owner can neither route a path of the server's host or
   of an app's name to their own workload nor write the server's objects.
+- **Where the service is.** The claim's ConfigMap `project`, in its
+  namespace, gains `machinesAPIURL` (`https://machines-api.<ingress
+  domain>`), `machinesAPIOrganization` (the cluster's name, the slug of the
+  server's one organization, as `MACHINES_API_ORGANIZATION` sets it),
+  `machinesAPIAudience` (`machines-api`) and `machinesAPIServiceAccount`
+  (`machines-api-app`). `kubectl machines token <app>` and `kubectl machines
+  env <app>` read them, so an owner, who is admin in the namespace, types the
+  app's name and nothing else. Nothing in it is secret.
 
 A change to the Job alone is no difference to Argo CD, but opting in or out
 also adds or removes the objects above, so the claim's Application syncs and
 the Job runs. `holos/rendertest`'s `TestClaimMachinesAPIRender` checks every
 claim in the committed tree has all of these or none, that the sample has
-them, and that only an opted-in claim's Application ignores the Secret's data.
+them, that only an opted-in claim's Application ignores the Secret's data,
+and that only an opted-in claim's ConfigMap `project` names the service.
 `TestClaimMachinesAPI` puts opted-in claims on treasury, on tidepool and with
 `ownerAccess: edit`, in a copy of the module, and expects the failure above
 (Render, below).
