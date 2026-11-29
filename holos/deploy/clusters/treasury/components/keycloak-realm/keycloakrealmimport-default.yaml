@@ -11,6 +11,7 @@ spec:
                 key: password
                 name: svc-seabank-controller
     realm:
+        adminPermissionsEnabled: true
         attributes:
             allowedProtocolMapperTypesForClientAdministrators: oidc-usermodel-client-role-mapper
         clientScopes:
@@ -618,6 +619,7 @@ spec:
             - clientRoles:
                 realm-management:
                     - manage-clients
+                    - manage-realm
                     - manage-users
                     - query-clients
                     - query-groups
