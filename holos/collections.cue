@@ -150,6 +150,56 @@ claimSandboxClasses: {
 	}
 }
 
+// claimMachinesAPI checks each claim that opts in to the Machines API
+// (#Project.machinesAPI) against each cluster the claim lands on, by cluster
+// and then project name, as claimSandboxClasses checks a sandbox class: the
+// claim's name where the claim and the cluster have what the opt-in needs, and
+// otherwise also a sentence naming the claim, the cluster and what is wrong,
+// which conflicts with the name and fails cue vet. It needs:
+//
+//   - substrate and substrate-shim on the cluster, which give a claim an
+//     atespace (AteGateway.servesClaims), since each Machine is an actor in it;
+//   - machines-api on the cluster, the server itself;
+//   - Quay on the cluster (#Cluster.registry), since the app's repository is a
+//     Quay Repository in the claim's organization;
+//   - ownerAccess admin on the claim, since minting the app's token is what
+//     deploys it, which a claim whose owners only view or edit would not give
+//     them.
+//
+// The project component folds the entry into the claim's name
+// (components/project), so the render fails on it too. A claim that does not
+// opt in is its name on every cluster.
+//
+//	claimMachinesAPI.treasury.checkout: conflicting values "claim checkout opts
+//	in to the Machines API, which needs ownerAccess admin and Substrate, the
+//	shim, machines-api and Quay on each of its clusters: cluster treasury does
+//	not take machines-api (clusters.cue)" and "checkout"
+claimMachinesAPI: {
+	for CLUSTER, PROJECTS in clusterProjects {
+		(CLUSTER): {
+			for NAME, P in PROJECTS {
+				let MISSING = [for C in ["substrate", "substrate-shim", "machines-api"] if !list.Contains(clusters[CLUSTER].components, C) {C}]
+				let PROBLEMS = [
+					if P.ownerAccess != "admin" {"its ownerAccess is \(P.ownerAccess), not admin"},
+					if len(MISSING) > 0 {"cluster \(CLUSTER) does not take \(strings.Join(MISSING, ", "))"},
+					if clusters[CLUSTER].variant.registry != "quay" {"cluster \(CLUSTER) runs no Quay, its registry is \(clusters[CLUSTER].variant.registry)"},
+				]
+				(NAME): NAME
+				if P.machinesAPI && len(PROBLEMS) > 0 {
+					(NAME): "claim \(NAME) opts in to the Machines API, which needs ownerAccess admin and Substrate, the shim, machines-api and Quay on each of its clusters: \(strings.Join(PROBLEMS, "; ")) (clusters.cue, projects/)"
+				}
+			}
+		}
+	}
+}
+
+// #MachinesAPISecret is the name of the one Secret that holds an opted-in
+// claim's app secrets (MachinesAPI.appSecret, components/machines-api.cue).
+// It is here, in the root, because the claim's registry entry
+// (#ProjectRegistrations, below) names it too, for the field Argo CD ignores,
+// and the platform, which renders the registry, does not load components/.
+#MachinesAPISecret: "machines-api-secrets"
+
 // clusterPeople are the people each cluster has by themselves, by cluster name
 // and then email: the ones whose clusterSelector selects it, evaluated as a
 // claim's is and a map in the root for the same reason (clusterProjects).
@@ -475,6 +525,20 @@ bindingGaps: {
 		component: "project"
 		priority:  "optional"
 		parameters: project: NAME
+		// A claim that opts in to the Machines API renders the app's Secret
+		// with no data, and machines-api writes the data (components/project),
+		// so Argo CD neither reports the data as a difference nor heals it
+		// away.
+		if projects[NAME].machinesAPI {
+			ignoreDifferences: [{
+				group:     ""
+				kind:      "Secret"
+				name:      #MachinesAPISecret
+				namespace: NAME
+				jsonPointers: ["/data", "/stringData"]
+			}]
+			syncOptions: ["RespectIgnoreDifferences=true"]
+		}
 	},
 ]
 

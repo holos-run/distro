@@ -14,8 +14,8 @@ package holos
 // issuer, accepts it only for MachinesAPI.appServiceAccount, and lets it act
 // on the app its namespace names and no other (interview Q23, Q25, Q26). It
 // acts under its own ServiceAccount and impersonates no one. It holds no
-// grant yet: a claim that opts in grants it what it needs in the claim's
-// namespace and atespace (a-claim-opts-in-to-the-machines-api).
+// grant of its own: a claim that opts in grants it what it needs in the
+// claim's namespace and atespace (#Project.machinesAPI, components/project).
 //
 // MachinesAPI (components/machines-api.cue) holds the release, the names, the
 // host, the issuer and the audience.

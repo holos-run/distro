@@ -223,6 +223,22 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 		sandboxClass: *"gvisor" | "microvm"
 	}
 
+	// machinesAPI opts the claim in to the Machines API, machines-api, which
+	// answers a stock fly CLI for the claim's app: the app is the claim, by
+	// its name (the Machines_Service_On_Marina planning project, section 4).
+	// False by default, so a claim that says nothing renders as before. Each
+	// Machine is a Substrate actor in the claim's atespace, the one runtime
+	// there is (runtime, above). A claim that opts in needs ownerAccess admin,
+	// since minting the app's token is what deploys it, and each cluster it
+	// lands on must run Substrate, the shim, machines-api and Quay; otherwise
+	// it fails cue vet and the render with a sentence naming the claim, the
+	// cluster and what is wrong (claimMachinesAPI, collections.cue). The
+	// project component renders the rest (components/project): the app's
+	// ServiceAccount and its Secret, the server's grants in the namespace and
+	// the atespace, a public Quay repository named for the app, and the kinds
+	// refused in the claim's AppProject.
+	machinesAPI: *false | true
+
 	// owners are the project's owners by email, at least one, which the
 	// project component checks (components/project): a constraint here
 	// would make the schema itself unsatisfiable, since its owners are
