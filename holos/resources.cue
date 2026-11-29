@@ -84,7 +84,7 @@ import (
 	KeycloakRealmImport?: [_]: {apiVersion: "k8s.keycloak.org/v2beta1", metadata: {...}, ...}
 
 	// holos-controller's keycloak.holos.run and quay.holos.run kinds,
-	// v1alpha1, the one version its 0.23.1 CRDs serve
+	// v1alpha1, the one version its 0.24.0 CRDs serve
 	// (components/holos-controller). Namespaced too.
 	Instance?: [_]: {apiVersion: "keycloak.holos.run/v1alpha1", metadata: {...}, ...}
 	Group?: [_]: {apiVersion: "keycloak.holos.run/v1alpha1", metadata: {...}, ...}

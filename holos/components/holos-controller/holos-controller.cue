@@ -19,14 +19,14 @@ import (
 // config/crd/holos-controller/bases, and its deploy base,
 // config/deploy/holos-controller without its kustomization.yaml files, are
 // vendored unmodified in vendor/<version>/ for each version a cluster pins.
-// 0.23.1's:
+// 0.24.0's:
 //
 //	crd/keycloak.holos.run_clients.yaml               sha256:bcc80506b2c9ecca973916a706ce01dfea0f207b6498bfe6d12c6b709f53aed7
 //	crd/keycloak.holos.run_groupmemberships.yaml      sha256:2a1725b9a08e542beb75eec96e403680d674aedd0fe348ff6bac1ed1b7b0c13f
 //	crd/keycloak.holos.run_groups.yaml                sha256:4df701a4423361ce8da9afa2be7f9f2eb95fb208e518e197dc2facf677e175e9
 //	crd/keycloak.holos.run_instances.yaml             sha256:696f0a74194b1298725249a5ebba8e83d83be11702ab8041db24f4458c7898cf
-//	crd/keycloak.holos.run_users.yaml                 sha256:88d99364c9a30a13cac39aaa6109a4ca6058c033d33bce2914ae659713e4e260
-//	crd/quay.holos.run_organizations.yaml             sha256:b4b323d75e8443efeac95a7119bc520ca03db427a8afe282d45cdc2c5b8a0817
+//	crd/keycloak.holos.run_users.yaml                 sha256:0f66f4247e766e60352a0e37ccd8946b8bc9474b0c251378a0c15e6a397e380a
+//	crd/quay.holos.run_organizations.yaml             sha256:938f05859a746d4e2dc1c30d0038acec369e090aa35bd24d02b29fd1fc78b718
 //	crd/quay.holos.run_repositories.yaml              sha256:e0a3a979941fa72d5efa3592a269fed05242a19b4f01979f344d66202bf1736d
 //	crd/security.holos.run_referencegrants.yaml       sha256:af667a412674a21ce2e2a683ea744977c0ea1e9858ecffbcdd0b211b359c8805
 //	deploy/manager.yaml                               sha256:61cf7aa76b3ba6c19969ee147bdcf8acdcf29e9016c691b799e12f4ab80ba590
@@ -37,7 +37,7 @@ import (
 //	deploy/rbac/leader_election_role.yaml             sha256:a84ab79997e6c6c4ee1f17ca62c70b6e11cdd11b00f25568c2e54837cb0a1e57
 //	deploy/rbac/metrics_reader_role.yaml              sha256:843f412251790c1a346b49300b5e4a9620f178036656b5d5c81c3025dae64f41
 //	deploy/rbac/role_binding.yaml                     sha256:a452256b8eca3573bc013bd17632df6e98dfd76589efb521807ae73c95711bad
-//	deploy/rbac/role.yaml                             sha256:ab276b271178914548422dd33d84230126b99207dbeb08b7c368f2d72e8fcaa5
+//	deploy/rbac/role.yaml                             sha256:c9853ff93ce4987ebf59db90988a6065912055b1e8cc2cadd6a1348dc55a095e
 //	deploy/rbac/service_account.yaml                  sha256:c689a096d5b87f1232b2a4a5e40c44e085570a1ba2b0c9a606cb6ef4751a1300
 //
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for
