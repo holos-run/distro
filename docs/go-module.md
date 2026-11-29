@@ -28,10 +28,18 @@ remove it (`go env -u GOPRIVATE` if it was the only entry).
   `404.html` for a missing path, and the go command reads `go-import` tags
   whatever the status code, so every package path under `go.holos.run/distro`
   resolves.
+- `controller/index.html` and `controller/404.html` do the same for
+  `go.holos.run/controller`, the module of holos-controller, whose source is
+  `github.com/holos-run/controller`.
 - `404.html` at the top keeps Pages from treating the site as a single-page
-  application, which would answer every path with `index.html`.
+  application, which would answer every path with `index.html`. `index.html`
+  at the top lists the modules.
 
-CI checks that both `distro` pages name the module path in `go.mod`.
+CI checks that each module's two pages are the same, that the `distro` pages
+name the module path in `go.mod`, and that every other directory,
+`go.holos.run/<name>`, points at `github.com/holos-run/<name>`. Another
+module of a repository in `holos-run` is served by adding its directory the
+same way.
 
 It is deployed by a Cloudflare Pages project whose git source is this
 repository, `holos-run/distro`:
@@ -50,4 +58,5 @@ Check a deployment, or a preview deployment's URL in place of the host:
 ```sh
 curl -sL 'https://go.holos.run/distro?go-get=1' | grep go-import
 curl -s 'https://go.holos.run/distro/providers/talos?go-get=1' | grep go-import
+curl -sL 'https://go.holos.run/controller?go-get=1' | grep go-import
 ```

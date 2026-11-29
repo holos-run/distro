@@ -76,20 +76,30 @@ jobs:
           fi
           go list ./...
 
-      # The go.holos.run pages are what make the module path resolve. Each
-      # must name the module path in go.mod, so a rename of either cannot
-      # leave the other behind. The 404 page must equal the index page: the go
-      # command resolves a subpath from the 404 page, re-fetches the prefix
-      # from the index page, and fails if the two tags disagree.
-      - name: go-import pages match go.mod
+      # The go.holos.run pages are what make the module paths resolve. The
+      # distro's must name the module path in go.mod, so a rename of either
+      # cannot leave the other behind. Every other module's directory,
+      # go.holos.run/<name>, must point at github.com/holos-run/<name>, whose
+      # go.mod this job cannot read. The 404 page must equal the index page:
+      # the go command resolves a subpath from the 404 page, re-fetches the
+      # prefix from the index page, and fails if the two tags disagree.
+      - name: go-import pages match their modules
         run: |
-          cmp sites/go.holos.run/distro/index.html sites/go.holos.run/distro/404.html
-          want="<meta name=\"go-import\" content=\"$(go list -m) git "
-          for page in sites/go.holos.run/distro/index.html sites/go.holos.run/distro/404.html; do
-            if ! grep -qF "${want}" "${page}"; then
-              echo "::error file=${page}::no go-import tag for $(go list -m)"
-              exit 1
+          for dir in sites/go.holos.run/*/; do
+            name="$(basename "${dir}")"
+            if [ "${name}" = distro ]; then
+              module="$(go list -m)"
+            else
+              module="go.holos.run/${name}"
             fi
+            want="<meta name=\"go-import\" content=\"${module} git https://github.com/holos-run/${name}\">"
+            cmp "${dir}index.html" "${dir}404.html"
+            for page in "${dir}index.html" "${dir}404.html"; do
+              if ! grep -qF "${want}" "${page}"; then
+                echo "::error file=${page}::no go-import tag for ${module} at github.com/holos-run/${name}"
+                exit 1
+              fi
+            done
           done
 
       # holos/vendor/ holds git submodules, such as the Substrate fork, which
