@@ -2213,15 +2213,20 @@ field for the device grant, so the realm comes in two halves (interview Q50):
     `http://localhost:8085/auth/callback` for the CLI.
   - the confidential client `svc-seabank-controller`, named
     `seabank-controller`, client credentials only, whose service account holds the `realm-management` roles
-    `manage-clients`, `manage-users`, `query-clients` and `query-groups`.
-    Not `manage-realm`: the controller needs it only for a `Group`'s
-    `custodians`, which need fine-grained admin permissions, and nothing
-    here uses them, so the realm leaves `adminPermissionsEnabled` off.
+    `manage-clients`, `manage-realm`, `manage-users`, `query-clients` and
+    `query-groups`. `manage-realm` is for a `Group`'s `custodians`
+    (Custodians, below), whose policies Keycloak lets only that role write.
     Keycloak 26.8.2 asks two more things of a client like this one (The
     Admin API since 26.8.2, below): `kc-admin-api` among its default scopes,
     and the realm attribute
     `allowedProtocolMapperTypesForClientAdministrators` naming the mapper
-    the controller writes.
+    the controller writes, which `manage-realm` no longer needs but a realm
+    imported before it still does.
+  - fine-grained admin permissions, version 2: `adminPermissionsEnabled`,
+    which makes the system client `admin-permissions` that custodians are
+    written on. Keycloak 26.8.2 enables the server feature,
+    `ADMIN_FINE_GRAINED_AUTHZ_V2`, by default; the realm turns it on. On its
+    own it grants nobody anything.
   - one user, the client's service account, `service-account-svc-seabank-controller`,
     which is how Keycloak's import format grants the client those roles, and
     no other: the controller has no kind for a client's service-account
@@ -2374,6 +2379,86 @@ secrets, above) needs that pod gone first, and a re-import after, since the
 realm holds the value it was imported with. A person's password is rotated by
 rotating their Secret alone: no pod names it, and their `User` sets the new
 one at its next resync.
+
+**Custodians.** A `Group` may name custodian groups in `spec.custodians`,
+whose members then manage its membership and nothing else
+(holos-run/controller #54). For each such group the controller writes, on the
+`admin-permissions` client, the policy `holos:custodians:<path>` and the
+permission `holos:membership:<path>` (`manage-membership` on that group), and,
+across all of them, the policy `holos:custodian-directory` with the
+permissions `holos:custodian-groups` (`view` on each delegated group) and
+`holos:custodian-users` (`view` and `manage-group-membership` on all users).
+A custodian can find the groups that name them, add and remove users, and
+read every user's full record in the realm (FGAP `view` on all users); never
+change or delete a user (`view-members` and `manage-members` are never
+granted). Without `adminPermissionsEnabled` such a `Group` is
+`Ready=False`, "the "admin-permissions" client is not present; FGAP v2 must be
+enabled to configure custodians", and without `manage-realm` its writes get
+403. No `Group` rendered here names a custodian yet.
+
+`manage-realm` amounts to `realm-admin` of the realm `default`, so what it
+adds is worth saying plainly. Before it, `manage-users` and `manage-clients` already let the
+credential set any user's password, put anyone in `/platform/owners` (Argo CD
+admin) and make clients, so it could already take over every login the realm
+serves. `manage-realm` adds the realm's own settings: its login, token and
+session settings, brute-force detection and password policy, authentication
+flows and required actions, user federation, realm roles
+and their composites, the realm's keys (a key provider it adds signs tokens
+every client trusts), and the fine-grained permissions themselves, which can
+hand any user, the controller's own included, any admin scope, such as
+`impersonate` on every user. It also reaches every other role:
+`POST /admin/realms/default/partialImport` checks only `manage-realm`, and
+importing a user with `realm-management` `realm-admin` succeeds with the
+controller's exact roles. Keycloak refuses to map an admin role the caller
+does not hold through the role-mapping endpoints, but partialImport does not
+ask, so no role in `default` is out of its reach.
+
+It is still the narrowest role that works: in 26.8.2 the `admin-permissions`
+client's authorization endpoints take only `manage-realm` to write, and
+`view-realm` or `manage-realm` to read; `manage-authorization` gets 403. The
+real limits are two:
+
+- the realm boundary: it is `realm-management` of `default` alone, so it
+  reaches neither `master`, whose admin is `keycloak-admin`, nor another
+  realm;
+- who can read its Secret. `svc-seabank-controller` is generated in
+  `keycloak` and copied only to `seabank-controller-keycloak-creds` in
+  `seabank-controller`, through a store whose ServiceAccount may `get` that
+  one Secret. Whoever can read Secrets in either namespace, or cluster-wide,
+  holds the realm: cluster admins, External Secrets' controller, and the
+  controller itself, whose ClusterRole can get, list and watch Secrets in
+  every namespace (above).
+
+A realm imported without `adminPermissionsEnabled` and `manage-realm`, as
+every realm was before both were added (marina's, treasury's and
+cartography's), gets them by hand, once, since the import is one-shot. Run
+this with the master admin's `u` and `p`, as above; it is safe to run again.
+A realm's `PUT` with only the one field leaves the rest as they are,
+attributes included, except the device grant's code lifespan and polling
+interval, which Keycloak resets to their defaults, 600 and 5 seconds, when the
+body leaves them out. The import sets neither, so they are the defaults
+already and nothing else changes today:
+
+```sh
+t=$(curl -s --cacert root.pem https://keycloak.$domain/realms/master/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=admin-cli --data-urlencode "username=$u" --data-urlencode "password=$p" | jq -r .access_token)
+a=https://keycloak.$domain/admin/realms/default
+curl -s --cacert root.pem -X PUT -H "Authorization: Bearer $t" -H 'Content-Type: application/json' "$a" \
+  -d '{"adminPermissionsEnabled": true}' -w '%{http_code}\n'                     # 204
+cid=$(curl -s --cacert root.pem -H "Authorization: Bearer $t" "$a/clients?clientId=svc-seabank-controller" | jq -r '.[0].id')
+sa=$(curl -s --cacert root.pem -H "Authorization: Bearer $t" "$a/clients/$cid/service-account-user" | jq -r .id)
+rm=$(curl -s --cacert root.pem -H "Authorization: Bearer $t" "$a/clients?clientId=realm-management" | jq -r '.[0].id')
+curl -s --cacert root.pem -H "Authorization: Bearer $t" "$a/clients/$rm/roles/manage-realm" | jq -c '[.]' |
+  curl -s --cacert root.pem -X POST -H "Authorization: Bearer $t" -H 'Content-Type: application/json' \
+  "$a/users/$sa/role-mappings/clients/$rm" -d @- -w '%{http_code}\n'                # 204
+curl -s --cacert root.pem -H "Authorization: Bearer $t" "$a" | jq -r '.adminPermissionsEnabled, .adminPermissionsClient.clientId'   # true, admin-permissions
+curl -s --cacert root.pem -H "Authorization: Bearer $t" "$a/users/$sa/role-mappings/clients/$rm" | jq -r '.[].name' | sort
+# manage-clients manage-realm manage-users query-clients query-groups
+```
+
+The controller's next token carries the role, within the realm's access token
+lifespan (five minutes, Keycloak's default, which the import keeps), so a
+`Group` with custodians that failed before is `Ready` at a later retry.
 
 A person with two `User`s, one in each of two claims on the cluster, comes out
 of a re-import with one of them `Ready=False`, reason `Conflict`, which the

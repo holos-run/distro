@@ -136,10 +136,12 @@ let OptionalScopes = ["offline_access", "address", "phone", "microprofile-jwt", 
 let AdminAPIScope = "kc-admin-api"
 
 // ControllerMapperTypes are the protocol mappers a client administrator may
-// write without manage-realm, which the controller is not given, below. Since
-// 26.8.2 the list is empty unless a realm sets it, and the controller makes
-// one mapper of this type on every Client it reconciles, before it delivers
-// the client's secret, so without it a new Client never gets Ready.
+// write without manage-realm. Since 26.8.2 the list is empty unless a realm
+// sets it, and the controller makes one mapper of this type on every Client
+// it reconciles, before it delivers the client's secret, so without it a new
+// Client never gets Ready. The controller now holds manage-realm, below, which
+// writes any mapper; the attribute stays, so a realm imported before the role
+// was added, and any other client administrator, keep to this one type.
 let ControllerMapperTypes = "oidc-usermodel-client-role-mapper"
 
 // Placeholders are the import's environment variables, which the operator
@@ -223,6 +225,19 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 					defaultDefaultClientScopes:  DefaultScopes
 					defaultOptionalClientScopes: OptionalScopes
 					attributes: allowedProtocolMapperTypesForClientAdministrators: ControllerMapperTypes
+
+					// Fine-grained admin permissions, version 2, which
+					// Keycloak 26.8.2 enables by default as a server
+					// feature and a realm turns on here. Turning it on
+					// makes the system client admin-permissions, whose
+					// authorization policies a Group's custodians are
+					// written as (holos-run/controller #54): members of
+					// a custodian group may find the groups that name
+					// them, add and remove users, and list users, and
+					// nothing else. It grants nobody anything by
+					// itself. A realm imported without it gets it by
+					// hand, once (README.md, "The realm").
+					adminPermissionsEnabled: true
 
 					clients: [
 						{
@@ -332,21 +347,34 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 							// the controller's kinds need: clients
 							// (manage-clients, query-clients),
 							// groups, users and memberships
-							// (manage-users, query-groups).
-							// manage-realm is left out: the
-							// controller needs it only for a
-							// Group's custodians, which
-							// delegate membership through
-							// fine-grained admin permissions (FGAP
-							// v2, adminPermissionsEnabled) and amount
-							// to administering the realm. Nothing
-							// here sets custodians, so FGAP stays
-							// off; an item that needs them adds both.
+							// (manage-users, query-groups), and
+							// manage-realm for a Group's
+							// custodians, whose policies and
+							// permissions it writes on the
+							// admin-permissions client
+							// (adminPermissionsEnabled, above),
+							// which Keycloak lets only manage-realm
+							// write. manage-realm administers the
+							// realm's settings too: flows, keys,
+							// user federation, realm roles and the
+							// admin permissions themselves
+							// (README.md, "The realm", says what it
+							// widens and what still limits it). It
+							// amounts to realm-admin of this realm:
+							// partialImport, which checks only
+							// manage-realm, can give a user any role
+							// here. It is still the narrowest that
+							// works, since the admin-permissions
+							// client's authorization endpoints take
+							// nothing less; what limits it is the
+							// realm boundary and who can read its
+							// Secret.
 							username:               "service-account-\(Clients.controller)"
 							enabled:                true
 							serviceAccountClientId: Clients.controller
 							clientRoles: "realm-management": [
 								"manage-clients",
+								"manage-realm",
 								"manage-users",
 								"query-clients",
 								"query-groups",
