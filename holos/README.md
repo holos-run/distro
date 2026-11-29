@@ -399,6 +399,61 @@ Two versions are not here. The Talos and Kubernetes versions are `talosVersion`
 and `kubernetesVersion` in the cluster's `talosvm.json`, and the second in
 `clusters.cue` too.
 
+#### The holos-run images' pins are verified
+
+`holosController` and `holosAuthenticator` pin images that holos-run builds,
+`ghcr.io/holos-run/holos-controller` from `holos-run/controller` and
+`ghcr.io/holos-run/holos-authenticator` from `holos-run/authenticator`.
+`cmd/verify-pins` checks two things that name them:
+
+- every cluster's two pins, read with `cue export ./pins -e pins`. A pin
+  that is still a disjunction, such as `*"sha256:<a>" | "sha256:<b>"`, fails,
+  since `cue export` takes its default and the render may take the other arm;
+- every reference to either image under `deploy/clusters`, which must be
+  `<image>:v<version>@sha256:<digest>` and its cluster's pin. One with no tag
+  or no digest fails, and so does one that differs from the pin, an override
+  in the CUE or a render not redone after a bump.
+
+For each distinct image, version and digest among them it resolves the tag
+`v<version>` in the registry, which must be the digest, and runs
+
+```sh
+gh attestation verify oci://<image>@<digest> --repo holos-run/<name> \
+  --signer-workflow holos-run/<name>/.github/workflows/release.yaml \
+  --source-ref refs/heads/main --deny-self-hosted-runners --format json
+```
+
+and exits 1 if anything fails: a digest no attestation from that workflow
+covers, one of the other image, and one the version's tag does not point at.
+It needs `cue` (`tools.sh`, or `tools.sh cue` for it alone) and `gh`, signed
+in, on `PATH`. From the repository's root:
+
+```sh
+go run ./cmd/verify-pins
+```
+
+A reference to either image from another registry is not looked for.
+
+CI's Verify pins workflow (`.github/workflows/verify-pins.yaml`) runs it on
+every pull request and push to main, so a hand edit is caught too. It runs
+the verifier, and the `tools.sh` that installs its `cue`, from the base
+commit, and reads only `holos/` from the change, so a change cannot weaken
+the check that judges it; a change to the verifier is checked by the old
+one. The check is meant to be a required status check on main.
+
+To move one of these pins, let the program do the edit. It checks the
+version's digest, then writes the version and the digest into each cluster
+named, all or none, and checks the pins again:
+
+```sh
+go run ./cmd/verify-pins bump holosController 0.23.1 marina
+```
+
+It does not vendor the release or render, so it does not read `deploy/`,
+which has the old version until the render. It says whether
+`components/<name>/vendor/<version>/` is still to vendor; then render as for
+any bump, and run `go run ./cmd/verify-pins` again, which checks the render.
+
 ### The stack
 
 The platform is a stack. Every entry in the registry (`registry.cue`) states

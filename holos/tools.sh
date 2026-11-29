@@ -5,6 +5,8 @@
 #   tools.sh          install the tools and check out the submodules
 #   tools.sh check    say what a render lacks, and exit 1 if it lacks anything
 #   tools.sh bin      print the directory the tools are installed in
+#   tools.sh cue      install cue alone, for a job that evaluates the CUE but
+#                     does not render, such as CI's Verify pins workflow
 #
 # The tools are holos, which runs helm for the charts and kubectl's kustomize
 # for the patches, and cue for `cue vet`. Each is downloaded from its
@@ -180,24 +182,35 @@ install_tool() {
     die "$bin/$tool reports version '$(have "$tool" "$bin/$tool")', want $(want "$tool")"
 }
 
-install() {
-  local tool
+platform() {
   case $(uname -s)/$(uname -m) in
     Linux/x86_64) os=linux arch=amd64 ;;
     Linux/aarch64 | Linux/arm64) os=linux arch=arm64 ;;
     Darwin/arm64) os=darwin arch=arm64 ;;
     *) die "no pinned tools for $(uname -s)/$(uname -m): Linux x86_64, Linux arm64 and macOS arm64 only" ;;
   esac
-  for tool in git curl tar gzip; do
+}
+
+# prepare checks the download tools and makes the directories install_tool
+# writes to.
+prepare() {
+  local tool
+  for tool in curl tar gzip; do
     command -v "$tool" >/dev/null || die "$tool is not on PATH"
   done
   command -v sha256sum >/dev/null || command -v shasum >/dev/null ||
     die "neither sha256sum nor shasum is on PATH"
-  in_a_clone || die "$repo is not a git clone; a render reads the Substrate submodules, which only a clone has"
-
   mkdir -p "$bin"
   dl=$(mktemp -d "$repo/.tools/dl.XXXXXX")
   trap 'rm -rf "$dl"' EXIT
+}
+
+install() {
+  local tool
+  platform
+  command -v git >/dev/null || die "git is not on PATH"
+  in_a_clone || die "$repo is not a git clone; a render reads the Substrate submodules, which only a clone has"
+  prepare
   for tool in $TOOLS; do
     install_tool "$tool"
   done
@@ -214,9 +227,11 @@ install() {
   log "ready: $here/render.sh renders the platform"
 }
 
+usage="usage: tools.sh [check|bin|cue]"
 case ${1:-install} in
-  install) [[ $# -le 1 ]] || die "usage: tools.sh [check|bin]"; install ;;
-  check) [[ $# -eq 1 ]] || die "usage: tools.sh [check|bin]"; check ;;
-  bin) [[ $# -eq 1 ]] || die "usage: tools.sh [check|bin]"; echo "$bin" ;;
-  *) die "usage: tools.sh [check|bin]" ;;
+  install) [[ $# -le 1 ]] || die "$usage"; install ;;
+  check) [[ $# -eq 1 ]] || die "$usage"; check ;;
+  bin) [[ $# -eq 1 ]] || die "$usage"; echo "$bin" ;;
+  cue) [[ $# -eq 1 ]] || die "$usage"; platform; prepare; install_tool cue ;;
+  *) die "$usage" ;;
 esac
