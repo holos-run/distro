@@ -376,6 +376,7 @@ func TestClaimMachinesAPI(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := module(t, map[string]string{
 				filepath.Join("projects", "machines-api-test.cue"): machinesClaim(tc.cluster, tc.optIn, tc.extra),
+				testPeopleFile: testPerson("machines-owner@bank.internal"),
 			})
 			out := t.TempDir()
 			fails := tc.message != ""
