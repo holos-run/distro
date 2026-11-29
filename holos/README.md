@@ -644,7 +644,7 @@ entries have no hand step.
 | `keycloak` | Keycloak 26.8.2 in `keycloak`, at `keycloak.treasury.bank.internal`: the `Keycloak` resource, its one-instance CloudNativePG cluster `keycloak-db` on `ceph-rbd`, and its generated admin and database credentials |
 | `seabank-controller` | The platform controller, holos-controller 0.23.1 from `holos-run/controller`'s manifests, vendored, from `components/holos-controller`, in the ambient namespace `seabank-controller`, its objects renamed from the release's `holos-controller` names, with its eight CRDs and the private root in its trust; no resources of its kinds |
 | `keycloak-realm` | The realm `default`: its `KeycloakRealmImport` and generated secrets, the users `jeff` and `svc-quay-controller`, the platform controller's credential, the `Instance`, the group `/platform/owners` and its membership, a `User` for each person in `people/` that selects the cluster (People, below), and the Job that writes the `Instance`'s `caBundle` |
-| `seabank-authenticator` | The platform authenticator, holos-authenticator 0.21.0, from `components/holos-authenticator`, in the ambient namespace `seabank-authenticator`: its `Backend` CRD, vendored, the manager and its RBAC, the impersonator and its grants, the `Backend` for `k8s.treasury.bank.internal`, `/platform/owners` as `cluster-admin`, and the ClusterIP `Gateway` `k8s` behind `ingress`'s `k8s` listener, with the ext_authz policy, the Lua `TrafficExtension` and the TLS to the API server |
+| `seabank-authenticator` | The platform authenticator, holos-authenticator 0.22.0 from `holos-run/authenticator`, from `components/holos-authenticator`, in the ambient namespace `seabank-authenticator`: its `Backend` CRD, vendored, the manager and its RBAC, the impersonator and its grants, the `Backend` for `k8s.treasury.bank.internal`, `/platform/owners` as `cluster-admin`, and the ClusterIP `Gateway` `k8s` behind `ingress`'s `k8s` listener, with the ext_authz policy, the Lua `TrafficExtension` and the TLS to the API server |
 | `secrets-manager` | The Bank of the Salish Sea Secrets Manager, holos-run/secrets-manager v0.20.0, in the ambient namespace `secrets-manager`, at `secrets.treasury.bank.internal`, its Keycloak `Client` `secrets-manager`, and its RBAC |
 | `toolhive-crds` | ToolHive 0.63.0's fourteen `toolhive.stacklok.dev` CRDs from its `toolhive-operator-crds` OCI chart, which Argo CD neither prunes nor deletes |
 | `toolhive-operator` | The ToolHive operator 0.63.0 from its `toolhive-operator` OCI chart, images by digest, in `toolhive-system`, watching only the `toolhive` namespace, which it renders too (both restricted, not in the mesh) |
@@ -2365,7 +2365,7 @@ does the rest. `PlatformAuthenticator` (`components/holos-authenticator.cue`)
 has the release, the names, built from the brand (namespace, `Deployment`,
 `ServiceAccount` and `Service` `seabank-authenticator`), and the users and groups that may be impersonated.
 
-holos-authenticator 0.21.0, from aavis-ops, is an Envoy external
+holos-authenticator 0.22.0, from `holos-run/authenticator`, is an Envoy external
 authorization server, plaintext gRPC on 9000, and a controller of
 `Backend` resources (`authenticator.holos.run/v1alpha1`) in its own
 namespace. It is not a proxy: Envoy asks it about each request. A request

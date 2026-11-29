@@ -18,11 +18,10 @@ import "list"
 PlatformAuthenticator: {
 	let Self = PlatformAuthenticator
 
-	// version is the aavis-ops release, and image its image, the tag kept
-	// for the reader and the index digest the tag pointed to. The tag
-	// v<version> is the item's; aavis-ops also publishes
-	// holos-authenticator-v<version>, a different digest built from the same
-	// code.
+	// version is the holos-run/authenticator release, and image its image,
+	// the tag kept for the reader and the index digest the tag pointed to.
+	// Releases are tagged v<version>, from 0.22.0 on, by the repository's
+	// release workflow, with a build-provenance attestation.
 	version: Cluster.pins.holosAuthenticator.version
 	image:   "ghcr.io/holos-run/holos-authenticator:v\(version)@\(Cluster.pins.holosAuthenticator.digest)"
 

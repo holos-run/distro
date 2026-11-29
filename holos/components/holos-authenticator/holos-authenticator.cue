@@ -13,7 +13,7 @@ import (
 // rest. PlatformAuthenticator (components/holos-authenticator.cue) holds the
 // release, the names, and the users and groups that may be impersonated.
 //
-// holos-authenticator 0.21.0 is an Envoy external authorization server, gRPC
+// holos-authenticator is an Envoy external authorization server, gRPC
 // on 9000, and a controller that reads Backend resources in its own
 // namespace. It is not a proxy: Envoy asks it about each request, and it
 // verifies the bearer token as an ID token (signature against the realm's
@@ -57,14 +57,15 @@ let Name = HA.name
 let Labels = {"app.kubernetes.io/name": Name}
 
 // The vendored release (vendor/<version>/crd), for each version a cluster pins
-// (Cluster.pins.holosAuthenticator): the Backend CRD from aavis-ops at tag
-// holos-authenticator-v<version>, config/crd/holos-authenticator/bases,
-// unmodified, which is the same file at tag v<version>. 0.21.0's:
+// (Cluster.pins.holosAuthenticator): the Backend CRD from
+// holos-run/authenticator at tag v<version>,
+// config/crd/holos-authenticator/bases, unmodified. 0.22.0's:
 //
-//	crd/authenticator.holos.run_backends.yaml   sha256:ddb4c2f46808e9090cc5c94f685deca7b27f12b651a025ada399dc54cf10a407
+//	crd/authenticator.holos.run_backends.yaml   sha256:c05dfcc287b92800e8f5d56979b897fe0b27080304bebcbca31fef056644211f
 //
-// The manager's Deployment and RBAC are written here rather than vendored:
-// aavis-ops renders them from its own CUE, not from a release manifest.
+// The manager's Deployment and RBAC are written here rather than vendored
+// from the release's config/deploy, so they carry the brand's names and the
+// mesh's needs.
 let Vendor = "vendor/\(HA.version)"
 
 // GatewayRef is this component's Gateway, as the policies' targetRefs name
@@ -97,9 +98,9 @@ let APIServer = {
 let GroupsHeader = "x-impersonate-groups"
 let Separator = "|"
 
-// Lua is the TrafficExtension's filter, the one in aavis-ops' buildplan.cue
-// with the header and the separator from here. It removes GroupsHeader and
-// adds one Impersonate-Group per group in it, trimmed. The manager has
+// Lua is the TrafficExtension's filter, with the header and the separator
+// from here. It removes GroupsHeader and adds one Impersonate-Group per group
+// in it, trimmed. The manager has
 // already refused a request that carried the header, and refuses a group
 // holding the separator or leading or trailing space, so what the Lua reads
 // is the manager's own value. Unphased, it runs after ext_authz (README.md,

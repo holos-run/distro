@@ -113,7 +113,7 @@ import (
 	ServiceEntry?: [_]: {apiVersion: "networking.istio.io/v1", metadata: {...}, ...}
 
 	// holos-authenticator's Backend, authenticator.holos.run/v1alpha1, the
-	// one version its 0.21.0 CRD serves (components/holos-authenticator).
+	// one version its vendored CRD serves (components/holos-authenticator).
 	// Namespaced too.
 	Backend?: [_]: {apiVersion: "authenticator.holos.run/v1alpha1", metadata: {...}, ...}
 
