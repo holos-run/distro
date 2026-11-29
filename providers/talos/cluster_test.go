@@ -478,28 +478,36 @@ func TestGenCalls(t *testing.T) {
 		}
 	}
 
-	// A rerun keeps the secrets, and the cluster's own control plane patch,
-	// once it exists, goes after the shared one. A cluster keeps the
-	// Kubernetes version and the address it is generated with when its
-	// config sets no endpoint.
+	// A rerun keeps the secrets, and the cluster's own patches, once they
+	// exist, go after the shared ones: the one for every node, then the
+	// control plane's. A cluster keeps the Kubernetes version and the
+	// address it is generated with when its config sets no endpoint.
 	l.kc.calls = nil
 	l.r.Config.Endpoint = nil
 	version := "1.37.2"
 	l.r.Config.KubernetesVersion = &version
 	os.WriteFile(own, []byte("machine: {}\n"), 0o600)
+	ownAll := filepath.Join(filepath.Dir(own), "all.yaml")
+	os.WriteFile(ownAll, []byte("machine: {}\n"), 0o600)
+	l.o.OwnAllPatch = ownAll
 	if err := l.r.Gen(context.Background(), l.o); err != nil {
 		t.Fatal(err)
 	}
 	got := l.talosctl()
 	if want := "talosctl gen config lab https://10.20.0.90:6443 --with-secrets STATE/secrets.yaml --talos-version v1.14 --kubernetes-version 1.37.2" +
 		" --install-image example.com/installer:v1 --install-disk /dev/fake" +
-		" --config-patch @GEN/patch-all.yaml --config-patch-control-plane @GEN/patch-controlplane.yaml --config-patch-worker @GEN/patch-worker.yaml --config-patch-control-plane @" + own + " --output GEN --force"; got[0] != want {
+		" --config-patch @GEN/patch-all.yaml --config-patch-control-plane @GEN/patch-controlplane.yaml --config-patch-worker @GEN/patch-worker.yaml --config-patch @" + ownAll + " --config-patch-control-plane @" + own + " --output GEN --force"; got[0] != want {
 		t.Errorf("rerun's first call =\n%s\nwant\n%s", got[0], want)
 	}
 	// An empty patch of its own is a mistake.
 	os.WriteFile(own, nil, 0o600)
 	if err := l.r.Gen(context.Background(), l.o); err == nil || !strings.Contains(err.Error(), "controlplane.yaml is empty") {
 		t.Errorf("empty own patch: %v", err)
+	}
+	os.WriteFile(own, []byte("machine: {}\n"), 0o600)
+	os.WriteFile(ownAll, nil, 0o600)
+	if err := l.r.Gen(context.Background(), l.o); err == nil || !strings.Contains(err.Error(), "all.yaml is empty") {
+		t.Errorf("empty own patch for every node: %v", err)
 	}
 }
 

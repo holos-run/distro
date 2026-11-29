@@ -91,7 +91,9 @@ The repository is the Go module `go.holos.run/distro`. Providers live under
 `providers/infra/`: infrastructure providers, `providers/proxmox/`, which
 makes VMs, and `providers/docker/`, which makes Talos containers on one
 machine, make the machines, and Kubernetes providers, starting with
-`providers/talos/`, turn them into a cluster. Each provider's programs live
+`providers/talos/`, turn them into a cluster. Beside them,
+`providers/plainregistry/` runs the plain registry a laptop cluster pulls its
+images from. Each provider's programs live
 under `providers/<provider>/cmd/<name>` and run from a checkout with
 `go run ./providers/<provider>/cmd/<name>`. Programs that work on the platform
 rather than a provider live under `cmd/<name>`, such as `cmd/quay-bootstrap`,

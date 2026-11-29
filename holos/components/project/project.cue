@@ -1182,8 +1182,9 @@ if ProjectName != "" {holos: spec: artifacts: [
 	// of every plane flyctl calls; machinesAPIOrganization, the slug of the
 	// server's one organization, for FLY_ORG; and machinesAPIAudience and
 	// machinesAPIServiceAccount, the audience and the account the plugin asks
-	// the TokenRequest API for. The owners are admin in the namespace, so
-	// they can read it; nothing in it is secret.
+	// the TokenRequest API for. On a cluster whose registry is plain it
+	// names the registry the claim's images are under. The owners are admin
+	// in the namespace, so they can read it; nothing in it is secret.
 	(#ResourcesArtifact & {
 		directory: Directory
 		generated: "project-resources.yaml"
@@ -1202,6 +1203,13 @@ if ProjectName != "" {holos: spec: artifacts: [
 				}
 				if len(Members.viewer) > 0 {
 					viewers: strings.Join([for O in Members.viewer {O.email}], "\n")
+				}
+				// On a cluster whose registry is plain, the registry the
+				// claim's images are under, as <registry>/<claim>/<image>,
+				// pulled with no credential (PlainRegistry,
+				// components/plain-registry.cue).
+				if PlainRegistry.enabled {
+					registry: PlainRegistry.host
 				}
 				if OptedIn {
 					machinesAPIURL:            MA.url

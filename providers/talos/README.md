@@ -552,6 +552,7 @@ webhooks, below).
 | [`patches/all.yaml`](patches/all.yaml) | every node | KubePrism on `127.0.0.1:7445`; sysctls for sandbox density and user namespaces |
 | [`patches/controlplane.yaml`](patches/controlplane.yaml) | control plane | Flannel deleted, kube-proxy disabled, Talos's CoreDNS disabled; API server `runtime-config=certificates.k8s.io/v1beta1=true` and `enable-aggregator-routing=true` |
 | [`patches/worker.yaml`](patches/worker.yaml) | workers | the user volume `local-path-provisioner`: the directory `/var/mnt/local-path-provisioner`, which the kubelet sees and local-path keeps its volumes in |
+| `clusters/<cluster>/all.yaml` (optional, committed; tidepool's alone) | every node of the cluster | whatever that one cluster needs on every node; tidepool's, the registry mirror for its plain registry |
 | `clusters/<cluster>/controlplane.yaml` (optional, committed; tidepool's alone) | the cluster's control plane | whatever that one cluster needs; tidepool's, its kubelet reservations |
 | `clusters/<cluster>/worker.yaml` (optional, committed; tidepool's alone) | the cluster's workers | the same for the workers; tidepool's, its kubelet reservations |
 | `nodes/<vm>.patch.yaml` (generated) | one node | `topology.kubernetes.io/region` and `zone`, and on workers `holos.run/nodepool` and the pool's `labels` and `taints`; on a shared kernel, the node's hard eviction threshold |
@@ -611,9 +612,9 @@ keeps its old zone until `gen` and `apply` run again.
 The patches in `patches/` name no cluster, node or address. `gen` adds the
 rest:
 
-- the cluster's own patches, `clusters/<cluster>/controlplane.yaml` on the
-  control plane and `clusters/<cluster>/worker.yaml` on the workers, if the
-  files exist;
+- the cluster's own patches, `clusters/<cluster>/all.yaml` on every node,
+  `clusters/<cluster>/controlplane.yaml` on the control plane and
+  `clusters/<cluster>/worker.yaml` on the workers, if the files exist;
 - the cluster name and the endpoint, `https://<control plane address>:6443`, or
   `https://<endpoint>:6443` when the cluster's config sets `endpoint`, with no
   VIP;
@@ -777,11 +778,22 @@ which reach maintenance mode a few seconds later.
 ```sh
 go run ./providers/talos/cmd/talosvm check  -cluster tidepool
 go run ./providers/talos/cmd/talosvm create -cluster tidepool
+go run ./providers/plainregistry/cmd/plain-registry up -cluster tidepool
 for a in $(go run ./providers/talos/cmd/talosvm list -cluster tidepool -json | jq -r '.[].address'); do
   until talosctl get machinestatus -n "$a" --insecure >/dev/null 2>&1; do sleep 2; done
 done
 go run ./providers/talos/cmd/talosvm up -cluster tidepool
 ```
+
+`plain-registry up` runs tidepool's registry beside it, on the network
+`create` made, at the address its registry mirror names
+([The plain registry](../plainregistry/README.md)); every node takes the
+mirror, `clusters/tidepool/all.yaml`, which sends an image named
+`localhost:5001/<repository>` to it. Tearing down goes the other way:
+`plain-registry down` before `talosvm destroy`, which cannot remove the
+network while the registry runs on it. Neither the machines nor the registry
+have a restart policy: after the host reboots, `talosvm create` starts the
+machines and `plain-registry up` the registry.
 
 `check -cluster tidepool` is the whole preflight: the Docker daemon, the
 kernel, and everything `create` checks, the memory, CPUs, subnet and ports

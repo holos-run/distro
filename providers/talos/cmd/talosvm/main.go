@@ -52,9 +52,9 @@
 // names another file instead. create, resize and the cluster steps refuse a
 // cluster with no file, since building from the defaults would put a mistyped
 // name at treasury's addresses. list, restart and destroy use the file when it
-// is there and go on without it. A cluster that needs a control plane or
-// worker patch of its own puts it beside its config, as controlplane.yaml or
-// worker.yaml, as tidepool's kubelet reservations are.
+// is there and go on without it. A cluster that needs a patch of its own puts
+// it beside its config, as all.yaml for every node, controlplane.yaml or
+// worker.yaml, as tidepool's registry mirror and kubelet reservations are.
 //
 // A config may name its compute provider, "provider": "proxmox", the default,
 // or "docker", as tidepool's does. The Docker provider reaches the Docker
@@ -373,6 +373,7 @@ func clusterOptions(cfg talos.Config, configPath string, getenv func(string) str
 	if configPath != "" {
 		o.OwnPatch = filepath.Join(filepath.Dir(configPath), "controlplane.yaml")
 		o.OwnWorkerPatch = filepath.Join(filepath.Dir(configPath), "worker.yaml")
+		o.OwnAllPatch = filepath.Join(filepath.Dir(configPath), "all.yaml")
 	}
 	o.Tools = talos.ExecTools{KubectlPath: kubectl, TalosctlPath: talosctl, Env: []string{"TALOSCONFIG=" + o.Talosconfig()}, Stderr: stderr}
 	return o, nil

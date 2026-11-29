@@ -194,7 +194,8 @@ func TestGenSharedKernel(t *testing.T) {
 // What talosctl makes of a node on a shared kernel: tidepool's own worker
 // patch, its reservations, merged with the eviction threshold and the taints
 // in one kubelet configuration, the neighbor table parameters gone from the
-// kernel's, and a config that validates for a container. It needs the
+// kernel's, tidepool's registry mirror on every node, and a config that
+// validates for a container. It needs the
 // talosctl of tidepool's version and is skipped without it.
 func TestGenTalosctlSharedKernel(t *testing.T) {
 	const version = "v1.14.7"
@@ -205,6 +206,7 @@ func TestGenTalosctlSharedKernel(t *testing.T) {
 	l := labShared(t)
 	l.o.OwnWorkerPatch = filepath.Join("clusters", "tidepool", "worker.yaml")
 	l.o.OwnPatch = filepath.Join("clusters", "tidepool", "controlplane.yaml")
+	l.o.OwnAllPatch = filepath.Join("clusters", "tidepool", "all.yaml")
 	l.o.Tools = ExecTools{TalosctlPath: talosctl, Env: []string{"TALOSCONFIG=" + l.o.Talosconfig()}}
 	if err := l.r.Gen(context.Background(), l.o); err != nil {
 		t.Fatalf("%v\n%s", err, l.out)
@@ -248,6 +250,19 @@ defaultRuntimeSeccompProfileEnabled: true
 	}
 	if got := doc("lab-general-1", "SysctlConfig"); got == "" || strings.Contains(got, "gc_thresh") || !strings.Contains(got, "user.max_user_namespaces") {
 		t.Errorf("SysctlConfig =\n%s", got)
+	}
+	// tidepool's plain registry, on every node, as talosctl writes it.
+	mirror := `apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: localhost:5001
+endpoints:
+    - url: http://10.213.17.5:5001
+skipFallback: true
+`
+	for _, node := range []string{"lab-cp-1", "lab-general-1", "lab-microvm-1"} {
+		if got := doc(node, "RegistryMirrorConfig"); got != mirror {
+			t.Errorf("%s RegistryMirrorConfig =\n%s\nwant\n%s", node, got, mirror)
+		}
 	}
 }
 
