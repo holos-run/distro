@@ -135,6 +135,15 @@ import (
 	// order (clusterRegistry, registry.cue).
 	components: [...or(#OptionalComponents)]
 
+	// production is whether the cluster is a production landing zone. It is
+	// the switch machines-api's guard rails read (MachinesAPI.rules): on a
+	// production landing zone every rule refuses, and on one that is not, a
+	// rule marked to admit lets the deploy through and writes what it found
+	// on the Release (the Machines_Service_On_Marina project's section 9,
+	// interview Q3). Production unless a cluster says otherwise, so a rule
+	// is never loosened by leaving the field out.
+	production: bool | *true
+
 	// sandboxClasses are the Substrate sandbox classes the cluster runs, ate-setup's
 	// --sandbox-classes, on a cluster that names substrate. gvisor is always one:
 	// the platform's pool is gVisor (Substrate.workerPool), and so is every
@@ -687,6 +696,9 @@ clusters: marina: {
 	kubernetesVersion: "1.37.2"
 	// It syncs holos-run/distro's main, signed with either key.
 	source: upstream
+	// It is not a production landing zone: machines-api admits the guard
+	// rails marked to admit and writes their findings on the Release.
+	production: false
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}

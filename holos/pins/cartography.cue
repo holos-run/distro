@@ -114,11 +114,11 @@ pins: cartography: {
 
 	localPath: version: "v0.0.37"
 
-	// machines-api v0.4.2, which maps each Machine onto a Substrate actor. This cluster
+	// machines-api v0.5.0, which maps each Machine onto a Substrate actor. This cluster
 	// does not take the component, so nothing renders it.
 	machinesAPI: {
-		version: "0.4.2"
-		digest:  "sha256:a5e847cd7c0a2901e9f799bddbd1275f9d6149f801c9185bc852c89c11b06088"
+		version: "0.5.0"
+		digest:  "sha256:bbf0a4de31d0c8090091a8fdd7494c28035e81ac9a22c6c3d4d60c664d5421e6"
 	}
 
 	oauth2Proxy: {

@@ -1,0 +1,7 @@
+apiVersion: v1
+data:
+  rules.json: '{"production":false,"maxCPUs":2,"maxMemoryMB":2048,"maxMachines":4,"appRepositories":["quay.marina.bank.internal/{app}/{app}"],"admit":["machine-size","machine-count"]}'
+kind: ConfigMap
+metadata:
+  name: machines-api-rules
+  namespace: machines-api
