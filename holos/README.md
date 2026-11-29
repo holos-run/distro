@@ -4708,8 +4708,8 @@ the rest, in the Secrets Manager's shape.
 - **Its configuration.** The environment, not flags, so a release older
   than the one reading a setting still starts: `MACHINES_API_ISSUER`,
   `MACHINES_API_ISSUER_CA_FILE`, `MACHINES_API_ISSUER_TOKEN_FILE`,
-  `MACHINES_API_AUDIENCE`, `MACHINES_API_SERVICE_ACCOUNT` and
-  `MACHINES_API_ORGANIZATION`.
+  `MACHINES_API_AUDIENCE`, `MACHINES_API_SERVICE_ACCOUNT`,
+  `MACHINES_API_ORGANIZATION` and `MACHINES_API_RULES_FILE`.
 - **The token.** Every call carries a Kubernetes ServiceAccount token, the
   bearer on the API planes and the password of registry user `x`. The server
   verifies it as Substrate's API server does: signed by the cluster's issuer,
@@ -4726,6 +4726,20 @@ the rest, in the Secrets Manager's shape.
   for it.
 - **The route.** `HTTPRoute` `machines-api` on the gateway's HTTPS listener,
   every path to the server.
+- **The guard rails.** `MachinesAPI.rules` holds the limits every deploy is
+  held to, a Machine's CPUs and memory (2 and 2048 MB) and an app's Machine
+  count (4, never less than the two of a first deploy), the repository an
+  app's image must come from, `<Quay>/<app>/<app>`, and the landing zone's
+  switch, `Cluster.production`, true unless a cluster says otherwise.
+  marina sets it false. On a landing zone that is not production `admit`
+  defaults to the two caps, which machines-api then lets through and writes
+  as findings on the Release; the image rule and the unsupported config are
+  refused everywhere. They render as JSON to ConfigMap `machines-api-rules`,
+  mounted read-only at `/etc/machines-api`, with
+  `MACHINES_API_RULES_FILE` naming `rules.json`. The server reads it once at
+  startup, so the pod template carries the rules' hash and a change replaces
+  the pod. A release before the one that reads the file ignores both. No
+  admission policy stands behind the rules.
 
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,

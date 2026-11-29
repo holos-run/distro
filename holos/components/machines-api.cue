@@ -136,8 +136,47 @@ MachinesAPI: {
 		"kagent.dev/worker-pool-name":      Substrate.workerPool.name
 	}
 
+	// rules are the guard rails every deploy is held to (the project's
+	// section 9, interview Q2, Q3 and Q13), rendered as JSON to the
+	// ConfigMap rulesConfigMap, which the server reads at startup from
+	// rulesFile (-rules-file, MACHINES_API_RULES_FILE; server.Rules at the
+	// release). The controls contract (Holos_Distro, controls contract and
+	// evidence schema) replaces this source later. Nothing in the cluster
+	// admits or denies behind the service.
+	rules: {
+		// production is the landing zone's switch: every rule refuses on a
+		// production landing zone, and admit is read only on one that is
+		// not.
+		production: Cluster.production
+		// maxCPUs and maxMemoryMB cap one Machine's guest, and maxMachines an
+		// app's Machine count, at least two, since a first deploy launches
+		// two Machines.
+		maxCPUs:     int & >=1 | *2
+		maxMemoryMB: int & >=256 | *2048
+		maxMachines: int & >=2 | *4
+		// appRepositories are the repositories an app's image may come from:
+		// the public repository a claim that opts in renders in the cluster's
+		// Quay, <registry>/<app>/<app> (components/project), {app} the app's
+		// name.
+		appRepositories: ["\(Quay.host)/{app}/{app}"]
+		// admit names the guard rails a landing zone that is not production
+		// lets through, writing what each found on the Release:
+		// machine-size, machine-count or image-repository. By default the
+		// two caps, and never the image rule, which keeps one app from
+		// running another's image. The unsupported config is never admitted.
+		admit: [...#MachinesAPIRule] | *[if !production for R in ["machine-size", "machine-count"] {R}]
+	}
+	rulesConfigMap: "\(name)-rules"
+	rulesDir:       "/etc/machines-api"
+	rulesKey:       "rules.json"
+	rulesFile:      "\(rulesDir)/\(rulesKey)"
+
 	// apps are the claims on the cluster that opt in, whose Machines the
 	// server reconciles at startup: it is granted each one's namespace and
 	// atespace and cannot list them itself.
 	apps: list.SortStrings([for NAME, P in clusterProjects[Cluster.name] if P.machinesAPI {NAME}])
 }
+
+// #MachinesAPIRule is a guard rail a landing zone that is not production may
+// mark to admit (server.AdmittableRules at the release).
+#MachinesAPIRule: "machine-size" | "machine-count" | "image-repository"

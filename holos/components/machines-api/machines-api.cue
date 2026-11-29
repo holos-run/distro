@@ -1,6 +1,9 @@
 package holos
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"encoding/yaml"
 	"list"
 	"strings"
@@ -90,6 +93,14 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// ServiceAccount.
 		ServiceAccount: (Name): metadata: namespace: NS
 
+		// The guard rails (MachinesAPI.rules), as the JSON the server reads
+		// from MachinesAPI.rulesFile at startup. A release before the one
+		// that reads it ignores the file and its variable.
+		ConfigMap: (MA.rulesConfigMap): {
+			metadata: namespace: NS
+			data: (MA.rulesKey): RulesJSON
+		}
+
 		Deployment: (Name): {
 			metadata: namespace: NS
 			spec: {
@@ -100,7 +111,12 @@ holos: spec: artifacts: [(#FileArtifact & {
 				strategy: type:        "Recreate"
 				selector: matchLabels: Labels
 				template: {
-					metadata: labels: Labels
+					// The rules are read once at startup, so a change to them
+					// replaces the pod.
+					metadata: {
+						labels: Labels
+						annotations: "holos.run/rules-hash": strings.SliceRunes(hex.Encode(sha256.Sum256(RulesJSON)), 0, 8)
+					}
 					spec: {
 						serviceAccountName:           Name
 						automountServiceAccountToken: true
@@ -118,9 +134,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 							// The kubelet's probes reach an ambient pod from
 							// 169.254.7.127, which cilium-resources' policy
 							// admits.
-							if OnSubstrate.mounts != _|_ {
-								volumeMounts: OnSubstrate.mounts
-							}
+							volumeMounts: list.Concat([RulesMounts, *OnSubstrate.mounts | []])
 							livenessProbe: httpGet: {
 								path: "/healthz"
 								port: "http"
@@ -139,9 +153,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 								capabilities: drop: ["ALL"]
 							}
 						}]
-						if OnSubstrate.volumes != _|_ {
-							volumes: OnSubstrate.volumes
-						}
+						volumes: list.Concat([RulesVolumes, *OnSubstrate.volumes | []])
 					}
 				}
 			}
@@ -198,6 +210,9 @@ holos: spec: artifacts: [(#FileArtifact & {
 //   - MACHINES_API_APP_DOMAIN, the domain each app answers in, for the
 //     hostname the server reports. Releases before the one that reads it
 //     ignore it.
+//   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
+//     MachinesAPI.rulesConfigMap, mounted read-only at
+//     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
 let Env = list.Concat([Base, *OnSubstrate.env | []])
 
 let Base = [
@@ -209,7 +224,14 @@ let Base = [
 	{name: "MACHINES_API_SERVICE_ACCOUNT", value: MA.appServiceAccount},
 	{name: "MACHINES_API_ORGANIZATION", value: MA.organization},
 	{name: "MACHINES_API_APP_DOMAIN", value: MA.appDomain},
+	{name: "MACHINES_API_RULES_FILE", value: MA.rulesFile},
 ]
+
+// RulesJSON is MachinesAPI.rules as the server reads them.
+let RulesJSON = json.Marshal(MA.rules)
+
+let RulesMounts = [{name: "rules", mountPath: MA.rulesDir, readOnly: true}]
+let RulesVolumes = [{name: "rules", configMap: name: MA.rulesConfigMap}]
 
 // OnSubstrate is what the server needs to answer the Machine calls, each
 // Machine an actor in its app's atespace (MachinesAPI.substrate), on a cluster

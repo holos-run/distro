@@ -12,6 +12,8 @@ spec:
     type: Recreate
   template:
     metadata:
+      annotations:
+        holos.run/rules-hash: 9a737f6c
       labels:
         app.kubernetes.io/name: machines-api
     spec:
@@ -34,6 +36,8 @@ spec:
           value: marina
         - name: MACHINES_API_APP_DOMAIN
           value: marina.bank.internal
+        - name: MACHINES_API_RULES_FILE
+          value: /etc/machines-api/rules.json
         - name: MACHINES_API_SUBSTRATE_ADDRESS
           value: api.ate-system.svc:443
         - name: MACHINES_API_SUBSTRATE_CA_FILE
@@ -76,6 +80,9 @@ spec:
             - ALL
           readOnlyRootFilesystem: true
         volumeMounts:
+        - mountPath: /etc/machines-api
+          name: rules
+          readOnly: true
         - mountPath: /var/run/ate/api
           name: api
           readOnly: true
@@ -90,6 +97,9 @@ spec:
           type: RuntimeDefault
       serviceAccountName: machines-api
       volumes:
+      - configMap:
+          name: machines-api-rules
+        name: rules
       - name: api
         projected:
           sources:
