@@ -114,14 +114,14 @@ pins: marina: {
 
 	localPath: version: "v0.0.37"
 
-	// machines-api v0.4.1, which maps each Machine onto a Substrate actor, and which the
+	// machines-api v0.4.2, which maps each Machine onto a Substrate actor, and which the
 	// machines-api component runs here. initDigest is the index digest of the same release's
 	// machines-init image, which every actor mounts; with it the server answers the Machine calls
 	// on Substrate.
 	machinesAPI: {
-		version:    "0.4.1"
-		digest:     "sha256:50720e5bbc558d945a08a97eebd206c4e5e0e8c4b9c89cbed8de4b1be1c8b2d7"
-		initDigest: "sha256:bd57a9528fa63a07b8def1a4df3f20d302635f61f39bf7c7b1564f8674b348f3"
+		version:    "0.4.2"
+		digest:     "sha256:a5e847cd7c0a2901e9f799bddbd1275f9d6149f801c9185bc852c89c11b06088"
+		initDigest: "sha256:a3fe57c328edffc00ccf26689ae074fd554839213ac09fd2a8049fc42192b286"
 	}
 
 	oauth2Proxy: {
