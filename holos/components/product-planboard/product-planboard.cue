@@ -1326,7 +1326,7 @@ if ProjectName != "" {
 			// CD, so neither kubectl nor Argo CD lets the owner point it at
 			// another image or pool. kagent's API still lets anyone it admits
 			// create Harnesses and EgressPolicies of their own here
-			// (Agent_Substrate_Day_Tech_Debt, security-a-kagent-user-can-send-a-
+			// (Planboard_On_Holos_Tech_Debt, security-a-kagent-user-can-send-a-
 			// bound-claims-secrets-to).
 			Harness: (HarnessName): {
 				metadata: {
