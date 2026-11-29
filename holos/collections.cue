@@ -453,7 +453,8 @@ bindingGaps: {
 // drops a group in a token that is not on it. Disagreement fails silently:
 // a RoleBinding whose subject matches no group grants nothing and reports
 // nothing, and an allowlist without the group drops it with an Info log.
-// That is the bug holos-substrate's collection has.
+// A subject or allowlist entry written without the claim's leading
+// slash, below, is the easy way to make that mistake.
 //
 // The realm's groups client scope writes full paths, with a leading slash,
 // into the groups claim (Keycloak.groupsClaim), so a group is called

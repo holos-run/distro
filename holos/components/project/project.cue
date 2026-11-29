@@ -577,11 +577,11 @@ if ProjectName != "" {holos: spec: artifacts: [
 			// realm writes full paths into the groups claim, holos-authenticator
 			// forwards each as an Impersonate-Group header with no prefix, and
 			// the API server compares the header with this subject character
-			// for character. The bare path, without the slash, which
-			// holos-substrate's collection binds, matches nothing: the owner
-			// has no access, and nothing reports it. So the subject is the
-			// group's claim (#ProjectRoleGroupPath), the definition the
-			// authenticator's allowlist is made from (#ProjectOwnerGroupClaims),
+			// for character. A subject of the bare path, without the slash,
+			// matches nothing: the owner has no access, and nothing reports
+			// it. So the subject is the group's claim (#ProjectRoleGroupPath),
+			// the definition the authenticator's allowlist is made from
+			// (#ProjectOwnerGroupClaims),
 			// and `grep -r /projects/<project>/roles/owner deploy/` finds both.
 			RoleBinding: "\(NAME)-owners": {
 				metadata: {

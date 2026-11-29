@@ -4304,8 +4304,8 @@ database is CloudNativePG.
 #### Bringing Quay up
 
 The irreducible part, which no CRD models, is `cmd/quay-bootstrap`, a Go
-program ported from aavis-ops' `hack/quay-bootstrap`, run by hand from the
-repository's root after Quay is up, at bootstrap and after a rebuild.
+program run by hand from the repository's root after Quay is up, at
+bootstrap and after a rebuild.
 
 `quay-bootstrap token` logs in to Quay as `svc-quay-controller` through
 Keycloak's login form, with the password from Secret

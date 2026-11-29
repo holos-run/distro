@@ -24,8 +24,8 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			// The external authorization servers a CUSTOM
 			// AuthorizationPolicy may name. holos-authenticator, over gRPC
 			// (PlatformAuthenticator.provider): it answers with the headers
-			// that make a request to the API server an impersonation. Two
-			// seconds, as in aavis-ops. failOpen stays false, so a request
+			// that make a request to the API server an impersonation. It
+			// has two seconds to answer. failOpen stays false, so a request
 			// the server cannot answer gets 403.
 			extensionProviders: [{
 				name: PlatformAuthenticator.provider.name
