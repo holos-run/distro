@@ -4,22 +4,22 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.20.1
-  name: users.keycloak.holos.run
+  name: groupmemberships.keycloak.holos.run
 spec:
   group: keycloak.holos.run
   names:
     categories:
     - holos
     - keycloak
-    kind: User
-    listKind: UserList
-    plural: users
-    singular: user
+    kind: GroupMembership
+    listKind: GroupMembershipList
+    plural: groupmemberships
+    singular: groupmembership
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
-    - jsonPath: .spec.email
-      name: Email
+    - jsonPath: .spec.groupRef.name
+      name: Group
       type: string
     - jsonPath: .spec.instanceRef.name
       name: Instance
@@ -38,8 +38,8 @@ spec:
     schema:
       openAPIV3Schema:
         description: |-
-          User is the Schema for the users API. It pre-provisions a user
-          by email and configures the IdP link for first-login auto-link (ADR-20).
+          GroupMembership is the Schema for the groupmemberships API.
+          It manages the members this CR declares for one Group.
         properties:
           apiVersion:
             description: |-
@@ -60,81 +60,53 @@ spec:
             type: object
           spec:
             description: |-
-              UserSpec defines the desired state of a User: a user
-              pre-provisioned by email (only when necessary) and the IdP link that lets first
-              federated login auto-link the existing record (ADR-20). Group membership is
-              managed separately by GroupMembership.
+              GroupMembershipSpec defines the desired state of one membership
+              binding: a single target Group plus the users this CR should ensure are
+              members of that group.
             properties:
-              adopt:
-                description: |-
-                  Adopt opts in to taking ownership of a pre-existing Keycloak user of the
-                  same email (the claim model, mirroring ADR-19's Organization). Default
-                  false: a user this CR did not create and does not already own is a Conflict
-                  (Ready=False, reason Conflict) and is never silently seized — Keycloak realm
-                  users are a single global namespace while this CR is Kubernetes-namespaced.
-                  Set adopt: true to deliberately claim such a user. When this resource is
-                  deleted, an adopted user is released unless deletionPolicy is Delete.
-                type: boolean
               deletionPolicy:
                 description: |-
-                  DeletionPolicy controls how the controller handles the Keycloak user when
-                  this resource is deleted. Delete removes the user by the UUID recorded in
-                  status. Orphan leaves the user and any controller-added federated-identity
-                  link untouched. When omitted, a user this resource created is deleted, while
-                  an adopted user is released after pruning the federated-identity link added
-                  by this resource.
+                  DeletionPolicy controls how the controller handles the group memberships
+                  this resource manages when the resource is deleted. Delete removes the
+                  managed memberships unless another membership resource still declares the
+                  same user for the same group. Orphan leaves all Keycloak memberships
+                  untouched. When omitted, the controller removes managed memberships, matching
+                  Delete.
                 enum:
                 - Delete
                 - Orphan
                 type: string
-              email:
+              groupRef:
                 description: |-
-                  Email is the user's email address (e.g. bob@example.com). It is required
-                  and is the key the first-login auto-link matches on, so it must be the
-                  email the IdP asserts. It is immutable: email is the user's durable
-                  identity, so changing it would retarget reconciliation and finalization to a
-                  different Keycloak user, risking cross-user mutation or deletion.
-                minLength: 1
-                type: string
-                x-kubernetes-validations:
-                - message: email is immutable
-                  rule: self == oldSelf
-              identityProviderLink:
-                description: |-
-                  IdentityProviderLink optionally configures the federated-identity link so
-                  first federated login auto-links this pre-created record instead of creating
-                  a duplicate. When omitted the user is provisioned without a managed IdP
-                  link.
+                  GroupRef names the Group whose membership this CR manages. It is
+                  immutable. An omitted namespace defaults to this CR's namespace; a
+                  cross-namespace reference requires a security.holos.run ReferenceGrant in
+                  the group's namespace.
                 properties:
-                  alias:
-                    description: |-
-                      Alias is the Keycloak identity-provider alias to link the user to (the IdP
-                      configured on the realm, e.g. an upstream OIDC/SAML broker).
+                  name:
+                    description: Name is the metadata.name of the Group resource.
                     minLength: 1
                     type: string
-                  userId:
+                  namespace:
                     description: |-
-                      UserID is the user identifier at the upstream identity provider (the
-                      federated identity's subject). When omitted the link is keyed by email via
-                      the first-broker-login auto-link flow rather than a pre-known subject.
-                    type: string
-                  userName:
-                    description: |-
-                      UserName is the username at the upstream identity provider, recorded on the
-                      federated-identity link. Optional; informational when the subject (UserID)
-                      is the authoritative key.
+                      Namespace of the Group. When omitted the group is resolved in the
+                      membership CR's namespace. When set to a different namespace, the reference
+                      must be authorized by a security.holos.run ReferenceGrant in the group's
+                      namespace.
                     type: string
                 required:
-                - alias
+                - name
                 type: object
+                x-kubernetes-validations:
+                - message: groupRef is immutable
+                  rule: self == oldSelf
               instanceRef:
                 description: |-
-                  InstanceRef references the Instance this user is provisioned in. A
-                  cross-namespace reference (Namespace set to a different namespace) is gated
-                  by a security.holos.run ReferenceGrant in the instance's namespace. It is
-                  immutable: retargeting a provisioned user to another instance would create a
-                  second Keycloak user in the new realm and orphan the original (the finalizer
-                  can no longer reach it), so the target realm is fixed for the user's life.
+                  InstanceRef references the Instance this membership is reconciled
+                  against. It is immutable. The reconciler also requires the referenced
+                  Group's instanceRef, after namespace defaulting, to match this value
+                  exactly; a mismatch is Ready=False with reason InstanceMismatch and no
+                  Keycloak mutation.
                 properties:
                   name:
                     description: Name of the Instance resource to target.
@@ -153,38 +125,42 @@ spec:
                 x-kubernetes-validations:
                 - message: instanceRef is immutable
                   rule: self == oldSelf
-              username:
+              members:
                 description: |-
-                  Username optionally sets the Keycloak username. When omitted the controller
-                  derives one (conventionally the email), so set it only to pin a specific
-                  username. It is immutable: the username is applied only at user creation, so
-                  editing it after the user exists would silently diverge the CR from Keycloak
-                  (the reconciler does not rename an existing user). Recreate the resource to
-                  change the pinned username.
-                type: string
-                x-kubernetes-validations:
-                - message: username is immutable
-                  rule: self == oldSelf
+                  Members is the desired set of Keycloak users, by email, this CR should add
+                  to the referenced group. A member email with no corresponding Keycloak user
+                  reports Ready=False with reason MemberNotFound; users are not created here.
+                items:
+                  description: |-
+                    GroupMembershipMember declares one Keycloak user, by email, that
+                    should be a member of the referenced group. Users are provisioned separately by
+                    User; this Kind never creates users.
+                  properties:
+                    email:
+                      description: Email is the Keycloak user's email address.
+                      minLength: 1
+                      type: string
+                  required:
+                  - email
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - email
+                x-kubernetes-list-type: map
             required:
-            - email
+            - groupRef
             - instanceRef
             type: object
           status:
             description: |-
-              UserStatus defines the observed state of a User, following the
-              Gateway-API status convention plus the durable ownership markers the claim
-              model requires (mirroring ADR-19).
+              GroupMembershipStatus defines the observed state of a
+              GroupMembership. It follows the Gateway-API status convention and the
+              drift-observability timestamp contract for external-resource CRs.
             properties:
-              adopted:
-                description: |-
-                  Adopted records whether this CR adopted a pre-existing Keycloak user of the
-                  same email rather than creating it. An adopted user is released, never
-                  deleted, on CR removal — so adoption is non-destructive to a record the
-                  platform did not create.
-                type: boolean
               conditions:
-                description: Conditions represent the latest available observations
-                  of the user's state.
+                description: |-
+                  Conditions represent the latest available observations of the membership
+                  binding's state.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
@@ -243,13 +219,13 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
-              created:
+              groupID:
                 description: |-
-                  Created records whether this CR created the Keycloak user (true) versus
-                  adopted a pre-existing record of the same email (false). It is the
-                  controller-managed owner record persisted on status; the finalizer deletes
-                  the Keycloak user only when Created is true.
-                type: boolean
+                  GroupID is the immutable Keycloak UUID of the referenced group at the time
+                  this membership was reconciled. It lets pruning and finalization verify
+                  they are still touching the same remote group, not a replacement at the same
+                  path.
+                type: string
               lastDriftTime:
                 description: |-
                   LastDriftTime is the last time the controller remediated out-of-band drift.
@@ -260,8 +236,7 @@ spec:
               lastMutatedTime:
                 description: |-
                   LastMutatedTime is the last time the controller actually changed Keycloak
-                  for this user, such as creating the user or adding/removing a federated
-                  identity link.
+                  for this membership binding, such as adding or removing a member.
                 format: date-time
                 type: string
               lastMutationReason:
@@ -275,36 +250,46 @@ spec:
               lastValidatedTime:
                 description: |-
                   LastValidatedTime is the last time the controller successfully read
-                  Keycloak and confirmed or restored the declared user state. It is not
+                  Keycloak and confirmed or restored the declared membership state. It is not
                   advanced on failed remote reads or failed verification, so stale values
                   remain visible.
                 format: date-time
                 type: string
-              managedIdentityProvider:
+              managedMembers:
                 description: |-
-                  ManagedIdentityProvider records the federated-identity link this CR created,
-                  encoded as "<alias>|<upstreamUserId>" (the IdP alias and the upstream subject
-                  from spec.identityProviderLink), so on switch or CR removal the prune deletes
-                  exactly the link this CR added — and only when the current link still points
-                  at that subject, never a link recreated out of band to a different subject.
-                  Empty when no managed link exists (no spec.identityProviderLink, or an
-                  email-only auto-link entry that is realm-flow-driven and not an Admin-API link
-                  this CR owns). The controller manages this value; do not hand-edit it.
-                type: string
+                  ManagedMembers records the remote memberships this CR has added and may
+                  later prune. The list is controller-owned; users should not edit it. Entries
+                  are structured so the reconciler can match desired email identity to the
+                  exact remote Keycloak user UUID without delimiter parsing.
+                items:
+                  description: |-
+                    ManagedGroupMember records one remote group membership this CR owns.
+                    The email ties the status entry back to spec.members, while userID lets the
+                    reconciler safely prune only the exact Keycloak user it previously added.
+                  properties:
+                    email:
+                      description: Email is the member email from spec.members.
+                      minLength: 1
+                      type: string
+                    userID:
+                      description: UserID is the immutable Keycloak UUID of the resolved
+                        user.
+                      minLength: 1
+                      type: string
+                  required:
+                  - email
+                  - userID
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - email
+                x-kubernetes-list-type: map
               observedGeneration:
                 description: |-
                   ObservedGeneration is the most recent generation observed for this
-                  User by the controller.
+                  GroupMembership by the controller.
                 format: int64
                 type: integer
-              userID:
-                description: |-
-                  UserID is the Keycloak UUID of the user this CR owns or adopted. It is the
-                  durable handle the reconciler resolves the IdP link against, and the
-                  finalizer deletes (when Created) — recorded so a re-run
-                  targets exactly the user this CR provisioned even if the email lookup were
-                  to drift.
-                type: string
             type: object
         type: object
     served: true

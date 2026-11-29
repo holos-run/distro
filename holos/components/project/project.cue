@@ -10,8 +10,7 @@ import (
 // this directory with the parameter project (collections.cue), a cluster
 // takes the claims that select it (clusterProjects), and argocd-apps gives
 // each an Application in the platform AppProject. The claim is a few lines of
-// CUE, and this is everything it stands for, ported from aavis-ops' project
-// component:
+// CUE, and this is everything it stands for:
 //
 //   - the project's namespace, named for it, in the mesh;
 //   - its owner, editor and viewer groups in the realm, the user of each of
@@ -36,10 +35,9 @@ import (
 // definition names the group the RoleBinding binds and the group the
 // authenticator forwards.
 //
-// No Keycloak client: aavis-ops makes one per project only so that Quay
-// teams can sync from its client roles, and Quay here syncs teams from the
-// full group paths in the groups claim (interview Q65). No Secrets Manager
-// project, seabank-prj-<project>, yet (Q64). No ResourceQuota, and no RBAC
+// No Keycloak client per project: Quay syncs teams from the full group
+// paths in the groups claim (interview Q65), not from a client's roles. No
+// Secrets Manager project, seabank-prj-<project>, yet (Q64). No ResourceQuota, and no RBAC
 // for the editor and viewer groups, which nothing in Kubernetes binds: their
 // members reach the project's Quay organization, and what a product bound to the
 // claim opens to them, such as the Planboard's board, and nothing else of it, and
@@ -689,7 +687,7 @@ if ProjectName != "" {holos: spec: artifacts: [
 			// sync any kind but these, which would let a project grant itself
 			// more than its claim does:
 			//
-			//   - Role and RoleBinding, as in aavis-ops: the claim's
+			//   - Role and RoleBinding: the claim's
 			//     RoleBinding is the platform's, in the Application above;
 			//   - holos-controller's kinds: the ReferenceGrant lets this
 			//     namespace's Keycloak resources name the realm's Instance, so

@@ -15,8 +15,7 @@ import (
 // of bindings (bindings/) into the root of package holos. CUE loads only
 // root-level holos/*.cue files as ancestors of the platform and of each
 // component, so a collection, which is a package of its own in a subdirectory,
-// is visible to them only through this import, as aavis-ops binds its
-// collections. The registry (registry.cue)
+// is visible to them only through this import. The registry (registry.cue)
 // adds a component per claim from here, clusterProjects, below, is which
 // claims each cluster takes, the project component (components/project)
 // renders each on those clusters, and holos-authenticator's allowlist
@@ -365,7 +364,7 @@ bindingGaps: {
 // drops a group in a token that is not on it. Disagreement fails silently:
 // a RoleBinding whose subject matches no group grants nothing and reports
 // nothing, and an allowlist without the group drops it with an Info log.
-// That is the bug holos-substrate's collection has and aavis-ops fixed.
+// That is the bug holos-substrate's collection has.
 //
 // The realm's groups client scope writes full paths, with a leading slash,
 // into the groups claim (Keycloak.groupsClaim), so a group is called
