@@ -31,6 +31,11 @@ MachinesAPI: {
 	host: IngressGateway.hosts."machines-api"
 	url:  "https://\(host)"
 
+	// appDomain is the domain each app answers in, <app>.<ingressDomain>,
+	// on the same wildcard listener (interview Q15). The server reports
+	// <app>.<appDomain> as the app's hostname, which fly status prints.
+	appDomain: IngressGateway.domain
+
 	// issuer is the iss of the tokens the server accepts: the cluster's
 	// ServiceAccount issuer, which on marina is the control plane endpoint,
 	// https://api.marina.bank.internal:6443 (interview Q23, Q25). The server

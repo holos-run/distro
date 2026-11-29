@@ -1,66 +1,68 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-    name: machines-api
-    namespace: machines-api
+  name: machines-api
+  namespace: machines-api
 spec:
-    replicas: 1
-    selector:
-        matchLabels:
-            app.kubernetes.io/name: machines-api
-    strategy:
-        type: Recreate
-    template:
-        metadata:
-            labels:
-                app.kubernetes.io/name: machines-api
-        spec:
-            automountServiceAccountToken: true
-            containers:
-                - env:
-                    - name: MACHINES_API_LISTEN
-                      value: :8080
-                    - name: MACHINES_API_ISSUER
-                      value: https://api.marina.bank.internal:6443
-                    - name: MACHINES_API_ISSUER_CA_FILE
-                      value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
-                    - name: MACHINES_API_ISSUER_TOKEN_FILE
-                      value: /var/run/secrets/kubernetes.io/serviceaccount/token
-                    - name: MACHINES_API_AUDIENCE
-                      value: machines-api
-                    - name: MACHINES_API_SERVICE_ACCOUNT
-                      value: machines-api-app
-                    - name: MACHINES_API_ORGANIZATION
-                      value: marina
-                  image: ghcr.io/holos-run/machines-api:v0.2.0@sha256:f607d2eb10130bdddee3ea0c3673b92367998f1bdb199db3a87d73019980086d
-                  livenessProbe:
-                    httpGet:
-                        path: /healthz
-                        port: http
-                  name: machines-api
-                  ports:
-                    - containerPort: 8080
-                      name: http
-                  readinessProbe:
-                    httpGet:
-                        path: /healthz
-                        port: http
-                  resources:
-                    limits:
-                        memory: 128Mi
-                    requests:
-                        cpu: 10m
-                        memory: 32Mi
-                  securityContext:
-                    allowPrivilegeEscalation: false
-                    capabilities:
-                        drop:
-                            - ALL
-                    readOnlyRootFilesystem: true
-            securityContext:
-                runAsGroup: 65532
-                runAsNonRoot: true
-                runAsUser: 65532
-                seccompProfile:
-                    type: RuntimeDefault
-            serviceAccountName: machines-api
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: machines-api
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: machines-api
+    spec:
+      automountServiceAccountToken: true
+      containers:
+      - env:
+        - name: MACHINES_API_LISTEN
+          value: :8080
+        - name: MACHINES_API_ISSUER
+          value: https://api.marina.bank.internal:6443
+        - name: MACHINES_API_ISSUER_CA_FILE
+          value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        - name: MACHINES_API_ISSUER_TOKEN_FILE
+          value: /var/run/secrets/kubernetes.io/serviceaccount/token
+        - name: MACHINES_API_AUDIENCE
+          value: machines-api
+        - name: MACHINES_API_SERVICE_ACCOUNT
+          value: machines-api-app
+        - name: MACHINES_API_ORGANIZATION
+          value: marina
+        - name: MACHINES_API_APP_DOMAIN
+          value: marina.bank.internal
+        image: ghcr.io/holos-run/machines-api:v0.3.0@sha256:d041506e1ea9a23df9804a3675bfd6ee5da3b541d53f0c397e00479ce6188f49
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        name: machines-api
+        ports:
+        - containerPort: 8080
+          name: http
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: machines-api

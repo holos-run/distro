@@ -1,0 +1,204 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.18.0
+  name: releases.machines.holos.run
+spec:
+  group: machines.holos.run
+  names:
+    categories:
+    - machines-api
+    kind: Release
+    listKind: ReleaseList
+    plural: releases
+    singular: release
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          Release is one deploy of an app, which flyctl's CreateRelease makes before
+          any Machine changes, so that each deploy is in the Kubernetes audit log. A
+          fly secrets set makes one too, through flyctl's restart deploy.
+
+          Its name is v and its version, such as v7: the version is taken by
+          creating the object, so two deploys cannot take the same one.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              ReleaseSpec is what a deploy asked for and who asked. It is the record of
+              the deploy and never changes.
+            properties:
+              account:
+                description: |-
+                  Account is the Kubernetes identity of the token the deploy carried,
+                  system:serviceaccount:<app>:<account>. The person who minted the token
+                  is in the Kubernetes audit log, not here.
+                maxLength: 512
+                minLength: 1
+                type: string
+              accountUID:
+                description: AccountUID is that ServiceAccount's UID.
+                maxLength: 64
+                type: string
+              app:
+                description: App is the app the Release is for, the namespace it is
+                  in.
+                maxLength: 63
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                type: string
+              buildID:
+                description: BuildID is the build flyctl named, 0 when it named none.
+                format: int64
+                minimum: 0
+                type: integer
+              clientVersion:
+                description: |-
+                  ClientVersion is the flyctl version in the User-Agent of the call that
+                  made the Release, or unknown.
+                maxLength: 64
+                minLength: 1
+                type: string
+              definition:
+                description: |-
+                  Definition is the app's configuration, the effective fly.toml as JSON,
+                  exactly as flyctl sent it. It is an opaque string rather than a
+                  structured field because a structural schema would prune fields the
+                  schema does not name, and a later deploy with no local fly.toml reads
+                  it back unchanged.
+
+                  MaxLength counts characters, and a character can take up to six bytes
+                  once stored as an escaped JSON string, so the service also refuses a
+                  definition whose stored form is over MaxDefinitionBytes, which keeps a
+                  Release well inside etcd's request limit.
+                maxLength: 524288
+                minLength: 2
+                type: string
+              image:
+                description: Image is the image reference flyctl deploys, as it sent
+                  it.
+                maxLength: 4096
+                minLength: 1
+                type: string
+              strategy:
+                description: Strategy is the deploy strategy flyctl sent.
+                enum:
+                - ROLLING
+                - CANARY
+                - IMMEDIATE
+                - BLUEGREEN
+                - ROLLING_ONE
+                - SIMPLE
+                type: string
+              version:
+                description: Version rises by one for each Release of the app.
+                format: int64
+                minimum: 1
+                type: integer
+            required:
+            - account
+            - app
+            - clientVersion
+            - definition
+            - image
+            - strategy
+            - version
+            type: object
+            x-kubernetes-validations:
+            - message: a Release's spec is the record of a deploy and never changes
+              rule: self == oldSelf
+          status:
+            description: |-
+              ReleaseStatus is how the deploy went, as flyctl reports it, and what the
+              service found when it checked the deploy.
+            properties:
+              clientVersion:
+                description: |-
+                  ClientVersion is the flyctl version flyctl reported with the final
+                  phase.
+                maxLength: 64
+                type: string
+              error:
+                description: Error is the error text flyctl reported with a failed
+                  deploy.
+                maxLength: 32768
+                type: string
+              findings:
+                description: |-
+                  Findings are what the service's rules found in the deploy and
+                  admitted, as on a landing zone that is not production (interview Q3).
+                items:
+                  description: Finding is one thing a rule found in a deploy.
+                  properties:
+                    message:
+                      description: Message is a sentence saying what was found.
+                      maxLength: 1024
+                      minLength: 1
+                      type: string
+                    rule:
+                      description: Rule names the rule, in lower case words joined
+                        by dashes.
+                      maxLength: 63
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                  required:
+                  - message
+                  - rule
+                  type: object
+                maxItems: 64
+                type: array
+                x-kubernetes-list-type: atomic
+              phase:
+                description: Phase is where the deploy is.
+                enum:
+                - pending
+                - running
+                - complete
+                - failed
+                - interrupted
+                type: string
+              updatedAt:
+                description: UpdatedAt is when the phase was last written.
+                format: date-time
+                type: string
+            required:
+            - phase
+            type: object
+            x-kubernetes-validations:
+            - message: a Release moves from pending to running, then to complete,
+                failed or interrupted, and a final phase is final
+              rule: self.phase == oldSelf.phase || oldSelf.phase == 'pending' || (oldSelf.phase
+                == 'running' && self.phase != 'pending')
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: a Release is named v and its version, such as v7
+          rule: self.metadata.name.matches('^v[1-9][0-9]{0,17}$') && int(self.metadata.name.substring(1))
+            == self.spec.version
+    served: true
+    storage: true
+    subresources:
+      status: {}
