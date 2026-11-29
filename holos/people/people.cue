@@ -85,7 +85,9 @@ import (
 	// identityProviderLink instead of passwordSecretRef, so their first login
 	// through the provider links to the user the platform made, by email.
 	// That takes the realm's first-broker-login flow to trust the provider's
-	// email, which is the realm's configuration and not this field's.
+	// email, which is the realm's configuration and not this field's. Setting
+	// it on someone who had a password leaves that password in Keycloak and
+	// their Secret in keycloak, which are removed by hand (README.md, People).
 	identityProvider?: #IdentityProvider
 }
 

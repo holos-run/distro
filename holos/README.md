@@ -2289,10 +2289,12 @@ import Job as an environment variable, which Keycloak puts in place of
 `${SVC_CONTROLLER_CLIENT_SECRET}`, since the import's placeholders read
 Secrets in the import's own namespace; every password is a `User`'s
 `passwordSecretRef`. The controller sets the password when it makes or adopts
-the user, and again whenever the Secret's value changes, as on a rebuild, and
-leaves one the person changes in Keycloak alone until then. It does not watch
-Secrets, so a change reaches Keycloak at the `User`'s next resync, within the
-hour. A `User` in a claim's namespace reads its member's Secret in `keycloak`
+the user, and again whenever the Secret's value changes, as on a rebuild. A
+password the person changes in Keycloak lasts only until one of those: the
+Secret changes, or a new `User` adopts them, as when a second claim names
+them, their selector comes or goes, or their claim is renamed, since adopting
+sets the Secret's value again. It does not watch Secrets, so a change reaches
+Keycloak at the `User`'s next resync, within the hour. A `User` in a claim's namespace reads its member's Secret in `keycloak`
 through the claim's `ReferenceGrant`, which names the Secret: the controller
 counts a grant toward a password only if it names the Secret, since one with
 no name would reach every Secret in `keycloak`, `keycloak-admin`'s among them.
@@ -2372,6 +2374,20 @@ secrets, above) needs that pod gone first, and a re-import after, since the
 realm holds the value it was imported with. A person's password is rotated by
 rotating their Secret alone: no pod names it, and their `User` sets the new
 one at its next resync.
+
+A person with two `User`s, one in each of two claims on the cluster, comes out
+of a re-import with one of them `Ready=False`, reason `Conflict`, which the
+controller does not retry: the first `User` to reconcile makes the user again,
+and the second finds a user with an ID other than the one it recorded. Delete
+the stuck one, and Argo CD makes it again with no status, so it adopts the user;
+adopting sets the same password from the same Secret:
+
+```sh
+kubectl get users.keycloak.holos.run -A   # READY False, reason Conflict
+kubectl -n <namespace> delete users.keycloak.holos.run <username>
+```
+
+`deletionPolicy: Orphan` leaves the realm's user as the resource goes.
 
 **The Admin API since 26.8.2.** Two security fixes in 26.8.2 change what the
 controller's client needs, and the import carries both, so a realm imported
@@ -4921,7 +4937,9 @@ A claim with no binding has no role, so its owners see nothing in Argo CD.
 
    A rebuild of the cluster changes it, as it does every generated Secret, so
    hand it over again after one. A person may change their own password in
-   Keycloak; the `User` leaves it alone until the Secret changes. A person who
+   Keycloak, but it lasts only until the Secret changes or a new `User` adopts
+   them, as when another claim names them, since either sets the Secret's
+   value again (The realm, above). A person who
    signs in through an upstream identity provider (People, below) has no
    password here.
 
@@ -5213,6 +5231,11 @@ rm project.token
 
 ### Removing a project
 
+Remove the claim, and in the same change remove from `people/` each of its
+members whom no other claim names and who has no `clusterSelector`: such a
+person is on no cluster once the claim goes, and `cue vet` refuses them
+(`personClusters`, `collections.cue`), with their email in the error.
+
 Removing the claim and rendering removes its files, and the root prunes
 `project-<name>`'s `Application`; but no `Application` has the resources
 finalizer (Argo CD, above), so everything it made stays. Narrowing a selector
@@ -5258,7 +5281,9 @@ admin console or Quay's API once nobody needs them:
 - each member's user, `Orphan`, since a person may be in another project,
   and their password Secret in `keycloak`, which keycloak-realm stops
   rendering once no claim on the cluster names them, but never deletes
-  (`Prune=false,Delete=false`, Generated secrets, above);
+  (`Prune=false,Delete=false`, Generated secrets, above). Delete both if they
+  should go: the user in the admin console, and the Secret with
+  `kubectl -n keycloak delete secret,externalsecret,password.generators.external-secrets.io seabank-user-<user>`;
 - the Quay organization and its images, `Orphan`, as `demo` is. Delete it
   before a claim of the same name is added again: the new `Organization`
   does not adopt, so the controller reports a `Conflict` on an
@@ -5337,8 +5362,43 @@ The rest stays true until a claim or a group names them. As an editor or a
 viewer they get the role's Quay team, and `kubectl`, Argo CD and the Substrate
 shim stay closed to them, but for a bound product's own host there (Editors and
 viewers, above). Giving someone in a claim a selector for the same cluster
-moves their `User`: the claim's goes, and `Orphan` leaves the realm's user and
-password, and the one in `keycloak` adopts them, with the same Secret.
+moves their `User`: the claim's goes, and `Orphan` leaves the realm's user, and
+the one in `keycloak` adopts them, which sets their password from their Secret
+again, so a password they changed in Keycloak is replaced by the generated
+one.
+
+**A Secret made by hand before generated passwords** keeps its value. A
+person who had a `seabank-user-<username>` made with `kubectl create` or
+`kubectl apply` before `keycloak-realm` generated one, as on marina
+(`ri-pienaar`, `sam-okafor`), treasury (`alice`, `bob`, `carol`) and
+cartography (`alex`, `morgan`), keeps that value: External Secrets labels the
+Secret and makes it immutable, but writes its template only into a Secret it
+creates, so the data stays the hand-made one, and an applied one keeps its
+`kubectl.kubernetes.io/last-applied-configuration` annotation. To have a
+generated one, delete the Secret, then its `ExternalSecret`, since one that has
+synced never writes again; Argo CD makes the `ExternalSecret` again and it
+creates the Secret from the generator:
+
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+kubectl -n keycloak delete secret seabank-user-<user>
+kubectl -n keycloak delete externalsecret seabank-user-<user>
+```
+
+This changes that person's password: their `User` sets the new value at its
+next resync, within the hour, and they need it handed over again (Adding a
+project, above), as does the browser tool, in a new session.
+
+**A person who switches to an identity provider** keeps their password in
+Keycloak, and their Secret stays: neither the `User`, which stops naming it,
+nor Argo CD, which does not prune it, removes either. Remove the password in
+the admin console (realm `default`, Users, the person, Credentials, delete the
+`password` credential), and delete the Secret and its `ExternalSecret`, on each
+cluster they are on:
+
+```sh
+kubectl -n keycloak delete secret,externalsecret,password.generators.external-secrets.io seabank-user-<user>
+```
 
 ### Adding a person
 
@@ -5425,7 +5485,10 @@ their `User` resource there and stops rendering their generator and
 `ExternalSecret`, and that is all: `Orphan` leaves the realm's user and their password, and
 `Prune=false,Delete=false` leaves the Secret and the generator, for the admin
 console and `kubectl delete` to take if they should go. A person a claim still
-names cannot be removed from `people/`: `cue vet` refuses the claim. A member
+names cannot be removed from `people/`: `cue vet` refuses the claim. A person
+on no cluster any more, named by no claim and with no selector, must leave
+`people/` in the same change, or `cue vet` refuses them (`personClusters`,
+`collections.cue`). A member
 who was adopted, whose selector goes, gets a `User` from their claim again.
 
 To change a person's `email` or `username`, change it in Keycloak's admin

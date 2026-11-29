@@ -37,8 +37,15 @@ people: "` + email + `": {
 // own selector, who also signs in through the provider, so keycloak-realm
 // renders their User. The provider's alias, upstream, need not exist: nothing
 // here signs in through it, and the render is all that is checked.
+//
+// The claim also names jeff, the garage's site owner, whose User is
+// keycloak-realm's; selected.member, a person treasury has by their own
+// selector, whose User is keycloak-realm's too; and pw.owner is an owner of a
+// second claim, peopleTestTwo, as well, so one person has two claim Users and
+// one Secret.
 const (
-	peopleTest = "people-test"
+	peopleTest    = "people-test"
+	peopleTestTwo = "people-test-two"
 
 	peopleData = `package people
 
@@ -62,6 +69,11 @@ people: "idp.selected@example.org": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
 	identityProvider: alias: "upstream"
 }
+people: "selected.member@example.org": {
+	firstName: "Selected"
+	lastName:  "Member"
+	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
+}
 `
 
 	peopleClaimData = `package projects
@@ -69,8 +81,19 @@ people: "idp.selected@example.org": {
 projects: "` + peopleTest + `": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
 	owners: "pw.owner@example.org": _
-	editors: "idp.editor@example.org": _
-	viewers: "idp.viewer@example.org": _
+	editors: {
+		"idp.editor@example.org": _
+		"jeff@bank.internal":     _
+	}
+	viewers: {
+		"idp.viewer@example.org":      _
+		"selected.member@example.org": _
+	}
+}
+
+projects: "` + peopleTestTwo + `": {
+	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
+	owners: "pw.owner@example.org": _
 }
 `
 )
@@ -89,6 +112,11 @@ projects: "` + peopleTest + `": {
 //     and no passwordSecretRef, no Password or ExternalSecret, and no entry in
 //     the grant.
 //   - Every User carries the person's firstName and lastName.
+//   - A site owner, and a person the cluster has by their own selector, named
+//     in a claim have no User of the claim's and no entry in its grant: their
+//     User is keycloak-realm's, beside their Secret.
+//   - A person in two claims has a User in each, both reading one Secret,
+//     generated once.
 //   - The realm import lists no user but the controller client's service
 //     account, and its only placeholder is that client's secret.
 //
@@ -113,7 +141,11 @@ func TestPeople(t *testing.T) {
 		for _, args := range [][]string{
 			{"cue", "vet", "."},
 			{"holos", "render", "component", "./components/project",
-				"-t", "project=" + peopleTest, "-t", "clusterName=treasury", "--write-to", out},
+				"-t", "project=" + peopleTest, "-t", "clusterName=treasury",
+				"-t", "holos_component_name=project-" + peopleTest, "--write-to", out},
+			{"holos", "render", "component", "./components/project",
+				"-t", "project=" + peopleTestTwo, "-t", "clusterName=treasury",
+				"-t", "holos_component_name=project-" + peopleTestTwo, "--write-to", out},
 			{"holos", "render", "component", "./components/keycloak-realm",
 				"-t", "clusterName=treasury", "-t", "holos_component_name=keycloak-realm", "--write-to", out},
 		} {
@@ -191,28 +223,70 @@ func TestPeople(t *testing.T) {
 			}
 		}
 
-		// The grant names each password Secret of the claim's Users, and no
-		// other.
-		grant := find("ReferenceGrant", "keycloak", "project-"+peopleTest)
-		if grant == nil {
-			t.Fatalf("no ReferenceGrant keycloak/project-%s", peopleTest)
-		}
-		var secrets []string
-		to, _ := spec(grant)["to"].([]any)
-		for _, e := range to {
-			entry, _ := e.(map[string]any)
-			if entry["kind"] != "Secret" {
+		// Each claim's grant names each password Secret of its Users, and no
+		// other: not the site owner's, not the selected person's.
+		for _, claim := range []string{peopleTest, peopleTestTwo} {
+			grant := find("ReferenceGrant", "keycloak", "project-"+claim)
+			if grant == nil {
+				t.Errorf("no ReferenceGrant keycloak/project-%s", claim)
 				continue
 			}
-			name, _ := entry["name"].(string)
-			if entry["group"] != "" || name == "" {
-				t.Errorf("ReferenceGrant project-%s: Secret entry %v, want group \"\" and a name", peopleTest, entry)
+			var secrets []string
+			to, _ := spec(grant)["to"].([]any)
+			for _, e := range to {
+				entry, _ := e.(map[string]any)
+				if entry["kind"] != "Secret" {
+					continue
+				}
+				name, _ := entry["name"].(string)
+				if entry["group"] != "" || name == "" {
+					t.Errorf("ReferenceGrant project-%s: Secret entry %v, want group \"\" and a name", claim, entry)
+				}
+				secrets = append(secrets, name)
 			}
-			secrets = append(secrets, name)
+			sort.Strings(secrets)
+			if want := []string{"seabank-user-pw-owner"}; strings.Join(secrets, ",") != strings.Join(want, ",") {
+				t.Errorf("ReferenceGrant project-%s: names Secrets %v, want %v", claim, secrets, want)
+			}
 		}
-		sort.Strings(secrets)
-		if want := []string{"seabank-user-pw-owner"}; strings.Join(secrets, ",") != strings.Join(want, ",") {
-			t.Errorf("ReferenceGrant project-%s: names Secrets %v, want %v", peopleTest, secrets, want)
+
+		// One person in two claims: a User in each claim, both reading the one
+		// Secret, which keycloak-realm generates once.
+		if two := find("User", peopleTestTwo, "pw-owner"); two == nil {
+			t.Errorf("no User %s/pw-owner", peopleTestTwo)
+		} else if ref, _ := spec(two)["passwordSecretRef"].(map[string]any); ref["namespace"] != "keycloak" || ref["name"] != "seabank-user-pw-owner" {
+			t.Errorf("User %s/pw-owner: passwordSecretRef %v, want keycloak/seabank-user-pw-owner", peopleTestTwo, ref)
+		}
+		count := map[string]int{}
+		for _, o := range objects {
+			md, _ := o["metadata"].(map[string]any)
+			if (o["kind"] == "Password" || o["kind"] == "ExternalSecret") && md["name"] == "seabank-user-pw-owner" {
+				count[o["kind"].(string)]++
+			}
+		}
+		if count["Password"] != 1 || count["ExternalSecret"] != 1 {
+			t.Errorf("seabank-user-pw-owner: %v, want one Password and one ExternalSecret", count)
+		}
+
+		// The site owner and the selected person, named in the claim, have no
+		// User of the claim's, and their User in keycloak reads its Secret
+		// there, with no namespace and so no grant.
+		for _, name := range []string{"jeff", "selected-member"} {
+			if find("User", peopleTest, name) != nil {
+				t.Errorf("User %s/%s: rendered by the claim", peopleTest, name)
+			}
+			user := find("User", "keycloak", name)
+			if user == nil {
+				t.Errorf("no User keycloak/%s", name)
+				continue
+			}
+			ref, _ := spec(user)["passwordSecretRef"].(map[string]any)
+			if ref["name"] != "seabank-user-"+name || ref["namespace"] != nil {
+				t.Errorf("User keycloak/%s: passwordSecretRef %v, want seabank-user-%s in its own namespace", name, ref, name)
+			}
+			if find("Password", "keycloak", "seabank-user-"+name) == nil {
+				t.Errorf("no Password keycloak/seabank-user-%s", name)
+			}
 		}
 
 		// The import lists no person.

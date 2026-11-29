@@ -304,10 +304,10 @@ if ProjectName != "" {holos: spec: artifacts: [
 			// keycloak, seabank-user-<username>, which the claim's
 			// ReferenceGrant, below, lets this User read; the controller sets
 			// it when it makes or adopts the user and whenever the Secret
-			// changes, as on a rebuild, and leaves a password the person
-			// changes themselves until then. A person who names an upstream
-			// identity provider has no password and is linked to the provider
-			// instead (Projects.accounts). adopt, because one person may be in
+			// changes, as on a rebuild, so a password the person changes
+			// themselves lasts until then, or until another User adopts them.
+			// A person who names an upstream identity provider has no password
+			// and is linked to the provider instead (Projects.accounts). adopt, because one person may be in
 			// several projects, each with its own resource for them, and
 			// Orphan, because a person is not a project's to delete: removing a
 			// claim, or one of its members, leaves the user and their password

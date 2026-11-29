@@ -412,9 +412,13 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		// Keycloak's profile form never stops a first login. The password is
 		// the generated one, which the controller sets when the user is made,
 		// adopted or the Secret changes, so each rebuild sets a new one, and a
-		// password the person changes in Keycloak stays until then. A person
-		// who names an upstream identity provider has no password and is
-		// linked to the provider instead (Projects.accounts).
+		// password the person changes in Keycloak lasts until then, or until
+		// another User adopts them. A person who names an upstream identity
+		// provider has no password and is linked to the provider instead
+		// (Projects.accounts). One who switches to a provider keeps the
+		// password they had in Keycloak, and their Secret stays, since neither
+		// the User nor Argo CD removes them: both are removed by hand
+		// (README.md, People).
 		for A in RealmUsers {
 			User: (A.username): {
 				metadata: namespace: HC.instance.namespace
