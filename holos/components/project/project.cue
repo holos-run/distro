@@ -30,6 +30,10 @@ import (
 //     Gateway, *.<project>.<domain>, where the products have their hostnames:
 //     a ListenerSet and a wildcard, with the wildcard's own approval (Zone,
 //     below).
+//   - where it opts in to the Machines API (#Project.machinesAPI), the app's
+//     deploy ServiceAccount, machines-api's grants in the namespace and the
+//     atespace, a public Quay repository named for the app, and the Gateway
+//     API and machines-api's kinds refused in its AppProject (OptedIn, below).
 //
 // The owner group's claim and the owners' usernames reach
 // holos-authenticator's allowlist from collections.cue, so the same
@@ -66,7 +70,11 @@ ProjectName: string | *"" @tag(project)
 // the cluster, so a claim this cluster cannot run fails the render here, with
 // that sentence, binding or no binding. Every NAME below is under
 // ProjectName != "", so cue vet never looks up the empty name.
-let NAME = ProjectName & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName]
+//
+// It is also the claim's entry in claimMachinesAPI (collections.cue), which
+// conflicts in the same way for a claim that opts in to the Machines API on a
+// cluster that does not run Substrate, the shim and machines-api.
+let NAME = ProjectName & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimMachinesAPI[Cluster.name][ProjectName]
 let P = projects[NAME]
 
 // Labels mark everything the claim renders as the project's.
@@ -205,6 +213,23 @@ let BoundBlacklist = [
 	{group: "argoproj.io", kind: "*"},
 ]
 
+// MachinesBlacklist are what the AppProject of a claim that opts in to the
+// Machines API refuses beside the rest (AppProject, below). The Gateway API
+// group, as a bound claim's refuses it and for the same reason: the shared
+// listener admits routes from every namespace, so an owner's HTTPRoute could
+// take a path of machines-api's host, or the name of another claim's app, and
+// collect the tokens sent to it. Istio's networking group, for the reason
+// BoundBlacklist gives: a ServiceEntry, VirtualService or DestinationRule here
+// is exported to every namespace unless it says otherwise, so it could change
+// where the mesh sends machines-api's host or an app's name. Where the claim is
+// bound BoundBlacklist already has both. And the server's own kinds, Release
+// and Machine, which only the server writes.
+let MachinesBlacklist = [
+	if !Bound {{group: "gateway.networking.k8s.io", kind: "*"}},
+	if !Bound {{group: "networking.istio.io", kind: "*"}},
+	for K in MachinesAPI.kinds {{group: MachinesAPI.group, kind: K}},
+]
+
 // ProjectClient is the ServiceAccount the claim makes in its namespace, the
 // one principal of the atespace's access policy. A token for it owns this
 // atespace and nothing else, so an owner of the project, who may mint one,
@@ -222,6 +247,10 @@ let SetupDir = S.atespaceSetup.dir
 // a claim on the name of an atespace Substrate already has inherits it, with
 // its actors and whatever policy it has, which may not bind ProjectClient
 // (README.md, Projects). Anything else fails the Job, and with it the sync.
+//
+// On a cluster that runs machines-api the policy is the one exception
+// (MachinesScript, below): it is also changed when it disagrees with the claim
+// about the Machines API.
 let SetupScript = """
 	set -eu
 	ATE_TOKEN=$(cat \(SetupDir)/token)
@@ -243,9 +272,82 @@ let SetupScript = """
 	call CreateAtespaceAccessPolicy '\(json.Marshal(SetupPolicy))'
 	"""
 
+// MachinesScript is SetupScript on a cluster that runs machines-api
+// (Takes["machines-api"]), where a claim opts in to the Machines API
+// (#Project.machinesAPI) or out of it after its atespace was made. The
+// atespace is made as before. The policy is read: one that does not exist is
+// created as rendered, and one that names the server's ServiceAccount
+// (MachinesAPI.principal) in any binding when the claim has not opted in, or
+// does not name it as editor when the claim has, is replaced with the rendered one (SetupPolicy), with the
+// uid and version the API returned, which an update must name, as
+// product-planboard's hook does for its egress policy. A policy that already
+// agrees with the claim is left alone, so what an owner added through the API
+// stays until the claim opts in or out, and an update that races another
+// change fails on the version and fails the Job. 69 is NotFound. The requests
+// are in the environment (MachinesEnv), and the API's JSON is read with sed, as
+// product-planboard's hook reads it, since the image has no jq.
+let MachinesScript = """
+	set -eu
+	ATE_TOKEN=$(cat \(SetupDir)/token)
+	export ATE_TOKEN
+
+	rpc() {
+	  grpcurl -cacert \(SetupDir)/ca.pem -max-time 30 \\
+	    -expand-headers -H 'authorization: Bearer ${ATE_TOKEN}' \\
+	    -d "$2" \(S.api.host):\(S.api.port) \(S.api.service)/"$1"
+	}
+
+	uid() { printf '%s\\n' "$1" | sed -n 's/.*"uid": *"\\([^"]*\\)".*/\\1/p' | head -n 1; }
+	version() { printf '%s\\n' "$1" | sed -n 's/.*"version": *"\\([0-9]*\\)".*/\\1/p' | head -n 1; }
+
+	status=0
+	rpc CreateAtespace "$CREATE_ATESPACE" >/dev/null || status=$?
+	case "$status" in
+	0) echo "CreateAtespace: created" ;;
+	70) echo "CreateAtespace: already exists" ;;
+	*) exit "$status" ;;
+	esac
+
+	status=0
+	policy=$(rpc GetAtespaceAccessPolicy "$POLICY_REF") || status=$?
+	case "$status" in
+	0)
+	  # Opted in: the server must be editor. Not opted in: it must be in no
+	  # binding at all.
+	  if [ "$OPTED_IN" = true ]; then
+	    found=$(printf '%s\\n' "$policy" | sed -n '/"role": *"editor"/,/]/p')
+	  else
+	    found=$policy
+	  fi
+	  named=false
+	  if printf '%s\\n' "$found" | grep -qF "\\"$SERVICE\\""; then named=true; fi
+	  if [ "$named" = "$OPTED_IN" ]; then
+	    echo "access policy: agrees with the claim (machinesAPI: $OPTED_IN)"
+	  else
+	    rpc UpdateAtespaceAccessPolicy "$(printf "$UPDATE_POLICY" "$(uid "$policy")" "$(version "$policy")")" >/dev/null
+	    echo "access policy: updated (machinesAPI: $OPTED_IN)"
+	  fi
+	  ;;
+	69)
+	  rpc CreateAtespaceAccessPolicy "$CREATE_POLICY" >/dev/null
+	  echo "access policy: created"
+	  ;;
+	*) exit "$status" ;;
+	esac
+	"""
+
+// OptedIn is whether the claim opts in to the Machines API. claimMachinesAPI,
+// folded into NAME, has already refused it on a cluster without Substrate, the
+// shim or machines-api.
+let OptedIn = P.machinesAPI
+let MA = MachinesAPI
+
 // SetupPolicy is the CreateAtespaceAccessPolicy request: a policy's name is
 // always default, and its members are principals as kubectl ate's manifests
-// write them, with the user: prefix.
+// write them, with the user: prefix. ProjectClient owns the atespace, and on a
+// claim that opts in to the Machines API the server's ServiceAccount is editor,
+// which covers templates, actors and egress policies, and is no owner of this
+// atespace or of any other (interview Q6).
 let SetupPolicy = {
 	atespace: name: NAME
 	accessPolicy: {
@@ -253,9 +355,23 @@ let SetupPolicy = {
 		bindings: [{
 			role: "owner"
 			members: ["user:\(ProjectClient)"]
+		}, if OptedIn {
+			role: "editor"
+			members: [MA.principal]
 		}]
 	}
 }
+
+// MachinesEnv is MachinesScript's. UPDATE_POLICY is a printf format, for the
+// uid and version only the API knows.
+let MachinesEnv = [
+	{name: "SERVICE", value: MA.principal},
+	{name: "OPTED_IN", value: "\(OptedIn)"},
+	{name: "CREATE_ATESPACE", value: json.Marshal({atespace: metadata: name: NAME})},
+	{name: "POLICY_REF", value: json.Marshal({atespace: name: NAME, name: "default"})},
+	{name: "CREATE_POLICY", value: json.Marshal(SetupPolicy)},
+	{name: "UPDATE_POLICY", value: json.Marshal(SetupPolicy & {accessPolicy: metadata: {uid: "%s", version: "%s"}})},
+]
 
 // Directory is the project's own directory in deploy/ (#ProjectDirectory),
 // which its Application syncs: the second artifact. It holds only what this
@@ -507,7 +623,13 @@ if ProjectName != "" {holos: spec: artifacts: [
 				// claim, and the ServiceAccount in the policy need not exist yet.
 				Job: "atespace-\(NAME)": (#AteAPIJob & {
 					labels: Labels
-					script: SetupScript
+					if Takes["machines-api"] {
+						script: MachinesScript
+						env:    MachinesEnv
+					}
+					if !Takes["machines-api"] {
+						script: SetupScript
+					}
 				}).job
 
 				// The claim's own approval for its wildcard, this one name from the
@@ -635,6 +757,152 @@ if ProjectName != "" {holos: spec: artifacts: [
 						}]
 						action: "ALLOW"
 						rules: [Atespace.rule]
+					}
+				}
+			}
+
+			// What a claim that opts in to the Machines API stands for
+			// (#Project.machinesAPI), beside the server's editor binding in
+			// the atespace's policy (SetupPolicy, above) and the kinds its
+			// AppProject refuses (below). The app is the claim, by its name.
+			if OptedIn {
+				// The app's deploy account, the one ServiceAccount the server
+				// takes a token for (interview Q26): `kubectl machines token`
+				// asks the TokenRequest API for one with the server's audience,
+				// and the token's namespace is the app it may act on. No pod
+				// runs as it, and it holds no grant: the server acts under its
+				// own account.
+				ServiceAccount: (MA.appServiceAccount): metadata: {
+					namespace: NAME
+					labels:    Labels
+				}
+
+				// Who may mint that token: the owner group, and nobody else
+				// the claim names. Being able to mint it is the proof of
+				// ownership (the project's section 3). The owners' admin may
+				// well include it, but this grant names the one account, so it
+				// does not rest on what the built-in roles aggregate. The
+				// editor and viewer groups are bound to nothing in Kubernetes,
+				// here or anywhere, so they cannot.
+				Role: "\(MA.name)-token": {
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+					}
+					rules: [{
+						apiGroups: [""]
+						resources: ["serviceaccounts/token"]
+						resourceNames: [MA.appServiceAccount]
+						verbs: ["create"]
+					}]
+				}
+				RoleBinding: "\(MA.name)-token": {
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+					}
+					roleRef: {
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "Role"
+						name:     "\(MA.name)-token"
+					}
+					subjects: [{
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "Group"
+						name:     Groups.owner.claim
+					}]
+				}
+
+				// The app's one Secret, which holds its secrets (the project's
+				// section 8), rendered here, Opaque and with no data, so that it
+				// exists before the server first writes to it and the server
+				// needs no create. A create of Secrets cannot be confined to a
+				// name, since the name is in the body, nor to a type: with one,
+				// the server could make this Secret a
+				// kubernetes.io/service-account-token for ate-client and read
+				// back a token that owns the atespace. A Secret's type is
+				// immutable, so update and patch cannot do that to this one.
+				// machines-api writes the data; the claim's registry entry has
+				// Argo CD ignore it (#ProjectRegistrations, collections.cue),
+				// and server-side apply, with no data in the manifest, leaves
+				// the server's fields alone. Prune=false,Delete=false, so
+				// opting out or removing the claim leaves the app's secrets,
+				// as the generated Secrets are left (#GeneratedSecret).
+				Secret: (MA.appSecret): {
+					apiVersion: "v1"
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+						annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
+					}
+					type: "Opaque"
+				}
+
+				// The server's access to the namespace, and to no other: its
+				// Release and Machine objects, and get, update and patch of the
+				// app's one Secret by name. No create, list or delete of
+				// Secrets.
+				Role: (MA.name): {
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+					}
+					rules: [
+						{
+							apiGroups: [MA.group]
+							resources: MA.resources
+							verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+						},
+						{
+							apiGroups: [MA.group]
+							resources: [for R in MA.resources {"\(R)/status"}]
+							verbs: ["get", "update", "patch"]
+						},
+						{
+							apiGroups: [""]
+							resources: ["secrets"]
+							resourceNames: [MA.appSecret]
+							verbs: ["get", "update", "patch"]
+						},
+					]
+				}
+				RoleBinding: (MA.name): {
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+					}
+					roleRef: {
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "Role"
+						name:     MA.name
+					}
+					subjects: [{
+						kind:      "ServiceAccount"
+						name:      MA.name
+						namespace: MA.namespace
+					}]
+				}
+
+				// The app's repository in the claim's organization, named for
+				// the app. Public, since atelet pulls anonymously, and a
+				// repository Quay makes on a push is private. Orphan, as the
+				// organization is, so opting out or removing the claim leaves
+				// the images in Quay. claimMachinesAPI has already refused a
+				// claim that opts in on a cluster without Quay.
+				if Quay.enabled {
+					Repository: (NAME): {
+						metadata: {
+							namespace: NAME
+							labels:    Labels
+						}
+						spec: {
+							name:            NAME
+							organizationRef: NAME
+							visibility:      "public"
+							description:     "The app \(NAME), which machines-api deploys."
+							deletionPolicy:  "Orphan"
+							credentialsSecretRef: name: Quay.credentials.controller
+						}
 					}
 				}
 			}
@@ -838,6 +1106,7 @@ if ProjectName != "" {holos: spec: artifacts: [
 						{group: "quay.holos.run", kind: "*"},
 						{group: "security.holos.run", kind: "*"},
 						if Bound for K in BoundBlacklist {K},
+						if OptedIn for K in MachinesBlacklist {K},
 					]
 					if len(Source.signingKeys) > 0 {
 						signatureKeys: [for K in Source.signingKeys {keyID: K.id}]

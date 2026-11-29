@@ -1,0 +1,15 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Repository
+metadata:
+    labels:
+        holos.run/project: hello-app
+    name: hello-app
+    namespace: hello-app
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    description: The app hello-app, which machines-api deploys.
+    name: hello-app
+    organizationRef: hello-app
+    visibility: public

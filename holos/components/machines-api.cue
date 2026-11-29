@@ -53,6 +53,31 @@ MachinesAPI: {
 	// it may act on.
 	appServiceAccount: "\(name)-app"
 
+	// principal is the server's own ServiceAccount as Substrate's access
+	// policies write a member, with the user: prefix. A claim that opts in
+	// makes it editor of the claim's atespace and of no other
+	// (components/project, interview Q6).
+	principal: "user:system:serviceaccount:\(namespace):\(name)"
+
+	// group is the API group of the server's own kinds, Release and Machine,
+	// which its repository ships as CRDs (the project's section 5), and
+	// resources their plural names, which the Role an opted-in claim grants
+	// the server names. Both kinds are refused in the claim's AppProject, so
+	// only the server writes them.
+	group: "machines.holos.run"
+	kinds: ["Release", "Machine"]
+	resources: ["releases", "machines"]
+
+	// appSecret is the one Secret in an opted-in claim's namespace that holds
+	// the app's secrets (the project's section 8).
+	// The project component renders it, Opaque and with no data, so it
+	// exists before the server writes to it, and the server may only get,
+	// update and patch it by name: a Secret's type is immutable, so it can
+	// never become a ServiceAccount token Secret. Its name is in the root
+	// (#MachinesAPISecret, collections.cue), since the claim's registry entry
+	// names it too.
+	appSecret: #MachinesAPISecret
+
 	// organization is the slug of the one organization the server answers
 	// flyctl's organization calls with: the cluster's name.
 	organization: Cluster.name

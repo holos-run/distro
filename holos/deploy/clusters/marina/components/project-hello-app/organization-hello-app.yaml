@@ -1,0 +1,28 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    labels:
+        holos.run/project: hello-app
+    name: hello-app
+    namespace: hello-app
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+hello-app@bank.internal
+    name: hello-app
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin
+        - name: projectowners
+          oidcGroup: /projects/hello-app/roles/owner
+          role: admin
+        - name: projecteditors
+          oidcGroup: /projects/hello-app/roles/editor
+          repositoryPermission: write
+          role: creator
+        - name: projectviewers
+          oidcGroup: /projects/hello-app/roles/viewer
+          repositoryPermission: read
+          role: member

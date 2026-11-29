@@ -4548,8 +4548,9 @@ the rest, in the Secrets Manager's shape.
   Manager is. It serves plain HTTP on 8080 behind the gateway, which
   terminates TLS, and the kubelet probes `/healthz`. It acts as its own
   ServiceAccount, `machines-api`, impersonating no one, and holds no grant
-  yet: a claim that opts in grants it what it needs in the claim's
-  namespace and atespace. The namespace carries `ate.dev/api-access`, which
+  of its own: a claim that opts in grants it what it needs in the claim's
+  namespace and atespace (A claim opts in to the Machines API, below). The
+  namespace carries `ate.dev/api-access`, which
   Substrate's API server admits a namespace's pods by.
 - **Its configuration.** The environment, not flags, so a release older
   than the one reading a setting still starts: `MACHINES_API_ISSUER`,
@@ -5146,6 +5147,82 @@ Four things outlast the removal:
 - **Their user.** A `User` the claim made goes with the member, and `Orphan`
   leaves the realm's user and password. They can still log in, to what any realm
   user reaches, until the user is deleted in Keycloak's admin console.
+
+### A claim opts in to the Machines API
+
+A claim opts in to machines-api with one field, and its app is the claim, by
+its name:
+
+```cue
+projects: "hello-app": {
+	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
+	owners: "jeff@bank.internal": _
+	machinesAPI: true
+}
+```
+
+`hello-app` is the sample, for holos-run/machines-api's `examples/hello-app`.
+Each Machine is an actor in the claim's atespace, on Substrate, the one
+runtime a claim can name (A claim's runtime, above). A claim that opts in
+needs `ownerAccess: admin`, the default, and each cluster it lands on must
+take `substrate`, `substrate-shim` and `machines-api` and run Quay, which only
+marina does. Anything else fails `cue vet` at `claimMachinesAPI`
+(`collections.cue`), and the claim's render, with the claim and what is wrong
+in the message:
+
+```
+claimMachinesAPI.treasury."my-project": conflicting values "claim my-project opts in to the Machines API, which needs ownerAccess admin and Substrate, the shim, machines-api and Quay on each of its clusters: cluster treasury does not take machines-api (clusters.cue, projects/)" and "my-project"
+```
+
+For a claim that opts in, `project-<name>` also renders:
+
+- **The deploy account.** ServiceAccount `machines-api-app` in the claim's
+  namespace, the one account the server takes a token for, and a Role and
+  RoleBinding `machines-api-token` that let the owner group, and no one else,
+  `create` its `serviceaccounts/token`. Editors and viewers are bound to
+  nothing in Kubernetes, so they cannot mint it.
+- **The app's Secret.** `machines-api-secrets`, type `Opaque`, with no data,
+  so it exists before the server writes to it. machines-api writes the data;
+  the claim's Application ignores `/data` and `/stringData` on it, with
+  `RespectIgnoreDifferences=true` (`#ProjectRegistrations`,
+  `collections.cue`), and server-side apply, with no data in the manifest,
+  leaves the server's fields alone. `Prune=false,Delete=false`, so opting out
+  or removing the claim leaves the app's secrets, to be deleted by hand.
+- **Substrate access.** The server's ServiceAccount,
+  `system:serviceaccount:machines-api:machines-api`, as `editor` in the
+  atespace's access policy, beside the claim's `ate-client` as owner. On a
+  cluster that takes machines-api the atespace Job reads the policy. It
+  replaces it with the rendered one, with the uid and version the API
+  returned, when the claim opts in and the policy does not have the server as
+  `editor`, or the claim does not and the policy names the server in any
+  binding. A policy that already agrees is left alone, so opting in replaces
+  what an owner added to the policy through the API, and opting out removes
+  the server again. On other clusters the Job is as before.
+- **Kubernetes access.** Role and RoleBinding `machines-api` for the server in
+  the claim's namespace: `Release` and `Machine` of `machines.holos.run` and
+  their status, which the server's repository ships as CRDs, and `get`,
+  `update` and `patch` of `machines-api-secrets` by name. No `create` of
+  Secrets: a create cannot be confined to a name or a type, so with one the
+  server could make that Secret a `kubernetes.io/service-account-token` for
+  `ate-client` and read back a token that owns the atespace. A Secret's type
+  is immutable, so `update` cannot do that to the rendered one.
+- **A repository.** A public Quay `Repository` named for the app in the
+  claim's organization, `<registry>/<name>/<name>`, since atelet pulls
+  anonymously and a repository a push makes is private. `Orphan`, as the
+  organization is.
+- **No routes of its own.** The claim's AppProject refuses the Gateway API
+  group and Istio's networking group, as a bound claim's does, and `Release`
+  and `Machine`, so an owner can neither route a path of the server's host or
+  of an app's name to their own workload nor write the server's objects.
+
+A change to the Job alone is no difference to Argo CD, but opting in or out
+also adds or removes the objects above, so the claim's Application syncs and
+the Job runs. `holos/rendertest`'s `TestClaimMachinesAPIRender` checks every
+claim in the committed tree has all of these or none, that the sample has
+them, and that only an opted-in claim's Application ignores the Secret's data.
+`TestClaimMachinesAPI` puts opted-in claims on treasury, on tidepool and with
+`ownerAccess: edit`, in a copy of the module, and expects the failure above
+(Render, below).
 
 ### Checking a project
 

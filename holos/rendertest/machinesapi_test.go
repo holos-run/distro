@@ -1,0 +1,401 @@
+package rendertest
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// The names an opted-in claim renders for machines-api (MachinesAPI,
+// components/machines-api.cue, and components/project).
+const (
+	machinesAppAccount = "machines-api-app"
+	machinesPrincipal  = "user:system:serviceaccount:machines-api:machines-api"
+	machinesGroup      = "machines.holos.run"
+	machinesSecret     = "machines-api-secrets"
+)
+
+// machinesSample is the sample claim that opts in (projects/hello-app.cue), and
+// the cluster it lands on.
+const (
+	machinesSampleCluster = "marina"
+	machinesSampleClaim   = "hello-app"
+)
+
+// renderedObject is the fields of a rendered object the test reads.
+type renderedObject struct {
+	Kind     string            `yaml:"kind"`
+	Type     string            `yaml:"type"`
+	Data     map[string]string `yaml:"data"`
+	Metadata struct {
+		Name        string            `yaml:"name"`
+		Namespace   string            `yaml:"namespace"`
+		Annotations map[string]string `yaml:"annotations"`
+	} `yaml:"metadata"`
+	RoleRef struct {
+		Kind string `yaml:"kind"`
+		Name string `yaml:"name"`
+	} `yaml:"roleRef"`
+	Subjects []struct {
+		Kind      string `yaml:"kind"`
+		Name      string `yaml:"name"`
+		Namespace string `yaml:"namespace"`
+	} `yaml:"subjects"`
+	Rules []struct {
+		APIGroups     []string `yaml:"apiGroups"`
+		Resources     []string `yaml:"resources"`
+		ResourceNames []string `yaml:"resourceNames"`
+		Verbs         []string `yaml:"verbs"`
+	} `yaml:"rules"`
+	Spec struct {
+		Name                       string `yaml:"name"`
+		OrganizationRef            string `yaml:"organizationRef"`
+		Visibility                 string `yaml:"visibility"`
+		NamespaceResourceBlacklist []struct {
+			Group string `yaml:"group"`
+			Kind  string `yaml:"kind"`
+		} `yaml:"namespaceResourceBlacklist"`
+		Template struct {
+			Spec struct {
+				Containers []struct {
+					Env []struct {
+						Name  string `yaml:"name"`
+						Value string `yaml:"value"`
+					} `yaml:"env"`
+				} `yaml:"containers"`
+			} `yaml:"spec"`
+		} `yaml:"template"`
+	} `yaml:"spec"`
+}
+
+// readRenderedObjects decodes every object in the YAML files of dir.
+func readRenderedObjects(t *testing.T, dir string) []renderedObject {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var objects []renderedObject
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dec := yaml.NewDecoder(bytes.NewReader(data))
+		for {
+			var o renderedObject
+			if err := dec.Decode(&o); errors.Is(err, io.EOF) {
+				break
+			} else if err != nil {
+				t.Fatalf("%s: %v", path, err)
+			}
+			objects = append(objects, o)
+		}
+	}
+	return objects
+}
+
+// machinesPieces are what an opted-in claim renders for machines-api, found
+// among a claim's objects: each is true where the claim has it, so a claim that
+// has not opted in has none of them.
+type machinesPieces struct {
+	appAccount, appSecret, tokenRole, tokenBinding, serviceRole, serviceBinding, repository, refusesKinds, refusesGateway, refusesIstio, policyEditor bool
+}
+
+// findMachinesPieces checks each piece's content as it finds it, so a piece
+// that is present but wrong fails, and reports which pieces it found.
+func findMachinesPieces(t *testing.T, claim string, objects []renderedObject) machinesPieces {
+	t.Helper()
+	var p machinesPieces
+	owner := "/projects/" + claim + "/roles/owner"
+	for _, o := range objects {
+		switch {
+		case o.Kind == "ServiceAccount" && o.Metadata.Name == machinesAppAccount:
+			p.appAccount = o.Metadata.Namespace == claim
+		case o.Kind == "Secret" && o.Metadata.Name == machinesSecret:
+			p.appSecret = o.Metadata.Namespace == claim && o.Type == "Opaque" && len(o.Data) == 0 &&
+				o.Metadata.Annotations["argocd.argoproj.io/sync-options"] == "Prune=false,Delete=false"
+			if !p.appSecret {
+				t.Errorf("%s: Secret %s is type %q with %d keys and annotations %v, want Opaque, no data and Prune=false,Delete=false", claim, machinesSecret, o.Type, len(o.Data), o.Metadata.Annotations)
+			}
+		case o.Kind == "Role" && o.Metadata.Name == "machines-api-token":
+			p.tokenRole = len(o.Rules) == 1 &&
+				slices.Equal(o.Rules[0].APIGroups, []string{""}) &&
+				slices.Equal(o.Rules[0].Resources, []string{"serviceaccounts/token"}) &&
+				slices.Equal(o.Rules[0].ResourceNames, []string{machinesAppAccount}) &&
+				slices.Equal(o.Rules[0].Verbs, []string{"create"})
+			if !p.tokenRole {
+				t.Errorf("%s: Role machines-api-token grants %+v, want create on serviceaccounts/token %s alone", claim, o.Rules, machinesAppAccount)
+			}
+		case o.Kind == "RoleBinding" && o.Metadata.Name == "machines-api-token":
+			p.tokenBinding = o.RoleRef.Name == "machines-api-token" && len(o.Subjects) == 1 &&
+				o.Subjects[0].Kind == "Group" && o.Subjects[0].Name == owner
+			if !p.tokenBinding {
+				t.Errorf("%s: RoleBinding machines-api-token binds %+v, want the owner group %s alone", claim, o.Subjects, owner)
+			}
+		case o.Kind == "Role" && o.Metadata.Name == "machines-api":
+			p.serviceRole = checkServiceRole(t, claim, o)
+		case o.Kind == "RoleBinding" && o.Metadata.Name == "machines-api":
+			p.serviceBinding = o.RoleRef.Kind == "Role" && o.RoleRef.Name == "machines-api" && len(o.Subjects) == 1 &&
+				o.Subjects[0].Kind == "ServiceAccount" && o.Subjects[0].Name == "machines-api" && o.Subjects[0].Namespace == "machines-api"
+			if !p.serviceBinding {
+				t.Errorf("%s: RoleBinding machines-api binds %+v, want machines-api/machines-api alone", claim, o.Subjects)
+			}
+		case o.Kind == "Repository" && o.Metadata.Name == claim:
+			p.repository = o.Spec.Name == claim && o.Spec.OrganizationRef == claim && o.Spec.Visibility == "public"
+			if !p.repository {
+				t.Errorf("%s: Repository %s is %+v, want a public %s/%s", claim, claim, o.Spec, claim, claim)
+			}
+		case o.Kind == "AppProject":
+			for _, b := range o.Spec.NamespaceResourceBlacklist {
+				if b.Group == machinesGroup && (b.Kind == "Release" || b.Kind == "Machine") {
+					p.refusesKinds = true
+				}
+				if b.Group == "gateway.networking.k8s.io" && b.Kind == "*" {
+					p.refusesGateway = true
+				}
+				if b.Group == "networking.istio.io" && b.Kind == "*" {
+					p.refusesIstio = true
+				}
+			}
+		case o.Kind == "Job" && o.Metadata.Name == "atespace-"+claim:
+			for _, c := range o.Spec.Template.Spec.Containers {
+				for _, e := range c.Env {
+					if e.Name == "CREATE_POLICY" && strings.Contains(e.Value, `{"role":"editor","members":["`+machinesPrincipal+`"]}`) {
+						p.policyEditor = true
+					}
+				}
+			}
+		}
+	}
+	return p
+}
+
+// checkServiceRole checks machines-api's Role in a claim's namespace: the
+// Release and Machine kinds and their status, and get, update and patch of the
+// app's one Secret by name, and nothing else. No create of Secrets above all:
+// a create cannot be confined to a name or a type, so it would let the server
+// make the app's Secret a ServiceAccount token Secret and read back a token.
+func checkServiceRole(t *testing.T, claim string, o renderedObject) bool {
+	t.Helper()
+	ok := true
+	var secretNamed, kinds bool
+	for _, r := range o.Rules {
+		switch {
+		case slices.Equal(r.APIGroups, []string{machinesGroup}):
+			for _, res := range r.Resources {
+				if !slices.Contains([]string{"releases", "machines", "releases/status", "machines/status"}, res) {
+					t.Errorf("%s: Role machines-api grants %s.%s", claim, res, machinesGroup)
+					ok = false
+				}
+			}
+			kinds = kinds || (slices.Contains(r.Resources, "releases") && slices.Contains(r.Resources, "machines"))
+		case slices.Equal(r.APIGroups, []string{""}) && slices.Equal(r.Resources, []string{"secrets"}) &&
+			slices.Equal(r.ResourceNames, []string{machinesSecret}) && slices.Equal(r.Verbs, []string{"get", "update", "patch"}):
+			secretNamed = true
+		default:
+			t.Errorf("%s: Role machines-api grants %v on %v %v in %v", claim, r.Verbs, r.Resources, r.ResourceNames, r.APIGroups)
+			ok = false
+		}
+	}
+	if !kinds || !secretNamed {
+		t.Errorf("%s: Role machines-api is %+v, want Release and Machine and get, update and patch of %s", claim, o.Rules, machinesSecret)
+		ok = false
+	}
+	return ok
+}
+
+// TestClaimMachinesAPIRender checks the committed tree's project components,
+// every claim on every cluster. A claim that opts in to the Machines API
+// (#Project.machinesAPI) renders every piece: the app's ServiceAccount, the
+// Role and RoleBinding that let its owner group, and no one else, mint that
+// account's token, machines-api's Role and RoleBinding in the namespace, a
+// public Quay Repository named for the app in the claim's organization, the
+// server's ServiceAccount as editor in the atespace's policy, and an AppProject
+// that refuses the Gateway API group and the Release and Machine kinds. A claim
+// that has not opted in renders none of them but the Gateway API refusal, which
+// a bound claim has of its own. The sample claim, hello-app on marina, opts in,
+// and choria, on the same cluster, does not.
+//
+// Neither editors nor viewers of any claim may mint the token: no RoleBinding a
+// claim renders binds the editor or viewer group, so they hold nothing in
+// Kubernetes, and the token's one grant is bound to the owner group alone,
+// which the pieces' check above holds to.
+func TestClaimMachinesAPIRender(t *testing.T) {
+	root := filepath.Join("..", "deploy", "clusters")
+	dirs, err := filepath.Glob(filepath.Join(root, "*", "components", "project-*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	opted := map[string]bool{}
+	for _, dir := range dirs {
+		cluster := filepath.Base(filepath.Dir(filepath.Dir(dir)))
+		claim := strings.TrimPrefix(filepath.Base(dir), "project-")
+		key := cluster + "/" + claim
+		objects := readRenderedObjects(t, dir)
+		p := findMachinesPieces(t, claim, objects)
+
+		for _, o := range objects {
+			if o.Kind != "RoleBinding" && o.Kind != "ClusterRoleBinding" {
+				continue
+			}
+			for _, s := range o.Subjects {
+				if s.Kind == "Group" && (strings.HasSuffix(s.Name, "/roles/editor") || strings.HasSuffix(s.Name, "/roles/viewer")) {
+					t.Errorf("%s: %s %s binds %s, which holds nothing in Kubernetes", key, o.Kind, o.Metadata.Name, s.Name)
+				}
+			}
+		}
+
+		all := p.appAccount && p.appSecret && p.tokenRole && p.tokenBinding && p.serviceRole && p.serviceBinding &&
+			p.repository && p.refusesKinds && p.refusesGateway && p.refusesIstio && p.policyEditor
+		none := !p.appAccount && !p.appSecret && !p.tokenRole && !p.tokenBinding && !p.serviceRole && !p.serviceBinding &&
+			!p.repository && !p.refusesKinds && !p.policyEditor
+		switch {
+		case all:
+			opted[key] = true
+		case none:
+		default:
+			t.Errorf("%s: renders part of the Machines API opt-in, want all of it or none: %+v", key, p)
+		}
+	}
+	sample := machinesSampleCluster + "/" + machinesSampleClaim
+	if !opted[sample] {
+		t.Errorf("%s does not render the Machines API opt-in", sample)
+	}
+	if opted[machinesSampleCluster+"/choria"] {
+		t.Errorf("%s/choria renders the Machines API opt-in, which it does not ask for", machinesSampleCluster)
+	}
+
+	// The claim's Application ignores the data machines-api writes to the
+	// app's Secret, and only an opted-in claim's does.
+	apps, err := filepath.Glob(filepath.Join(root, "*", "components", "argocd-apps", "application-project-*.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range apps {
+		cluster := filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(path))))
+		claim := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(path), "application-project-"), ".yaml")
+		key := cluster + "/" + claim
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var app struct {
+			Spec struct {
+				IgnoreDifferences []struct {
+					Group        string   `yaml:"group"`
+					Kind         string   `yaml:"kind"`
+					Name         string   `yaml:"name"`
+					Namespace    string   `yaml:"namespace"`
+					JSONPointers []string `yaml:"jsonPointers"`
+				} `yaml:"ignoreDifferences"`
+				SyncPolicy struct {
+					SyncOptions []string `yaml:"syncOptions"`
+				} `yaml:"syncPolicy"`
+			} `yaml:"spec"`
+		}
+		if err := yaml.Unmarshal(data, &app); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		ignores := false
+		for _, d := range app.Spec.IgnoreDifferences {
+			if d.Group == "" && d.Kind == "Secret" && d.Name == machinesSecret && d.Namespace == claim && slices.Contains(d.JSONPointers, "/data") {
+				ignores = true
+			}
+		}
+		respects := slices.Contains(app.Spec.SyncPolicy.SyncOptions, "RespectIgnoreDifferences=true")
+		switch {
+		case opted[key] && (!ignores || !respects):
+			t.Errorf("%s: Application project-%s ignores the app Secret's /data: %v, RespectIgnoreDifferences: %v; want both", key, claim, ignores, respects)
+		case !opted[key] && ignores:
+			t.Errorf("%s: Application project-%s ignores Secret %s, which it does not render", key, claim, machinesSecret)
+		}
+	}
+}
+
+// machinesClaim is a claim on cluster that opts in to the Machines API, or
+// does not, with extra CUE fields, which the test adds to a copy of the
+// collection, never to the tree.
+func machinesClaim(cluster string, optIn bool, extra string) string {
+	field := ""
+	if optIn {
+		field = "machinesAPI: true"
+	}
+	return `package projects
+
+projects: "machines-api-test": {
+	clusterSelector: matchLabels: "holos.run/cluster-name": "` + cluster + `"
+	owners: "machines-owner@bank.internal": _
+	` + field + `
+	` + extra + `
+}
+`
+}
+
+// TestClaimMachinesAPI checks that a claim may opt in to the Machines API only
+// where it has what the opt-in needs (claimMachinesAPI, collections.cue):
+// cue vet at the root and holos's render of the claim's component fail, with
+// the claim and what is wrong in the message, on treasury, which runs
+// Substrate and Quay but not machines-api, on tidepool, which runs neither
+// machines-api nor Quay, and on marina for a claim whose ownerAccess is edit.
+// On marina a claim with the default ownerAccess renders, as a claim on
+// treasury that does not opt in does.
+//
+// It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does, for the
+// same reasons.
+func TestClaimMachinesAPI(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+	}
+	requireTools(t)
+	const prefix = `claim machines-api-test opts in to the Machines API, which needs ownerAccess admin and Substrate, the shim, machines-api and Quay on each of its clusters: `
+	for _, tc := range []struct {
+		name    string
+		cluster string
+		optIn   bool
+		extra   string
+		message string
+	}{
+		{name: "opted in on treasury", cluster: "treasury", optIn: true,
+			message: prefix + `cluster treasury does not take machines-api (clusters.cue, projects/)`},
+		{name: "opted in on tidepool", cluster: "tidepool", optIn: true,
+			message: prefix + `cluster tidepool does not take machines-api; cluster tidepool runs no Quay, its registry is plain (clusters.cue, projects/)`},
+		{name: "opted in with ownerAccess edit", cluster: "marina", optIn: true, extra: `ownerAccess: "edit"`,
+			message: prefix + `its ownerAccess is edit, not admin (clusters.cue, projects/)`},
+		{name: "opted in on marina", cluster: "marina", optIn: true},
+		{name: "not opted in on treasury", cluster: "treasury"},
+		{name: "not opted in with ownerAccess edit", cluster: "marina", extra: `ownerAccess: "edit"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := module(t, map[string]string{
+				filepath.Join("projects", "machines-api-test.cue"): machinesClaim(tc.cluster, tc.optIn, tc.extra),
+			})
+			out := t.TempDir()
+			fails := tc.message != ""
+			for _, args := range [][]string{
+				{"cue", "vet", "."},
+				{"holos", "render", "component", "./components/project",
+					"-t", "project=machines-api-test", "-t", "clusterName=" + tc.cluster,
+					"--write-to", out},
+			} {
+				got, err := run(dir, args...)
+				command := strings.Join(args[:min(len(args), 4)], " ")
+				switch {
+				case fails && err == nil:
+					t.Errorf("%s: passed, want it to fail with %q", command, tc.message)
+				case fails && !strings.Contains(got, tc.message):
+					t.Errorf("%s: failed without %q:\n%s", command, tc.message, got)
+				case !fails && err != nil:
+					t.Errorf("%s: %v:\n%s", command, err, got)
+				}
+			}
+		})
+	}
+}

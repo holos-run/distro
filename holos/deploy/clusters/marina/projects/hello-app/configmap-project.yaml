@@ -1,0 +1,12 @@
+apiVersion: v1
+data:
+    name: hello-app
+    ownerAccess: admin
+    ownerGroup: /projects/hello-app/roles/owner
+    owners: jeff@bank.internal
+kind: ConfigMap
+metadata:
+    labels:
+        holos.run/project: hello-app
+    name: project
+    namespace: hello-app
