@@ -31,9 +31,9 @@ import (
 // CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
 // unmodified in vendor/<version>/ for each version a cluster pins. They are
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
-// nothing to check. v0.4.0's, with the sha256 the release's
-// kubectl-machines_v0.4.0_checksums.txt lists for it:
-// https://github.com/holos-run/machines-api/releases/download/v0.4.0/machines-api-crds-v0.4.0.yaml
+// nothing to check. v0.4.1's, with the sha256 the release's
+// kubectl-machines_v0.4.1_checksums.txt lists for it:
+// https://github.com/holos-run/machines-api/releases/download/v0.4.1/machines-api-crds-v0.4.1.yaml
 // sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
 //
 // They render in this component, beside the server, and Argo CD applies a
