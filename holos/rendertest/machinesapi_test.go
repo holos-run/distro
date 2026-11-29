@@ -318,6 +318,59 @@ func TestClaimMachinesAPIRender(t *testing.T) {
 			t.Errorf("%s: Application project-%s ignores Secret %s, which it does not render", key, claim, machinesSecret)
 		}
 	}
+
+	// The claim's ConfigMap project tells kubectl machines where the service
+	// is, its organization, and the audience and account of the token, and
+	// only an opted-in claim's does.
+	maps, err := filepath.Glob(filepath.Join(root, "*", "projects", "*", "configmap-project.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := []string{"machinesAPIURL", "machinesAPIOrganization", "machinesAPIAudience", "machinesAPIServiceAccount"}
+	var sawSample bool
+	for _, path := range maps {
+		dir := filepath.Dir(path)
+		claim := filepath.Base(dir)
+		cluster := filepath.Base(filepath.Dir(filepath.Dir(dir)))
+		key := cluster + "/" + claim
+		var data map[string]string
+		found := false
+		for _, o := range readRenderedObjects(t, dir) {
+			if o.Kind == "ConfigMap" && o.Metadata.Name == "project" {
+				data, found = o.Data, true
+			}
+		}
+		if !found {
+			t.Errorf("%s: %s holds no ConfigMap project", key, path)
+			continue
+		}
+		if !opted[key] {
+			for _, k := range keys {
+				if _, ok := data[k]; ok {
+					t.Errorf("%s: ConfigMap project has %s, but the claim does not opt in to the Machines API", key, k)
+				}
+			}
+			continue
+		}
+		if key == machinesSampleCluster+"/"+machinesSampleClaim {
+			sawSample = true
+		}
+		if u := data["machinesAPIURL"]; !strings.HasPrefix(u, "https://machines-api.") || strings.Count(u, "/") != 2 {
+			t.Errorf("%s: ConfigMap project has machinesAPIURL %q, want https://machines-api.<ingress domain>", key, u)
+		}
+		for k, want := range map[string]string{
+			"machinesAPIOrganization":   cluster,
+			"machinesAPIAudience":       "machines-api",
+			"machinesAPIServiceAccount": machinesAppAccount,
+		} {
+			if data[k] != want {
+				t.Errorf("%s: ConfigMap project has %s %q, want %q", key, k, data[k], want)
+			}
+		}
+	}
+	if !sawSample {
+		t.Errorf("%s/%s has no ConfigMap project with the Machines API's settings", machinesSampleCluster, machinesSampleClaim)
+	}
 }
 
 // machinesClaim is a claim on cluster that opts in to the Machines API, or

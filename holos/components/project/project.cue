@@ -33,7 +33,9 @@ import (
 //   - where it opts in to the Machines API (#Project.machinesAPI), the app's
 //     deploy ServiceAccount, machines-api's grants in the namespace and the
 //     atespace, a public Quay repository named for the app, and the Gateway
-//     API and machines-api's kinds refused in its AppProject (OptedIn, below).
+//     API and machines-api's kinds refused in its AppProject (OptedIn, below),
+//     and the service's URL, organization, audience and token account in
+//     its ConfigMap project, for kubectl machines.
 //
 // The owner group's claim and the owners' usernames reach
 // holos-authenticator's allowlist from collections.cue, so the same
@@ -1173,6 +1175,15 @@ if ProjectName != "" {holos: spec: artifacts: [
 	// manifests are future work: they would have to be rendered from CUE here,
 	// or live outside deploy/clusters, since this directory is rewritten by
 	// every render.
+	//
+	// On a claim that opts in to the Machines API it also tells `kubectl
+	// machines` (holos-run/machines-api) where the service is, so the owner
+	// types an app's name and nothing else: machinesAPIURL, the one base URL
+	// of every plane flyctl calls; machinesAPIOrganization, the slug of the
+	// server's one organization, for FLY_ORG; and machinesAPIAudience and
+	// machinesAPIServiceAccount, the audience and the account the plugin asks
+	// the TokenRequest API for. The owners are admin in the namespace, so
+	// they can read it; nothing in it is secret.
 	(#ResourcesArtifact & {
 		directory: Directory
 		generated: "project-resources.yaml"
@@ -1191,6 +1202,12 @@ if ProjectName != "" {holos: spec: artifacts: [
 				}
 				if len(Members.viewer) > 0 {
 					viewers: strings.Join([for O in Members.viewer {O.email}], "\n")
+				}
+				if OptedIn {
+					machinesAPIURL:            MA.url
+					machinesAPIOrganization:   MA.organization
+					machinesAPIAudience:       MA.audience
+					machinesAPIServiceAccount: MA.appServiceAccount
 				}
 			}
 		}
