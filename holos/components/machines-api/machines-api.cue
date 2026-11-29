@@ -1,5 +1,7 @@
 package holos
 
+import "encoding/yaml"
+
 // machines-api is the server that answers a stock fly CLI on the cluster
 // (the Machines_Service_On_Marina planning project), at
 // https://machines-api.<ingressDomain>: one Deployment of the release's
@@ -19,6 +21,24 @@ package holos
 //
 // MachinesAPI (components/machines-api.cue) holds the release, the names, the
 // host, the issuer and the audience.
+//
+// The server keeps each app's state as Release and Machine objects, group
+// machines.holos.run, in the app's namespace (the project's section 5). Their
+// CRDs are holos-run/machines-api's config/crd/bases at tag v<version>,
+// vendored unmodified in vendor/<version>/crd/ for each version a cluster
+// pins. They are validated by CEL in the API server, with no webhook, so ADR
+// 0003 has nothing to check. The release does not attach them as assets yet,
+// so v0.3.0's were copied from the tag, f04855cfe7c9db6486a842eb4a4870aa4780ac99:
+//
+//	crd/machines.holos.run_machines.yaml   sha256:190186b136188b5225940a00b9930faa177bf773281c2b3773ba01773ec4e073
+//	crd/machines.holos.run_releases.yaml   sha256:340ce1acbb1af69f263fffa7c58de67073e4bebbe30f5124eadcb2c2d0fd5cb9
+//
+// They render in this component, beside the server, and Argo CD applies a
+// CustomResourceDefinition before the other kinds of the same sync, as it
+// does holos-controller's. The server needs them only when a call reads or
+// writes an app's state. No ClusterRole aggregates these kinds to admin:
+// only the server writes them, under the Role an opted-in claim grants it,
+// and the claim's AppProject refuses them.
 
 let MA = MachinesAPI
 let NS = MA.namespace
@@ -33,7 +53,29 @@ let Labels = {"app.kubernetes.io/name": Name}
 // place, and the server reads the file for each call.
 let SATokenDir = "/var/run/secrets/kubernetes.io/serviceaccount"
 
-holos: spec: artifacts: [(#ResourcesArtifact & {
+// Vendor is the pinned release's vendored files.
+let Vendor = "vendor/\(MA.version)"
+
+holos: spec: artifacts: [(#FileArtifact & {
+	files: [for K in MA.resources {"\(Vendor)/crd/\(MA.group)_\(K).yaml"}]
+
+	// Argo CD does not prune the CRDs: deleting one deletes every object of
+	// its kind, and the Releases are the record of each deploy.
+	patches: [{
+		target: {
+			group: "apiextensions.k8s.io"
+			kind:  "CustomResourceDefinition"
+		}
+		patch: yaml.Marshal({
+			apiVersion: "apiextensions.k8s.io/v1"
+			kind:       "CustomResourceDefinition"
+			metadata: {
+				name: "any"
+				annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
+			}
+		})
+	}]
+
 	resources: {
 		Namespace: (NS): metadata: labels: Istio.ambient & Substrate.api.access
 
@@ -134,6 +176,9 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 //     be for.
 //   - MACHINES_API_ORGANIZATION, the slug of the one organization flyctl is
 //     shown.
+//   - MACHINES_API_APP_DOMAIN, the domain each app answers in, for the
+//     hostname the server reports. Releases before the one that reads it
+//     ignore it.
 let Env = [
 	{name: "MACHINES_API_LISTEN", value: ":\(MA.port)"},
 	{name: "MACHINES_API_ISSUER", value: MA.issuer},
@@ -142,4 +187,5 @@ let Env = [
 	{name: "MACHINES_API_AUDIENCE", value: MA.audience},
 	{name: "MACHINES_API_SERVICE_ACCOUNT", value: MA.appServiceAccount},
 	{name: "MACHINES_API_ORGANIZATION", value: MA.organization},
+	{name: "MACHINES_API_APP_DOMAIN", value: MA.appDomain},
 ]

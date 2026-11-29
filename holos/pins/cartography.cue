@@ -114,11 +114,11 @@ pins: cartography: {
 
 	localPath: version: "v0.0.37"
 
-	// machines-api v0.2.0, the first release with the token check. This cluster does not take the
-	// component, so nothing renders it.
+	// machines-api v0.3.0, the first release with the Release and Machine CRDs. This cluster
+	// does not take the component, so nothing renders it.
 	machinesAPI: {
-		version: "0.2.0"
-		digest:  "sha256:f607d2eb10130bdddee3ea0c3673b92367998f1bdb199db3a87d73019980086d"
+		version: "0.3.0"
+		digest:  "sha256:d041506e1ea9a23df9804a3675bfd6ee5da3b541d53f0c397e00479ce6188f49"
 	}
 
 	oauth2Proxy: {
