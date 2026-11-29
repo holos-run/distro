@@ -51,6 +51,7 @@ func TestClaimReservedNames(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := module(t, map[string]string{
 				filepath.Join("projects", "reserved-name-test.cue"): reservedClaim(tc.name),
+				testPeopleFile: testPerson("reserved-owner@bank.internal"),
 			})
 			args := []string{"holos", "render", "component", "./components/project",
 				"-t", "project=" + tc.name, "-t", "clusterName=marina",
