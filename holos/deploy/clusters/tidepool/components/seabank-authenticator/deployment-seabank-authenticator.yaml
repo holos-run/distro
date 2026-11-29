@@ -27,7 +27,7 @@ spec:
               fieldPath: metadata.namespace
         - name: SSL_CERT_DIR
           value: /etc/ssl/private-ca
-        image: ghcr.io/holos-run/holos-authenticator:v0.21.0@sha256:c5a1838d65e5fadaa48a370056cdc963ba8abe6a5bc19936bc7ab2294590560f
+        image: ghcr.io/holos-run/holos-authenticator:v0.22.0@sha256:9501a38c3a1ade0d0824cdc0c52f18123038cac67e0e11a394d9f3262ee07d06
         livenessProbe:
           httpGet:
             path: /healthz

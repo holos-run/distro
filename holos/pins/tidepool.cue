@@ -51,8 +51,8 @@ pins: tidepool: {
 	}
 
 	holosAuthenticator: {
-		version: "0.21.0"
-		digest:  "sha256:c5a1838d65e5fadaa48a370056cdc963ba8abe6a5bc19936bc7ab2294590560f"
+		version: "0.22.0"
+		digest:  "sha256:9501a38c3a1ade0d0824cdc0c52f18123038cac67e0e11a394d9f3262ee07d06"
 	}
 
 	holosController: {
