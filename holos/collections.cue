@@ -150,14 +150,16 @@ claimSandboxClasses: {
 	}
 }
 
-// clusterPeople are the people each cluster has, by cluster name and then
-// email: the ones whose clusterSelector selects it, evaluated as a claim's is
-// and a map in the root for the same reason (clusterProjects). Projects
-// (components/project.cue) reads it, for the checks and the name reservations
-// a person takes part in, and through Projects.collected keycloak-realm, for
-// the Users. So a person leaves no trace on a cluster they do not select. The
-// owner definitions below do not read it: a person is on holos-authenticator's
-// allowlist only as an owner, through a claim.
+// clusterPeople are the people each cluster has by themselves, by cluster name
+// and then email: the ones whose clusterSelector selects it, evaluated as a
+// claim's is and a map in the root for the same reason (clusterProjects).
+// Projects (components/project.cue) reads it, for the checks and the name
+// reservations a person takes part in, and through Projects.collected
+// keycloak-realm, for the Users. A person a claim names is on the claim's
+// clusters too, through the claim (Projects.accounts), whether or not this
+// map has them there. So a person leaves no trace on a cluster neither
+// selects. The owner definitions below do not read it: a person is on
+// holos-authenticator's allowlist only as an owner, through a claim.
 clusterPeople: {
 	for CLUSTER, C in clusters {
 		(CLUSTER): {
@@ -170,14 +172,51 @@ clusterPeople: {
 	}
 }
 
-// personClusters are the clusters each person exists on, by email, and there is
-// at least one, as claimClusters requires of a claim and for the same reason: a
-// person on no cluster, for want of a selector or because it selects none,
-// fails cue vet here, with the email in the error. holos render platform would
-// drop them and exit 0.
+// personClusters are the clusters each person exists on, by email, through
+// their own selector or a claim that names them, and there is at least one, as
+// claimClusters requires of a claim and for the same reason: a person on no
+// cluster, with no selector or one that selects none and in no claim, fails
+// cue vet here, with the email in the error. holos render platform would drop
+// them and exit 0.
 personClusters: {
 	for EMAIL, _ in people {
-		(EMAIL): [for CLUSTER, P in clusterPeople if P[EMAIL] != _|_ {CLUSTER}] & [_, ...]
+		(EMAIL): list.Concat([
+			[for CLUSTER, P in clusterPeople if P[EMAIL] != _|_ {CLUSTER}],
+			[for CLUSTER, PROJECTS in clusterProjects
+				if len([for P in PROJECTS for M in [P.owners, P.editors, P.viewers] if M[EMAIL] != _|_ {EMAIL}]) > 0 {CLUSTER}],
+		]) & [_, ...]
+	}
+}
+
+// claimMembers checks that each claim names only people, by cluster, then
+// project name, then email: every owner, editor and viewer of a claim is in
+// the people collection (people/), which holds the name their User sets, or is
+// one of the site's owners on that cluster (#Site.owners, clusters.cue), who
+// have a name already. The entry is the email, and otherwise also a sentence
+// naming the claim, the role and the email, which conflicts with it and fails
+// cue vet, as claimSandboxClasses does and for the same reason:
+//
+//	claimMembers.treasury.checkout."eve@bank.internal": conflicting values
+//	"claim checkout names eve@bank.internal as owner, who is not in the people
+//	collection (people/) nor an owner of site garage" and "eve@bank.internal"
+//
+// The project component folds the entry into each member's email
+// (components/project), so holos render platform fails on it too.
+claimMembers: {
+	for CLUSTER, PROJECTS in clusterProjects {
+		(CLUSTER): {
+			for NAME, P in PROJECTS {
+				(NAME): {
+					for ROLE, MEMBERS in {owner: P.owners, editor: P.editors, viewer: P.viewers}
+					for EMAIL, _ in MEMBERS {
+						(EMAIL): EMAIL
+						if people[EMAIL] == _|_ if clusters[CLUSTER].site.owners[EMAIL] == _|_ {
+							(EMAIL): "claim \(NAME) names \(EMAIL) as \(ROLE), who is not in the people collection (people/) nor an owner of site \(clusters[CLUSTER].site.name)"
+						}
+					}
+				}
+			}
+		}
 	}
 }
 

@@ -6,10 +6,6 @@ metadata:
 spec:
     keycloakCRName: keycloak
     placeholders:
-        ADMIN_PASSWORD:
-            secret:
-                key: password
-                name: seabank-user-admin
         SVC_CONTROLLER_CLIENT_SECRET:
             secret:
                 key: password
@@ -628,15 +624,3 @@ spec:
               enabled: true
               serviceAccountClientId: svc-seabank-controller
               username: service-account-svc-seabank-controller
-            - credentials:
-                - temporary: false
-                  type: password
-                  value: ${ADMIN_PASSWORD}
-              email: admin@example.com
-              emailVerified: true
-              enabled: true
-              firstName: Sample
-              lastName: Admin
-              realmRoles:
-                - default-roles-default
-              username: admin

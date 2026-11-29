@@ -9,7 +9,12 @@ spec:
     adopt: true
     deletionPolicy: Orphan
     email: alice@bank.internal
+    firstName: Alice
     instanceRef:
         name: default
+        namespace: keycloak
+    lastName: Demo
+    passwordSecretRef:
+        name: seabank-user-alice
         namespace: keycloak
     username: alice

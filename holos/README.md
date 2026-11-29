@@ -129,9 +129,9 @@ A site, `sites.<name>` (`#Site`), is what its clusters share:
   and a zone such as `localhost` is no domain anyone has mail in. The
   garage's is `bank.internal`, the same as its zone.
 - `owners`, the platform's people, keyed by email with a first and last name,
-  at least one. Each is a user the realm import creates with a generated
-  password, a member of `/platform/owners`, a `kubectl` user and a Quay
-  superuser, on every cluster of the site (The realm, below). The garage's is
+  at least one. Each is a realm user, a `User` in `keycloak` with a password
+  generated in the cluster, a member of `/platform/owners`, a `kubectl` user
+  and a Quay superuser, on every cluster of the site (The realm, below). The garage's is
   `jeff@bank.internal`.
 - `dns`, how a pod resolves the names under the zone, one of two, with no
   default. `forward: resolvers: [...]` is the garage's: its router serves the
@@ -195,7 +195,7 @@ clusters leave the class out, and `rustfs`, whose chart must name one, names
 `Storage.defaultClass`.
 
 What couples to Quay renders only where `registry` is `quay` (`Quay.enabled`,
-`components/quay.cue`): the realm import's `svc-quay-controller`, the platform
+`components/quay.cue`): the realm user `svc-quay-controller`, the platform
 controller's Quay credential, which the `quay` component copies, a claim's
 `Organization`, the names Quay reserves (`Projects.reserved`), RustFS's `quay`
 bucket and the gateway's `quay` host. A product whose images are in Quay says
@@ -625,9 +625,8 @@ entries have no hand step.
     below).
 12. **Quay's credential.** Once Quay's pod is up,
     `quay-bootstrap token -quay-url https://quay.$domain -email-domain
-    bank.internal` (Bringing Quay up, under Quay, below). That block's step 1
-    is only for a realm imported before `svc-quay-controller` was added, so a
-    new cluster skips it. Every run passes `-quay-url`, whose default is
+    bank.internal` (Bringing Quay up, under Quay, below). Every run passes
+    `-quay-url`, whose default is
     treasury's, and `-email-domain`, the site's `emailDomain`, which has no
     default.
 13. **The workers' trust.** The `TrustedRootsConfig` patch and `talosvm restart`
@@ -698,7 +697,7 @@ entries have no hand step.
 | `keycloak-operator` | The Keycloak Operator 26.8.2 from the release's manifests, vendored, in the ambient namespace `keycloak`, with its four CRDs; no `Keycloak` |
 | `keycloak` | Keycloak 26.8.2 in `keycloak`, at `keycloak.treasury.bank.internal`: the `Keycloak` resource, its one-instance CloudNativePG cluster `keycloak-db` on `ceph-rbd`, and its generated admin and database credentials |
 | `seabank-controller` | The platform controller, holos-controller 0.24.0 from `holos-run/controller`'s manifests, vendored, from `components/holos-controller`, in the ambient namespace `seabank-controller`, its objects renamed from the release's `holos-controller` names, with its eight CRDs and the private root in its trust; no resources of its kinds |
-| `keycloak-realm` | The realm `default`: its `KeycloakRealmImport` and generated secrets, the users `jeff` and `svc-quay-controller`, the platform controller's credential, the `Instance`, the group `/platform/owners` and its membership, a `User` for each person in `people/` that selects the cluster (People, below), and the Job that writes the `Instance`'s `caBundle` |
+| `keycloak-realm` | The realm `default`: its `KeycloakRealmImport` and generated secrets, a password for each person who signs in to it, the `User`s `jeff` and `svc-quay-controller`, the platform controller's credential, the `Instance`, the group `/platform/owners` and its membership, a `User` for each person in `people/` that selects the cluster (People, below), and the Job that writes the `Instance`'s `caBundle` |
 | `seabank-authenticator` | The platform authenticator, holos-authenticator 0.22.0 from `holos-run/authenticator`, from `components/holos-authenticator`, in the ambient namespace `seabank-authenticator`: its `Backend` CRD, vendored, the manager and its RBAC, the impersonator and its grants, the `Backend` for `k8s.treasury.bank.internal`, `/platform/owners` as `cluster-admin`, and the ClusterIP `Gateway` `k8s` behind `ingress`'s `k8s` listener, with the ext_authz policy, the Lua `TrafficExtension` and the TLS to the API server |
 | `secrets-manager` | The Bank of the Salish Sea Secrets Manager, holos-run/secrets-manager v0.20.0, in the ambient namespace `secrets-manager`, at `secrets.treasury.bank.internal`, its Keycloak `Client` `secrets-manager`, and its RBAC |
 | `toolhive-crds` | ToolHive 0.63.0's fourteen `toolhive.stacklok.dev` CRDs from its `toolhive-operator-crds` OCI chart, which Argo CD neither prunes nor deletes |
@@ -2223,29 +2222,33 @@ field for the device grant, so the realm comes in two halves (interview Q50):
     and the realm attribute
     `allowedProtocolMapperTypesForClientAdministrators` naming the mapper
     the controller writes.
-  - a user for each of the site's owners (`#Site.owners`, `clusters.cue`,
-    read as `Keycloak.users`), in the garage the one user `jeff`,
-    `jeff@bank.internal`, with the realm role
-    `default-roles-default`. An imported user gets only the roles it lists, and
-    without that role's `offline_access` Keycloak refuses the Secrets
-    Manager's login, which asks for that scope. Its password is generated, in
-    Secret `seabank-user-<username>`, and reaches the import as the
-    placeholder `<USERNAME>_PASSWORD`.
-  - the service user `svc-quay-controller`,
-    `svc-quay-controller@<emailDomain>`, so `svc-quay-controller@bank.internal`,
-    Quay's superuser, which `cmd/quay-bootstrap` logs in to Quay as (Quay,
-    below). Its first and last name and its verified email are set, so
-    Keycloak never interposes its `VERIFY_PROFILE` form, and it holds
-    `default-roles-default` as an owner does. A realm imported before it was
-    added has it only once it is created by hand (Quay, below).
+  - one user, the client's service account, `service-account-svc-seabank-controller`,
+    which is how Keycloak's import format grants the client those roles, and
+    no other: the controller has no kind for a client's service-account
+    roles, so this entry stays in the import. Nobody signs in as it and it
+    has no password. Every other user is a `User`, below.
 - the platform controller's resources, in `keycloak` beside the import: the
   `Instance` `default`, the `Group` `platform-owners` at path
-  `platform/owners`, and the `GroupMembership` `platform-owners` putting the
-  site's owners, `jeff@bank.internal`, in it. The controller finds a member by
-  email among the realm's users, so an imported user needs no `User`
-  resource. All three
-  are in the `Instance`'s namespace, so there is no `ReferenceGrant`. The
-  controller creates the parent group `/platform`, which it does not own.
+  `platform/owners`, the `GroupMembership` `platform-owners` putting the
+  site's owners, `jeff@bank.internal`, in it, and a `User` for each of the
+  site's owners (`#Site.owners`, `clusters.cue`, read as `Keycloak.users`), in
+  the garage `jeff`, for each person of the people collection the cluster has
+  by their own selector (People, below), and, where the cluster runs Quay, for
+  the service user `svc-quay-controller`, `svc-quay-controller@<emailDomain>`,
+  so `svc-quay-controller@bank.internal`, Quay's superuser, which
+  `cmd/quay-bootstrap` logs in to Quay as (Quay, below). Each `User` sets its
+  first and last name, so Keycloak never interposes its `VERIFY_PROFILE`
+  form, and its password from its generated Secret, `passwordSecretRef`
+  (below); the controller verifies the email, and Keycloak gives a user made
+  through the admin API the realm's default role, `default-roles-default`,
+  whose `offline_access` the Secrets Manager's login asks for. Each is
+  `adopt: true`, so a realm that has the user already, from an import that
+  once listed it, keeps it and its new resource takes it over, and
+  `deletionPolicy: Orphan`, so removing one leaves the realm's user. The
+  controller finds a member of the group by email among the realm's users,
+  which the `User`s make. All of these are in the `Instance`'s namespace, so
+  there is no `ReferenceGrant`. The controller creates the parent group
+  `/platform`, which it does not own.
 
 Two components. `seabank-controller`, from `components/holos-controller`,
 is the manager, holos-controller from `holos-run/controller` at tag
@@ -2273,15 +2276,42 @@ argocd-server does, so the Quay resources need no `caBundle` (Quay, below).
 everything above plus the credential, so the CRDs are established before
 Argo CD applies the resources.
 
-The realm's three secrets are generated in `keycloak` (Generated secrets,
-above), because the import's placeholders read Secrets in the import's own
-namespace: `svc-seabank-controller`, username the client ID, password the
-client's secret, `seabank-user-jeff`, username `jeff`, and
-`svc-quay-controller`, username `svc-quay-controller`. The import's
-`spec.placeholders` hands their passwords to the import Job as environment
-variables, which Keycloak puts in place of `${SVC_CONTROLLER_CLIENT_SECRET}`,
-`${JEFF_PASSWORD}` and `${SVC_QUAY_CONTROLLER_PASSWORD}`, so no value is in
-the resource or in git.
+The realm's secrets are generated in `keycloak` (Generated secrets, above),
+once per cluster, so none is in git and a rebuilt cluster has new ones:
+`svc-seabank-controller`, username the client ID, password the client's
+secret; `seabank-user-<username>`, a `kubernetes.io/basic-auth` login for
+each person who signs in with a password, the site's owners, the people the
+cluster has and every member of every claim it takes (`Projects.accounts`,
+`components/project.cue`), in the garage `seabank-user-jeff`; and
+`svc-quay-controller`, username `svc-quay-controller`, where the cluster runs
+Quay. The import's `spec.placeholders` hands the client's secret alone to the
+import Job as an environment variable, which Keycloak puts in place of
+`${SVC_CONTROLLER_CLIENT_SECRET}`, since the import's placeholders read
+Secrets in the import's own namespace; every password is a `User`'s
+`passwordSecretRef`. The controller sets the password when it makes or adopts
+the user, and again whenever the Secret's value changes, as on a rebuild. A
+password the person changes in Keycloak lasts only until one of those: the
+Secret changes, or a new `User` adopts them, as when a second claim names
+them, their selector comes or goes, or their claim is renamed, since adopting
+sets the Secret's value again. It does not watch Secrets, so a change reaches
+Keycloak at the `User`'s next resync, within the hour. A `User` in a claim's namespace reads its member's Secret in `keycloak`
+through the claim's `ReferenceGrant`, which names the Secret: the controller
+counts a grant toward a password only if it names the Secret, since one with
+no name would reach every Secret in `keycloak`, `keycloak-admin`'s among them.
+Keycloak's password policy applies to every password set this way; the realm
+sets none, and a password it refused would leave the `User` `Ready=False`
+with reason `PasswordRejected`. A person who names an upstream identity
+provider in the people collection gets no password: their `User` sets
+`identityProviderLink` instead (People, below).
+
+To read a person's password back, on the cluster, for the browser or the
+admin console:
+
+```sh
+kubectl -n keycloak get secret seabank-user-<user> -o jsonpath='{.data.password}' | base64 -d
+```
+
+A rebuild changes it, as it does every generated Secret.
 
 The controller reads its credential from its own namespace, from the
 downward API's `POD_NAMESPACE`, whatever the `Instance`'s namespace. An
@@ -2336,11 +2366,28 @@ curl -s --cacert root.pem -X DELETE -H "Authorization: Bearer $t" https://keyclo
 ```
 
 `u` and `p` are the master admin's, as in the check under Keycloak, above.
-The generated Secrets are kept, so the controller's credential and jeff's
-password survive a re-import. This procedure was run once on treasury. The
-import Job's completed pod names both Secrets, so rotating either (Generated
+The generated Secrets are kept, so the controller's credential and everyone's
+password survive a re-import: the `User`s make the users again, each with the
+password in its Secret. This procedure was run once on treasury. The import
+Job's completed pod names the controller's Secret, so rotating it (Generated
 secrets, above) needs that pod gone first, and a re-import after, since the
-realm holds the values it was imported with.
+realm holds the value it was imported with. A person's password is rotated by
+rotating their Secret alone: no pod names it, and their `User` sets the new
+one at its next resync.
+
+A person with two `User`s, one in each of two claims on the cluster, comes out
+of a re-import with one of them `Ready=False`, reason `Conflict`, which the
+controller does not retry: the first `User` to reconcile makes the user again,
+and the second finds a user with an ID other than the one it recorded. Delete
+the stuck one, and Argo CD makes it again with no status, so it adopts the user;
+adopting sets the same password from the same Secret:
+
+```sh
+kubectl get users.keycloak.holos.run -A   # READY False, reason Conflict
+kubectl -n <namespace> delete users.keycloak.holos.run <username>
+```
+
+`deletionPolicy: Orphan` leaves the realm's user as the resource goes.
 
 **The Admin API since 26.8.2.** Two security fixes in 26.8.2 change what the
 controller's client needs, and the import carries both, so a realm imported
@@ -2386,7 +2433,8 @@ curl -s --cacert root.pem -H "Authorization: Bearer $t" "$a" | jq .attributes   
 ```
 
 jeff's password, to log in at
-`https://keycloak.$domain/realms/default/account` or to Argo CD:
+`https://keycloak.$domain/realms/default/account` or to Argo CD, or anyone
+else's with their username in place of `jeff`:
 
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
@@ -2515,7 +2563,7 @@ takes this path:
   the whole request, which the API server would do for a group the
   impersonator may not impersonate. A user not on `users` is refused by the
   API server with 403. `users` is the site's owners (`Keycloak.users`, in the
-  garage `jeff`, the one user the realm import creates) and the owners of
+  garage `jeff`) and the owners of
   every project on the cluster, and `groups` is `/platform/owners` and those
   projects' owner
   groups; the owners and their groups come from the ProjectClaim collection
@@ -2575,14 +2623,10 @@ Substrate shim.
   The only other people on it are the site's owners (`#Site.owners`,
   `clusters.cue`), and an owner is more than a `kubectl` user: a member of
   `/platform/owners`, so cluster admin and Argo CD admin, and a Quay
-  superuser. The realm import creates each owner when it creates the realm
-  and never again, so one added to a site whose clusters are running is
-  created in each realm by hand, as `svc-quay-controller` was (Quay, below),
-  with the password the render generates for them in `keycloak`,
-  `seabank-user-<username>`. Create the user, with the owner's email, before
-  the change that adds them is merged: the owner group's membership is by
-  email, so until a realm user holds that email, whoever takes it holds the
-  group.
+  superuser. Each owner is a `User` in `keycloak` with the password the
+  render generates for them there, `seabank-user-<username>` (The realm,
+  above), so one added to a site whose clusters are running is made in each
+  realm by the same sync that adds them to the group.
 - **A group**: add its full path to `PlatformAuthenticator.groups`, and bind
   it to what it may do, with a binding of its own.
 
@@ -4296,17 +4340,9 @@ export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 kubectl -n quay rollout status deploy/quay --timeout=15m
 kubectl -n quay get client quay                     # READY True
 
-# 1. Only on a realm imported before svc-quay-controller was added, as on
-#    treasury: create the user once through the admin API, with the import's
-#    fields and the generated password, read from stdin rather than argv.
-#    A user made this way gets the realm's default role. t and a as in the
-#    check under The realm, above.
-kubectl -n keycloak get secret svc-quay-controller -o jsonpath='{.data.password}' | base64 -d |
-  jq -Rn --rawfile p /dev/stdin '{username: "svc-quay-controller", email: "svc-quay-controller@bank.internal",
-    firstName: "Quay", lastName: "Controller", enabled: true, emailVerified: true,
-    credentials: [{type: "password", value: $p, temporary: false}]}' |
-  curl -s --cacert root.pem -X POST -H "Authorization: Bearer $t" -H 'Content-Type: application/json' \
-    --data-binary @- "$a/users" -o /dev/null -w '%{http_code}\n'      # 201; 409 if it exists
+# 1. The user quay-bootstrap logs in as, which keycloak-realm's User makes,
+#    or adopts on a realm that has it, with the generated password.
+kubectl -n keycloak get users.keycloak.holos.run svc-quay-controller   # READY True
 
 # 2. The controller's token, then its copy.
 cd ..   # the repository's root
@@ -4408,11 +4444,11 @@ later.
 - **`quay-secret-keys`.** Never while the database lives: a new
   `DATABASE_SECRET_KEY` makes the encrypted fields unreadable. A rebuilt
   cluster makes both with its new database.
-- **`svc-quay-controller`'s password.** The import set it once. Rotate the
-  Secret (Generated secrets, above), then set the user's password to it
-  through the admin API (`PUT $a/users/<id>/reset-password`), then run
-  `quay-bootstrap token -quay-url https://quay.$domain -email-domain
-  bank.internal` only if the token must be replaced too.
+- **`svc-quay-controller`'s password.** Its `User` sets it from the Secret.
+  Rotate the Secret (Generated secrets, above); the `User` sets the new
+  password at its next resync, within the hour. Then run `quay-bootstrap token
+  -quay-url https://quay.$domain -email-domain bank.internal` only if the
+  token must be replaced too.
 
 None of these has been exercised on a cluster yet.
 
@@ -4594,12 +4630,13 @@ Q66), and on any other cluster it renders nothing:
 - **Keycloak**: the groups `/projects/<name>/roles/owner`, `editor` and
   `viewer`; a `User` for each owner, editor and viewer who is neither one of
   the platform's people (`Keycloak.users`, the site's owners, such as `jeff`)
-  nor in the people
-  collection on this cluster (People, below), who have one already; a
-  `GroupMembership` `<name>-roles-<role>` for the owners and, when the claim
-  names any, for its editors and for its viewers (Editors and viewers, below);
-  and the `ReferenceGrant` `project-<name>` in `keycloak` that
-  lets these resources name the `Instance` there. The controller makes the
+  nor in the people collection on this cluster by their own selector (People,
+  below), who have one already, with the person's name and their password,
+  generated in `keycloak`; a `GroupMembership` `<name>-roles-<role>` for the
+  owners and, when the claim names any, for its editors and for its viewers
+  (Editors and viewers, below); and the `ReferenceGrant` `project-<name>` in
+  `keycloak` that lets these resources name the `Instance` there and lets
+  each of the claim's `User`s read its member's password Secret, by name. The controller makes the
   parent groups `/projects`, `/projects/<name>` and `/projects/<name>/roles`
   itself. No client (Q65): Quay syncs its teams from the groups claim.
 - **Quay**: the `Organization` `<name>`, with the teams `projectowners`
@@ -4802,7 +4839,9 @@ A claim with no binding has no role, so its owners see nothing in Argo CD.
 
 1. Write `projects/<name>.cue`, with its `clusterSelector` (Projects, above)
    and one owner or more, keyed by email in lower case, and any editors and
-   viewers (Editors and viewers, below):
+   viewers (Editors and viewers, below). Each is a person in `people/`, joined
+   by email, with their name, which you add in the same pull request if they
+   are not there yet (Adding a person, below), or one of the site's owners:
 
    ```cue
    package projects
@@ -4842,7 +4881,14 @@ A claim with no binding has no role, so its owners see nothing in Argo CD.
    a service user as a member not at all, so the render is what reports those.
    A malformed or upper-case key is the other way about: `cue vet` refuses it,
    and the render exits 0 having rendered nothing, which is why `cue vet` goes
-   first.
+   first. `cue vet` also refuses a member who is neither a person in
+   `people/` nor one of the site's owners, with the claim, the role and the
+   email in the message (`claimMembers`, `collections.cue`):
+
+   ```
+   claimMembers.treasury."my-project"."eve@bank.internal": conflicting values "claim my-project names eve@bank.internal as owner, who is not in the people collection (people/) nor an owner of site garage" and "eve@bank.internal"
+   ```
+
    `ownerAccess: "edit"` or `"view"` gives the owners less than `admin`.
    `waypointClass` is the `GatewayClass` of the waypoint a binding puts in the
    claim's namespace, `istio-waypoint` unless the claim says otherwise (The
@@ -4858,7 +4904,9 @@ A claim with no binding has no role, so its owners see nothing in Argo CD.
    ./render.sh
    git status deploy/
      # new: components/project-<name>/, projects/<name>/ and
-     #      components/argocd-apps/application-project-<name>.yaml
+     #      components/argocd-apps/application-project-<name>.yaml, and in
+     #      components/keycloak-realm/ a Password and an ExternalSecret
+     #      seabank-user-<username> for each member new to the cluster
      # changed: seabank-authenticator's Backend and impersonator ClusterRole,
      #      and the sync wave, its index in the cluster's own list, of every
      #      Application after the new one: argocd-apps' always, kagent-crds'
@@ -4872,14 +4920,28 @@ A claim with no binding has no role, so its owners see nothing in Argo CD.
    GitHub's UI.
 
 4. Argo CD syncs the merge within a minute: the root creates `project-<name>`,
-   which makes everything above and the project's `Application`, and
-   `seabank-authenticator` syncs its allowlist.
+   which makes everything above and the project's `Application`,
+   `keycloak-realm` generates each new member's password, and
+   `seabank-authenticator` syncs its allowlist. Each member's `User` carries
+   their name, so Keycloak asks for nothing at their first login, and their
+   password, which nobody sets: `keycloak-realm` generates it in the cluster,
+   once, and the `User` reads it through the claim's `ReferenceGrant`. Nothing
+   is in git, and no step sets a name or a password.
 
-5. **For a member Keycloak did not already have**, set their first and last
-   name and a password in Keycloak's admin console (realm `default`, Users),
-   or send them a reset. The claim makes the user with neither: a password
-   is not for git, and the realm requires a name, which Keycloak otherwise
-   asks for on first login.
+5. **Hand each new member their password.** Read it back on the cluster:
+
+   ```sh
+   export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+   kubectl -n keycloak get secret seabank-user-<user> -o jsonpath='{.data.password}' | base64 -d
+   ```
+
+   A rebuild of the cluster changes it, as it does every generated Secret, so
+   hand it over again after one. A person may change their own password in
+   Keycloak, but it lasts only until the Secret changes or a new `User` adopts
+   them, as when another claim names them, since either sets the Secret's
+   value again (The realm, above). A person who
+   signs in through an upstream identity provider (People, below) has no
+   password here.
 
 6. **The owner logs in again.** The groups claim is written when a token is
    minted, so a token from before the merge has no
@@ -4984,9 +5046,10 @@ projects: "my-project": {
 A role with anyone in it renders a `GroupMembership` `<name>-roles-<role>`
 and a line in the `ConfigMap` `project`. A member who has no user yet, being
 neither one of the platform's people nor in the people collection on this
-cluster, also renders a `User` in `<name>`, `adopt: true` and `deletionPolicy:
-Orphan` as an owner's is, one however many roles they are in, whose name and
-password are step 5 of Adding a project. A member who has a user is adopted, and
+cluster by their own selector, also renders a `User` in `<name>`, `adopt:
+true` and `deletionPolicy: Orphan` as an owner's is, one however many roles
+they are in, with their name and generated password as an owner's (Adding a
+project, above). A member who has a user is adopted, and
 renders no `User`. A claim that names neither role renders what it did without
 them, and the role's `Group` and Quay team are there either way. Naming someone
 changes only the claim's own files:
@@ -4994,8 +5057,11 @@ changes only the claim's own files:
 ```sh
 git status deploy/
   # new: components/project-<name>/groupmembership-<name>-roles-viewer.yaml,
-  #      and user-<username>.yaml for a member with no user
-  # changed: projects/<name>/configmap-project.yaml
+  #      and user-<username>.yaml for a member with no user, and for a
+  #      member new to the cluster their Password and ExternalSecret in
+  #      components/keycloak-realm/
+  # changed: projects/<name>/configmap-project.yaml, and the ReferenceGrant
+  #      project-<name> for a member with a User here
   # not seabank-authenticator's Backend or impersonator ClusterRole
 ```
 
@@ -5165,6 +5231,11 @@ rm project.token
 
 ### Removing a project
 
+Remove the claim, and in the same change remove from `people/` each of its
+members whom no other claim names and who has no `clusterSelector`: such a
+person is on no cluster once the claim goes, and `cue vet` refuses them
+(`personClusters`, `collections.cue`), with their email in the error.
+
 Removing the claim and rendering removes its files, and the root prunes
 `project-<name>`'s `Application`; but no `Application` has the resources
 finalizer (Argo CD, above), so everything it made stays. Narrowing a selector
@@ -5207,8 +5278,12 @@ admin console or Quay's API once nobody needs them:
 - the parent groups `/projects/<name>` and `/projects/<name>/roles`, which
   the platform controller made and does not own, and `/projects` once no project
   is left;
-- each member's user, `Orphan`, since a person may be in another project and
-  their password was set by hand;
+- each member's user, `Orphan`, since a person may be in another project,
+  and their password Secret in `keycloak`, which keycloak-realm stops
+  rendering once no claim on the cluster names them, but never deletes
+  (`Prune=false,Delete=false`, Generated secrets, above). Delete both if they
+  should go: the user in the admin console, and the Secret with
+  `kubectl -n keycloak delete secret,externalsecret,password.generators.external-secrets.io seabank-user-<user>`;
 - the Quay organization and its images, `Orphan`, as `demo` is. Delete it
   before a claim of the same name is added again: the new `Organization`
   does not adopt, so the controller reports a `Conflict` on an
@@ -5216,25 +5291,58 @@ admin console or Quay's API once nobody needs them:
 
 ## People
 
-A person who needs a login, and nothing more yet, gets one with a small CUE
-file in `people/`, in a pull request with the manifest it renders. Like the
+Everyone who signs in to a realm as a person, but the site's owners
+(`#Site.owners`, `clusters.cue`), is a small CUE file in `people/`, added in a
+pull request with the manifests it renders: every owner, editor and viewer a
+claim names, and anyone who needs a login and nothing more. Like the
 ProjectClaim collection it is a pure CUE collection and not a CRD.
 `people/people.cue` is its schema, `collections.cue` binds it into the platform
-and says which people each cluster has (`clusterPeople`), and `keycloak-realm`
-renders them.
+and says which people each cluster has by their own selector
+(`clusterPeople`), and `keycloak-realm` and the claims render them.
 
-A person renders one thing, on each cluster their required `clusterSelector`
-selects: a `User` in `keycloak`, in `keycloak-realm`'s `Application`,
-`adopt: true` and `deletionPolicy: Orphan` as an owner's is. On any other
-cluster they do not exist. The selector is a claim's (Projects, above). The
-`User` carries neither a name nor a password: the kind had no field for
-either before holos-controller 0.24.0, which adds `firstName`, `lastName` and
-`passwordSecretRef`, and the collection does not set them yet, so `firstName`
-and `lastName` in the file render nothing and step 5 below sets them.
+A person carries their name, which every `User` for them sets, so Keycloak's
+profile form never stops their first login, and on each cluster they are on
+they sign in with a password generated there: a `Password` generator and an
+`ExternalSecret`, `#GeneratedSecret` with `refreshPolicy: CreatedOnce`, write
+the immutable `kubernetes.io/basic-auth` Secret `seabank-user-<username>` in
+`keycloak`, with `username` and `password`, once per person per cluster,
+whichever `User` reads it. Nothing of it is in git, `cmd/state` does not carry
+it, and a rebuilt cluster generates a new one (The realm, above).
+
+A person is on a cluster in one of two ways:
+
+- **Named by a claim** that lands there, as any member is. The claim renders
+  their `User` in its namespace, with their name and `passwordSecretRef` to
+  their Secret in `keycloak`, which the claim's `ReferenceGrant` there names
+  (Projects, above). This is what most people are: `alice`, `bob` and
+  `carol` on treasury, `alex` on cartography, `ri-pienaar` and `sam-okafor`
+  on marina. A claim may name nobody else but the site's owners, and `cue
+  vet` refuses one that does (`claimMembers`, `collections.cue`).
+- **By their own `clusterSelector`**, which selects clusters as a claim's
+  does, for a login with no access. They render a `User` in `keycloak`, in
+  `keycloak-realm`'s `Application`, `adopt: true` and `deletionPolicy:
+  Orphan`, beside their Secret, so no grant. A claim on that cluster that
+  names them adopts them and renders them no `User`, since theirs is the one
+  in `keycloak` and a second resource would contend for it; it still puts
+  them in the role's group and, as an owner, on the allowlist. `morgan` on
+  cartography is one.
+
+A person with neither, on no cluster, fails `cue vet` (`personClusters`,
+`collections.cue`). On a cluster that neither selects they do not exist.
+
+A person may name an upstream identity provider they sign in through,
+`identityProvider: alias: "<alias>"`, with `userId` and `userName` at the
+provider if known. Then no password is generated for them anywhere, and each
+of their `User`s sets `identityProviderLink` instead of `passwordSecretRef`,
+so their first login through the provider links to the user the platform
+made. No provider exists in the realm yet, so nobody signs in this way: the
+render is what is checked (`TestPeople`, `holos/rendertest`), and the realm's
+first-broker-login flow, which has to trust the provider's email for the
+link to be made, is left as the realm has it.
 
 The collection feeds no group, no `RoleBinding` and not holos-authenticator's
-allowlist, so a person can log in to their cluster's realm and nothing grants
-them anything. Then:
+allowlist, so a person with a selector and no claim can log in to their
+cluster's realm and nothing grants them anything. Then:
 
 - `kubectl` through `k8s.$domain` is refused with 403: their token is verified,
   and the impersonator may not impersonate a user off the allowlist.
@@ -5250,23 +5358,52 @@ Two places admit any realm user, so a person reaches these without being named:
   controller has no authorizer for users, so a login that passes the proxy
   reaches kagent's UI and API.
 
-The rest stays true until a claim or a group names them. A claim names a person
-as it names any member, by email, `viewers: "morgan@bank.internal": _`, and
-adopts them: on a cluster where the member is a person, the claim renders them
-no `User`, since theirs is the one in `keycloak` and a second resource would
-contend for it, and it still puts them in the role's group and, as an owner,
-through the claim, on the allowlist. As an editor or a viewer they get the
-role's Quay team, and `kubectl`, Argo CD and the Substrate shim stay closed to
-them, but for a bound product's own host there (Editors and viewers, above). A member who is not a person on that cluster
-renders a `User` in the claim's namespace, as owners always have, so no claim
-needs this collection, and a member can be a person on one cluster and not on
-another. Adding someone who is already in a claim moves their `User`: the
-claim's goes, and `Orphan` leaves the realm's user and password, and the one in
-`keycloak` adopts them.
+The rest stays true until a claim or a group names them. As an editor or a
+viewer they get the role's Quay team, and `kubectl`, Argo CD and the Substrate
+shim stay closed to them, but for a bound product's own host there (Editors and
+viewers, above). Giving someone in a claim a selector for the same cluster
+moves their `User`: the claim's goes, and `Orphan` leaves the realm's user, and
+the one in `keycloak` adopts them, which sets their password from their Secret
+again, so a password they changed in Keycloak is replaced by the generated
+one.
+
+**A Secret made by hand before generated passwords** keeps its value. A
+person who had a `seabank-user-<username>` made with `kubectl create` or
+`kubectl apply` before `keycloak-realm` generated one, as on marina
+(`ri-pienaar`, `sam-okafor`), treasury (`alice`, `bob`, `carol`) and
+cartography (`alex`, `morgan`), keeps that value: External Secrets labels the
+Secret and makes it immutable, but writes its template only into a Secret it
+creates, so the data stays the hand-made one, and an applied one keeps its
+`kubectl.kubernetes.io/last-applied-configuration` annotation. To have a
+generated one, delete the Secret, then its `ExternalSecret`, since one that has
+synced never writes again; Argo CD makes the `ExternalSecret` again and it
+creates the Secret from the generator:
+
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+kubectl -n keycloak delete secret seabank-user-<user>
+kubectl -n keycloak delete externalsecret seabank-user-<user>
+```
+
+This changes that person's password: their `User` sets the new value at its
+next resync, within the hour, and they need it handed over again (Adding a
+project, above), as does the browser tool, in a new session.
+
+**A person who switches to an identity provider** keeps their password in
+Keycloak, and their Secret stays: neither the `User`, which stops naming it,
+nor Argo CD, which does not prune it, removes either. Remove the password in
+the admin console (realm `default`, Users, the person, Credentials, delete the
+`password` credential), and delete the Secret and its `ExternalSecret`, on each
+cluster they are on:
+
+```sh
+kubectl -n keycloak delete secret,externalsecret,password.generators.external-secrets.io seabank-user-<user>
+```
 
 ### Adding a person
 
-1. Write `people/<username>.cue`, keyed by email in lower case:
+1. Write `people/<username>.cue`, keyed by email in lower case, with their
+   name:
 
    ```cue
    package people
@@ -5274,105 +5411,93 @@ claim's goes, and `Orphan` leaves the realm's user and password, and the one in
    people: "morgan@bank.internal": {
    	firstName: "Morgan"
    	lastName:  "Reyes"
-   	clusterSelector: matchLabels: "holos.run/cluster-name": "cartography"
    }
+   ```
+
+   and either name them in a claim, in the same pull request (Adding a
+   project, above), or give them a selector of their own for a login with no
+   access:
+
+   ```cue
+   	clusterSelector: matchLabels: "holos.run/cluster-name": "cartography"
    ```
 
    The username is derived from the email as a member's is (Adding a project,
    above), here `morgan`. Set `username` when it is something else, and a claim
-   that names them must then set the same one.
+   that names them must then set the same one, or its render fails.
 
    One username is one person on a cluster, and so is one email: a person who
    shares either with another person or a project's member there, but not both,
-   fails the render. So does one of the platform's people, even exactly as the
-   realm has them, since `Keycloak.users` are on every cluster and a claim can
-   name them without this collection, and a platform service user
-   (`svc-quay-controller`, or a client's `service-account-*`). Quay's users and
-   organizations share a namespace, so no project on the cluster may take a
+   fails the render. So does one of the platform's people with a selector, even
+   exactly as the realm has them, since `Keycloak.users` are on every cluster
+   and a claim can name them without this collection, and a platform service
+   user (`svc-quay-controller`, or a client's `service-account-*`). Quay's users
+   and organizations share a namespace, so no project on the cluster may take a
    person's username as its name (`Projects.reserved`), and no person may take
    the name of one of `Quay.organizations`.
 
-   `cue vet` refuses a person with no name, or whose selector is missing or
-   selects no cluster, each of which `holos render platform` alone would let
-   by. It reports a conflict between people for marina alone, or for another
-   cluster with `-t clusterName=<cluster>`, and the render reports every
-   conflict above for every cluster. A project that takes a person's username
-   fails only the render.
+   `cue vet` refuses a person with no name, or on no cluster, with no selector
+   or one that selects none and in no claim, each of which `holos render
+   platform` alone would let by. It reports a conflict between people for
+   marina alone, or for another cluster with `-t clusterName=<cluster>`, and
+   the render reports every conflict above for every cluster. A project that
+   takes a person's username fails only the render.
 
 2. Render, from this directory, and check what changed. A cluster the person
-   does not select stays as it was, byte for byte, and no sync wave moves:
+   is not on stays as it was, byte for byte, and no sync wave moves:
 
    ```sh
    ./render.sh
    git status deploy/
-     # new: clusters/<cluster>/components/keycloak-realm/user-<username>.yaml
-     #      for each selected cluster, and nothing else
+     # new: clusters/<cluster>/components/keycloak-realm/password-seabank-user-<username>.yaml
+     #      and externalsecret-seabank-user-<username>.yaml, for each cluster
+     #      they are on, and with a selector user-<username>.yaml beside them;
+     #      for a claim's member, the claim's files (Adding a project, above)
    ```
 
 3. Commit the file and `deploy/` together, signed, and open a pull request.
    Merge it in GitHub's UI.
 
-4. Argo CD syncs `keycloak-realm`, and the controller makes the user:
+4. Argo CD syncs `keycloak-realm`, which generates the password, and the
+   controller makes the user, with their name and that password:
 
    ```sh
    export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
-   kubectl -n keycloak get users.keycloak.holos.run   # READY True
+   kubectl get users.keycloak.holos.run -A   # READY True
    ```
 
-5. **Set their name and a password**, on each selected cluster, in Keycloak's
-   admin console (realm `default`, Users) or through the admin API, with the
-   bootstrap admin (`keycloak-admin`; `root.pem`, `u` and `p` as under
-   Keycloak, above). A password is not for git, and the realm requires a name,
-   which Keycloak otherwise asks for on first login:
+5. **Hand them their password**, read back on each cluster they are on:
 
    ```sh
-   t=$(curl -s --cacert root.pem https://keycloak.$domain/realms/master/protocol/openid-connect/token \
-     -d grant_type=password -d client_id=admin-cli --data-urlencode "username=$u" --data-urlencode "password=$p" | jq -r .access_token)
-   a=https://keycloak.$domain/admin/realms/default
-   uid=$(curl -s --cacert root.pem -H "Authorization: Bearer $t" "$a/users?email=morgan@bank.internal&exact=true" | jq -r '.[0].id')
-   # The body keeps what the user has.
-   curl -s --cacert root.pem -H "Authorization: Bearer $t" "$a/users/$uid" |
-     jq '. + {firstName: "Morgan", lastName: "Reyes"}' |
-     curl -s --cacert root.pem -X PUT -H "Authorization: Bearer $t" -H 'Content-Type: application/json' "$a/users/$uid" -d @- -w '%{http_code}\n'  # 204
-   pw=$(openssl rand -base64 24)
-   printf %s "$pw" | jq -Rs '{type: "password", value: ., temporary: false}' |
-     curl -s --cacert root.pem -X PUT -H "Authorization: Bearer $t" -H 'Content-Type: application/json' "$a/users/$uid/reset-password" -d @- -w '%{http_code}\n'  # 204
+   kubectl -n keycloak get secret seabank-user-<user> -o jsonpath='{.data.password}' | base64 -d
    ```
 
-6. **Keep the password for the browser tool**, if an agent will log in as them.
+   A rebuild of the cluster changes it, as it does every generated Secret.
+
    The tool that drives a browser from the agent VM reads every
    `seabank-user-<name>` Secret in `keycloak`, each cluster's, and types its
    `password` when given the name `KEYCLOAK_<CLUSTER>_<NAME>`, such as
    `KEYCLOAK_CARTOGRAPHY_MORGAN`, so a transcript never holds it. It reads them
-   when it starts, so a Secret added later needs a new session. Make the Secret
-   in the same shell as step 5, on each selected cluster, and with
-   `kubectl create`, never `kubectl apply`: apply would keep the password in
-   the `kubectl.kubernetes.io/last-applied-configuration` annotation, which is
-   how `alice`'s, `bob`'s and `carol`'s came to be there on treasury:
+   when it starts, so a Secret added or regenerated later needs a new session.
 
-   ```sh
-   kubectl -n keycloak create secret generic seabank-user-morgan --type=kubernetes.io/basic-auth \
-     --from-literal=username=morgan --from-file=password=<(printf %s "$pw")
-   unset pw
-   ```
-
-   A member the claim made, such as `alex` on cartography, gets a Secret for the
-   tool the same way, with the password they already have: their `User` is the
-   claim's, the Secret is by hand. Nothing renders or prunes these Secrets, and
-   a rebuilt cluster, whose realm is new, needs steps 5 and 6 again, as does a
-   realm re-imported in place (The realm, above).
-
-Removing the file removes the `User` resource, and only that: `Orphan` leaves
-the realm's user and their password, and the Secret stays, for the admin console
-and `kubectl delete` to take if they should go. A member who was adopted gets a
-`User` from their claim again.
+Taking them out of every claim on a cluster, and out of their selector, removes
+their `User` resource there and stops rendering their generator and
+`ExternalSecret`, and that is all: `Orphan` leaves the realm's user and their password, and
+`Prune=false,Delete=false` leaves the Secret and the generator, for the admin
+console and `kubectl delete` to take if they should go. A person a claim still
+names cannot be removed from `people/`: `cue vet` refuses the claim. A person
+on no cluster any more, named by no claim and with no selector, must leave
+`people/` in the same change, or `cue vet` refuses them (`personClusters`,
+`collections.cue`). A member
+who was adopted, whose selector goes, gets a `User` from their claim again.
 
 To change a person's `email` or `username`, change it in Keycloak's admin
 console and delete the `User` before merging: both are immutable on the
 resource, the API server refuses a change to either, and that refusal fails
-`keycloak-realm`'s sync, which holds back its PostSync Job and any root sync
-waiting on its wave. `Orphan` leaves the realm's user, and the new resource
-adopts them by email.
+the sync of the `Application` the `User` is in, which for `keycloak-realm`
+holds back its PostSync Job and any root sync waiting on its wave. `Orphan`
+leaves the realm's user, and the new resource adopts them by email. A new
+username is a new Secret, and so a new password.
 
 ## Products and bindings
 
@@ -6549,7 +6674,8 @@ or read from somewhere else. Today that is two Secrets:
 
 The Ceph key is not state, since Ceph keeps it and the bootstrap reads it
 again. Every other generated Secret, the Keycloak passwords among them, is
-made anew, so `jeff`'s password changes (Logging in, below).
+made anew, so `jeff`'s password changes (Logging in, below), and so does every
+person's, `seabank-user-<username>` (People, below).
 
 `cmd/state` carries the state across. `state save` writes it, encrypted, to
 `~/$cluster-state.json.gpg`, and `state restore` puts it on the new cluster.
@@ -6733,8 +6859,8 @@ the same way and which reaches the claim's own `Application` alone (Owners in
 Argo CD, above). Nobody else from Keycloak gets a role.
 
 That member is the garage's one owner (`sites.garage.owners`, `clusters.cue`),
-`jeff` (`jeff@bank.internal`), imported with the realm and put in
-`/platform/owners` by the platform controller (The realm,
+`jeff` (`jeff@bank.internal`), a `User` in `keycloak` that the platform
+controller makes and puts in `/platform/owners` (The realm,
 above). Log in as `jeff`, with the generated password from the `keycloak`
 namespace:
 

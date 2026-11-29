@@ -6,18 +6,10 @@ metadata:
 spec:
     keycloakCRName: keycloak
     placeholders:
-        JEFF_PASSWORD:
-            secret:
-                key: password
-                name: seabank-user-jeff
         SVC_CONTROLLER_CLIENT_SECRET:
             secret:
                 key: password
                 name: svc-seabank-controller
-        SVC_QUAY_CONTROLLER_PASSWORD:
-            secret:
-                key: password
-                name: svc-quay-controller
     realm:
         attributes:
             allowedProtocolMapperTypesForClientAdministrators: oidc-usermodel-client-role-mapper
@@ -632,27 +624,3 @@ spec:
               enabled: true
               serviceAccountClientId: svc-seabank-controller
               username: service-account-svc-seabank-controller
-            - credentials:
-                - temporary: false
-                  type: password
-                  value: ${JEFF_PASSWORD}
-              email: jeff@bank.internal
-              emailVerified: true
-              enabled: true
-              firstName: Jeff
-              lastName: McCune
-              realmRoles:
-                - default-roles-default
-              username: jeff
-            - credentials:
-                - temporary: false
-                  type: password
-                  value: ${SVC_QUAY_CONTROLLER_PASSWORD}
-              email: svc-quay-controller@bank.internal
-              emailVerified: true
-              enabled: true
-              firstName: Quay
-              lastName: Controller
-              realmRoles:
-                - default-roles-default
-              username: svc-quay-controller

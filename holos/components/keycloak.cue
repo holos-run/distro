@@ -70,8 +70,8 @@ Keycloak: {
 
 	// users are the platform's people in the realm, by username: the owners
 	// of the cluster's site (#Site.owners, clusters.cue), and nobody else.
-	// keycloak-realm imports each, with a generated password, and puts each
-	// in groups.owners; PlatformAuthenticator.users lets each use kubectl,
+	// keycloak-realm renders a User for each, with a generated password, and
+	// puts each in groups.owners; PlatformAuthenticator.users lets each use kubectl,
 	// and Quay.superUsers makes each a Quay superuser. Keyed by username, so
 	// two owners whose emails give one username conflict here, and the
 	// realm's render fails.

@@ -42,9 +42,10 @@ import (
 	emailDomain!: =~"^[^@[:space:]A-Z]+\\.[^@[:space:]A-Z]+$"
 
 	// owners are the platform's people on the site, keyed by email, at least
-	// one. On every cluster of the site keycloak-realm's import creates each
-	// of them in the realm, with their name and a generated password, and the
-	// platform controller puts them in the platform's owner group
+	// one. On every cluster of the site keycloak-realm renders a User for
+	// each, with their name and a password generated in the cluster, and the
+	// platform controller makes them in the realm and puts them in the
+	// platform's owner group
 	// (Keycloak.users and Keycloak.groups.owners, components/keycloak.cue),
 	// whose members are Argo CD admins and cluster admins;
 	// holos-authenticator lets each use kubectl
@@ -658,7 +659,7 @@ clusters: marina: {
 // localhost, which browsers and curl resolve to loopback themselves, and its
 // email domain example.com, both reserved by RFC 2606, so the committed render
 // serves every newcomer unchanged. Its one owner is a sample admin, whose
-// password the realm import generates in the cluster; a newcomer adds
+// password keycloak-realm generates in the cluster; a newcomer adds
 // themselves as a person with their claim. admin is no name Keycloak reserves
 // in a realm other than master, and Quay, which reserves names of its own, is
 // not on tidepool.

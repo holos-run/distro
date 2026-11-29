@@ -179,6 +179,7 @@ func TestClaimSandboxClass(t *testing.T) {
 			dir := module(t, map[string]string{
 				filepath.Join("projects", claimFile):   claim(tc.cluster, tc.runtime),
 				filepath.Join("bindings", bindingFile): binding,
+				testPeopleFile:                         testPerson("sandbox-owner@bank.internal"),
 			})
 			for _, args := range [][]string{
 				{"cue", "vet", "."},
