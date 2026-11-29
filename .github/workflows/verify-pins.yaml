@@ -1,0 +1,65 @@
+name: Verify pins
+
+# Checks that every cluster's holosController and holosAuthenticator pin in
+# holos/pins is an image its own repository's release workflow attested, and
+# that the pin's version is the release the digest was published as. It runs
+# on every pull request and every push to main, not only those that touch
+# holos/pins, so a hand edit is caught however it arrives, and a pin whose
+# attestation or tag stops verifying shows on the next run. The behavior is
+# in cmd/verify-pins, which a person runs the same way when moving a pin
+# (holos/README.md, Versions).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Verify pins
+    # A hosted runner, which has gh, rather than RUNNER_LABELS: the
+    # repository is public, so it is free, and the check reaches only
+    # ghcr.io, the GitHub API and Sigstore, none of which is on the garage
+    # LAN.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # contents: read is for the checkout. gh attestation verify reads the
+    # attestations of holos-run/controller and holos-run/authenticator,
+    # public repositories this token has no grant on, so attestations: read,
+    # which applies to this repository alone, would add nothing. The images
+    # are public, so no packages grant either.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # cue at the version the render uses, checked against its SHA-256, from
+      # holos/tools.sh, which holds the pin; the program evaluates the pins
+      # package with it.
+      - name: install cue
+        run: |
+          holos/tools.sh cue
+          holos/tools.sh bin >> "${GITHUB_PATH}"
+
+      - name: versions
+        run: |
+          cue version | head -1
+          gh --version | head -1
+          go version
+
+      - name: verify pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: go run ./cmd/verify-pins

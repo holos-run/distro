@@ -1,0 +1,145 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os/exec"
+	"strings"
+)
+
+// commander runs a program in dir and returns its standard output. An error
+// carries the program's standard error.
+type commander interface {
+	output(ctx context.Context, dir, name string, args ...string) ([]byte, error)
+}
+
+type execCommander struct{}
+
+func (execCommander) output(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = dir
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		msg := strings.Join(strings.Fields(stderr.String()), " ")
+		if msg == "" {
+			return out, fmt.Errorf("%s: %w", name, err)
+		}
+		return out, fmt.Errorf("%s: %w: %s", name, err, msg)
+	}
+	return out, nil
+}
+
+// tagResolver is the digest a tag of an image points at in its registry.
+type tagResolver interface {
+	resolve(ctx context.Context, image, tag string) (string, error)
+}
+
+type checker struct {
+	cmd      commander
+	tags     tagResolver
+	holosDir string
+}
+
+// cueExportArgs reads every cluster's pins as the render sees them.
+var cueExportArgs = []string{"export", "./pins", "-e", "pins", "--out", "json"}
+
+func (c *checker) load(ctx context.Context) ([]subject, error) {
+	out, err := c.cmd.output(ctx, c.holosDir, "cue", cueExportArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("evaluating %s/pins: %w", c.holosDir, err)
+	}
+	return parsePins(out)
+}
+
+// verifyAll checks every distinct pin and prints a line for each and a
+// summary. It returns the number that failed.
+func (c *checker) verifyAll(ctx context.Context, stdout io.Writer) (int, error) {
+	subjects, err := c.load(ctx)
+	if err != nil {
+		return 0, err
+	}
+	failed := 0
+	for _, s := range subjects {
+		problems := c.check(ctx, s)
+		if len(problems) > 0 {
+			failed++
+			fmt.Fprintln(stdout, s.failLine(problems))
+			continue
+		}
+		fmt.Fprintf(stdout, "%s: ok: %s:%s, attested by %s@%s\n", s, s.image, tagOf(s.version), s.signerWorkflow(), releaseRef)
+	}
+	fmt.Fprintf(stdout, "%d pins checked, %d failed\n", len(subjects), failed)
+	return failed, nil
+}
+
+// ghVerifyArgs is the gh attestation verify of one pin: an attestation of
+// the image at the digest, from the image's own repository, signed by its
+// release workflow as dispatched from main, on a GitHub-hosted runner.
+func ghVerifyArgs(s subject) []string {
+	return []string{
+		"attestation", "verify", "oci://" + s.image + "@" + s.digest,
+		"--repo", s.repo,
+		"--signer-workflow", s.signerWorkflow(),
+		"--source-ref", releaseRef,
+		"--deny-self-hosted-runners",
+		"--format", "json",
+	}
+}
+
+// check returns what is wrong with one pin, nothing if it passes.
+func (c *checker) check(ctx context.Context, s subject) []string {
+	var problems []string
+
+	tag := tagOf(s.version)
+	got, err := c.tags.resolve(ctx, s.image, tag)
+	switch {
+	case err != nil:
+		problems = append(problems, fmt.Sprintf("could not resolve %s:%s: %v", s.image, tag, err))
+	case got != s.digest:
+		problems = append(problems, fmt.Sprintf("%s:%s is %s, not the pinned digest; pin the version's digest", s.image, tag, got))
+	}
+
+	out, err := c.cmd.output(ctx, ".", "gh", ghVerifyArgs(s)...)
+	if err == nil {
+		err = checkVerified(out, s.digest)
+	}
+	if err != nil {
+		problems = append(problems, fmt.Sprintf("no attestation of %s@%s by %s@%s on a GitHub-hosted runner: %v",
+			s.image, s.digest, s.signerWorkflow(), releaseRef, err))
+	}
+	return problems
+}
+
+// checkVerified reads gh attestation verify --format json, which gh prints
+// only when an attestation passed every flag, and checks that it is about
+// the pinned digest. The flags are what verify; this guards against reading
+// a success out of output that verified nothing.
+func checkVerified(out []byte, digest string) error {
+	var results []struct {
+		VerificationResult struct {
+			Statement struct {
+				Subject []struct {
+					Digest map[string]string `json:"digest"`
+				} `json:"subject"`
+			} `json:"statement"`
+		} `json:"verificationResult"`
+	}
+	if err := json.Unmarshal(out, &results); err != nil {
+		return fmt.Errorf("reading gh's output: %w", err)
+	}
+	want := strings.TrimPrefix(digest, "sha256:")
+	for _, r := range results {
+		for _, sub := range r.VerificationResult.Statement.Subject {
+			if sub.Digest["sha256"] == want {
+				return nil
+			}
+		}
+	}
+	return errors.New("gh verified no attestation whose subject is the pinned digest")
+}
