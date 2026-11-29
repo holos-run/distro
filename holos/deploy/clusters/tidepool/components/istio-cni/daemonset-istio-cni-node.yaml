@@ -61,7 +61,7 @@ spec:
         # Required for Kubernetes 1.29 which does not support setting appArmorProfile in the
         # securityContext which is otherwise preferred.
         container.apparmor.security.beta.kubernetes.io/install-cni: unconfined
-        checksum/cni-config: c2674d05f4527e1d2967168cc34192de8c8e2a60b0b540853debef166eb32f6c
+        checksum/cni-config: 3b888b3799dbb6268ac01022816e44989b284f3e846a70e4d49c7ce17639e20e
         # Custom annotations
     spec:
       nodeSelector:

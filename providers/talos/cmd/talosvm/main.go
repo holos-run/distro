@@ -9,6 +9,8 @@
 //	go run ./providers/talos/cmd/talosvm bootstrap -cluster <name> [-config file]
 //	go run ./providers/talos/cmd/talosvm labels    -cluster <name> [-config file]
 //	go run ./providers/talos/cmd/talosvm up        -cluster <name> [-config file]
+//	go run ./providers/talos/cmd/talosvm trust     -cluster <name> [-config file]
+//	go run ./providers/talos/cmd/talosvm root      -cluster <name> [-config file] [-out file]
 //	go run ./providers/talos/cmd/talosvm resize    -cluster <name> [-config file] [-workers n] [-nodes a,b] [-shrink] [-dry-run]
 //	go run ./providers/talos/cmd/talosvm restart   -cluster <name> [-config file] [-mode reboot|power-cycle] [-nodes a,b] [-timeout 15m] [-dry-run]
 //	go run ./providers/talos/cmd/talosvm destroy   -cluster <name> [-config file] [-yes]
@@ -34,7 +36,11 @@
 // into a cluster with talosctl and the patches in providers/talos/patches:
 // gen writes the cluster's secrets, once, and every node's machine config;
 // apply applies each node's config; bootstrap bootstraps etcd and writes the
-// admin kubeconfig; labels sets each pool's adminLabels on its nodes. The
+// admin kubeconfig; labels sets each pool's adminLabels on its nodes. Once the
+// platform has minted the cluster's private root, trust patches it onto every
+// node as a TrustedRootsConfig, which gen keeps from then on, and root writes
+// it to a file and prints, without running them, the commands that trust it
+// on this machine and the /etc/hosts line that names the platform. The
 // cluster's Talos version is talosVersion in its committed config, for the
 // client check, the machine configs and the installer tag. The client is
 // $TALOSCTL when it is set, else talosctl-<version> on PATH, else talosctl,
@@ -125,6 +131,8 @@ commands:
   bootstrap  bootstrap etcd and write the admin kubeconfig
   labels     set each pool's adminLabels on its nodes
   up         gen, apply, bootstrap, labels
+  trust      give every node the cluster's private root, once the platform has minted it
+  root       write the cluster's private root to a file and print how to trust it here
   resize     set the cores and memory of this cluster's VMs to the config's sizes
   restart    restart the workers, or -nodes, one at a time, and wait for each to be back
   destroy    print, or with -yes send, the calls that delete this cluster's machines
@@ -336,6 +344,7 @@ func decodeConfig(cfg *config, explicit, cluster string, required bool) (string,
 // cluster. bootstrap and labels read gen's inventory and so need no compute.
 var clusterSteps = map[string]struct{ compute bool }{
 	"gen": {true}, "apply": {true}, "bootstrap": {false}, "labels": {false}, "up": {true},
+	"trust": {false}, "root": {false},
 }
 
 // clusterOptions is where a cluster step keeps the cluster's state and which
@@ -398,7 +407,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	var dryRun, asJSON, yes, shrink *bool
 	var firstAddress *string
 	var workers *int
-	var mode, nodes, requireDS, kubectlPath, talosctlPath *string
+	var mode, nodes, requireDS, kubectlPath, talosctlPath, out *string
 	var timeout, shutdownTimeout *time.Duration
 	switch cmd {
 	case "create":
@@ -407,7 +416,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		workers = fs.Int("workers", -1, workersUsage)
 	case "list":
 		asJSON = fs.Bool("json", false, "print JSON instead of a table")
-	case "gen", "apply", "bootstrap", "labels", "up":
+	case "gen", "apply", "bootstrap", "labels", "up", "trust":
+	case "root":
+		out = fs.String("out", "", "file to write the root to (default root-ca.pem in the cluster's state directory)")
 	case "resize":
 		dryRun = fs.Bool("dry-run", false, "print the API calls resize would send and send none")
 		nodes = fs.String("nodes", "", "comma-separated VMs to resize (default every VM the config asks for)")
@@ -530,8 +541,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		defer restrictUmask()()
 		if !clusterSteps[cmd].compute {
 			r := &talos.Runner{Config: cfg.TalosConfig, Out: stdout, Err: stderr}
-			if cmd == "bootstrap" {
+			switch cmd {
+			case "bootstrap":
 				return r.Bootstrap(ctx, co)
+			case "trust":
+				return r.TrustRoot(ctx, co)
+			case "root":
+				return r.ExportRoot(ctx, co, talos.ExportRootOptions{Out: *out})
 			}
 			return r.Labels(ctx, co)
 		}

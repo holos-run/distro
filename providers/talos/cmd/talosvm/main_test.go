@@ -559,8 +559,9 @@ func TestMissingClusterConfig(t *testing.T) {
 // The cluster steps build from the config too: each refuses a cluster with no
 // file, and one whose file states no Talos version, since the version decides
 // the client, the machine configs and the installer. gen, apply and up then
-// need the Proxmox endpoint; bootstrap and labels read gen's inventory and go
-// on without it, as far as the check of the talosctl they are given.
+// need the Proxmox endpoint; bootstrap, labels and trust read gen's inventory
+// and go on without it, as far as the check of the talosctl they are given;
+// root needs no talosctl and goes as far as the cluster's kubeconfig.
 func TestClusterSteps(t *testing.T) {
 	root := fakeRepo(t, map[string]string{
 		"lab":       `{"talosVersion":"v1.14.7","firstAddress":"10.20.0.90"}`,
@@ -577,7 +578,7 @@ func TestClusterSteps(t *testing.T) {
 	t.Setenv("PATH", bin)
 	home := t.TempDir()
 	getenv := env(map[string]string{"HOME": home})
-	steps := []string{"gen", "apply", "bootstrap", "labels", "up"}
+	steps := []string{"gen", "apply", "bootstrap", "labels", "up", "trust", "root"}
 	for _, cmd := range steps {
 		run := func(cluster string) error {
 			return run(context.Background(), []string{cmd, "-cluster", cluster}, io.Discard, io.Discard, getenv)
@@ -590,8 +591,11 @@ func TestClusterSteps(t *testing.T) {
 		}
 		err := run("lab")
 		want := "PROXMOX_URL"
-		if cmd == "bootstrap" || cmd == "labels" {
+		switch cmd {
+		case "bootstrap", "labels", "trust":
 			want = "talosctl is unknown, want v1.14.7; to install it:"
+		case "root":
+			want = "no kubeconfig at " + filepath.Join(home, ".config", "holos", "talos", "lab", "kubeconfig")
 		}
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: err = %v, want %q", cmd, err, want)

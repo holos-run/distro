@@ -615,6 +615,17 @@ func (r *Runner) gen(ctx context.Context, o ClusterOptions) error {
 	if ownWorker {
 		args = append(args, "--config-patch-worker", "@"+o.OwnWorkerPatch)
 	}
+	// The cluster's private root, once talosvm trust has read it from the
+	// running cluster, so that an apply of these configs keeps it on the
+	// nodes. It is not committed: the root is minted in the cluster.
+	if trusted := o.state(trustedRootsFile); nonEmpty(trusted) {
+		fp, err := trustedRootsFingerprint(trusted)
+		if err != nil {
+			return err
+		}
+		r.logf("every node takes the private root in %s, sha256 %s; after a rebuild or a new root, run: talosvm trust -cluster %s", trusted, fp, c.Cluster)
+		args = append(args, "--config-patch", "@"+trusted)
+	}
 	args = append(args, "--output", base, "--force")
 	if _, err := o.Tools.Talosctl(ctx, args...); err != nil {
 		return err
