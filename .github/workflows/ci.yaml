@@ -126,9 +126,9 @@ jobs:
       # kubectl and talosctl they talk to are fakes in the tests, and
       # contract-check's test and holos/rendertest's committed-tree tests,
       # TestTidepoolWorkerMemoryRequests among them, read holos/deploy as
-      # committed, which the Render job checks is the render. Four are the
+      # committed, which the Render job checks is the render. Five are the
       # exception and are skipped here: holos/rendertest's TestClaimSandboxClass, TestSiteData,
-      # TestClusterVariants and TestClusterSource run cue and holos against
+      # TestClusterVariants, TestClusterSource and TestClaimReservedNames run cue and holos against
       # the module, Substrate submodules included, which this job has none
       # of, so they run only with RENDERTEST_TOOLS=1, which the Render job sets (its rendertest step).
       - name: test
@@ -258,10 +258,17 @@ jobs:
       # none, and cue
       # vet refuses a cluster with no source, or one naming fork.repoURL with
       # no fork.cue (README.md, Argo CD). Its cluster and claim are TestClusterVariants'.
+      #
+      # TestClaimReservedNames runs here too. It checks that a claim may not
+      # take a name an app answers on beside the platform's services: every
+      # IngressGateway.hosts key, such as secrets and machines-api, k8s, the
+      # platform authenticator's host, and api, marina's API endpoint, fail
+      # the render of the claim's component, and a free name renders (README.md, Adding a project). Its
+      # claim is in a copy of the module too.
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames' ./holos/rendertest
 
       # ADR 0003's Service contract, checked over the render just shown to be
       # the committed one: every webhook configuration, conversion webhook

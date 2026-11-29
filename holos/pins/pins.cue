@@ -163,6 +163,10 @@ import "strings"
 	// localPath is the release whose manifest components/local-path vendors.
 	localPath: version: #Version
 
+	// machinesAPI is the holos-run/machines-api release, its server's image,
+	// which the machines-api component runs (components/machines-api.cue).
+	machinesAPI: #Image
+
 	// oauth2Proxy is the login's in front of kagent's UI and every board.
 	oauth2Proxy: #Image
 

@@ -358,6 +358,15 @@ registry: [
 	// organizations need that credential anyway, and kagent, which waits on
 	// a step of its own, and comes after them for that reason.
 	{name: "quay", priority: "standard", requires: registry: "quay"},
+	// machines-api is the server that answers a stock fly CLI
+	// (components/machines-api): its namespace, ServiceAccount, Deployment,
+	// Service and route. It needs only the mesh and the ingress Gateway,
+	// whose HTTPS listener takes routes from every namespace. It comes
+	// straight before the claims, since a claim that opts in grants its
+	// ServiceAccount access to the claim's namespace and atespace
+	// (a-claim-opts-in-to-the-machines-api). Only a cluster that names it
+	// takes it.
+	{name: "machines-api", priority: "optional"},
 	// The ProjectClaim collection's components, project-<name>, one per
 	// claim in projects/ (collections.cue), on the clusters the claim
 	// selects, each the project's namespace,
