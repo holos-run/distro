@@ -53,8 +53,7 @@ jobs:
             *) echo "::error::expected a garage-* runner, got ${RUNNER_NAME}"; exit 1 ;;
           esac
 
-      # Pinned to full commit SHAs for supply-chain hardening, the same pins
-      # aavis-ops uses on this runner.
+      # Pinned to full commit SHAs for supply-chain hardening.
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
       # go-version-file reads the directive from go.mod, so the toolchain

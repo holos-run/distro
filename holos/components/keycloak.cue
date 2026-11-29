@@ -114,12 +114,12 @@ Keycloak: {
 // brand-neutral, as a CUE identifier cannot follow Brand; the names it holds
 // are built from Brand.slug.
 PlatformController: {
-	// version is the aavis-ops release tag holos-controller-v<version>,
-	// whose CRDs and manifests the holos-controller component vendors.
+	// version is the holos-run/controller release, tag v<version>, whose
+	// CRDs and manifests the holos-controller component vendors.
 	version: Cluster.pins.holosController.version
 	// image is the release's image, the tag kept for the reader and the
 	// index digest the tag pointed to when vendored.
-	image: "ghcr.io/holos-run/holos-controller:holos-controller-v\(version)@\(Cluster.pins.holosController.digest)"
+	image: "ghcr.io/holos-run/holos-controller:v\(version)@\(Cluster.pins.holosController.digest)"
 
 	// name is the distribution's name for it, <slug>-controller: its
 	// namespace, its Argo CD Application (registry.cue, which builds the

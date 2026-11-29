@@ -40,7 +40,7 @@ spec:
         description: |-
           Client is the Schema for the clients API. It manages one
           project OIDC client named by its URL and the group→groups-claim mapping via
-          client roles (ADR-20).
+          client roles.
         properties:
           apiVersion:
             description: |-
@@ -64,10 +64,9 @@ spec:
               ClientSpec defines the desired state of a Client: one project
               OIDC client named by its URL, its redirect/web-origin configuration, the
               client roles it defines, the group→groups-claim mapping (via client roles),
-              and — for a confidential client — where to deliver the generated secret
-              (ADR-20).
+              and — for a confidential client — where to deliver the generated secret.
 
-              The group→groups-claim mechanism (ADR-20): because Keycloak's Group
+              The group→groups-claim mechanism: because Keycloak's Group
               Membership mapper cannot synthesize an arbitrary claim value from a path, a
               role group carries a client-role assignment (see ClientRoles) and the existing
               oidc-usermodel-client-role-mapper emits the role name into the shared groups
@@ -76,7 +75,7 @@ spec:
               adopt:
                 description: |-
                   Adopt opts in to taking ownership of a pre-existing Keycloak client of the
-                  same clientId (the claim model, mirroring ADR-19's Organization). Default
+                  same clientId (the claim model, as quay.holos.run's Organization uses it). Default
                   false: because a Keycloak client lives in the realm's single global client
                   namespace while this CR is Kubernetes-namespaced, a client this CR did not
                   create and does not already own is a Conflict (Ready=False, reason Conflict)
@@ -111,7 +110,7 @@ spec:
                   primitive owner/editor/viewer triad scoped to this one client. A role group
                   (Group) assigns one of these, and the per-client
                   oidc-usermodel-client-role-mapper emits the role name into the shared groups
-                  claim (the group→claim mechanism, ADR-20). Each entry's ClientRef is this
+                  claim (the group→claim mechanism). Each entry's ClientRef is this
                   Client's own metadata.name (the object name, not the URL-shaped
                   clientId — see ClientRoleReference). The role is always defined on THIS
                   client, so an entry's clientId — meaningful only for Group, where it
@@ -122,18 +121,18 @@ spec:
                     ClientRoleReference names a client role a group confers on its members: the
                     role named by Role scoped to a Keycloak client. A member of a group carrying
                     this reference holds that client role, which reaches the named client's token
-                    via that client's per-client client-role mapper (ADR-20). It is shared by
+                    via that client's per-client client-role mapper. It is shared by
                     Group (the roles a group confers) and Client (the roles a
                     client defines).
 
                     The target client is named by EXACTLY ONE of ClientRef (a same-namespace
                     Client CR) or ClientID (a Keycloak clientId directly). The reconciler is
-                    transparent (HOL-1421): a reference may name ANY client and confer ANY role name
+                    transparent: a reference may name ANY client and confer ANY role name
                     — the controller reserves and refuses nothing on org-policy grounds. ClientID is
                     the path for conferring a role on a client that has no same-namespace
                     Client CR (e.g. a platform client such as the in-cluster Quay client
                     https://quay.holos.internal), so the role surfaces in that client's token via its
-                    per-client client-role mapper (ADR-20).
+                    per-client client-role mapper.
                   properties:
                     clientId:
                       description: |-
@@ -141,7 +140,7 @@ spec:
                         https://quay.holos.internal), bypassing same-namespace Client CR
                         resolution. It is the mechanism for conferring a role on a client that has no
                         same-namespace Client CR (such as a platform client). It may name any
-                        client and confer any role name — the controller reserves nothing (HOL-1421).
+                        client and confer any role name — the controller reserves nothing.
                         Mutually exclusive with ClientRef.
                       minLength: 1
                       type: string

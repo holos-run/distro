@@ -13,25 +13,25 @@ import (
 // authorize a reference from one namespace to an Instance or Group in
 // another.
 //
-// The source of truth is aavis-ops at tag holos-controller-v<version>
-// (Cluster.pins.holosController), not the empty holos-run/holos-controller
-// repository. Its CRD base,
+// The source of truth is holos-run/controller at tag v<version>
+// (Cluster.pins.holosController); releases before 0.23.0 were tagged
+// holos-controller-v<version>. Its CRD base,
 // config/crd/holos-controller/bases, and its deploy base,
 // config/deploy/holos-controller without its kustomization.yaml files, are
 // vendored unmodified in vendor/<version>/ for each version a cluster pins.
-// 0.22.0's:
+// 0.23.0's:
 //
-//	crd/keycloak.holos.run_clients.yaml               sha256:b8f8967bfb272cc8c1df72e0a93fbdbb1205f929d764cd7e1aeb577c7215a75f
-//	crd/keycloak.holos.run_groupmemberships.yaml      sha256:be72d7c65e9932b3fae7f43e9ee404107979ddcd20aee7196c54541d933190ae
-//	crd/keycloak.holos.run_groups.yaml                sha256:ddff14403dfd80ab80ce92f53acb0b8a424ec6dd9556ff2224db653b65abe6d2
-//	crd/keycloak.holos.run_instances.yaml             sha256:7ba9b6cdf12bae65be7e39063ee873561282393aa51c42ebe12902e051285493
-//	crd/keycloak.holos.run_users.yaml                 sha256:8c076fdc29212f33020bb76b83b865d10ccd890fd1d541ceb9df8c6350c4cafd
+//	crd/keycloak.holos.run_clients.yaml               sha256:bcc80506b2c9ecca973916a706ce01dfea0f207b6498bfe6d12c6b709f53aed7
+//	crd/keycloak.holos.run_groupmemberships.yaml      sha256:2a1725b9a08e542beb75eec96e403680d674aedd0fe348ff6bac1ed1b7b0c13f
+//	crd/keycloak.holos.run_groups.yaml                sha256:4df701a4423361ce8da9afa2be7f9f2eb95fb208e518e197dc2facf677e175e9
+//	crd/keycloak.holos.run_instances.yaml             sha256:696f0a74194b1298725249a5ebba8e83d83be11702ab8041db24f4458c7898cf
+//	crd/keycloak.holos.run_users.yaml                 sha256:88d99364c9a30a13cac39aaa6109a4ca6058c033d33bce2914ae659713e4e260
 //	crd/quay.holos.run_organizations.yaml             sha256:b4b323d75e8443efeac95a7119bc520ca03db427a8afe282d45cdc2c5b8a0817
 //	crd/quay.holos.run_repositories.yaml              sha256:e0a3a979941fa72d5efa3592a269fed05242a19b4f01979f344d66202bf1736d
-//	crd/security.holos.run_referencegrants.yaml       sha256:7ee828bad59cb621bb3c9d19e69cc73c7d34af5180c72fcb264810c25d815578
-//	deploy/manager.yaml                               sha256:6baac2aa526f9ca6aeaa6ee2d31a26c46970eb6ee6679ea572c13c285be200f0
+//	crd/security.holos.run_referencegrants.yaml       sha256:af667a412674a21ce2e2a683ea744977c0ea1e9858ecffbcdd0b211b359c8805
+//	deploy/manager.yaml                               sha256:61cf7aa76b3ba6c19969ee147bdcf8acdcf29e9016c691b799e12f4ab80ba590
 //	deploy/metrics_service.yaml                       sha256:4f3d5cfea1c79f680a0b47603c718d4d23bd4128d67068f2e95791987d02e3c0
-//	deploy/rbac/groupmembership_editor_role.yaml      sha256:179d2c962fc96b56654988ddbc813532b6c4e10da64d45a330aa98217720d2d4
+//	deploy/rbac/groupmembership_editor_role.yaml      sha256:22cd446d829855888d7ef5282a69e0023aa366a8ccd0d5baf61021fee59ee9da
 //	deploy/rbac/groupmembership_viewer_role.yaml      sha256:b29f0f94e74f5f370027304b3660b17bf6e6ca5b0569416f37d4d08c8413edde
 //	deploy/rbac/leader_election_role_binding.yaml     sha256:5ae02945ea08e3f6db336814de02122f97d3d3d32db1220e76c4e4e3fb86a597
 //	deploy/rbac/leader_election_role.yaml             sha256:a84ab79997e6c6c4ee1f17ca62c70b6e11cdd11b00f25568c2e54837cb0a1e57

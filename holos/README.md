@@ -642,7 +642,7 @@ entries have no hand step.
 | `rustfs` | RustFS 1.0.4 standalone from its `rustfs` chart 1.0.4, in the ambient namespace `rustfs`: one pod, one `ceph-rbd` volume, the S3 endpoint `rustfs-svc.rustfs.svc:9000`, generated keys, and a Job that registers the `quay` bucket and user, and `substrate`'s on a cluster that names it |
 | `keycloak-operator` | The Keycloak Operator 26.8.2 from the release's manifests, vendored, in the ambient namespace `keycloak`, with its four CRDs; no `Keycloak` |
 | `keycloak` | Keycloak 26.8.2 in `keycloak`, at `keycloak.treasury.bank.internal`: the `Keycloak` resource, its one-instance CloudNativePG cluster `keycloak-db` on `ceph-rbd`, and its generated admin and database credentials |
-| `seabank-controller` | The platform controller, holos-controller 0.22.0 from aavis-ops' manifests, vendored, from `components/holos-controller`, in the ambient namespace `seabank-controller`, its objects renamed from the release's `holos-controller` names, with its eight CRDs and the private root in its trust; no resources of its kinds |
+| `seabank-controller` | The platform controller, holos-controller 0.23.0 from `holos-run/controller`'s manifests, vendored, from `components/holos-controller`, in the ambient namespace `seabank-controller`, its objects renamed from the release's `holos-controller` names, with its eight CRDs and the private root in its trust; no resources of its kinds |
 | `keycloak-realm` | The realm `default`: its `KeycloakRealmImport` and generated secrets, the users `jeff` and `svc-quay-controller`, the platform controller's credential, the `Instance`, the group `/platform/owners` and its membership, a `User` for each person in `people/` that selects the cluster (People, below), and the Job that writes the `Instance`'s `caBundle` |
 | `seabank-authenticator` | The platform authenticator, holos-authenticator 0.21.0, from `components/holos-authenticator`, in the ambient namespace `seabank-authenticator`: its `Backend` CRD, vendored, the manager and its RBAC, the impersonator and its grants, the `Backend` for `k8s.treasury.bank.internal`, `/platform/owners` as `cluster-admin`, and the ClusterIP `Gateway` `k8s` behind `ingress`'s `k8s` listener, with the ext_authz policy, the Lua `TrafficExtension` and the TLS to the API server |
 | `secrets-manager` | The Bank of the Salish Sea Secrets Manager, holos-run/secrets-manager v0.20.0, in the ambient namespace `secrets-manager`, at `secrets.treasury.bank.internal`, its Keycloak `Client` `secrets-manager`, and its RBAC |
@@ -2135,7 +2135,7 @@ unset u p
 The platform's realm is `default`, issuer
 `https://keycloak.treasury.bank.internal/realms/default`. It is not part of
 the brand: every distribution names its realm `default`, and the issuer's
-host tells them apart (ADR 0002). holos-controller 0.22.0, the platform
+host tells them apart (ADR 0002). holos-controller 0.23.0, the platform
 controller, has no kind for a realm, a client scope or a protocol mapper, nor a
 field for the device grant, so the realm comes in two halves (interview Q50):
 
@@ -2159,7 +2159,7 @@ field for the device grant, so the realm comes in two halves (interview Q50):
   - the confidential client `svc-seabank-controller`, named
     `seabank-controller`, client credentials only, whose service account holds the `realm-management` roles
     `manage-clients`, `manage-users`, `query-clients` and `query-groups`.
-    Not `manage-realm`: aavis-ops grants it only for a `Group`'s
+    Not `manage-realm`: the controller needs it only for a `Group`'s
     `custodians`, which need fine-grained admin permissions, and nothing
     here uses them, so the realm leaves `adminPermissionsEnabled` off.
     Keycloak 26.8.2 asks two more things of a client like this one (The
@@ -2192,12 +2192,12 @@ field for the device grant, so the realm comes in two halves (interview Q50):
   controller creates the parent group `/platform`, which it does not own.
 
 Two components. `seabank-controller`, from `components/holos-controller`,
-is the manager, holos-controller from aavis-ops at tag
-`holos-controller-v0.22.0`: all eight CRDs (`keycloak.holos.run`,
+is the manager, holos-controller from `holos-run/controller` at tag
+`v0.23.0`: all eight CRDs (`keycloak.holos.run`,
 `quay.holos.run`, `security.holos.run`; the manager starts a controller for
 every kind) with `Prune=false,Delete=false`, its RBAC and its Deployment,
 vendored unmodified in `components/holos-controller/vendor/<version>/`, with the
-image set to `ghcr.io/holos-run/holos-controller:holos-controller-v0.22.0`
+image set to `ghcr.io/holos-run/holos-controller:v0.23.0`
 pinned by digest. The release names its namespace `holos-controller` and its
 objects `holos-controller-<suffix>`; the component's Kustomize patches give
 them the distribution's names, namespace `seabank-controller`,
@@ -4096,9 +4096,9 @@ Quay is the platform's registry (interview Q13, Q56, Q57 and Q59), at
 Substrate and kagent images and charts are on `ghcr.io/holos-run`, pulled
 anonymously ([docs/forks.md](../docs/forks.md)). `Quay`
 (`components/quay.cue`) holds the release, the names and the URL; the `quay`
-component renders the rest. It is aavis-ops' Quay component ported, plain
-manifests rather than the Quay Operator, which off OpenShift still expects
-OLM and adds nothing once the database is CloudNativePG.
+component renders the rest. It is plain manifests rather than the Quay
+Operator, which off OpenShift still expects OLM and adds nothing once the
+database is CloudNativePG.
 
 - **The server.** One Deployment, `quay`, in the ambient namespace `quay`,
   one replica, `strategy: Recreate`, `quay.io/projectquay/quay:3.17.6`
@@ -4108,8 +4108,9 @@ OLM and adds nothing once the database is CloudNativePG.
   and `WORKER_COUNT_UNSUPPORTED_MINIMUM=1`; without the last, upstream's
   minimum of eight registry workers overrides the pins. Memory is
   requested at 4Gi with a 6Gi limit: with the pools pinned, treasury
-  measured Quay at 3.6Gi idle, as aavis-ops had, and 3.8Gi after the
-  check's push; aavis-ops saw 2Gi and 4Gi limits OOMKilled. The
+  measured Quay at 3.6Gi idle, as an earlier deployment had, and 3.8Gi
+  after the check's push; that deployment saw 2Gi and 4Gi limits
+  OOMKilled. The
   first start runs the schema migrations, so the startup probe on
   `/health/instance` allows ten minutes. The ServiceAccount token stays
   mounted, because Quay's `KubernetesConfigProvider` will not start without
@@ -4159,7 +4160,7 @@ OLM and adds nothing once the database is CloudNativePG.
   The login scopes are `openid profile email groups`, so teams sync from
   full paths such as `/platform/owners`. PKCE stays off: Quay 3.17 keeps its
   state in the CSRF cookie and does not clear it on logout, so the next login
-  fails with a 400 on the code exchange (aavis-ops ADR-15). Quay checks the
+  fails with a 400 on the code exchange. Quay checks the
   ID token at login (ADR 0002). It trusts the private root from the
   namespace's `private-ca` ConfigMap, mounted at
   `/conf/stack/extra_ca_certs/private-ca.crt`; it has no option to skip
@@ -4169,7 +4170,7 @@ OLM and adds nothing once the database is CloudNativePG.
   did not make. A user's Quay name is their `preferred_username`.
 - **The route.** `HTTPRoute` `quay`, every path to `quay:8080`, plain HTTP
   behind the gateway, as Keycloak. Pods resolve `quay.treasury.bank.internal`
-  to the gateway already, so aavis-ops' ServiceEntries are not ported.
+  to the gateway already, so no ServiceEntry is needed.
 - **Organizations.** One platform controller `Organization` in `quay`, `demo`,
   on a cluster that names `substrate`, which holds the public `Repository`
   `echo` for the demo actor. The name is reserved on every cluster. It syncs
@@ -4436,8 +4437,8 @@ not run there as written, and this check leaves its workers' trust unproved.
 A product engineer gets a project, a namespace they own, with a
 ProjectClaim: one small CUE file in `projects/`, in a pull request with the
 manifests it renders. The ProjectClaim collection is a pure CUE collection,
-not a CRD (overview §4), ported from aavis-ops' Project collection, which
-names the same thing. `projects/projects.cue` is its schema,
+not a CRD (overview §4), following an earlier Project collection of the
+same name. `projects/projects.cue` is its schema,
 `collections.cue` binds it into the platform, and `components/project`
 renders each claim.
 
@@ -5114,7 +5115,7 @@ selects: a `User` in `keycloak`, in `keycloak-realm`'s `Application`,
 `adopt: true` and `deletionPolicy: Orphan` as an owner's is. On any other
 cluster they do not exist. The selector is a claim's (Projects, above). The
 `User` carries neither a name nor a password, since the kind has no field for
-either at holos-controller 0.22.0, so `firstName` and `lastName` in the file
+either at holos-controller 0.23.0, so `firstName` and `lastName` in the file
 render nothing and step 5 below sets them.
 
 The collection feeds no group, no `RoleBinding` and not holos-authenticator's

@@ -9,8 +9,7 @@ import (
 
 // quay is the platform's registry (interview Q13, Q56, Q57 and Q59), at
 // https://quay.treasury.bank.internal: Quay 3.17.6 as one plain Deployment,
-// ported from aavis-ops' quay component, with no Quay Operator, no Clair, no
-// mirror worker and no config editor. Its database is its own one-instance
+// with no Quay Operator, no Clair, no mirror worker and no config editor. Its database is its own one-instance
 // CloudNativePG cluster, its blobs are in RustFS's bucket quay, and its
 // build-log and event queues are in an ephemeral Redis beside it. It holds
 // the demo actor's image, public, where the cluster names substrate; the
@@ -119,9 +118,8 @@ let CAMount = "/conf/stack/extra_ca_certs"
 //     requires. LOGIN_SCOPES ask for groups, a realm default scope carrying
 //     full paths, so teams sync from /platform/owners. USE_PKCE is off:
 //     Quay 3.17 keeps the PKCE state in its CSRF cookie and does not clear it
-//     on logout, so the next login fails with a 400 on the code exchange
-//     (aavis-ops ADR-15). The Client sets no PKCE method, so Keycloak does
-//     not require it.
+//     on logout, so the next login fails with a 400 on the code exchange.
+//     The Client sets no PKCE method, so Keycloak does not require it.
 //   - FEATURE_TEAM_SYNCING: a synced team's members are the users whose
 //     groups claim named its group at their last login. Quay cannot list an
 //     OIDC group's members, so its resync worker does nothing and
@@ -344,8 +342,8 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 							// pool's minimum, eight for the registry, back
 							// up to it, unless
 							// WORKER_COUNT_UNSUPPORTED_MINIMUM lowers the
-							// floor. aavis-ops saw the unpinned pools
-							// OOMKilled at 4Gi.
+							// floor. An earlier deployment saw the
+							// unpinned pools OOMKilled at 4Gi.
 							env: [
 								{name: "WORKER_COUNT_WEB", value: "2"},
 								{name: "WORKER_COUNT_REGISTRY", value: "2"},
@@ -377,9 +375,9 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 							}
 							// About twenty Python workers, each with the
 							// whole codebase: treasury measured Quay at
-							// 3.6Gi idle, as aavis-ops had, and 3.8Gi
-							// after a push; aavis-ops saw OOMKills at 2Gi
-							// and 4Gi limits. The request is that
+							// 3.6Gi idle, as an earlier deployment had,
+							// and 3.8Gi after a push; that deployment saw
+							// OOMKills at 2Gi and 4Gi limits. The request is that
 							// measurement rounded up, so the scheduler
 							// places nothing on memory Quay is using, and
 							// the limit leaves headroom for a push.

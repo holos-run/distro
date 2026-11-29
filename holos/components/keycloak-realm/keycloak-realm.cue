@@ -9,7 +9,7 @@ import (
 
 // keycloak-realm is the platform's realm, default, at issuer
 // https://keycloak.treasury.bank.internal/realms/default, in two halves,
-// because holos-controller 0.22.0, the platform controller, has no kind for
+// because holos-controller 0.23.0, the platform controller, has no kind for
 // a realm, a client scope or a protocol mapper, and no field for the device
 // grant (interview Q50):
 //
@@ -330,9 +330,9 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 							// (manage-clients, query-clients),
 							// groups, users and memberships
 							// (manage-users, query-groups).
-							// manage-realm, which aavis-ops also
-							// grants, is left out: it is there only
-							// for a Group's custodians, which
+							// manage-realm is left out: the
+							// controller needs it only for a
+							// Group's custodians, which
 							// delegate membership through
 							// fine-grained admin permissions (FGAP
 							// v2, adminPermissionsEnabled) and amount

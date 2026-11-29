@@ -97,9 +97,11 @@ import "strings"
 	// hello is the whoami image's.
 	hello: #Image
 
-	// holosAuthenticator and holosController are the aavis-ops releases the
-	// platform authenticator and the platform controller run, and whose CRDs
-	// their components vendor.
+	// holosAuthenticator and holosController are the releases the platform
+	// authenticator and the platform controller run, and whose CRDs their
+	// components vendor: holosController holos-run/controller's, at tag
+	// v<version>, and holosAuthenticator the release
+	// components/holos-authenticator.cue describes.
 	holosAuthenticator: #Image
 	holosController:    #Image
 

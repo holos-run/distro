@@ -36,11 +36,10 @@
 // data (#Cluster.metadata, clusters.cue). README.md, Projects, is the
 // walk-through.
 //
-// It is ported from holos-run/aavis-ops' Project collection (interview Q6),
-// which ProjectClaim and Project name alike here, without what this distro
-// has no use for yet: Kargo, OCI config bundles, release control, the
-// production admission gate, site-local fields, custodian groups and the
-// apps collection.
+// Its ProjectClaim and Project follow an earlier Project collection of the
+// same names (interview Q6), without what this distro has no use for yet:
+// Kargo, OCI config bundles, release control, the production admission gate,
+// site-local fields, custodian groups and the apps collection.
 //
 // It is a package of its own because CUE loads only the root-level holos/*.cue
 // files of package holos as ancestors of a component: a package holos file
@@ -103,8 +102,7 @@ import (
 	// owner, the user holos-authenticator impersonates them as,
 	// oidc:<username>. It defaults to the email's local part, lower-cased, with
 	// each run of anything outside [a-z0-9] turned to a dash and the dashes at
-	// either end trimmed, as aavis-ops derives the name of an owner's User:
-	// alice.smith@bank.internal is alice-smith. A member whose username is
+	// either end trimmed: alice.smith@bank.internal is alice-smith. A member whose username is
 	// something else sets it here. A member who is already one of the realm's
 	// people (Keycloak.users) must have the username they have there, and no
 	// member may be one of the platform's service users, which Projects
