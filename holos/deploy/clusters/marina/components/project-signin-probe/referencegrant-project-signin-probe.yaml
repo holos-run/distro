@@ -1,0 +1,27 @@
+apiVersion: security.holos.run/v1alpha1
+kind: ReferenceGrant
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    labels:
+        holos.run/project: signin-probe
+    name: project-signin-probe
+    namespace: keycloak
+spec:
+    from:
+        - group: keycloak.holos.run
+          kind: Group
+          namespace: signin-probe
+        - group: keycloak.holos.run
+          kind: User
+          namespace: signin-probe
+        - group: keycloak.holos.run
+          kind: GroupMembership
+          namespace: signin-probe
+    to:
+        - group: keycloak.holos.run
+          kind: Instance
+          name: default
+        - group: ""
+          kind: Secret
+          name: seabank-user-alice
