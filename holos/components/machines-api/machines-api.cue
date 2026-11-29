@@ -24,14 +24,13 @@ import "encoding/yaml"
 //
 // The server keeps each app's state as Release and Machine objects, group
 // machines.holos.run, in the app's namespace (the project's section 5). Their
-// CRDs are holos-run/machines-api's config/crd/bases at tag v<version>,
-// vendored unmodified in vendor/<version>/crd/ for each version a cluster
-// pins. They are validated by CEL in the API server, with no webhook, so ADR
-// 0003 has nothing to check. The release does not attach them as assets yet,
-// so v0.3.0's were copied from the tag, f04855cfe7c9db6486a842eb4a4870aa4780ac99:
-//
-//	crd/machines.holos.run_machines.yaml   sha256:190186b136188b5225940a00b9930faa177bf773281c2b3773ba01773ec4e073
-//	crd/machines.holos.run_releases.yaml   sha256:340ce1acbb1af69f263fffa7c58de67073e4bebbe30f5124eadcb2c2d0fd5cb9
+// CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
+// unmodified in vendor/<version>/ for each version a cluster pins. They are
+// validated by CEL in the API server, with no webhook, so ADR 0003 has
+// nothing to check. v0.3.1's, with the sha256 the release's
+// kubectl-machines_v0.3.1_checksums.txt lists for it:
+// https://github.com/holos-run/machines-api/releases/download/v0.3.1/machines-api-crds-v0.3.1.yaml
+// sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
 //
 // They render in this component, beside the server, and Argo CD applies a
 // CustomResourceDefinition before the other kinds of the same sync, as it
@@ -57,7 +56,7 @@ let SATokenDir = "/var/run/secrets/kubernetes.io/serviceaccount"
 let Vendor = "vendor/\(MA.version)"
 
 holos: spec: artifacts: [(#FileArtifact & {
-	files: [for K in MA.resources {"\(Vendor)/crd/\(MA.group)_\(K).yaml"}]
+	files: ["\(Vendor)/machines-api-crds-v\(MA.version).yaml"]
 
 	// Argo CD does not prune the CRDs: deleting one deletes every object of
 	// its kind, and the Releases are the record of each deploy.

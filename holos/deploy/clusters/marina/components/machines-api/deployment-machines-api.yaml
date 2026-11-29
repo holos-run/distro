@@ -34,7 +34,7 @@ spec:
           value: marina
         - name: MACHINES_API_APP_DOMAIN
           value: marina.bank.internal
-        image: ghcr.io/holos-run/machines-api:v0.3.0@sha256:d041506e1ea9a23df9804a3675bfd6ee5da3b541d53f0c397e00479ce6188f49
+        image: ghcr.io/holos-run/machines-api:v0.3.1@sha256:4669f733dc356244fc030f600bbeb1061e111d4864e9f094e29a351f965e0186
         livenessProbe:
           httpGet:
             path: /healthz
