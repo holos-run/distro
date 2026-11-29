@@ -1,0 +1,20 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: User
+metadata:
+    labels:
+        holos.run/project: signin-probe
+    name: alice
+    namespace: signin-probe
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    email: alice@bank.internal
+    firstName: Alice
+    instanceRef:
+        name: default
+        namespace: keycloak
+    lastName: Demo
+    passwordSecretRef:
+        name: seabank-user-alice
+        namespace: keycloak
+    username: alice

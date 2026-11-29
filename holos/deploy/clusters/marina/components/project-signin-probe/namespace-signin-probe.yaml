@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+    labels:
+        ate.dev/api-access: "true"
+        holos.run/project: signin-probe
+        istio.io/dataplane-mode: ambient
+        kubernetes.io/metadata.name: signin-probe
+    name: signin-probe
