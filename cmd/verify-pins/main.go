@@ -1,21 +1,32 @@
-// Command verify-pins checks that every cluster's holosController and
-// holosAuthenticator pin, in holos/pins/<cluster>.cue, is an image the
-// release workflow of its own repository built and attested, and that the
-// pin's version is the release that digest was published as. It is what CI's
-// Verify pins workflow runs, and it runs the same way by hand from the
-// repository root:
+// Command verify-pins checks that the holos-run images the platform deploys,
+// ghcr.io/holos-run/holos-controller and ghcr.io/holos-run/holos-authenticator,
+// are images the release workflow of their own repository built and attested,
+// published under the version written beside them. It is what CI's Verify
+// pins workflow runs, and it runs the same way by hand from the repository
+// root:
 //
 //	go run ./cmd/verify-pins
 //	go run ./cmd/verify-pins bump <pin> <version> <cluster>...
 //
-// The pins are read the way the render reads them, by evaluating the pins
-// package with cue (cue export ./pins -e pins, in holos/), so a pin is checked
-// as CUE sees it, whatever the file's layout. Every distinct version and
-// digest of each of the two pins is checked once, whichever clusters share
-// it:
+// It checks two things that name those images, and fails if either does not
+// pass:
 //
-//  1. The tag v<version> resolves in the registry to the pinned digest, so
-//     the version a reader sees beside the digest is the release that is
+//   - The pins, every cluster's holosController and holosAuthenticator in
+//     holos/pins/<cluster>.cue, read by evaluating the pins package with cue
+//     (cue export ./pins -e pins, in holos/). A pin whose value is still a
+//     disjunction, such as *"sha256:<a>" | "sha256:<b>", which cue export
+//     resolves to its default, is refused (cue def ./pins -e pins shows it).
+//   - Every reference to either image in the rendered tree,
+//     holos/deploy/clusters, which is what Argo CD applies and what CI's
+//     Render job checks is the render of the CUE. Each must have the form
+//     <image>:v<version>@sha256:<digest>, a reference with no tag or no
+//     digest fails, and it must be its cluster's pin: a render that differs
+//     from the pin is an override or a stale render.
+//
+// Every distinct image, version and digest among them is then checked once:
+//
+//  1. The tag v<version> resolves in the registry to the digest, so the
+//     version a reader sees beside the digest is the release that is
 //     pulled. The tag is looked up anonymously; both images are public.
 //  2. gh attestation verify finds a build provenance attestation of the image
 //     at that digest, signed by the release workflow of the image's own
@@ -37,17 +48,21 @@
 // ghcr.io/holos-run/holos-authenticator from holos-run/authenticator. A digest
 // that some other repository or workflow attested, or none did, fails, and so
 // does a digest of the other image, which the registry does not hold under
-// this image's name.
+// this image's name. A reference to either image from another registry is
+// not looked for.
 //
 // bump moves a pin: it resolves v<version> of the pin's image to its digest,
 // checks it as above, writes the version and the digest into the file of each
-// cluster named, and then checks every pin again. It names its clusters,
-// since a bump moves only the clusters it names (holos/README.md, Versions).
-// It does not vendor the release or render; it says what is left to do.
+// cluster named, and then checks the pins again. It names its clusters, since
+// a bump moves only the clusters it names (holos/README.md, Versions). It
+// does not vendor the release or render, so it does not scan the rendered
+// tree, which has the old version until the render; it says what is left to
+// do.
 //
-// Output is one line per distinct pin, with the clusters on it, then a
-// summary. The exit status is 1 if any pin fails, and 0 otherwise. The program
-// needs cue and gh on PATH, gh signed in or GH_TOKEN set, and the network.
+// Output is one line per distinct image, version and digest, with the
+// clusters that pin and render it, then a summary. The exit status is 1 if
+// anything fails, and 0 otherwise. The program needs cue and gh on PATH, gh
+// signed in or GH_TOKEN set, and the network.
 package main
 
 import (
@@ -57,29 +72,29 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 )
 
 const usage = `usage: verify-pins [-holos <dir>]
        verify-pins [-holos <dir>] bump <pin> <version> <cluster>...
 
-Checks that every cluster's holosController and holosAuthenticator pin is an
-image attested by its repository's release workflow, published as the pin's
-version. bump writes <version> and its digest into each named cluster's pin,
-holosController or holosAuthenticator, once it passes the same check.
+Checks that every cluster's holosController and holosAuthenticator pin, and
+every reference to their images under <dir>/deploy/clusters, is an image
+attested by its repository's release workflow, published as the version
+beside it. bump writes <version> and its digest into each named cluster's
+pin, holosController or holosAuthenticator, once it passes the same check.
 
 Flags:
 `
 
-// failedError is run's error when the pins were read and checked and some
-// failed; the failures are already printed.
+// failedError is run's error when everything was read and checked and some
+// of it failed; the failures are already printed.
 type failedError int
 
 func (n failedError) Error() string {
 	if n == 1 {
-		return "1 pin failed"
+		return "1 check failed"
 	}
-	return fmt.Sprintf("%d pins failed", int(n))
+	return fmt.Sprintf("%d checks failed", int(n))
 }
 
 func main() {
@@ -96,7 +111,7 @@ func main() {
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, cmd commander, tags tagResolver) error {
 	fs := flag.NewFlagSet("verify-pins", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	holos := fs.String("holos", "holos", "the CUE module whose pins/ package holds the pins")
+	holos := fs.String("holos", "holos", "the CUE module whose pins/ package holds the pins and whose deploy/clusters holds the render")
 	fs.Usage = func() {
 		fmt.Fprint(stderr, usage)
 		fs.PrintDefaults()
@@ -106,6 +121,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, cmd comma
 	}
 	c := &checker{cmd: cmd, tags: tags, holosDir: *holos}
 
+	scanDeploy := true
 	switch {
 	case fs.NArg() == 0:
 	case fs.Arg(0) == "bump":
@@ -116,53 +132,18 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, cmd comma
 		if err := c.bump(ctx, stdout, fs.Arg(1), fs.Arg(2), fs.Args()[3:]); err != nil {
 			return err
 		}
+		scanDeploy = false
 	default:
 		fs.Usage()
 		return fmt.Errorf("unexpected argument %q", fs.Arg(0))
 	}
 
-	failed, err := c.verifyAll(ctx, stdout)
+	failed, err := c.verifyAll(ctx, stdout, scanDeploy)
 	if err != nil {
 		return err
 	}
 	if failed > 0 {
 		return failedError(failed)
-	}
-	return nil
-}
-
-// bump moves pin to version in each cluster's file, once the version's digest
-// passes the check every pin is held to.
-func (c *checker) bump(ctx context.Context, stdout io.Writer, pin, version string, clusters []string) error {
-	comp, ok := componentByPin(pin)
-	if !ok {
-		return fmt.Errorf("unknown pin %q; verify-pins checks %s", pin, pinNames())
-	}
-	if err := checkVersion(version); err != nil {
-		return err
-	}
-	tag := tagOf(version)
-	digest, err := c.tags.resolve(ctx, comp.image, tag)
-	if err != nil {
-		return fmt.Errorf("resolving %s:%s: %w", comp.image, tag, err)
-	}
-	s := subject{component: comp, version: version, digest: digest, clusters: clusters}
-	if problems := c.check(ctx, s); len(problems) > 0 {
-		fmt.Fprintln(stdout, s.failLine(problems))
-		return fmt.Errorf("refusing to pin %s %s: %s", pin, version, problems[0])
-	}
-	for _, cluster := range clusters {
-		file := filepath.Join(c.holosDir, "pins", cluster+".cue")
-		if err := rewritePinFile(file, pin, version, digest); err != nil {
-			return err
-		}
-		fmt.Fprintf(stdout, "%s: %s is %s %s\n", file, pin, version, digest)
-	}
-	vendor := filepath.Join(c.holosDir, "components", comp.component, "vendor", version)
-	if _, err := os.Stat(vendor); err != nil {
-		fmt.Fprintf(stdout, "next: vendor the %s release into %s, then render (holos/README.md, Render)\n", version, vendor)
-	} else {
-		fmt.Fprintln(stdout, "next: render (holos/README.md, Render)")
 	}
 	return nil
 }

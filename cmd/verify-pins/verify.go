@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -46,10 +47,17 @@ type checker struct {
 	holosDir string
 }
 
-// cueExportArgs reads every cluster's pins as the render sees them.
-var cueExportArgs = []string{"export", "./pins", "-e", "pins", "--out", "json"}
+var (
+	// cueExportArgs reads every cluster's pins, concrete, as the render
+	// sees them where nothing else sets them.
+	cueExportArgs = []string{"export", "./pins", "-e", "pins", "--out", "json"}
+	// cueDefArgs prints the same, keeping any disjunction.
+	cueDefArgs = []string{"def", "./pins", "-e", "pins"}
+)
 
-func (c *checker) load(ctx context.Context) ([]subject, error) {
+func (c *checker) deployDir() string { return filepath.Join(c.holosDir, "deploy", "clusters") }
+
+func (c *checker) load(ctx context.Context) (clusterPins, error) {
 	out, err := c.cmd.output(ctx, c.holosDir, "cue", cueExportArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("evaluating %s/pins: %w", c.holosDir, err)
@@ -57,28 +65,75 @@ func (c *checker) load(ctx context.Context) ([]subject, error) {
 	return parsePins(out)
 }
 
-// verifyAll checks every distinct pin and prints a line for each and a
-// summary. It returns the number that failed.
-func (c *checker) verifyAll(ctx context.Context, stdout io.Writer) (int, error) {
-	subjects, err := c.load(ctx)
+// verifyAll checks every pin and, with scan, every reference in the rendered
+// tree, and prints a line for each distinct image, one for each problem that
+// is not about an image's provenance, and a summary. It returns the number
+// that failed.
+func (c *checker) verifyAll(ctx context.Context, stdout io.Writer, scan bool) (int, error) {
+	pins, err := c.load(ctx)
 	if err != nil {
 		return 0, err
 	}
-	failed := 0
-	for _, s := range subjects {
-		problems := c.check(ctx, s)
-		if len(problems) > 0 {
+	def, err := c.cmd.output(ctx, c.holosDir, "cue", cueDefArgs...)
+	if err != nil {
+		return 0, fmt.Errorf("evaluating %s/pins: %w", c.holosDir, err)
+	}
+	var problems []string
+	for _, d := range disjunctions(def) {
+		problems = append(problems, fmt.Sprintf("pins.%s is a disjunction in cue def ./pins -e pins; pin one version and one digest", d))
+	}
+
+	ss := subjects{}
+	for _, cluster := range pins.names() {
+		for _, comp := range components {
+			img := pins[cluster][comp.pin]
+			ss.add(comp, img.Version, img.Digest, cluster, false)
+		}
+	}
+
+	nrefs := 0
+	if scan {
+		refs, scanProblems, err := scanDeploy(c.deployDir())
+		if err != nil {
+			return 0, err
+		}
+		nrefs = len(refs)
+		problems = append(problems, scanProblems...)
+		for _, r := range refs {
+			ss.add(r.component, r.version, r.digest, r.cluster, true)
+			pin, ok := pins[r.cluster][r.pin]
+			switch {
+			case !ok:
+				problems = append(problems, fmt.Sprintf("%s: %s is rendered for %s, which has no pins", r.where, r.image, r.cluster))
+			case pin.Version != r.version || pin.Digest != r.digest:
+				problems = append(problems, fmt.Sprintf("%s: renders %s:v%s@%s, but %s's %s pin is %s %s; render from the pin (holos/README.md, Render), and override it nowhere",
+					r.where, r.image, r.version, r.digest, r.cluster, r.pin, pin.Version, pin.Digest))
+			}
+		}
+	}
+
+	failed := len(problems)
+	for _, p := range problems {
+		fmt.Fprintln(stdout, "FAIL:", p)
+	}
+	all := ss.sorted()
+	for _, s := range all {
+		if problems := c.check(ctx, s); len(problems) > 0 {
 			failed++
 			fmt.Fprintln(stdout, s.failLine(problems))
 			continue
 		}
 		fmt.Fprintf(stdout, "%s: ok: %s:%s, attested by %s@%s\n", s, s.image, tagOf(s.version), s.signerWorkflow(), releaseRef)
 	}
-	fmt.Fprintf(stdout, "%d pins checked, %d failed\n", len(subjects), failed)
+	if scan {
+		fmt.Fprintf(stdout, "%d images checked, from %d clusters' pins and %d rendered references; %d failed\n", len(all), len(pins), nrefs, failed)
+	} else {
+		fmt.Fprintf(stdout, "%d images checked, from %d clusters' pins; %d failed; the rendered tree was not scanned\n", len(all), len(pins), failed)
+	}
 	return failed, nil
 }
 
-// ghVerifyArgs is the gh attestation verify of one pin: an attestation of
+// ghVerifyArgs is the gh attestation verify of one image: an attestation of
 // the image at the digest, from the image's own repository, signed by its
 // release workflow as dispatched from main, on a GitHub-hosted runner.
 func ghVerifyArgs(s subject) []string {
@@ -92,7 +147,7 @@ func ghVerifyArgs(s subject) []string {
 	}
 }
 
-// check returns what is wrong with one pin, nothing if it passes.
+// check returns what is wrong with one image, nothing if it passes.
 func (c *checker) check(ctx context.Context, s subject) []string {
 	var problems []string
 
@@ -102,7 +157,7 @@ func (c *checker) check(ctx context.Context, s subject) []string {
 	case err != nil:
 		problems = append(problems, fmt.Sprintf("could not resolve %s:%s: %v", s.image, tag, err))
 	case got != s.digest:
-		problems = append(problems, fmt.Sprintf("%s:%s is %s, not the pinned digest; pin the version's digest", s.image, tag, got))
+		problems = append(problems, fmt.Sprintf("%s:%s is %s, not this digest; pin the version's digest", s.image, tag, got))
 	}
 
 	out, err := c.cmd.output(ctx, ".", "gh", ghVerifyArgs(s)...)
@@ -118,8 +173,8 @@ func (c *checker) check(ctx context.Context, s subject) []string {
 
 // checkVerified reads gh attestation verify --format json, which gh prints
 // only when an attestation passed every flag, and checks that it is about
-// the pinned digest. The flags are what verify; this guards against reading
-// a success out of output that verified nothing.
+// the digest. The flags are what verify; this guards against reading a
+// success out of output that verified nothing.
 func checkVerified(out []byte, digest string) error {
 	var results []struct {
 		VerificationResult struct {
@@ -141,5 +196,5 @@ func checkVerified(out []byte, digest string) error {
 			}
 		}
 	}
-	return errors.New("gh verified no attestation whose subject is the pinned digest")
+	return errors.New("gh verified no attestation whose subject is the digest")
 }

@@ -3,12 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -19,18 +21,29 @@ const (
 	ctrl0230 = "sha256:8d1bc9bad0fa253e7b93ab836dbe7ea937019c0e4b0c631a0014ae7c55ec1d0b"
 	auth0220 = "sha256:9501a38c3a1ade0d0824cdc0c52f18123038cac67e0e11a394d9f3262ee07d06"
 	unknown  = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+	ctrlImage = "ghcr.io/holos-run/holos-controller"
+	authImage = "ghcr.io/holos-run/holos-authenticator"
+	ctrlOK    = "ok: ghcr.io/holos-run/holos-controller:v%s, attested by holos-run/controller/.github/workflows/release.yaml@refs/heads/main"
+	authOK    = "ok: ghcr.io/holos-run/holos-authenticator:v%s, attested by holos-run/authenticator/.github/workflows/release.yaml@refs/heads/main"
 )
 
-// fake is the world the tests run in: the pins cue exports, the tags each
-// registry has, and the attestations gh finds, keyed by the oci:// reference
-// and the repository asked for. It records every command run.
+// fake is the world the tests run in. Its cue reads the pins package of a
+// holos directory the test writes, the way cue would for these files: export
+// takes a disjunction's default, def keeps it. Its registry has tags, and
+// its gh finds the attestations in attested, keyed by the oci:// reference,
+// each the repository whose release attests it. It records every command.
 type fake struct {
-	pins     string
 	tags     map[string]string // image:tag -> digest
-	attested map[string]string // oci://image@digest -> repository whose release attests it
+	attested map[string]string // oci://image@digest -> repository
 	cueErr   error
 	ran      [][]string
 }
+
+var (
+	fakeClusterRE = regexp.MustCompile(`pins: ([a-z0-9-]+): \{`)
+	fakeBlockRE   = regexp.MustCompile(`(holosController|holosAuthenticator): \{[^}]*version: "([^"]*)"[^}]*digest: +\*?"([^"]*)"[^}]*\}`)
+)
 
 func (f *fake) output(_ context.Context, dir, name string, args ...string) ([]byte, error) {
 	f.ran = append(f.ran, append([]string{name}, args...))
@@ -39,7 +52,30 @@ func (f *fake) output(_ context.Context, dir, name string, args ...string) ([]by
 		if f.cueErr != nil {
 			return nil, f.cueErr
 		}
-		return []byte(f.pins), nil
+		files, _ := filepath.Glob(filepath.Join(dir, "pins", "*.cue"))
+		slices.Sort(files)
+		export := map[string]map[string]image{}
+		var def strings.Builder
+		for _, file := range files {
+			src, err := os.ReadFile(file)
+			if err != nil {
+				return nil, err
+			}
+			m := fakeClusterRE.FindSubmatch(src)
+			if m == nil {
+				continue
+			}
+			cluster := string(m[1])
+			export[cluster] = map[string]image{}
+			for _, b := range fakeBlockRE.FindAllSubmatch(src, -1) {
+				export[cluster][string(b[1])] = image{Version: string(b[2]), Digest: string(b[3])}
+			}
+			def.WriteString(fakeClusterRE.ReplaceAllString(string(src[bytes.Index(src, m[0]):]), "$1: {"))
+		}
+		if args[0] == "def" {
+			return []byte(def.String()), nil
+		}
+		return json.Marshal(export)
 	case "gh":
 		ref, repo := args[2], args[slices.Index(args, "--repo")+1]
 		// gh checks every flag; the fake trusts that the release workflow,
@@ -52,7 +88,7 @@ func (f *fake) output(_ context.Context, dir, name string, args ...string) ([]by
 			return nil, errors.New("gh: exit status 1: Error: no attestations found")
 		}
 		if got != repo {
-			return nil, errors.New("gh: exit status 1: Error: verifying with issuer \"sigstore.dev\": no matching attestations")
+			return nil, errors.New("gh: exit status 1: Error: verifying with issuer \"sigstore.dev\"")
 		}
 		digest := strings.TrimPrefix(ref[strings.Index(ref, "@")+1:], "sha256:")
 		return []byte(`[{"verificationResult":{"statement":{"subject":[{"name":"x","digest":{"sha256":"` + digest + `"}}]}}}]`), nil
@@ -68,132 +104,248 @@ func (f *fake) resolve(_ context.Context, image, tag string) (string, error) {
 	return d, nil
 }
 
-func newFake(pins string) *fake {
+func newFake() *fake {
 	return &fake{
-		pins: pins,
 		tags: map[string]string{
-			"ghcr.io/holos-run/holos-controller:v0.23.1":    ctrl0231,
-			"ghcr.io/holos-run/holos-controller:v0.23.0":    ctrl0230,
-			"ghcr.io/holos-run/holos-authenticator:v0.22.0": auth0220,
+			ctrlImage + ":v0.23.1": ctrl0231,
+			ctrlImage + ":v0.23.0": ctrl0230,
+			authImage + ":v0.22.0": auth0220,
 		},
 		attested: map[string]string{
-			"oci://ghcr.io/holos-run/holos-controller@" + ctrl0231:    "holos-run/controller",
-			"oci://ghcr.io/holos-run/holos-controller@" + ctrl0230:    "holos-run/controller",
-			"oci://ghcr.io/holos-run/holos-authenticator@" + auth0220: "holos-run/authenticator",
+			"oci://" + ctrlImage + "@" + ctrl0231: "holos-run/controller",
+			"oci://" + ctrlImage + "@" + ctrl0230: "holos-run/controller",
+			"oci://" + authImage + "@" + auth0220: "holos-run/authenticator",
 			// An image some other repository's workflow attested.
-			"oci://ghcr.io/holos-run/holos-controller@" + unknown: "holos-run/someone-else",
+			"oci://" + ctrlImage + "@" + unknown: "holos-run/someone-else",
 		},
 	}
 }
 
-func pinsJSON(clusters map[string][4]string) string {
-	var parts []string
-	for name, p := range clusters {
-		parts = append(parts, fmt.Sprintf(`%q: {"cilium": {"version": "1.0.0"}, "holosAuthenticator": {"version": %q, "digest": %q}, "holosController": {"version": %q, "digest": %q}}`,
-			name, p[0], p[1], p[2], p[3]))
+// cluster is one cluster in a test's holos directory: the text of its two
+// pins' digest fields, as the file writes them, and the image references
+// its render has.
+type cluster struct {
+	authVersion, authDigest string
+	ctrlVersion, ctrlDigest string
+	rendered                []string // nil renders the pins
+}
+
+func clusterFile(name string, c cluster) string {
+	return fmt.Sprintf(`package pins
+
+// %s's versions.
+pins: %s: {
+	hello: {
+		version: "v1.11.0"
+		digest:  "sha256:200689790a0a0ea48ca45992e0450bc26ccab5307375b41c84dfc4f2475937ab"
 	}
-	slices.Sort(parts)
-	return "{" + strings.Join(parts, ", ") + "}"
+
+	holosAuthenticator: {
+		version: %q
+		digest:  %s
+	}
+
+	holosController: {
+		version: %q
+		digest:  %s
+	}
+}
+`, name, name, c.authVersion, quoteDigest(c.authDigest), c.ctrlVersion, quoteDigest(c.ctrlDigest))
+}
+
+// quoteDigest quotes a digest, unless it is already CUE, such as a
+// disjunction.
+func quoteDigest(d string) string {
+	if strings.HasPrefix(d, "sha256:") {
+		return fmt.Sprintf("%q", d)
+	}
+	return d
+}
+
+// writeHolos writes a holos directory with a pins file and a rendered tree
+// per cluster.
+func writeHolos(t *testing.T, clusters map[string]cluster) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, c := range clusters {
+		write(t, filepath.Join(dir, "pins", name+".cue"), clusterFile(name, c))
+		refs := c.rendered
+		if refs == nil {
+			refs = []string{
+				authImage + ":v" + c.authVersion + "@" + c.authDigest,
+				ctrlImage + ":v" + c.ctrlVersion + "@" + c.ctrlDigest,
+			}
+		}
+		for i, ref := range refs {
+			write(t, filepath.Join(dir, "deploy", "clusters", name, "components", fmt.Sprintf("c%d", i), "deployment.yaml"),
+				"spec:\n  template:\n    spec:\n      containers:\n        - name: manager\n          image: "+ref+"\n")
+		}
+	}
+	return dir
+}
+
+func write(t *testing.T, file, data string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestRun(t *testing.T) {
-	current := [4]string{"0.22.0", auth0220, "0.23.1", ctrl0231}
+	current := cluster{authVersion: "0.22.0", authDigest: auth0220, ctrlVersion: "0.23.1", ctrlDigest: ctrl0231}
+	with := func(c cluster, edit func(*cluster)) cluster { edit(&c); return c }
+	authLine := "holosAuthenticator 0.22.0 " + auth0220
 	for _, tc := range []struct {
-		name   string
-		pins   map[string][4]string
-		failed int // 0 for a passing run
-		want   []string
+		name     string
+		clusters map[string]cluster
+		failed   int // 0 for a passing run
+		want     []string
 	}{
 		{
-			name: "current",
-			pins: map[string][4]string{"marina": current, "treasury": current},
+			name:     "current",
+			clusters: map[string]cluster{"marina": current, "treasury": current},
 			want: []string{
-				"holosAuthenticator 0.22.0 " + auth0220 + " (marina, treasury): ok: ghcr.io/holos-run/holos-authenticator:v0.22.0, attested by holos-run/authenticator/.github/workflows/release.yaml@refs/heads/main",
-				"holosController 0.23.1 " + ctrl0231 + " (marina, treasury): ok: ghcr.io/holos-run/holos-controller:v0.23.1, attested by holos-run/controller/.github/workflows/release.yaml@refs/heads/main",
-				"2 pins checked, 0 failed",
+				authLine + " (pinned: marina, treasury; rendered: marina, treasury): " + fmt.Sprintf(authOK, "0.22.0"),
+				"holosController 0.23.1 " + ctrl0231 + " (pinned: marina, treasury; rendered: marina, treasury): " + fmt.Sprintf(ctrlOK, "0.23.1"),
+				"2 images checked, from 2 clusters' pins and 4 rendered references; 0 failed",
 			},
 		},
 		{
 			name: "one cluster on v0.23.0",
-			pins: map[string][4]string{"marina": current, "tidepool": {"0.22.0", auth0220, "0.23.0", ctrl0230}},
+			clusters: map[string]cluster{
+				"marina":   current,
+				"tidepool": with(current, func(c *cluster) { c.ctrlVersion, c.ctrlDigest = "0.23.0", ctrl0230 }),
+			},
 			want: []string{
-				"holosAuthenticator 0.22.0 " + auth0220 + " (marina, tidepool): ok: ghcr.io/holos-run/holos-authenticator:v0.22.0, attested by holos-run/authenticator/.github/workflows/release.yaml@refs/heads/main",
-				"holosController 0.23.0 " + ctrl0230 + " (tidepool): ok: ghcr.io/holos-run/holos-controller:v0.23.0, attested by holos-run/controller/.github/workflows/release.yaml@refs/heads/main",
-				"holosController 0.23.1 " + ctrl0231 + " (marina): ok: ghcr.io/holos-run/holos-controller:v0.23.1, attested by holos-run/controller/.github/workflows/release.yaml@refs/heads/main",
-				"3 pins checked, 0 failed",
+				authLine + " (pinned: marina, tidepool; rendered: marina, tidepool): " + fmt.Sprintf(authOK, "0.22.0"),
+				"holosController 0.23.0 " + ctrl0230 + " (pinned: tidepool; rendered: tidepool): " + fmt.Sprintf(ctrlOK, "0.23.0"),
+				"holosController 0.23.1 " + ctrl0231 + " (pinned: marina; rendered: marina): " + fmt.Sprintf(ctrlOK, "0.23.1"),
+				"3 images checked, from 2 clusters' pins and 4 rendered references; 0 failed",
 			},
 		},
 		{
 			// The authenticator's digest in the controller's pin: the
 			// controller's tag is another digest, and the authenticator's
 			// release attests it, not the controller's.
-			name:   "other component's digest",
-			pins:   map[string][4]string{"marina": {"0.22.0", auth0220, "0.23.1", auth0220}},
-			failed: 1,
+			name:     "other component's digest",
+			clusters: map[string]cluster{"marina": with(current, func(c *cluster) { c.ctrlDigest = auth0220 })},
+			failed:   1,
 			want: []string{
-				"holosAuthenticator 0.22.0 " + auth0220 + " (marina): ok: ghcr.io/holos-run/holos-authenticator:v0.22.0, attested by holos-run/authenticator/.github/workflows/release.yaml@refs/heads/main",
-				"holosController 0.23.1 " + auth0220 + " (marina): FAIL: ghcr.io/holos-run/holos-controller:v0.23.1 is " + ctrl0231 + ", not the pinned digest; pin the version's digest; no attestation of ghcr.io/holos-run/holos-controller@" + auth0220 + " by holos-run/controller/.github/workflows/release.yaml@refs/heads/main on a GitHub-hosted runner: gh: exit status 1: Error: no attestations found",
-				"2 pins checked, 1 failed",
+				authLine + " (pinned: marina; rendered: marina): " + fmt.Sprintf(authOK, "0.22.0"),
+				"holosController 0.23.1 " + auth0220 + " (pinned: marina; rendered: marina): FAIL: ghcr.io/holos-run/holos-controller:v0.23.1 is " + ctrl0231 + ", not this digest; pin the version's digest; no attestation of ghcr.io/holos-run/holos-controller@" + auth0220 + " by holos-run/controller/.github/workflows/release.yaml@refs/heads/main on a GitHub-hosted runner: gh: exit status 1: Error: no attestations found",
+				"2 images checked, from 1 clusters' pins and 2 rendered references; 1 failed",
 			},
 		},
 		{
-			name:   "attested by another repository",
-			pins:   map[string][4]string{"marina": {"0.22.0", auth0220, "0.23.1", unknown}},
-			failed: 1,
+			name:     "attested by another repository",
+			clusters: map[string]cluster{"marina": with(current, func(c *cluster) { c.ctrlDigest = unknown })},
+			failed:   1,
 			want: []string{
-				"holosAuthenticator 0.22.0 " + auth0220 + " (marina): ok: ghcr.io/holos-run/holos-authenticator:v0.22.0, attested by holos-run/authenticator/.github/workflows/release.yaml@refs/heads/main",
-				"holosController 0.23.1 " + unknown + " (marina): FAIL: ghcr.io/holos-run/holos-controller:v0.23.1 is " + ctrl0231 + ", not the pinned digest; pin the version's digest; no attestation of ghcr.io/holos-run/holos-controller@" + unknown + " by holos-run/controller/.github/workflows/release.yaml@refs/heads/main on a GitHub-hosted runner: gh: exit status 1: Error: verifying with issuer \"sigstore.dev\": no matching attestations",
-				"2 pins checked, 1 failed",
+				authLine + " (pinned: marina; rendered: marina): " + fmt.Sprintf(authOK, "0.22.0"),
+				"holosController 0.23.1 " + unknown + " (pinned: marina; rendered: marina): FAIL: ghcr.io/holos-run/holos-controller:v0.23.1 is " + ctrl0231 + ", not this digest; pin the version's digest; no attestation of ghcr.io/holos-run/holos-controller@" + unknown + " by holos-run/controller/.github/workflows/release.yaml@refs/heads/main on a GitHub-hosted runner: gh: exit status 1: Error: verifying with issuer \"sigstore.dev\"",
+				"2 images checked, from 1 clusters' pins and 2 rendered references; 1 failed",
 			},
 		},
 		{
 			// An attested digest under the wrong version.
-			name:   "version and digest disagree",
-			pins:   map[string][4]string{"marina": {"0.22.0", auth0220, "0.23.1", ctrl0230}},
-			failed: 1,
+			name:     "version and digest disagree",
+			clusters: map[string]cluster{"marina": with(current, func(c *cluster) { c.ctrlDigest = ctrl0230 })},
+			failed:   1,
 			want: []string{
-				"holosAuthenticator 0.22.0 " + auth0220 + " (marina): ok: ghcr.io/holos-run/holos-authenticator:v0.22.0, attested by holos-run/authenticator/.github/workflows/release.yaml@refs/heads/main",
-				"holosController 0.23.1 " + ctrl0230 + " (marina): FAIL: ghcr.io/holos-run/holos-controller:v0.23.1 is " + ctrl0231 + ", not the pinned digest; pin the version's digest",
-				"2 pins checked, 1 failed",
+				authLine + " (pinned: marina; rendered: marina): " + fmt.Sprintf(authOK, "0.22.0"),
+				"holosController 0.23.1 " + ctrl0230 + " (pinned: marina; rendered: marina): FAIL: ghcr.io/holos-run/holos-controller:v0.23.1 is " + ctrl0231 + ", not this digest; pin the version's digest",
+				"2 images checked, from 1 clusters' pins and 2 rendered references; 1 failed",
 			},
 		},
 		{
-			name:   "version with no tag",
-			pins:   map[string][4]string{"marina": {"0.22.0", auth0220, "0.99.0", ctrl0231}},
-			failed: 1,
+			name:     "version with no tag",
+			clusters: map[string]cluster{"marina": with(current, func(c *cluster) { c.ctrlVersion = "0.99.0" })},
+			failed:   1,
 			want: []string{
-				"holosAuthenticator 0.22.0 " + auth0220 + " (marina): ok: ghcr.io/holos-run/holos-authenticator:v0.22.0, attested by holos-run/authenticator/.github/workflows/release.yaml@refs/heads/main",
-				"holosController 0.99.0 " + ctrl0231 + " (marina): FAIL: could not resolve ghcr.io/holos-run/holos-controller:v0.99.0: no tag v0.99.0",
-				"2 pins checked, 1 failed",
+				authLine + " (pinned: marina; rendered: marina): " + fmt.Sprintf(authOK, "0.22.0"),
+				"holosController 0.99.0 " + ctrl0231 + " (pinned: marina; rendered: marina): FAIL: could not resolve ghcr.io/holos-run/holos-controller:v0.99.0: no tag v0.99.0",
+				"2 images checked, from 1 clusters' pins and 2 rendered references; 1 failed",
+			},
+		},
+		{
+			// The pin's default is attested, so cue export passes, while
+			// something outside the pins package picks the other arm and the
+			// render runs it: the disjunction fails, the render differs from
+			// the pin, and its digest is checked and fails on its own.
+			name: "disjunction and an override",
+			clusters: map[string]cluster{"marina": with(current, func(c *cluster) {
+				c.ctrlDigest = `*"` + ctrl0231 + `" | "` + unknown + `"`
+				c.rendered = []string{authImage + ":v0.22.0@" + auth0220, ctrlImage + ":v0.23.1@" + unknown}
+			})},
+			failed: 3,
+			want: []string{
+				"FAIL: pins.marina.holosController is a disjunction in cue def ./pins -e pins; pin one version and one digest",
+				"FAIL: $H/deploy/clusters/marina/components/c1/deployment.yaml:6: renders ghcr.io/holos-run/holos-controller:v0.23.1@" + unknown + ", but marina's holosController pin is 0.23.1 " + ctrl0231 + "; render from the pin (holos/README.md, Render), and override it nowhere",
+				authLine + " (pinned: marina; rendered: marina): " + fmt.Sprintf(authOK, "0.22.0"),
+				"holosController 0.23.1 " + unknown + " (rendered: marina): FAIL: ghcr.io/holos-run/holos-controller:v0.23.1 is " + ctrl0231 + ", not this digest; pin the version's digest; no attestation of ghcr.io/holos-run/holos-controller@" + unknown + " by holos-run/controller/.github/workflows/release.yaml@refs/heads/main on a GitHub-hosted runner: gh: exit status 1: Error: verifying with issuer \"sigstore.dev\"",
+				"holosController 0.23.1 " + ctrl0231 + " (pinned: marina): " + fmt.Sprintf(ctrlOK, "0.23.1"),
+				"3 images checked, from 1 clusters' pins and 2 rendered references; 3 failed",
+			},
+		},
+		{
+			// A component that names the image by tag alone, or by digest
+			// alone, or by another image whose name starts the same.
+			name: "references not in the pinned form",
+			clusters: map[string]cluster{"marina": with(current, func(c *cluster) {
+				c.rendered = []string{
+					authImage + ":v0.22.0@" + auth0220,
+					ctrlImage + ":v0.23.1@" + ctrl0231,
+					ctrlImage + ":v0.23.1",
+					ctrlImage + "@" + ctrl0231,
+					ctrlImage + "-debug:v0.23.1@" + ctrl0231,
+				}
+			})},
+			failed: 3,
+			want: []string{
+				"FAIL: $H/deploy/clusters/marina/components/c2/deployment.yaml:6: ghcr.io/holos-run/holos-controller:v0.23.1 is not <image>:v<version>@sha256:<digest>; render the image from its pin",
+				"FAIL: $H/deploy/clusters/marina/components/c3/deployment.yaml:6: ghcr.io/holos-run/holos-controller@" + ctrl0231 + " is not <image>:v<version>@sha256:<digest>; render the image from its pin",
+				"FAIL: $H/deploy/clusters/marina/components/c4/deployment.yaml:6: ghcr.io/holos-run/holos-controller-debug:v0.23.1@" + ctrl0231 + " is not <image>:v<version>@sha256:<digest>; render the image from its pin",
+				authLine + " (pinned: marina; rendered: marina): " + fmt.Sprintf(authOK, "0.22.0"),
+				"holosController 0.23.1 " + ctrl0231 + " (pinned: marina; rendered: marina): " + fmt.Sprintf(ctrlOK, "0.23.1"),
+				"2 images checked, from 1 clusters' pins and 2 rendered references; 3 failed",
 			},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newFake(pinsJSON(tc.pins))
+			dir := writeHolos(t, tc.clusters)
+			f := newFake()
 			var stdout, stderr bytes.Buffer
-			err := run(context.Background(), nil, &stdout, &stderr, f, f)
+			err := run(context.Background(), []string{"-holos", dir}, &stdout, &stderr, f, f)
 			if tc.failed == 0 && err != nil {
-				t.Fatalf("run: %v", err)
+				t.Fatalf("run: %v\n%s", err, stdout.String())
 			}
 			if tc.failed > 0 {
 				var fe failedError
 				if !errors.As(err, &fe) || int(fe) != tc.failed {
-					t.Fatalf("run: got %v, want %d failed", err, tc.failed)
+					t.Fatalf("run: got %v, want %d failed\n%s", err, tc.failed, stdout.String())
 				}
 			}
-			got := strings.Split(strings.TrimSpace(stdout.String()), "\n")
+			got := strings.Split(strings.TrimSpace(strings.ReplaceAll(stdout.String(), dir, "$H")), "\n")
 			if !slices.Equal(got, tc.want) {
 				t.Errorf("output:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(tc.want, "\n"))
 			}
-			// Every distinct pin is verified once, and cue reads the pins
-			// package from the holos directory.
-			if !slices.Equal(f.ran[0], append([]string{"cue"}, cueExportArgs...)) {
-				t.Errorf("first command: %v", f.ran[0])
-			}
-			if n := len(f.ran) - 1; n != len(tc.want)-1 {
-				t.Errorf("gh ran %d times, want %d", n, len(tc.want)-1)
+			if !slices.Equal(f.ran[0], append([]string{"cue"}, cueExportArgs...)) || !slices.Equal(f.ran[1], append([]string{"cue"}, cueDefArgs...)) {
+				t.Errorf("first commands: %v", f.ran[:2])
 			}
 		})
+	}
+}
+
+func TestNoRenderedTree(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "pins", "marina.cue"), clusterFile("marina", cluster{"0.22.0", auth0220, "0.23.1", ctrl0231, nil}))
+	f := newFake()
+	err := run(context.Background(), []string{"-holos", dir}, new(bytes.Buffer), new(bytes.Buffer), f, f)
+	if err == nil || !strings.Contains(err.Error(), "the rendered tree") {
+		t.Errorf("got %v", err)
 	}
 }
 
@@ -230,14 +382,19 @@ func TestCheckVerified(t *testing.T) {
 }
 
 func TestParsePinsErrors(t *testing.T) {
+	pin := func(av, ad, cv, cd string) string {
+		return fmt.Sprintf(`{"marina": {"holosAuthenticator": {"version": %q, "digest": %q}, "holosController": {"version": %q, "digest": %q}}}`, av, ad, cv, cd)
+	}
 	for name, tc := range map[string]struct{ pins, want string }{
 		"no cluster": {`{}`, "no cluster"},
 		"missing pin": {`{"marina": {"holosAuthenticator": {"version": "0.22.0", "digest": "` + auth0220 + `"}}}`,
 			"cluster marina has no holosController pin"},
-		"bad digest": {pinsJSON(map[string][4]string{"marina": {"0.22.0", "sha256:abc", "0.23.1", ctrl0231}}),
+		"bad digest": {pin("0.22.0", "sha256:abc", "0.23.1", ctrl0231),
 			`cluster marina: holosAuthenticator: digest "sha256:abc" is not sha256:<64 hex>`},
-		"bad version": {pinsJSON(map[string][4]string{"marina": {"0.22.0", auth0220, "main", ctrl0231}}),
+		"bad version": {pin("0.22.0", auth0220, "main", ctrl0231),
 			`cluster marina: holosController: version "main" is not a release version`},
+		"version with v": {pin("0.22.0", auth0220, "v0.23.1", ctrl0231),
+			`cluster marina: holosController: version "v0.23.1" is not a release version without its v`},
 	} {
 		_, err := parsePins([]byte(tc.pins))
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -246,8 +403,49 @@ func TestParsePinsErrors(t *testing.T) {
 	}
 }
 
+func TestDisjunctions(t *testing.T) {
+	// As cue def ./pins -e pins prints the pins.
+	def := `
+{
+	[string]: PINS.#x
+}
+marina: {
+	hello: {
+		version: *"v1.11.0" | "v1.12.0"
+	}
+	holosAuthenticator: {
+		version: "0.22.0"
+		digest:  "` + auth0220 + `"
+	}
+	holosController: {
+		version: "0.23.1"
+		digest:  *"` + ctrl0231 + `" | "` + unknown + `"
+	}
+}
+treasury: {
+	holosAuthenticator: *{
+		version: "0.22.0"
+	} | {
+		version: "0.21.0"
+	}
+	holosController: {
+		version: "0.23.1"
+		digest:  "` + ctrl0231 + `"
+	}
+}
+"tide-pool": {
+	holosController: *_a | _b
+}
+`
+	got := disjunctions([]byte(def))
+	want := []string{"marina.holosController", "treasury.holosAuthenticator", "tide-pool.holosController"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 func TestCueFailure(t *testing.T) {
-	f := newFake("")
+	f := newFake()
 	f.cueErr = errors.New("cue: exit status 1: pinned.\"marina.holosController.digest\": conflicting values")
 	err := run(context.Background(), nil, new(bytes.Buffer), new(bytes.Buffer), f, f)
 	if err == nil || !strings.Contains(err.Error(), "evaluating holos/pins") {
@@ -255,88 +453,98 @@ func TestCueFailure(t *testing.T) {
 	}
 }
 
-const marinaCue = `package pins
-
-pins: marina: {
-	hello: {
-		version: "v1.11.0"
-		digest:  "sha256:200689790a0a0ea48ca45992e0450bc26ccab5307375b41c84dfc4f2475937ab"
-	}
-
-	holosAuthenticator: {
-		version: "0.22.0"
-		digest:  "` + auth0220 + `"
-	}
-
-	holosController: {
-		version: "0.23.1"
-		digest:  "` + ctrl0231 + `"
-	}
-}
-`
-
 func TestRewritePin(t *testing.T) {
-	got, err := rewritePin([]byte(marinaCue), "holosController", "0.23.0", ctrl0230)
+	src := clusterFile("marina", cluster{"0.22.0", auth0220, "0.23.1", ctrl0231, nil})
+	got, err := rewritePin([]byte(src), "holosController", "0.23.0", ctrl0230)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := strings.Replace(strings.Replace(marinaCue, `"0.23.1"`, `"0.23.0"`, 1), ctrl0231, ctrl0230, 1)
+	want := clusterFile("marina", cluster{"0.22.0", auth0220, "0.23.0", ctrl0230, nil})
 	if string(got) != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 
-	if _, err := rewritePin([]byte(marinaCue), "holosRelay", "0.1.0", ctrl0230); err == nil {
+	if _, err := rewritePin([]byte(src), "holosRelay", "0.1.0", ctrl0230); err == nil {
 		t.Error("a pin the file lacks: no error")
 	}
-	twice := marinaCue + "\npins: other: holosController: {\n\tversion: \"0.1.0\"\n\tdigest: \"" + ctrl0230 + "\"\n}\n"
+	twice := src + "\npins: other: holosController: {\n\tversion: \"0.1.0\"\n\tdigest: \"" + ctrl0230 + "\"\n}\n"
 	if _, err := rewritePin([]byte(twice), "holosController", "0.23.0", ctrl0230); err == nil {
 		t.Error("two blocks: no error")
+	}
+	disjunct := clusterFile("marina", cluster{"0.22.0", auth0220, "0.23.1", `*"` + ctrl0231 + `" | "` + unknown + `"`, nil})
+	if _, err := rewritePin([]byte(disjunct), "holosController", "0.23.0", ctrl0230); err == nil {
+		t.Error("a disjunction: no error")
 	}
 }
 
 func TestBump(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "pins"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(dir, "pins", "marina.cue")
-	if err := os.WriteFile(file, []byte(marinaCue), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	f := newFake(pinsJSON(map[string][4]string{"marina": {"0.22.0", auth0220, "0.23.0", ctrl0230}}))
+	current := cluster{"0.22.0", auth0220, "0.23.1", ctrl0231, nil}
+	dir := writeHolos(t, map[string]cluster{"marina": current, "treasury": current})
+	marina, treasury := filepath.Join(dir, "pins", "marina.cue"), filepath.Join(dir, "pins", "treasury.cue")
+	f := newFake()
 	var stdout bytes.Buffer
 	err := run(context.Background(), []string{"-holos", dir, "bump", "holosController", "0.23.0", "marina"}, &stdout, new(bytes.Buffer), f, f)
 	if err != nil {
 		t.Fatalf("bump: %v\n%s", err, stdout.String())
 	}
-	got, _ := os.ReadFile(file)
-	if !strings.Contains(string(got), `version: "0.23.0"`) || !strings.Contains(string(got), ctrl0230) {
-		t.Errorf("file not bumped:\n%s", got)
+	got, _ := os.ReadFile(marina)
+	if string(got) != clusterFile("marina", cluster{"0.22.0", auth0220, "0.23.0", ctrl0230, nil}) {
+		t.Errorf("marina not bumped:\n%s", got)
 	}
-	if !strings.Contains(stdout.String(), "next: vendor the 0.23.0 release") {
-		t.Errorf("no vendor step:\n%s", stdout.String())
+	if got, _ := os.ReadFile(treasury); string(got) != clusterFile("treasury", current) {
+		t.Errorf("treasury moved:\n%s", got)
+	}
+	// The check after the bump reads the rewritten file, and not the render,
+	// which is not yet done.
+	out := stdout.String()
+	for _, want := range []string{
+		"next: vendor the 0.23.0 release",
+		"holosController 0.23.0 " + ctrl0230 + " (pinned: marina): ok",
+		"holosController 0.23.1 " + ctrl0231 + " (pinned: treasury): ok",
+		"3 images checked, from 2 clusters' pins; 0 failed; the rendered tree was not scanned",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	// The render still has 0.23.1 for marina, which the next full check
+	// reports.
+	if err := run(context.Background(), []string{"-holos", dir}, new(bytes.Buffer), new(bytes.Buffer), f, f); err == nil {
+		t.Error("full check before the render: no error")
 	}
 
 	// A version whose digest is not attested by the controller's release
-	// leaves the file alone.
-	f.attested["oci://ghcr.io/holos-run/holos-controller@"+ctrl0231] = "holos-run/someone-else"
+	// leaves the files alone.
+	f.attested["oci://"+ctrlImage+"@"+ctrl0231] = "holos-run/someone-else"
 	err = run(context.Background(), []string{"-holos", dir, "bump", "holosController", "0.23.1", "marina"}, new(bytes.Buffer), new(bytes.Buffer), f, f)
 	if err == nil || !strings.Contains(err.Error(), "refusing to pin holosController 0.23.1") {
 		t.Errorf("unattested bump: got %v", err)
 	}
-	after, _ := os.ReadFile(file)
-	if !bytes.Equal(after, got) {
+	if after, _ := os.ReadFile(marina); !bytes.Equal(after, got) {
 		t.Error("a refused bump changed the file")
 	}
 
+	// A cluster that is not in the pins, named with one that is, writes
+	// nothing.
+	f.attested["oci://"+ctrlImage+"@"+ctrl0231] = "holos-run/controller"
+	before, _ := os.ReadFile(treasury)
 	for _, args := range [][]string{
-		{"bump", "holosRelay", "0.1.0", "marina"},
-		{"bump", "holosController", "main", "marina"},
-		{"bump", "holosController", "0.23.0"},
+		{"bump", "holosController", "0.23.1", "treasury", "../marina"},
+		{"bump", "holosController", "0.23.1", "treasury", "nowhere"},
+		{"bump", "holosRelay", "0.1.0", "treasury"},
+		{"bump", "holosController", "main", "treasury"},
+		{"bump", "holosController", "v0.23.1", "treasury"},
+		{"bump", "holosController", "0.23.1"},
 	} {
 		if err := run(context.Background(), append([]string{"-holos", dir}, args...), new(bytes.Buffer), new(bytes.Buffer), f, f); err == nil {
 			t.Errorf("%v: no error", args)
 		}
+	}
+	if after, _ := os.ReadFile(treasury); !bytes.Equal(after, before) {
+		t.Error("a refused bump changed treasury")
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "pins", ".*")); len(left) > 0 {
+		t.Errorf("temporary files left: %v", left)
 	}
 }
 
