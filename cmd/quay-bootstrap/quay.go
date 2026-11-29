@@ -189,7 +189,7 @@ func (q *quayClient) mutate(ctx context.Context, method, path string, body, out 
 // verifyToken reports who token acts as and whether it carries the scopes
 // the platform controller needs. It probes endpoints rather than reading a flag:
 // GET /api/v1/user/ reports super_user for the account, whatever the token
-// may do. aavis-ops measured on Quay 3.17.3 that a narrower token answers 403
+// may do. Measured on Quay 3.17.3, a narrower token answers 403
 // on /api/v1/superuser/organizations/ without super:user and on an
 // organization's robots without org:admin. The automation organization is the
 // probe's target because it hosts the Application: whenever a token exists,

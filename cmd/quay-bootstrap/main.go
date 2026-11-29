@@ -1,7 +1,6 @@
 // Command quay-bootstrap makes the few things in Quay that the platform
 // controller, holos-controller, cannot make for itself, and writes its token
-// as a platform secret, so bringing Quay up needs no browser. Ported from aavis-ops'
-// hack/quay-bootstrap.
+// as a platform secret, so bringing Quay up needs no browser.
 //
 //	go run ./cmd/quay-bootstrap token [flags]
 //
@@ -52,7 +51,7 @@ commands:
 Run quay-bootstrap <command> -h for the flags.
 `
 
-// scopes are the token's, kept as aavis-ops measured them: the Organization
+// scopes are the token's, kept as measured: the Organization
 // reconciler needs super:user, org:admin and repo:create, and the Repository
 // reconciler updates and deletes repositories and their notifications.
 var scopes = []string{"super:user", "org:admin", "repo:create", "repo:read", "repo:write", "repo:admin", "user:admin", "user:read"}
