@@ -56,8 +56,8 @@ pins: treasury: {
 	}
 
 	holosController: {
-		version: "0.24.1"
-		digest:  "sha256:2c10cb6639a4ba9b4a3801ce26381f00fcc7728fab18c84c9ada15a762728452"
+		version: "0.24.2"
+		digest:  "sha256:ff370ab032809c68ef272af6a32115778f00b5ed184c0ef43cbb4b702ef25b77"
 	}
 
 	istio: {
