@@ -777,7 +777,10 @@ tidepool comes up the same way, on a Linux machine with rootful Docker and a
 kernel that runs Talos v1.14 as a container, with no Proxmox credentials. The
 machines are containers on that machine's Docker
 ([Docker provider](../docker/README.md)), which `create` makes in seconds and
-which reach maintenance mode a few seconds later.
+which reach maintenance mode a few seconds later. `tidepool.sh up`, at the
+repository's root, runs every command below, and the rest of the bring-up,
+in one command ([One command](../../holos/README.md#one-command)); they are
+here for a step run alone.
 
 ```sh
 go run ./providers/talos/cmd/talosvm check  -cluster tidepool

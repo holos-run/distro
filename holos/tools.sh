@@ -7,6 +7,9 @@
 #   tools.sh bin      print the directory the tools are installed in
 #   tools.sh cue      install cue alone, for a job that evaluates the CUE but
 #                     does not render, such as CI's Verify pins workflow
+#   tools.sh talosctl install talosctl, as talosctl-<version>, for a cluster
+#                     on this machine: tidepool.sh up needs it, a render does
+#                     not
 #
 # The tools are holos, which runs helm for the charts and kubectl's kustomize
 # for the patches, and cue for `cue vet`. Each is downloaded from its
@@ -55,6 +58,15 @@ KUBECTL_SHA256_linux_amd64=65691ff77eb6fa44c908b77a1082c9f092c3b9733b5cefabec0d1
 KUBECTL_SHA256_linux_arm64=ff749f4b78d9c4f1ec87307df9b50119ed819e2094aa9810cb9acffc3286c8c7
 KUBECTL_SHA256_darwin_arm64=fd65982c97ddad3106754b69ffa196d0e543aa591930ae52aed1adfb92f8c77f
 
+# talosctl is not a render's: tidepool.sh up drives it to build tidepool, and
+# takes it as talosctl-<version>, the name talosvm looks for first. Its version
+# is tidepool's talosVersion (providers/talos/clusters/tidepool/talosvm.json),
+# which cmd/tidepool's TestTalosctlPin holds it to.
+TALOSCTL_VERSION=v1.14.7
+TALOSCTL_SHA256_linux_amd64=823deb86e20d79f08d000b266e63e4bffc772ee80364ce405bad5659bcacfb18
+TALOSCTL_SHA256_linux_arm64=b5537c9e59ab60c763bee9ab476bf936ecd400799ff670e1f1e8e19182f8233a
+TALOSCTL_SHA256_darwin_arm64=7eb6696ead7f6b1a2451fc50f022f4634cdaf7298af963e13c290c5583e185b9
+
 TOOLS="holos cue helm kubectl"
 
 die() { echo "tools.sh: $*" >&2; exit 1; }
@@ -73,6 +85,7 @@ want() {
     cue) echo "$CUE_VERSION" ;;
     helm) echo "$HELM_VERSION" ;;
     kubectl) echo "$KUBECTL_VERSION" ;;
+    talosctl) echo "$TALOSCTL_VERSION" ;;
   esac
 }
 
@@ -86,6 +99,7 @@ have() {
     cue) "$exe" version 2>/dev/null | sed -n '1s/^cue version //p' ;;
     helm) "$exe" version --template '{{.Version}}' 2>/dev/null ;;
     kubectl) "$exe" version --client 2>/dev/null | sed -n 's/^Client Version: //p' ;;
+    talosctl) "$exe" version --client --short 2>/dev/null | sed -n 's/.*Talos \(v[^ ]*\).*/\1/p' | head -n 1 ;;
   esac || true
 }
 
@@ -144,8 +158,10 @@ fetch() {
 }
 
 install_tool() {
-  local tool=$1 sum
-  if [[ $(have "$tool" "$bin/$tool") == "$(want "$tool")" ]]; then
+  local tool=$1 sum file=$1
+  # talosctl is installed under its versioned name, beside any other.
+  [[ $tool != talosctl ]] || file=talosctl-$TALOSCTL_VERSION
+  if [[ $(have "$tool" "$bin/$file") == "$(want "$tool")" ]]; then
     log "$tool $(want "$tool") is installed"
     return
   fi
@@ -175,11 +191,15 @@ install_tool() {
       sum=KUBECTL_SHA256_${os}_${arch}
       fetch "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/${os}/${arch}/kubectl" "${!sum}" kubectl
       ;;
+    talosctl)
+      sum=TALOSCTL_SHA256_${os}_${arch}
+      fetch "https://github.com/siderolabs/talos/releases/download/${TALOSCTL_VERSION}/talosctl-${os}-${arch}" "${!sum}" talosctl
+      ;;
   esac
   chmod 0755 "$dl/$tool"
-  mv "$dl/$tool" "$bin/$tool"
-  [[ $(have "$tool" "$bin/$tool") == "$(want "$tool")" ]] ||
-    die "$bin/$tool reports version '$(have "$tool" "$bin/$tool")', want $(want "$tool")"
+  mv "$dl/$tool" "$bin/$file"
+  [[ $(have "$tool" "$bin/$file") == "$(want "$tool")" ]] ||
+    die "$bin/$file reports version '$(have "$tool" "$bin/$file")', want $(want "$tool")"
 }
 
 platform() {
@@ -227,11 +247,12 @@ install() {
   log "ready: $here/render.sh renders the platform"
 }
 
-usage="usage: tools.sh [check|bin|cue]"
+usage="usage: tools.sh [check|bin|cue|talosctl]"
 case ${1:-install} in
   install) [[ $# -le 1 ]] || die "$usage"; install ;;
   check) [[ $# -eq 1 ]] || die "$usage"; check ;;
   bin) [[ $# -eq 1 ]] || die "$usage"; echo "$bin" ;;
   cue) [[ $# -eq 1 ]] || die "$usage"; platform; prepare; install_tool cue ;;
+  talosctl) [[ $# -eq 1 ]] || die "$usage"; platform; prepare; install_tool talosctl ;;
   *) die "$usage" ;;
 esac

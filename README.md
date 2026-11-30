@@ -96,7 +96,9 @@ machine, make the machines, and Kubernetes providers, starting with
 images from. Each provider's programs live
 under `providers/<provider>/cmd/<name>` and run from a checkout with
 `go run ./providers/<provider>/cmd/<name>`. Programs that work on the platform
-rather than a provider live under `cmd/<name>`, such as `cmd/quay-bootstrap`,
+rather than a provider live under `cmd/<name>`, such as `cmd/tidepool`, which
+`./tidepool.sh up` runs to bring the laptop cluster tidepool up in one command
+([holos/README.md](holos/README.md#one-command)), and `cmd/quay-bootstrap`,
 which mints the platform controller's Quay token
 ([holos/README.md](holos/README.md), Quay), and `cmd/state`, which saves what a
 cluster holds before it is destroyed and restores it to the cluster that

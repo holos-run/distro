@@ -66,22 +66,29 @@ upstream: #Source & {
 
 // fork is the clone's own repository, a newcomer's fork of holos-run/distro
 // on GitHub, which a cluster that syncs from it names as its source's repoURL
-// (source: repoURL: fork.repoURL). It is the one value a newcomer sets before
-// the first render, and they set it in no file by hand: fork.cue, beside this
-// file, holds only it,
+// (source: repoURL: fork.repoURL), and the branch it follows there. It is the
+// one value a newcomer sets before the first render, and they set it in no
+// file by hand: fork.cue, beside this file, holds only it,
 //
 //	package holos
 //
-//	fork: repoURL: "https://github.com/<owner>/distro.git"
+//	fork: {
+//		repoURL:        "https://github.com/<owner>/distro.git"
+//		targetRevision: "main"
+//	}
 //
-// and is written from the clone's origin (the one-command-brings-tidepool-up
-// item). Upstream has no fork.cue. tidepool reads it, guarded, as
+// and tidepool.sh up writes it from the clone's origin and the branch checked
+// out (cmd/tidepool). Upstream has no fork.cue; a fork commits it, since the
+// render that Argo CD syncs is made from it. tidepool reads it, guarded, as
 // if fork.repoURL != _|_ (clusters.cue), so it follows the fork, unsigned,
 // where the file is and upstream, with its keys, where it is not, and the
-// upstream render still vets.
-// A cluster that names fork.repoURL unguarded fails cue vet in a clone without
-// the file. A public fork needs no credential in Argo CD.
-fork?: repoURL: #RepoURL
+// upstream render still vets. targetRevision is optional and main when left
+// out. A cluster that names fork.repoURL unguarded fails cue vet in a clone
+// without the file. A public fork needs no credential in Argo CD.
+fork?: {
+	repoURL:         #RepoURL
+	targetRevision?: strings.MinRunes(1)
+}
 
 // #RepoURL is a repository Argo CD reads over HTTPS.
 #RepoURL: =~"^https://"
