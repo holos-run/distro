@@ -5328,20 +5328,18 @@ Q66), and on any other cluster it renders nothing:
   `RequestAuthentication` (Istio, above).
 - **Argo CD**: the `AppProject` `<name>`, which may sync only from its
   cluster's source repository, at commits signed by one of its keys when the
-  cluster has any (Signed commits, under Argo CD), into `<name>`, no cluster-scoped kind, and
-  neither RBAC nor the platform controller's kinds; and the `Application` `<name>`
-  in it, which syncs `deploy/clusters/<cluster>/projects/<name>/`. That
-  directory holds only what is rendered for the claim: one `ConfigMap`,
-  `project`, describing it, and what a bound product puts in its `project`
-  bucket (Products and bindings, below). Every render removes `deploy/clusters` first, so a file
-  added there by hand is gone at the next render and fails CI; a project's
-  own manifests are future work, to be rendered from CUE or kept outside
-  `deploy/clusters`. On a cluster where a binding names the claim, the
-  `AppProject` also has a role, `owner`, for the owner group (Owners in Argo
-  CD, below), and refuses six API groups whole: the Gateway API
-  (`gateway.networking.k8s.io`), Istio's `networking.istio.io`,
-  `extensions.istio.io` and `telemetry.istio.io`, Substrate's `ate.dev` and
-  Argo CD's `argoproj.io`.
+  cluster has any (Signed commits, under Argo CD), into `<name>`, no
+  cluster-scoped kind, and only the kinds on its list,
+  `namespaceResourceWhitelist` (A claim's own manifests, below); and the
+  `Application` `<name>` in it, which syncs
+  `deploy/clusters/<cluster>/projects/<name>/`. That directory holds what is
+  rendered for the claim: one `ConfigMap`, `project`, describing it, the
+  claim's own manifests, copied from `projects/<name>/`, and what a bound
+  product puts in its `project` bucket (Products and bindings, below). Every
+  render removes `deploy/clusters` first, so a file added there by hand is
+  gone at the next render and fails CI. On a cluster where a binding names the
+  claim, the `AppProject` also has a role, `owner`, for the owner group
+  (Owners in Argo CD, below).
 - **The platform authenticator**: the owners' usernames and the owner group join
   `PlatformAuthenticator.users` and `.groups` on that cluster, so the
   authenticator forwards the group and may impersonate the owners. The
@@ -5386,9 +5384,11 @@ Q66), and on any other cluster it renders nothing:
 
 No Secrets Manager project (Q64), no `ResourceQuota`, and no RBAC for the
 editor and viewer groups, whose members have Quay, and what a binding opens to
-them, and nothing else of the project. `projects/` holds five claims: `payments`, `ledger`
-and `checkout`, each selecting `treasury`, `splunk`, selecting
-`cartography`, and `choria`, selecting `marina`.
+them, and nothing else of the project. `projects/` holds nine claims:
+`payments`, `ledger` and `checkout`, each selecting `treasury`, `splunk`,
+selecting `cartography`, `choria`, `hello-app` and `hello-two`, selecting
+`marina`, and `sample`, selecting `tidepool`, the one with manifests of its
+own, in `projects/sample/` (A claim's own manifests, below).
 
 **Owners in Argo CD.** Where a binding names the claim, its owners log in to
 Argo CD through Keycloak (Logging in, below) and work on the claim's own
@@ -5455,21 +5455,24 @@ cluster's repository, at another commit, with Helm parameters or Kustomize
 patches of their own: a vendored chart, say, with only the objects they
 choose. So the `AppProject` is what bounds it: the cluster's repository,
 commits signed with the cluster's keys where it has any (Signed commits,
-above), the namespace `<name>`, no cluster-scoped kind, and
-none of the kinds it refuses. On a bound claim it refuses six API groups
-whole, since their objects act beyond the namespace or beyond what the
-owner's `admin` there allows:
+above), the namespace `<name>`, no cluster-scoped kind, and only the kinds on
+its list: the same for every claim, but for the kinds a bound product's
+`project` bucket adds (A claim's own manifests, below). Among the kinds off the list are every kind of the Gateway API and of
+Istio's `networking.istio.io`, `extensions.istio.io` and `telemetry.istio.io`,
+Substrate's `WorkerPool` and Argo CD's kinds, since their objects act beyond
+the namespace or beyond what the owner's `admin` there allows:
 
 - **The Gateway API.** The ingress Gateway's HTTPS listener, `*.<domain>`,
   admits routes from every namespace, so an `HTTPRoute` in `<name>` could take
-  a path on any platform hostname, `argocd` and `keycloak` among them. A
+  a path on any platform hostname, `argocd` and `keycloak` among them, or
+  another claim's app's name where machines-api is on the request path. A
   `Gateway` or `ListenerSet` there would be the owner's own proxy or listener.
 - **Istio's `networking.istio.io`.** A `ServiceEntry`, `VirtualService` or
   `DestinationRule` is exported to every namespace unless it says otherwise,
   so it changes how the whole mesh reaches a host; a `Gateway`, `Sidecar`,
   `EnvoyFilter` or `WorkloadEntry` programs proxies or adds endpoints.
 - **Istio's `extensions.istio.io`.** A `TrafficExtension` or `WasmPlugin` runs
-  code in the proxies it selects, the binding's waypoint among them.
+  code in the proxies it selects, a binding's waypoint among them.
 - **Istio's `telemetry.istio.io`.** A `Telemetry` changes what those proxies
   record and report.
 - **Substrate's `ate.dev`.** Substrate's controller reconciles a `WorkerPool` in
@@ -5480,19 +5483,17 @@ owner's `admin` there allows:
 - **Argo CD's `argoproj.io`.** An `Application`, `ApplicationSet` or
   `AppProject` is the platform's to make.
 
-A whole group, so a kind a later release adds is refused too. What a product
-needs of these groups, such as its waypoint and its `HTTPRoute`, is the
-platform's, in the binding's `product-<product>-<name>`, and a product's
-`project` bucket refuses them at the render (Products and bindings, below).
-This is wider than `self-heal-off-for-live-policy-edits` planned: it kept
-`HTTPRoute` on the premise that an owner attaches only to their own listener,
-which the shared listener's `allowedRoutes` `from: All` breaks.
-`security.istio.io` stays: the `AuthorizationPolicy` and
-`RequestAuthentication` a bound product leaves in the claim's directory are
-what an owner is meant to edit, live with `kubectl`, since on a cluster with
-a binding `admin` covers both kinds (Istio, above), or through Argo CD. That
-reaches further than those two. An owner can change any `AuthorizationPolicy`
-in `<name>`, the platform's included, such as `planboard-waypoint` and
+A list, where this was a blacklist, so a kind a later release adds is refused
+until someone adds it to the list. What a product needs of these groups, such
+as its waypoint and its `HTTPRoute`, is the platform's, in the binding's
+`product-<product>-<name>`, and a product's `project` bucket holds only the
+listed kinds, checked at the render (Products and bindings, below).
+`security.istio.io`'s `AuthorizationPolicy` and `RequestAuthentication` are on
+a claim's list only where it is bound to Planboard: the two the product leaves in the claim's directory are what an
+owner is meant to edit, live with `kubectl`, since on a cluster with a binding
+`admin` covers both kinds (Istio, above), or through Argo CD. That reaches
+further than those two. An owner can change any `AuthorizationPolicy` in
+`<name>`, the platform's included, such as `planboard-waypoint` and
 `planboard-oauth2-proxy` from `product-planboard-<name>`, by syncing an object
 of the same name or by `kubectl`, or open what they refuse by adding an
 `ALLOW` policy. `product-planboard-<name>`'s self-heal puts back what its
@@ -5513,18 +5514,24 @@ A claim with no binding has no role, so its owners see nothing in Argo CD.
 
 ### Adding a project
 
-1. Write `projects/<name>.cue`, with its `clusterSelector` (Projects, above)
-   and one owner or more, keyed by email in lower case, and any editors and
-   viewers (Editors and viewers, below). Each is a person in `people/`, joined
-   by email, with their name, which you add in the same pull request if they
-   are not there yet (Adding a person, below), or one of the site's owners:
+This is a newcomer's path, on tidepool, from a fork of the distro that
+`tidepool.sh up` brought up (One command, above): a claim with a workload of
+your own, synced from your fork. A garage cluster differs in four places,
+listed after the steps.
+
+1. **The claim.** Write `projects/<name>.cue`, with its `clusterSelector`
+   (Projects, above) and one owner or more, keyed by email in lower case, and
+   any editors and viewers (Editors and viewers, below). Each is a person in
+   `people/`, joined by email, with their name, which you add in the same
+   commit if they are not there yet (Adding a person, below), or one of the
+   site's owners, which on tidepool is the sample admin, `admin@example.com`:
 
    ```cue
    package projects
 
-   projects: "my-project": {
-   	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
-   	owners: "alice@bank.internal": _
+   projects: "my-app": {
+   	clusterSelector: matchLabels: "holos.run/cluster-name": "tidepool"
+   	owners: "you@example.com": _
    }
    ```
 
@@ -5562,7 +5569,7 @@ A claim with no binding has no role, so its owners see nothing in Argo CD.
    email in the message (`claimMembers`, `collections.cue`):
 
    ```
-   claimMembers.treasury."my-project"."eve@bank.internal": conflicting values "claim my-project names eve@bank.internal as owner, who is not in the people collection (people/) nor an owner of site garage" and "eve@bank.internal"
+   claimMembers.tidepool."my-app"."eve@example.com": conflicting values "claim my-app names eve@example.com as owner, who is not in the people collection (people/) nor an owner of site laptop" and "eve@example.com"
    ```
 
    `ownerAccess: "edit"` or `"view"` gives the owners less than `admin`.
@@ -5572,14 +5579,34 @@ A claim with no binding has no role, so its owners see nothing in Argo CD.
    `runtime` is what runs the claim's actors (A claim's runtime, below);
    a claim that says nothing puts its pools and its agent's actors on gVisor.
 
-2. Render, from this directory, and check what changed. The changes below are
-   each selected cluster's, and a cluster the claim does not select stays as
-   it was, byte for byte:
+2. **The workload.** Push its image to the plain registry beside tidepool,
+   under the claim's name, and read its digest:
+
+   ```sh
+   docker tag my-app:dev localhost:5001/my-app/web:dev
+   docker push localhost:5001/my-app/web:dev   # prints the digest, sha256:...
+   ```
+
+   Then copy the sample's manifests into the claim's own directory, beside the
+   claim's file, and change two things in `deployment.yaml`: the image, as
+   `localhost:5001/my-app/web@sha256:<digest>`, and `containerPort`, the port
+   the image listens on (A claim's own manifests, below):
+
+   ```sh
+   cp -r projects/sample projects/my-app
+   sed -i 's/sample/my-app/g' projects/my-app/*.yaml
+   $EDITOR projects/my-app/deployment.yaml
+   ```
+
+3. **Render**, from this directory, and check what changed. The changes below
+   are each selected cluster's, and a cluster the claim does not select stays
+   as it was, byte for byte:
 
    ```sh
    ./render.sh
    git status deploy/
-     # new: components/project-<name>/, projects/<name>/ and
+     # new: components/project-<name>/, projects/<name>/ with the ConfigMap
+     #      project and your manifests, one file each, and
      #      components/argocd-apps/application-project-<name>.yaml, and in
      #      components/keycloak-realm/ a Password and an ExternalSecret
      #      seabank-user-<username> for each member new to the cluster
@@ -5590,24 +5617,43 @@ A claim with no binding has no role, so its owners see nothing in Argo CD.
      #      project-* Application that sorts after it
    ```
 
-3. Commit the claim and `deploy/` together, signed (`git commit -S`, Argo
-   CD, above), and open a pull request. CI renders the platform again and
-   fails if `deploy/` differs from what the claim renders. Merge it in
-   GitHub's UI.
+   A manifest of a kind a claim may not sync, of cluster scope, or naming
+   another namespace fails `cue vet`, before anything is removed, with the
+   file in the message (A claim's own manifests, below).
 
-4. Argo CD syncs the merge within a minute: the root creates `project-<name>`,
-   which makes everything above and the project's `Application`,
-   `keycloak-realm` generates each new member's password, and
-   `seabank-authenticator` syncs its allowlist. Each member's `User` carries
-   their name, so Keycloak asks for nothing at their first login, and their
-   password, which nobody sets: `keycloak-realm` generates it in the cluster,
-   once, and the `User` reads it through the claim's `ReferenceGrant`. Nothing
-   is in git, and no step sets a name or a password.
-
-5. **Hand each new member their password.** Read it back on the cluster:
+4. **Commit and push** the claim, its directory and `deploy/` together to the
+   branch of your fork that tidepool follows, the one `fork.cue` names.
+   tidepool syncs a fork with no signature check (Signed commits, under Argo
+   CD), so a plain `git commit` will do:
 
    ```sh
-   export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+   git add projects/ deploy/ && git commit -m "Add the claim my-app" && git push
+   ```
+
+5. **Argo CD syncs it** within a minute or so: the root creates
+   `project-<name>`, which makes everything in Projects, above, and the
+   project's `Application`, `<name>`, which syncs your manifests into the
+   namespace `<name>`; `keycloak-realm` generates each new member's
+   password, and `seabank-authenticator` syncs its allowlist. Each member's
+   `User` carries their name, so Keycloak asks for nothing at their first
+   login, and their password, which nobody sets: `keycloak-realm` generates
+   it in the cluster, once, and the `User` reads it through the claim's
+   `ReferenceGrant`. Nothing is in git, and no step sets a name or a
+   password. With the kubeconfig `tidepool.sh up` printed:
+
+   ```sh
+   kubectl -n argocd get application my-app       # Synced, Healthy
+   kubectl -n my-app get deployment,service
+   kubectl -n my-app port-forward svc/web 8080:80 # then curl http://localhost:8080/
+   ```
+
+   Nothing routes to the workload from outside the cluster yet: the
+   platform renders a claim's route, and the claim's own manifests may hold
+   none.
+
+6. **Hand each new member their password.** Read it back on the cluster:
+
+   ```sh
    kubectl -n keycloak get secret seabank-user-<user> -o jsonpath='{.data.password}' | base64 -d
    ```
 
@@ -5619,20 +5665,180 @@ A claim with no binding has no role, so its owners see nothing in Argo CD.
    signs in through an upstream identity provider (People, below) has no
    password here.
 
-6. **The owner logs in again.** The groups claim is written when a token is
-   minted, so a token from before the merge has no
+7. **The owner logs in again.** The groups claim is written when a token is
+   minted, so a token from before the sync has no
    `/projects/<name>/roles/owner`; kubelogin's cache must be cleared
-   (`kubectl oidc-login clean`) or left to expire. Quay team membership too
-   follows the groups claim at each Quay login, so the owner joins
-   `projectowners` when they next log in to Quay. Then, as in Logging in
+   (`kubectl oidc-login clean`) or left to expire. Then, as in Logging in
    with kubectl:
 
    ```sh
-   unset KUBECONFIG                                  # the login's ~/.kube/config
-   kubectl --context $cluster-oidc auth whoami       # oidc:alice, [/projects/my-project/roles/owner system:authenticated]
-   kubectl --context $cluster-oidc auth can-i create deployments -n my-project   # yes
-   kubectl --context $cluster-oidc auth can-i create deployments -n default      # no
+   kubectl --context $cluster-oidc auth whoami       # oidc:you, [/projects/my-app/roles/owner system:authenticated]
+   kubectl --context $cluster-oidc auth can-i create deployments -n my-app   # yes
+   kubectl --context $cluster-oidc auth can-i create deployments -n default  # no
    ```
+
+On a garage cluster, `treasury`, `cartography` or `marina`, the steps are the
+same but for four things:
+
+- **The image** goes to the claim's Quay organization,
+  `quay.<cluster>.bank.internal/<name>/<image>`, which the claim makes, and
+  which its owners reach as the team `projectowners`, once they have logged in
+  to Quay since the sync. Quay team membership follows the groups claim at
+  each Quay login.
+- **The commit** is signed with a key the cluster trusts (Signed commits,
+  under Argo CD), and goes through a pull request on holos-run/distro: CI
+  renders the platform again and fails if `deploy/` differs from what the
+  claim renders. A merge in GitHub's UI is signed with GitHub's web-flow key,
+  which the garage trusts.
+- **The password** is read with the admin kubeconfig,
+  `~/.config/holos/talos/$cluster/kubeconfig`, by a platform owner, who hands
+  it over.
+- **The kubectl context** is `$cluster-oidc` in the login's `~/.kube/config`
+  (Logging in with kubectl).
+
+### A claim's own manifests
+
+A claim's workload is plain YAML in `projects/<name>/`, beside
+`projects/<name>.cue`, in files named `<file>.yaml` or `<file>.yml`, each
+holding one document or several. The render copies each object into the
+claim's own directory, `deploy/clusters/<cluster>/projects/<name>/`, one file
+per object, in the namespace `<name>` whether it names it or not, and the
+claim's `Application` syncs them under the claim's `AppProject`. What the
+platform renders for the claim stays in the platform's own `Application`,
+`project-<name>`, out of the owner's reach. `manifests.cue`, at this
+directory's root, holds the lists and the checks, and `projects/projects.cue`
+reads the files with CUE's `@embed`, as `argocd.cue` reads the signing keys:
+an embedded file's path is relative to the file that names it, which keeps the
+files beside the claim rather than in a component's directory, and the
+render reads them as data it can check, naming the file.
+
+The sample, `projects/sample.cue` and `projects/sample/`, is a claim on
+tidepool whose directory holds a `Deployment` and a `Service`: Traefik's
+`whoami` on port 80, from the copy `tidepool.sh up` puts in the plain
+registry for the demo atespace, by digest. For a workload of your own, copy
+it and change the image and the port, as in Adding a project, above. Its
+`Service` reaches the container's port by name, `http`, so the port is one
+edit; its readiness probe is a TCP connect to that port, so it suits an
+image that serves anything there. It has a security context that the Pod
+Security level `baseline`, which Talos sets on every namespace, does not
+need, but that keeps an image from gaining privileges.
+
+**The kinds.** A claim's own manifests may hold these namespaced kinds and
+nothing else (`#ProjectKinds` in `manifests.cue`):
+
+| Kind | Group | Why |
+| --- | --- | --- |
+| `Deployment`, `StatefulSet` | `apps` | The workloads |
+| `Job`, `CronJob` | `batch` | Workloads that run to completion |
+| `Service` | core | The workload's address in the cluster: a `ClusterIP`, and nothing that reaches it from outside |
+| `ConfigMap` | core | Its configuration |
+| `ServiceAccount` | core | Its identity, in the mesh too |
+| `PersistentVolumeClaim` | core | Its volume, from the default `StorageClass` |
+| `HorizontalPodAutoscaler` | `autoscaling` | Scales a workload in the namespace |
+| `NetworkPolicy` | `networking.k8s.io` | Narrows what reaches the claim's own pods |
+
+The claim's `AppProject` allows a longer list (`namespaceResourceWhitelist`),
+and the two lists differ on purpose:
+
+- **`ReplicaSet` and `Pod`** (`#ProjectVisibleKinds`) are on every claim's
+  `AppProject` and in no claim's manifests. Argo CD leaves out of an
+  `Application`'s resource tree every child its project does not permit, so
+  without them a `Deployment` would show no pods, and an owner could read no
+  pod's logs in Argo CD. A manifest of either is refused: the controllers make
+  them. The `AppProject` cannot tell a child from an object synced on its
+  own, so an owner who points the `Application` elsewhere (Owners in Argo
+  CD, above) could sync a bare `Pod`, which Pod Security's `baseline` holds as
+  it holds a `Deployment`'s.
+- **A bound product's kinds** (`projectKinds`, `products/`) are on the
+  `AppProject` of a claim bound to the product on that cluster, and on no
+  other: Planboard's `AuthorizationPolicy` and `RequestAuthentication`, which
+  it leaves in the claim's directory for the owner to edit (Editing a bound
+  claim's policy live, below). A claim's own manifests may not hold them: an
+  `ALLOW` policy of the owner's would open the claim's workloads around the
+  proxy in front of them, and a `RequestAuthentication`'s `jwksUri` makes
+  istiod fetch any URL.
+
+Off both lists, beside every cluster-scoped kind: `Secret`, since the
+manifests are in a public repository, so a claim's secrets go to the
+platform's Secrets Manager (Secrets Manager, above); `Role` and `RoleBinding`,
+since the claim's RBAC is the platform's; every kind of the Gateway API, of
+Istio's networking, extensions and telemetry groups, and `Ingress`, since the
+platform renders a claim's route (Owners in Argo CD, above, says why each
+group is refused); Substrate's `WorkerPool`; Argo CD's, holos-controller's and
+machines-api's kinds, which are the platform's or the server's; `DaemonSet`,
+whose size is the cluster's, not the claim's; `PodDisruptionBudget`, which
+could hold up a node's drain; and `Endpoints` and `EndpointSlice`, which would
+put any address behind a `Service`. A list rather than a blacklist, so a kind
+a later release adds is refused until someone adds it. A bound product's
+`project` bucket may hold the claim's kinds and its own `projectKinds`, each
+of its own API group, and fails its render on any other (Products and
+bindings, below). The Pod Security level `baseline` already refuses host
+networking, host paths and privileged pods in any of them.
+
+**What else the render refuses.** Of a listed kind:
+
+- a `Service` whose `type` is anything but `ClusterIP`, or that sets
+  `externalIPs` (CVE-2020-8554), `externalName`, `loadBalancerIP`,
+  `loadBalancerSourceRanges`, `loadBalancerClass` or a port's `nodePort`: a
+  `LoadBalancer` would take an address on the LAN from the cluster's pool,
+  past the ingress Gateway and the sign-in in front of it;
+- a name Kubernetes or the platform writes in every namespace: the
+  `ConfigMap`s `project`, the claim's own, `kube-root-ca.crt`,
+  `istio-ca-root-cert` and `private-ca`, trust-manager's copy of the private
+  root, and the `ServiceAccount` `default` (`#ReservedManifestNames`);
+- a namespace other than the claim's, `""` included;
+- a document with no `apiVersion`, `kind` or `metadata.name`, or that is not
+  an object, and two documents of one kind and name.
+
+And by path: a file under `projects/<name>/` that is not a manifest, such as a
+`README`, a `.json`, a `.YAML`, a dotfile, or a file in a directory below the
+claim's, which nothing would read; a file that is not YAML; and a directory in
+`projects/` whose name is no claim's. A glob has no recursive `**`, so the
+paths are checked to three directories below a claim's, and dotfiles and
+hidden directories to the first level below it.
+
+Each of these fails `cue vet` and the render of the claim's component, on
+every cluster the claim lands on, with the file in the message
+(`claimManifests`, `manifests.cue`); a directory of no claim fails every
+claim's:
+
+```
+claimManifests.my-app: conflicting values "claim my-app's manifests (projects/my-app/) hold what a claim may not sync: projects/my-app/secret.yaml: Secret (v1) is not a kind a claim may sync, since a claim's manifests are in a public repository, so keep a secret in the platform's Secrets Manager. A claim may sync Deployment, StatefulSet, Job, CronJob, Service, ConfigMap, ServiceAccount, PersistentVolumeClaim, HorizontalPodAutoscaler, NetworkPolicy (manifests.cue, #ProjectKinds)" and "my-app"
+```
+
+The render alone, which sees the platform's objects in the namespace and a
+bound product's, also refuses:
+
+- an object with the kind and name of one the platform renders into the
+  namespace, such as the `ServiceAccount` `ate-client`, or a bound product
+  does, such as Planboard's `ServiceAccount` `planboard-oauth2-proxy`, since
+  two `Application`s, or two files of one name, would take turns at it;
+- a workload whose pod template runs as one of their `ServiceAccount`s, such
+  as `ate-client`, `machines-api-app` or `planboard-oauth2-proxy`, and so
+  would hold its grants and its mesh identity; or whose pods carry the labels
+  one of their `Service`s, workloads or policies selects by `matchLabels`, and
+  so would join its endpoints or fall under its policy: a `Deployment`
+  labelled `app.kubernetes.io/instance: planboard` and
+  `app.kubernetes.io/name: oauth2-proxy` on a claim bound to Planboard would
+  join the login's endpoints (`#ManifestImpersonation`). The message names
+  the file and the object it would pass for;
+- a field the kind does not have, where the render has the kind's schema
+  (`resources.cue`).
+
+holos/rendertest's `TestClaimManifests` checks each of these, and
+`TestClaimAppProjectKinds` every claim's list in the committed render.
+
+The `AppProject` is what enforces a list in the cluster; the render only
+fails early, and what it checks of a listed kind, such as a `Service`'s type
+or a pod's labels, only the render checks. A manifest of a kind off the
+`AppProject`'s list that reaches the claim's `Application` past the render,
+such as one an owner points it at with `update` (Owners in Argo CD, above) or
+one written into `deploy/` by hand, is refused at the sync, and the
+`Application` shows it, `resource :Secret is not permitted in project my-app`,
+and syncs nothing of that revision. Its automated sync retries that revision
+ten times, for about a quarter of an hour, and `project-<name>`, whose
+`Application` it is, shows `Progressing` meanwhile; a later revision without
+the manifest is `Synced` at once, and the retries end `Failed`.
 
 ### A claim's runtime
 

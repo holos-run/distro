@@ -52,8 +52,8 @@ holos: spec: artifacts: [(#HelmArtifact & {
 	// admits only the claim's groups and /platform/owners, so the most an owner
 	// can open is their own product to their own claim's members. The
 	// networking, extensions and telemetry groups stay out: their objects act
-	// beyond the namespace or program the proxies (components/project,
-	// BoundBlacklist).
+	// beyond the namespace or program the proxies, and none of their kinds is
+	// on a claim's list (#ProjectKinds, manifests.cue).
 	//
 	// Only on a cluster with a binding, so a cluster with no binding renders as
 	// it did (Second_Cluster Q6). There every claim's owner group gets these

@@ -12,28 +12,31 @@ spec:
     destinations:
         - namespace: hello-two
           server: https://kubernetes.default.svc
-    namespaceResourceBlacklist:
-        - group: rbac.authorization.k8s.io
-          kind: Role
-        - group: rbac.authorization.k8s.io
-          kind: RoleBinding
-        - group: keycloak.holos.run
-          kind: '*'
-        - group: quay.holos.run
-          kind: '*'
-        - group: security.holos.run
-          kind: '*'
-        - group: gateway.networking.k8s.io
-          kind: '*'
-        - group: networking.istio.io
-          kind: '*'
-        - group: machines.holos.run
-          kind: Release
-        - group: machines.holos.run
-          kind: Machine
     namespaceResourceWhitelist:
-        - group: '*'
-          kind: '*'
+        - group: apps
+          kind: Deployment
+        - group: apps
+          kind: StatefulSet
+        - group: batch
+          kind: Job
+        - group: batch
+          kind: CronJob
+        - group: ""
+          kind: Service
+        - group: ""
+          kind: ConfigMap
+        - group: ""
+          kind: ServiceAccount
+        - group: ""
+          kind: PersistentVolumeClaim
+        - group: autoscaling
+          kind: HorizontalPodAutoscaler
+        - group: networking.k8s.io
+          kind: NetworkPolicy
+        - group: apps
+          kind: ReplicaSet
+        - group: ""
+          kind: Pod
     signatureKeys:
         - keyID: 7716CCA9F8F7BE25
         - keyID: B5690EEEBB952194

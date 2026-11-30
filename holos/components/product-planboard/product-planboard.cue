@@ -74,9 +74,9 @@ import (
 // admits nothing stay in the platform bucket, since they decide where the
 // board's traffic goes, what it is checked against and what the policy reads,
 // and the last makes the waypoint refuse everything the owner's policy does
-// not admit, whichever Application syncs first. The claim's AppProject refuses
-// the Gateway API and Istio's networking, extensions and telemetry groups whole
-// (BoundBlacklist, components/project), so an owner, who may change the claim's
+// not admit, whichever Application syncs first. The claim's AppProject allows
+// none of the Gateway API's kinds or of Istio's networking, extensions and
+// telemetry groups' (#ProjectKinds, manifests.cue), so an owner, who may change the claim's
 // Application in Argo CD, cannot sync a Gateway, a ServiceEntry, a
 // DestinationRule, a TrafficExtension or a route of their own into the
 // namespace; and self-heal on the platform's Application puts back an edit to

@@ -561,7 +561,7 @@ func init() {
 		"cilium.io":                      {"CiliumClusterwideNetworkPolicy"},
 		"extensions.istio.io":            {"TrafficExtension"},
 		"external-secrets.io":            {"ExternalSecret", "SecretStore"},
-		"gateway.networking.k8s.io":      {"HTTPRoute", "ReferenceGrant", "TLSRoute"},
+		"gateway.networking.k8s.io":      {"HTTPRoute", "ListenerSet", "ReferenceGrant", "TLSRoute"},
 		"generators.external-secrets.io": {"Password"},
 		"keycloak.holos.run":             {"Client", "Group", "GroupMembership", "Instance", "User"},
 		"networking.istio.io":            {"DestinationRule"},

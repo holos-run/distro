@@ -83,6 +83,15 @@ import (
 	Keycloak?: [_]: {apiVersion: "k8s.keycloak.org/v2beta1", metadata: {...}, ...}
 	KeycloakRealmImport?: [_]: {apiVersion: "k8s.keycloak.org/v2beta1", metadata: {...}, ...}
 
+	// The kinds of #ProjectKinds (manifests.cue), which a claim's own
+	// manifests may hold, that have no entry elsewhere here:
+	// PersistentVolumeClaim, whose core schema is here, and
+	// HorizontalPodAutoscaler, whose autoscaling/v2 schema is not, so this
+	// entry pins the group and leaves the version and the rest to the API
+	// server. Namespaced, so metadata is opened as for the kinds above.
+	PersistentVolumeClaim?: [_]: corev1.#PersistentVolumeClaim
+	HorizontalPodAutoscaler?: [_]: {apiVersion: =~"^autoscaling/", metadata: {...}, ...}
+
 	// holos-controller's keycloak.holos.run and quay.holos.run kinds,
 	// v1alpha1, the one version its 0.24.1 CRDs serve
 	// (components/holos-controller). Namespaced too.

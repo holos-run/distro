@@ -77,6 +77,15 @@ import proj "go.holos.run/distro/holos/projects"
 		ingress?:  "loadBalancer" | "hostPort"
 	}
 
+	// projectKinds are the kinds the product's project bucket renders beyond
+	// those a claim's own manifests may hold (#ProjectKinds, manifests.cue),
+	// by kind, each with its API group: the claim's AppProject allows them on
+	// each cluster where the claim is bound to the product
+	// (components/project), and the bucket may hold them and nothing else off
+	// that list (#ProductComponent, components/product.cue). A claim's own
+	// manifests never may. Most products add none.
+	projectKinds: [KIND=string]: group: string
+
 	// #Values is the schema of the product's entry in a binding's values, with
 	// its defaults by convention, for the root to resolve against the binding
 	// (bindingValues, collections.cue). It is a definition, so a struct written

@@ -2,6 +2,7 @@ package rendertest
 
 import (
 	"bytes"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,10 +48,11 @@ bindings: "sandbox-class-test-planboard": {
 
 // module is a copy of the CUE module in holos/ with the files a test adds,
 // named by their path from the module's root: every entry of holos/ but
-// deploy/ and the directories the files are in is a link to the original, and
-// each of those directories is one of its own, holding copies of the
-// original's CUE files and the test's. A file at the root is written beside
-// the links.
+// deploy/ and the top directories the files are in is a link to the original,
+// and each of those directories is one of its own, holding copies of the
+// original's files, those of its subdirectories included, such as a claim's
+// own manifests in projects/<claim>/, and the test's. A file at the root is
+// written beside the links.
 func module(t *testing.T, files map[string]string) string {
 	t.Helper()
 	src, err := filepath.Abs("..")
@@ -60,8 +62,8 @@ func module(t *testing.T, files map[string]string) string {
 	dir := t.TempDir()
 	copied := map[string]bool{}
 	for name := range files {
-		if d := filepath.Dir(name); d != "." {
-			copied[d] = true
+		if top, _, found := strings.Cut(filepath.ToSlash(name), "/"); found {
+			copied[top] = true
 		}
 	}
 	entries, err := os.ReadDir(src)
@@ -77,25 +79,35 @@ func module(t *testing.T, files map[string]string) string {
 		}
 	}
 	for d := range copied {
-		dst := filepath.Join(dir, d)
-		if err := os.Mkdir(dst, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		originals, err := filepath.Glob(filepath.Join(src, d, "*.cue"))
+		root := filepath.Join(src, d)
+		err := filepath.WalkDir(root, func(path string, e fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			rel, err := filepath.Rel(src, path)
+			if err != nil {
+				return err
+			}
+			if e.IsDir() {
+				return os.MkdirAll(filepath.Join(dir, rel), 0o755)
+			}
+			if !e.Type().IsRegular() {
+				return nil
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			return os.WriteFile(filepath.Join(dir, rel), data, 0o644)
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, path := range originals {
-			data, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(dst, filepath.Base(path)), data, 0o644); err != nil {
-				t.Fatal(err)
-			}
-		}
 	}
 	for name, data := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
 			t.Fatal(err)
 		}
