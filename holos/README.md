@@ -5222,26 +5222,32 @@ the rest, in the Secrets Manager's shape.
   person signs in to reach `<app>.<ingress domain>`, and their role in the
   app's claim decides: viewers `GET`, `HEAD` and `OPTIONS`, editors and
   owners every method, anyone else 403 `RBAC: access denied` with a request
-  ID; `/platform/owners` opens no app by itself. The route
-  `machines-api-apps` removes a client's identity headers and goes to
-  `machines-api-oauth2-proxy`, which signs in with the public PKCE client
-  `machines-api-apps` (a redirect URI for each opted-in claim's
-  `/oauth2/callback`), admits any realm user, and sends the ID token and the
-  `X-Forwarded-User`, `-Email`, `-Preferred-Username` and `-Groups` headers
-  to the second Service `machines-api-apps` on 8082, which has the waypoint
-  `machines-api-waypoint`. The waypoint's RequestAuthentication takes realm
-  ID tokens for the client and for `kubectl`, which a person sends as a
-  bearer with curl; its AuthorizationPolicy has two rules per opted-in
-  claim, from the proxy's identity alone; an EnvoyFilter puts the request
-  ID in every refusal's body and in `x-request-id`; and a Telemetry logs
-  every answer of 400 and above, so
+  ID; `/platform/owners` opens no app by itself. The wildcard route
+  `machines-api-apps` is replaced by one route per opted-in claim,
+  `signin-<app>`, for the app's host alone, which removes a client's
+  identity headers and goes to that app's own oauth2-proxy, `signin-<app>`.
+  It signs in with the app's own public PKCE client `machines-api-<app>`,
+  whose one redirect URI is the app's `/oauth2/callback`, admits any realm
+  user, and sends the ID token and the `X-Forwarded-User`, `-Email`,
+  `-Preferred-Username` and `-Groups` headers to the second Service
+  `machines-api-apps` on 8082, which has the waypoint `machines-api-waypoint`.
+  A client per app, since an app's owner can run script on the app's name
+  and catch the code a person's single sign-on returns to its callback: the
+  token that redeems is for that app alone. The waypoint takes on each
+  app's host only a realm ID token for that app's client or for `kubectl`,
+  which a person sends as a bearer with curl, from that app's proxy alone,
+  with two rules per claim; an EnvoyFilter puts the request ID in every
+  refusal's body and in `x-request-id`, and logs every answer of 400 and
+  above with its request ID, host, method and status but no path, so
   `kubectl logs -n machines-api deploy/machines-api-waypoint | grep <id>`
-  finds it. ztunnel admits 8082 from the waypoint alone and the proxy's 4180
-  from the ingress gateway alone. The server refuses an app's name on 8080
-  with 421 and takes the token and the `_oauth2_proxy` cookies off before
-  the app. cue vet refuses the pin before 0.11.0 or without `requestPath`,
-  and requires it from 0.11.0 with `requestPath`. A person gets a role by
-  the claim's `owners`, `editors` and `viewers`.
+  finds it. ztunnel admits 8082 from the waypoint alone and the proxies'
+  4180 from the ingress gateway alone. The server refuses an app's name on
+  8080 with 421, takes the token and the `_oauth2_proxy` cookies off before
+  the app, refuses a cross-origin change, since every app on the domain is
+  same-site to every other, and drops an app's `Set-Cookie` with a `Domain`.
+  cue vet refuses the pin before 0.11.0 or without `requestPath`, and
+  requires it from 0.11.0 with `requestPath`. A person gets a role by the
+  claim's `owners`, `editors` and `viewers`.
 
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,

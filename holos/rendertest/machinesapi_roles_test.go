@@ -14,12 +14,12 @@ import (
 // The names the app plane renders for machines-api (MachinesAPI.appRoles,
 // components/machines-api.cue).
 const (
-	rolesWaypoint      = "machines-api-waypoint"
-	rolesProxy         = "machines-api-oauth2-proxy"
-	rolesService       = "machines-api-apps"
-	rolesProxyIdentity = "cluster.local/ns/machines-api/sa/machines-api-oauth2-proxy"
-	rolesWaypointID    = "cluster.local/ns/machines-api/sa/machines-api-waypoint"
+	rolesWaypoint   = "machines-api-waypoint"
+	rolesWaypointID = "cluster.local/ns/machines-api/sa/machines-api-waypoint"
 )
+
+// rolesApps are the claims on marina that opt in.
+var rolesApps = []string{"hello-app", "hello-two"}
 
 // pinsAppRoles reports whether pins/<cluster>.cue sets machinesAPI.appRoles.
 func pinsAppRoles(t *testing.T, cluster string) bool {
@@ -112,44 +112,54 @@ func TestMachinesAPIAppRolesWiring(t *testing.T) {
 	}
 }
 
-// rolesFiles are the files the app plane's wiring renders in machines-api,
-// beside the route, which it changes.
-var rolesFiles = []string{
-	"service-machines-api-apps.yaml",
-	"gateway-machines-api-waypoint.yaml",
-	"requestauthentication-machines-api-waypoint.yaml",
-	"authorizationpolicy-machines-api-waypoint.yaml",
-	"authorizationpolicy-machines-api-apps.yaml",
-	"authorizationpolicy-machines-api-oauth2-proxy.yaml",
-	"envoyfilter-machines-api-waypoint-local-reply.yaml",
-	"telemetry-machines-api-waypoint.yaml",
-	"client-machines-api-apps.yaml",
-	"referencegrant-machines-api-clients.yaml",
-	"serviceaccount-machines-api-oauth2-proxy.yaml",
-	"deployment-machines-api-oauth2-proxy.yaml",
-	"service-machines-api-oauth2-proxy.yaml",
-	"externalsecret-machines-api-oauth2-proxy-cookie.yaml",
+// rolesFiles are the files the app plane's wiring renders in machines-api:
+// the shared ones, and each opted-in claim's.
+func rolesFiles() []string {
+	files := []string{
+		"service-machines-api-apps.yaml",
+		"gateway-machines-api-waypoint.yaml",
+		"requestauthentication-machines-api-waypoint.yaml",
+		"authorizationpolicy-machines-api-waypoint.yaml",
+		"authorizationpolicy-machines-api-apps.yaml",
+		"authorizationpolicy-signin.yaml",
+		"envoyfilter-machines-api-waypoint-local-reply.yaml",
+		"referencegrant-machines-api-clients.yaml",
+	}
+	for _, app := range rolesApps {
+		files = append(files,
+			"httproute-signin-"+app+".yaml",
+			"client-machines-api-"+app+".yaml",
+			"serviceaccount-signin-"+app+".yaml",
+			"deployment-signin-"+app+".yaml",
+			"service-signin-"+app+".yaml",
+			"externalsecret-signin-"+app+"-cookie.yaml",
+		)
+	}
+	return files
 }
 
 // checkRolesRender renders machines-api for marina in a copy of the module,
 // with machinesAPI.appRoles at 0.11.0 when on and at 0.10.0 without it
 // otherwise, and checks:
 //
-//   - the apps' route goes to the sign-in proxy and removes a client's
-//     identity headers with it, and to the server's API port without it;
+//   - without it, the wildcard route to the server's API port; with it, no
+//     wildcard route, and each app's own route, for its host alone, to its
+//     own sign-in proxy, removing a client's identity headers, also spelled
+//     with underscores;
 //   - the server's app plane, its env and its container port, and the second
 //     Service, with the waypoint, on that port;
-//   - the waypoint's RequestAuthentication, the realm for the proxy's client
-//     and kubectl, and its AuthorizationPolicy: for each opted-in claim the
-//     reads for its three groups and every other method for owners and
-//     editors, on its own host, from the proxy alone with a verified token,
-//     and /platform/owners nowhere;
+//   - the waypoint's RequestAuthentication, the realm for every app's client
+//     and kubectl, and its AuthorizationPolicy: for each opted-in claim, on
+//     its host bare and with :443, from its own proxy alone, with a verified
+//     token for its own client or kubectl and no other, the reads for its
+//     three groups and every other method for owners and editors, and
+//     /platform/owners nowhere;
 //   - ztunnel's policies: the app plane's port from the waypoint alone, the
-//     proxy's from the ingress gateway alone;
-//   - the refusal's request ID (the EnvoyFilter) and the waypoint's access
-//     log;
-//   - the public client listing each claim's callback, and the proxy's
-//     arguments.
+//     proxies' from the ingress gateway alone;
+//   - the refusal's request ID and the access log, with no path (the
+//     EnvoyFilter), and no Telemetry;
+//   - each app's public client, with its own callback alone, and its
+//     proxy's arguments.
 //
 // Without the pin none of these files renders.
 func checkRolesRender(t *testing.T, on bool) {
@@ -166,25 +176,16 @@ func checkRolesRender(t *testing.T, on bool) {
 		t.Fatalf("holos render component machines-api: %v:\n%s", err, got)
 	}
 	rendered := filepath.Join(dir, "rendered", "clusters", "marina", "components", "machines-api")
-	for _, f := range rolesFiles {
+	for _, f := range rolesFiles() {
 		if _, err := os.Stat(filepath.Join(rendered, f)); (err == nil) != on {
 			t.Errorf("%s rendered %v, want %v", f, err == nil, on)
 		}
 	}
-
-	route := readYAMLMap(t, filepath.Join(rendered, "httproute-machines-api-apps.yaml"))
-	rule := route["spec"].(map[string]any)["rules"].([]any)[0].(map[string]any)
-	backend := rule["backendRefs"].([]any)[0].(map[string]any)
-	wantBackend := map[string]any{"name": "machines-api", "port": 8080}
-	if on {
-		wantBackend = map[string]any{"name": rolesProxy, "port": 4180}
+	if _, err := os.Stat(filepath.Join(rendered, "httproute-machines-api-apps.yaml")); (err == nil) == on {
+		t.Errorf("the wildcard route rendered %v, want %v", err == nil, !on)
 	}
-	if !reflect.DeepEqual(backend, wantBackend) {
-		t.Errorf("the apps' route goes to %v, want %v", backend, wantBackend)
-	}
-	removed := fmt.Sprint(rule["filters"])
-	if strings.Contains(removed, "X-Forwarded-Email") != on || strings.Contains(removed, "X-Auth-Request-Access-Token") != on {
-		t.Errorf("the apps' route filters %s, want the identity headers removed %v", removed, on)
+	if matches, _ := filepath.Glob(filepath.Join(rendered, "telemetry-*.yaml")); len(matches) > 0 {
+		t.Errorf("a Telemetry rendered: %v", matches)
 	}
 
 	var listen string
@@ -210,7 +211,63 @@ func checkRolesRender(t *testing.T, on bool) {
 		t.Errorf("the server's app plane: MACHINES_API_APP_LISTEN %q, container port %v; want it %v", listen, port, on)
 	}
 	if !on {
+		route := readYAMLMap(t, filepath.Join(rendered, "httproute-machines-api-apps.yaml"))
+		backend := route["spec"].(map[string]any)["rules"].([]any)[0].(map[string]any)["backendRefs"].([]any)[0]
+		if !reflect.DeepEqual(backend, map[string]any{"name": "machines-api", "port": 8080}) {
+			t.Errorf("the apps' route goes to %v", backend)
+		}
 		return
+	}
+
+	for _, app := range rolesApps {
+		route := readYAMLMap(t, filepath.Join(rendered, "httproute-signin-"+app+".yaml"))
+		spec := route["spec"].(map[string]any)
+		if !reflect.DeepEqual(spec["hostnames"], []any{app + ".marina.bank.internal"}) {
+			t.Errorf("%s's route names %v", app, spec["hostnames"])
+		}
+		rule := spec["rules"].([]any)[0].(map[string]any)
+		if b := rule["backendRefs"].([]any)[0]; !reflect.DeepEqual(b, map[string]any{"name": "signin-" + app, "port": 4180}) {
+			t.Errorf("%s's route goes to %v", app, b)
+		}
+		removed := fmt.Sprint(rule["filters"])
+		for _, h := range []string{"X-Forwarded-Email", "X_Forwarded_Email", "X-Auth-Request-Access-Token", "X_Forwarded_Groups", "X_Forwarded_Preferred_Username"} {
+			if !strings.Contains(removed, h) {
+				t.Errorf("%s's route does not remove %s: %s", app, h, removed)
+			}
+		}
+
+		client := readYAMLMap(t, filepath.Join(rendered, "client-machines-api-"+app+".yaml"))
+		cs := client["spec"].(map[string]any)
+		if cs["type"] != "public" || cs["clientId"] != "machines-api-"+app ||
+			!reflect.DeepEqual(cs["redirectUris"], []any{"https://" + app + ".marina.bank.internal/oauth2/callback"}) {
+			t.Errorf("%s's client %v, want public with its own callback alone", app, cs)
+		}
+
+		deploy := readYAMLMap(t, filepath.Join(rendered, "deployment-signin-"+app+".yaml"))
+		c := deploy["spec"].(map[string]any)["template"].(map[string]any)["spec"].(map[string]any)["containers"].([]any)[0].(map[string]any)
+		args := strs(c["args"])
+		for _, want := range []string{
+			"--upstream=http://machines-api-apps.machines-api.svc.cluster.local:8082",
+			"--client-id=machines-api-" + app,
+			"--redirect-url=https://" + app + ".marina.bank.internal/oauth2/callback",
+			"--pass-host-header=true",
+			"--pass-user-headers=true",
+			"--pass-access-token=false",
+			"--code-challenge-method=S256",
+			"--skip-jwt-bearer-tokens=true",
+		} {
+			if !slices.Contains(args, want) {
+				t.Errorf("%s's proxy args %v have no %s", app, args, want)
+			}
+		}
+		for _, a := range args {
+			if strings.HasPrefix(a, "--extra-jwt-issuers=") && !strings.HasSuffix(a, "=kubectl") {
+				t.Errorf("%s's proxy takes bearers for %s", app, a)
+			}
+			if strings.HasPrefix(a, "--reverse-proxy") || strings.HasPrefix(a, "--allowed-group") {
+				t.Errorf("%s's proxy has %s", app, a)
+			}
+		}
 	}
 
 	svc := readYAMLMap(t, filepath.Join(rendered, "service-machines-api-apps.yaml"))
@@ -223,48 +280,60 @@ func checkRolesRender(t *testing.T, on bool) {
 
 	ra := readYAMLMap(t, filepath.Join(rendered, "requestauthentication-machines-api-waypoint.yaml"))
 	jwt := ra["spec"].(map[string]any)["jwtRules"].([]any)[0].(map[string]any)
-	if !reflect.DeepEqual(jwt["audiences"], []any{"machines-api-apps", "kubectl"}) || !strings.Contains(fmt.Sprint(jwt["issuer"]), "/realms/") {
+	if !reflect.DeepEqual(jwt["audiences"], []any{"kubectl", "machines-api-hello-app", "machines-api-hello-two"}) || !strings.Contains(fmt.Sprint(jwt["issuer"]), "/realms/") {
 		t.Errorf("the RequestAuthentication's rule %v", jwt)
 	}
 
-	// Two rules for each opted-in claim on marina.
+	// Two rules for each opted-in claim on marina, each naming that claim's
+	// host, proxy and client alone.
 	policy := readYAMLMap(t, filepath.Join(rendered, "authorizationpolicy-machines-api-waypoint.yaml"))
 	spec := policy["spec"].(map[string]any)
 	if spec["action"] != "ALLOW" {
 		t.Errorf("the waypoint's policy action %v", spec["action"])
 	}
-	type got struct{ methods, notMethods, groups []string }
+	type got struct{ principal, methods, notMethods, audiences, groups []string }
 	byHost := map[string][]got{}
 	for _, r := range spec["rules"].([]any) {
 		r := r.(map[string]any)
 		src := r["from"].([]any)[0].(map[string]any)["source"].(map[string]any)
-		if !reflect.DeepEqual(src["principals"], []any{rolesProxyIdentity}) || len(src["requestPrincipals"].([]any)) != 1 ||
-			!strings.HasSuffix(src["requestPrincipals"].([]any)[0].(string), "/*") {
-			t.Errorf("a rule's source %v, want the proxy with a verified token", src)
+		if rp := strs(src["requestPrincipals"]); len(rp) != 1 || !strings.HasSuffix(rp[0], "/*") {
+			t.Errorf("a rule's request principals %v, want the realm's", rp)
 		}
 		op := r["to"].([]any)[0].(map[string]any)["operation"].(map[string]any)
-		hosts := op["hosts"].([]any)
-		if len(hosts) != 1 {
-			t.Fatalf("a rule names hosts %v", hosts)
+		hosts := strs(op["hosts"])
+		if len(hosts) != 2 || hosts[1] != hosts[0]+":443" {
+			t.Fatalf("a rule names hosts %v, want one host bare and with :443", hosts)
 		}
-		when := r["when"].([]any)[0].(map[string]any)
-		if when["key"] != "request.auth.claims[groups]" {
-			t.Errorf("a rule's condition %v", when)
+		g := got{principal: strs(src["principals"]), methods: strs(op["methods"]), notMethods: strs(op["notMethods"])}
+		for _, w := range r["when"].([]any) {
+			w := w.(map[string]any)
+			switch w["key"] {
+			case "request.auth.audiences":
+				g.audiences = strs(w["values"])
+			case "request.auth.claims[groups]":
+				g.groups = strs(w["values"])
+			default:
+				t.Errorf("a rule's condition %v", w)
+			}
 		}
-		g := got{methods: strs(op["methods"]), notMethods: strs(op["notMethods"]), groups: strs(when["values"])}
-		byHost[hosts[0].(string)] = append(byHost[hosts[0].(string)], g)
+		byHost[hosts[0]] = append(byHost[hosts[0]], g)
 		for _, v := range g.groups {
 			if v == "/platform/owners" {
 				t.Errorf("the waypoint admits /platform/owners on %s", hosts[0])
 			}
 		}
 	}
-	for _, app := range []string{"hello-app", "hello-two"} {
+	if len(byHost) != len(rolesApps) {
+		t.Errorf("the waypoint's rules name hosts %v", byHost)
+	}
+	for _, app := range rolesApps {
 		host := app + ".marina.bank.internal"
 		role := func(r string) string { return "/projects/" + app + "/roles/" + r }
+		proxy := []string{"cluster.local/ns/machines-api/sa/signin-" + app}
+		auds := []string{"machines-api-" + app, "kubectl"}
 		want := []got{
-			{methods: []string{"GET", "HEAD", "OPTIONS"}, groups: []string{role("editor"), role("owner"), role("viewer")}},
-			{notMethods: []string{"GET", "HEAD", "OPTIONS"}, groups: []string{role("editor"), role("owner")}},
+			{principal: proxy, methods: []string{"GET", "HEAD", "OPTIONS"}, audiences: auds, groups: []string{role("editor"), role("owner"), role("viewer")}},
+			{principal: proxy, notMethods: []string{"GET", "HEAD", "OPTIONS"}, audiences: auds, groups: []string{role("editor"), role("owner")}},
 		}
 		if !reflect.DeepEqual(byHost[host], want) {
 			t.Errorf("the rules for %s = %+v, want %+v", host, byHost[host], want)
@@ -283,47 +352,25 @@ func checkRolesRender(t *testing.T, on bool) {
 	if !reflect.DeepEqual(deny["spec"], wantDeny) {
 		t.Errorf("the app plane's port policy = %v, want %v", deny["spec"], wantDeny)
 	}
-	proxyPolicy := fmt.Sprint(readYAMLMap(t, filepath.Join(rendered, "authorizationpolicy-machines-api-oauth2-proxy.yaml"))["spec"])
-	if !strings.Contains(proxyPolicy, "istio-ingress/sa/") || !strings.Contains(proxyPolicy, "4180") || !strings.Contains(proxyPolicy, "ALLOW") {
-		t.Errorf("the proxy's policy = %s", proxyPolicy)
+	proxyPolicy := readYAMLMap(t, filepath.Join(rendered, "authorizationpolicy-signin.yaml"))["spec"].(map[string]any)
+	if s := fmt.Sprint(proxyPolicy); !strings.Contains(s, "istio-ingress/sa/") || !strings.Contains(s, "4180") || proxyPolicy["action"] != "ALLOW" ||
+		!reflect.DeepEqual(proxyPolicy["selector"], map[string]any{"matchLabels": map[string]any{"app.kubernetes.io/name": "oauth2-proxy", "app.kubernetes.io/part-of": "machines-api"}}) {
+		t.Errorf("the proxies' policy = %v", proxyPolicy)
 	}
 
 	filter, err := os.ReadFile(filepath.Join(rendered, "envoyfilter-machines-api-waypoint-local-reply.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"local_reply_config", "Request ID: %REQ(X-REQUEST-ID)%", "%LOCAL_REPLY_BODY%", "x-request-id", "name: " + rolesWaypoint, "envoy.filters.network.http_connection_manager"} {
+	for _, want := range []string{"local_reply_config", "Request ID: %REQ(X-REQUEST-ID)%", "%LOCAL_REPLY_BODY%", "x-request-id",
+		"name: " + rolesWaypoint, "envoy.filters.network.http_connection_manager", "access_log", "request_id=%REQ(X-REQUEST-ID)%"} {
 		if !strings.Contains(string(filter), want) {
 			t.Errorf("the EnvoyFilter has no %q:\n%s", want, filter)
 		}
 	}
-
-	client := readYAMLMap(t, filepath.Join(rendered, "client-machines-api-apps.yaml"))
-	cs := client["spec"].(map[string]any)
-	wantURIs := []any{"https://hello-app.marina.bank.internal/oauth2/callback", "https://hello-two.marina.bank.internal/oauth2/callback"}
-	if cs["type"] != "public" || !reflect.DeepEqual(cs["redirectUris"], wantURIs) {
-		t.Errorf("the client %v, want public with %v", cs, wantURIs)
-	}
-
-	deploy := readYAMLMap(t, filepath.Join(rendered, "deployment-machines-api-oauth2-proxy.yaml"))
-	c := deploy["spec"].(map[string]any)["template"].(map[string]any)["spec"].(map[string]any)["containers"].([]any)[0].(map[string]any)
-	args := strs(c["args"])
-	for _, want := range []string{
-		"--upstream=http://machines-api-apps.machines-api.svc.cluster.local:8082",
-		"--client-id=machines-api-apps",
-		"--pass-host-header=true",
-		"--pass-user-headers=true",
-		"--pass-access-token=false",
-		"--code-challenge-method=S256",
-		"--skip-jwt-bearer-tokens=true",
-	} {
-		if !slices.Contains(args, want) {
-			t.Errorf("the proxy's args %v have no %s", args, want)
-		}
-	}
-	for _, a := range args {
-		if strings.HasPrefix(a, "--redirect-url") || strings.HasPrefix(a, "--reverse-proxy") || strings.HasPrefix(a, "--allowed-group") {
-			t.Errorf("the proxy has %s", a)
+	for _, never := range []string{":PATH", "%PATH", "COOKIE", "AUTHORIZATION", "%REQ(X-FORWARDED"} {
+		if strings.Contains(strings.ToUpper(string(filter)), never) {
+			t.Errorf("the EnvoyFilter's log has %q:\n%s", never, filter)
 		}
 	}
 }
