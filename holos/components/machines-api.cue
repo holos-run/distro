@@ -251,6 +251,50 @@ MachinesAPI: {
 		egressPrincipal: "\(Istio.trustDomain)/ns/\(Substrate.namespace)/sa/atenet-egress"
 	}
 
+	// registryFront is the server's front of the registry
+	// (the-registry-front-with-a-robot, the project's section 8, interview
+	// Q10, Q19): fly deploy --local-only has the laptop's Docker daemon push
+	// <host>/<app>:deployment-<ULID> as user x with the app's token, the one
+	// credential flyctl offers a registry, and the server passes the push to
+	// the app's repository in its claim's Quay organization with a robot of
+	// that organization. The robot is holos-controller's: an opted-in
+	// claim's Organization declares it (spec.robot, components/project),
+	// with role write, and the controller makes it in Quay, grants it write
+	// on every repository of the organization, and writes its credential to
+	// the Secret secret names in the server's namespace,
+	// kubernetes.io/dockerconfigjson with the keys registry, username and
+	// token, which the server reads. The controller writes there only where
+	// a security.holos.run ReferenceGrant in this namespace names that
+	// Secret, from Organization in the claim's namespace (components/project
+	// renders it with the claim), and the server may get those Secrets by
+	// name and no other (role, components/machines-api). Each claim's robot
+	// reaches only its own organization, so a token for one app pushes to
+	// no other's.
+	//
+	// enabled on a cluster whose pins set machinesAPI.registryFront, from
+	// the release that fronts the registry, with its initDigest and a
+	// holos-controller that makes robots (pins.cue); until then nothing below
+	// renders, and the Organizations, the namespace and the pod are as they
+	// were.
+	registryFront: {
+		enabled: bool | *false
+		if Cluster.pins.machinesAPI.registryFront != _|_ && Cluster.pins.machinesAPI.initDigest != _|_ {
+			enabled: Cluster.pins.machinesAPI.registryFront
+		}
+
+		// robot is the robot's short name in each claim's organization;
+		// Quay names it <claim>+machines_api.
+		robot: "machines_api"
+		role:  "write"
+		// secretPrefix and the claim's name are the robot Secret's name,
+		// robot-<claim>; secretPattern is that name as the server reads it
+		// (-robot-secret), {app} the claim.
+		secretPrefix:  "robot-"
+		secretPattern: "\(secretPrefix){app}"
+		// rbac is the Role that lets the server get the robot Secrets.
+		rbac: "\(name)-robots"
+	}
+
 	// spiffeID is the SPIFFE ID of the server's pod certificate from
 	// Substrate's pod identity signer, which the substrate component puts on
 	// the router's allowed list when requestPath is set. The router admits

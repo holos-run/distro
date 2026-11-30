@@ -114,7 +114,7 @@ pins: marina: {
 
 	localPath: version: "v0.0.37"
 
-	// machines-api v0.9.0, which maps each Machine onto a Substrate actor, and which the
+	// machines-api v0.10.0, which maps each Machine onto a Substrate actor, and which the
 	// machines-api component runs here. initDigest is the index digest of the same release's
 	// machines-init image, which every actor mounts; with it the server answers the Machine calls
 	// on Substrate. The release that answers each app's own name takes requestPath: true with
@@ -127,13 +127,14 @@ pins: marina: {
 	// secrets: true with its version and initDigest, which opens the server's secrets listener
 	// and points it at Substrate's actor JWT issuer; cue vet refuses it on an older release.
 	machinesAPI: {
-		version:     "0.9.0"
-		digest:      "sha256:7db590224a429c1ea57ff06c3c93a64c67c878d87711f1a5bc6eda566b503cc4"
-		initDigest:  "sha256:82c08eb888b5ec535c18d5b5ce8da89dd1ac3db6176043bd9fe4f1edc8aeceeb"
-		requestPath: true
-		workerLogs:  true
-		workerPools: true
-		secrets:     true
+		version:       "0.10.0"
+		digest:        "sha256:f4f54b85979f4f26f8b5cff21bbc1b89ff2a99c591c1dee19bfb41bad4435480"
+		initDigest:    "sha256:de13a9b6fc721a98b8048d267633436193ca7cb164dee12959064230d6f60536"
+		requestPath:   true
+		workerLogs:    true
+		workerPools:   true
+		secrets:       true
+		registryFront: true
 	}
 
 	oauth2Proxy: {

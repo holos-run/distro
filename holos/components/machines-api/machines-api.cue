@@ -34,9 +34,9 @@ import (
 // CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
 // unmodified in vendor/<version>/ for each version a cluster pins. They are
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
-// nothing to check. v0.9.0's, with the sha256 the release's
-// kubectl-machines_v0.9.0_checksums.txt lists for it:
-// https://github.com/holos-run/machines-api/releases/download/v0.9.0/machines-api-crds-v0.9.0.yaml
+// nothing to check. v0.10.0's, with the sha256 the release's
+// kubectl-machines_v0.10.0_checksums.txt lists for it:
+// https://github.com/holos-run/machines-api/releases/download/v0.10.0/machines-api-crds-v0.10.0.yaml
 // sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
 //
 // They render in this component, beside the server, and Argo CD applies a
@@ -216,6 +216,32 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 		}
 
+		// The server's get on the claims' robot Secrets in its own namespace,
+		// by name, and no other Secret (MachinesAPI.registryFront). Only with
+		// an opted-in claim: a rule with no resourceNames would reach every
+		// Secret here. holos-controller writes each Secret, under the grant the
+		// claim renders (components/project); the server only reads it.
+		if MA.registryFront.enabled && len(MA.apps) > 0 {
+			Role: (MA.registryFront.rbac): {
+				metadata: namespace: NS
+				rules: [{
+					apiGroups: [""]
+					resources: ["secrets"]
+					resourceNames: [for APP in MA.apps {"\(MA.registryFront.secretPrefix)\(APP)"}]
+					verbs: ["get"]
+				}]
+			}
+			RoleBinding: (MA.registryFront.rbac): {
+				metadata: namespace: NS
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "Role"
+					name:     MA.registryFront.rbac
+				}
+				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
+			}
+		}
+
 		// The secrets listener answers the egress gateway alone
 		// (MachinesAPI.secrets): ztunnel refuses port 8081 to every
 		// connection whose mesh identity is not the gateway's, a plaintext
@@ -283,7 +309,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env])
+let Env = list.Concat([Base, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnRegistryFront.env])
 
 let Base = [
 	{name: "MACHINES_API_LISTEN", value: ":\(MA.port)"},
@@ -423,6 +449,35 @@ let OnSecrets = {
 	env: [if S.enabled for X in Set.env {X}]
 	containerPorts: [if S.enabled for X in Set.containerPorts {X}]
 	servicePorts: [if S.enabled for X in Set.servicePorts {X}]
+}
+
+// OnRegistryFront is the server's pointer at the claims' robot Secrets
+// (MachinesAPI.registryFront), when enabled; empty otherwise.
+//
+//   - MACHINES_API_ROBOT_NAMESPACE, the server's own namespace, where the
+//     Secrets are, and MACHINES_API_ROBOT_SECRET, their name with {app} for
+//     the claim. Set, the server fronts the registry on its /v2/ paths.
+//   - MACHINES_API_HOST, the registry host flyctl names, the server's own,
+//     unless the request path has set it already.
+//
+// The route needs nothing more for a large layer. On marina the ingress
+// gateway's route to the server, as istiod renders this HTTPRoute, has its
+// timeout off (0s) and the listener's stream idle timeout off (0s), and
+// nothing buffers a request body, so a layer streams through as long as it
+// takes; the default retry policy buffers a body only while a retry could
+// still be made, and gives the retry up, not the request, past its buffer.
+// Quay's own route is the same, which a docker push to Quay already
+// crosses. The server streams each body to Quay without holding it.
+let OnRegistryFront = {
+	let F = MA.registryFront
+	let Set = {
+		env: [
+			{name: "MACHINES_API_ROBOT_NAMESPACE", value: NS},
+			{name: "MACHINES_API_ROBOT_SECRET", value: F.secretPattern},
+			if !MA.requestPath {{name: "MACHINES_API_HOST", value: MA.host}},
+		]
+	}
+	env: [if F.enabled for X in Set.env {X}]
 }
 
 // OnRequestPath is what the server needs on each app's request path
