@@ -1,0 +1,10 @@
+# An instance of the probe. Apply it once the definition is Active, after
+# kubectl apply -f spike/kro-probe/ has made the Probe kind, and delete it
+# before the definition: KRO stops serving an instance's finalizer once its
+# definition is gone.
+apiVersion: kro-probe.holos.run/v1alpha1
+kind: Probe
+metadata:
+  name: one
+spec:
+  owner: jeff

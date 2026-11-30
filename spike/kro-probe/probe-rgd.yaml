@@ -5,6 +5,16 @@
 # instances first: KRO stops serving an instance's finalizer once its
 # definition is gone. It is not rendered, and nothing in holos/ reads it.
 #
+#   kubectl apply -f spike/kro-probe/            # this and rbac.yaml
+#   kubectl wait rgd/probe --for=jsonpath='{.status.state}'=Active
+#   kubectl apply -f spike/kro-probe/instances/  # the instances
+#
+# The instances are in a directory of their own, since kubectl applies a
+# directory's files in name order and the Probe kind does not exist until
+# KRO has accepted this definition. To remove the probe, delete the
+# instances, then this definition, then the CRD KRO generated for it,
+# probes.kro-probe.holos.run, which KRO keeps, then rbac.yaml.
+#
 # The children, and what each is for:
 #   grant          a ReferenceGrant in keycloak that lets the Group name the
 #                  Instance. Every other child depends on it, directly or
