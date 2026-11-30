@@ -599,6 +599,13 @@ cluster up, and its ending prints the trust step.
   push a new image under a tag the cluster runs, which is why a claim deploys
   by digest, and why no shared cluster takes it. Products whose images are in
   Quay, such as Planboard, cannot be bound on tidepool.
+- **Your claim's quota.** On tidepool a claim's namespace may request 1 CPU
+  and 256 MiB of memory in all, limit its pods to 1 GiB, and run 10 pods,
+  and a container that states no resources gets 10m, 32 MiB and a 256 MiB
+  limit. A pod past that is refused with `exceeded quota:
+  platform-quota-ask-site-owners`; a claim asks for more, up to the
+  cluster's cap, with `quota` in its file (`holos/README.md`, A claim's
+  quota).
 - **What sign-in keeps out.** A claim's route lets in its owners, editors and
   viewers, and keeps out everyone else, the platform's own admin among them.
   It does not keep out the claim's owner from the rest of the claim: an owner

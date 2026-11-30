@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+        holos.run/ask: 'A claim''s owner may ask for other figures with quota in projects/sample.cue, up to requests.cpu 2, requests.memory 512Mi, limits.memory 1536Mi, pods 20 on cluster tidepool (claimQuota.max, clusters.cue); for more, ask the owners of site laptop: admin@example.com.'
+        holos.run/description: The platform's default quota for claim sample on cluster tidepool (claimQuota.default, clusters.cue).
+    labels:
+        holos.run/project: sample
+    name: platform-quota-ask-site-owners
+    namespace: sample
+spec:
+    hard:
+        limits.memory: 1Gi
+        pods: "10"
+        requests.cpu: "1"
+        requests.memory: 256Mi

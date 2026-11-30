@@ -163,6 +163,35 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	}]
 }
 
+// #CPUQuantity is a CPU quantity as a quota's figures are written: whole cores,
+// such as 2, or millicores, such as 500m.
+#CPUQuantity: =~"^[1-9][0-9]*m?$"
+
+// #MemoryQuantity is a memory quantity as a quota's figures are written, in
+// MiB or GiB, such as 512Mi or 4Gi.
+#MemoryQuantity: =~"^[1-9][0-9]*(Mi|Gi)$"
+
+// #QuotaFigures are the figures of a claim's ResourceQuota, keyed as its
+// spec.hard is: what the pods in the claim's namespace may request of CPU and
+// memory in all, what they may be limited to of memory in all, and how many
+// may be running or pending at once. A claim (#Project.quota) and a cluster
+// (#Cluster.claimQuota, clusters.cue) write them the same way, which is also
+// the ResourceQuota's own shape.
+#QuotaFigures: {
+	"requests.cpu":    #CPUQuantity
+	"requests.memory": #MemoryQuantity
+	"limits.memory":   #MemoryQuantity
+	pods:              int & >=1
+}
+
+// #Quota is what a claim may ask for: any of #QuotaFigures, each optional.
+#Quota: {
+	"requests.cpu"?:    #CPUQuantity
+	"requests.memory"?: #MemoryQuantity
+	"limits.memory"?:   #MemoryQuantity
+	pods?:              int & >=1
+}
+
 // #Project is one claim.
 #Project: {
 	// name is the projects key, the project's one name: its namespace,
@@ -251,6 +280,15 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// server's own kinds are off every claim's list of kinds
 	// (#ProjectKinds, manifests.cue), so only the server writes them.
 	machinesAPI: *false | true
+
+	// quota asks for other figures than the platform's default for the
+	// claim's ResourceQuota (#Quota). A claim that says nothing gets each
+	// cluster's default (#Cluster.claimQuota, clusters.cue); one that asks
+	// gets what it asks for each figure it names and the default for the
+	// rest, up to the cap of each cluster it lands on, and a figure above a
+	// cap fails cue vet and the render with a sentence naming the claim, the
+	// figure, the cluster and whom to ask (claimQuotas, collections.cue).
+	quota: #Quota
 
 	// route is the claim's hostname on the ingress Gateway, behind Keycloak
 	// sign-in from the start: host, a DNS label, which makes the hostname

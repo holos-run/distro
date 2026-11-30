@@ -24,3 +24,13 @@ package v1
 	apiVersion: "v1"
 	kind:       "Service"
 }
+
+#ResourceQuota: {
+	apiVersion: "v1"
+	kind:       "ResourceQuota"
+}
+
+#LimitRange: {
+	apiVersion: "v1"
+	kind:       "LimitRange"
+}
