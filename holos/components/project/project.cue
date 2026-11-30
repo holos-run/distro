@@ -817,9 +817,11 @@ let PlatformResources = {
 	// ever empty: the owner group is always one name, and a claim with no
 	// owners fails the render at its GroupMembership.
 	//
-	// The shared lists keep this claim's entries beside these until a
-	// later change removes them (the-shared-entries-and-the-hook-job-removed),
-	// so turning the gate on adds objects and removes none.
+	// The shared lists keep this claim's entries beside these, so turning
+	// the gate on adds objects and removes none, until the pin
+	// holosAuthenticator.groupGrantsOnly takes them out in a change of its
+	// own (PlatformAuthenticator.groupGrants.only,
+	// the-shared-entries-and-the-hook-job-removed).
 	if PlatformAuthenticator.groupGrants.enabled {
 		let HA = PlatformAuthenticator
 		let Impersonator = "\(HA.impersonator)-project-\(NAME)"
@@ -890,10 +892,11 @@ let PlatformResources = {
 	// only the Application its tracking-id names; that component put a
 	// Prune=false guard on them beforehand, so the move cannot delete them
 	// (PruneGuard, components/machines-api). The shared Role, the shared
-	// policy's rules and the shared audiences keep this claim's entries
-	// until a later change removes them
-	// (the-shared-entries-and-the-hook-job-removed), so turning the gate on
-	// refuses nothing.
+	// policy's rules and the shared audiences keep this claim's entries,
+	// so turning the gate on refuses nothing, until the pin
+	// machinesAPI.claimObjectsOnly takes them out in a change of its own
+	// (MachinesAPI.claimObjects.only,
+	// the-shared-entries-and-the-hook-job-removed).
 	if OptedIn && MA.claimObjects.enabled {
 		let MC = MachinesAPIClaims[NAME]
 		Namespace: (NAME): metadata: labels: (MA.claimObjects.appLabel): "true"
@@ -933,16 +936,23 @@ let PlatformResources = {
 		// #AteAPIJob holds where it runs, under what credential, and why,
 		// and what a failure does. This one runs on every sync of the
 		// claim, and the ServiceAccount in the policy need not exist yet.
-		Job: "atespace-\(NAME)": (#AteAPIJob & {
-			labels: Labels
-			if Takes["machines-api"] {
-				script: MachinesScript
-				env:    MachinesEnv
-			}
-			if !Takes["machines-api"] {
-				script: SetupScript
-			}
-		}).job
+		// Not where the claim's Atespace alone makes them
+		// (PlatformController.atespaces.only). A finished hook Job is outside
+		// the comparison and the prune, so the last one each claim ran stays
+		// in Substrate's namespace until it is deleted by hand (README.md,
+		// Checking a project).
+		if !PlatformController.atespaces.only {
+			Job: "atespace-\(NAME)": (#AteAPIJob & {
+				labels: Labels
+				if Takes["machines-api"] {
+					script: MachinesScript
+					env:    MachinesEnv
+				}
+				if !Takes["machines-api"] {
+					script: SetupScript
+				}
+			}).job
+		}
 
 		// The atespace and its access policy as an Atespace, which the
 		// platform controller reconciles, where the pin gate is on
@@ -956,11 +966,15 @@ let PlatformResources = {
 		// a CUE claim leaves the atespace and its actors, as it does today.
 		//
 		// The Job above stays beside it until the Atespace is verified
-		// Ready on the cluster, and is removed from the render in a later
-		// change (the-shared-entries-and-the-hook-job-removed). Both agree
-		// on the policy, so neither undoes the other: the Job replaces the
-		// policy only where it disagrees with the claim about the Machines
-		// API, and the controller then finds every binding it names.
+		// Ready on the cluster, and leaves the render with the pin
+		// holosController.atespacesOnly, set in a change of its own
+		// (the-shared-entries-and-the-hook-job-removed). While both run they
+		// agree on the policy, so neither undoes the other: the Job replaces
+		// the policy only where it disagrees with the claim about the
+		// Machines API, and the controller then finds every binding it
+		// names. Without the Job, nothing takes machines-api's binding out
+		// of the policy of a claim that opts out after opting in: the
+		// controller adds a missing binding and leaves the rest.
 		if PlatformController.atespaces.enabled {
 			Atespace: (NAME): {
 				metadata: {

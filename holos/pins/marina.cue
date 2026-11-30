@@ -50,14 +50,20 @@ pins: marina: {
 		digest:  "sha256:200689790a0a0ea48ca45992e0450bc26ccab5307375b41c84dfc4f2475937ab"
 	}
 
+	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
+	// ClusterRole and Atespace were verified Ready here on 2026-11-30, so the
+	// shared lists drop the claims' entries and the claims drop the atespace
+	// hook Job (pins.cue).
 	holosAuthenticator: {
-		version: "0.23.0"
-		digest:  "sha256:fec5bd3fc3f81ff3e841cea75a0d37e1647e0b57dfae44d35faf6b91e1fc2994"
+		version:         "0.23.0"
+		digest:          "sha256:fec5bd3fc3f81ff3e841cea75a0d37e1647e0b57dfae44d35faf6b91e1fc2994"
+		groupGrantsOnly: true
 	}
 
 	holosController: {
-		version: "0.25.0"
-		digest:  "sha256:7417791956e1715dad50913fa42b9e5f0d1bec35764570fd2785a4a16f99b5d0"
+		version:       "0.25.0"
+		digest:        "sha256:7417791956e1715dad50913fa42b9e5f0d1bec35764570fd2785a4a16f99b5d0"
+		atespacesOnly: true
 	}
 
 	istio: {
@@ -136,6 +142,9 @@ pins: marina: {
 		secrets:       true
 		registryFront: true
 		appRoles:      true
+		// The claims' own objects were verified here on 2026-11-30, so the
+		// shared entries and MACHINES_API_APPS go (pins.cue).
+		claimObjectsOnly: true
 		// KRO v0.10.0, registry.k8s.io/kro/kro, which the kro component runs
 		// with aggregated roles for its children's kinds alone (pins.cue).
 		kro: {

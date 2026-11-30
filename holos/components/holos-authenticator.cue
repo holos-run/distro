@@ -102,11 +102,13 @@ PlatformAuthenticator: {
 	// usernamePrefix. Each is one of the platform's people, the site's
 	// owners (Keycloak.users), whose Users keycloak-realm renders, or is the owner
 	// of a project on this cluster, whose claim creates or adopts them
-	// (#ProjectOwnerUsernames, collections.cue), each once.
+	// (#ProjectOwnerUsernames, collections.cue), each once. Where the
+	// claims' own ClusterRoles alone name their owners (groupGrants.only),
+	// the site's owners alone.
 	users: [...string]
 	users: [for U, _ in {
 		for U, _ in Keycloak.users {(U): true}
-		for U in #ProjectOwnerUsernames[Cluster.name] {(U): true}
+		if !groupGrants.only for U in #ProjectOwnerUsernames[Cluster.name] {(U): true}
 	} {U}]
 
 	// groups are the groups, by the full path the groups claim carries
@@ -121,9 +123,11 @@ PlatformAuthenticator: {
 	// RoleBinding of the owner group of each project on this cluster in its
 	// namespace (components/project), whose claim the ProjectClaim collection
 	// adds here (#ProjectOwnerGroupClaims, collections.cue) from the
-	// definition the RoleBinding's subject is made from.
+	// definition the RoleBinding's subject is made from. Where the claims'
+	// GroupGrants alone add them (groupGrants.only), the site's owner group
+	// alone.
 	groups: [...string]
-	groups: list.Concat([[Keycloak.groups.owners.path], #ProjectOwnerGroupClaims[Cluster.name]])
+	groups: list.Concat([[Keycloak.groups.owners.path], if !groupGrants.only {#ProjectOwnerGroupClaims[Cluster.name]}])
 
 	// backend is the name of the one Backend (components/holos-authenticator),
 	// which a claim's GroupGrant names.
@@ -148,14 +152,19 @@ PlatformAuthenticator: {
 	// moves, and nothing renders differently.
 	//
 	// The step is additive: groups and users, above, keep each claim's
-	// entries until a later change removes them
-	// (the-shared-entries-and-the-hook-job-removed), so no owner loses
-	// kubectl between two syncs. They then keep the platform's own names,
-	// such as /platform/owners, so the shared rules' resourceNames, which
-	// must never be empty, stay non-empty.
+	// entries beside the claim's own objects, so no owner loses kubectl
+	// between two syncs. only is the second step, the cluster's pin
+	// holosAuthenticator.groupGrantsOnly, set in a change of its own once the
+	// claims' objects are verified there
+	// (the-shared-entries-and-the-hook-job-removed): groups and users then
+	// keep the platform's own names alone, /platform/owners and the site's
+	// owners, so the shared rules' resourceNames, which must never be empty,
+	// stay non-empty, and the Backend's anyOf with them.
 	groupGrants: {
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
 		released: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 23
 		enabled:  released
+		let P = Cluster.pins.holosAuthenticator
+		only: enabled && [if P.groupGrantsOnly != _|_ {P.groupGrantsOnly}, false][0]
 	}
 }

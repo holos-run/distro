@@ -3196,9 +3196,12 @@ takes this path:
   that let the impersonator impersonate that group and the claim's owners,
   `oidc:<username>`, by name. The manager forwards a group in its `anyOf` or
   in any grant naming the Backend; a grant only widens a list that is not
-  empty. The shared lists keep each claim's entries beside these for now, and
-  lose them in a later change, so turning the gate on adds objects and
-  removes none. A grant that does not take shows on the claim's Application:
+  empty. The shared lists keep each claim's entries beside these, so
+  turning the gate on adds objects and removes none. Once every claim's
+  grant is `Ready` on the cluster, `holosAuthenticator.groupGrantsOnly:
+  true` in its pins, in a change of its own, takes the claims' entries out:
+  `users` is then the site's owners alone and `groups` `/platform/owners`
+  alone, so neither list is ever empty (marina, from 2026-11-30). A grant that does not take shows on the claim's Application:
   Argo CD reads its `Ready` condition (`components/argocd`), and
   `kubectl -n seabank-authenticator get groupgrants` shows the same.
 - **What a group may do** is a binding of its own: `ClusterRoleBinding`
@@ -5338,7 +5341,13 @@ the rest, in the Secrets Manager's shape.
   audiences; and, with `registryFront`, a `Role` and `RoleBinding`
   `machines-api-robots-<claim>` for `robot-<claim>` alone. The shared Role,
   the shared policy's rules, the shared audiences and `MACHINES_API_APPS`
-  keep each claim's entries for now, and lose them in a later change. The
+  keep each claim's entries until `machinesAPI.claimObjectsOnly: true` in
+  the cluster's pins, in a change of its own once the claims' objects are
+  verified there, takes them out: the Role `machines-api-robots` and its
+  binding go, the waypoint's shared `AuthorizationPolicy` stays with no
+  rules, which matches nothing and so still refuses what no claim's policy
+  admits, the shared `RequestAuthentication` keeps `kubectl` alone, and the
+  server finds its apps by the watch alone (marina, from 2026-11-30). The
   sign-in objects carry `argocd.argoproj.io/sync-options: Prune=false`
   while this component renders them, so the sync that moves them cannot
   delete them first: Argo CD reads a prune's options from the live object,
@@ -6690,8 +6699,22 @@ also renders an `Atespace` named for it in `ate-system`, which the platform
 controller reconciles: it creates the atespace or adopts the one the Job made,
 and adds any owner or editor binding the claim names that is missing, leaving
 whatever an owner added. The Job still runs beside it on every sync, and the
-two agree on the policy; the Job leaves the render in a later change, once
-every claim's `Atespace` is Ready. Unlike the Job, a failing `Atespace` shows:
+two agree on the policy, until `holosController.atespacesOnly: true` in the
+cluster's pins, in a change of its own once every claim's `Atespace` is
+Ready, takes the Job out of every claim's render (marina, from 2026-11-30).
+From then on the lines above for the Job do not apply. Argo CD neither
+compares nor prunes a finished hook Job, so the last `atespace-<name>` of each
+claim stays in `ate-system`; delete them by hand once the change has synced:
+
+```sh
+# atespace-<name> alone: a product's hook, such as planboard-<claim>, has the same labels and stays.
+kubectl -n ate-system get jobs -o name | grep '^job.batch/atespace-' | xargs -r kubectl -n ate-system delete
+```
+
+Without the Job nothing takes machines-api's `editor` binding out of the
+policy of a claim that opts out of the Machines API after opting in: the
+controller adds a binding that is missing and leaves the rest, so that is
+`kubectl ate`'s, by hand. Unlike the Job, a failing `Atespace` shows:
 Argo CD reads its `Ready` condition (`components/argocd`), so the claim's
 `Application` turns `Degraded`, and the condition's message says why:
 

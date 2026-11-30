@@ -106,8 +106,43 @@ import (
 	// components vendor: holosController holos-run/controller's, at tag
 	// v<version>, and holosAuthenticator the release
 	// components/holos-authenticator.cue describes.
-	holosAuthenticator: #Image
-	holosController:    #Image
+	//
+	// groupGrantsOnly and atespacesOnly are the second of the two releases of
+	// a move to objects of each claim's own (the Claim_Records_On_KRO
+	// planning project, the-shared-entries-and-the-hook-job-removed). The
+	// first is the version: from holosAuthenticator 0.23.0 each claim renders
+	// a GroupGrant and an impersonator ClusterRole of its own, and from
+	// holosController 0.25.0 an Atespace, beside the entries in the shared
+	// objects and the hook Job, which stay. Once those are verified on the
+	// cluster, the second takes the claims' entries out of the Backend's
+	// groupMapping.anyOf and the impersonator's resourceNames
+	// (groupGrantsOnly), and the atespace hook Job out of each claim's render
+	// (atespacesOnly). Set each in a change of its own after its version has
+	// synced: in one change with the version the shared entry could leave
+	// before the claim's own object arrives, as the two are in different
+	// Applications. cue vet refuses either on an older release.
+	HA=holosAuthenticator: {
+		#Image
+		groupGrantsOnly?: bool
+
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, HA.version)
+		let Only = [if HA.groupGrantsOnly != _|_ {HA.groupGrantsOnly}, false][0]
+		_groupGrantsOnly: "agrees with the version"
+		if Only && !(strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 23) {
+			_groupGrantsOnly: "holosAuthenticator.groupGrantsOnly is set, but holos-authenticator \(HA.version) is before 0.23.0, whose claims grant their owners kubectl with a GroupGrant of their own: unset it, or set it once 0.23.0 has synced (pins.cue)"
+		}
+	}
+	HC=holosController: {
+		#Image
+		atespacesOnly?: bool
+
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, HC.version)
+		let Only = [if HC.atespacesOnly != _|_ {HC.atespacesOnly}, false][0]
+		_atespacesOnly: "agrees with the version"
+		if Only && !(strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 25) {
+			_atespacesOnly: "holosController.atespacesOnly is set, but holos-controller \(HC.version) is before 0.25.0, which makes a claim's atespace from an Atespace: unset it, or set it once 0.25.0 has synced (pins.cue)"
+		}
+	}
 
 	// istio is the release of the four charts and of the images.
 	istio: {
@@ -242,6 +277,18 @@ import (
 		registryFront?: bool
 		appRoles?:      bool
 		kro?:           #Image
+		// claimObjectsOnly is the second of the two releases of the move to
+		// objects of each opted-in claim's own in the server's namespace
+		// (the-shared-entries-and-the-hook-job-removed), as groupGrantsOnly
+		// is for the authenticator: from 0.12.0 each claim renders its own
+		// labelled Namespace, sign-in, waypoint policy and robot Role beside
+		// the shared entries; with this, once those are verified, the shared
+		// Role machines-api-robots goes, the waypoint's shared
+		// AuthorizationPolicy keeps no rule and its RequestAuthentication
+		// kubectl's audience alone, and the server's MACHINES_API_APPS goes,
+		// so it finds its apps by the watch of the labelled Namespaces alone.
+		// Set it in a change of its own after 0.12.0 has synced.
+		claimObjectsOnly?: bool
 
 		if MA.kro != _|_ {
 			_kro: "agrees with the write guard"
@@ -296,6 +343,11 @@ import (
 		}
 		if ServesAppPlane && Path && !Roles {
 			_appRoles: "machines-api \(MA.version) serves each app's name only on its app plane, behind sign-in, and needs machinesAPI.appRoles with requestPath (pins.cue)"
+		}
+		let Only = [if MA.claimObjectsOnly != _|_ {MA.claimObjectsOnly}, false][0]
+		_claimObjectsOnly: "agrees with the version"
+		if Only && !(strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 12) {
+			_claimObjectsOnly: "machinesAPI.claimObjectsOnly is set, but machines-api \(MA.version) is before 0.12.0, whose claims render their own objects and which finds its apps by the labelled Namespaces: unset it, or set it once 0.12.0 has synced (pins.cue)"
 		}
 	}
 

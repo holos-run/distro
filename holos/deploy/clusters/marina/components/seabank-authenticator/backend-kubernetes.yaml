@@ -7,9 +7,6 @@ spec:
   groupMapping:
     anyOf:
     - /platform/owners
-    - /projects/choria/roles/owner
-    - /projects/hello-app/roles/owner
-    - /projects/hello-two/roles/owner
   groupsHeaderSeparator: '|'
   host: k8s.marina.bank.internal
   oidc:

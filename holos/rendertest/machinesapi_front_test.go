@@ -32,6 +32,19 @@ func pinsRegistryFront(t *testing.T, cluster string) bool {
 	return regexp.MustCompile(`\n\t\tregistryFront: +true\n`).MatchString(block)
 }
 
+// pinsClaimObjectsOnly reports whether cluster's pins set
+// machinesAPI.claimObjectsOnly, so the shared robots Role leaves the render
+// and each opted-in claim's own Role alone grants its robot Secret.
+func pinsClaimObjectsOnly(t *testing.T, cluster string) bool {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "pins", cluster+".cue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := reMachinesBlock.FindString(string(data))
+	return regexp.MustCompile(`\n\t\tclaimObjectsOnly: +true\n`).MatchString(block)
+}
+
 // TestMachinesAPIRegistryFrontPin checks that machinesAPI.registryFront
 // moves with the version and the controller: cue vet refuses it on a
 // release before 0.10.0, which would not read the robots, and with a
@@ -92,7 +105,9 @@ func frontEnv(objects []renderedObject) map[string]string {
 // TestMachinesAPIRegistryFrontWiring checks that each cluster renders the
 // registry front exactly when its pins set machinesAPI.registryFront: the
 // server's robot env and its robots Role in machines-api, and a robot
-// ReferenceGrant in each opted-in claim's component. Then it renders
+// ReferenceGrant in each opted-in claim's component. Where the pins also set
+// machinesAPI.claimObjectsOnly the shared robots Role is not rendered, and
+// each claim's own Role, machines-api-robots-<claim>, is in its stead. Then it renders
 // machines-api and the sample claim for marina at 0.10.0 in a copy of the
 // module, with the pin and without it. With it: the server's robot env; the
 // Role that lets it get each opted-in claim's robot Secret by name, and no
@@ -109,11 +124,12 @@ func TestMachinesAPIRegistryFrontWiring(t *testing.T) {
 	}
 	for _, cdir := range clusters {
 		cluster := filepath.Base(cdir)
-		pinned := false
+		pinned, only := false, false
 		if _, err := os.Stat(filepath.Join("..", "pins", cluster+".cue")); err == nil {
 			pinned = pinsRegistryFront(t, cluster)
+			only = pinsClaimObjectsOnly(t, cluster)
 		}
-		var env, role, grant bool
+		var env, role, claimRole, grant bool
 		dirs, err := filepath.Glob(filepath.Join(cdir, "components", "*"))
 		if err != nil {
 			t.Fatal(err)
@@ -127,14 +143,19 @@ func TestMachinesAPIRegistryFrontWiring(t *testing.T) {
 				switch {
 				case o.Kind == "Role" && o.Metadata.Name == "machines-api-robots":
 					role = true
+				case o.Kind == "Role" && strings.HasPrefix(o.Metadata.Name, "machines-api-robots-"):
+					claimRole = true
 				case o.Kind == "ReferenceGrant" && strings.HasPrefix(o.Metadata.Name, "robot-"):
 					grant = true
 				}
 			}
 		}
-		if env != pinned || role != pinned || grant != pinned {
-			t.Errorf("%s: renders the robot env %v, the robots Role %v and a robot grant %v; its pins set registryFront %v",
-				cluster, env, role, grant, pinned)
+		if env != pinned || role != (pinned && !only) || grant != pinned {
+			t.Errorf("%s: renders the robot env %v, the robots Role %v and a robot grant %v; its pins set registryFront %v and claimObjectsOnly %v",
+				cluster, env, role, grant, pinned, only)
+		}
+		if pinned && only && !claimRole {
+			t.Errorf("%s: its pins set registryFront and claimObjectsOnly, but no claim renders a Role machines-api-robots-<claim>", cluster)
 		}
 	}
 	if os.Getenv(toolsVar) != "1" {
