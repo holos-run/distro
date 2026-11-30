@@ -184,7 +184,11 @@ WARNING:   git remote set-url origin https://github.com/<you>/distro.git`, revis
 	}
 	if status != "" {
 		u.logf("the render changed:\n%s", indent(status))
-		u.logf("Argo CD on %s syncs %s at %s, not this working tree, so commit the render and push it:\n%s", u.cluster, repoURL, revision,
+		then := "commit the render and push it"
+		if upstream {
+			then = "commit the render"
+		}
+		u.logf("Argo CD on %s syncs %s at %s, not this working tree, so %s:\n%s", u.cluster, repoURL, revision, then,
 			push("git add "+forkFile+" holos/deploy", `git commit -m "Sync `+u.cluster+` from `+from+`"`, "git push origin HEAD:"+revision))
 		return errPush
 	}

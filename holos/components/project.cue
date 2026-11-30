@@ -338,6 +338,17 @@ ClaimRoute: {
 		cookieName: "__Host-\(name)"
 	}
 
+	// signOut is the proxy's sign-out path, and fetchSite the values of
+	// Sec-Fetch-Site the route lets reach it: same-origin, a link or a form
+	// on the route's own pages, and none, a URL the person typed or
+	// bookmarked. A browser sends the header on every request; one too old
+	// to send it cannot sign out through the route. The route redirects
+	// every other request for the path to / (components/project).
+	signOut: {
+		path:      "/oauth2/sign_out"
+		fetchSite: "^(same-origin|none)$"
+	}
+
 	// upstreamPolicy is the AuthorizationPolicy that admits the proxy alone to
 	// the claim's workload, selecting its pods by the claim's Service's
 	// selector. It is the one object of the claim's platform Application
@@ -458,7 +469,9 @@ ClaimRoute: {
 //     redirect. The proxy then sends the browser to rd, or /, and
 //     whitelist-domain allows an absolute rd on the route's own hostname
 //     and nowhere else, so the sign-out is no open redirect; a relative rd
-//     is the route's already.
+//     is the route's already. The route lets only a same-origin or typed
+//     request reach the path (ClaimRoute.signOut), so another site, another
+//     claim's app among them, cannot sign a visitor out of the realm.
 #ClaimRouteProxyArgs: {
 	R: _
 	out: [

@@ -442,7 +442,9 @@ harmless:
    tidepool that syncs anything but holos-run/distro `main` with both signing
    keys (the `no fork.cue upstream` step, `.github/workflows/ci.yaml`, which
    runs on holos-run/distro alone, so a fork's own CI passes). A pull request
-   from the fork back to holos-run/distro leaves both out.
+   from the fork back to holos-run/distro removes `fork.cue`, with `git rm
+   holos/fork.cue`, and commits a fresh `./render.sh` made without it, since
+   upstream's CI also checks that `deploy/` is the render.
 3. **The machines and Talos.** `talosvm create`, the wait for each node to
    answer in maintenance mode, and `talosvm up`, unless the API server
    answers with both nodes registered.
@@ -5602,7 +5604,7 @@ listed after the steps.
    `collections.cue`, which `TestClaimNamedAfterPerson` checks):
 
    ```
-   claimNames.tidepool.rosa: conflicting values "claim rosa is named after a person: rosa is the username of rosa@example.com on cluster tidepool, and a claim's name is its Quay organization, which shares one namespace with Quay's users, so no claim may take a person's username; name the claim for what it holds, such as rosa-app (projects/)" and "rosa"
+   claimNames.tidepool.rosa: conflicting values "claim rosa is named after a person: rosa is the username of rosa@example.com on cluster tidepool, and no claim may take a person's username on any cluster, since wherever a cluster runs Quay a claim's name is its Quay organization, which shares one namespace with Quay's users; name the claim for what it holds, such as rosa-app (projects/)" and "rosa"
    ```
 
    A member's Keycloak username, which their tokens carry as
@@ -5735,7 +5737,7 @@ listed after the steps.
 
    ```sh
    kubectl -n argocd get application argocd-apps -o jsonpath='{.status.sync.revision}{"\n"}'   # your commit, once the root has seen it
-   kubectl -n argocd get applications -w | grep my-app   # project-my-app, then my-app; Ctrl-C once both are Synced Healthy
+   kubectl -n argocd get applications -w | grep -E '^NAME|my-app'   # project-my-app, then my-app; Ctrl-C once both are Synced Healthy
    kubectl -n argocd get application my-app       # Synced, Healthy
    kubectl -n my-app get deployment,service
    curl -s -o /dev/null -w '%{http_code}\n' https://web.my-app.$domain/   # 302, to Keycloak
@@ -5996,7 +5998,8 @@ browser
   below), with a route or a binding or neither, so a claim that adds a route
   changes nothing on the Gateway.
 - **The route**, `HTTPRoute` `signin` in the claim's namespace, on the zone's
-  listener, for the one hostname, every path to the proxy. It removes the
+  listener, for the one hostname, every path to the proxy but a cross-site
+  sign-out, which it redirects to `/` (Signing out, below). It removes the
   identity headers an auth proxy uses, `X-Forwarded-User` and the rest, with
   the four the proxy sets also spelled with underscores
   (`OAuth2Proxy.identityHeaders`).
@@ -6108,12 +6111,33 @@ and anything else goes to `/`, so the link is no open redirect
 (`#ClaimRouteProxyArgs`). The sign-out ends the person's whole Keycloak
 session, so every other application they signed in to through Keycloak in that
 browser, another claim's route or Argo CD, loses its session too at its next
-token refresh. If Keycloak refused the call the person is signed out of the
+token refresh.
+
+Because it ends that much, the route lets only the person reach the sign-out:
+a link or form on the route's own pages, or the URL typed or bookmarked, which
+the browser marks `Sec-Fetch-Site: same-origin` or `none`. Every other request
+for `/oauth2/sign_out`, such as an image or a link on another claim's app,
+which is the same site under the cluster's domain, or on any other site, is
+redirected to `/` by the route and never reaches the proxy, so no page can
+sign a visitor out of the realm (`ClaimRoute.signOut`,
+`components/project.cue`). So put the sign-out link on the workload's own
+pages, or type the URL. A browser too old to send `Sec-Fetch-Site` cannot
+sign out through the route. holos/rendertest's `TestClaimRouteRender` checks
+the route's three rules.
+
+If Keycloak refused the call the person is signed out of the
 route alone, and the proxy's log says so:
 
 ```sh
-kubectl -n $claim logs deploy/signin --since=10m | grep 'backend logout'   # nothing, when the call worked
+kubectl -n $claim logs deploy/signin --since=10m | grep 'backend logout' |
+  sed -E 's/id_token_hint=[^" &]*/id_token_hint=REDACTED/'   # nothing, when the call worked
 ```
+
+A failed call's line can carry the whole URL the proxy called, the person's ID
+token in it as `id_token_hint`, hence the `sed`. The claim's owner can read the
+proxy's log unredacted; anyone who sees the token can read the person's name,
+email and groups in it, and Keycloak takes it, expired or not, to end that
+person's session. Do not share such a line.
 
 In the browser: sign in, open `/oauth2/sign_out`, and the page is Keycloak's
 sign-in form, asking for the password again.

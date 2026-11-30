@@ -267,6 +267,42 @@ func TestClaimRouteRender(t *testing.T) {
 				t.Errorf("the route's backend is %v, want signin:4180", backend)
 			}
 
+			// The sign-out reaches the proxy only same-origin or typed; any
+			// other request for it is redirected to /, and the rest of the
+			// paths go to the proxy, each proxy rule removing a client's
+			// identity headers. Istio ranks the header match above the
+			// same exact path without one, and both above the catch-all.
+			rules := route["rules"].([]any)
+			if len(rules) != 3 {
+				t.Fatalf("the route has %d rules, want 3: the sign-out same-origin, the sign-out redirected, the rest", len(rules))
+			}
+			signOut := "map[type:Exact value:/oauth2/sign_out]"
+			for i, want := range []struct {
+				matches  string
+				redirect bool
+			}{
+				{matches: "[map[headers:[map[name:Sec-Fetch-Site type:RegularExpression value:^(same-origin|none)$]] path:" + signOut + "]]"},
+				{matches: "[map[path:" + signOut + "]]", redirect: true},
+				{matches: "<nil>"},
+			} {
+				rule := rules[i].(map[string]any)
+				if got := fmt.Sprint(rule["matches"]); got != want.matches {
+					t.Errorf("rule %d matches %s, want %s", i, got, want.matches)
+				}
+				filters := fmt.Sprint(rule["filters"])
+				switch {
+				case want.redirect:
+					if rule["backendRefs"] != nil || filters != "[map[requestRedirect:map[path:map[replaceFullPath:/ type:ReplaceFullPath] statusCode:302] type:RequestRedirect]]" {
+						t.Errorf("rule %d is %v, want a redirect to / and no backend", i, rule)
+					}
+				default:
+					b := fmt.Sprint(rule["backendRefs"])
+					if b != "[map[name:signin port:4180]]" || !strings.Contains(filters, "RequestHeaderModifier") || !strings.Contains(filters, "X-Forwarded-User") {
+						t.Errorf("rule %d is %v, want the proxy, with the identity headers removed", i, rule)
+					}
+				}
+			}
+
 			template := get("Deployment/signin")["template"].(map[string]any)["spec"].(map[string]any)
 			if template["serviceAccountName"] != "signin" {
 				t.Errorf("the proxy runs as %v, want signin", template["serviceAccountName"])
@@ -290,6 +326,8 @@ func TestClaimRouteRender(t *testing.T) {
 				"--client-secret-file=/dev/null",
 				"--cookie-name=__Host-signin",
 				"--cookie-secure=true",
+				"--backend-logout-url=https://keycloak." + strings.SplitN(rc.host, ".", 3)[2] + "/realms/default/protocol/openid-connect/logout?id_token_hint={id_token}",
+				"--whitelist-domain=" + rc.host,
 			} {
 				if !slices.Contains(args, want) {
 					t.Errorf("the proxy's arguments %v lack %s", args, want)

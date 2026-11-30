@@ -279,10 +279,15 @@ claimMembers: {
 // vet, as claimSandboxClasses does and for the same reason:
 //
 //	claimNames.tidepool.rosa: conflicting values "claim rosa is named after a
-//	person: rosa is the username of rosa@example.com on cluster tidepool, and a
-//	claim's name is its Quay organization, which shares one namespace with
-//	Quay's users, so no claim may take a person's username; name the claim for
-//	what it holds, such as rosa-app (projects/)" and "rosa"
+//	person: rosa is the username of rosa@example.com on cluster tidepool, and
+//	no claim may take a person's username on any cluster, since wherever a
+//	cluster runs Quay a claim's name is its Quay organization, which shares
+//	one namespace with Quay's users; name the claim for what it holds, such
+//	as rosa-app (projects/)" and "rosa"
+//
+// The reservation holds on a cluster without Quay too, such as tidepool, as
+// Projects.reserved's does, so a claim keeps its name when it moves to a
+// cluster that runs Quay.
 //
 // Projects.reserved (components/project.cue) reserves the same usernames, with
 // the platform's service users, and the project component folds this entry
@@ -304,7 +309,7 @@ claimNames: {
 				(NAME): NAME
 				if USERS[NAME] != _|_ {
 					let EMAILS = list.SortStrings([for EMAIL, _ in USERS[NAME] {EMAIL}])
-					(NAME): "claim \(NAME) is named after a person: \(NAME) is the username of \(strings.Join(EMAILS, " and ")) on cluster \(CLUSTER), and a claim's name is its Quay organization, which shares one namespace with Quay's users, so no claim may take a person's username; name the claim for what it holds, such as \(NAME)-app (projects/)"
+					(NAME): "claim \(NAME) is named after a person: \(NAME) is the username of \(strings.Join(EMAILS, " and ")) on cluster \(CLUSTER), and no claim may take a person's username on any cluster, since wherever a cluster runs Quay a claim's name is its Quay organization, which shares one namespace with Quay's users; name the claim for what it holds, such as \(NAME)-app (projects/)"
 				}
 			}
 		}

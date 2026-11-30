@@ -85,7 +85,7 @@ func TestClaimNamedAfterPerson(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
 	}
 	requireTools(t)
-	const message = `claim rosa is named after a person: rosa is the username of rosa@example.com on cluster tidepool, and a claim's name is its Quay organization, which shares one namespace with Quay's users, so no claim may take a person's username; name the claim for what it holds, such as rosa-app (projects/)`
+	const message = `claim rosa is named after a person: rosa is the username of rosa@example.com on cluster tidepool, and no claim may take a person's username on any cluster, since wherever a cluster runs Quay a claim's name is its Quay organization, which shares one namespace with Quay's users; name the claim for what it holds, such as rosa-app (projects/)`
 	for _, tc := range []struct {
 		name  string
 		fails bool
