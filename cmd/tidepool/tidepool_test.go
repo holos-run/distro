@@ -216,7 +216,7 @@ func TestFork(t *testing.T) {
 		wantSays, notSays []string
 	}{
 		{name: "render changed", origin: "git@github.com:alice/distro.git", branch: "main", status: "?? holos/fork.cue\n M holos/deploy/clusters/tidepool/components/argocd-apps/application-hello.yaml",
-			wantErr: errPush, wantFork: `"` + alice + `"`, wantSays: []string{"git push origin HEAD:main"}},
+			wantErr: errPush, wantFork: `"` + alice + `"`, wantSays: []string{`git commit -m "Sync tidepool from my fork"`, "git push origin HEAD:main"}},
 		{name: "pushed", origin: alice, branch: "main", wantFork: `"` + alice + `"`, wantSays: []string{"holds this render of tidepool"}},
 		{name: "no branch on the fork", origin: alice, branch: "try", lsErr: codeErr(2), wantErr: errPush, wantFork: `targetRevision: "try"`, wantSays: []string{"has no branch try yet", "git push origin HEAD:try"}},
 		{name: "unreachable anonymously", origin: "https://alice:ghp_secret@github.com/alice/distro.git", branch: "main", lsErr: codeErr(128), wantErr: errors.New("Is the fork public"), notSays: []string{"ghp_secret"}},
@@ -225,7 +225,9 @@ func TestFork(t *testing.T) {
 		{name: "diverged", origin: alice, branch: "main", diffErr: exitErr, wantErr: errPush, wantSays: []string{"have diverged", "git pull --rebase origin main"}},
 		{name: "upstream main", origin: upstreamURL, branch: "main", wantSays: []string{"no fork.cue"}, notSays: []string{"WARNING"}},
 		{name: "upstream on a branch", origin: upstreamURL, branch: "main", revision: "tidepool-e2e-one-command", status: "?? holos/fork.cue", wantErr: errPush,
-			wantFork: `targetRevision: "tidepool-e2e-one-command"`, wantSays: []string{"WARNING: origin is holos-run/distro itself", "never tells you to push to"}, notSays: []string{"git push"}},
+			wantFork: `targetRevision: "tidepool-e2e-one-command"`, wantSays: []string{"WARNING: origin is holos-run/distro itself", "git add holos/fork.cue holos/deploy", `git commit -m "Sync tidepool from holos-run/distro tidepool-e2e-one-command"`, "never tells you to push to", "pushes that branch by hand, never main"},
+			notSays: []string{"git push"}},
+		{name: "upstream diverged", origin: upstreamURL, branch: "try", diffErr: exitErr, wantErr: errPush, wantSays: []string{"have diverged", "git pull --rebase origin try", "never tells you to push to"}, notSays: []string{"git push"}},
 		{name: "upstream branch missing", origin: upstreamURL, branch: "try", lsErr: codeErr(2), wantErr: errPush, wantSays: []string{"never tells you to push to"}, notSays: []string{"git push"}},
 		{name: "detached", origin: alice, branch: "", wantErr: errors.New("no branch is checked out")},
 	} {

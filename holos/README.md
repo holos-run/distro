@@ -433,11 +433,16 @@ harmless:
    host. A clone of holos-run/distro itself on `main` needs no `fork.cue`,
    and its committed render is used as it is. A clone of holos-run/distro
    itself on another branch gets a `fork.cue` that points tidepool at that
-   branch unsigned, with a loud warning, and the command never prints a
-   push to holos-run/distro: a newcomer forks it first. CI on
-   holos-run/distro refuses a tracked `fork.cue`, and a committed tidepool
-   that syncs anything but holos-run/distro `main` with both signing keys
-   (the `no fork.cue upstream` step, `.github/workflows/ci.yaml`).
+   branch unsigned, with a loud warning; where the render changed, the
+   command prints the `git add` and `git commit` to make, as it does for a
+   fork, but never a push to holos-run/distro: a newcomer forks it first.
+   The fork commits `fork.cue` and the render made from it, since that render
+   is what Argo CD syncs (Argo CD, below). Only holos-run/distro itself
+   refuses them: its CI fails on a tracked `fork.cue`, and on a committed
+   tidepool that syncs anything but holos-run/distro `main` with both signing
+   keys (the `no fork.cue upstream` step, `.github/workflows/ci.yaml`, which
+   runs on holos-run/distro alone, so a fork's own CI passes). A pull request
+   from the fork back to holos-run/distro leaves both out.
 3. **The machines and Talos.** `talosvm create`, the wait for each node to
    answer in maintenance mode, and `talosvm up`, unless the API server
    answers with both nodes registered.
@@ -3197,6 +3202,31 @@ the context. The block unsets `KUBECONFIG`, which an earlier block may have
 pointed at the Talos admin kubeconfig, so the login goes in
 `~/.kube/config`.
 
+The block reads three variables. On a garage cluster they are the ones
+Before you start sets, treasury's here:
+
+```sh
+cluster=treasury
+domain=$cluster.bank.internal
+root_ca=$HOME/$cluster-root-ca.pem   # exported as in The private CA, above
+```
+
+On tidepool the domain is `tidepool.localhost`, and the root is the file
+`talosvm root` wrote beside the admin kubeconfig, the one the trust step of
+`tidepool.sh up` runs. `kubectl` is the clone's, in `.tools/bin`, which the
+login runs again for every token, so it goes first on `PATH`; run this from
+anywhere in the clone:
+
+```sh
+cluster=tidepool
+domain=tidepool.localhost
+root_ca=$HOME/.config/holos/talos/tidepool/root-ca.pem
+export PATH="$(git rev-parse --show-toplevel)/.tools/bin:$PATH"
+```
+
+kubelogin is not among the clone's tools; install it as `kubectl-oidc_login`
+on `PATH` from its releases (int128/kubelogin). Then, on either:
+
 ```sh
 unset KUBECONFIG
 kubectl config set-cluster $cluster-oidc --server=https://k8s.$domain \
@@ -5565,7 +5595,15 @@ listed after the steps.
    label of the cluster's API endpoint where it is under the ingress domain
    (`api` on marina), or anything starting `kube-`, `seabank-` or `project-` (`Projects.reserved`,
    `components/project.cue`). A claim that takes one fails the render, which
-   holos/rendertest's `TestClaimReservedNames` checks.
+   holos/rendertest's `TestClaimReservedNames` checks. Name the claim for what
+   it holds, not for yourself: your own username, the name a newcomer reaches
+   for first, is a person's, and `cue vet` refuses it, before `render.sh`
+   removes anything, with a sentence that says why (`claimNames`,
+   `collections.cue`, which `TestClaimNamedAfterPerson` checks):
+
+   ```
+   claimNames.tidepool.rosa: conflicting values "claim rosa is named after a person: rosa is the username of rosa@example.com on cluster tidepool, and a claim's name is its Quay organization, which shares one namespace with Quay's users, so no claim may take a person's username; name the claim for what it holds, such as rosa-app (projects/)" and "rosa"
+   ```
 
    A member's Keycloak username, which their tokens carry as
    `preferred_username` and which the authenticator impersonates an owner as,
@@ -5613,11 +5651,14 @@ listed after the steps.
    	owners: "you@example.com": _
    	route: {
    		host:    "web"
-   		service: "web"
+   		service: "my-app"
    		port:    80
    	}
    }
    ```
+
+   The sample's `Service`, which step 2 copies, takes the claim's name, hence
+   `service: "my-app"`.
 
 2. **The workload.** Push its image to the plain registry beside tidepool,
    under the claim's name, and read its digest:
@@ -5634,9 +5675,13 @@ listed after the steps.
 
    ```sh
    cp -r projects/sample projects/my-app
-   sed -i 's/sample/my-app/g' projects/my-app/*.yaml
+   sed -i 's/: sample$/: my-app/' projects/my-app/*.yaml
    $EDITOR projects/my-app/deployment.yaml
    ```
+
+   The `sed` renames the copy's `Deployment`, `Service` and their
+   `app.kubernetes.io/name` label, the lines that end in `: sample`, and
+   leaves the comments, which describe the sample, as they are.
 
 3. **Render**, from this directory, and check what changed. The changes below
    are each selected cluster's, and a cluster the claim does not select stays
@@ -5662,17 +5707,21 @@ listed after the steps.
    another namespace fails `cue vet`, before anything is removed, with the
    file in the message (A claim's own manifests, below).
 
-4. **Commit and push** the claim, its directory and `deploy/` together to the
+4. **Commit and push** the claim, its directory, any person you added in
+   `people/` (Adding a person, below) and `deploy/` together to the
    branch of your fork that tidepool follows, the one `fork.cue` names.
    tidepool syncs a fork with no signature check (Signed commits, under Argo
    CD), so a plain `git commit` will do:
 
    ```sh
-   git add projects/ deploy/ && git commit -m "Add the claim my-app" && git push
+   git add people/ projects/ deploy/ && git commit -m "Add the claim my-app" && git push
    ```
 
-5. **Argo CD syncs it** within a minute or so: the root creates
-   `project-<name>`, which makes everything in Projects, above, and the
+5. **Argo CD syncs it** in two to three minutes, most of them spent waiting
+   for the root `Application`, `argocd-apps`, to see the commit and create
+   `project-<name>`; it took 135 and 175 seconds from the push on two
+   tidepools in a VM. The root
+   creates `project-<name>`, which makes everything in Projects, above, and the
    project's `Application`, `<name>`, which syncs your manifests into the
    namespace `<name>`; `keycloak-realm` generates each new member's
    password, and `seabank-authenticator` syncs its allowlist. Each member's
@@ -5680,9 +5729,13 @@ listed after the steps.
    login, and their password, which nobody sets: `keycloak-realm` generates
    it in the cluster, once, and the `User` reads it through the claim's
    `ReferenceGrant`. Nothing is in git, and no step sets a name or a
-   password. With the kubeconfig `tidepool.sh up` printed:
+   password. With the kubeconfig `tidepool.sh up` printed, watch the two
+   `Application`s appear and turn `Synced` and `Healthy`, `project-my-app`
+   first, then `my-app`; until the root has seen the commit neither exists:
 
    ```sh
+   kubectl -n argocd get application argocd-apps -o jsonpath='{.status.sync.revision}{"\n"}'   # your commit, once the root has seen it
+   kubectl -n argocd get applications -w | grep my-app   # project-my-app, then my-app; Ctrl-C once both are Synced Healthy
    kubectl -n argocd get application my-app       # Synced, Healthy
    kubectl -n my-app get deployment,service
    curl -s -o /dev/null -w '%{http_code}\n' https://web.my-app.$domain/   # 302, to Keycloak
@@ -5695,10 +5748,13 @@ listed after the steps.
    declares a route, which the platform renders behind sign-in (A claim's
    route, below); the claim's own manifests may hold none.
 
-6. **Hand each new member their password.** Read it back on the cluster:
+6. **Hand each new member their password.** Read it back on the cluster,
+   with the admin kubeconfig and the clone's `kubectl`, as the ending of
+   `tidepool.sh up` prints it for the site's owner, from anywhere in the
+   clone, `<username>` being the member's username:
 
    ```sh
-   kubectl -n keycloak get secret seabank-user-<user> -o jsonpath='{.data.password}' | base64 -d
+   PATH="$(git rev-parse --show-toplevel)/.tools/bin:$PATH" kubectl --kubeconfig ~/.config/holos/talos/tidepool/kubeconfig -n keycloak get secret seabank-user-<username> -o jsonpath='{.data.password}' | base64 -d; echo
    ```
 
    A rebuild of the cluster changes it, as it does every generated Secret, so
@@ -5954,11 +6010,18 @@ browser
   the shim, and this one has nothing behind it that would. It sends the
   workload the person's identity, `X-Forwarded-User` (the token's subject),
   `-Email`, `-Preferred-Username` and `-Groups`, replacing a client's, with the
-  browser's `Host`, and no token: not the ID token, not the access token and
-  no basic auth (`#ClaimRouteProxyArgs`, `components/project.cue`). Its
-  session cookie is `__Host-signin`, `Secure`, host-only and on the path `/`,
-  so no page on another host under the cluster's domain, another claim's app
-  among them, can set one in its place.
+  browser's `Host`, and no token of its own: not the ID token, not the access
+  token, no `Authorization` header and no basic auth (`#ClaimRouteProxyArgs`,
+  `components/project.cue`). Its session cookie is `__Host-signin`, `Secure`,
+  host-only and on the path `/`, so no page on another host under the
+  cluster's domain, another claim's app among them, can set one in its place.
+  The browser's `Cookie` header goes to the workload as it came, and so does
+  that cookie: oauth2-proxy has no option to drop its own cookie from the
+  request it forwards, and a route filter that removed the header would take
+  the workload's own cookies with it. The cookie is the session, encrypted
+  with the cookie secret, which the workload does not hold, and inside it are
+  the person's tokens for the claim's client. A workload must not log it or
+  hand it on: whoever holds it is the person on this route until it expires.
 - **The client**, `Client` `project-<claim>`: public, with PKCE, as a board's
   is, so no client secret sits in a namespace the owner administers, with the
   route's callback, `https://<host>.<claim>.<ingressDomain>/oauth2/callback`,
@@ -6032,6 +6095,28 @@ curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://web.$claim.$dom
 Then sign in in the browser as a member of the claim; on the sample, whoami
 answers with the request it received, the identity headers among it. A realm
 user in none of the claim's groups gets oauth2-proxy's 403 page instead.
+
+**Signing out.** Open `https://web.$claim.$domain/oauth2/sign_out`. The proxy
+calls Keycloak's end-session endpoint itself, with the session's ID token as
+`id_token_hint`, which ends the person's Keycloak session, then clears its own
+cookie and sends the browser to `/`, which goes to Keycloak and shows its
+password form: the next visit signs in afresh, as anyone. Without the call,
+clearing the proxy's cookie alone, Keycloak would sign the same person
+straight back in from its own session. `?rd=/some/path` sends the browser
+there instead; an absolute `rd` is followed only to the route's own hostname,
+and anything else goes to `/`, so the link is no open redirect
+(`#ClaimRouteProxyArgs`). The sign-out ends the person's whole Keycloak
+session, so every other application they signed in to through Keycloak in that
+browser, another claim's route or Argo CD, loses its session too at its next
+token refresh. If Keycloak refused the call the person is signed out of the
+route alone, and the proxy's log says so:
+
+```sh
+kubectl -n $claim logs deploy/signin --since=10m | grep 'backend logout'   # nothing, when the call worked
+```
+
+In the browser: sign in, open `/oauth2/sign_out`, and the page is Keycloak's
+sign-in form, asking for the password again.
 
 ### A claim's runtime
 
@@ -6613,7 +6698,8 @@ kubectl -n keycloak delete secret,externalsecret,password.generators.external-se
    platform` alone would let by. It reports a conflict between people for
    marina alone, or for another cluster with `-t clusterName=<cluster>`, and
    the render reports every conflict above for every cluster. A project that
-   takes a person's username fails only the render.
+   takes a person's username fails `cue vet` too, with the sentence in Adding
+   a project, above.
 
 2. Render, from this directory, and check what changed. A cluster the person
    is not on stays as it was, byte for byte, and no sync wave moves:

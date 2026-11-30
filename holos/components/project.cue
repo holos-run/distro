@@ -447,6 +447,18 @@ ClaimRoute: {
 //     groups again, once the session is a minute old. The provider button
 //     is skipped, so a request with no session goes straight to Keycloak.
 //     The metrics port stays off, since nothing scrapes it.
+//   - Signing out, /oauth2/sign_out, ends the Keycloak session as well as
+//     the proxy's: backend-logout-url has the proxy itself call the realm's
+//     end-session endpoint with the session's ID token as id_token_hint,
+//     before it clears its cookie. Keycloak finds the client from the
+//     token, so it asks for no confirmation, and ends the session the
+//     token's sid names, so the next visit shows Keycloak's password form
+//     rather than signing the same person straight back in. The browser
+//     never goes to Keycloak for it, so the client needs no post-logout
+//     redirect. The proxy then sends the browser to rd, or /, and
+//     whitelist-domain allows an absolute rd on the route's own hostname
+//     and nowhere else, so the sign-out is no open redirect; a relative rd
+//     is the route's already.
 #ClaimRouteProxyArgs: {
 	R: _
 	out: [
@@ -473,5 +485,7 @@ ClaimRoute: {
 		"--cookie-samesite=lax",
 		"--email-domain=*",
 		"--skip-provider-button=true",
+		"--backend-logout-url=\(Keycloak.issuer)/protocol/openid-connect/logout?id_token_hint={id_token}",
+		"--whitelist-domain=\(R.hostname)",
 	]
 }

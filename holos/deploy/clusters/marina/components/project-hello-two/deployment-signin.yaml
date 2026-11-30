@@ -46,6 +46,8 @@ spec:
                     - --cookie-samesite=lax
                     - --email-domain=*
                     - --skip-provider-button=true
+                    - --backend-logout-url=https://keycloak.marina.bank.internal/realms/default/protocol/openid-connect/logout?id_token_hint={id_token}
+                    - --whitelist-domain=web.hello-two.marina.bank.internal
                   env:
                     - name: OAUTH2_PROXY_COOKIE_SECRET
                       valueFrom:

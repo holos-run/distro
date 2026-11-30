@@ -87,7 +87,12 @@ ProjectName: string | *"" @tag(project)
 // that holds what a claim may not sync, on every cluster the claim lands on,
 // and in ClaimRoute.check (components/project.cue), which conflicts with a
 // sentence naming what is wrong with the claim's route.
-let NAME = ProjectName & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimMachinesAPI[Cluster.name][ProjectName] & claimManifests[ProjectName] & ClaimRoute.check[ProjectName]
+//
+// And first it is the claim's entry in claimNames (collections.cue), which
+// conflicts with a sentence when a person on the cluster has the claim's name
+// as their username. Projects.#Unreserved refuses that name too, with only a
+// bound, so the sentence comes ahead of it to say why.
+let NAME = ProjectName & claimNames[Cluster.name][ProjectName] & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimMachinesAPI[Cluster.name][ProjectName] & claimManifests[ProjectName] & ClaimRoute.check[ProjectName]
 let P = projects[NAME]
 
 // Labels mark everything the claim renders as the project's.
