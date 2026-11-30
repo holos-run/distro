@@ -1,8 +1,0 @@
-# An instance of the probe (probe-rgd.yaml, with rbac.yaml). Delete it before
-# the definition.
-apiVersion: kro-probe.holos.run/v1alpha1
-kind: Probe
-metadata:
-  name: one
-spec:
-  owner: jeff
