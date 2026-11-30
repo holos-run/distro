@@ -1182,7 +1182,9 @@ if ProjectName != "" {holos: spec: artifacts: [
 	// of every plane flyctl calls; machinesAPIOrganization, the slug of the
 	// server's one organization, for FLY_ORG; and machinesAPIAudience and
 	// machinesAPIServiceAccount, the audience and the account the plugin asks
-	// the TokenRequest API for. On a cluster whose registry is plain it
+	// the TokenRequest API for; and, with the server on the apps' request
+	// path, machinesAPIAppDomain, the domain an app answers in, for
+	// `kubectl machines proxy`. On a cluster whose registry is plain it
 	// names the registry the claim's images are under. The owners are admin
 	// in the namespace, so they can read it; nothing in it is secret.
 	(#ResourcesArtifact & {
@@ -1204,6 +1206,7 @@ if ProjectName != "" {holos: spec: artifacts: [
 				if len(Members.viewer) > 0 {
 					viewers: strings.Join([for O in Members.viewer {O.email}], "\n")
 				}
+
 				// On a cluster whose registry is plain, the registry the
 				// claim's images are under, as <registry>/<claim>/<image>,
 				// pulled with no credential (PlainRegistry,
@@ -1216,6 +1219,12 @@ if ProjectName != "" {holos: spec: artifacts: [
 					machinesAPIOrganization:   MA.organization
 					machinesAPIAudience:       MA.audience
 					machinesAPIServiceAccount: MA.appServiceAccount
+					// The domain the app answers in, <app>.<domain>, for
+					// `kubectl machines proxy`, once the server is on the
+					// request path.
+					if MA.requestPath {
+						machinesAPIAppDomain: MA.appDomain
+					}
 				}
 			}
 		}

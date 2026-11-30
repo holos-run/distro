@@ -116,6 +116,42 @@ MachinesAPI: {
 		ca:        "\(dir)/\(caFile)"
 	}
 
+	// requestPath is whether the server is on each app's request path
+	// (the-request-path-wake-and-idle-suspend, interview Q9, Q15, Q21): it
+	// answers <app>.<appDomain> on the wildcard listener, checks the app's
+	// token, picks or wakes a Machine and forwards the request to
+	// Substrate's router under its own identity, and suspends a Machine
+	// left idle. Only with the Substrate wiring (initImage) and on a cluster
+	// whose pins set machinesAPI.requestPath, from the release that serves
+	// it; until then nothing below renders and the route, the router's
+	// allowed list and the pod are as they were.
+	requestPath: bool | *false
+	if Cluster.pins.machinesAPI.requestPath != _|_ && Cluster.pins.machinesAPI.initDigest != _|_ {
+		requestPath: Cluster.pins.machinesAPI.requestPath
+	}
+
+	// spiffeID is the SPIFFE ID of the server's pod certificate from
+	// Substrate's pod identity signer, which the substrate component puts on
+	// the router's allowed list when requestPath is set. The router admits
+	// it to every actor on the cluster, since it checks no atespace; the
+	// server takes the actor from the Host and the Machine object alone.
+	spiffeID: "spiffe://\(Substrate.trustDomain)/ns/\(namespace)/sa/\(name)"
+
+	// router is how the server reaches Substrate's router on the request
+	// path: mutual TLS to the router's Service, with the server's pod
+	// certificate (a podCertificate projection's credential bundle, the
+	// chain and the key in one file) and the servicedns signer's live trust
+	// bundle, which the router's certificate chains to, both in dir, which
+	// the server reads again as they rotate.
+	router: {
+		address:        "\(Substrate.router.host):\(Substrate.router.port)"
+		dir:            "/var/run/ate/router"
+		credentialFile: "credential-bundle.pem"
+		caFile:         "router-ca.pem"
+		credential:     "\(dir)/\(credentialFile)"
+		ca:             "\(dir)/\(caFile)"
+	}
+
 	// registries are the registries a Machine's image may come from, which
 	// the server resolves a tag against to the digest a template names: the
 	// cluster's Quay, whose certificate is from the private root

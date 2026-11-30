@@ -117,7 +117,8 @@ pins: marina: {
 	// machines-api v0.5.2, which maps each Machine onto a Substrate actor, and which the
 	// machines-api component runs here. initDigest is the index digest of the same release's
 	// machines-init image, which every actor mounts; with it the server answers the Machine calls
-	// on Substrate.
+	// on Substrate. The release that answers each app's own name takes requestPath: true with
+	// its version, which puts the server on the apps' request path (pins.cue).
 	machinesAPI: {
 		version:    "0.5.2"
 		digest:     "sha256:41dd8735f3cfe2ec092309f8cef3939c8646e5e9bdb84adfed5cb0e5ce5b4284"

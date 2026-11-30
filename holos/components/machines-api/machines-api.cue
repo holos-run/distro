@@ -67,7 +67,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 
 	// Argo CD does not prune the CRDs: deleting one deletes every object of
 	// its kind, and the Releases are the record of each deploy.
-	patches: [{
+	patches: list.Concat([[{
 		target: {
 			group: "apiextensions.k8s.io"
 			kind:  "CustomResourceDefinition"
@@ -80,7 +80,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 				annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
 			}
 		})
-	}]
+	}], *OnRequestPath.patches | []])
 
 	resources: {
 		Namespace: (NS): metadata: labels: Istio.ambient & Substrate.api.access
@@ -134,7 +134,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 							// The kubelet's probes reach an ambient pod from
 							// 169.254.7.127, which cilium-resources' policy
 							// admits.
-							volumeMounts: list.Concat([RulesMounts, *OnSubstrate.mounts | []])
+							volumeMounts: list.Concat([RulesMounts, *OnSubstrate.mounts | [], *OnRequestPath.mounts | []])
 							livenessProbe: httpGet: {
 								path: "/healthz"
 								port: "http"
@@ -188,6 +188,29 @@ holos: spec: artifacts: [(#FileArtifact & {
 				rules: [{backendRefs: [{name: Name, port: MA.port}]}]
 			}
 		}
+
+		// Each app's own name, <app>.<ingressDomain>, on the request path
+		// (MachinesAPI.requestPath): every host of the HTTPS listener's
+		// wildcard that no platform service's route names. Gateway API
+		// prefers a route's exact hostname to a wildcard, so the platform's
+		// names, machines-api's own among them, keep their routes, and a
+		// claim's zone and the ate and k8s listeners are listeners of their
+		// own with more specific hostnames. The wildcard also matches names
+		// of more than one label, which the server refuses with a 404, and
+		// a platform label with no route on this cluster, which no claim
+		// can take (Projects.reserved), so the server finds no app for it.
+		// The server checks the app's token itself; the same retry policy
+		// holds as for the route above.
+		if MA.requestPath {
+			HTTPRoute: "\(Name)-apps": {
+				metadata: namespace: NS
+				spec: {
+					parentRefs: [IngressGateway.parentRef]
+					hostnames: [IngressGateway.wildcard]
+					rules: [{backendRefs: [{name: Name, port: MA.port}]}]
+				}
+			}
+		}
 	}
 }).artifact]
 
@@ -213,7 +236,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, *OnSubstrate.env | []])
+let Env = list.Concat([Base, *OnSubstrate.env | [], *OnRequestPath.env | []])
 
 let Base = [
 	{name: "MACHINES_API_LISTEN", value: ":\(MA.port)"},
@@ -293,5 +316,64 @@ let OnSubstrate = {
 				configMap: name: PrivateCA.bundle
 			},
 		]
+	}
+}
+
+// OnRequestPath is what the server needs on each app's request path
+// (MachinesAPI.requestPath, MachinesAPI.router); empty otherwise.
+//
+//   - The volume router: the server's pod certificate from Substrate's pod
+//     identity signer, whose SPIFFE ID (MachinesAPI.spiffeID) the substrate
+//     component puts on the router's allowed list, as a credential bundle,
+//     and the servicedns signer's live trust bundle, which the router's
+//     certificate chains to, as the router's README sets a client in the
+//     cluster up (cmd/atenet/internal/router, "Common setups"). The kubelet
+//     rotates the certificate in place and the server reads it again. The
+//     volume is a JSON patch of the Deployment, since the Kubernetes schema
+//     the CUE is checked against has no podCertificate projection.
+//   - MACHINES_API_ROUTER_ADDRESS, _CA_FILE and _CREDENTIAL_FILE, the
+//     router.
+//   - MACHINES_API_HOST, the server's own host, whose requests stay the
+//     API's although it is one label under the app domain.
+//
+// The idle window and the wake timeout keep the server's defaults, five
+// minutes and two.
+let OnRequestPath = {
+	let R = MA.router
+	if MA.requestPath {
+		env: [
+			{name: "MACHINES_API_ROUTER_ADDRESS", value: R.address},
+			{name: "MACHINES_API_ROUTER_CA_FILE", value: R.ca},
+			{name: "MACHINES_API_ROUTER_CREDENTIAL_FILE", value: R.credential},
+			{name: "MACHINES_API_HOST", value: MA.host},
+		]
+		mounts: [{name: "router", mountPath: R.dir, readOnly: true}]
+		patches: [{
+			target: {
+				group:     "apps"
+				kind:      "Deployment"
+				name:      Name
+				namespace: NS
+			}
+			patch: yaml.Marshal([{
+				op:   "add"
+				path: "/spec/template/spec/volumes/-"
+				value: {
+					name: "router"
+					projected: sources: [
+						{podCertificate: {
+							signerName:           Substrate.signers.podIdentity
+							keyType:              "ECDSAP256"
+							credentialBundlePath: R.credentialFile
+						}},
+						{clusterTrustBundle: {
+							signerName: Substrate.signers.serviceDNS
+							labelSelector: matchLabels: "podcert.ate.dev/canarying": "live"
+							path: R.caFile
+						}},
+					]
+				}
+			}])
+		}]
 	}
 }
