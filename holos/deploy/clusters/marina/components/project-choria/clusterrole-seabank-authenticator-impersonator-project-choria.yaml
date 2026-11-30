@@ -1,0 +1,23 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    labels:
+        holos.run/project: choria
+    name: seabank-authenticator-impersonator-project-choria
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - oidc:ri-pienaar
+      resources:
+        - users
+      verbs:
+        - impersonate
+    - apiGroups:
+        - ""
+      resourceNames:
+        - /projects/choria/roles/owner
+      resources:
+        - groups
+      verbs:
+        - impersonate
