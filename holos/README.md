@@ -609,7 +609,12 @@ crash, then reverts them as they are. A revert that fails is said with the
 command, and tried on the next reads, three times in all, after which the
 actor is named and the wait goes on. The wait does not end until this is
 done; if Substrate's API never answers, it names the step at the timeout,
-and the mark stays, so the next `up` tries again. The ending says that the machine trusts
+and the mark stays, so the next `up` tries again. One restart is not
+repaired: a `docker restart` of the control plane's container alone. The
+mesh repair waits for every istio-cni and ztunnel pod to have started since
+the restart, those DaemonSets run only on the worker, and the worker's never
+restart, so `up` waits to its timeout although the cluster keeps working.
+Restart both containers instead, or Docker itself. The ending says that the machine trusts
 the root already when it does, and names its hosts. One node cannot be
 restarted alone: Talos refuses `talosctl reboot` in a container, and
 `talosvm restart` refuses tidepool by name.
