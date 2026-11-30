@@ -326,6 +326,32 @@ func TestClaimManifests(t *testing.T) {
 			want:  prefix + "lb.yaml: Service lb sets a nodePort",
 		},
 		{
+			name:    "stays in ambient",
+			files:   map[string]string{"deployment.yaml": strings.Replace(manifestsDeployment, "labels: {app: web}", "labels: {app: web, istio.io/dataplane-mode: ambient}", 1), "service.yaml": manifestsService},
+			renders: []string{"configmap-project.yaml", "deployment-web.yaml", "service-web.yaml"},
+		},
+		{
+			name:  "leaves ambient",
+			files: map[string]string{"deployment.yaml": strings.Replace(manifestsDeployment, "labels: {app: web}", "labels: {app: web, istio.io/dataplane-mode: none}", 1)},
+			want:  prefix + "deployment.yaml: Deployment web's pods carry the label istio.io/dataplane-mode, which takes them out of the ambient mesh",
+		},
+		{
+			name:  "bypasses inbound capture",
+			files: map[string]string{"deployment.yaml": strings.Replace(manifestsDeployment, "      labels: {app: web}\n    spec:", "      labels: {app: web}\n      annotations: {ambient.istio.io/bypass-inbound-capture: \"true\"}\n    spec:", 1)},
+			want:  prefix + "deployment.yaml: Deployment web's pods carry the annotation ambient.istio.io/bypass-inbound-capture, which has ztunnel leave their inbound traffic alone",
+		},
+		{
+			name:  "sidecar by label",
+			files: map[string]string{"deployment.yaml": strings.Replace(manifestsDeployment, "labels: {app: web}", "labels: {app: web, sidecar.istio.io/inject: \"true\"}", 1)},
+			want:  prefix + "deployment.yaml: Deployment web's pods carry the label sidecar.istio.io/inject",
+		},
+		{
+			name: "sidecar by revision, in a cronjob",
+			files: map[string]string{"job.yaml": doc("batch/v1", "CronJob", "nightly",
+				"spec:\n  schedule: '0 0 * * *'\n  jobTemplate:\n    spec:\n      template:\n        metadata:\n          labels: {istio.io/rev: canary}\n        spec:\n          restartPolicy: Never\n          containers: [{name: a, image: x}]\n")},
+			want: prefix + "job.yaml: CronJob nightly's pods carry the label istio.io/rev",
+		},
+		{
 			name:  "not yaml",
 			files: map[string]string{"bad.yaml": "a: [\n"},
 			want:  prefix + "bad.yaml is not YAML",

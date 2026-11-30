@@ -288,6 +288,8 @@ func TestClaimRouteRender(t *testing.T) {
 				"--pass-basic-auth=false",
 				"--code-challenge-method=S256",
 				"--client-secret-file=/dev/null",
+				"--cookie-name=__Host-signin",
+				"--cookie-secure=true",
 			} {
 				if !slices.Contains(args, want) {
 					t.Errorf("the proxy's arguments %v lack %s", args, want)

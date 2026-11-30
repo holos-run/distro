@@ -111,6 +111,32 @@ import (
 	ServiceAccount: default: "Kubernetes makes it in every namespace"
 }
 
+// #MeshOptOuts are the labels and annotations a claim's pod template may not
+// carry, with why, since each takes its pods out of ztunnel's inbound capture,
+// where the mesh's policy is enforced, or hands them to a sidecar, which
+// ztunnel does not capture either: a policy in front of a claim's workload,
+// such as its route's (ClaimRoute, components/project.cue), would then never
+// see a request, and another claim's pod would reach the workload past
+// sign-in. Every claim's pods are refused them, routed or not, so a claim that
+// adds a route later has nothing to undo. istio.io/dataplane-mode may be
+// ambient, as the namespace is, and nothing else.
+#MeshOptOuts: {
+	labels: {
+		"istio.io/dataplane-mode": {
+			why: "takes them out of the ambient mesh unless it is ambient"
+			allowed: ["ambient"]
+		}
+		"sidecar.istio.io/inject": why: "asks for a sidecar, whose pods ztunnel does not capture"
+		"istio-injection": why:         "asks for a sidecar, whose pods ztunnel does not capture"
+		"istio.io/rev": why:            "asks a revision of istiod for a sidecar, whose pods ztunnel does not capture"
+	}
+	annotations: {
+		"ambient.istio.io/bypass-inbound-capture": "has ztunnel leave their inbound traffic alone"
+		"ambient.istio.io/redirection":            "is istio-cni's to set, and says whether ztunnel captures them"
+		"sidecar.istio.io/inject":                 "asks for a sidecar, whose pods ztunnel does not capture"
+	}
+}
+
 // #ServiceRefusedFields are the fields of a Service's spec a claim's may not
 // set, since each reaches the Service from outside the cluster or sends it
 // outside the namespace: externalIPs (CVE-2020-8554), externalName, and the
@@ -277,6 +303,8 @@ projectManifestDocuments: {
 							{},
 						][0]
 						let SPEC = [if LISTED if KIND == "Service" if (D.spec & {...}) != _|_ {D.spec}, {}][0]
+						let TLABELS = [if TEMPLATE.metadata.labels != _|_ if (TEMPLATE.metadata.labels & {...}) != _|_ {TEMPLATE.metadata.labels}, {}][0]
+						let TANNOTATIONS = [if TEMPLATE.metadata.annotations != _|_ if (TEMPLATE.metadata.annotations & {...}) != _|_ {TEMPLATE.metadata.annotations}, {}][0]
 						let PORTS = [if SPEC.ports != _|_ if (SPEC.ports & [...]) != _|_ {SPEC.ports}, []][0]
 						let PROBLEMS = [
 							if !IsObject {"\(WHERE) is not a Kubernetes object"},
@@ -288,6 +316,8 @@ projectManifestDocuments: {
 							if SPEC.type != _|_ if SPEC.type != "ClusterIP" {"\(WHERE): Service \(OBJ) is of type \(SPEC.type), and a claim's Service is a ClusterIP, reached from outside the cluster only through the route the platform renders"},
 							for F in #ServiceRefusedFields if SPEC[F] != _|_ {"\(WHERE): Service \(OBJ) sets \(F), which reaches it from outside the cluster or sends it outside the namespace"},
 							for P in PORTS if (P & {...}) != _|_ if P.nodePort != _|_ {"\(WHERE): Service \(OBJ) sets a nodePort, which opens it on every node"},
+							for K, WHY in #MeshOptOuts.labels if TLABELS[K] != _|_ if !list.Contains(*WHY.allowed | [], TLABELS[K]) {"\(WHERE): \(KIND) \(OBJ)'s pods carry the label \(K), which \(WHY.why); a claim's pods stay in the mesh, where ztunnel enforces the policy in front of them"},
+							for K, WHY in #MeshOptOuts.annotations if TANNOTATIONS[K] != _|_ {"\(WHERE): \(KIND) \(OBJ)'s pods carry the annotation \(K), which \(WHY); a claim's pods stay in the mesh, where ztunnel enforces the policy in front of them"},
 						]
 						{
 							file:     FILE
@@ -319,7 +349,8 @@ projectManifestDocuments: {
 // when it names a namespace other than the claim's, "" included, when it is
 // not an object with an apiVersion, a kind and a name, when it has one of
 // #ReservedManifestNames, when it is a Service of a type other than ClusterIP
-// or with a field of #ServiceRefusedFields or a nodePort, and when another
+// or with a field of #ServiceRefusedFields or a nodePort, when its pod
+// template carries a label or annotation of #MeshOptOuts, and when another
 // document has its kind and name. A file under projects/<claim>/ that is not a
 // manifest is refused by its path (projectManifestPaths), and a directory of
 // no claim fails every claim's entry, so it fails every claim's render. The

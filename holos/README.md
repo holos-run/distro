@@ -5826,6 +5826,14 @@ networking, host paths and privileged pods in any of them.
   `loadBalancerSourceRanges`, `loadBalancerClass` or a port's `nodePort`: a
   `LoadBalancer` would take an address on the LAN from the cluster's pool,
   past the ingress Gateway and the sign-in in front of it;
+- a pod template, of any workload, that leaves the ambient mesh or asks for
+  a sidecar, whose pods ztunnel would not capture, so no policy in front of
+  them, such as a route's (A claim's route, below), would hold: the label
+  `istio.io/dataplane-mode` with any value but `ambient`, the label or
+  annotation `sidecar.istio.io/inject`, the labels `istio-injection` and
+  `istio.io/rev`, and the annotations
+  `ambient.istio.io/bypass-inbound-capture` and
+  `ambient.istio.io/redirection` (`#MeshOptOuts`);
 - a name Kubernetes or the platform writes in every namespace: the
   `ConfigMap`s `project`, the claim's own, `kube-root-ca.crt`,
   `istio-ca-root-cert` and `private-ca`, trust-manager's copy of the private
@@ -5947,7 +5955,10 @@ browser
   workload the person's identity, `X-Forwarded-User` (the token's subject),
   `-Email`, `-Preferred-Username` and `-Groups`, replacing a client's, with the
   browser's `Host`, and no token: not the ID token, not the access token and
-  no basic auth (`#ClaimRouteProxyArgs`, `components/project.cue`).
+  no basic auth (`#ClaimRouteProxyArgs`, `components/project.cue`). Its
+  session cookie is `__Host-signin`, `Secure`, host-only and on the path `/`,
+  so no page on another host under the cluster's domain, another claim's app
+  among them, can set one in its place.
 - **The client**, `Client` `project-<claim>`: public, with PKCE, as a board's
   is, so no client secret sits in a namespace the owner administers, with the
   route's callback, `https://<host>.<claim>.<ingressDomain>/oauth2/callback`,
@@ -5966,6 +5977,13 @@ browser
   proxy by its `ServiceAccount`, not by a label an owner's pod could carry, and
   is a `DENY` so an `ALLOW` beside it, such as one a bound claim's owner may
   sync, cannot open it again. The kubelet's probes are not seen by either.
+  It covers every pod the `Service`'s selector selects, and nothing else: a
+  broad selector puts the claim's other pods that match it behind the proxy
+  too, which fails closed, and the pods of the claim's other `Service`s, which
+  the selector does not match, are not covered, so a workload that only the
+  route should reach belongs behind the route's `Service`. It holds only while
+  the pods are in the ambient mesh, so a claim's pods may not leave it (A
+  claim's own manifests, above).
 
 The render checks the route against the claim's own manifests
 (`ClaimRoute.check`, `components/project.cue`), and fails the claim's

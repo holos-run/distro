@@ -330,6 +330,12 @@ ClaimRoute: {
 			"app.kubernetes.io/instance": name
 		}
 		cookie: "\(name)-cookie"
+		// cookieName is the session cookie's. The __Host- prefix makes a
+		// browser take it only Secure, from the route's host itself, with
+		// no Domain and the path /, as oauth2-proxy sets it here, so a page
+		// on another host of the claim's zone or of the cluster's domain,
+		// such as another claim's app, cannot set one in its place.
+		cookieName: "__Host-\(name)"
 	}
 
 	// upstreamPolicy is the AuthorizationPolicy that admits the proxy alone to
@@ -401,7 +407,7 @@ ClaimRoute: {
 					if PROXY {"its Service \(R.service) selects the sign-in proxy's own pods; give the workload labels of its own"},
 				]
 				if len(PROBLEMS) > 0 {
-					(NAME): "claim \(NAME)'s route (projects/\(NAME).cue) is wrong: \(strings.Join(PROBLEMS, "; ")) (components/project.cue, ClaimRoute)"
+					(NAME): "claim \(NAME)'s route (its file in projects/) is wrong: \(strings.Join(PROBLEMS, "; ")) (components/project.cue, ClaimRoute)"
 				}
 			}
 		}
@@ -434,6 +440,8 @@ ClaimRoute: {
 //     sign-in here. Not reverse-proxy: with it oauth2-proxy would read
 //     X-Forwarded-Uri and X-Forwarded-Host, which the ingress Gateway passes
 //     through from the client.
+//   - The session cookie is __Host-signin (ClaimRoute.proxy.cookieName),
+//     Secure, host-only and on the path /, as the prefix requires.
 //   - cookie-refresh: Keycloak's ID token lives five minutes, so the proxy
 //     redeems the session's refresh token for a new one, and the person's
 //     groups again, once the session is a minute old. The provider button
@@ -460,6 +468,7 @@ ClaimRoute: {
 		"--pass-access-token=false",
 		"--pass-basic-auth=false",
 		"--cookie-refresh=1m",
+		"--cookie-name=\(ClaimRoute.proxy.cookieName)",
 		"--cookie-secure=true",
 		"--cookie-samesite=lax",
 		"--email-domain=*",

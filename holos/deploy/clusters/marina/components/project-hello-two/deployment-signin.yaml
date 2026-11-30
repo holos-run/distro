@@ -41,6 +41,7 @@ spec:
                     - --pass-access-token=false
                     - --pass-basic-auth=false
                     - --cookie-refresh=1m
+                    - --cookie-name=__Host-signin
                     - --cookie-secure=true
                     - --cookie-samesite=lax
                     - --email-domain=*
