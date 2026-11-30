@@ -202,6 +202,18 @@ import (
 	// initDigest, and a holos-controller that makes robots (0.24.1, which
 	// reads Quay 3.17's answer for a missing robot): an older server ignores
 	// the setting, and an older controller rejects spec.robot.
+	// appRoles, from the release that serves each app's name on an app
+	// plane of its own and checks no token there
+	// (people-reach-the-app-by-their-project-role, 0.11.0), puts sign-in and
+	// a role check in front of the app plane: an oauth2-proxy as the backend
+	// of the apps' route, a second Service with a waypoint whose policy
+	// admits each opted-in claim's roles to its own app's name, and the
+	// mesh policy that keeps the app plane to that path. It needs
+	// requestPath. From 0.11.0 the pin is required with requestPath, since
+	// that release refuses an app's name on the API's port and the route
+	// would answer every app with 421; before 0.11.0 it is refused, since an
+	// older release answers an app's name only with the app's token, which
+	// the sign-in does not send.
 	//
 	// The pin and the version move together, and cue vet refuses either
 	// mismatch, since both fail quietly: workerPools on a release before
@@ -217,6 +229,7 @@ import (
 		workerPools?:   bool
 		secrets?:       bool
 		registryFront?: bool
+		appRoles?:      bool
 
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, MA.version)
 		let FollowsPools = strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 8
@@ -251,6 +264,19 @@ import (
 		}
 		if Front && !MakesRobots {
 			_registryFront: "machinesAPI.registryFront needs holosController 0.24.1 or later, which makes the claims' robots (pins.cue)"
+		}
+		let ServesAppPlane = strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 11
+		let Roles = [if MA.appRoles != _|_ {MA.appRoles}, false][0]
+		let Path = [if MA.requestPath != _|_ {MA.requestPath}, false][0]
+		_appRoles: "agrees with the version"
+		if Roles && !ServesAppPlane {
+			_appRoles: "machinesAPI.appRoles is set, but machines-api \(MA.version) is before 0.11.0, which serves each app's name behind sign-in: unset it, or set it with version 0.11.0 or later (pins.cue)"
+		}
+		if Roles && !Path {
+			_appRoles: "machinesAPI.appRoles needs requestPath: the sign-in and the role check stand in front of the request path (pins.cue)"
+		}
+		if ServesAppPlane && Path && !Roles {
+			_appRoles: "machines-api \(MA.version) serves each app's name only on its app plane, behind sign-in, and needs machinesAPI.appRoles with requestPath (pins.cue)"
 		}
 	}
 

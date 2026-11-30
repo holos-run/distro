@@ -5216,6 +5216,32 @@ the rest, in the Secrets Manager's shape.
   for a large layer: on marina istiod renders it with its timeout off and the
   listener's stream idle timeout off, and nothing buffers a body. cue vet
   refuses the pin on an older release or controller.
+- **People reach an app by their project role.** From the release that
+  serves each app's name on an app plane of its own (0.11.0), with
+  `machinesAPI.appRoles` beside `requestPath` in the cluster's pins, a
+  person signs in to reach `<app>.<ingress domain>`, and their role in the
+  app's claim decides: viewers `GET`, `HEAD` and `OPTIONS`, editors and
+  owners every method, anyone else 403 `RBAC: access denied` with a request
+  ID; `/platform/owners` opens no app by itself. The route
+  `machines-api-apps` removes a client's identity headers and goes to
+  `machines-api-oauth2-proxy`, which signs in with the public PKCE client
+  `machines-api-apps` (a redirect URI for each opted-in claim's
+  `/oauth2/callback`), admits any realm user, and sends the ID token and the
+  `X-Forwarded-User`, `-Email`, `-Preferred-Username` and `-Groups` headers
+  to the second Service `machines-api-apps` on 8082, which has the waypoint
+  `machines-api-waypoint`. The waypoint's RequestAuthentication takes realm
+  ID tokens for the client and for `kubectl`, which a person sends as a
+  bearer with curl; its AuthorizationPolicy has two rules per opted-in
+  claim, from the proxy's identity alone; an EnvoyFilter puts the request
+  ID in every refusal's body and in `x-request-id`; and a Telemetry logs
+  every answer of 400 and above, so
+  `kubectl logs -n machines-api deploy/machines-api-waypoint | grep <id>`
+  finds it. ztunnel admits 8082 from the waypoint alone and the proxy's 4180
+  from the ingress gateway alone. The server refuses an app's name on 8080
+  with 421 and takes the token and the `_oauth2_proxy` cookies off before
+  the app. cue vet refuses the pin before 0.11.0 or without `requestPath`,
+  and requires it from 0.11.0 with `requestPath`. A person gets a role by
+  the claim's `owners`, `editors` and `viewers`.
 
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,

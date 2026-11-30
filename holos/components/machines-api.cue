@@ -295,6 +295,109 @@ MachinesAPI: {
 		rbac: "\(name)-robots"
 	}
 
+	// appRoles is who reaches each app's name, <app>.<appDomain>, and what
+	// they may do there (people-reach-the-app-by-their-project-role, the
+	// project's sections 3 and 7): a person signs in, and their role in the
+	// app's project claim decides. The roles are the claim's Keycloak groups
+	// as full paths in the ID token's groups claim, which the claim's owners,
+	// editors and viewers render: all three read, with reads, and owners and
+	// editors also change, with every other method. A realm user with none
+	// of the three is refused with 403 RBAC: access denied and a request ID;
+	// a request with no session is sent to Keycloak. The groups of one claim
+	// open that claim's app and no other, and /platform/owners opens none
+	// unless the person has a role in the claim too: least privilege, the
+	// pattern Planboard_On_Holos interview Q17 set with Morgan.
+	//
+	// The pieces, all in the server's namespace, where every app's name
+	// already goes, and so out of reach of a claim's owner:
+	//
+	//   - proxy, an oauth2-proxy, the backend of the apps' route. It signs a
+	//     person in with client, a public Keycloak client with PKCE, whose
+	//     redirect URIs list each opted-in claim's callback, since Keycloak
+	//     refuses a wildcard in a redirect URI's host. It admits any realm
+	//     user and leaves the decision to the waypoint, since one proxy
+	//     serves every app and its allowed groups cannot vary by host.
+	//   - service, the server's app plane, a second Service on port, the
+	//     proxy's upstream, with the waypoint. The API's Service is left
+	//     without one, since flyctl's ServiceAccount tokens would fail the
+	//     realm's RequestAuthentication. The server refuses an app's name on
+	//     the API's port, so the app plane has no way around the waypoint.
+	//   - waypoint, which checks the person's ID token against the realm, for
+	//     client or kubectl, the audience of the token a person signs in to
+	//     kubectl with, which curl sends as a bearer, and admits each claim's
+	//     roles to its own app's host, from the proxy's mesh identity alone.
+	//   - The mesh policy: ztunnel admits the app plane's port from the
+	//     waypoint alone, and the proxy's port from the ingress gateway alone,
+	//     so a pod in another claim's namespace cannot go past sign-in.
+	//
+	// enabled on a cluster whose pins set machinesAPI.appRoles, with
+	// requestPath, from the release that serves the app plane (0.11.0); until
+	// then nothing below renders and the route, the Service and the pod are
+	// as they were.
+	appRoles: {
+		// N is the server's name, which the names below build on.
+		let N = name
+
+		enabled: bool | *false
+		if Cluster.pins.machinesAPI.appRoles != _|_ && requestPath {
+			enabled: Cluster.pins.machinesAPI.appRoles
+		}
+
+		// port is the app plane's, on the pod and on service.
+		port:    8082
+		service: "\(N)-apps"
+		// upstream is service as the proxy dials it: ztunnel sends what is
+		// dialed there to the waypoint.
+		upstream: "http://\(service).\(namespace).svc.\(Cluster.network.dnsDomain):\(port)"
+
+		proxy: {
+			name: "\(N)-oauth2-proxy"
+			port: 4180
+			pods: {
+				"app.kubernetes.io/name":     "oauth2-proxy"
+				"app.kubernetes.io/instance": N
+			}
+			cookie:    "\(N)-oauth2-proxy-cookie"
+			principal: "\(Istio.trustDomain)/ns/\(namespace)/sa/\(N)-oauth2-proxy"
+		}
+
+		client: "\(N)-apps"
+		// audiences are those of the ID tokens the waypoint and the proxy
+		// accept: the proxy's client, whose token the proxy forwards for a
+		// browser's session, and kubectl's, which a person sends as a
+		// bearer.
+		audiences: [client, Keycloak.clients.kubectl]
+
+		waypoint: {
+			name:      "\(N)-waypoint"
+			class:     "istio-waypoint"
+			principal: "\(Istio.trustDomain)/ns/\(namespace)/sa/\(N)-waypoint"
+			ref: {
+				group: "gateway.networking.k8s.io"
+				kind:  "Gateway"
+				name:  "\(N)-waypoint"
+			}
+		}
+
+		// reads are the methods a viewer may use.
+		reads: ["GET", "HEAD", "OPTIONS"]
+
+		// claims are the opted-in claims on the cluster, each with its app's
+		// host, its callback and its role groups as the groups claim carries
+		// them.
+		claims: {
+			for APP in apps {
+				(APP): {
+					host:     "\(APP).\(appDomain)"
+					callback: "https://\(host)/oauth2/callback"
+					owner: (#ProjectRoleGroupPath & {project: APP, role: "owner"}).claim
+					editor: (#ProjectRoleGroupPath & {project: APP, role: "editor"}).claim
+					viewer: (#ProjectRoleGroupPath & {project: APP, role: "viewer"}).claim
+				}
+			}
+		}
+	}
+
 	// spiffeID is the SPIFFE ID of the server's pod certificate from
 	// Substrate's pod identity signer, which the substrate component puts on
 	// the router's allowed list when requestPath is set. The router admits
