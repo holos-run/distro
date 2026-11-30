@@ -87,7 +87,12 @@ ProjectName: string | *"" @tag(project)
 // that holds what a claim may not sync, on every cluster the claim lands on,
 // and in ClaimRoute.check (components/project.cue), which conflicts with a
 // sentence naming what is wrong with the claim's route.
-let NAME = ProjectName & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimMachinesAPI[Cluster.name][ProjectName] & claimManifests[ProjectName] & ClaimRoute.check[ProjectName]
+//
+// And first it is the claim's entry in claimNames (collections.cue), which
+// conflicts with a sentence when a person on the cluster has the claim's name
+// as their username. Projects.#Unreserved refuses that name too, with only a
+// bound, so the sentence comes ahead of it to say why.
+let NAME = ProjectName & claimNames[Cluster.name][ProjectName] & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimMachinesAPI[Cluster.name][ProjectName] & claimManifests[ProjectName] & ClaimRoute.check[ProjectName]
 let P = projects[NAME]
 
 // Labels mark everything the claim renders as the project's.
@@ -1124,6 +1129,24 @@ let PlatformResources = {
 		// would bypass sign-in. The gateway removes a client's identity
 		// headers first, which the proxy sets for the workload once a
 		// person has signed in (OAuth2Proxy.identityHeaders).
+		//
+		// The sign-out path, which ends the person's whole Keycloak
+		// session (#ClaimRouteProxyArgs), reaches the proxy only from the
+		// route's own pages or from a URL the person typed: a request
+		// whose Sec-Fetch-Site is same-origin or none (ClaimRoute.signOut).
+		// Any other, such as an image or a link on another claim's app,
+		// which is the same site under the cluster's domain, is redirected
+		// to / and never reaches the proxy, so no page can sign a visitor
+		// out of the realm. The Gateway API ranks a rule with a header
+		// match above one with the same exact path and none, and both
+		// above the catch-all, as Istio orders them (sortHTTPRoutes).
+		let ToProxy = {
+			filters: [{
+				type: "RequestHeaderModifier"
+				requestHeaderModifier: remove: OAuth2Proxy.identityHeaders
+			}]
+			backendRefs: [{name: RP.name, port: RP.port}]
+		}
 		HTTPRoute: (RP.name): {
 			metadata: {
 				namespace: NAME
@@ -1132,13 +1155,29 @@ let PlatformResources = {
 			spec: {
 				parentRefs: [R.parentRef]
 				hostnames: [R.hostname]
-				rules: [{
-					filters: [{
-						type: "RequestHeaderModifier"
-						requestHeaderModifier: remove: OAuth2Proxy.identityHeaders
-					}]
-					backendRefs: [{name: RP.name, port: RP.port}]
-				}]
+				rules: [
+					ToProxy & {
+						matches: [{
+							path: {type: "Exact", value: ClaimRoute.signOut.path}
+							headers: [{
+								type:  "RegularExpression"
+								name:  "Sec-Fetch-Site"
+								value: ClaimRoute.signOut.fetchSite
+							}]
+						}]
+					},
+					{
+						matches: [{path: {type: "Exact", value: ClaimRoute.signOut.path}}]
+						filters: [{
+							type: "RequestRedirect"
+							requestRedirect: {
+								path: {type: "ReplaceFullPath", replaceFullPath: "/"}
+								statusCode: 302
+							}
+						}]
+					},
+					ToProxy,
+				]
 			}
 		}
 

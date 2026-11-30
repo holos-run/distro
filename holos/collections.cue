@@ -270,6 +270,52 @@ claimMembers: {
 	}
 }
 
+// claimNames checks each claim's name against the usernames of the people on
+// each cluster the claim lands on, by cluster and then project name: the
+// site's owners, the people the cluster has by their own selector
+// (clusterPeople) and every member of every claim the cluster takes. The entry
+// is the claim's name, and where a person there has it as their username, also
+// a sentence that says so and why, which conflicts with the name and fails cue
+// vet, as claimSandboxClasses does and for the same reason:
+//
+//	claimNames.tidepool.rosa: conflicting values "claim rosa is named after a
+//	person: rosa is the username of rosa@example.com on cluster tidepool, and
+//	no claim may take a person's username on any cluster, since wherever a
+//	cluster runs Quay a claim's name is its Quay organization, which shares
+//	one namespace with Quay's users; name the claim for what it holds, such
+//	as rosa-app (projects/)" and "rosa"
+//
+// The reservation holds on a cluster without Quay too, such as tidepool, as
+// Projects.reserved's does, so a claim keeps its name when it moves to a
+// cluster that runs Quay.
+//
+// Projects.reserved (components/project.cue) reserves the same usernames, with
+// the platform's service users, and the project component folds this entry
+// into the claim's name ahead of that check (components/project), so the
+// render fails with the sentence too, rather than with a bare bound. A newcomer
+// reaches for their own username first, which is why this one is said in
+// words.
+claimNames: {
+	for CLUSTER, PROJECTS in clusterProjects {
+		(CLUSTER): {
+			let USERS = {
+				for EMAIL, O in clusters[CLUSTER].site.owners {(O.username): (EMAIL): true}
+				for EMAIL, P in clusterPeople[CLUSTER] {(P.username): (EMAIL): true}
+				for P in PROJECTS
+				for MEMBERS in [P.owners, P.editors, P.viewers]
+				for EMAIL, O in MEMBERS {(O.username): (EMAIL): true}
+			}
+			for NAME, _ in PROJECTS {
+				(NAME): NAME
+				if USERS[NAME] != _|_ {
+					let EMAILS = list.SortStrings([for EMAIL, _ in USERS[NAME] {EMAIL}])
+					(NAME): "claim \(NAME) is named after a person: \(NAME) is the username of \(strings.Join(EMAILS, " and ")) on cluster \(CLUSTER), and no claim may take a person's username on any cluster, since wherever a cluster runs Quay a claim's name is its Quay organization, which shares one namespace with Quay's users; name the claim for what it holds, such as \(NAME)-app (projects/)"
+				}
+			}
+		}
+	}
+}
+
 // productComponents checks the products' components, by product and then
 // component name: each is an optional entry of the registry, since that is all
 // a cluster can name (#Cluster.components), and anything else, whether a typo,

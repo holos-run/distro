@@ -1,9 +1,13 @@
-# The sample's workload. For your own, change the image and the port, and
-# nothing else: the image by digest, from the plain registry beside tidepool,
-# localhost:5001/<claim>/<image>, and containerPort, the port it listens on.
-# This one is Traefik's whoami, which answers with the request it received, on
-# port 80: the copy tidepool.sh up puts in the plain registry for the demo
-# atespace, by the digest of the image index, so it runs on any platform.
+# A claim's workload, copied from the sample on tidepool. For your own, change
+# the image and the port, and nothing else: the image by digest, from the plain
+# registry beside tidepool, localhost:5001/<claim>/<image>, and containerPort,
+# the port it listens on. README.md's sed renames a copy by the lines that end
+# in ": sample", the names alone, and leaves these comments as they are
+# (Adding a project). The sample's image, localhost:5001/demo/echo, is
+# Traefik's whoami v1.12.0 under another name: tidepool.sh up copies it whole
+# into the plain registry as demo/echo for the demo atespace, keeping the digest
+# of the image index, so it runs on any platform. It answers with the request
+# it received, on port 80.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

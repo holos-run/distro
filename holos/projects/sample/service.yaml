@@ -1,9 +1,10 @@
-# The sample's address in the cluster, sample.sample.svc, port 80, which
+# The workload's address in the cluster, <name>.<claim>.svc, port 80, which
 # reaches the container's port by its name, http, so changing the port in
-# deployment.yaml needs nothing here. The claim's route names it
-# (projects/sample.cue): https://web.sample.tidepool.localhost reaches it
+# deployment.yaml needs nothing here. The claim's route names it as its
+# service (projects/<claim>.cue): https://<host>.<claim>.<domain> reaches it
 # through the sign-in proxy in front of it, the only caller the platform's
-# policy lets through.
+# policy lets through. The sample's is sample.sample.svc, behind
+# https://web.sample.tidepool.localhost.
 apiVersion: v1
 kind: Service
 metadata:

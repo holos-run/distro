@@ -149,12 +149,29 @@ WARNING: A newcomer forks holos-run/distro on GitHub and sets origin to the fork
 WARNING:   git remote set-url origin https://github.com/<you>/distro.git`, revision, forkFile, revision)
 	}
 	// push is the advice that ends in a push, which is never to
-	// holos-run/distro.
+	// holos-run/distro: there it keeps the lines before the push, such as
+	// the commit of the render, and says why the push is left out.
 	push := func(lines ...string) string {
-		if upstream {
-			return "origin is holos-run/distro, which this command never tells you to push to: fork it on GitHub, set origin to the fork with git remote set-url origin https://github.com/<you>/distro.git, and run tidepool.sh up again."
+		if !upstream {
+			return "\n  " + strings.Join(lines, "\n  ") + "\n\nthen run tidepool.sh up again."
 		}
-		return "\n  " + strings.Join(lines, "\n  ") + "\n\nthen run tidepool.sh up again."
+		never := "origin is holos-run/distro, which this command never tells you to push to: fork it on GitHub, set origin to the fork with git remote set-url origin https://github.com/<you>/distro.git, and run tidepool.sh up again. A maintainer who means holos-run/distro's branch " + revision + " to carry the render pushes that branch by hand, never main."
+		var local []string
+		for _, l := range lines {
+			if !strings.HasPrefix(l, "git push") {
+				local = append(local, l)
+			}
+		}
+		if len(local) == 0 {
+			return never
+		}
+		return "\n  " + strings.Join(local, "\n  ") + "\n\n" + never
+	}
+
+	// from is what the commit of the render says the cluster syncs.
+	from := "my fork"
+	if upstream {
+		from = "holos-run/distro " + revision
 	}
 
 	u.logf("rendering the platform (holos/render.sh)")
@@ -167,8 +184,12 @@ WARNING:   git remote set-url origin https://github.com/<you>/distro.git`, revis
 	}
 	if status != "" {
 		u.logf("the render changed:\n%s", indent(status))
-		u.logf("Argo CD on %s syncs %s at %s, not this working tree, so commit the render and push it:\n%s", u.cluster, repoURL, revision,
-			push("git add "+forkFile+" holos/deploy", `git commit -m "Sync `+u.cluster+` from my fork"`, "git push origin HEAD:"+revision))
+		then := "commit the render and push it"
+		if upstream {
+			then = "commit the render"
+		}
+		u.logf("Argo CD on %s syncs %s at %s, not this working tree, so %s:\n%s", u.cluster, repoURL, revision, then,
+			push("git add "+forkFile+" holos/deploy", `git commit -m "Sync `+u.cluster+` from `+from+`"`, "git push origin HEAD:"+revision))
 		return errPush
 	}
 
