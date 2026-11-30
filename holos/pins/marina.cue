@@ -136,6 +136,12 @@ pins: marina: {
 		secrets:       true
 		registryFront: true
 		appRoles:      true
+		// KRO v0.10.0, registry.k8s.io/kro/kro, which the kro component runs
+		// with aggregated roles for its children's kinds alone (pins.cue).
+		kro: {
+			version: "0.10.0"
+			digest:  "sha256:ec329ba111448553ca9f77f020c875a6348caa0382de79620414bb14a227395e"
+		}
 	}
 
 	oauth2Proxy: {

@@ -1,0 +1,474 @@
+# The probe of the Claim_Records_On_KRO planning project: a cluster-scoped
+# kind, Probe, in a group of its own, whose instance expands to 40 children,
+# so the time to ACTIVE is measured at the size a claim record is to have.
+# It is applied by hand on marina for the proof and deleted after it,
+# instances first: KRO stops serving an instance's finalizer once its
+# definition is gone. It is not rendered, and nothing in holos/ reads it.
+#
+# The children, and what each is for:
+#   grant          a ReferenceGrant in keycloak that lets the Group name the
+#                  Instance. Every other child depends on it, directly or
+#                  through the Namespace, so it is created first and deleted
+#                  last.
+#   namespace      the instance's own Namespace, probe-<name>.
+#   refNN          15 ConfigMaps whose namespace is the Namespace child's
+#                  name, so they wait for it.
+#   litNN          15 ConfigMaps that write the same namespace as a string,
+#                  with no reference to the Namespace child, so they race it.
+#   role           a Role in it that grants what KRO does not hold (escalate).
+#   adminBinding   a RoleBinding in it to the admin ClusterRole (bind).
+#   clusterRole    a ClusterRole that grants what KRO does not hold (escalate).
+#   mapiNN         3 ConfigMaps in machines-api, a platform namespace.
+#   group          a Keycloak Group, ready when holos-controller says so; its
+#                  finalizer is holos-controller's.
+#   secret         an Opaque Secret with no data: another writer fills it, and
+#                  KRO must leave what it wrote.
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+  name: probe
+spec:
+  schema:
+    apiVersion: v1alpha1
+    kind: Probe
+    group: kro-probe.holos.run
+    scope: Cluster
+    spec:
+      owner: string | required=true immutable=true pattern="^[a-z][a-z0-9-]{0,29}$" description="Who the probe is for; it cannot change."
+      note: string | default="probe" description="Copied into every ConfigMap child, to see an edit reach them."
+    status:
+      namespace: ${namespace.metadata.name}
+      groupPath: ${group.spec.path}
+    additionalPrinterColumns:
+      - name: Owner
+        type: string
+        jsonPath: .spec.owner
+      - name: State
+        type: string
+        jsonPath: .status.state
+      - name: Ready
+        type: string
+        jsonPath: .status.conditions[?(@.type=="Ready")].status
+      - name: Age
+        type: date
+        jsonPath: .metadata.creationTimestamp
+  resources:
+    - id: grant
+      template:
+        apiVersion: security.holos.run/v1alpha1
+        kind: ReferenceGrant
+        metadata:
+          name: probe-${schema.metadata.name}
+          namespace: keycloak
+        spec:
+          from:
+            - group: keycloak.holos.run
+              kind: Group
+              namespace: probe-${schema.metadata.name}
+          to:
+            - group: keycloak.holos.run
+              kind: Instance
+              name: default
+    - id: namespace
+      template:
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+    - id: ref01
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref01
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: ref02
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref02
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: ref03
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref03
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: ref04
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref04
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: ref05
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref05
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: ref06
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref06
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: ref07
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref07
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: ref08
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref08
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: ref09
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref09
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: ref10
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref10
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: ref11
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref11
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: ref12
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref12
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: ref13
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref13
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: ref14
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref14
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: ref15
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ref15
+          namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit01
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit01
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit02
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit02
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit03
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit03
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit04
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit04
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit05
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit05
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit06
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit06
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit07
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit07
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit08
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit08
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit09
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit09
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit10
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit10
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit11
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit11
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit12
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit12
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit13
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit13
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit14
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit14
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: lit15
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: lit15
+          namespace: probe-${schema.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: role
+      template:
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: Role
+        metadata:
+          name: probe-pods
+          namespace: ${namespace.metadata.name}
+        rules:
+          - apiGroups: [""]
+            resources: [pods]
+            verbs: [get, list]
+    - id: adminBinding
+      template:
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: RoleBinding
+        metadata:
+          name: probe-admins
+          namespace: ${namespace.metadata.name}
+        roleRef:
+          apiGroup: rbac.authorization.k8s.io
+          kind: ClusterRole
+          name: admin
+        subjects:
+          - apiGroup: rbac.authorization.k8s.io
+            kind: Group
+            name: probe-${schema.metadata.name}-admins
+    - id: clusterRole
+      template:
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRole
+        metadata:
+          name: probe-${schema.metadata.name}-nodes
+          annotations:
+            kro-probe.holos.run/namespace: ${namespace.metadata.name}
+        rules:
+          - apiGroups: [""]
+            resources: [nodes]
+            verbs: [get]
+    - id: mapi01
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: probe-${schema.metadata.name}-01
+          namespace: machines-api
+          annotations:
+            kro-probe.holos.run/namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: mapi02
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: probe-${schema.metadata.name}-02
+          namespace: machines-api
+          annotations:
+            kro-probe.holos.run/namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: mapi03
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: probe-${schema.metadata.name}-03
+          namespace: machines-api
+          annotations:
+            kro-probe.holos.run/namespace: ${namespace.metadata.name}
+        data:
+          note: ${schema.spec.note}
+    - id: group
+      readyWhen:
+        - ${group.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: keycloak.holos.run/v1alpha1
+        kind: Group
+        metadata:
+          name: probe
+          namespace: ${namespace.metadata.name}
+          annotations:
+            kro-probe.holos.run/grant: ${grant.metadata.name}
+        spec:
+          instanceRef:
+            name: default
+            namespace: keycloak
+          path: kro-probe/${schema.metadata.name}
+    - id: secret
+      template:
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: probe
+          namespace: ${namespace.metadata.name}
+        type: Opaque

@@ -1,0 +1,28 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  annotations:
+    kubernetes.io/description: |
+      This ClusterRole grants read access to kro resources by aggregating into the view, edit, and admin ClusterRoles.
+  labels:
+    app.kubernetes.io/component: controller
+    app.kubernetes.io/instance: kro
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kro
+    app.kubernetes.io/part-of: kro
+    app.kubernetes.io/version: v0.10.0
+    helm.sh/chart: kro-v0.10.0
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+  name: kro-view
+rules:
+- apiGroups:
+  - kro.run
+  resources:
+  - resourcegraphdefinitions
+  - resourcegraphdefinitions/status
+  verbs:
+  - get
+  - list
+  - watch

@@ -367,6 +367,14 @@ registry: [
 	// (a-claim-opts-in-to-the-machines-api). Only a cluster that names it
 	// takes it.
 	{name: "machines-api", priority: "optional"},
+	// kro is KRO (components/kro): its CRDs, its controller with aggregated
+	// roles for the kinds of its children alone, and the admission policy
+	// that holds its writes to the objects its instances own and the
+	// namespaces they may write in. It needs nothing but the API server,
+	// and comes straight after machines-api and before the claims, whose
+	// records are to be its instances (the Claim_Records_On_KRO planning
+	// project). Only a cluster that names it, with its pin, takes it.
+	{name: "kro", priority: "optional"},
 	// The ProjectClaim collection's components, project-<name>, one per
 	// claim in projects/ (collections.cue), on the clusters the claim
 	// selects, each the project's namespace,

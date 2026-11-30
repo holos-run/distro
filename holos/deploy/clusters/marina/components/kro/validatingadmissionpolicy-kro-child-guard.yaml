@@ -1,0 +1,104 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kro-child-guard
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: request.userInfo.username == 'system:serviceaccount:kro:kro'
+    name: kro
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ""
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - namespaces
+      - configmaps
+      - secrets
+    - apiGroups:
+      - rbac.authorization.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - roles
+      - rolebindings
+      - clusterroles
+    - apiGroups:
+      - keycloak.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - groups
+    - apiGroups:
+      - security.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - referencegrants
+  validations:
+  - expression: variables.applyset != ''
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': it carries no applyset.kubernetes.io/part-of
+      label, so no instance of KRO owns it'''
+    reason: Forbidden
+  - expression: request.operation != 'UPDATE' || oldObject.metadata.?labels[?'applyset.kubernetes.io/part-of'].orValue('')
+      == variables.applyset
+    messageExpression: '''KRO may not adopt '' + request.resource.resource + '' ''
+      + (variables.namespaced ? variables.ns + ''/'' : '''') + request.name + '':
+      it exists and does not carry the applyset.kubernetes.io/part-of label of the
+      instance that applies it (kubernetes-sigs/kro#957)'''
+    reason: Forbidden
+  - expression: '!variables.namespaced || variables.ns in variables.platformNamespaces
+      || variables.obj.metadata.?labels[?''kro.run/instance-namespace''].orValue('''')
+      == variables.ns || namespaceObject.metadata.?labels[?''applyset.kubernetes.io/part-of''].orValue('''')
+      == variables.applyset'
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': namespace '' + variables.ns + '' is not the
+      namespace of the instance nor one of '' + variables.platformNamespaces.join('',
+      '')'
+    reason: Forbidden
+  - expression: '!variables.obj.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].hasValue()'
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': Argo CD tracks it'''
+    reason: Forbidden
+  - expression: request.operation == 'DELETE' || request.resource.resource != 'clusterroles'
+      || (!has(object.aggregationRule) && !(has(object.metadata.labels) && object.metadata.labels.exists(k,
+      k.startsWith('rbac.authorization.k8s.io/aggregate-to-') || k.startsWith('rbac.kro.run/'))))
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': a ClusterRole KRO writes may not aggregate
+      or be aggregated'''
+    reason: Forbidden
+  variables:
+  - expression: 'request.operation == ''DELETE'' ? oldObject : object'
+    name: obj
+  - expression: variables.obj.metadata.?labels[?'applyset.kubernetes.io/part-of'].orValue('')
+    name: applyset
+  - expression: has(request.namespace) && request.namespace != '' && !(request.resource.group
+      == '' && request.resource.resource == 'namespaces')
+    name: namespaced
+  - expression: 'variables.namespaced ? request.namespace : '''''
+    name: ns
+  - expression: '["machines-api","keycloak"]'
+    name: platformNamespaces

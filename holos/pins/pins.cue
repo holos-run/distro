@@ -214,6 +214,16 @@ import (
 	// would answer every app with 421; before 0.11.0 it is refused, since an
 	// older release answers an app's name only with the app's token, which
 	// the sign-in does not send.
+	// kro is KRO's release, the version of its chart and, with a v, its
+	// image's tag, and the image's index digest, which the kro component runs
+	// (components/kro.cue, the Claim_Records_On_KRO planning project). A
+	// cluster takes the component when it names kro in its components, and
+	// cue vet refuses one that names it without this pin (clusters.cue).
+	// It is a machines pin since KRO is to expand the
+	// Machines service's claim records. Its minor version is 0.10: the
+	// write guard reads the applyset label 0.10 puts on each child it
+	// writes, and another minor needs the guard read again before the
+	// version moves.
 	//
 	// The pin and the version move together, and cue vet refuses either
 	// mismatch, since both fail quietly: workerPools on a release before
@@ -230,8 +240,16 @@ import (
 		secrets?:       bool
 		registryFront?: bool
 		appRoles?:      bool
+		kro?:           #Image
 
-		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, MA.version)
+		if MA.kro != _|_ {
+			_kro: "agrees with the write guard"
+			if MA.kro.version !~ #"^v?0\.10\.[0-9]+$"# {
+				_kro: "machinesAPI.kro is \(MA.kro.version), but the kro component's write guard is written for KRO 0.10's applyset labels: read the guard against the new release, then widen this check (pins.cue)"
+			}
+		}
+
+		let V =regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, MA.version)
 		let FollowsPools = strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 8
 		let Pools = [if MA.workerPools != _|_ {MA.workerPools}, false][0]
 		let Logs = [if MA.workerLogs != _|_ {MA.workerLogs}, false][0]

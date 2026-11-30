@@ -1189,6 +1189,7 @@ entries have no hand step.
 | `kagent` | kagent from the holos-run fork's `kagent` OCI chart, images by digest, in `kagent` (not in the mesh), at `kagent.treasury.bank.internal` behind oauth2-proxy and Keycloak: the controller, the UI, the read-only tool server and oauth2-proxy; its schema and roles in `substrate-db`, with their role Job and passwords in `ate-system`; its Keycloak `Client` `kagent`, the copy of the platform secret `anthropic-api-key`, a zero-replica placeholder `WorkerPool` `gvisor` naming the platform pool, and the NetworkPolicies that admit only the hop before each pod; on a cluster where a binding runs an agent, the controller's `Role`s in each such claim's namespace too, a login limited to `/platform/owners` and those claims' owner and editor groups, and `kagent` closed to those users: no default `ModelConfig`, tool server, `kagent-api` `RemoteMCPServer`, Anthropic key or management `Role` there (The agent, below) |
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
 | `machines-api` | machines-api from holos-run/machines-api, the release `pins/marina.cue` names, on marina alone, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.marina.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
+| `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina alone, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, and the write guard, two `ValidatingAdmissionPolicy`s that hold KRO's writes to its own instances' children and CRDs (KRO, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `product-<product>-<claim>` | One per product of a binding in `bindings/` that lands on the cluster, from `components/product-<product>` (Products and bindings, below). `product-planboard-<claim>` is the board: the claim's three public Quay `Repository` objects, the credential provider's `Role` on the two Secrets the owner makes, an `AuthorizationPolicy` for the board's host on the shim's `Gateway`, the Sync hook `planboard-<claim>` in `ate-system`, which makes the actor, a `ConfigMap` of that name beside it, which carries the hook's hash so that a change to the hook starts a sync (The board as an actor, below), the board's `HTTPRoute` on the ingress Gateway, and the login it routes to: oauth2-proxy `planboard-oauth2-proxy` in the claim's namespace, its cookie secret, the Istio `AuthorizationPolicy` that admits the ingress Gateway to it, and the Keycloak public `Client` `planboard-<claim>`, and the waypoint the login reaches the board through: its `Gateway` and parameters `ConfigMap` `planboard-waypoint`, the `ServiceEntry` and `DestinationRule` `planboard-shim` and the `TrafficExtension` `planboard-waypoint`, in the claim's namespace, with the waypoint's `RequestAuthentication` and `AuthorizationPolicy` `planboard` in the claim's own directory (The board's hostname and The board's login, below); and the agent, on kagent's Claude harness: the `Harness` `claude`, the `ModelConfig`, `AgentTemplate` and `Agent` `<claim>-planning` and `<claim>-planning-test`, the `EgressPolicy` `github` and a placeholder `WorkerPool` `<class>` in the claim's namespace, and the `WorkerPool` `<class>-<claim>` in `ate-workers` that its actors run on, `<class>` the claim's `runtime.sandboxClass`, `gvisor` by default (The agent, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
@@ -5270,6 +5271,39 @@ The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
 `api` on marina, is a name no claim may take (Adding a project, below), since an app answers
 on a name beside the platform's services.
+
+### KRO
+
+KRO (registry.k8s.io/kro/kro) expands a `ResourceGraphDefinition`'s kind
+into the objects each of its instances stands for, its children, which it
+server-side applies (the Claim_Records_On_KRO planning project). Only marina
+takes it: a cluster names `kro` and pins `machinesAPI.kro`
+(`pins/marina.cue`), and cue vet refuses the name without the pin and a
+version other than 0.10. `KRO` (`components/kro.cue`) holds the release, the
+names, the kinds of the children and the namespaces they may be in; the
+`kro` component renders the rest.
+
+- **RBAC.** The chart's `aggregation` mode, not its default, which gives
+  the controller every verb on every resource. The ClusterRole
+  `kro:controller` aggregates the chart's own for KRO's kinds and two of the
+  component's: `kro:children`, the verbs a child needs on each kind of
+  `KRO.children`, and `kro:children:rbac`, `escalate` on Roles and
+  ClusterRoles and `bind` on the ClusterRole `admin` alone. An aggregated
+  role is cluster-wide, so KRO lists and watches every object of those
+  kinds, every Secret in the cluster among them.
+- **The write guard.** `kro-child-guard` matches the kinds of
+  `KRO.children` written by KRO's ServiceAccount, and refuses a write of an
+  object that carries no `applyset.kubernetes.io/part-of` label, an update
+  of one that did not carry the same label before, which is KRO 0.10
+  adopting an object of a child's name (kubernetes-sigs/kro#957), a write in
+  a namespace that is neither the instance's own nor `machines-api` or
+  `keycloak`, a write of an object Argo CD tracks, and a ClusterRole that
+  aggregates or is aggregated. `kro-crd-guard` holds KRO's writes of CRDs,
+  which the chart's own role allows on every CRD, to the ones it labels
+  `kro.run/owned`. The instance whose child is refused reports the
+  refusal.
+- **Removing a definition.** Delete its instances first: KRO stops serving
+  an instance's finalizer once its definition is gone.
 
 ## Projects
 

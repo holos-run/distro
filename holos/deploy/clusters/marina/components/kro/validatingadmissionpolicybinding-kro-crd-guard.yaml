@@ -1,0 +1,8 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: kro-crd-guard
+spec:
+  policyName: kro-crd-guard
+  validationActions:
+  - Deny
