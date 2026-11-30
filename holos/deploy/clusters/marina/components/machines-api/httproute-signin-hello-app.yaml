@@ -1,0 +1,36 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: signin-hello-app
+  namespace: machines-api
+spec:
+  hostnames:
+  - hello-app.marina.bank.internal
+  parentRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: ingress
+    namespace: istio-ingress
+    sectionName: https
+  rules:
+  - backendRefs:
+    - name: signin-hello-app
+      port: 4180
+    filters:
+    - requestHeaderModifier:
+        remove:
+        - X-Forwarded-User
+        - X-Forwarded-Email
+        - X-Forwarded-Groups
+        - X-Forwarded-Preferred-Username
+        - X-Auth-Request-User
+        - X-Auth-Request-Email
+        - X-Auth-Request-Groups
+        - X-Auth-Request-Preferred-Username
+        - X-Auth-Request-Access-Token
+        - X-Forwarded-Access-Token
+        - X_Forwarded_User
+        - X_Forwarded_Email
+        - X_Forwarded_Groups
+        - X_Forwarded_Preferred_Username
+      type: RequestHeaderModifier

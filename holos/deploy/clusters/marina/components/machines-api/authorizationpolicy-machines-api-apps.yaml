@@ -1,0 +1,19 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: machines-api-apps
+  namespace: machines-api
+spec:
+  action: DENY
+  rules:
+  - from:
+    - source:
+        notPrincipals:
+        - cluster.local/ns/machines-api/sa/machines-api-waypoint
+    to:
+    - operation:
+        ports:
+        - "8082"
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: machines-api
