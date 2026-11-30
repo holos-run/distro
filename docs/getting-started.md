@@ -19,8 +19,8 @@ beside the CUE and are what Argo CD syncs to a cluster. So a render of an
 unchanged clone reproduces what is committed, and a render after an edit
 shows, as a diff, everything the edit changes on every cluster.
 
-You need git, curl, tar and bash, on Linux (x86_64 or arm64) or macOS (arm64),
-and about 500 MB of disk.
+You need git, curl, tar, gzip, bash, and sha256sum or shasum, on Linux
+(x86_64 or arm64) or macOS (arm64), and about 500 MB of disk.
 
 ### Render
 
@@ -185,22 +185,35 @@ This guide forks, because its goal is your own workload.
   key or a token.
 
 On Debian 13, which the times below were measured on, this installs all of
-it, then reboots into the new kernel and your new `docker` group. On another
-distribution install the same with its own packages, and Docker Engine as
+it. Every line with sudo changes your machine and is yours to run, or your
+agent's only once you have said yes. On another distribution install the same
+with its own packages, and Docker Engine as
 <https://docs.docker.com/engine/install/> says.
 
 ```sh
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl
+# Debian's backports, which carry the newer kernel, if apt does not list them yet.
 grep -rqs trixie-backports /etc/apt/sources.list /etc/apt/sources.list.d/ ||
   echo 'deb http://deb.debian.org/debian trixie-backports main' | sudo tee /etc/apt/sources.list.d/trixie-backports.list
+# Docker's own apt repository and its signing key: Debian's docker.io is older than 28.
 sudo install -m 0755 -d /etc/apt/keyrings
 sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
 echo "deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian trixie stable" |
   sudo tee /etc/apt/sources.list.d/docker.list
 sudo apt-get update
-sudo apt-get install -y -t trixie-backports linux-image-amd64
+# The backports kernel, which runs Talos v1.14; it takes effect at the reboot.
+sudo apt-get install -y -t trixie-backports "linux-image-$(dpkg --print-architecture)"
 sudo apt-get install -y git golang-go libnss3-tools \
   docker-ce docker-ce-cli containerd.io docker-buildx-plugin
+# The docker group lets your user reach Docker's socket, which is as good as
+# root on this machine; it takes effect at your next login.
 sudo usermod -aG docker "$USER"
+```
+
+Then reboot, into the new kernel and your new group:
+
+```sh
 sudo reboot
 ```
 
@@ -237,10 +250,12 @@ holos/tools.sh talosctl
 ```
 
 The two `tools.sh` lines install the render's tools and the `talosctl` of
-tidepool's Talos into `.tools/bin` in the clone. `tidepool.sh up` checks the
-machine first, Docker, the kernel, the tools, Go, memory, CPUs, ports and
-subnet, and says what is missing before it downloads or makes anything. It
-installs nothing outside the clone and uses no sudo.
+tidepool's Talos into `.tools/bin` in the clone. `tidepool.sh up` checks Go,
+then Docker and its kernel before it downloads anything more, then the tools;
+it builds the programs it runs, then checks memory, CPUs, ports and subnet
+before it makes anything. Each check says what is missing. It uses no sudo,
+and writes only the clone, Go's caches, Docker, and its state directory,
+`~/.config/holos/talos/tidepool`.
 
 The first run takes about two and a half minutes, most of it Go fetching its
 toolchain and building the programs `up` runs. It writes `holos/fork.cue`,
@@ -285,11 +300,12 @@ it prints commands, with what each is for:
   Ubuntu or on Fedora, with sudo;
 - for the browsers' own stores, `~/.pki/nssdb` for Chromium and Chrome, and
   each Firefox profile, without sudo;
-- the commands, with sudo, that add one line to `/etc/hosts`, for the
+- one line for `/etc/hosts`, by the commands it prints, with sudo, for the
   platform's names that `kubectl` and other Go programs look up;
 - and the commands that undo all of it.
 
-Run the ones for your system and your browsers, and the `/etc/hosts` lines.
+Run the ones for your system and your browsers, and the ones that write the
+`/etc/hosts` line.
 Restart the browser. Then:
 
 ```sh
@@ -308,26 +324,42 @@ there, `Synced` and `Healthy`.
 The sample claim's route, <https://web.sample.tidepool.localhost/>, answers
 behind the same sign-in. It is Traefik's whoami, which shows the request it
 received, with the headers that say who signed in:
-`X-Forwarded-Preferred-Username: admin` among them. Now sign out, by opening
-<https://web.sample.tidepool.localhost/oauth2/sign_out>. That ends your
-Keycloak session, not just this page's, and the browser lands on Keycloak's
-sign-in form: the next sign-in, below, is as someone else.
+`X-Forwarded-Preferred-Username: admin` among them. Now sign out: type or
+paste this into the browser's address bar,
+
+```text
+https://web.sample.tidepool.localhost/oauth2/sign_out
+```
+
+That ends your Keycloak session, not just this page's, and the browser lands
+on Keycloak's sign-in form: the next sign-in, below, is as someone else. Do
+not follow it as a link from another site, this guide on GitHub included: the
+route sends such a request to the page itself without signing you out, so no
+other site can sign you out. Still signed in as `admin`, you would get a 403
+from your own workload in step 7.
 
 ### Your own workload
 
 A workload on tidepool is a claim: a small CUE file in `holos/projects/` that
 names the project, the clusters it lands on, its owners and its route, and a
 directory beside it of plain Kubernetes manifests. Its owner is a person in
-`holos/people/`. Here the person is Rosa, `rosa@example.com`, whose username
-is `rosa`, and the claim is `rosa-app`. Use your own name and email in both
-places.
+`holos/people/`. Here the person is Rosa, `rosa@example.com`, and the claim is
+`rosa-app`. Use your own name and email, and a claim name of your own, in
+every step.
+
+Your username comes from your email: its local part, lower-cased, with each
+run of anything but `a-z` and `0-9` turned to a dash and any dash at either
+end dropped, so `rosa@example.com` is `rosa` and `Rosa.Diaz@example.com` is
+`rosa-diaz`. You sign in with it, and your password is in the Secret
+`seabank-user-<username>`, which step 7 reads.
 
 Name the claim for what it holds, not for yourself: a claim may not take a
 person's username, so `rosa` is refused, by `cue vet`, with a sentence that
 says so. A claim's name is lower-case letters, digits and single dashes.
 
-Run these from `holos/` in the clone, in the shell where you ran the three
-`export` lines the ending printed.
+Run these from the clone's root, in the shell where you ran the three
+`export` lines the ending printed; step 1 starts with `cd holos`, and the rest
+run there.
 
 **1. Add yourself as a person.** Your name goes in Keycloak, so your first
 sign-in asks for nothing; your password is generated in the cluster.
@@ -371,26 +403,29 @@ port 8080, with a link that signs out:
 ```sh
 mkdir -p ~/rosa-app
 cat > ~/rosa-app/Dockerfile <<'EOF'
-FROM nginx:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.29-alpine
+USER root
 RUN printf '%s\n' '<h1>Hello from rosa-app</h1>' '<p><a href="/oauth2/sign_out">Sign out</a></p>' \
       > /usr/share/nginx/html/index.html && \
     printf '%s\n' 'server {' '  listen 8080;' '  root /usr/share/nginx/html;' \
       '  add_header Cache-Control no-store;' '}' > /etc/nginx/conf.d/default.conf
+USER 101
 EXPOSE 8080
 EOF
 docker build -t localhost:5001/rosa-app/web:v1 ~/rosa-app
 docker push localhost:5001/rosa-app/web:v1
-docker inspect --format '{{index .RepoDigests 0}}' localhost:5001/rosa-app/web:v1
 ```
 
-Its pages say `Cache-Control: no-store`. A page behind sign-in that the
+It runs as the unprivileged user 101, and its pages say
+`Cache-Control: no-store`. A page behind sign-in that the
 browser may cache is shown again from the cache after you sign out, as if
 you had not.
 
-The last line prints the image by its digest,
-`localhost:5001/rosa-app/web@sha256:...`, which is what the cluster runs. The
-registry has no authentication, so anything on this machine could push a new
-image under the tag `v1`; a digest names exactly the image you pushed.
+The cluster runs the image by its digest,
+`localhost:5001/rosa-app/web@sha256:...`, which step 4 reads with `docker
+inspect`. The registry has no authentication, so anything on this machine
+could push a new image under the tag `v1`; a digest names exactly the image
+you pushed.
 
 **4. Copy the sample's manifests** into the claim's directory, rename them,
 and give them your image by digest and the port it listens on:
@@ -400,7 +435,7 @@ cp -r projects/sample projects/rosa-app
 sed -i 's/: sample$/: rosa-app/' projects/rosa-app/*.yaml
 image=$(docker inspect --format '{{index .RepoDigests 0}}' localhost:5001/rosa-app/web:v1)
 sed -i -e "s|^\( *image: \).*|\1$image|" -e 's|containerPort: 80$|containerPort: 8080|' projects/rosa-app/deployment.yaml
-git diff --no-index projects/sample projects/rosa-app
+git diff --no-index projects/sample projects/rosa-app || true   # exits 1 when they differ, as here
 ```
 
 The first `sed` renames the `Deployment`, the `Service` and their label, the
@@ -430,12 +465,20 @@ generator in `components/keycloak-realm/`; and changes to the authenticator's
 allowlist and a few Applications' sync waves. No other cluster changes.
 
 **6. Watch it sync.** Argo CD sees the push and syncs the claim in two to
-three minutes. Watch `project-rosa-app` appear, the platform's part, then
-`rosa-app`, your manifests, and press Ctrl-C once both are `Synced` and
-`Healthy`:
+three minutes, into two Applications: `project-rosa-app`, the platform's
+part, then `rosa-app`, your manifests. To watch them, as a person, press
+Ctrl-C once both are `Synced` and `Healthy`:
 
 ```sh
 kubectl -n argocd get applications -w | grep -E '^NAME|rosa-app'
+```
+
+Or wait for them, as an agent would, with commands that end: the first until
+both exist, the second until both are `Healthy`:
+
+```sh
+kubectl -n argocd wait application/project-rosa-app application/rosa-app --for=create --timeout=10m
+kubectl -n argocd wait application/project-rosa-app application/rosa-app --for=jsonpath='{.status.health.status}'=Healthy --timeout=10m
 kubectl -n rosa-app get deployment,service
 ```
 
@@ -445,14 +488,22 @@ kubectl -n rosa-app get deployment,service
 PATH="$(git rev-parse --show-toplevel)/.tools/bin:$PATH" kubectl --kubeconfig ~/.config/holos/talos/tidepool/kubeconfig -n keycloak get secret seabank-user-rosa -o jsonpath='{.data.password}' | base64 -d; echo
 ```
 
-Open <https://web.rosa-app.tidepool.localhost/>, sign in at Keycloak as
-`rosa` with it, and your page answers. Only the claim's owners, editors and
+Open <https://web.rosa-app.tidepool.localhost/>, sign in at Keycloak as your
+username, `rosa` here, with it, and your page answers. For another username,
+the Secret is `seabank-user-<username>`. Only the claim's owners, editors and
 viewers get through: signed in as `admin`, who is none of them, the same URL
 is a 403.
 
-**8. Sign out** with the page's own link, or by opening
-<https://web.rosa-app.tidepool.localhost/oauth2/sign_out>. Either ends your
-Keycloak session, and the browser lands on Keycloak's sign-in form.
+**8. Sign out** with the page's own link, or type or paste this into the
+address bar:
+
+```text
+https://web.rosa-app.tidepool.localhost/oauth2/sign_out
+```
+
+Either ends your Keycloak session, and the browser lands on Keycloak's
+sign-in form. A link to it from another site only redirects to the page,
+still signed in.
 
 From here, `holos/README.md` is the reference: Adding a project for each
 field of a claim and what its render holds, A claim's own manifests for what a
@@ -475,7 +526,7 @@ the plain registry and its images, the kubeconfig contexts and cached logins,
 and the state directory, `~/.config/holos/talos/tidepool`. It took about a
 minute. It changes nothing that takes sudo, and prints the commands for that
 instead: those that stop your machine trusting the cluster's root, the `sed`
-that removes the `/etc/hosts` lines, and those that put back the kernel
+that removes the `/etc/hosts` line, and those that put back the kernel
 parameters the cluster changed, which a reboot also puts back.
 
 ```sh
@@ -483,12 +534,30 @@ parameters the cluster changed, which a reboot also puts back.
 ```
 
 **Start over.** `./tidepool.sh up` after a tear down builds a new cluster,
-in about the time of the second run above, with a new root. While your
-machine still trusts the old root, the ending prints the `talosvm untrust`
-command that removes it in place of the trust step: run it, and the commands
-it prints, then the `talosvm root` command again. Your fork, its claim and
-`holos/fork.cue` are untouched, and the new cluster syncs them. The registry
-went with the tear down, so push your image again; its digest is the same.
+in about the time of the second run above, with a new root. Your fork, its
+claim and `holos/fork.cue` are untouched, and the new cluster syncs them.
+
+The plain registry went with the tear down, and with it your image, so
+`rosa-app` cannot start, and `up`'s wait for every Application `Synced` and
+`Healthy` would not end before its two-hour timeout. Push the image again
+while `up` waits, once it has printed the step after the registry's, a line
+that begins
+
+```text
+==> 8/11 Talos
+```
+
+from another shell, in the clone. Docker kept the image, and the push puts
+the same image, with the same digest, in the new registry:
+
+```sh
+docker push localhost:5001/rosa-app/web:v1
+```
+
+While your machine still trusts the old root, the ending prints the
+`talosvm untrust` command that removes it in place of the trust step. Run it,
+and the commands it prints, then run `./tidepool.sh up` again: it finds the
+cluster up, and its ending prints the trust step.
 
 ## The limits
 

@@ -111,6 +111,10 @@ no stop, and the two runs are one:
 | The second `up`, to every Application Synced and Healthy | 27 min 32 s | 3,439 MB |
 | In all, from a plain clone | about 30 min | 3,860 MB |
 
+A second walk on the same kind of VM, following `docs/getting-started.md`
+alone, took 2 min 39 s for the first `up` and 22 min 8 s for the second
+(`holos/README.md`, One command, below the table).
+
 - Memory: the node containers are capped at 3.5 GiB (control plane) and 7 GiB
   (worker), 10.5 GiB in all; they used 2.9 and 5.5 GiB, and the VM had 8 GiB
   available.
@@ -157,12 +161,15 @@ Stop and ask the person:
    push the first `up` prints for it. `up` never pushes.
 5. **Sign-in in a browser.** Argo CD and a claim's route sign in through
    Keycloak, and `kubectl` through a device code (`holos/README.md`, Logging
-   in with kubectl). The person signs in, as `admin@example.com` with the
-   password whose command `up` prints.
+   in with kubectl). The person signs in: first as the sample admin,
+   `admin@example.com`, with the password whose command `up` prints, then
+   as themselves, the person they add, with the password the guide's Your
+   own workload, step 7, reads.
 6. **"What do you want to run?"** Ask for the image and the port of the
-   person's own workload. If they have none, use the sample:
-   `holos/projects/sample.cue` and `holos/projects/sample/`, Traefik's whoami,
-   which every tidepool already runs at `https://web.sample.tidepool.localhost`.
+   person's own workload, and their name and email, for the person they add
+   (`docs/getting-started.md`, Your own workload). If they have no image, use
+   the guide's example image, step 3, which serves a page on port 8080 with
+   a sign-out link.
 
 ## What tidepool does to the machine
 

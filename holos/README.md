@@ -514,6 +514,12 @@ took 71 seconds, of which the render is most, and changed nothing. The
 nodes' containers then used 2.9 of 3.5 GiB and 5.5 of 7 GiB, and the VM had
 8 GiB available.
 
+A second walk, later on 2026-11-30, followed the [getting-started
+guide](../docs/getting-started.md) alone on a VM built the same way: the
+first `tidepool.sh up` stopped for the push after 2 min 39 s, the second
+took 22 min 8 s, the guide's claim, `rosa-app`, was `Synced` and `Healthy`
+143 seconds after its push, and `tidepool.sh down` took 76 seconds.
+
 #### Restarting, tearing down and starting over
 
 `tidepool.sh up` after a reboot or a restart of Docker brings the same
@@ -5731,7 +5737,8 @@ cluster differs in four places, listed after the steps.
 
    ```sh
    docker tag my-app:dev localhost:5001/my-app/web:dev
-   docker push localhost:5001/my-app/web:dev   # prints the digest, sha256:...
+   docker push localhost:5001/my-app/web:dev
+   docker inspect --format '{{index .RepoDigests 0}}' localhost:5001/my-app/web:dev   # localhost:5001/my-app/web@sha256:...
    ```
 
    Then copy the sample's manifests into the claim's own directory, beside the
@@ -5785,7 +5792,7 @@ cluster differs in four places, listed after the steps.
 
 5. **Argo CD syncs it** in two to three minutes, most of them spent waiting
    for the root `Application`, `argocd-apps`, to see the commit and create
-   `project-<name>`; it took 135 and 175 seconds from the push on two
+   `project-<name>`; it took 135, 143 and 175 seconds from the push on three
    tidepools in a VM. The root
    creates `project-<name>`, which makes everything in Projects, above, and the
    project's `Application`, `<name>`, which syncs your manifests into the
