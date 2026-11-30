@@ -221,6 +221,29 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 		}
 
+		// The server's watch of the app namespaces, list and watch on
+		// Namespaces, cluster wide, from the release that finds its apps by
+		// the label each opted-in claim puts on its Namespace
+		// (MachinesAPI.claimObjects). A Namespace's labels are all it reads;
+		// it gets nothing in one by this grant. Without it the server goes
+		// on with MACHINES_API_APPS alone.
+		if MA.claimObjects.enabled {
+			let W = MA.claimObjects.namespaceWatch
+			ClusterRole: (W): rules: [{
+				apiGroups: [""]
+				resources: ["namespaces"]
+				verbs: ["list", "watch"]
+			}]
+			ClusterRoleBinding: (W): {
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     W
+				}
+				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
+			}
+		}
+
 		// The server's get on the claims' robot Secrets in its own namespace,
 		// by name, and no other Secret (MachinesAPI.registryFront). Only with
 		// an opted-in claim: a rule with no resourceNames would reach every
@@ -302,101 +325,43 @@ holos: spec: artifacts: [(#FileArtifact & {
 
 let AR = MA.appRoles
 
-// IdentityHeaders are the request headers an auth proxy names a person with,
-// which each app's route removes from every request before the sign-in
-// proxy, as the board's route does (components/product-planboard): the four
-// the proxy sets for the app, also spelled with underscores for their
-// dashes, and the rest (OAuth2Proxy.identityHeaders). A filter takes at most
-// 16 names, so other spellings that mix dashes and underscores are left to
-// the server, which takes off every spelling of these with an underscore,
-// and the token headers, again.
-let IdentityHeaders = OAuth2Proxy.identityHeaders
-
-// CAMount is where the private-ca ConfigMap is mounted in the sign-in
-// proxies, which reach Keycloak at its public name through the ingress
-// gateway.
-let CAMount = "/etc/private-ca"
-
-// #ProxyArgs are a sign-in proxy's arguments for one claim C, every one
-// stated, with no configuration file, as the board's are
-// (components/product-planboard):
-//
-//   - The claim's own client, public, with PKCE, so there is no client
-//     secret; a secret file of /dev/null gets past oauth2-proxy's check for
-//     one. The scopes are the realm's defaults, groups among them. The
-//     callback is the app's own.
-//   - The upstream is the app plane's Service, dialed by its name so
-//     ztunnel sends it through the waypoint, with the Host kept, which the
-//     server reads the app from. It sends the session's ID token as the
-//     bearer, which the waypoint checks and removes, and the person's
-//     identity in the X-Forwarded user, email, preferred username and
-//     groups headers, which the app receives (pass-user-headers); never the
-//     access token.
-//   - skip-jwt-bearer-tokens with kubectl's audience: a request that brings
-//     a realm ID token for kubectl, or for this claim's client, as a bearer
-//     passes without a session, so curl reaches an app with the token a
-//     person signs in to kubectl with. A token for another app's client is
-//     refused here, and again by the waypoint.
-//   - Any realm user may sign in: the waypoint decides. cookie-refresh
-//     renews the five-minute ID token once the session is a minute old. The
-//     provider button is skipped, so a request with no session goes
-//     straight to Keycloak. Not reverse-proxy, so a client's
-//     X-Forwarded-Host is not read.
-#ProxyArgs: {
-	C: _
-	out: [
-		"--http-address=0.0.0.0:\(AR.proxyPort)",
-		"--provider=oidc",
-		"--oidc-issuer-url=\(Keycloak.issuer)",
-		"--client-id=\(C.client)",
-		"--client-secret-file=/dev/null",
-		"--code-challenge-method=S256",
-		"--scope=openid profile email groups",
-		"--redirect-url=\(C.callback)",
-		"--upstream=\(AR.upstream)",
-		"--pass-host-header=true",
-		"--pass-authorization-header=true",
-		"--set-authorization-header=false",
-		"--pass-access-token=false",
-		"--pass-user-headers=true",
-		"--pass-basic-auth=false",
-		"--skip-jwt-bearer-tokens=true",
-		"--extra-jwt-issuers=\(Keycloak.issuer)=\(Keycloak.clients.kubectl)",
-		"--cookie-refresh=1m",
-		"--cookie-secure=true",
-		"--cookie-samesite=lax",
-		"--email-domain=*",
-		"--skip-provider-button=true",
-	]
-}
-
 // RoleRules are the waypoint's rules, two for each opted-in claim
-// (MachinesAPI.appRoles.claims): its app's host, from its own sign-in
-// proxy's mesh identity, with a token the RequestAuthentication verified
-// from the realm for the claim's own client or kubectl, the reads for the
-// claim's three groups and every other method for its owner and editor
-// groups. The requestPrincipals condition is what refuses a request with no
-// token, which RequestAuthentication passes as anonymous.
-let RoleRules = [for APP, C in AR.claims for R in [
-	{
-		to: [{operation: {hosts: C.hosts, methods: AR.reads}}]
-		groups: [C.owner, C.editor, C.viewer]
-	},
-	{
-		to: [{operation: {hosts: C.hosts, notMethods: AR.reads}}]
-		groups: [C.owner, C.editor]
-	},
-] {
-	from: [{source: {
-		principals: [C.proxy.principal]
-		requestPrincipals: ["\(Keycloak.issuer)/*"]
-	}}]
-	to: R.to
-	when: [
-		{key: "request.auth.audiences", values: C.audiences},
-		{key: "request.auth.claims[\(Keycloak.groupsClaim)]", values: list.SortStrings(R.groups)},
-	]
-}]
+// (MachinesAPI.appRoles.claims, MachinesAPIClaims): its app's host, from its
+// own sign-in proxy's mesh identity, with a token the RequestAuthentication
+// verified from the realm for the claim's own client or kubectl, the reads
+// for the claim's three groups and every other method for its owner and
+// editor groups. The requestPrincipals condition is what refuses a request
+// with no token, which RequestAuthentication passes as anonymous. From the
+// pin gate MachinesAPI.claimObjects each claim also renders its two rules in
+// a policy of its own; this list keeps them until a later change removes it
+// (the-shared-entries-and-the-hook-job-removed).
+let RoleRules = [for APP, _ in AR.claims for R in MachinesAPIClaims[APP].rules {R}]
+
+// Moved is whether the claims render their own sign-in (MachinesAPIClaims,
+// signin) in project-<claim>, from the pin gate MachinesAPI.claimObjects,
+// and not this component.
+let Moved = MA.claimObjects.enabled
+
+// PruneGuard is put on each claim's sign-in objects while this component
+// renders them, so that the sync that moves them to project-<claim> cannot
+// delete them first. Argo CD tracks an object by its tracking-id annotation,
+// which names one Application: when the objects leave this render, this
+// Application prunes every live object that still names it, and the two
+// Applications sync the same commit in no set order, so it could delete
+// the client, the proxy and the route before project-<claim> applies them,
+// and project-<claim> would make them anew, a gap in sign-in. Argo CD reads
+// a prune's sync options from the live object, since the render has none
+// left, and skips one marked Prune=false. With this guard live before the
+// move, the move is one merge: this Application skips the prune, and
+// project-<claim>'s apply writes its own tracking-id, after which this
+// Application no longer sees the objects; its server-side apply, under the
+// same field manager, leaves out the annotation and so removes it, and the
+// claim prunes them as any other object of its own from then on. The cookie
+// secret's ExternalSecret and Password carry Prune=false,Delete=false
+// already (#GeneratedSecret), which the guard leaves as it is.
+let PruneGuard = {
+	metadata: annotations: "argocd.argoproj.io/sync-options": "Prune=false"
+}
 
 // StatusGE400 is a filter of Envoy's on a response's status, 400 and above.
 let StatusGE400 = {status_code_filter: comparison: {
@@ -584,112 +549,19 @@ let AppRoles = {
 		}
 	}
 
-	for APP, C in AR.claims {
-		// The app's own route: its host alone, to its sign-in proxy, which
-		// removes a client's identity headers first. Gateway API prefers an
-		// exact hostname to the shared listener's wildcard, and no claim may
-		// take a platform service's label (Projects.reserved).
-		HTTPRoute: (C.proxy.name): {
-			metadata: namespace: NS
-			spec: {
-				parentRefs: [IngressGateway.parentRef]
-				hostnames: [C.host]
-				rules: [{
-					filters: [{
-						type: "RequestHeaderModifier"
-						requestHeaderModifier: remove: IdentityHeaders
-					}]
-					backendRefs: [{name: C.proxy.name, port: AR.proxyPort}]
-				}]
-			}
-		}
-
-		// The app's own client: public, standard flow to the app's callback
-		// alone, with PKCE. It gets the realm's default scopes.
-		Client: (C.client): {
-			metadata: namespace: NS
-			spec: {
-				clientId:    C.client
-				type:        "public"
-				description: "App \(APP) on the Machines API"
-				instanceRef: PlatformController.instance
-				redirectUris: [C.callback]
-			}
-		}
-
-		// The proxy's own identity, which the waypoint's rules for the app
-		// name. It calls no Kubernetes API.
-		ServiceAccount: (C.proxy.name): {
-			metadata: namespace: NS
-			automountServiceAccountToken: false
-		}
-
-		// The app's sign-in proxy, one replica, as the board's: the image
-		// kagent's runs (OAuth2Proxy), the chart's user, probes and security
-		// context. The cookie secret is generated (below) and the private
-		// root is trust-manager's ConfigMap.
-		Deployment: (C.proxy.name): {
-			metadata: namespace: NS
-			spec: {
-				replicas: 1
-				selector: matchLabels: C.proxy.pods
-				template: {
-					metadata: labels: C.proxy.pods
-					spec: {
-						serviceAccountName:           C.proxy.name
-						automountServiceAccountToken: false
-						securityContext: {
-							runAsNonRoot: true
-							runAsUser:    2000
-							runAsGroup:   2000
-							seccompProfile: type: "RuntimeDefault"
-						}
-						containers: [{
-							name:  "oauth2-proxy"
-							image: OAuth2Proxy.image
-							args: (#ProxyArgs & {"C": C}).out
-							env: [
-								{
-									name: "OAUTH2_PROXY_COOKIE_SECRET"
-									valueFrom: secretKeyRef: {name: C.proxy.cookie, key: "cookie-secret"}
-								},
-								{name: "SSL_CERT_FILE", value: "\(CAMount)/\(PrivateCA.bundleKey)"},
-							]
-							ports: [{name: "http", containerPort: AR.proxyPort, protocol: "TCP"}]
-							livenessProbe: httpGet: {path: "/ping", port: "http"}
-							readinessProbe: httpGet: {path: "/ready", port: "http"}
-							volumeMounts: [{name: "private-ca", mountPath: CAMount, readOnly: true}]
-							resources: {
-								requests: {cpu: "10m", memory: "32Mi"}
-								limits: memory: "128Mi"
-							}
-							securityContext: {
-								allowPrivilegeEscalation: false
-								readOnlyRootFilesystem:   true
-								capabilities: drop: ["ALL"]
-							}
-						}]
-						volumes: [{name: "private-ca", configMap: name: PrivateCA.bundle}]
-					}
+	// Each claim's sign-in (MachinesAPIClaims, signin), here until the
+	// claims render their own (Moved), each object with PruneGuard but the
+	// cookie secret's two, which have Prune=false,Delete=false of their own.
+	if !Moved {
+		for APP, _ in AR.claims {
+			let SI = MachinesAPIClaims[APP].signin
+			for KIND, OBJS in SI for NAME, OBJ in OBJS {
+				(KIND): (NAME): OBJ
+				if KIND != "ExternalSecret" && KIND != "Password" {
+					(KIND): (NAME): PruneGuard
 				}
 			}
 		}
-
-		Service: (C.proxy.name): {
-			metadata: namespace: NS
-			spec: {
-				selector: C.proxy.pods
-				ports: [{name: "http", port: AR.proxyPort, targetPort: AR.proxyPort, protocol: "TCP"}]
-			}
-		}
-
-		// The proxy's cookie secret, 32 letters and digits, generated here,
-		// where only platform owners read Secrets, one for each app.
-		(#GeneratedSecret & {
-			name:      C.proxy.cookie
-			namespace: NS
-			generator: spec: secretKeys: ["cookie-secret"]
-		}).resources
 	}
 }
 
@@ -767,7 +639,9 @@ let RulesVolumes = [{name: "rules", configMap: name: MA.rulesConfigMap}]
 //     registries an image may come from and the root their certificates
 //     chain to.
 //   - MACHINES_API_WORKER_SELECTOR, every template's worker selector.
-//   - MACHINES_API_APPS, the opted-in claims, reconciled at startup.
+//   - MACHINES_API_APPS, the opted-in claims, reconciled at startup; from
+//     the release that watches the app namespaces (MachinesAPI.claimObjects)
+//     the fallback for a claim whose Namespace has no label yet.
 let OnSubstrate = {
 
 	let S = MA.substrate

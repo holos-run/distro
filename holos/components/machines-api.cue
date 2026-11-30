@@ -1,6 +1,10 @@
 package holos
 
-import "list"
+import (
+	"list"
+	"regexp"
+	"strconv"
+)
 
 // MachinesAPI names machines-api (the Machines_Service_On_Marina planning
 // project), a Go server from holos-run/machines-api that answers a stock fly
@@ -395,6 +399,11 @@ MachinesAPI: {
 					callback: "https://\(host)/oauth2/callback"
 					client:   "\(N)-\(APP)"
 					audiences: [client, Keycloak.clients.kubectl]
+					// policy is the name of the claim's own
+					// AuthorizationPolicy and RequestAuthentication on the
+					// waypoint (claimObjects), which no name of the shared
+					// objects here can take.
+					policy: "app-\(APP)"
 					proxy: {
 						name:      "signin-\(APP)"
 						cookie:    "signin-\(APP)-cookie"
@@ -493,8 +502,55 @@ MachinesAPI: {
 
 	// apps are the claims on the cluster that opt in, whose Machines the
 	// server reconciles at startup: it is granted each one's namespace and
-	// atespace and cannot list them itself.
+	// atespace and cannot list them itself. From the release that watches
+	// the app namespaces (claimObjects) the list is the server's fallback,
+	// MACHINES_API_APPS, until a later change removes it
+	// (the-shared-entries-and-the-hook-job-removed).
 	apps: list.SortStrings([for NAME, P in clusterProjects[Cluster.name] if P.machinesAPI {NAME}])
+
+	// claimObjects is the pin gate for the objects each opted-in claim
+	// renders of its own in the server's namespace, in place of an entry in
+	// a shared object (the Claim_Records_On_KRO planning project,
+	// per-claim-objects-in-the-machines-api-namespace).
+	//
+	// released is whether the pinned release finds its apps by watching the
+	// Namespaces labelled appLabel: "true", 0.12.0 and later, in place of
+	// reading MACHINES_API_APPS alone. Where it is, this component renders
+	// the ClusterRole namespaceWatch, list and watch on namespaces, bound to
+	// the server, and each opted-in claim labels its Namespace and renders,
+	// in its own Application, project-<claim> (components/project):
+	//
+	//   - with appRoles, its sign-in, moved from this component unchanged in
+	//     name and content: the Keycloak Client machines-api-<claim>, and the
+	//     oauth2-proxy's ServiceAccount, Deployment, Service and HTTPRoute
+	//     signin-<claim> with its cookie's ExternalSecret and Password
+	//     (MachinesAPIClaims.signin); and an AuthorizationPolicy with that
+	//     host's two rules and a RequestAuthentication with that app's
+	//     audiences on the waypoint, app-<claim> (MachinesAPIClaims.policy);
+	//   - with registryFront, a Role and RoleBinding,
+	//     machines-api-robots-<claim>, for that claim's robot Secret alone
+	//     (MachinesAPIClaims.robot).
+	//
+	// The step is additive beside the move: the shared Role
+	// machines-api-robots, the waypoint's shared AuthorizationPolicy rules
+	// and the RequestAuthentication's shared audiences keep each claim's
+	// entries, and the server keeps MACHINES_API_APPS, until a later change
+	// removes them, so no request is refused between two syncs. ALLOW
+	// policies on one target add up, so the claim's rules repeat the shared
+	// policy's and change no answer.
+	claimObjects: {
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
+		released: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 12
+		enabled:  released
+		// appLabel marks an app's Namespace (server.AppLabel at the
+		// release). An owner with admin in the namespace cannot edit the
+		// Namespace, and a claim's AppProject holds no cluster kinds, so
+		// only the platform's render puts it there.
+		appLabel: "machines.holos.run/app"
+		// namespaceWatch is the ClusterRole, and its binding, that lets the
+		// server list and watch the Namespaces.
+		namespaceWatch: "\(name)-app-namespaces"
+	}
 }
 
 // #MachinesAPIRule is a guard rail a landing zone that is not production may

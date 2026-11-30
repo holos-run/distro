@@ -39,7 +39,11 @@ import (
 //     deploy ServiceAccount, machines-api's grants in the namespace and the
 //     atespace, a public Quay repository named for the app (OptedIn, below),
 //     and the service's URL, organization, audience and token account in
-//     its ConfigMap project, for kubectl machines.
+//     its ConfigMap project, for kubectl machines; and, where machines-api's
+//     pin gate is on (MachinesAPI.claimObjects), the app label on its
+//     Namespace and the app's objects of its own in machines-api's
+//     namespace: its sign-in, the waypoint's check of its host and the
+//     server's get on its robot Secret.
 //
 // The owner group's claim and the owners' usernames reach
 // holos-authenticator's allowlist from collections.cue, so the same
@@ -783,6 +787,47 @@ let PlatformResources = {
 				name:      HA.impersonator
 				namespace: HA.namespace
 			}]
+		}
+	}
+
+	// The app's objects of its own in machines-api's namespace, on a claim
+	// that opts in to the Machines API, where its pin gate is on
+	// (MachinesAPI.claimObjects), in place of an entry in a shared object
+	// there, which a claim's object cannot append to (MachinesAPIClaims,
+	// components/machines-api-claims.cue):
+	//
+	//   - the label on the Namespace, by which the server finds its apps
+	//     (claimObjects.appLabel); an owner's admin cannot edit the
+	//     Namespace, and the claim's own AppProject has no cluster kinds;
+	//   - with appRoles, the app's sign-in, moved here from the machines-api
+	//     component unchanged in name and content, and the waypoint's check
+	//     of the app's host, an AuthorizationPolicy and a
+	//     RequestAuthentication app-<claim>;
+	//   - with registryFront, the server's get on the claim's robot Secret,
+	//     a Role and RoleBinding machines-api-robots-<claim>.
+	//
+	// The objects this step adds carry the claim's Labels. The sign-in keeps
+	// the machines-api component's names and content, so its move changes
+	// only the Application its tracking-id names; that component put a
+	// Prune=false guard on them beforehand, so the move cannot delete them
+	// (PruneGuard, components/machines-api). The shared Role, the shared
+	// policy's rules and the shared audiences keep this claim's entries
+	// until a later change removes them
+	// (the-shared-entries-and-the-hook-job-removed), so turning the gate on
+	// refuses nothing.
+	if OptedIn && MA.claimObjects.enabled {
+		let MC = MachinesAPIClaims[NAME]
+		Namespace: (NAME): metadata: labels: (MA.claimObjects.appLabel): "true"
+		if MA.appRoles.enabled {
+			MC.signin
+			for KIND, OBJS in MC.policy for N, OBJ in OBJS {
+				(KIND): (N): OBJ & {metadata: labels: Labels}
+			}
+		}
+		if Robot {
+			for KIND, OBJS in MC.robot for N, OBJ in OBJS {
+				(KIND): (N): OBJ & {metadata: labels: Labels}
+			}
 		}
 	}
 

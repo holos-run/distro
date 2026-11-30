@@ -5324,6 +5324,31 @@ the rest, in the Secrets Manager's shape.
   cue vet refuses the pin before 0.11.0 or without `requestPath`, and
   requires it from 0.11.0 with `requestPath`. A person gets a role by the
   claim's `owners`, `editors` and `viewers`.
+- **Each app's objects of its own.** From the release that finds its apps
+  by watching the Namespaces labelled `machines.holos.run/app: "true"`
+  (0.12.0, `MachinesAPI.claimObjects`), this component renders the
+  `ClusterRole` and `ClusterRoleBinding` `machines-api-app-namespaces`,
+  `list` and `watch` on namespaces, and each opted-in claim labels its
+  Namespace and renders, in its `project-<claim>` Application and in this
+  namespace: its sign-in, moved from this component unchanged in name and
+  content (the `Client` `machines-api-<claim>`, and `signin-<claim>`'s
+  ServiceAccount, Deployment, Service, HTTPRoute, cookie ExternalSecret and
+  Password); an `AuthorizationPolicy` and a `RequestAuthentication`
+  `app-<claim>` on the waypoint with that host's two rules and that app's
+  audiences; and, with `registryFront`, a `Role` and `RoleBinding`
+  `machines-api-robots-<claim>` for `robot-<claim>` alone. The shared Role,
+  the shared policy's rules, the shared audiences and `MACHINES_API_APPS`
+  keep each claim's entries for now, and lose them in a later change. The
+  sign-in objects carry `argocd.argoproj.io/sync-options: Prune=false`
+  while this component renders them, so the sync that moves them cannot
+  delete them first: Argo CD reads a prune's options from the live object,
+  this Application skips the prune, and `project-<claim>`'s apply takes the
+  objects over and, under the same field manager, drops the annotation.
+  Merge that guard and let it sync before the pin moves. istiod joins every
+  RequestAuthentication on the waypoint into one filter that passes a token
+  any rule verifies, so one app's token is kept off another app's host by
+  the AuthorizationPolicy's `request.auth.audiences` condition, not by the
+  RequestAuthentication.
 
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
