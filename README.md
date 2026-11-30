@@ -97,7 +97,8 @@ images from. Each provider's programs live
 under `providers/<provider>/cmd/<name>` and run from a checkout with
 `go run ./providers/<provider>/cmd/<name>`. Programs that work on the platform
 rather than a provider live under `cmd/<name>`, such as `cmd/tidepool`, which
-`./tidepool.sh up` runs to bring the laptop cluster tidepool up in one command
+`./tidepool.sh up` runs to bring the laptop cluster tidepool up in one command,
+and back after a reboot, and `./tidepool.sh down` to tear it down
 ([holos/README.md](holos/README.md#one-command)), and `cmd/quay-bootstrap`,
 which mints the platform controller's Quay token
 ([holos/README.md](holos/README.md), Quay), and `cmd/state`, which saves what a

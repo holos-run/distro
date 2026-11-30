@@ -11,6 +11,7 @@
 //	go run ./providers/talos/cmd/talosvm up        -cluster <name> [-config file]
 //	go run ./providers/talos/cmd/talosvm trust     -cluster <name> [-config file]
 //	go run ./providers/talos/cmd/talosvm root      -cluster <name> [-config file] [-out file]
+//	go run ./providers/talos/cmd/talosvm untrust   -cluster <name> -sha256 <fingerprint>[,<fingerprint>...]
 //	go run ./providers/talos/cmd/talosvm resize    -cluster <name> [-config file] [-workers n] [-nodes a,b] [-shrink] [-dry-run]
 //	go run ./providers/talos/cmd/talosvm restart   -cluster <name> [-config file] [-mode reboot|power-cycle] [-nodes a,b] [-timeout 15m] [-dry-run]
 //	go run ./providers/talos/cmd/talosvm destroy   -cluster <name> [-config file] [-yes]
@@ -40,7 +41,11 @@
 // platform has minted the cluster's private root, trust patches it onto every
 // node as a TrustedRootsConfig, which gen keeps from then on, and root writes
 // it to a file and prints, without running them, the commands that trust it
-// on this machine and the /etc/hosts line that names the platform. The
+// on this machine and the /etc/hosts line that names the platform. root
+// refuses while an older root of the cluster is still trusted here, and names
+// the untrust command, which reads this machine's trust stores and prints,
+// without running them, the commands that remove the roots it names by their
+// SHA-256 fingerprints. The
 // cluster's Talos version is talosVersion in its committed config, for the
 // client check, the machine configs and the installer tag. The client is
 // $TALOSCTL when it is set, else talosctl-<version> on PATH, else talosctl,
@@ -67,7 +72,8 @@
 // daemon at $DOCKER_HOST, which must be a unix:// socket of this machine, or
 // else /var/run/docker.sock, and takes its network's subnet from the config's
 // subnet key. It lacks resize with a power cycle, so resize and restart -mode
-// power-cycle refuse it, naming the capability; destroy prints the calls it
+// power-cycle refuse it, naming the capability, and Talos refuses a reboot in
+// a container, so restart -mode reboot refuses it too; destroy prints the calls it
 // would send, and -yes sends them, as on Proxmox. See
 // providers/docker/README.md.
 //
@@ -99,6 +105,7 @@ package main
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"flag"
 	"fmt"
@@ -133,6 +140,7 @@ commands:
   up         gen, apply, bootstrap, labels
   trust      give every node the cluster's private root, once the platform has minted it
   root       write the cluster's private root to a file and print how to trust it here
+  untrust    print how to stop trusting a root of the cluster here, named by its fingerprint
   resize     set the cores and memory of this cluster's VMs to the config's sizes
   restart    restart the workers, or -nodes, one at a time, and wait for each to be back
   destroy    print, or with -yes send, the calls that delete this cluster's machines
@@ -407,7 +415,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	var dryRun, asJSON, yes, shrink *bool
 	var firstAddress *string
 	var workers *int
-	var mode, nodes, requireDS, kubectlPath, talosctlPath, out *string
+	var mode, nodes, requireDS, kubectlPath, talosctlPath, out, sha *string
 	var timeout, shutdownTimeout *time.Duration
 	switch cmd {
 	case "create":
@@ -419,6 +427,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	case "gen", "apply", "bootstrap", "labels", "up", "trust":
 	case "root":
 		out = fs.String("out", "", "file to write the root to (default root-ca.pem in the cluster's state directory)")
+	case "untrust":
+		sha = fs.String("sha256", "", "comma-separated SHA-256 fingerprints of the roots to stop trusting, as root and openssl x509 -fingerprint -sha256 print them")
 	case "resize":
 		dryRun = fs.Bool("dry-run", false, "print the API calls resize would send and send none")
 		nodes = fs.String("nodes", "", "comma-separated VMs to resize (default every VM the config asks for)")
@@ -448,6 +458,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	}
 	if fs.NArg() > 0 {
 		return fmt.Errorf("%s takes no arguments, got %q", cmd, fs.Args())
+	}
+
+	if cmd == "untrust" {
+		return untrust(ctx, *cluster, *sha, getenv, stdout)
 	}
 
 	_, clusterStep := clusterSteps[cmd]
@@ -547,7 +561,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 			case "trust":
 				return r.TrustRoot(ctx, co)
 			case "root":
-				return r.ExportRoot(ctx, co, talos.ExportRootOptions{Out: *out})
+				stores := hostStores(getenv)
+				return r.ExportRoot(ctx, co, talos.ExportRootOptions{Out: *out, Stores: &stores})
 			}
 			return r.Labels(ctx, co)
 		}
@@ -649,6 +664,40 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		}
 		return nil
 	}
+}
+
+// hostStores reads this machine's trust stores, the NSS ones with the
+// certutil on PATH, when there is one.
+func hostStores(getenv func(string) string) talos.HostStores {
+	h := talos.HostStores{Home: getenv("HOME")}
+	if certutil, err := exec.LookPath("certutil"); err == nil {
+		h.Certutil = talos.RunCertutil(certutil)
+	}
+	return h
+}
+
+// untrust prints how to remove the roots with the fingerprints in list from
+// this machine's trust stores, having read where each is. It needs no
+// config and no cluster running: a cluster torn down leaves its root
+// trusted until the person removes it.
+func untrust(ctx context.Context, cluster, list string, getenv func(string) string, stdout io.Writer) error {
+	if !talos.ValidClusterName(cluster) {
+		return fmt.Errorf("cluster %q: name the cluster whose roots to stop trusting with -cluster", cluster)
+	}
+	var fps []string
+	for _, s := range splitList(list) {
+		fp, err := talos.NormalizeFingerprint(s)
+		if err != nil {
+			return fmt.Errorf("-sha256: %w", err)
+		}
+		fps = append(fps, fp)
+	}
+	if len(fps) == 0 {
+		return errors.New("-sha256 is required: the fingerprint of each root to stop trusting")
+	}
+	stores := hostStores(getenv)
+	copies, notes := stores.Find(ctx, cluster, func(c *x509.Certificate) bool { return true })
+	return talos.WriteHostUntrust(stdout, fps, copies, notes)
 }
 
 // hostListeners and hostRoutes, when set, are how the Docker provider reads

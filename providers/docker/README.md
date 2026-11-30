@@ -20,6 +20,7 @@ without knowing what they mean, and it runs nothing but the Talos containers.
 | disks | no: a container runs from its image, with its state on volumes |
 | an installable image | no: a container takes no Image Factory schematic and is upgraded by being made again |
 | resize with a power cycle | no: `talosvm resize` and `restart -mode power-cycle` refuse it by name |
+| a reboot of one node | no: Talos refuses `talosctl reboot` in a container ("method is not supported in container mode"), and a node's boot ID is the host's, so `restart -mode reboot` refuses Docker by name; the cluster restarts whole: `docker stop` its containers and run `tidepool.sh up` |
 | published ports | yes, each bound to a loopback address |
 | a shared kernel | yes: the containers run on the host's kernel and see its memory |
 
@@ -115,8 +116,12 @@ cluster takes set `fs.inotify.max_user_instances` to 65536,
 `fs.inotify.max_user_watches` to 1048576 and `user.max_user_namespaces` to
 11255 on the host itself, lowering the last on most distributions, and Talos
 sets `kernel.panic` to 10, `kernel.panic_on_oops` to 1,
-`vm.overcommit_memory` to 1 and `fs.aio-max-nr` to 1048576. They last until
-the host reboots; `destroy` does not put them back. The three neighbor table
+`vm.overcommit_memory` to 1 and `fs.aio-max-nr` to 1048576. These seven are
+every parameter outside `net` that differed on a Debian 13 host before and
+after tidepool came up. They last until the host reboots; `destroy` does not
+put them back, and `tidepool.sh down` prints the commands that do, from the
+values `tidepool.sh up` recorded before the first container
+([One command](../../holos/README.md#restarting-tearing-down-and-starting-over)). The three neighbor table
 parameters of the shared patch do not exist in a container's network
 namespace, so `gen` leaves them out for machines that share the host's
 kernel.
@@ -157,7 +162,21 @@ with its state.
 removes the group's volumes and its network, naming each container and the
 network by the ID it listed, so a container made since under a name of the
 group's is not touched. The host's kernel parameters stay
-as the cluster left them. Docker refuses to remove a network a running
+as the cluster left them.
+
+The containers have no restart policy, so after the host reboots or Docker
+restarts they are stopped, with their volumes, network and addresses kept.
+A Talos container that kept its config boots from its volumes, and its node
+comes back as it was, etcd and all. For tidepool, run `tidepool.sh up`
+rather than `create` alone: it starts the containers and the registry, and
+makes the mesh's pods that the kubelet started before istio-cni again, which
+`create` does not ([One
+command](../../holos/README.md#restarting-tearing-down-and-starting-over)).
+It tells a restart by each container's start time against the end of the
+last `up`, so a `create`, a `docker start` or Docker's live restore before
+it are restarts too.
+
+Docker refuses to remove a network a running
 container is on, so a cluster with a plain registry beside it takes
 `plain-registry down` first ([The plain registry](../plainregistry/README.md)):
 the registry joins the group's network but carries labels of its own, so

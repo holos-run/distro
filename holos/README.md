@@ -345,9 +345,14 @@ memory requests, not by what they use. A cluster's `sizing` (`#Cluster`,
 `clusters.cue`) is where it departs from the garage's counts and requests,
 and a cluster that states none renders as the garage does. tidepool's runs one
 of each replicated pod, the ingress gateway, the authenticator and its
-Gateway, CoreDNS, ate-api-server, ate-idp-server and the Substrate shim's
-Gateway, and one gVisor worker in place of three, the trims the gVisor spike
-measured. It lowers the requests of the pods that ask for far more than they
+Gateway, CoreDNS, Cilium's operator, ate-api-server, ate-idp-server and the
+Substrate shim's Gateway, and one gVisor worker in place of three, the trims
+the gVisor spike measured. Cilium's operator runs one to a node and keeps off
+the control plane, so a second one fits only on a control plane Talos has not
+labelled yet, at bootstrap, and its kubelet refuses it when the node next
+starts, which leaves the operator one short and `cilium` never `Healthy`
+after a restart; `TestTidepoolOneToANode` holds every such Deployment on
+tidepool to one replica. It lowers the requests of the pods that ask for far more than they
 use, to the working sets the spike read on marina with headroom:
 
 | Container | Request | tidepool | Working set on marina |
@@ -489,8 +494,122 @@ took 3 minutes, `substrate` 3 and `external-secrets` 2. The root's retries
 did not run out on that connection. A third run, on the cluster that was up,
 took 71 seconds, of which the render is most, and changed nothing. The
 nodes' containers then used 2.9 of 3.5 GiB and 5.5 of 7 GiB, and the VM had
-8 GiB available. Tearing tidepool down, and bringing it back after a reboot,
-are not the command's yet.
+8 GiB available.
+
+#### Restarting, tearing down and starting over
+
+```sh
+./tidepool.sh up     # after a reboot or a restart of Docker: the same cluster back
+./tidepool.sh down   # tear it down; prints what takes sudo to undo
+./tidepool.sh up     # after a down: a new cluster, with a new root
+```
+
+**Restart.** The Talos containers and the plain registry have no restart
+policy, so after the host reboots, or Docker restarts, they are stopped, and
+`tidepool.sh up` is the restart. The machines' state is on named volumes and
+their addresses are fixed, so `talosvm create` starts the same containers on
+the same volumes, `plain-registry up` the registry on its own, and the
+machines, which kept their config, bring etcd and the API server back
+themselves: the step waits for the API server rather than running `talosvm
+up`. The cluster is the one that was there, with the same private root, the
+same generated passwords and the workloads it ran. Every other step finds
+itself done. A pod the kubelet starts again when its node starts, before
+istio-cni is ready there, is not in the ambient mesh, and its traffic fails
+until it is made again. A wait that ends records the time in
+`up-completed` in the state directory, and the machines step reads each Talos
+container's start from Docker: one that started after the last `up` ended
+was restarted, whoever started it, `up` itself, `talosvm create`, `docker
+start` or Docker's live restore, and the step marks the cluster restarted
+(`restarted`, with the start). The wait then makes again, once every
+istio-cni and ztunnel pod is ready with containers started since, the pods
+of the mesh that started before istio-cni was ready on their node: Running
+or Pending pods a controller owns, in a namespace labelled
+`istio.io/dataplane-mode=ambient` or labelled so themselves, and not opted
+out with `none`. A bare pod is left, since nothing would make it again;
+delete and make it yourself. The mark records the repair and goes when the
+wait ends, so a rerun neither repeats the repair nor skips the wait for fresh
+statuses. Right after the machines start,
+Argo CD and the kubelets still report what they saw before they stopped, so
+on a restart the wait counts an Application only once Argo CD has reconciled
+it since the pods were made again, and the demo step waits for Substrate's
+API. The ending says that the machine trusts the root already when it does,
+and names its hosts. One node cannot be restarted alone: Talos refuses
+`talosctl reboot` in a container, and `talosvm restart` refuses tidepool by
+name.
+
+On the Debian 13 VM above, after a reboot of the VM, `tidepool.sh up` took
+6 minutes: 50 seconds to the containers started, a minute more to the API
+server, 2 to istio-cni and ztunnel ready and the pods made again, and 2 to
+every Application read again and `Synced` and `Healthy`. The cluster came
+back with the same root, the same generated password for
+`admin@example.com`, the demo actors and `https://hello.tidepool.localhost/`
+answering; the kubelogin token cached before the reboot still refreshed, and a
+new device-code sign-in gave `oidc:admin`. After a restart of Docker with the
+containers started by hand, and no pods made again, `hello` answered 503 for
+the seven minutes it was watched, while every Application read `Synced` and
+`Healthy`; Docker was then restarted again and `tidepool.sh up` run, which
+found the containers stopped, and `hello` answered 200. That run came before
+the check of the containers' start times: with it, `up` run on the containers
+started by hand counts the restart as well, which the tests cover and the VM
+run did not.
+
+**Tear down.** `tidepool.sh down` removes, in order, the plain registry's
+container and its volume with the images in it (`plain-registry down
+-volume`), the Talos containers, their volumes and their network (`talosvm
+destroy -yes`), checks that no container, volume or network carrying the
+cluster's labels is left on Docker, then removes, from `~/.kube/config` and
+the files `$KUBECONFIG` names, every context whose cluster is at
+`k8s.tidepool.localhost` or the API server's address, with its cluster and
+user, and the `tidepool-oidc` context of Logging in with kubectl, below,
+working over every file together as kubectl merges them, so a user or
+cluster that a context staying in any of them uses stays, and a file whose
+current context went has it unset;
+kubelogin's cached tokens whose issuer is the cluster's Keycloak, and
+kubectl's discovery cache for those servers; and last the state directory,
+`~/.config/holos/talos/tidepool`, whose `secrets.yaml` a later `up` would
+otherwise reuse. Each part checks whether it is there first, so a second run
+removes nothing and says so. It changes no trust store, `/etc/hosts` or
+kernel parameter, which take sudo: it prints the commands that remove every
+root of the cluster this machine still trusts, read from the stores, named by
+fingerprint (`talosvm untrust`, below), the `sed` that removes the
+`# holos tidepool` line from `/etc/hosts`, and the commands that put back the
+kernel parameters the Talos containers changed. Those are the seven a node
+changes on the host it shares, `fs.aio-max-nr`, `fs.inotify.max_user_instances`
+and `max_user_watches`, `kernel.panic`, `kernel.panic_on_oops`,
+`user.max_user_namespaces` and `vm.overcommit_memory`, which `up` records in
+`host-sysctls.json` in the state directory before it makes the first
+container; a reboot puts them back too. When every one of them holds Talos's
+value already, as after an earlier cluster with no reboot since, the host's
+own values are not known: `up` records none, and `down` names the ones still
+at Talos's values instead of printing commands. Only those seven are ever
+written back from the record.
+
+It took about a minute on that VM, most of it the containers' 30-second
+stop, and a second run removed nothing.
+
+**Start over.** Every new cluster mints a new private root, all with the same
+subject, so the roots of earlier tidepools would pile up in the trust stores,
+each one still able to vouch for `*.tidepool.localhost`. `talosvm untrust
+-cluster tidepool -sha256 <fingerprint>[,...]` reads this machine's stores,
+the Debian and Fedora system stores, `~/.pki/nssdb` and every Firefox
+profile's, and prints, running nothing, the commands that remove the roots
+it names wherever they are ([The cluster's private
+root](../providers/talos/README.md#the-clusters-private-root)). The ending of
+`up` reads the same stores, and while one of them holds a root of the
+cluster, a CA whose name constraints permit `tidepool.localhost`, that is not
+the one the cluster serves, it refuses to give the trust step and gives the
+untrust command instead, to run first; `talosvm root` refuses the same way.
+`up` also removes a `trusted-roots.yaml` and `root-ca.pem` an earlier cluster
+left in the state directory when it makes the machines anew, so the new
+nodes are not given the old root.
+
+On that VM a rebuild after a tear down, with the old root left trusted in the
+system store and `~/.pki/nssdb`, took 26 minutes and ended by naming
+`talosvm untrust` with the old root's fingerprint in place of the trust step,
+and `talosvm root` refused the same way. The new root was added to
+`~/.pki/nssdb` too, under the same nickname, before the untrust commands ran;
+afterwards the store held the new root alone, and the next `up`, 58 seconds,
+gave the trust step.
 
 #### Names and trust on tidepool
 

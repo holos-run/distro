@@ -172,3 +172,9 @@ every Argo CD Application is Synced and Healthy, saying what it waits on, then
 prints the URLs, who to sign in as, and the command that trusts the
 cluster's private root on your machine. `holos/README.md`, One command under
 tidepool, says what it does step by step.
+
+After your machine reboots, or Docker restarts, run `./tidepool.sh up` again:
+it brings the same cluster back, with the same root and passwords. To remove
+it, run `./tidepool.sh down`, which removes its containers, volumes, network,
+state and logins and prints the commands, with sudo, that stop your machine
+trusting its root; `./tidepool.sh up` after that builds a new one.

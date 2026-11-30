@@ -1,0 +1,698 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
+	"encoding/pem"
+	"errors"
+	"io"
+	"math/big"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"go.holos.run/distro/providers/talos"
+)
+
+// mintRoot is a root as the platform mints tidepool's: a CA constrained to
+// tidepool.localhost and the Service names, with no IP address.
+func mintRoot(t *testing.T) ([]byte, string) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, v4, _ := net.ParseCIDR("0.0.0.0/0")
+	_, v6, _ := net.ParseCIDR("::/0")
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Bank of the Salish Sea tidepool root CA"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+		PermittedDNSDomainsCritical: true, PermittedDNSDomains: []string{"tidepool.localhost", "svc", "svc.cluster.local"},
+		ExcludedIPRanges: []*net.IPNet{v4, v6},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _ := x509.ParseCertificate(der)
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), fingerprintOf(c)
+}
+
+// hostLab is an up on the committed tidepool whose home, state directory,
+// hosts file, kernel parameters and system trust store are temporary.
+type hostLab struct {
+	u              *up
+	out            *bytes.Buffer
+	x              *fakeExec
+	home, bundle   string
+	sysctls        map[string]string
+	kubeconfigView string
+}
+
+func newHostLab(t *testing.T) *hostLab {
+	t.Helper()
+	l := &hostLab{home: t.TempDir(), x: &fakeExec{}, out: &bytes.Buffer{}}
+	talosDir := t.TempDir()
+	getenv := func(k string) string {
+		switch k {
+		case "HOLOS_TALOS_DIR":
+			return talosDir
+		case "HOME":
+			return l.home
+		case "PATH":
+			return os.Getenv("PATH")
+		}
+		return ""
+	}
+	path := os.Getenv("PATH")
+	t.Cleanup(func() { os.Setenv("PATH", path) })
+	u, err := newUp(repo(t), "tidepool", getenv, l.out, l.out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.x = l.x
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	u.now = func() time.Time { return now }
+	u.sleep = func(context.Context, time.Duration) error { now = now.Add(10 * time.Second); return nil }
+	u.talosvm, u.plainRegistry, u.ateSetup, u.kubectlATE, u.talosctl = "talosvm", "plain-registry", "ate-setup", "kubectl-ate", "talosctl"
+	u.lookPath = func(name string) (string, error) { return "", errors.New("not found") }
+	u.docker = func() (dockerHost, error) { return fakeDocker{kernel: "7.3.4"}, nil }
+	u.start = now
+	u.hostsPath = filepath.Join(t.TempDir(), "hosts")
+	u.procSys = t.TempDir()
+	l.bundle = filepath.Join(t.TempDir(), "ca-certificates.crt")
+	u.trustFiles = map[string]string{l.bundle: talos.StoreBundle}
+	l.sysctls = map[string]string{"kernel.panic": "0", "user.max_user_namespaces": "63000", "fs.inotify.max_user_watches": "8192"}
+	l.u = u
+	l.setSysctls(l.sysctls)
+	return l
+}
+
+func (l *hostLab) setSysctls(m map[string]string) {
+	for k, v := range m {
+		p := filepath.Join(l.u.procSys, strings.ReplaceAll(k, ".", "/"))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte(v+"\n"), 0o644)
+	}
+}
+
+func write(t *testing.T, path, data string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// idToken is a JWT, unsigned, whose issuer is iss.
+func idToken(iss string) string {
+	enc := base64.RawURLEncoding.EncodeToString
+	return enc([]byte(`{"alg":"RS256"}`)) + "." + enc([]byte(`{"iss":"`+iss+`","sub":"admin"}`)) + ".c2ln"
+}
+
+// TestDown tears down a cluster that is up, with a login to it in the
+// person's kubeconfig beside another cluster's, kubelogin's tokens for it and
+// for another issuer, its root trusted in the system store, its hosts line,
+// and the host's kernel parameters changed by Talos. Everything of the
+// cluster's goes, nothing else does, and what takes sudo is printed, not run.
+// A second run finds nothing to remove and still names the trusted root.
+func TestDown(t *testing.T) {
+	l := newHostLab(t)
+	u := l.u
+	rootPEM, fp := mintRoot(t)
+	write(t, filepath.Join(u.stateDir, "kubeconfig"), "clusters:\n- cluster:\n    server: https://10.213.17.10:6443\n  name: tidepool\n")
+	write(t, filepath.Join(u.stateDir, "secrets.yaml"), "x\n")
+	write(t, filepath.Join(u.stateDir, "root-ca.pem"), string(rootPEM))
+	write(t, filepath.Join(u.stateDir, sysctlsFile), `{"kernel.panic": "0", "user.max_user_namespaces": "63000", "fs.inotify.max_user_watches": "8192"}`)
+	l.setSysctls(map[string]string{"kernel.panic": "10", "user.max_user_namespaces": "11255", "fs.inotify.max_user_watches": "1048576"})
+	write(t, filepath.Join(l.home, ".kube", "config"), "x\n")
+	ours := filepath.Join(l.home, ".kube", "cache", "oidc-login", "aaaa")
+	theirs := filepath.Join(l.home, ".kube", "cache", "oidc-login", "bbbb")
+	write(t, ours, `{"id_token":"`+idToken("https://keycloak.tidepool.localhost/realms/default")+`","refresh_token":"r"}`)
+	write(t, theirs, `{"id_token":"`+idToken("https://keycloak.bank.internal/realms/default")+`","refresh_token":"r"}`)
+	write(t, filepath.Join(l.home, ".kube", "cache", "discovery", "k8s.tidepool.localhost", "x"), "x")
+	write(t, l.bundle, string(rootPEM))
+	marker := "127.0.0.1 k8s.tidepool.localhost keycloak.tidepool.localhost argocd.tidepool.localhost # holos tidepool"
+	write(t, u.hostsPath, "127.0.0.1 localhost\n"+marker+"\n")
+
+	clusterUp, loggedIn := true, true
+	l.x.handle = func(c Cmd) ([]byte, error) {
+		s := c.String()
+		switch {
+		case strings.Contains(s, "get configmap private-ca"):
+			if clusterUp {
+				return rootPEM, nil
+			}
+			return nil, errors.New("connection refused")
+		case strings.HasPrefix(s, "kubectl config view") && !loggedIn:
+			return []byte(`{"clusters":[{"name":"treasury-oidc","cluster":{"server":"https://k8s.treasury.bank.internal"}}],
+			"contexts":[{"name":"treasury-oidc","context":{"cluster":"treasury-oidc","user":"treasury-oidc"}}]}`), nil
+		case strings.HasPrefix(s, "kubectl config delete-context tidepool-oidc"):
+			loggedIn = false
+		case strings.HasPrefix(s, "kubectl config view"):
+			return []byte(`{"users":[{"name":"tidepool-oidc"},{"name":"treasury-oidc"}],"clusters":[
+				{"name":"tidepool-oidc","cluster":{"server":"https://k8s.tidepool.localhost"}},
+				{"name":"treasury-oidc","cluster":{"server":"https://k8s.treasury.bank.internal"}}],
+			"contexts":[
+				{"name":"tidepool-oidc","context":{"cluster":"tidepool-oidc","user":"tidepool-oidc"}},
+				{"name":"treasury-oidc","context":{"cluster":"treasury-oidc","user":"treasury-oidc"}}]}`), nil
+		case strings.Contains(s, "talosvm destroy"):
+			clusterUp = false
+		}
+		return nil, nil
+	}
+	ctx := context.Background()
+	if err := u.down(ctx); err != nil {
+		t.Fatalf("down: %v\n%s", err, l.out)
+	}
+	for re, n := range map[string]int{
+		`^go build -o \S+/talosvm`:                                               1,
+		`^go build -o \S+/plain-registry`:                                        1,
+		`ate-setup`:                                                              0,
+		`plain-registry down -cluster tidepool -volume$`:                         1,
+		`talosvm destroy -cluster tidepool -yes$`:                                1,
+		`^docker ps -a --filter label=run.holos.distro.group=tidepool`:           1,
+		`^docker volume ls -q --filter label=run.holos.distro.registry=tidepool`: 1,
+		`^kubectl config delete-context tidepool-oidc --kubeconfig `:             1,
+		`^kubectl config delete-user tidepool-oidc --kubeconfig `:                1,
+		`^kubectl config delete-cluster tidepool-oidc --kubeconfig `:             1,
+		`treasury`: 0,
+	} {
+		if got := l.x.count(re); got != n {
+			t.Errorf("%s ran %d times, want %d\n%s", re, got, n, strings.Join(l.x.calls, "\n"))
+		}
+	}
+	// The registry goes before the machines, whose network it is on.
+	if i, j := slices.IndexFunc(l.x.calls, func(c string) bool { return strings.HasPrefix(c, "plain-registry down") }),
+		slices.IndexFunc(l.x.calls, func(c string) bool { return strings.HasPrefix(c, "talosvm destroy") }); i > j {
+		t.Errorf("plain-registry down after talosvm destroy:\n%s", strings.Join(l.x.calls, "\n"))
+	}
+	if _, err := os.Stat(u.stateDir); !os.IsNotExist(err) {
+		t.Errorf("the state directory is still there: %v", err)
+	}
+	if _, err := os.Stat(ours); !os.IsNotExist(err) {
+		t.Errorf("kubelogin's token for the cluster is still there")
+	}
+	if _, err := os.Stat(theirs); err != nil {
+		t.Errorf("another issuer's token is gone: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(l.home, ".kube", "cache", "discovery", "k8s.tidepool.localhost")); !os.IsNotExist(err) {
+		t.Errorf("kubectl's discovery cache for the cluster is still there")
+	}
+	if got, _ := os.ReadFile(u.hostsPath); !strings.Contains(string(got), marker) {
+		t.Errorf("down changed the hosts file")
+	}
+	text := l.out.String()
+	for _, want := range []string{
+		"tidepool is torn down",
+		"The root with sha256 " + fp + " (Bank of the Salish Sea tidepool root CA) is trusted in " + l.bundle,
+		"talosvm untrust -cluster tidepool -sha256 " + fp,
+		"sudo sed -i '/ # holos tidepool[[:blank:]]*$/d' /etc/hosts\n",
+		"echo 8192 | sudo tee /proc/sys/fs/inotify/max_user_watches >/dev/null   # fs.inotify.max_user_watches, now 1048576\n",
+		"echo 0 | sudo tee /proc/sys/kernel/panic >/dev/null   # kernel.panic, now 10\n",
+		"echo 63000 | sudo tee /proc/sys/user/max_user_namespaces >/dev/null   # user.max_user_namespaces, now 11255\n",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("down's output lacks %q:\n%s", want, text)
+		}
+	}
+
+	// Again: nothing is left to remove, and the root is still named, being
+	// still trusted; the kernel parameters' record went with the state.
+	l.out.Reset()
+	l.x.calls = nil
+	if err := u.down(ctx); err != nil {
+		t.Fatalf("second down: %v\n%s", err, l.out)
+	}
+	text = l.out.String()
+	for _, want := range []string{"no state directory", "talosvm untrust -cluster tidepool -sha256 " + fp, "were not recorded:\nfs.inotify.max_user_watches=1048576 kernel.panic=10 user.max_user_namespaces=11255\n"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the second down's output lacks %q:\n%s", want, text)
+		}
+	}
+	if l.x.count(`kubectl config delete`) != 0 {
+		t.Errorf("the second down removed contexts again")
+	}
+}
+
+// With $KUBECONFIG naming two files, kubectl merges them by name: a user
+// defined in one file that a context in the other still uses stays, one
+// that only the cluster's context used goes from the file defining it, and a
+// file whose current context went has it unset.
+func TestForgetLoginsMergedKubeconfigs(t *testing.T) {
+	l := newHostLab(t)
+	u := l.u
+	a, b := filepath.Join(l.home, "a.yaml"), filepath.Join(l.home, "b.yaml")
+	write(t, a, "x\n")
+	write(t, b, "x\n")
+	u.getenv = func(k string) string {
+		switch k {
+		case "KUBECONFIG":
+			return a + string(os.PathListSeparator) + b
+		case "HOME":
+			return l.home
+		}
+		return ""
+	}
+	l.x.handle = func(c Cmd) ([]byte, error) {
+		s := c.String()
+		switch {
+		case s == "kubectl config view --kubeconfig "+a+" -o json":
+			return []byte(`{"current-context":"tidepool-oidc","users":[{"name":"shared"}],
+				"clusters":[{"name":"tidepool-oidc","cluster":{"server":"https://k8s.tidepool.localhost"}}],
+				"contexts":[{"name":"tidepool-oidc","context":{"cluster":"tidepool-oidc","user":"shared"}},
+					{"name":"admin","context":{"cluster":"tidepool-oidc","user":"tp-admin"}}]}`), nil
+		case s == "kubectl config view --kubeconfig "+b+" -o json":
+			return []byte(`{"current-context":"other","users":[{"name":"tp-admin"},{"name":"me"}],
+				"clusters":[{"name":"other","cluster":{"server":"https://k8s.bank.internal"}}],
+				"contexts":[{"name":"other","context":{"cluster":"other","user":"shared"}}]}`), nil
+		}
+		return nil, nil
+	}
+	if err := u.forgetLogins(context.Background(), "tidepool.localhost", []string{"https://k8s.tidepool.localhost"}); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range l.x.calls {
+		if !strings.HasPrefix(c, "kubectl config view") {
+			got = append(got, c)
+		}
+	}
+	want := []string{
+		"kubectl config delete-context tidepool-oidc --kubeconfig " + a,
+		"kubectl config delete-context admin --kubeconfig " + a,
+		"kubectl config delete-cluster tidepool-oidc --kubeconfig " + a,
+		"kubectl config unset current-context --kubeconfig " + a,
+		"kubectl config delete-user tp-admin --kubeconfig " + b,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("calls:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// Anything of the cluster's still on Docker after the tear down fails it.
+func TestDownLeavesNothingOnDocker(t *testing.T) {
+	l := newHostLab(t)
+	l.x.handle = func(c Cmd) ([]byte, error) {
+		if strings.HasPrefix(c.String(), "docker volume ls -q --filter label=run.holos.distro.group=tidepool") {
+			return []byte("tidepool-cp-1-var\n"), nil
+		}
+		return nil, nil
+	}
+	err := l.u.down(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "still on Docker after the tear down: volume tidepool-cp-1-var") {
+		t.Errorf("down = %v", err)
+	}
+}
+
+// The first machines step records the host's kernel parameters and takes
+// away an earlier cluster's root and restart state. A later one marks the
+// cluster restarted when a machine started after the last up ended, whoever
+// started it, and leaves the record; one with every machine started before
+// marks nothing.
+func TestMachines(t *testing.T) {
+	l := newHostLab(t)
+	u := l.u
+	list, started := "", ""
+	l.x.handle = func(c Cmd) ([]byte, error) {
+		s := c.String()
+		switch {
+		case strings.HasPrefix(s, "talosvm list"):
+			return []byte(list), nil
+		case strings.HasPrefix(s, "docker inspect --format {{.Name}} {{.State.StartedAt}} tidepool-cp-1 tidepool-general-1"):
+			return []byte(started), nil
+		}
+		return nil, nil
+	}
+	ctx := context.Background()
+	mark := filepath.Join(u.stateDir, restartedFile)
+	write(t, filepath.Join(u.stateDir, "trusted-roots.yaml"), "old\n")
+	write(t, filepath.Join(u.stateDir, "secrets.yaml"), "kept\n")
+	write(t, filepath.Join(u.stateDir, upDoneFile), "2026-11-01T00:00:00Z\n")
+	write(t, mark, "{}\n")
+	list = "[]"
+	if err := u.machines(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := readSysctls(filepath.Join(u.stateDir, sysctlsFile))
+	if err != nil || rec["kernel.panic"] != "0" || rec["user.max_user_namespaces"] != "63000" {
+		t.Errorf("record = %v, %v", rec, err)
+	}
+	for _, f := range []string{"trusted-roots.yaml", upDoneFile, restartedFile} {
+		if _, err := os.Stat(filepath.Join(u.stateDir, f)); !os.IsNotExist(err) {
+			t.Errorf("an earlier cluster's %s is still there", f)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(u.stateDir, "secrets.yaml")); err != nil {
+		t.Errorf("secrets.yaml went: %v", err)
+	}
+	if l.x.count(`^talosvm create -cluster tidepool$`) != 1 || l.x.count(`docker inspect`) != 0 {
+		t.Errorf("calls:\n%s", strings.Join(l.x.calls, "\n"))
+	}
+
+	// The last up ended at noon; both machines started before it, running.
+	write(t, u.talosconfig(), "x\n")
+	write(t, filepath.Join(u.stateDir, upDoneFile), "2026-11-29T12:00:00Z\n")
+	list = `[{"name":"tidepool-cp-1","address":"10.213.17.10","status":"running"},{"name":"tidepool-general-1","address":"10.213.17.11","status":"running"}]`
+	started = "/tidepool-cp-1 2026-11-29T11:00:00.5Z\n/tidepool-general-1 2026-11-29T11:00:01Z\n"
+	if err := u.machines(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(mark); !os.IsNotExist(err) {
+		t.Errorf("a restart marked with every machine started before the last up ended")
+	}
+
+	// Started again by someone else, docker start or talosvm create: they
+	// run, and started after the last up ended. The record stays.
+	l.setSysctls(map[string]string{"kernel.panic": "10"})
+	started = "/tidepool-cp-1 2026-11-29T13:00:00.5Z\n/tidepool-general-1 2026-11-29T13:00:02Z\n"
+	if err := u.machines(ctx); err != nil {
+		t.Fatal(err)
+	}
+	m, err := u.readMark()
+	if err != nil || m == nil || !m.Started.Equal(time.Date(2026, 11, 29, 13, 0, 2, 0, time.UTC)) || m.Repaired != nil {
+		t.Errorf("mark = %+v, %v", m, err)
+	}
+	if rec, _ := readSysctls(filepath.Join(u.stateDir, sysctlsFile)); rec["kernel.panic"] != "0" {
+		t.Errorf("the record changed: %v", rec)
+	}
+	if !strings.Contains(l.out.String(), "tidepool-cp-1 and tidepool-general-1 started at 2026-11-29T13:00:02Z, after the last up ended") {
+		t.Errorf("output:\n%s", l.out)
+	}
+	// A mark with a repair is kept until a machine starts after it.
+	at := time.Date(2026, 11, 29, 13, 5, 0, 0, time.UTC)
+	u.writeMark(restartMark{Started: m.Started, Repaired: &at})
+	if err := u.machines(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := u.readMark(); m == nil || m.Repaired == nil {
+		t.Errorf("the same restart marked again: %+v", m)
+	}
+
+	// Stopped, with no up ended to compare with: up's own start marks it.
+	os.Remove(filepath.Join(u.stateDir, upDoneFile))
+	os.Remove(mark)
+	list = strings.ReplaceAll(list, "running", "stopped")
+	if err := u.machines(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := u.readMark(); m == nil {
+		t.Errorf("no mark after starting stopped machines")
+	}
+	if !strings.Contains(l.out.String(), "tidepool-cp-1 and tidepool-general-1 stopped") {
+		t.Errorf("output:\n%s", l.out)
+	}
+}
+
+// After a restart the machines keep their config: the step waits for the
+// API server to come back by itself and does not run talosvm up.
+func TestTalosAfterARestart(t *testing.T) {
+	l := newHostLab(t)
+	u := l.u
+	write(t, u.talosconfig(), "x\n")
+	write(t, u.kubeconfig(), "x\n")
+	reads := 0
+	l.x.handle = func(c Cmd) ([]byte, error) {
+		s := c.String()
+		switch {
+		case strings.HasPrefix(s, "talosvm list"):
+			return []byte(`[{"name":"tidepool-cp-1","address":"10.213.17.10","status":"running"},{"name":"tidepool-general-1","address":"10.213.17.11","status":"running"}]`), nil
+		case strings.Contains(s, "--insecure"):
+			return nil, errors.New("tls: certificate required")
+		case strings.Contains(s, "get --raw /readyz"):
+			reads++
+			if reads < 4 {
+				return nil, errors.New("connection refused")
+			}
+		case strings.Contains(s, "get nodes -o name"):
+			return []byte("node/tidepool-cp-1\nnode/tidepool-general-1\n"), nil
+		}
+		return nil, nil
+	}
+	if err := u.talos(context.Background()); err != nil {
+		t.Fatalf("%v\n%s", err, l.out)
+	}
+	if l.x.count(`^talosvm up`) != 0 {
+		t.Errorf("talosvm up ran:\n%s", strings.Join(l.x.calls, "\n"))
+	}
+	if !strings.Contains(l.out.String(), "from the machines' own state") {
+		t.Errorf("output:\n%s", l.out)
+	}
+}
+
+// meshPods is a pod list of the restarted cluster: istio-cni Ready on both
+// nodes at 12:00:25, ztunnel on the worker started at ztunnel, and the mesh's
+// pods: hello's and keycloak-0, started before istio-cni was ready, a claim
+// pod labelled ambient in a namespace that is not, hello's new pod started
+// after, a bare pod, a pod opted out with none, and a finished Job's.
+func meshPods(ztunnel string) []byte {
+	ds := func(name, node, at string) string {
+		return `{"metadata":{"name":"` + name + `-` + node + `","namespace":"istio-system","ownerReferences":[{"kind":"DaemonSet","name":"` + name + `","controller":true}]},"spec":{"nodeName":"` + node + `"},"status":{"phase":"Running","conditions":[{"type":"Ready","status":"True","lastTransitionTime":"2026-11-29T12:00:25Z"}],"containerStatuses":[{"ready":true,"state":{"running":{"startedAt":"` + at + `"}}}]}}`
+	}
+	pod := func(ns, name, labels, owner, phase, at string) string {
+		run := ""
+		if at != "" {
+			run = `,"containerStatuses":[{"ready":true,"state":{"running":{"startedAt":"` + at + `"}}}]`
+		}
+		return `{"metadata":{"name":"` + name + `","namespace":"` + ns + `","labels":{` + labels + `},"ownerReferences":[` + owner + `]},"spec":{"nodeName":"tidepool-general-1"},"status":{"phase":"` + phase + `"` + run + `}}`
+	}
+	rs := `{"kind":"ReplicaSet","name":"x","controller":true}`
+	return []byte(`{"items":[` + strings.Join([]string{
+		ds("istio-cni-node", "tidepool-cp-1", "2026-11-29T12:00:20Z"), ds("istio-cni-node", "tidepool-general-1", "2026-11-29T12:00:20Z"),
+		ds("ztunnel", "tidepool-cp-1", "2026-11-29T12:00:20Z"), ds("ztunnel", "tidepool-general-1", ztunnel),
+		pod("hello", "hello-old", "", rs, "Running", "2026-11-29T12:00:10Z"),
+		pod("hello", "hello-new", "", rs, "Running", "2026-11-29T12:01:00Z"),
+		pod("hello", "bare", "", "", "Running", "2026-11-29T12:00:10Z"),
+		pod("hello", "opted-out", `"istio.io/dataplane-mode":"none"`, rs, "Running", "2026-11-29T12:00:10Z"),
+		pod("hello", "job", "", `{"kind":"Job","name":"j","controller":true}`, "Succeeded", ""),
+		pod("keycloak", "keycloak-0", "", `{"kind":"StatefulSet","name":"keycloak","controller":true}`, "Running", "2026-11-29T12:00:12Z"),
+		pod("claim", "web-1", `"istio.io/dataplane-mode":"ambient"`, rs, "Running", "2026-11-29T12:00:11Z"),
+		pod("other", "web-2", "", rs, "Running", "2026-11-29T12:00:11Z"),
+	}, ",") + `]}`)
+}
+
+// The wait on a restarted cluster makes the mesh's pods that started before
+// istio-cni was ready again, once istio-cni and ztunnel run with containers
+// started since the restart, once. It records the repair in the mark, ends
+// only on statuses Argo CD read since, and then drops the mark and records
+// that the up ended.
+func TestWaitRepairsTheMesh(t *testing.T) {
+	l := newHostLab(t)
+	u := l.u
+	u.timeout = time.Hour
+	u.writeMark(restartMark{Started: time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)})
+	ready := readyCluster(t, func() error { return nil })
+	polls := 0
+	var repaired *restartMark
+	l.x.handle = func(c Cmd) ([]byte, error) {
+		s := c.String()
+		switch {
+		case strings.Contains(s, "-n istio-system get daemonsets -o json istio-cni-node ztunnel"):
+			return []byte(`{"items":[{"metadata":{"name":"istio-cni-node"},"status":{"desiredNumberScheduled":2}},{"metadata":{"name":"ztunnel"},"status":{"desiredNumberScheduled":2}}]}`), nil
+		case strings.Contains(s, "get pods -A -o json"):
+			// ztunnel on the worker shows its start from before the
+			// restart for two reads, then its start after it.
+			polls++
+			if polls > 2 {
+				return meshPods("2026-11-29T12:00:30Z"), nil
+			}
+			return meshPods("2026-11-29T11:00:00Z"), nil
+		case strings.Contains(s, "get namespaces -l istio.io/dataplane-mode=ambient"):
+			return []byte("hello keycloak"), nil
+		case strings.Contains(s, "get applications.argoproj.io -o json"):
+			if m, _ := u.readMark(); m != nil && m.Repaired != nil {
+				repaired = m
+			}
+			// Argo CD reads each Application again as the fake clock
+			// moves.
+			out, err := ready.handle(c)
+			return []byte(strings.ReplaceAll(string(out), `"status":{"sync"`, `"status":{"reconciledAt":"`+u.now().Format(time.RFC3339)+`","sync"`)), err
+		}
+		return ready.handle(c)
+	}
+	if err := u.wait(context.Background()); err != nil {
+		t.Fatalf("wait: %v\n%s", err, l.out)
+	}
+	for re, n := range map[string]int{
+		`^kubectl --kubeconfig \S+ -n claim delete pod --wait=false web-1$`:         1,
+		`^kubectl --kubeconfig \S+ -n hello delete pod --wait=false hello-old$`:     1,
+		`^kubectl --kubeconfig \S+ -n keycloak delete pod --wait=false keycloak-0$`: 1,
+		`delete pod`: 3,
+	} {
+		if got := l.x.count(re); got != n {
+			t.Errorf("%s ran %d times, want %d\n%s", re, got, n, strings.Join(l.x.calls, "\n"))
+		}
+	}
+	if polls < 3 {
+		t.Errorf("the repair ran on a ztunnel that started before the restart, at poll %d", polls)
+	}
+	if repaired == nil {
+		t.Errorf("the mark never recorded the repair while the wait went on")
+	}
+	if _, err := os.Stat(filepath.Join(u.stateDir, restartedFile)); !os.IsNotExist(err) {
+		t.Errorf("the restarted mark is still there")
+	}
+	if u.readUpDone().IsZero() {
+		t.Errorf("the end of the up is not recorded")
+	}
+	// Statuses from before the repair counted for nothing: the wait read
+	// the Applications again after it.
+	text := l.out.String()
+	if i, j := strings.Index(text, "made the mesh's pods that started before them again"), strings.LastIndex(text, "Synced and Healthy"); i < 0 || j < i {
+		t.Errorf("the wait ended before reading the Applications after the repair:\n%s", text)
+	}
+	if !strings.Contains(text, "not reconciled since the restart") {
+		t.Errorf("the statuses from before the restart counted:\n%s", text)
+	}
+
+	// A rerun after the repair, the mark holding it, deletes nothing again
+	// and waits for statuses read since the repair.
+	at := u.now().UTC()
+	u.writeMark(restartMark{Started: time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC), Repaired: &at})
+	l.x.calls = nil
+	if err := u.wait(context.Background()); err != nil {
+		t.Fatalf("second wait: %v\n%s", err, l.out)
+	}
+	if l.x.count(`delete pod`) != 0 {
+		t.Errorf("the rerun deleted pods again:\n%s", strings.Join(l.x.calls, "\n"))
+	}
+}
+
+// The ending's trust step: refused, naming untrust, while an older root of
+// the cluster is trusted; skipped when the cluster's own root is trusted and
+// its hosts are named; given otherwise.
+func TestEndingTrust(t *testing.T) {
+	l := newHostLab(t)
+	u := l.u
+	write(t, u.kubeconfig(), "x\n")
+	current, fp := mintRoot(t)
+	old, oldFP := mintRoot(t)
+	l.x.handle = func(c Cmd) ([]byte, error) {
+		s := c.String()
+		switch {
+		case c.Name == "cue":
+			return []byte("tidepool.localhost\n"), nil
+		case strings.Contains(s, "get configmap private-ca"):
+			return current, nil
+		}
+		return nil, nil
+	}
+	ctx := context.Background()
+	end := func() string {
+		l.out.Reset()
+		if err := u.ending(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return l.out.String()
+	}
+
+	write(t, l.bundle, string(old))
+	text := end()
+	if strings.Contains(text, "  talosvm root -cluster tidepool\n") || !strings.Contains(text, "  talosvm untrust -cluster tidepool -sha256 "+oldFP+"\n") ||
+		!strings.Contains(text, "This machine still trusts an older root of tidepool") {
+		t.Errorf("with an old root trusted:\n%s", text)
+	}
+
+	write(t, l.bundle, string(current))
+	if text := end(); !strings.Contains(text, "  talosvm root -cluster tidepool\n") {
+		t.Errorf("without the hosts line:\n%s", text)
+	}
+	write(t, u.hostsPath, "127.0.0.1 localhost\n"+talos.HostLine("tidepool", "tidepool.localhost")+"\n")
+	if text := end(); strings.Contains(text, "talosvm root") || !strings.Contains(text, "This machine trusts its private root already, sha256 "+fp) {
+		t.Errorf("with the root trusted and the hosts named:\n%s", text)
+	}
+}
+
+func TestSysctlRestore(t *testing.T) {
+	now := map[string]string{"kernel.panic": "10", "fs.aio-max-nr": "1048576", "vm.overcommit_memory": "1", "evil.key": "1"}
+	read := func(n string) (string, error) {
+		v, ok := now[n]
+		if !ok {
+			return "", os.ErrNotExist
+		}
+		return v, nil
+	}
+	// Only the parameters Talos changes are written back, and a value is
+	// quoted for the shell.
+	got := sysctlRestore(map[string]string{"kernel.panic": "0", "fs.aio-max-nr": "65536 $(reboot)", "vm.overcommit_memory": "1", "evil.key": "0", "user.max_user_namespaces": "1"}, read)
+	want := []string{
+		"echo '65536 $(reboot)' | sudo tee /proc/sys/fs/aio-max-nr >/dev/null   # fs.aio-max-nr, now 1048576",
+		"echo 0 | sudo tee /proc/sys/kernel/panic >/dev/null   # kernel.panic, now 10",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("sysctlRestore = %q, want %q", got, want)
+	}
+}
+
+// A host whose parameters all hold Talos's values already, from an earlier
+// cluster with no reboot since, gets an empty record, and down says their
+// own values are not known rather than printing nothing.
+func TestSysctlsAlreadyTalos(t *testing.T) {
+	l := newHostLab(t)
+	u := l.u
+	l.setSysctls(hostSysctls)
+	if err := u.recordSysctls(); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := readSysctls(filepath.Join(u.stateDir, sysctlsFile))
+	if err != nil || rec == nil || len(rec) != 0 {
+		t.Fatalf("record = %v, %v; want an empty one", rec, err)
+	}
+	if !strings.Contains(l.out.String(), "their own values are not known") {
+		t.Errorf("output:\n%s", l.out)
+	}
+	l.out.Reset()
+	if err := u.downEnding(context.Background(), []string{"tidepool.localhost"}, nil, rec); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(l.out.String(), "were not recorded:\nfs.aio-max-nr=1048576 ") || strings.Contains(l.out.String(), "sudo tee") {
+		t.Errorf("down's ending:\n%s", l.out)
+	}
+}
+
+// A hosts line with blanks after its marker is found, and the printed sed,
+// run, removes it and nothing else.
+func TestDownHostsLine(t *testing.T) {
+	l := newHostLab(t)
+	u := l.u
+	before := "127.0.0.1 localhost\n10.0.0.1 x # holos tidepoolx\n"
+	write(t, u.hostsPath, before+"127.0.0.1 k8s.tidepool.localhost # holos tidepool \t\n")
+	if err := u.downEnding(context.Background(), []string{"tidepool.localhost"}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	_, rest, ok := strings.Cut(l.out.String(), "sudo sed -i ")
+	if !ok {
+		t.Fatalf("no sed:\n%s", l.out)
+	}
+	expr, _, _ := strings.Cut(rest, " /etc/hosts")
+	if out, err := exec.Command("sh", "-c", "sed -i "+expr+" "+u.hostsPath).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if got, _ := os.ReadFile(u.hostsPath); string(got) != before {
+		t.Errorf("after the sed: %q", got)
+	}
+}
+
+// -cluster is a DNS label before anything reads it.
+func TestRunRefusesABadCluster(t *testing.T) {
+	for _, name := range []string{"../x", "a/b", "x y", ".*"} {
+		err := run(context.Background(), []string{"down", "-cluster", name}, io.Discard, io.Discard, func(string) string { return "" })
+		if err == nil || !strings.Contains(err.Error(), "not a valid cluster name") {
+			t.Errorf("down -cluster %q: %v", name, err)
+		}
+	}
+}
