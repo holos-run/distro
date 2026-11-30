@@ -6,14 +6,18 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/base64"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"io"
 	"math/big"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -383,24 +387,72 @@ func TestMachines(t *testing.T) {
 	if err := u.machines(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// The restart is the first machine's start; the mark keeps the last's
+	// too, to know the same restart again.
 	m, err := u.readMark()
-	if err != nil || m == nil || !m.Started.Equal(time.Date(2026, 11, 29, 13, 0, 2, 0, time.UTC)) || m.Repaired != nil {
+	if err != nil || m == nil || !m.Started.Equal(time.Date(2026, 11, 29, 13, 0, 0, 5e8, time.UTC)) || !m.Last.Equal(time.Date(2026, 11, 29, 13, 0, 2, 0, time.UTC)) || m.Repaired != nil {
 		t.Errorf("mark = %+v, %v", m, err)
 	}
 	if rec, _ := readSysctls(filepath.Join(u.stateDir, sysctlsFile)); rec["kernel.panic"] != "0" {
 		t.Errorf("the record changed: %v", rec)
 	}
-	if !strings.Contains(l.out.String(), "tidepool-cp-1 and tidepool-general-1 started at 2026-11-29T13:00:02Z, after the last up ended") {
+	if !strings.Contains(l.out.String(), "tidepool-cp-1 and tidepool-general-1 started from 2026-11-29T13:00:00Z, after the last up ended") {
 		t.Errorf("output:\n%s", l.out)
 	}
 	// A mark with a repair is kept until a machine starts after it.
 	at := time.Date(2026, 11, 29, 13, 5, 0, 0, time.UTC)
-	u.writeMark(restartMark{Started: m.Started, Repaired: &at})
+	u.writeMark(restartMark{Started: m.Started, Last: m.Last, Repaired: &at})
 	if err := u.machines(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if m, _ := u.readMark(); m == nil || m.Repaired == nil {
 		t.Errorf("the same restart marked again: %+v", m)
+	}
+	// A docker restart of the worker alone, after an up that ended: a new
+	// restart, from the worker's start.
+	write(t, filepath.Join(u.stateDir, upDoneFile), "2026-11-29T13:10:00Z\n")
+	started = "/tidepool-cp-1 2026-11-29T13:00:00.5Z\n/tidepool-general-1 2026-11-29T14:00:00Z\n"
+	if err := u.machines(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := u.readMark(); m == nil || m.Repaired != nil || !m.Started.Equal(time.Date(2026, 11, 29, 14, 0, 0, 0, time.UTC)) {
+		t.Errorf("mark after the worker's restart = %+v", m)
+	}
+
+	// An up that did not end, its wait stopped after the repair, then a
+	// docker restart of the worker alone: a new restart, from the worker's
+	// start, not the first restart's, so the wait repairs again.
+	first := time.Date(2026, 11, 29, 13, 0, 0, 5e8, time.UTC)
+	write(t, filepath.Join(u.stateDir, upDoneFile), "2026-11-29T12:00:00Z\n")
+	u.writeMark(restartMark{Started: first, Last: time.Date(2026, 11, 29, 13, 0, 2, 0, time.UTC), Repaired: &at})
+	started = "/tidepool-cp-1 2026-11-29T13:00:00.5Z\n/tidepool-general-1 2026-11-29T14:00:00Z\n"
+	if err := u.machines(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := u.readMark(); m == nil || m.Repaired != nil || !m.Started.Equal(time.Date(2026, 11, 29, 14, 0, 0, 0, time.UTC)) {
+		t.Errorf("mark after the worker's restart in an unfinished up = %+v", m)
+	}
+
+	// A mark without Last, from before the mark held it, is the same
+	// restart while no machine started after its Started.
+	u.writeMark(restartMark{Started: time.Date(2026, 11, 29, 14, 0, 0, 0, time.UTC), Repaired: &at})
+	if err := u.machines(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := u.readMark(); m == nil || m.Repaired == nil {
+		t.Errorf("a mark without Last marked again: %+v", m)
+	}
+
+	// A mark from before it held JSON is given the machines' starts.
+	write(t, mark, "\n")
+	if err := u.machines(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := u.readMark(); m == nil || !m.Started.Equal(first) || !m.Last.Equal(time.Date(2026, 11, 29, 14, 0, 0, 0, time.UTC)) {
+		t.Errorf("a mark with no time = %+v", m)
+	}
+	if !strings.Contains(l.out.String(), "the restart mark holds no time: marking the restart from the machines' earliest start, 2026-11-29T13:00:00Z") {
+		t.Errorf("output:\n%s", l.out)
 	}
 
 	// Stopped, with no up ended to compare with: up's own start marks it.
@@ -454,42 +506,161 @@ func TestTalosAfterARestart(t *testing.T) {
 	}
 }
 
-// meshPods is a pod list of the restarted cluster: istio-cni Ready on both
-// nodes at 12:00:25, ztunnel on the worker started at ztunnel, and the mesh's
-// pods: hello's and keycloak-0, started before istio-cni was ready, a claim
-// pod labelled ambient in a namespace that is not, hello's new pod started
-// after, a bare pod, a pod opted out with none, and a finished Job's.
+// fakeKeycloak is Keycloak's realm default behind the ingress gateway, on a
+// TLS server whose certificate for keycloak.tidepool.localhost a root
+// constrained as tidepool's is vouches for, and the root's PEM. It answers
+// 503, as the gateway does with no healthy upstream, while down is true.
+func fakeKeycloak(t *testing.T, down *bool) (*httptest.Server, string) {
+	t.Helper()
+	caKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	ca := &x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Bank of the Salish Sea tidepool root CA"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+		PermittedDNSDomainsCritical: true, PermittedDNSDomains: []string{"tidepool.localhost"},
+		ExcludedIPRanges: []*net.IPNet{{IP: net.IPv4zero, Mask: net.CIDRMask(0, 32)}, {IP: net.IPv6zero, Mask: net.CIDRMask(0, 128)}},
+	}
+	caDER, err := x509.CreateCertificate(rand.Reader, ca, ca, &caKey.PublicKey, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caCert, _ := x509.ParseCertificate(caDER)
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	leaf := &x509.Certificate{
+		SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "keycloak.tidepool.localhost"},
+		DNSNames:  []string{"keycloak.tidepool.localhost"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
+		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	leafDER, err := x509.CreateCertificate(rand.Reader, leaf, caCert, &key.PublicKey, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case *down:
+			http.Error(w, "no healthy upstream", http.StatusServiceUnavailable)
+		case r.Host == "keycloak.tidepool.localhost" && r.URL.Path == "/realms/default/.well-known/openid-configuration":
+			w.Write([]byte(`{"jwks_uri":"https://keycloak.tidepool.localhost/realms/default/protocol/openid-connect/certs"}`))
+		case r.Host == "keycloak.tidepool.localhost" && r.URL.Path == "/realms/default/protocol/openid-connect/certs":
+			w.Write([]byte(`{"keys":[{"kid":"k"}]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	srv.TLS = &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{leafDER}, PrivateKey: key}}}
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+	return srv, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}))
+}
+
+// oidcAnswers reaches the issuer's discovery and JWKS at the gateway's
+// address under the issuer's name, trusting the cluster's root alone, and
+// fails while the gateway has no healthy upstream, or with another root.
+func TestOIDCAnswers(t *testing.T) {
+	down := false
+	srv, root := fakeKeycloak(t, &down)
+	addr := srv.Listener.Addr().String()
+	ctx := context.Background()
+	iss := "https://keycloak.tidepool.localhost/realms/default"
+	if err := oidcAnswers(ctx, addr, []byte(root), iss); err != nil {
+		t.Errorf("up: %v", err)
+	}
+	if err := oidcAnswers(ctx, addr, []byte(root), "https://keycloak.tidepool.localhost/realms/nope"); err == nil {
+		t.Errorf("a realm that is not there answered")
+	}
+	other, _ := mintRoot(t)
+	if err := oidcAnswers(ctx, addr, other, iss); err == nil {
+		t.Errorf("answered under another root")
+	}
+	down = true
+	if err := oidcAnswers(ctx, addr, []byte(root), iss); err == nil || !strings.Contains(err.Error(), "503") {
+		t.Errorf("down: %v", err)
+	}
+}
+
+// meshPods is a pod list of a cluster restarted at 12:00:00: istio-cni Ready
+// on both nodes at 12:00:25, ztunnel on the worker started at ztunnel, and
+// the mesh's pods. hello-before, keycloak-0 and hello-after were created
+// before the restart, and their containers started again before, at the
+// same second as, and after istio-cni turned Ready, as the milestone saw; a
+// claim pod labelled ambient in a namespace that is not, from before too.
+// hello-new was created after the restart. bare is a pod from before with no
+// controller, then a pod opted out with none, a finished Job's, a Failed pod
+// with a controller and one without, and a pod in a namespace outside the
+// mesh.
 func meshPods(ztunnel string) []byte {
 	ds := func(name, node, at string) string {
-		return `{"metadata":{"name":"` + name + `-` + node + `","namespace":"istio-system","ownerReferences":[{"kind":"DaemonSet","name":"` + name + `","controller":true}]},"spec":{"nodeName":"` + node + `"},"status":{"phase":"Running","conditions":[{"type":"Ready","status":"True","lastTransitionTime":"2026-11-29T12:00:25Z"}],"containerStatuses":[{"ready":true,"state":{"running":{"startedAt":"` + at + `"}}}]}}`
+		return `{"metadata":{"name":"` + name + `-` + node + `","namespace":"istio-system","creationTimestamp":"2026-11-29T10:00:00Z","ownerReferences":[{"kind":"DaemonSet","name":"` + name + `","controller":true}]},"spec":{"nodeName":"` + node + `"},"status":{"phase":"Running","conditions":[{"type":"Ready","status":"True","lastTransitionTime":"2026-11-29T12:00:25Z"}],"containerStatuses":[{"ready":true,"state":{"running":{"startedAt":"` + at + `"}}}]}}`
 	}
-	pod := func(ns, name, labels, owner, phase, at string) string {
+	pod := func(ns, name, labels, owner, phase, created, at string) string {
 		run := ""
 		if at != "" {
 			run = `,"containerStatuses":[{"ready":true,"state":{"running":{"startedAt":"` + at + `"}}}]`
 		}
-		return `{"metadata":{"name":"` + name + `","namespace":"` + ns + `","labels":{` + labels + `},"ownerReferences":[` + owner + `]},"spec":{"nodeName":"tidepool-general-1"},"status":{"phase":"` + phase + `"` + run + `}}`
+		return `{"metadata":{"name":"` + name + `","namespace":"` + ns + `","creationTimestamp":"` + created + `","labels":{` + labels + `},"ownerReferences":[` + owner + `]},"spec":{"nodeName":"tidepool-general-1"},"status":{"phase":"` + phase + `"` + run + `}}`
 	}
 	rs := `{"kind":"ReplicaSet","name":"x","controller":true}`
+	before := "2026-11-29T11:00:00Z"
 	return []byte(`{"items":[` + strings.Join([]string{
 		ds("istio-cni-node", "tidepool-cp-1", "2026-11-29T12:00:20Z"), ds("istio-cni-node", "tidepool-general-1", "2026-11-29T12:00:20Z"),
 		ds("ztunnel", "tidepool-cp-1", "2026-11-29T12:00:20Z"), ds("ztunnel", "tidepool-general-1", ztunnel),
-		pod("hello", "hello-old", "", rs, "Running", "2026-11-29T12:00:10Z"),
-		pod("hello", "hello-new", "", rs, "Running", "2026-11-29T12:01:00Z"),
-		pod("hello", "bare", "", "", "Running", "2026-11-29T12:00:10Z"),
-		pod("hello", "opted-out", `"istio.io/dataplane-mode":"none"`, rs, "Running", "2026-11-29T12:00:10Z"),
-		pod("hello", "job", "", `{"kind":"Job","name":"j","controller":true}`, "Succeeded", ""),
-		pod("keycloak", "keycloak-0", "", `{"kind":"StatefulSet","name":"keycloak","controller":true}`, "Running", "2026-11-29T12:00:12Z"),
-		pod("claim", "web-1", `"istio.io/dataplane-mode":"ambient"`, rs, "Running", "2026-11-29T12:00:11Z"),
-		pod("other", "web-2", "", rs, "Running", "2026-11-29T12:00:11Z"),
+		pod("hello", "hello-before", "", rs, "Running", before, "2026-11-29T12:00:10Z"),
+		pod("hello", "hello-after", "", rs, "Running", before, "2026-11-29T12:00:40Z"),
+		pod("hello", "hello-new", "", rs, "Running", "2026-11-29T12:00:50Z", "2026-11-29T12:01:00Z"),
+		pod("hello", "bare", "", "", "Running", before, "2026-11-29T12:00:10Z"),
+		pod("hello", "opted-out", `"istio.io/dataplane-mode":"none"`, rs, "Running", before, "2026-11-29T12:00:10Z"),
+		pod("hello", "job", "", `{"kind":"Job","name":"j","controller":true}`, "Succeeded", before, ""),
+		pod("hello", "failed", "", rs, "Failed", before, ""),
+		pod("hello", "bare-failed", "", "", "Failed", before, ""),
+		pod("keycloak", "keycloak-0", "", `{"kind":"StatefulSet","name":"keycloak","controller":true}`, "Running", before, "2026-11-29T12:00:25Z"),
+		pod("claim", "web-1", `"istio.io/dataplane-mode":"ambient"`, rs, "Running", before, "2026-11-29T12:00:11Z"),
+		pod("claim", "web-pending", `"istio.io/dataplane-mode":"ambient"`, rs, "Pending", before, ""),
+		pod("other", "web-2", "", rs, "Running", before, "2026-11-29T12:00:11Z"),
 	}, ",") + `]}`)
 }
 
-// The wait on a restarted cluster makes the mesh's pods that started before
-// istio-cni was ready again, once istio-cni and ztunnel run with containers
-// started since the restart, once. It records the repair in the mark, ends
-// only on statuses Argo CD read since, and then drops the mark and records
-// that the up ended.
+// The repair selects the mesh's pods by when they were created, not by when
+// their containers started: every pod from before the restart, whether its
+// containers started before, at the same second as or after istio-cni turned
+// Ready, and none created since. A bare pod is named apart.
+func TestStaleMeshPods(t *testing.T) {
+	restart := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	stale, bare, err := staleMeshPods(meshPods("2026-11-29T12:00:30Z"), []string{"hello", "keycloak"}, restart)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{
+		"hello":    {"hello-after", "hello-before"},
+		"keycloak": {"keycloak-0"},
+		"claim":    {"web-1", "web-pending"},
+	}
+	if len(stale) != len(want) {
+		t.Errorf("stale = %v, want %v", stale, want)
+	}
+	for ns, names := range want {
+		if !slices.Equal(stale[ns], names) {
+			t.Errorf("stale[%s] = %v, want %v", ns, stale[ns], names)
+		}
+	}
+	if !slices.Equal(bare, []string{"hello/bare"}) {
+		t.Errorf("bare = %v", bare)
+	}
+	// A restart before every pod was created finds none.
+	stale, bare, err = staleMeshPods(meshPods("2026-11-29T12:00:30Z"), []string{"hello", "keycloak"}, restart.Add(-2*time.Hour))
+	if err != nil || len(stale) != 0 || len(bare) != 0 {
+		t.Errorf("before every pod: %v, %v, %v", stale, bare, err)
+	}
+}
+
+// The wait on a restarted cluster makes the mesh's pods from before the
+// restart again, once istio-cni and ztunnel run with containers started since
+// the restart, once, and names the bare pod it does not delete. Once Keycloak
+// answers through the gateway, which it does only a little after its
+// Application is Healthy, it restarts istiod, which started before that, and
+// the authenticator, by name, whose Backend is not Ready, once each, and
+// waits until istiod runs from since and the Backend turned Ready since the
+// repair.
 func TestWaitRepairsTheMesh(t *testing.T) {
 	l := newHostLab(t)
 	u := l.u
@@ -497,10 +668,51 @@ func TestWaitRepairsTheMesh(t *testing.T) {
 	u.writeMark(restartMark{Started: time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)})
 	ready := readyCluster(t, func() error { return nil })
 	polls := 0
-	var repaired *restartMark
+	var repaired restartMark
+	// istiod started before the repair, and the authenticator's Backend is
+	// not Ready, its condition from before the restart; each is so until
+	// the second read after its restart. Keycloak's Application is Healthy
+	// before the gateway routes to it, for the first two reads of its
+	// discovery.
+	istiodReads, backendReads := -1, -1
+	kcDown := true
+	kc, root := fakeKeycloak(t, &kcDown)
+	u.ingressAddr = kc.Listener.Addr().String()
+	write(t, u.kubeconfig(), "x\n")
+	rootReads := 0
 	l.x.handle = func(c Cmd) ([]byte, error) {
 		s := c.String()
 		switch {
+		case strings.Contains(s, "-n default get configmap private-ca -o jsonpath={.data.ca\\.crt}"):
+			if rootReads++; rootReads > 2 {
+				kcDown = false
+			}
+			return []byte(root), nil
+		case strings.Contains(s, "-n istio-system get pods -l app=istiod -o json"):
+			at := "2026-11-29T12:00:05Z"
+			if istiodReads >= 0 {
+				if istiodReads++; istiodReads > 1 {
+					at = "2027-01-01T00:00:00Z"
+				}
+			}
+			return []byte(`{"items":[{"status":{"containerStatuses":[{"state":{"running":{"startedAt":"` + at + `"}}}]}}]}`), nil
+		case strings.Contains(s, "-n istio-system rollout restart deploy/istiod"):
+			if m, _ := u.readMark(); m == nil || m.Repaired == nil || m.Answered == nil || kcDown {
+				t.Errorf("istiod restarted before the repair, or before Keycloak answered")
+			}
+			istiodReads = 0
+			return nil, nil
+		case strings.Contains(s, "get backends.authenticator.holos.run -A -o json"):
+			cond := `"status":"True","lastTransitionTime":"2026-11-29T10:00:00Z"`
+			if backendReads >= 0 {
+				if backendReads++; backendReads > 1 {
+					cond = `"status":"True","lastTransitionTime":"` + u.now().UTC().Format(time.RFC3339) + `"`
+				}
+			}
+			return []byte(`{"items":[{"metadata":{"name":"kubernetes","namespace":"seabank-authenticator"},"status":{"conditions":[{"type":"Accepted","status":"True"},{"type":"Ready",` + cond + `}]}}]}`), nil
+		case strings.Contains(s, "-n seabank-authenticator rollout restart deploy/seabank-authenticator"):
+			backendReads = 0
+			return nil, nil
 		case strings.Contains(s, "-n istio-system get daemonsets -o json istio-cni-node ztunnel"):
 			return []byte(`{"items":[{"metadata":{"name":"istio-cni-node"},"status":{"desiredNumberScheduled":2}},{"metadata":{"name":"ztunnel"},"status":{"desiredNumberScheduled":2}}]}`), nil
 		case strings.Contains(s, "get pods -A -o json"):
@@ -515,7 +727,7 @@ func TestWaitRepairsTheMesh(t *testing.T) {
 			return []byte("hello keycloak"), nil
 		case strings.Contains(s, "get applications.argoproj.io -o json"):
 			if m, _ := u.readMark(); m != nil && m.Repaired != nil {
-				repaired = m
+				repaired = *m
 			}
 			// Argo CD reads each Application again as the fake clock
 			// moves.
@@ -528,10 +740,14 @@ func TestWaitRepairsTheMesh(t *testing.T) {
 		t.Fatalf("wait: %v\n%s", err, l.out)
 	}
 	for re, n := range map[string]int{
-		`^kubectl --kubeconfig \S+ -n claim delete pod --wait=false web-1$`:         1,
-		`^kubectl --kubeconfig \S+ -n hello delete pod --wait=false hello-old$`:     1,
-		`^kubectl --kubeconfig \S+ -n keycloak delete pod --wait=false keycloak-0$`: 1,
-		`delete pod`: 3,
+		`^kubectl --kubeconfig \S+ -n claim delete pod --wait=false web-1 web-pending$`:        1,
+		`^kubectl --kubeconfig \S+ -n hello delete pod --wait=false hello-after hello-before$`: 1,
+		`^kubectl --kubeconfig \S+ -n keycloak delete pod --wait=false keycloak-0$`:            1,
+		`delete pod`:                    3,
+		`bare|failed`:                   0,
+		`rollout restart deploy/istiod`: 1,
+		`^kubectl --kubeconfig \S+ -n seabank-authenticator rollout restart deploy/seabank-authenticator$`: 1,
+		`rollout restart`: 2,
 	} {
 		if got := l.x.count(re); got != n {
 			t.Errorf("%s ran %d times, want %d\n%s", re, got, n, strings.Join(l.x.calls, "\n"))
@@ -540,8 +756,8 @@ func TestWaitRepairsTheMesh(t *testing.T) {
 	if polls < 3 {
 		t.Errorf("the repair ran on a ztunnel that started before the restart, at poll %d", polls)
 	}
-	if repaired == nil {
-		t.Errorf("the mark never recorded the repair while the wait went on")
+	if repaired.Repaired == nil || repaired.Answered == nil {
+		t.Errorf("the mark never recorded the repair and Keycloak's answer while the wait went on: %+v", repaired)
 	}
 	if _, err := os.Stat(filepath.Join(u.stateDir, restartedFile)); !os.IsNotExist(err) {
 		t.Errorf("the restarted mark is still there")
@@ -549,26 +765,158 @@ func TestWaitRepairsTheMesh(t *testing.T) {
 	if u.readUpDone().IsZero() {
 		t.Errorf("the end of the up is not recorded")
 	}
+	text := l.out.String()
+	if !strings.Contains(text, "made by no controller, so not made again: hello/bare; delete each and create it again yourself") {
+		t.Errorf("the bare pod is not named:\n%s", text)
+	}
 	// Statuses from before the repair counted for nothing: the wait read
 	// the Applications again after it.
-	text := l.out.String()
-	if i, j := strings.Index(text, "made the mesh's pods that started before them again"), strings.LastIndex(text, "Synced and Healthy"); i < 0 || j < i {
+	if i, j := strings.Index(text, "made the mesh's pods from before the restart again"), strings.LastIndex(text, "Synced and Healthy"); i < 0 || j < i {
 		t.Errorf("the wait ended before reading the Applications after the repair:\n%s", text)
 	}
 	if !strings.Contains(text, "not reconciled since the restart") {
 		t.Errorf("the statuses from before the restart counted:\n%s", text)
 	}
+	// It said why it waited on Keycloak, then waited for the readers after
+	// their restarts.
+	order := []string{
+		"waiting for Keycloak through the ingress gateway",
+		"Keycloak answers through the ingress gateway again",
+		"restarting istiod, which started before Keycloak answered",
+		"restarting the authenticator in seabank-authenticator, whose Backend seabank-authenticator/kubernetes is not Ready",
+		"istiod and the authenticator hold Keycloak's keys again",
+	}
+	at := -1
+	for _, o := range order {
+		i := strings.Index(text, o)
+		if i <= at {
+			t.Errorf("%q is missing or out of order:\n%s", o, text)
+			break
+		}
+		at = i
+	}
+	if n := strings.Count(text, "waiting for Keycloak through the ingress gateway"); n != 1 {
+		t.Errorf("the wait for Keycloak was said %d times, want once while it did not change", n)
+	}
 
-	// A rerun after the repair, the mark holding it, deletes nothing again
-	// and waits for statuses read since the repair.
-	at := u.now().UTC()
-	u.writeMark(restartMark{Started: time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC), Repaired: &at})
+	// A rerun of an up stopped after the repair and Keycloak's answer, the
+	// mark holding both, deletes nothing and restarts nothing again, and
+	// waits for statuses read since the repair.
+	u.writeMark(repaired)
+	os.Remove(filepath.Join(u.stateDir, upDoneFile))
 	l.x.calls = nil
+	l.out.Reset()
 	if err := u.wait(context.Background()); err != nil {
 		t.Fatalf("second wait: %v\n%s", err, l.out)
 	}
-	if l.x.count(`delete pod`) != 0 {
-		t.Errorf("the rerun deleted pods again:\n%s", strings.Join(l.x.calls, "\n"))
+	if l.x.count(`delete pod`) != 0 || l.x.count(`rollout restart`) != 0 || l.x.count(`get pods -A`) != 0 {
+		t.Errorf("the rerun repaired or restarted again:\n%s", strings.Join(l.x.calls, "\n"))
+	}
+	if !strings.Contains(l.out.String(), "istiod and the authenticator hold Keycloak's keys again") || u.readUpDone().IsZero() {
+		t.Errorf("the rerun did not end with the readers checked:\n%s", l.out)
+	}
+}
+
+// keysLab is an up whose wait has repaired the mesh at meshAt and found
+// Keycloak answering, on the committed tidepool's render.
+func keysLab(t *testing.T) (*hostLab, *handSteps) {
+	l := newHostLab(t)
+	meshAt := l.u.now().Add(-time.Minute)
+	hs := &handSteps{needMesh: true, mesh: true, meshAt: meshAt}
+	hs.restart = restartMark{Started: meshAt.Add(-5 * time.Minute), Repaired: &meshAt, Answered: &meshAt}
+	return l, hs
+}
+
+// Without the Backend CRD the step reads no Backend and waits on istiod
+// alone; a Backend that never turns Ready after the authenticator's restart
+// is named after backendGrace, and the step goes on.
+func TestKeycloakReaders(t *testing.T) {
+	ctx := context.Background()
+	istiod := `{"items":[{"status":{"containerStatuses":[{"state":{"running":{"startedAt":"2027-01-01T00:00:00Z"}}}]}}]}`
+
+	l, hs := keysLab(t)
+	l.x.handle = func(c Cmd) ([]byte, error) {
+		s := c.String()
+		switch {
+		case strings.Contains(s, "get pods -l app=istiod"):
+			return []byte(istiod), nil
+		case strings.Contains(s, "get backends"):
+			return nil, errors.New(`error: the server doesn't have a resource type "backends"`)
+		}
+		return nil, nil
+	}
+	if done, err := l.u.keycloakReaders(ctx, hs); err != nil || !done {
+		t.Errorf("no Backend CRD: %v, %v\n%s", done, err, l.out)
+	}
+
+	l, hs = keysLab(t)
+	l.x.handle = func(c Cmd) ([]byte, error) {
+		s := c.String()
+		switch {
+		case strings.Contains(s, "get pods -l app=istiod"):
+			return []byte(istiod), nil
+		case strings.Contains(s, "get backends"):
+			return []byte(`{"items":[{"metadata":{"name":"kubernetes","namespace":"seabank-authenticator"},"status":{"conditions":[{"type":"Ready","status":"False","lastTransitionTime":"2027-01-01T00:00:00Z"}]}}]}`), nil
+		}
+		return nil, nil
+	}
+	for i := 0; ; i++ {
+		done, err := l.u.keycloakReaders(ctx, hs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if done {
+			break
+		}
+		if i > 40 {
+			t.Fatalf("the step never gave up on the Backend:\n%s", l.out)
+		}
+		l.u.sleep(ctx, l.u.poll)
+	}
+	if l.x.count(`rollout restart deploy/seabank-authenticator$`) != 1 {
+		t.Errorf("calls:\n%s", strings.Join(l.x.calls, "\n"))
+	}
+	if !strings.Contains(l.out.String(), "WARNING: Backend seabank-authenticator/kubernetes is still not Ready 5m after the authenticator's restart") {
+		t.Errorf("output:\n%s", l.out)
+	}
+}
+
+// The render names the issuers istiod and the authenticator read, and the
+// authenticator's Deployment by name.
+func TestReadRenderReaders(t *testing.T) {
+	r, err := readRenderReaders(filepath.Join(repo(t), "holos", "deploy", "clusters", "tidepool", "components"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	iss := "https://keycloak.tidepool.localhost/realms/default"
+	if !slices.Equal(r.jwtIssuers, []string{iss}) || !slices.Equal(r.backendIssuers, []string{iss}) || !slices.Equal(r.issuers(), []string{iss}) {
+		t.Errorf("issuers = %v, %v", r.jwtIssuers, r.backendIssuers)
+	}
+	if len(r.authenticators) != 1 || !slices.Equal(r.authenticators["seabank-authenticator"], []string{"seabank-authenticator"}) {
+		t.Errorf("authenticators = %v", r.authenticators)
+	}
+}
+
+// The ingress address is the port published on the host's 443, at its host
+// address, the loopback for every address or none.
+func TestIngressAddr(t *testing.T) {
+	for _, tc := range []struct{ cfg, want string }{
+		{`{"pools":[{"publishedPorts":[{"hostPort":80,"port":30080},{"hostPort":443,"port":30443}]}]}`, "127.0.0.1:443"},
+		{`{"controlPlane":{"publishedPorts":[{"hostAddress":"10.0.0.2","hostPort":443,"port":30443}]}}`, "10.0.0.2:443"},
+		{`{"pools":[{"publishedPorts":[{"hostAddress":"0.0.0.0","hostPort":443,"port":30443}]}]}`, "127.0.0.1:443"},
+		{`{"pools":[{"publishedPorts":[{"hostPort":8443,"port":30443}]}]}`, ""},
+	} {
+		var c clusterConfig
+		if err := json.Unmarshal([]byte(tc.cfg), &c); err != nil {
+			t.Fatal(err)
+		}
+		if got := c.ingressAddr(); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.cfg, got, tc.want)
+		}
+	}
+	l := newHostLab(t)
+	if l.u.ingressAddr != "127.0.0.1:443" {
+		t.Errorf("tidepool's ingress address is %q", l.u.ingressAddr)
 	}
 }
 

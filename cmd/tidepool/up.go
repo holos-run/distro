@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -48,12 +50,35 @@ type clusterConfig struct {
 	Cluster      string `json:"cluster"`
 	TalosVersion string `json:"talosVersion"`
 	ControlPlane struct {
-		Count int `json:"count"`
+		Count          int                   `json:"count"`
+		PublishedPorts []talos.PublishedPort `json:"publishedPorts"`
 	} `json:"controlPlane"`
 	Pools []struct {
-		Name  string `json:"name"`
-		Count int    `json:"count"`
+		Name           string                `json:"name"`
+		Count          int                   `json:"count"`
+		PublishedPorts []talos.PublishedPort `json:"publishedPorts"`
 	} `json:"pools"`
+}
+
+// ingressAddr is where the host reaches the port the config publishes on
+// the host's 443, the ingress gateway's HTTPS port, or "" when none is: at
+// its host address, or the loopback when that is every address or none.
+func (c clusterConfig) ingressAddr() string {
+	ports := c.ControlPlane.PublishedPorts
+	for _, p := range c.Pools {
+		ports = append(ports, p.PublishedPorts...)
+	}
+	for _, p := range ports {
+		if p.HostPort != 443 || (p.Protocol != "" && p.Protocol != "tcp") {
+			continue
+		}
+		host := p.HostAddress
+		if a, err := netip.ParseAddr(host); err != nil || a.IsUnspecified() {
+			host = "127.0.0.1"
+		}
+		return net.JoinHostPort(host, "443")
+	}
+	return ""
 }
 
 func (c clusterConfig) nodes() int {
@@ -81,6 +106,10 @@ type up struct {
 	// registry is the plain registry's name, as the host pushes to it, and
 	// registryURL where the host reaches it.
 	registry, registryURL string
+	// ingressAddr is where the host reaches the ingress gateway's HTTPS
+	// port, which every name of the cluster's resolves to: the port the
+	// config publishes on the host's 443, at its host address.
+	ingressAddr string
 
 	x        Exec
 	out      io.Writer
@@ -125,6 +154,7 @@ func newUp(repo, cluster string, getenv func(string) string, stdout, stderr io.W
 	if u.cfg.Provider != "docker" {
 		return nil, fmt.Errorf("%s names provider %q; tidepool.sh up builds a cluster on this machine's Docker, provider \"docker\"", cfgPath, u.cfg.Provider)
 	}
+	u.ingressAddr = u.cfg.ingressAddr()
 	if u.cfg.TalosVersion == "" {
 		return nil, fmt.Errorf("%s sets no talosVersion", cfgPath)
 	}
@@ -656,10 +686,14 @@ type handSteps struct {
 	needKeyPools            bool
 	keyPools, trust, server bool
 	// needMesh is whether up started the machines again this run or an
-	// earlier one, at restarted, and mesh whether the ambient pods have
-	// been made again since.
+	// earlier one, as the mark records, and mesh whether the ambient pods
+	// have been made again since.
 	needMesh, mesh bool
-	restarted      time.Time
+	restart        restartMark
+	// keys is whether istiod and the authenticator hold Keycloak's keys
+	// again since the repair, and readers the step's own state.
+	keys    bool
+	readers keyReaders
 	// meshAt is when the ambient pods were made again. Until every
 	// Application has been reconciled since, its status is from before the
 	// restart, or from before the pods were made again, and counts for
@@ -699,6 +733,9 @@ func (hs *handSteps) pending() []string {
 	if hs.needMesh && !hs.mesh {
 		out = append(out, "the ambient pods made again after the restart")
 	}
+	if hs.needMesh && !hs.keys {
+		out = append(out, "istiod and the authenticator reading Keycloak again after the restart")
+	}
 	return out
 }
 
@@ -715,7 +752,7 @@ func (u *up) wait(ctx context.Context) error {
 		return err
 	}
 	if mark != nil {
-		hs.needMesh, hs.restarted = true, mark.Started
+		hs.needMesh, hs.restart = true, *mark
 		if mark.Repaired != nil {
 			hs.mesh, hs.meshAt = true, *mark.Repaired
 		}
@@ -829,15 +866,25 @@ func (u *up) handSteps(ctx context.Context, hs *handSteps, apps map[string]app) 
 		}
 	}
 	if hs.needMesh && !hs.mesh {
-		if done, err := u.repairMesh(ctx, hs.restarted); err != nil {
+		if done, err := u.repairMesh(ctx, hs.restart.Started); err != nil {
 			u.logf("the ambient pods after the restart: %v; trying again", err)
 		} else if done {
 			at := u.now().UTC()
-			if err := u.writeMark(restartMark{Started: hs.restarted, Repaired: &at}); err != nil {
+			hs.restart.Repaired = &at
+			if err := u.writeMark(hs.restart); err != nil {
 				u.logf("recording the repair: %v", err)
 			}
 			hs.mesh, hs.meshAt = true, at
 			u.logf("waiting for Argo CD to read every Application again, since the restart")
+		}
+	}
+	if hs.needMesh && hs.mesh && !hs.keys {
+		if a, ok := apps["keycloak"]; !ok || a.ready() {
+			if done, err := u.keycloakReaders(ctx, hs); err != nil {
+				u.say(&hs.readers.said, "istiod and the authenticator after the restart: %v; trying again", err)
+			} else {
+				hs.keys = done
+			}
 		}
 	}
 	for _, a := range apps {
@@ -855,15 +902,19 @@ func (u *up) handSteps(ctx context.Context, hs *handSteps, apps map[string]app) 
 	}
 }
 
-// repairMesh makes the mesh's pods again once istio-cni and ztunnel run
-// again on every node, started since the machines were, at since. A pod the
-// kubelet started again at the node's start, before istio-cni was ready on
-// it, is not in the mesh, and its traffic, and traffic to it, fails until it
-// is made again. It deletes the Running and Pending pods that a controller
-// owns, with a container running, in a namespace labelled istio.io/dataplane-mode=ambient or carrying
-// the label themselves, and not opted out with none, whose containers started
-// before istio-cni was ready on their node; a bare pod is left, since nothing
-// would make it again. It reports whether it has done so.
+// repairMesh makes the mesh's pods from before the restart again, once
+// istio-cni and ztunnel run again on every node, started since the restart,
+// at since. A pod object from before the restart keeps its ambient
+// redirection annotation, but the sandbox the kubelet gives it after the
+// restart is not in the mesh: the CNI add fails while ztunnel is not ready,
+// and istio-cni then finds the old pod without a network namespace and
+// leaves it. So every such pod is out of the mesh, whenever its containers
+// started, and its traffic, and traffic to it, fails until it is made again.
+// The repair deletes the Running and Pending pods created before since that
+// a controller owns, in a namespace labelled istio.io/dataplane-mode=ambient
+// or carrying the label themselves, and not opted out with none. A bare pod
+// is not deleted, since nothing would make it again: it names each one, for
+// the person to delete and create again. It reports whether it has done so.
 func (u *up) repairMesh(ctx context.Context, since time.Time) (bool, error) {
 	daemonSets := []string{"istio-cni-node", "ztunnel"}
 	out, err := u.x.Output(ctx, u.kubectl(append([]string{"-n", "istio-system", "get", "daemonsets", "-o", "json"}, daemonSets...)...))
@@ -886,7 +937,7 @@ func (u *up) repairMesh(ctx context.Context, since time.Time) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	stale, err := staleMeshPods(pods, strings.Fields(names))
+	stale, bare, err := staleMeshPods(pods, strings.Fields(names), since)
 	if err != nil {
 		return false, err
 	}
@@ -905,9 +956,12 @@ func (u *up) repairMesh(ctx context.Context, since time.Time) (bool, error) {
 		}
 	}
 	if len(made) == 0 {
-		u.logf("istio-cni and ztunnel are ready on every node again, and every pod of the mesh started after them")
+		u.logf("istio-cni and ztunnel are ready on every node again, and no pod of the mesh that a controller makes is from before the restart")
 	} else {
-		u.logf("istio-cni and ztunnel are ready on every node again: made the mesh's pods that started before them again, so the mesh takes them in: %s", strings.Join(made, " "))
+		u.logf("istio-cni and ztunnel are ready on every node again: made the mesh's pods from before the restart again, so the mesh takes them in: %s", strings.Join(made, " "))
+	}
+	if len(bare) > 0 {
+		u.logf("out of the mesh since the restart, and made by no controller, so not made again: %s; delete each and create it again yourself, and the mesh takes it in", strings.Join(bare, " "))
 	}
 	return true, nil
 }
@@ -915,43 +969,17 @@ func (u *up) repairMesh(ctx context.Context, since time.Time) (bool, error) {
 // meshPod is what the repair reads of a pod.
 type meshPod struct {
 	Metadata struct {
-		Name            string            `json:"name"`
-		Namespace       string            `json:"namespace"`
-		Labels          map[string]string `json:"labels"`
-		OwnerReferences []struct {
-			Kind       string `json:"kind"`
-			Name       string `json:"name"`
-			Controller bool   `json:"controller"`
+		Name              string            `json:"name"`
+		Namespace         string            `json:"namespace"`
+		CreationTimestamp time.Time         `json:"creationTimestamp"`
+		Labels            map[string]string `json:"labels"`
+		OwnerReferences   []struct {
+			Controller bool `json:"controller"`
 		} `json:"ownerReferences"`
 	} `json:"metadata"`
-	Spec struct {
-		NodeName string `json:"nodeName"`
-	} `json:"spec"`
 	Status struct {
-		Phase      string `json:"phase"`
-		Conditions []struct {
-			Type               string    `json:"type"`
-			Status             string    `json:"status"`
-			LastTransitionTime time.Time `json:"lastTransitionTime"`
-		} `json:"conditions"`
-		ContainerStatuses []struct {
-			Ready bool `json:"ready"`
-			State struct {
-				Running *struct {
-					StartedAt time.Time `json:"startedAt"`
-				} `json:"running"`
-			} `json:"state"`
-		} `json:"containerStatuses"`
+		Phase string `json:"phase"`
 	} `json:"status"`
-}
-
-func (p meshPod) ownedBy(kind string, names ...string) bool {
-	for _, o := range p.Metadata.OwnerReferences {
-		if o.Kind == kind && (len(names) == 0 || slices.Contains(names, o.Name)) {
-			return true
-		}
-	}
-	return false
 }
 
 func (p meshPod) controlled() bool {
@@ -961,28 +989,6 @@ func (p meshPod) controlled() bool {
 		}
 	}
 	return false
-}
-
-// readySince is when the pod last turned Ready, or the zero time.
-func (p meshPod) readySince() time.Time {
-	for _, c := range p.Status.Conditions {
-		if c.Type == "Ready" && c.Status == "True" {
-			return c.LastTransitionTime
-		}
-	}
-	return time.Time{}
-}
-
-// started is when the pod's first running container started, or the zero
-// time when none runs.
-func (p meshPod) started() time.Time {
-	var first time.Time
-	for _, c := range p.Status.ContainerStatuses {
-		if r := c.State.Running; r != nil && (first.IsZero() || r.StartedAt.Before(first)) {
-			first = r.StartedAt
-		}
-	}
-	return first
 }
 
 func parsePods(data []byte) ([]meshPod, error) {
@@ -995,38 +1001,33 @@ func parsePods(data []byte) ([]meshPod, error) {
 	return list.Items, nil
 }
 
-// staleMeshPods are the pods of the mesh, by namespace, that started before
-// istio-cni was ready on their node, and that a controller makes again.
-func staleMeshPods(data []byte, ambient []string) (map[string][]string, error) {
+// staleMeshPods are the Running and Pending pods of the mesh created before
+// the restart, at restart: by namespace those that a controller makes again,
+// and as namespace/name the bare ones, which nothing makes again.
+func staleMeshPods(data []byte, ambient []string, restart time.Time) (map[string][]string, []string, error) {
 	pods, err := parsePods(data)
 	if err != nil {
-		return nil, err
-	}
-	cni := map[string]time.Time{}
-	for _, p := range pods {
-		if p.ownedBy("DaemonSet", "istio-cni-node") {
-			cni[p.Spec.NodeName] = p.readySince()
-		}
+		return nil, nil, err
 	}
 	out := map[string][]string{}
+	var bare []string
 	for _, p := range pods {
 		mode, labelled := p.Metadata.Labels["istio.io/dataplane-mode"]
 		inMesh := (slices.Contains(ambient, p.Metadata.Namespace) && !labelled) || mode == "ambient"
-		if !inMesh || (p.Status.Phase != "Running" && p.Status.Phase != "Pending") || !p.controlled() {
+		if !inMesh || (p.Status.Phase != "Running" && p.Status.Phase != "Pending") || !p.Metadata.CreationTimestamp.Before(restart) {
 			continue
 		}
-		ready, ok := cni[p.Spec.NodeName]
-		if !ok || ready.IsZero() {
+		if !p.controlled() {
+			bare = append(bare, p.Metadata.Namespace+"/"+p.Metadata.Name)
 			continue
 		}
-		if started := p.started(); !started.IsZero() && started.Before(ready) {
-			out[p.Metadata.Namespace] = append(out[p.Metadata.Namespace], p.Metadata.Name)
-		}
+		out[p.Metadata.Namespace] = append(out[p.Metadata.Namespace], p.Metadata.Name)
 	}
 	for ns := range out {
 		slices.Sort(out[ns])
 	}
-	return out, nil
+	slices.Sort(bare)
+	return out, bare, nil
 }
 
 // daemonSetsDesired is how many pods each DaemonSet in the list wants, one a
