@@ -304,10 +304,16 @@ jobs:
       # on tidepool and one with ownerAccess edit fail cue vet and the render
       # of its component, with the claim and what is wrong in the message,
       # and one on marina renders. Its claim is in a copy of the module too.
+      #
+      # TestRouterAdmitsProxyClient runs in the Go job on the committed
+      # render alone, and here as well, where it also reads kubectl ate
+      # proxy's ServiceAccount from each cluster's Substrate submodule and
+      # fails if one is not checked out: every cluster's router admits the
+      # identity the client presents at that cluster's pin.
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestRouterAdmitsProxyClient' ./holos/rendertest
 
       # ADR 0003's Service contract, checked over the render just shown to be
       # the committed one: every webhook configuration, conversion webhook

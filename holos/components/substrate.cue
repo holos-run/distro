@@ -3,6 +3,7 @@ package holos
 import (
 	"encoding/yaml"
 	"list"
+	"regexp"
 	"strings"
 )
 
@@ -38,6 +39,23 @@ Substrate: {
 
 	// images are the full references, tag and digest, by name.
 	images: {for NAME, DIGEST in digests {(NAME): "\(Substrate.registry)/\(NAME):\(version)@\(DIGEST)"}}
+
+	// proxyClient is the identity kubectl ate proxy presents to the router:
+	// a pod certificate from the podidentity signer for a ServiceAccount of
+	// namespace that does not exist, which the client gets with a
+	// PodCertificateRequest of its own in namespace (internal/ateclient,
+	// router.go, in tree). The signer takes the identity from the request
+	// alone, so whoever may create PodCertificateRequests in namespace may
+	// mint it, and any other identity there, ate-api-server's included: only
+	// cluster admins. serviceAccount is the tree's routerClientServiceAccount,
+	// read from its source, so a bump that renames it moves the router's
+	// allowed list with it, and one that drops it fails the render. The router
+	// admits it on every cluster (components/substrate).
+	proxyClient: {
+		let Source = _ateclientRouters["\(tree)/internal/ateclient/router.go"]
+		serviceAccount: regexp.FindSubmatch(#"routerClientServiceAccount\s*=\s*"([a-z0-9-]+)""#, Source)[1]
+		spiffeID:       "spiffe://\(Substrate.trustDomain)/ns/\(Substrate.namespace)/sa/\(serviceAccount)"
+	}
 
 	// The grpcurl the Jobs that call the API run.
 	atespaceSetup: image: "docker.io/fullstorydev/grpcurl:\(Pins.grpcurl.version)@\(Pins.grpcurl.digest)"

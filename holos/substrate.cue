@@ -199,3 +199,9 @@ Substrate: {
 // Substrate tree, by path. components/substrate.cue picks the cluster's
 // pin's. A tree whose commit has no template is not in it.
 _microvmTemplates: _ @embed(glob=vendor/substrate-*/manifests/ate-install/sandboxconfig-microvm.yaml.tmpl, type=text)
+
+// _ateclientRouters is internal/ateclient/router.go in each vendored Substrate
+// tree, by path, the source of the ServiceAccount kubectl ate proxy requests
+// its router client certificate for. components/substrate.cue reads the
+// cluster's pin's.
+_ateclientRouters: _ @embed(glob=vendor/substrate-*/internal/ateclient/router.go, type=text)

@@ -3592,11 +3592,25 @@ What it runs, in `ate-system` unless named:
   accepts a client certificate from the pod identity signer whose SPIFFE ID
   is on `--ingress-allowed-spiffe-ids`, exactly: the Substrate shim's
   gateway's, `AteGateway.spiffeID`
-  (`spiffe://cluster.local/ns/substrate-shim/sa/ate-gateway`), and kagent's
-  controller's, `Kagent.controller.spiffeID`. The shared `ingress` gateway is
-  not on the list. A client with no
+  (`spiffe://cluster.local/ns/substrate-shim/sa/ate-gateway`), kagent's
+  controller's, `Kagent.controller.spiffeID`, `kubectl ate proxy`'s,
+  `Substrate.proxyClient.spiffeID`
+  (`spiffe://cluster.local/ns/ate-system/sa/atenet-client`), and, on a
+  cluster that puts it on the apps' request path, machines-api's. The shared
+  `ingress` gateway is not on the list. A client with no
   certificate, or one not on the list, fails the handshake. The router
   strips `ate-target-actor` before the actor sees the request.
+- **`kubectl ate proxy`.** `kubectl ate proxy actor <name> -a <atespace>`
+  forwards a local port to an actor through the router. It presents a pod
+  certificate for ServiceAccount `atenet-client` of `ate-system`, which no
+  pod runs as: the client creates a `PodCertificateRequest` in `ate-system`
+  for it, and the podidentity signer takes the identity from the request
+  alone. Whoever may create `PodCertificateRequests` in `ate-system` may so
+  mint any identity there, the API server's included, and only cluster
+  admins may: so the identity admits no one the router should not trust, and
+  it is on every cluster's list. The ServiceAccount is read from
+  `internal/ateclient/router.go` at the cluster's pin, so a bump that renames
+  it moves the list.
 - **Owners.** The API server's bootstrap owners are the `ate-client` ksa,
   the Kubernetes service account `ate-system/ate-client`
   (`system:serviceaccount:ate-system:ate-client`), and kagent's controller.

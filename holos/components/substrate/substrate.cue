@@ -254,12 +254,19 @@ let ConfigHashes = {
 // Ingress is the router's allowed list (--ingress-allowed-spiffe-ids), an
 // exact match on the SPIFFE ID of a client's pod identity certificate: the
 // Substrate shim's gateway, through which people reach actors, kagent's
-// controller, and machines-api where it is on the apps' request path. The
-// gateway's identity is AteGateway's (components/substrate-shim.cue), the one
-// its Deployment's certificate is issued for and its Gateway's service
-// account annotation names; the shared ingress Gateway is not on the list. The unification below fails the render
+// controller, kubectl ate proxy, and machines-api where it is on the apps'
+// request path. The gateway's identity is AteGateway's
+// (components/substrate-shim.cue), the one its Deployment's certificate is
+// issued for and its Gateway's service account annotation names; the shared
+// ingress Gateway is not on the list. The unification below fails the render
 // should Istio's trust domain ever differ from the pod identity signer's.
-let Ingress = list.Concat([[AteGateway.spiffeID, Kagent.controller.spiffeID], MachinesAPIIngress])
+//
+// kubectl ate proxy's identity, S.proxyClient, is on every cluster's list:
+// minting it takes create on PodCertificateRequests in ate-system, which
+// mints ate-api-server's identity as well, and only cluster admins hold it
+// (substrate.cue, proxyClient). Without it the router refuses the client's
+// certificate, and kubectl ate proxy fails with "tls: unknown certificate".
+let Ingress = list.Concat([[AteGateway.spiffeID, Kagent.controller.spiffeID, S.proxyClient.spiffeID], MachinesAPIIngress])
 
 // MachinesAPIIngress is machines-api's identity on the allowed list, on a
 // cluster that puts it on the apps' request path (MachinesAPI.requestPath,
