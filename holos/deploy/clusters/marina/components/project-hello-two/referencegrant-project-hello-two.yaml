@@ -1,0 +1,24 @@
+apiVersion: security.holos.run/v1alpha1
+kind: ReferenceGrant
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    labels:
+        holos.run/project: hello-two
+    name: project-hello-two
+    namespace: keycloak
+spec:
+    from:
+        - group: keycloak.holos.run
+          kind: Group
+          namespace: hello-two
+        - group: keycloak.holos.run
+          kind: User
+          namespace: hello-two
+        - group: keycloak.holos.run
+          kind: GroupMembership
+          namespace: hello-two
+    to:
+        - group: keycloak.holos.run
+          kind: Instance
+          name: default

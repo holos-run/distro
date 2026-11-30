@@ -18,6 +18,7 @@ rules:
   - /platform/owners
   - /projects/choria/roles/owner
   - /projects/hello-app/roles/owner
+  - /projects/hello-two/roles/owner
   resources:
   - groups
   verbs:
