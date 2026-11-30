@@ -12,20 +12,31 @@ spec:
     destinations:
         - namespace: checkout
           server: https://kubernetes.default.svc
-    namespaceResourceBlacklist:
-        - group: rbac.authorization.k8s.io
-          kind: Role
-        - group: rbac.authorization.k8s.io
-          kind: RoleBinding
-        - group: keycloak.holos.run
-          kind: '*'
-        - group: quay.holos.run
-          kind: '*'
-        - group: security.holos.run
-          kind: '*'
     namespaceResourceWhitelist:
-        - group: '*'
-          kind: '*'
+        - group: apps
+          kind: Deployment
+        - group: apps
+          kind: StatefulSet
+        - group: batch
+          kind: Job
+        - group: batch
+          kind: CronJob
+        - group: ""
+          kind: Service
+        - group: ""
+          kind: ConfigMap
+        - group: ""
+          kind: ServiceAccount
+        - group: ""
+          kind: PersistentVolumeClaim
+        - group: autoscaling
+          kind: HorizontalPodAutoscaler
+        - group: networking.k8s.io
+          kind: NetworkPolicy
+        - group: security.istio.io
+          kind: AuthorizationPolicy
+        - group: security.istio.io
+          kind: RequestAuthentication
     signatureKeys:
         - keyID: 7716CCA9F8F7BE25
         - keyID: B5690EEEBB952194

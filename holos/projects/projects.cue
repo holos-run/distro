@@ -1,3 +1,5 @@
+@extern(embed)
+
 // Package projects is the ProjectClaim collection (overview §4): one small
 // file per project, which a product engineer adds in a pull request with
 // the manifests it renders. A claim is
@@ -235,8 +237,9 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// cluster and what is wrong (claimMachinesAPI, collections.cue). The
 	// project component renders the rest (components/project): the app's
 	// ServiceAccount and its Secret, the server's grants in the namespace and
-	// the atespace, a public Quay repository named for the app, and the kinds
-	// refused in the claim's AppProject.
+	// the atespace, and a public Quay repository named for the app. The
+	// server's own kinds are off every claim's list of kinds
+	// (#ProjectKinds, manifests.cue), so only the server writes them.
 	machinesAPI: *false | true
 
 	// owners are the project's owners by email, at least one, which the
@@ -263,3 +266,22 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 // where #Name refuses a malformed one: a pattern constraint on the key alone
 // would skip it rather than fail.
 projects: [NAME=string]: #Project & {name: NAME}
+
+// manifests are the claims' own manifests, the plain YAML files in
+// projects/<name>/ beside projects/<name>.cue, by their path from this
+// directory, <name>/<file>, as text: a file may hold several documents. They
+// are read here, with CUE's @embed, because an embedded file's path is
+// relative to the file that embeds it, so this directory and not a
+// component's; the root checks them and the project component renders them
+// into the claim's own directory in deploy/ (claimManifests and
+// projectManifests, manifests.cue). Both .yaml and .yml are read, and an empty
+// glob is no error, so a clone with no claim directory renders.
+manifests: {
+	yaml: _ @embed(glob="*/*.yaml", type=text, allowEmptyGlob)
+	yml:  _ @embed(glob="*/*.yml", type=text, allowEmptyGlob)
+
+	// nested are the files in a directory below a claim's, which nothing
+	// reads: the root refuses them by path (manifestDirectories), so a manifest
+	// put one level too deep fails the render rather than being left out.
+	nested: _ @embed(glob="*/*/*", type=binary, allowEmptyGlob)
+}

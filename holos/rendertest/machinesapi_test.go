@@ -35,10 +35,11 @@ const (
 
 // renderedObject is the fields of a rendered object the test reads.
 type renderedObject struct {
-	Kind     string            `yaml:"kind"`
-	Type     string            `yaml:"type"`
-	Data     map[string]string `yaml:"data"`
-	Metadata struct {
+	APIVersion string            `yaml:"apiVersion"`
+	Kind       string            `yaml:"kind"`
+	Type       string            `yaml:"type"`
+	Data       map[string]string `yaml:"data"`
+	Metadata   struct {
 		Name        string            `yaml:"name"`
 		Namespace   string            `yaml:"namespace"`
 		Annotations map[string]string `yaml:"annotations"`
@@ -59,17 +60,30 @@ type renderedObject struct {
 		Verbs         []string `yaml:"verbs"`
 	} `yaml:"rules"`
 	Spec struct {
-		Name                       string `yaml:"name"`
+		Name    string `yaml:"name"`
+		Project string `yaml:"project"`
+		Source  struct {
+			Path string `yaml:"path"`
+		} `yaml:"source"`
 		OrganizationRef            string `yaml:"organizationRef"`
 		Visibility                 string `yaml:"visibility"`
 		NamespaceResourceBlacklist []struct {
 			Group string `yaml:"group"`
 			Kind  string `yaml:"kind"`
 		} `yaml:"namespaceResourceBlacklist"`
+		NamespaceResourceWhitelist []struct {
+			Group string `yaml:"group"`
+			Kind  string `yaml:"kind"`
+		} `yaml:"namespaceResourceWhitelist"`
+		ClusterResourceWhitelist []struct {
+			Group string `yaml:"group"`
+			Kind  string `yaml:"kind"`
+		} `yaml:"clusterResourceWhitelist"`
 		Template struct {
 			Spec struct {
 				Containers []struct {
-					Env []struct {
+					Image string `yaml:"image"`
+					Env   []struct {
 						Name  string `yaml:"name"`
 						Value string `yaml:"value"`
 					} `yaml:"env"`
@@ -119,7 +133,7 @@ func readRenderedObjects(t *testing.T, dir string) []renderedObject {
 // among a claim's objects: each is true where the claim has it, so a claim that
 // has not opted in has none of them.
 type machinesPieces struct {
-	appAccount, appSecret, tokenRole, tokenBinding, serviceRole, serviceBinding, repository, refusesKinds, refusesGateway, refusesIstio, policyEditor bool
+	appAccount, appSecret, tokenRole, tokenBinding, serviceRole, serviceBinding, repository, policyEditor bool
 }
 
 // findMachinesPieces checks each piece's content as it finds it, so a piece
@@ -165,18 +179,6 @@ func findMachinesPieces(t *testing.T, claim string, objects []renderedObject) ma
 			p.repository = o.Spec.Name == claim && o.Spec.OrganizationRef == claim && o.Spec.Visibility == "public"
 			if !p.repository {
 				t.Errorf("%s: Repository %s is %+v, want a public %s/%s", claim, claim, o.Spec, claim, claim)
-			}
-		case o.Kind == "AppProject":
-			for _, b := range o.Spec.NamespaceResourceBlacklist {
-				if b.Group == machinesGroup && (b.Kind == "Release" || b.Kind == "Machine") {
-					p.refusesKinds = true
-				}
-				if b.Group == "gateway.networking.k8s.io" && b.Kind == "*" {
-					p.refusesGateway = true
-				}
-				if b.Group == "networking.istio.io" && b.Kind == "*" {
-					p.refusesIstio = true
-				}
 			}
 		case o.Kind == "Job" && o.Metadata.Name == "atespace-"+claim:
 			for _, c := range o.Spec.Template.Spec.Containers {
@@ -231,11 +233,12 @@ func checkServiceRole(t *testing.T, claim string, o renderedObject) bool {
 // Role and RoleBinding that let its owner group, and no one else, mint that
 // account's token, machines-api's Role and RoleBinding in the namespace, a
 // public Quay Repository named for the app in the claim's organization, the
-// server's ServiceAccount as editor in the atespace's policy, and an AppProject
-// that refuses the Gateway API group and the Release and Machine kinds. A claim
-// that has not opted in renders none of them but the Gateway API refusal, which
-// a bound claim has of its own. The sample claim, hello-app on marina, opts in,
-// and choria, on the same cluster, does not.
+// server's ServiceAccount as editor in the atespace's policy. A claim that has
+// not opted in renders none of them. Every claim's AppProject refuses the
+// Gateway API, Istio's networking group and the Release and Machine kinds,
+// opted in or not, since none is on its list (TestClaimAppProjectKinds). The
+// sample claim, hello-app on marina, opts in, and choria, on the same cluster,
+// does not.
 //
 // Neither editors nor viewers of any claim may mint the token: no RoleBinding a
 // claim renders binds the editor or viewer group, so they hold nothing in
@@ -267,9 +270,9 @@ func TestClaimMachinesAPIRender(t *testing.T) {
 		}
 
 		all := p.appAccount && p.appSecret && p.tokenRole && p.tokenBinding && p.serviceRole && p.serviceBinding &&
-			p.repository && p.refusesKinds && p.refusesGateway && p.refusesIstio && p.policyEditor
+			p.repository && p.policyEditor
 		none := !p.appAccount && !p.appSecret && !p.tokenRole && !p.tokenBinding && !p.serviceRole && !p.serviceBinding &&
-			!p.repository && !p.refusesKinds && !p.policyEditor
+			!p.repository && !p.policyEditor
 		switch {
 		case all:
 			opted[key] = true

@@ -44,7 +44,8 @@ import (
 // does holos-controller's. The server needs them only when a call reads or
 // writes an app's state. No ClusterRole aggregates these kinds to admin:
 // only the server writes them, under the Role an opted-in claim grants it,
-// and the claim's AppProject refuses them.
+// and the claim's AppProject refuses them, since they are not on its list
+// (#ProjectKinds, manifests.cue).
 
 let MA = MachinesAPI
 let NS = MA.namespace

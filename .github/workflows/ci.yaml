@@ -155,9 +155,9 @@ jobs:
       # kubectl and talosctl they talk to are fakes in the tests, and
       # contract-check's test and holos/rendertest's committed-tree tests,
       # TestTidepoolWorkerMemoryRequests among them, read holos/deploy as
-      # committed, which the Render job checks is the render. Six are the
+      # committed, which the Render job checks is the render. Seven are the
       # exception and are skipped here: holos/rendertest's TestClaimSandboxClass, TestSiteData,
-      # TestClusterVariants, TestClusterSource, TestClaimReservedNames and TestClaimMachinesAPI run cue and holos against
+      # TestClusterVariants, TestClusterSource, TestClaimReservedNames, TestClaimMachinesAPI and TestClaimManifests run cue and holos against
       # the module, Substrate submodules included, which this job has none
       # of, so they run only with RENDERTEST_TOOLS=1, which the Render job sets (its rendertest step).
       - name: test
@@ -305,6 +305,14 @@ jobs:
       # of its component, with the claim and what is wrong in the message,
       # and one on marina renders. Its claim is in a copy of the module too.
       #
+      # TestClaimManifests runs here too. It checks a claim's own manifests,
+      # the plain YAML in holos/projects/<claim>/: a Deployment and a Service
+      # render into the claim's directory, in its namespace, while a Secret, a
+      # Gateway, a cluster-scoped kind, another namespace, or the name of an
+      # object the platform renders there fail cue vet or the render, with
+      # the file in the message (README.md, A claim's own manifests). Its
+      # claims are in a copy of the module too.
+      #
       # TestRouterAdmitsProxyClient runs in the Go job on the committed
       # render alone, and here as well, where it also reads kubectl ate
       # proxy's ServiceAccount from each cluster's Substrate submodule and
@@ -313,7 +321,7 @@ jobs:
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestRouterAdmitsProxyClient' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimManifests|TestRouterAdmitsProxyClient' ./holos/rendertest
 
       # ADR 0003's Service contract, checked over the render just shown to be
       # the committed one: every webhook configuration, conversion webhook

@@ -1,0 +1,15 @@
+# The sample's address in the cluster, sample.sample.svc, port 80, which
+# reaches the container's port by its name, http, so changing the port in
+# deployment.yaml needs nothing here. Nothing routes to it from outside yet:
+# reach it with kubectl -n sample port-forward svc/sample 8080:80.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample
+spec:
+  selector:
+    app.kubernetes.io/name: sample
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

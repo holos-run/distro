@@ -1,0 +1,41 @@
+# The sample's workload. For your own, change the image and the port, and
+# nothing else: the image by digest, from the plain registry beside tidepool,
+# localhost:5001/<claim>/<image>, and containerPort, the port it listens on.
+# This one is Traefik's whoami, which answers with the request it received, on
+# port 80: the copy tidepool.sh up puts in the plain registry for the demo
+# atespace, by the digest of the image index, so it runs on any platform.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sample
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sample
+    spec:
+      containers:
+        - name: app
+          image: localhost:5001/demo/echo@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44
+          ports:
+            - name: http
+              containerPort: 80
+          # Ready once the port accepts a connection, whatever the image
+          # serves there.
+          readinessProbe:
+            tcpSocket:
+              port: http
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            seccompProfile:
+              type: RuntimeDefault

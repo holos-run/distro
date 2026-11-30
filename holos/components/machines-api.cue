@@ -69,8 +69,9 @@ MachinesAPI: {
 	// group is the API group of the server's own kinds, Release and Machine,
 	// which its repository ships as CRDs (the project's section 5), and
 	// resources their plural names, which the Role an opted-in claim grants
-	// the server names. Both kinds are refused in the claim's AppProject, so
-	// only the server writes them.
+	// the server names. Neither kind is on a claim's list (#ProjectKinds,
+	// manifests.cue), which its AppProject allows, so only the server writes
+	// them.
 	group: "machines.holos.run"
 	kinds: ["Release", "Machine"]
 	resources: ["releases", "machines"]

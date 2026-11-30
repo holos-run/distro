@@ -1,0 +1,12 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Group
+metadata:
+    labels:
+        holos.run/project: sample
+    name: sample-roles-owner
+    namespace: sample
+spec:
+    instanceRef:
+        name: default
+        namespace: keycloak
+    path: projects/sample/roles/owner
