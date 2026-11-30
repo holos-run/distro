@@ -309,10 +309,20 @@ jobs:
       # the plain YAML in holos/projects/<claim>/: a Deployment and a Service
       # render into the claim's directory, in its namespace, while a kind off
       # the list, a Service reached from outside, a reserved name, another
-      # namespace, a file that is not a manifest, and a workload that would
+      # namespace, a file that is not a manifest, a pod that leaves the
+      # ambient mesh or asks for a sidecar, and a workload that would
       # pass for one of the platform's or a bound product's objects fail cue
       # vet or the render, with the file in the message (README.md, A claim's
       # own manifests). Its claims are in a copy of the module too.
+      #
+      # TestClaimRoute runs here too. It checks a claim's route: one to a
+      # Service of the claim's own manifests renders, with the policy in front
+      # of the workload selecting the Service's pods, while a product's name as
+      # the host, a Service that is not the claim's, selects nothing or
+      # selects the sign-in proxy, a port the Service lacks, and a workload
+      # that runs as the proxy's ServiceAccount or carries its labels fail the
+      # render (README.md, A claim's route). Its claim is in a copy of the
+      # module too.
       #
       # TestRouterAdmitsProxyClient runs in the Go job on the committed
       # render alone, and here as well, where it also reads kubectl ate
@@ -322,7 +332,7 @@ jobs:
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimManifests|TestRouterAdmitsProxyClient' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient' ./holos/rendertest
 
       # ADR 0003's Service contract, checked over the render just shown to be
       # the committed one: every webhook configuration, conversion webhook

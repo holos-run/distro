@@ -36,7 +36,9 @@ var routeKinds = []string{"HTTPRoute", "GRPCRoute", "TLSRoute", "TCPRoute", "UDP
 //     answering;
 //   - a claim's namespace, one the render labels holos.run/project, that
 //     carries the label, since its owner's routes could then take a path on
-//     any platform host.
+//     any platform host;
+//   - an ingress Gateway whose HTTPS listener admits routes from anything but
+//     the label.
 //
 // Each route found is also returned, as <cluster> <namespace> <kind> <name>,
 // so a test can show the inventory.
@@ -69,6 +71,7 @@ func sharedListenerProblems(t *testing.T, root string) (problems, routes []strin
 				labels[name] = l
 			case kind == "Gateway" && name == gatewayName && namespace == gatewayNamespace:
 				gateways++
+				problems = append(problems, gatewayProblems(cluster, o)...)
 			case slices.Contains(routeKinds, kind):
 				spec, _ := o["spec"].(map[string]any)
 				refs, _ := spec["parentRefs"].([]any)
@@ -117,11 +120,34 @@ func sharedListenerProblems(t *testing.T, root string) (problems, routes []strin
 	return problems, routes
 }
 
+// gatewayProblems checks that the ingress Gateway's HTTPS listener admits
+// routes only from the namespaces labelled for it.
+func gatewayProblems(cluster string, gateway map[string]any) []string {
+	spec, _ := gateway["spec"].(map[string]any)
+	listeners, _ := spec["listeners"].([]any)
+	for _, l := range listeners {
+		listener, _ := l.(map[string]any)
+		if listener["name"] != sharedListener {
+			continue
+		}
+		allowed, _ := listener["allowedRoutes"].(map[string]any)
+		namespaces, _ := allowed["namespaces"].(map[string]any)
+		selector, _ := namespaces["selector"].(map[string]any)
+		match, _ := selector["matchLabels"].(map[string]any)
+		if namespaces["from"] != "Selector" || len(match) != 1 || match[routesLabelKey] != routesLabelValue || selector["matchExpressions"] != nil {
+			return []string{fmt.Sprintf("%s: the ingress Gateway's %s listener admits %v, want the namespaces labelled %s=%s alone",
+				cluster, sharedListener, namespaces, routesLabelKey, routesLabelValue)}
+		}
+		return nil
+	}
+	return []string{fmt.Sprintf("%s: the ingress Gateway has no %s listener", cluster, sharedListener)}
+}
+
 // TestSharedListenerNamespaces checks the committed tree: every route the
 // platform renders on the ingress Gateway's shared listener is in a namespace
-// the render labels for it, and no claim's namespace carries the label, so
-// the listener can admit the label alone and every platform host still
-// answer.
+// the render labels for it, no claim's namespace carries the label, and the
+// listener admits nothing else. A platform route in an unlabelled namespace
+// would stop answering on the cluster at the next sync.
 func TestSharedListenerNamespaces(t *testing.T) {
 	problems, routes := sharedListenerProblems(t, filepath.Join("..", "deploy", "clusters"))
 	for _, p := range problems {
@@ -135,9 +161,9 @@ func TestSharedListenerNamespaces(t *testing.T) {
 
 // TestSharedListenerProblemsFindsAnUnlabelledRoute checks the check: a route
 // on the shared listener in a namespace without the label, one in a namespace
-// the render does not have, one that names the Gateway with no listener, and
-// a labelled claim's namespace are each reported, and a labelled route and a
-// route on a claim's zone are not.
+// the render does not have, one that names the Gateway with no listener, a
+// labelled claim's namespace and a listener open to every namespace are each
+// reported, and a labelled route and a route on a claim's zone are not.
 func TestSharedListenerProblemsFindsAnUnlabelledRoute(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "example", "components", "x")
@@ -174,6 +200,7 @@ func TestSharedListenerProblemsFindsAnUnlabelledRoute(t *testing.T) {
 		"HTTPRoute bare/no-section is on the shared listener, and its Namespace is not labelled",
 		"HTTPRoute missing/no-namespace is on the shared listener, and the render has no Namespace missing",
 		"the claim's namespace claim is labelled holos.run/ingress",
+		"the ingress Gateway's https listener admits map[from:All]",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("problems %q lack %q", got, want)
@@ -186,5 +213,303 @@ func TestSharedListenerProblemsFindsAnUnlabelledRoute(t *testing.T) {
 	}
 	if want := 4; len(routes) != want {
 		t.Errorf("found the routes %v, want %d", routes, want)
+	}
+}
+
+// routeClaims are the committed tree's claims with a route, by cluster: the
+// sample on tidepool and hello-two on marina, each with its hostname, its
+// Service and port, and its owner's group.
+var routeClaims = []struct {
+	cluster, claim, host, service string
+	port                          int
+}{
+	{"tidepool", "sample", "web.sample.tidepool.localhost", "sample", 80},
+	{"marina", "hello-two", "web.hello-two.marina.bank.internal", "web", 80},
+}
+
+// TestClaimRouteRender checks the committed tree's claims with a route
+// (routeClaims): the route is on the claim's own zone, to the sign-in proxy;
+// the proxy admits the claim's three groups alone, sends the claim's Service
+// the person's identity and no token, and logs in through the claim's public
+// client, whose one redirect URI is the route's; ztunnel admits the gateway
+// alone to the proxy, and the proxy's ServiceAccount alone to the pods the
+// claim's Service selects; and the claim's ReferenceGrant lets its Client
+// reach the realm. Every claim on every cluster has its zone, a ListenerSet
+// with its own certificate.
+func TestClaimRouteRender(t *testing.T) {
+	for _, rc := range routeClaims {
+		t.Run(rc.cluster+"/"+rc.claim, func(t *testing.T) {
+			dir := filepath.Join("..", "deploy", "clusters", rc.cluster, "components", "project-"+rc.claim)
+			objects := map[string]map[string]any{}
+			for _, o := range decodeAll(t, dir) {
+				meta, _ := o["metadata"].(map[string]any)
+				objects[fmt.Sprint(o["kind"], "/", meta["name"])] = o
+			}
+			get := func(key string) map[string]any {
+				o, ok := objects[key]
+				if !ok {
+					t.Fatalf("%s renders no %s", dir, key)
+				}
+				spec, _ := o["spec"].(map[string]any)
+				return spec
+			}
+
+			route := get("HTTPRoute/signin")
+			parent := route["parentRefs"].([]any)[0].(map[string]any)
+			if parent["kind"] != "ListenerSet" || parent["name"] != "ingress-project-"+rc.claim || parent["sectionName"] != rc.claim {
+				t.Errorf("the route's parent is %v, want the claim's zone", parent)
+			}
+			if h := route["hostnames"].([]any); len(h) != 1 || h[0] != rc.host {
+				t.Errorf("the route's hostnames are %v, want [%s]", h, rc.host)
+			}
+			backend := route["rules"].([]any)[0].(map[string]any)["backendRefs"].([]any)[0].(map[string]any)
+			if backend["name"] != "signin" || backend["port"] != 4180 {
+				t.Errorf("the route's backend is %v, want signin:4180", backend)
+			}
+
+			template := get("Deployment/signin")["template"].(map[string]any)["spec"].(map[string]any)
+			if template["serviceAccountName"] != "signin" {
+				t.Errorf("the proxy runs as %v, want signin", template["serviceAccountName"])
+			}
+			var args []string
+			for _, a := range template["containers"].([]any)[0].(map[string]any)["args"].([]any) {
+				args = append(args, a.(string))
+			}
+			for _, want := range []string{
+				"--client-id=project-" + rc.claim,
+				"--allowed-group=/projects/" + rc.claim + "/roles/owner",
+				"--allowed-group=/projects/" + rc.claim + "/roles/editor",
+				"--allowed-group=/projects/" + rc.claim + "/roles/viewer",
+				"--redirect-url=https://" + rc.host + "/oauth2/callback",
+				fmt.Sprintf("--upstream=http://%s.%s.svc.cluster.local:%d", rc.service, rc.claim, rc.port),
+				"--pass-user-headers=true",
+				"--pass-authorization-header=false",
+				"--pass-access-token=false",
+				"--pass-basic-auth=false",
+				"--code-challenge-method=S256",
+				"--client-secret-file=/dev/null",
+				"--cookie-name=__Host-signin",
+				"--cookie-secure=true",
+			} {
+				if !slices.Contains(args, want) {
+					t.Errorf("the proxy's arguments %v lack %s", args, want)
+				}
+			}
+			var groups int
+			for _, a := range args {
+				if strings.HasPrefix(a, "--allowed-group=") {
+					groups++
+				}
+			}
+			if groups != 3 {
+				t.Errorf("the proxy admits %d groups, want the claim's 3", groups)
+			}
+
+			client := get("Client/project-" + rc.claim)
+			if client["type"] != "public" || fmt.Sprint(client["redirectUris"]) != "[https://"+rc.host+"/oauth2/callback]" {
+				t.Errorf("the client is %v, want a public one whose one redirect URI is the route's", client)
+			}
+
+			proxy := get("AuthorizationPolicy/signin")
+			if fmt.Sprint(proxy["action"]) != "ALLOW" || !strings.Contains(fmt.Sprint(proxy["rules"]), "cluster.local/ns/istio-ingress/sa/ingress-gateway") {
+				t.Errorf("the proxy's policy is %v, want an ALLOW of the gateway alone", proxy)
+			}
+			upstream := get("AuthorizationPolicy/signin-upstream")
+			wantFrom := "[map[from:[map[source:map[notPrincipals:[cluster.local/ns/" + rc.claim + "/sa/signin]]]]]]"
+			if upstream["action"] != "DENY" || fmt.Sprint(upstream["rules"]) != wantFrom {
+				t.Errorf("the workload's policy is %v, want a DENY of everyone but the proxy's ServiceAccount", upstream)
+			}
+			selector := upstream["selector"].(map[string]any)["matchLabels"]
+			var service map[string]any
+			for _, o := range decodeAll(t, filepath.Join("..", "deploy", "clusters", rc.cluster, "projects", rc.claim)) {
+				meta, _ := o["metadata"].(map[string]any)
+				if o["kind"] == "Service" && meta["name"] == rc.service {
+					service = o["spec"].(map[string]any)
+				}
+			}
+			if service == nil {
+				t.Fatalf("the claim's directory has no Service %s", rc.service)
+			}
+			if fmt.Sprint(selector) != fmt.Sprint(service["selector"]) {
+				t.Errorf("the workload's policy selects %v, want the Service's selector %v", selector, service["selector"])
+			}
+
+			grant := get("ReferenceGrant/project-" + rc.claim)
+			if !strings.Contains(fmt.Sprint(grant["from"]), "kind:Client") {
+				t.Errorf("the claim's ReferenceGrant %v does not let its Client reach the realm", grant["from"])
+			}
+		})
+	}
+
+	// Every claim has its zone.
+	paths, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "project-*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range paths {
+		claim := strings.TrimPrefix(filepath.Base(dir), "project-")
+		for _, f := range []string{"listenerset-ingress-project-" + claim + ".yaml", "certificate-ingress-project-" + claim + ".yaml"} {
+			if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
+				t.Errorf("%s: %v", dir, err)
+			}
+		}
+	}
+}
+
+// routeClaim is the claim TestClaimRoute adds, on tidepool, to a copy of the
+// module, never to the tree, with a route of route, which is CUE.
+const routeClaim = "route-test"
+
+func routeClaimData(route string) string {
+	return `package projects
+
+projects: "` + routeClaim + `": {
+	clusterSelector: matchLabels: "holos.run/cluster-name": "tidepool"
+	owners: "route-owner@example.org": _
+	` + route + `
+}
+`
+}
+
+// TestClaimRoute checks a claim's route (ClaimRoute, components/project.cue):
+// one to a Service of the claim's own manifests on one of its ports renders,
+// with the workload's policy selecting the Service's pods, which are not
+// refused for falling under it; and the render of the claim's component
+// refuses a route whose host is a product's name, whose Service is not among
+// the claim's manifests, selects no pods by label or selects the proxy's own,
+// or whose port is not the Service's, and a claim workload that runs as the
+// proxy's ServiceAccount or carries its labels. cue vet refuses a host that is
+// not a DNS label.
+//
+// It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does, for the
+// same reasons.
+func TestClaimRoute(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+	}
+	requireTools(t)
+	const route = `route: {host: "web", service: "web", port: 80}`
+	service := strings.ReplaceAll(manifestsService, "manifests-test", routeClaim)
+	proxyLabelled := strings.ReplaceAll(strings.ReplaceAll(manifestsProxy, "instance: planboard", "instance: signin"), "name: proxy", "name: impostor")
+	for _, tc := range []struct {
+		name    string
+		route   string
+		files   map[string]string
+		want    string // in the render's output, or "" where it passes
+		vetOnly bool   // cue vet refuses it
+	}{
+		{
+			name:  "renders",
+			route: route,
+			files: map[string]string{"deployment.yaml": manifestsDeployment, "service.yaml": service},
+		},
+		{
+			name:  "product's host",
+			route: `route: {host: "planboard", service: "web", port: 80}`,
+			files: map[string]string{"service.yaml": service},
+			want:  "its host planboard is the product planboard's",
+		},
+		{
+			name:  "no such service",
+			route: `route: {host: "web", service: "nothere", port: 80}`,
+			files: map[string]string{"service.yaml": service},
+			want:  "its Service nothere is not among the claim's own manifests",
+		},
+		{
+			name:  "no selector",
+			route: route,
+			files: map[string]string{"service.yaml": doc("v1", "Service", "web", "spec: {ports: [{port: 80}]}\n")},
+			want:  "its Service web selects no pods by label",
+		},
+		{
+			name:  "wrong port",
+			route: `route: {host: "web", service: "web", port: 8080}`,
+			files: map[string]string{"service.yaml": service},
+			want:  "its port 8080 is not a port of its Service web",
+		},
+		{
+			name:  "selects the proxy",
+			route: route,
+			files: map[string]string{"service.yaml": doc("v1", "Service", "web", "spec: {selector: {app.kubernetes.io/name: oauth2-proxy}, ports: [{port: 80}]}\n")},
+			want:  "its Service web selects the sign-in proxy's own pods",
+		},
+		{
+			name:  "runs as the proxy",
+			route: route,
+			files: map[string]string{
+				"service.yaml":    service,
+				"deployment.yaml": strings.Replace(manifestsDeployment, "    spec:\n      containers:", "    spec:\n      serviceAccountName: signin\n      containers:", 1),
+			},
+			want: "deployment.yaml: Deployment web runs as the ServiceAccount signin, which is project-" + routeClaim + "'s",
+		},
+		{
+			name:  "carries the proxy's labels",
+			route: route,
+			files: map[string]string{"service.yaml": service, "impostor.yaml": proxyLabelled},
+			want:  "impostor.yaml: Deployment impostor's pods carry the labels",
+		},
+		{
+			name:    "host not a label",
+			route:   `route: {host: "a.b", service: "web", port: 80}`,
+			files:   map[string]string{"service.yaml": service},
+			want:    "route.host: invalid value",
+			vetOnly: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := map[string]string{
+				filepath.Join("projects", routeClaim+".cue"): routeClaimData(tc.route),
+				testPeopleFile: testPerson("route-owner@example.org"),
+			}
+			for name, data := range tc.files {
+				files[filepath.Join("projects", routeClaim, name)] = data
+			}
+			dir := module(t, files)
+
+			out, err := run(dir, "cue", "vet", ".")
+			switch {
+			case tc.vetOnly && err == nil:
+				t.Fatalf("cue vet passed, want it refused with %q", tc.want)
+			case tc.vetOnly && !strings.Contains(out, tc.want):
+				t.Fatalf("cue vet failed without %q:\n%s", tc.want, out)
+			case tc.vetOnly:
+				return
+			case err != nil:
+				t.Fatalf("cue vet: %v:\n%s", err, out)
+			}
+
+			out, err = run(dir, "holos", "render", "component", "./components/project",
+				"-t", "project="+routeClaim, "-t", "clusterName=tidepool", "--write-to", "out")
+			switch {
+			case tc.want == "" && err != nil:
+				t.Fatalf("render: %v:\n%s", err, out)
+			case tc.want != "" && err == nil:
+				t.Fatalf("render passed, want it refused with %q", tc.want)
+			case tc.want != "" && !strings.Contains(out, tc.want):
+				t.Fatalf("render failed without %q:\n%s", tc.want, out)
+			case tc.want != "":
+				return
+			}
+			// holos render component names the component no-name, so the
+			// platform artifact is the one directory under components.
+			components, err := filepath.Glob(filepath.Join(dir, "out", "clusters", "tidepool", "components", "*"))
+			if err != nil || len(components) != 1 {
+				t.Fatalf("the render wrote the components %v (%v), want one", components, err)
+			}
+			rendered := components[0]
+			var policy map[string]any
+			for _, o := range decodeAll(t, rendered) {
+				meta, _ := o["metadata"].(map[string]any)
+				if o["kind"] == "AuthorizationPolicy" && meta["name"] == "signin-upstream" {
+					policy = o["spec"].(map[string]any)
+				}
+			}
+			if policy == nil {
+				t.Fatalf("%s has no AuthorizationPolicy signin-upstream", rendered)
+			}
+			if got := fmt.Sprint(policy["selector"]); got != "map[matchLabels:map[app:web]]" {
+				t.Errorf("the workload's policy selects %s, want the Service's app: web", got)
+			}
+		})
 	}
 }

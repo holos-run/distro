@@ -10,7 +10,18 @@ package projects
 // admin, admin@example.com, whose password keycloak-realm generates; a
 // newcomer names themselves, as a person in people/ (README.md, Adding a
 // person).
+//
+// Its route is https://web.sample.tidepool.localhost, behind sign-in: the
+// Service sample on port 80, which the claim's owner, editors and viewers
+// reach once they sign in, and nobody else (README.md, A claim's route).
+// whoami answers with the request it received, so the page shows the
+// identity headers the sign-in proxy passed on.
 projects: "sample": {
 	clusterSelector: matchLabels: "holos.run/cluster-name": "tidepool"
 	owners: "admin@example.com": _
+	route: {
+		host:    "web"
+		service: "sample"
+		port:    80
+	}
 }

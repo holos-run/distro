@@ -1189,7 +1189,7 @@ entries have no hand step.
 | `kagent` | kagent from the holos-run fork's `kagent` OCI chart, images by digest, in `kagent` (not in the mesh), at `kagent.treasury.bank.internal` behind oauth2-proxy and Keycloak: the controller, the UI, the read-only tool server and oauth2-proxy; its schema and roles in `substrate-db`, with their role Job and passwords in `ate-system`; its Keycloak `Client` `kagent`, the copy of the platform secret `anthropic-api-key`, a zero-replica placeholder `WorkerPool` `gvisor` naming the platform pool, and the NetworkPolicies that admit only the hop before each pod; on a cluster where a binding runs an agent, the controller's `Role`s in each such claim's namespace too, a login limited to `/platform/owners` and those claims' owner and editor groups, and `kagent` closed to those users: no default `ModelConfig`, tool server, `kagent-api` `RemoteMCPServer`, Anthropic key or management `Role` there (The agent, below) |
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
 | `machines-api` | machines-api from holos-run/machines-api, the release `pins/marina.cue` names, on marina alone, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.marina.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
-| `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; and on a cluster where a binding names it, its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own |
+| `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `product-<product>-<claim>` | One per product of a binding in `bindings/` that lands on the cluster, from `components/product-<product>` (Products and bindings, below). `product-planboard-<claim>` is the board: the claim's three public Quay `Repository` objects, the credential provider's `Role` on the two Secrets the owner makes, an `AuthorizationPolicy` for the board's host on the shim's `Gateway`, the Sync hook `planboard-<claim>` in `ate-system`, which makes the actor, a `ConfigMap` of that name beside it, which carries the hook's hash so that a change to the hook starts a sync (The board as an actor, below), the board's `HTTPRoute` on the ingress Gateway, and the login it routes to: oauth2-proxy `planboard-oauth2-proxy` in the claim's namespace, its cookie secret, the Istio `AuthorizationPolicy` that admits the ingress Gateway to it, and the Keycloak public `Client` `planboard-<claim>`, and the waypoint the login reaches the board through: its `Gateway` and parameters `ConfigMap` `planboard-waypoint`, the `ServiceEntry` and `DestinationRule` `planboard-shim` and the `TrafficExtension` `planboard-waypoint`, in the claim's namespace, with the waypoint's `RequestAuthentication` and `AuthorizationPolicy` `planboard` in the claim's own directory (The board's hostname and The board's login, below); and the agent, on kagent's Claude harness: the `Harness` `claude`, the `ModelConfig`, `AgentTemplate` and `Agent` `<claim>-planning` and `<claim>-planning-test`, the `EgressPolicy` `github` and a placeholder `WorkerPool` `<class>` in the claim's namespace, and the `WorkerPool` `<class>-<claim>` in `ate-workers` that its actors run on, `<class>` the claim's `runtime.sandboxClass`, `gvisor` by default (The agent, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
 
@@ -1568,7 +1568,7 @@ was approved by policy `private-ca-root`.
 | `trust-manager-webhook` | `Issuer` `trust-manager` | `cert-manager` | trust-manager's webhook's DNS name and common name | cert-manager's controller |
 | `private-ca-<namespace>` | `ClusterIssuer` `private-ca` | that namespace | exactly the DNS names, usages and common name its `Certificate`s list, no CA | cert-manager's controller |
 | `project-<name>` | `ClusterIssuer` `private-ca` | `substrate-shim` | exactly the claim's `*.<name>.ate.treasury.bank.internal`, no CA | cert-manager's controller |
-| `ingress-project-<name>` | `ClusterIssuer` `private-ca` | `istio-ingress` | exactly the claim's zone, `*.<name>.cartography.bank.internal`, no CA, on a cluster where the claim has a binding, so not on treasury | cert-manager's controller |
+| `ingress-project-<name>` | `ClusterIssuer` `private-ca` | `istio-ingress` | exactly the claim's zone, `*.<name>.treasury.bank.internal`, no CA, for every claim | cert-manager's controller |
 | `deny-all` | any | any | nothing: it requires a DNS name from an empty list | `system:authenticated` |
 
 The `private-ca-<namespace>` policies are `ate-system`, `cnpg-system`,
@@ -2023,10 +2023,26 @@ is `hostPort` (Variants, above).
   bookmark.
 - **Listeners.** `https` on 443 for `*.treasury.bank.internal`, terminating
   TLS with the `wildcard` `Certificate` from `ClusterIssuer` `private-ca`
-  (Secret `istio-ingress/wildcard-tls`), open to routes from every namespace.
-  `http` on 80 takes only the `https-redirect` route, which answers every
-  request with a 301 to the same URL over HTTPS. A route attaches with
-  `IngressGateway.parentRef`, which names the `https` listener.
+  (Secret `istio-ingress/wildcard-tls`), open to routes from the platform's
+  namespaces alone: those labelled `holos.run/ingress: platform`
+  (`IngressGateway.routes`). `http` on 80 takes only the `https-redirect`
+  route, which answers every request with a 301 to the same URL over HTTPS. A
+  route attaches with `IngressGateway.parentRef`, which names the `https`
+  listener.
+- **The platform's namespaces.** A route on `https` could take a path on any
+  host under the wildcard, Keycloak's and Argo CD's among them, so the
+  listener refuses a route from a namespace without the label: its status
+  says `Accepted=False` with the reason `NotAllowedByListeners`, and its host
+  does not answer. The label is on each `Namespace` whose component renders a
+  route there: `argocd`, `hello`, `kagent`, `keycloak`, `machines-api` (its
+  API's route and every app's, `signin-<app>`), `quay`, `secrets-manager` and
+  `toolhive`, where the cluster takes them. A component that adds a route on
+  `https` labels its namespace with `IngressGateway.routes`, and
+  holos/rendertest's `TestSharedListenerNamespaces` fails the render of a
+  route on the listener in a namespace without it, and a claim's namespace
+  with it. No claim's namespace carries the label: only the platform writes a
+  `Namespace`, a claim's owner may not change one, and a claim's route is on
+  its own zone (A claim's route, below).
 - **Ate listener.** `ate` on 443 for `*.ate.<ingressDomain>`, protocol `TLS`
   in `Passthrough` mode, beside `https` on the same port: Envoy matches the
   SNI to the most specific name, so `echo.demo.ate.treasury.bank.internal`
@@ -2041,12 +2057,13 @@ is `hostPort` (Variants, above).
   route forwards the connection to the platform authenticator's own Gateway
   (holos-authenticator, below). The impersonator's token and the Lua that
   writes `Impersonate-Group` never run on `ingress`.
-- **Claims' zones.** On a cluster with a binding, the Gateway sets
-  `allowedListeners` to its own namespace, and each claim with a binding adds
-  an HTTPS listener for `*.<claim>.<ingressDomain>` with a certificate of its
-  own, as the `ListenerSet` `ingress-project-<claim>`, which takes routes only
-  from the claim's namespace (The board's hostname, below). A cluster with no
-  binding, such as `treasury`, has neither.
+- **Claims' zones.** On a cluster with a claim, the Gateway sets
+  `allowedListeners` to its own namespace, and each claim adds an HTTPS
+  listener for `*.<claim>.<ingressDomain>` with a certificate of its own, as
+  the `ListenerSet` `ingress-project-<claim>`, which takes routes only from
+  the claim's namespace: its route's (A claim's route, below) and its bound
+  products' (The board's hostname, below). Every claim has one, route or
+  binding or neither.
 - **ServiceAccount.** The `gateway.istio.io/service-account` annotation names
   it `ingress-gateway`, so the gateway's mesh identity is
   `spiffe://cluster.local/ns/istio-ingress/sa/ingress-gateway`. Without the
@@ -5376,19 +5393,22 @@ Q66), and on any other cluster it renders nothing:
   actor runs on the platform's `ate-workers/gvisor` with no pool named on its
   template, and a project cannot have a pool of its own, whose workers need
   the privileged Pod Security level.
-- **Its zone on the ingress Gateway**, on a cluster where a binding names the
-  claim, and nowhere else: `*.<name>.<ingressDomain>`, where the bound
-  products have their hostnames, as the `ListenerSet`, `Certificate` and
-  `CertificateRequestPolicy` `ingress-project-<name>` (The board's hostname,
-  below).
+- **Its zone on the ingress Gateway**: `*.<name>.<ingressDomain>`, where its
+  route and the bound products have their hostnames, as the `ListenerSet`,
+  `Certificate` and `CertificateRequestPolicy` `ingress-project-<name>` (The
+  board's hostname, below).
+- **Its route**, where it declares one: `<host>.<name>.<ingressDomain>`,
+  behind a sign-in proxy of its own that admits the claim's owners, editors
+  and viewers alone (A claim's route, below).
 
 No Secrets Manager project (Q64), no `ResourceQuota`, and no RBAC for the
 editor and viewer groups, whose members have Quay, and what a binding opens to
 them, and nothing else of the project. `projects/` holds nine claims:
 `payments`, `ledger` and `checkout`, each selecting `treasury`, `splunk`,
 selecting `cartography`, `choria`, `hello-app` and `hello-two`, selecting
-`marina`, and `sample`, selecting `tidepool`, the one with manifests of its
-own, in `projects/sample/` (A claim's own manifests, below).
+`marina`, and `sample`, selecting `tidepool`. Two have manifests of their own
+and a route, `sample`, in `projects/sample/`, and `hello-two`, in
+`projects/hello-two/` (A claim's own manifests and A claim's route, below).
 
 **Owners in Argo CD.** Where a binding names the claim, its owners log in to
 Argo CD through Keycloak (Logging in, below) and work on the claim's own
@@ -5462,11 +5482,13 @@ Istio's `networking.istio.io`, `extensions.istio.io` and `telemetry.istio.io`,
 Substrate's `WorkerPool` and Argo CD's kinds, since their objects act beyond
 the namespace or beyond what the owner's `admin` there allows:
 
-- **The Gateway API.** The ingress Gateway's HTTPS listener, `*.<domain>`,
-  admits routes from every namespace, so an `HTTPRoute` in `<name>` could take
-  a path on any platform hostname, `argocd` and `keycloak` among them, or
-  another claim's app's name where machines-api is on the request path. A
-  `Gateway` or `ListenerSet` there would be the owner's own proxy or listener.
+- **The Gateway API.** The route in front of the claim's workload decides
+  what is in front of it, so it is the platform's (A claim's route, below).
+  The ingress Gateway's HTTPS listener, `*.<domain>`, admits routes only from
+  the platform's namespaces, so an `HTTPRoute` in `<name>` that names it is
+  refused there; on the claim's own zone it could still take any path of the
+  claim's hosts, around the sign-in. A `Gateway` or `ListenerSet` there would
+  be the owner's own proxy or listener.
 - **Istio's `networking.istio.io`.** A `ServiceEntry`, `VirtualService` or
   `DestinationRule` is exported to every namespace unless it says otherwise,
   so it changes how the whole mesh reaches a host; a `Gateway`, `Sidecar`,
@@ -5579,6 +5601,24 @@ listed after the steps.
    `runtime` is what runs the claim's actors (A claim's runtime, below);
    a claim that says nothing puts its pools and its agent's actors on gVisor.
 
+   `route` gives the workload a hostname behind Keycloak sign-in, with three
+   fields: `host`, a DNS label, which makes the hostname
+   `<host>.<name>.<ingressDomain>`; `service`, a `Service` of the claim's own
+   manifests (step 2); and `port`, one of that `Service`'s ports. Only the
+   claim's owners, editors and viewers get through (A claim's route, below):
+
+   ```cue
+   projects: "my-app": {
+   	clusterSelector: matchLabels: "holos.run/cluster-name": "tidepool"
+   	owners: "you@example.com": _
+   	route: {
+   		host:    "web"
+   		service: "web"
+   		port:    80
+   	}
+   }
+   ```
+
 2. **The workload.** Push its image to the plain registry beside tidepool,
    under the claim's name, and read its digest:
 
@@ -5605,8 +5645,9 @@ listed after the steps.
    ```sh
    ./render.sh
    git status deploy/
-     # new: components/project-<name>/, projects/<name>/ with the ConfigMap
-     #      project and your manifests, one file each, and
+     # new: components/project-<name>/, with the claim's zone, and with a
+     #      route its sign-in proxy, client and policies, projects/<name>/
+     #      with the ConfigMap project and your manifests, one file each, and
      #      components/argocd-apps/application-project-<name>.yaml, and in
      #      components/keycloak-realm/ a Password and an ExternalSecret
      #      seabank-user-<username> for each member new to the cluster
@@ -5644,12 +5685,15 @@ listed after the steps.
    ```sh
    kubectl -n argocd get application my-app       # Synced, Healthy
    kubectl -n my-app get deployment,service
-   kubectl -n my-app port-forward svc/web 8080:80 # then curl http://localhost:8080/
+   curl -s -o /dev/null -w '%{http_code}\n' https://web.my-app.$domain/   # 302, to Keycloak
    ```
 
-   Nothing routes to the workload from outside the cluster yet: the
-   platform renders a claim's route, and the claim's own manifests may hold
-   none.
+   Open `https://web.my-app.$domain/` in the browser, sign in as a member of
+   the claim, and the workload answers.
+
+   Nothing routes to the workload from outside the cluster until the claim
+   declares a route, which the platform renders behind sign-in (A claim's
+   route, below); the claim's own manifests may hold none.
 
 6. **Hand each new member their password.** Read it back on the cluster:
 
@@ -5782,6 +5826,14 @@ networking, host paths and privileged pods in any of them.
   `loadBalancerSourceRanges`, `loadBalancerClass` or a port's `nodePort`: a
   `LoadBalancer` would take an address on the LAN from the cluster's pool,
   past the ingress Gateway and the sign-in in front of it;
+- a pod template, of any workload, that leaves the ambient mesh or asks for
+  a sidecar, whose pods ztunnel would not capture, so no policy in front of
+  them, such as a route's (A claim's route, below), would hold: the label
+  `istio.io/dataplane-mode` with any value but `ambient`, the label or
+  annotation `sidecar.istio.io/inject`, the labels `istio-injection` and
+  `istio.io/rev`, and the annotations
+  `ambient.istio.io/bypass-inbound-capture` and
+  `ambient.istio.io/redirection` (`#MeshOptOuts`);
 - a name Kubernetes or the platform writes in every namespace: the
   `ConfigMap`s `project`, the claim's own, `kube-root-ca.crt`,
   `istio-ca-root-cert` and `private-ca`, trust-manager's copy of the private
@@ -5814,8 +5866,9 @@ bound product's, also refuses:
   does, such as Planboard's `ServiceAccount` `planboard-oauth2-proxy`, since
   two `Application`s, or two files of one name, would take turns at it;
 - a workload whose pod template runs as one of their `ServiceAccount`s, such
-  as `ate-client`, `machines-api-app` or `planboard-oauth2-proxy`, and so
-  would hold its grants and its mesh identity; or whose pods carry the labels
+  as `ate-client`, `machines-api-app`, `planboard-oauth2-proxy` or the route's
+  sign-in proxy's `signin`, and so would hold its grants and its mesh
+  identity; or whose pods carry the labels
   one of their `Service`s, workloads or policies selects by `matchLabels`, and
   so would join its endpoints or fall under its policy: a `Deployment`
   labelled `app.kubernetes.io/instance: planboard` and
@@ -5839,6 +5892,146 @@ and syncs nothing of that revision. Its automated sync retries that revision
 ten times, for about a quarter of an hour, and `project-<name>`, whose
 `Application` it is, shows `Progressing` meanwhile; a later revision without
 the manifest is `Synced` at once, and the retries end `Failed`.
+
+### A claim's route
+
+A claim that declares a `route` gets a hostname on the ingress Gateway, behind
+Keycloak sign-in, to a `Service` of its own manifests:
+
+```cue
+projects: "sample": {
+	clusterSelector: matchLabels: "holos.run/cluster-name": "tidepool"
+	owners: "admin@example.com": _
+	route: {
+		host:    "web"
+		service: "sample"
+		port:    80
+	}
+}
+```
+
+The hostname is `<host>.<claim>.<ingressDomain>`, one label under the claim's
+zone, here `https://web.sample.tidepool.localhost`. The claim's own name,
+`<claim>.<ingressDomain>`, is not offered: the zone's listener is a one-label
+wildcard, and that name is on the shared listener beside the platform's hosts,
+where machines-api answers an app's name. Nor is a product's name, such as
+`planboard`, which a binding takes in the zone.
+
+The platform renders the rest in the claim's platform `Application`,
+`project-<claim>`, out of the owner's `Application`, and the claim's manifests
+may hold none of it (A claim's own manifests, above). A request takes this
+path:
+
+```text
+browser
+  -> the ingress Gateway, the ListenerSet ingress-project-<claim>, the
+     HTTPRoute signin in <claim>, which removes a client's identity headers
+  -> the sign-in proxy, signin in <claim>, which ztunnel admits from the
+     gateway's mesh identity alone (AuthorizationPolicy signin)
+     - no session: a 302 to Keycloak, with the claim's public client
+     - signed in, in none of the claim's three groups: 403
+  -> the claim's Service, with X-Forwarded-User, -Email, -Preferred-Username
+     and -Groups, whose pods ztunnel admits from the proxy's mesh identity
+     alone (AuthorizationPolicy signin-upstream)
+```
+
+- **The zone.** Every claim has one: the `ListenerSet`, `Certificate` and
+  `CertificateRequestPolicy` `ingress-project-<claim>` (The board's hostname,
+  below), with a route or a binding or neither, so a claim that adds a route
+  changes nothing on the Gateway.
+- **The route**, `HTTPRoute` `signin` in the claim's namespace, on the zone's
+  listener, for the one hostname, every path to the proxy. It removes the
+  identity headers an auth proxy uses, `X-Forwarded-User` and the rest, with
+  the four the proxy sets also spelled with underscores
+  (`OAuth2Proxy.identityHeaders`).
+- **The proxy**, the `Deployment`, `ServiceAccount` and `Service` `signin`,
+  oauth2-proxy at the image `OAuth2Proxy` pins, with a cookie secret
+  generated in the cluster, `signin-cookie`. It signs a person in with
+  `--allowed-group` set to the claim's three groups,
+  `/projects/<claim>/roles/owner`, `editor` and `viewer`, so a realm user in
+  none of them is refused by the proxy itself with a 403 and never reaches the
+  workload; a board's proxy admits any realm user and leaves the decision to
+  the shim, and this one has nothing behind it that would. It sends the
+  workload the person's identity, `X-Forwarded-User` (the token's subject),
+  `-Email`, `-Preferred-Username` and `-Groups`, replacing a client's, with the
+  browser's `Host`, and no token: not the ID token, not the access token and
+  no basic auth (`#ClaimRouteProxyArgs`, `components/project.cue`). Its
+  session cookie is `__Host-signin`, `Secure`, host-only and on the path `/`,
+  so no page on another host under the cluster's domain, another claim's app
+  among them, can set one in its place.
+- **The client**, `Client` `project-<claim>`: public, with PKCE, as a board's
+  is, so no client secret sits in a namespace the owner administers, with the
+  route's callback, `https://<host>.<claim>.<ingressDomain>/oauth2/callback`,
+  as its one redirect URI. The claim's `ReferenceGrant` in `keycloak` lets
+  `Client` in the claim's namespace reach the realm, on every claim. The
+  prefix `project-` is reserved, so no claim's name is a client ID, and a
+  board's are `planboard-<claim>`.
+- **The mesh policy.** The claim's namespace is in ambient, so ztunnel holds
+  both hops. `signin` admits the gateway's identity,
+  `cluster.local/ns/istio-ingress/sa/ingress-gateway`, on the proxy's port
+  alone. `signin-upstream` is a `DENY` of every caller but the proxy's
+  identity, `cluster.local/ns/<claim>/sa/signin`, to the pods the claim's
+  `Service` selects, by that `Service`'s selector, on any port, a plaintext
+  caller among the refused: a pod in another claim's namespace that dials the
+  `Service` or a pod's address gets a reset, not the workload. It admits the
+  proxy by its `ServiceAccount`, not by a label an owner's pod could carry, and
+  is a `DENY` so an `ALLOW` beside it, such as one a bound claim's owner may
+  sync, cannot open it again. The kubelet's probes are not seen by either.
+  It covers every pod the `Service`'s selector selects, and nothing else: a
+  broad selector puts the claim's other pods that match it behind the proxy
+  too, which fails closed, and the pods of the claim's other `Service`s, which
+  the selector does not match, are not covered, so a workload that only the
+  route should reach belongs behind the route's `Service`. It holds only while
+  the pods are in the ambient mesh, so a claim's pods may not leave it (A
+  claim's own manifests, above).
+
+The render checks the route against the claim's own manifests
+(`ClaimRoute.check`, `components/project.cue`), and fails the claim's
+component, and so the render, with the claim and what is wrong in the
+message, when the host is a product's name, the `Service` is not among the
+claim's manifests, selects no pods by label or selects the proxy's own, or the
+port is not one of the `Service`'s. holos/rendertest's `TestClaimRoute` checks
+each, and `TestClaimRouteRender` the committed render of the two claims with a
+route, `sample` on tidepool and `hello-two` on marina.
+
+**The proxy's identity.** The workload admits the mesh identity of the
+`ServiceAccount` `signin` in the claim's namespace, which no one else holds:
+
+- another claim's owner has no grant in this namespace, and an identity is its
+  namespace's, so nothing they run can hold it;
+- the claim's own manifests may not run as `signin`, nor carry the proxy's
+  labels, nor name an object `signin`: the render refuses each, naming the
+  file (`#ManifestImpersonation`, A claim's own manifests, above);
+- the claim's owner, `admin` in the namespace, can run a pod as `signin` with
+  `kubectl`, or change the proxy, as they can delete it or the policies.
+
+**What sign-in guards.** It keeps out everyone who is not the claim's owner.
+It does not keep out the owner, who administers the namespace and could remove
+the proxy or the policies, read the cookie secret and so decrypt the session
+of another of the claim's people, whose tokens are for the claim's client and
+open nothing else, or put a pod of theirs behind the proxy's `Service`. An
+editor's or viewer's trust in the route is trust in the claim's owner.
+`hello` is a platform component and stays open to anyone who reaches the
+gateway.
+
+**Checking it.** With the admin kubeconfig, as a platform owner, or as the
+claim's owner in its namespace:
+
+```sh
+kubectl -n istio-ingress get listenerset ingress-project-$claim \
+  -o jsonpath='{range .status.listeners[*]}{.name} {.attachedRoutes}{range .conditions[*]} {.type}={.status}{end}{"\n"}{end}'
+    # <claim> 1 Accepted=True Programmed=True ResolvedRefs=True, among others
+kubectl -n $claim get httproute signin \
+  -o jsonpath='{range .status.parents[*].conditions[*]}{.type}={.status} {end}{"\n"}'
+    # Accepted=True ResolvedRefs=True
+kubectl -n $claim get deploy signin                     # 1/1
+curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://web.$claim.$domain/
+    # 302 https://keycloak.<domain>/realms/default/protocol/openid-connect/auth?...client_id=project-<claim>...
+```
+
+Then sign in in the browser as a member of the claim; on the sample, whoami
+answers with the request it received, the identity headers among it. A realm
+user in none of the claim's groups gets oauth2-proxy's 403 page instead.
 
 ### A claim's runtime
 
@@ -6692,20 +6885,19 @@ through the shim stays as it is, for a client with an ID token:
 | `https://planboard.<claim>.<cluster>.bank.internal` | `istio-ingress/ingress`, the `ListenerSet` `ingress-project-<claim>` | `HTTPRoute` `planboard` in `<claim>` | oauth2-proxy, the `Service` `planboard-oauth2-proxy` in `<claim>`, which logs the browser in and forwards to the actor's hostname below |
 | `https://planboard.<claim>.ate.<cluster>.bank.internal` | `substrate-shim/ate`, through the ingress Gateway's `ate` listener | `HTTPRoute` `ate-<claim>` in `ate-system` | The actor, through Substrate's router, for a bearer ID token the claim's rules admit (above) |
 
-The first is in the claim's zone, `*.<claim>.<cluster>.bank.internal`, which a
-claim with a binding on the cluster gets (`IngressGateway.#Claim` in
+The first is in the claim's zone, `*.<claim>.<cluster>.bank.internal`, which
+every claim on the cluster gets (`IngressGateway.#Claim` in
 `components/ingress.cue`). The Gateway's `https` listener would match the name,
 since a Gateway API wildcard matches any number of labels, but its certificate
 would not: an X.509 wildcard covers one label, so `*.<cluster>.bank.internal`
 is no good for `planboard.<claim>.<cluster>.bank.internal`. The zone is a
 listener and a certificate of the claim's own, rendered by `project-<claim>`,
-since a second product bound to the claim shares them:
+since the claim's route and a second product bound to the claim share them:
 
 - the `ListenerSet` `ingress-project-<claim>` in `istio-ingress`, an HTTPS
   listener named `<claim>` for `*.<claim>.<cluster>.bank.internal`, which takes
   `HTTPRoute`s from the claim's namespace and no other. The Gateway has
-  `allowedListeners` `Same` on a cluster with a binding, and on none other, so
-  `treasury`'s Gateway is as it was;
+  `allowedListeners` `Same` on a cluster with a claim;
 - the `Certificate` `ingress-project-<claim>` there, Secret
   `ingress-project-<claim>-tls`, for the zone's wildcard;
 - the `CertificateRequestPolicy` `ingress-project-<claim>`, at wave -1, for that
@@ -7416,8 +7608,10 @@ alone does not hold to, which CI's Go job runs with the rest of `go test
 ./...`: that every `WorkerPool` of the `microvm` class selects its nodes by
 the class's admin label alone (The microVM class, under Substrate, above), and
 that every cluster's local-path keeps its volumes in the directory the
-workers' machine config makes (Storage, above), and that tidepool's pods fit
-its worker (below). Four more,
+workers' machine config makes (Storage, above), that tidepool's pods fit
+its worker (below), and that every route on the ingress Gateway's shared
+listener is in a namespace labelled for it and no claim's namespace is
+(`TestSharedListenerNamespaces`, The ingress gateway, above). Four more,
 `TestClaimSandboxClass`, `TestSiteData`, `TestClusterVariants` and
 `TestClusterSource`, need `cue`, `holos` and the Substrate submodules, which the Go job lacks, so they run only with
 `RENDERTEST_TOOLS=1`, which CI's Render job sets in a step of its own after

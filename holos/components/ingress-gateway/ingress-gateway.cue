@@ -16,9 +16,8 @@ import "encoding/yaml"
 // through to its own Gateway (AteGateway), whose TLSRoute substrate-shim
 // renders, on a cluster that names it, and the one the Kubernetes API's host
 // passes through to holos-authenticator's Gateway (PlatformAuthenticator),
-// whose TLSRoute holos-authenticator renders. A claim with a binding adds a
-// listener for its own zone as a ListenerSet, which components/project
-// renders.
+// whose TLSRoute holos-authenticator renders. Each claim adds a listener for
+// its own zone as a ListenerSet, which components/project renders.
 //
 // Applied once istiod is running (it owns the istio GatewayClass) and the
 // private CA issues.
@@ -111,9 +110,9 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 					kind:  "ConfigMap"
 					name:  IG.parameters
 				}
-				// On a cluster with a binding, each bound claim adds the
-				// listener of its own zone, *.<claim>.<domain>, as a
-				// ListenerSet (IngressGateway.#Claim, components/project),
+				// On a cluster with a claim, each claim adds the listener
+				// of its own zone, *.<claim>.<domain>, as a ListenerSet
+				// (IngressGateway.#Claim, components/project),
 				// from this namespace alone, which only git writes. A claim's
 				// owner, admin in its namespace, can make no listener here.
 				if IG.listenerSets {
@@ -129,8 +128,13 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 							mode: "Terminate"
 							certificateRefs: [{kind: "Secret", name: Certificate.wildcard.spec.secretName}]
 						}
-						// Every namespace's routes may attach.
-						allowedRoutes: namespaces: from: "All"
+						// Only the platform's namespaces' routes may attach,
+						// by the label each carries (IngressGateway.routes).
+						// A claim's route is on its own zone's listener.
+						allowedRoutes: namespaces: {
+							from: "Selector"
+							selector: matchLabels: IG.routes
+						}
 					},
 					{
 						name:     IG.listeners.http

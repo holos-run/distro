@@ -28,10 +28,13 @@ import (
 //   - on a cluster that names substrate and substrate-shim, its Substrate
 //     atespace, named for it, and the atespace's route through the Substrate
 //     shim, https://<actor>.<project>.ate.<domain> (Atespace, below);
-//   - on a cluster where a product is bound to it, its zone on the ingress
-//     Gateway, *.<project>.<domain>, where the products have their hostnames:
-//     a ListenerSet and a wildcard, with the wildcard's own approval (Zone,
-//     below).
+//   - its zone on the ingress Gateway, *.<project>.<domain>, where its route
+//     and the products bound to it have their hostnames: a ListenerSet and a
+//     wildcard, with the wildcard's own approval (Zone, below).
+//   - where it declares a route (#Project.route), the route on its zone, an
+//     oauth2-proxy of its own in front of the workload, the proxy's public
+//     Keycloak client, and the mesh policy that admits the gateway alone to
+//     the proxy and the proxy alone to the workload (Route, below).
 //   - where it opts in to the Machines API (#Project.machinesAPI), the app's
 //     deploy ServiceAccount, machines-api's grants in the namespace and the
 //     atespace, a public Quay repository named for the app (OptedIn, below),
@@ -43,8 +46,9 @@ import (
 // definition names the group the RoleBinding binds and the group the
 // authenticator forwards.
 //
-// No Keycloak client per project: Quay syncs teams from the full group
-// paths in the groups claim (interview Q65), not from a client's roles. No
+// No Keycloak client for Quay: Quay syncs teams from the full group paths in
+// the groups claim (interview Q65), not from a client's roles. A claim's one
+// client is its route's sign-in's (ClaimRoute, components/project.cue). No
 // Secrets Manager project, seabank-prj-<project>, yet (Q64). No ResourceQuota, and no RBAC
 // for the editor and viewer groups, which nothing in Kubernetes binds: their
 // members reach the project's Quay organization, and what a product bound to the
@@ -80,8 +84,10 @@ ProjectName: string | *"" @tag(project)
 //
 // And it is the claim's entry in claimManifests (manifests.cue), which
 // conflicts with a sentence naming each file of the claim's own manifests
-// that holds what a claim may not sync, on every cluster the claim lands on.
-let NAME = ProjectName & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimMachinesAPI[Cluster.name][ProjectName] & claimManifests[ProjectName]
+// that holds what a claim may not sync, on every cluster the claim lands on,
+// and in ClaimRoute.check (components/project.cue), which conflicts with a
+// sentence naming what is wrong with the claim's route.
+let NAME = ProjectName & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimMachinesAPI[Cluster.name][ProjectName] & claimManifests[ProjectName] & ClaimRoute.check[ProjectName]
 let P = projects[NAME]
 
 // Labels mark everything the claim renders as the project's.
@@ -165,10 +171,12 @@ let S = Substrate
 let AG = AteGateway
 
 // Zone is the claim's zone on the ingress Gateway, *.<project>.<domain>
-// (IngressGateway.#Claim), on a cluster where the claim has a binding, and
-// otherwise bottom, which the block that renders it tests for.
+// (IngressGateway.#Claim), which every claim has.
 let IG = IngressGateway
 let Zone = IG.claimed[NAME]
+
+// RP is the names of a claim's route's sign-in proxy (ClaimRoute.proxy).
+let RP = ClaimRoute.proxy
 
 // Source is where the cluster syncs from and the keys it requires
 // (#Cluster.source, clusters.cue), the claim's AppProject and Application as
@@ -178,10 +186,10 @@ let Source = Cluster.source
 // Bound is whether the claim has a binding on this cluster (clusterBindings,
 // collections.cue), and KeycloakKinds the kinds of keycloak.holos.run the
 // claim's namespace may make in the realm (the ReferenceGrant, below): the
-// claim's own Group, User and GroupMembership, and, where it is bound,
-// Client, which a bound product makes for its login, as Planboard's does
-// (components/product-planboard). Only there, so a cluster with no binding
-// renders as it did (Second_Cluster Q6).
+// claim's own Group, User and GroupMembership, and Client, which its route's
+// sign-in makes (Route, below), as a bound product does for its login, as
+// Planboard's does (components/product-planboard). On every claim, route or
+// none, so a claim that adds one changes nothing in the realm's namespace.
 let Bound = len([for B in clusterBindings[Cluster.name] if B.project == NAME {B}]) > 0
 
 // AllowedKinds are what the claim's AppProject allows, by kind with its
@@ -198,7 +206,7 @@ let AllowedKinds = {
 	for R in B.productRefs
 	for K, V in products[R.name].projectKinds {(K): V}
 }
-let KeycloakKinds = ["Group", "User", "GroupMembership", if Bound {"Client"}]
+let KeycloakKinds = ["Group", "User", "GroupMembership", "Client"]
 
 // OwnerPolicies are what the owner role on a bound claim's AppProject may do
 // to the claim's Applications (AppProject, below), each on <claim>/*: see them,
@@ -410,12 +418,17 @@ let OwnManifests = {
 // pods carry the labels one of their selectors selects
 // (#ManifestImpersonation, manifests.cue). Each fails the render with the
 // sentence as the object's name, as above. A bound product's component checks
-// its own objects the same way (components/product.cue).
+// its own objects the same way (components/product.cue). The route's policy
+// in front of the workload (ClaimRoute.upstreamPolicy) is left out: it selects
+// the claim's own pods, by its Service's selector, on purpose.
 let Impersonation = (#ManifestImpersonation & {
 	claim:     NAME
 	owner:     "project-\(NAME)"
 	manifests: projectManifests[NAME]
-	objects: [for K, OS in PlatformResources for N, O in OS {kind: K, name: N, object: O}]
+	objects: [
+		for K, OS in PlatformResources for N, O in OS
+		if !(K == "AuthorizationPolicy" && N == ClaimRoute.upstreamPolicy) {kind: K, name: N, object: O},
+	]
 }).problems
 
 // Directory is the project's own directory in deploy/ (#ProjectDirectory),
@@ -1002,13 +1015,14 @@ let PlatformResources = {
 		}
 	}
 
-	// The claim's zone on the ingress Gateway, *.<claim>.<domain>, on
-	// a cluster where it has a binding (IngressGateway.claimed), and
-	// on no other. Here rather than in a product's component because a
-	// second product bound to the claim has its hostname in the same
-	// zone, and shares the listener and the certificate. The pattern
-	// is the atespace's on the shim, above, in istio-ingress.
-	if Zone != _|_ {
+	// The claim's zone on the ingress Gateway, *.<claim>.<domain>
+	// (IngressGateway.claimed), which every claim has, with a route or a
+	// binding or neither. Here rather than in a product's component
+	// because the claim's route and every product bound to it have their
+	// hostnames in the same zone, and share the listener and the
+	// certificate. The pattern is the atespace's on the shim, above, in
+	// istio-ingress.
+	{
 		// The claim's own approval for the zone's wildcard, this one
 		// name from the private CA, in the ingress Gateway's namespace,
 		// and no CA, at wave -1, for the reasons the atespace's has
@@ -1073,9 +1087,10 @@ let PlatformResources = {
 		}
 
 		// The zone's listener on the ingress Gateway, which allows
-		// ListenerSets from its own namespace on a cluster with a
-		// binding (IngressGateway.listenerSets). Its routes are the
-		// bound products', in the claim's namespace (Zone.parentRef).
+		// ListenerSets from its own namespace on a cluster with a claim
+		// (IngressGateway.listenerSets). Its routes are the claim's own
+		// and the bound products', in the claim's namespace
+		// (Zone.parentRef).
 		ListenerSet: (Zone.resource): {
 			metadata: {
 				namespace: IG.namespace
@@ -1090,6 +1105,203 @@ let PlatformResources = {
 				listeners: [Zone.listener]
 			}
 		}
+	}
+
+	// The claim's route (#Project.route), where it declares one: the
+	// hostname <host>.<claim>.<domain>, on the claim's zone, to a sign-in
+	// proxy of the claim's own, in front of the claim's Service
+	// (ClaimRoute). The platform's, in this Application: the route
+	// decides what is in front of the workload, and the claim's
+	// manifests may hold no route, policy or Keycloak kind
+	// (#ProjectKinds). The owner, admin in the namespace, could still
+	// delete the proxy or the policies with kubectl, so sign-in keeps out
+	// everyone who is not the claim's owner, and not the owner
+	// (README.md, A claim's route).
+	if P.route != _|_ {
+		let R = ClaimRoute.#For & {project: NAME, route: P.route}
+
+		// Every path goes to the proxy, and none to the workload, which
+		// would bypass sign-in. The gateway removes a client's identity
+		// headers first, which the proxy sets for the workload once a
+		// person has signed in (OAuth2Proxy.identityHeaders).
+		HTTPRoute: (RP.name): {
+			metadata: {
+				namespace: NAME
+				labels:    Labels
+			}
+			spec: {
+				parentRefs: [R.parentRef]
+				hostnames: [R.hostname]
+				rules: [{
+					filters: [{
+						type: "RequestHeaderModifier"
+						requestHeaderModifier: remove: OAuth2Proxy.identityHeaders
+					}]
+					backendRefs: [{name: RP.name, port: RP.port}]
+				}]
+			}
+		}
+
+		// The proxy's client: public, so no secret sits in the namespace
+		// its owner administers, and standard flow to the proxy's one
+		// callback, with PKCE, as a Planboard board's is. It gets the
+		// realm's default scopes, groups among them. It names the
+		// Instance in keycloak, which the claim's ReferenceGrant, above,
+		// allows for Client.
+		Client: (R.client): {
+			metadata: {
+				namespace: NAME
+				labels:    Labels
+			}
+			spec: {
+				clientId:    R.client
+				type:        "public"
+				description: "The route of the project \(NAME)"
+				instanceRef: PlatformController.instance
+				redirectUris: [R.callback]
+			}
+		}
+
+		// The proxy's own identity, the one mesh identity the workload's
+		// policy admits (below). A claim's own manifests may not run as
+		// it, nor carry the proxy's labels (#ManifestImpersonation,
+		// manifests.cue). It calls no Kubernetes API, so it mounts no
+		// token.
+		ServiceAccount: (RP.name): {
+			metadata: {
+				namespace: NAME
+				labels:    Labels
+			}
+			automountServiceAccountToken: false
+		}
+
+		// The sign-in proxy, one replica, as a board's: the image kagent's
+		// runs (OAuth2Proxy), the chart's user, probes and security
+		// context. The cookie secret comes from the generated Secret
+		// (below) and the private root from trust-manager's ConfigMap,
+		// which every namespace has: Keycloak is reached at its public
+		// name through the ingress Gateway, whose certificate the private
+		// CA issues. The kubelet's probes reach an ambient pod from
+		// 169.254.7.127, which ztunnel's policy does not see.
+		Deployment: (RP.name): {
+			metadata: {
+				namespace: NAME
+				labels:    Labels
+			}
+			spec: {
+				replicas: 1
+				selector: matchLabels: RP.pods
+				template: {
+					metadata: labels: RP.pods & Labels
+					spec: {
+						serviceAccountName:           RP.name
+						automountServiceAccountToken: false
+						securityContext: {
+							runAsNonRoot: true
+							runAsUser:    2000
+							runAsGroup:   2000
+							seccompProfile: type: "RuntimeDefault"
+						}
+						containers: [{
+							name:  "oauth2-proxy"
+							image: OAuth2Proxy.image
+							args: (#ClaimRouteProxyArgs & {"R": R}).out
+							env: [
+								{
+									name: "OAUTH2_PROXY_COOKIE_SECRET"
+									valueFrom: secretKeyRef: {name: RP.cookie, key: "cookie-secret"}
+								},
+								{name: "SSL_CERT_FILE", value: "\(OAuth2Proxy.caMount)/\(PrivateCA.bundleKey)"},
+							]
+							ports: [{name: "http", containerPort: RP.port, protocol: "TCP"}]
+							livenessProbe: httpGet: {path: "/ping", port: "http"}
+							readinessProbe: httpGet: {path: "/ready", port: "http"}
+							volumeMounts: [{name: "private-ca", mountPath: OAuth2Proxy.caMount, readOnly: true}]
+							resources: {
+								requests: {cpu: "10m", memory: "32Mi"}
+								limits: memory: "128Mi"
+							}
+							securityContext: {
+								allowPrivilegeEscalation: false
+								readOnlyRootFilesystem:   true
+								capabilities: drop: ["ALL"]
+							}
+						}]
+						volumes: [{name: "private-ca", configMap: name: PrivateCA.bundle}]
+					}
+				}
+			}
+		}
+
+		// The route's backend, the proxy on its port.
+		Service: (RP.name): {
+			metadata: {
+				namespace: NAME
+				labels:    Labels
+			}
+			spec: {
+				selector: RP.pods
+				ports: [{
+					name:       "http"
+					port:       RP.port
+					targetPort: RP.port
+					protocol:   "TCP"
+				}]
+			}
+		}
+
+		// The namespace is in ambient, so the ingress Gateway reaches the
+		// proxy over HBONE, where a NetworkPolicy would see 15008 and not
+		// the proxy's port. ztunnel admits the gateway's mesh identity on
+		// that port alone, as it does for a board's login.
+		AuthorizationPolicy: (RP.name): {
+			metadata: {
+				namespace: NAME
+				labels:    Labels
+			}
+			spec: {
+				selector: matchLabels: RP.pods
+				action: "ALLOW"
+				rules: [{
+					from: [{source: principals: [IngressGateway.principal]}]
+					to: [{operation: ports: ["\(RP.port)"]}]
+				}]
+			}
+		}
+
+		// The workload takes requests from the proxy's mesh identity
+		// alone, by its ServiceAccount, not by a label an owner's pod
+		// could carry: ztunnel refuses every other caller to the pods
+		// the claim's Service selects, on any port, a plaintext caller
+		// with no identity among them, so a pod in another claim's
+		// namespace that dials the Service, or a pod's address, does not
+		// get past sign-in. A DENY, so an ALLOW policy beside it, such as
+		// one a bound claim's owner may sync, cannot open it again. The
+		// kubelet's probes are not seen, as above.
+		AuthorizationPolicy: (ClaimRoute.upstreamPolicy): {
+			metadata: {
+				namespace: NAME
+				labels:    Labels
+			}
+			spec: {
+				selector: matchLabels: projectManifests[NAME]["Service/\(P.route.service)"].object.spec.selector
+				action: "DENY"
+				rules: [{from: [{source: notPrincipals: [R.principal]}]}]
+			}
+		}
+
+		// The cookie secret, 32 letters and digits, which oauth2-proxy
+		// decodes as base64url to 24 bytes, an AES-192 key, generated in
+		// the claim's namespace, as a board's is. The owner, admin there,
+		// can read it, and so could decrypt the session cookie of another
+		// of the claim's people, which holds their tokens for the claim's
+		// client: good for this route and nothing else, whose workload
+		// the owner already runs. Accepted.
+		(#GeneratedSecret & {
+			name:      RP.cookie
+			namespace: NAME
+			generator: spec: secretKeys: ["cookie-secret"]
+		}).resources
 	}
 
 	// The project's AppProject. Its Application may sync only from

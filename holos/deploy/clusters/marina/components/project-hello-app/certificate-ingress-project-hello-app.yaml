@@ -1,0 +1,18 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+    labels:
+        holos.run/project: hello-app
+    name: ingress-project-hello-app
+    namespace: istio-ingress
+spec:
+    dnsNames:
+        - '*.hello-app.marina.bank.internal'
+    issuerRef:
+        group: cert-manager.io
+        kind: ClusterIssuer
+        name: private-ca
+    privateKey:
+        algorithm: ECDSA
+        size: 256
+    secretName: ingress-project-hello-app-tls

@@ -87,10 +87,10 @@ IngressGateway: {
 	// Namespace, in the component that renders the namespace. A claim's
 	// namespace never does, so a route of a claim's on the shared listener,
 	// which could take a path on Keycloak's or Argo CD's host, or another
-	// claim's app's (MachinesAPI.requestPath), is not accepted once the
-	// listener selects on it. Only the platform writes a Namespace: a
-	// claim's owner, admin in the namespace, may not change it, and a
-	// claim's AppProject syncs no cluster-scoped kind.
+	// claim's app's (MachinesAPI.requestPath), is not accepted: a claim's
+	// route is on its own zone (#Claim). Only the platform writes a
+	// Namespace: a claim's owner, admin in the namespace, may not change
+	// it, and a claim's AppProject syncs no cluster-scoped kind.
 	// holos/rendertest's TestSharedListenerNamespaces fails a render in
 	// which a route on the listener is in a namespace without it.
 	routes: "holos.run/ingress": "platform"
@@ -105,15 +105,14 @@ IngressGateway: {
 	}
 
 	// listenerSets is whether the Gateway admits ListenerSets, from its own
-	// namespace alone, which only git writes: on a cluster with a binding,
-	// whose bound claims add their listeners that way (claimed, below).
-	// Elsewhere there is none to admit, and the gate keeps a cluster with no
-	// binding byte-identical until after Ate Con (Second_Cluster Q6), as
-	// AteGateway.#Rule's audience clause does.
-	listenerSets: len(clusterBindings[Cluster.name]) > 0
+	// namespace alone, which only git writes: on a cluster with a claim,
+	// each of which adds its listener that way (claimed, below). Elsewhere
+	// there is none to admit.
+	listenerSets: len(claimed) > 0
 
 	// #Claim is a claim's own zone on the gateway, <claim>.<domain>, where the
-	// products bound to it have their hostnames, such as the Planboard's board
+	// claim's route has its hostname, <host>.<claim>.<domain> (#Project.route),
+	// and the products bound to it have theirs, such as the Planboard's board
 	// at planboard.<claim>.<domain>.
 	//
 	// The https listener's hostname would take such a name already: a Gateway
@@ -168,7 +167,8 @@ IngressGateway: {
 
 		// listener is the zone's HTTPS listener, named after the claim, which
 		// admits only HTTPRoutes, and only from the claim's namespace, the
-		// one place a product bound to it renders its routes. The selector is
+		// one place the claim's route and a product bound to it render
+		// their routes. The selector is
 		// by the namespace's name, as the ate and k8s listeners' are, which
 		// the API server sets and no one can change.
 		listener: {
@@ -204,12 +204,13 @@ IngressGateway: {
 		}
 	}
 
-	// claimed are the zones of the claims with a binding on this cluster
-	// (clusterBindings, collections.cue), one per claim however many products
-	// it binds, so a second product shares the listener and the certificate. A
-	// claim with no binding has no zone, since nothing would be served in it.
+	// claimed are the zones of the claims on this cluster (clusterProjects,
+	// collections.cue), one per claim however many products it binds, so its
+	// route and every product bound to it share the listener and the
+	// certificate. Every claim has one, route or binding or neither, so a
+	// claim that adds either later changes nothing on the Gateway.
 	claimed: [NAME=string]: #Claim & {name: NAME}
 	claimed: {
-		for B in clusterBindings[Cluster.name] {(B.project): {}}
+		for NAME, _ in clusterProjects[Cluster.name] {(NAME): {}}
 	}
 }

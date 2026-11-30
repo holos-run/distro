@@ -18,6 +18,9 @@ spec:
         - group: keycloak.holos.run
           kind: GroupMembership
           namespace: hello-two
+        - group: keycloak.holos.run
+          kind: Client
+          namespace: hello-two
     to:
         - group: keycloak.holos.run
           kind: Instance

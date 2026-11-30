@@ -1,7 +1,9 @@
 # The sample's address in the cluster, sample.sample.svc, port 80, which
 # reaches the container's port by its name, http, so changing the port in
-# deployment.yaml needs nothing here. Nothing routes to it from outside yet:
-# reach it with kubectl -n sample port-forward svc/sample 8080:80.
+# deployment.yaml needs nothing here. The claim's route names it
+# (projects/sample.cue): https://web.sample.tidepool.localhost reaches it
+# through the sign-in proxy in front of it, the only caller the platform's
+# policy lets through.
 apiVersion: v1
 kind: Service
 metadata:

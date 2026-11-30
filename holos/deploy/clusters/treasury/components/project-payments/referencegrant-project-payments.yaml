@@ -18,6 +18,9 @@ spec:
         - group: keycloak.holos.run
           kind: GroupMembership
           namespace: payments
+        - group: keycloak.holos.run
+          kind: Client
+          namespace: payments
     to:
         - group: keycloak.holos.run
           kind: Instance

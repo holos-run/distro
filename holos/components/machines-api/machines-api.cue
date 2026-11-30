@@ -304,26 +304,13 @@ let AR = MA.appRoles
 
 // IdentityHeaders are the request headers an auth proxy names a person with,
 // which each app's route removes from every request before the sign-in
-// proxy, as the board's route does (components/product-planboard). The four
-// the proxy sets for the app (AppHeaders) are also removed spelled with
-// underscores for their dashes, which a proxy may read as the same header.
-// A filter takes at most 16 names, so the rest, and spellings that mix
-// dashes and underscores, are left to the server, which takes off every
-// spelling of these with an underscore, and the token headers, again.
-let AppHeaders = [
-	"X-Forwarded-User",
-	"X-Forwarded-Email",
-	"X-Forwarded-Groups",
-	"X-Forwarded-Preferred-Username",
-]
-let IdentityHeaders = list.Concat([AppHeaders, [
-	"X-Auth-Request-User",
-	"X-Auth-Request-Email",
-	"X-Auth-Request-Groups",
-	"X-Auth-Request-Preferred-Username",
-	"X-Auth-Request-Access-Token",
-	"X-Forwarded-Access-Token",
-], [for H in AppHeaders {strings.Replace(H, "-", "_", -1)}]])
+// proxy, as the board's route does (components/product-planboard): the four
+// the proxy sets for the app, also spelled with underscores for their
+// dashes, and the rest (OAuth2Proxy.identityHeaders). A filter takes at most
+// 16 names, so other spellings that mix dashes and underscores are left to
+// the server, which takes off every spelling of these with an underscore,
+// and the token headers, again.
+let IdentityHeaders = OAuth2Proxy.identityHeaders
 
 // CAMount is where the private-ca ConfigMap is mounted in the sign-in
 // proxies, which reach Keycloak at its public name through the ingress

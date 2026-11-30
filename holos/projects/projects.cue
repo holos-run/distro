@@ -21,7 +21,9 @@
 // makes its owners admins of its namespace, its owner group's entry in
 // holos-authenticator's allowlist, and on a cluster that names substrate and
 // substrate-shim, its Substrate atespace, with the atespace's route through the
-// Substrate shim. Everything past Quay is the owners': an editor or a viewer
+// Substrate shim; its zone on the ingress Gateway; and, where it declares a
+// route, the route behind sign-in (route, below). Everything past Quay is the
+// owners': an editor or a viewer
 // gets the Quay team of their role and nothing else, though an editor is admin
 // of any repository they create there (README.md, Editors and viewers).
 //
@@ -73,6 +75,14 @@ import (
 // (components/project.cue) checks that, when the project component renders
 // the claim.
 #Name: =~"^[a-z0-9]+(-[a-z0-9]+)*$" & strings.MinRunes(2) & strings.MaxRunes(54)
+
+// #HostLabel is a DNS label, as a hostname's labels are: lower case letters,
+// digits and dashes, starting and ending with a letter or a digit, at most 63.
+#HostLabel: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & strings.MaxRunes(63)
+
+// #ServiceName is a Service's name, an RFC 1035 label, as the API server
+// requires: starting with a letter, at most 63.
+#ServiceName: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$" & strings.MaxRunes(63)
 
 // #Email is the shape of a member's key: a non-empty local part, an @ and a
 // dotted domain, in lower case. It is not RFC 5322; it exists to refuse an
@@ -241,6 +251,34 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// server's own kinds are off every claim's list of kinds
 	// (#ProjectKinds, manifests.cue), so only the server writes them.
 	machinesAPI: *false | true
+
+	// route is the claim's hostname on the ingress Gateway, behind Keycloak
+	// sign-in from the start: host, a DNS label, which makes the hostname
+	// <host>.<project>.<ingressDomain>, one label under the claim's zone
+	// (IngressGateway.#Claim); service, a Service of the claim's own
+	// manifests (projects/<project>/), whose selector picks the workload's
+	// pods; and port, one of that Service's ports. A claim with no route
+	// renders none, as before.
+	//
+	// The platform renders the rest in the claim's platform Application,
+	// project-<project> (components/project): the route, from the hostname
+	// to an oauth2-proxy of the claim's own, which sends a request with no
+	// session to Keycloak, admits only the claim's owners, editors and
+	// viewers, and passes the person's identity to the workload; the
+	// proxy's public Keycloak client, project-<project>; and the mesh
+	// policy that keeps every other caller off the workload's pods. The
+	// claim's own name, <project>.<ingressDomain>, is not offered as a
+	// hostname: the zone's listener is a one-label wildcard, and that name
+	// is on the shared listener, beside the platform's hosts. Nor is a
+	// product's name as host, which a binding takes in the zone, as
+	// Planboard takes planboard. The render checks the route against the
+	// claim's manifests and the products (ClaimRoute.check,
+	// components/project.cue).
+	route?: {
+		host:    #HostLabel
+		service: #ServiceName
+		port:    int & >=1 & <=65535
+	}
 
 	// owners are the project's owners by email, at least one, which the
 	// project component checks (components/project): a constraint here

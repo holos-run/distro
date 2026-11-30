@@ -1,0 +1,17 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    labels:
+        holos.run/project: hello-two
+    name: signin-upstream
+    namespace: hello-two
+spec:
+    action: DENY
+    rules:
+        - from:
+            - source:
+                notPrincipals:
+                    - cluster.local/ns/hello-two/sa/signin
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: web

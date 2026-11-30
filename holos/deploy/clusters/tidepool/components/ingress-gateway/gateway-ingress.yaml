@@ -7,6 +7,9 @@ metadata:
     name: ingress
     namespace: istio-ingress
 spec:
+    allowedListeners:
+        namespaces:
+            from: Same
     gatewayClassName: istio
     infrastructure:
         parametersRef:
@@ -16,7 +19,10 @@ spec:
     listeners:
         - allowedRoutes:
             namespaces:
-                from: All
+                from: Selector
+                selector:
+                    matchLabels:
+                        holos.run/ingress: platform
           hostname: '*.tidepool.localhost'
           name: https
           port: 443

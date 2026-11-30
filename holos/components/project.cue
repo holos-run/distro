@@ -1,6 +1,9 @@
 package holos
 
-import "strings"
+import (
+	"list"
+	"strings"
+)
 
 // Projects holds what the project component (components/project) renders
 // every ProjectClaim with, beside the collection itself (collections.cue):
@@ -291,4 +294,184 @@ let PeopleOnCluster = {
 	if Cluster.site.owners[EMAIL] == _|_ {
 		(EMAIL): people[EMAIL]
 	}
+}
+
+// ClaimRoute is what the platform renders for a claim's route
+// (#Project.route), in the claim's namespace and in its platform Application,
+// project-<claim> (components/project): the route on the claim's zone, an
+// oauth2-proxy and its Service, the proxy's Keycloak client, and two Istio
+// AuthorizationPolicies. A request takes this path:
+//
+//	browser
+//	  -> the ingress Gateway, the claim's ListenerSet ingress-project-<claim>,
+//	     the HTTPRoute signin, which removes a client's identity headers
+//	  -> the claim's sign-in proxy, signin, which ztunnel admits from the
+//	     gateway's mesh identity alone (AuthorizationPolicy signin); a request
+//	     with no session goes to Keycloak, through the public client
+//	     project-<claim>, and a person in none of the claim's three groups is
+//	     refused with a 403
+//	  -> the claim's Service, with the person's identity in the
+//	     X-Forwarded-User, -Email, -Preferred-Username and -Groups headers,
+//	     whose pods ztunnel admits from the proxy's mesh identity alone
+//	     (AuthorizationPolicy signin-upstream)
+//
+// The names are fixed, the same in every claim's namespace, so a claim's own
+// manifests may use none of them (#ManifestImpersonation, manifests.cue).
+ClaimRoute: {
+	// proxy is the sign-in proxy: its Deployment, ServiceAccount and Service
+	// are all name, on port; pods are its pods' labels, which its Service and
+	// its AuthorizationPolicy select, and cookie the generated Secret of its
+	// cookie secret.
+	proxy: {
+		name: "signin"
+		port: 4180
+		pods: {
+			"app.kubernetes.io/name":     "oauth2-proxy"
+			"app.kubernetes.io/instance": name
+		}
+		cookie: "\(name)-cookie"
+		// cookieName is the session cookie's. The __Host- prefix makes a
+		// browser take it only Secure, from the route's host itself, with
+		// no Domain and the path /, as oauth2-proxy sets it here, so a page
+		// on another host of the claim's zone or of the cluster's domain,
+		// such as another claim's app, cannot set one in its place.
+		cookieName: "__Host-\(name)"
+	}
+
+	// upstreamPolicy is the AuthorizationPolicy that admits the proxy alone to
+	// the claim's workload, selecting its pods by the claim's Service's
+	// selector. It is the one object of the claim's platform Application
+	// that selects the claim's own pods, on purpose, so the check that a
+	// claim's pods pass for nothing of the platform's leaves it out
+	// (components/project).
+	upstreamPolicy: "\(proxy.name)-upstream"
+
+	// #For is one claim's route: route is the claim's, project its name.
+	#For: {
+		project: string
+		route: {
+			host:    string
+			service: string
+			port:    int
+		}
+		let Zone = IngressGateway.claimed[project]
+
+		// hostname is <host>.<claim>.<domain>, in the claim's zone, and
+		// callback oauth2-proxy's on it, the client's one redirect URI.
+		hostname: "\(route.host).\(Zone.domain)"
+		callback: "https://\(hostname)/oauth2/callback"
+		// parentRef is the claim's zone's listener.
+		parentRef: Zone.parentRef
+		// client is the proxy's public Keycloak client. The realm's client
+		// IDs are one namespace: the prefix project- is reserved, so no
+		// claim's name is one, and planboard-<claim> and
+		// machines-api-<claim> are other prefixes.
+		client: "project-\(project)"
+		// principal is the proxy's mesh identity, which the workload's
+		// policy admits.
+		principal: "\(Istio.trustDomain)/ns/\(project)/sa/\(proxy.name)"
+		// upstream is the claim's Service, by its name in the cluster.
+		upstream: "http://\(route.service).\(project).svc.\(Cluster.network.dnsDomain):\(route.port)"
+		// groups are the claim's three role groups as the groups claim
+		// carries them, full paths: the only people the proxy admits.
+		groups: [for ROLE in #ProjectRoles {(#ProjectRoleGroupPath & {"project": project, role: ROLE}).claim}]
+	}
+
+	// check is each claim's route on this cluster checked against its own
+	// manifests and the products, by claim name: the claim's name where the
+	// route is right or the claim has none, and otherwise also a sentence
+	// naming the claim and what is wrong, which conflicts with the name and
+	// fails the render of the claim's component, which folds it into its name
+	// (components/project), as claimManifests does. A route's host may not be
+	// a product's name, which a binding takes in the claim's zone. Its
+	// Service must be one of the claim's own manifests, since the workload's
+	// policy selects the Service's pods by its selector, which must name at
+	// least one label and must not select the proxy's own pods, and its port
+	// must be one of the Service's.
+	check: {
+		for NAME, P in clusterProjects[Cluster.name] {
+			(NAME): NAME
+			if P.route != _|_ {
+				let R = P.route
+				let SVC = *projectManifests[NAME]["Service/\(R.service)"].object | {}
+				let FOUND = projectManifests[NAME]["Service/\(R.service)"] != _|_
+				let SELECTOR = *(SVC.spec.selector & {[string]: string}) | {}
+				let PORTS = [for X in *(SVC.spec.ports & [...]) | [] if X.port != _|_ {X.port}]
+				let POD = proxy.pods & {"holos.run/project": NAME}
+				let PROXY = len(SELECTOR) > 0 && len([for K, V in SELECTOR if [if POD[K] != _|_ {POD[K]}, ""][0] != V {K}]) == 0
+				let PROBLEMS = [
+					if products[R.host] != _|_ {"its host \(R.host) is the product \(R.host)'s, which a binding takes in the claim's zone; choose another"},
+					if !FOUND {"its Service \(R.service) is not among the claim's own manifests (projects/\(NAME)/); the route's Service is one of them, whose selector the policy in front of the workload reads"},
+					if FOUND && len(SELECTOR) == 0 {"its Service \(R.service) selects no pods by label; the policy in front of the workload selects the pods the Service's selector names"},
+					if FOUND && !list.Contains(PORTS, R.port) {"its port \(R.port) is not a port of its Service \(R.service)"},
+					if PROXY {"its Service \(R.service) selects the sign-in proxy's own pods; give the workload labels of its own"},
+				]
+				if len(PROBLEMS) > 0 {
+					(NAME): "claim \(NAME)'s route (its file in projects/) is wrong: \(strings.Join(PROBLEMS, "; ")) (components/project.cue, ClaimRoute)"
+				}
+			}
+		}
+	}
+}
+
+// #ClaimRouteProxyArgs are a claim's route's sign-in proxy's arguments
+// (ClaimRoute), every one stated, with no configuration file, as a board's
+// are (components/product-planboard):
+//
+//   - The claim's own client, project-<claim>, public, with PKCE, so there
+//     is no client secret; a secret file of /dev/null gets past
+//     oauth2-proxy's check for one (its issue 1714), and Keycloak skips the
+//     secret for a public client. The scopes are the realm's defaults,
+//     groups among them, so the ID token carries the full group paths. The
+//     callback is the route's own.
+//   - allowed-group, once for each of the claim's three groups: a person
+//     who signs in and is in none of them is refused by the proxy with a
+//     403, and never reaches the workload. A board's proxy admits any realm
+//     user and leaves the decision to the shim; this one has nothing behind
+//     it that would decide.
+//   - The upstream is the claim's Service, with the browser's Host kept.
+//     pass-user-headers sends the person's identity, X-Forwarded-User (the
+//     token's subject), -Email, -Preferred-Username and -Groups, which
+//     oauth2-proxy sets itself, replacing a client's, and the route removes
+//     a client's copies first (OAuth2Proxy.identityHeaders). No token goes
+//     upstream: not the ID token, not the access token, no Authorization
+//     header of the proxy's, and no basic auth.
+//   - Not skip-jwt-bearer-tokens: a bearer token in a request is not a
+//     sign-in here. Not reverse-proxy: with it oauth2-proxy would read
+//     X-Forwarded-Uri and X-Forwarded-Host, which the ingress Gateway passes
+//     through from the client.
+//   - The session cookie is __Host-signin (ClaimRoute.proxy.cookieName),
+//     Secure, host-only and on the path /, as the prefix requires.
+//   - cookie-refresh: Keycloak's ID token lives five minutes, so the proxy
+//     redeems the session's refresh token for a new one, and the person's
+//     groups again, once the session is a minute old. The provider button
+//     is skipped, so a request with no session goes straight to Keycloak.
+//     The metrics port stays off, since nothing scrapes it.
+#ClaimRouteProxyArgs: {
+	R: _
+	out: [
+		"--http-address=0.0.0.0:\(ClaimRoute.proxy.port)",
+		"--provider=oidc",
+		"--oidc-issuer-url=\(Keycloak.issuer)",
+		"--client-id=\(R.client)",
+		"--client-secret-file=/dev/null",
+		"--code-challenge-method=S256",
+		"--scope=openid profile email groups",
+		"--oidc-groups-claim=\(Keycloak.groupsClaim)",
+		for G in R.groups {"--allowed-group=\(G)"},
+		"--redirect-url=\(R.callback)",
+		"--upstream=\(R.upstream)",
+		"--pass-host-header=true",
+		"--pass-user-headers=true",
+		"--pass-authorization-header=false",
+		"--set-authorization-header=false",
+		"--pass-access-token=false",
+		"--pass-basic-auth=false",
+		"--cookie-refresh=1m",
+		"--cookie-name=\(ClaimRoute.proxy.cookieName)",
+		"--cookie-secure=true",
+		"--cookie-samesite=lax",
+		"--email-domain=*",
+		"--skip-provider-button=true",
+	]
 }
