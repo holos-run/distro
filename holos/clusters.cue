@@ -611,7 +611,8 @@ import (
 			limit: memory: proj.#MemoryQuantity | *"512Mi"
 		}
 
-		// checks holds each default under its cap, and the default
+		// checks holds each default under its cap, the requested memory of
+		// the default and the cap under their limits, and the default
 		// container's request under its limit, or else a sentence that
 		// conflicts with true and fails cue vet.
 		checks: {
@@ -621,6 +622,14 @@ import (
 				(K): true
 				if D > M {
 					(K): "cluster \(name)'s claimQuota.default \(K) is \(V), above its claimQuota.max \(max[K]) (clusters.cue)"
+				}
+			}
+			for B in ["default", "max"] {
+				let RQ = (#QuotaQuantity & {figure: "requests.memory", in: claimQuota[B]["requests.memory"]}).out
+				let LQ = (#QuotaQuantity & {figure: "limits.memory", in: claimQuota[B]["limits.memory"]}).out
+				"\(B)Memory": true
+				if RQ > LQ {
+					"\(B)Memory": "cluster \(name)'s claimQuota.\(B) requests.memory \(claimQuota[B]["requests.memory"]) is above its limits.memory \(claimQuota[B]["limits.memory"]) (clusters.cue)"
 				}
 			}
 			let R = (#QuotaQuantity & {figure: "requests.memory", in: containerDefaults.request.memory}).out
@@ -978,15 +987,27 @@ clusters: tidepool: {
 			ateEgressSDSMint:  "128Mi"
 		}
 	}
-	// A claim's namespace gets the memory the gVisor spike set aside for a
-	// newcomer's first claim beside the platform: 128 MiB for its waypoint
-	// and 128 MiB for its other pods, which TestTidepoolWorkerMemoryRequests
-	// allows for (holos/rendertest, claimPodsMiB), and room under the
-	// worker's 7 GiB for its pods to use four times that. The sample claim
-	// requests 64 MiB with a limit of 384 MiB, and 640 MiB while its workload
-	// rolls. A pod that states no requests gets 10m and 32 MiB, and is
-	// stopped at 256 MiB. The caps leave a claim no more than the worker's
-	// spare memory to ask for.
+	// A claim's namespace may request the memory the gVisor spike set aside
+	// for a newcomer's first claim beside the platform, 256 MiB: 128 MiB for
+	// a waypoint's request and 128 MiB for its other pods, which
+	// TestTidepoolWorkerMemoryRequests allows for (holos/rendertest,
+	// claimPodsMiB). Its limit, 1 GiB, lets those pods use four times that,
+	// and the cap, 1536 MiB, is about what the worker has left of its 7 GiB
+	// once the platform runs (5.5 GiB used, README.md, One command), so a
+	// claim cannot take the platform's memory. The sample claim requests
+	// 64 MiB with limits of 384 MiB, and 640 MiB while its workload rolls. A
+	// pod that states no requests gets 10m and 32 MiB, and is stopped at
+	// 256 MiB.
+	//
+	// A waypoint does not fit under the limit, nor under the cap: istiod
+	// gives one a 1 GiB memory limit, so a bound product's waypoint and proxy
+	// come to 1152 MiB, and 2176 MiB while the waypoint rolls. No product
+	// can be bound on tidepool today, since Planboard's images are in Quay.
+	// Binding one takes max limits.memory raised to 2304Mi or more here and
+	// the claim asking for it, which lets the claim's pods use more than the
+	// worker has spare, and rests the platform on the kubelet evicting the
+	// claim's pods first, which use more than they request; or a lower
+	// waypoint limit in istiod's values.
 	claimQuota: {
 		default: {
 			"requests.cpu":    "1"

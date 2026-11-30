@@ -14,10 +14,10 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// claimQuotaNames are the two names the project component gives a claim's
-// ResourceQuota (Quota, components/project): the platform's default, and the
-// figures a claim asks for.
-var claimQuotaNames = []string{"platform-default-ask-site-owners", "claim-quota-ask-site-owners"}
+// claimQuotaName is the one name the project component gives a claim's
+// ResourceQuota (Quota, components/project), whether or not the claim asks
+// for figures.
+const claimQuotaName = "platform-quota-ask-site-owners"
 
 // figures are what a pod, or a namespace's quota, counts of the four figures a
 // claim's ResourceQuota holds: millicores and MiB requested, MiB of memory
@@ -183,6 +183,70 @@ func maxFigures(a, b figures) figures {
 	return figures{max(a.cpuMilli, b.cpuMilli), max(a.memMiB, b.memMiB), max(a.limitMiB, b.limitMiB), max(a.pods, b.pods)}
 }
 
+// waypointParameters reads a waypoint Gateway's parameters ConfigMap, whose
+// keys istiod merges into what it generates: the deployment's replicas, and
+// the istio-proxy container's resources over istiod's waypoint resources,
+// key by key. Anything else that changes the pods' count or size, such as
+// another container, an init container or an autoscaler, is a problem the
+// test cannot count, and so is refused.
+func waypointParameters(data map[string]string, base quotaPodSpec) (int, quotaPodSpec, []string) {
+	var problems []string
+	for k := range data {
+		if k != "deployment" && k != "service" && k != "serviceAccount" {
+			problems = append(problems, fmt.Sprintf("key %q", k))
+		}
+	}
+	var deployment struct {
+		Spec struct {
+			Replicas *int `yaml:"replicas"`
+			Template struct {
+				Spec struct {
+					Containers []struct {
+						Name      string     `yaml:"name"`
+						Resources *resources `yaml:"resources"`
+					} `yaml:"containers"`
+					InitContainers []any `yaml:"initContainers"`
+				} `yaml:"spec"`
+			} `yaml:"template"`
+		} `yaml:"spec"`
+	}
+	if err := yaml.Unmarshal([]byte(data["deployment"]), &deployment); err != nil {
+		return 0, base, append(problems, fmt.Sprintf("deployment: %v", err))
+	}
+	n := 1
+	if deployment.Spec.Replicas != nil {
+		n = *deployment.Spec.Replicas
+	}
+	if len(deployment.Spec.Template.Spec.InitContainers) > 0 {
+		problems = append(problems, "init containers")
+	}
+	pod := quotaPodSpec{Containers: slices.Clone(base.Containers)}
+	for _, c := range deployment.Spec.Template.Spec.Containers {
+		if c.Name != "istio-proxy" {
+			problems = append(problems, fmt.Sprintf("container %q", c.Name))
+			continue
+		}
+		if c.Resources == nil {
+			continue
+		}
+		merged := resources{Requests: map[string]string{}, Limits: map[string]string{}}
+		for k, v := range base.Containers[0].Resources.Requests {
+			merged.Requests[k] = v
+		}
+		for k, v := range base.Containers[0].Resources.Limits {
+			merged.Limits[k] = v
+		}
+		for k, v := range c.Resources.Requests {
+			merged.Requests[k] = v
+		}
+		for k, v := range c.Resources.Limits {
+			merged.Limits[k] = v
+		}
+		pod.Containers[0].Resources = merged
+	}
+	return n, pod, problems
+}
+
 // claimLoad is one workload in a claim's namespace.
 type claimLoad struct {
 	name   string
@@ -271,8 +335,8 @@ func checkClaimQuotas(t *testing.T, tree string) {
 			waypointPod.Containers = []quotaContainer{{Name: "istio-proxy", Resources: merged.Global.Waypoint.Resources}}
 		case !claims[o.Metadata.Namespace]:
 		case o.Kind == "ResourceQuota":
-			if !slices.Contains(claimQuotaNames, o.Metadata.Name) {
-				t.Errorf("%s: claim %s has a ResourceQuota %s, which is not one of the platform's names %v", o.path, o.Metadata.Namespace, o.Metadata.Name, claimQuotaNames)
+			if o.Metadata.Name != claimQuotaName {
+				t.Errorf("%s: claim %s has a ResourceQuota %s, not the platform's %s", o.path, o.Metadata.Namespace, o.Metadata.Name, claimQuotaName)
 				continue
 			}
 			if _, ok := hard[o.Metadata.Namespace]; ok {
@@ -392,7 +456,15 @@ func checkClaimQuotas(t *testing.T, tree string) {
 				n = *spec.Replicas
 			}
 			if n > 0 {
-				add(n, quotaPodSpec{Containers: []quotaContainer{{Name: "worker", Resources: spec.Template.Resources}}}, true)
+				// A worker that states nothing would be counted at the
+				// LimitRange's default, and stopped at its limit, which no
+				// worker is sized for.
+				r := spec.Template.Resources
+				if r.Requests["cpu"] == "" || r.Requests["memory"] == "" || r.Limits["memory"] == "" {
+					t.Errorf("%s: %s in claim %s runs %d workers in the claim's namespace and its template states resources %+v; a scaled pool must state requests.cpu, requests.memory and limits.memory, or the LimitRange's container defaults size its workers", o.path, name, ns, n, r)
+					continue
+				}
+				add(n, quotaPodSpec{Containers: []quotaContainer{{Name: "worker", Resources: r}}}, true)
 			}
 		case o.Kind == "Gateway" && group == "gateway.networking.k8s.io":
 			var spec struct {
@@ -412,25 +484,20 @@ func checkClaimQuotas(t *testing.T, tree string) {
 			if len(waypointPod.Containers) == 0 {
 				t.Fatalf("%s renders no ConfigMap istio-system/values, istiod's, for the waypoint's resources", tree)
 			}
-			n := 1
+			n, pod := 1, waypointPod
 			if ref := spec.Infrastructure.ParametersRef; ref.Name != "" {
 				cm, ok := byKey[ref.Kind+" "+ns+"/"+ref.Name]
 				if !ok {
 					t.Fatalf("%s: %s's parameters, %s %s, are not rendered", o.path, name, ref.Kind, ref.Name)
 				}
-				var deployment struct {
-					Spec struct {
-						Replicas *int `yaml:"replicas"`
-					} `yaml:"spec"`
-				}
-				if err := yaml.Unmarshal([]byte(cm.Data["deployment"]), &deployment); err != nil {
-					t.Fatalf("%s: deployment: %v", cm.path, err)
-				}
-				if deployment.Spec.Replicas != nil {
-					n = *deployment.Spec.Replicas
+				var problems []string
+				n, pod, problems = waypointParameters(cm.Data, waypointPod)
+				if len(problems) > 0 {
+					t.Errorf("%s: %s's parameters change its pods in ways the test cannot count: %s", cm.path, name, strings.Join(problems, "; "))
+					continue
 				}
 			}
-			add(n, waypointPod, true)
+			add(n, pod, true)
 		case noPods[group+"/"+o.Kind] || claimNamespaceKinds[group+"/"+o.Kind]:
 		default:
 			unknown = append(unknown, fmt.Sprintf("%s (%s, %s)", group+"/"+o.Kind, o.APIVersion, o.path))
@@ -487,11 +554,13 @@ projects: "quota-test": {
 // TestClaimQuota checks that a claim may ask for quota figures up to its
 // clusters' caps (claimQuotas, collections.cue): above one, cue vet at the
 // root and holos's render of the claim's component fail with the claim, the
-// figure, the cluster and whom to ask in the message; at or under it, the
-// render names the quota claim-quota-ask-site-owners and holds the figures
-// asked for, as the API server writes them back (4000m as 4), beside the
-// cluster's default for the rest; and with none, it is
-// platform-default-ask-site-owners at the cluster's default.
+// figure, the cluster and whom to ask in the message, and so does a claim
+// whose figures, its own with the default for the rest, would request more
+// memory than they limit. Otherwise the render names the quota
+// platform-quota-ask-site-owners, holds the figures asked for, as the API
+// server writes them back (4000m as 4), beside the cluster's default for the
+// rest, says in its description whether they are the default or the claim's,
+// and syncs the LimitRange a wave before the quota.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does, for the
 // same reasons.
@@ -501,23 +570,27 @@ func TestClaimQuota(t *testing.T) {
 	}
 	requireTools(t)
 	for _, tc := range []struct {
-		name    string
-		cluster string
-		quota   string
-		message string
-		quotaAs string
-		hard    map[string]string
+		name     string
+		cluster  string
+		quota    string
+		message  string
+		describe string
+		hard     map[string]string
 	}{
 		{name: "above the cap on treasury", cluster: "treasury", quota: `quota: {"limits.memory": "64Gi", pods: 30}`,
 			message: `claim quota-test asks for limits.memory 64Gi, above the 16Gi cluster treasury allows a claim (claimQuota.max, clusters.cue): ask the owners of site garage, jeff@bank.internal, to raise it`},
 		{name: "above the cap on tidepool", cluster: "tidepool", quota: `quota: {"requests.memory": "1Gi"}`,
 			message: `claim quota-test asks for requests.memory 1Gi, above the 512Mi cluster tidepool allows a claim (claimQuota.max, clusters.cue): ask the owners of site laptop, admin@example.com, to raise it`},
+		{name: "requests above limits on treasury", cluster: "treasury", quota: `quota: {"requests.memory": "8Gi", "limits.memory": "6Gi"}`,
+			message: `claim quota-test's quota on cluster treasury would allow requests.memory 8Gi, above its limits.memory 6Gi`},
+		{name: "a limit below the default request on tidepool", cluster: "tidepool", quota: `quota: {"limits.memory": "200Mi"}`,
+			message: `claim quota-test's quota on cluster tidepool would allow requests.memory 256Mi, above its limits.memory 200Mi`},
 		{name: "at the cap on treasury", cluster: "treasury", quota: `quota: {"requests.cpu": "4000m", "limits.memory": "16384Mi"}`,
-			quotaAs: "claim-quota-ask-site-owners",
-			hard:    map[string]string{"requests.cpu": "4", "requests.memory": "4Gi", "limits.memory": "16Gi", "pods": "20"}},
+			describe: "The quota claim quota-test asks for on cluster treasury (quota, projects/quota-test.cue)",
+			hard:     map[string]string{"requests.cpu": "4", "requests.memory": "4Gi", "limits.memory": "16Gi", "pods": "20"}},
 		{name: "none on tidepool", cluster: "tidepool",
-			quotaAs: "platform-default-ask-site-owners",
-			hard:    map[string]string{"requests.cpu": "1", "requests.memory": "256Mi", "limits.memory": "1Gi", "pods": "10"}},
+			describe: "The platform's default quota for claim quota-test on cluster tidepool",
+			hard:     map[string]string{"requests.cpu": "1", "requests.memory": "256Mi", "limits.memory": "1Gi", "pods": "10"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := module(t, map[string]string{
@@ -561,7 +634,8 @@ func TestClaimQuota(t *testing.T) {
 			}
 			var rq struct {
 				Metadata struct {
-					Name string `yaml:"name"`
+					Name        string            `yaml:"name"`
+					Annotations map[string]string `yaml:"annotations"`
 				} `yaml:"metadata"`
 				Spec struct {
 					Hard map[string]string `yaml:"hard"`
@@ -570,8 +644,21 @@ func TestClaimQuota(t *testing.T) {
 			if err := yaml.Unmarshal(data, &rq); err != nil {
 				t.Fatal(err)
 			}
-			if rq.Metadata.Name != tc.quotaAs {
-				t.Errorf("the ResourceQuota is %s, want %s", rq.Metadata.Name, tc.quotaAs)
+			if rq.Metadata.Name != claimQuotaName {
+				t.Errorf("the ResourceQuota is %s, want %s", rq.Metadata.Name, claimQuotaName)
+			}
+			if d := rq.Metadata.Annotations["holos.run/description"]; !strings.Contains(d, tc.describe) {
+				t.Errorf("the ResourceQuota's description is %q, want it to say %q", d, tc.describe)
+			}
+			// The LimitRange's defaults are in place before the quota that
+			// needs them.
+			lr := readYAMLMap(t, filepath.Join(filepath.Dir(matches[0]), "limitrange-platform-default.yaml"))
+			lrWave, _ := lr["metadata"].(map[string]any)["annotations"].(map[string]any)["argocd.argoproj.io/sync-wave"].(string)
+			rqWave := rq.Metadata.Annotations["argocd.argoproj.io/sync-wave"]
+			lw, err1 := strconv.Atoi(lrWave)
+			rw, err2 := strconv.Atoi(rqWave)
+			if err1 != nil || err2 != nil || lw >= rw {
+				t.Errorf("the LimitRange syncs in wave %q and the ResourceQuota in %q, want the LimitRange's earlier", lrWave, rqWave)
 			}
 			for k, v := range tc.hard {
 				if rq.Spec.Hard[k] != v {

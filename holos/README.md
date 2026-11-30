@@ -6495,17 +6495,27 @@ for limits.memory 64Gi, above the 16Gi cluster treasury allows a claim
 jeff@bank.internal, to raise it" and "my-project"
 ```
 
-The quota's name is what Kubernetes' refusal names, so it says whose figures
-they are and whom to ask: `platform-default-ask-site-owners` for a claim that
-asks for none, and `claim-quota-ask-site-owners` for one that asks for some.
-Its annotations `holos.run/description` and `holos.run/ask` name where the
-figures are set, the cap, and the site's owners. A pod that would take the
+So does a claim whose figures, its own with the default for the rest, would
+allow more memory requested than limited, such as `"requests.memory": "8Gi"`
+with `"limits.memory": "6Gi"`: a container's request is never above its
+limit, so no pod could use the difference.
+
+The `LimitRange` syncs in an earlier wave than the `ResourceQuota`, and both
+after the namespace and before everything else `project-<name>` renders, so
+no pod is admitted under the quota without the defaults.
+
+The quota's name is what Kubernetes' refusal names, so it says whose quota it
+is and whom to ask: `platform-quota-ask-site-owners`, the same whether or not
+the claim asks for figures. Its annotation `holos.run/description` says
+whether the figures are the platform's default or asked for in
+`projects/<name>.cue`, and `holos.run/ask` names the cap and the site's
+owners. A pod that would take the
 namespace past it is refused at creation, and its Deployment's `ReplicaSet`
 reports it:
 
 ```
 pods "web-6cb9965649-x2v9k" is forbidden: exceeded quota:
-platform-default-ask-site-owners, requested: limits.memory=1Gi,
+platform-quota-ask-site-owners, requested: limits.memory=1Gi,
 used: limits.memory=7680Mi, limited: limits.memory=8Gi
 ```
 
@@ -6519,11 +6529,19 @@ limit, and one whose request is above it is refused, so state both. A
 `LimitRange` acts at admission, so a pod running before it keeps its
 resources until it is made again.
 
-tidepool's figures are the gVisor spike's budget for a newcomer's first claim,
-128 MiB for a waypoint and 128 MiB for its other pods, which
-`TestTidepoolWorkerMemoryRequests` allows for beside the platform on the one
-worker; its limit lets the claim's pods use four times that before the
-kernel stops them, inside the worker's 7 GiB.
+tidepool's figures are the gVisor spike's budget for a newcomer's first claim:
+256 MiB requested, 128 MiB for a waypoint's request and 128 MiB for its other
+pods, which `TestTidepoolWorkerMemoryRequests` allows for beside the platform
+on the one worker. Its limit lets the claim's pods use four times that, and
+its cap, 1536 MiB, is about what the 7 GiB worker has left once the platform
+runs, so a claim cannot take the platform's memory. A waypoint does not fit
+under either: istiod limits one to 1 GiB, so a bound product's waypoint and
+proxy come to 1152 MiB of limits, and 2176 MiB while the waypoint rolls. No
+product can be bound on tidepool today (Planboard's images are in Quay); one
+that brings a waypoint takes tidepool's `max` `limits.memory` raised to
+`2304Mi` or more and the claim asking for it, which lets the claim use more
+than the worker has spare and leaves the platform to the kubelet's eviction
+of the claim's pods, or a lower waypoint limit in istiod's values.
 
 `holos/rendertest`'s `TestClaimPodsFitQuota` adds up, for every claim on every
 cluster, what the render runs in its namespace, at the `LimitRange`'s defaults

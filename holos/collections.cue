@@ -155,7 +155,9 @@ claimSandboxClasses: {
 // cluster and then project name, as claimSandboxClasses checks a sandbox
 // class: the claim's name where every figure it asks for is at most the cap,
 // and otherwise also a sentence naming the claim, the figures, the cluster and
-// whom to ask, which conflicts with the name and fails cue vet. The project
+// whom to ask, which conflicts with the name and fails cue vet. A claim whose
+// figures, its own with the default for the rest, would allow more memory
+// requested than limited fails the same way. The project
 // component folds the entry into the claim's name (components/project), so
 // the render fails on it too.
 //
@@ -175,9 +177,15 @@ claimQuotas: {
 						"\(K) \(V), above the \(MAX[K])"
 					},
 				]
+				let F = claimQuotaFigures[CLUSTER][NAME]
+				let REQ = (#QuotaQuantity & {figure: "requests.memory", in: F["requests.memory"]}).out
+				let LIM = (#QuotaQuantity & {figure: "limits.memory", in: F["limits.memory"]}).out
 				(NAME): NAME
 				if len(OVER) > 0 {
 					(NAME): "claim \(NAME) asks for \(strings.Join(OVER, ", and ")) cluster \(CLUSTER) allows a claim (claimQuota.max, clusters.cue): ask the owners of site \(C.site.name), \(strings.Join([for E, _ in C.site.owners {E}], ", ")), to raise it"
+				}
+				if len(OVER) == 0 && REQ > LIM {
+					(NAME): "claim \(NAME)'s quota on cluster \(CLUSTER) would allow requests.memory \(F["requests.memory"]), above its limits.memory \(F["limits.memory"]), which no pod could use, since a container's request is at most its limit: ask for limits.memory at least as high, or requests.memory no higher (quota, projects/\(NAME).cue; claimQuota.default, clusters.cue)"
 				}
 			}
 		}

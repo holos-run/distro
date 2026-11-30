@@ -2,6 +2,7 @@ apiVersion: v1
 kind: LimitRange
 metadata:
     annotations:
+        argocd.argoproj.io/sync-wave: "-2"
         holos.run/description: The platform's defaults for a container in claim splunk that states no requests or no memory limit (claimQuota.containerDefaults, clusters.cue).
     labels:
         holos.run/project: splunk

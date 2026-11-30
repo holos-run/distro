@@ -2,11 +2,12 @@ apiVersion: v1
 kind: ResourceQuota
 metadata:
     annotations:
+        argocd.argoproj.io/sync-wave: "-1"
         holos.run/ask: 'A claim''s owner may ask for other figures with quota in projects/choria.cue, up to requests.cpu 4, requests.memory 8Gi, limits.memory 16Gi, pods 50 on cluster marina (claimQuota.max, clusters.cue); for more, ask the owners of site garage: jeff@bank.internal.'
         holos.run/description: The platform's default quota for claim choria on cluster marina (claimQuota.default, clusters.cue).
     labels:
         holos.run/project: choria
-    name: platform-default-ask-site-owners
+    name: platform-quota-ask-site-owners
     namespace: choria
 spec:
     hard:

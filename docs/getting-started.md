@@ -603,7 +603,7 @@ cluster up, and its ending prints the trust step.
   and 256 MiB of memory in all, limit its pods to 1 GiB, and run 10 pods,
   and a container that states no resources gets 10m, 32 MiB and a 256 MiB
   limit. A pod past that is refused with `exceeded quota:
-  platform-default-ask-site-owners`; a claim asks for more, up to the
+  platform-quota-ask-site-owners`; a claim asks for more, up to the
   cluster's cap, with `quota` in its file (`holos/README.md`, A claim's
   quota).
 - **What sign-in keeps out.** A claim's route lets in its owners, editors and
