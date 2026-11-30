@@ -5324,6 +5324,31 @@ the rest, in the Secrets Manager's shape.
   cue vet refuses the pin before 0.11.0 or without `requestPath`, and
   requires it from 0.11.0 with `requestPath`. A person gets a role by the
   claim's `owners`, `editors` and `viewers`.
+- **Each app's objects of its own.** From the release that finds its apps
+  by watching the Namespaces labelled `machines.holos.run/app: "true"`
+  (0.12.0, `MachinesAPI.claimObjects`), this component renders the
+  `ClusterRole` and `ClusterRoleBinding` `machines-api-app-namespaces`,
+  `list` and `watch` on namespaces, and each opted-in claim labels its
+  Namespace and renders, in its `project-<claim>` Application and in this
+  namespace: its sign-in, moved from this component unchanged in name and
+  content (the `Client` `machines-api-<claim>`, and `signin-<claim>`'s
+  ServiceAccount, Deployment, Service, HTTPRoute, cookie ExternalSecret and
+  Password); an `AuthorizationPolicy` and a `RequestAuthentication`
+  `app-<claim>` on the waypoint with that host's two rules and that app's
+  audiences; and, with `registryFront`, a `Role` and `RoleBinding`
+  `machines-api-robots-<claim>` for `robot-<claim>` alone. The shared Role,
+  the shared policy's rules, the shared audiences and `MACHINES_API_APPS`
+  keep each claim's entries for now, and lose them in a later change. The
+  sign-in objects carry `argocd.argoproj.io/sync-options: Prune=false`
+  while this component renders them, so the sync that moves them cannot
+  delete them first: Argo CD reads a prune's options from the live object,
+  this Application skips the prune, and `project-<claim>`'s apply takes the
+  objects over and, under the same field manager, drops the annotation.
+  Merge that guard and let it sync before the pin moves. istiod joins every
+  RequestAuthentication on the waypoint into one filter that passes a token
+  any rule verifies, so one app's token is kept off another app's host by
+  the AuthorizationPolicy's `request.auth.audiences` condition, not by the
+  RequestAuthentication.
 
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
@@ -6688,6 +6713,33 @@ kubectl -n argocd delete appproject <name>
 kubectl delete namespace <name>        # wait: the controller's finalizers delete the groups and the memberships
 kubectl -n keycloak delete referencegrant.security.holos.run project-<name>
 ```
+
+A claim that opted in to the Machines API, on a cluster whose machines-api
+pin has turned on `MachinesAPI.claimObjects` (0.12.0), also left objects of
+its own in `machines-api`, which `project-<name>` rendered there and which
+stay for the same reason. Delete them too, after the `Application` and
+before the namespace. Its Namespace carries `machines.holos.run/app: "true"`,
+so the server counts the app until the namespace is `Terminating`; deleting
+the namespace, above, is what ends that. The Client's finalizer deletes the
+client in Keycloak through `machines-api-clients`, the machines-api
+component's grant, which stays:
+
+```sh
+kubectl -n machines-api delete client.keycloak.holos.run machines-api-<name>
+kubectl -n machines-api delete httproute,deployment,service,serviceaccount signin-<name>
+kubectl -n machines-api delete authorizationpolicy,requestauthentication app-<name>
+kubectl -n machines-api delete rolebinding,role machines-api-robots-<name> --ignore-not-found
+# Prune=false,Delete=false (#GeneratedSecret), and the Secret is Orphan:
+kubectl -n machines-api delete externalsecret,password.generators.external-secrets.io,secret signin-<name>-cookie
+# holos-controller's robot Secret, with registryFront, if it is still there:
+kubectl -n machines-api delete secret robot-<name> --ignore-not-found
+```
+
+Opting out without removing the claim needs only the last two lines:
+`project-<name>` stays and prunes the rest, and drops the label. A render-side
+fix, Argo CD deleting what a removed claim's `Application` made, is the
+resources finalizer, which no `Application` has (Argo CD, above), and a larger
+change than this one.
 
 The `ReferenceGrant` goes last: without it the finalizers of the namespace's
 `Group` and `GroupMembership` cannot reach the `Instance`, report

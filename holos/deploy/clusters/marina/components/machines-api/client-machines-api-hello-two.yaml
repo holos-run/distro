@@ -1,6 +1,8 @@
 apiVersion: keycloak.holos.run/v1alpha1
 kind: Client
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
   name: machines-api-hello-two
   namespace: machines-api
 spec:

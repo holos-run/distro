@@ -1,5 +1,7 @@
 package holos
 
+import "list"
+
 // KRO is the Kube Resource Orchestrator (the Claim_Records_On_KRO planning
 // project): a ResourceGraphDefinition names a kind and the objects one of
 // its instances expands to, its children, and KRO generates the kind's CRD
@@ -85,9 +87,11 @@ KRO: {
 	}
 
 	// namespaceLabels are the label prefixes and keys of a Namespace that
-	// KRO may not write: the Pod Security level, which the platform sets,
-	// and Substrate's API access, which admits a namespace's pods to the
-	// Control API.
+	// KRO may not write: the Pod Security level, which the platform sets;
+	// Substrate's API access, which admits a namespace's pods to the
+	// Control API; and machines-api's app label, by which the server finds
+	// its apps (MachinesAPI.claimObjects.appLabel), so that no
+	// ResourceGraphDefinition can make a namespace an app.
 	namespaceLabelPrefixes: ["pod-security.kubernetes.io/"]
-	namespaceLabels: [for L, _ in Substrate.api.access {L}]
+	namespaceLabels: list.Concat([[for L, _ in Substrate.api.access {L}], [MachinesAPI.claimObjects.appLabel]])
 }
