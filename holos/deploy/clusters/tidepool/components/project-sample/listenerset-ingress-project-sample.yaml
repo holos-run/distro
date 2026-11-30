@@ -1,0 +1,34 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+    labels:
+        holos.run/project: sample
+    name: ingress-project-sample
+    namespace: istio-ingress
+spec:
+    listeners:
+        - allowedRoutes:
+            kinds:
+                - group: gateway.networking.k8s.io
+                  kind: HTTPRoute
+            namespaces:
+                from: Selector
+                selector:
+                    matchExpressions:
+                        - key: kubernetes.io/metadata.name
+                          operator: In
+                          values:
+                            - sample
+          hostname: '*.sample.tidepool.localhost'
+          name: sample
+          port: 443
+          protocol: HTTPS
+          tls:
+            certificateRefs:
+                - kind: Secret
+                  name: ingress-project-sample-tls
+            mode: Terminate
+    parentRef:
+        group: gateway.networking.k8s.io
+        kind: Gateway
+        name: ingress

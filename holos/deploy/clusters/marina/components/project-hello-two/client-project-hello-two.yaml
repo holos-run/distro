@@ -1,0 +1,16 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+    labels:
+        holos.run/project: hello-two
+    name: project-hello-two
+    namespace: hello-two
+spec:
+    clientId: project-hello-two
+    description: The route of the project hello-two
+    instanceRef:
+        name: default
+        namespace: keycloak
+    redirectUris:
+        - https://web.hello-two.marina.bank.internal/oauth2/callback
+    type: public

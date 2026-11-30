@@ -9,6 +9,9 @@ spec:
     addresses:
         - type: IPAddress
           value: 10.20.0.30
+    allowedListeners:
+        namespaces:
+            from: Same
     gatewayClassName: istio
     infrastructure:
         parametersRef:
@@ -18,7 +21,10 @@ spec:
     listeners:
         - allowedRoutes:
             namespaces:
-                from: All
+                from: Selector
+                selector:
+                    matchLabels:
+                        holos.run/ingress: platform
           hostname: '*.treasury.bank.internal'
           name: https
           port: 443

@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+    labels:
+        holos.run/project: hello-two
+    name: signin
+    namespace: hello-two
+spec:
+    ports:
+        - name: http
+          port: 4180
+          protocol: TCP
+          targetPort: 4180
+    selector:
+        app.kubernetes.io/instance: signin
+        app.kubernetes.io/name: oauth2-proxy

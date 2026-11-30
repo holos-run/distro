@@ -1,0 +1,14 @@
+# The workload's address in the cluster, web.hello-two.svc, port 80, which the
+# claim's route names (projects/hello-two.cue): the sign-in proxy in front of
+# it is the only caller the platform's policy lets through.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector:
+    app.kubernetes.io/name: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
