@@ -27,7 +27,7 @@ import (
 //     bound, a role in the AppProject for its owners;
 //   - on a cluster that names substrate and substrate-shim, its Substrate
 //     atespace, named for it, and the atespace's route through the Substrate
-//     shim, https://<actor>.<project>.ate.<domain> (Atespace, below);
+//     shim, https://<actor>.<project>.ate.<domain> (ShimAtespace, below);
 //   - its zone on the ingress Gateway, *.<project>.<domain>, where its route
 //     and the products bound to it have their hostnames: a ListenerSet and a
 //     wildcard, with the wildcard's own approval (Zone, below).
@@ -156,10 +156,12 @@ let ClaimUsers = {
 	}
 }
 
-// Atespace is the claim's atespace on the Substrate shim (AteGateway.claimed),
-// on a cluster that serves it (AteGateway.servesClaims); on any other it has no
-// entry there and is read nowhere. An atespace is an object in Substrate's API,
-// not in Kubernetes, so it cannot be declared here; the Job below makes it.
+// ShimAtespace is the claim's atespace on the Substrate shim
+// (AteGateway.claimed), on a cluster that serves it (AteGateway.servesClaims);
+// on any other it has no entry there and is read nowhere. An atespace is an
+// object in Substrate's API, not in Kubernetes: the Job below makes it, and,
+// where the platform controller's pin gate is on, an Atespace it reconciles
+// too (PlatformController.atespaces).
 // What can be is rendered beside the claim's other objects: the shim's half of
 // the atespace, in substrate-shim and ate-system, stays in this component's
 // Application.
@@ -171,7 +173,7 @@ let ClaimUsers = {
 // (Substrate.workerPool) unless its template says otherwise, so the claim
 // needs no reference to it, and a project cannot have a pool of its own,
 // since a pool's workers need the privileged Pod Security level.
-let Atespace = AteGateway.claimed[NAME]
+let ShimAtespace = AteGateway.claimed[NAME]
 let S = Substrate
 let AG = AteGateway
 
@@ -744,6 +746,39 @@ let PlatformResources = {
 			}
 		}).job
 
+		// The atespace and its access policy as an Atespace, which the
+		// platform controller reconciles, where the pin gate is on
+		// (PlatformController.atespaces): the policy's owner is
+		// ProjectClient, and machines-api's ServiceAccount is editor where
+		// the claim opts in, as SetupPolicy has them. The controller creates
+		// the atespace or adopts the one the Job made, adds a binding the
+		// spec names that is missing, and leaves what an owner added. In
+		// Substrate's namespace, which a claim's owner cannot write, since an
+		// Atespace there acts with Substrate's global owner. Orphan: removing
+		// a CUE claim leaves the atespace and its actors, as it does today.
+		//
+		// The Job above stays beside it until the Atespace is verified
+		// Ready on the cluster, and is removed from the render in a later
+		// change (the-shared-entries-and-the-hook-job-removed). Both agree
+		// on the policy, so neither undoes the other: the Job replaces the
+		// policy only where it disagrees with the claim about the Machines
+		// API, and the controller then finds every binding it names.
+		if PlatformController.atespaces.enabled {
+			Atespace: (NAME): {
+				metadata: {
+					namespace: PlatformController.atespaces.namespace
+					labels:    Labels
+				}
+				spec: {
+					owners: ["user:\(ProjectClient)"]
+					if OptedIn {
+						editors: [MA.principal]
+					}
+					deletionPolicy: "Orphan"
+				}
+			}
+		}
+
 		// The claim's own approval for its wildcard, this one name from the
 		// private CA, in the shim's namespace, and no CA. Not an entry in
 		// PrivateCA.requesters: that would reach the cluster on private-ca's
@@ -764,7 +799,7 @@ let PlatformResources = {
 			}
 			spec: {
 				allowed: {
-					dnsNames: (#Exactly & {names: [Atespace.hostname & PrivateCA.#Within]}).out
+					dnsNames: (#Exactly & {names: [ShimAtespace.hostname & PrivateCA.#Within]}).out
 					isCA: false
 				}
 				selector: {
@@ -807,12 +842,12 @@ let PlatformResources = {
 		}
 
 		// The atespace's wildcard, in the shim's namespace.
-		Certificate: "\(Atespace.name)-wildcard": {
+		Certificate: "\(ShimAtespace.name)-wildcard": {
 			metadata: {
 				namespace: AG.namespace
 				labels:    Labels
 			}
-			spec: Atespace.certificate & {dnsNames: [Atespace.hostname]}
+			spec: ShimAtespace.certificate & {dnsNames: [ShimAtespace.hostname]}
 		}
 
 		// The atespace's listener on the shim's Gateway, which allows
@@ -828,7 +863,7 @@ let PlatformResources = {
 					kind:  "Gateway"
 					name:  AG.name
 				}
-				listeners: [Atespace.listener]
+				listeners: [ShimAtespace.listener]
 			}
 		}
 
@@ -846,7 +881,7 @@ let PlatformResources = {
 					kind:        "ListenerSet"
 					namespace:   AG.namespace
 					name:        "project-\(NAME)"
-					sectionName: Atespace.listener.name
+					sectionName: ShimAtespace.listener.name
 				}]
 				rules: [{backendRefs: [{name: S.router.name, port: S.router.port}]}]
 			}
@@ -868,7 +903,7 @@ let PlatformResources = {
 					name:  AG.name
 				}]
 				action: "ALLOW"
-				rules: [Atespace.rule]
+				rules: [ShimAtespace.rule]
 			}
 		}
 	}

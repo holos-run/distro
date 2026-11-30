@@ -1,5 +1,10 @@
 package holos
 
+import (
+	"regexp"
+	"strconv"
+)
+
 // Keycloak names the platform's one identity provider (interview Q11): the
 // release the keycloak-operator component installs, the namespace it and the
 // keycloak component share, and the issuer every token carries. Anything that
@@ -143,5 +148,34 @@ PlatformController: {
 	instance: {
 		name:      Keycloak.realm
 		namespace: Keycloak.namespace
+	}
+
+	// atespaces is the pin gate for substrate.holos.run's Atespace, the kind
+	// that makes a claim's atespace in place of the Sync-hook Job
+	// (components/project, the Claim_Records_On_KRO planning project).
+	//
+	// released is whether the pinned release has the kind, 0.25.0 and later,
+	// so the component vendors its CRD. enabled is released on a cluster
+	// whose claims get an atespace (AteGateway.servesClaims): there the
+	// manager runs the Atespace reconciler for Substrate's namespace alone,
+	// with the trust bundle of the API's signer (components/holos-controller),
+	// Substrate's API admits it and it may mint ate-client's token
+	// (components/substrate), Argo CD checks an Atespace's health
+	// (components/argocd), and each claim renders one (components/project).
+	// Everywhere else the pin is all that moves, and nothing renders
+	// differently.
+	atespaces: {
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
+		released:  strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 25
+		enabled:   released && AteGateway.servesClaims
+		namespace: Substrate.namespace
+		// serviceAccount is the account the reconciler calls the API as, a
+		// bootstrap global owner, by TokenRequest (Substrate.client).
+		serviceAccount: Substrate.client.serviceAccount
+		// dir is where the manager has the trust bundle, as the Job does.
+		dir: Substrate.atespaceSetup.dir
+		// labels are the manager's pods', which the deploy base sets and
+		// Substrate's API admits them by.
+		labels: "control-plane": "controller-manager"
 	}
 }
