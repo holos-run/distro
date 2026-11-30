@@ -14,7 +14,9 @@ let Labels = {"app.kubernetes.io/name": Name}
 
 holos: spec: artifacts: [(#ResourcesArtifact & {
 	resources: {
-		Namespace: (Name): metadata: labels: Istio.ambient
+		// Its route is on the ingress Gateway's shared listener, which
+		// admits the platform's namespaces alone (IngressGateway.routes).
+		Namespace: (Name): metadata: labels: Istio.ambient & IngressGateway.routes
 
 		// Its own ServiceAccount, so its mesh identity is its own.
 		ServiceAccount: (Name): metadata: namespace: Name

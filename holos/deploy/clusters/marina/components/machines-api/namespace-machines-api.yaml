@@ -3,6 +3,7 @@ kind: Namespace
 metadata:
   labels:
     ate.dev/api-access: "true"
+    holos.run/ingress: platform
     istio.io/dataplane-mode: ambient
     kubernetes.io/metadata.name: machines-api
   name: machines-api

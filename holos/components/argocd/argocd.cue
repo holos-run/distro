@@ -381,7 +381,10 @@ holos: spec: artifacts: [(#HelmArtifact & {
 		}
 	}
 
-	resources: Namespace: (ArgoCD.namespace): _
+	// Argo CD's route, which the ingress-gateway component renders, is on
+	// the ingress Gateway's shared listener, which admits the platform's
+	// namespaces alone (IngressGateway.routes).
+	resources: Namespace: (ArgoCD.namespace): metadata: labels: IngressGateway.routes
 
 	// No Helm value file from a URL, on a cluster with a binding. There a
 	// bound claim's owner may change their claim's Application

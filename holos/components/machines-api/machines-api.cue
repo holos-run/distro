@@ -84,7 +84,11 @@ holos: spec: artifacts: [(#FileArtifact & {
 	}], OnRequestPath.patches])
 
 	resources: {
-		Namespace: (NS): metadata: labels: Istio.ambient & Substrate.api.access
+		// Its routes, the API's and every app's, are on the ingress
+		// Gateway's shared listener, which admits the platform's
+		// namespaces alone (IngressGateway.routes): without the label no
+		// app's name would answer.
+		Namespace: (NS): metadata: labels: Istio.ambient & Substrate.api.access & IngressGateway.routes
 
 		// The server's own identity: its mesh identity, and the account
 		// every Kubernetes call it makes is audited under. Fetching the
