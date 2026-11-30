@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -72,9 +73,18 @@ type renderedObject struct {
 						Name  string `yaml:"name"`
 						Value string `yaml:"value"`
 					} `yaml:"env"`
+					Ports []struct {
+						Name          string `yaml:"name"`
+						ContainerPort int    `yaml:"containerPort"`
+					} `yaml:"ports"`
 				} `yaml:"containers"`
 			} `yaml:"spec"`
 		} `yaml:"template"`
+		Ports []struct {
+			Name       string `yaml:"name"`
+			Port       int    `yaml:"port"`
+			TargetPort string `yaml:"targetPort"`
+		} `yaml:"ports"`
 	} `yaml:"spec"`
 }
 
@@ -479,7 +489,8 @@ func TestMachinesAPIWorkerLogsGrant(t *testing.T) {
 }
 
 // marinaMachinesPins is pins/marina.cue with machinesAPI's version set to
-// version and workerPools set or not, for a copy of the module.
+// version, workerPools set or not and secrets not set, for a copy of the
+// module, whatever marina pins now.
 func marinaMachinesPins(t *testing.T, version string, pools bool) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("..", "pins", "marina.cue"))
@@ -494,6 +505,9 @@ func marinaMachinesPins(t *testing.T, version string, pools bool) string {
 	}
 	b := regexp.MustCompile(`\t\tversion: +"[^"]*"\n`).ReplaceAllString(old, "\t\tversion:     \""+version+"\"\n")
 	b = regexp.MustCompile(`\t\tworkerPools: +(true|false)\n`).ReplaceAllString(b, "")
+	// Whatever marina pins now, the copy does not set secrets, which an
+	// older version refuses; marinaSecretsPins sets it.
+	b = regexp.MustCompile(`\t\tsecrets: +(true|false)\n`).ReplaceAllString(b, "")
 	if pools {
 		b = strings.Replace(b, "\t\tworkerLogs:  true\n", "\t\tworkerLogs:  true\n\t\tworkerPools: true\n", 1)
 	}
@@ -727,4 +741,200 @@ func checkWorkerLogsGrant(t *testing.T, cluster string, objects []renderedObject
 		t.Errorf("%s: machines-api reads the worker logs without the grant", cluster)
 	}
 	return hasRole && hasBinding, byPool
+}
+
+// marinaSecretsPins is pins/marina.cue at version with workerPools set, as
+// from 0.8.0, and machinesAPI.secrets set or not.
+func marinaSecretsPins(t *testing.T, version string, secrets bool) string {
+	t.Helper()
+	pins := marinaMachinesPins(t, version, true)
+	if secrets {
+		pins = strings.Replace(pins, "\t\tworkerPools: true\n", "\t\tworkerPools: true\n\t\tsecrets:     true\n", 1)
+	}
+	return pins
+}
+
+// TestMachinesAPISecretsPin checks that machinesAPI.secrets moves with the
+// version: cue vet refuses it on a release before 0.9.0, whose helper would
+// refuse the secrets URL every new template starts it with.
+//
+// It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
+func TestMachinesAPISecretsPin(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+	}
+	requireTools(t)
+	for _, tc := range []struct {
+		version string
+		secrets bool
+		message string
+	}{
+		{"0.8.0", true, "machinesAPI.secrets is set, but machines-api 0.8.0 is before 0.9.0"},
+		{"0.9.0", true, ""},
+		{"0.9.0", false, ""},
+		{"0.8.0", false, ""},
+	} {
+		t.Run(fmt.Sprintf("%s secrets %v", tc.version, tc.secrets), func(t *testing.T) {
+			dir := module(t, map[string]string{filepath.Join("pins", "marina.cue"): marinaSecretsPins(t, tc.version, tc.secrets)})
+			got, err := run(dir, "cue", "vet", "-c", ".")
+			switch {
+			case tc.message == "" && err != nil:
+				t.Errorf("cue vet: %v:\n%s", err, got)
+			case tc.message != "" && err == nil:
+				t.Errorf("cue vet passed, want it to fail with %q", tc.message)
+			case tc.message != "" && !strings.Contains(got, tc.message):
+				t.Errorf("cue vet failed without %q:\n%s", tc.message, got)
+			}
+		})
+	}
+}
+
+// secretsWiring is what machines-api's component renders for secrets: the
+// server's secrets env, and the secrets port on its container and Service.
+func secretsWiring(objects []renderedObject) (env map[string]string, containerPort, servicePort bool) {
+	env = map[string]string{}
+	for _, o := range objects {
+		switch {
+		case o.Kind == "Deployment" && o.Metadata.Name == "machines-api":
+			for _, c := range o.Spec.Template.Spec.Containers {
+				for _, e := range c.Env {
+					if strings.HasPrefix(e.Name, "MACHINES_API_SECRETS_") || strings.HasPrefix(e.Name, "MACHINES_API_ACTOR_") {
+						env[e.Name] = e.Value
+					}
+				}
+				for _, p := range c.Ports {
+					containerPort = containerPort || (p.Name == "secrets" && p.ContainerPort == 8081)
+				}
+			}
+		case o.Kind == "Service" && o.Metadata.Name == "machines-api":
+			for _, p := range o.Spec.Ports {
+				servicePort = servicePort || (p.Name == "secrets" && p.Port == 8081 && p.TargetPort == "secrets")
+			}
+		}
+	}
+	return env, containerPort, servicePort
+}
+
+// pinsSecrets reports whether pins/<cluster>.cue sets machinesAPI.secrets.
+func pinsSecrets(t *testing.T, cluster string) bool {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "pins", cluster+".cue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := regexp.MustCompile(`(?s)\n\tmachinesAPI: \{\n.*?\n\t\}\n`).FindString(string(data))
+	return regexp.MustCompile(`\n\t\tsecrets: +true\n`).MatchString(block)
+}
+
+// TestMachinesAPISecretsWiring checks that each cluster renders the secrets
+// listener exactly when its pins set machinesAPI.secrets, and renders
+// machines-api and substrate for marina at 0.9.0 in a copy of the module,
+// with the pin and without it. With it: the server's secrets env (the
+// Service's full in-cluster name and port as the URL, Substrate's issuer,
+// the servicedns bundle of the volume api, the audience), the port on the
+// container and the Service, the AuthorizationPolicy that leaves port 8081
+// to the egress gateway's mesh identity alone, and the gateway's pods,
+// alone of Substrate's, in ambient. Without it: none of these.
+//
+// The scratch renders run only with RENDERTEST_TOOLS=1, as
+// TestClaimSandboxClass does.
+func TestMachinesAPISecretsWiring(t *testing.T) {
+	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "machines-api"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range dirs {
+		cluster := filepath.Base(filepath.Dir(filepath.Dir(dir)))
+		env, cp, sp := secretsWiring(readRenderedObjects(t, dir))
+		if on := len(env) > 0 || cp || sp; on != pinsSecrets(t, cluster) {
+			t.Errorf("%s: machines-api renders the secrets listener %v, its pins set secrets %v", cluster, on, !on)
+		}
+	}
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to render with the pin and without it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+	}
+	requireTools(t)
+	for _, on := range []bool{true, false} {
+		t.Run(fmt.Sprintf("secrets %v", on), func(t *testing.T) {
+			checkSecretsRender(t, on)
+		})
+	}
+}
+
+// checkSecretsRender renders machines-api and substrate for marina at 0.9.0
+// with machinesAPI.secrets set to on, in a copy of the module, and checks
+// the wiring is there exactly when on.
+func checkSecretsRender(t *testing.T, on bool) {
+	t.Helper()
+	dir := module(t, map[string]string{filepath.Join("pins", "marina.cue"): marinaSecretsPins(t, "0.9.0", on)})
+	vendorAs(t, dir, "0.9.0")
+	for _, component := range []string{"machines-api", "substrate"} {
+		if got, err := run(dir, "holos", "render", "component", "./components/"+component,
+			"-t", "clusterName=marina", "-t", "holos_component_name="+component, "--write-to", "rendered"); err != nil {
+			t.Fatalf("holos render component %s: %v:\n%s", component, err, got)
+		}
+	}
+	rendered := filepath.Join(dir, "rendered", "clusters", "marina", "components")
+	env, cp, sp := secretsWiring(readRenderedObjects(t, filepath.Join(rendered, "machines-api")))
+	want := map[string]string{}
+	if on {
+		want = map[string]string{
+			"MACHINES_API_SECRETS_URL":          "http://machines-api.machines-api.svc.cluster.local:8081",
+			"MACHINES_API_SECRETS_LISTEN":       ":8081",
+			"MACHINES_API_ACTOR_ISSUER":         "https://idp.ate-system.svc",
+			"MACHINES_API_ACTOR_ISSUER_CA_FILE": "/var/run/ate/api/ca.pem",
+			"MACHINES_API_ACTOR_AUDIENCE":       "machines-api-secrets",
+		}
+	}
+	if !maps.Equal(env, want) || cp != on || sp != on {
+		t.Errorf("env %v, container port %v, Service port %v; want env %v and ports %v", env, cp, sp, want, on)
+	}
+
+	policyPath := filepath.Join(rendered, "machines-api", "authorizationpolicy-machines-api-secrets.yaml")
+	if _, err := os.Stat(policyPath); (err == nil) != on {
+		t.Fatalf("the secrets AuthorizationPolicy rendered %v, want %v", err == nil, on)
+	}
+	if on {
+		policy := readYAMLMap(t, policyPath)
+		wantPolicy := map[string]any{
+			"action": "DENY",
+			"rules": []any{map[string]any{
+				"from": []any{map[string]any{"source": map[string]any{"notPrincipals": []any{"cluster.local/ns/ate-system/sa/atenet-egress"}}}},
+				"to":   []any{map[string]any{"operation": map[string]any{"ports": []any{"8081"}}}},
+			}},
+			"selector": map[string]any{"matchLabels": map[string]any{"app.kubernetes.io/name": "machines-api"}},
+		}
+		if !reflect.DeepEqual(policy["spec"], wantPolicy) {
+			t.Errorf("the secrets AuthorizationPolicy = %v, want %v", policy["spec"], wantPolicy)
+		}
+	}
+
+	files, err := filepath.Glob(filepath.Join(rendered, "substrate", "*.yaml"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("the render wrote no substrate component: %v", err)
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		enrolled := strings.Contains(string(data), "istio.io/dataplane-mode: ambient")
+		if want := on && filepath.Base(f) == "deployment-atenet-egress.yaml"; enrolled != want {
+			t.Errorf("%s: enrolled in ambient %v, want %v", filepath.Base(f), enrolled, want)
+		}
+	}
+}
+
+// readYAMLMap decodes the one object in the YAML file at path.
+func readYAMLMap(t *testing.T, path string) map[string]any {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]any
+	if err := yaml.Unmarshal(data, &out); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	return out
 }

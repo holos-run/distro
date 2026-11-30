@@ -8,5 +8,8 @@ spec:
   - name: http
     port: 8080
     targetPort: http
+  - name: secrets
+    port: 8081
+    targetPort: secrets
   selector:
     app.kubernetes.io/name: machines-api

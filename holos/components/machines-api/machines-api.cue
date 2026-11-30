@@ -34,9 +34,9 @@ import (
 // CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
 // unmodified in vendor/<version>/ for each version a cluster pins. They are
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
-// nothing to check. v0.8.0's, with the sha256 the release's
-// kubectl-machines_v0.8.0_checksums.txt lists for it:
-// https://github.com/holos-run/machines-api/releases/download/v0.8.0/machines-api-crds-v0.8.0.yaml
+// nothing to check. v0.9.0's, with the sha256 the release's
+// kubectl-machines_v0.9.0_checksums.txt lists for it:
+// https://github.com/holos-run/machines-api/releases/download/v0.9.0/machines-api-crds-v0.9.0.yaml
 // sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
 //
 // They render in this component, beside the server, and Argo CD applies a
@@ -130,7 +130,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 							name:  Name
 							image: MA.image
 							env:   Env
-							ports: [{name: "http", containerPort: MA.port}]
+							ports: list.Concat([[{name: "http", containerPort: MA.port}], OnSecrets.containerPorts])
 							// The kubelet's probes reach an ambient pod from
 							// 169.254.7.127, which cilium-resources' policy
 							// admits.
@@ -163,7 +163,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 			metadata: namespace: NS
 			spec: {
 				selector: Labels
-				ports: [{name: "http", port: MA.port, targetPort: "http"}]
+				ports: list.Concat([[{name: "http", port: MA.port, targetPort: "http"}], OnSecrets.servicePorts])
 			}
 		}
 
@@ -216,6 +216,26 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 		}
 
+		// The secrets listener answers the egress gateway alone
+		// (MachinesAPI.secrets): ztunnel refuses port 8081 to every
+		// connection whose mesh identity is not the gateway's, a plaintext
+		// one with none among them, as Istio's STRICT mode itself is
+		// rendered for ztunnel. A deny, so the API's port keeps admitting
+		// the ingress gateway and the kubelet's probes as before.
+		if MA.secrets.enabled {
+			AuthorizationPolicy: "\(Name)-secrets": {
+				metadata: namespace: NS
+				spec: {
+					selector: matchLabels: Labels
+					action: "DENY"
+					rules: [{
+						from: [{source: notPrincipals: [MA.secrets.egressPrincipal]}]
+						to: [{operation: ports: ["\(MA.secrets.port)"]}]
+					}]
+				}
+			}
+		}
+
 		// Each app's own name, <app>.<ingressDomain>, on the request path
 		// (MachinesAPI.requestPath): every host of the HTTPS listener's
 		// wildcard that no platform service's route names. Gateway API
@@ -263,7 +283,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env])
+let Env = list.Concat([Base, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env])
 
 let Base = [
 	{name: "MACHINES_API_LISTEN", value: ":\(MA.port)"},
@@ -374,6 +394,35 @@ let OnWorkerLogs = {
 		]
 	}
 	env: [if W.enabled for X in Set.env {X}]
+}
+
+// OnSecrets is the server's secrets listener and its pointer at Substrate's
+// actor JWT issuer (MachinesAPI.secrets), when enabled; empty otherwise.
+//
+//   - MACHINES_API_SECRETS_URL, the URL the init helper calls and the egress
+//     rule names, and MACHINES_API_SECRETS_LISTEN, its port in the pod.
+//   - MACHINES_API_ACTOR_ISSUER and _CA_FILE, the issuer and the servicedns
+//     bundle its certificate chains to, already in the volume api
+//     (OnSubstrate), which needs initDigest as secrets does.
+//   - MACHINES_API_ACTOR_AUDIENCE, the audience of the actor's JWT.
+//   - The port secrets on the container and the Service. No route names it,
+//     so the ingress gateway never reaches it.
+let OnSecrets = {
+	let S = MA.secrets
+	let Set = {
+		env: [
+			{name: "MACHINES_API_SECRETS_URL", value: S.url},
+			{name: "MACHINES_API_SECRETS_LISTEN", value: ":\(S.port)"},
+			{name: "MACHINES_API_ACTOR_ISSUER", value: S.issuer},
+			{name: "MACHINES_API_ACTOR_ISSUER_CA_FILE", value: MA.substrate.ca},
+			{name: "MACHINES_API_ACTOR_AUDIENCE", value: S.audience},
+		]
+		containerPorts: [{name: "secrets", containerPort: S.port}]
+		servicePorts: [{name: "secrets", port: S.port, targetPort: "secrets"}]
+	}
+	env: [if S.enabled for X in Set.env {X}]
+	containerPorts: [if S.enabled for X in Set.containerPorts {X}]
+	servicePorts: [if S.enabled for X in Set.servicePorts {X}]
 }
 
 // OnRequestPath is what the server needs on each app's request path
