@@ -61,7 +61,14 @@ let Labels = {"app.kubernetes.io/name": Name}
 // holos-run/authenticator at tag v<version>,
 // config/crd/holos-authenticator/bases, unmodified. 0.22.0's:
 //
-//	crd/authenticator.holos.run_backends.yaml   sha256:c05dfcc287b92800e8f5d56979b897fe0b27080304bebcbca31fef056644211f
+//	crd/authenticator.holos.run_backends.yaml      sha256:c05dfcc287b92800e8f5d56979b897fe0b27080304bebcbca31fef056644211f
+//
+// 0.23.0's: the Backend CRD, whose anyOf description now names the
+// GroupGrant, and the GroupGrant CRD, which only a release from 0.23.0
+// vendors (PlatformAuthenticator.groupGrants):
+//
+//	crd/authenticator.holos.run_backends.yaml      sha256:8ea3a74b031ec1c13e49ec8670d740fb7a3168ade5cf5648e56b24ea1f0c7dff
+//	crd/authenticator.holos.run_groupgrants.yaml   sha256:eca341e0759b869b39818be3c0266706c97b37379fda7e9d85da49ccf60d5564
 //
 // The manager's Deployment and RBAC are written here rather than vendored
 // from the release's config/deploy, so they carry the brand's names and the
@@ -129,10 +136,14 @@ let Lua = """
 let CAMount = "/etc/ssl/private-ca"
 
 holos: spec: artifacts: [(#FileArtifact & {
-	files: ["\(Vendor)/crd/authenticator.holos.run_backends.yaml"]
+	files: [for F in [
+		"authenticator.holos.run_backends",
+		if HA.groupGrants.released {"authenticator.holos.run_groupgrants"},
+	] {"\(Vendor)/crd/\(F).yaml"}]
 
-	// Argo CD does not prune the CRD: deleting it deletes every Backend, and
-	// kubectl through k8s.<domain> with them.
+	// Argo CD does not prune the CRDs: deleting one deletes every Backend, and
+	// kubectl through k8s.<domain> with them, or every GroupGrant, and with
+	// them the groups the claims add to the Backend.
 	patches: [{
 		target: {
 			group: "apiextensions.k8s.io"
@@ -160,7 +171,10 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// its own namespace, by POD_NAMESPACE, so a Backend anywhere else
 		// is never served. So one Role, from the release's RBAC markers
 		// (cmd/holos-authenticator/main.go), without their secrets get,
-		// which only a Backend's credentialsSecretRef needs.
+		// which only a Backend's credentialsSecretRef needs. From 0.23.0
+		// (PlatformAuthenticator.groupGrants) it also reads GroupGrants and
+		// writes their status: the manager watches them and does not start
+		// without that right.
 		ServiceAccount: (Name): metadata: namespace: NS
 		Role: (Name): {
 			metadata: namespace: NS
@@ -179,6 +193,16 @@ holos: spec: artifacts: [(#FileArtifact & {
 					apiGroups: ["authenticator.holos.run"]
 					resources: ["backends/finalizers"]
 					verbs: ["update"]
+				},
+				if HA.groupGrants.released {
+					apiGroups: ["authenticator.holos.run"]
+					resources: ["groupgrants"]
+					verbs: ["get", "list", "watch"]
+				},
+				if HA.groupGrants.released {
+					apiGroups: ["authenticator.holos.run"]
+					resources: ["groupgrants/status"]
+					verbs: ["get", "patch", "update"]
 				},
 				{
 					apiGroups: [""]
@@ -219,7 +243,10 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// stolen token can become only those. The API server adds
 		// system:authenticated to an impersonated user itself, which needs
 		// no grant. resourceNames are never empty: an empty list would allow
-		// every name.
+		// every name. Where PlatformAuthenticator.groupGrants is on, each
+		// claim adds a ClusterRole of its own for its owner group and its
+		// owners (components/project), so these rules can later shrink to
+		// the platform's own names.
 		ServiceAccount: (HA.impersonator): metadata: namespace: NS
 		ClusterRole: (HA.impersonator): rules: [
 			{
@@ -390,7 +417,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// (Q62); the groups are the groups claim's full paths, of which
 		// only HA.groups are forwarded. server.url is what the manager
 		// reports; Envoy dials the API server by the HTTPRoute.
-		Backend: kubernetes: {
+		Backend: (HA.backend): {
 			metadata: namespace: NS
 			spec: {
 				host: HA.host

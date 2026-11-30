@@ -51,8 +51,8 @@ pins: marina: {
 	}
 
 	holosAuthenticator: {
-		version: "0.22.0"
-		digest:  "sha256:9501a38c3a1ade0d0824cdc0c52f18123038cac67e0e11a394d9f3262ee07d06"
+		version: "0.23.0"
+		digest:  "sha256:fec5bd3fc3f81ff3e841cea75a0d37e1647e0b57dfae44d35faf6b91e1fc2994"
 	}
 
 	holosController: {

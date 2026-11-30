@@ -135,6 +135,10 @@ import (
 	// Namespaced too.
 	Backend?: [_]: {apiVersion: "authenticator.holos.run/v1alpha1", metadata: {...}, ...}
 
+	// Its GroupGrant, from 0.23.0 (PlatformAuthenticator.groupGrants), which
+	// each claim renders (components/project). Namespaced too.
+	GroupGrant?: [_]: {apiVersion: "authenticator.holos.run/v1alpha1", metadata: {...}, ...}
+
 	// Substrate's WorkerPool, ate.dev/v1, the one version its CRD serves
 	// (components/substrate). Namespaced too.
 	WorkerPool?: [_]: {apiVersion: "ate.dev/v1", metadata: {...}, ...}

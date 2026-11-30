@@ -307,6 +307,39 @@ holos: spec: artifacts: [(#HelmArtifact & {
 					return hs
 					"""
 
+				if PlatformAuthenticator.groupGrants.enabled {
+					// holos-authenticator's GroupGrant (components/project), on
+					// a cluster where the pin gate is on: Healthy once the
+					// manager has seen the current spec and reports it Ready;
+					// Degraded while Ready is False, so a claim whose owner
+					// group the Backend does not take, because the grant names
+					// a missing Backend or an entry it cannot accept, shows on
+					// its Application; Progressing until the manager first
+					// reports.
+					"resource.customizations.health.authenticator.holos.run_GroupGrant": """
+						local hs = {}
+						if obj.status == nil or obj.status.observedGeneration == nil or obj.status.observedGeneration ~= obj.metadata.generation or obj.status.conditions == nil then
+						  hs.status = "Progressing"
+						  hs.message = "Waiting for holos-authenticator"
+						  return hs
+						end
+						for i, condition in ipairs(obj.status.conditions) do
+						  if condition.type == "Ready" then
+						    hs.message = condition.message
+						    if condition.status == "True" then
+						      hs.status = "Healthy"
+						    else
+						      hs.status = "Degraded"
+						    end
+						    return hs
+						  end
+						end
+						hs.status = "Progressing"
+						hs.message = "Waiting for holos-authenticator"
+						return hs
+						"""
+				}
+
 				if PlatformController.atespaces.enabled {
 					// holos-controller's Atespace (components/project), on a
 					// cluster where the pin gate is on: Healthy once the

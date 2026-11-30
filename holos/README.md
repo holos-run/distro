@@ -3187,6 +3187,20 @@ takes this path:
   projects' owner
   groups; the owners and their groups come from the ProjectClaim collection
   (Projects, below), so an owner on another cluster is on neither list here.
+- **A claim's own grant.** Where the cluster pins holos-authenticator 0.23.0
+  or later (`PlatformAuthenticator.groupGrants`), each claim also renders,
+  in its `project-<claim>` Application, a `GroupGrant` `project-<claim>` in
+  `seabank-authenticator` that adds `/projects/<claim>/roles/owner` to the
+  `kubernetes` Backend's `anyOf`, and a `ClusterRole` and
+  `ClusterRoleBinding` `seabank-authenticator-impersonator-project-<claim>`
+  that let the impersonator impersonate that group and the claim's owners,
+  `oidc:<username>`, by name. The manager forwards a group in its `anyOf` or
+  in any grant naming the Backend; a grant only widens a list that is not
+  empty. The shared lists keep each claim's entries beside these for now, and
+  lose them in a later change, so turning the gate on adds objects and
+  removes none. A grant that does not take shows on the claim's Application:
+  Argo CD reads its `Ready` condition (`components/argocd`), and
+  `kubectl -n seabank-authenticator get groupgrants` shows the same.
 - **What a group may do** is a binding of its own: `ClusterRoleBinding`
   `platform-owners-cluster-admin` makes `/platform/owners` `cluster-admin`
   (Q63), as it is Argo CD's `role:admin`.
