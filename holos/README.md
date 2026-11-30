@@ -513,22 +513,40 @@ machines, which kept their config, bring etcd and the API server back
 themselves: the step waits for the API server rather than running `talosvm
 up`. The cluster is the one that was there, with the same private root, the
 same generated passwords and the workloads it ran. Every other step finds
-itself done. A pod the kubelet starts again when its node starts, before
-istio-cni is ready there, is not in the ambient mesh, and its traffic fails
-until it is made again. A wait that ends records the time in
-`up-completed` in the state directory, and the machines step reads each Talos
-container's start from Docker: one that started after the last `up` ended
-was restarted, whoever started it, `up` itself, `talosvm create`, `docker
-start` or Docker's live restore, and the step marks the cluster restarted
-(`restarted`, with the start). The wait then makes again, once every
-istio-cni and ztunnel pod is ready with containers started since, the pods
-of the mesh that started before istio-cni was ready on their node: Running
-or Pending pods a controller owns, in a namespace labelled
-`istio.io/dataplane-mode=ambient` or labelled so themselves, and not opted
-out with `none`. A bare pod is left, since nothing would make it again;
-delete and make it yourself. The mark records the repair and goes when the
-wait ends, so a rerun neither repeats the repair nor skips the wait for fresh
-statuses. Right after the machines start,
+itself done. A pod from before the restart is not in the ambient mesh, and
+its traffic fails until it is made again, whenever its containers started:
+the pod object keeps its `ambient.istio.io/redirection: enabled`
+annotation, but the CNI add for the sandbox the kubelet gives it fails with
+"no ztunnel connection" while ztunnel is not ready, and istio-cni then finds
+the old pod without a network namespace and leaves it. A wait that ends
+records the time in `up-completed` in the state directory, and the machines
+step reads each Talos container's start from Docker: one that started after
+the last `up` ended was restarted, whoever started it, `up` itself,
+`talosvm create`, `docker start` or Docker's live restore, and the step
+marks the cluster restarted (`restarted`), at the earliest start of those
+containers. The wait then makes again, once every istio-cni and ztunnel pod
+is ready with containers started since, the pods of the mesh created before
+the restart: Running or Pending pods a controller owns, in a namespace
+labelled `istio.io/dataplane-mode=ambient` or labelled so themselves, and
+not opted out with `none`. A bare pod from before the restart is not
+deleted, since nothing would make it again: the wait names each one, out of
+the mesh, for you to delete and create again. Two readers of Keycloak
+start while it is down and retry slowly. istiod, which comes back with its
+node while Keycloak is still out of the mesh, fails to fetch the realm's
+JWKS and keeps a key that matches nothing, so every token through the
+Substrate shim gets `Jwt verification fails` until a refresh, 17 minutes
+after `up` ended on the VM below (Checking the shim, below). The
+authenticator, made again by the repair before Keycloak is ready, fails
+its Backend's OIDC discovery and retries with a backoff that grows to
+minutes, and `kubectl --context tidepool-oidc` gets a 403 until then. So
+once Keycloak's Application is `Synced` and `Healthy` again after the
+repair, and the realm's discovery document and JWKS answer through the
+ingress gateway, which they do a little later, the wait restarts istiod if a pod of it started before the repair,
+and the authenticator's controller if a `Backend` is not `Ready`, and goes
+on until istiod runs from since the repair and every `Backend` is `Ready`.
+The mark records the repair
+and goes when the wait ends, so a rerun neither repeats the repair nor skips
+the wait for fresh statuses. Right after the machines start,
 Argo CD and the kubelets still report what they saw before they stopped, so
 on a restart the wait counts an Application only once Argo CD has reconciled
 it since the pods were made again, and the demo step waits for Substrate's
@@ -552,6 +570,21 @@ found the containers stopped, and `hello` answered 200. That run came before
 the check of the containers' start times: with it, `up` run on the containers
 started by hand counts the restart as well, which the tests cover and the VM
 run did not.
+
+That run's repair chose the pods by when their containers started, and
+missed most of them. On the same VM on 2026-11-30, with a bare pod
+`hello/bare` added beforehand, the repair by creation time made eight pods
+again, Keycloak's, hello's and the authenticator's among them, and named
+`hello/bare`. After a reboot `tidepool.sh up` took 6 minutes, and after
+`docker stop` and `docker start` of the containers 4; each time, with no pod
+deleted by hand, `hello` answered 200, `admin@example.com` signed in to Argo
+CD through Keycloak in Chromium, a new device-code sign-in gave `kubectl
+--context tidepool-oidc auth whoami` `oidc:admin`, and a token got past the
+Substrate shim's JWT check within a second of `up` ending. Before the wait
+restarted istiod and the authenticator, the shim refused tokens for 17
+minutes after `up` ended, and `auth whoami` failed with a 403 until the
+authenticator's next retry. The demo actors came back `ACTOR_STATE_CRASHED`
+after every restart, which the shim reports as a 503.
 
 **Tear down.** `tidepool.sh down` removes, in order, the plain registry's
 container and its volume with the images in it (`plain-registry down

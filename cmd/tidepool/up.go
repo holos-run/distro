@@ -81,6 +81,10 @@ type up struct {
 	// registry is the plain registry's name, as the host pushes to it, and
 	// registryURL where the host reaches it.
 	registry, registryURL string
+	// ingressAddr is where the host reaches the ingress gateway, the
+	// worker's node port published on the host's loopback, which every
+	// name of the cluster's resolves to.
+	ingressAddr string
 
 	x        Exec
 	out      io.Writer
@@ -113,7 +117,7 @@ func newUp(repo, cluster string, getenv func(string) string, stdout, stderr io.W
 	u := &up{repo: repo, cluster: cluster, out: stdout, getenv: getenv,
 		bin: filepath.Join(repo, ".tools", "bin"), lookPath: exec.LookPath,
 		http: &http.Client{Timeout: 30 * time.Second}, now: time.Now, sleep: sleepCtx, poll: 10 * time.Second,
-		procSys: "/proc/sys", hostsPath: "/etc/hosts"}
+		procSys: "/proc/sys", hostsPath: "/etc/hosts", ingressAddr: "127.0.0.1:443"}
 	cfgPath := filepath.Join(repo, "providers", "talos", "clusters", cluster, "talosvm.json")
 	data, err := os.ReadFile(cfgPath)
 	if err != nil {
@@ -656,10 +660,14 @@ type handSteps struct {
 	needKeyPools            bool
 	keyPools, trust, server bool
 	// needMesh is whether up started the machines again this run or an
-	// earlier one, at restarted, and mesh whether the ambient pods have
-	// been made again since.
+	// earlier one, as the mark records, and mesh whether the ambient pods
+	// have been made again since.
 	needMesh, mesh bool
-	restarted      time.Time
+	restart        restartMark
+	// keys is whether istiod and the authenticator hold Keycloak's keys
+	// again since the repair, and restarted what this run restarted for it.
+	keys      bool
+	restarted map[string]bool
 	// meshAt is when the ambient pods were made again. Until every
 	// Application has been reconciled since, its status is from before the
 	// restart, or from before the pods were made again, and counts for
@@ -699,6 +707,9 @@ func (hs *handSteps) pending() []string {
 	if hs.needMesh && !hs.mesh {
 		out = append(out, "the ambient pods made again after the restart")
 	}
+	if hs.needMesh && !hs.keys {
+		out = append(out, "istiod and the authenticator reading Keycloak again after the restart")
+	}
 	return out
 }
 
@@ -715,7 +726,7 @@ func (u *up) wait(ctx context.Context) error {
 		return err
 	}
 	if mark != nil {
-		hs.needMesh, hs.restarted = true, mark.Started
+		hs.needMesh, hs.restart = true, *mark
 		if mark.Repaired != nil {
 			hs.mesh, hs.meshAt = true, *mark.Repaired
 		}
@@ -829,15 +840,30 @@ func (u *up) handSteps(ctx context.Context, hs *handSteps, apps map[string]app) 
 		}
 	}
 	if hs.needMesh && !hs.mesh {
-		if done, err := u.repairMesh(ctx, hs.restarted); err != nil {
+		if done, err := u.repairMesh(ctx, hs.restart.Started); err != nil {
 			u.logf("the ambient pods after the restart: %v; trying again", err)
 		} else if done {
 			at := u.now().UTC()
-			if err := u.writeMark(restartMark{Started: hs.restarted, Repaired: &at}); err != nil {
+			hs.restart.Repaired = &at
+			if err := u.writeMark(hs.restart); err != nil {
 				u.logf("recording the repair: %v", err)
 			}
 			hs.mesh, hs.meshAt = true, at
 			u.logf("waiting for Argo CD to read every Application again, since the restart")
+		}
+	}
+	if hs.needMesh && hs.mesh && !hs.keys {
+		if a, ok := apps["keycloak"]; !ok {
+			hs.keys = true
+		} else if a.ready() {
+			if hs.restarted == nil {
+				hs.restarted = map[string]bool{}
+			}
+			if done, err := u.keycloakReaders(ctx, hs.meshAt, hs.restarted); err != nil {
+				u.logf("istiod and the authenticator after the restart: %v; trying again", err)
+			} else {
+				hs.keys = done
+			}
 		}
 	}
 	for _, a := range apps {
@@ -855,15 +881,19 @@ func (u *up) handSteps(ctx context.Context, hs *handSteps, apps map[string]app) 
 	}
 }
 
-// repairMesh makes the mesh's pods again once istio-cni and ztunnel run
-// again on every node, started since the machines were, at since. A pod the
-// kubelet started again at the node's start, before istio-cni was ready on
-// it, is not in the mesh, and its traffic, and traffic to it, fails until it
-// is made again. It deletes the Running and Pending pods that a controller
-// owns, with a container running, in a namespace labelled istio.io/dataplane-mode=ambient or carrying
-// the label themselves, and not opted out with none, whose containers started
-// before istio-cni was ready on their node; a bare pod is left, since nothing
-// would make it again. It reports whether it has done so.
+// repairMesh makes the mesh's pods from before the restart again, once
+// istio-cni and ztunnel run again on every node, started since the restart,
+// at since. A pod object from before the restart keeps its ambient
+// redirection annotation, but the sandbox the kubelet gives it after the
+// restart is not in the mesh: the CNI add fails while ztunnel is not ready,
+// and istio-cni then finds the old pod without a network namespace and
+// leaves it. So every such pod is out of the mesh, whenever its containers
+// started, and its traffic, and traffic to it, fails until it is made again.
+// The repair deletes the Running and Pending pods created before since that
+// a controller owns, in a namespace labelled istio.io/dataplane-mode=ambient
+// or carrying the label themselves, and not opted out with none. A bare pod
+// is not deleted, since nothing would make it again: it names each one, for
+// the person to delete and create again. It reports whether it has done so.
 func (u *up) repairMesh(ctx context.Context, since time.Time) (bool, error) {
 	daemonSets := []string{"istio-cni-node", "ztunnel"}
 	out, err := u.x.Output(ctx, u.kubectl(append([]string{"-n", "istio-system", "get", "daemonsets", "-o", "json"}, daemonSets...)...))
@@ -886,7 +916,7 @@ func (u *up) repairMesh(ctx context.Context, since time.Time) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	stale, err := staleMeshPods(pods, strings.Fields(names))
+	stale, bare, err := staleMeshPods(pods, strings.Fields(names), since)
 	if err != nil {
 		return false, err
 	}
@@ -905,9 +935,12 @@ func (u *up) repairMesh(ctx context.Context, since time.Time) (bool, error) {
 		}
 	}
 	if len(made) == 0 {
-		u.logf("istio-cni and ztunnel are ready on every node again, and every pod of the mesh started after them")
+		u.logf("istio-cni and ztunnel are ready on every node again, and no pod of the mesh that a controller makes is from before the restart")
 	} else {
-		u.logf("istio-cni and ztunnel are ready on every node again: made the mesh's pods that started before them again, so the mesh takes them in: %s", strings.Join(made, " "))
+		u.logf("istio-cni and ztunnel are ready on every node again: made the mesh's pods from before the restart again, so the mesh takes them in: %s", strings.Join(made, " "))
+	}
+	if len(bare) > 0 {
+		u.logf("out of the mesh since the restart, and made by no controller, so not made again: %s; delete each and create it again yourself, and the mesh takes it in", strings.Join(bare, " "))
 	}
 	return true, nil
 }
@@ -915,43 +948,17 @@ func (u *up) repairMesh(ctx context.Context, since time.Time) (bool, error) {
 // meshPod is what the repair reads of a pod.
 type meshPod struct {
 	Metadata struct {
-		Name            string            `json:"name"`
-		Namespace       string            `json:"namespace"`
-		Labels          map[string]string `json:"labels"`
-		OwnerReferences []struct {
-			Kind       string `json:"kind"`
-			Name       string `json:"name"`
-			Controller bool   `json:"controller"`
+		Name              string            `json:"name"`
+		Namespace         string            `json:"namespace"`
+		CreationTimestamp time.Time         `json:"creationTimestamp"`
+		Labels            map[string]string `json:"labels"`
+		OwnerReferences   []struct {
+			Controller bool `json:"controller"`
 		} `json:"ownerReferences"`
 	} `json:"metadata"`
-	Spec struct {
-		NodeName string `json:"nodeName"`
-	} `json:"spec"`
 	Status struct {
-		Phase      string `json:"phase"`
-		Conditions []struct {
-			Type               string    `json:"type"`
-			Status             string    `json:"status"`
-			LastTransitionTime time.Time `json:"lastTransitionTime"`
-		} `json:"conditions"`
-		ContainerStatuses []struct {
-			Ready bool `json:"ready"`
-			State struct {
-				Running *struct {
-					StartedAt time.Time `json:"startedAt"`
-				} `json:"running"`
-			} `json:"state"`
-		} `json:"containerStatuses"`
+		Phase string `json:"phase"`
 	} `json:"status"`
-}
-
-func (p meshPod) ownedBy(kind string, names ...string) bool {
-	for _, o := range p.Metadata.OwnerReferences {
-		if o.Kind == kind && (len(names) == 0 || slices.Contains(names, o.Name)) {
-			return true
-		}
-	}
-	return false
 }
 
 func (p meshPod) controlled() bool {
@@ -961,28 +968,6 @@ func (p meshPod) controlled() bool {
 		}
 	}
 	return false
-}
-
-// readySince is when the pod last turned Ready, or the zero time.
-func (p meshPod) readySince() time.Time {
-	for _, c := range p.Status.Conditions {
-		if c.Type == "Ready" && c.Status == "True" {
-			return c.LastTransitionTime
-		}
-	}
-	return time.Time{}
-}
-
-// started is when the pod's first running container started, or the zero
-// time when none runs.
-func (p meshPod) started() time.Time {
-	var first time.Time
-	for _, c := range p.Status.ContainerStatuses {
-		if r := c.State.Running; r != nil && (first.IsZero() || r.StartedAt.Before(first)) {
-			first = r.StartedAt
-		}
-	}
-	return first
 }
 
 func parsePods(data []byte) ([]meshPod, error) {
@@ -995,38 +980,33 @@ func parsePods(data []byte) ([]meshPod, error) {
 	return list.Items, nil
 }
 
-// staleMeshPods are the pods of the mesh, by namespace, that started before
-// istio-cni was ready on their node, and that a controller makes again.
-func staleMeshPods(data []byte, ambient []string) (map[string][]string, error) {
+// staleMeshPods are the Running and Pending pods of the mesh created before
+// the restart, at restart: by namespace those that a controller makes again,
+// and as namespace/name the bare ones, which nothing makes again.
+func staleMeshPods(data []byte, ambient []string, restart time.Time) (map[string][]string, []string, error) {
 	pods, err := parsePods(data)
 	if err != nil {
-		return nil, err
-	}
-	cni := map[string]time.Time{}
-	for _, p := range pods {
-		if p.ownedBy("DaemonSet", "istio-cni-node") {
-			cni[p.Spec.NodeName] = p.readySince()
-		}
+		return nil, nil, err
 	}
 	out := map[string][]string{}
+	var bare []string
 	for _, p := range pods {
 		mode, labelled := p.Metadata.Labels["istio.io/dataplane-mode"]
 		inMesh := (slices.Contains(ambient, p.Metadata.Namespace) && !labelled) || mode == "ambient"
-		if !inMesh || (p.Status.Phase != "Running" && p.Status.Phase != "Pending") || !p.controlled() {
+		if !inMesh || (p.Status.Phase != "Running" && p.Status.Phase != "Pending") || !p.Metadata.CreationTimestamp.Before(restart) {
 			continue
 		}
-		ready, ok := cni[p.Spec.NodeName]
-		if !ok || ready.IsZero() {
+		if !p.controlled() {
+			bare = append(bare, p.Metadata.Namespace+"/"+p.Metadata.Name)
 			continue
 		}
-		if started := p.started(); !started.IsZero() && started.Before(ready) {
-			out[p.Metadata.Namespace] = append(out[p.Metadata.Namespace], p.Metadata.Name)
-		}
+		out[p.Metadata.Namespace] = append(out[p.Metadata.Namespace], p.Metadata.Name)
 	}
 	for ns := range out {
 		slices.Sort(out[ns])
 	}
-	return out, nil
+	slices.Sort(bare)
+	return out, bare, nil
 }
 
 // daemonSetsDesired is how many pods each DaemonSet in the list wants, one a
@@ -1163,6 +1143,124 @@ func (u *up) restartServer(ctx context.Context) (bool, error) {
 	}
 	u.logf("restarting argocd-server, which started before the private root was written")
 	return true, u.x.Run(ctx, u.kubectl("-n", "argocd", "rollout", "restart", "deploy/argocd-server"))
+}
+
+// keycloakReaders makes sure, once Keycloak is back after the repair, at
+// repaired, that the two readers of Keycloak that retry slowly hold its keys
+// again, restarting each at most once a run, as restarted records, and
+// reports whether both do. Keycloak is out of the mesh until the repair and
+// starts again after it, so each failed to read it when it started. Keycloak
+// is back once each Backend's issuer serves its discovery document and JWKS
+// through the ingress gateway, which is a little after its Application
+// turns Healthy.
+//
+// istiod fetches the realm's JWKS for the Substrate shim's
+// RequestAuthentication, and on a failure keeps a key that matches nothing,
+// rejecting every token through the shim until a refresh many minutes after
+// Keycloak answers again: it is restarted when a pod of it started before
+// the repair, and counts once every pod of it started since.
+//
+// The authenticator's Backend, which kubectl's logins through k8s go to,
+// reads the issuer's discovery document, and on a failure retries with a
+// backoff that grows to minutes: its controller is restarted when a Backend
+// is not Ready, and counts once every Backend is.
+func (u *up) keycloakReaders(ctx context.Context, repaired time.Time, restarted map[string]bool) (bool, error) {
+	data, err := u.x.Output(ctx, u.kubectl("get", "backends.authenticator.holos.run", "-A", "-o", "json"))
+	if err != nil {
+		return false, err
+	}
+	issuers, unready, err := readBackends(data)
+	if err != nil {
+		return false, err
+	}
+	// Keycloak's Application turns Healthy a little before the gateway
+	// routes to it: a reader restarted then fails just the same.
+	if len(issuers) > 0 {
+		root, err := u.servedRoot(ctx)
+		if err != nil {
+			return false, err
+		}
+		for _, iss := range issuers {
+			if err := oidcAnswers(ctx, u.ingressAddr, root.PEM, iss); err != nil {
+				return false, nil
+			}
+		}
+	}
+	data, err = u.x.Output(ctx, u.kubectl("-n", "istio-system", "get", "pods", "-l", "app=istiod", "-o", "json"))
+	if err != nil {
+		return false, err
+	}
+	stale, err := startedBefore(data, repaired)
+	if err != nil {
+		return false, err
+	}
+	done := !stale
+	if stale && !restarted["istiod"] {
+		u.logf("Keycloak is back: restarting istiod, which started while Keycloak was out of the mesh, so that it fetches Keycloak's signing keys again")
+		if err := u.x.Run(ctx, u.kubectl("-n", "istio-system", "rollout", "restart", "deploy/istiod")); err != nil {
+			return false, err
+		}
+		restarted["istiod"] = true
+	}
+	for _, ns := range unready {
+		done = false
+		if restarted[ns] {
+			continue
+		}
+		u.logf("Keycloak is back: restarting the authenticator in %s, whose Backend is not Ready since it could not read Keycloak, so that it reads it now rather than at its next retry", ns)
+		if err := u.x.Run(ctx, u.kubectl("-n", ns, "rollout", "restart", "deploy", "-l", "!gateway.networking.k8s.io/gateway-name")); err != nil {
+			return false, err
+		}
+		restarted[ns] = true
+	}
+	if done {
+		u.logf("istiod and the authenticator hold Keycloak's keys again")
+	}
+	return done, nil
+}
+
+// readBackends reads a list of Backends: their issuers, sorted and each
+// once, and the namespaces, sorted, of those whose Ready condition is not
+// True.
+func readBackends(data []byte) (issuers, unready []string, err error) {
+	var list struct {
+		Items []struct {
+			Metadata struct {
+				Namespace string `json:"namespace"`
+			} `json:"metadata"`
+			Spec struct {
+				OIDC struct {
+					IssuerURL string `json:"issuerURL"`
+				} `json:"oidc"`
+			} `json:"spec"`
+			Status struct {
+				Conditions []struct {
+					Type   string `json:"type"`
+					Status string `json:"status"`
+				} `json:"conditions"`
+			} `json:"status"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(data, &list); err != nil {
+		return nil, nil, err
+	}
+	for _, b := range list.Items {
+		if iss := b.Spec.OIDC.IssuerURL; iss != "" && !slices.Contains(issuers, iss) {
+			issuers = append(issuers, iss)
+		}
+		ready := false
+		for _, c := range b.Status.Conditions {
+			if c.Type == "Ready" {
+				ready = c.Status == "True"
+			}
+		}
+		if !ready && !slices.Contains(unready, b.Metadata.Namespace) {
+			unready = append(unready, b.Metadata.Namespace)
+		}
+	}
+	slices.Sort(issuers)
+	slices.Sort(unready)
+	return issuers, unready, nil
 }
 
 // startedBefore reports whether any pod in the list, or any of its
