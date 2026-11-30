@@ -222,3 +222,33 @@ func TestSharedEntriesPins(t *testing.T) {
 		})
 	}
 }
+
+// TestMachinesWatchOnlyNeedsClaimObjects checks that cue vet refuses a
+// cluster that runs machines-api 0.13.0 or later, which finds its apps by the
+// labelled Namespaces alone, without machinesAPI.claimObjectsOnly, the pin
+// set once the labels and the watch's grant are verified there (clusters.cue).
+//
+// It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
+func TestMachinesWatchOnlyNeedsClaimObjects(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+	}
+	requireTools(t)
+	data, err := os.ReadFile(filepath.Join("..", "pins", "marina.cue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	re := regexp.MustCompile(`\n\t\tclaimObjectsOnly: +true\n`)
+	if !re.Match(data) {
+		t.Fatal("pins/marina.cue does not set machinesAPI.claimObjectsOnly")
+	}
+	dir := module(t, map[string]string{filepath.Join("pins", "marina.cue"): re.ReplaceAllString(string(data), "\n")})
+	const message = "but sets no pins.machinesAPI.claimObjectsOnly"
+	got, err := run(dir, "cue", "vet", "-c", ".")
+	switch {
+	case err == nil:
+		t.Errorf("cue vet passed, want it to fail with %q", message)
+	case !strings.Contains(got, message):
+		t.Errorf("cue vet failed without %q:\n%s", message, got)
+	}
+}
