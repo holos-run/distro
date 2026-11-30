@@ -1,0 +1,13 @@
+apiVersion: substrate.holos.run/v1alpha1
+kind: Atespace
+metadata:
+    labels:
+        holos.run/project: hello-app
+    name: hello-app
+    namespace: ate-system
+spec:
+    deletionPolicy: Orphan
+    editors:
+        - user:system:serviceaccount:machines-api:machines-api
+    owners:
+        - user:system:serviceaccount:hello-app:ate-client

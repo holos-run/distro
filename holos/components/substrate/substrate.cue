@@ -53,6 +53,7 @@ import (
 // external-secrets.
 
 let S = Substrate
+let PC = PlatformController
 let NS = S.namespace
 let DB = S.database
 let Pool = S.workerPool
@@ -1018,14 +1019,56 @@ _Resources: #Resources & {
 	// whose upstream policy admits only Substrate's own apps by name, and
 	// not from a namespace labeled ate.dev/api-access: it needs a global
 	// owner's token, which no project's namespace may hold.
+	//
+	// Where the pin gate is on (PlatformController.atespaces), the platform
+	// controller's manager too, by its namespace and its pods' labels
+	// together, which runs the Atespace reconciler with the same
+	// credential: a token for the ate-client ksa, minted by TokenRequest.
 	NetworkPolicy: "atespace-setup": {
 		metadata: namespace: NS
 		spec: {
 			podSelector: matchLabels: app: "ate-api-server"
 			policyTypes: ["Ingress"]
 			ingress: [{
-				from: [{podSelector: matchLabels: S.atespaceSetup.labels}]
+				from: [
+					{podSelector: matchLabels: S.atespaceSetup.labels},
+					if PC.atespaces.enabled {
+						namespaceSelector: matchLabels: "kubernetes.io/metadata.name": PC.namespace
+						podSelector: matchLabels: PC.atespaces.labels
+					},
+				]
 				ports: [{protocol: "TCP", port: S.api.port}]
+			}]
+		}
+	}
+
+	// The platform controller's one right in this namespace, where the pin
+	// gate is on: to mint a token for the ate-client ksa, a bootstrap global
+	// owner of Substrate, which its Atespace reconciler calls the API with.
+	// Nothing else: it holds no token, binding or Secret here, and its own
+	// ServiceAccount is no owner in Substrate. A token the TokenRequest API
+	// mints lives ten minutes, the shortest the API server issues.
+	if PC.atespaces.enabled {
+		Role: "\(PC.name)-ate-client-token": {
+			metadata: namespace: NS
+			rules: [{
+				apiGroups: [""]
+				resources: ["serviceaccounts/token"]
+				resourceNames: [S.client.serviceAccount]
+				verbs: ["create"]
+			}]
+		}
+		RoleBinding: "\(PC.name)-ate-client-token": {
+			metadata: namespace: NS
+			roleRef: {
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "Role"
+				name:     "\(PC.name)-ate-client-token"
+			}
+			subjects: [{
+				kind:      "ServiceAccount"
+				name:      "\(PC.name)-manager"
+				namespace: PC.namespace
 			}]
 		}
 	}

@@ -307,6 +307,42 @@ holos: spec: artifacts: [(#HelmArtifact & {
 					return hs
 					"""
 
+				if PlatformController.atespaces.enabled {
+					// holos-controller's Atespace (components/project), on a
+					// cluster where the pin gate is on: Healthy once the
+					// controller has seen the current spec and reports it
+					// Ready; Degraded while Ready is False, so a claim whose
+					// atespace cannot be made or healed shows on its
+					// Application, which a Sync hook's failure never did;
+					// Progressing until the controller first reports, and
+					// while it waits on Substrate to empty an atespace it
+					// deletes.
+					"resource.customizations.health.substrate.holos.run_Atespace": """
+						local hs = {}
+						if obj.status == nil or obj.status.observedGeneration == nil or obj.status.observedGeneration ~= obj.metadata.generation or obj.status.conditions == nil then
+						  hs.status = "Progressing"
+						  hs.message = "Waiting for holos-controller"
+						  return hs
+						end
+						for i, condition in ipairs(obj.status.conditions) do
+						  if condition.type == "Ready" then
+						    hs.message = condition.message
+						    if condition.status == "True" then
+						      hs.status = "Healthy"
+						    elseif condition.reason == "Deleting" then
+						      hs.status = "Progressing"
+						    else
+						      hs.status = "Degraded"
+						    end
+						    return hs
+						  end
+						end
+						hs.status = "Progressing"
+						hs.message = "Waiting for holos-controller"
+						return hs
+						"""
+				}
+
 				if Takes.toolhive {
 					// ToolHive's MCPServer (components/toolhive), which Argo CD
 					// has no check for, on a cluster that names toolhive: Healthy

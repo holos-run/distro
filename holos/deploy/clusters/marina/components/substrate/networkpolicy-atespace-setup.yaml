@@ -9,6 +9,12 @@ spec:
     - podSelector:
         matchLabels:
           app.kubernetes.io/name: atespace-setup
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: seabank-controller
+      podSelector:
+        matchLabels:
+          control-plane: controller-manager
     ports:
     - port: 443
       protocol: TCP

@@ -45,8 +45,17 @@ import (
 //
 //	crd/keycloak.holos.run_groups.yaml                sha256:4baa20e6d6ec6a2c62a8360e3ca19fe3a5b4b0686d3a51a4fea30fca32d7f737
 //
+// 0.25.0's are 0.24.2's but for two files: the manager's ClusterRole gains
+// substrate.holos.run's Atespace, and the new CRD, which only a release from
+// 0.25.0 vendors (PlatformController.atespaces):
+//
+//	crd/substrate.holos.run_atespaces.yaml            sha256:afeb043124eaace19d132bafa838f90e685bfe36f6b3ab16ad8f5585ec6abf86
+//	deploy/rbac/role.yaml                             sha256:bd76d71736f4a029f99e863b091970294e882a7374e7c8a2f0787f133e0254a1
+//
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for
-// every kind it serves and needs each kind's CRD to start. The manager
+// every kind it serves and needs each kind's CRD to start. From 0.25.0 the
+// ninth, Atespace's, on every cluster, though the manager starts its
+// controller only where the pin gate turns it on. The manager
 // registers no admission webhook. Its own resources, the Instance and the
 // rest, are the keycloak-realm and quay components', after this one, so
 // their CRDs are established before Argo CD applies them.
@@ -103,6 +112,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 			"quay.holos.run_organizations",
 			"quay.holos.run_repositories",
 			"security.holos.run_referencegrants",
+			if PlatformController.atespaces.released {"substrate.holos.run_atespaces"},
 		] {"\(Vendor)/crd/\(F).yaml"},
 		for F in [
 			"rbac/service_account",
@@ -183,8 +193,55 @@ holos: spec: artifacts: [(#FileArtifact & {
 				}
 			})
 		},
+		// The Atespace reconciler, where the pin gate is on
+		// (PlatformController.atespaces): it serves Substrate's namespace
+		// alone, calls the API at its Service as the ate-client ksa, by a
+		// token from the TokenRequest API that the substrate component's
+		// Role allows, and trusts the live signer's bundle, projected as the
+		// atespace Job projects it (#AteAPIJob), at the path the flag
+		// names. The kubelet refreshes the bundle and the manager reads it
+		// on every connection. args replaces the deploy base's list, so it
+		// repeats the base's three.
+		if PlatformController.atespaces.enabled {
+			let AS = PlatformController.atespaces
+			target: {kind: "Deployment", name: "\(Upstream)-manager"}
+			patch: yaml.Marshal({
+				apiVersion: "apps/v1"
+				kind:       "Deployment"
+				metadata: {
+					name:      "\(Upstream)-manager"
+					namespace: NS
+				}
+				spec: template: spec: {
+					containers: [{
+						name: "manager"
+						args: [
+							"--leader-elect",
+							"--health-probe-bind-address=:8081",
+							"--metrics-bind-address=:8080",
+							"--atespace-namespace=\(AS.namespace)",
+							"--substrate-api-address=\(Substrate.api.host):\(Substrate.api.port)",
+							"--substrate-api-audience=\(Substrate.api.audience)",
+							"--substrate-ca-file=\(AS.dir)/ca.pem",
+							"--substrate-service-account=\(AS.serviceAccount)",
+						]
+						volumeMounts: [{name: "substrate-api", mountPath: AS.dir, readOnly: true}]
+					}]
+					volumes: [{
+						name: "substrate-api"
+						projected: sources: [{
+							clusterTrustBundle: {
+								signerName: Substrate.signers.serviceDNS
+								labelSelector: matchLabels: "podcert.ate.dev/canarying": "live"
+								path: "ca.pem"
+							}
+						}]
+					}]
+				}
+			})
+		},
 		// Rename: each vendored object to the distribution's name, after the
-		// patch above, which names the Deployment as released.
+		// patches above, which name the Deployment as released.
 		for KIND, SUFFIXES in Renamed for SUFFIX in SUFFIXES {
 			target: {kind: KIND, name: "\(Upstream)\(SUFFIX)"}
 			patch: json.Marshal([{op: "replace", path: "/metadata/name", value: "\(Name)\(SUFFIX)"}])

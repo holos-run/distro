@@ -103,6 +103,10 @@ import (
 	Organization?: [_]: {apiVersion: "quay.holos.run/v1alpha1", metadata: {...}, ...}
 	Repository?: [_]: {apiVersion: "quay.holos.run/v1alpha1", metadata: {...}, ...}
 
+	// Its substrate.holos.run Atespace, v1alpha1, from 0.25.0
+	// (PlatformController.atespaces). Namespaced too.
+	Atespace?: [_]: {apiVersion: "substrate.holos.run/v1alpha1", metadata: {...}, ...}
+
 	// Istio's AuthorizationPolicy, which ztunnel enforces at L4 for a
 	// policy that selects ambient pods. Namespaced too.
 	AuthorizationPolicy?: [_]: {apiVersion: "security.istio.io/v1", metadata: {...}, ...}
