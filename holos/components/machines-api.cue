@@ -204,11 +204,34 @@ MachinesAPI: {
 	// (substrate.ca), and answers the actor's own app's secrets alone.
 	//
 	// The name is the Service's full name, so the gateway's resolver need
-	// not apply a search domain. The gateway is outside the mesh and dials
-	// it in cleartext: the namespace has no PeerAuthentication or
-	// AuthorizationPolicy, so ztunnel takes plain text, and no
-	// NetworkPolicy, so the port is reachable from every pod; it answers
-	// only a valid actor JWT of a Machine of the app.
+	// not apply a search domain.
+	//
+	// The gateway, atenet-egress in ate-system, is outside the mesh, and
+	// the egress rule is plain http (an https rule would need the fork to
+	// trust a private CA upstream), so the leg from the gateway to the
+	// server would cross the node network in cleartext, with the values and
+	// the actor's JWT, since the cluster's CNI does not encrypt. So with
+	// secrets on the substrate component enrolls the gateway's pods, and
+	// only those, in ambient (egressInMesh): ztunnel carries that leg over
+	// HBONE with mutual TLS under the gateway's mesh identity,
+	// egressPrincipal. The machines-api component then denies port 8081 to
+	// every caller but that identity, plaintext ones included, as Istio's
+	// own STRICT mode is a deny of every connection with no identity.
+	//
+	// The gateway keeps working enrolled: it is no hostNetwork pod; its
+	// inbound from the workers is its own mutual TLS on 443, which ztunnel
+	// passes through as it comes from outside the mesh, and which the
+	// NetworkPolicies still see on 443; its outbound to the internet and to
+	// ate-api-server, outside the mesh, passes through ztunnel with the
+	// pod's own address, which those NetworkPolicies admit by its label;
+	// and its listeners, 443, 15090 and the loopback admin on 15000, are
+	// none of the ports ztunnel takes in the pod (15001, 15006, 15008,
+	// 15053). Nothing in the mesh calls the gateway, so ate-system's
+	// default deny of ingress, which also refuses HBONE on 15008, breaks
+	// nothing. What changes: every actor's egress to a workload in the mesh
+	// now arrives over HBONE as the gateway's identity rather than as
+	// plaintext, so a policy that admits that identity admits every
+	// actor's egress, and the one here names port 8081 alone.
 	//
 	// enabled on a cluster whose pins set machinesAPI.secrets, from the
 	// release that serves them, with its initDigest; until then nothing
@@ -223,6 +246,9 @@ MachinesAPI: {
 		url:      "http://\(host):\(port)"
 		issuer:   Substrate.issuer
 		audience: "\(name)-secrets"
+
+		egressInMesh:    enabled
+		egressPrincipal: "\(Istio.trustDomain)/ns/\(Substrate.namespace)/sa/atenet-egress"
 	}
 
 	// spiffeID is the SPIFFE ID of the server's pod certificate from

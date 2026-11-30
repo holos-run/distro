@@ -216,6 +216,26 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 		}
 
+		// The secrets listener answers the egress gateway alone
+		// (MachinesAPI.secrets): ztunnel refuses port 8081 to every
+		// connection whose mesh identity is not the gateway's, a plaintext
+		// one with none among them, as Istio's STRICT mode itself is
+		// rendered for ztunnel. A deny, so the API's port keeps admitting
+		// the ingress gateway and the kubelet's probes as before.
+		if MA.secrets.enabled {
+			AuthorizationPolicy: "\(Name)-secrets": {
+				metadata: namespace: NS
+				spec: {
+					selector: matchLabels: Labels
+					action: "DENY"
+					rules: [{
+						from: [{source: notPrincipals: [MA.secrets.egressPrincipal]}]
+						to: [{operation: ports: ["\(MA.secrets.port)"]}]
+					}]
+				}
+			}
+		}
+
 		// Each app's own name, <app>.<ingressDomain>, on the request path
 		// (MachinesAPI.requestPath): every host of the HTTPS listener's
 		// wildcard that no platform service's route names. Gateway API

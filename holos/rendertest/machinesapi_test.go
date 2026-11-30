@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -812,10 +813,12 @@ func secretsWiring(objects []renderedObject) (env map[string]string, containerPo
 
 // TestMachinesAPISecretsWiring checks that no cluster renders the secrets
 // listener until its pins set machinesAPI.secrets, and renders machines-api
-// for marina at 0.9.0 with it set, in a copy of the module, to check the
-// server's secrets env: the Service's full in-cluster name and port as the
-// URL, Substrate's issuer, the servicedns bundle of the volume api, the
-// audience, and the port on the container and the Service.
+// and substrate for marina at 0.9.0 with it set, in a copy of the module, to
+// check the server's secrets env: the Service's full in-cluster name and port
+// as the URL, Substrate's issuer, the servicedns bundle of the volume api, the
+// audience, and the port on the container and the Service; the
+// AuthorizationPolicy that leaves port 8081 to the egress gateway's mesh
+// identity alone; and the gateway's pods, alone of Substrate's, in ambient.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestMachinesAPISecretsWiring(t *testing.T) {
@@ -854,4 +857,55 @@ func TestMachinesAPISecretsWiring(t *testing.T) {
 	if !maps.Equal(env, want) || !cp || !sp {
 		t.Errorf("marina with secrets: env %v, container port %v, Service port %v; want env %v and both ports", env, cp, sp, want)
 	}
+
+	// The secrets port is denied to every mesh identity but the egress
+	// gateway's, and to plaintext.
+	policy := readYAMLMap(t, filepath.Join(rendered[0], "authorizationpolicy-machines-api-secrets.yaml"))
+	wantPolicy := map[string]any{
+		"action": "DENY",
+		"rules": []any{map[string]any{
+			"from": []any{map[string]any{"source": map[string]any{"notPrincipals": []any{"cluster.local/ns/ate-system/sa/atenet-egress"}}}},
+			"to":   []any{map[string]any{"operation": map[string]any{"ports": []any{"8081"}}}},
+		}},
+		"selector": map[string]any{"matchLabels": map[string]any{"app.kubernetes.io/name": "machines-api"}},
+	}
+	if !reflect.DeepEqual(policy["spec"], wantPolicy) {
+		t.Errorf("the secrets AuthorizationPolicy = %v, want %v", policy["spec"], wantPolicy)
+	}
+
+	// The egress gateway's pods, and nothing else of Substrate's, are in
+	// ambient.
+	if got, err := run(dir, "holos", "render", "component", "./components/substrate",
+		"-t", "clusterName=marina", "-t", "holos_component_name=substrate", "--write-to", "rendered"); err != nil {
+		t.Fatalf("holos render component substrate: %v:\n%s", err, got)
+	}
+	subDir := filepath.Join(dir, "rendered", "clusters", "marina", "components", "substrate")
+	files, err := filepath.Glob(filepath.Join(subDir, "*.yaml"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("the render wrote no substrate component: %v", err)
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		enrolled := strings.Contains(string(data), "istio.io/dataplane-mode: ambient")
+		if want := filepath.Base(f) == "deployment-atenet-egress.yaml"; enrolled != want {
+			t.Errorf("%s: enrolled in ambient %v, want %v", filepath.Base(f), enrolled, want)
+		}
+	}
+}
+
+// readYAMLMap decodes the one object in the YAML file at path.
+func readYAMLMap(t *testing.T, path string) map[string]any {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]any
+	if err := yaml.Unmarshal(data, &out); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	return out
 }

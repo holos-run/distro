@@ -638,6 +638,19 @@ let Patches = [
 			body: spec: replicas: REPLICAS
 		}).out
 	},
+	// atenet-egress in ambient, its pods alone, when machines-api's secrets
+	// are on (MachinesAPI.secrets.egressInMesh): the leg from the gateway to
+	// machines-api's secrets listener is then HBONE with mutual TLS, not
+	// cleartext across the nodes. Changing the pod template rolls the
+	// gateway once.
+	if MachinesAPI.secrets.egressInMesh {
+		(#StrategicPatch & {
+			apiVersion: "apps/v1"
+			kind:       "Deployment"
+			name:       "atenet-egress"
+			body: spec: template: metadata: labels: Istio.ambient
+		}).out
+	},
 	if Sizing.memoryRequests.ateEgressSDSMint != _|_ {
 		(#StrategicPatch & {
 			apiVersion: "apps/v1"
