@@ -459,8 +459,11 @@ func TestClaimMachinesAPI(t *testing.T) {
 // cluster whose machines-api renders it, a Role in ate-workers with get and
 // list on pods and get on pods/log and nothing else, bound to machines-api's
 // own ServiceAccount alone; no other Role or ClusterRole the component renders
-// names pods/log; and the server pointed at the logs only with the grant.
-// Marina, the sample's cluster, has it.
+// names pods/log; and the server pointed at the logs only with the grant,
+// at the gVisor pool's worker containers. Marina, the sample's cluster, has
+// the grant. The pointer renders once a cluster pins
+// machinesAPI.workerLogs; until then a scratch render with the pin set checks
+// it.
 func TestMachinesAPIWorkerLogsGrant(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "machines-api"))
 	if err != nil {
@@ -496,12 +499,28 @@ func TestMachinesAPIWorkerLogsGrant(t *testing.T) {
 					}
 				}
 			case o.Kind == "Deployment" && o.Metadata.Name == "machines-api":
+				// The pointer at the logs, when the pin sets it: the
+				// gVisor pool's pods in ate-workers and their worker
+				// container, all three or none.
+				want := map[string]string{
+					"MACHINES_API_WORKER_LOG_NAMESPACE": "ate-workers",
+					"MACHINES_API_WORKER_LOG_SELECTOR":  "ate.dev/worker-pool=gvisor",
+					"MACHINES_API_WORKER_LOG_CONTAINER": "worker",
+				}
+				found := 0
 				for _, c := range o.Spec.Template.Spec.Containers {
 					for _, e := range c.Env {
-						if e.Name == "MACHINES_API_WORKER_LOG_NAMESPACE" {
-							pointed = true
+						if v, ok := want[e.Name]; ok {
+							found++
+							if e.Value != v {
+								t.Errorf("%s: machines-api's %s = %q, want %q", cluster, e.Name, e.Value, v)
+							}
 						}
 					}
+				}
+				pointed = found > 0
+				if found != 0 && found != len(want) {
+					t.Errorf("%s: machines-api has %d of the %d worker log settings", cluster, found, len(want))
 				}
 			}
 		}
