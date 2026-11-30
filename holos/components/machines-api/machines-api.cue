@@ -451,7 +451,10 @@ let AppRoles = {
 	}
 
 	// A bearer token, when the request has one, must be a realm ID token for
-	// an app's client or for kubectl; any other is a 401. The policy then
+	// an app's client or for kubectl: a realm token for any other audience is
+	// a 403, logged as jwt_authn_access_denied{Audiences_in_Jwt_are_not_allowed}
+	// (marina, 2026-11-30), and Envoy answers a token it cannot verify at
+	// all with a 401. The policy then
 	// takes only the host's own app's client or kubectl. A request with none
 	// passes here as anonymous, and RoleRules refuse it. The token is not
 	// forwarded: the waypoint removes it, and the server would.

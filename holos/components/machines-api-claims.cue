@@ -185,7 +185,10 @@ MachinesAPIClaims: {
 				// that any one of them verifies, or none at all
 				// (pilot/pkg/security/authn/policy_applier.go,
 				// convertToEnvoyJwtConfig, Istio 1.31). So a token for an
-				// audience no rule on the waypoint names is a 401, but one
+				// audience no rule on the waypoint names is a 403, which the
+				// waypoint's log gives as
+				// jwt_authn_access_denied{Audiences_in_Jwt_are_not_allowed}
+				// (marina, 2026-11-30), but one
 				// app's token passes this step on every app's host: the
 				// AuthorizationPolicy's audiences condition (rules, above)
 				// is what keeps it off another app's host.

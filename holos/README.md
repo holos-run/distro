@@ -5347,8 +5347,11 @@ the rest, in the Secrets Manager's shape.
   Merge that guard and let it sync before the pin moves. istiod joins every
   RequestAuthentication on the waypoint into one filter that passes a token
   any rule verifies, so one app's token is kept off another app's host by
-  the AuthorizationPolicy's `request.auth.audiences` condition, not by the
-  RequestAuthentication.
+  the AuthorizationPolicy's `request.auth.audiences` condition
+  (`rbac_access_denied_matched_policy[none]` in the waypoint's log), not by
+  the RequestAuthentication. A token for an audience no rule names is
+  refused by the RequestAuthentication with 403, not 401
+  (`jwt_authn_access_denied{Audiences_in_Jwt_are_not_allowed}`).
 
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
