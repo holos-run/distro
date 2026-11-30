@@ -73,8 +73,21 @@ KRO: {
 	bindable: ["admin"]
 
 	// platformNamespaces are the namespaces outside an instance's own that
-	// its children may be written in: machines-api, where the Machines
-	// service reads what a claim grants it, and keycloak, where a claim's
-	// ReferenceGrant lets its Keycloak objects name the Instance.
-	platformNamespaces: [MachinesAPI.namespace, Keycloak.namespace]
+	// its children may be written in, each with the resources a child may be
+	// there: machines-api, where the Machines service reads what a claim
+	// grants it, ConfigMaps alone for now; and keycloak, where a claim's
+	// ReferenceGrant lets its Keycloak objects name the Instance,
+	// ReferenceGrants alone. No Role, RoleBinding or Secret: a RoleBinding to
+	// admin there would hand the platform's namespace to a claim.
+	platformNamespaces: {
+		(MachinesAPI.namespace): ["configmaps"]
+		(Keycloak.namespace): ["referencegrants"]
+	}
+
+	// namespaceLabels are the label prefixes and keys of a Namespace that
+	// KRO may not write: the Pod Security level, which the platform sets,
+	// and Substrate's API access, which admits a namespace's pods to the
+	// Control API.
+	namespaceLabelPrefixes: ["pod-security.kubernetes.io/"]
+	namespaceLabels: [for L, _ in Substrate.api.access {L}]
 }

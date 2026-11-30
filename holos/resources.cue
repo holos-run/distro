@@ -169,8 +169,9 @@ import (
 	// The admission policies the platform writes with no webhook, such as
 	// the kro component's write guard, and their bindings, at the version
 	// Kubernetes 1.30 made GA. Cluster-scoped; no generated CUE schema here.
-	ValidatingAdmissionPolicy?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", ...}
-	ValidatingAdmissionPolicyBinding?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", ...}
+	// metadata is opened, as for the kinds above, for a sync wave.
+	ValidatingAdmissionPolicy?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", metadata: {...}, ...}
+	ValidatingAdmissionPolicyBinding?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", metadata: {...}, ...}
 
 	// The Gateway API's ListenerSet has no generated CUE schema here; this
 	// entry pins the version the v1.6.3 CRD serves (components/gateway-api)

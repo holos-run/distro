@@ -10,7 +10,7 @@
 #                  Instance. Every other child depends on it, directly or
 #                  through the Namespace, so it is created first and deleted
 #                  last.
-#   namespace      the instance's own Namespace, probe-<name>.
+#   probeNamespace the instance's own Namespace, probe-<name>.
 #   refNN          15 ConfigMaps whose namespace is the Namespace child's
 #                  name, so they wait for it.
 #   litNN          15 ConfigMaps that write the same namespace as a string,
@@ -37,7 +37,7 @@ spec:
       owner: string | required=true immutable=true pattern="^[a-z][a-z0-9-]{0,29}$" description="Who the probe is for; it cannot change."
       note: string | default="probe" description="Copied into every ConfigMap child, to see an edit reach them."
     status:
-      namespace: ${namespace.metadata.name}
+      namespace: ${probeNamespace.metadata.name}
       groupPath: ${group.spec.path}
     additionalPrinterColumns:
       - name: Owner
@@ -69,7 +69,7 @@ spec:
             - group: keycloak.holos.run
               kind: Instance
               name: default
-    - id: namespace
+    - id: probeNamespace
       template:
         apiVersion: v1
         kind: Namespace
@@ -83,7 +83,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref01
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: ref02
@@ -92,7 +92,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref02
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: ref03
@@ -101,7 +101,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref03
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: ref04
@@ -110,7 +110,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref04
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: ref05
@@ -119,7 +119,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref05
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: ref06
@@ -128,7 +128,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref06
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: ref07
@@ -137,7 +137,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref07
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: ref08
@@ -146,7 +146,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref08
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: ref09
@@ -155,7 +155,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref09
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: ref10
@@ -164,7 +164,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref10
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: ref11
@@ -173,7 +173,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref11
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: ref12
@@ -182,7 +182,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref12
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: ref13
@@ -191,7 +191,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref13
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: ref14
@@ -200,7 +200,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref14
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: ref15
@@ -209,7 +209,7 @@ spec:
         kind: ConfigMap
         metadata:
           name: ref15
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: lit01
@@ -383,7 +383,7 @@ spec:
         kind: Role
         metadata:
           name: probe-pods
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         rules:
           - apiGroups: [""]
             resources: [pods]
@@ -394,7 +394,7 @@ spec:
         kind: RoleBinding
         metadata:
           name: probe-admins
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         roleRef:
           apiGroup: rbac.authorization.k8s.io
           kind: ClusterRole
@@ -410,7 +410,7 @@ spec:
         metadata:
           name: probe-${schema.metadata.name}-nodes
           annotations:
-            kro-probe.holos.run/namespace: ${namespace.metadata.name}
+            kro-probe.holos.run/namespace: ${probeNamespace.metadata.name}
         rules:
           - apiGroups: [""]
             resources: [nodes]
@@ -423,7 +423,7 @@ spec:
           name: probe-${schema.metadata.name}-01
           namespace: machines-api
           annotations:
-            kro-probe.holos.run/namespace: ${namespace.metadata.name}
+            kro-probe.holos.run/namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: mapi02
@@ -434,7 +434,7 @@ spec:
           name: probe-${schema.metadata.name}-02
           namespace: machines-api
           annotations:
-            kro-probe.holos.run/namespace: ${namespace.metadata.name}
+            kro-probe.holos.run/namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: mapi03
@@ -445,7 +445,7 @@ spec:
           name: probe-${schema.metadata.name}-03
           namespace: machines-api
           annotations:
-            kro-probe.holos.run/namespace: ${namespace.metadata.name}
+            kro-probe.holos.run/namespace: ${probeNamespace.metadata.name}
         data:
           note: ${schema.spec.note}
     - id: group
@@ -456,7 +456,7 @@ spec:
         kind: Group
         metadata:
           name: probe
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
           annotations:
             kro-probe.holos.run/grant: ${grant.metadata.name}
         spec:
@@ -470,5 +470,5 @@ spec:
         kind: Secret
         metadata:
           name: probe
-          namespace: ${namespace.metadata.name}
+          namespace: ${probeNamespace.metadata.name}
         type: Opaque
