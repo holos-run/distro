@@ -51,7 +51,9 @@ let CACert = "\(CAMount)/\(PrivateCA.bundleKey)"
 
 holos: spec: artifacts: [(#ResourcesArtifact & {
 	resources: {
-		Namespace: (NS): metadata: labels: Istio.ambient
+		// Its route is on the ingress Gateway's shared listener, which
+		// admits the platform's namespaces alone (IngressGateway.routes).
+		Namespace: (NS): metadata: labels: Istio.ambient & IngressGateway.routes
 
 		// The server acts as its own ServiceAccount and impersonates no
 		// one. It reads and writes Secrets only in project namespaces,

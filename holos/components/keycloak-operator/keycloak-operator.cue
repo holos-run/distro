@@ -51,8 +51,10 @@ holos: spec: artifacts: [(#FileArtifact & {
 
 	// The namespace is in the mesh, like hello's and rustfs's, so the
 	// gateway reaches Keycloak over HBONE. The operator and the database
-	// are in it too.
-	resources: Namespace: (Keycloak.namespace): metadata: labels: Istio.ambient
+	// are in it too. Keycloak's route is on the ingress Gateway's shared
+	// listener, which admits the platform's namespaces alone
+	// (IngressGateway.routes).
+	resources: Namespace: (Keycloak.namespace): metadata: labels: Istio.ambient & IngressGateway.routes
 
 	patches: [
 		// Argo CD does not prune the CRDs. Deleting one deletes every

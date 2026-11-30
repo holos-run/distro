@@ -243,7 +243,9 @@ let Restricted = {
 
 holos: spec: artifacts: [(#ResourcesArtifact & {
 	resources: {
-		Namespace: (NS): metadata: labels: Istio.ambient
+		// Its route is on the ingress Gateway's shared listener, which
+		// admits the platform's namespaces alone (IngressGateway.routes).
+		Namespace: (NS): metadata: labels: Istio.ambient & IngressGateway.routes
 
 		// The database: one instance, one volume on the default class
 		// (Storage), and a bootstrap initdb that creates the quay database

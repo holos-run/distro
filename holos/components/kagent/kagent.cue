@@ -410,6 +410,10 @@ _Resources: #Resources & {
 	Namespace: (NS): metadata: labels: {
 		"ate.dev/api-access":                 "true"
 		"pod-security.kubernetes.io/enforce": "baseline"
+		// Its UI's route is on the ingress Gateway's shared listener,
+		// which admits the platform's namespaces alone
+		// (IngressGateway.routes).
+		IngressGateway.routes
 	}
 
 	// The placeholder pool. A Harness's workerPoolRef is a

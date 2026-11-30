@@ -3,6 +3,7 @@ kind: Namespace
 metadata:
   labels:
     ate.dev/api-access: "true"
+    holos.run/ingress: platform
     kubernetes.io/metadata.name: kagent
     pod-security.kubernetes.io/enforce: baseline
   name: kagent

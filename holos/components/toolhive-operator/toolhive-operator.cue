@@ -60,5 +60,11 @@ _Resources: #Resources & {
 	// Restricted: the proxy runner's pod and the MCP server's, which the
 	// proxy runner makes, both run as non-root users with every capability
 	// dropped (components/toolhive).
-	Namespace: (T.server.namespace): metadata: labels: "pod-security.kubernetes.io/enforce": "restricted"
+	// The MCP server's route (components/toolhive) is on the ingress
+	// Gateway's shared listener, which admits the platform's namespaces
+	// alone (IngressGateway.routes).
+	Namespace: (T.server.namespace): metadata: labels: {
+		"pod-security.kubernetes.io/enforce": "restricted"
+		IngressGateway.routes
+	}
 }

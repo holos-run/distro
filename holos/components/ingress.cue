@@ -82,6 +82,19 @@ IngressGateway: {
 		k8s:   "k8s"
 	}
 
+	// routes is the label of the namespaces whose routes the https
+	// listener admits: the platform's, each of which carries it on its
+	// Namespace, in the component that renders the namespace. A claim's
+	// namespace never does, so a route of a claim's on the shared listener,
+	// which could take a path on Keycloak's or Argo CD's host, or another
+	// claim's app's (MachinesAPI.requestPath), is not accepted once the
+	// listener selects on it. Only the platform writes a Namespace: a
+	// claim's owner, admin in the namespace, may not change it, and a
+	// claim's AppProject syncs no cluster-scoped kind.
+	// holos/rendertest's TestSharedListenerNamespaces fails a render in
+	// which a route on the listener is in a namespace without it.
+	routes: "holos.run/ingress": "platform"
+
 	// parentRef attaches an HTTPRoute to the HTTPS listener.
 	parentRef: {
 		group:       "gateway.networking.k8s.io"
