@@ -112,6 +112,11 @@ import (
 	// Namespaced too.
 	ServiceEntry?: [_]: {apiVersion: "networking.istio.io/v1", metadata: {...}, ...}
 
+	// The EnvoyFilter that gives machines-api's waypoint its refusal with a
+	// request ID and its access log, at the one version Istio 1.31 serves
+	// (components/machines-api). Namespaced too.
+	EnvoyFilter?: [_]: {apiVersion: "networking.istio.io/v1alpha3", metadata: {...}, ...}
+
 	// holos-authenticator's Backend, authenticator.holos.run/v1alpha1, the
 	// one version its vendored CRD serves (components/holos-authenticator).
 	// Namespaced too.

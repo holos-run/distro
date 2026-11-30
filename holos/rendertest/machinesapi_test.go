@@ -501,6 +501,8 @@ func marinaMachinesPins(t *testing.T, version string, pools bool) string {
 type machinesPin struct {
 	version               string
 	pools, secrets, front bool
+	// roles sets appRoles, and noPath leaves requestPath out.
+	roles, noPath bool
 }
 
 // reMachinesBlock is the machinesAPI block of a cluster's pins, however cue
@@ -509,8 +511,8 @@ var reMachinesBlock = regexp.MustCompile(`(?s)\n\tmachinesAPI: \{\n.*?\n\t\}\n`)
 
 // marinaPinsWith is pins/marina.cue with its machinesAPI block replaced by
 // one that sets every field the tests depend on: p's version, marina's
-// digest and initDigest, requestPath and workerLogs, and workerPools,
-// secrets and registryFront as p says; and holos-controller at controller,
+// digest and initDigest, requestPath unless p.noPath, workerLogs, and
+// workerPools, secrets, registryFront and appRoles as p says; and holos-controller at controller,
 // or as marina pins it when empty. It reads nothing else of marina's
 // block, so neither the values marina pins now nor cue fmt's alignment
 // changes what the copy pins.
@@ -529,11 +531,14 @@ func marinaPinsWith(t *testing.T, p machinesPin, controller string) string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "\n\tmachinesAPI: {\n\t\tversion: %q\n\t\tdigest: %q\n\t\tinitDigest: %q\n", p.version, digest[1], initDigest[1])
-	b.WriteString("\t\trequestPath: true\n\t\tworkerLogs: true\n")
+	if !p.noPath {
+		b.WriteString("\t\trequestPath: true\n")
+	}
+	b.WriteString("\t\tworkerLogs: true\n")
 	for _, f := range []struct {
 		name string
 		on   bool
-	}{{"workerPools", p.pools}, {"secrets", p.secrets}, {"registryFront", p.front}} {
+	}{{"workerPools", p.pools}, {"secrets", p.secrets}, {"registryFront", p.front}, {"appRoles", p.roles}} {
 		if f.on {
 			fmt.Fprintf(&b, "\t\t%s: true\n", f.name)
 		}

@@ -34,9 +34,9 @@ import (
 // CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
 // unmodified in vendor/<version>/ for each version a cluster pins. They are
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
-// nothing to check. v0.10.0's, with the sha256 the release's
-// kubectl-machines_v0.10.0_checksums.txt lists for it:
-// https://github.com/holos-run/machines-api/releases/download/v0.10.0/machines-api-crds-v0.10.0.yaml
+// nothing to check. v0.11.0's, with the sha256 the release's
+// kubectl-machines_v0.11.0_checksums.txt lists for it:
+// https://github.com/holos-run/machines-api/releases/download/v0.11.0/machines-api-crds-v0.11.0.yaml
 // sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
 //
 // They render in this component, beside the server, and Argo CD applies a
@@ -130,7 +130,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 							name:  Name
 							image: MA.image
 							env:   Env
-							ports: list.Concat([[{name: "http", containerPort: MA.port}], OnSecrets.containerPorts])
+							ports: list.Concat([[{name: "http", containerPort: MA.port}], OnSecrets.containerPorts, OnAppRoles.containerPorts])
 							// The kubelet's probes reach an ambient pod from
 							// 169.254.7.127, which cilium-resources' policy
 							// admits.
@@ -274,7 +274,11 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// can take (Projects.reserved), so the server finds no app for it.
 		// The server checks the app's token itself; the same retry policy
 		// holds as for the route above.
-		if MA.requestPath {
+		//
+		// With appRoles each opted-in claim's app has a route of its own to
+		// its sign-in proxy instead (AppRoles, below), and the wildcard is
+		// not rendered: a name no claim holds finds no route.
+		if MA.requestPath && !MA.appRoles.enabled {
 			HTTPRoute: "\(Name)-apps": {
 				metadata: namespace: NS
 				spec: {
@@ -284,8 +288,430 @@ holos: spec: artifacts: [(#FileArtifact & {
 				}
 			}
 		}
+
+		if MA.appRoles.enabled {
+			AppRoles
+		}
 	}
 }).artifact]
+
+let AR = MA.appRoles
+
+// IdentityHeaders are the request headers an auth proxy names a person with,
+// which each app's route removes from every request before the sign-in
+// proxy, as the board's route does (components/product-planboard). The four
+// the proxy sets for the app (AppHeaders) are also removed spelled with
+// underscores for their dashes, which a proxy may read as the same header.
+// A filter takes at most 16 names, so the rest, and spellings that mix
+// dashes and underscores, are left to the server, which takes off every
+// spelling of these with an underscore, and the token headers, again.
+let AppHeaders = [
+	"X-Forwarded-User",
+	"X-Forwarded-Email",
+	"X-Forwarded-Groups",
+	"X-Forwarded-Preferred-Username",
+]
+let IdentityHeaders = list.Concat([AppHeaders, [
+	"X-Auth-Request-User",
+	"X-Auth-Request-Email",
+	"X-Auth-Request-Groups",
+	"X-Auth-Request-Preferred-Username",
+	"X-Auth-Request-Access-Token",
+	"X-Forwarded-Access-Token",
+], [for H in AppHeaders {strings.Replace(H, "-", "_", -1)}]])
+
+// CAMount is where the private-ca ConfigMap is mounted in the sign-in
+// proxies, which reach Keycloak at its public name through the ingress
+// gateway.
+let CAMount = "/etc/private-ca"
+
+// #ProxyArgs are a sign-in proxy's arguments for one claim C, every one
+// stated, with no configuration file, as the board's are
+// (components/product-planboard):
+//
+//   - The claim's own client, public, with PKCE, so there is no client
+//     secret; a secret file of /dev/null gets past oauth2-proxy's check for
+//     one. The scopes are the realm's defaults, groups among them. The
+//     callback is the app's own.
+//   - The upstream is the app plane's Service, dialed by its name so
+//     ztunnel sends it through the waypoint, with the Host kept, which the
+//     server reads the app from. It sends the session's ID token as the
+//     bearer, which the waypoint checks and removes, and the person's
+//     identity in the X-Forwarded user, email, preferred username and
+//     groups headers, which the app receives (pass-user-headers); never the
+//     access token.
+//   - skip-jwt-bearer-tokens with kubectl's audience: a request that brings
+//     a realm ID token for kubectl, or for this claim's client, as a bearer
+//     passes without a session, so curl reaches an app with the token a
+//     person signs in to kubectl with. A token for another app's client is
+//     refused here, and again by the waypoint.
+//   - Any realm user may sign in: the waypoint decides. cookie-refresh
+//     renews the five-minute ID token once the session is a minute old. The
+//     provider button is skipped, so a request with no session goes
+//     straight to Keycloak. Not reverse-proxy, so a client's
+//     X-Forwarded-Host is not read.
+#ProxyArgs: {
+	C: _
+	out: [
+		"--http-address=0.0.0.0:\(AR.proxyPort)",
+		"--provider=oidc",
+		"--oidc-issuer-url=\(Keycloak.issuer)",
+		"--client-id=\(C.client)",
+		"--client-secret-file=/dev/null",
+		"--code-challenge-method=S256",
+		"--scope=openid profile email groups",
+		"--redirect-url=\(C.callback)",
+		"--upstream=\(AR.upstream)",
+		"--pass-host-header=true",
+		"--pass-authorization-header=true",
+		"--set-authorization-header=false",
+		"--pass-access-token=false",
+		"--pass-user-headers=true",
+		"--pass-basic-auth=false",
+		"--skip-jwt-bearer-tokens=true",
+		"--extra-jwt-issuers=\(Keycloak.issuer)=\(Keycloak.clients.kubectl)",
+		"--cookie-refresh=1m",
+		"--cookie-secure=true",
+		"--cookie-samesite=lax",
+		"--email-domain=*",
+		"--skip-provider-button=true",
+	]
+}
+
+// RoleRules are the waypoint's rules, two for each opted-in claim
+// (MachinesAPI.appRoles.claims): its app's host, from its own sign-in
+// proxy's mesh identity, with a token the RequestAuthentication verified
+// from the realm for the claim's own client or kubectl, the reads for the
+// claim's three groups and every other method for its owner and editor
+// groups. The requestPrincipals condition is what refuses a request with no
+// token, which RequestAuthentication passes as anonymous.
+let RoleRules = [for APP, C in AR.claims for R in [
+	{
+		to: [{operation: {hosts: C.hosts, methods: AR.reads}}]
+		groups: [C.owner, C.editor, C.viewer]
+	},
+	{
+		to: [{operation: {hosts: C.hosts, notMethods: AR.reads}}]
+		groups: [C.owner, C.editor]
+	},
+] {
+	from: [{source: {
+		principals: [C.proxy.principal]
+		requestPrincipals: ["\(Keycloak.issuer)/*"]
+	}}]
+	to: R.to
+	when: [
+		{key: "request.auth.audiences", values: C.audiences},
+		{key: "request.auth.claims[\(Keycloak.groupsClaim)]", values: list.SortStrings(R.groups)},
+	]
+}]
+
+// StatusGE400 is a filter of Envoy's on a response's status, 400 and above.
+let StatusGE400 = {status_code_filter: comparison: {
+	op: "GE"
+	value: {default_value: 400, runtime_key: "machines_api.status_ge_400"}
+}}
+
+// LocalReply is the waypoint's answer to a request it refuses: Envoy's own
+// body, RBAC: access denied for a policy's refusal, with the request ID the
+// waypoint holds for the request after it, and that ID in the x-request-id
+// response header, so a person can quote it and an operator can find the
+// waypoint's access log line (AccessLog). Istio's stock body has no ID. It
+// applies to every local reply of 400 and above, the 401 of a bad token
+// among them, and to no answer from the server or an app.
+let LocalReply = {
+	let Format = "%LOCAL_REPLY_BODY%. Request ID: %REQ(X-REQUEST-ID)%\n"
+	mappers: [{
+		filter: StatusGE400
+		headers_to_add: [{
+			header: {key: "x-request-id", value: "%REQ(X-REQUEST-ID)%"}
+			append_action: "OVERWRITE_IF_EXISTS_OR_ADD"
+		}]
+		body_format_override: {
+			text_format_source: inline_string: Format
+			content_type: "text/plain; charset=utf-8"
+		}
+	}]
+}
+
+// AccessLog is the waypoint's access log, on its stdout, for every answer of
+// 400 and above, so the request ID a refusal names finds its line:
+// kubectl logs -n machines-api deploy/machines-api-waypoint | grep <id>.
+// The mesh logs nothing otherwise. A format of its own rather than a
+// Telemetry's, whose format would be Istio's default and carry the path with
+// its query: the time, the request ID, the host, the method, the status and
+// why, and the Istio policy that refused it, and no path, header or cookie.
+let AccessLog = [{
+	name:   "envoy.access_loggers.stdout"
+	filter: StatusGE400
+	typed_config: {
+		"@type": "type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog"
+		log_format: text_format_source: inline_string: "[%START_TIME%] request_id=%REQ(X-REQUEST-ID)% host=%REQ(:AUTHORITY)% method=%REQ(:METHOD)% status=%RESPONSE_CODE% details=%RESPONSE_CODE_DETAILS%\n"
+	}
+}]
+
+// AppRoles is the sign-in and the role check in front of the app plane
+// (MachinesAPI.appRoles). A request for an app's name takes this path:
+//
+//	browser or curl
+//	  -> the ingress gateway, the app's own route signin-<app>, which
+//	     removes the identity headers
+//	  -> the app's sign-in proxy, which sends a request with no session to
+//	     Keycloak with the app's own client, and otherwise adds the ID token
+//	     as a bearer and the identity headers, to the app plane's Service,
+//	     keeping the Host
+//	  -> ztunnel, to the waypoint over HBONE
+//	  -> the waypoint: RequestAuthentication (the realm), AuthorizationPolicy
+//	     (the app's proxy, the app's client or kubectl, the claim's groups by
+//	     host and method), or 403 RBAC: access denied with the request ID
+//	  -> the server's app plane, which takes off the token and the session
+//	     cookies, and on to a Machine through Substrate's router
+let AppRoles = {
+	// The app plane, with the waypoint. Port http, so the waypoint reads it
+	// as HTTP.
+	Service: (AR.service): {
+		metadata: {
+			namespace: NS
+			labels: "istio.io/use-waypoint": AR.waypoint.name
+		}
+		spec: {
+			selector: Labels
+			ports: [{name: "http", port: AR.port, targetPort: "apps"}]
+		}
+	}
+
+	// The waypoint, for the Services that name it, of which there is one.
+	// One HBONE listener, which is how ztunnel hands it a connection.
+	Gateway: (AR.waypoint.name): {
+		metadata: {
+			namespace: NS
+			labels: "istio.io/waypoint-for": "service"
+		}
+		spec: {
+			gatewayClassName: AR.waypoint.class
+			listeners: [{name: "mesh", port: 15008, protocol: "HBONE"}]
+		}
+	}
+
+	// A bearer token, when the request has one, must be a realm ID token for
+	// an app's client or for kubectl; any other is a 401. The policy then
+	// takes only the host's own app's client or kubectl. A request with none
+	// passes here as anonymous, and RoleRules refuse it. The token is not
+	// forwarded: the waypoint removes it, and the server would.
+	RequestAuthentication: (AR.waypoint.name): {
+		metadata: namespace: NS
+		spec: {
+			targetRefs: [AR.waypoint.ref]
+			jwtRules: [{
+				issuer:    Keycloak.issuer
+				audiences: AR.audiences
+				fromHeaders: [{name: "Authorization", prefix: "Bearer "}]
+				forwardOriginalToken: false
+			}]
+		}
+	}
+
+	// Who reaches which app's name (RoleRules). An ALLOW policy refuses every
+	// request no rule matches, so with no opted-in claim it refuses all.
+	AuthorizationPolicy: (AR.waypoint.name): {
+		metadata: namespace: NS
+		spec: {
+			targetRefs: [AR.waypoint.ref]
+			action: "ALLOW"
+			rules:  RoleRules
+		}
+	}
+
+	// The refusal with its request ID (LocalReply) and the access log
+	// (AccessLog), merged into the waypoint's HTTP connection managers.
+	EnvoyFilter: "\(AR.waypoint.name)-local-reply": {
+		metadata: namespace: NS
+		spec: {
+			targetRefs: [AR.waypoint.ref]
+			configPatches: [{
+				applyTo: "NETWORK_FILTER"
+				match: listener: filterChain: filter: name: "envoy.filters.network.http_connection_manager"
+				patch: {
+					operation: "MERGE"
+					value: typed_config: {
+						"@type":            "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager"
+						local_reply_config: LocalReply
+						access_log:         AccessLog
+					}
+				}
+			}]
+		}
+	}
+
+	// ztunnel admits the app plane's port from the waypoint alone, a
+	// plaintext caller with no identity among those refused, so a pod that
+	// dials the server's address past the waypoint is refused. A deny, as
+	// for the secrets port, so the API's port is as before.
+	AuthorizationPolicy: "\(Name)-apps": {
+		metadata: namespace: NS
+		spec: {
+			selector: matchLabels: Labels
+			action: "DENY"
+			rules: [{
+				from: [{source: notPrincipals: [AR.waypoint.principal]}]
+				to: [{operation: ports: ["\(AR.port)"]}]
+			}]
+		}
+	}
+
+	// ztunnel admits every sign-in proxy's port from the ingress gateway's
+	// mesh identity alone.
+	AuthorizationPolicy: "signin": {
+		metadata: namespace: NS
+		spec: {
+			selector: matchLabels: AR.proxyPods
+			action: "ALLOW"
+			rules: [{
+				from: [{source: principals: [IngressGateway.principal]}]
+				to: [{operation: ports: ["\(AR.proxyPort)"]}]
+			}]
+		}
+	}
+
+	// Each client names the Instance in keycloak, which holos-controller
+	// allows only with a ReferenceGrant there.
+	ReferenceGrant: "\(Name)-clients": {
+		apiVersion: "security.holos.run/v1alpha1"
+		metadata: namespace: PlatformController.instance.namespace
+		spec: {
+			from: [{
+				group:     "keycloak.holos.run"
+				kind:      "Client"
+				namespace: NS
+			}]
+			to: [{
+				group: "keycloak.holos.run"
+				kind:  "Instance"
+				name:  PlatformController.instance.name
+			}]
+		}
+	}
+
+	for APP, C in AR.claims {
+		// The app's own route: its host alone, to its sign-in proxy, which
+		// removes a client's identity headers first. Gateway API prefers an
+		// exact hostname to the shared listener's wildcard, and no claim may
+		// take a platform service's label (Projects.reserved).
+		HTTPRoute: (C.proxy.name): {
+			metadata: namespace: NS
+			spec: {
+				parentRefs: [IngressGateway.parentRef]
+				hostnames: [C.host]
+				rules: [{
+					filters: [{
+						type: "RequestHeaderModifier"
+						requestHeaderModifier: remove: IdentityHeaders
+					}]
+					backendRefs: [{name: C.proxy.name, port: AR.proxyPort}]
+				}]
+			}
+		}
+
+		// The app's own client: public, standard flow to the app's callback
+		// alone, with PKCE. It gets the realm's default scopes.
+		Client: (C.client): {
+			metadata: namespace: NS
+			spec: {
+				clientId:    C.client
+				type:        "public"
+				description: "App \(APP) on the Machines API"
+				instanceRef: PlatformController.instance
+				redirectUris: [C.callback]
+			}
+		}
+
+		// The proxy's own identity, which the waypoint's rules for the app
+		// name. It calls no Kubernetes API.
+		ServiceAccount: (C.proxy.name): {
+			metadata: namespace: NS
+			automountServiceAccountToken: false
+		}
+
+		// The app's sign-in proxy, one replica, as the board's: the image
+		// kagent's runs (OAuth2Proxy), the chart's user, probes and security
+		// context. The cookie secret is generated (below) and the private
+		// root is trust-manager's ConfigMap.
+		Deployment: (C.proxy.name): {
+			metadata: namespace: NS
+			spec: {
+				replicas: 1
+				selector: matchLabels: C.proxy.pods
+				template: {
+					metadata: labels: C.proxy.pods
+					spec: {
+						serviceAccountName:           C.proxy.name
+						automountServiceAccountToken: false
+						securityContext: {
+							runAsNonRoot: true
+							runAsUser:    2000
+							runAsGroup:   2000
+							seccompProfile: type: "RuntimeDefault"
+						}
+						containers: [{
+							name:  "oauth2-proxy"
+							image: OAuth2Proxy.image
+							args: (#ProxyArgs & {"C": C}).out
+							env: [
+								{
+									name: "OAUTH2_PROXY_COOKIE_SECRET"
+									valueFrom: secretKeyRef: {name: C.proxy.cookie, key: "cookie-secret"}
+								},
+								{name: "SSL_CERT_FILE", value: "\(CAMount)/\(PrivateCA.bundleKey)"},
+							]
+							ports: [{name: "http", containerPort: AR.proxyPort, protocol: "TCP"}]
+							livenessProbe: httpGet: {path: "/ping", port: "http"}
+							readinessProbe: httpGet: {path: "/ready", port: "http"}
+							volumeMounts: [{name: "private-ca", mountPath: CAMount, readOnly: true}]
+							resources: {
+								requests: {cpu: "10m", memory: "32Mi"}
+								limits: memory: "128Mi"
+							}
+							securityContext: {
+								allowPrivilegeEscalation: false
+								readOnlyRootFilesystem:   true
+								capabilities: drop: ["ALL"]
+							}
+						}]
+						volumes: [{name: "private-ca", configMap: name: PrivateCA.bundle}]
+					}
+				}
+			}
+		}
+
+		Service: (C.proxy.name): {
+			metadata: namespace: NS
+			spec: {
+				selector: C.proxy.pods
+				ports: [{name: "http", port: AR.proxyPort, targetPort: AR.proxyPort, protocol: "TCP"}]
+			}
+		}
+
+		// The proxy's cookie secret, 32 letters and digits, generated here,
+		// where only platform owners read Secrets, one for each app.
+		(#GeneratedSecret & {
+			name:      C.proxy.cookie
+			namespace: NS
+			generator: spec: secretKeys: ["cookie-secret"]
+		}).resources
+	}
+}
+
+// OnAppRoles is the server's app plane (MachinesAPI.appRoles), when enabled;
+// empty otherwise: MACHINES_API_APP_LISTEN, and the port apps on the
+// container, which the app plane's Service names.
+let OnAppRoles = {
+	let Set = {
+		env: [{name: "MACHINES_API_APP_LISTEN", value: ":\(AR.port)"}]
+		containerPorts: [{name: "apps", containerPort: AR.port}]
+	}
+	env: [if AR.enabled for X in Set.env {X}]
+	containerPorts: [if AR.enabled for X in Set.containerPorts {X}]
+}
 
 // Env is the server's configuration (cmd/machines-api at the release). It is
 // the environment rather than flags, so a release older than the one that
@@ -309,7 +735,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnRegistryFront.env])
+let Env = list.Concat([Base, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnRegistryFront.env, OnAppRoles.env])
 
 let Base = [
 	{name: "MACHINES_API_LISTEN", value: ":\(MA.port)"},
