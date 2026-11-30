@@ -227,10 +227,21 @@ let BoundBlacklist = [
 // bound BoundBlacklist already has both. And the server's own kinds, Release
 // and Machine, which only the server writes.
 let MachinesBlacklist = [
-	if !Bound {{group: "gateway.networking.k8s.io", kind: "*"}},
-	if !Bound {{group: "networking.istio.io", kind: "*"}},
 	for K in MachinesAPI.kinds {{group: MachinesAPI.group, kind: K}},
 ]
+
+// RoutesBlacklist are the Gateway API and Istio networking groups, refused
+// to a claim that opts in, for the reasons MachinesBlacklist gives, and to
+// every claim on a cluster where machines-api is on the apps' request path
+// (MachinesAPI.requestPath): there a claim's exact-host HTTPRoute for
+// <victim>.<ingressDomain> would win over machines-api's wildcard route and
+// collect the tokens sent to another claim's app. A bound claim's
+// BoundBlacklist already has both.
+let RoutesBlacklist = [
+	{group: "gateway.networking.k8s.io", kind: "*"},
+	{group: "networking.istio.io", kind: "*"},
+]
+let RefuseRoutes = !Bound && (OptedIn || MachinesAPI.requestPath)
 
 // ProjectClient is the ServiceAccount the claim makes in its namespace, the
 // one principal of the atespace's access policy. A token for it owns this
@@ -1108,6 +1119,7 @@ if ProjectName != "" {holos: spec: artifacts: [
 						{group: "quay.holos.run", kind: "*"},
 						{group: "security.holos.run", kind: "*"},
 						if Bound for K in BoundBlacklist {K},
+						if RefuseRoutes for K in RoutesBlacklist {K},
 						if OptedIn for K in MachinesBlacklist {K},
 					]
 					if len(Source.signingKeys) > 0 {

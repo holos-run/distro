@@ -80,7 +80,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 				annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
 			}
 		})
-	}], *OnRequestPath.patches | []])
+	}], OnRequestPath.patches])
 
 	resources: {
 		Namespace: (NS): metadata: labels: Istio.ambient & Substrate.api.access
@@ -134,7 +134,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 							// The kubelet's probes reach an ambient pod from
 							// 169.254.7.127, which cilium-resources' policy
 							// admits.
-							volumeMounts: list.Concat([RulesMounts, *OnSubstrate.mounts | [], *OnRequestPath.mounts | []])
+							volumeMounts: list.Concat([RulesMounts, OnSubstrate.mounts, OnRequestPath.mounts])
 							livenessProbe: httpGet: {
 								path: "/healthz"
 								port: "http"
@@ -153,7 +153,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 								capabilities: drop: ["ALL"]
 							}
 						}]
-						volumes: list.Concat([RulesVolumes, *OnSubstrate.volumes | []])
+						volumes: list.Concat([RulesVolumes, OnSubstrate.volumes])
 					}
 				}
 			}
@@ -236,7 +236,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, *OnSubstrate.env | [], *OnRequestPath.env | []])
+let Env = list.Concat([Base, OnSubstrate.env, OnRequestPath.env])
 
 let Base = [
 	{name: "MACHINES_API_LISTEN", value: ":\(MA.port)"},
@@ -278,6 +278,12 @@ let RulesVolumes = [{name: "rules", configMap: name: MA.rulesConfigMap}]
 //   - MACHINES_API_WORKER_SELECTOR, every template's worker selector.
 //   - MACHINES_API_APPS, the opted-in claims, reconciled at startup.
 let OnSubstrate = {
+	// Empty by default; a conflict in what the conditional below sets fails
+	// the render rather than falling back to the default.
+	env: [...] | *[]
+	mounts: [...] | *[]
+	volumes: [...] | *[]
+
 	let S = MA.substrate
 	let Selector = [for K, V in MA.workerSelector {"\(K)=\(V)"}]
 	if MA.initImage != _|_ {
@@ -339,6 +345,10 @@ let OnSubstrate = {
 // The idle window and the wake timeout keep the server's defaults, five
 // minutes and two.
 let OnRequestPath = {
+	env: [...] | *[]
+	mounts: [...] | *[]
+	patches: [...] | *[]
+
 	let R = MA.router
 	if MA.requestPath {
 		env: [
