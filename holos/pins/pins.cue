@@ -26,7 +26,11 @@
 // entry.
 package pins
 
-import "strings"
+import (
+	"regexp"
+	"strconv"
+	"strings"
+)
 
 // #Digest is an image or chart digest, the index digest where there is one.
 #Digest: =~"^sha256:[0-9a-f]{64}$"
@@ -183,12 +187,31 @@ import "strings"
 	// grant to list on pods, get on pods/log and list on the WorkerPools,
 	// and drops the hand-set pod selector. Set it with the version that
 	// reads it: an older release needs get on pods and the selector.
-	machinesAPI: {
+	//
+	// The pin and the version move together, and cue vet refuses either
+	// mismatch, since both fail quietly: workerPools on a release before
+	// 0.8.0 gives it no selector, so it follows every pod in the namespace,
+	// and takes away the get on pods it reads; a release from 0.8.0 that
+	// reads the worker logs without workerPools has no grant to list the
+	// WorkerPools, so fly logs shows nothing.
+	MA=machinesAPI: {
 		#Image
 		initDigest?:  #Digest
 		requestPath?: bool
 		workerLogs?:  bool
 		workerPools?: bool
+
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, MA.version)
+		let FollowsPools = strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 8
+		let Pools = [if MA.workerPools != _|_ {MA.workerPools}, false][0]
+		let Logs = [if MA.workerLogs != _|_ {MA.workerLogs}, false][0]
+		_workerPools: "agrees with the version"
+		if Pools && !FollowsPools {
+			_workerPools: "machinesAPI.workerPools is set, but machines-api \(MA.version) is before 0.8.0, which follows the worker pools: unset it, or set it with version 0.8.0 or later (pins.cue)"
+		}
+		if FollowsPools && Logs && !Pools {
+			_workerPools: "machines-api \(MA.version) follows the worker pools the worker selector matches and needs machinesAPI.workerPools with workerLogs, for its grant to list them (pins.cue)"
+		}
 	}
 
 	// oauth2Proxy is the login's in front of kagent's UI and every board.

@@ -3,10 +3,12 @@ package rendertest
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -476,11 +478,134 @@ func TestMachinesAPIWorkerLogsGrant(t *testing.T) {
 	}
 }
 
-// TestMachinesAPIWorkerPoolsGrant renders machines-api for marina with
-// machinesAPI.workerPools set, in a copy of the module, and checks that the
-// grant is the narrower one, list on pods, get on pods/log and list on
+// marinaMachinesPins is pins/marina.cue with machinesAPI's version set to
+// version and workerPools set or not, for a copy of the module.
+func marinaMachinesPins(t *testing.T, version string, pools bool) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "pins", "marina.cue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pins := string(data)
+	block := regexp.MustCompile(`(?s)\n\tmachinesAPI: \{\n.*?\n\t\}\n`)
+	old := block.FindString(pins)
+	if old == "" || !strings.Contains(old, "\t\tworkerLogs:  true\n") {
+		t.Fatalf("pins/marina.cue has no machinesAPI block that sets workerLogs")
+	}
+	b := regexp.MustCompile(`\t\tversion: +"[^"]*"\n`).ReplaceAllString(old, "\t\tversion:     \""+version+"\"\n")
+	b = regexp.MustCompile(`\t\tworkerPools: +(true|false)\n`).ReplaceAllString(b, "")
+	if pools {
+		b = strings.Replace(b, "\t\tworkerLogs:  true\n", "\t\tworkerLogs:  true\n\t\tworkerPools: true\n", 1)
+	}
+	return strings.Replace(pins, old, b, 1)
+}
+
+// vendorAs gives the copy of the module at dir the CRDs of the release
+// pins/marina.cue pins, under vendor/<version>/ of the machines-api
+// component, so that it renders at version, which no release vendors yet.
+// The copy's components directory, a link into the tree, becomes a
+// directory of links, so nothing is written to the tree.
+func vendorAs(t *testing.T, dir, version string) {
+	t.Helper()
+	linkEach := func(src, dst string, skip string) {
+		t.Helper()
+		entries, err := os.ReadDir(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			if e.Name() == skip {
+				continue
+			}
+			if err := os.Symlink(filepath.Join(src, e.Name()), filepath.Join(dst, e.Name())); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	src, err := filepath.Abs(filepath.Join("..", "components"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	components := filepath.Join(dir, "components")
+	if err := os.Remove(components); err != nil {
+		t.Fatal(err)
+	}
+	ma := filepath.Join(components, "machines-api")
+	vendor := filepath.Join(ma, "vendor")
+	if err := os.MkdirAll(vendor, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	linkEach(src, components, "machines-api")
+	linkEach(filepath.Join(src, "machines-api"), ma, "vendor")
+	linkEach(filepath.Join(src, "machines-api", "vendor"), vendor, "")
+	pinned, err := filepath.Glob(filepath.Join(src, "machines-api", "vendor", "*"))
+	if err != nil || len(pinned) == 0 {
+		t.Fatalf("components/machines-api/vendor holds no release: %v", err)
+	}
+	from := filepath.Join(vendor, version)
+	if _, err := os.Lstat(from); err == nil {
+		return
+	}
+	if err := os.Mkdir(from, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob(filepath.Join(pinned[len(pinned)-1], "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		name := strings.ReplaceAll(filepath.Base(f), "v"+filepath.Base(pinned[len(pinned)-1]), "v"+version)
+		if err := os.Symlink(f, filepath.Join(from, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestMachinesAPIWorkerPoolsPin checks that machinesAPI.workerPools moves
+// with the version, since either mismatch fails quietly: cue vet refuses
+// workerPools on a release before 0.8.0, whose server would then follow
+// every pod in ate-workers without the get on pods it reads, and refuses a
+// release from 0.8.0 that reads the worker logs without workerPools, whose
+// server would have no grant to list the WorkerPools. Both together pass,
+// and so does a release before 0.8.0 without the pin.
+//
+// It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
+func TestMachinesAPIWorkerPoolsPin(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+	}
+	requireTools(t)
+	for _, tc := range []struct {
+		version string
+		pools   bool
+		message string
+	}{
+		{"0.7.0", true, "machinesAPI.workerPools is set, but machines-api 0.7.0 is before 0.8.0"},
+		{"0.8.0", false, "machines-api 0.8.0 follows the worker pools the worker selector matches and needs machinesAPI.workerPools"},
+		{"1.0.0", false, "machines-api 1.0.0 follows the worker pools"},
+		{"0.8.0", true, ""},
+		{"0.7.0", false, ""},
+	} {
+		t.Run(fmt.Sprintf("%s pools %v", tc.version, tc.pools), func(t *testing.T) {
+			dir := module(t, map[string]string{filepath.Join("pins", "marina.cue"): marinaMachinesPins(t, tc.version, tc.pools)})
+			got, err := run(dir, "cue", "vet", "-c", ".")
+			switch {
+			case tc.message == "" && err != nil:
+				t.Errorf("cue vet: %v:\n%s", err, got)
+			case tc.message != "" && err == nil:
+				t.Errorf("cue vet passed, want it to fail with %q", tc.message)
+			case tc.message != "" && !strings.Contains(got, tc.message):
+				t.Errorf("cue vet failed without %q:\n%s", tc.message, got)
+			}
+		})
+	}
+}
+
+// TestMachinesAPIWorkerPoolsGrant renders machines-api for marina at 0.8.0
+// with machinesAPI.workerPools set, in a copy of the module, and checks that
+// the grant is the narrower one, list on pods, get on pods/log and list on
 // workerpools.ate.dev, and that the server is pointed at the logs without
-// the hand-set pod selector (checkWorkerLogsGrant).
+// the hand-set pod selector, with a worker selector (checkWorkerLogsGrant).
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestMachinesAPIWorkerPoolsGrant(t *testing.T) {
@@ -488,19 +613,8 @@ func TestMachinesAPIWorkerPoolsGrant(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
 	}
 	requireTools(t)
-	pins, err := os.ReadFile(filepath.Join("..", "pins", "marina.cue"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	const pin = "\t\tworkerLogs:  true\n"
-	if !bytes.Contains(pins, []byte(pin)) {
-		t.Fatalf("pins/marina.cue does not set machinesAPI.workerLogs as %q", pin)
-	}
-	withPools := strings.Replace(string(pins), pin, pin+"\t\tworkerPools: true\n", 1)
-	if bytes.Contains(pins, []byte("\t\tworkerPools:")) {
-		withPools = string(pins)
-	}
-	dir := module(t, map[string]string{filepath.Join("pins", "marina.cue"): withPools})
+	dir := module(t, map[string]string{filepath.Join("pins", "marina.cue"): marinaMachinesPins(t, "0.8.0", true)})
+	vendorAs(t, dir, "0.8.0")
 	// holos joins --write-to to the directory it runs in, even when it is
 	// absolute, so the render goes to a directory of the copy.
 	if got, err := run(dir, "holos", "render", "component", "./components/machines-api",
@@ -547,6 +661,7 @@ func checkWorkerLogsGrant(t *testing.T, cluster string, objects []renderedObject
 	narrow := []rule{{"", "pods", "list"}, {"", "pods/log", "get"}, {"ate.dev", "workerpools", "list"}}
 	var hasRole, hasBinding, pointed bool
 	env := map[string]string{}
+	workerSelector := ""
 	for _, o := range objects {
 		switch {
 		case o.Kind == "Role" && o.Metadata.Name == role:
@@ -578,6 +693,9 @@ func checkWorkerLogsGrant(t *testing.T, cluster string, objects []renderedObject
 					if strings.HasPrefix(e.Name, "MACHINES_API_WORKER_LOG_") {
 						env[e.Name] = e.Value
 					}
+					if e.Name == "MACHINES_API_WORKER_SELECTOR" {
+						workerSelector = e.Value
+					}
 				}
 			}
 		}
@@ -595,6 +713,11 @@ func checkWorkerLogsGrant(t *testing.T, cluster string, objects []renderedObject
 		}
 		if !maps.Equal(env, want) {
 			t.Errorf("%s: machines-api's worker log settings = %v, want %v", cluster, env, want)
+		}
+		// The server follows the pools the worker selector matches, every
+		// pool in the namespace when it is empty.
+		if byPool && workerSelector == "" {
+			t.Errorf("%s: machines-api follows the worker pools with no MACHINES_API_WORKER_SELECTOR, so every pool in ate-workers", cluster)
 		}
 	}
 	if hasRole != hasBinding {
