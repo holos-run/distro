@@ -489,7 +489,8 @@ func TestMachinesAPIWorkerLogsGrant(t *testing.T) {
 }
 
 // marinaMachinesPins is pins/marina.cue with machinesAPI's version set to
-// version and workerPools set or not, for a copy of the module.
+// version, workerPools set or not and secrets not set, for a copy of the
+// module, whatever marina pins now.
 func marinaMachinesPins(t *testing.T, version string, pools bool) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("..", "pins", "marina.cue"))
@@ -504,6 +505,9 @@ func marinaMachinesPins(t *testing.T, version string, pools bool) string {
 	}
 	b := regexp.MustCompile(`\t\tversion: +"[^"]*"\n`).ReplaceAllString(old, "\t\tversion:     \""+version+"\"\n")
 	b = regexp.MustCompile(`\t\tworkerPools: +(true|false)\n`).ReplaceAllString(b, "")
+	// Whatever marina pins now, the copy does not set secrets, which an
+	// older version refuses; marinaSecretsPins sets it.
+	b = regexp.MustCompile(`\t\tsecrets: +(true|false)\n`).ReplaceAllString(b, "")
 	if pools {
 		b = strings.Replace(b, "\t\tworkerLogs:  true\n", "\t\tworkerLogs:  true\n\t\tworkerPools: true\n", 1)
 	}
@@ -811,16 +815,29 @@ func secretsWiring(objects []renderedObject) (env map[string]string, containerPo
 	return env, containerPort, servicePort
 }
 
-// TestMachinesAPISecretsWiring checks that no cluster renders the secrets
-// listener until its pins set machinesAPI.secrets, and renders machines-api
-// and substrate for marina at 0.9.0 with it set, in a copy of the module, to
-// check the server's secrets env: the Service's full in-cluster name and port
-// as the URL, Substrate's issuer, the servicedns bundle of the volume api, the
-// audience, and the port on the container and the Service; the
-// AuthorizationPolicy that leaves port 8081 to the egress gateway's mesh
-// identity alone; and the gateway's pods, alone of Substrate's, in ambient.
+// pinsSecrets reports whether pins/<cluster>.cue sets machinesAPI.secrets.
+func pinsSecrets(t *testing.T, cluster string) bool {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "pins", cluster+".cue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := regexp.MustCompile(`(?s)\n\tmachinesAPI: \{\n.*?\n\t\}\n`).FindString(string(data))
+	return regexp.MustCompile(`\n\t\tsecrets: +true\n`).MatchString(block)
+}
+
+// TestMachinesAPISecretsWiring checks that each cluster renders the secrets
+// listener exactly when its pins set machinesAPI.secrets, and renders
+// machines-api and substrate for marina at 0.9.0 in a copy of the module,
+// with the pin and without it. With it: the server's secrets env (the
+// Service's full in-cluster name and port as the URL, Substrate's issuer,
+// the servicedns bundle of the volume api, the audience), the port on the
+// container and the Service, the AuthorizationPolicy that leaves port 8081
+// to the egress gateway's mesh identity alone, and the gateway's pods,
+// alone of Substrate's, in ambient. Without it: none of these.
 //
-// It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
+// The scratch renders run only with RENDERTEST_TOOLS=1, as
+// TestClaimSandboxClass does.
 func TestMachinesAPISecretsWiring(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "machines-api"))
 	if err != nil {
@@ -828,59 +845,71 @@ func TestMachinesAPISecretsWiring(t *testing.T) {
 	}
 	for _, dir := range dirs {
 		cluster := filepath.Base(filepath.Dir(filepath.Dir(dir)))
-		if env, cp, sp := secretsWiring(readRenderedObjects(t, dir)); len(env) > 0 || cp || sp {
-			t.Errorf("%s: machines-api renders the secrets listener without the pin: %v %v %v", cluster, env, cp, sp)
+		env, cp, sp := secretsWiring(readRenderedObjects(t, dir))
+		if on := len(env) > 0 || cp || sp; on != pinsSecrets(t, cluster) {
+			t.Errorf("%s: machines-api renders the secrets listener %v, its pins set secrets %v", cluster, on, !on)
 		}
 	}
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to render with the pin, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to render with the pin and without it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
 	}
 	requireTools(t)
-	dir := module(t, map[string]string{filepath.Join("pins", "marina.cue"): marinaSecretsPins(t, "0.9.0", true)})
+	for _, on := range []bool{true, false} {
+		t.Run(fmt.Sprintf("secrets %v", on), func(t *testing.T) {
+			checkSecretsRender(t, on)
+		})
+	}
+}
+
+// checkSecretsRender renders machines-api and substrate for marina at 0.9.0
+// with machinesAPI.secrets set to on, in a copy of the module, and checks
+// the wiring is there exactly when on.
+func checkSecretsRender(t *testing.T, on bool) {
+	t.Helper()
+	dir := module(t, map[string]string{filepath.Join("pins", "marina.cue"): marinaSecretsPins(t, "0.9.0", on)})
 	vendorAs(t, dir, "0.9.0")
-	if got, err := run(dir, "holos", "render", "component", "./components/machines-api",
-		"-t", "clusterName=marina", "-t", "holos_component_name=machines-api", "--write-to", "rendered"); err != nil {
-		t.Fatalf("holos render component machines-api: %v:\n%s", err, got)
+	for _, component := range []string{"machines-api", "substrate"} {
+		if got, err := run(dir, "holos", "render", "component", "./components/"+component,
+			"-t", "clusterName=marina", "-t", "holos_component_name="+component, "--write-to", "rendered"); err != nil {
+			t.Fatalf("holos render component %s: %v:\n%s", component, err, got)
+		}
 	}
-	rendered, err := filepath.Glob(filepath.Join(dir, "rendered", "clusters", "marina", "components", "machines-api"))
-	if err != nil || len(rendered) != 1 {
-		t.Fatalf("the render wrote no machines-api component under %s: %v", dir, err)
+	rendered := filepath.Join(dir, "rendered", "clusters", "marina", "components")
+	env, cp, sp := secretsWiring(readRenderedObjects(t, filepath.Join(rendered, "machines-api")))
+	want := map[string]string{}
+	if on {
+		want = map[string]string{
+			"MACHINES_API_SECRETS_URL":          "http://machines-api.machines-api.svc.cluster.local:8081",
+			"MACHINES_API_SECRETS_LISTEN":       ":8081",
+			"MACHINES_API_ACTOR_ISSUER":         "https://idp.ate-system.svc",
+			"MACHINES_API_ACTOR_ISSUER_CA_FILE": "/var/run/ate/api/ca.pem",
+			"MACHINES_API_ACTOR_AUDIENCE":       "machines-api-secrets",
+		}
 	}
-	env, cp, sp := secretsWiring(readRenderedObjects(t, rendered[0]))
-	want := map[string]string{
-		"MACHINES_API_SECRETS_URL":          "http://machines-api.machines-api.svc.cluster.local:8081",
-		"MACHINES_API_SECRETS_LISTEN":       ":8081",
-		"MACHINES_API_ACTOR_ISSUER":         "https://idp.ate-system.svc",
-		"MACHINES_API_ACTOR_ISSUER_CA_FILE": "/var/run/ate/api/ca.pem",
-		"MACHINES_API_ACTOR_AUDIENCE":       "machines-api-secrets",
-	}
-	if !maps.Equal(env, want) || !cp || !sp {
-		t.Errorf("marina with secrets: env %v, container port %v, Service port %v; want env %v and both ports", env, cp, sp, want)
-	}
-
-	// The secrets port is denied to every mesh identity but the egress
-	// gateway's, and to plaintext.
-	policy := readYAMLMap(t, filepath.Join(rendered[0], "authorizationpolicy-machines-api-secrets.yaml"))
-	wantPolicy := map[string]any{
-		"action": "DENY",
-		"rules": []any{map[string]any{
-			"from": []any{map[string]any{"source": map[string]any{"notPrincipals": []any{"cluster.local/ns/ate-system/sa/atenet-egress"}}}},
-			"to":   []any{map[string]any{"operation": map[string]any{"ports": []any{"8081"}}}},
-		}},
-		"selector": map[string]any{"matchLabels": map[string]any{"app.kubernetes.io/name": "machines-api"}},
-	}
-	if !reflect.DeepEqual(policy["spec"], wantPolicy) {
-		t.Errorf("the secrets AuthorizationPolicy = %v, want %v", policy["spec"], wantPolicy)
+	if !maps.Equal(env, want) || cp != on || sp != on {
+		t.Errorf("env %v, container port %v, Service port %v; want env %v and ports %v", env, cp, sp, want, on)
 	}
 
-	// The egress gateway's pods, and nothing else of Substrate's, are in
-	// ambient.
-	if got, err := run(dir, "holos", "render", "component", "./components/substrate",
-		"-t", "clusterName=marina", "-t", "holos_component_name=substrate", "--write-to", "rendered"); err != nil {
-		t.Fatalf("holos render component substrate: %v:\n%s", err, got)
+	policyPath := filepath.Join(rendered, "machines-api", "authorizationpolicy-machines-api-secrets.yaml")
+	if _, err := os.Stat(policyPath); (err == nil) != on {
+		t.Fatalf("the secrets AuthorizationPolicy rendered %v, want %v", err == nil, on)
 	}
-	subDir := filepath.Join(dir, "rendered", "clusters", "marina", "components", "substrate")
-	files, err := filepath.Glob(filepath.Join(subDir, "*.yaml"))
+	if on {
+		policy := readYAMLMap(t, policyPath)
+		wantPolicy := map[string]any{
+			"action": "DENY",
+			"rules": []any{map[string]any{
+				"from": []any{map[string]any{"source": map[string]any{"notPrincipals": []any{"cluster.local/ns/ate-system/sa/atenet-egress"}}}},
+				"to":   []any{map[string]any{"operation": map[string]any{"ports": []any{"8081"}}}},
+			}},
+			"selector": map[string]any{"matchLabels": map[string]any{"app.kubernetes.io/name": "machines-api"}},
+		}
+		if !reflect.DeepEqual(policy["spec"], wantPolicy) {
+			t.Errorf("the secrets AuthorizationPolicy = %v, want %v", policy["spec"], wantPolicy)
+		}
+	}
+
+	files, err := filepath.Glob(filepath.Join(rendered, "substrate", "*.yaml"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("the render wrote no substrate component: %v", err)
 	}
@@ -890,7 +919,7 @@ func TestMachinesAPISecretsWiring(t *testing.T) {
 			t.Fatal(err)
 		}
 		enrolled := strings.Contains(string(data), "istio.io/dataplane-mode: ambient")
-		if want := filepath.Base(f) == "deployment-atenet-egress.yaml"; enrolled != want {
+		if want := on && filepath.Base(f) == "deployment-atenet-egress.yaml"; enrolled != want {
 			t.Errorf("%s: enrolled in ambient %v, want %v", filepath.Base(f), enrolled, want)
 		}
 	}
