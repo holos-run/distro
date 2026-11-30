@@ -96,11 +96,11 @@ spec:
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'namespaces'
       || !(has(object.metadata.labels) && object.metadata.labels.exists(k, k.startsWith('pod-security.kubernetes.io/')
-      || k == 'ate.dev/api-access'))
+      || k == 'ate.dev/api-access' || k == 'machines.holos.run/app'))
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
       ''/'' : '''') + request.name + '': a Namespace KRO writes may not carry the
-      labels pod-security.kubernetes.io/*, ate.dev/api-access'''
+      labels pod-security.kubernetes.io/*, ate.dev/api-access, machines.holos.run/app'''
     reason: Forbidden
   variables:
   - expression: 'request.operation == ''DELETE'' ? oldObject : object'

@@ -6714,6 +6714,33 @@ kubectl delete namespace <name>        # wait: the controller's finalizers delet
 kubectl -n keycloak delete referencegrant.security.holos.run project-<name>
 ```
 
+A claim that opted in to the Machines API, on a cluster whose machines-api
+pin has turned on `MachinesAPI.claimObjects` (0.12.0), also left objects of
+its own in `machines-api`, which `project-<name>` rendered there and which
+stay for the same reason. Delete them too, after the `Application` and
+before the namespace. Its Namespace carries `machines.holos.run/app: "true"`,
+so the server counts the app until the namespace is `Terminating`; deleting
+the namespace, above, is what ends that. The Client's finalizer deletes the
+client in Keycloak through `machines-api-clients`, the machines-api
+component's grant, which stays:
+
+```sh
+kubectl -n machines-api delete client.keycloak.holos.run machines-api-<name>
+kubectl -n machines-api delete httproute,deployment,service,serviceaccount signin-<name>
+kubectl -n machines-api delete authorizationpolicy,requestauthentication app-<name>
+kubectl -n machines-api delete rolebinding,role machines-api-robots-<name> --ignore-not-found
+# Prune=false,Delete=false (#GeneratedSecret), and the Secret is Orphan:
+kubectl -n machines-api delete externalsecret,password.generators.external-secrets.io,secret signin-<name>-cookie
+# holos-controller's robot Secret, with registryFront, if it is still there:
+kubectl -n machines-api delete secret robot-<name> --ignore-not-found
+```
+
+Opting out without removing the claim needs only the last two lines:
+`project-<name>` stays and prunes the rest, and drops the label. A render-side
+fix, Argo CD deleting what a removed claim's `Application` made, is the
+resources finalizer, which no `Application` has (Argo CD, above), and a larger
+change than this one.
+
 The `ReferenceGrant` goes last: without it the finalizers of the namespace's
 `Group` and `GroupMembership` cannot reach the `Instance`, report
 `ReferenceNotGranted` and hold the namespace in `Terminating` until the
