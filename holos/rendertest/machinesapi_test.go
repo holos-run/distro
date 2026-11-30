@@ -72,9 +72,18 @@ type renderedObject struct {
 						Name  string `yaml:"name"`
 						Value string `yaml:"value"`
 					} `yaml:"env"`
+					Ports []struct {
+						Name          string `yaml:"name"`
+						ContainerPort int    `yaml:"containerPort"`
+					} `yaml:"ports"`
 				} `yaml:"containers"`
 			} `yaml:"spec"`
 		} `yaml:"template"`
+		Ports []struct {
+			Name       string `yaml:"name"`
+			Port       int    `yaml:"port"`
+			TargetPort string `yaml:"targetPort"`
+		} `yaml:"ports"`
 	} `yaml:"spec"`
 }
 
@@ -727,4 +736,122 @@ func checkWorkerLogsGrant(t *testing.T, cluster string, objects []renderedObject
 		t.Errorf("%s: machines-api reads the worker logs without the grant", cluster)
 	}
 	return hasRole && hasBinding, byPool
+}
+
+// marinaSecretsPins is pins/marina.cue at version with workerPools set, as
+// from 0.8.0, and machinesAPI.secrets set or not.
+func marinaSecretsPins(t *testing.T, version string, secrets bool) string {
+	t.Helper()
+	pins := marinaMachinesPins(t, version, true)
+	if secrets {
+		pins = strings.Replace(pins, "\t\tworkerPools: true\n", "\t\tworkerPools: true\n\t\tsecrets:     true\n", 1)
+	}
+	return pins
+}
+
+// TestMachinesAPISecretsPin checks that machinesAPI.secrets moves with the
+// version: cue vet refuses it on a release before 0.9.0, whose helper would
+// refuse the secrets URL every new template starts it with.
+//
+// It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
+func TestMachinesAPISecretsPin(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+	}
+	requireTools(t)
+	for _, tc := range []struct {
+		version string
+		secrets bool
+		message string
+	}{
+		{"0.8.0", true, "machinesAPI.secrets is set, but machines-api 0.8.0 is before 0.9.0"},
+		{"0.9.0", true, ""},
+		{"0.9.0", false, ""},
+		{"0.8.0", false, ""},
+	} {
+		t.Run(fmt.Sprintf("%s secrets %v", tc.version, tc.secrets), func(t *testing.T) {
+			dir := module(t, map[string]string{filepath.Join("pins", "marina.cue"): marinaSecretsPins(t, tc.version, tc.secrets)})
+			got, err := run(dir, "cue", "vet", "-c", ".")
+			switch {
+			case tc.message == "" && err != nil:
+				t.Errorf("cue vet: %v:\n%s", err, got)
+			case tc.message != "" && err == nil:
+				t.Errorf("cue vet passed, want it to fail with %q", tc.message)
+			case tc.message != "" && !strings.Contains(got, tc.message):
+				t.Errorf("cue vet failed without %q:\n%s", tc.message, got)
+			}
+		})
+	}
+}
+
+// secretsWiring is what machines-api's component renders for secrets: the
+// server's secrets env, and the secrets port on its container and Service.
+func secretsWiring(objects []renderedObject) (env map[string]string, containerPort, servicePort bool) {
+	env = map[string]string{}
+	for _, o := range objects {
+		switch {
+		case o.Kind == "Deployment" && o.Metadata.Name == "machines-api":
+			for _, c := range o.Spec.Template.Spec.Containers {
+				for _, e := range c.Env {
+					if strings.HasPrefix(e.Name, "MACHINES_API_SECRETS_") || strings.HasPrefix(e.Name, "MACHINES_API_ACTOR_") {
+						env[e.Name] = e.Value
+					}
+				}
+				for _, p := range c.Ports {
+					containerPort = containerPort || (p.Name == "secrets" && p.ContainerPort == 8081)
+				}
+			}
+		case o.Kind == "Service" && o.Metadata.Name == "machines-api":
+			for _, p := range o.Spec.Ports {
+				servicePort = servicePort || (p.Name == "secrets" && p.Port == 8081 && p.TargetPort == "secrets")
+			}
+		}
+	}
+	return env, containerPort, servicePort
+}
+
+// TestMachinesAPISecretsWiring checks that no cluster renders the secrets
+// listener until its pins set machinesAPI.secrets, and renders machines-api
+// for marina at 0.9.0 with it set, in a copy of the module, to check the
+// server's secrets env: the Service's full in-cluster name and port as the
+// URL, Substrate's issuer, the servicedns bundle of the volume api, the
+// audience, and the port on the container and the Service.
+//
+// It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
+func TestMachinesAPISecretsWiring(t *testing.T) {
+	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "machines-api"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range dirs {
+		cluster := filepath.Base(filepath.Dir(filepath.Dir(dir)))
+		if env, cp, sp := secretsWiring(readRenderedObjects(t, dir)); len(env) > 0 || cp || sp {
+			t.Errorf("%s: machines-api renders the secrets listener without the pin: %v %v %v", cluster, env, cp, sp)
+		}
+	}
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to render with the pin, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+	}
+	requireTools(t)
+	dir := module(t, map[string]string{filepath.Join("pins", "marina.cue"): marinaSecretsPins(t, "0.9.0", true)})
+	vendorAs(t, dir, "0.9.0")
+	if got, err := run(dir, "holos", "render", "component", "./components/machines-api",
+		"-t", "clusterName=marina", "-t", "holos_component_name=machines-api", "--write-to", "rendered"); err != nil {
+		t.Fatalf("holos render component machines-api: %v:\n%s", err, got)
+	}
+	rendered, err := filepath.Glob(filepath.Join(dir, "rendered", "clusters", "marina", "components", "machines-api"))
+	if err != nil || len(rendered) != 1 {
+		t.Fatalf("the render wrote no machines-api component under %s: %v", dir, err)
+	}
+	env, cp, sp := secretsWiring(readRenderedObjects(t, rendered[0]))
+	want := map[string]string{
+		"MACHINES_API_SECRETS_URL":          "http://machines-api.machines-api.svc.cluster.local:8081",
+		"MACHINES_API_SECRETS_LISTEN":       ":8081",
+		"MACHINES_API_ACTOR_ISSUER":         "https://idp.ate-system.svc",
+		"MACHINES_API_ACTOR_ISSUER_CA_FILE": "/var/run/ate/api/ca.pem",
+		"MACHINES_API_ACTOR_AUDIENCE":       "machines-api-secrets",
+	}
+	if !maps.Equal(env, want) || !cp || !sp {
+		t.Errorf("marina with secrets: env %v, container port %v, Service port %v; want env %v and both ports", env, cp, sp, want)
+	}
 }

@@ -13,6 +13,8 @@ spec:
           jsonPointers:
             - /data
             - /stringData
+            - /metadata/annotations/machines.holos.run~1secrets-version
+            - /metadata/annotations/machines.holos.run~1secrets
           kind: Secret
           name: machines-api-secrets
           namespace: hello-app

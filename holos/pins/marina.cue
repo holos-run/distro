@@ -123,7 +123,9 @@ pins: marina: {
 	// worker pods' logs; the grant to read them is already rendered. From 0.8.0, which follows
 	// only the pools the Machines' worker selector matches, the version takes workerPools: true,
 	// which narrows the grant and drops the pod selector; cue vet refuses either without the
-	// other (pins.cue).
+	// other (pins.cue). The release that stores and delivers secrets (0.9.0) takes
+	// secrets: true with its version and initDigest, which opens the server's secrets listener
+	// and points it at Substrate's actor JWT issuer; cue vet refuses it on an older release.
 	machinesAPI: {
 		version:     "0.8.0"
 		digest:      "sha256:26eca8e675d091150df0196fff2e08966da68735c2de3855b2a098a83609ba04"

@@ -190,6 +190,41 @@ MachinesAPI: {
 		}
 	}
 
+	// secrets is how an app's secrets reach its Machines
+	// (secrets-and-the-init-helper, the project's section 8). The values rest
+	// in the app's one Secret (appSecret). At each cold boot the init helper
+	// calls the server's secrets listener, a port of its own on the
+	// Service, at url, the Service's in-cluster name, through Substrate's
+	// egress gateway: the server writes an http rule for host and port into
+	// every actor's egress policy, whose effect replaces the helper's
+	// Authorization header with a JWT Substrate mints for the actor, for
+	// audience. The server verifies it against Substrate's actor JWT issuer
+	// (Substrate.issuer, ate-idp-server), whose certificate is the servicedns
+	// signer's, with the live bundle it already mounts for the API
+	// (substrate.ca), and answers the actor's own app's secrets alone.
+	//
+	// The name is the Service's full name, so the gateway's resolver need
+	// not apply a search domain. The gateway is outside the mesh and dials
+	// it in cleartext: the namespace has no PeerAuthentication or
+	// AuthorizationPolicy, so ztunnel takes plain text, and no
+	// NetworkPolicy, so the port is reachable from every pod; it answers
+	// only a valid actor JWT of a Machine of the app.
+	//
+	// enabled on a cluster whose pins set machinesAPI.secrets, from the
+	// release that serves them, with its initDigest; until then nothing
+	// below renders and the Service and the pod are as they were.
+	secrets: {
+		enabled: bool | *false
+		if Cluster.pins.machinesAPI.secrets != _|_ && Cluster.pins.machinesAPI.initDigest != _|_ {
+			enabled: Cluster.pins.machinesAPI.secrets
+		}
+		port:     8081
+		host:     "\(name).\(namespace).svc.cluster.local"
+		url:      "http://\(host):\(port)"
+		issuer:   Substrate.issuer
+		audience: "\(name)-secrets"
+	}
+
 	// spiffeID is the SPIFFE ID of the server's pod certificate from
 	// Substrate's pod identity signer, which the substrate component puts on
 	// the router's allowed list when requestPath is set. The router admits

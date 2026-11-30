@@ -528,15 +528,21 @@ bindingGaps: {
 		parameters: project: NAME
 		// A claim that opts in to the Machines API renders the app's Secret
 		// with no data, and machines-api writes the data (components/project),
-		// so Argo CD neither reports the data as a difference nor heals it
-		// away.
+		// with the two annotations where it keeps the secrets' version and
+		// each value's digest and times, so Argo CD neither reports them as a
+		// difference nor heals them away.
 		if projects[NAME].machinesAPI {
 			ignoreDifferences: [{
 				group:     ""
 				kind:      "Secret"
 				name:      #MachinesAPISecret
 				namespace: NAME
-				jsonPointers: ["/data", "/stringData"]
+				jsonPointers: [
+					"/data",
+					"/stringData",
+					"/metadata/annotations/machines.holos.run~1secrets-version",
+					"/metadata/annotations/machines.holos.run~1secrets",
+				]
 			}]
 			syncOptions: ["RespectIgnoreDifferences=true"]
 		}

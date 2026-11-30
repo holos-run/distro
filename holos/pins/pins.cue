@@ -187,6 +187,12 @@ import (
 	// grant to list on pods, get on pods/log and list on the WorkerPools,
 	// and drops the hand-set pod selector. Set it with the version that
 	// reads it: an older release needs get on pods and the selector.
+	// secrets, from the release that stores and delivers an app's secrets
+	// (secrets-and-the-init-helper, 0.9.0), points the server at
+	// Substrate's actor JWT issuer, opens its secrets listener on the
+	// Service and names it in every actor's egress rule. Set it with that
+	// version and its initDigest: an older server ignores the settings and an
+	// older helper refuses the secrets URL it would be started with.
 	//
 	// The pin and the version move together, and cue vet refuses either
 	// mismatch, since both fail quietly: workerPools on a release before
@@ -200,6 +206,7 @@ import (
 		requestPath?: bool
 		workerLogs?:  bool
 		workerPools?: bool
+		secrets?:     bool
 
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, MA.version)
 		let FollowsPools = strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 8
@@ -211,6 +218,15 @@ import (
 		}
 		if FollowsPools && Logs && !Pools {
 			_workerPools: "machines-api \(MA.version) follows the worker pools the worker selector matches and needs machinesAPI.workerPools with workerLogs, for its grant to list them (pins.cue)"
+		}
+		let ServesSecrets = strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 9
+		let Secrets = [if MA.secrets != _|_ {MA.secrets}, false][0]
+		_secrets: "agrees with the version"
+		if Secrets && !ServesSecrets {
+			_secrets: "machinesAPI.secrets is set, but machines-api \(MA.version) is before 0.9.0, which stores and delivers secrets: unset it, or set it with version 0.9.0 or later and that release's initDigest (pins.cue)"
+		}
+		if Secrets && MA.initDigest == _|_ {
+			_secrets: "machinesAPI.secrets needs initDigest: the secrets go to the Machines' actors, through the init helper (pins.cue)"
 		}
 	}
 
