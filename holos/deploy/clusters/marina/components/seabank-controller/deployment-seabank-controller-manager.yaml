@@ -22,6 +22,11 @@ spec:
         - --leader-elect
         - --health-probe-bind-address=:8081
         - --metrics-bind-address=:8080
+        - --atespace-namespace=ate-system
+        - --substrate-api-address=api.ate-system.svc:443
+        - --substrate-api-audience=api.ate-system.svc
+        - --substrate-ca-file=/var/run/ate/api/ca.pem
+        - --substrate-service-account=ate-client
         env:
         - name: SSL_CERT_DIR
           value: /etc/ssl/certs:/etc/ssl/private-ca
@@ -29,7 +34,7 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: metadata.namespace
-        image: ghcr.io/holos-run/holos-controller:v0.24.1@sha256:2c10cb6639a4ba9b4a3801ce26381f00fcc7728fab18c84c9ada15a762728452
+        image: ghcr.io/holos-run/holos-controller:v0.25.0@sha256:7417791956e1715dad50913fa42b9e5f0d1bec35764570fd2785a4a16f99b5d0
         imagePullPolicy: IfNotPresent
         livenessProbe:
           httpGet:
@@ -62,6 +67,9 @@ spec:
             - ALL
           readOnlyRootFilesystem: true
         volumeMounts:
+        - mountPath: /var/run/ate/api
+          name: substrate-api
+          readOnly: true
         - mountPath: /etc/ssl/private-ca
           name: private-ca
           readOnly: true
@@ -72,6 +80,15 @@ spec:
       serviceAccountName: seabank-controller-manager
       terminationGracePeriodSeconds: 10
       volumes:
+      - name: substrate-api
+        projected:
+          sources:
+          - clusterTrustBundle:
+              labelSelector:
+                matchLabels:
+                  podcert.ate.dev/canarying: live
+              path: ca.pem
+              signerName: servicedns.podcert.ate.dev/identity
       - configMap:
           name: private-ca
         name: private-ca

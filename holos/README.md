@@ -2784,7 +2784,11 @@ is the manager, holos-controller from `holos-run/controller` at tag
 every kind) with `Prune=false,Delete=false`, its RBAC and its Deployment,
 vendored unmodified in `components/holos-controller/vendor/<version>/`, with the
 image set to `ghcr.io/holos-run/holos-controller:v0.24.1`
-pinned by digest. The release names its namespace `holos-controller` and its
+pinned by digest. From 0.25.0, which marina pins, the release has a ninth
+CRD, `substrate.holos.run`'s `Atespace`, and on a cluster whose claims get an
+atespace the manager runs its reconciler for `ate-system` (Checking a
+project, The Atespace beside the hook Job). The release names its namespace
+`holos-controller` and its
 objects `holos-controller-<suffix>`; the component's Kustomize patches give
 them the distribution's names, namespace `seabank-controller`,
 `Deployment` and `ServiceAccount` `seabank-controller-manager` and so
