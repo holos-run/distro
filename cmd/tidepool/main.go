@@ -54,7 +54,17 @@
 // step finds itself done, and the wait makes the pods of the ambient
 // namespaces again once istio-cni and ztunnel are ready, since a pod the
 // kubelet started again before istio-cni was ready on its node is not in the
-// mesh. The ending says the root is trusted already.
+// mesh. After that repair, once Substrate's API answers, it reverts the
+// demo's own actors that the restart crashed, echo and other in the demo
+// atespace, and names every other crashed actor with the command that
+// reverts it, reverting none of them. It waits ten minutes at most for
+// Substrate to crash a demo actor still recorded running from before the
+// restart, then reverts it as it is. The ending says the root is trusted
+// already.
+//
+// Every command the ending and down print runs as printed from any
+// directory, with nothing of the clone's on PATH: talosvm root in the clone,
+// with its tools first on PATH, and the rest by their paths in the clone.
 //
 // down tears the cluster down, and is done when there is nothing left to
 // remove: plain-registry down -volume, talosvm destroy -yes, then the kube

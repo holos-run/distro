@@ -73,3 +73,15 @@ func (x osExec) Output(ctx context.Context, c Cmd) ([]byte, error) {
 	}
 	return out, nil
 }
+
+// shellQuote quotes s for a POSIX shell, leaving a plain word, such as most
+// paths, as it is, so a printed command reads plainly and runs as printed.
+func shellQuote(s string) string {
+	if s != "" && strings.IndexFunc(s, func(r rune) bool {
+		return !(r == '-' || r == '_' || r == '.' || r == '/' || r == '=' || r == ':' || r == ',' ||
+			'0' <= r && r <= '9' || 'a' <= r && r <= 'z' || 'A' <= r && r <= 'Z')
+	}) < 0 {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}

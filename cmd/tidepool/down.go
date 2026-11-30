@@ -177,7 +177,7 @@ func (u *up) leftOnDocker(ctx context.Context) error {
 		}
 	}
 	if len(left) > 0 {
-		return fmt.Errorf("still on Docker after the tear down: %s; run tidepool.sh down again", strings.Join(left, ", "))
+		return fmt.Errorf("still on Docker after the tear down: %s; run %s again", strings.Join(left, ", "), u.downCommand())
 	}
 	u.logf("no container, volume or network of %s is left on Docker", u.cluster)
 	return nil
@@ -427,7 +427,7 @@ func (u *up) downEnding(ctx context.Context, domains, known []string, sysctls ma
 	}
 	if len(trusted) > 0 {
 		fmt.Fprintf(&b, "\nThis machine still trusts %d root(s) of %s, which nothing will sign for again. The\ncommands that remove them, named by fingerprint (also: %s):\n\n",
-			len(trusted), u.cluster, talos.UntrustCommand(u.cluster, trusted))
+			len(trusted), u.cluster, u.untrustCommand(trusted))
 		if err := talos.WriteHostUntrust(&b, trusted, copies, notes); err != nil {
 			return err
 		}
@@ -447,7 +447,7 @@ func (u *up) downEnding(ctx context.Context, domains, known []string, sysctls ma
 	} else if left := talosSysctls(u.readSysctl); len(sysctls) == 0 && len(left) > 0 {
 		fmt.Fprintf(&b, "\nThese kernel parameters of this host hold the values Talos gives them, and stay so\nuntil the host reboots; their values from before the cluster were not recorded:\n%s\n", strings.Join(left, " "))
 	}
-	fmt.Fprintf(&b, "\nBring a new %s up with ./tidepool.sh up; it mints a new root.\n", u.cluster)
+	fmt.Fprintf(&b, "\nBring a new %s up with %s; it mints a new root.\n", u.cluster, u.upCommand())
 	_, err := u.out.Write(b.Bytes())
 	return err
 }
