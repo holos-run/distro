@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -48,12 +50,35 @@ type clusterConfig struct {
 	Cluster      string `json:"cluster"`
 	TalosVersion string `json:"talosVersion"`
 	ControlPlane struct {
-		Count int `json:"count"`
+		Count          int                   `json:"count"`
+		PublishedPorts []talos.PublishedPort `json:"publishedPorts"`
 	} `json:"controlPlane"`
 	Pools []struct {
-		Name  string `json:"name"`
-		Count int    `json:"count"`
+		Name           string                `json:"name"`
+		Count          int                   `json:"count"`
+		PublishedPorts []talos.PublishedPort `json:"publishedPorts"`
 	} `json:"pools"`
+}
+
+// ingressAddr is where the host reaches the port the config publishes on
+// the host's 443, the ingress gateway's HTTPS port, or "" when none is: at
+// its host address, or the loopback when that is every address or none.
+func (c clusterConfig) ingressAddr() string {
+	ports := c.ControlPlane.PublishedPorts
+	for _, p := range c.Pools {
+		ports = append(ports, p.PublishedPorts...)
+	}
+	for _, p := range ports {
+		if p.HostPort != 443 || (p.Protocol != "" && p.Protocol != "tcp") {
+			continue
+		}
+		host := p.HostAddress
+		if a, err := netip.ParseAddr(host); err != nil || a.IsUnspecified() {
+			host = "127.0.0.1"
+		}
+		return net.JoinHostPort(host, "443")
+	}
+	return ""
 }
 
 func (c clusterConfig) nodes() int {
@@ -81,9 +106,9 @@ type up struct {
 	// registry is the plain registry's name, as the host pushes to it, and
 	// registryURL where the host reaches it.
 	registry, registryURL string
-	// ingressAddr is where the host reaches the ingress gateway, the
-	// worker's node port published on the host's loopback, which every
-	// name of the cluster's resolves to.
+	// ingressAddr is where the host reaches the ingress gateway's HTTPS
+	// port, which every name of the cluster's resolves to: the port the
+	// config publishes on the host's 443, at its host address.
 	ingressAddr string
 
 	x        Exec
@@ -117,7 +142,7 @@ func newUp(repo, cluster string, getenv func(string) string, stdout, stderr io.W
 	u := &up{repo: repo, cluster: cluster, out: stdout, getenv: getenv,
 		bin: filepath.Join(repo, ".tools", "bin"), lookPath: exec.LookPath,
 		http: &http.Client{Timeout: 30 * time.Second}, now: time.Now, sleep: sleepCtx, poll: 10 * time.Second,
-		procSys: "/proc/sys", hostsPath: "/etc/hosts", ingressAddr: "127.0.0.1:443"}
+		procSys: "/proc/sys", hostsPath: "/etc/hosts"}
 	cfgPath := filepath.Join(repo, "providers", "talos", "clusters", cluster, "talosvm.json")
 	data, err := os.ReadFile(cfgPath)
 	if err != nil {
@@ -129,6 +154,7 @@ func newUp(repo, cluster string, getenv func(string) string, stdout, stderr io.W
 	if u.cfg.Provider != "docker" {
 		return nil, fmt.Errorf("%s names provider %q; tidepool.sh up builds a cluster on this machine's Docker, provider \"docker\"", cfgPath, u.cfg.Provider)
 	}
+	u.ingressAddr = u.cfg.ingressAddr()
 	if u.cfg.TalosVersion == "" {
 		return nil, fmt.Errorf("%s sets no talosVersion", cfgPath)
 	}
@@ -665,9 +691,9 @@ type handSteps struct {
 	needMesh, mesh bool
 	restart        restartMark
 	// keys is whether istiod and the authenticator hold Keycloak's keys
-	// again since the repair, and restarted what this run restarted for it.
-	keys      bool
-	restarted map[string]bool
+	// again since the repair, and readers the step's own state.
+	keys    bool
+	readers keyReaders
 	// meshAt is when the ambient pods were made again. Until every
 	// Application has been reconciled since, its status is from before the
 	// restart, or from before the pods were made again, and counts for
@@ -853,14 +879,9 @@ func (u *up) handSteps(ctx context.Context, hs *handSteps, apps map[string]app) 
 		}
 	}
 	if hs.needMesh && hs.mesh && !hs.keys {
-		if a, ok := apps["keycloak"]; !ok {
-			hs.keys = true
-		} else if a.ready() {
-			if hs.restarted == nil {
-				hs.restarted = map[string]bool{}
-			}
-			if done, err := u.keycloakReaders(ctx, hs.meshAt, hs.restarted); err != nil {
-				u.logf("istiod and the authenticator after the restart: %v; trying again", err)
+		if a, ok := apps["keycloak"]; !ok || a.ready() {
+			if done, err := u.keycloakReaders(ctx, hs); err != nil {
+				u.say(&hs.readers.said, "istiod and the authenticator after the restart: %v; trying again", err)
 			} else {
 				hs.keys = done
 			}
@@ -1143,124 +1164,6 @@ func (u *up) restartServer(ctx context.Context) (bool, error) {
 	}
 	u.logf("restarting argocd-server, which started before the private root was written")
 	return true, u.x.Run(ctx, u.kubectl("-n", "argocd", "rollout", "restart", "deploy/argocd-server"))
-}
-
-// keycloakReaders makes sure, once Keycloak is back after the repair, at
-// repaired, that the two readers of Keycloak that retry slowly hold its keys
-// again, restarting each at most once a run, as restarted records, and
-// reports whether both do. Keycloak is out of the mesh until the repair and
-// starts again after it, so each failed to read it when it started. Keycloak
-// is back once each Backend's issuer serves its discovery document and JWKS
-// through the ingress gateway, which is a little after its Application
-// turns Healthy.
-//
-// istiod fetches the realm's JWKS for the Substrate shim's
-// RequestAuthentication, and on a failure keeps a key that matches nothing,
-// rejecting every token through the shim until a refresh many minutes after
-// Keycloak answers again: it is restarted when a pod of it started before
-// the repair, and counts once every pod of it started since.
-//
-// The authenticator's Backend, which kubectl's logins through k8s go to,
-// reads the issuer's discovery document, and on a failure retries with a
-// backoff that grows to minutes: its controller is restarted when a Backend
-// is not Ready, and counts once every Backend is.
-func (u *up) keycloakReaders(ctx context.Context, repaired time.Time, restarted map[string]bool) (bool, error) {
-	data, err := u.x.Output(ctx, u.kubectl("get", "backends.authenticator.holos.run", "-A", "-o", "json"))
-	if err != nil {
-		return false, err
-	}
-	issuers, unready, err := readBackends(data)
-	if err != nil {
-		return false, err
-	}
-	// Keycloak's Application turns Healthy a little before the gateway
-	// routes to it: a reader restarted then fails just the same.
-	if len(issuers) > 0 {
-		root, err := u.servedRoot(ctx)
-		if err != nil {
-			return false, err
-		}
-		for _, iss := range issuers {
-			if err := oidcAnswers(ctx, u.ingressAddr, root.PEM, iss); err != nil {
-				return false, nil
-			}
-		}
-	}
-	data, err = u.x.Output(ctx, u.kubectl("-n", "istio-system", "get", "pods", "-l", "app=istiod", "-o", "json"))
-	if err != nil {
-		return false, err
-	}
-	stale, err := startedBefore(data, repaired)
-	if err != nil {
-		return false, err
-	}
-	done := !stale
-	if stale && !restarted["istiod"] {
-		u.logf("Keycloak is back: restarting istiod, which started while Keycloak was out of the mesh, so that it fetches Keycloak's signing keys again")
-		if err := u.x.Run(ctx, u.kubectl("-n", "istio-system", "rollout", "restart", "deploy/istiod")); err != nil {
-			return false, err
-		}
-		restarted["istiod"] = true
-	}
-	for _, ns := range unready {
-		done = false
-		if restarted[ns] {
-			continue
-		}
-		u.logf("Keycloak is back: restarting the authenticator in %s, whose Backend is not Ready since it could not read Keycloak, so that it reads it now rather than at its next retry", ns)
-		if err := u.x.Run(ctx, u.kubectl("-n", ns, "rollout", "restart", "deploy", "-l", "!gateway.networking.k8s.io/gateway-name")); err != nil {
-			return false, err
-		}
-		restarted[ns] = true
-	}
-	if done {
-		u.logf("istiod and the authenticator hold Keycloak's keys again")
-	}
-	return done, nil
-}
-
-// readBackends reads a list of Backends: their issuers, sorted and each
-// once, and the namespaces, sorted, of those whose Ready condition is not
-// True.
-func readBackends(data []byte) (issuers, unready []string, err error) {
-	var list struct {
-		Items []struct {
-			Metadata struct {
-				Namespace string `json:"namespace"`
-			} `json:"metadata"`
-			Spec struct {
-				OIDC struct {
-					IssuerURL string `json:"issuerURL"`
-				} `json:"oidc"`
-			} `json:"spec"`
-			Status struct {
-				Conditions []struct {
-					Type   string `json:"type"`
-					Status string `json:"status"`
-				} `json:"conditions"`
-			} `json:"status"`
-		} `json:"items"`
-	}
-	if err := json.Unmarshal(data, &list); err != nil {
-		return nil, nil, err
-	}
-	for _, b := range list.Items {
-		if iss := b.Spec.OIDC.IssuerURL; iss != "" && !slices.Contains(issuers, iss) {
-			issuers = append(issuers, iss)
-		}
-		ready := false
-		for _, c := range b.Status.Conditions {
-			if c.Type == "Ready" {
-				ready = c.Status == "True"
-			}
-		}
-		if !ready && !slices.Contains(unready, b.Metadata.Namespace) {
-			unready = append(unready, b.Metadata.Namespace)
-		}
-	}
-	slices.Sort(issuers)
-	slices.Sort(unready)
-	return issuers, unready, nil
 }
 
 // startedBefore reports whether any pod in the list, or any of its
