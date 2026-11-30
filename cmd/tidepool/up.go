@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -91,6 +92,13 @@ type up struct {
 	sleep    func(ctx context.Context, d time.Duration) error
 	poll     time.Duration
 
+	// procSys is where the host's kernel parameters are read, /proc/sys,
+	// and hostsPath its hosts file, /etc/hosts; tests change both.
+	procSys, hostsPath string
+	// trustFiles, when set, are the system trust files hostStores reads
+	// in place of talos.SystemFiles; tests set it.
+	trustFiles map[string]string
+
 	// set by build: the programs up runs.
 	talosvm, plainRegistry, ateSetup, kubectlATE string
 	// set by tools: the talosctl of the cluster's Talos version.
@@ -104,7 +112,8 @@ func newUp(repo, cluster string, getenv func(string) string, stdout, stderr io.W
 	}
 	u := &up{repo: repo, cluster: cluster, out: stdout, getenv: getenv,
 		bin: filepath.Join(repo, ".tools", "bin"), lookPath: exec.LookPath,
-		http: &http.Client{Timeout: 30 * time.Second}, now: time.Now, sleep: sleepCtx, poll: 10 * time.Second}
+		http: &http.Client{Timeout: 30 * time.Second}, now: time.Now, sleep: sleepCtx, poll: 10 * time.Second,
+		procSys: "/proc/sys", hostsPath: "/etc/hosts"}
 	cfgPath := filepath.Join(repo, "providers", "talos", "clusters", cluster, "talosvm.json")
 	data, err := os.ReadFile(cfgPath)
 	if err != nil {
@@ -158,6 +167,17 @@ func newUp(repo, cluster string, getenv func(string) string, stdout, stderr io.W
 
 func (u *up) kubeconfig() string  { return filepath.Join(u.stateDir, "kubeconfig") }
 func (u *up) talosconfig() string { return filepath.Join(u.stateDir, "talosconfig") }
+func (u *up) hostsFile() string   { return u.hostsPath }
+
+// hostStores reads this machine's trust stores, the NSS ones with the
+// certutil on PATH, when there is one.
+func (u *up) hostStores() talos.HostStores {
+	h := talos.HostStores{Home: u.getenv("HOME"), Files: u.trustFiles}
+	if certutil, err := u.lookPath("certutil"); err == nil {
+		h.Certutil = talos.RunCertutil(certutil)
+	}
+	return h
+}
 
 func sleepCtx(ctx context.Context, d time.Duration) error {
 	t := time.NewTimer(d)
@@ -223,7 +243,7 @@ func (u *up) run(ctx context.Context) error {
 	steps := []step{
 		{"Docker and its kernel", u.dockerCheck},
 		{"the tools", u.tools},
-		{"the programs this command runs", u.build},
+		{"the programs this command runs", func(ctx context.Context) error { return u.build(ctx, true) }},
 		{"the host's memory, CPUs, subnet and ports", u.talosvmCheck},
 		{"the fork Argo CD syncs", u.fork},
 		{"the machines", u.machines},
@@ -318,25 +338,29 @@ func (t talosctlTool) Talosctl(ctx context.Context, args ...string) ([]byte, err
 }
 
 // build builds the programs up runs into .tools/bin: talosvm and
-// plain-registry from this module, and ate-setup and kubectl-ate from the
-// Substrate submodule at the cluster's pin, early, since the key pools are
-// due within ten minutes of their namespaces' sync.
-func (u *up) build(ctx context.Context) error {
-	commit, err := u.output(ctx, Cmd{Dir: filepath.Join(u.repo, "holos"), Name: "cue", Args: []string{"export", ".", "-e", "clusters." + u.cluster + ".pins.substrate.commit", "--out", "text"}})
-	if err != nil {
-		return fmt.Errorf("the cluster's Substrate pin: %w", err)
-	}
-	sub := filepath.Join(u.repo, "holos", "vendor", "substrate-"+commit)
+// plain-registry from this module, and, with substrate, ate-setup and
+// kubectl-ate from the Substrate submodule at the cluster's pin, early, since
+// the key pools are due within ten minutes of their namespaces' sync. down
+// needs only the first two.
+func (u *up) build(ctx context.Context, substrate bool) error {
 	u.talosvm = filepath.Join(u.bin, "talosvm")
 	u.plainRegistry = filepath.Join(u.bin, "plain-registry")
-	u.ateSetup = filepath.Join(u.bin, "ate-setup-"+commit)
-	u.kubectlATE = filepath.Join(u.bin, "kubectl-ate-"+commit)
-	for _, b := range []struct{ dir, out, pkg string }{
+	builds := []struct{ dir, out, pkg string }{
 		{u.repo, u.talosvm, "./providers/talos/cmd/talosvm"},
 		{u.repo, u.plainRegistry, "./providers/plainregistry/cmd/plain-registry"},
-		{sub, u.ateSetup, "./cmd/ate-setup"},
-		{sub, u.kubectlATE, "./cmd/kubectl-ate"},
-	} {
+	}
+	if substrate {
+		commit, err := u.output(ctx, Cmd{Dir: filepath.Join(u.repo, "holos"), Name: "cue", Args: []string{"export", ".", "-e", "clusters." + u.cluster + ".pins.substrate.commit", "--out", "text"}})
+		if err != nil {
+			return fmt.Errorf("the cluster's Substrate pin: %w", err)
+		}
+		sub := filepath.Join(u.repo, "holos", "vendor", "substrate-"+commit)
+		u.ateSetup = filepath.Join(u.bin, "ate-setup-"+commit)
+		u.kubectlATE = filepath.Join(u.bin, "kubectl-ate-"+commit)
+		builds = append(builds, struct{ dir, out, pkg string }{sub, u.ateSetup, "./cmd/ate-setup"},
+			struct{ dir, out, pkg string }{sub, u.kubectlATE, "./cmd/kubectl-ate"})
+	}
+	for _, b := range builds {
 		u.logf("go build -o %s %s", strings.TrimPrefix(b.out, u.repo+"/"), b.pkg)
 		if err := u.x.Run(ctx, Cmd{Dir: b.dir, Name: "go", Args: []string{"build", "-o", b.out, b.pkg}}); err != nil {
 			return err
@@ -350,9 +374,76 @@ func (u *up) talosvmCheck(ctx context.Context) error {
 }
 
 // machines makes the cluster's Talos containers, or starts them, which
-// create does only for what is missing or stopped.
+// create does only for what is missing or stopped. Before the first
+// container it records the host's kernel parameters Talos changes, for down,
+// and takes away what a cluster before this one left in the state
+// directory: its root, which gen would otherwise give the new nodes, and its
+// restart state. After create it marks the cluster restarted when a machine
+// started since the last up ended, for the wait's repair of the mesh.
 func (u *up) machines(ctx context.Context) error {
-	return u.x.Run(ctx, Cmd{Name: u.talosvm, Args: []string{"create", "-cluster", u.cluster}})
+	ms, err := u.listMachines(ctx)
+	if err != nil {
+		return err
+	}
+	var stopped, names []string
+	for _, m := range ms {
+		names = append(names, m.Name)
+		if m.Status != "running" {
+			stopped = append(stopped, m.Name)
+		}
+	}
+	switch {
+	case len(ms) == 0:
+		if err := u.recordSysctls(); err != nil {
+			return err
+		}
+		for _, f := range []string{"trusted-roots.yaml", "root-ca.pem", restartedFile, upDoneFile} {
+			path := filepath.Join(u.stateDir, f)
+			if _, err := os.Stat(path); err == nil {
+				if err := os.Remove(path); err != nil {
+					return err
+				}
+				u.logf("removed %s, an earlier cluster's", path)
+			}
+		}
+	case len(stopped) > 0:
+		u.logf("%s stopped, as after a reboot or a restart of Docker: starting them; the cluster comes back as it was", strings.Join(stopped, " and "))
+	}
+	if err := u.x.Run(ctx, Cmd{Name: u.talosvm, Args: []string{"create", "-cluster", u.cluster}}); err != nil {
+		return err
+	}
+	if len(stopped) > 0 && u.readUpDone().IsZero() {
+		// A cluster whose wait never ended, or from before up recorded
+		// one, restarted by this run.
+		if _, err := os.Stat(u.talosconfig()); err == nil {
+			if m, err := u.readMark(); err == nil && m == nil {
+				return u.writeMark(restartMark{Started: u.now().UTC()})
+			}
+		}
+	}
+	return u.detectRestart(ctx, names)
+}
+
+// machine is a machine as talosvm list -json prints it.
+type machine struct {
+	Name    string `json:"name"`
+	Address string `json:"address"`
+	Status  string `json:"status"`
+}
+
+func (u *up) listMachines(ctx context.Context) ([]machine, error) {
+	out, err := u.x.Output(ctx, Cmd{Name: u.talosvm, Args: []string{"list", "-cluster", u.cluster, "-json"}})
+	if err != nil {
+		return nil, err
+	}
+	var ms []machine
+	if len(bytes.TrimSpace(out)) == 0 {
+		return nil, nil
+	}
+	if err := json.Unmarshal(out, &ms); err != nil {
+		return nil, fmt.Errorf("talosvm list: %w", err)
+	}
+	return ms, nil
 }
 
 // registryStep runs the plain registry on the network create made, and
@@ -415,20 +506,14 @@ func (u *up) talos(ctx context.Context) error {
 		u.logf("the API server answers, with the cluster's %d nodes registered", u.cfg.nodes())
 		return nil
 	}
-	out, err := u.x.Output(ctx, Cmd{Name: u.talosvm, Args: []string{"list", "-cluster", u.cluster, "-json"}})
+	machines, err := u.listMachines(ctx)
 	if err != nil {
 		return err
-	}
-	var machines []struct {
-		Name    string `json:"name"`
-		Address string `json:"address"`
-	}
-	if err := json.Unmarshal(out, &machines); err != nil {
-		return fmt.Errorf("talosvm list: %w", err)
 	}
 	if len(machines) != u.cfg.nodes() {
 		return fmt.Errorf("talosvm list shows %d machines, want %d", len(machines), u.cfg.nodes())
 	}
+	configured := 0
 	for _, m := range machines {
 		if err := u.until(ctx, 5*time.Minute, m.Name+" to answer the Talos API", func() (bool, string) {
 			if _, err := u.x.Output(ctx, Cmd{Name: u.talosctl, Args: []string{"get", "machinestatus", "-n", m.Address, "--insecure"}}); err == nil {
@@ -436,12 +521,26 @@ func (u *up) talos(ctx context.Context) error {
 			}
 			if _, err := os.Stat(u.talosconfig()); err == nil {
 				if _, err := u.x.Output(ctx, Cmd{Name: u.talosctl, Args: []string{"--talosconfig", u.talosconfig(), "-n", m.Address, "-e", m.Address, "version"}}); err == nil {
+					configured++
 					return true, "configured"
 				}
 			}
 			return false, ""
 		}); err != nil {
 			return err
+		}
+	}
+	// Machines that kept their config, as after a restart, bring the
+	// cluster back themselves: etcd and the API server start from their
+	// volumes. talosvm up is for machines in maintenance mode.
+	if configured == len(machines) {
+		if _, err := os.Stat(u.kubeconfig()); err == nil {
+			if err := u.until(ctx, 10*time.Minute, "the API server to answer with every node registered", func() (bool, string) {
+				return u.apiUp(ctx), "it does, from the machines' own state"
+			}); err == nil {
+				return nil
+			}
+			u.logf("the API server did not come back by itself; running talosvm up")
 		}
 	}
 	return u.x.Run(ctx, Cmd{Name: u.talosvm, Args: []string{"up", "-cluster", u.cluster}})
@@ -556,7 +655,33 @@ type handSteps struct {
 	// ate-setup makes.
 	needKeyPools            bool
 	keyPools, trust, server bool
-	synced                  map[string]time.Time
+	// needMesh is whether up started the machines again this run or an
+	// earlier one, at restarted, and mesh whether the ambient pods have
+	// been made again since.
+	needMesh, mesh bool
+	restarted      time.Time
+	// meshAt is when the ambient pods were made again. Until every
+	// Application has been reconciled since, its status is from before the
+	// restart, or from before the pods were made again, and counts for
+	// nothing.
+	meshAt time.Time
+	synced map[string]time.Time
+}
+
+// stale marks every Application Argo CD has not reconciled since the
+// restart's repair of the mesh as not ready, so the wait after a restart
+// ends on statuses read since: right after the machines start, Argo CD
+// still reports what it saw before they stopped.
+func (hs *handSteps) stale(apps map[string]app) {
+	if !hs.needMesh {
+		return
+	}
+	for n, a := range apps {
+		if !hs.mesh || a.ReconciledAt.Before(hs.meshAt) {
+			a.Health, a.HealthMsg = "Unknown", "not reconciled since the restart"
+			apps[n] = a
+		}
+	}
 }
 
 // pending names the hand steps not yet confirmed done.
@@ -571,6 +696,9 @@ func (hs *handSteps) pending() []string {
 	if !hs.server {
 		out = append(out, "argocd-server's restart")
 	}
+	if hs.needMesh && !hs.mesh {
+		out = append(out, "the ambient pods made again after the restart")
+	}
 	return out
 }
 
@@ -582,6 +710,16 @@ func (u *up) wait(ctx context.Context) error {
 		return err
 	}
 	hs := handSteps{synced: map[string]time.Time{}}
+	mark, err := u.readMark()
+	if err != nil {
+		return err
+	}
+	if mark != nil {
+		hs.needMesh, hs.restarted = true, mark.Started
+		if mark.Repaired != nil {
+			hs.mesh, hs.meshAt = true, *mark.Repaired
+		}
+	}
 	for _, w := range wanted {
 		if w.Name == "substrate" {
 			hs.needKeyPools = true
@@ -603,6 +741,7 @@ func (u *up) wait(ctx context.Context) error {
 		if err != nil {
 			u.logf("reading the Applications: %v", err)
 		} else {
+			hs.stale(apps)
 			p := summarize(wanted, apps)
 			now := u.now()
 			at := roundDuration(now.Sub(u.start))
@@ -639,7 +778,7 @@ func (u *up) wait(ctx context.Context) error {
 			if p.done() {
 				pending := hs.pending()
 				if len(pending) == 0 {
-					return nil
+					return u.finishWait()
 				}
 				if last != "done" || now.Sub(lastSaid) >= time.Minute {
 					u.logf("[%s] every Application is Synced and Healthy; still to do: %s", at, strings.Join(pending, ", "))
@@ -689,6 +828,18 @@ func (u *up) handSteps(ctx context.Context, hs *handSteps, apps map[string]app) 
 			}
 		}
 	}
+	if hs.needMesh && !hs.mesh {
+		if done, err := u.repairMesh(ctx, hs.restarted); err != nil {
+			u.logf("the ambient pods after the restart: %v; trying again", err)
+		} else if done {
+			at := u.now().UTC()
+			if err := u.writeMark(restartMark{Started: hs.restarted, Repaired: &at}); err != nil {
+				u.logf("recording the repair: %v", err)
+			}
+			hs.mesh, hs.meshAt = true, at
+			u.logf("waiting for Argo CD to read every Application again, since the restart")
+		}
+	}
 	for _, a := range apps {
 		if !needsSync(a, now, 30*time.Second) {
 			continue
@@ -702,6 +853,266 @@ func (u *up) handSteps(ctx context.Context, hs *handSteps, apps map[string]app) 
 		}
 		hs.synced[a.Name] = now
 	}
+}
+
+// repairMesh makes the mesh's pods again once istio-cni and ztunnel run
+// again on every node, started since the machines were, at since. A pod the
+// kubelet started again at the node's start, before istio-cni was ready on
+// it, is not in the mesh, and its traffic, and traffic to it, fails until it
+// is made again. It deletes the Running and Pending pods that a controller
+// owns, with a container running, in a namespace labelled istio.io/dataplane-mode=ambient or carrying
+// the label themselves, and not opted out with none, whose containers started
+// before istio-cni was ready on their node; a bare pod is left, since nothing
+// would make it again. It reports whether it has done so.
+func (u *up) repairMesh(ctx context.Context, since time.Time) (bool, error) {
+	daemonSets := []string{"istio-cni-node", "ztunnel"}
+	out, err := u.x.Output(ctx, u.kubectl(append([]string{"-n", "istio-system", "get", "daemonsets", "-o", "json"}, daemonSets...)...))
+	if err != nil {
+		return false, err
+	}
+	desired, err := daemonSetsDesired(out)
+	if err != nil {
+		return false, err
+	}
+	pods, err := u.x.Output(ctx, u.kubectl("get", "pods", "-A", "-o", "json"))
+	if err != nil {
+		return false, err
+	}
+	ready, err := daemonPodsReady(pods, desired, since)
+	if err != nil || !ready {
+		return false, err
+	}
+	names, err := u.output(ctx, u.kubectl("get", "namespaces", "-l", "istio.io/dataplane-mode=ambient", "-o", "jsonpath={.items[*].metadata.name}"))
+	if err != nil {
+		return false, err
+	}
+	stale, err := staleMeshPods(pods, strings.Fields(names))
+	if err != nil {
+		return false, err
+	}
+	var nss []string
+	for ns := range stale {
+		nss = append(nss, ns)
+	}
+	slices.Sort(nss)
+	var made []string
+	for _, ns := range nss {
+		if err := u.x.Run(ctx, u.kubectl(append([]string{"-n", ns, "delete", "pod", "--wait=false"}, stale[ns]...)...)); err != nil {
+			return false, err
+		}
+		for _, p := range stale[ns] {
+			made = append(made, ns+"/"+p)
+		}
+	}
+	if len(made) == 0 {
+		u.logf("istio-cni and ztunnel are ready on every node again, and every pod of the mesh started after them")
+	} else {
+		u.logf("istio-cni and ztunnel are ready on every node again: made the mesh's pods that started before them again, so the mesh takes them in: %s", strings.Join(made, " "))
+	}
+	return true, nil
+}
+
+// meshPod is what the repair reads of a pod.
+type meshPod struct {
+	Metadata struct {
+		Name            string            `json:"name"`
+		Namespace       string            `json:"namespace"`
+		Labels          map[string]string `json:"labels"`
+		OwnerReferences []struct {
+			Kind       string `json:"kind"`
+			Name       string `json:"name"`
+			Controller bool   `json:"controller"`
+		} `json:"ownerReferences"`
+	} `json:"metadata"`
+	Spec struct {
+		NodeName string `json:"nodeName"`
+	} `json:"spec"`
+	Status struct {
+		Phase      string `json:"phase"`
+		Conditions []struct {
+			Type               string    `json:"type"`
+			Status             string    `json:"status"`
+			LastTransitionTime time.Time `json:"lastTransitionTime"`
+		} `json:"conditions"`
+		ContainerStatuses []struct {
+			Ready bool `json:"ready"`
+			State struct {
+				Running *struct {
+					StartedAt time.Time `json:"startedAt"`
+				} `json:"running"`
+			} `json:"state"`
+		} `json:"containerStatuses"`
+	} `json:"status"`
+}
+
+func (p meshPod) ownedBy(kind string, names ...string) bool {
+	for _, o := range p.Metadata.OwnerReferences {
+		if o.Kind == kind && (len(names) == 0 || slices.Contains(names, o.Name)) {
+			return true
+		}
+	}
+	return false
+}
+
+func (p meshPod) controlled() bool {
+	for _, o := range p.Metadata.OwnerReferences {
+		if o.Controller {
+			return true
+		}
+	}
+	return false
+}
+
+// readySince is when the pod last turned Ready, or the zero time.
+func (p meshPod) readySince() time.Time {
+	for _, c := range p.Status.Conditions {
+		if c.Type == "Ready" && c.Status == "True" {
+			return c.LastTransitionTime
+		}
+	}
+	return time.Time{}
+}
+
+// started is when the pod's first running container started, or the zero
+// time when none runs.
+func (p meshPod) started() time.Time {
+	var first time.Time
+	for _, c := range p.Status.ContainerStatuses {
+		if r := c.State.Running; r != nil && (first.IsZero() || r.StartedAt.Before(first)) {
+			first = r.StartedAt
+		}
+	}
+	return first
+}
+
+func parsePods(data []byte) ([]meshPod, error) {
+	var list struct {
+		Items []meshPod `json:"items"`
+	}
+	if err := json.Unmarshal(data, &list); err != nil {
+		return nil, err
+	}
+	return list.Items, nil
+}
+
+// staleMeshPods are the pods of the mesh, by namespace, that started before
+// istio-cni was ready on their node, and that a controller makes again.
+func staleMeshPods(data []byte, ambient []string) (map[string][]string, error) {
+	pods, err := parsePods(data)
+	if err != nil {
+		return nil, err
+	}
+	cni := map[string]time.Time{}
+	for _, p := range pods {
+		if p.ownedBy("DaemonSet", "istio-cni-node") {
+			cni[p.Spec.NodeName] = p.readySince()
+		}
+	}
+	out := map[string][]string{}
+	for _, p := range pods {
+		mode, labelled := p.Metadata.Labels["istio.io/dataplane-mode"]
+		inMesh := (slices.Contains(ambient, p.Metadata.Namespace) && !labelled) || mode == "ambient"
+		if !inMesh || (p.Status.Phase != "Running" && p.Status.Phase != "Pending") || !p.controlled() {
+			continue
+		}
+		ready, ok := cni[p.Spec.NodeName]
+		if !ok || ready.IsZero() {
+			continue
+		}
+		if started := p.started(); !started.IsZero() && started.Before(ready) {
+			out[p.Metadata.Namespace] = append(out[p.Metadata.Namespace], p.Metadata.Name)
+		}
+	}
+	for ns := range out {
+		slices.Sort(out[ns])
+	}
+	return out, nil
+}
+
+// daemonSetsDesired is how many pods each DaemonSet in the list wants, one a
+// node it runs on.
+func daemonSetsDesired(data []byte) (map[string]int, error) {
+	var list struct {
+		Items []struct {
+			Metadata struct {
+				Name string `json:"name"`
+			} `json:"metadata"`
+			Status struct {
+				Desired int `json:"desiredNumberScheduled"`
+			} `json:"status"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(data, &list); err != nil {
+		return nil, err
+	}
+	out := map[string]int{}
+	for _, d := range list.Items {
+		out[d.Metadata.Name] = d.Status.Desired
+	}
+	return out, nil
+}
+
+// daemonPodsReady reports whether each DaemonSet has as many pods as it
+// wants, each on its own node, with every container ready and running since
+// since: a status read right after a restart is the one from before it.
+func daemonPodsReady(data []byte, desired map[string]int, since time.Time) (bool, error) {
+	var list struct {
+		Items []struct {
+			Metadata struct {
+				OwnerReferences []struct {
+					Kind string `json:"kind"`
+					Name string `json:"name"`
+				} `json:"ownerReferences"`
+			} `json:"metadata"`
+			Spec struct {
+				NodeName string `json:"nodeName"`
+			} `json:"spec"`
+			Status struct {
+				ContainerStatuses []struct {
+					Ready bool `json:"ready"`
+					State struct {
+						Running *struct {
+							StartedAt time.Time `json:"startedAt"`
+						} `json:"running"`
+					} `json:"state"`
+				} `json:"containerStatuses"`
+			} `json:"status"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(data, &list); err != nil {
+		return false, err
+	}
+	fresh := map[string]map[string]bool{}
+	for _, p := range list.Items {
+		owner := ""
+		for _, o := range p.Metadata.OwnerReferences {
+			if _, ok := desired[o.Name]; ok && o.Kind == "DaemonSet" {
+				owner = o.Name
+			}
+		}
+		if owner == "" || len(p.Status.ContainerStatuses) == 0 {
+			continue
+		}
+		ok := true
+		for _, c := range p.Status.ContainerStatuses {
+			ok = ok && c.Ready && c.State.Running != nil && !c.State.Running.StartedAt.Before(since)
+		}
+		if ok {
+			if fresh[owner] == nil {
+				fresh[owner] = map[string]bool{}
+			}
+			fresh[owner][p.Spec.NodeName] = true
+		}
+	}
+	if len(desired) == 0 {
+		return false, nil
+	}
+	for d, n := range desired {
+		if n == 0 || len(fresh[d]) < n {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 func (u *up) namespacesExist(ctx context.Context, names ...string) bool {
@@ -804,9 +1215,15 @@ func (u *up) demo(ctx context.Context) error {
 		}
 		return metadataNames(out)
 	}
-	spaces, err := names("get", "atespaces")
-	if err != nil {
-		return err
+	// Substrate's API answers a few minutes after a restart, later than
+	// the Applications turn Healthy.
+	var spaces map[string]bool
+	var last error
+	if err := u.until(ctx, 5*time.Minute, "Substrate's API", func() (bool, string) {
+		spaces, last = names("get", "atespaces")
+		return last == nil, ""
+	}); err != nil {
+		return fmt.Errorf("%w: %v", err, last)
 	}
 	if !spaces[demoAtespace] {
 		if err := u.x.Run(ctx, ate("create", "atespace", demoAtespace)); err != nil {
@@ -944,6 +1361,48 @@ func owners(dir string) ([]owner, error) {
 	return out, nil
 }
 
+// trustStep is what the ending says of trusting the cluster's root on this
+// machine: that it is trusted already, as after a restart; that an older
+// root of the cluster is still trusted, which has to go first, with the
+// command that removes it, in place of the trust step; or the trust step,
+// talosvm root, which prints commands that need sudo.
+func (u *up) trustStep(ctx context.Context, domain string) string {
+	step := fmt.Sprintf("Trust its private root and name its platform hosts on this machine, once, by\nrunning this and then the commands it prints, which need sudo:\n\n  talosvm root -cluster %s\n\n", u.cluster)
+	root, err := u.servedRoot(ctx)
+	if err != nil {
+		return step
+	}
+	fp := root.Fingerprint()
+	stores := u.hostStores()
+	copies, _ := stores.Find(ctx, u.cluster, talos.RootOf(root.Domains))
+	if old := talos.OldRoots(copies, fp); len(old) > 0 {
+		var where []talos.TrustedCopy
+		for _, c := range copies {
+			if slices.Contains(old, c.Fingerprint()) {
+				where = append(where, c)
+			}
+		}
+		return fmt.Sprintf("This machine still trusts an older root of %s, which this cluster did not\nmint (sha256 %s), in %s.\nThe trust step waits until it is gone: remove it by running this and then the\ncommands it prints,\n\n  %s\n\nthen run ./tidepool.sh up again, which gives the trust step for this root,\nsha256 %s.\n\n",
+			u.cluster, strings.Join(old, ", "), talos.Printable(talos.Places(where)), talos.UntrustCommand(u.cluster, old), fp)
+	}
+	inBundle, inNSS := false, false
+	nssdb := filepath.Join(u.getenv("HOME"), ".pki", "nssdb")
+	for _, c := range copies {
+		inBundle = inBundle || c.Kind == talos.StoreBundle
+		inNSS = inNSS || (c.Kind == talos.StoreNSS && c.Store == nssdb)
+	}
+	needNSS := slices.Contains(talos.NSSStores(u.getenv("HOME")), nssdb)
+	hosts := true
+	if line := talos.HostLine(u.cluster, domain); line != "" {
+		data, _ := os.ReadFile(u.hostsFile())
+		hosts = slices.ContainsFunc(strings.Split(string(data), "\n"), func(l string) bool { return strings.TrimRight(l, " \t\r") == line })
+	}
+	if inBundle && (inNSS || !needNSS) && hosts {
+		return fmt.Sprintf("This machine trusts its private root already, sha256 %s, in %s,\nand names its platform hosts.\n\n", fp, talos.Printable(talos.Places(copies)))
+	}
+	return step
+}
+
 // ending prints where everything is, who to sign in as, and the trust step,
 // which is the newcomer's to run.
 func (u *up) ending(ctx context.Context) error {
@@ -959,8 +1418,7 @@ func (u *up) ending(ctx context.Context) error {
 	fmt.Fprintf(&b, "\n%s is up, every Application Synced and Healthy, in %s.\n\n", u.cluster, roundDuration(u.now().Sub(u.start)))
 	fmt.Fprintf(&b, "The tools this command used, and the cluster's admin credentials, in your shell:\n\n")
 	fmt.Fprintf(&b, "  export PATH=%s:$PATH\n  export KUBECONFIG=%s\n  export TALOSCONFIG=%s\n\n", u.bin, u.kubeconfig(), u.talosconfig())
-	fmt.Fprintf(&b, "Trust its private root and name its platform hosts on this machine, once, by\nrunning this and then the commands it prints, which need sudo:\n\n")
-	fmt.Fprintf(&b, "  talosvm root -cluster %s\n\n", u.cluster)
+	b.WriteString(u.trustStep(ctx, domain))
 	fmt.Fprintf(&b, "Then, in a browser on this machine:\n\n")
 	for _, s := range []struct{ host, what string }{
 		{"argocd", "Argo CD: Log in via Keycloak"},

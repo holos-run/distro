@@ -102,7 +102,8 @@ be a `unix://` socket of this machine, or at `/var/run/docker.sock`. Then:
 A second `up` does nothing, and one after the container stopped starts it.
 The container has no restart policy, as the Docker provider's machines have
 none, so after the host reboots, or Docker restarts, run `up` again, after
-`talosvm create` has started the machines. A registry that was stopped when
+`talosvm create` has started the machines; `tidepool.sh up` does both, and
+`tidepool.sh down` runs `down -volume` before `talosvm destroy`. A registry that was stopped when
 `talosvm destroy` removed the cluster's network is left on a network that is
 gone, since Docker removes a network only a stopped container is on, and
 cannot start there; `up` removes that container and makes it again on the

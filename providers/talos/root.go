@@ -3,7 +3,6 @@ package talos
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
@@ -177,14 +176,7 @@ func excludesEveryIP(ranges []*net.IPNet) bool {
 }
 
 // Fingerprint is the root's SHA-256, as openssl x509 -fingerprint prints it.
-func (r *Root) Fingerprint() string {
-	sum := sha256.Sum256(r.Cert.Raw)
-	parts := make([]string, len(sum))
-	for i, b := range sum {
-		parts[i] = fmt.Sprintf("%02X", b)
-	}
-	return strings.Join(parts, ":")
-}
+func (r *Root) Fingerprint() string { return fingerprint(r.Cert) }
 
 // readRoot reads the root the cluster publishes, as its admin.
 func (r *Runner) readRoot(ctx context.Context, o ClusterOptions) (*Root, error) {
@@ -218,6 +210,11 @@ type ExportRootOptions struct {
 	// Out is where the root is written; empty is root-ca.pem in the
 	// cluster's state directory.
 	Out string
+	// Stores, when set, are this machine's trust stores, which ExportRoot
+	// reads first: while an older root of the cluster is trusted in one of
+	// them it refuses, and names the command that removes it, so that roots
+	// named for the cluster do not pile up there, a rebuild after a rebuild.
+	Stores *HostStores
 }
 
 // ExportRoot reads the cluster's private root, writes it to a file, and
@@ -233,6 +230,16 @@ func (r *Runner) ExportRoot(ctx context.Context, o ClusterOptions, eo ExportRoot
 	root, err := r.readRoot(ctx, o)
 	if err != nil {
 		return err
+	}
+	if eo.Stores != nil {
+		copies, notes := eo.Stores.Find(ctx, r.Config.Cluster, RootOf(root.Domains))
+		for _, n := range notes {
+			r.logf("%s", n)
+		}
+		if old := OldRoots(copies, root.Fingerprint()); len(old) > 0 {
+			return fmt.Errorf("an older root of cluster %s is still trusted on this machine, in %s; remove it before trusting the cluster's root, %s, by running this and then the commands it prints:\n\n  %s",
+				r.Config.Cluster, Places(oldCopies(copies, old)), root.Fingerprint(), UntrustCommand(r.Config.Cluster, old))
+		}
 	}
 	out := eo.Out
 	if out == "" {
@@ -268,12 +275,30 @@ const firefoxProfiles = "~/.config/mozilla/firefox ~/.mozilla/firefox ~/snap/fir
 // undo removes those lines and nothing else.
 func hostsMarker(cluster string) string { return "# holos " + cluster }
 
-// shellQuote quotes s for a POSIX shell.
-func shellQuote(s string) string {
-	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./:=@%+,") == "" {
+// ShellQuote quotes s for a POSIX shell, and for zsh, which expands a word
+// that starts with = as a command's path.
+func ShellQuote(s string) string {
+	if s != "" && s[0] != '=' && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./:=@%+,") == "" {
 		return s
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// HostsSed is the sed expression, quoted, that deletes the cluster's lines
+// from /etc/hosts: those that end in its marker, with any blanks after it.
+func HostsSed(cluster string) string {
+	return "'/ " + hostsMarker(cluster) + "[[:blank:]]*$/d'"
+}
+
+// HasHostLine reports whether the hosts file's content has a line that
+// HostsSed deletes.
+func HasHostLine(hosts []byte, cluster string) bool {
+	for _, l := range strings.Split(string(hosts), "\n") {
+		if strings.HasSuffix(strings.TrimRight(l, " \t\r"), " "+hostsMarker(cluster)) {
+			return true
+		}
+	}
+	return false
 }
 
 // HostLine is the /etc/hosts line for the platform names of a cluster whose
@@ -296,14 +321,14 @@ func HostLine(cluster, domain string) string {
 func WriteHostTrust(w io.Writer, cluster, path string, root *Root) error {
 	var b strings.Builder
 	p := func(format string, a ...any) { fmt.Fprintf(&b, format+"\n", a...) }
-	file := shellQuote(path)
-	nick := shellQuote(root.Cert.Subject.CommonName)
+	file := ShellQuote(path)
+	nick := ShellQuote(root.Cert.Subject.CommonName)
 	debian := "/usr/local/share/ca-certificates/" + cluster + "-root-ca.crt"
 	fedora := "/etc/pki/ca-trust/source/anchors/" + cluster + "-root-ca.pem"
 	permitted := slices.Clone(root.Cert.PermittedDNSDomains)
 
 	p("Wrote cluster %s's private root to %s", cluster, path)
-	p("  subject      %s", root.Cert.Subject.String())
+	p("  subject      %s", Printable(root.Cert.Subject.String()))
 	p("  sha256       %s", root.Fingerprint())
 	p("  valid until  %s", root.Cert.NotAfter.UTC().Format(time.RFC3339))
 	p("  it may sign  DNS names under %s, and no IP address", strings.Join(permitted, ", "))
@@ -353,10 +378,10 @@ func WriteHostTrust(w io.Writer, cluster, path string, root *Root) error {
 		p("# ask DNS, which answers .localhost only on a host with systemd-resolved's")
 		p("# stub. These lines name the platform names they use, and replace any")
 		p("# written for %s before. A tenant's names need no line.", cluster)
-		p("sudo sed -i '/ %s$/d' /etc/hosts", hostsMarker(cluster))
+		p("sudo sed -i %s /etc/hosts", HostsSed(cluster))
 		p("sudo sed -i -e '$a\\' /etc/hosts   # ends the last line, if it is not ended")
 		for _, l := range domainLines {
-			p("echo %s | sudo tee -a /etc/hosts >/dev/null", shellQuote(l))
+			p("echo %s | sudo tee -a /etc/hosts >/dev/null", ShellQuote(l))
 		}
 	}
 
@@ -371,8 +396,11 @@ func WriteHostTrust(w io.Writer, cluster, path string, root *Root) error {
 	p("  while certutil -d \"sql:${db%%/cert9.db}\" -D -n %s </dev/null 2>/dev/null; do :; done", nick)
 	p("done")
 	if len(domainLines) > 0 {
-		p("sudo sed -i '/ %s$/d' /etc/hosts", hostsMarker(cluster))
+		p("sudo sed -i %s /etc/hosts", HostsSed(cluster))
 	}
+	p("# Or this root alone, by its fingerprint, wherever it is trusted here: run")
+	p("# this, and then the commands it prints.")
+	p("# %s", UntrustCommand(cluster, []string{root.Fingerprint()}))
 	_, err := io.WriteString(w, b.String())
 	return err
 }
@@ -457,7 +485,7 @@ func (r *Runner) TrustRoot(ctx context.Context, o ClusterOptions) error {
 	if err := writeFile(doc, TrustedRootsConfig(root)); err != nil {
 		return err
 	}
-	r.logf("root %s, sha256 %s, in %s", root.Cert.Subject.CommonName, root.Fingerprint(), doc)
+	r.logf("root %s, sha256 %s, in %s", Printable(root.Cert.Subject.CommonName), root.Fingerprint(), doc)
 	var failed []string
 	for _, n := range nodes {
 		read := func() ([]byte, error) {

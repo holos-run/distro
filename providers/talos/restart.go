@@ -1001,6 +1001,12 @@ func (r *Runner) Restart(ctx context.Context, o RestartOptions) error {
 		return err
 	}
 	x := &restarter{r: r, o: o}
+	if _, shared := r.Compute.(infra.SharedKernel); shared && o.Mode == ModeReboot {
+		// Seen on Talos v1.14.7 in Docker: talosctl reboot fails with
+		// "method is not supported in container mode", and the kubelet
+		// reports the host's boot ID, which a restart waits to change.
+		return fmt.Errorf("restart -mode %s: %s's machines share this host's kernel, and Talos refuses a reboot in a container (method is not supported in container mode), so a node cannot be restarted alone; stop them all with docker stop and run tidepool.sh up, which starts them again on their state and makes the mesh's pods again", ModeReboot, r.Compute)
+	}
 	if o.Mode == ModePowerCycle {
 		var err error
 		if x.cycler, err = infra.Need[infra.PowerCycleResizer](r.Compute, infra.CapResize, "restart -mode "+ModePowerCycle); err != nil {

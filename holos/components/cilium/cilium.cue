@@ -115,5 +115,6 @@ holos: spec: artifacts: [(#HelmArtifact & {
 		operator: affinity: nodeAffinity: requiredDuringSchedulingIgnoredDuringExecution: nodeSelectorTerms: [{
 			matchExpressions: [offControlPlane]
 		}]
+		operator: replicas: Cluster.sizing.replicas.ciliumOperator
 	}
 }).artifact]

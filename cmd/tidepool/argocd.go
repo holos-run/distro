@@ -91,6 +91,9 @@ type app struct {
 	OpMessage  string
 	FinishedAt time.Time
 	Retries    int
+	// ReconciledAt is when Argo CD last compared the Application with the
+	// cluster, which it does every few minutes and on every change.
+	ReconciledAt time.Time
 }
 
 func (a app) ready() bool { return a.Sync == "Synced" && a.Health == "Healthy" }
@@ -104,7 +107,8 @@ func parseApps(data []byte) (map[string]app, error) {
 				CreationTimestamp time.Time `json:"creationTimestamp"`
 			} `json:"metadata"`
 			Status struct {
-				Sync struct {
+				ReconciledAt *time.Time `json:"reconciledAt"`
+				Sync         struct {
 					Status string `json:"status"`
 				} `json:"sync"`
 				Health struct {
@@ -131,6 +135,9 @@ func parseApps(data []byte) (map[string]app, error) {
 			Sync:      it.Status.Sync.Status,
 			Health:    it.Status.Health.Status,
 			HealthMsg: it.Status.Health.Message,
+		}
+		if it.Status.ReconciledAt != nil {
+			a.ReconciledAt = *it.Status.ReconciledAt
 		}
 		if op := it.Status.OperationState; op != nil {
 			a.Phase, a.OpMessage, a.Retries = op.Phase, op.Message, op.RetryCount

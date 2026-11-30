@@ -74,6 +74,9 @@ func TestRunRejects(t *testing.T) {
 		{"resize node twice", []string{"resize", "-cluster", "treasury", "-nodes", "treasury-cp-1,treasury-cp-1"}, full, "named twice"},
 		{"resize bad node", []string{"resize", "-cluster", "treasury", "-nodes", "Treasury-cp-1"}, full, "not a VM name"},
 		{"resize no endpoint", []string{"resize", "-cluster", "treasury", "-dry-run"}, without("PROXMOX_URL"), "PROXMOX_URL"},
+		{"untrust no fingerprint", []string{"untrust", "-cluster", "tidepool"}, full, "-sha256 is required"},
+		{"untrust bad fingerprint", []string{"untrust", "-cluster", "tidepool", "-sha256", "AB:CD"}, full, "not a SHA-256 fingerprint"},
+		{"untrust no cluster", []string{"untrust", "-sha256", strings.Repeat("ab", 32)}, full, "name the cluster"},
 	} {
 		err := run(context.Background(), tc.args, io.Discard, io.Discard, env(tc.env))
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -82,6 +85,20 @@ func TestRunRejects(t *testing.T) {
 		if err != nil && strings.Contains(err.Error(), "0b1c2d3e") {
 			t.Errorf("%s: error echoes a secret: %v", tc.name, err)
 		}
+	}
+}
+
+// untrust reads the stores and says so of a root that is in none of them,
+// printing no command.
+func TestUntrustCommand(t *testing.T) {
+	var out strings.Builder
+	fp := strings.Repeat("ab", 32)
+	err := run(context.Background(), []string{"untrust", "-cluster", "tidepool", "-sha256", fp}, &out, io.Discard, env(map[string]string{"HOME": t.TempDir()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "The root with sha256 AB:AB:") || !strings.Contains(out.String(), "is in none of the trust stores read here") || strings.Contains(out.String(), "sudo") {
+		t.Errorf("output:\n%s", out.String())
 	}
 }
 
@@ -433,6 +450,12 @@ func TestDockerProvider(t *testing.T) {
 	}
 	if _, err := run("resize", "-cluster", "tidepool"); err == nil || !strings.Contains(err.Error(), "needs resize with a power cycle, which Docker lacks") {
 		t.Errorf("resize: %v", err)
+	}
+	// A reboot is refused by name too, before anything is cordoned: Talos
+	// refuses one in a container.
+	f.Calls = nil
+	if _, err := run("restart", "-cluster", "tidepool", "-kubectl", "/bin/true", "-talosctl", "/bin/true"); err == nil || !strings.Contains(err.Error(), "Talos refuses a reboot in a container") || len(f.Calls) != 0 {
+		t.Errorf("restart: %v, calls %v", err, f.Calls)
 	}
 	f.Calls = nil
 	if out, err := run("destroy", "-cluster", "tidepool"); err != nil || len(f.Calls) != 0 || !strings.Contains(out, "dry run: sent none of these 11 calls") {

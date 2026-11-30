@@ -1,7 +1,10 @@
 // Command tidepool brings tidepool, the laptop cluster, up on this machine in
-// one command, from a clone of a fork of the distro, unattended:
+// one command, from a clone of a fork of the distro, unattended, brings the
+// same cluster back with the same command after a reboot or a restart of
+// Docker, and tears it down:
 //
 //	./tidepool.sh up [-revision branch] [-timeout 2h]
+//	./tidepool.sh down
 //
 // tidepool.sh, at the repository's root, checks the Go toolchain, then builds
 // this program into .tools/bin and runs it. Every step checks whether it is done before it does
@@ -43,6 +46,31 @@
 //     prints its password, and the trust step, talosvm root, which is the
 //     newcomer's to run, since it prints commands that need sudo.
 //
+// Run after the host rebooted or Docker restarted, up is the restart: the
+// Talos containers and the registry have no restart policy, so step 3 starts
+// them again on their volumes, at their fixed addresses, and the machines,
+// which kept their config, bring etcd and the API server back themselves,
+// with the same root, the same passwords and what ran on them. Every other
+// step finds itself done, and the wait makes the pods of the ambient
+// namespaces again once istio-cni and ztunnel are ready, since a pod the
+// kubelet started again before istio-cni was ready on its node is not in the
+// mesh. The ending says the root is trusted already.
+//
+// down tears the cluster down, and is done when there is nothing left to
+// remove: plain-registry down -volume, talosvm destroy -yes, then the kube
+// contexts and kubelogin's cached tokens for the cluster, and its state
+// directory, whose secrets.yaml a later up would otherwise reuse. It checks
+// that no container, volume or network of the cluster is left on Docker. It
+// changes no trust store, /etc/hosts or kernel parameter, which need sudo: it
+// prints the commands that remove every root of the cluster this machine
+// still trusts, named by fingerprint (talosvm untrust), the hosts line, and
+// the commands that put back the kernel parameters Talos changed, as up
+// recorded them before the first container.
+//
+// Every rebuild mints a new root, so the ending of up refuses to give the
+// trust step while this machine still trusts an older root of the cluster,
+// and names the untrust command that removes it; talosvm root refuses too.
+//
 // It drives the repository's own programs, which it builds into .tools/bin:
 // talosvm, plain-registry, and ate-setup and kubectl-ate from the Substrate
 // submodule at the cluster's pin. kubectl and talosctl act with the cluster's
@@ -63,12 +91,17 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"go.holos.run/distro/providers/talos"
 )
 
 const usage = `usage: tidepool.sh <command> [flags]
 
 commands:
-  up    bring tidepool up on this machine, or carry on where an earlier run stopped
+  up    bring tidepool up on this machine, carry on where an earlier run stopped,
+        or bring it back after a reboot or a restart of Docker
+  down  tear tidepool down: every container, volume and network of it, its
+        state and logins; print the commands that remove its root and hosts line
 
 Run tidepool.sh <command> -h for the flags of one command.
 `
@@ -98,7 +131,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	}
 	cmd, args := args[0], args[1:]
 	switch cmd {
-	case "up":
+	case "up", "down":
 	case "-h", "-help", "--help", "help":
 		fmt.Fprint(stdout, usage)
 		return nil
@@ -109,13 +142,23 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	fs := flag.NewFlagSet("tidepool.sh "+cmd, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	cluster := fs.String("cluster", "tidepool", "the cluster, whose talosvm.json names the Docker provider")
-	revision := fs.String("revision", "", "the branch of the fork Argo CD follows (default the branch checked out)")
-	timeout := fs.Duration("timeout", 2*time.Hour, "how long to wait for every Application to be Synced and Healthy")
+	var revision *string
+	var timeout *time.Duration
+	if cmd == "up" {
+		revision = fs.String("revision", "", "the branch of the fork Argo CD follows (default the branch checked out)")
+		timeout = fs.Duration("timeout", 2*time.Hour, "how long to wait for every Application to be Synced and Healthy")
+	}
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() > 0 {
 		return fmt.Errorf("%s takes no arguments, got %q", cmd, fs.Args())
+	}
+	// The name becomes the state directory down removes, kube context
+	// names and the hosts line's marker: a DNS label, before anything
+	// reads it.
+	if !talos.ValidClusterName(*cluster) {
+		return fmt.Errorf("-cluster %q is not a valid cluster name: a DNS label of at most 30 characters", *cluster)
 	}
 	dir, err := os.Getwd()
 	if err != nil {
@@ -128,6 +171,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	u, err := newUp(repo, *cluster, getenv, stdout, stderr)
 	if err != nil {
 		return err
+	}
+	if cmd == "down" {
+		return u.down(ctx)
 	}
 	u.revision = *revision
 	u.timeout = *timeout

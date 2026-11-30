@@ -204,7 +204,11 @@ stderr, and the rest of the list is printed as usual.
 `restart` restarts the cluster's workers one at a time, in name order, or
 the VMs `-nodes` names, in that order. It is for a change a node only picks
 up when it starts, such as containerd reading a new trust store or the VM
-getting new memory:
+getting new memory. It refuses a cluster on Docker by name in either mode:
+Talos refuses `talosctl reboot` in a container, its kubelet reports the
+host's boot ID, and Docker has no power cycle; tidepool restarts whole, its
+containers stopped and `tidepool.sh up` run again
+([Docker provider](../docker/README.md)):
 
 ```sh
 set -a; . ~/.config/holos/proxmox.env; set +a
@@ -800,7 +804,12 @@ mirror, `clusters/tidepool/all.yaml`, which sends an image named
 `plain-registry down` before `talosvm destroy`, which cannot remove the
 network while the registry runs on it. Neither the machines nor the registry
 have a restart policy: after the host reboots, `talosvm create` starts the
-machines and `plain-registry up` the registry.
+machines and `plain-registry up` the registry, and the machines, which kept
+their config, bring the cluster back themselves, with no `talosvm up`.
+Run `tidepool.sh up` rather than those two: it also makes the mesh's pods
+that started before istio-cni again. `tidepool.sh down` is the tear down,
+which also takes the state directory
+([One command](../../holos/README.md#restarting-tearing-down-and-starting-over)).
 
 The worker publishes the ingress gateway's node ports on the host's
 127.0.0.1:443 and :80 (`publishedPorts` in its `talosvm.json`), which is how a
@@ -882,7 +891,31 @@ names it may sign, then, without running any of them:
   root's nickname from each NSS store, an older one under it included.
 
 The domain is read from the root's own constraints, so the lines match the
-root being trusted. Trusting a root is the person's decision, made once with
+root being trusted. Before it writes anything, `root` reads this machine's
+stores, and while one of them holds an older root of the cluster, a CA whose
+name constraints permit the cluster's domain with another fingerprint, it
+refuses and names the `untrust` command that removes it: every rebuild mints
+a new root with the same subject, and each one left trusted could still
+vouch for the cluster's names.
+
+```sh
+go run ./providers/talos/cmd/talosvm untrust -cluster tidepool -sha256 <fingerprint>[,<fingerprint>...]
+```
+
+`untrust` takes each root by its SHA-256 fingerprint, as `root` and `openssl
+x509 -noout -fingerprint -sha256` print it, with or without colons. It
+reads, without changing them, the Debian and Fedora system stores, the
+anchor `root` installs and the bundle each system builds, and, with
+`certutil`, `~/.pki/nssdb` and every Firefox profile's store `root` adds the
+root to, and prints, running nothing, the commands that remove the roots
+from where they are: the anchor and a rebuild of the bundle, with sudo, and
+in each NSS store a `certutil -D` loop for each nickname a root is under, as
+yourself. NSS keeps every certificate of one subject together and `certutil
+-D` removes one a run, so where another certificate of that subject, such as
+the cluster's current root, shares the store, the commands remove them all
+and add the other back with its trust, from a here-document. A root found
+in none of the stores is said to be, with no command, and a store it could
+not read, such as an NSS store with no `certutil`, is named. Trusting a root is the person's decision, made once with
 sudo by them or their agent, so nothing changes a trust store or
 `/etc/hosts` behind their back. What it prints for tidepool, and what was
 shown with it, is in [tidepool's names and

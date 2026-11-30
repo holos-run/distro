@@ -514,6 +514,13 @@ import (
 			authenticatorGateway: int & >=1 | *2
 			// coredns is CoreDNS's Deployment (components/coredns).
 			coredns: int & >=1 | *2
+			// ciliumOperator is Cilium's operator, which keeps off the
+			// control plane, one to a node (components/cilium). A second
+			// on a cluster with one worker can run only on a control
+			// plane its label has not reached yet, at bootstrap, and is
+			// refused there when the node next starts, leaving the
+			// Deployment one short for good.
+			ciliumOperator: int & >=1 | *2
 			// ateAPIServer and ateIDPServer are Substrate's API server
 			// and IdP, and shimGateway the Gateway the Substrate shim
 			// reaches actors through (components/substrate,
@@ -837,6 +844,7 @@ clusters: tidepool: {
 			authenticator:        1
 			authenticatorGateway: 1
 			coredns:              1
+			ciliumOperator:       1
 			ateAPIServer:         1
 			ateIDPServer:         1
 			shimGateway:          1
