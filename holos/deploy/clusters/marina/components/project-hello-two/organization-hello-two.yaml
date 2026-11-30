@@ -1,0 +1,28 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    labels:
+        holos.run/project: hello-two
+    name: hello-two
+    namespace: hello-two
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+hello-two@bank.internal
+    name: hello-two
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin
+        - name: projectowners
+          oidcGroup: /projects/hello-two/roles/owner
+          role: admin
+        - name: projecteditors
+          oidcGroup: /projects/hello-two/roles/editor
+          repositoryPermission: write
+          role: creator
+        - name: projectviewers
+          oidcGroup: /projects/hello-two/roles/viewer
+          repositoryPermission: read
+          role: member

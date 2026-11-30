@@ -1,0 +1,18 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+    labels:
+        holos.run/project: hello-two
+    name: hello-two-wildcard
+    namespace: substrate-shim
+spec:
+    dnsNames:
+        - '*.hello-two.ate.marina.bank.internal'
+    issuerRef:
+        group: cert-manager.io
+        kind: ClusterIssuer
+        name: private-ca
+    privateKey:
+        algorithm: ECDSA
+        size: 256
+    secretName: hello-two-wildcard-tls

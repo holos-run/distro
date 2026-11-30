@@ -1,0 +1,16 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+    labels:
+        holos.run/project: hello-two
+    name: machines-api-token
+    namespace: hello-two
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - machines-api-app
+      resources:
+        - serviceaccounts/token
+      verbs:
+        - create

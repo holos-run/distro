@@ -53,7 +53,7 @@ spec:
         - name: MACHINES_API_WORKER_SELECTOR
           value: kagent.dev/worker-pool-name=gvisor,kagent.dev/worker-pool-namespace=kagent
         - name: MACHINES_API_APPS
-          value: hello-app
+          value: hello-app,hello-two
         - name: MACHINES_API_ROUTER_ADDRESS
           value: atenet-router.ate-system.svc:443
         - name: MACHINES_API_ROUTER_CA_FILE

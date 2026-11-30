@@ -1,0 +1,12 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Group
+metadata:
+    labels:
+        holos.run/project: hello-two
+    name: hello-two-roles-viewer
+    namespace: hello-two
+spec:
+    instanceRef:
+        name: default
+        namespace: keycloak
+    path: projects/hello-two/roles/viewer
