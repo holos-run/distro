@@ -114,19 +114,23 @@ pins: marina: {
 
 	localPath: version: "v0.0.37"
 
-	// machines-api v0.7.0, which maps each Machine onto a Substrate actor, and which the
+	// machines-api v0.8.0, which maps each Machine onto a Substrate actor, and which the
 	// machines-api component runs here. initDigest is the index digest of the same release's
 	// machines-init image, which every actor mounts; with it the server answers the Machine calls
 	// on Substrate. The release that answers each app's own name takes requestPath: true with
 	// its version, which puts the server on the apps' request path (pins.cue). The release that
 	// answers fly logs takes workerLogs: true with its version, which points the server at the
-	// worker pods' logs; the grant to read them is already rendered.
+	// worker pods' logs; the grant to read them is already rendered. From 0.8.0, which follows
+	// only the pools the Machines' worker selector matches, the version takes workerPools: true,
+	// which narrows the grant and drops the pod selector; cue vet refuses either without the
+	// other (pins.cue).
 	machinesAPI: {
-		version:     "0.7.0"
-		digest:      "sha256:0d3165d1791dd51580ee1bb21cfb08637ad0860efd6d782779e23e2e248e4138"
-		initDigest:  "sha256:f647227be69dd4f5d90c45ba60f825c4d8bd982c076d28b2a1fec6fb07573d2d"
+		version:     "0.8.0"
+		digest:      "sha256:26eca8e675d091150df0196fff2e08966da68735c2de3855b2a098a83609ba04"
+		initDigest:  "sha256:f5ba5309fc562909bf330ab48157d9189a737da089ac67603ef3579b0561cc61"
 		requestPath: true
 		workerLogs:  true
+		workerPools: true
 	}
 
 	oauth2Proxy: {

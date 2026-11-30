@@ -141,13 +141,25 @@ MachinesAPI: {
 	// internal/controllers/workerpool_apply.go, at the fork's pin), and keeps
 	// the lines of the Machines it made.
 	//
-	// grant is whether the service holds get and list on pods and get on
-	// pods/log in the pool's namespace, which lets it read every pod's log
+	// grant is whether the service holds the grant to read the worker
+	// pods' logs in the pool's namespace, which lets it read every pod's log
 	// there, every tenant's actors' output among them: with the Substrate
 	// wiring (initImage, from initDigest). A release that does not read them ignores the
 	// grant. enabled is whether the server is pointed at them, on a cluster
 	// whose pins set machinesAPI.workerLogs, from the release that reads
 	// them; until then the Deployment is as it was.
+	//
+	// byPool is whether the server picks the pools itself, on a cluster
+	// whose pins set machinesAPI.workerPools, from the release that does
+	// (security-the-service-reads-every-tenants-worker-logs): it follows
+	// the pods of the WorkerPools in namespace whose labels match
+	// workerSelector, as Substrate's scheduler matches it, so selector is
+	// not rendered, and the grant is list on pods, get on pods/log and list
+	// on workerpools.ate.dev. Before it the server follows selector, and
+	// the grant is get and list on pods and get on pods/log. Neither can be
+	// narrowed to the gVisor pool's pods: RBAC has no label selector, and
+	// resourceNames would need the pods' names, which the pool's
+	// ReplicaSet generates.
 	workerLogs: {
 		namespace: Substrate.workerPool.namespace
 		selector:  "ate.dev/worker-pool=\(Substrate.workerPool.name)"
@@ -157,6 +169,24 @@ MachinesAPI: {
 		enabled:   bool | *false
 		if Cluster.pins.machinesAPI.workerLogs != _|_ && grant {
 			enabled: Cluster.pins.machinesAPI.workerLogs
+		}
+		byPool: bool | *false
+		if Cluster.pins.machinesAPI.workerPools != _|_ {
+			byPool: Cluster.pins.machinesAPI.workerPools
+		}
+		rules: [...]
+		if !byPool {
+			rules: [
+				{apiGroups: [""], resources: ["pods"], verbs: ["get", "list"]},
+				{apiGroups: [""], resources: ["pods/log"], verbs: ["get"]},
+			]
+		}
+		if byPool {
+			rules: [
+				{apiGroups: [""], resources: ["pods"], verbs: ["list"]},
+				{apiGroups: [""], resources: ["pods/log"], verbs: ["get"]},
+				{apiGroups: ["ate.dev"], resources: ["workerpools"], verbs: ["list"]},
+			]
 		}
 	}
 

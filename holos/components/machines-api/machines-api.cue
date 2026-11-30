@@ -34,9 +34,9 @@ import (
 // CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
 // unmodified in vendor/<version>/ for each version a cluster pins. They are
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
-// nothing to check. v0.7.0's, with the sha256 the release's
-// kubectl-machines_v0.7.0_checksums.txt lists for it:
-// https://github.com/holos-run/machines-api/releases/download/v0.7.0/machines-api-crds-v0.7.0.yaml
+// nothing to check. v0.8.0's, with the sha256 the release's
+// kubectl-machines_v0.8.0_checksums.txt lists for it:
+// https://github.com/holos-run/machines-api/releases/download/v0.8.0/machines-api-crds-v0.8.0.yaml
 // sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
 //
 // They render in this component, beside the server, and Argo CD applies a
@@ -189,20 +189,21 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 		}
 
-		// The grant to read the worker pods' logs (MachinesAPI.workerLogs):
-		// get and list on pods, to find the worker pods, and get on
-		// pods/log, to follow each one's log, in the pool's namespace and no
-		// other. It lists rather than watches, so it holds no watch. A pod's
-		// log there holds the output of every actor on it, whichever claim's,
-		// so the server keeps only its Machines' lines
+		// The grant to read the worker pods' logs (MachinesAPI.workerLogs),
+		// in the pool's namespace and no other: list on pods, to find the
+		// worker pods, and get on pods/log, to follow each one's log; with
+		// byPool list on workerpools.ate.dev, to find the pools the
+		// Machines' worker selector matches, and without it get on pods, the
+		// restart count an older release reads. It lists rather than
+		// watches, so it holds no watch. A pod's log there holds the output
+		// of every actor on it, whichever claim's, and the grant reaches
+		// every pod there, whatever pool the server follows, so the server
+		// keeps only its Machines' lines
 		// (security-the-service-reads-every-tenants-worker-logs).
 		if MA.workerLogs.grant {
 			Role: (MA.workerLogs.role): {
 				metadata: namespace: MA.workerLogs.namespace
-				rules: [
-					{apiGroups: [""], resources: ["pods"], verbs: ["get", "list"]},
-					{apiGroups: [""], resources: ["pods/log"], verbs: ["get"]},
-				]
+				rules: MA.workerLogs.rules
 			}
 			RoleBinding: (MA.workerLogs.role): {
 				metadata: namespace: MA.workerLogs.namespace
@@ -359,14 +360,16 @@ let OnSubstrate = {
 // MiB.
 //
 //   - MACHINES_API_WORKER_LOG_NAMESPACE, the pool's namespace.
-//   - MACHINES_API_WORKER_LOG_SELECTOR, the pool's pods' label.
+//   - MACHINES_API_WORKER_LOG_SELECTOR, the pool's pods' label, for a
+//     release before byPool; from it the server follows the pools
+//     MACHINES_API_WORKER_SELECTOR matches.
 //   - MACHINES_API_WORKER_LOG_CONTAINER, their worker container.
 let OnWorkerLogs = {
 	let W = MA.workerLogs
 	let Set = {
 		env: [
 			{name: "MACHINES_API_WORKER_LOG_NAMESPACE", value: W.namespace},
-			{name: "MACHINES_API_WORKER_LOG_SELECTOR", value: W.selector},
+			if !W.byPool {{name: "MACHINES_API_WORKER_LOG_SELECTOR", value: W.selector}},
 			{name: "MACHINES_API_WORKER_LOG_CONTAINER", value: W.container},
 		]
 	}
