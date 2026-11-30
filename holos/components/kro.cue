@@ -1,0 +1,93 @@
+package holos
+
+// KRO is the Kube Resource Orchestrator (the Claim_Records_On_KRO planning
+// project): a ResourceGraphDefinition names a kind and the objects one of
+// its instances expands to, its children, and KRO generates the kind's CRD
+// and writes each instance's children with server-side apply. The kro
+// component runs it on a cluster that names kro and pins it
+// (pins.machinesAPI.kro).
+//
+// KRO's Helm default gives its controller every verb on every resource. It
+// runs here with the chart's aggregation mode instead: a ClusterRole for its
+// own kinds, and the ClusterRoles labelled to aggregate into it, which the
+// component renders for the kinds in children alone. An aggregated role is
+// cluster-wide: KRO lists and watches every object of each kind there, every
+// Secret in the cluster included, and may write any of them. The write guard
+// (components/kro) holds the writes to the objects KRO's own instances own,
+// in the namespaces they may write in; nothing holds the reads.
+//
+// To bump a cluster, set its pins.machinesAPI.kro to the new release's
+// version and its image's index digest, re-read the chart's values.yaml
+// against the component's and the write guard against the release's labels,
+// and re-render: holos pulls the chart by version into the component's
+// vendor/ cache, which is committed.
+KRO: {
+	// version is the release's, which is also its chart's version and, with
+	// a v, its image's tag.
+	version: Cluster.pins.machinesAPI.kro.version
+	image: {
+		repository: "registry.k8s.io/kro/kro"
+		tag:        "v\(version)@\(Cluster.pins.machinesAPI.kro.digest)"
+	}
+	chart: "oci://registry.k8s.io/kro/charts/kro"
+
+	// namespace holds the controller, release is its Helm release, which
+	// the chart names the controller, its ServiceAccount and its roles
+	// after, and username is the identity its writes reach the API server
+	// as, which the write guard matches.
+	namespace:      "kro"
+	release:        "kro"
+	serviceAccount: release
+	username:       "system:serviceaccount:\(namespace):\(serviceAccount)"
+
+	// aggregateLabel is the label the chart's ClusterRole aggregates.
+	aggregateLabel: "rbac.kro.run/aggregate-to-controller"
+
+	// applysetLabel is the label KRO 0.10 puts on every child it writes,
+	// whose value is the ApplySet ID of the instance that owns it,
+	// applyset-<base64(sha256(<name>.<namespace>.<kind>.<group>))>-v1, and
+	// instanceNamespaceLabel the one it adds for an instance that is
+	// namespaced, the instance's namespace. ownedLabel is the one on each
+	// CRD it generates for a ResourceGraphDefinition.
+	applysetLabel:          "applyset.kubernetes.io/part-of"
+	instanceNamespaceLabel: "kro.run/instance-namespace"
+	ownedLabel:             "kro.run/owned"
+
+	// children are the kinds KRO may write as an instance's children, by
+	// API group and resource: the kinds of the probe the
+	// Claim_Records_On_KRO project proves KRO with, and nothing else. Each
+	// gets the verbs a child needs, and the aggregated role and the write
+	// guard both read this list, so no kind is writable that the guard
+	// does not hold.
+	children: [
+		{group: "", resources: ["namespaces", "configmaps", "secrets"]},
+		{group: "rbac.authorization.k8s.io", resources: ["roles", "rolebindings", "clusterroles"]},
+		{group: "keycloak.holos.run", resources: ["groups"]},
+		{group: "security.holos.run", resources: ["referencegrants"]},
+	]
+
+	// bindable are the ClusterRoles a child RoleBinding may bind, which KRO
+	// holds bind on by name: admin, which a namespace's owners get. A
+	// RoleBinding to any other role is refused unless KRO already holds
+	// every permission the role grants.
+	bindable: ["admin"]
+
+	// platformNamespaces are the namespaces outside an instance's own that
+	// its children may be written in, each with the resources a child may be
+	// there: machines-api, where the Machines service reads what a claim
+	// grants it, ConfigMaps alone for now; and keycloak, where a claim's
+	// ReferenceGrant lets its Keycloak objects name the Instance,
+	// ReferenceGrants alone. No Role, RoleBinding or Secret: a RoleBinding to
+	// admin there would hand the platform's namespace to a claim.
+	platformNamespaces: {
+		(MachinesAPI.namespace): ["configmaps"]
+		(Keycloak.namespace): ["referencegrants"]
+	}
+
+	// namespaceLabels are the label prefixes and keys of a Namespace that
+	// KRO may not write: the Pod Security level, which the platform sets,
+	// and Substrate's API access, which admits a namespace's pods to the
+	// Control API.
+	namespaceLabelPrefixes: ["pod-security.kubernetes.io/"]
+	namespaceLabels: [for L, _ in Substrate.api.access {L}]
+}

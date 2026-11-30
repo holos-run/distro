@@ -1,0 +1,332 @@
+package holos
+
+import (
+	"encoding/json"
+	"encoding/yaml"
+	"list"
+	"strings"
+)
+
+// kro is KRO (KRO, components/kro.cue): its chart, with its CRDs, its
+// controller and the ClusterRole for its own kinds in aggregation mode, and
+// beside it the ClusterRoles that aggregate into that one for its children's
+// kinds, and the write guard.
+//
+// The write guard is three ValidatingAdmissionPolicies, with no webhook,
+// that hold what KRO's ServiceAccount writes. KRO 0.10 server-side applies a
+// child over an object of the same name that carries no applyset label,
+// adopting it, and deletes it with the instance (kubernetes-sigs/kro#957):
+// the guard refuses that, and the instance reports the refusal. It matches
+// the kinds of KRO.children, the CRDs and the Leases, and nothing else KRO
+// writes: its own kinds, its instances and its Events pass.
+let K = KRO
+let NS = K.namespace
+
+holos: spec: artifacts: [(#HelmArtifact & {
+	namespace: NS
+	chart: {
+		name:    K.chart
+		version: K.version
+		release: K.release
+	}
+	values:    Values
+	resources: _Resources
+
+	// Argo CD neither prunes nor deletes the CRDs. Deleting
+	// ResourceGraphDefinition's deletes every definition, and with it KRO
+	// stops serving the finalizers of their instances, so removing or
+	// renaming this component would otherwise leave every instance stuck
+	// in deletion and its children orphaned.
+	patches: [{
+		target: {
+			group: "apiextensions.k8s.io"
+			kind:  "CustomResourceDefinition"
+		}
+		patch: yaml.Marshal({
+			apiVersion: "apiextensions.k8s.io/v1"
+			kind:       "CustomResourceDefinition"
+			metadata: {
+				name: "any"
+				annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
+			}
+		})
+	}]
+}).artifact]
+
+let Values = {
+	image: {
+		repository: K.image.repository
+		tag:        K.image.tag
+	}
+
+	// The chart's ClusterRole for KRO's own kinds, which aggregates every
+	// ClusterRole labelled K.aggregateLabel, in place of the default's
+	// every verb on every resource.
+	rbac: mode: "aggregation"
+
+	config: {
+		// KRO never deletes a CRD it generated, so deleting a definition
+		// leaves its kind and the instances' records (the chart's default,
+		// stated).
+		allowCRDDeletion: false
+		// One worker for each controller (the chart's defaults, stated):
+		// the probe measures the time to ACTIVE and the load at one.
+		resourceGraphDefinitionConcurrentReconciles: 1
+		dynamicControllerConcurrentReconciles:       1
+	}
+}
+
+// Verbs is what KRO does to a child: it watches each kind it writes,
+// server-side applies a child, and deletes one with its instance or when
+// the definition drops it.
+let Verbs = ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+_Resources: #Resources & {
+	// Outside the mesh, and restricted: the chart's pod runs as a non-root
+	// user with every capability dropped. KRO talks to the API server
+	// alone.
+	Namespace: (NS): metadata: labels: "pod-security.kubernetes.io/enforce": "restricted"
+
+	// children is every kind of KRO.children, with the verbs a child
+	// needs.
+	ClusterRole: "\(K.release):children": {
+		metadata: labels: (K.aggregateLabel): "true"
+		rules: [for C in K.children {
+			apiGroups: [C.group]
+			resources: C.resources
+			verbs:     Verbs
+		}]
+	}
+
+	// escalate and bind are what a child Role, ClusterRole and RoleBinding
+	// need beyond the verbs: escalate to write a role that grants what KRO
+	// does not hold, and bind, by name, to bind the roles in
+	// KRO.bindable. They are a ClusterRole of their own, so the probe can
+	// show a child refused without them.
+	ClusterRole: "\(K.release):children:rbac": {
+		metadata: labels: (K.aggregateLabel): "true"
+		rules: [
+			{
+				apiGroups: ["rbac.authorization.k8s.io"]
+				resources: ["roles", "clusterroles"]
+				verbs: ["escalate"]
+			},
+			{
+				apiGroups: ["rbac.authorization.k8s.io"]
+				resources: ["clusterroles"]
+				verbs: ["bind"]
+				resourceNames: K.bindable
+			},
+		]
+	}
+
+	ValidatingAdmissionPolicy: "\(K.release)-child-guard": spec: {
+		failurePolicy: "Fail"
+		matchConstraints: resourceRules: [for C in K.children {
+			apiGroups: [C.group]
+			apiVersions: ["*"]
+			operations: ["CREATE", "UPDATE", "DELETE"]
+			resources: C.resources
+		}]
+		matchConditions: [{
+			name:       "kro"
+			expression: "request.userInfo.username == '\(K.username)'"
+		}]
+		variables: [
+			// obj is the object as it is after the write, or as it was
+			// before a delete.
+			{
+				name:       "obj"
+				expression: "request.operation == 'DELETE' ? oldObject : object"
+			},
+			// applyset is the ApplySet ID of the instance that writes
+			// the object: the label KRO puts on every child it applies.
+			// On a delete it is the label of the object deleted, and
+			// oldApplyset is the label before an update or a delete.
+			{
+				name:       "applyset"
+				expression: "variables.obj.metadata.?labels[?'\(K.applysetLabel)'].orValue('')"
+			},
+			{
+				name:       "oldApplyset"
+				expression: "request.operation == 'CREATE' ? '' : oldObject.metadata.?labels[?'\(K.applysetLabel)'].orValue('')"
+			},
+			// release is KRO letting go of an orphan, a child whose
+			// instance is deleted with the Orphan policy: an update that
+			// takes the applyset label off an object that carried it
+			// (ApplySet.ReleaseOrphan). Without it the deletion waits for
+			// ever. owner is the instance the write is for: the one
+			// released from, or the one applying.
+			{
+				name:       "release"
+				expression: "request.operation == 'UPDATE' && variables.oldApplyset != '' && variables.applyset == ''"
+			},
+			{
+				name:       "owner"
+				expression: "variables.release ? variables.oldApplyset : variables.applyset"
+			},
+			// namespaced is whether the object is in a namespace, and ns
+			// the namespace. A request for a cluster-scoped object has
+			// no namespace, but a Namespace's own carries its name as
+			// one.
+			{
+				name:       "namespaced"
+				expression: "has(request.namespace) && request.namespace != '' && !(request.resource.group == '' && request.resource.resource == 'namespaces')"
+			},
+			{
+				name:       "ns"
+				expression: "variables.namespaced ? request.namespace : ''"
+			},
+			// platform is each platform namespace and the resources a
+			// child may be there (KRO.platformNamespaces).
+			{
+				name:       "platform"
+				expression: json.Marshal(K.platformNamespaces)
+			},
+		]
+		validations: [
+			// Every object KRO creates, updates or deletes is an
+			// instance's child: it carries the applyset label, or it
+			// did, and this update releases it.
+			{
+				expression:        "variables.owner != ''"
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': it carries no \#(K.applysetLabel) label, so no instance of KRO owns it'"#
+				reason:            "Forbidden"
+			},
+			// An update keeps the object in the instance's ApplySet, or
+			// releases it from the one it was in: the object carried
+			// the same label before. This refuses the adoption of an
+			// object of a child's name that some other writer made
+			// (kubernetes-sigs/kro#957), and the move of a child from
+			// one instance to another.
+			{
+				expression:        "request.operation != 'UPDATE' || variables.release || variables.oldApplyset == variables.applyset"
+				messageExpression: #"'KRO may not adopt ' + \#(What) + ': it exists and does not carry the \#(K.applysetLabel) label of the instance that applies it (kubernetes-sigs/kro#957)'"#
+				reason:            "Forbidden"
+			},
+			// A child in a namespace is in its instance's own namespace,
+			// or is of a resource its platform namespace takes: the
+			// instance's own is the one a namespaced instance is in,
+			// which KRO labels its children with, or a Namespace the same
+			// instance made, which carries the instance's applyset label.
+			{
+				expression: strings.Join([
+					"!variables.namespaced",
+					"(variables.ns in variables.platform && request.resource.resource in variables.platform[variables.ns])",
+					"(!(variables.ns in variables.platform) && variables.obj.metadata.?labels[?'\(K.instanceNamespaceLabel)'].orValue('') == variables.ns)",
+					"(!(variables.ns in variables.platform) && namespaceObject.metadata.?labels[?'\(K.applysetLabel)'].orValue('') == variables.owner)",
+				], " || ")
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': ' + (variables.ns in variables.platform ? 'a child in the platform namespace ' + variables.ns + ' may only be one of ' + variables.platform[variables.ns].join(', ') : 'namespace ' + variables.ns + ' is not the namespace of the instance nor a platform namespace')"#
+				reason:            "Forbidden"
+			},
+			// No child is tracked by Argo CD: an object Argo CD tracks is
+			// Argo CD's, and a child that carried the annotation would be
+			// pruned by Argo CD or fought over.
+			{
+				expression:        "!variables.obj.metadata.?annotations[?'argocd.argoproj.io/tracking-id'].hasValue()"
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': Argo CD tracks it'"#
+				reason:            "Forbidden"
+			},
+			// A child ClusterRole aggregates into no other role and
+			// aggregates none: with escalate, one labelled to aggregate
+			// into KRO's own would give KRO any permission, and one into
+			// admin, edit or view every namespace's owners.
+			{
+				expression: strings.Join([
+					"request.operation == 'DELETE'",
+					"request.resource.resource != 'clusterroles'",
+					"(!has(object.aggregationRule) && !(has(object.metadata.labels) && object.metadata.labels.exists(k, k.startsWith('rbac.authorization.k8s.io/aggregate-to-') || k.startsWith('rbac.kro.run/'))))",
+				], " || ")
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': a ClusterRole KRO writes may not aggregate or be aggregated'"#
+				reason:            "Forbidden"
+			},
+			// A child Namespace sets neither its Pod Security level nor
+			// Substrate's API access: the platform decides both.
+			{
+				expression: strings.Join([
+					"request.operation == 'DELETE'",
+					"request.resource.resource != 'namespaces'",
+					"!(has(object.metadata.labels) && object.metadata.labels.exists(k, \(NamespaceLabelTest)))",
+				], " || ")
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': a Namespace KRO writes may not carry the labels \#(strings.Join(list.Concat([[for P in K.namespaceLabelPrefixes {P + "*"}], K.namespaceLabels]), ", "))'"#
+				reason:            "Forbidden"
+			},
+		]
+	}
+
+	// The chart's own ClusterRole lets KRO create, update and delete any
+	// CRD. It writes only the ones it generates for its definitions, which
+	// it labels K.ownedLabel, and refuses an existing CRD that is not;
+	// this holds it to that.
+	ValidatingAdmissionPolicy: "\(K.release)-crd-guard": spec: {
+		failurePolicy: "Fail"
+		matchConstraints: resourceRules: [{
+			apiGroups: ["apiextensions.k8s.io"]
+			apiVersions: ["*"]
+			operations: ["CREATE", "UPDATE", "DELETE"]
+			resources: ["customresourcedefinitions"]
+		}]
+		matchConditions: [{
+			name:       "kro"
+			expression: "request.userInfo.username == '\(K.username)'"
+		}]
+		validations: [
+			{
+				expression: "(" + strings.Join([
+					"request.operation == 'DELETE' || object.metadata.?labels[?'\(K.ownedLabel)'].orValue('') == 'true'",
+					"request.operation == 'CREATE' || oldObject.metadata.?labels[?'\(K.ownedLabel)'].orValue('') == 'true'",
+				], ") && (") + ")"
+				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': KRO writes only the CRDs it generates, labelled \#(K.ownedLabel)'"#
+				reason:            "Forbidden"
+			},
+		]
+	}
+
+	// The chart's own ClusterRole lets KRO write Leases in every
+	// namespace. It needs its leader election Lease, in its own namespace,
+	// and this holds it there.
+	ValidatingAdmissionPolicy: "\(K.release)-lease-guard": spec: {
+		failurePolicy: "Fail"
+		matchConstraints: resourceRules: [{
+			apiGroups: ["coordination.k8s.io"]
+			apiVersions: ["*"]
+			operations: ["CREATE", "UPDATE", "DELETE"]
+			resources: ["leases"]
+		}]
+		matchConditions: [{
+			name:       "kro"
+			expression: "request.userInfo.username == '\(K.username)'"
+		}]
+		validations: [{
+			expression:        "has(request.namespace) && request.namespace == '\(NS)'"
+			messageExpression: #"'KRO may not ' + request.operation.lowerAscii() + ' Lease ' + (has(request.namespace) ? request.namespace + '/' : '') + request.name + ': KRO writes Leases in \#(NS) alone'"#
+			reason:            "Forbidden"
+		}]
+	}
+
+	// Each policy has its binding. The policies and the bindings sync in
+	// the wave before the rest of the component, so the guard holds before
+	// the controller starts.
+	for P in ["child", "crd", "lease"] {
+		ValidatingAdmissionPolicy: "\(K.release)-\(P)-guard": metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+		ValidatingAdmissionPolicyBinding: "\(K.release)-\(P)-guard": {
+			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+			spec: {
+				policyName: "\(K.release)-\(P)-guard"
+				validationActions: ["Deny"]
+			}
+		}
+	}
+}
+
+// Op and What are CEL that name the write the child guard refuses: the
+// operation, in lower case, and the object, by resource, namespace and name.
+let Op = #"' + request.operation.lowerAscii() + '"#
+let What = #"request.resource.resource + ' ' + (variables.namespaced ? variables.ns + '/' : '') + request.name"#
+
+// NamespaceLabelTest is CEL that is true of a label key k a child Namespace
+// may not carry (KRO.namespaceLabelPrefixes and namespaceLabels).
+let NamespaceLabelTest = strings.Join(list.Concat([
+	[for P in K.namespaceLabelPrefixes {"k.startsWith('\(P)')"}],
+	[for L in K.namespaceLabels {"k == '\(L)'"}],
+]), " || ")

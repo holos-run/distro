@@ -221,6 +221,17 @@ import (
 	// and takes away the get on pods it reads; a release from 0.8.0 that
 	// reads the worker logs without workerPools has no grant to list the
 	// WorkerPools, so fly logs shows nothing.
+	//
+	// kro is KRO's release, written without its v: the version of its chart
+	// and, with a v, its image's tag, and the image's index digest, which the kro component runs
+	// (components/kro.cue, the Claim_Records_On_KRO planning project). A
+	// cluster takes the component when it names kro in its components, and
+	// cue vet refuses one that names it without this pin (clusters.cue).
+	// It is a machines pin since KRO is to expand the
+	// Machines service's claim records. Its minor version is 0.10: the
+	// write guard reads the applyset label 0.10 puts on each child it
+	// writes, and another minor needs the guard read again before the
+	// version moves.
 	MA=machinesAPI: {
 		#Image
 		initDigest?:    #Digest
@@ -230,6 +241,14 @@ import (
 		secrets?:       bool
 		registryFront?: bool
 		appRoles?:      bool
+		kro?:           #Image
+
+		if MA.kro != _|_ {
+			_kro: "agrees with the write guard"
+			if MA.kro.version !~ #"^0\.10\.[0-9]+$"# {
+				_kro: "machinesAPI.kro is \(MA.kro.version), but the kro component's write guard is written for KRO 0.10's applyset labels: read the guard against the new release, then widen this check (pins.cue)"
+			}
+		}
 
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, MA.version)
 		let FollowsPools = strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 8

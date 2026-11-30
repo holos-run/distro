@@ -159,6 +159,15 @@ import (
 		_microvmNeedsSubstrate: true & list.Contains(components, "substrate")
 	}
 
+	// A cluster that names kro sets the pin it runs, pins.machinesAPI.kro:
+	// without it the component has no image to run. A pin with no
+	// component is only a version, as every pin of an optional component
+	// is on a cluster that does not name it.
+	_kroPinned: "names kro with its pin"
+	if list.Contains(components, "kro") && pins.machinesAPI.kro == _|_ {
+		_kroPinned: "\(name) names kro but sets no pins.machinesAPI.kro (pins/\(name).cue)"
+	}
+
 	// ingressDomain is the zone the cluster's hostnames are in: every
 	// service is <service>.<ingressDomain>, by default
 	// <service>.<cluster>.<privateDomain> (the Cluster_Qualified_Hostnames
@@ -696,6 +705,7 @@ clusters: marina: {
 		"toolhive-operator",
 		"toolhive",
 		"machines-api",
+		"kro",
 	]
 	// The microvm pool's nodes run the microVM class beside gVisor.
 	sandboxClasses: ["gvisor", "microvm"]

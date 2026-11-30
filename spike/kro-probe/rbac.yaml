@@ -1,0 +1,15 @@
+# What KRO needs on the probe's own kind (probe-rgd.yaml): in the chart's
+# aggregation mode it holds nothing on a kind it generates. It aggregates into
+# kro:controller by its label. Apply it with the definition and delete it after
+# the definition. The kind is not in KRO.children, so the write guard does not
+# match the instances, which carry applyset.kubernetes.io/id, not part-of.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kro:probe
+  labels:
+    rbac.kro.run/aggregate-to-controller: "true"
+rules:
+  - apiGroups: [kro-probe.holos.run]
+    resources: [probes, probes/status]
+    verbs: [get, list, watch, patch, update]
