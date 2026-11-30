@@ -138,7 +138,9 @@ PlatformAuthenticator: {
 	// enabled is released: every cluster runs the authenticator. Where it is
 	// on, the component vendors the kind's CRD and the manager's Role reads
 	// GroupGrants and writes their status, Argo CD checks a GroupGrant's
-	// health from its Ready condition (components/argocd), and each claim
+	// health from its Ready condition (components/argocd), each claim's
+	// Application skips the dry run of a kind whose CRD is not established
+	// yet (components/argocd-apps), and each claim
 	// renders, in its platform Application (components/project), a GroupGrant
 	// in this namespace naming its owner group, and a ClusterRole and
 	// ClusterRoleBinding of its own that let the impersonator impersonate

@@ -108,7 +108,18 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 				},
 			]
 			let Ignore = list.Concat([C.ignoreDifferences, for O in Owner {O.ignoreDifferences}])
-			let Options = list.Concat([SyncOptions, C.syncOptions, for O in Owner {O.syncOptions}])
+
+			// A claim's Application renders a GroupGrant where the
+			// authenticator's pin gate is on (PlatformAuthenticator.groupGrants,
+			// components/project), a kind whose CRD the authenticator's own
+			// Application installs: skip its dry run while the CRD is not
+			// established, so a missing CRD holds back the one grant and not
+			// the whole claim's sync.
+			let Grant = [
+				if C.component == "project"
+				if PlatformAuthenticator.groupGrants.enabled {"SkipDryRunOnMissingResource=true"},
+			]
+			let Options = list.Concat([SyncOptions, C.syncOptions, for O in Owner {O.syncOptions}, Grant])
 
 			// No resources-finalizer: deleting an Application, or the root
 			// pruning one the platform stopped rendering, leaves the

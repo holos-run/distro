@@ -68,7 +68,7 @@ let Labels = {"app.kubernetes.io/name": Name}
 // vendors (PlatformAuthenticator.groupGrants):
 //
 //	crd/authenticator.holos.run_backends.yaml      sha256:8ea3a74b031ec1c13e49ec8670d740fb7a3168ade5cf5648e56b24ea1f0c7dff
-//	crd/authenticator.holos.run_groupgrants.yaml   sha256:6d38869458e6f1822943f78854ec3fbffd5f3e27e11209456f5218740d43e03a
+//	crd/authenticator.holos.run_groupgrants.yaml   sha256:eca341e0759b869b39818be3c0266706c97b37379fda7e9d85da49ccf60d5564
 //
 // The manager's Deployment and RBAC are written here rather than vendored
 // from the release's config/deploy, so they carry the brand's names and the
