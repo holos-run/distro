@@ -38,3 +38,11 @@ rules:
         - get
         - update
         - patch
+    - apiGroups:
+        - ""
+      resourceNames:
+        - machines-api-app
+      resources:
+        - serviceaccounts
+      verbs:
+        - get

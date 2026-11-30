@@ -1199,9 +1199,13 @@ let PlatformResources = {
 		}
 
 		// The server's access to the namespace, and to no other: its
-		// Release and Machine objects, and get, update and patch of the
-		// app's one Secret by name. No create, list or delete of
-		// Secrets.
+		// Release and Machine objects, get, update and patch of the
+		// app's one Secret by name, and get of the app's ServiceAccount
+		// by name, whose UID the server compares with the UID a token
+		// carries, so a token of an account deleted or created again is
+		// refused (machines-api's internal/server/account.go). No create,
+		// list or delete of Secrets, and no list or watch of
+		// ServiceAccounts.
 		Role: (MA.name): {
 			metadata: {
 				namespace: NAME
@@ -1223,6 +1227,12 @@ let PlatformResources = {
 					resources: ["secrets"]
 					resourceNames: [MA.appSecret]
 					verbs: ["get", "update", "patch"]
+				},
+				{
+					apiGroups: [""]
+					resources: ["serviceaccounts"]
+					resourceNames: [MA.appServiceAccount]
+					verbs: ["get"]
 				},
 			]
 		}
