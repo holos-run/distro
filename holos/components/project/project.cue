@@ -355,6 +355,13 @@ let MachinesScript = """
 let OptedIn = P.machinesAPI
 let MA = MachinesAPI
 
+// Robot is whether the claim's Organization declares machines-api's push
+// robot (MachinesAPI.registryFront): an opted-in claim on a cluster whose
+// pins turn the registry front on. RobotSecret is its Secret's name in
+// machines-api's namespace, which the server reads.
+let Robot = OptedIn && MA.registryFront.enabled
+let RobotSecret = "\(MA.registryFront.secretPrefix)\(NAME)"
+
 // SetupPolicy is the CreateAtespaceAccessPolicy request: a policy's name is
 // always default, and its members are principals as kubectl ate's manifests
 // write them, with the user: prefix. ProjectClient owns the atespace, and on a
@@ -575,6 +582,55 @@ if ProjectName != "" {holos: spec: artifacts: [
 								Projects.teams[ROLE] & {oidcGroup: Groups[ROLE].claim}
 							},
 						]
+						// machines-api's push credential for the app
+						// (MachinesAPI.registryFront), where the claim opts in
+						// and the cluster's pins turn the front on: a robot of
+						// this organization with write on its repositories,
+						// whose Secret holos-controller writes into
+						// machines-api's namespace under RobotGrant, below.
+						if Robot {
+							robot: {
+								name: MA.registryFront.robot
+								role: MA.registryFront.role
+								secretRef: {
+									namespace: MA.namespace
+									name:      RobotSecret
+								}
+							}
+						}
+					}
+				}
+
+				// The grant that lets this claim's Organization, and no other,
+				// write its robot's Secret into machines-api's namespace, by
+				// that one name: holos-controller writes a robot Secret only
+				// where a grant there names it, from Organization in the
+				// claim's namespace, and here the grant authorizes a write, not
+				// a read. One for each claim, since a grant with two claims in
+				// from would let either write the other's Secret. With the
+				// claim, so removing the claim withdraws it and the controller
+				// deletes the Secret and regenerates the token. Wave -1, so it
+				// is there before the Organization asks for it.
+				if Robot {
+					ReferenceGrant: (RobotSecret): {
+						apiVersion: "security.holos.run/v1alpha1"
+						metadata: {
+							namespace: MA.namespace
+							labels:    Labels
+							annotations: "argocd.argoproj.io/sync-wave": "-1"
+						}
+						spec: {
+							from: [{
+								group:     "quay.holos.run"
+								kind:      "Organization"
+								namespace: NAME
+							}]
+							to: [{
+								group: ""
+								kind:  "Secret"
+								name:  RobotSecret
+							}]
+						}
 					}
 				}
 			}

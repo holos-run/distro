@@ -193,6 +193,15 @@ import (
 	// Service and names it in every actor's egress rule. Set it with that
 	// version and its initDigest: an older server ignores the settings and an
 	// older helper refuses the secrets URL it would be started with.
+	// registryFront, from the release that fronts the registry
+	// (the-registry-front-with-a-robot, 0.10.0), renders spec.robot on each
+	// opted-in claim's Organization, the grant that lets holos-controller
+	// write the robot's Secret into the server's namespace, the server's get
+	// on those Secrets, and points the server at them, so fly deploy
+	// --local-only pushes through it. Set it with that version, its
+	// initDigest, and a holos-controller that makes robots (0.24.1, which
+	// reads Quay 3.17's answer for a missing robot): an older server ignores
+	// the setting, and an older controller rejects spec.robot.
 	//
 	// The pin and the version move together, and cue vet refuses either
 	// mismatch, since both fail quietly: workerPools on a release before
@@ -202,11 +211,12 @@ import (
 	// WorkerPools, so fly logs shows nothing.
 	MA=machinesAPI: {
 		#Image
-		initDigest?:  #Digest
-		requestPath?: bool
-		workerLogs?:  bool
-		workerPools?: bool
-		secrets?:     bool
+		initDigest?:    #Digest
+		requestPath?:   bool
+		workerLogs?:    bool
+		workerPools?:   bool
+		secrets?:       bool
+		registryFront?: bool
 
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, MA.version)
 		let FollowsPools = strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 8
@@ -227,6 +237,20 @@ import (
 		}
 		if Secrets && MA.initDigest == _|_ {
 			_secrets: "machinesAPI.secrets needs initDigest: the secrets go to the Machines' actors, through the init helper (pins.cue)"
+		}
+		let FrontsRegistry = strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 10
+		let Front = [if MA.registryFront != _|_ {MA.registryFront}, false][0]
+		let C = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\.([0-9]+)"#, holosController.version)
+		let MakesRobots = strconv.Atoi(C[1]) > 0 || strconv.Atoi(C[2]) > 24 || (strconv.Atoi(C[2]) == 24 && strconv.Atoi(C[3]) >= 1)
+		_registryFront: "agrees with the version"
+		if Front && !FrontsRegistry {
+			_registryFront: "machinesAPI.registryFront is set, but machines-api \(MA.version) is before 0.10.0, which fronts the registry: unset it, or set it with version 0.10.0 or later (pins.cue)"
+		}
+		if Front && MA.initDigest == _|_ {
+			_registryFront: "machinesAPI.registryFront needs initDigest: the front resolves what it pushes for the Machines (pins.cue)"
+		}
+		if Front && !MakesRobots {
+			_registryFront: "machinesAPI.registryFront needs holosController 0.24.1 or later, which makes the claims' robots (pins.cue)"
 		}
 	}
 

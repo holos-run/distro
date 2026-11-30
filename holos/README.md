@@ -5167,6 +5167,21 @@ the rest, in the Secrets Manager's shape.
   startup, so the pod template carries the rules' hash and a change replaces
   the pod. A release before the one that reads the file ignores both. No
   admission policy stands behind the rules.
+- **The registry front.** `fly deploy --local-only` has the laptop's Docker
+  daemon push `machines-api.<ingress domain>/<app>:deployment-<ULID>` as user
+  `x` with the app's token. From the release that fronts the registry
+  (0.10.0), with `machinesAPI.registryFront` in the cluster's pins and
+  holos-controller 0.24.1 or later, the server passes the push to the app's
+  repository, `<Quay>/<app>/<app>`, with a Quay robot of the claim's
+  organization (A claim opts in to the Machines API, below). It reads the
+  robot from the Secret `robot-<app>` in its own namespace, which
+  holos-controller writes, through Role `machines-api-robots`: `get` on those
+  Secrets by name and no other, rendered only while a claim opts in. The
+  environment gains `MACHINES_API_ROBOT_NAMESPACE` and
+  `MACHINES_API_ROBOT_SECRET` (`robot-{app}`). The route needs nothing more
+  for a large layer: on marina istiod renders it with its timeout off and the
+  listener's stream idle timeout off, and nothing buffers a body. cue vet
+  refuses the pin on an older release or controller.
 
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
@@ -5804,6 +5819,18 @@ For a claim that opts in, `project-<name>` also renders:
   claim's organization, `<registry>/<name>/<name>`, since atelet pulls
   anonymously and a repository a push makes is private. `Orphan`, as the
   organization is.
+- **A push robot**, where the cluster's pins set
+  `machinesAPI.registryFront`. The claim's `Organization` declares
+  `spec.robot`: `machines_api`, role `write`, its Secret `robot-<name>` in
+  namespace `machines-api`. holos-controller makes the robot
+  `<name>+machines_api` in Quay, grants it write on every repository of the
+  organization, and writes its credential there as
+  `kubernetes.io/dockerconfigjson` with the keys `registry`, `username` and
+  `token`. It writes only because the claim also renders ReferenceGrant
+  `robot-<name>` in `machines-api`, from `Organization` in the claim's
+  namespace to that one Secret: one grant for each claim, so no claim's
+  Organization can write another's Secret. Removing the claim withdraws the
+  grant, and the controller deletes the Secret and regenerates the token.
 - **No routes of its own.** The claim's AppProject refuses the Gateway API
   group and Istio's networking group, as a bound claim's does, and `Release`
   and `Machine`, so an owner can neither route a path of the server's host or
