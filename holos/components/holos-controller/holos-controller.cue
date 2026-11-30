@@ -49,7 +49,7 @@ import (
 // substrate.holos.run's Atespace, and the new CRD, which only a release from
 // 0.25.0 vendors (PlatformController.atespaces):
 //
-//	crd/substrate.holos.run_atespaces.yaml            sha256:3fa350cb1442323e2d89c04a5e28f87651ef337874f0b70bc810af18fa07b0cc
+//	crd/substrate.holos.run_atespaces.yaml            sha256:afeb043124eaace19d132bafa838f90e685bfe36f6b3ab16ad8f5585ec6abf86
 //	deploy/rbac/role.yaml                             sha256:bd76d71736f4a029f99e863b091970294e882a7374e7c8a2f0787f133e0254a1
 //
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for

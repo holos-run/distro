@@ -6499,6 +6499,7 @@ grep -r /projects/my-project/roles/owner deploy/   # the RoleBinding, the Backen
 kubectl -n argocd get application project-my-project -o jsonpath='{.status.operationState.phase}'   # Succeeded
 kubectl -n ate-system get job atespace-my-project -o jsonpath='{.status.conditions[*].type}'         # Complete, not Failed
 kubectl -n ate-system logs job/atespace-my-project   # CreateAtespace and CreateAtespaceAccessPolicy: created, or already exists
+kubectl -n ate-system get atespace my-project       # READY True, where the controller's pin gate is on
 kubectl get certificaterequestpolicy project-my-project        # READY True
 kubectl -n substrate-shim get listenerset project-my-project   # ACCEPTED, PROGRAMMED True
 kubectl -n substrate-shim get certificate my-project-wildcard  # READY True
@@ -6522,6 +6523,50 @@ argocd app sync project-my-project
 
 If `access-policy` shows another policy, or none, the atespace was there before
 the claim (Projects, above), and is the operator's to fix with `kubectl ate`.
+
+#### The Atespace beside the hook Job
+
+Where the cluster pins holos-controller 0.25.0 or later and its claims get an
+atespace (`PlatformController.atespaces`, `components/keycloak.cue`), each claim
+also renders an `Atespace` named for it in `ate-system`, which the platform
+controller reconciles: it creates the atespace or adopts the one the Job made,
+and adds any owner or editor binding the claim names that is missing, leaving
+whatever an owner added. The Job still runs beside it on every sync, and the
+two agree on the policy; the Job leaves the render in a later change, once
+every claim's `Atespace` is Ready. Unlike the Job, a failing `Atespace` shows:
+Argo CD reads its `Ready` condition (`components/argocd`), so the claim's
+`Application` turns `Degraded`, and the condition's message says why:
+
+```sh
+kubectl -n ate-system get atespace my-project -o jsonpath='{.status.conditions[?(@.type=="Ready")].message}'
+kubectl -n seabank-controller logs deploy/seabank-controller-manager | grep -i atespace
+```
+
+`CredentialsNotFound` is the controller's token for the `ate-client` ksa
+(the Role `seabank-controller-ate-client-token` in `ate-system`);
+`SubstrateError` is a call to the API, which the `atespace-setup`
+NetworkPolicy must admit, each bounded to 30 seconds.
+
+Each `Atespace` carries the finalizer
+`atespace.substrate.holos.run/finalizer`, which the controller removes when
+the object is deleted, after its `deletionPolicy`. A claim's is `Orphan`, so
+removing the finalizer deletes nothing in Substrate. If the controller is not
+running its reconciler, because the pin was rolled back below 0.25.0 or the
+`--atespace-namespace` flag is gone, a deleted `Atespace` stays
+`Terminating`, and so does the sync that pruned it. Remove the finalizer by
+hand:
+
+```sh
+kubectl -n ate-system patch atespace my-project --type=merge -p '{"metadata":{"finalizers":null}}'
+```
+
+Rolling the pin back below 0.25.0 also stops rendering the CRD, the
+`Atespace` objects, the manager's flags and trust bundle, the Role and the
+NetworkPolicy peer. Argo CD prunes the `Atespace` objects, which wait on
+their finalizer as above, and leaves the CRD (`Prune=false`, as every
+holos-controller CRD), which `kubectl delete crd
+atespaces.substrate.holos.run` removes once no `Atespace` is left. The Job
+still makes and keeps each atespace, so nothing is lost.
 
 ### An actor in a project's atespace
 
@@ -6587,6 +6632,10 @@ order, after the merge, on each cluster it left. Everything down to
 
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+# Where the claim had an Atespace (The Atespace beside the hook Job, above),
+# delete it first, or the controller makes the atespace again. Its
+# deletionPolicy is Orphan, so this deletes nothing in Substrate.
+kubectl -n ate-system delete atespace <name> --ignore-not-found
 # The actors, templates and tags first: Substrate refuses to delete an atespace
 # that holds any. A tag blocks it like the rest (tags_atespace_fk, RESTRICT).
 kubectl ate get actors -a <name>
