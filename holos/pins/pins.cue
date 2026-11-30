@@ -177,11 +177,18 @@ import "strings"
 	// release that answers fly logs (fly-logs-from-the-worker-log-stream),
 	// points the server at the worker pods' logs; the grant to read them
 	// renders with initDigest alone, and an older release ignores both.
+	// workerPools, from the release that follows only the worker pools the
+	// Machines' worker selector matches
+	// (security-the-service-reads-every-tenants-worker-logs), narrows the
+	// grant to list on pods, get on pods/log and list on the WorkerPools,
+	// and drops the hand-set pod selector. Set it with the version that
+	// reads it: an older release needs get on pods and the selector.
 	machinesAPI: {
 		#Image
 		initDigest?:  #Digest
 		requestPath?: bool
 		workerLogs?:  bool
+		workerPools?: bool
 	}
 
 	// oauth2Proxy is the login's in front of kagent's UI and every board.

@@ -189,20 +189,21 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 		}
 
-		// The grant to read the worker pods' logs (MachinesAPI.workerLogs):
-		// get and list on pods, to find the worker pods, and get on
-		// pods/log, to follow each one's log, in the pool's namespace and no
-		// other. It lists rather than watches, so it holds no watch. A pod's
-		// log there holds the output of every actor on it, whichever claim's,
-		// so the server keeps only its Machines' lines
+		// The grant to read the worker pods' logs (MachinesAPI.workerLogs),
+		// in the pool's namespace and no other: list on pods, to find the
+		// worker pods, and get on pods/log, to follow each one's log; with
+		// byPool list on workerpools.ate.dev, to find the pools the
+		// Machines' worker selector matches, and without it get on pods, the
+		// restart count an older release reads. It lists rather than
+		// watches, so it holds no watch. A pod's log there holds the output
+		// of every actor on it, whichever claim's, and the grant reaches
+		// every pod there, whatever pool the server follows, so the server
+		// keeps only its Machines' lines
 		// (security-the-service-reads-every-tenants-worker-logs).
 		if MA.workerLogs.grant {
 			Role: (MA.workerLogs.role): {
 				metadata: namespace: MA.workerLogs.namespace
-				rules: [
-					{apiGroups: [""], resources: ["pods"], verbs: ["get", "list"]},
-					{apiGroups: [""], resources: ["pods/log"], verbs: ["get"]},
-				]
+				rules: MA.workerLogs.rules
 			}
 			RoleBinding: (MA.workerLogs.role): {
 				metadata: namespace: MA.workerLogs.namespace
@@ -359,14 +360,16 @@ let OnSubstrate = {
 // MiB.
 //
 //   - MACHINES_API_WORKER_LOG_NAMESPACE, the pool's namespace.
-//   - MACHINES_API_WORKER_LOG_SELECTOR, the pool's pods' label.
+//   - MACHINES_API_WORKER_LOG_SELECTOR, the pool's pods' label, for a
+//     release before byPool; from it the server follows the pools
+//     MACHINES_API_WORKER_SELECTOR matches.
 //   - MACHINES_API_WORKER_LOG_CONTAINER, their worker container.
 let OnWorkerLogs = {
 	let W = MA.workerLogs
 	let Set = {
 		env: [
 			{name: "MACHINES_API_WORKER_LOG_NAMESPACE", value: W.namespace},
-			{name: "MACHINES_API_WORKER_LOG_SELECTOR", value: W.selector},
+			if !W.byPool {{name: "MACHINES_API_WORKER_LOG_SELECTOR", value: W.selector}},
 			{name: "MACHINES_API_WORKER_LOG_CONTAINER", value: W.container},
 		]
 	}

@@ -120,7 +120,9 @@ pins: marina: {
 	// on Substrate. The release that answers each app's own name takes requestPath: true with
 	// its version, which puts the server on the apps' request path (pins.cue). The release that
 	// answers fly logs takes workerLogs: true with its version, which points the server at the
-	// worker pods' logs; the grant to read them is already rendered.
+	// worker pods' logs; the grant to read them is already rendered. The release that follows
+	// only the pools the Machines' worker selector matches takes workerPools: true with its
+	// version, which narrows the grant and drops the pod selector (pins.cue).
 	machinesAPI: {
 		version:     "0.7.0"
 		digest:      "sha256:0d3165d1791dd51580ee1bb21cfb08637ad0860efd6d782779e23e2e248e4138"
