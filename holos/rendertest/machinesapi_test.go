@@ -201,14 +201,15 @@ func findMachinesPieces(t *testing.T, claim string, objects []renderedObject) ma
 }
 
 // checkServiceRole checks machines-api's Role in a claim's namespace: the
-// Release and Machine kinds and their status, and get, update and patch of the
-// app's one Secret by name, and nothing else. No create of Secrets above all:
+// Release and Machine kinds and their status, get, update and patch of the
+// app's one Secret by name, and get of the app's ServiceAccount by name, whose
+// UID the server checks a token's against, and nothing else. No create of Secrets above all:
 // a create cannot be confined to a name or a type, so it would let the server
 // make the app's Secret a ServiceAccount token Secret and read back a token.
 func checkServiceRole(t *testing.T, claim string, o renderedObject) bool {
 	t.Helper()
 	ok := true
-	var secretNamed, kinds bool
+	var secretNamed, accountNamed, kinds bool
 	for _, r := range o.Rules {
 		switch {
 		case slices.Equal(r.APIGroups, []string{machinesGroup}):
@@ -222,13 +223,16 @@ func checkServiceRole(t *testing.T, claim string, o renderedObject) bool {
 		case slices.Equal(r.APIGroups, []string{""}) && slices.Equal(r.Resources, []string{"secrets"}) &&
 			slices.Equal(r.ResourceNames, []string{machinesSecret}) && slices.Equal(r.Verbs, []string{"get", "update", "patch"}):
 			secretNamed = true
+		case slices.Equal(r.APIGroups, []string{""}) && slices.Equal(r.Resources, []string{"serviceaccounts"}) &&
+			slices.Equal(r.ResourceNames, []string{machinesAppAccount}) && slices.Equal(r.Verbs, []string{"get"}):
+			accountNamed = true
 		default:
 			t.Errorf("%s: Role machines-api grants %v on %v %v in %v", claim, r.Verbs, r.Resources, r.ResourceNames, r.APIGroups)
 			ok = false
 		}
 	}
-	if !kinds || !secretNamed {
-		t.Errorf("%s: Role machines-api is %+v, want Release and Machine and get, update and patch of %s", claim, o.Rules, machinesSecret)
+	if !kinds || !secretNamed || !accountNamed {
+		t.Errorf("%s: Role machines-api is %+v, want Release and Machine, get, update and patch of %s, and get of %s", claim, o.Rules, machinesSecret, machinesAppAccount)
 		ok = false
 	}
 	return ok
