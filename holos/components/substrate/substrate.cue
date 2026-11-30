@@ -263,8 +263,9 @@ let ConfigHashes = {
 //
 // kubectl ate proxy's identity, S.proxyClient, is on every cluster's list:
 // minting it takes create on PodCertificateRequests in ate-system, which
-// mints ate-api-server's identity as well, and only cluster admins hold it
-// (substrate.cue, proxyClient). Without it the router refuses the client's
+// mints ate-api-server's and atelet's identities as well, and only cluster
+// admins and Argo CD's application controller, that is, whatever merges to
+// main, hold it (substrate.cue, proxyClient). Without it the router refuses the client's
 // certificate, and kubectl ate proxy fails with "tls: unknown certificate".
 let Ingress = list.Concat([[AteGateway.spiffeID, Kagent.controller.spiffeID, S.proxyClient.spiffeID], MachinesAPIIngress])
 

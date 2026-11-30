@@ -3606,11 +3606,14 @@ What it runs, in `ate-system` unless named:
   pod runs as: the client creates a `PodCertificateRequest` in `ate-system`
   for it, and the podidentity signer takes the identity from the request
   alone. Whoever may create `PodCertificateRequests` in `ate-system` may so
-  mint any identity there, the API server's included, and only cluster
-  admins may: so the identity admits no one the router should not trust, and
-  it is on every cluster's list. The ServiceAccount is read from
-  `internal/ateclient/router.go` at the cluster's pin, so a bump that renames
-  it moves the list.
+  mint any identity there, ate-api-server's and atelet's included, and only
+  cluster admins and Argo CD's application controller, that is, whatever
+  merges to main, may: so the identity admits no one the router should not
+  trust, and it is on every cluster's list. The ServiceAccount is read from
+  `internal/ateclient/router.go` at the cluster's pin. A bump that renames it
+  renders the new identity on the list, and `TestRouterAdmitsProxyClient`
+  then fails until its `proxyClientID` is updated by hand (Bumping the pin,
+  below).
 - **Owners.** The API server's bootstrap owners are the `ate-client` ksa,
   the Kubernetes service account `ate-system/ate-client`
   (`system:serviceaccount:ate-system:ate-client`), and kagent's controller.
@@ -3933,6 +3936,14 @@ git status --short deploy                         # only deploy/clusters/$cluste
 git diff deploy/clusters/$cluster/components/substrate
 git add ../.gitmodules vendor/substrate-$new pins/$cluster.cue components/substrate deploy
 ```
+
+If the new tree renames `routerClientServiceAccount` in
+`internal/ateclient/router.go`, the ServiceAccount `kubectl ate proxy`
+presents a certificate for, the render puts the new identity on the router's
+allowed list by itself, and `holos/rendertest`'s `TestRouterAdmitsProxyClient`
+fails. That is deliberate: update `proxyClientID` in
+`holos/rendertest/router_test.go` by hand, so that a person reviews the
+identity every cluster's router newly admits.
 
 On a cluster that runs the microVM class, the SandboxConfig `microvm` is the
 new tree's template. If the bump's diff changes its digests, stage the new

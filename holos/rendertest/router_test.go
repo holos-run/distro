@@ -44,8 +44,9 @@ type routerDeployment struct {
 // runs Substrate admits kubectl ate proxy's identity, which it otherwise
 // refuses with "tls: unknown certificate". The identity is on every cluster's
 // list, not on a chosen few: minting it takes create on PodCertificateRequests
-// in ate-system, which mints ate-api-server's identity as well, and only
-// cluster admins hold it.
+// in ate-system, which mints ate-api-server's and atelet's identities as
+// well, and only cluster admins and Argo CD's application controller, that
+// is, whatever merges to main, hold it.
 //
 // The ServiceAccount is the one kubectl ate requests its certificate for at
 // the cluster's pin, routerClientServiceAccount in internal/ateclient/router.go
@@ -54,6 +55,11 @@ type routerDeployment struct {
 // the source. CI's Go job has no submodules and checks the rendered tree
 // alone; with RENDERTEST_TOOLS=1, which the Render job sets, a missing
 // submodule fails the test.
+//
+// proxyClientID is written by hand on purpose. The render follows a pin whose
+// routerClientServiceAccount has a new name, and admits the new identity on
+// every cluster, but this test then fails until proxyClientID is updated by
+// hand, so that a person reviews the identity the router newly admits.
 func TestRouterAdmitsProxyClient(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "substrate", "deployment-atenet-router.yaml"))
 	if err != nil {
@@ -120,7 +126,7 @@ func allowedIDs(t *testing.T, file string) []string {
 
 var (
 	substratePin  = regexp.MustCompile(`(?m)^\s*substrate:\s*\{\s*\n\s*commit:\s*"([0-9a-f]{40})"`)
-	routerAccount = regexp.MustCompile(`routerClientServiceAccount\s*=\s*"([a-z0-9-]+)"`)
+	routerAccount = regexp.MustCompile(`(?m)^\s*routerClientServiceAccount\s*=\s*"([a-z0-9-]+)"`)
 )
 
 // checkProxyClientSource checks that proxyClientID is the identity kubectl ate
