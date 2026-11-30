@@ -775,10 +775,11 @@ func TestEnding(t *testing.T) {
 	for _, want := range []string{
 		"  export PATH=" + filepath.Join(repo(t), ".tools", "bin") + ":$PATH\n",
 		"  export KUBECONFIG=" + u.kubeconfig() + "\n",
-		"  talosvm root -cluster tidepool\n",
+		"from any directory",
+		"  (cd " + repo(t) + " && HOLOS_TALOS_DIR=" + filepath.Dir(u.stateDir) + " PATH=" + u.bin + `:"$PATH" talosvm root -cluster tidepool)` + "\n",
 		"  https://argocd.tidepool.localhost/",
 		"Sign in as admin (admin@example.com)",
-		"  kubectl -n keycloak get secret seabank-user-admin -o jsonpath='{.data.password}' | base64 -d; echo\n",
+		"  PATH=" + u.bin + `:"$PATH" kubectl --kubeconfig ` + u.kubeconfig() + " -n keycloak get secret seabank-user-admin -o jsonpath='{.data.password}' | base64 -d; echo\n",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("the ending lacks %q:\n%s", want, out)

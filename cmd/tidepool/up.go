@@ -694,6 +694,14 @@ type handSteps struct {
 	// again since the repair, and readers the step's own state.
 	keys    bool
 	readers keyReaders
+	// needActors is whether the cluster takes substrate and restarted, and
+	// actors whether its crashed actors have been seen to since the repair:
+	// the demo's reverted, reverted counts them, and the rest named, once
+	// each.
+	needActors, actors bool
+	reverted           int
+	named              map[string]bool
+	actorsSaid         said
 	// meshAt is when the ambient pods were made again. Until every
 	// Application has been reconciled since, its status is from before the
 	// restart, or from before the pods were made again, and counts for
@@ -736,6 +744,9 @@ func (hs *handSteps) pending() []string {
 	if hs.needMesh && !hs.keys {
 		out = append(out, "istiod and the authenticator reading Keycloak again after the restart")
 	}
+	if hs.needActors && !hs.actors {
+		out = append(out, "the demo's crashed actors reverted after the restart, once Substrate's API answers")
+	}
 	return out
 }
 
@@ -762,6 +773,7 @@ func (u *up) wait(ctx context.Context) error {
 			hs.needKeyPools = true
 		}
 	}
+	hs.needActors = hs.needMesh && hs.needKeyPools
 	start := u.now()
 	var last string
 	var lastSaid time.Time
@@ -885,6 +897,15 @@ func (u *up) handSteps(ctx context.Context, hs *handSteps, apps map[string]app) 
 			} else {
 				hs.keys = done
 			}
+		}
+	}
+	// The actors after the repair, which may make a worker pod from before
+	// the restart again, so no actor reverted here crashes again with it.
+	if hs.needActors && hs.mesh && !hs.actors {
+		if done, err := u.restartActors(ctx, hs); err != nil {
+			u.say(&hs.actorsSaid, "Substrate's actors after the restart: %v; trying again", err)
+		} else {
+			hs.actors = done
 		}
 	}
 	for _, a := range apps {
@@ -1368,7 +1389,7 @@ func owners(dir string) ([]owner, error) {
 // command that removes it, in place of the trust step; or the trust step,
 // talosvm root, which prints commands that need sudo.
 func (u *up) trustStep(ctx context.Context, domain string) string {
-	step := fmt.Sprintf("Trust its private root and name its platform hosts on this machine, once, by\nrunning this and then the commands it prints, which need sudo:\n\n  talosvm root -cluster %s\n\n", u.cluster)
+	step := fmt.Sprintf("Trust its private root and name its platform hosts on this machine, once, by\nrunning this, from any directory, and then the commands it prints, which need\nsudo:\n\n  %s\n\n", u.rootCommand())
 	root, err := u.servedRoot(ctx)
 	if err != nil {
 		return step
@@ -1383,8 +1404,8 @@ func (u *up) trustStep(ctx context.Context, domain string) string {
 				where = append(where, c)
 			}
 		}
-		return fmt.Sprintf("This machine still trusts an older root of %s, which this cluster did not\nmint (sha256 %s), in %s.\nThe trust step waits until it is gone: remove it by running this and then the\ncommands it prints,\n\n  %s\n\nthen run ./tidepool.sh up again, which gives the trust step for this root,\nsha256 %s.\n\n",
-			u.cluster, strings.Join(old, ", "), talos.Printable(talos.Places(where)), talos.UntrustCommand(u.cluster, old), fp)
+		return fmt.Sprintf("This machine still trusts an older root of %s, which this cluster did not\nmint (sha256 %s), in %s.\nThe trust step waits until it is gone: remove it by running this and then the\ncommands it prints,\n\n  %s\n\nthen run %s again, which gives the trust step for this root,\nsha256 %s.\n\n",
+			u.cluster, strings.Join(old, ", "), talos.Printable(talos.Places(where)), u.untrustCommand(old), u.upCommand(), fp)
 	}
 	inBundle, inNSS := false, false
 	nssdb := filepath.Join(u.getenv("HOME"), ".pki", "nssdb")
@@ -1402,6 +1423,48 @@ func (u *up) trustStep(ctx context.Context, domain string) string {
 		return fmt.Sprintf("This machine trusts its private root already, sha256 %s, in %s,\nand names its platform hosts.\n\n", fp, talos.Printable(talos.Places(copies)))
 	}
 	return step
+}
+
+// The commands the ending and down print for the person to run, each of
+// which works as printed from any directory, the home directory too: talosvm
+// finds the cluster's talosvm.json from the working directory, and the
+// tools are in the clone's .tools/bin, which need not be on PATH.
+
+// rootCommand is the trust step, talosvm root, run in the clone with its
+// tools first on PATH, kubectl among them, on the state directory up used.
+func (u *up) rootCommand() string {
+	env := ""
+	if u.getenv("HOLOS_TALOS_DIR") != "" {
+		env = "HOLOS_TALOS_DIR=" + shellQuote(filepath.Dir(u.stateDir)) + " "
+	}
+	return fmt.Sprintf("(cd %s && %s%s talosvm root -cluster %s)", shellQuote(u.repo), env, u.toolsPath(), u.cluster)
+}
+
+// toolsPath puts the clone's tools first on PATH for one command, as up
+// does for the programs it runs.
+func (u *up) toolsPath() string { return "PATH=" + shellQuote(u.bin) + `:"$PATH"` }
+
+// passwordCommand prints a person's generated password from its Secret, by
+// the cluster's kubeconfig and the clone's kubectl.
+func (u *up) passwordCommand(ns, name string) string {
+	return fmt.Sprintf("%s kubectl --kubeconfig %s -n %s get secret %s -o jsonpath='{.data.password}' | base64 -d; echo", u.toolsPath(), shellQuote(u.kubeconfig()), ns, name)
+}
+
+// untrustCommand is talosvm untrust for the roots with the fingerprints
+// fps, by the binary's path: it reads the trust stores alone, and needs
+// neither the clone nor the cluster.
+func (u *up) untrustCommand(fps []string) string {
+	return shellQuote(filepath.Join(u.bin, "talosvm")) + strings.TrimPrefix(talos.UntrustCommand(u.cluster, fps), "talosvm")
+}
+
+// upCommand is tidepool.sh up by its path, which runs in the clone wherever
+// it is run from.
+func (u *up) upCommand() string {
+	cmd := shellQuote(filepath.Join(u.repo, "tidepool.sh")) + " up"
+	if u.cluster != "tidepool" {
+		cmd += " -cluster " + u.cluster
+	}
+	return cmd
 }
 
 // ending prints where everything is, who to sign in as, and the trust step,
@@ -1431,7 +1494,7 @@ func (u *up) ending(ctx context.Context) error {
 	for _, p := range people {
 		ns, name, _ := strings.Cut(p.Secret, "/")
 		fmt.Fprintf(&b, "\nSign in as %s (%s), with the password this prints:\n\n", p.Username, p.Email)
-		fmt.Fprintf(&b, "  kubectl -n %s get secret %s -o jsonpath='{.data.password}' | base64 -d; echo\n", ns, name)
+		fmt.Fprintf(&b, "  %s\n", u.passwordCommand(ns, name))
 	}
 	fmt.Fprintf(&b, "\nImages for a claim go to the plain registry beside it, as %s/<claim>/<image>;\nthe demo actors run %s/%s@%s.\n", u.registry, u.registry, demoRepository, demoDigest)
 	fmt.Fprint(u.out, b.String())

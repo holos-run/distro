@@ -470,7 +470,13 @@ harmless:
    image in the plain registry by digest (Bringing Substrate up, below).
 8. **The ending.** The URLs, the sample admin's username, the command that
    prints its password, the kubeconfig, and the trust step, `talosvm root`
-   (Names and trust on tidepool, below).
+   (Names and trust on tidepool, below). Each command it prints, and each
+   that `down` prints, runs as printed from any directory, the home
+   directory too, with nothing of the clone's on `PATH`: `talosvm root` as
+   `(cd <clone> && PATH=<clone>/.tools/bin:"$PATH" talosvm root -cluster
+   tidepool)`, since it finds `talosvm.json` from the working directory and
+   runs `kubectl`; `talosvm untrust`, `kubectl ate` and `tidepool.sh` by
+   their paths in the clone; and `kubectl` with the cluster's kubeconfig.
 
 `istio-cni`'s DNS capture, which has to be off before Keycloak's users are
 made (Names and trust on tidepool, below), is in the render the command
@@ -560,7 +566,24 @@ repeats the repair or the restarts nor skips the wait for fresh statuses.
 Right after the machines start, Argo CD and the kubelets still report what
 they saw before they stopped, so on a restart the wait counts an Application
 only once Argo CD has reconciled it since the pods were made again, and the
-demo step waits for Substrate's API. The ending says that the machine trusts
+demo step waits for Substrate's API.
+
+An actor that was running when the machines stopped comes back
+`ACTOR_STATE_CRASHED`, "worker restarted while hosting the actor", and
+answers nothing, the shim reporting a 503, until it is reverted to its
+snapshot (`kubectl ate revert actor`), after which the next request wakes
+it. So after the repair, once Substrate's API answers, the wait reads the
+actors of every atespace (`kubectl ate get actors -A`). It reverts the
+demo's own crashed actors, those the demo step makes: `echo` and `other` in
+the `demo` atespace, each of the demo template of its name. It reverts no
+other actor, but names each crashed one, once, with the command that
+reverts it, by the path of the clone's `kubectl-ate-<commit>` and with the
+cluster's kubeconfig, for you to run if you want it back. An actor still
+recorded running from before the restart, whose sandbox went with the
+machines, is waited on until Substrate sees its worker restarted and
+crashes it. The wait does not end until this is done; if Substrate's API
+never answers, it names the step at the timeout, and the mark stays, so the
+next `up` tries again. The ending says that the machine trusts
 the root already when it does, and names its hosts. One node cannot be
 restarted alone: Talos refuses `talosctl reboot` in a container, and
 `talosvm restart` refuses tidepool by name.
@@ -594,7 +617,9 @@ Substrate shim's JWT check within a second of `up` ending. Before the wait
 restarted istiod and the authenticator, the shim refused tokens for 17
 minutes after `up` ended, and `auth whoami` failed with a 403 until the
 authenticator's next retry. The demo actors came back `ACTOR_STATE_CRASHED`
-after every restart, which the shim reports as a 503.
+after every restart, which the shim reports as a 503; `kubectl ate revert
+actor echo -a demo` made `echo` answer again, which the wait now does
+itself (above).
 
 **Tear down.** `tidepool.sh down` removes, in order, the plain registry's
 container and its volume with the images in it (`plain-registry down

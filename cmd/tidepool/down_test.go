@@ -224,7 +224,8 @@ func TestDown(t *testing.T) {
 	for _, want := range []string{
 		"tidepool is torn down",
 		"The root with sha256 " + fp + " (Bank of the Salish Sea tidepool root CA) is trusted in " + l.bundle,
-		"talosvm untrust -cluster tidepool -sha256 " + fp,
+		filepath.Join(u.bin, "talosvm") + " untrust -cluster tidepool -sha256 " + fp,
+		"Bring a new tidepool up with " + filepath.Join(u.repo, "tidepool.sh") + " up;",
 		"sudo sed -i '/ # holos tidepool[[:blank:]]*$/d' /etc/hosts\n",
 		"echo 8192 | sudo tee /proc/sys/fs/inotify/max_user_watches >/dev/null   # fs.inotify.max_user_watches, now 1048576\n",
 		"echo 0 | sudo tee /proc/sys/kernel/panic >/dev/null   # kernel.panic, now 10\n",
@@ -950,13 +951,14 @@ func TestEndingTrust(t *testing.T) {
 
 	write(t, l.bundle, string(old))
 	text := end()
-	if strings.Contains(text, "  talosvm root -cluster tidepool\n") || !strings.Contains(text, "  talosvm untrust -cluster tidepool -sha256 "+oldFP+"\n") ||
-		!strings.Contains(text, "This machine still trusts an older root of tidepool") {
+	talosvm := filepath.Join(u.bin, "talosvm")
+	if strings.Contains(text, "talosvm root -cluster tidepool)\n") || !strings.Contains(text, "  "+talosvm+" untrust -cluster tidepool -sha256 "+oldFP+"\n") ||
+		!strings.Contains(text, "This machine still trusts an older root of tidepool") || !strings.Contains(text, "then run "+filepath.Join(u.repo, "tidepool.sh")+" up again") {
 		t.Errorf("with an old root trusted:\n%s", text)
 	}
 
 	write(t, l.bundle, string(current))
-	if text := end(); !strings.Contains(text, "  talosvm root -cluster tidepool\n") {
+	if text := end(); !strings.Contains(text, " talosvm root -cluster tidepool)\n") {
 		t.Errorf("without the hosts line:\n%s", text)
 	}
 	write(t, u.hostsPath, "127.0.0.1 localhost\n"+talos.HostLine("tidepool", "tidepool.localhost")+"\n")
