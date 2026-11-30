@@ -34,9 +34,9 @@ import (
 // CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
 // unmodified in vendor/<version>/ for each version a cluster pins. They are
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
-// nothing to check. v0.12.0's, with the sha256 the release's
-// kubectl-machines_v0.12.0_checksums.txt lists for it:
-// https://github.com/holos-run/machines-api/releases/download/v0.12.0/machines-api-crds-v0.12.0.yaml
+// nothing to check. v0.13.0's, with the sha256 the release's
+// kubectl-machines_v0.13.0_checksums.txt lists for it:
+// https://github.com/holos-run/machines-api/releases/download/v0.13.0/machines-api-crds-v0.13.0.yaml
 // sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
 //
 // They render in this component, beside the server, and Argo CD applies a
@@ -666,7 +666,8 @@ let RulesVolumes = [{name: "rules", configMap: name: MA.rulesConfigMap}]
 //     the release that watches the app namespaces (MachinesAPI.claimObjects)
 //     the fallback for a claim whose Namespace has no label yet, and not set
 //     where the claims' own objects alone stand for them
-//     (MachinesAPI.claimObjects.only).
+//     (MachinesAPI.claimObjects.only), nor from 0.13.0, which reads no list
+//     (MachinesAPI.claimObjects.readsAppsList).
 let OnSubstrate = {
 
 	let S = MA.substrate
@@ -680,7 +681,7 @@ let OnSubstrate = {
 			{name: "MACHINES_API_REGISTRIES", value: strings.Join(MA.registries, ",")},
 			{name: "MACHINES_API_REGISTRY_CA_FILE", value: MA.registryCAFile},
 			{name: "MACHINES_API_WORKER_SELECTOR", value: strings.Join(list.SortStrings(Selector), ",")},
-			if !MA.claimObjects.only {
+			if MA.claimObjects.readsAppsList && !MA.claimObjects.only {
 				{name: "MACHINES_API_APPS", value: strings.Join(MA.apps, ",")}
 			},
 		]

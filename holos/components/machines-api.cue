@@ -559,6 +559,13 @@ MachinesAPI: {
 		enabled:  released
 		let P = Cluster.pins.machinesAPI
 		only: enabled && [if P.claimObjectsOnly != _|_ {P.claimObjectsOnly}, false][0]
+		// readsAppsList is whether the release reads MACHINES_API_APPS at
+		// all: before 0.13.0. From 0.13.0 the server finds its apps by the
+		// watch alone, and reads neither MACHINES_API_APPS nor
+		// MACHINES_API_WATCH_APPS, so neither is rendered; a cluster that
+		// runs it sets claimObjectsOnly (clusters.cue), so the labels and
+		// the watch's grant are verified there before the list goes.
+		readsAppsList: !(strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 13)
 		// appLabel marks an app's Namespace (server.AppLabel at the
 		// release). An owner with admin in the namespace cannot edit the
 		// Namespace, and a claim's AppProject holds no cluster kinds, so

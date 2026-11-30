@@ -5347,7 +5347,11 @@ the rest, in the Secrets Manager's shape.
   binding go, the waypoint's shared `AuthorizationPolicy` stays with no
   rules, which matches nothing and so still refuses what no claim's policy
   admits, the shared `RequestAuthentication` keeps `kubectl` alone, and the
-  server finds its apps by the watch alone (marina, from 2026-11-30). The
+  server finds its apps by the watch alone (marina, from 2026-11-30). From
+  0.13.0 the server reads no list at all, so `MACHINES_API_APPS` is never
+  rendered, and cue vet refuses a cluster that runs machines-api 0.13.0 or
+  later without `claimObjectsOnly`: run 0.12.0 first and verify the claims'
+  objects, since the labels and the watch's grant come with it. The
   sign-in objects carry `argocd.argoproj.io/sync-options: Prune=false`
   while this component renders them, so the sync that moves them cannot
   delete them first: Argo CD reads a prune's options from the live object,

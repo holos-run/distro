@@ -169,6 +169,21 @@ import (
 		_kroPinned: "\(name) names kro but sets no pins.machinesAPI.kro (pins/\(name).cue)"
 	}
 
+	// A cluster that runs machines-api 0.13.0 or later sets
+	// pins.machinesAPI.claimObjectsOnly. From 0.13.0 the server finds its
+	// apps by the watch of the Namespaces labelled machines.holos.run/app
+	// alone, with no list to fall back to. The labels and the watch's grant
+	// render from 0.12.0 (MachinesAPI.claimObjects), in other Applications
+	// than the server's, and claimObjectsOnly is set only once they are
+	// verified on the cluster, so a cluster cannot jump past 0.12.0 to a
+	// release that would refuse every app until the claims sync.
+	let MAV = strings.Split(pins.machinesAPI.version, ".")
+	_machinesWatchOnly: "names machines-api with its apps' labels verified"
+	if list.Contains(components, "machines-api") && (strconv.Atoi(MAV[0]) > 0 || strconv.Atoi(MAV[1]) >= 13) &&
+		[if pins.machinesAPI.claimObjectsOnly != _|_ {pins.machinesAPI.claimObjectsOnly}, false][0] != true {
+		_machinesWatchOnly: "\(name) runs machines-api \(pins.machinesAPI.version), which finds its apps by the labelled Namespaces alone, but sets no pins.machinesAPI.claimObjectsOnly: run 0.12.0 first, verify the claims' objects, and set it (pins/\(name).cue)"
+	}
+
 	// ingressDomain is the zone the cluster's hostnames are in: every
 	// service is <service>.<ingressDomain>, by default
 	// <service>.<cluster>.<privateDomain> (the Cluster_Qualified_Hostnames
