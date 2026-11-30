@@ -1,0 +1,16 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+    labels:
+        holos.run/project: hello-app
+    name: machines-api-robots-hello-app
+    namespace: machines-api
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - robot-hello-app
+      resources:
+        - secrets
+      verbs:
+        - get

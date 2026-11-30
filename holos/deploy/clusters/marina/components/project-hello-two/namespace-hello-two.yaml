@@ -6,4 +6,5 @@ metadata:
         holos.run/project: hello-two
         istio.io/dataplane-mode: ambient
         kubernetes.io/metadata.name: hello-two
+        machines.holos.run/app: "true"
     name: hello-two
