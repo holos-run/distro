@@ -150,3 +150,25 @@ git status                        # nothing to commit
 `holos/README.md` is the reference for everything rendered here, and the
 runbook of the garage's clusters: Projects for a claim's fields, and
 `brand.cue` itself for what the brand does and does not name.
+
+## Rung two: tidepool on your machine
+
+Rung two is a Holos cluster of your own, `tidepool`: Talos in Docker on one
+16 GB Linux machine whose kernel runs Talos v1.14 as a container, such as
+Debian 13 with the trixie-backports kernel. Argo CD on it syncs your fork on
+GitHub, so clone your fork rather than holos-run/distro, then, from the
+clone's root:
+
+```sh
+holos/tools.sh
+holos/tools.sh talosctl
+./tidepool.sh up
+```
+
+The first run writes `holos/fork.cue` from your clone's `origin`, renders,
+and stops to ask you to commit the render and push it, with exit status 2.
+Push, and run `./tidepool.sh up` again: it builds the cluster and waits until
+every Argo CD Application is Synced and Healthy, saying what it waits on, then
+prints the URLs, who to sign in as, and the command that trusts the
+cluster's private root on your machine. `holos/README.md`, One command under
+tidepool, says what it does step by step.

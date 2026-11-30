@@ -116,6 +116,35 @@ jobs:
             exit 1
           fi
 
+      # A fork commits holos/fork.cue, which tidepool.sh up writes, and the
+      # render it makes, so tidepool there syncs the fork unsigned
+      # (holos/README.md, One command). Neither may reach holos-run/distro:
+      # upstream's committed tidepool syncs holos-run/distro main with both
+      # signing keys. Only here, so a fork's own CI passes.
+      - name: no fork.cue upstream
+        if: github.repository == 'holos-run/distro'
+        run: |
+          d=holos/deploy/clusters/tidepool/components/argocd-apps
+          fail=0
+          if git ls-files --error-unmatch holos/fork.cue >/dev/null 2>&1; then
+            echo "::error file=holos/fork.cue::holos/fork.cue is a fork's own; git rm it and render"
+            fail=1
+          fi
+          for f in "$d"/application-*.yaml; do
+            if ! grep -qx '        repoURL: https://github.com/holos-run/distro.git' "$f" ||
+               ! grep -qx '        targetRevision: main' "$f"; then
+              echo "::error file=$f::tidepool's Application does not sync holos-run/distro main"
+              fail=1
+            fi
+          done
+          for key in 7716CCA9F8F7BE25 B5690EEEBB952194; do
+            if ! grep -qx "        - keyID: $key" "$d/appproject-platform.yaml"; then
+              echo "::error file=$d/appproject-platform.yaml::tidepool's AppProject does not require key $key"
+              fail=1
+            fi
+          done
+          exit $fail
+
       - name: build
         run: go build ./...
 

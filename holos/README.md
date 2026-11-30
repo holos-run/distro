@@ -320,10 +320,12 @@ reserves names of its own, is not on tidepool.
   with a sentence naming the cluster, the issuer and the site
   (`issuerOutsideIngressDomain`, `clusters.cue`).
 - Its `source` is `upstream`, holos-run/distro's `main` with its two signing
-  keys, when there is no `fork.cue`, and the fork's URL at `main` with no
-  signing keys when `fork.cue` defines `fork.repoURL` (Argo CD and Signed
-  commits, below). The committed render, made upstream with no `fork.cue`,
-  syncs holos-run/distro signed; a fork's render follows the fork unsigned.
+  keys, when there is no `fork.cue`, and the fork's URL with no signing keys
+  when `fork.cue` defines `fork.repoURL`, at `fork.targetRevision`, or `main`
+  when that is left out (Argo CD and Signed commits, below). The committed
+  render, made upstream with no `fork.cue`, syncs holos-run/distro signed; a
+  fork's render follows the fork unsigned. `tidepool.sh up` writes `fork.cue`
+  (One command, below).
 - It carries the label `holos.run/tier: laptop` beside the two every cluster
   gets, so a claim selects it as `holos.run/cluster-name: tidepool` or any
   laptop cluster by its tier.
@@ -365,8 +367,130 @@ below).
 
 The Docker provider builds tidepool's machines and the Talos layer
 configures them ([tidepool, on Docker](../providers/talos/README.md#tidepool-on-docker)),
-and `plain-registry` runs its registry (The plain registry, below). One
-command that brings the whole of it up is a later item.
+and `plain-registry` runs its registry (The plain registry, below).
+`tidepool.sh up` does all of it, and the steps below that Adding a cluster
+does by hand (One command, below).
+
+#### One command
+
+`tidepool.sh up`, at the repository's root, brings tidepool up from a clone
+of a fork of the distro, unattended, and is the whole of Adding a cluster,
+above, for tidepool: the pull request of steps 1 to 3 is the push it asks
+for, and steps 4 to 17 are its own, but for the trust of the private root on
+the host, which it prints for the newcomer to run, since that takes sudo.
+
+```sh
+holos/tools.sh            # holos, cue, helm, kubectl and the Substrate submodule
+holos/tools.sh talosctl   # the talosctl of tidepool's talosVersion
+./tidepool.sh up          # asks for one push: make it, then
+./tidepool.sh up          # carries on to every Application Synced and Healthy
+```
+
+The host is a Linux machine with rootful Docker 28 or later, a kernel at
+Talos v1.14's floor ([The image](../providers/talos/README.md#the-image)),
+16 GB of memory and 6 CPUs, and the ports 443, 80 and 5001 free on its
+loopback. The tools are git, Docker's CLI with buildx, Go at the version
+`go.mod` and the Substrate submodule's ask for, the four `tools.sh` installs
+and `talosctl`; `tidepool.sh` checks Go first, and Debian 13's `golang-go`
+is older but fetches the toolchain the module asks for itself, under its
+`GOTOOLCHAIN=auto`. The command does not check out the Substrate submodule:
+`holos/tools.sh` does, and the preflight says to run it when the submodule
+is missing. The Talos containers are privileged and share the host's kernel,
+so the cluster changes some of the host's kernel parameters, such as
+`user.max_user_namespaces` and `kernel.panic`, until the host reboots ([The
+Docker provider](../providers/docker/README.md#what-a-container-is)). What the
+command does, in order, each step checking whether it is done before doing
+anything, so a run that fails resumes where it stopped and a second run is
+harmless:
+
+1. **The preflight.** Docker answers, rootful, with cgroup v2, and its
+   kernel runs Talos as a container, before anything is downloaded or made;
+   then the tools, printing the command that installs each one missing
+   (`holos/tools.sh`, `holos/tools.sh talosctl`) and installing nothing
+   itself; then it builds `talosvm`, `plain-registry`, and `ate-setup` and
+   `kubectl-ate` from the Substrate submodule at the cluster's pin, into
+   `.tools/bin`; then `talosvm check -cluster tidepool`, the host's memory,
+   CPUs, subnet and ports.
+2. **The fork.** Argo CD syncs the fork on GitHub, not the working tree. The
+   command writes `fork.cue` from `git remote get-url origin`, as HTTPS
+   without a credential, an SSH origin included, and the branch checked out
+   (`-revision` names another), and renders with `render.sh`. If the render
+   changed, it stops with exit status 2 and prints the commit and the push
+   to make. It never pushes. Then it reads the fork's branch as Argo CD
+   does, anonymously over HTTPS at the URL `fork.cue` names, with `git
+   ls-remote` and `git fetch` and no credential helper, not through
+   `origin`, which may be SSH with this machine's keys. A branch that is not
+   there, or that does not hold this render of tidepool, stops it the same
+   way, with a push to make, or a pull where the fork is ahead of the clone
+   or has diverged from it. A fork it cannot read anonymously is a failure,
+   exit status 1, with what to check: that the fork is public, and that
+   `origin` is not an SSH host alias, whose name would become the URL's
+   host. A clone of holos-run/distro itself on `main` needs no `fork.cue`,
+   and its committed render is used as it is. A clone of holos-run/distro
+   itself on another branch gets a `fork.cue` that points tidepool at that
+   branch unsigned, with a loud warning, and the command never prints a
+   push to holos-run/distro: a newcomer forks it first. CI on
+   holos-run/distro refuses a tracked `fork.cue`, and a committed tidepool
+   that syncs anything but holos-run/distro `main` with both signing keys
+   (the `no fork.cue upstream` step, `.github/workflows/ci.yaml`).
+3. **The machines and Talos.** `talosvm create`, the wait for each node to
+   answer in maintenance mode, and `talosvm up`, unless the API server
+   answers with both nodes registered.
+4. **The plain registry**, `plain-registry up`, and the demo actor's image,
+   `traefik/whoami` v1.12.0, copied whole into it as
+   `localhost:5001/demo/echo:v1.12.0` with `docker buildx imagetools
+   create`, which keeps its index digest, `sha256:c4717a8d…`, the garage's
+   pin, rather than a digest of the host's platform alone.
+5. **The first applies** of Bootstrap Argo CD, below: Cilium, CoreDNS, Argo
+   CD and the management namespaces, each rolled out before the next, then
+   the AppProject and the root, unless the root Application is there.
+6. **The wait.** It reads the Applications every ten seconds and says which
+   one the root waits on, its state, for how long, and how long it took on
+   the first boot recorded below, and each Application as it turns `Synced`
+   and `Healthy`. On the way it makes Substrate's key pools with `ate-setup`
+   as soon as `ate-system` and `podcertificate-controller-system` exist,
+   well inside their ten minutes; once `private-ca-bundle` is `Healthy` it
+   gives the nodes the private root with `talosvm trust` and restarts
+   `argocd-server` if a pod of it started before the root's ConfigMap was
+   written; and it syncs again, with the patch below, any `Application`
+   whose last sync ended `Failed` or `Error` with its retries spent, the
+   root's ten retries above all, which a first pull of every image on a home
+   connection outlasts. It ends when every Application is `Synced` and
+   `Healthy` and each of those hand steps has worked; a hand step that
+   fails is tried again on the next read. It gives up after `-timeout`, two
+   hours by default, naming what is left, and a second run carries on
+   waiting and makes sure of each hand step again, each being harmless to
+   repeat.
+7. **The demo atespace** and an actor of each of its two templates, from the
+   image in the plain registry by digest (Bringing Substrate up, below).
+8. **The ending.** The URLs, the sample admin's username, the command that
+   prints its password, the kubeconfig, and the trust step, `talosvm root`
+   (Names and trust on tidepool, below).
+
+`istio-cni`'s DNS capture, which has to be off before Keycloak's users are
+made (Names and trust on tidepool, below), is in the render the command
+checks is on the fork, so Argo CD syncs it from the first wave.
+
+On a fresh Debian 13 VM (QEMU on KVM, 8 vCPUs, 16 GiB, the trixie-backports
+kernel 7.3.4, Docker 29.10.1 and Debian's `golang-go` 1.24.4) with a fast
+connection, on 2026-11-30, from a clone of a branch of holos-run/distro:
+
+| Step | Wall clock | Downloaded |
+| --- | --- | --- |
+| `git clone`, `tools.sh`, `tools.sh talosctl` | 17 s | 275 MB |
+| The first `tidepool.sh up`, to the push it asked for, exit status 2: Go 1.25 and 1.27.4 fetched by `golang-go`, the Substrate programs' modules and their build | 2 min 34 s | 146 MB |
+| The commit and the push | seconds | |
+| The second `tidepool.sh up`, to every Application `Synced` and `Healthy` and the demo actors | 27 min 32 s | 3,439 MB |
+| In all, from the first `tidepool.sh up` | 30 min 16 s | 3,585 MB, 3,860 MB with the clone and the tools |
+
+Most of the second run is the wait, 21 minutes from the root's creation to
+the root `Synced` and `Healthy`, and most of that is image pulls: Keycloak
+took 3 minutes, `substrate` 3 and `external-secrets` 2. The root's retries
+did not run out on that connection. A third run, on the cluster that was up,
+took 71 seconds, of which the render is most, and changed nothing. The
+nodes' containers then used 2.9 of 3.5 GiB and 5.5 of 7 GiB, and the VM had
+8 GiB available. Tearing tidepool down, and bringing it back after a reboot,
+are not the command's yet.
 
 #### Names and trust on tidepool
 
@@ -1369,17 +1493,29 @@ follows another repository or another branch needs no change anywhere else.
 `argocd.cue` also has the namespace and the `platform` project.
 
 A cluster that syncs a newcomer's GitHub fork names the fork's URL as
-`fork.repoURL`, which `fork.cue` beside `argocd.cue` holds alone. No tool
-writes it yet: a later step of the newcomer path writes it from the clone's
-`origin`, so the newcomer edits no file for it. Until then it is written by
-hand:
+`fork.repoURL`, which `fork.cue` beside `argocd.cue` holds, with the branch
+to follow as `fork.targetRevision`, optional, `main` where it is left out.
+`tidepool.sh up` writes it from the clone's `origin` and the branch checked
+out, so the newcomer edits no file for it (One command, under tidepool,
+above):
 
 ```cue
-// fork.cue, generated
+// fork.cue, written by tidepool.sh up
 package holos
 
-fork: repoURL: "https://github.com/<owner>/distro.git"
+fork: {
+	repoURL:        "https://github.com/<owner>/distro.git"
+	targetRevision: "main"
+}
 ```
+
+A fork commits `fork.cue`, since the render Argo CD syncs is made from it,
+and CI's Render job renders it too: left out of git, a fresh checkout's render
+would not reproduce the committed tree. A pull request back to
+holos-run/distro leaves it out, and the render it changed, with `git rm
+holos/fork.cue` and a render: CI there refuses a tracked `fork.cue`, and a
+committed tidepool that syncs anything but holos-run/distro `main` with both
+signing keys.
 
 ```cue
 clusters: example: source: {
@@ -1398,7 +1534,7 @@ field: fork`. tidepool names it guarded, so the upstream render vets and syncs
 clusters: tidepool: {
 	if fork.repoURL == _|_ {source: upstream}
 	if fork.repoURL != _|_ {
-		source: {repoURL: fork.repoURL, targetRevision: "main", signingKeys: {}}
+		source: {repoURL: fork.repoURL, targetRevision: *fork.targetRevision | "main", signingKeys: {}}
 	}
 }
 ```

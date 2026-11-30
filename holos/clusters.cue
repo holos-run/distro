@@ -773,8 +773,9 @@ clusters: tidepool: {
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
 	// It syncs upstream, holos-run/distro's main signed with either key,
-	// when there is no holos/fork.cue, and the newcomer's fork at main with
-	// no signing keys when fork.cue names one (README.md, Signed commits).
+	// when there is no holos/fork.cue, and the newcomer's fork with no
+	// signing keys when fork.cue names one, at fork.targetRevision, or main
+	// when that is left out (README.md, Signed commits).
 	// So the committed render, made upstream with no fork.cue, syncs
 	// holos-run/distro under the garage's signature policy, which a newcomer
 	// can boot but not push to, and a fork's render, once fork.cue is
@@ -787,7 +788,7 @@ clusters: tidepool: {
 	if fork.repoURL != _|_ {
 		source: {
 			repoURL:        fork.repoURL
-			targetRevision: "main"
+			targetRevision: *fork.targetRevision | "main"
 			signingKeys: {}
 		}
 	}

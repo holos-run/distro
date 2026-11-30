@@ -21,18 +21,29 @@ const (
 	sourceRevision = "source-test"
 )
 
-// sourceFork is fork.cue as the one-command-brings-tidepool-up item is to
-// write it from a clone's origin: package holos, at the module's root, with
-// the fork's URL alone.
+// sourceFork is fork.cue with the fork's URL alone, which leaves the branch
+// to the cluster: package holos, at the module's root.
 const sourceFork = `package holos
 
 fork: repoURL: "` + sourceRepoURL + `"
 `
 
+// sourceForkBranch is fork.cue as tidepool.sh up writes it from a clone's
+// origin and the branch checked out (cmd/tidepool), here a branch other than
+// main.
+const sourceForkBranch = `package holos
+
+fork: {
+	repoURL:        "` + sourceRepoURL + `"
+	targetRevision: "` + sourceRevision + `"
+}
+`
+
 // sourceModule is a copy of the module with TestClusterVariants' site, cluster,
 // pins and claim, the cluster's source stated as source is (left out where it
-// is empty), and fork.cue where fork says so.
-func sourceModule(t *testing.T, fork bool, source string) string {
+// is empty), and fork.cue where fork says so, sourceFork's unless forkFile
+// gives another.
+func sourceModule(t *testing.T, fork bool, source string, forkFile ...string) string {
 	t.Helper()
 	files := map[string]string{
 		"variants-test.cue":                            variantsData(map[string]string{"source": source}),
@@ -42,6 +53,9 @@ func sourceModule(t *testing.T, fork bool, source string) string {
 	}
 	if fork {
 		files["fork.cue"] = sourceFork
+		if len(forkFile) > 0 {
+			files["fork.cue"] = forkFile[0]
+		}
 	}
 	return module(t, files)
 }
@@ -57,8 +71,8 @@ func sourceModule(t *testing.T, fork bool, source string) string {
 //
 // It checks tidepool's source (clusters.cue), which names fork.repoURL only
 // where fork.cue defines it: with the file its argocd-apps names the fork's
-// URL alone at main with no keys, and without it upstream's, holos-run/distro
-// at main with its two keys.
+// URL alone with no keys, at the file's targetRevision or main where it gives
+// none, and without it upstream's, holos-run/distro at main with its two keys.
 //
 // It then checks what a cluster must state: one with no source fails cue vet,
 // and so does one that names fork.repoURL in a module with no fork.cue.
@@ -177,21 +191,25 @@ func TestClusterSource(t *testing.T) {
 		}
 	})
 
-	// tidepool, in clusters.cue, follows fork.cue where there is one, at main
-	// with no keys, and upstream where there is none, holos-run/distro's main
-	// with its two keys, so the committed render, which has no fork.cue, vets
-	// and renders upstream's policy, and a fork's render its own.
+	// tidepool, in clusters.cue, follows fork.cue where there is one, at its
+	// targetRevision or main, with no keys, and upstream where there is
+	// none, holos-run/distro's main with its two keys, so the committed
+	// render, which has no fork.cue, vets and renders upstream's policy, and a
+	// fork's render its own.
 	for _, tc := range []struct {
-		name string
-		fork bool
-		url  string
-		keys []string
+		name     string
+		fork     bool
+		forkFile string
+		url      string
+		rev      string
+		keys     []string
 	}{
-		{name: "tidepool follows fork.cue", fork: true, url: sourceRepoURL},
-		{name: "tidepool without fork.cue", fork: false, url: "https://github.com/holos-run/distro.git", keys: []string{"7716CCA9F8F7BE25", "B5690EEEBB952194"}},
+		{name: "tidepool follows fork.cue", fork: true, forkFile: sourceFork, url: sourceRepoURL, rev: "main"},
+		{name: "tidepool follows fork.cue's branch", fork: true, forkFile: sourceForkBranch, url: sourceRepoURL, rev: sourceRevision},
+		{name: "tidepool without fork.cue", fork: false, url: "https://github.com/holos-run/distro.git", rev: "main", keys: []string{"7716CCA9F8F7BE25", "B5690EEEBB952194"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := sourceModule(t, tc.fork, `source: upstream`)
+			dir := sourceModule(t, tc.fork, `source: upstream`, tc.forkFile)
 			for _, args := range [][]string{
 				{"cue", "vet", "-c", "."},
 				{"holos", "render", "platform", "--selector", "cluster=tidepool,component=argocd-apps"},
@@ -238,8 +256,8 @@ func TestClusterSource(t *testing.T) {
 					switch o.Kind {
 					case "Application":
 						applications++
-						if got := o.Spec.Source; got.RepoURL != tc.url || got.TargetRevision != "main" {
-							t.Errorf("%s: Application %s syncs %s at %s, want %s at main", file, o.Metadata.Name, got.RepoURL, got.TargetRevision, tc.url)
+						if got := o.Spec.Source; got.RepoURL != tc.url || got.TargetRevision != tc.rev {
+							t.Errorf("%s: Application %s syncs %s at %s, want %s at %s", file, o.Metadata.Name, got.RepoURL, got.TargetRevision, tc.url, tc.rev)
 						}
 					case "AppProject":
 						projects++
