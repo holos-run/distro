@@ -44,7 +44,10 @@ import (
 // The owner group's claim and the owners' usernames reach
 // holos-authenticator's allowlist from collections.cue, so the same
 // definition names the group the RoleBinding binds and the group the
-// authenticator forwards.
+// authenticator forwards. Where the authenticator's pin gate is on
+// (PlatformAuthenticator.groupGrants), the claim also renders them as
+// objects of its own: a GroupGrant in the authenticator's namespace and the
+// impersonator's ClusterRole and ClusterRoleBinding for this claim.
 //
 // No Keycloak client for Quay: Quay syncs teams from the full group paths in
 // the groups claim (interview Q65), not from a client's roles. A claim's one
@@ -710,6 +713,77 @@ let PlatformResources = {
 			kind:     "Group"
 			name:     Groups.owner.claim
 		}]
+	}
+
+	// The owners' kubectl sign-in as objects of the claim's own, where the
+	// authenticator's pin gate is on (PlatformAuthenticator.groupGrants),
+	// in place of an entry in the two shared lists, the Backend's
+	// groupMapping.anyOf and the impersonator's resourceNames, which an
+	// object a claim renders cannot append to. Only owners: nothing in the
+	// cluster binds the editor or viewer group.
+	//
+	// The GroupGrant adds the owner group's claim to the Backend's
+	// allowlist, in the authenticator's namespace, which the manager
+	// watches alone and a claim's owner cannot write. It is the same
+	// definition the RoleBinding above binds (#ProjectRoleGroupPath).
+	//
+	// The ClusterRole lets the impersonator impersonate that group and the
+	// owners, oidc:<username> (PlatformAuthenticator.usernamePrefix and
+	// usernameClaim, preferred_username), by name, and nothing else; the
+	// ClusterRoleBinding gives it to the impersonator. Neither list is
+	// ever empty: the owner group is always one name, and a claim with no
+	// owners fails the render at its GroupMembership.
+	//
+	// The shared lists keep this claim's entries beside these until a
+	// later change removes them (the-shared-entries-and-the-hook-job-removed),
+	// so turning the gate on adds objects and removes none.
+	if PlatformAuthenticator.groupGrants.enabled {
+		let HA = PlatformAuthenticator
+		let Impersonator = "\(HA.impersonator)-project-\(NAME)"
+		GroupGrant: "project-\(NAME)": {
+			metadata: {
+				namespace: HA.namespace
+				labels:    Labels
+			}
+			spec: {
+				backendRef: name: HA.backend
+				groups: [Groups.owner.claim]
+			}
+		}
+		ClusterRole: (Impersonator): {
+			metadata: labels: Labels
+			rules: [
+				{
+					apiGroups: [""]
+					resources: ["users"]
+					verbs: ["impersonate"]
+					resourceNames: list.SortStrings([
+						for USERNAME, _ in {for O in Members.owner {(O.username): true}} {
+							"\(HA.usernamePrefix)\(USERNAME)"
+						},
+					]) & [_, ...]
+				},
+				{
+					apiGroups: [""]
+					resources: ["groups"]
+					verbs: ["impersonate"]
+					resourceNames: [Groups.owner.claim]
+				},
+			]
+		}
+		ClusterRoleBinding: (Impersonator): {
+			metadata: labels: Labels
+			roleRef: {
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "ClusterRole"
+				name:     Impersonator
+			}
+			subjects: [{
+				kind:      "ServiceAccount"
+				name:      HA.impersonator
+				namespace: HA.namespace
+			}]
+		}
 	}
 
 	// Everything of the atespace, on a cluster that serves it

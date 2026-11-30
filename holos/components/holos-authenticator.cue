@@ -1,6 +1,10 @@
 package holos
 
-import "list"
+import (
+	"list"
+	"regexp"
+	"strconv"
+)
 
 // PlatformAuthenticator names the platform authenticator, the software
 // holos-authenticator, which the holos-authenticator component installs, as
@@ -120,4 +124,36 @@ PlatformAuthenticator: {
 	// definition the RoleBinding's subject is made from.
 	groups: [...string]
 	groups: list.Concat([[Keycloak.groups.owners.path], #ProjectOwnerGroupClaims[Cluster.name]])
+
+	// backend is the name of the one Backend (components/holos-authenticator),
+	// which a claim's GroupGrant names.
+	backend: "kubernetes"
+
+	// groupGrants is the pin gate for authenticator.holos.run's GroupGrant,
+	// the kind that adds a group to the Backend's groupMapping.anyOf with an
+	// object of its own, in place of an entry in groups, above (the
+	// Claim_Records_On_KRO planning project).
+	//
+	// released is whether the pinned release has the kind, 0.23.0 and later.
+	// enabled is released: every cluster runs the authenticator. Where it is
+	// on, the component vendors the kind's CRD and the manager's Role reads
+	// GroupGrants and writes their status, Argo CD checks a GroupGrant's
+	// health from its Ready condition (components/argocd), and each claim
+	// renders, in its platform Application (components/project), a GroupGrant
+	// in this namespace naming its owner group, and a ClusterRole and
+	// ClusterRoleBinding of its own that let the impersonator impersonate
+	// that group and its owners, by name. Everywhere else the pin is all that
+	// moves, and nothing renders differently.
+	//
+	// The step is additive: groups and users, above, keep each claim's
+	// entries until a later change removes them
+	// (the-shared-entries-and-the-hook-job-removed), so no owner loses
+	// kubectl between two syncs. They then keep the platform's own names,
+	// such as /platform/owners, so the shared rules' resourceNames, which
+	// must never be empty, stay non-empty.
+	groupGrants: {
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
+		released: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 23
+		enabled:  released
+	}
 }
