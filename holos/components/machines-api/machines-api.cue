@@ -278,15 +278,10 @@ let RulesVolumes = [{name: "rules", configMap: name: MA.rulesConfigMap}]
 //   - MACHINES_API_WORKER_SELECTOR, every template's worker selector.
 //   - MACHINES_API_APPS, the opted-in claims, reconciled at startup.
 let OnSubstrate = {
-	// Empty by default; a conflict in what the conditional below sets fails
-	// the render rather than falling back to the default.
-	env: [...] | *[]
-	mounts: [...] | *[]
-	volumes: [...] | *[]
 
 	let S = MA.substrate
 	let Selector = [for K, V in MA.workerSelector {"\(K)=\(V)"}]
-	if MA.initImage != _|_ {
+	let Set = {
 		env: [
 			{name: "MACHINES_API_SUBSTRATE_ADDRESS", value: S.address},
 			{name: "MACHINES_API_SUBSTRATE_CA_FILE", value: S.ca},
@@ -323,6 +318,13 @@ let OnSubstrate = {
 			},
 		]
 	}
+
+	// Empty unless MA.initImage != _|_; Set has no default to fall back to, so a
+	// conflict in it fails the render.
+	let On = MA.initImage != _|_
+	env: [if On for X in Set.env {X}]
+	mounts: [if On for X in Set.mounts {X}]
+	volumes: [if On for X in Set.volumes {X}]
 }
 
 // OnRequestPath is what the server needs on each app's request path
@@ -345,12 +347,9 @@ let OnSubstrate = {
 // The idle window and the wake timeout keep the server's defaults, five
 // minutes and two.
 let OnRequestPath = {
-	env: [...] | *[]
-	mounts: [...] | *[]
-	patches: [...] | *[]
 
 	let R = MA.router
-	if MA.requestPath {
+	let Set = {
 		env: [
 			{name: "MACHINES_API_ROUTER_ADDRESS", value: R.address},
 			{name: "MACHINES_API_ROUTER_CA_FILE", value: R.ca},
@@ -386,4 +385,11 @@ let OnRequestPath = {
 			}])
 		}]
 	}
+
+	// Empty unless MA.requestPath; Set has no default to fall back to, so a
+	// conflict in it fails the render.
+	let On = MA.requestPath
+	env: [if On for X in Set.env {X}]
+	mounts: [if On for X in Set.mounts {X}]
+	patches: [if On for X in Set.patches {X}]
 }

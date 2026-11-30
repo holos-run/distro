@@ -67,10 +67,14 @@ holos: core.#BuildPlan & {
 	values: {...}
 	namespace:   string
 	enableHooks: bool | *false
-	resources?:  #Resources
+	resources:   #Resources
 	patches: [...#KustomizePatch]
 
-	let HasResources = resources != _|_
+	// Empty unless the component sets some. Not an optional field tested
+	// with != _|_, which reads an error in the resources as no resources
+	// and drops them from the render without a word: a reference to the
+	// struct makes the error fail the render.
+	let HasResources = len(resources) > 0
 	let Kustomized = HasResources || len(patches) > 0
 	let SliceInput = [if Kustomized {"kustomize-output.yaml"}, "helm-output.yaml"][0]
 
@@ -138,7 +142,7 @@ holos: core.#BuildPlan & {
 // directory. Documents that are not Kubernetes objects, such as a release
 // file's comment-only license header, are dropped.
 //
-// resources, if set, are rendered beside the files; namespace, if set, is
+// resources, if any, are rendered beside the files; namespace, if set, is
 // Kustomize's namespace: it is given to every namespaced resource, replacing
 // any namespace one already names, and to the ServiceAccount subjects of
 // role bindings, which suits a release whose manifests name no namespace
@@ -152,11 +156,15 @@ holos: core.#BuildPlan & {
 	if file != _|_ {
 		files: [file]
 	}
-	resources?: #Resources
+	resources:  #Resources
 	namespace?: string
 	patches: [...#KustomizePatch]
 
-	let HasResources = resources != _|_
+	// Empty unless the component sets some. Not an optional field tested
+	// with != _|_, which reads an error in the resources as no resources
+	// and drops them from the render without a word: a reference to the
+	// struct makes the error fail the render.
+	let HasResources = len(resources) > 0
 	let Kustomized = len(files) > 1 || HasResources || namespace != _|_ || len(patches) > 0
 	let Outputs = [for I, _ in files {[if I == 0 {"file-output.yaml"}, "file-output-\(I).yaml"][0]}]
 	let SliceInput = [if Kustomized {"kustomize-output.yaml"}, Outputs[0]][0]
