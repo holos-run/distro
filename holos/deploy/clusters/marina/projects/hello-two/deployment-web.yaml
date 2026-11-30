@@ -19,7 +19,7 @@ spec:
                     - "8080"
                     - --name
                     - hello-two
-                  image: docker.io/traefik/whoami:v1.11.0@sha256:200689790a0a0ea48ca45992e0450bc26ccab5307375b41c84dfc4f2475937ab
+                  image: quay.marina.bank.internal/hello-two/hello-two:web@sha256:200689790a0a0ea48ca45992e0450bc26ccab5307375b41c84dfc4f2475937ab
                   name: whoami
                   ports:
                     - containerPort: 8080

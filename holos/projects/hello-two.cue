@@ -8,8 +8,9 @@ package projects
 //
 // It is also marina's claim with a route, https://web.hello-two.marina.bank.internal,
 // behind sign-in, to a workload of its own beside the app, Traefik's whoami
-// in projects/hello-two/, which answers with the request it received and so
-// shows the identity the sign-in proxy passed on. Its one member is its
+// in projects/hello-two/, from the claim's Quay repository, which answers
+// with the request it received and so shows the identity the sign-in proxy
+// passed on. Its one member is its
 // owner, so any other person of the realm is outside it, which is what a
 // check of the route needs (README.md, A claim's route).
 projects: "hello-two": {
