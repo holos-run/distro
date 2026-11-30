@@ -631,7 +631,7 @@ func TestWaitGivesUp(t *testing.T) {
 	}}
 	u, _ := testUp(t, repo(t), x)
 	u.timeout = 5 * time.Minute
-	if err := u.wait(context.Background()); err == nil || !strings.Contains(err.Error(), "run tidepool.sh up again") {
+	if err := u.wait(context.Background()); err == nil || !strings.Contains(err.Error(), "tidepool.sh up again") {
 		t.Errorf("wait = %v, want it to give up and say to run again", err)
 	}
 }
@@ -773,7 +773,7 @@ func TestEnding(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"  export PATH=" + filepath.Join(repo(t), ".tools", "bin") + ":$PATH\n",
+		"  export PATH=" + filepath.Join(repo(t), ".tools", "bin") + `:"$PATH"` + "\n",
 		"  export KUBECONFIG=" + u.kubeconfig() + "\n",
 		"from any directory",
 		"  (cd " + repo(t) + " && HOLOS_TALOS_DIR=" + filepath.Dir(u.stateDir) + " PATH=" + u.bin + `:"$PATH" talosvm root -cluster tidepool)` + "\n",

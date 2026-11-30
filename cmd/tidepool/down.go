@@ -177,7 +177,7 @@ func (u *up) leftOnDocker(ctx context.Context) error {
 		}
 	}
 	if len(left) > 0 {
-		return fmt.Errorf("still on Docker after the tear down: %s; run tidepool.sh down again", strings.Join(left, ", "))
+		return fmt.Errorf("still on Docker after the tear down: %s; run %s again", strings.Join(left, ", "), u.downCommand())
 	}
 	u.logf("no container, volume or network of %s is left on Docker", u.cluster)
 	return nil

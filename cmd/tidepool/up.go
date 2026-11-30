@@ -350,7 +350,7 @@ func (u *up) tools(ctx context.Context) error {
 		for _, f := range fixes {
 			fmt.Fprintf(u.out, "  - %s\n", f)
 		}
-		return fmt.Errorf("%d missing; install them and run tidepool.sh up again", len(fixes))
+		return fmt.Errorf("%d missing; install them and run %s again", len(fixes), u.upCommand())
 	}
 	u.logf("holos, cue, helm, kubectl, the Substrate submodule, %s, git, docker and buildx are here", u.talosctl)
 	return nil
@@ -696,12 +696,10 @@ type handSteps struct {
 	readers keyReaders
 	// needActors is whether the cluster takes substrate and restarted, and
 	// actors whether its crashed actors have been seen to since the repair:
-	// the demo's reverted, reverted counts them, and the rest named, once
-	// each.
+	// the demo's reverted and the rest named, and actorStep the step's own
+	// state.
 	needActors, actors bool
-	reverted           int
-	named              map[string]bool
-	actorsSaid         said
+	actorStep          actorStep
 	// meshAt is when the ambient pods were made again. Until every
 	// Application has been reconciled since, its status is from before the
 	// restart, or from before the pods were made again, and counts for
@@ -745,7 +743,7 @@ func (hs *handSteps) pending() []string {
 		out = append(out, "istiod and the authenticator reading Keycloak again after the restart")
 	}
 	if hs.needActors && !hs.actors {
-		out = append(out, "the demo's crashed actors reverted after the restart, once Substrate's API answers")
+		out = append(out, hs.actorStep.pending())
 	}
 	return out
 }
@@ -837,9 +835,9 @@ func (u *up) wait(ctx context.Context) error {
 		}
 		if u.now().Sub(start) > u.timeout {
 			if pending := hs.pending(); apps != nil && summarize(wanted, apps).done() && len(pending) > 0 {
-				return fmt.Errorf("every Application is Synced and Healthy, but after %s %s still failed (see above); run tidepool.sh up again to try them again", roundDuration(u.timeout), strings.Join(pending, ", "))
+				return fmt.Errorf("every Application is Synced and Healthy, but after %s these are not done (see above): %s; run %s again to try them again", roundDuration(u.timeout), strings.Join(pending, "; "), u.upCommand())
 			}
-			return fmt.Errorf("not every Application was Synced and Healthy after %s; run tidepool.sh up again to carry on waiting, and see holos/README.md, Bootstrap Argo CD", roundDuration(u.timeout))
+			return fmt.Errorf("not every Application was Synced and Healthy after %s; run %s again to carry on waiting, and see holos/README.md, Bootstrap Argo CD", roundDuration(u.timeout), u.upCommand())
 		}
 		if err := u.sleep(ctx, u.poll); err != nil {
 			return err
@@ -903,7 +901,7 @@ func (u *up) handSteps(ctx context.Context, hs *handSteps, apps map[string]app) 
 	// the restart again, so no actor reverted here crashes again with it.
 	if hs.needActors && hs.mesh && !hs.actors {
 		if done, err := u.restartActors(ctx, hs); err != nil {
-			u.say(&hs.actorsSaid, "Substrate's actors after the restart: %v; trying again", err)
+			u.say(&hs.actorStep.said, "Substrate's actors after the restart: %v; trying again", err)
 		} else {
 			hs.actors = done
 		}
@@ -1440,6 +1438,12 @@ func (u *up) rootCommand() string {
 	return fmt.Sprintf("(cd %s && %s%s talosvm root -cluster %s)", shellQuote(u.repo), env, u.toolsPath(), u.cluster)
 }
 
+// exports are the lines that put the clone's tools first on PATH and set
+// the cluster's admin credentials, in the person's shell.
+func (u *up) exports() string {
+	return fmt.Sprintf("  export PATH=%s:\"$PATH\"\n  export KUBECONFIG=%s\n  export TALOSCONFIG=%s\n", shellQuote(u.bin), shellQuote(u.kubeconfig()), shellQuote(u.talosconfig()))
+}
+
 // toolsPath puts the clone's tools first on PATH for one command, as up
 // does for the programs it runs.
 func (u *up) toolsPath() string { return "PATH=" + shellQuote(u.bin) + `:"$PATH"` }
@@ -1457,10 +1461,13 @@ func (u *up) untrustCommand(fps []string) string {
 	return shellQuote(filepath.Join(u.bin, "talosvm")) + strings.TrimPrefix(talos.UntrustCommand(u.cluster, fps), "talosvm")
 }
 
-// upCommand is tidepool.sh up by its path, which runs in the clone wherever
-// it is run from.
-func (u *up) upCommand() string {
-	cmd := shellQuote(filepath.Join(u.repo, "tidepool.sh")) + " up"
+// upCommand and downCommand are tidepool.sh up and down by its path, which
+// runs in the clone wherever it is run from.
+func (u *up) upCommand() string   { return u.tidepoolCommand("up") }
+func (u *up) downCommand() string { return u.tidepoolCommand("down") }
+
+func (u *up) tidepoolCommand(verb string) string {
+	cmd := shellQuote(filepath.Join(u.repo, "tidepool.sh")) + " " + verb
 	if u.cluster != "tidepool" {
 		cmd += " -cluster " + u.cluster
 	}
@@ -1481,7 +1488,7 @@ func (u *up) ending(ctx context.Context) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "\n%s is up, every Application Synced and Healthy, in %s.\n\n", u.cluster, roundDuration(u.now().Sub(u.start)))
 	fmt.Fprintf(&b, "The tools this command used, and the cluster's admin credentials, in your shell:\n\n")
-	fmt.Fprintf(&b, "  export PATH=%s:$PATH\n  export KUBECONFIG=%s\n  export TALOSCONFIG=%s\n\n", u.bin, u.kubeconfig(), u.talosconfig())
+	fmt.Fprintf(&b, "%s\n", u.exports())
 	b.WriteString(u.trustStep(ctx, domain))
 	fmt.Fprintf(&b, "Then, in a browser on this machine:\n\n")
 	for _, s := range []struct{ host, what string }{

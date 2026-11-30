@@ -57,7 +57,9 @@
 // mesh. After that repair, once Substrate's API answers, it reverts the
 // demo's own actors that the restart crashed, echo and other in the demo
 // atespace, and names every other crashed actor with the command that
-// reverts it, reverting none of them. The ending says the root is trusted
+// reverts it, reverting none of them. It waits ten minutes at most for
+// Substrate to crash a demo actor still recorded running from before the
+// restart, then reverts it as it is. The ending says the root is trusted
 // already.
 //
 // Every command the ending and down print runs as printed from any
