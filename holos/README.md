@@ -39,6 +39,14 @@ holos/
 
 ## Before you start
 
+This README is the reference for every component and the runbook of the
+garage, the maintainer's lab clusters. A newcomer starts with the
+[getting-started guide](../docs/getting-started.md) instead, which has every
+command from a clone to a workload of your own on tidepool, the laptop
+cluster; tidepool has none of the garage's shell variables below, nor its
+Ceph host. The tidepool sections here, under Clusters and Projects, say what
+the guide's commands do.
+
 The commands in this README act on one cluster, named by five shell
 variables. Set them first, in every shell the commands run in:
 
@@ -382,14 +390,10 @@ does by hand (One command, below).
 of a fork of the distro, unattended, and is the whole of Adding a cluster,
 above, for tidepool: the pull request of steps 1 to 3 is the push it asks
 for, and steps 4 to 17 are its own, but for the trust of the private root on
-the host, which it prints for the newcomer to run, since that takes sudo.
-
-```sh
-holos/tools.sh            # holos, cue, helm, kubectl and the Substrate submodule
-holos/tools.sh talosctl   # the talosctl of tidepool's talosVersion
-./tidepool.sh up          # asks for one push: make it, then
-./tidepool.sh up          # carries on to every Application Synced and Healthy
-```
+the host, which it prints for the newcomer to run, since that takes sudo. The
+commands, `holos/tools.sh`, `holos/tools.sh talosctl` and `tidepool.sh up`
+twice, with the push between, are the getting-started guide's
+([One command](../docs/getting-started.md#one-command)).
 
 The host is a Linux machine with rootful Docker 28 or later, a kernel at
 Talos v1.14's floor ([The image](../providers/talos/README.md#the-image)),
@@ -512,11 +516,11 @@ nodes' containers then used 2.9 of 3.5 GiB and 5.5 of 7 GiB, and the VM had
 
 #### Restarting, tearing down and starting over
 
-```sh
-./tidepool.sh up     # after a reboot or a restart of Docker: the same cluster back
-./tidepool.sh down   # tear it down; prints what takes sudo to undo
-./tidepool.sh up     # after a down: a new cluster, with a new root
-```
+`tidepool.sh up` after a reboot or a restart of Docker brings the same
+cluster back; `tidepool.sh down` tears it down and prints what takes sudo to
+undo; `tidepool.sh up` after a down builds a new cluster, with a new root. The
+commands are the getting-started guide's
+([Living with it](../docs/getting-started.md#living-with-it)).
 
 **Restart.** The Talos containers and the plain registry have no restart
 policy, so after the host reboots, or Docker restarts, they are stopped, and
@@ -761,8 +765,12 @@ the garage (Trusting the root on the workers, under Quay, below).
 ```sh
 go run ./providers/talos/cmd/talosvm trust -cluster tidepool
 go run ./providers/talos/cmd/talosvm root  -cluster tidepool   # then run what it prints
-curl https://hello.tidepool.localhost/
 ```
+
+`tidepool.sh up` runs the first itself and prints the second; the newcomer's
+side of it, and the check that `https://hello.tidepool.localhost/` answers
+after, are the getting-started guide's ([Trust the cluster's
+root](../docs/getting-started.md#trust-the-clusters-root)).
 
 `holos/rendertest`'s `TestTidepoolNames` holds these pieces together in the
 committed render: the root's domain, a route on the gateway for each name
@@ -778,22 +786,11 @@ actor through one, so it cannot be bound to tidepool on that ground as well.
 on, so a tidepool on a remote machine, a VM or a box under the desk, is
 reached through an SSH forward of its port 443 to the same port here, with
 the root exported there, copied here and trusted here, and the `/etc/hosts`
-line written here:
-
-```sh
-# On the remote machine.
-go run ./providers/talos/cmd/talosvm root -cluster tidepool -out /tmp/tidepool-root-ca.pem
-# Here. Linux lets only root bind 443, hence sudo, with your own key; macOS
-# lets anyone bind a port below 1024 on loopback.
-scp user@remote:/tmp/tidepool-root-ca.pem ~/tidepool-root-ca.pem
-sudo ssh -i ~/.ssh/id_ed25519 -N -L 127.0.0.1:443:127.0.0.1:443 user@remote
-```
-
-then run the commands `root` printed with `~/tidepool-root-ca.pem` in place of
-its path. Forward 443 itself, not a port of your choosing: the gateway routes
-by name alone, but Keycloak sends the browser to
-`https://keycloak.tidepool.localhost/...`, without a port, during every
-sign-in.
+line written here. The commands are the getting-started guide's ([The
+limits](../docs/getting-started.md#the-limits)). Forward 443 itself, not a
+port of your choosing: the gateway routes by name alone, but Keycloak sends
+the browser to `https://keycloak.tidepool.localhost/...`, without a port,
+during every sign-in.
 
 ### The plain registry
 
@@ -5632,10 +5629,13 @@ A claim with no binding has no role, so its owners see nothing in Argo CD.
 
 ### Adding a project
 
-This is a newcomer's path, on tidepool, from a fork of the distro that
-`tidepool.sh up` brought up (One command, above): a claim with a workload of
-your own, synced from your fork. A garage cluster differs in four places,
-listed after the steps.
+These are the steps of a claim with a workload of its own, on tidepool, from
+a fork of the distro that `tidepool.sh up` brought up (One command, above),
+synced from the fork, and what each one checks and renders. A newcomer
+follows the getting-started guide's [Your own
+workload](../docs/getting-started.md#your-own-workload), which walks them with
+a claim of its own; these are the reference, for any claim's name. A garage
+cluster differs in four places, listed after the steps.
 
 1. **The claim.** Write `projects/<name>.cue`, with its `clusterSelector`
    (Projects, above) and one owner or more, keyed by email in lower case, and

@@ -12,14 +12,24 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   pod resolves the zone (`dns`, forwarded to the site's resolvers or rewritten in the cluster) and
   its Ceph cluster, if it has one ([Clusters](../holos/README.md#clusters)).
 
-**variant**
+**variant**, **a cluster's variants**
 : One of the three unions every cluster states in `holos/clusters.cue`, with no default: `storage`
   (`ceph`, the site's Ceph with the cluster's pool and user, or `localPath`, a node's own disk),
   `registry` (`quay`, the platform's own Quay, or `plain`, a registry at a host the platform does
   not run) and `ingress` (`loadBalancer`, a block of the site's address range, or `hostPort`, a
   NodePort on pinned ports, for a provider to publish on the host). The garage's clusters are on
-  `ceph`, `quay` and `loadBalancer`; a laptop cluster, Talos in Docker, is on the other three
-  ([Clusters](../holos/README.md#clusters)).
+  `ceph`, `quay` and `loadBalancer`; a laptop cluster, Talos in Docker, is on the other three,
+  `localPath`, `plain` and `hostPort`. A cluster's variants decide which components it takes: a
+  cluster on `plain` takes no Quay, and on `localPath` no Ceph CSI driver
+  ([Variants](../holos/README.md#variants)).
+
+**laptop**
+: The site of the laptop cluster, tidepool, `sites.laptop` in `holos/clusters.cue`. Its zone is
+  `localhost`, which browsers and curl resolve to the loopback themselves, and its email domain
+  `example.com`, both reserved names, so the committed render serves every newcomer unchanged. It
+  has no resolver, so CoreDNS answers its names in the cluster (`dns: rewrite`), no Ceph, and one
+  owner, the sample admin `admin@example.com`, whose password the cluster generates
+  ([tidepool](../holos/README.md#tidepool)).
 
 **garage**
 : The lab site the distro runs in: three Proxmox hosts, `r620a` to `r620c`, on the network
@@ -47,7 +57,16 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   `tidepool-cp-1` at 10.213.17.10 and worker `tidepool-general-1` at .11 on the Docker network
   10.213.17.0/24, with local-path storage, a plain registry and its gateway on the host's loopback.
   `talosvm` builds it with the Docker provider (`providers/docker`), on a host whose kernel runs
-  Talos v1.14 as a container.
+  Talos v1.14 as a container. `./tidepool.sh up` brings it up from a clone, and its names are
+  `<service>.tidepool.localhost` ([the getting-started guide](getting-started.md), Rung 2).
+
+**plain registry**
+: An image registry beside a laptop cluster, which the platform does not run: tidepool's is a
+  `registry:2` container at `localhost:5001` on the host's loopback, and 10.213.17.5 on the
+  cluster's Docker network, plain HTTP with no authentication. It is the `plain` arm of the
+  `registry` variant. A claim's images are `localhost:5001/<claim>/<image>`, and since anything on
+  the machine can push a new image under a tag, a claim deploys by digest
+  ([The plain registry](../holos/README.md#the-plain-registry)).
 
 **bank.internal**
 : The garage's private DNS zone. Each cluster has a subdomain of it, so every service is

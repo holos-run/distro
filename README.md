@@ -1,5 +1,31 @@
 # Holos Base Distribution
 
+## Get started
+
+This is the Holos distro: a Kubernetes platform written in CUE, rendered into
+plain manifests that Argo CD syncs to Talos clusters. It is young, with one
+maintainer, no release yet and contracts that still change between commits.
+
+The maintainer's statement, which the repository cannot show:
+
+> Holos is used in production. A neocloud's platform team has used Holos since 2025 to spin up clusters and resources for its customers. A large enterprise has deployed Holos to integrate vendor software and acquired businesses into its platform efficiently and smoothly, and has decided to integrate future acquisitions, both vendor software and other assets, using Holos. This repository, the Holos distro, packages that approach as a distribution.
+
+Climb it one rung at a time:
+
+1. **Look.** Clone, render and read the manifests, on Linux or macOS, with no
+   cluster.
+2. **Build.** `tidepool`, a cluster of your own on one 16 GB Linux machine,
+   with your own workload on it behind sign-in.
+3. **Run it for real.** Talos on Proxmox as the maintainer's lab runs it,
+   then a cloud, which it has not run on yet.
+
+[`AGENTS.md`](AGENTS.md) says, for you or your coding agent, how far each of
+those claims can be checked, what each rung takes, and where to stop and ask.
+[`docs/getting-started.md`](docs/getting-started.md) has the commands, from a
+clone to your own workload on tidepool.
+
+## About
+
 This repository represents the Holos base distribution branded as the fictional
 Bank of the Salish Sea.  Holos is a Kubernetes distribution: as Debian is to
 Linux and GNU, this distribution is to Kubernetes and the CNCF. The problems
@@ -63,8 +89,9 @@ projects into a holistic platform for the fictional Bank of the Salish Sea:
 
 ## The Path Forward
 
-The component definition today are proven in production in regulated
-environments for the use case of deploying and updating software capabilities.
+The component definitions today are used in production, as the maintainer's
+statement under Get started says, for the use case of deploying and updating
+software capabilities.
 However, three main gaps urgently need to be filled to support agentic
 products.  Agentic workflows need well defined interfaces at the component
 integration layer for:
@@ -97,9 +124,9 @@ images from. Each provider's programs live
 under `providers/<provider>/cmd/<name>` and run from a checkout with
 `go run ./providers/<provider>/cmd/<name>`. Programs that work on the platform
 rather than a provider live under `cmd/<name>`, such as `cmd/tidepool`, which
-`./tidepool.sh up` runs to bring the laptop cluster tidepool up in one command,
-and back after a reboot, and `./tidepool.sh down` to tear it down
-([holos/README.md](holos/README.md#one-command)), and `cmd/quay-bootstrap`,
+`tidepool.sh` runs to bring the laptop cluster tidepool up in one command,
+back after a reboot, and down
+([docs/getting-started.md](docs/getting-started.md#rung-2-tidepool-on-your-machine)), and `cmd/quay-bootstrap`,
 which mints the platform controller's Quay token
 ([holos/README.md](holos/README.md), Quay), and `cmd/state`, which saves what a
 cluster holds before it is destroyed and restores it to the cluster that
@@ -112,7 +139,10 @@ The platform, its components and the rendered manifests live under
 
 ## Documentation
 
-- [holos/README.md](holos/README.md), the platform and every component.
+- [docs/getting-started.md](docs/getting-started.md), the commands from a
+  clone to your own workload on tidepool.
+- [holos/README.md](holos/README.md), the platform and every component, and
+  the runbook of the garage's clusters.
 - [docs/glossary.md](docs/glossary.md), the distro's own terms, such as
   atespace, ksa and ate-client ksa token.
 - [docs/forks.md](docs/forks.md), the Substrate and kagent forks.
