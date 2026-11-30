@@ -16,6 +16,7 @@ spec:
         holos.run/config-hash: c833980c
       labels:
         app: atenet-egress
+        istio.io/dataplane-mode: ambient
     spec:
       automountServiceAccountToken: false
       containers:

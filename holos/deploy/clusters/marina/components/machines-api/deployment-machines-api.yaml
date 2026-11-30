@@ -45,7 +45,7 @@ spec:
         - name: MACHINES_API_SUBSTRATE_TOKEN_FILE
           value: /var/run/ate/api/token
         - name: MACHINES_API_INIT_IMAGE
-          value: ghcr.io/holos-run/machines-init:v0.8.0@sha256:f5ba5309fc562909bf330ab48157d9189a737da089ac67603ef3579b0561cc61
+          value: ghcr.io/holos-run/machines-init:v0.9.0@sha256:82c08eb888b5ec535c18d5b5ce8da89dd1ac3db6176043bd9fe4f1edc8aeceeb
         - name: MACHINES_API_REGISTRIES
           value: quay.marina.bank.internal
         - name: MACHINES_API_REGISTRY_CA_FILE
@@ -66,7 +66,17 @@ spec:
           value: ate-workers
         - name: MACHINES_API_WORKER_LOG_CONTAINER
           value: worker
-        image: ghcr.io/holos-run/machines-api:v0.8.0@sha256:26eca8e675d091150df0196fff2e08966da68735c2de3855b2a098a83609ba04
+        - name: MACHINES_API_SECRETS_URL
+          value: http://machines-api.machines-api.svc.cluster.local:8081
+        - name: MACHINES_API_SECRETS_LISTEN
+          value: :8081
+        - name: MACHINES_API_ACTOR_ISSUER
+          value: https://idp.ate-system.svc
+        - name: MACHINES_API_ACTOR_ISSUER_CA_FILE
+          value: /var/run/ate/api/ca.pem
+        - name: MACHINES_API_ACTOR_AUDIENCE
+          value: machines-api-secrets
+        image: ghcr.io/holos-run/machines-api:v0.9.0@sha256:7db590224a429c1ea57ff06c3c93a64c67c878d87711f1a5bc6eda566b503cc4
         livenessProbe:
           httpGet:
             path: /healthz
@@ -75,6 +85,8 @@ spec:
         ports:
         - containerPort: 8080
           name: http
+        - containerPort: 8081
+          name: secrets
         readinessProbe:
           httpGet:
             path: /healthz
