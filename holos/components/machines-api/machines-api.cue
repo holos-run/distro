@@ -34,9 +34,9 @@ import (
 // CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
 // unmodified in vendor/<version>/ for each version a cluster pins. They are
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
-// nothing to check. v0.6.0's, with the sha256 the release's
-// kubectl-machines_v0.6.0_checksums.txt lists for it:
-// https://github.com/holos-run/machines-api/releases/download/v0.6.0/machines-api-crds-v0.6.0.yaml
+// nothing to check. v0.7.0's, with the sha256 the release's
+// kubectl-machines_v0.7.0_checksums.txt lists for it:
+// https://github.com/holos-run/machines-api/releases/download/v0.7.0/machines-api-crds-v0.7.0.yaml
 // sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
 //
 // They render in this component, beside the server, and Argo CD applies a
@@ -189,6 +189,32 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 		}
 
+		// The grant to read the worker pods' logs (MachinesAPI.workerLogs):
+		// get and list on pods, to find the worker pods, and get on
+		// pods/log, to follow each one's log, in the pool's namespace and no
+		// other. It lists rather than watches, so it holds no watch. A pod's
+		// log there holds the output of every actor on it, whichever claim's,
+		// so the server keeps only its Machines' lines
+		// (security-the-service-reads-every-tenants-worker-logs).
+		if MA.workerLogs.grant {
+			Role: (MA.workerLogs.role): {
+				metadata: namespace: MA.workerLogs.namespace
+				rules: [
+					{apiGroups: [""], resources: ["pods"], verbs: ["get", "list"]},
+					{apiGroups: [""], resources: ["pods/log"], verbs: ["get"]},
+				]
+			}
+			RoleBinding: (MA.workerLogs.role): {
+				metadata: namespace: MA.workerLogs.namespace
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "Role"
+					name:     MA.workerLogs.role
+				}
+				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
+			}
+		}
+
 		// Each app's own name, <app>.<ingressDomain>, on the request path
 		// (MachinesAPI.requestPath): every host of the HTTPS listener's
 		// wildcard that no platform service's route names. Gateway API
@@ -236,7 +262,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, OnSubstrate.env, OnRequestPath.env])
+let Env = list.Concat([Base, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env])
 
 let Base = [
 	{name: "MACHINES_API_LISTEN", value: ":\(MA.port)"},
@@ -325,6 +351,26 @@ let OnSubstrate = {
 	env: [if On for X in Set.env {X}]
 	mounts: [if On for X in Set.mounts {X}]
 	volumes: [if On for X in Set.volumes {X}]
+}
+
+// OnWorkerLogs is the server's pointer at the worker pods' logs, for fly logs
+// (MachinesAPI.workerLogs), when enabled; empty otherwise. The ring of lines
+// it keeps for each app takes the server's defaults, a thousand lines and a
+// MiB.
+//
+//   - MACHINES_API_WORKER_LOG_NAMESPACE, the pool's namespace.
+//   - MACHINES_API_WORKER_LOG_SELECTOR, the pool's pods' label.
+//   - MACHINES_API_WORKER_LOG_CONTAINER, their worker container.
+let OnWorkerLogs = {
+	let W = MA.workerLogs
+	let Set = {
+		env: [
+			{name: "MACHINES_API_WORKER_LOG_NAMESPACE", value: W.namespace},
+			{name: "MACHINES_API_WORKER_LOG_SELECTOR", value: W.selector},
+			{name: "MACHINES_API_WORKER_LOG_CONTAINER", value: W.container},
+		]
+	}
+	env: [if W.enabled for X in Set.env {X}]
 }
 
 // OnRequestPath is what the server needs on each app's request path
