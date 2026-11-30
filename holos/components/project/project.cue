@@ -227,10 +227,21 @@ let BoundBlacklist = [
 // bound BoundBlacklist already has both. And the server's own kinds, Release
 // and Machine, which only the server writes.
 let MachinesBlacklist = [
-	if !Bound {{group: "gateway.networking.k8s.io", kind: "*"}},
-	if !Bound {{group: "networking.istio.io", kind: "*"}},
 	for K in MachinesAPI.kinds {{group: MachinesAPI.group, kind: K}},
 ]
+
+// RoutesBlacklist are the Gateway API and Istio networking groups, refused
+// to a claim that opts in, for the reasons MachinesBlacklist gives, and to
+// every claim on a cluster where machines-api is on the apps' request path
+// (MachinesAPI.requestPath): there a claim's exact-host HTTPRoute for
+// <victim>.<ingressDomain> would win over machines-api's wildcard route and
+// collect the tokens sent to another claim's app. A bound claim's
+// BoundBlacklist already has both.
+let RoutesBlacklist = [
+	{group: "gateway.networking.k8s.io", kind: "*"},
+	{group: "networking.istio.io", kind: "*"},
+]
+let RefuseRoutes = !Bound && (OptedIn || MachinesAPI.requestPath)
 
 // ProjectClient is the ServiceAccount the claim makes in its namespace, the
 // one principal of the atespace's access policy. A token for it owns this
@@ -1108,6 +1119,7 @@ if ProjectName != "" {holos: spec: artifacts: [
 						{group: "quay.holos.run", kind: "*"},
 						{group: "security.holos.run", kind: "*"},
 						if Bound for K in BoundBlacklist {K},
+						if RefuseRoutes for K in RoutesBlacklist {K},
 						if OptedIn for K in MachinesBlacklist {K},
 					]
 					if len(Source.signingKeys) > 0 {
@@ -1182,7 +1194,9 @@ if ProjectName != "" {holos: spec: artifacts: [
 	// of every plane flyctl calls; machinesAPIOrganization, the slug of the
 	// server's one organization, for FLY_ORG; and machinesAPIAudience and
 	// machinesAPIServiceAccount, the audience and the account the plugin asks
-	// the TokenRequest API for. On a cluster whose registry is plain it
+	// the TokenRequest API for; and, with the server on the apps' request
+	// path, machinesAPIAppDomain, the domain an app answers in, for
+	// `kubectl machines proxy`. On a cluster whose registry is plain it
 	// names the registry the claim's images are under. The owners are admin
 	// in the namespace, so they can read it; nothing in it is secret.
 	(#ResourcesArtifact & {
@@ -1204,6 +1218,7 @@ if ProjectName != "" {holos: spec: artifacts: [
 				if len(Members.viewer) > 0 {
 					viewers: strings.Join([for O in Members.viewer {O.email}], "\n")
 				}
+
 				// On a cluster whose registry is plain, the registry the
 				// claim's images are under, as <registry>/<claim>/<image>,
 				// pulled with no credential (PlainRegistry,
@@ -1216,6 +1231,12 @@ if ProjectName != "" {holos: spec: artifacts: [
 					machinesAPIOrganization:   MA.organization
 					machinesAPIAudience:       MA.audience
 					machinesAPIServiceAccount: MA.appServiceAccount
+					// The domain the app answers in, <app>.<domain>, for
+					// `kubectl machines proxy`, once the server is on the
+					// request path.
+					if MA.requestPath {
+						machinesAPIAppDomain: MA.appDomain
+					}
 				}
 			}
 		}

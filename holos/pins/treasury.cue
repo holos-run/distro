@@ -114,11 +114,11 @@ pins: treasury: {
 
 	localPath: version: "v0.0.37"
 
-	// machines-api v0.5.2, which maps each Machine onto a Substrate actor. This cluster
+	// machines-api v0.6.0, which maps each Machine onto a Substrate actor. This cluster
 	// does not take the component, so nothing renders it.
 	machinesAPI: {
-		version: "0.5.2"
-		digest:  "sha256:41dd8735f3cfe2ec092309f8cef3939c8646e5e9bdb84adfed5cb0e5ce5b4284"
+		version: "0.6.0"
+		digest:  "sha256:230564f0cdc6b3e9b87bdbe09f04e233d657cb6a9064a1fd82b8647c6c3c364c"
 	}
 
 	oauth2Proxy: {

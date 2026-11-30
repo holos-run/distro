@@ -253,13 +253,21 @@ let ConfigHashes = {
 
 // Ingress is the router's allowed list (--ingress-allowed-spiffe-ids), an
 // exact match on the SPIFFE ID of a client's pod identity certificate: the
-// Substrate shim's gateway, through which people reach actors, and kagent's
-// controller. The gateway's identity is AteGateway's
-// (components/substrate-shim.cue), the one its Deployment's certificate is
-// issued for and its Gateway's service account annotation names; the shared
-// ingress Gateway is not on the list. The unification below fails the render
+// Substrate shim's gateway, through which people reach actors, kagent's
+// controller, and machines-api where it is on the apps' request path. The
+// gateway's identity is AteGateway's (components/substrate-shim.cue), the one
+// its Deployment's certificate is issued for and its Gateway's service
+// account annotation names; the shared ingress Gateway is not on the list. The unification below fails the render
 // should Istio's trust domain ever differ from the pod identity signer's.
-let Ingress = [AteGateway.spiffeID, Kagent.controller.spiffeID]
+let Ingress = list.Concat([[AteGateway.spiffeID, Kagent.controller.spiffeID], MachinesAPIIngress])
+
+// MachinesAPIIngress is machines-api's identity on the allowed list, on a
+// cluster that puts it on the apps' request path (MachinesAPI.requestPath,
+// the-request-path-wake-and-idle-suspend), where it forwards each app's
+// requests to the app's actors under its own pod certificate. A change to
+// the list rolls the router.
+let MachinesAPIIngress = [if MachinesAPI.requestPath {MachinesAPI.spiffeID}]
+
 AteGateway: spiffeID: "spiffe://\(S.trustDomain)/ns/\(AteGateway.namespace)/sa/\(AteGateway.serviceAccount)"
 
 // BootstrapOwners always hold owner on the global scope: the ate-client ksa

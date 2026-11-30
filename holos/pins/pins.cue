@@ -168,10 +168,16 @@ import "strings"
 	// and, from the release whose init helper execs an entrypoint, initDigest,
 	// the index digest of that release's machines-init image, which every
 	// actor mounts. With it the server answers the Machine calls on
-	// Substrate; without it, it does not.
+	// Substrate; without it, it does not. requestPath, from the release that
+	// answers each app's own name (the-request-path-wake-and-idle-suspend),
+	// puts the server on the apps' request path: the route for every app
+	// host, the server's identity on Substrate's router's allowed list, and
+	// its pod certificate. Set it with the version that serves it: an older
+	// release would answer the apps' hosts as the API.
 	machinesAPI: {
 		#Image
-		initDigest?: #Digest
+		initDigest?:  #Digest
+		requestPath?: bool
 	}
 
 	// oauth2Proxy is the login's in front of kagent's UI and every board.

@@ -34,9 +34,9 @@ import (
 // CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
 // unmodified in vendor/<version>/ for each version a cluster pins. They are
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
-// nothing to check. v0.5.2's, with the sha256 the release's
-// kubectl-machines_v0.5.2_checksums.txt lists for it:
-// https://github.com/holos-run/machines-api/releases/download/v0.5.2/machines-api-crds-v0.5.2.yaml
+// nothing to check. v0.6.0's, with the sha256 the release's
+// kubectl-machines_v0.6.0_checksums.txt lists for it:
+// https://github.com/holos-run/machines-api/releases/download/v0.6.0/machines-api-crds-v0.6.0.yaml
 // sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
 //
 // They render in this component, beside the server, and Argo CD applies a
@@ -67,7 +67,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 
 	// Argo CD does not prune the CRDs: deleting one deletes every object of
 	// its kind, and the Releases are the record of each deploy.
-	patches: [{
+	patches: list.Concat([[{
 		target: {
 			group: "apiextensions.k8s.io"
 			kind:  "CustomResourceDefinition"
@@ -80,7 +80,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 				annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
 			}
 		})
-	}]
+	}], OnRequestPath.patches])
 
 	resources: {
 		Namespace: (NS): metadata: labels: Istio.ambient & Substrate.api.access
@@ -134,7 +134,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 							// The kubelet's probes reach an ambient pod from
 							// 169.254.7.127, which cilium-resources' policy
 							// admits.
-							volumeMounts: list.Concat([RulesMounts, *OnSubstrate.mounts | []])
+							volumeMounts: list.Concat([RulesMounts, OnSubstrate.mounts, OnRequestPath.mounts])
 							livenessProbe: httpGet: {
 								path: "/healthz"
 								port: "http"
@@ -153,7 +153,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 								capabilities: drop: ["ALL"]
 							}
 						}]
-						volumes: list.Concat([RulesVolumes, *OnSubstrate.volumes | []])
+						volumes: list.Concat([RulesVolumes, OnSubstrate.volumes])
 					}
 				}
 			}
@@ -188,6 +188,29 @@ holos: spec: artifacts: [(#FileArtifact & {
 				rules: [{backendRefs: [{name: Name, port: MA.port}]}]
 			}
 		}
+
+		// Each app's own name, <app>.<ingressDomain>, on the request path
+		// (MachinesAPI.requestPath): every host of the HTTPS listener's
+		// wildcard that no platform service's route names. Gateway API
+		// prefers a route's exact hostname to a wildcard, so the platform's
+		// names, machines-api's own among them, keep their routes, and a
+		// claim's zone and the ate and k8s listeners are listeners of their
+		// own with more specific hostnames. The wildcard also matches names
+		// of more than one label, which the server refuses with a 404, and
+		// a platform label with no route on this cluster, which no claim
+		// can take (Projects.reserved), so the server finds no app for it.
+		// The server checks the app's token itself; the same retry policy
+		// holds as for the route above.
+		if MA.requestPath {
+			HTTPRoute: "\(Name)-apps": {
+				metadata: namespace: NS
+				spec: {
+					parentRefs: [IngressGateway.parentRef]
+					hostnames: [IngressGateway.wildcard]
+					rules: [{backendRefs: [{name: Name, port: MA.port}]}]
+				}
+			}
+		}
 	}
 }).artifact]
 
@@ -213,7 +236,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, *OnSubstrate.env | []])
+let Env = list.Concat([Base, OnSubstrate.env, OnRequestPath.env])
 
 let Base = [
 	{name: "MACHINES_API_LISTEN", value: ":\(MA.port)"},
@@ -255,9 +278,10 @@ let RulesVolumes = [{name: "rules", configMap: name: MA.rulesConfigMap}]
 //   - MACHINES_API_WORKER_SELECTOR, every template's worker selector.
 //   - MACHINES_API_APPS, the opted-in claims, reconciled at startup.
 let OnSubstrate = {
+
 	let S = MA.substrate
 	let Selector = [for K, V in MA.workerSelector {"\(K)=\(V)"}]
-	if MA.initImage != _|_ {
+	let Set = {
 		env: [
 			{name: "MACHINES_API_SUBSTRATE_ADDRESS", value: S.address},
 			{name: "MACHINES_API_SUBSTRATE_CA_FILE", value: S.ca},
@@ -294,4 +318,78 @@ let OnSubstrate = {
 			},
 		]
 	}
+
+	// Empty unless MA.initImage != _|_; Set has no default to fall back to, so a
+	// conflict in it fails the render.
+	let On = MA.initImage != _|_
+	env: [if On for X in Set.env {X}]
+	mounts: [if On for X in Set.mounts {X}]
+	volumes: [if On for X in Set.volumes {X}]
+}
+
+// OnRequestPath is what the server needs on each app's request path
+// (MachinesAPI.requestPath, MachinesAPI.router); empty otherwise.
+//
+//   - The volume router: the server's pod certificate from Substrate's pod
+//     identity signer, whose SPIFFE ID (MachinesAPI.spiffeID) the substrate
+//     component puts on the router's allowed list, as a credential bundle,
+//     and the servicedns signer's live trust bundle, which the router's
+//     certificate chains to, as the router's README sets a client in the
+//     cluster up (cmd/atenet/internal/router, "Common setups"). The kubelet
+//     rotates the certificate in place and the server reads it again. The
+//     volume is a JSON patch of the Deployment, since the Kubernetes schema
+//     the CUE is checked against has no podCertificate projection.
+//   - MACHINES_API_ROUTER_ADDRESS, _CA_FILE and _CREDENTIAL_FILE, the
+//     router.
+//   - MACHINES_API_HOST, the server's own host, whose requests stay the
+//     API's although it is one label under the app domain.
+//
+// The idle window and the wake timeout keep the server's defaults, five
+// minutes and two.
+let OnRequestPath = {
+
+	let R = MA.router
+	let Set = {
+		env: [
+			{name: "MACHINES_API_ROUTER_ADDRESS", value: R.address},
+			{name: "MACHINES_API_ROUTER_CA_FILE", value: R.ca},
+			{name: "MACHINES_API_ROUTER_CREDENTIAL_FILE", value: R.credential},
+			{name: "MACHINES_API_HOST", value: MA.host},
+		]
+		mounts: [{name: "router", mountPath: R.dir, readOnly: true}]
+		patches: [{
+			target: {
+				group:     "apps"
+				kind:      "Deployment"
+				name:      Name
+				namespace: NS
+			}
+			patch: yaml.Marshal([{
+				op:   "add"
+				path: "/spec/template/spec/volumes/-"
+				value: {
+					name: "router"
+					projected: sources: [
+						{podCertificate: {
+							signerName:           Substrate.signers.podIdentity
+							keyType:              "ECDSAP256"
+							credentialBundlePath: R.credentialFile
+						}},
+						{clusterTrustBundle: {
+							signerName: Substrate.signers.serviceDNS
+							labelSelector: matchLabels: "podcert.ate.dev/canarying": "live"
+							path: R.caFile
+						}},
+					]
+				}
+			}])
+		}]
+	}
+
+	// Empty unless MA.requestPath; Set has no default to fall back to, so a
+	// conflict in it fails the render.
+	let On = MA.requestPath
+	env: [if On for X in Set.env {X}]
+	mounts: [if On for X in Set.mounts {X}]
+	patches: [if On for X in Set.patches {X}]
 }
