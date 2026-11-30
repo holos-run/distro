@@ -1,0 +1,63 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    labels:
+        holos.run/project: hello-two
+    name: app-hello-two
+    namespace: machines-api
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                principals:
+                    - cluster.local/ns/machines-api/sa/signin-hello-two
+                requestPrincipals:
+                    - https://keycloak.marina.bank.internal/realms/default/*
+          to:
+            - operation:
+                hosts:
+                    - hello-two.marina.bank.internal
+                    - hello-two.marina.bank.internal:443
+                methods:
+                    - GET
+                    - HEAD
+                    - OPTIONS
+          when:
+            - key: request.auth.audiences
+              values:
+                - machines-api-hello-two
+                - kubectl
+            - key: request.auth.claims[groups]
+              values:
+                - /projects/hello-two/roles/editor
+                - /projects/hello-two/roles/owner
+                - /projects/hello-two/roles/viewer
+        - from:
+            - source:
+                principals:
+                    - cluster.local/ns/machines-api/sa/signin-hello-two
+                requestPrincipals:
+                    - https://keycloak.marina.bank.internal/realms/default/*
+          to:
+            - operation:
+                hosts:
+                    - hello-two.marina.bank.internal
+                    - hello-two.marina.bank.internal:443
+                notMethods:
+                    - GET
+                    - HEAD
+                    - OPTIONS
+          when:
+            - key: request.auth.audiences
+              values:
+                - machines-api-hello-two
+                - kubectl
+            - key: request.auth.claims[groups]
+              values:
+                - /projects/hello-two/roles/editor
+                - /projects/hello-two/roles/owner
+    targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: machines-api-waypoint

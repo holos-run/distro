@@ -1,0 +1,21 @@
+apiVersion: security.istio.io/v1
+kind: RequestAuthentication
+metadata:
+    labels:
+        holos.run/project: hello-two
+    name: app-hello-two
+    namespace: machines-api
+spec:
+    jwtRules:
+        - audiences:
+            - machines-api-hello-two
+            - kubectl
+          forwardOriginalToken: false
+          fromHeaders:
+            - name: Authorization
+              prefix: 'Bearer '
+          issuer: https://keycloak.marina.bank.internal/realms/default
+    targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: machines-api-waypoint

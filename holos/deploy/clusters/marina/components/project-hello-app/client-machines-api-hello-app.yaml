@@ -1,0 +1,14 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+    name: machines-api-hello-app
+    namespace: machines-api
+spec:
+    clientId: machines-api-hello-app
+    description: App hello-app on the Machines API
+    instanceRef:
+        name: default
+        namespace: keycloak
+    redirectUris:
+        - https://hello-app.marina.bank.internal/oauth2/callback
+    type: public
