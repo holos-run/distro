@@ -166,6 +166,8 @@ import (
 		EndpointSlice:       "it would put any address behind a Service"
 		DaemonSet:           "its size is the cluster's, not the claim's"
 		PodDisruptionBudget: "it could hold up a node's drain"
+		ResourceQuota:       "the claim's quota is the platform's; ask for other figures with quota in the claim"
+		LimitRange:          "the claim's container defaults are the platform's"
 		for K in ["Namespace", "Node", "PersistentVolume", "StorageClass", "ClusterRole", "ClusterRoleBinding", "CustomResourceDefinition", "PriorityClass", "RuntimeClass", "IngressClass", "MutatingWebhookConfiguration", "ValidatingWebhookConfiguration", "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding", "APIService", "CSIDriver", "ClusterIssuer", "CertificateRequestPolicy", "ClusterSecretStore", "CiliumClusterwideNetworkPolicy", "GatewayClass"] {
 			(K): "it is cluster-scoped, and a claim syncs into its own namespace alone"
 		}

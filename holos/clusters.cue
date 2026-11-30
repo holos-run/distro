@@ -3,6 +3,7 @@ package holos
 import (
 	"list"
 	"net"
+	"strconv"
 	"strings"
 	"struct"
 
@@ -565,6 +566,114 @@ import (
 			ateEgressSDSMint?: #MemoryQuantity
 		}
 	}
+
+	// claimQuota is what every claim's namespace on the cluster may use, in
+	// the ResourceQuota and the LimitRange the claim's platform Application,
+	// project-<claim>, renders there (components/project), which an owner,
+	// admin of the namespace, may read and not change. A cluster that states
+	// nothing renders the garage's figures.
+	//
+	// Machines and a claim's actors run in a worker pool's namespace,
+	// ate-workers, not in the claim's, so these bound what runs in the
+	// claim's namespace: its own manifests, its route's sign-in proxy, and a
+	// bound product's pods there, such as Planboard's waypoint and proxy.
+	claimQuota: {
+		// default is the ResourceQuota's figures for a claim that asks for
+		// none (#Project.quota), and for each figure a claim leaves out.
+		default: proj.#QuotaFigures & {
+			"requests.cpu":    _ | *"2"
+			"requests.memory": _ | *"4Gi"
+			"limits.memory":   _ | *"8Gi"
+			pods:              _ | *20
+		}
+		// max is the cap on what a claim may ask for. A claim that asks
+		// for more fails the render (claimQuotas, collections.cue), so a
+		// claim's owner cannot raise their own figures past it in a pull
+		// request: the site's owners raise the cap.
+		max: proj.#QuotaFigures & {
+			"requests.cpu":    _ | *"4"
+			"requests.memory": _ | *"8Gi"
+			"limits.memory":   _ | *"16Gi"
+			pods:              _ | *50
+		}
+		// containerDefaults are the LimitRange's defaults for a container
+		// that states no requests or no memory limit: request its default
+		// request of CPU and memory, and limit its memory to limit, so that
+		// a pod with none is still admitted under a quota on
+		// requests.cpu, requests.memory and limits.memory, which refuses a
+		// pod whose containers do not state each. No CPU limit, which
+		// would throttle; the quota bounds what the namespace requests.
+		containerDefaults: {
+			request: {
+				cpu:    proj.#CPUQuantity | *"100m"
+				memory: proj.#MemoryQuantity | *"128Mi"
+			}
+			limit: memory: proj.#MemoryQuantity | *"512Mi"
+		}
+
+		// checks holds each default under its cap, and the default
+		// container's request under its limit, or else a sentence that
+		// conflicts with true and fails cue vet.
+		checks: {
+			for K, V in default {
+				let D = (#QuotaQuantity & {figure: K, in: V}).out
+				let M = (#QuotaQuantity & {figure: K, in: max[K]}).out
+				(K): true
+				if D > M {
+					(K): "cluster \(name)'s claimQuota.default \(K) is \(V), above its claimQuota.max \(max[K]) (clusters.cue)"
+				}
+			}
+			let R = (#QuotaQuantity & {figure: "requests.memory", in: containerDefaults.request.memory}).out
+			let L = (#QuotaQuantity & {figure: "limits.memory", in: containerDefaults.limit.memory}).out
+			containerRequest: true
+			if R > L {
+				containerRequest: "cluster \(name)'s claimQuota.containerDefaults request memory \(containerDefaults.request.memory) is above its limit \(containerDefaults.limit.memory) (clusters.cue)"
+			}
+		}
+		checks: [string]: true
+	}
+}
+
+// #QuotaQuantity is a figure of a claim's quota as a number to compare by,
+// out: millicores for requests.cpu, MiB for a memory figure, and the count for
+// pods. canonical is the figure as the API server writes it back, the largest
+// unit that keeps it whole, 4 for 4000m and 1Gi for 1024Mi, which is what the
+// render writes, so the object Argo CD applies is the object it reads back.
+#QuotaQuantity: {
+	figure: "requests.cpu" | "requests.memory" | "limits.memory" | "pods"
+	in:     _
+	if figure == "pods" {
+		out: in
+	}
+	if figure == "requests.cpu" {
+		if strings.HasSuffix(in, "m") {
+			out: strconv.Atoi(strings.TrimSuffix(in, "m"))
+		}
+		if !strings.HasSuffix(in, "m") {
+			out: strconv.Atoi(in) * 1000
+		}
+	}
+	if figure == "requests.memory" || figure == "limits.memory" {
+		if strings.HasSuffix(in, "Gi") {
+			out: strconv.Atoi(strings.TrimSuffix(in, "Gi")) * 1024
+		}
+		if strings.HasSuffix(in, "Mi") {
+			out: strconv.Atoi(strings.TrimSuffix(in, "Mi"))
+		}
+	}
+	out: int
+
+	if figure == "pods" {
+		canonical: "\(out)"
+	}
+	if figure == "requests.cpu" {
+		if mod(out, 1000) == 0 {canonical: "\(div(out, 1000))"}
+		if mod(out, 1000) != 0 {canonical: "\(out)m"}
+	}
+	if figure == "requests.memory" || figure == "limits.memory" {
+		if mod(out, 1024) == 0 {canonical: "\(div(out, 1024))Gi"}
+		if mod(out, 1024) != 0 {canonical: "\(out)Mi"}
+	}
 }
 
 // #MemoryQuantity is a memory request in binary units, as the platform
@@ -867,6 +976,33 @@ clusters: tidepool: {
 			keycloakDatabase:  "192Mi"
 			substrateDatabase: "192Mi"
 			ateEgressSDSMint:  "128Mi"
+		}
+	}
+	// A claim's namespace gets the memory the gVisor spike set aside for a
+	// newcomer's first claim beside the platform: 128 MiB for its waypoint
+	// and 128 MiB for its other pods, which TestTidepoolWorkerMemoryRequests
+	// allows for (holos/rendertest, claimPodsMiB), and room under the
+	// worker's 7 GiB for its pods to use four times that. The sample claim
+	// requests 64 MiB with a limit of 384 MiB, and 640 MiB while its workload
+	// rolls. A pod that states no requests gets 10m and 32 MiB, and is
+	// stopped at 256 MiB. The caps leave a claim no more than the worker's
+	// spare memory to ask for.
+	claimQuota: {
+		default: {
+			"requests.cpu":    "1"
+			"requests.memory": "256Mi"
+			"limits.memory":   "1Gi"
+			pods:              10
+		}
+		max: {
+			"requests.cpu":    "2"
+			"requests.memory": "512Mi"
+			"limits.memory":   "1536Mi"
+			pods:              20
+		}
+		containerDefaults: {
+			request: {cpu: "10m", memory: "32Mi"}
+			limit: memory: "256Mi"
 		}
 	}
 }

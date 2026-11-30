@@ -34,7 +34,9 @@ import (
 	Deployment?: [_]:         appsv1.#Deployment
 	HTTPRoute?: [_]:          hrv1.#HTTPRoute
 	Job?: [_]:                batchv1.#Job
+	LimitRange?: [_]:         corev1.#LimitRange
 	Namespace?: [_]:          corev1.#Namespace
+	ResourceQuota?: [_]:      corev1.#ResourceQuota
 	Role?: [_]:               rbacv1.#Role
 	RoleBinding?: [_]:        rbacv1.#RoleBinding
 	Issuer?: [_]:             issuer.#Issuer

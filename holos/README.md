@@ -5465,7 +5465,9 @@ On each cluster it selects, a claim renders, as the component `project-<name>`
 with an `Application` of its own in the `platform` `AppProject` (interview
 Q66), and on any other cluster it renders nothing:
 
-- **The namespace** `<name>`, in ambient, labeled `holos.run/project: <name>`.
+- **The namespace** `<name>`, in ambient, labeled `holos.run/project: <name>`,
+  with the platform's `ResourceQuota` and `LimitRange` in it, from the
+  cluster's `claimQuota` and the claim's `quota` (A claim's quota, below).
 - **Keycloak**: the groups `/projects/<name>/roles/owner`, `editor` and
   `viewer`; a `User` for each owner, editor and viewer who is neither one of
   the platform's people (`Keycloak.users`, the site's owners, such as `jeff`)
@@ -5547,7 +5549,7 @@ Q66), and on any other cluster it renders nothing:
   behind a sign-in proxy of its own that admits the claim's owners, editors
   and viewers alone (A claim's route, below).
 
-No Secrets Manager project (Q64), no `ResourceQuota`, and no RBAC for the
+No Secrets Manager project (Q64), and no RBAC for the
 editor and viewer groups, whose members have Quay, and what a binding opens to
 them, and nothing else of the project. `projects/` holds nine claims:
 `payments`, `ledger` and `checkout`, each selecting `treasury`, `splunk`,
@@ -6449,6 +6451,85 @@ Four things outlast the removal:
   leaves the realm's user and password. They can still log in, to what any realm
   user reaches, until the user is deleted in Keycloak's admin console.
 
+### A claim's quota
+
+Every claim's namespace has a `ResourceQuota` and a `LimitRange`, which the
+claim's platform `Application`, `project-<name>`, renders and its owners,
+`admin` there, may read and not change: neither kind is on a claim's list
+(A claim's own manifests, above), and the `admin` `ClusterRole` reads both and
+writes neither. Machines and a claim's actors run on a worker pool in
+`ate-workers`, not in the claim's namespace, so the quota bounds what runs
+there: the claim's own manifests, its route's sign-in proxy, a bound
+product's pods, such as Planboard's waypoint and proxy, and what an owner runs
+with `kubectl`.
+
+The figures are the cluster's, `claimQuota` in `#Cluster` (`clusters.cue`),
+keyed as the quota's `spec.hard` is:
+
+| Figure | The garage's default | Its cap | tidepool's default | Its cap |
+| --- | --- | --- | --- | --- |
+| `requests.cpu` | 2 | 4 | 1 | 2 |
+| `requests.memory` | 4Gi | 8Gi | 256Mi | 512Mi |
+| `limits.memory` | 8Gi | 16Gi | 1Gi | 1536Mi |
+| `pods` | 20 | 50 | 10 | 20 |
+
+A claim asks for other figures with `quota`, any of the four, and gets the
+default for the rest:
+
+```cue
+projects: "my-project": {
+	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
+	owners: "alice@bank.internal": _
+	quota: {"limits.memory": "12Gi", pods: 30}
+}
+```
+
+A figure above the cap of a cluster the claim lands on fails `cue vet` and the
+render, with the claim, the figure, the cluster and whom to ask
+(`claimQuotas`, `collections.cue`):
+
+```
+claimQuotas.treasury.my-project: conflicting values "claim my-project asks
+for limits.memory 64Gi, above the 16Gi cluster treasury allows a claim
+(claimQuota.max, clusters.cue): ask the owners of site garage,
+jeff@bank.internal, to raise it" and "my-project"
+```
+
+The quota's name is what Kubernetes' refusal names, so it says whose figures
+they are and whom to ask: `platform-default-ask-site-owners` for a claim that
+asks for none, and `claim-quota-ask-site-owners` for one that asks for some.
+Its annotations `holos.run/description` and `holos.run/ask` name where the
+figures are set, the cap, and the site's owners. A pod that would take the
+namespace past it is refused at creation, and its Deployment's `ReplicaSet`
+reports it:
+
+```
+pods "web-6cb9965649-x2v9k" is forbidden: exceeded quota:
+platform-default-ask-site-owners, requested: limits.memory=1Gi,
+used: limits.memory=7680Mi, limited: limits.memory=8Gi
+```
+
+A quota on `requests.cpu`, `requests.memory` and `limits.memory` refuses a pod
+whose containers do not state each, so the `LimitRange` `platform-default`
+gives a container that states none the cluster's
+`claimQuota.containerDefaults`: on the garage a request of 100m and 128Mi and
+a memory limit of 512Mi, on tidepool 10m, 32Mi and 256Mi. It sets no CPU
+limit. A container that states a memory request and no limit gets the default
+limit, and one whose request is above it is refused, so state both. A
+`LimitRange` acts at admission, so a pod running before it keeps its
+resources until it is made again.
+
+tidepool's figures are the gVisor spike's budget for a newcomer's first claim,
+128 MiB for a waypoint and 128 MiB for its other pods, which
+`TestTidepoolWorkerMemoryRequests` allows for beside the platform on the one
+worker; its limit lets the claim's pods use four times that before the
+kernel stops them, inside the worker's 7 GiB.
+
+`holos/rendertest`'s `TestClaimPodsFitQuota` adds up, for every claim on every
+cluster, what the render runs in its namespace, at the `LimitRange`'s defaults
+where a container states none, with one surge pod for a rollout, and fails
+when it is above the claim's quota; `TestClaimQuota` checks the cap.
+
 ### A claim opts in to the Machines API
 
 A claim opts in to machines-api with one field, and its app is the claim, by
@@ -6562,6 +6643,7 @@ kubectl get certificaterequestpolicy project-my-project        # READY True
 kubectl -n substrate-shim get listenerset project-my-project   # ACCEPTED, PROGRAMMED True
 kubectl -n substrate-shim get certificate my-project-wildcard  # READY True
 kubectl ate get access-policy -a my-project        # owner user:system:serviceaccount:my-project:ate-client
+kubectl -n my-project describe resourcequota,limitrange   # Used against Hard, and the container defaults
 ```
 
 The lines from `ate-system` on are for a cluster with the atespace (Substrate,

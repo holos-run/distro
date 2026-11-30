@@ -150,6 +150,59 @@ claimSandboxClasses: {
 	}
 }
 
+// claimQuotas checks the figures each claim asks for (#Project.quota) against
+// the cap of each cluster the claim lands on (#Cluster.claimQuota.max), by
+// cluster and then project name, as claimSandboxClasses checks a sandbox
+// class: the claim's name where every figure it asks for is at most the cap,
+// and otherwise also a sentence naming the claim, the figures, the cluster and
+// whom to ask, which conflicts with the name and fails cue vet. The project
+// component folds the entry into the claim's name (components/project), so
+// the render fails on it too.
+//
+//	claimQuotas.treasury.checkout: conflicting values "claim checkout asks
+//	for limits.memory 64Gi, above the 16Gi cluster treasury allows a claim
+//	(claimQuota.max, clusters.cue): ask the owners of site garage,
+//	jeff@bank.internal, to raise it" and "checkout"
+claimQuotas: {
+	for CLUSTER, PROJECTS in clusterProjects {
+		(CLUSTER): {
+			for NAME, P in PROJECTS {
+				let C = clusters[CLUSTER]
+				let MAX = C.claimQuota.max
+				let OVER = [
+					for K, V in P.quota
+					if (#QuotaQuantity & {figure: K, in: V}).out > (#QuotaQuantity & {figure: K, in: MAX[K]}).out {
+						"\(K) \(V), above the \(MAX[K])"
+					},
+				]
+				(NAME): NAME
+				if len(OVER) > 0 {
+					(NAME): "claim \(NAME) asks for \(strings.Join(OVER, ", and ")) cluster \(CLUSTER) allows a claim (claimQuota.max, clusters.cue): ask the owners of site \(C.site.name), \(strings.Join([for E, _ in C.site.owners {E}], ", ")), to raise it"
+				}
+			}
+		}
+	}
+}
+
+// claimQuotaFigures are each claim's ResourceQuota figures on each cluster it
+// lands on, by cluster and then project name: what the claim asks for
+// (#Project.quota), and the cluster's default for each figure it leaves out
+// (#Cluster.claimQuota.default). claimQuotas caps them.
+claimQuotaFigures: {
+	for CLUSTER, PROJECTS in clusterProjects {
+		(CLUSTER): {
+			for NAME, P in PROJECTS {
+				(NAME): {
+					for K, V in clusters[CLUSTER].claimQuota.default {
+						if P.quota[K] != _|_ {(K): P.quota[K]}
+						if P.quota[K] == _|_ {(K): V}
+					}
+				}
+			}
+		}
+	}
+}
+
 // claimMachinesAPI checks each claim that opts in to the Machines API
 // (#Project.machinesAPI) against each cluster the claim lands on, by cluster
 // and then project name, as claimSandboxClasses checks a sandbox class: the

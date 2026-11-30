@@ -20,6 +20,8 @@ import (
 //     from each group;
 //   - the RoleBinding that gives the owner group ownerAccess, admin by
 //     default, in the namespace, and nowhere else;
+//   - the namespace's ResourceQuota and LimitRange, from the cluster's
+//     claimQuota and the claim's quota (Quota, below);
 //   - its Argo CD AppProject, confined to the namespace and to the kinds of
 //     #ProjectKinds (manifests.cue), and its Application, which syncs the
 //     project's own directory in deploy/, where the claim's own manifests
@@ -56,8 +58,8 @@ import (
 // No Keycloak client for Quay: Quay syncs teams from the full group paths in
 // the groups claim (interview Q65), not from a client's roles. A claim's one
 // client is its route's sign-in's (ClaimRoute, components/project.cue). No
-// Secrets Manager project, seabank-prj-<project>, yet (Q64). No ResourceQuota, and no RBAC
-// for the editor and viewer groups, which nothing in Kubernetes binds: their
+// Secrets Manager project, seabank-prj-<project>, yet (Q64). No RBAC for the
+// editor and viewer groups, which nothing in Kubernetes binds: their
 // members reach the project's Quay organization, and what a product bound to the
 // claim opens to them, such as the Planboard's board, and nothing else of it, and
 // neither group joins the allowlist (#ProjectOwnerGroupClaims, collections.cue).
@@ -89,6 +91,10 @@ ProjectName: string | *"" @tag(project)
 // conflicts in the same way for a claim that opts in to the Machines API on a
 // cluster that does not run Substrate, the shim and machines-api.
 //
+// It is also the claim's entry in claimQuotas (collections.cue), which
+// conflicts in the same way for a claim that asks for a quota figure above the
+// cluster's cap, with whom to ask.
+//
 // And it is the claim's entry in claimManifests (manifests.cue), which
 // conflicts with a sentence naming each file of the claim's own manifests
 // that holds what a claim may not sync, on every cluster the claim lands on,
@@ -99,7 +105,7 @@ ProjectName: string | *"" @tag(project)
 // conflicts with a sentence when a person on the cluster has the claim's name
 // as their username. Projects.#Unreserved refuses that name too, with only a
 // bound, so the sentence comes ahead of it to say why.
-let NAME = ProjectName & claimNames[Cluster.name][ProjectName] & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimMachinesAPI[Cluster.name][ProjectName] & claimManifests[ProjectName] & ClaimRoute.check[ProjectName]
+let NAME = ProjectName & claimNames[Cluster.name][ProjectName] & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimMachinesAPI[Cluster.name][ProjectName] & claimQuotas[Cluster.name][ProjectName] & claimManifests[ProjectName] & ClaimRoute.check[ProjectName]
 let P = projects[NAME]
 
 // Labels mark everything the claim renders as the project's.
@@ -445,6 +451,32 @@ let Impersonation = (#ManifestImpersonation & {
 	]
 }).problems
 
+// Quota is the claim's ResourceQuota on this cluster: its figures
+// (claimQuotaFigures, collections.cue), the cluster's default for each the
+// claim leaves out, which claimQuotas, folded into NAME, has capped. Its name
+// is what Kubernetes' message names when a pod would take the namespace past
+// it, "exceeded quota: <name>, requested: ..., used: ..., limited: ...", so
+// it says whose figures they are and whom to ask: platform-default-ask-site-
+// owners for a claim that asks for none, and claim-quota-ask-site-owners for
+// one that asks for some. Its annotations name the site's owners and where
+// the figures are set. The name changes when a claim first asks for figures,
+// and Argo CD replaces the one quota with the other.
+let Quota = {
+	let C = Cluster.claimQuota
+	let OWNERS = strings.Join([for E, _ in Cluster.site.owners {E}], ", ")
+	figures:           claimQuotaFigures[Cluster.name][NAME]
+	containerDefaults: C.containerDefaults
+	if len(P.quota) == 0 {
+		name:        "platform-default-ask-site-owners"
+		description: "The platform's default quota for claim \(NAME) on cluster \(Cluster.name) (claimQuota.default, clusters.cue)."
+	}
+	if len(P.quota) > 0 {
+		name:        "claim-quota-ask-site-owners"
+		description: "The quota claim \(NAME) asks for on cluster \(Cluster.name) (quota, projects/\(NAME).cue), with the platform's default for each figure it leaves out (claimQuota.default, clusters.cue)."
+	}
+	ask: "A claim's owner may ask for other figures with quota in projects/\(NAME).cue, up to \(strings.Join([for K, V in C.max {"\(K) \(V)"}], ", ")) on cluster \(Cluster.name) (claimQuota.max, clusters.cue); for more, ask the owners of site \(Cluster.site.name): \(OWNERS)."
+}
+
 // Directory is the project's own directory in deploy/ (#ProjectDirectory),
 // which its Application syncs: the second artifact. It holds only what this
 // component and the products bound to the claim render: the render removes
@@ -459,6 +491,43 @@ let PlatformResources = {
 	// In the mesh, as hello's is: the project's workloads talk to each
 	// other and to the gateway over ztunnel's mutual TLS.
 	Namespace: (NAME): metadata: labels: Istio.ambient & Labels
+
+	// The namespace's quota and the container defaults that let a pod
+	// with no requests in under it (Quota, above). Each figure is written
+	// as the API server writes it back (#QuotaQuantity, clusters.cue). Neither is on the
+	// claim's list of kinds (#ProjectKinds, manifests.cue), and the admin
+	// ClusterRole the owners hold may read them and not change them, so
+	// only this Application writes them.
+	ResourceQuota: (Quota.name): {
+		metadata: {
+			namespace: NAME
+			labels:    Labels
+			annotations: {
+				"holos.run/description": Quota.description
+				"holos.run/ask":         Quota.ask
+			}
+		}
+		spec: hard: {
+			for K, V in Quota.figures {
+				(K): (#QuotaQuantity & {figure: K, in: V}).canonical
+			}
+		}
+	}
+	LimitRange: "platform-default": {
+		metadata: {
+			namespace: NAME
+			labels:    Labels
+			annotations: "holos.run/description": "The platform's defaults for a container in claim \(NAME) that states no requests or no memory limit (claimQuota.containerDefaults, clusters.cue)."
+		}
+		spec: limits: [{
+			type: "Container"
+			defaultRequest: {
+				cpu: (#QuotaQuantity & {figure: "requests.cpu", in: Quota.containerDefaults.request.cpu}).canonical
+				memory: (#QuotaQuantity & {figure: "requests.memory", in: Quota.containerDefaults.request.memory}).canonical
+			}
+			default: memory: (#QuotaQuantity & {figure: "limits.memory", in: Quota.containerDefaults.limit.memory}).canonical
+		}]
+	}
 
 	// The owner, editor and viewer groups, at
 	// /projects/<project>/roles/<role>. holos-controller makes the

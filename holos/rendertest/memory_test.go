@@ -551,7 +551,7 @@ var noPods = map[string]bool{}
 
 func init() {
 	for group, kinds := range map[string][]string{
-		"":                               {"ConfigMap", "Namespace", "PersistentVolumeClaim", "ResourceQuota", "Secret", "Service", "ServiceAccount"},
+		"":                               {"ConfigMap", "LimitRange", "Namespace", "PersistentVolumeClaim", "ResourceQuota", "Secret", "Service", "ServiceAccount"},
 		"admissionregistration.k8s.io":   {"MutatingWebhookConfiguration", "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding", "ValidatingWebhookConfiguration"},
 		"apiextensions.k8s.io":           {"CustomResourceDefinition"},
 		"argoproj.io":                    {"AppProject", "Application"},
