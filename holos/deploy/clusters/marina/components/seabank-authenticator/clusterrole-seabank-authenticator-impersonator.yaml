@@ -7,7 +7,6 @@ rules:
   - ""
   resourceNames:
   - oidc:jeff
-  - oidc:ri-pienaar
   resources:
   - users
   verbs:
@@ -16,9 +15,6 @@ rules:
   - ""
   resourceNames:
   - /platform/owners
-  - /projects/choria/roles/owner
-  - /projects/hello-app/roles/owner
-  - /projects/hello-two/roles/owner
   resources:
   - groups
   verbs:

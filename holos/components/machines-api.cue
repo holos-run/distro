@@ -500,11 +500,12 @@ MachinesAPI: {
 	rulesKey:       "rules.json"
 	rulesFile:      "\(rulesDir)/\(rulesKey)"
 
-	// apps are the claims on the cluster that opt in, whose Machines the
-	// server reconciles at startup: it is granted each one's namespace and
-	// atespace and cannot list them itself. From the release that watches
-	// the app namespaces (claimObjects) the list is the server's fallback,
-	// MACHINES_API_APPS, until a later change removes it
+	// apps are the claims on the cluster that opt in, each with its own
+	// sign-in and waypoint rules (appRoles.claims). Before the release that
+	// watches the app namespaces (claimObjects) they are also the server's
+	// MACHINES_API_APPS, whose Machines it reconciles at startup, since it
+	// cannot list them itself; from it, the list is the server's fallback
+	// until claimObjects.only takes it out
 	// (the-shared-entries-and-the-hook-job-removed).
 	apps: list.SortStrings([for NAME, P in clusterProjects[Cluster.name] if P.machinesAPI {NAME}])
 
@@ -534,14 +535,30 @@ MachinesAPI: {
 	// The step is additive beside the move: the shared Role
 	// machines-api-robots, the waypoint's shared AuthorizationPolicy rules
 	// and the RequestAuthentication's shared audiences keep each claim's
-	// entries, and the server keeps MACHINES_API_APPS, until a later change
-	// removes them, so no request is refused between two syncs. ALLOW
-	// policies on one target add up, so the claim's rules repeat the shared
-	// policy's and change no answer.
+	// entries, and the server keeps MACHINES_API_APPS, so no request is
+	// refused between two syncs. ALLOW policies on one target add up, so the
+	// claim's rules repeat the shared policy's and change no answer.
+	//
+	// only is the second step, the cluster's pin
+	// machinesAPI.claimObjectsOnly, set in a change of its own once the
+	// claims' objects are verified there
+	// (the-shared-entries-and-the-hook-job-removed). The shared entries go:
+	// the Role machines-api-robots and its binding, since a Role with no
+	// resourceNames would reach every Secret; the shared policy's rules,
+	// leaving the policy with none, so that with no claim's policy beside it
+	// the waypoint still refuses every request (an ALLOW policy with no
+	// rules matches nothing, and one with no ALLOW policy at all admits
+	// everything); the claims' audiences, leaving kubectl's; and
+	// MACHINES_API_APPS, so the server finds its apps by the watch alone.
+	// Envoy takes a token that any one RequestAuthentication on the waypoint
+	// verifies, so the claim's own, with its client's audience, still admits
+	// its token (requires_any, marina's waypoint, 2026-11-30).
 	claimObjects: {
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
 		released: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 12
 		enabled:  released
+		let P = Cluster.pins.machinesAPI
+		only: enabled && [if P.claimObjectsOnly != _|_ {P.claimObjectsOnly}, false][0]
 		// appLabel marks an app's Namespace (server.AppLabel at the
 		// release). An owner with admin in the namespace cannot edit the
 		// Namespace, and a claim's AppProject holds no cluster kinds, so

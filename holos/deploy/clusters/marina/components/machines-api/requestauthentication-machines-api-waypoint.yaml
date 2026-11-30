@@ -7,8 +7,6 @@ spec:
   jwtRules:
   - audiences:
     - kubectl
-    - machines-api-hello-app
-    - machines-api-hello-two
     forwardOriginalToken: false
     fromHeaders:
     - name: Authorization

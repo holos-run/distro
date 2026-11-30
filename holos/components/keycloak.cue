@@ -164,10 +164,18 @@ PlatformController: {
 	// (components/argocd), and each claim renders one (components/project).
 	// Everywhere else the pin is all that moves, and nothing renders
 	// differently.
+	//
+	// only is the second step, the cluster's pin
+	// holosController.atespacesOnly, set in a change of its own once the
+	// claims' Atespaces are verified Ready there
+	// (the-shared-entries-and-the-hook-job-removed): each claim then renders
+	// its Atespace alone, without the Sync-hook Job beside it.
 	atespaces: {
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
-		released:  strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 25
-		enabled:   released && AteGateway.servesClaims
+		released: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 25
+		enabled:  released && AteGateway.servesClaims
+		let P = Cluster.pins.holosController
+		only: enabled && [if P.atespacesOnly != _|_ {P.atespacesOnly}, false][0]
 		namespace: Substrate.namespace
 		// serviceAccount is the account the reconciler calls the API as, a
 		// bootstrap global owner, by TokenRequest (Substrate.client).

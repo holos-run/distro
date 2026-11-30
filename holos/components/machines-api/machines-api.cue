@@ -226,7 +226,8 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// the label each opted-in claim puts on its Namespace
 		// (MachinesAPI.claimObjects). A Namespace's labels are all it reads;
 		// it gets nothing in one by this grant. Without it the server goes
-		// on with MACHINES_API_APPS alone.
+		// on with MACHINES_API_APPS alone, and with claimObjects.only it
+		// finds nothing.
 		if MA.claimObjects.enabled {
 			let W = MA.claimObjects.namespaceWatch
 			ClusterRole: (W): rules: [{
@@ -248,8 +249,10 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// by name, and no other Secret (MachinesAPI.registryFront). Only with
 		// an opted-in claim: a rule with no resourceNames would reach every
 		// Secret here. holos-controller writes each Secret, under the grant the
-		// claim renders (components/project); the server only reads it.
-		if MA.registryFront.enabled && len(MA.apps) > 0 {
+		// claim renders (components/project); the server only reads it. Not
+		// where each claim's own Role alone grants it
+		// (MachinesAPI.claimObjects.only).
+		if MA.registryFront.enabled && len(MA.apps) > 0 && !MA.claimObjects.only {
 			Role: (MA.registryFront.rbac): {
 				metadata: namespace: NS
 				rules: [{
@@ -333,9 +336,19 @@ let AR = MA.appRoles
 // editor groups. The requestPrincipals condition is what refuses a request
 // with no token, which RequestAuthentication passes as anonymous. From the
 // pin gate MachinesAPI.claimObjects each claim also renders its two rules in
-// a policy of its own; this list keeps them until a later change removes it
-// (the-shared-entries-and-the-hook-job-removed).
-let RoleRules = [for APP, _ in AR.claims for R in MachinesAPIClaims[APP].rules {R}]
+// a policy of its own; this list keeps them until the pin
+// machinesAPI.claimObjectsOnly empties it (MachinesAPI.claimObjects.only,
+// the-shared-entries-and-the-hook-job-removed).
+let RoleRules = [if !MA.claimObjects.only for APP, _ in AR.claims for R in MachinesAPIClaims[APP].rules {R}]
+
+// Audiences are the shared RequestAuthentication's: every claim's client's and
+// kubectl's (AR.audiences), or, where each claim's own RequestAuthentication
+// takes its client's (MachinesAPI.claimObjects.only), kubectl's alone, so the
+// list is never empty.
+let Audiences = [
+	if MA.claimObjects.only {[Keycloak.clients.kubectl]},
+	AR.audiences,
+][0] & [_, ...]
 
 // Moved is whether the claims render their own sign-in (MachinesAPIClaims,
 // signin) in project-<claim>, from the pin gate MachinesAPI.claimObjects,
@@ -464,7 +477,7 @@ let AppRoles = {
 			targetRefs: [AR.waypoint.ref]
 			jwtRules: [{
 				issuer:    Keycloak.issuer
-				audiences: AR.audiences
+				audiences: Audiences
 				fromHeaders: [{name: "Authorization", prefix: "Bearer "}]
 				forwardOriginalToken: false
 			}]
@@ -473,12 +486,19 @@ let AppRoles = {
 
 	// Who reaches which app's name (RoleRules). An ALLOW policy refuses every
 	// request no rule matches, so with no opted-in claim it refuses all.
+	// Where the claims' own policies alone hold the rules
+	// (MachinesAPI.claimObjects.only) it has none, and stays: an ALLOW
+	// policy with no rules matches nothing, so it is what refuses every
+	// request no claim's policy admits, as a waypoint with no ALLOW policy
+	// at all would admit everything.
 	AuthorizationPolicy: (AR.waypoint.name): {
 		metadata: namespace: NS
 		spec: {
 			targetRefs: [AR.waypoint.ref]
 			action: "ALLOW"
-			rules:  RoleRules
+			if len(RoleRules) > 0 {
+				rules: RoleRules
+			}
 		}
 	}
 
@@ -644,7 +664,9 @@ let RulesVolumes = [{name: "rules", configMap: name: MA.rulesConfigMap}]
 //   - MACHINES_API_WORKER_SELECTOR, every template's worker selector.
 //   - MACHINES_API_APPS, the opted-in claims, reconciled at startup; from
 //     the release that watches the app namespaces (MachinesAPI.claimObjects)
-//     the fallback for a claim whose Namespace has no label yet.
+//     the fallback for a claim whose Namespace has no label yet, and not set
+//     where the claims' own objects alone stand for them
+//     (MachinesAPI.claimObjects.only).
 let OnSubstrate = {
 
 	let S = MA.substrate
@@ -658,7 +680,9 @@ let OnSubstrate = {
 			{name: "MACHINES_API_REGISTRIES", value: strings.Join(MA.registries, ",")},
 			{name: "MACHINES_API_REGISTRY_CA_FILE", value: MA.registryCAFile},
 			{name: "MACHINES_API_WORKER_SELECTOR", value: strings.Join(list.SortStrings(Selector), ",")},
-			{name: "MACHINES_API_APPS", value: strings.Join(MA.apps, ",")},
+			if !MA.claimObjects.only {
+				{name: "MACHINES_API_APPS", value: strings.Join(MA.apps, ",")}
+			},
 		]
 		mounts: [
 			{name: "api", mountPath: S.dir, readOnly: true},

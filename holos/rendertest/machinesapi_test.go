@@ -65,8 +65,9 @@ type renderedObject struct {
 		Source  struct {
 			Path string `yaml:"path"`
 		} `yaml:"source"`
-		OrganizationRef            string `yaml:"organizationRef"`
-		Visibility                 string `yaml:"visibility"`
+		Editors                    []string `yaml:"editors"`
+		OrganizationRef            string   `yaml:"organizationRef"`
+		Visibility                 string   `yaml:"visibility"`
 		NamespaceResourceBlacklist []struct {
 			Group string `yaml:"group"`
 			Kind  string `yaml:"kind"`
@@ -179,6 +180,12 @@ func findMachinesPieces(t *testing.T, claim string, objects []renderedObject) ma
 			p.repository = o.Spec.Name == claim && o.Spec.OrganizationRef == claim && o.Spec.Visibility == "public"
 			if !p.repository {
 				t.Errorf("%s: Repository %s is %+v, want a public %s/%s", claim, claim, o.Spec, claim, claim)
+			}
+		case o.Kind == "Atespace" && o.Metadata.Name == claim:
+			// Where the claim's Atespace alone makes the atespace
+			// (PlatformController.atespaces.only), the editor is its spec's.
+			if slices.Contains(o.Spec.Editors, machinesPrincipal) {
+				p.policyEditor = true
 			}
 		case o.Kind == "Job" && o.Metadata.Name == "atespace-"+claim:
 			for _, c := range o.Spec.Template.Spec.Containers {
