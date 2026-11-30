@@ -11,6 +11,13 @@ products: planboard: {
 	// Its images, the board's, the agent's and the plugin's, are in the claim's
 	// Quay organization, in repositories the binding makes there.
 	requires: registry: "quay"
+	// The waypoint's RequestAuthentication and AuthorizationPolicy planboard,
+	// in the claim's own directory for the owner to edit live (README.md,
+	// Editing a bound claim's policy live).
+	projectKinds: {
+		AuthorizationPolicy: group:   "security.istio.io"
+		RequestAuthentication: group: "security.istio.io"
+	}
 
 	#Values: {
 		#project: _

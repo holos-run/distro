@@ -5456,8 +5456,8 @@ patches of their own: a vendored chart, say, with only the objects they
 choose. So the `AppProject` is what bounds it: the cluster's repository,
 commits signed with the cluster's keys where it has any (Signed commits,
 above), the namespace `<name>`, no cluster-scoped kind, and only the kinds on
-its list, the same for every claim, bound or not (A claim's own manifests,
-below). Among the kinds off the list are every kind of the Gateway API and of
+its list: the same for every claim, but for the kinds a bound product's
+`project` bucket adds (A claim's own manifests, below). Among the kinds off the list are every kind of the Gateway API and of
 Istio's `networking.istio.io`, `extensions.istio.io` and `telemetry.istio.io`,
 Substrate's `WorkerPool` and Argo CD's kinds, since their objects act beyond
 the namespace or beyond what the owner's `admin` there allows:
@@ -5489,7 +5489,7 @@ as its waypoint and its `HTTPRoute`, is the platform's, in the binding's
 `product-<product>-<name>`, and a product's `project` bucket holds only the
 listed kinds, checked at the render (Products and bindings, below).
 `security.istio.io`'s `AuthorizationPolicy` and `RequestAuthentication` are on
-the list: the two a bound product leaves in the claim's directory are what an
+a claim's list only where it is bound to Planboard: the two the product leaves in the claim's directory are what an
 owner is meant to edit, live with `kubectl`, since on a cluster with a binding
 `admin` covers both kinds (Istio, above), or through Argo CD. That reaches
 further than those two. An owner can change any `AuthorizationPolicy` in
@@ -5699,14 +5699,14 @@ same but for four things:
 ### A claim's own manifests
 
 A claim's workload is plain YAML in `projects/<name>/`, beside
-`projects/<name>.cue`, in files ending `.yaml` or `.yml`, each holding one
-document or several. The render copies each object into the claim's own
-directory, `deploy/clusters/<cluster>/projects/<name>/`, one file per object,
-in the namespace `<name>` whether it names it or not, and the claim's
-`Application` syncs them under the claim's `AppProject`. What the platform
-renders for the claim stays in the platform's own `Application`,
+`projects/<name>.cue`, in files named `<file>.yaml` or `<file>.yml`, each
+holding one document or several. The render copies each object into the
+claim's own directory, `deploy/clusters/<cluster>/projects/<name>/`, one file
+per object, in the namespace `<name>` whether it names it or not, and the
+claim's `Application` syncs them under the claim's `AppProject`. What the
+platform renders for the claim stays in the platform's own `Application`,
 `project-<name>`, out of the owner's reach. `manifests.cue`, at this
-directory's root, holds the list and the checks, and `projects/projects.cue`
+directory's root, holds the lists and the checks, and `projects/projects.cue`
 reads the files with CUE's `@embed`, as `argocd.cue` reads the signing keys:
 an embedded file's path is relative to the file that names it, which keeps the
 files beside the claim rather than in a component's directory, and the
@@ -5723,70 +5723,122 @@ image that serves anything there. It has a security context that the Pod
 Security level `baseline`, which Talos sets on every namespace, does not
 need, but that keeps an image from gaining privileges.
 
-**The kinds.** Every claim's `AppProject`, bound or not, allows these
-namespaced kinds and nothing else (`namespaceResourceWhitelist`,
-`#ProjectKinds` in `manifests.cue`):
+**The kinds.** A claim's own manifests may hold these namespaced kinds and
+nothing else (`#ProjectKinds` in `manifests.cue`):
 
 | Kind | Group | Why |
 | --- | --- | --- |
 | `Deployment`, `StatefulSet` | `apps` | The workloads |
 | `Job`, `CronJob` | `batch` | Workloads that run to completion |
-| `Service` | core | The workload's address in the cluster |
-| `ConfigMap` | core | Its configuration; not `project`, the claim's own |
+| `Service` | core | The workload's address in the cluster: a `ClusterIP`, and nothing that reaches it from outside |
+| `ConfigMap` | core | Its configuration |
 | `ServiceAccount` | core | Its identity, in the mesh too |
 | `PersistentVolumeClaim` | core | Its volume, from the default `StorageClass` |
 | `HorizontalPodAutoscaler` | `autoscaling` | Scales a workload in the namespace |
 | `NetworkPolicy` | `networking.k8s.io` | Narrows what reaches the claim's own pods |
-| `AuthorizationPolicy`, `RequestAuthentication` | `security.istio.io` | Act on the namespace's own workloads and waypoints; a bound product leaves both in the claim's directory for the owner to edit |
 
-Off the list, beside every cluster-scoped kind: `Secret`, since the manifests
-are in a public repository, so a claim's secrets go to the platform's Secrets
-Manager (Secrets Manager, above); `Role` and `RoleBinding`, since the claim's
-RBAC is the platform's; every kind of the Gateway API, of Istio's networking,
-extensions and telemetry groups, and `Ingress`, since the platform renders a
-claim's route (Owners in Argo CD, above, says why each group is refused);
-Substrate's `WorkerPool`; Argo CD's, holos-controller's and machines-api's
-kinds, which are the platform's or the server's; `DaemonSet`, whose size is
-the cluster's, not the claim's; `PodDisruptionBudget`, which could hold up a
-node's drain; `Pod`, `ReplicaSet` and `EndpointSlice`, which the controllers
-make; and `ResourceQuota` and `LimitRange`, which are a platform's to set. A
-list rather than a blacklist, so a kind a later release adds is refused until
-someone adds it. A bound product's `project` bucket is held to the same list
-(Products and bindings, below). The Pod Security level `baseline` already
-refuses host networking, host paths and privileged pods in any of them.
+The claim's `AppProject` allows a longer list (`namespaceResourceWhitelist`),
+and the two lists differ on purpose:
 
-**The render says why.** A manifest of a kind off the list, of cluster scope
-or naming another namespace fails `cue vet` and the render of the claim's
-component on every cluster the claim lands on, with the file in the message
-(`claimManifests`, `manifests.cue`), as does a document with no `apiVersion`,
-`kind` or `metadata.name`, the `ConfigMap` `project`, and two documents of one
-kind and name:
+- **`ReplicaSet` and `Pod`** (`#ProjectVisibleKinds`) are on every claim's
+  `AppProject` and in no claim's manifests. Argo CD leaves out of an
+  `Application`'s resource tree every child its project does not permit, so
+  without them a `Deployment` would show no pods, and an owner could read no
+  pod's logs in Argo CD. A manifest of either is refused: the controllers make
+  them. The `AppProject` cannot tell a child from an object synced on its
+  own, so an owner who points the `Application` elsewhere (Owners in Argo
+  CD, above) could sync a bare `Pod`, which Pod Security's `baseline` holds as
+  it holds a `Deployment`'s.
+- **A bound product's kinds** (`projectKinds`, `products/`) are on the
+  `AppProject` of a claim bound to the product on that cluster, and on no
+  other: Planboard's `AuthorizationPolicy` and `RequestAuthentication`, which
+  it leaves in the claim's directory for the owner to edit (Editing a bound
+  claim's policy live, below). A claim's own manifests may not hold them: an
+  `ALLOW` policy of the owner's would open the claim's workloads around the
+  proxy in front of them, and a `RequestAuthentication`'s `jwksUri` makes
+  istiod fetch any URL.
+
+Off both lists, beside every cluster-scoped kind: `Secret`, since the
+manifests are in a public repository, so a claim's secrets go to the
+platform's Secrets Manager (Secrets Manager, above); `Role` and `RoleBinding`,
+since the claim's RBAC is the platform's; every kind of the Gateway API, of
+Istio's networking, extensions and telemetry groups, and `Ingress`, since the
+platform renders a claim's route (Owners in Argo CD, above, says why each
+group is refused); Substrate's `WorkerPool`; Argo CD's, holos-controller's and
+machines-api's kinds, which are the platform's or the server's; `DaemonSet`,
+whose size is the cluster's, not the claim's; `PodDisruptionBudget`, which
+could hold up a node's drain; and `Endpoints` and `EndpointSlice`, which would
+put any address behind a `Service`. A list rather than a blacklist, so a kind
+a later release adds is refused until someone adds it. A bound product's
+`project` bucket may hold the claim's kinds and its own `projectKinds`, each
+of its own API group, and fails its render on any other (Products and
+bindings, below). The Pod Security level `baseline` already refuses host
+networking, host paths and privileged pods in any of them.
+
+**What else the render refuses.** Of a listed kind:
+
+- a `Service` whose `type` is anything but `ClusterIP`, or that sets
+  `externalIPs` (CVE-2020-8554), `externalName`, `loadBalancerIP`,
+  `loadBalancerSourceRanges`, `loadBalancerClass` or a port's `nodePort`: a
+  `LoadBalancer` would take an address on the LAN from the cluster's pool,
+  past the ingress Gateway and the sign-in in front of it;
+- a name Kubernetes or the platform writes in every namespace: the
+  `ConfigMap`s `project`, the claim's own, `kube-root-ca.crt`,
+  `istio-ca-root-cert` and `private-ca`, trust-manager's copy of the private
+  root, and the `ServiceAccount` `default` (`#ReservedManifestNames`);
+- a namespace other than the claim's, `""` included;
+- a document with no `apiVersion`, `kind` or `metadata.name`, or that is not
+  an object, and two documents of one kind and name.
+
+And by path: a file under `projects/<name>/` that is not a manifest, such as a
+`README`, a `.json`, a `.YAML`, a dotfile, or a file in a directory below the
+claim's, which nothing would read; a file that is not YAML; and a directory in
+`projects/` whose name is no claim's. A glob has no recursive `**`, so the
+paths are checked to three directories below a claim's, and dotfiles and
+hidden directories to the first level below it.
+
+Each of these fails `cue vet` and the render of the claim's component, on
+every cluster the claim lands on, with the file in the message
+(`claimManifests`, `manifests.cue`); a directory of no claim fails every
+claim's:
 
 ```
-claimManifests.my-app: conflicting values "claim my-app's manifests (projects/my-app/) hold what a claim may not sync: projects/my-app/secret.yaml: Secret (v1) is not a kind a claim may sync, since a claim's manifests are in a public repository, so keep a secret in the platform's Secrets Manager. A claim may sync Deployment, StatefulSet, Job, CronJob, Service, ConfigMap, ServiceAccount, PersistentVolumeClaim, HorizontalPodAutoscaler, NetworkPolicy, AuthorizationPolicy, RequestAuthentication (manifests.cue, #ProjectKinds)" and "my-app"
+claimManifests.my-app: conflicting values "claim my-app's manifests (projects/my-app/) hold what a claim may not sync: projects/my-app/secret.yaml: Secret (v1) is not a kind a claim may sync, since a claim's manifests are in a public repository, so keep a secret in the platform's Secrets Manager. A claim may sync Deployment, StatefulSet, Job, CronJob, Service, ConfigMap, ServiceAccount, PersistentVolumeClaim, HorizontalPodAutoscaler, NetworkPolicy (manifests.cue, #ProjectKinds)" and "my-app"
 ```
 
-The render alone also refuses an object with the kind and name of one the
-platform renders into the namespace, such as the `ServiceAccount`
-`ate-client`, or a bound product does, such as Planboard's
-`AuthorizationPolicy` `planboard`, since two `Application`s, or two files of
-one name, would take turns at it; a field the kind does not have, where the
-render has the kind's schema (`resources.cue`); and a file that is not YAML.
-`cue vet` refuses a directory in `projects/` whose name is no claim's, and a
-file in a directory below a claim's, which nothing would read.
+The render alone, which sees the platform's objects in the namespace and a
+bound product's, also refuses:
+
+- an object with the kind and name of one the platform renders into the
+  namespace, such as the `ServiceAccount` `ate-client`, or a bound product
+  does, such as Planboard's `ServiceAccount` `planboard-oauth2-proxy`, since
+  two `Application`s, or two files of one name, would take turns at it;
+- a workload whose pod template runs as one of their `ServiceAccount`s, such
+  as `ate-client`, `machines-api-app` or `planboard-oauth2-proxy`, and so
+  would hold its grants and its mesh identity; or whose pods carry the labels
+  one of their `Service`s, workloads or policies selects by `matchLabels`, and
+  so would join its endpoints or fall under its policy: a `Deployment`
+  labelled `app.kubernetes.io/instance: planboard` and
+  `app.kubernetes.io/name: oauth2-proxy` on a claim bound to Planboard would
+  join the login's endpoints (`#ManifestImpersonation`). The message names
+  the file and the object it would pass for;
+- a field the kind does not have, where the render has the kind's schema
+  (`resources.cue`).
+
 holos/rendertest's `TestClaimManifests` checks each of these, and
 `TestClaimAppProjectKinds` every claim's list in the committed render.
 
-The `AppProject` is what enforces the list in the cluster; the render only
-fails early. A manifest of a kind off the list that reaches the claim's
-`Application` past the render, such as one an owner points it at with
-`update` (Owners in Argo CD, above) or one written into `deploy/` by hand, is
-refused at the sync, and the `Application` shows it, `resource :Secret is not
-permitted in project my-app`, and syncs nothing of that revision. Its
-automated sync retries that revision ten times, for about a quarter of an
-hour, and `project-<name>`, whose `Application` it is, shows `Progressing`
-meanwhile; a later revision without the manifest is `Synced` at once, and the
-retries end `Failed`.
+The `AppProject` is what enforces a list in the cluster; the render only
+fails early, and what it checks of a listed kind, such as a `Service`'s type
+or a pod's labels, only the render checks. A manifest of a kind off the
+`AppProject`'s list that reaches the claim's `Application` past the render,
+such as one an owner points it at with `update` (Owners in Argo CD, above) or
+one written into `deploy/` by hand, is refused at the sync, and the
+`Application` shows it, `resource :Secret is not permitted in project my-app`,
+and syncs nothing of that revision. Its automated sync retries that revision
+ten times, for about a quarter of an hour, and `project-<name>`, whose
+`Application` it is, shows `Progressing` meanwhile; a later revision without
+the manifest is `Synced` at once, and the retries end `Failed`.
 
 ### A claim's runtime
 

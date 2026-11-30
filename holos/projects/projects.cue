@@ -269,19 +269,41 @@ projects: [NAME=string]: #Project & {name: NAME}
 
 // manifests are the claims' own manifests, the plain YAML files in
 // projects/<name>/ beside projects/<name>.cue, by their path from this
-// directory, <name>/<file>, as text: a file may hold several documents. They
-// are read here, with CUE's @embed, because an embedded file's path is
-// relative to the file that embeds it, so this directory and not a
-// component's; the root checks them and the project component renders them
-// into the claim's own directory in deploy/ (claimManifests and
-// projectManifests, manifests.cue). Both .yaml and .yml are read, and an empty
-// glob is no error, so a clone with no claim directory renders.
+// directory, <name>/<file>: a file may hold several documents. They are read
+// here, with CUE's @embed, because an embedded file's path is relative to the
+// file that embeds it, so this directory and not a component's; the root
+// checks them and the project component renders them into the claim's own
+// directory in deploy/ (claimManifests and projectManifests, manifests.cue).
+// An empty glob is no error, so a clone with no claim directory renders.
 manifests: {
+	// yaml and yml are the manifests' text, the files whose names end .yaml
+	// or .yml directly in a claim's directory. A glob matches no name that
+	// starts with a dot unless it says so, so a dotfile is not among them.
 	yaml: _ @embed(glob="*/*.yaml", type=text, allowEmptyGlob)
 	yml:  _ @embed(glob="*/*.yml", type=text, allowEmptyGlob)
 
-	// nested are the files in a directory below a claim's, which nothing
-	// reads: the root refuses them by path (manifestDirectories), so a manifest
-	// put one level too deep fails the render rather than being left out.
-	nested: _ @embed(glob="*/*/*", type=binary, allowEmptyGlob)
+	// files are every file under projects/<name>/ the globs below can see, by
+	// path, for the root to refuse each that is not <name>/<file>.yaml or
+	// .yml (claimManifests): a dotfile, a .YAML, a .json, a README, a file in
+	// a directory below the claim's. A glob has no recursive **, so these name
+	// each depth: every file in a claim's directory and in the three levels of
+	// directories below it, and the dotfiles and hidden directories of the
+	// first two levels. A file deeper than that, or below a hidden directory
+	// deeper down, is not seen, and not read either.
+	files: {
+		for F, _ in _depth2 {(F): true}
+		for F, _ in _dot2 {(F): true}
+		for F, _ in _depth3 {(F): true}
+		for F, _ in _dot3 {(F): true}
+		for F, _ in _dotdir3 {(F): true}
+		for F, _ in _depth4 {(F): true}
+		for F, _ in _depth5 {(F): true}
+	}
+	_depth2:  _ @embed(glob="*/*", type=binary, allowEmptyGlob)
+	_dot2:    _ @embed(glob="*/.*", type=binary, allowEmptyGlob)
+	_depth3:  _ @embed(glob="*/*/*", type=binary, allowEmptyGlob)
+	_dot3:    _ @embed(glob="*/*/.*", type=binary, allowEmptyGlob)
+	_dotdir3: _ @embed(glob="*/.*/*", type=binary, allowEmptyGlob)
+	_depth4:  _ @embed(glob="*/*/*/*", type=binary, allowEmptyGlob)
+	_depth5:  _ @embed(glob="*/*/*/*/*", type=binary, allowEmptyGlob)
 }

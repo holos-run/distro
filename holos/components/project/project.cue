@@ -183,6 +183,21 @@ let Source = Cluster.source
 // (components/product-planboard). Only there, so a cluster with no binding
 // renders as it did (Second_Cluster Q6).
 let Bound = len([for B in clusterBindings[Cluster.name] if B.project == NAME {B}]) > 0
+
+// AllowedKinds are what the claim's AppProject allows, by kind with its
+// group (AppProject, below): the kinds of the claim's own manifests,
+// #ProjectKinds; ReplicaSet and Pod, #ProjectVisibleKinds, so that Argo CD
+// shows a workload's pods; and the kinds the project bucket of each product
+// bound to the claim on this cluster renders, its projectKinds (products/),
+// such as Planboard's AuthorizationPolicy and RequestAuthentication, and only
+// where it is bound.
+let AllowedKinds = {
+	for K, V in #ProjectKinds {(K): V}
+	for K, V in #ProjectVisibleKinds {(K): V}
+	for B in clusterBindings[Cluster.name] if B.project == NAME
+	for R in B.productRefs
+	for K, V in products[R.name].projectKinds {(K): V}
+}
 let KeycloakKinds = ["Group", "User", "GroupMembership", if Bound {"Client"}]
 
 // OwnerPolicies are what the owner role on a bound claim's AppProject may do
@@ -370,9 +385,9 @@ let MachinesEnv = [
 // the namespace for the platform's Application (PlatformResources), such as
 // the ServiceAccount ate-client: two Applications would take turns at it. One
 // that does fails the render with a sentence naming the file, as the name it
-// would have.
+// would have. Nor may a workload pass for one of them (Impersonation, below).
 let OwnManifests = {
-	for M in projectManifests[NAME] {
+	for KEY, M in projectManifests[NAME] {
 		let KIND = M.object.kind
 		let OBJ = M.object.metadata.name
 		(KIND): (OBJ): M.object & {metadata: namespace: NAME}
@@ -383,8 +398,25 @@ let OwnManifests = {
 				}
 			}
 		}
+		if len(Impersonation[KEY]) > 0 {
+			(KIND): (OBJ): metadata: name: strings.Join(Impersonation[KEY], "; ")
+		}
 	}
 }
+
+// Impersonation are the claim's own workloads that would pass for an object
+// of PlatformResources in the namespace, by the manifest's key: one that runs
+// as the ServiceAccount ate-client, or machines-api's app account, or whose
+// pods carry the labels one of their selectors selects
+// (#ManifestImpersonation, manifests.cue). Each fails the render with the
+// sentence as the object's name, as above. A bound product's component checks
+// its own objects the same way (components/product.cue).
+let Impersonation = (#ManifestImpersonation & {
+	claim:     NAME
+	owner:     "project-\(NAME)"
+	manifests: projectManifests[NAME]
+	objects: [for K, OS in PlatformResources for N, O in OS {kind: K, name: N, object: O}]
+}).problems
 
 // Directory is the project's own directory in deploy/ (#ProjectDirectory),
 // which its Application syncs: the second artifact. It holds only what this
@@ -1065,10 +1097,13 @@ let PlatformResources = {
 	// are where the cluster has keys (Cluster.source), into
 	// the project's namespace alone, and no cluster-scoped kind, since
 	// it has no clusterResourceWhitelist. Within the namespace it may
-	// sync the kinds of #ProjectKinds (manifests.cue) and nothing else,
-	// bound or not: workloads, Services, ConfigMaps, ServiceAccounts,
-	// volume claims, autoscalers, NetworkPolicies, and Istio's
-	// AuthorizationPolicy and RequestAuthentication. A list, where this was
+	// sync the kinds of AllowedKinds and nothing else: workloads, Services,
+	// ConfigMaps, ServiceAccounts, volume claims, autoscalers and
+	// NetworkPolicies (#ProjectKinds, manifests.cue), ReplicaSets and Pods so
+	// that Argo CD shows a workload's pods (#ProjectVisibleKinds), and, where
+	// the claim is bound, the kinds its products' project buckets render, such
+	// as Istio's AuthorizationPolicy and RequestAuthentication for Planboard.
+	// A list, where this was
 	// a blacklist, so a kind a later release of Kubernetes, Istio or a CRD
 	// adds is refused until someone adds it there. #ProjectKinds says why
 	// each kind is on it, and why the rest are not: among them Secret,
@@ -1085,8 +1120,8 @@ let PlatformResources = {
 	// a bound claim's waypoint among them; Substrate's WorkerPool, whose
 	// workers run privileged; Argo CD's kinds; and machines-api's Release
 	// and Machine, which only the server writes. The claim's own
-	// manifests are checked against the same list at the render
-	// (claimManifests), so this is what enforces it in the cluster, for
+	// manifests are checked against #ProjectKinds at the render
+	// (claimManifests), so this is what enforces a list in the cluster, for
 	// whatever reaches the Application past the render.
 	//
 	// Where the claim is bound, the owner group also has a role here,
@@ -1110,9 +1145,9 @@ let PlatformResources = {
 	// bounds what the owner can sync: any namespaced object of a kind
 	// it allows. A Helm value file by URL would get past the signed
 	// commits, so on a cluster with a binding Argo CD allows none
-	// (components/argocd). security.istio.io stays on the list: the
-	// AuthorizationPolicy and RequestAuthentication a bound product leaves
-	// in the claim's directory are what the owner is meant to edit, live
+	// (components/argocd). Where the claim is bound to Planboard, its
+	// AuthorizationPolicy and RequestAuthentication are on the list: the two
+	// the product leaves in the claim's directory are what the owner is meant to edit, live
 	// with kubectl while self-heal is off (components/istio-base, the
 	// ClusterRole istio-security-admin), or through Argo CD. It also lets
 	// the owner replace a policy of the platform's in the namespace, such
@@ -1135,7 +1170,7 @@ let PlatformResources = {
 				server:    "https://kubernetes.default.svc"
 				namespace: NAME
 			}]
-			namespaceResourceWhitelist: [for KIND, K in #ProjectKinds {group: K.group, kind: KIND}]
+			namespaceResourceWhitelist: [for KIND, K in AllowedKinds {group: K.group, kind: KIND}]
 			if len(Source.signingKeys) > 0 {
 				signatureKeys: [for K in Source.signingKeys {keyID: K.id}]
 			}

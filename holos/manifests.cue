@@ -15,53 +15,61 @@ import (
 // (components/project). What the platform renders for a claim stays in the
 // platform's own Application, project-<name>, out of the owner's reach.
 //
-// The kinds they may hold are a list, #ProjectKinds, which is also every
-// claim's AppProject's namespaceResourceWhitelist, so the AppProject is what
-// enforces it in the cluster and the render only fails early: a manifest of a
-// kind off the list, of cluster scope, or naming another namespace fails cue
-// vet and the render of the claim's component, with the file in the message
-// (claimManifests).
+// The kinds they may hold are a list, #ProjectKinds. The claim's AppProject
+// allows those and a few more (#ProjectVisibleKinds, and the kinds of a bound
+// product's project bucket, #Product.projectKinds), so the AppProject is what
+// enforces the list in the cluster and the render only fails early: a manifest
+// of a kind off the list, of cluster scope, or naming another namespace fails
+// cue vet and the render of the claim's component, with the file in the
+// message (claimManifests).
 
-// #ProjectKinds are the kinds a claim's own Application may sync, by kind,
-// each with its API group: the claim's AppProject allows these and nothing
-// else (components/project), a claim's own manifests may hold these and
-// nothing else (claimManifests), and so may a bound product's project bucket
-// (#ProductComponent, components/product.cue). Every kind is namespaced, so a
-// cluster-scoped kind is off the list. A list rather than a blacklist, so a
-// kind a later release of Kubernetes, Istio or any CRD adds is refused until
-// it is added here. Each is here for its reason:
+// #ProjectKinds are the kinds a claim's own manifests may hold, by kind, each
+// with its API group (claimManifests), and so may a bound product's project
+// bucket, beside the kinds of the product's own projectKinds (#ProductComponent,
+// components/product.cue). Every claim's AppProject allows them
+// (components/project). Every kind is namespaced, so a cluster-scoped kind is
+// off the list. A list rather than a blacklist, so a kind a later release of
+// Kubernetes, Istio or any CRD adds is refused until it is added here. Each is
+// here for its reason:
 //
 //   - Deployment, StatefulSet, Job and CronJob: the workloads. The Pod
 //     Security level baseline, which Talos sets cluster-wide, refuses host
-//     networking, host paths and privileged pods in them.
-//   - Service, the workloads' address in the cluster. A route to it from
-//     outside is the platform's, not the claim's.
-//   - ConfigMap, a workload's configuration, but not project, the claim's
-//     own, which the platform renders (claimManifests).
-//   - ServiceAccount, a workload's identity, in the mesh too.
+//     networking, host paths and privileged pods in them. A pod template may
+//     not run as a ServiceAccount the platform or a bound product renders in
+//     the namespace, nor carry the labels of one of their selectors
+//     (#ManifestImpersonation).
+//   - Service, the workloads' address in the cluster, and only that: a
+//     ClusterIP Service, with no externalIPs, externalName, load balancer
+//     field or nodePort (claimManifests). A route to it from outside is the
+//     platform's, not the claim's, and a LoadBalancer Service would take an
+//     address from the cluster's pool on the LAN, past the ingress Gateway
+//     and its sign-in; externalIPs is CVE-2020-8554.
+//   - ConfigMap, a workload's configuration, but not one of the names the
+//     platform or Kubernetes writes in every namespace (#ReservedManifestNames).
+//   - ServiceAccount, a workload's identity, in the mesh too, but not
+//     default.
 //   - PersistentVolumeClaim, a workload's volume, from the cluster's default
 //     StorageClass.
 //   - HorizontalPodAutoscaler, which scales a workload within the namespace.
 //   - NetworkPolicy, which narrows what reaches the claim's own pods, and
 //     selects nothing outside the namespace.
-//   - AuthorizationPolicy and RequestAuthentication, Istio's
-//     security.istio.io, which act on the namespace's own workloads and
-//     waypoints. A bound product leaves both in the claim's directory for the
-//     owner to edit (Editing a bound claim's policy live, README.md), and the
-//     owners' admin covers them on a cluster with a binding (istio-base).
 //
 // Off the list, beside every cluster-scoped kind: Secret, since a claim's
 // manifests are in a public repository; the platform's Secrets Manager holds a
 // claim's secrets. Role and RoleBinding, since the claim's RBAC is the
-// platform's. Every kind of the Gateway API and of Istio's networking,
-// extensions and telemetry groups, and Ingress: the platform renders a
-// claim's route, and a route on the shared listener could take another's
-// hostname. Substrate's WorkerPool, whose workers run privileged. Argo CD's
-// kinds, holos-controller's, and machines-api's Release and Machine, which
-// are the platform's or the server's to make. DaemonSet, whose size is the
-// cluster's and not the claim's; PodDisruptionBudget, which could hold a
-// node's drain; Pod, ReplicaSet and EndpointSlice, which the controllers
-// make; ResourceQuota and LimitRange, which are a platform's to set.
+// platform's. Istio's AuthorizationPolicy and RequestAuthentication: an ALLOW
+// policy of the owner's would open the claim's workloads around the proxy a
+// bound product, or the coming sign-in, puts in front of them, and a
+// RequestAuthentication's jwksUri makes istiod fetch any URL. Every kind of
+// the Gateway API and of Istio's networking, extensions and telemetry groups,
+// and Ingress: the platform renders a claim's route, and a route on the shared
+// listener could take another's hostname. Substrate's WorkerPool, whose
+// workers run privileged. Argo CD's kinds, holos-controller's, and
+// machines-api's Release and Machine, which are the platform's or the
+// server's to make. DaemonSet, whose size is the cluster's and not the
+// claim's; PodDisruptionBudget, which could hold a node's drain; Pod and
+// ReplicaSet, which the controllers make (#ProjectVisibleKinds); Endpoints
+// and EndpointSlice, which would put any address behind a Service.
 #ProjectKinds: {
 	Deployment: group:              "apps"
 	StatefulSet: group:             "apps"
@@ -73,9 +81,41 @@ import (
 	PersistentVolumeClaim: group:   ""
 	HorizontalPodAutoscaler: group: "autoscaling"
 	NetworkPolicy: group:           "networking.k8s.io"
-	AuthorizationPolicy: group:     "security.istio.io"
-	RequestAuthentication: group:   "security.istio.io"
 }
+
+// #ProjectVisibleKinds are on every claim's AppProject list beside
+// #ProjectKinds, and in no claim's manifests: a ReplicaSet and a Pod, which
+// the claim's Deployments and Jobs make. Argo CD leaves out of an
+// Application's resource tree every child its project does not permit, so
+// without them a Deployment would show no pods, and an owner could read no
+// pod's logs in Argo CD. The AppProject cannot tell a child from an object
+// the Application syncs itself, so an owner who points the Application
+// elsewhere (README.md, Owners in Argo CD) could sync a bare Pod, which Pod
+// Security's baseline holds as it holds a Deployment's. Endpoints and
+// EndpointSlice are on neither list.
+#ProjectVisibleKinds: {
+	ReplicaSet: group: "apps"
+	Pod: group:        ""
+}
+
+// #ReservedManifestNames are the objects of a listed kind a claim's manifests
+// may not name, by kind and then name, with why: the platform's, or
+// Kubernetes', in every claim's namespace.
+#ReservedManifestNames: {
+	ConfigMap: {
+		project:              "it is the platform's, which describes the claim"
+		"kube-root-ca.crt":   "Kubernetes writes it in every namespace"
+		"istio-ca-root-cert": "istiod writes it in every namespace"
+		(PrivateCA.bundle):   "trust-manager writes the private root under that name in every namespace"
+	}
+	ServiceAccount: default: "Kubernetes makes it in every namespace"
+}
+
+// #ServiceRefusedFields are the fields of a Service's spec a claim's may not
+// set, since each reaches the Service from outside the cluster or sends it
+// outside the namespace: externalIPs (CVE-2020-8554), externalName, and the
+// load balancer's.
+#ServiceRefusedFields: ["externalIPs", "externalName", "loadBalancerIP", "loadBalancerSourceRanges", "loadBalancerClass"]
 
 // #ProjectKindGroup is the API group of an apiVersion: the part before the
 // slash, or "", the core group, for one without a slash, such as v1.
@@ -90,15 +130,22 @@ import (
 // is looked up by kind, then by group.
 #RefusedKindReasons: {
 	kinds: {
-		Secret:      "a claim's manifests are in a public repository, so keep a secret in the platform's Secrets Manager"
-		Role:        "the claim's RBAC is the platform's"
-		RoleBinding: "the claim's RBAC is the platform's"
-		Ingress:     "the platform renders a claim's route"
+		Secret:              "a claim's manifests are in a public repository, so keep a secret in the platform's Secrets Manager"
+		Role:                "the claim's RBAC is the platform's"
+		RoleBinding:         "the claim's RBAC is the platform's"
+		Ingress:             "the platform renders a claim's route"
+		ReplicaSet:          "the claim's Deployments make them; the AppProject allows them only so Argo CD shows a workload's pods"
+		Pod:                 "the claim's workloads make them; the AppProject allows them only so Argo CD shows a workload's pods"
+		Endpoints:           "it would put any address behind a Service"
+		EndpointSlice:       "it would put any address behind a Service"
+		DaemonSet:           "its size is the cluster's, not the claim's"
+		PodDisruptionBudget: "it could hold up a node's drain"
 		for K in ["Namespace", "Node", "PersistentVolume", "StorageClass", "ClusterRole", "ClusterRoleBinding", "CustomResourceDefinition", "PriorityClass", "RuntimeClass", "IngressClass", "MutatingWebhookConfiguration", "ValidatingWebhookConfiguration", "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding", "APIService", "CSIDriver", "ClusterIssuer", "CertificateRequestPolicy", "ClusterSecretStore", "CiliumClusterwideNetworkPolicy", "GatewayClass"] {
 			(K): "it is cluster-scoped, and a claim syncs into its own namespace alone"
 		}
 	}
 	groups: {
+		"security.istio.io":         "an owner's AuthorizationPolicy could open the claim's workloads around the proxy in front of them, and a RequestAuthentication's jwksUri makes istiod fetch any URL"
 		"gateway.networking.k8s.io": "the platform renders a claim's route"
 		"networking.istio.io":       "the platform renders a claim's route, and Istio's networking kinds reach beyond the namespace"
 		"extensions.istio.io":       "it runs code in the mesh's proxies"
@@ -118,12 +165,12 @@ let ProjectKindList = strings.Join([for K, _ in #ProjectKinds {K}], ", ")
 
 // projectManifests are each claim's own manifests, by claim name and then a
 // key for each object, <kind>/<name>, read from the files of
-// projects/<name>/ (proj.manifests): file is the file's path from projects/,
-// and object the document. A claim with no directory has none. A document
-// that is empty, such as one after a trailing ---, is skipped. A file that is
-// not YAML fails here, in a call to yaml.UnmarshalStream under the file's
-// path. The project component renders object into the claim's namespace;
-// claimManifests is what checks it first.
+// projects/<name>/ (proj.manifests): file is the file's path from the
+// module's root, object the document, and labels and serviceAccount what its
+// pod template, if it is a workload, carries and runs as. A claim with no
+// directory has none. A document that is empty, such as one after a trailing
+// ---, is skipped. The project component renders object into the claim's
+// namespace; claimManifests is what checks it first.
 projectManifests: {
 	for NAME, _ in projects {
 		(NAME): {
@@ -131,19 +178,54 @@ projectManifests: {
 			for I, DOC in OK
 			if len([for J, E in OK if J < I && E.kind == DOC.kind && E.name == DOC.name {E}]) == 0 {
 				("\(DOC.kind)/\(DOC.name)"): {
-					file:   DOC.file
-					object: DOC.object
+					file:           DOC.file
+					kind:           DOC.kind
+					name:           DOC.name
+					object:         DOC.object
+					labels:         DOC.labels
+					serviceAccount: DOC.serviceAccount
 				}
 			}
 		}
 	}
 }
 
-// projectManifestFiles are every file of proj.manifests by path, .yaml and
-// .yml together.
-let projectManifestFiles = {
+// projectManifestTexts are the manifests' text by path from projects/, .yaml
+// and .yml together: every file a claim's directory may hold.
+let projectManifestTexts = {
 	for PATH, TEXT in proj.manifests.yaml {(PATH): TEXT}
 	for PATH, TEXT in proj.manifests.yml {(PATH): TEXT}
+}
+
+// projectManifestParsed are the documents of each file, by its path from the
+// module's root, so a file that is not YAML fails cue vet and the render here,
+// in a call to yaml.UnmarshalStream under its path:
+//
+//	projectManifestParsed."projects/sample/bad.yaml": error in call to
+//	encoding/yaml.UnmarshalStream: ...
+projectManifestParsed: {
+	for PATH, TEXT in projectManifestTexts {
+		("projects/\(PATH)"): yaml.UnmarshalStream(TEXT)
+	}
+}
+
+// projectManifestPaths are the files under projects/ that no claim reads
+// (proj.manifests.files), each with why, by the claim whose directory it is
+// in, or under "" for a directory of no claim: anything but <claim>/<file>
+// with a name that ends .yaml or .yml and does not start with a dot.
+projectManifestPaths: {
+	for PATH, _ in proj.manifests.files
+	let DIR = strings.SplitN(PATH, "/", 2)[0]
+	if projectManifestTexts[PATH] == _|_ || projects[DIR] == _|_ {
+		let NESTED = len(strings.Split(PATH, "/")) > 2
+		([if projects[DIR] != _|_ {DIR}, ""][0]): {
+			("projects/\(PATH)"): [
+				if projects[DIR] == _|_ {"projects/\(DIR)/ is no claim's directory: there is no claim \(DIR) (projects/\(DIR).cue)"},
+				if projects[DIR] != _|_ && NESTED {"projects/\(PATH) is in a directory below its claim's, which nothing reads: a claim's manifests are the files directly in projects/<claim>/"},
+				"projects/\(PATH) is not a manifest, which is a file named <name>.yaml or <name>.yml, not starting with a dot, directly in projects/<claim>/",
+			][0]
+		}
+	}
 }
 
 // projectManifestDocuments are each claim's documents, by claim name, in the
@@ -154,42 +236,76 @@ let projectManifestFiles = {
 projectManifestDocuments: {
 	for NAME, _ in projects {
 		(NAME): list.FlattenN([
-			for PATH in list.SortStrings([for P, _ in projectManifestFiles {P}])
-			if strings.HasPrefix(PATH, "\(NAME)/") {
-				let DOCS = [for D in yaml.UnmarshalStream(projectManifestFiles[PATH]) if D != null {D}]
-				[for I, D in DOCS {
-					let FILE = "projects/\(PATH)"
-					let WHERE = [if len(DOCS) > 1 {"\(FILE), document \(I+1)"}, FILE][0]
-					let IsObject = (D & {...}) != _|_
-					let API = *(D.apiVersion & string) | ""
-					let KIND = *(D.kind & string) | ""
-					let OBJ = *(D.metadata.name & string) | ""
-					let NS = *(D.metadata.namespace & string) | NAME
-					let GROUP = (#ProjectKindGroup & {apiVersion: API}).out
-					let LISTED = [if #ProjectKinds[KIND] != _|_ {#ProjectKinds[KIND].group == GROUP}, false][0]
-					let REASON = [
-						if #RefusedKindReasons.kinds[KIND] != _|_ {#RefusedKindReasons.kinds[KIND]},
-						if #RefusedKindReasons.groups[GROUP] != _|_ {#RefusedKindReasons.groups[GROUP]},
-						"it is not on the list",
-					][0]
-					let PROBLEMS = [
-						if !IsObject {"\(WHERE) is not a Kubernetes object"},
-						if IsObject && (API == "" || KIND == "") {"\(WHERE) has no apiVersion or no kind"},
-						if IsObject && API != "" && KIND != "" && OBJ == "" {"\(WHERE): \(KIND) has no metadata.name; a claim's object is named, so Argo CD can track it"},
-						if IsObject && API != "" && KIND != "" && !LISTED {"\(WHERE): \(KIND) (\(API)) is not a kind a claim may sync, since \(REASON)"},
-						if IsObject && NS != NAME {"\(WHERE): \(KIND) \(OBJ) names the namespace \(NS), and a claim syncs into its own namespace, \(NAME), alone"},
-						if IsObject && LISTED && KIND == "ConfigMap" && OBJ == "project" {"\(WHERE): the ConfigMap project is the platform's, which describes the claim"},
-					]
-					{
-						file:     FILE
-						where:    WHERE
-						kind:     KIND
-						name:     OBJ
-						object:   D
-						problems: PROBLEMS
-						ok:       len(PROBLEMS) == 0
-					}
-				}]
+			for FILE in list.SortStrings([for F, _ in projectManifestParsed {F}])
+			if strings.HasPrefix(FILE, "projects/\(NAME)/") {
+				// A file that is not YAML is one problem of its own, so that the
+				// claim's entry names it as every other problem is named.
+				if projectManifestParsed[FILE] == _|_ {
+					[{
+						file:  FILE
+						where: FILE
+						kind:  ""
+						name:  ""
+						problems: ["\(FILE) is not YAML"]
+						ok: false
+					}]
+				}
+				if projectManifestParsed[FILE] != _|_ {
+					let DOCS = [for D in projectManifestParsed[FILE] if D != null {D}]
+					[for I, D in DOCS {
+						let WHERE = [if len(DOCS) > 1 {"\(FILE), document \(I+1)"}, FILE][0]
+						let IsObject = (D & {...}) != _|_
+						let API = *(D.apiVersion & string) | ""
+						let KIND = *(D.kind & string) | ""
+						let OBJ = *(D.metadata.name & string) | ""
+						let HasNS = [if IsObject if D.metadata.namespace != _|_ {true}, false][0]
+						let NS = [if HasNS {D.metadata.namespace}, NAME][0]
+						let GROUP = (#ProjectKindGroup & {apiVersion: API}).out
+						let LISTED = [if #ProjectKinds[KIND] != _|_ {#ProjectKinds[KIND].group == GROUP}, false][0]
+						let REASON = [
+							if #RefusedKindReasons.kinds[KIND] != _|_ {#RefusedKindReasons.kinds[KIND]},
+							if #RefusedKindReasons.groups[GROUP] != _|_ {#RefusedKindReasons.groups[GROUP]},
+							"it is not on the list",
+						][0]
+						let RESERVED = [if LISTED if #ReservedManifestNames[KIND][OBJ] != _|_ {#ReservedManifestNames[KIND][OBJ]}, ""][0]
+
+						// The pod template of a workload: a CronJob's is in its
+						// jobTemplate.
+						let TEMPLATE = [
+							if LISTED if KIND == "CronJob" if D.spec.jobTemplate.spec.template != _|_ {D.spec.jobTemplate.spec.template},
+							if LISTED if list.Contains(["Deployment", "StatefulSet", "Job"], KIND) if D.spec.template != _|_ {D.spec.template},
+							{},
+						][0]
+						let SPEC = [if LISTED if KIND == "Service" if (D.spec & {...}) != _|_ {D.spec}, {}][0]
+						let PORTS = [if SPEC.ports != _|_ if (SPEC.ports & [...]) != _|_ {SPEC.ports}, []][0]
+						let PROBLEMS = [
+							if !IsObject {"\(WHERE) is not a Kubernetes object"},
+							if IsObject && (API == "" || KIND == "") {"\(WHERE) has no apiVersion or no kind"},
+							if IsObject && API != "" && KIND != "" && OBJ == "" {"\(WHERE): \(KIND) has no metadata.name; a claim's object is named, so Argo CD can track it"},
+							if IsObject && API != "" && KIND != "" && !LISTED {"\(WHERE): \(KIND) (\(API)) is not a kind a claim may sync, since \(REASON)"},
+							if IsObject && NS != NAME {"\(WHERE): \(KIND) \(OBJ) names the namespace \"\(NS)\", and a claim syncs into its own namespace, \(NAME), alone"},
+							if RESERVED != "" {"\(WHERE): \(KIND) \(OBJ) is not the claim's to make, since \(RESERVED)"},
+							if SPEC.type != _|_ if SPEC.type != "ClusterIP" {"\(WHERE): Service \(OBJ) is of type \(SPEC.type), and a claim's Service is a ClusterIP, reached from outside the cluster only through the route the platform renders"},
+							for F in #ServiceRefusedFields if SPEC[F] != _|_ {"\(WHERE): Service \(OBJ) sets \(F), which reaches it from outside the cluster or sends it outside the namespace"},
+							for P in PORTS if (P & {...}) != _|_ if P.nodePort != _|_ {"\(WHERE): Service \(OBJ) sets a nodePort, which opens it on every node"},
+						]
+						{
+							file:     FILE
+							where:    WHERE
+							kind:     KIND
+							name:     OBJ
+							object:   D
+							problems: PROBLEMS
+							ok:       len(PROBLEMS) == 0
+							labels: [if TEMPLATE.metadata.labels != _|_ {TEMPLATE.metadata.labels}, {}][0]
+							serviceAccount: [
+								if TEMPLATE.spec.serviceAccountName != _|_ {TEMPLATE.spec.serviceAccountName},
+								if TEMPLATE.spec.serviceAccount != _|_ {TEMPLATE.spec.serviceAccount},
+								"",
+							][0]
+						}
+					}]
+				}
 			},
 		], 1)
 	}
@@ -200,11 +316,15 @@ projectManifestDocuments: {
 // naming each file and what is wrong with it, which conflicts with the name
 // and fails cue vet, as claimSandboxClasses does. A document is refused when
 // its kind is not on #ProjectKinds, which every cluster-scoped kind is not,
-// when it names a namespace other than the claim's, when it is not an object
-// with an apiVersion, a kind and a name, when it is the ConfigMap project,
-// and when another document has its kind and name. The project component
-// folds the entry into the claim's name (components/project), so the render
-// fails on it too:
+// when it names a namespace other than the claim's, "" included, when it is
+// not an object with an apiVersion, a kind and a name, when it has one of
+// #ReservedManifestNames, when it is a Service of a type other than ClusterIP
+// or with a field of #ServiceRefusedFields or a nodePort, and when another
+// document has its kind and name. A file under projects/<claim>/ that is not a
+// manifest is refused by its path (projectManifestPaths), and a directory of
+// no claim fails every claim's entry, so it fails every claim's render. The
+// project component folds the entry into the claim's name
+// (components/project), so the render fails on it too:
 //
 //	claimManifests.sample: conflicting values "claim sample's manifests
 //	(projects/sample/) hold what a claim may not sync: projects/sample/secret.yaml:
@@ -212,10 +332,12 @@ projectManifestDocuments: {
 //	a public repository, so keep a secret in the platform's Secrets Manager. A
 //	claim may sync Deployment, ... (manifests.cue, #ProjectKinds)" and "sample"
 //
-// The claim's AppProject refuses the same kinds in the cluster, so a manifest
-// that got past this, such as one written into deploy/ by hand, fails the
-// claim's sync instead.
+// The claim's AppProject refuses kinds off its list in the cluster, so a
+// manifest that got past this, such as one written into deploy/ by hand,
+// fails the claim's sync instead. What the render checks of a listed kind,
+// such as a Service's type, only the render checks.
 claimManifests: {
+	let ORPHANS = [for F, WHY in *projectManifestPaths[""] | {} {WHY}]
 	for NAME, DOCS in projectManifestDocuments {
 		let OK = [for D in DOCS if D.ok {D}]
 		let DUPLICATES = [
@@ -225,32 +347,71 @@ claimManifests: {
 				"\(D.where): \(D.kind) \(D.name) is also in \(FIRST[0].where)"
 			},
 		]
-		let PROBLEMS = list.Concat([[for D in DOCS for P in D.problems {P}], DUPLICATES])
+		let PATHS = [for F, WHY in *projectManifestPaths[NAME] | {} {WHY}]
+		let PROBLEMS = list.Concat([PATHS, [for D in DOCS for P in D.problems {P}], DUPLICATES])
+		let SENTENCES = [
+			if len(PROBLEMS) > 0 {"claim \(NAME)'s manifests (projects/\(NAME)/) hold what a claim may not sync: \(strings.Join(PROBLEMS, "; "))"},
+			if len(ORPHANS) > 0 {"projects/ holds files no claim reads: \(strings.Join(list.SortStrings(ORPHANS), "; "))"},
+		]
 		(NAME): NAME
-		if len(PROBLEMS) > 0 {
-			(NAME): "claim \(NAME)'s manifests (projects/\(NAME)/) hold what a claim may not sync: \(strings.Join(PROBLEMS, "; ")). A claim may sync \(ProjectKindList) (manifests.cue, #ProjectKinds)"
+		if len(SENTENCES) > 0 {
+			(NAME): "\(strings.Join(SENTENCES, ". ")). A claim may sync \(ProjectKindList) (manifests.cue, #ProjectKinds)"
 		}
 	}
 }
 
-// manifestDirectories checks projects/ itself: a directory whose name is no
-// claim's, and a file in a directory below a claim's, which nothing would
-// read, each fail cue vet with the path in the message, rather than being left
-// out of every render without a word.
-//
-//	manifestDirectories."projects/smaple/": conflicting values "projects/smaple/
-//	holds manifests, but there is no claim smaple (projects/smaple.cue)" and
-//	"projects/smaple/"
-manifestDirectories: {
-	for PATH, _ in projectManifestFiles {
-		let DIR = strings.SplitN(PATH, "/", 2)[0]
-		if projects[DIR] == _|_ {
-			("projects/\(DIR)/"): "projects/\(DIR)/"
-			("projects/\(DIR)/"): "projects/\(DIR)/ holds manifests, but there is no claim \(DIR) (projects/\(DIR).cue)"
+// #ManifestImpersonation finds the claim's own workloads that would pass for
+// an object the platform or a bound product renders in the claim's namespace:
+// a pod template that runs as one of their ServiceAccounts, and so holds its
+// grants and its mesh identity, and one whose labels match one of their
+// selectors, a Service's, a workload's or a policy's, and so joins its
+// endpoints or falls under its policy. owner names whose objects they are, and
+// objects are theirs, as kind, name and object; problems are by the
+// manifest's key, each sentence naming the file and the object. Only
+// matchLabels is read of a selector, and a selector with none, which selects
+// every pod or none, is passed over. The project component reads it with the
+// objects of its own platform Application (components/project), and a
+// product's with both its buckets (components/product.cue); either fails its
+// render on a problem.
+#ManifestImpersonation: {
+	claim: string
+	owner: string
+	objects: [...{kind: string, name: string, object: _}]
+	manifests: [string]: _
+
+	let InNamespace = [
+		for R in objects
+		if [if R.object.metadata.namespace != _|_ {R.object.metadata.namespace}, ""][0] == claim {R},
+	]
+	problems: {
+		for KEY, M in manifests {
+			(KEY): list.Concat([
+				[
+					if M.serviceAccount != ""
+					for R in InNamespace
+					if R.kind == "ServiceAccount" && R.name == M.serviceAccount {
+						"\(M.file): \(M.kind) \(M.name) runs as the ServiceAccount \(R.name), which is \(owner)'s; give it a ServiceAccount of the claim's own"
+					},
+				],
+				[
+					if len(M.labels) > 0
+					for R in InNamespace
+					let SEL = [
+						if R.object.spec.selector.matchLabels != _|_ {R.object.spec.selector.matchLabels},
+						if R.kind == "Service" if R.object.spec.selector != _|_ {R.object.spec.selector},
+						{},
+					][0]
+					if len(SEL) > 0
+					let MISSES = [
+						for K, V in SEL if M.labels[K] == _|_ {K},
+						for K, V in SEL if M.labels[K] != _|_ if M.labels[K] != V {K},
+					]
+					if len(MISSES) == 0 {
+						"\(M.file): \(M.kind) \(M.name)'s pods carry the labels \(R.kind) \(R.name) selects, which is \(owner)'s, so they would join it; give them labels of the claim's own"
+					},
+				],
+			])
 		}
 	}
-	for PATH, _ in proj.manifests.nested {
-		("projects/\(PATH)"): "projects/\(PATH)"
-		("projects/\(PATH)"): "projects/\(PATH) is in a directory below its claim's, which nothing reads: a claim's manifests are the files directly in projects/<claim>/"
-	}
+	all: [for P in problems for S in P {S}]
 }

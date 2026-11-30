@@ -307,11 +307,12 @@ jobs:
       #
       # TestClaimManifests runs here too. It checks a claim's own manifests,
       # the plain YAML in holos/projects/<claim>/: a Deployment and a Service
-      # render into the claim's directory, in its namespace, while a Secret, a
-      # Gateway, a cluster-scoped kind, another namespace, or the name of an
-      # object the platform renders there fail cue vet or the render, with
-      # the file in the message (README.md, A claim's own manifests). Its
-      # claims are in a copy of the module too.
+      # render into the claim's directory, in its namespace, while a kind off
+      # the list, a Service reached from outside, a reserved name, another
+      # namespace, a file that is not a manifest, and a workload that would
+      # pass for one of the platform's or a bound product's objects fail cue
+      # vet or the render, with the file in the message (README.md, A claim's
+      # own manifests). Its claims are in a copy of the module too.
       #
       # TestRouterAdmitsProxyClient runs in the Go job on the committed
       # render alone, and here as well, where it also reads kubectl ate

@@ -1,5 +1,10 @@
 package holos
 
+import (
+	"regexp"
+	"strings"
+)
+
 // #ProductComponent is what the component of a product,
 // components/product-<product>, renders a binding with: one instance per entry
 // of the registry (#BindingRegistrations), which gives it the tags project and
@@ -22,8 +27,9 @@ package holos
 //     Application, in AppProject <claim>, whose one destination is the claim's
 //     namespace, rendered into the claim's directory (#ProjectDirectory) and
 //     constrained to that namespace, so a product cannot hand an owner another
-//     one. It holds only the kinds that AppProject allows, #ProjectKinds
-//     (manifests.cue), so a kind off the list fails at the render rather
+//     one. It holds only the kinds that AppProject allows of it, #ProjectKinds
+//     (manifests.cue) and the product's own projectKinds (products/), so a
+//     kind off the list fails at the render rather
 //     than failing the claim's whole Application at its sync, and a product
 //     cannot put in the owner's hands what lets them grant themselves more
 //     than their claim does. The ConfigMap project is the claim's own, and
@@ -65,21 +71,30 @@ package holos
 	binding: bindings[productBindings[ENTRY].binding]
 	values:  bindingValues[ENTRY]
 
+	// Kinds are what the project bucket may hold, by kind: #ProjectKinds and
+	// the product's own projectKinds.
+	let Kinds = {
+		for K, V in #ProjectKinds {(K): V}
+		for K, V in product.projectKinds {(K): V}
+	}
+
 	platform: #Resources
 	project: #Resources & {
 		[_]: [_]: metadata: namespace: projectName
 
-		// What the claim's AppProject allows and nothing else: the kinds of
-		// #ProjectKinds (manifests.cue), each from its own API group. A kind
-		// off the list fails here, at the reference, and one of another group
-		// at its apiVersion. A product's project bucket is the claim's own
-		// Application, as the claim's own manifests are, and is held to the
-		// same list. What a product needs off it, such as a waypoint's Gateway
-		// or a route, goes in the platform bucket
-		// (components/product-planboard).
+		// What the claim's AppProject allows of a product and nothing else:
+		// the kinds a claim's own manifests may hold, #ProjectKinds
+		// (manifests.cue), and the product's own projectKinds (products/),
+		// each from its own API group (Kinds). A kind off both fails here with
+		// a sentence, as its apiVersion, and one of another group at its
+		// apiVersion's pattern. A product's project bucket is the claim's own
+		// Application, as the claim's own manifests are. What a product needs
+		// off the list, such as a waypoint's Gateway or a route, goes in the
+		// platform bucket (components/product-planboard).
 		[KIND=string]: [_]: apiVersion: [
-			if #ProjectKinds[KIND].group == "" {!~"/"},
-			=~"^\(#ProjectKinds[KIND].group)/",
+			if Kinds[KIND] == _|_ {"\(KIND) is not a kind product \(productName)'s project bucket may hold: the claim's AppProject allows #ProjectKinds (manifests.cue) and the product's own projectKinds (products/), and \(KIND) is in neither"},
+			if Kinds[KIND] != _|_ if Kinds[KIND].group == "" {!~"/"},
+			if Kinds[KIND] != _|_ {=~"^\(regexp.QuoteMeta(Kinds[KIND].group))/"},
 		][0]
 
 		ConfigMap?: [_]: metadata: name: !="project"
@@ -104,10 +119,29 @@ package holos
 		}
 	}
 
+	// Nor may a workload of the claim's own manifests run as one of the
+	// product's ServiceAccounts in the namespace, or carry the labels one of
+	// its selectors there selects (#ManifestImpersonation, manifests.cue): a
+	// Deployment labelled as the login's oauth2-proxy would join its
+	// endpoints. One that does fails the render, the sentence naming the
+	// claim's file and the product's object conflicting with a fixed one in
+	// the artifacts.
+	let Impersonation = (#ManifestImpersonation & {
+		claim:     projectName
+		owner:     "product \(productName)"
+		manifests: projectManifests[projectName]
+		objects: [
+			for B in [platform, project] for K, OS in B for N, O in OS {kind: K, name: N, object: O},
+		]
+	}).all
+
 	// The buckets' artifacts. Each artifact of a BuildPlan writes its
 	// intermediate files into one temporary directory (#ResourcesArtifact), so
 	// the second names its own file.
 	artifacts: [
+		if len(Impersonation) > 0 {
+			"the claim's own manifests would pass for the product's objects" & strings.Join(Impersonation, "; ")
+		},
 		if len([for KIND in platform for O in KIND {O}]) > 0 {
 			(#ResourcesArtifact & {resources: platform}).artifact
 		},

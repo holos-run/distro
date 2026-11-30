@@ -8,30 +8,40 @@ import (
 	"testing"
 )
 
-// projectKinds are the kinds every claim's AppProject allows, group/kind, and
-// nothing else (#ProjectKinds, manifests.cue). A change to the list changes
-// this too, on purpose: each kind added is a kind every claim's owner may
+// projectKinds are the kinds every claim's AppProject allows, group/kind: the
+// kinds a claim's own manifests may hold (#ProjectKinds, manifests.cue), then
+// ReplicaSet and Pod, so Argo CD shows a workload's pods
+// (#ProjectVisibleKinds). boundKinds are what a claim bound to Planboard also
+// allows, its project bucket's (products/planboard.cue). A change to either
+// changes these too, on purpose: each kind added is a kind a claim's owner may
 // sync.
-var projectKinds = []string{
-	"apps/Deployment",
-	"apps/StatefulSet",
-	"batch/Job",
-	"batch/CronJob",
-	"/Service",
-	"/ConfigMap",
-	"/ServiceAccount",
-	"/PersistentVolumeClaim",
-	"autoscaling/HorizontalPodAutoscaler",
-	"networking.k8s.io/NetworkPolicy",
-	"security.istio.io/AuthorizationPolicy",
-	"security.istio.io/RequestAuthentication",
-}
+var (
+	projectKinds = []string{
+		"apps/Deployment",
+		"apps/StatefulSet",
+		"batch/Job",
+		"batch/CronJob",
+		"/Service",
+		"/ConfigMap",
+		"/ServiceAccount",
+		"/PersistentVolumeClaim",
+		"autoscaling/HorizontalPodAutoscaler",
+		"networking.k8s.io/NetworkPolicy",
+		"apps/ReplicaSet",
+		"/Pod",
+	}
+	boundKinds = []string{
+		"security.istio.io/AuthorizationPolicy",
+		"security.istio.io/RequestAuthentication",
+	}
+)
 
 // TestClaimAppProjectKinds checks the committed tree's AppProject of every
-// claim on every cluster: its namespaceResourceWhitelist is projectKinds, with
-// no blacklist and no cluster-scoped kind, bound or not, opted in to the
-// Machines API or not. So no claim may sync a Secret, a Gateway API or Istio
-// networking kind, a Role, or machines-api's Release and Machine.
+// claim on every cluster: its namespaceResourceWhitelist is projectKinds, and
+// boundKinds after them where the claim is bound to Planboard on the cluster,
+// with no blacklist and no cluster-scoped kind. So no claim may sync a Secret,
+// a Gateway API or Istio networking kind, a Role, or machines-api's Release
+// and Machine, and only a bound claim an Istio security policy.
 func TestClaimAppProjectKinds(t *testing.T) {
 	paths, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "project-*", "appproject-*.yaml"))
 	if err != nil {
@@ -40,7 +50,15 @@ func TestClaimAppProjectKinds(t *testing.T) {
 	if len(paths) == 0 {
 		t.Fatal("no claim's AppProject in the committed tree")
 	}
+	var bound int
 	for _, path := range paths {
+		components := filepath.Dir(filepath.Dir(path))
+		claim := strings.TrimPrefix(filepath.Base(filepath.Dir(path)), "project-")
+		want := projectKinds
+		if _, err := os.Stat(filepath.Join(components, "product-planboard-"+claim)); err == nil {
+			want = append(slices.Clone(projectKinds), boundKinds...)
+			bound++
+		}
 		for _, o := range readRenderedObjects(t, filepath.Dir(path)) {
 			if o.Kind != "AppProject" {
 				continue
@@ -49,14 +67,17 @@ func TestClaimAppProjectKinds(t *testing.T) {
 			for _, k := range o.Spec.NamespaceResourceWhitelist {
 				got = append(got, k.Group+"/"+k.Kind)
 			}
-			if !slices.Equal(got, projectKinds) {
-				t.Errorf("%s: namespaceResourceWhitelist is %v, want %v", path, got, projectKinds)
+			if !slices.Equal(got, want) {
+				t.Errorf("%s: namespaceResourceWhitelist is %v, want %v", path, got, want)
 			}
 			if len(o.Spec.NamespaceResourceBlacklist) > 0 || len(o.Spec.ClusterResourceWhitelist) > 0 {
 				t.Errorf("%s: has a namespaceResourceBlacklist %v or a clusterResourceWhitelist %v, want neither",
 					path, o.Spec.NamespaceResourceBlacklist, o.Spec.ClusterResourceWhitelist)
 			}
 		}
+	}
+	if bound == 0 {
+		t.Error("no claim bound to Planboard in the committed tree, so boundKinds went unchecked")
 	}
 }
 
@@ -117,6 +138,12 @@ projects: "` + manifestsClaim + `": {
 }
 `
 
+// doc is a manifest of kind, apiVersion and name, with the YAML of more, which
+// may be empty, after its metadata.
+func doc(apiVersion, kind, name, more string) string {
+	return "apiVersion: " + apiVersion + "\nkind: " + kind + "\nmetadata:\n  name: " + name + "\n" + more
+}
+
 const (
 	manifestsDeployment = `apiVersion: apps/v1
 kind: Deployment
@@ -143,50 +170,32 @@ spec:
   selector: {app: web}
   ports: [{name: http, port: 80, targetPort: http}]
 `
-	manifestsSecret = `apiVersion: v1
-kind: Secret
+	// manifestsProxy is a Deployment that would pass for Planboard's login,
+	// its oauth2-proxy, by its ServiceAccount and by its pods' labels.
+	manifestsProxy = `apiVersion: apps/v1
+kind: Deployment
 metadata:
-  name: token
-stringData: {token: hunter2}
-`
-	manifestsGateway = `apiVersion: gateway.networking.k8s.io/v1
-kind: Gateway
-metadata:
-  name: mine
+  name: proxy
 spec:
-  gatewayClassName: istio
-  listeners: [{name: http, port: 80, protocol: HTTP}]
-`
-	manifestsClusterRole = `apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  name: mine
-rules: []
-`
-	manifestsElsewhere = `apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: settings
-  namespace: kube-system
-data: {a: b}
-`
-	manifestsPlatformName = `apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: ate-client
+  selector:
+    matchLabels: {app.kubernetes.io/instance: planboard, app.kubernetes.io/name: oauth2-proxy}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/instance: planboard, app.kubernetes.io/name: oauth2-proxy}
+    spec:
+      containers: [{name: app, image: x}]
 `
 )
 
-// TestClaimManifests checks a claim's own manifests (claimManifests and
-// projectManifests, manifests.cue, and components/project): a directory
-// holding a Deployment and a Service renders both into the claim's directory,
-// in its namespace, beside its ConfigMap project, while one holding a Secret,
-// a Gateway, a cluster-scoped kind, or a kind in another namespace fails cue
-// vet and holos's render of the claim's component, each with the file's path
-// in the message. So does an object of a name the platform renders into the
-// namespace, which only the render reports, whether the claim's component or
-// a bound product's renders it, and a directory with no claim, which cue vet
-// reports.
+// TestClaimManifests checks a claim's own manifests (claimManifests,
+// projectManifests and #ManifestImpersonation, manifests.cue, and
+// components/project): what renders into the claim's directory, in its
+// namespace, beside its ConfigMap project, and each thing refused, which fails
+// cue vet and holos's render of the claim's component alike, with the file's
+// path in the message, but for an object that would pass for one of the
+// platform's, which only the render reports. A bound product's render refuses
+// a workload that would pass for one of its objects, and an object of a kind
+// its project bucket may not hold. cue vet refuses a directory with no claim.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does, for the
 // same reasons.
@@ -195,13 +204,13 @@ func TestClaimManifests(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
 	}
 	requireTools(t)
-	claimDir := filepath.Join("projects", manifestsClaim)
+	const prefix = "projects/manifests-test/"
 	for _, tc := range []struct {
-		name    string
-		files   map[string]string
-		vet     string // in cue vet's output, or "" where it passes
-		render  string // in the render's output, or "" where it renders
-		renders []string
+		name       string
+		files      map[string]string
+		want       string // in cue vet's output and the render's, or "" where both pass
+		renderOnly bool   // only the render refuses it
+		renders    []string
 	}{
 		{
 			name:    "deployment and service",
@@ -209,33 +218,150 @@ func TestClaimManifests(t *testing.T) {
 			renders: []string{"configmap-project.yaml", "deployment-web.yaml", "service-web.yaml"},
 		},
 		{
-			name:   "secret",
-			files:  map[string]string{"deployment.yaml": manifestsDeployment, "secret.yaml": manifestsSecret},
-			vet:    "projects/manifests-test/secret.yaml: Secret (v1) is not a kind a claim may sync",
-			render: "projects/manifests-test/secret.yaml: Secret (v1) is not a kind a claim may sync",
+			name: "several documents, an empty one and .yml",
+			files: map[string]string{
+				"all.yaml":   manifestsDeployment + "---\n" + manifestsService + "---\n",
+				"config.yml": doc("v1", "ConfigMap", "settings", "data: {a: b}\n"),
+			},
+			renders: []string{"configmap-project.yaml", "configmap-settings.yaml", "deployment-web.yaml", "service-web.yaml"},
 		},
 		{
-			name:   "gateway",
-			files:  map[string]string{"gateway.yaml": manifestsGateway},
-			vet:    "projects/manifests-test/gateway.yaml: Gateway (gateway.networking.k8s.io/v1) is not a kind a claim may sync",
-			render: "projects/manifests-test/gateway.yaml: Gateway (gateway.networking.k8s.io/v1) is not a kind a claim may sync",
+			name:  "secret",
+			files: map[string]string{"deployment.yaml": manifestsDeployment, "secret.yaml": doc("v1", "Secret", "token", "stringData: {token: hunter2}\n")},
+			want:  prefix + "secret.yaml: Secret (v1) is not a kind a claim may sync",
 		},
 		{
-			name:   "cluster-scoped",
-			files:  map[string]string{"clusterrole.yaml": manifestsClusterRole},
-			vet:    "projects/manifests-test/clusterrole.yaml: ClusterRole (rbac.authorization.k8s.io/v1) is not a kind a claim may sync, since it is cluster-scoped",
-			render: "projects/manifests-test/clusterrole.yaml: ClusterRole (rbac.authorization.k8s.io/v1) is not a kind a claim may sync, since it is cluster-scoped",
+			name:  "gateway",
+			files: map[string]string{"gateway.yaml": doc("gateway.networking.k8s.io/v1", "Gateway", "mine", "")},
+			want:  prefix + "gateway.yaml: Gateway (gateway.networking.k8s.io/v1) is not a kind a claim may sync",
 		},
 		{
-			name:   "another namespace",
-			files:  map[string]string{"settings.yaml": manifestsElsewhere},
-			vet:    "projects/manifests-test/settings.yaml: ConfigMap settings names the namespace kube-system",
-			render: "projects/manifests-test/settings.yaml: ConfigMap settings names the namespace kube-system",
+			name:  "cluster-scoped",
+			files: map[string]string{"clusterrole.yaml": doc("rbac.authorization.k8s.io/v1", "ClusterRole", "mine", "rules: []\n")},
+			want:  prefix + "clusterrole.yaml: ClusterRole (rbac.authorization.k8s.io/v1) is not a kind a claim may sync, since it is cluster-scoped",
 		},
 		{
-			name:   "platform's name",
-			files:  map[string]string{"account.yaml": manifestsPlatformName},
-			render: "projects/manifests-test/account.yaml: ServiceAccount ate-client is the platform's",
+			name:  "istio policy",
+			files: map[string]string{"policy.yaml": doc("security.istio.io/v1", "AuthorizationPolicy", "allow", "spec: {action: ALLOW, rules: [{}]}\n")},
+			want:  prefix + "policy.yaml: AuthorizationPolicy (security.istio.io/v1) is not a kind a claim may sync, since an owner's AuthorizationPolicy could open",
+		},
+		{
+			name:  "request authentication",
+			files: map[string]string{"jwt.yaml": doc("security.istio.io/v1", "RequestAuthentication", "jwt", "spec: {jwtRules: [{issuer: x, jwksUri: 'http://169.254.169.254/'}]}\n")},
+			want:  prefix + "jwt.yaml: RequestAuthentication (security.istio.io/v1) is not a kind a claim may sync",
+		},
+		{
+			name:  "replicaset",
+			files: map[string]string{"rs.yaml": doc("apps/v1", "ReplicaSet", "rs", "")},
+			want:  prefix + "rs.yaml: ReplicaSet (apps/v1) is not a kind a claim may sync, since the claim's Deployments make them",
+		},
+		{
+			name:  "same kind, another group",
+			files: map[string]string{"knative.yaml": doc("serving.knative.dev/v1", "Service", "web", "")},
+			want:  prefix + "knative.yaml: Service (serving.knative.dev/v1) is not a kind a claim may sync",
+		},
+		{
+			name:  "another namespace",
+			files: map[string]string{"settings.yaml": doc("v1", "ConfigMap", "settings", "  namespace: kube-system\n")},
+			want:  prefix + `settings.yaml: ConfigMap settings names the namespace \"kube-system\"`,
+		},
+		{
+			name:  "empty namespace",
+			files: map[string]string{"settings.yaml": doc("v1", "ConfigMap", "settings", "  namespace: \"\"\n")},
+			want:  prefix + `settings.yaml: ConfigMap settings names the namespace \"\"`,
+		},
+		{
+			name:  "duplicate",
+			files: map[string]string{"a.yaml": manifestsService, "b.yaml": manifestsService},
+			want:  prefix + "b.yaml: Service web is also in " + prefix + "a.yaml",
+		},
+		{
+			name:  "nameless",
+			files: map[string]string{"all.yaml": manifestsService + "---\napiVersion: v1\nkind: ConfigMap\nmetadata: {generateName: x-}\n"},
+			want:  prefix + "all.yaml, document 2: ConfigMap has no metadata.name",
+		},
+		{
+			name:  "not an object",
+			files: map[string]string{"list.yaml": "- a\n- b\n"},
+			want:  prefix + "list.yaml is not a Kubernetes object",
+		},
+		{
+			name:  "configmap project",
+			files: map[string]string{"project.yaml": doc("v1", "ConfigMap", "project", "")},
+			want:  prefix + "project.yaml: ConfigMap project is not the claim's to make, since it is the platform's",
+		},
+		{
+			name:  "kube-root-ca.crt",
+			files: map[string]string{"ca.yaml": doc("v1", "ConfigMap", "kube-root-ca.crt", "")},
+			want:  prefix + "ca.yaml: ConfigMap kube-root-ca.crt is not the claim's to make",
+		},
+		{
+			name:  "private root bundle",
+			files: map[string]string{"ca.yaml": doc("v1", "ConfigMap", "private-ca", "")},
+			want:  prefix + "ca.yaml: ConfigMap private-ca is not the claim's to make, since trust-manager",
+		},
+		{
+			name:  "default serviceaccount",
+			files: map[string]string{"sa.yaml": doc("v1", "ServiceAccount", "default", "")},
+			want:  prefix + "sa.yaml: ServiceAccount default is not the claim's to make",
+		},
+		{
+			name:  "load balancer",
+			files: map[string]string{"lb.yaml": doc("v1", "Service", "lb", "spec: {type: LoadBalancer, ports: [{port: 80}]}\n")},
+			want:  prefix + "lb.yaml: Service lb is of type LoadBalancer",
+		},
+		{
+			name:  "external ips",
+			files: map[string]string{"lb.yaml": doc("v1", "Service", "lb", "spec: {externalIPs: [192.0.2.1], ports: [{port: 80}]}\n")},
+			want:  prefix + "lb.yaml: Service lb sets externalIPs",
+		},
+		{
+			name:  "external name",
+			files: map[string]string{"lb.yaml": doc("v1", "Service", "lb", "spec: {type: ExternalName, externalName: example.com}\n")},
+			want:  prefix + "lb.yaml: Service lb sets externalName",
+		},
+		{
+			name:  "node port",
+			files: map[string]string{"lb.yaml": doc("v1", "Service", "lb", "spec: {ports: [{port: 80, nodePort: 30080}]}\n")},
+			want:  prefix + "lb.yaml: Service lb sets a nodePort",
+		},
+		{
+			name:  "not yaml",
+			files: map[string]string{"bad.yaml": "a: [\n"},
+			want:  prefix + "bad.yaml is not YAML",
+		},
+		{
+			name:  "json",
+			files: map[string]string{"web.json": `{"apiVersion": "v1"}`},
+			want:  prefix + "web.json is not a manifest",
+		},
+		{
+			name:  "upper-case extension",
+			files: map[string]string{"web.YAML": manifestsService},
+			want:  prefix + "web.YAML is not a manifest",
+		},
+		{
+			name:  "dotfile",
+			files: map[string]string{".web.yaml": manifestsService},
+			want:  prefix + ".web.yaml is not a manifest",
+		},
+		{
+			name:  "nested",
+			files: map[string]string{filepath.Join("sub", "deeper", "web.yaml"): manifestsService},
+			want:  prefix + "sub/deeper/web.yaml is in a directory below its claim's",
+		},
+		{
+			name:       "platform's name",
+			files:      map[string]string{"account.yaml": doc("v1", "ServiceAccount", "ate-client", "")},
+			want:       prefix + "account.yaml: ServiceAccount ate-client is the platform's",
+			renderOnly: true,
+		},
+		{
+			name: "platform's account",
+			files: map[string]string{"job.yaml": doc("batch/v1", "CronJob", "nightly",
+				"spec:\n  schedule: '0 0 * * *'\n  jobTemplate:\n    spec:\n      template:\n        spec:\n          serviceAccountName: ate-client\n          restartPolicy: Never\n          containers: [{name: a, image: x}]\n")},
+			want:       prefix + "job.yaml: CronJob nightly runs as the ServiceAccount ate-client, which is project-manifests-test's",
+			renderOnly: true,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -244,30 +370,30 @@ func TestClaimManifests(t *testing.T) {
 				testPeopleFile: testPerson("manifests-owner@example.org"),
 			}
 			for name, data := range tc.files {
-				files[filepath.Join(claimDir, name)] = data
+				files[filepath.Join("projects", manifestsClaim, name)] = data
 			}
 			dir := module(t, files)
 
 			out, err := run(dir, "cue", "vet", ".")
 			switch {
-			case tc.vet == "" && err != nil:
+			case (tc.want == "" || tc.renderOnly) && err != nil:
 				t.Errorf("cue vet: %v:\n%s", err, out)
-			case tc.vet != "" && err == nil:
-				t.Errorf("cue vet passed, want it refused with %q", tc.vet)
-			case tc.vet != "" && !strings.Contains(out, tc.vet):
-				t.Errorf("cue vet failed without %q:\n%s", tc.vet, out)
+			case tc.want != "" && !tc.renderOnly && err == nil:
+				t.Errorf("cue vet passed, want it refused with %q", tc.want)
+			case tc.want != "" && !tc.renderOnly && !strings.Contains(out, tc.want):
+				t.Errorf("cue vet failed without %q:\n%s", tc.want, out)
 			}
 
 			out, err = run(dir, "holos", "render", "component", "./components/project",
 				"-t", "project="+manifestsClaim, "-t", "clusterName=tidepool", "--write-to", "out")
 			switch {
-			case tc.render == "" && err != nil:
+			case tc.want == "" && err != nil:
 				t.Fatalf("render: %v:\n%s", err, out)
-			case tc.render != "" && err == nil:
-				t.Fatalf("render passed, want it refused with %q", tc.render)
-			case tc.render != "" && !strings.Contains(out, tc.render):
-				t.Fatalf("render failed without %q:\n%s", tc.render, out)
-			case tc.render != "":
+			case tc.want != "" && err == nil:
+				t.Fatalf("render passed, want it refused with %q", tc.want)
+			case tc.want != "" && !strings.Contains(out, tc.want):
+				t.Fatalf("render failed without %q:\n%s", tc.want, out)
+			case tc.want != "":
 				return
 			}
 			rendered := filepath.Join(dir, "out", "clusters", "tidepool", "projects", manifestsClaim)
@@ -292,34 +418,70 @@ func TestClaimManifests(t *testing.T) {
 
 	// A bound product's render fails on an object of a claim's own manifests
 	// that has the kind and name of one the product renders in the claim's
-	// namespace, in either bucket: Planboard's AuthorizationPolicy planboard,
-	// in its project bucket, and its ServiceAccount planboard-oauth2-proxy, in
-	// its platform bucket. The claim and binding are TestClaimSandboxClass's,
+	// namespace, in either bucket, and on a workload that would pass for one
+	// of them, by its ServiceAccount or by its pods' labels: Planboard's
+	// ConfigMap planboard-waypoint and ServiceAccount planboard-oauth2-proxy,
+	// in its platform bucket, and its login's Deployment and Service. Its
+	// project bucket holds only Istio's security kinds, which no claim's own
+	// manifests may hold. The claim and binding are TestClaimSandboxClass's,
 	// on marina.
-	for _, tc := range []struct{ kind, name, apiVersion string }{
-		{"AuthorizationPolicy", "planboard", "security.istio.io/v1"},
-		{"ServiceAccount", "planboard-oauth2-proxy", "v1"},
+	const bound = "projects/sandbox-class-test/own.yaml: "
+	for _, tc := range []struct{ name, object, want string }{
+		{"configmap's name", doc("v1", "ConfigMap", "planboard-waypoint", ""),
+			bound + "ConfigMap planboard-waypoint is the claim's own, and product planboard renders one of the same name"},
+		{"account's name", doc("v1", "ServiceAccount", "planboard-oauth2-proxy", ""),
+			bound + "ServiceAccount planboard-oauth2-proxy is the claim's own, and product planboard renders one of the same name"},
+		{"account", strings.Replace(manifestsProxy, "    spec:\n", "    spec:\n      serviceAccountName: planboard-oauth2-proxy\n", 1),
+			bound + "Deployment proxy runs as the ServiceAccount planboard-oauth2-proxy, which is product planboard's"},
+		{"labels", manifestsProxy,
+			bound + "Deployment proxy's pods carry the labels Service planboard-oauth2-proxy selects, which is product planboard's"},
 	} {
-		object := "apiVersion: " + tc.apiVersion + "\nkind: " + tc.kind + "\nmetadata:\n  name: " + tc.name + "\n"
-		dir := module(t, map[string]string{
-			filepath.Join("projects", claimFile):                        claim("marina", ""),
-			filepath.Join("projects", "sandbox-class-test", "own.yaml"): object,
-			filepath.Join("bindings", bindingFile):                      binding,
-			testPeopleFile:                                              testPerson("sandbox-owner@bank.internal"),
+		t.Run("bound "+tc.name, func(t *testing.T) {
+			dir := module(t, map[string]string{
+				filepath.Join("projects", claimFile):                        claim("marina", ""),
+				filepath.Join("projects", "sandbox-class-test", "own.yaml"): tc.object,
+				filepath.Join("bindings", bindingFile):                      binding,
+				testPeopleFile:                                              testPerson("sandbox-owner@bank.internal"),
+			})
+			out, err := run(dir, "holos", "render", "component", "./components/product-planboard",
+				"-t", "project=sandbox-class-test", "-t", "product=planboard", "-t", "clusterName=marina", "--write-to", "out")
+			if err == nil || !strings.Contains(out, tc.want) {
+				t.Errorf("product-planboard: %v, want it refused with %q:\n%s", err, tc.want, out)
+			}
 		})
-		out, err := run(dir, "holos", "render", "component", "./components/product-planboard",
-			"-t", "project=sandbox-class-test", "-t", "product=planboard", "-t", "clusterName=marina", "--write-to", "out")
-		want := "projects/sandbox-class-test/own.yaml: " + tc.kind + " " + tc.name + " is the claim's own, and product planboard renders one of the same name"
-		if err == nil || !strings.Contains(out, want) {
-			t.Errorf("product-planboard with the claim's own %s %s: %v, want it refused with %q:\n%s", tc.kind, tc.name, err, want, out)
-		}
 	}
 
-	// A directory whose name is no claim's fails cue vet, naming it.
+	// A product's project bucket holds only #ProjectKinds and the product's
+	// own projectKinds, each of its own group: a Secret fails with a
+	// sentence, and an AuthorizationPolicy of another group at its
+	// apiVersion. The buckets are evaluated with cue alone, in a file the test
+	// adds to components/.
+	for _, tc := range []struct{ name, bucket, want string }{
+		{"kind", `Secret: x: apiVersion: "v1"`, "Secret is not a kind product planboard's project bucket may hold"},
+		{"group", `AuthorizationPolicy: x: apiVersion: "securityXistio.io/v1"`, `"securityXistio.io/v1"`},
+	} {
+		t.Run("bucket "+tc.name, func(t *testing.T) {
+			dir := module(t, map[string]string{
+				filepath.Join("components", "zz-bucket-test.cue"): "package holos\n\nbucketTest: (#ProductComponent & {projectName: \"choria\", productName: \"planboard\", project: " + tc.bucket + "}).project\n",
+			})
+			out, err := run(dir, "cue", "eval", "./components", "-t", "clusterName=marina", "-e", "bucketTest")
+			if err == nil || !strings.Contains(out, tc.want) {
+				t.Errorf("cue eval: %v, want it refused with %q:\n%s", err, tc.want, out)
+			}
+		})
+	}
+
+	// A directory whose name is no claim's fails cue vet, and every claim's
+	// render, naming it.
 	dir := module(t, map[string]string{filepath.Join("projects", "no-such-claim", "service.yaml"): manifestsService})
+	want := "projects/no-such-claim/ is no claim's directory: there is no claim no-such-claim"
 	out, err := run(dir, "cue", "vet", ".")
-	want := "projects/no-such-claim/ holds manifests, but there is no claim no-such-claim"
 	if err == nil || !strings.Contains(out, want) {
 		t.Errorf("cue vet of a directory with no claim: %v, want it refused with %q:\n%s", err, want, out)
+	}
+	out, err = run(dir, "holos", "render", "component", "./components/project",
+		"-t", "project=sample", "-t", "clusterName=tidepool", "--write-to", "out")
+	if err == nil || !strings.Contains(out, want) {
+		t.Errorf("render of project-sample beside a directory with no claim: %v, want it refused with %q:\n%s", err, want, out)
 	}
 }
