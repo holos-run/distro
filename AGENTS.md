@@ -67,9 +67,10 @@ being useful to read about at the point where the next one starts.
 | 3. Run it for real | Talos on Proxmox as the garage runs it, then a cloud. | The garage: three Proxmox hosts, each with 2 Xeon E5-2670 (16 cores) and 251 GiB, running Ceph (`providers/proxmox/README.md`, Inventory). A cluster like `treasury` is one control plane VM of 2 cores, 8 GiB and 32 GiB of disk, and three workers of 4 cores, 16 GiB and 64 GiB each: 14 cores, 56 GiB of memory and 224 GiB of disk (`providers/talos/clusters/treasury/talosvm.json`). Its time and downloads were not measured. A cloud's cost is unknown: it has not been built. |
 
 Rung 1's commands are in `docs/getting-started.md`, Rung 1: look. Rung 2's are
-in `docs/getting-started.md`, Rung two: tidepool on your machine, and in
-`holos/README.md`, One command, which says what each step does. A workload of
-your own on tidepool is `holos/README.md`, Adding a project.
+in `docs/getting-started.md`, Rung 2: tidepool on your machine, from the
+fork to a workload of your own behind sign-in (Your own workload); then
+Living with it, and The limits. `holos/README.md`, One command and Adding a
+project, say what each step does, as the reference.
 
 ### Rung 2: what it takes
 
@@ -109,6 +110,10 @@ no stop, and the two runs are one:
 | The first `up`, which stops for a push (exit status 2) | 2 min 34 s | 146 MB |
 | The second `up`, to every Application Synced and Healthy | 27 min 32 s | 3,439 MB |
 | In all, from a plain clone | about 30 min | 3,860 MB |
+
+A second walk on the same kind of VM, following `docs/getting-started.md`
+alone, took 2 min 39 s for the first `up` and 22 min 8 s for the second
+(`holos/README.md`, One command, below the table).
 
 - Memory: the node containers are capped at 3.5 GiB (control plane) and 7 GiB
   (worker), 10.5 GiB in all; they used 2.9 and 5.5 GiB, and the VM had 8 GiB
@@ -156,12 +161,15 @@ Stop and ask the person:
    push the first `up` prints for it. `up` never pushes.
 5. **Sign-in in a browser.** Argo CD and a claim's route sign in through
    Keycloak, and `kubectl` through a device code (`holos/README.md`, Logging
-   in with kubectl). The person signs in, as `admin@example.com` with the
-   password whose command `up` prints.
+   in with kubectl). The person signs in: first as the sample admin,
+   `admin@example.com`, with the password whose command `up` prints, then
+   as themselves, the person they add, with the password the guide's Your
+   own workload, step 7, reads.
 6. **"What do you want to run?"** Ask for the image and the port of the
-   person's own workload. If they have none, use the sample:
-   `holos/projects/sample.cue` and `holos/projects/sample/`, Traefik's whoami,
-   which every tidepool already runs at `https://web.sample.tidepool.localhost`.
+   person's own workload, and their name and email, for the person they add
+   (`docs/getting-started.md`, Your own workload). If they have no image, use
+   the guide's example image, step 3, which serves a page on port 8080 with
+   a sign-out link.
 
 ## What tidepool does to the machine
 
@@ -213,8 +221,9 @@ From `holos/README.md`, tidepool and Names and trust on tidepool, and
   command that prints its password, the kubeconfig and the trust step. Once
   the root is trusted, `https://hello.tidepool.localhost/` answers, and
   `https://web.sample.tidepool.localhost/` sends the browser to Keycloak.
-- **A claim.** `holos/README.md`, Checking a project, and Adding a project,
-  steps 5 to 7.
+- **A claim.** `docs/getting-started.md`, Your own workload, steps 6 to 8:
+  both Applications `Synced` and `Healthy`, and the workload's page behind
+  sign-in as its owner. `holos/README.md`, Checking a project, goes further.
 - **Start over.** `up` again after a reboot or a Docker restart brings the
   same cluster back. `down` removes the cluster and prints what takes sudo to
   undo; `up` after it builds a new cluster with a new root, and refuses the
