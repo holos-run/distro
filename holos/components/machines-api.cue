@@ -130,6 +130,36 @@ MachinesAPI: {
 		requestPath: Cluster.pins.machinesAPI.requestPath
 	}
 
+	// workerLogs is where the server reads the Machines' output for fly logs
+	// (fly-logs-from-the-worker-log-stream): Substrate has no call that
+	// returns an actor's output, and its worker writes each line an actor
+	// prints to the worker pod's own stdout, labelled with the actor. The
+	// server follows the logs of the platform gVisor pool's worker pods,
+	// which every Machine runs on (workerSelector, below), by the label
+	// ate-controller puts on each pod of a pool, ate.dev/worker-pool, and
+	// their one container, worker (cmd/atecontroller,
+	// internal/controllers/workerpool_apply.go, at the fork's pin), and keeps
+	// the lines of the Machines it made.
+	//
+	// grant is whether the service holds get and list on pods and get on
+	// pods/log in the pool's namespace, which lets it read every pod's log
+	// there, every tenant's actors' output among them: with the Substrate
+	// wiring (initImage, from initDigest). A release that does not read them ignores the
+	// grant. enabled is whether the server is pointed at them, on a cluster
+	// whose pins set machinesAPI.workerLogs, from the release that reads
+	// them; until then the Deployment is as it was.
+	workerLogs: {
+		namespace: Substrate.workerPool.namespace
+		selector:  "ate.dev/worker-pool=\(Substrate.workerPool.name)"
+		container: "worker"
+		role:      "\(name)-worker-logs"
+		grant:     Cluster.pins.machinesAPI.initDigest != _|_
+		enabled:   bool | *false
+		if Cluster.pins.machinesAPI.workerLogs != _|_ && grant {
+			enabled: Cluster.pins.machinesAPI.workerLogs
+		}
+	}
+
 	// spiffeID is the SPIFFE ID of the server's pod certificate from
 	// Substrate's pod identity signer, which the substrate component puts on
 	// the router's allowed list when requestPath is set. The router admits

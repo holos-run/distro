@@ -453,3 +453,67 @@ func TestClaimMachinesAPI(t *testing.T) {
 		})
 	}
 }
+
+// TestMachinesAPIWorkerLogsGrant checks the grant machines-api holds to read
+// the worker pods' logs for fly logs (MachinesAPI.workerLogs): on every
+// cluster whose machines-api renders it, a Role in ate-workers with get and
+// list on pods and get on pods/log and nothing else, bound to machines-api's
+// own ServiceAccount alone; no other Role or ClusterRole the component renders
+// names pods/log; and the server pointed at the logs only with the grant.
+// Marina, the sample's cluster, has it.
+func TestMachinesAPIWorkerLogsGrant(t *testing.T) {
+	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "machines-api"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const role = "machines-api-worker-logs"
+	granted := map[string]bool{}
+	for _, dir := range dirs {
+		cluster := filepath.Base(filepath.Dir(filepath.Dir(dir)))
+		var hasRole, hasBinding, pointed bool
+		for _, o := range readRenderedObjects(t, dir) {
+			switch {
+			case o.Kind == "Role" && o.Metadata.Name == role:
+				hasRole = o.Metadata.Namespace == "ate-workers" && len(o.Rules) == 2 &&
+					slices.Equal(o.Rules[0].APIGroups, []string{""}) && slices.Equal(o.Rules[0].Resources, []string{"pods"}) &&
+					slices.Equal(o.Rules[0].Verbs, []string{"get", "list"}) && len(o.Rules[0].ResourceNames) == 0 &&
+					slices.Equal(o.Rules[1].APIGroups, []string{""}) && slices.Equal(o.Rules[1].Resources, []string{"pods/log"}) &&
+					slices.Equal(o.Rules[1].Verbs, []string{"get"}) && len(o.Rules[1].ResourceNames) == 0
+				if !hasRole {
+					t.Errorf("%s: Role %s/%s grants %+v, want get and list on pods and get on pods/log in ate-workers alone", cluster, o.Metadata.Namespace, role, o.Rules)
+				}
+			case o.Kind == "RoleBinding" && o.Metadata.Name == role:
+				hasBinding = o.Metadata.Namespace == "ate-workers" && o.RoleRef.Kind == "Role" && o.RoleRef.Name == role &&
+					len(o.Subjects) == 1 && o.Subjects[0].Kind == "ServiceAccount" &&
+					o.Subjects[0].Name == "machines-api" && o.Subjects[0].Namespace == "machines-api"
+				if !hasBinding {
+					t.Errorf("%s: RoleBinding %s binds %+v to %s, want machines-api/machines-api alone in ate-workers", cluster, role, o.Subjects, o.RoleRef.Name)
+				}
+			case o.Kind == "Role" || o.Kind == "ClusterRole":
+				for _, r := range o.Rules {
+					if slices.Contains(r.Resources, "pods/log") || slices.Contains(r.Resources, "*") {
+						t.Errorf("%s: %s %s also grants %v", cluster, o.Kind, o.Metadata.Name, r.Resources)
+					}
+				}
+			case o.Kind == "Deployment" && o.Metadata.Name == "machines-api":
+				for _, c := range o.Spec.Template.Spec.Containers {
+					for _, e := range c.Env {
+						if e.Name == "MACHINES_API_WORKER_LOG_NAMESPACE" {
+							pointed = true
+						}
+					}
+				}
+			}
+		}
+		if hasRole != hasBinding {
+			t.Errorf("%s: the worker logs Role is %v and its RoleBinding %v", cluster, hasRole, hasBinding)
+		}
+		if pointed && !hasRole {
+			t.Errorf("%s: machines-api reads the worker logs without the grant", cluster)
+		}
+		granted[cluster] = hasRole && hasBinding
+	}
+	if !granted[machinesSampleCluster] {
+		t.Errorf("%s: machines-api has no grant to read the worker logs", machinesSampleCluster)
+	}
+}

@@ -173,11 +173,15 @@ import "strings"
 	// puts the server on the apps' request path: the route for every app
 	// host, the server's identity on Substrate's router's allowed list, and
 	// its pod certificate. Set it with the version that serves it: an older
-	// release would answer the apps' hosts as the API.
+	// release would answer the apps' hosts as the API. workerLogs, from the
+	// release that answers fly logs (fly-logs-from-the-worker-log-stream),
+	// points the server at the worker pods' logs; the grant to read them
+	// renders with initDigest alone, and an older release ignores both.
 	machinesAPI: {
 		#Image
 		initDigest?:  #Digest
 		requestPath?: bool
+		workerLogs?:  bool
 	}
 
 	// oauth2Proxy is the login's in front of kagent's UI and every board.

@@ -118,7 +118,9 @@ pins: marina: {
 	// machines-api component runs here. initDigest is the index digest of the same release's
 	// machines-init image, which every actor mounts; with it the server answers the Machine calls
 	// on Substrate. The release that answers each app's own name takes requestPath: true with
-	// its version, which puts the server on the apps' request path (pins.cue).
+	// its version, which puts the server on the apps' request path (pins.cue). The release that
+	// answers fly logs takes workerLogs: true with its version, which points the server at the
+	// worker pods' logs; the grant to read them is already rendered.
 	machinesAPI: {
 		version:     "0.6.0"
 		digest:      "sha256:230564f0cdc6b3e9b87bdbe09f04e233d657cb6a9064a1fd82b8647c6c3c364c"
