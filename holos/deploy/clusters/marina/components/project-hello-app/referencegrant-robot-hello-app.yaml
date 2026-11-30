@@ -1,0 +1,18 @@
+apiVersion: security.holos.run/v1alpha1
+kind: ReferenceGrant
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    labels:
+        holos.run/project: hello-app
+    name: robot-hello-app
+    namespace: machines-api
+spec:
+    from:
+        - group: quay.holos.run
+          kind: Organization
+          namespace: hello-app
+    to:
+        - group: ""
+          kind: Secret
+          name: robot-hello-app
