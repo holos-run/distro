@@ -493,25 +493,63 @@ func TestMachinesAPIWorkerLogsGrant(t *testing.T) {
 // module, whatever marina pins now.
 func marinaMachinesPins(t *testing.T, version string, pools bool) string {
 	t.Helper()
+	return marinaPinsWith(t, machinesPin{version: version, pools: pools}, "")
+}
+
+// machinesPin is the machinesAPI block a copy of the module pins on marina:
+// its version, and which of the switches after workerLogs it sets.
+type machinesPin struct {
+	version               string
+	pools, secrets, front bool
+}
+
+// reMachinesBlock is the machinesAPI block of a cluster's pins, however cue
+// fmt aligns it.
+var reMachinesBlock = regexp.MustCompile(`(?s)\n\tmachinesAPI: \{\n.*?\n\t\}\n`)
+
+// marinaPinsWith is pins/marina.cue with its machinesAPI block replaced by
+// one that sets every field the tests depend on: p's version, marina's
+// digest and initDigest, requestPath and workerLogs, and workerPools,
+// secrets and registryFront as p says; and holos-controller at controller,
+// or as marina pins it when empty. It reads nothing else of marina's
+// block, so neither the values marina pins now nor cue fmt's alignment
+// changes what the copy pins.
+func marinaPinsWith(t *testing.T, p machinesPin, controller string) string {
+	t.Helper()
 	data, err := os.ReadFile(filepath.Join("..", "pins", "marina.cue"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	pins := string(data)
-	block := regexp.MustCompile(`(?s)\n\tmachinesAPI: \{\n.*?\n\t\}\n`)
-	old := block.FindString(pins)
-	if old == "" || !strings.Contains(old, "\t\tworkerLogs:  true\n") {
-		t.Fatalf("pins/marina.cue has no machinesAPI block that sets workerLogs")
+	old := reMachinesBlock.FindString(pins)
+	digest := regexp.MustCompile(`\n\t\tdigest: +"(sha256:[0-9a-f]{64})"`).FindStringSubmatch(old)
+	initDigest := regexp.MustCompile(`\n\t\tinitDigest: +"(sha256:[0-9a-f]{64})"`).FindStringSubmatch(old)
+	if digest == nil || initDigest == nil {
+		t.Fatalf("pins/marina.cue has no machinesAPI block with a digest and an initDigest")
 	}
-	b := regexp.MustCompile(`\t\tversion: +"[^"]*"\n`).ReplaceAllString(old, "\t\tversion:     \""+version+"\"\n")
-	b = regexp.MustCompile(`\t\tworkerPools: +(true|false)\n`).ReplaceAllString(b, "")
-	// Whatever marina pins now, the copy does not set secrets, which an
-	// older version refuses; marinaSecretsPins sets it.
-	b = regexp.MustCompile(`\t\tsecrets: +(true|false)\n`).ReplaceAllString(b, "")
-	if pools {
-		b = strings.Replace(b, "\t\tworkerLogs:  true\n", "\t\tworkerLogs:  true\n\t\tworkerPools: true\n", 1)
+	var b strings.Builder
+	fmt.Fprintf(&b, "\n\tmachinesAPI: {\n\t\tversion: %q\n\t\tdigest: %q\n\t\tinitDigest: %q\n", p.version, digest[1], initDigest[1])
+	b.WriteString("\t\trequestPath: true\n\t\tworkerLogs: true\n")
+	for _, f := range []struct {
+		name string
+		on   bool
+	}{{"workerPools", p.pools}, {"secrets", p.secrets}, {"registryFront", p.front}} {
+		if f.on {
+			fmt.Fprintf(&b, "\t\t%s: true\n", f.name)
+		}
 	}
-	return strings.Replace(pins, old, b, 1)
+	b.WriteString("\t}\n")
+	pins = strings.Replace(pins, old, b.String(), 1)
+	if controller != "" {
+		block := regexp.MustCompile(`(?s)\n\tholosController: \{\n.*?\n\t\}\n`)
+		cur := block.FindString(pins)
+		if cur == "" {
+			t.Fatalf("pins/marina.cue has no holosController block")
+		}
+		next := regexp.MustCompile(`\n\t\tversion: +"[^"]*"`).ReplaceAllString(cur, "\n\t\tversion: \""+controller+"\"")
+		pins = strings.Replace(pins, cur, next, 1)
+	}
+	return pins
 }
 
 // vendorAs gives the copy of the module at dir the CRDs of the release
@@ -747,11 +785,7 @@ func checkWorkerLogsGrant(t *testing.T, cluster string, objects []renderedObject
 // from 0.8.0, and machinesAPI.secrets set or not.
 func marinaSecretsPins(t *testing.T, version string, secrets bool) string {
 	t.Helper()
-	pins := marinaMachinesPins(t, version, true)
-	if secrets {
-		pins = strings.Replace(pins, "\t\tworkerPools: true\n", "\t\tworkerPools: true\n\t\tsecrets:     true\n", 1)
-	}
-	return pins
+	return marinaPinsWith(t, machinesPin{version: version, pools: true, secrets: secrets}, "")
 }
 
 // TestMachinesAPISecretsPin checks that machinesAPI.secrets moves with the

@@ -17,21 +17,19 @@ import (
 // holos-controller at controller, or as marina pins it when empty.
 func marinaFrontPins(t *testing.T, version string, front bool, controller string) string {
 	t.Helper()
-	pins := marinaSecretsPins(t, version, true)
-	pins = regexp.MustCompile(`\t\tregistryFront: +(true|false)\n`).ReplaceAllString(pins, "")
-	if front {
-		pins = strings.Replace(pins, "\t\tsecrets:     true\n", "\t\tsecrets:     true\n\t\tregistryFront: true\n", 1)
+	return marinaPinsWith(t, machinesPin{version: version, pools: true, secrets: true, front: front}, controller)
+}
+
+// pinsRegistryFront reports whether pins/<cluster>.cue sets
+// machinesAPI.registryFront.
+func pinsRegistryFront(t *testing.T, cluster string) bool {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "pins", cluster+".cue"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if controller != "" {
-		block := regexp.MustCompile(`(?s)\n\tholosController: \{\n.*?\n\t\}\n`)
-		old := block.FindString(pins)
-		if old == "" {
-			t.Fatalf("pins/marina.cue has no holosController block")
-		}
-		b := regexp.MustCompile(`\t\tversion: +"[^"]*"\n`).ReplaceAllString(old, "\t\tversion: \""+controller+"\"\n")
-		pins = strings.Replace(pins, old, b, 1)
-	}
-	return pins
+	block := reMachinesBlock.FindString(string(data))
+	return regexp.MustCompile(`\n\t\tregistryFront: +true\n`).MatchString(block)
 }
 
 // TestMachinesAPIRegistryFrontPin checks that machinesAPI.registryFront
@@ -91,29 +89,52 @@ func frontEnv(objects []renderedObject) map[string]string {
 	return env
 }
 
-// TestMachinesAPIRegistryFrontWiring checks that no cluster renders the
-// registry front while no pin sets it, and renders machines-api and the
-// sample claim for marina at 0.10.0 in a copy of the module, with the pin
-// and without it. With it: the server's robot env; the Role that lets it get
-// each opted-in claim's robot Secret by name, and no other Secret; the
-// claim's Organization declaring the robot, write, with its Secret in
-// machines-api's namespace; and the ReferenceGrant there that lets that
-// Organization alone write that Secret alone. Without it: none of these.
+// TestMachinesAPIRegistryFrontWiring checks that each cluster renders the
+// registry front exactly when its pins set machinesAPI.registryFront: the
+// server's robot env and its robots Role in machines-api, and a robot
+// ReferenceGrant in each opted-in claim's component. Then it renders
+// machines-api and the sample claim for marina at 0.10.0 in a copy of the
+// module, with the pin and without it. With it: the server's robot env; the
+// Role that lets it get each opted-in claim's robot Secret by name, and no
+// other Secret; the claim's Organization declaring the robot, write, with
+// its Secret in machines-api's namespace; and the ReferenceGrant there that
+// lets that Organization alone write that Secret alone. Without it: none of
+// these.
 //
 // The scratch renders run only with RENDERTEST_TOOLS=1.
 func TestMachinesAPIRegistryFrontWiring(t *testing.T) {
-	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "*"))
+	clusters, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, dir := range dirs {
-		for _, o := range readRenderedObjects(t, dir) {
-			if strings.Contains(o.Metadata.Name, "robot") && o.Kind != "Secret" {
-				t.Errorf("%s: %s %s renders the registry front, which no cluster pins yet", dir, o.Kind, o.Metadata.Name)
+	for _, cdir := range clusters {
+		cluster := filepath.Base(cdir)
+		pinned := false
+		if _, err := os.Stat(filepath.Join("..", "pins", cluster+".cue")); err == nil {
+			pinned = pinsRegistryFront(t, cluster)
+		}
+		var env, role, grant bool
+		dirs, err := filepath.Glob(filepath.Join(cdir, "components", "*"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, dir := range dirs {
+			objects := readRenderedObjects(t, dir)
+			if filepath.Base(dir) == "machines-api" {
+				env = len(frontEnv(objects)) > 0
+			}
+			for _, o := range objects {
+				switch {
+				case o.Kind == "Role" && o.Metadata.Name == "machines-api-robots":
+					role = true
+				case o.Kind == "ReferenceGrant" && strings.HasPrefix(o.Metadata.Name, "robot-"):
+					grant = true
+				}
 			}
 		}
-		if env := frontEnv(readRenderedObjects(t, dir)); len(env) > 0 {
-			t.Errorf("%s: machines-api has the registry front's env %v, which no cluster pins yet", dir, env)
+		if env != pinned || role != pinned || grant != pinned {
+			t.Errorf("%s: renders the robot env %v, the robots Role %v and a robot grant %v; its pins set registryFront %v",
+				cluster, env, role, grant, pinned)
 		}
 	}
 	if os.Getenv(toolsVar) != "1" {
