@@ -269,16 +269,17 @@ The first run takes two and a half to three minutes, most of it Go fetching its
 toolchain and building the programs `up` runs. It writes `holos/fork.cue`,
 which points tidepool at your fork's branch, renders, and stops with exit
 status 2, printing a `git add`, a `git commit` and a `git push`. Run them: the
-render Argo CD syncs is the one in your fork. Then run it again:
+render Argo CD syncs is the one in your fork. Then run it again, and leave
+the clone's files alone until it ends (see below):
 
 ```sh
 ./tidepool.sh up
 ```
 
 This one builds the cluster and waits until every Argo CD Application is
-`Synced` and `Healthy`, saying each minute what it waits on. It took 22 to 33
-minutes in three runs on a fast connection, so plan for 22 to 35, and
-downloaded about 3.4 GB, most of it images: about 25 to 40 minutes and 3.9 GB
+`Synced` and `Healthy`, saying each minute what it waits on. It took 22 to 36
+minutes in seven runs on a fast connection, so plan for 22 to 40, and
+downloaded about 3.4 GB, most of it images: about 25 to 45 minutes and 3.9 GB
 in all from the clone. It ends by printing:
 
 - three `export` lines, `PATH` with the clone's tools, and the cluster's
@@ -293,6 +294,19 @@ below use its `kubectl`.
 
 If it stops, read what it says, fix that, and run it again: every step checks
 whether it is done first, so a second run resumes where the first stopped.
+
+Every `up` renders the working tree near its start, at
+`==> 5/11 the fork Argo CD syncs` (`cmd/tidepool/fork.go`), and every later
+`up` renders it again. So write the files of your own claim (Your own
+workload, below) only after `up` has finished. If your claim's files are in
+the tree when `up` renders, it prints
+`tidepool: the render changed:`
+and the paths under `holos/deploy`, and stops with exit status 2; if the
+render refuses the claim, `up` exits 1 after `render.sh`'s error. Do not
+commit only what it prints, which leaves your claim's own files out of the
+commit. Either finish the claim and commit and push it whole, as step 5 of
+Your own workload does, or move your files out of `holos/`; then run `up`
+again, which renders again and puts `holos/deploy` back.
 
 ### Trust the cluster's root
 
@@ -348,6 +362,10 @@ other site can sign you out. Still signed in as `admin`, you would get a 403
 from your own workload in step 7.
 
 ### Your own workload
+
+Start this section once the second `up` has printed its ending: `up` renders
+the working tree, and a claim half written when it does stops it (One
+command, above).
 
 A workload on tidepool is a claim: a small CUE file in `holos/projects/` that
 names the project, the clusters it lands on, its owners and its route, and a
