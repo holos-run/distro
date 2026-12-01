@@ -21,6 +21,9 @@ spec:
         - group: keycloak.holos.run
           kind: Client
           namespace: ledger
+        - group: keycloak.holos.run
+          kind: GroupAttribute
+          namespace: ledger
     to:
         - group: keycloak.holos.run
           kind: Instance

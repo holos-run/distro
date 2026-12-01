@@ -21,6 +21,9 @@ spec:
         - group: keycloak.holos.run
           kind: Client
           namespace: splunk
+        - group: keycloak.holos.run
+          kind: GroupAttribute
+          namespace: splunk
     to:
         - group: keycloak.holos.run
           kind: Instance

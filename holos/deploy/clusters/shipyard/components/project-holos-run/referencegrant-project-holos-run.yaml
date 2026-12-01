@@ -21,6 +21,9 @@ spec:
         - group: keycloak.holos.run
           kind: Client
           namespace: holos-run
+        - group: keycloak.holos.run
+          kind: GroupAttribute
+          namespace: holos-run
     to:
         - group: keycloak.holos.run
           kind: Instance

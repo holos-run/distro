@@ -178,7 +178,14 @@ import (
 		for R in B.productRefs
 		for K, V in products[R.name].projectKinds {(K): V}
 	}
-	let KeycloakKinds = ["Group", "User", "GroupMembership", "Client"]
+	// GroupAttribute is among them on every claim, opted in to Temporal or
+	// not: a claim's Temporal roles name the Instance too (Temporal, below),
+	// and a claim that opts out still needs the grant while the controller's
+	// finalizer removes its values from the realm, in the same sync that
+	// removes the GroupAttributes. Owners cannot make one: the admin
+	// ClusterRole has no write verb on holos-controller's kinds and the
+	// claim's AppProject refuses them.
+	let KeycloakKinds = ["Group", "User", "GroupMembership", "Client", "GroupAttribute"]
 
 	// OwnerPolicies are what the owner role on a bound claim's AppProject may do
 	// to the claim's Applications (AppProject, below), each on <claim>/*: see them,
@@ -1610,6 +1617,233 @@ import (
 				namespace: NAME
 				generator: spec: secretKeys: ["cookie-secret"]
 			}).resources
+		}
+
+		// Temporal, where the claim opts in (#Project.temporal), on a cluster
+		// that takes temporal, which claimTemporal, folded into NAME, has
+		// already checked (README.md, A claim opts in to Temporal). The
+		// temporal component makes the Temporal namespace, named for the
+		// claim (Temporal.claims); this is everything else, in the claim's
+		// namespace, where its owners can read it all, the client's secret
+		// and the token included, which reach the claim's own namespace and
+		// nothing more.
+		if P.temporal {
+			let T = Temporal.#Claim & {name: NAME}
+			let W = T.worker
+
+			// The roles: one value of the temporal-permissions attribute on
+			// each role group, which the temporal and temporal-ui clients
+			// aggregate into the permissions claim of the member's access
+			// token. Every role group exists whether or not the claim names
+			// an editor or a viewer, so each has its value.
+			for ROLE, G in Groups {
+				GroupAttribute: "\(NAME)-temporal-\(ROLE)": {
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+					}
+					spec: {
+						groupRef: name: G.resource
+						instanceRef: PlatformController.instance
+						key:         Temporal.authorization.attribute
+						value:       T.roles[ROLE]
+					}
+				}
+			}
+
+			// The machine identity: one confidential client a claim, with a
+			// service account, which gets an access token for itself with
+			// the client credentials grant. Full scope off and the audience
+			// temporal, so the token's aud is temporal alone, and the
+			// permissions claim from its service account user's groups, as
+			// the temporal clients write it. Its token lives 15 minutes.
+			// No redirect and no standard flow: it signs nobody in. The
+			// controller generates the secret once and delivers it to
+			// W.secret here, owned by the Client.
+			Client: (W.client): {
+				metadata: {
+					namespace: NAME
+					labels:    Labels
+				}
+				spec: {
+					clientId:            W.client
+					type:                "confidential"
+					description:         "The Temporal workers of the project \(NAME)"
+					instanceRef:         PlatformController.instance
+					standardFlow:        false
+					serviceAccounts:     true
+					secretRef:           W.secret
+					fullScopeAllowed:    false
+					accessTokenLifespan: T.token.lifespan
+					audiences: [Temporal.authorization.audience]
+					userAttributeClaims: [{
+						attribute:   Temporal.authorization.attribute
+						claim:       Temporal.authorization.permissionsClaim
+						aggregate:   true
+						multivalued: true
+					}]
+				}
+			}
+
+			// The workers' group, beside the role groups under
+			// /projects/<claim>, with the worker and write roles on the
+			// claim's namespace, and the client's service account user in
+			// it, alone.
+			Group: (W.group.resource): {
+				metadata: {
+					namespace: NAME
+					labels:    Labels
+				}
+				spec: {
+					path:        W.group.path
+					instanceRef: PlatformController.instance
+				}
+			}
+			for V in W.permissions {
+				let ROLE = strings.SplitN(V, ":", 2)[1]
+				GroupAttribute: "\(NAME)-temporal-workers-\(ROLE)": {
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+					}
+					spec: {
+						groupRef: name: W.group.resource
+						instanceRef: PlatformController.instance
+						key:         Temporal.authorization.attribute
+						value:       V
+					}
+				}
+			}
+			GroupMembership: (W.group.resource): {
+				metadata: {
+					namespace: NAME
+					labels:    Labels
+				}
+				spec: {
+					instanceRef: PlatformController.instance
+					groupRef: name: W.group.resource
+					serviceAccountMembers: [{clientRef: name: W.client}]
+				}
+			}
+
+			// The token. External Secrets' Webhook generator reads only a
+			// Secret labelled external-secrets.io/type: webhook, and the
+			// controller delivers the client's secret unlabelled, so a
+			// scoped store (#ScopedSecretStore) copies it, in this
+			// namespace, into W.webhookSecret with the label; the store's
+			// Role may get the delivered Secret and nothing else.
+			(#ScopedSecretStore & {
+				name:      W.store
+				namespace: NAME
+				source:    NAME
+				secrets: [W.secret.name]
+			}).resources
+			ExternalSecret: (W.webhookSecret): {
+				metadata: {
+					namespace: NAME
+					labels:    Labels
+				}
+				spec: {
+					refreshInterval: "1h"
+					secretStoreRef: {kind: "SecretStore", name: W.store}
+					target: {
+						name:           W.webhookSecret
+						creationPolicy: "Owner"
+						template: {
+							engineVersion: "v2"
+							mergePolicy:   "Merge"
+							metadata: labels: "external-secrets.io/type": "webhook"
+						}
+					}
+					dataFrom: [{extract: key: W.secret.name}]
+				}
+			}
+
+			// The generator POSTs the client credentials grant to the
+			// realm's token endpoint through the ingress gateway, which it
+			// trusts by the private root in trust-manager's ConfigMap here,
+			// and keeps Keycloak's whole JSON answer, every key of which
+			// becomes a key of the generated data.
+			Webhook: (T.token.secret): {
+				metadata: {
+					namespace: NAME
+					labels:    Labels
+				}
+				spec: {
+					url:     "\(Keycloak.issuer)/protocol/openid-connect/token"
+					method:  "POST"
+					timeout: "10s"
+					headers: "Content-Type": "application/x-www-form-urlencoded"
+					body: "grant_type=client_credentials&client_id=\(W.client)&client_secret={{ index .client \"\(W.secret.key)\" | urlquery }}"
+					caProvider: {
+						type: "ConfigMap"
+						name: PrivateCA.bundle
+						key:  PrivateCA.bundleKey
+					}
+					secrets: [{
+						name: "client"
+						secretRef: {name: W.webhookSecret, key: W.secret.key}
+					}]
+					result: {}
+				}
+			}
+
+			// Every refresh, a new token from the generator, of which the
+			// Secret keeps access_token alone, under T.token.key. Refreshed
+			// every 5 minutes, a third of its life, so a worker that reads
+			// the Secret again holds one with at least 10 minutes left.
+			ExternalSecret: (T.token.secret): {
+				metadata: {
+					namespace: NAME
+					labels:    Labels
+				}
+				spec: {
+					refreshInterval: T.token.refreshInterval
+					target: {
+						name:           T.token.secret
+						creationPolicy: "Owner"
+						template: {
+							engineVersion: "v2"
+							mergePolicy:   "Replace"
+							type:          "Opaque"
+							data: (T.token.key): "{{ .access_token }}"
+						}
+					}
+					dataFrom: [{sourceRef: generatorRef: {
+						apiVersion: "generators.external-secrets.io/v1alpha1"
+						kind:       "Webhook"
+						name:       T.token.secret
+					}}]
+				}
+			}
+
+			// Where the server is, for the claim's workers and its people:
+			// the Temporal namespace, the frontend's public gRPC address,
+			// which a worker dials with TLS through the ingress gateway, the
+			// UI's page of the namespace's workflows, the name the worker
+			// controller's Connection here will take, the Secret and key
+			// that hold the token, and the ConfigMap and key that hold the
+			// private root the address is served under: trust-manager's,
+			// which every namespace has. The root is the cluster's own,
+			// made in the cluster, so it is named here, not copied. Nothing
+			// in it is secret.
+			ConfigMap: (T.configMap): {
+				metadata: {
+					namespace: NAME
+					labels:    Labels
+				}
+				data: {
+					namespace:   T.namespace
+					address:     T.address
+					ui:          T.ui
+					connection:  T.connection
+					audience:    Temporal.authorization.audience
+					tokenSecret: T.token.secret
+					tokenKey:    T.token.key
+					caConfigMap: PrivateCA.bundle
+					caKey:       PrivateCA.bundleKey
+				}
+			}
 		}
 
 		// The project's AppProject. Its Application may sync only from

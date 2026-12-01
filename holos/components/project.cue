@@ -264,6 +264,14 @@ Projects: {
 		for H, _ in IngressGateway.hosts {(H): true}
 		(strings.TrimSuffix(PlatformAuthenticator.host, ".\(IngressGateway.domain)")): true
 
+		// Temporal's system namespace. A claim that opts in to Temporal
+		// gets <claim>:admin, and Temporal reads a permission on
+		// temporal-system as a role over the whole server, so a claim of
+		// that name would make its owners Temporal's admins. Reserved on
+		// every cluster, whether or not it takes temporal or the claim opts
+		// in.
+		(Temporal.authorization.systemNamespace): true
+
 		// The label of the cluster's API endpoint, where its issuer is a name
 		// under the ingress domain, as marina's api.marina.bank.internal is: a
 		// claim named api would answer on the API server's name. The label
