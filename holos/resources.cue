@@ -183,6 +183,11 @@ import (
 	ValidatingAdmissionPolicy?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", metadata: {...}, ...}
 	ValidatingAdmissionPolicyBinding?: [_]: {apiVersion: "admissionregistration.k8s.io/v1", metadata: {...}, ...}
 
+	// KRO's ResourceGraphDefinition, the version KRO 0.10 serves
+	// (components/kro), such as the App kind's (components/project/app.cue).
+	// Cluster-scoped; metadata is opened for its labels.
+	ResourceGraphDefinition?: [_]: {apiVersion: "kro.run/v1alpha1", metadata: {...}, ...}
+
 	// The Gateway API's ListenerSet has no generated CUE schema here; this
 	// entry pins the version the v1.6.3 CRD serves (components/gateway-api)
 	// and leaves the rest to the API server's validation. Namespaced, so

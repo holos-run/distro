@@ -6,6 +6,7 @@ metadata:
     name: choria
     namespace: ate-system
 spec:
+    adopt: true
     deletionPolicy: Orphan
     owners:
         - user:system:serviceaccount:choria:ate-client

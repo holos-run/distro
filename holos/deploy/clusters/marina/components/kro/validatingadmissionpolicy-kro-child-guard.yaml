@@ -9,6 +9,10 @@ spec:
   matchConditions:
   - expression: request.userInfo.username == 'system:serviceaccount:kro:kro'
     name: kro
+  - expression: '!((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
+      == ''App'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''machines.holos.run'')'
+    name: not-an-app-child
   matchConstraints:
     resourceRules:
     - apiGroups:
@@ -93,6 +97,13 @@ spec:
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
       ''/'' : '''') + request.name + '': a ClusterRole KRO writes may not aggregate
       or be aggregated'''
+    reason: Forbidden
+  - expression: request.operation == 'DELETE' || request.resource.resource != 'rolebindings'
+      || (object.roleRef.kind == 'ClusterRole' && object.roleRef.name in ["admin"])
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': a RoleBinding KRO writes binds one of the
+      ClusterRoles admin alone'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'namespaces'
       || !(has(object.metadata.labels) && object.metadata.labels.exists(k, k.startsWith('pod-security.kubernetes.io/')

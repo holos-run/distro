@@ -184,6 +184,14 @@ PlatformController: {
 		enabled:  released && AteGateway.servesClaims
 		let P = Cluster.pins.holosController
 		only: enabled && [if P.atespacesOnly != _|_ {P.atespacesOnly}, false][0]
+		// adopt is whether the pinned release has the Atespace's spec.adopt,
+		// 0.28.0 and later. From that release an atespace that exists in
+		// Substrate and that the resource has not recorded as its own is a
+		// Conflict unless spec.adopt is set, where before it was adopted
+		// whoever made it. A claim then sets it (components/project, claim.cue),
+		// since it takes over the atespace the hook Job made; an App does not
+		// (app.cue), so an App named for another's atespace cannot take it.
+		adopt: enabled && (strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 28)
 		namespace: Substrate.namespace
 		// serviceAccount is the account the reconciler calls the API as, a
 		// bootstrap global owner, by TokenRequest (Substrate.client).

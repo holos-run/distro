@@ -67,6 +67,12 @@ import (
 //	crd/keycloak.holos.run_groups.yaml                sha256:cdb2f63f4dbc768e4a50eb4cdc0859f8691add5f752580f3ea508ad973482e48
 //	crd/keycloak.holos.run_users.yaml                 sha256:1aac6903abfd98b1018c6c8164d4912fea52de8c7c1f83704dd5488e48b00c95
 //
+// 0.28.0's are 0.27.0's but for one file: the Atespace gains spec.adopt, and
+// an existing atespace the resource did not record is a Conflict without it
+// (PlatformController.atespaces.adopt):
+//
+//	crd/substrate.holos.run_atespaces.yaml            sha256:1585040f84ec02f13f999044af994a74492ccf782fe8e5420178ae8a8659266a
+//
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for
 // every kind it serves and needs each kind's CRD to start. From 0.25.0 the
 // ninth, Atespace's, on every cluster, though the manager starts its
