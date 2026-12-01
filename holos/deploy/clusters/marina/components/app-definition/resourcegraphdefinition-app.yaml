@@ -1040,9 +1040,6 @@ spec:
             - machines-api
         group: machines.holos.run
         kind: App
-        metadata:
-            validation:
-                name: minLength=2 maxLength=54 pattern="^[a-z0-9]+(-[a-z0-9]+)*$"
         plural: apps
         scope: Cluster
         spec:

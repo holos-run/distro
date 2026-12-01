@@ -5573,7 +5573,10 @@ The `app-definition` component, on a cluster that names it with `kro`,
 otherwise; marina names it once it pins that release), renders the `ResourceGraphDefinition` `app` from the
 claim's own CUE (`components/project/app.cue`). Its kind is `App` in
 `machines.holos.run/v1alpha1`, cluster-scoped and named for the app, 2 to 54
-characters in a claim's shape. Its spec is `creator` (`issuer`, `subject`,
+characters in a claim's shape. The `app-record` policy alone checks the
+name, not the kind's schema: the API server checks a schema before admission
+policies, so the schema's text would reach the person in place of the
+policy's sentence, which the Machines service passes on. Its spec is `creator` (`issuer`, `subject`,
 `username`, `email`) and `org`, the cluster's organization, all required and
 immutable. `kubectl get apps.machines.holos.run` shows the creator's
 username, the state and the age. Like `Release` and `Machine`, no role
