@@ -1,6 +1,9 @@
 package holos
 
-import "list"
+import (
+	"list"
+	"strings"
+)
 
 // KRO is the Kube Resource Orchestrator (the Claim_Records_On_KRO planning
 // project): a ResourceGraphDefinition names a kind and the objects one of
@@ -94,4 +97,43 @@ KRO: {
 	// ResourceGraphDefinition can make a namespace an app.
 	namespaceLabelPrefixes: ["pod-security.kubernetes.io/"]
 	namespaceLabels: list.Concat([[for L, _ in Substrate.api.access {L}], [MachinesAPI.claimObjects.appLabel]])
+
+	// instance labels are the labels KRO 0.10 puts on every child it writes,
+	// beside the applyset label: the kind, the API group and the name of the
+	// instance that owns it. A ResourceGraphDefinition cannot set a label
+	// under kro.run/ (KRO refuses the definition), and KRO sets these after
+	// the template, so a child carries its own instance's.
+	instanceKindLabel:  "kro.run/instance-kind"
+	instanceGroupLabel: "kro.run/instance-group"
+	instanceNameLabel:  "kro.run/instance-name"
+
+	// app is the App kind, an app of the Machines service as a record, whose
+	// ResourceGraphDefinition the app-definition component renders from the
+	// claim's own CUE (components/project/app.cue), on a cluster that names
+	// it. An App's children are not this component's: the app-definition
+	// component renders the aggregated roles for their kinds and the write
+	// guard that holds them to exactly what the definition renders, and the
+	// child guard leaves them to it (#AppChild, below). Everything else KRO
+	// writes stays under the child guard as before.
+	app: {
+		enabled:    Takes["app-definition"]
+		kind:       "App"
+		plural:     "apps"
+		group:      MachinesAPI.group
+		version:    "v1alpha1"
+		definition: "app"
+		// guard is the app-definition component's write guard of an App's
+		// children, and kindsGuard the one that refuses a child of any other
+		// instance of the kinds only an App's children may be.
+		guard:      "\(release)-app-guard"
+		kindsGuard: "\(release)-app-kinds-guard"
+	}
 }
+
+// #AppChild is CEL that is true of a write to a child of an App: the object,
+// or before a delete the object deleted, carries the instance labels of the
+// App kind (KRO.app).
+#AppChild: strings.Join([
+	"(request.operation == 'DELETE' ? oldObject : object).metadata.?labels[?'\(KRO.instanceKindLabel)'].orValue('') == '\(KRO.app.kind)'",
+	"(request.operation == 'DELETE' ? oldObject : object).metadata.?labels[?'\(KRO.instanceGroupLabel)'].orValue('') == '\(KRO.app.group)'",
+], " && ")

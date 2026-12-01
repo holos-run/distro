@@ -1,0 +1,427 @@
+package rendertest
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"sort"
+	"strings"
+	"testing"
+)
+
+// The fixture claim TestAppDefinition renders beside the App's definition: a
+// CUE claim on marina that opts in to the Machines API, whose one owner is a
+// person the platform knows, as an App's creator is.
+const (
+	fixtureName  = "app-fixture"
+	fixtureOwner = "jeff@bank.internal"
+	fixtureFile  = "app-fixture.cue"
+)
+
+const fixtureClaim = `package projects
+
+projects: "` + fixtureName + `": {
+	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
+	owners: "` + fixtureOwner + `": _
+	machinesAPI: true
+}
+`
+
+// appDifferences is AppDifferences (components/project/app.cue), the
+// intended differences between an App's children and a CUE claim's objects.
+// %s stands for the name.
+type appDifferences struct {
+	Omitted []struct {
+		Kind string `json:"kind"`
+		Name string `json:"name"`
+	} `json:"omitted"`
+	AnnotationPrefixes []struct {
+		Prefix string `json:"prefix"`
+	} `json:"annotationPrefixes"`
+	Fields []struct {
+		Kind string   `json:"kind"`
+		Path []string `json:"path"`
+		From any      `json:"from"`
+		To   any      `json:"to"`
+	} `json:"fields"`
+	KRO struct {
+		ReadyWhen struct {
+			Kinds []struct {
+				Group string `json:"group"`
+				Kind  string `json:"kind"`
+			} `json:"kinds"`
+		} `json:"readyWhen"`
+		Order struct {
+			AnnotationPrefix string `json:"annotationPrefix"`
+			Namespace        struct {
+				Kind string `json:"kind"`
+				Name string `json:"name"`
+			} `json:"namespace"`
+			Refs []struct {
+				From struct {
+					Group string `json:"group"`
+					Kind  string `json:"kind"`
+					Name  string `json:"name"`
+				} `json:"from"`
+				To struct {
+					Kind string `json:"kind"`
+					Name string `json:"name"`
+				} `json:"to"`
+			} `json:"refs"`
+		} `json:"order"`
+	} `json:"kro"`
+}
+
+// expressionRE matches a KRO expression, and allowedExpressionRE the only
+// ones an App's children may hold: the schema's name and creator, and another
+// child's name.
+var (
+	expressionRE        = regexp.MustCompile(`\$\{([^}]*)\}`)
+	allowedExpressionRE = regexp.MustCompile(`^(schema\.metadata\.name|schema\.spec\.creator\.(username|email)|([a-z][a-zA-Z0-9]*)\.(metadata|spec)\.name)$`)
+)
+
+// child is one of the App's resources: its id, its template and its
+// readyWhen, and, once evaluated, the object and the ids it refers to.
+type child struct {
+	id        string
+	template  map[string]any
+	readyWhen []any
+	object    map[string]any
+	refs      map[string]bool
+}
+
+func objectKey(o map[string]any) string {
+	md, _ := o["metadata"].(map[string]any)
+	return fmt.Sprintf("%v/%v", o["kind"], md["name"])
+}
+
+// walkStrings returns v with f applied to every string in it, and fails on a
+// map key that holds an expression.
+func walkStrings(t *testing.T, v any, f func(string) string) any {
+	t.Helper()
+	switch x := v.(type) {
+	case map[string]any:
+		out := map[string]any{}
+		for k, e := range x {
+			if strings.Contains(k, "${") {
+				t.Errorf("the key %q holds an expression, which KRO does not evaluate", k)
+			}
+			out[k] = walkStrings(t, e, f)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = walkStrings(t, e, f)
+		}
+		return out
+	case string:
+		return f(x)
+	default:
+		return v
+	}
+}
+
+// TestAppDefinition renders the App's ResourceGraphDefinition on marina and a
+// fixture CUE claim of the same shape, evaluates the definition's
+// expressions for an App of the fixture's name and owner, and checks, object
+// by object, that the App's children are the claim's objects but for the
+// differences AppDifferences lists, and nothing else:
+//
+//   - the claim's objects AppDifferences omits are not children, and every
+//     other is;
+//   - the annotations it leaves out are not on the children, and the fields
+//     it sets otherwise are set so, and were the claim's as it says;
+//   - no child holds a ${ but the schema's expressions and references to
+//     another child's name;
+//   - every child refers to the Namespace child, and each of the order's
+//     references is there, by a field or by an order annotation, which names
+//     the child it refers to and is then left out of the comparison;
+//   - the children with a readyWhen are exactly the kinds it lists.
+//
+// That proves the text, not that KRO evaluates it: the definition is applied
+// to a real KRO on marina after the merge.
+//
+// It runs only with RENDERTEST_TOOLS=1.
+func TestAppDefinition(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+	}
+	requireTools(t)
+	dir := module(t, map[string]string{filepath.Join("projects", fixtureFile): fixtureClaim})
+
+	// The definition, as the registry's entry app-definition renders it.
+	args := []string{"holos", "render", "component", "./components/project",
+		"-t", "app=definition", "-t", "clusterName=marina",
+		"-t", "holos_component_name=app-definition", "--write-to", "rendered"}
+	if out, err := run(dir, args...); err != nil {
+		t.Fatalf("%s: %v:\n%s", strings.Join(args, " "), err, out)
+	}
+	var rgd map[string]any
+	for _, o := range decodeAll(t, filepath.Join(dir, "rendered", "clusters", "marina", "components", "app-definition")) {
+		if o["kind"] == "ResourceGraphDefinition" {
+			rgd = o
+		}
+	}
+	if rgd == nil {
+		t.Fatal("app-definition renders no ResourceGraphDefinition")
+	}
+
+	// The fixture claim.
+	args = []string{"holos", "render", "component", "./components/project",
+		"-t", "project=" + fixtureName, "-t", "clusterName=marina",
+		"-t", "holos_component_name=project-" + fixtureName, "--write-to", "rendered"}
+	if out, err := run(dir, args...); err != nil {
+		t.Fatalf("%s: %v:\n%s", strings.Join(args, " "), err, out)
+	}
+	base := filepath.Join(dir, "rendered", "clusters", "marina")
+	fixture := map[string]map[string]any{}
+	for _, tree := range []string{filepath.Join(base, "components", "project-"+fixtureName), filepath.Join(base, "projects", fixtureName)} {
+		for _, o := range decodeAll(t, tree) {
+			fixture[objectKey(o)] = o
+		}
+	}
+
+	// The differences and the owner's username.
+	out, err := run(dir, "cue", "export", "./components/project", "-t", "clusterName=marina", "-e", "AppDifferences", "--out", "json")
+	if err != nil {
+		t.Fatalf("cue export AppDifferences: %v:\n%s", err, out)
+	}
+	var diff appDifferences
+	if err := json.Unmarshal([]byte(out), &diff); err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	out, err = run(dir, "cue", "export", "./components/project", "-t", "clusterName=marina", "-e", `Projects.usernames["`+fixtureOwner+`"]`, "--out", "json")
+	if err != nil {
+		t.Fatalf("cue export the owner's username: %v:\n%s", err, out)
+	}
+	var username string
+	if err := json.Unmarshal([]byte(out), &username); err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	name := func(pattern string) string { return strings.ReplaceAll(pattern, "%s", fixtureName) }
+	schema := map[string]string{
+		"schema.metadata.name":         fixtureName,
+		"schema.spec.creator.username": username,
+		"schema.spec.creator.email":    fixtureOwner,
+	}
+
+	// The children, with the schema's expressions evaluated first, and then
+	// the references to another child's name.
+	spec, _ := rgd["spec"].(map[string]any)
+	resources, _ := spec["resources"].([]any)
+	children := map[string]*child{}
+	var ids []string
+	for _, r := range resources {
+		m := r.(map[string]any)
+		c := &child{id: m["id"].(string), refs: map[string]bool{}}
+		c.template, _ = m["template"].(map[string]any)
+		c.readyWhen, _ = m["readyWhen"].([]any)
+		if children[c.id] != nil {
+			t.Errorf("two children have the id %s", c.id)
+		}
+		children[c.id] = c
+		ids = append(ids, c.id)
+		c.object = walkStrings(t, c.template, func(s string) string {
+			return expressionRE.ReplaceAllStringFunc(s, func(e string) string {
+				x := expressionRE.FindStringSubmatch(e)[1]
+				m := allowedExpressionRE.FindStringSubmatch(x)
+				if m == nil {
+					t.Errorf("%s holds %s, which is not an expression an App's child may hold", c.id, e)
+					return e
+				}
+				if v, ok := schema[x]; ok {
+					return v
+				}
+				c.refs[m[3]] = true
+				return e
+			})
+		}).(map[string]any)
+	}
+	byKey := map[string]*child{}
+	for _, id := range ids {
+		c := children[id]
+		c.object = walkStrings(t, c.object, func(s string) string {
+			return expressionRE.ReplaceAllStringFunc(s, func(e string) string {
+				m := allowedExpressionRE.FindStringSubmatch(expressionRE.FindStringSubmatch(e)[1])
+				to := children[m[3]]
+				if to == nil {
+					t.Errorf("%s refers to %s, which is no child", c.id, m[3])
+					return e
+				}
+				field, _ := to.object[m[4]].(map[string]any)
+				v, ok := field["name"].(string)
+				if !ok || strings.Contains(v, "${") {
+					t.Errorf("%s refers to %s.%s.name, which is not a name the schema alone gives", c.id, m[3], m[4])
+				}
+				return v
+			})
+		}).(map[string]any)
+		key := objectKey(c.object)
+		if byKey[key] != nil {
+			t.Errorf("%s and %s are both %s", byKey[key].id, c.id, key)
+		}
+		byKey[key] = c
+	}
+
+	// The order: every child refers to the Namespace, and each of the refs.
+	idOf := func(kind, pattern string) string {
+		c := byKey[kind+"/"+name(pattern)]
+		if c == nil {
+			t.Fatalf("AppDifferences names %s %s, which is no child", kind, name(pattern))
+		}
+		return c.id
+	}
+	nsID := idOf(diff.KRO.Order.Namespace.Kind, diff.KRO.Order.Namespace.Name)
+	for _, id := range ids {
+		if id != nsID && !children[id].refs[nsID] {
+			t.Errorf("%s does not refer to the Namespace child %s", id, nsID)
+		}
+	}
+	if len(children[nsID].refs) > 0 {
+		t.Errorf("the Namespace child %s refers to %v; it must come first", nsID, children[nsID].refs)
+	}
+	for _, ref := range diff.KRO.Order.Refs {
+		to := idOf(ref.To.Kind, ref.To.Name)
+		var from []string
+		for _, id := range ids {
+			c := children[id]
+			switch {
+			case ref.From.Group != "":
+				if strings.HasPrefix(fmt.Sprint(c.object["apiVersion"]), ref.From.Group+"/") {
+					from = append(from, id)
+				}
+			case objectKey(c.object) == ref.From.Kind+"/"+name(ref.From.Name):
+				from = append(from, id)
+			}
+		}
+		if len(from) == 0 {
+			t.Errorf("no child is the from of the order's reference to %s", to)
+		}
+		for _, id := range from {
+			if !children[id].refs[to] {
+				t.Errorf("%s does not refer to %s, which the order says it must", id, to)
+			}
+		}
+	}
+
+	// readyWhen on exactly the kinds listed.
+	ready := map[string]bool{}
+	for _, k := range diff.KRO.ReadyWhen.Kinds {
+		ready[k.Group+"/"+k.Kind] = true
+	}
+	for _, id := range ids {
+		c := children[id]
+		group, _, found := strings.Cut(fmt.Sprint(c.object["apiVersion"]), "/")
+		if !found {
+			group = ""
+		}
+		want := ready[group+"/"+fmt.Sprint(c.object["kind"])]
+		if got := len(c.readyWhen) > 0; got != want {
+			t.Errorf("%s: readyWhen %v, want one: %v", id, c.readyWhen, want)
+		}
+	}
+
+	// The order annotations name the child they refer to, and leave the
+	// comparison.
+	for _, id := range ids {
+		md, _ := children[id].object["metadata"].(map[string]any)
+		annotations, _ := md["annotations"].(map[string]any)
+		for k, v := range annotations {
+			target, ok := strings.CutPrefix(k, diff.KRO.Order.AnnotationPrefix)
+			if !ok {
+				continue
+			}
+			to := children[target]
+			if to == nil || v != to.object["metadata"].(map[string]any)["name"] {
+				t.Errorf("%s: the order annotation %s: %v does not name the child %s", id, k, v, target)
+			}
+			delete(annotations, k)
+		}
+		if annotations != nil && len(annotations) == 0 {
+			delete(md, "annotations")
+		}
+	}
+
+	// The fixture as the App would have it, by AppDifferences.
+	omitted := 0
+	for key, o := range fixture {
+		kind := fmt.Sprint(o["kind"])
+		for _, x := range diff.Omitted {
+			if x.Kind == kind && (x.Name == "" || key == kind+"/"+name(x.Name)) {
+				delete(fixture, key)
+				omitted++
+				break
+			}
+		}
+	}
+	for _, x := range diff.Omitted {
+		if x.Name != "" && byKey[x.Kind+"/"+name(x.Name)] != nil {
+			t.Errorf("AppDifferences omits %s %s, but the App has it", x.Kind, name(x.Name))
+		}
+	}
+	for _, o := range fixture {
+		md, _ := o["metadata"].(map[string]any)
+		annotations, _ := md["annotations"].(map[string]any)
+		for k := range annotations {
+			for _, p := range diff.AnnotationPrefixes {
+				if strings.HasPrefix(k, p.Prefix) {
+					delete(annotations, k)
+				}
+			}
+		}
+		if annotations != nil && len(annotations) == 0 {
+			delete(md, "annotations")
+		}
+		for _, f := range diff.Fields {
+			if f.Kind != o["kind"] {
+				continue
+			}
+			m := o
+			for _, p := range f.Path[:len(f.Path)-1] {
+				m, _ = m[p].(map[string]any)
+			}
+			last := f.Path[len(f.Path)-1]
+			if m == nil || !reflect.DeepEqual(m[last], f.From) {
+				t.Errorf("%s: %s is %v in the claim, where AppDifferences says %v", objectKey(o), strings.Join(f.Path, "."), m[last], f.From)
+				continue
+			}
+			m[last] = f.To
+		}
+	}
+
+	// Object by object.
+	var keysApp, keysClaim []string
+	for k := range byKey {
+		keysApp = append(keysApp, k)
+	}
+	for k := range fixture {
+		keysClaim = append(keysClaim, k)
+	}
+	sort.Strings(keysApp)
+	sort.Strings(keysClaim)
+	if !reflect.DeepEqual(keysApp, keysClaim) {
+		t.Errorf("the App's children are not the claim's objects but for those AppDifferences omits:\n--- App\n%v\n--- claim\n%v", keysApp, keysClaim)
+	}
+	compared := 0
+	for _, k := range keysApp {
+		want, ok := fixture[k]
+		if !ok {
+			continue
+		}
+		got := byKey[k].object
+		if !reflect.DeepEqual(got, want) {
+			g, _ := json.MarshalIndent(got, "", "  ")
+			w, _ := json.MarshalIndent(want, "", "  ")
+			t.Errorf("%s (%s) differs from the claim's:\n--- App\n%s\n--- claim\n%s", k, byKey[k].id, g, w)
+		}
+		compared++
+	}
+	if compared == 0 || omitted == 0 {
+		t.Errorf("compared %d objects and omitted %d: the render is not what the test expects", compared, omitted)
+	}
+	t.Logf("compared %d children with the claim's objects; %d of the claim's are omitted by AppDifferences", compared, omitted)
+}

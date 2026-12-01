@@ -48,8 +48,8 @@ import (
 // this definition no instance takes, left keycloak-realm's interpolations
 // non-concrete on treasury, though cue export of the same instance was right.
 //
-// What the next step, which renders a ResourceGraphDefinition from this
-// definition, must reckon with:
+// app.cue, beside this file, renders the App kind's ResourceGraphDefinition
+// from this definition (the next step). What it reckons with:
 //
 //   - It renders from components/project/, as a component instance of this
 //     directory or a file beside this one, until holos's CUE is past that
@@ -1778,7 +1778,14 @@ import (
 //
 // What a claim's render reads from the rest of the collection is no part of
 // this, and #ClaimRender's inputs bindings and manifests say what that is.
+//
+// #creatorKnown makes the owner a person the platform knows, as an App's
+// creator is (#AppDefinition, app.cue): someone with a login on the cluster,
+// whose User is keycloak-realm's, so the claim renders no User of its own and
+// its ReferenceGrant names no password Secret. holos-controller finds a member
+// by email. It is false for the test of the placeholder itself.
 #ClaimPlaceholderRender: {
+	#creatorKnown: *false | bool
 	let PH = #ClaimPlaceholder
 	let OWNER = PH.owner
 	let CLAIM = claim
@@ -1798,7 +1805,7 @@ import (
 			username: OWNER.username & proj.#Username & Projects.#PersonName
 			email:    OWNER.email & proj.#Email
 			platform: false
-			person:   false
+			person:   #creatorKnown
 			account: {
 				username:  OWNER.username
 				email:     OWNER.email

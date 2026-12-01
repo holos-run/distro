@@ -131,7 +131,15 @@ _Resources: #Resources & {
 		matchConditions: [{
 			name:       "kro"
 			expression: "request.userInfo.username == '\(K.username)'"
-		}]
+		},
+			// On a cluster that takes the app-definition component, an App's
+			// children are held by that component's own guard (KRO.app.guard),
+			// to exactly what the definition renders, and not by this one,
+			// whose namespaces and labels they would fail.
+			if K.app.enabled {
+				name:       "not-an-app-child"
+				expression: "!(\(#AppChild))"
+			}]
 		variables: [
 			// obj is the object as it is after the write, or as it was
 			// before a delete.
@@ -238,6 +246,19 @@ _Resources: #Resources & {
 					"(!has(object.aggregationRule) && !(has(object.metadata.labels) && object.metadata.labels.exists(k, k.startsWith('rbac.authorization.k8s.io/aggregate-to-') || k.startsWith('rbac.kro.run/'))))",
 				], " || ")
 				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': a ClusterRole KRO writes may not aggregate or be aggregated'"#
+				reason:            "Forbidden"
+			},
+			// With the app-definition component, KRO holds bind on every
+			// role, for the App's bindings, which its own guard holds to the
+			// roles the definition renders. Here a child RoleBinding binds
+			// one of KRO.bindable alone, as bind by name held it before.
+			if K.app.enabled {
+				expression: strings.Join([
+					"request.operation == 'DELETE'",
+					"request.resource.resource != 'rolebindings'",
+					"(object.roleRef.kind == 'ClusterRole' && object.roleRef.name in \(json.Marshal(K.bindable)))",
+				], " || ")
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': a RoleBinding KRO writes binds one of the ClusterRoles \#(strings.Join(K.bindable, ", ")) alone'"#
 				reason:            "Forbidden"
 			},
 			// A child Namespace sets neither its Pod Security level nor

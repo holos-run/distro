@@ -179,6 +179,14 @@ import (
 		_kroPinned: "\(name) names kro but sets no pins.machinesAPI.kro (pins/\(name).cue)"
 	}
 
+	// A cluster that names app-definition names kro, which expands its Apps,
+	// and machines-api, whose claim objects an App's children are
+	// (components/project/app.cue).
+	_appDefinition: "names app-definition with kro and machines-api"
+	if list.Contains(components, "app-definition") && !(list.Contains(components, "kro") && list.Contains(components, "machines-api")) {
+		_appDefinition: "\(name) names app-definition but not both kro and machines-api (clusters.cue)"
+	}
+
 	// A cluster that runs machines-api 0.13.0 or later sets
 	// pins.machinesAPI.claimObjectsOnly. From 0.13.0 the server finds its
 	// apps by the watch of the Namespaces labelled machines.holos.run/app
@@ -849,6 +857,7 @@ clusters: marina: {
 		"toolhive",
 		"machines-api",
 		"kro",
+		"app-definition",
 	]
 	// The microvm pool's nodes run the microVM class beside gVisor.
 	sandboxClasses: ["gvisor", "microvm"]
