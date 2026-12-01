@@ -43,12 +43,28 @@ import (
 //
 // It is in the project component's own directory, which only that component
 // loads, as the render was before. In components/, which every component
-// loads, it broke the render of others with holos v0.106.0: a let that a
-// file there does not use, such as one in a branch of this definition no
-// instance takes, left keycloak-realm's interpolations non-concrete on
-// treasury, though cue export of the same instance was right. A component
-// that renders a ResourceGraphDefinition from this definition needs that
-// solved, or this file beside it.
+// loads, it broke the render of others with holos v0.106.0, whose CUE is
+// v0.15: a let that a file there does not use, such as one in a branch of
+// this definition no instance takes, left keycloak-realm's interpolations
+// non-concrete on treasury, though cue export of the same instance was right.
+//
+// What the next step, which renders a ResourceGraphDefinition from this
+// definition, must reckon with:
+//
+//   - It renders from components/project/, as a component instance of this
+//     directory or a file beside this one, until holos's CUE is past that
+//     bug.
+//   - KRO reads ${...} in a child's strings as an expression. The atespace
+//     Job's scripts (SetupScript, MachinesScript) hold
+//     'authorization: Bearer ${ATE_TOKEN}' for grpcurl's -expand-headers. On
+//     marina, PlatformController.atespaces.only is set and the Job is not
+//     rendered, but on a cluster where it is, the string collides with KRO's
+//     syntax and needs escaping or the Atespace alone.
+//   - The name's checks do not survive the placeholder's replacement: the
+//     #Name pattern and its 54 characters, Projects.#Unreserved's reserved
+//     names (the platform's, every username on the cluster), and the
+//     collection's checks the project component folds into the name. They
+//     move into the App CRD's validation or an admission check.
 #ClaimRender: {
 	// name is the claim's name, already checked, and claim the claim.
 	name:  string
@@ -1749,27 +1765,37 @@ import (
 // pass the checks a claim of the collection passes for its own: the name is a
 // #Name, and is free of every reserved name but its own (Projects.#Available);
 // the claim is a #Project; the owner's username and email are a #Username and
-// an #Email, and the username is no service user's (Projects.#Person). The
-// owner is neither one of the site's owners nor in the people collection, so
-// the claim renders their User, with the password Secret keycloak-realm would
-// generate for them, as it does for a member of a claim. It has no bindings and
-// no manifests of its own.
+// an #Email, and the username is no service user's (Projects.#PersonName,
+// every check of Projects.#Person but the refusal of this username). The name
+// also carries the Machines API's check (#ClaimMachinesAPI, collections.cue),
+// so the placeholder, which opts in, refuses to render on a cluster without
+// Substrate, the shim, machines-api and Quay. The owner is neither one of the
+// site's owners nor in the people collection, so the claim renders their User,
+// whose passwordSecretRef names seabank-user-<username>, the Secret
+// keycloak-realm generates for a member of a claim of the collection. It
+// generates none for the placeholder, which is outside the collection, so no
+// cluster has that Secret. It has no bindings and no manifests of its own.
 //
 // What a claim's render reads from the rest of the collection is no part of
 // this, and #ClaimRender's inputs bindings and manifests say what that is.
 #ClaimPlaceholderRender: {
 	let PH = #ClaimPlaceholder
 	let OWNER = PH.owner
-	name: PH.name & proj.#Name & Projects.#Available
+	let CLAIM = claim
+	name: PH.name & proj.#Name & Projects.#Available & (#ClaimMachinesAPI & {
+		cluster: Cluster.name
+		"name":  PH.name
+		"claim": {ownerAccess: CLAIM.ownerAccess, machinesAPI: CLAIM.machinesAPI}
+	}).out
 	claim: proj.#Project & {
-		"name": name
+		"name": PH.name
 		clusterSelector: matchLabels: "holos.run/cluster-name": Cluster.name
 		owners: (OWNER.email): username:                        OWNER.username
 		machinesAPI: true
 	}
 	members: {
 		owner: (OWNER.email): {
-			username: OWNER.username & proj.#Username & Projects.#Person
+			username: OWNER.username & proj.#Username & Projects.#PersonName
 			email:    OWNER.email & proj.#Email
 			platform: false
 			person:   false

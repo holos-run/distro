@@ -239,18 +239,35 @@ claimMachinesAPI: {
 	for CLUSTER, PROJECTS in clusterProjects {
 		(CLUSTER): {
 			for NAME, P in PROJECTS {
-				let MISSING = [for C in ["substrate", "substrate-shim", "machines-api"] if !list.Contains(clusters[CLUSTER].components, C) {C}]
-				let PROBLEMS = [
-					if P.ownerAccess != "admin" {"its ownerAccess is \(P.ownerAccess), not admin"},
-					if len(MISSING) > 0 {"cluster \(CLUSTER) does not take \(strings.Join(MISSING, ", "))"},
-					if clusters[CLUSTER].variant.registry != "quay" {"cluster \(CLUSTER) runs no Quay, its registry is \(clusters[CLUSTER].variant.registry)"},
-				]
-				(NAME): NAME
-				if P.machinesAPI && len(PROBLEMS) > 0 {
-					(NAME): "claim \(NAME) opts in to the Machines API, which needs ownerAccess admin and Substrate, the shim, machines-api and Quay on each of its clusters: \(strings.Join(PROBLEMS, "; ")) (clusters.cue, projects/)"
-				}
+				(NAME): (#ClaimMachinesAPI & {cluster: CLUSTER, name: NAME, claim: P}).out
 			}
 		}
+	}
+}
+
+// #ClaimMachinesAPI is claimMachinesAPI's entry for one claim on one cluster,
+// out: the claim's name, or also the sentence that conflicts with it. The
+// placeholder's render folds it into the placeholder's name
+// (#ClaimPlaceholderRender, components/project/claim.cue), so the placeholder,
+// which opts in, refuses to render on a cluster that cannot run it.
+#ClaimMachinesAPI: {
+	cluster: string
+	name:    string
+	claim: {
+		ownerAccess: string
+		machinesAPI: bool
+		...
+	}
+	let C = clusters[cluster]
+	let MISSING = [for X in ["substrate", "substrate-shim", "machines-api"] if !list.Contains(C.components, X) {X}]
+	let PROBLEMS = [
+		if claim.ownerAccess != "admin" {"its ownerAccess is \(claim.ownerAccess), not admin"},
+		if len(MISSING) > 0 {"cluster \(cluster) does not take \(strings.Join(MISSING, ", "))"},
+		if C.variant.registry != "quay" {"cluster \(cluster) runs no Quay, its registry is \(C.variant.registry)"},
+	]
+	out: name
+	if claim.machinesAPI && len(PROBLEMS) > 0 {
+		out: "claim \(name) opts in to the Machines API, which needs ownerAccess admin and Substrate, the shim, machines-api and Quay on each of its clusters: \(strings.Join(PROBLEMS, "; ")) (clusters.cue, projects/)"
 	}
 }
 
@@ -321,8 +338,8 @@ claimMembers: {
 					for ROLE, MEMBERS in {owner: P.owners, editor: P.editors, viewer: P.viewers}
 					for EMAIL, _ in MEMBERS {
 						(EMAIL): EMAIL
-						if strings.HasSuffix(EMAIL, "@\(#ClaimPlaceholder.domain)") {
-							(EMAIL): "claim \(NAME) names \(EMAIL) as \(ROLE), whose domain \(#ClaimPlaceholder.domain) is the placeholder claim's (#ClaimPlaceholder, collections.cue), which no claim may name"
+						if strings.HasSuffix(EMAIL, "@\(#ClaimPlaceholder.domain)") || strings.HasSuffix(EMAIL, ".\(#ClaimPlaceholder.domain)") {
+							(EMAIL): "claim \(NAME) names \(EMAIL) as \(ROLE), whose domain is the placeholder claim's, \(#ClaimPlaceholder.domain), or under it (#ClaimPlaceholder, collections.cue), which no claim may name"
 						}
 						if people[EMAIL] == _|_ if clusters[CLUSTER].site.owners[EMAIL] == _|_ {
 							(EMAIL): "claim \(NAME) names \(EMAIL) as \(ROLE), who is not in the people collection (people/) nor an owner of site \(clusters[CLUSTER].site.name)"
@@ -554,9 +571,10 @@ bindingGaps: {
 // #ClaimPlaceholder is the placeholder claim: a name and an owner that pass
 // every check a claim's render makes of its name and its members, and that no
 // claim of the collection can take. The name is reserved
-// (Projects.#Unreserved, components/project.cue), and the owner's email is in
-// domain, which claimMembers refuses in a claim and Projects.collected in the
-// people collection. domain is under .invalid, which RFC 2606 reserves, so no
+// (Projects.#Unreserved, components/project.cue), the owner's username is
+// refused as anyone else's (Projects.#Person), and the owner's email is in
+// domain, which, with its subdomains, claimMembers refuses in a claim and
+// Projects.collected in the people collection. domain is under .invalid, which RFC 2606 reserves, so no
 // realm user has it.
 //
 // It is shaped as an App of machines.holos.run is (the Claim_Records_On_KRO
@@ -577,8 +595,8 @@ bindingGaps: {
 		firstName: "Placeholder"
 		lastName:  "Creator"
 	}
-	// #Outside is an email outside domain.
-	#Outside: !~"@placeholder\\.invalid$"
+	// #Outside is an email outside domain and its subdomains.
+	#Outside: !~"[@.]placeholder\\.invalid$"
 }
 
 // #ProjectRoles are the roles every project has a Keycloak group and a Quay

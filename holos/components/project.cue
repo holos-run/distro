@@ -107,7 +107,13 @@ Projects: {
 	// platform's own credential a kubectl user. An editor or a viewer gets
 	// neither and is refused all the same: a service user is not a person, and
 	// no claim has a reason to put the platform's credential in its groups.
-	#Person: !~"^service-account-" & and([for U, P in people if P.service {!=U}])
+	#Person: #PersonName & !=#ClaimPlaceholder.owner.username
+
+	// #PersonName is every check of #Person but the placeholder owner's own
+	// username (#ClaimPlaceholder, collections.cue), which no member or
+	// person may have and which the placeholder's render passes
+	// (#ClaimPlaceholderRender, components/project/claim.cue).
+	#PersonName: !~"^service-account-" & and([for U, P in people if P.service {!=U}])
 
 	// collected are the people of the collection this cluster has, by email,
 	// which keycloak-realm renders a User for. Each is checked as the project
