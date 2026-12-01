@@ -1,9 +1,10 @@
 name: Publish images
 
 # Builds the Substrate and kagent images and kagent's charts from the holos-run
-# forks at pinned commits, pushes them to ghcr.io/holos-run, and attests each
-# one. Either input may be left empty to publish the other fork alone; leaving
-# both empty fails the run. docs/forks.md, Images, says how to dispatch it and what it
+# forks at pinned commits, and the Temporal server image from this
+# repository's images/temporal-server on main, pushes them to
+# ghcr.io/holos-run, and attests each one. Any input may be left empty to
+# skip what it builds; leaving all three empty fails the run. docs/forks.md, Images, says how to dispatch it and what it
 # publishes. Dispatch only, so every run is a deliberate act that names what
 # it builds, and a fork pull request cannot start one. The behavior is in
 # cmd/publish-images; this file sets up the runner and attests the result.
@@ -16,6 +17,10 @@ on:
         type: string
       kagent_sha:
         description: Full commit SHA on a holos-* branch of holos-run/kagent; empty skips kagent
+        required: false
+        type: string
+      temporal_server_version:
+        description: Temporal server image version, <upstream>-holos.<n>, as images/temporal-server/VERSION on main says; empty skips it
         required: false
         type: string
 
@@ -78,7 +83,8 @@ jobs:
 
       # The inputs reach the program through the environment, never the
       # script, and the program refuses anything but a full SHA on one of the
-      # fork's holos-* branches, and fails if both are empty. Its stdout is the
+      # fork's holos-* branches, and a Temporal server version other than
+      # what images/temporal-server says on main, and fails if all are empty. Its stdout is the
       # digest references, which go to the job summary; the JSON's subjects
       # are the attest matrix.
       - name: publish
@@ -86,10 +92,12 @@ jobs:
         env:
           SUBSTRATE_SHA: ${{ inputs.substrate_sha }}
           KAGENT_SHA: ${{ inputs.kagent_sha }}
+          TEMPORAL_SERVER_VERSION: ${{ inputs.temporal_server_version }}
         run: |
           go run ./cmd/publish-images \
             -substrate-sha "${SUBSTRATE_SHA}" \
             -kagent-sha "${KAGENT_SHA}" \
+            -temporal-server-version "${TEMPORAL_SERVER_VERSION}" \
             -out "${RUNNER_TEMP}/published.json" > "${RUNNER_TEMP}/published.txt"
           cat "${RUNNER_TEMP}/published.txt"
           { echo '```'; cat "${RUNNER_TEMP}/published.txt"; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
@@ -121,25 +129,25 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.publish.outputs.subjects) }}
     # A job's if cannot read the matrix, so each step checks the subject is
-    # under one of the two packages this workflow publishes, and a subject
+    # under one of the packages this workflow publishes, and a subject
     # outside them fails the job rather than being attested.
     steps:
-      - name: subject outside ghcr.io/holos-run/{substrate,kagent}
-        if: ${{ !startsWith(matrix.name, 'ghcr.io/holos-run/substrate/') && !startsWith(matrix.name, 'ghcr.io/holos-run/kagent/') }}
+      - name: subject outside ghcr.io/holos-run/{substrate/*,kagent/*,temporal-server}
+        if: ${{ !startsWith(matrix.name, 'ghcr.io/holos-run/substrate/') && !startsWith(matrix.name, 'ghcr.io/holos-run/kagent/') && matrix.name != 'ghcr.io/holos-run/temporal-server' }}
         env:
           SUBJECT: ${{ matrix.name }}
         run: |
           echo "::error::refusing to attest ${SUBJECT}"
           exit 1
 
-      - if: ${{ startsWith(matrix.name, 'ghcr.io/holos-run/substrate/') || startsWith(matrix.name, 'ghcr.io/holos-run/kagent/') }}
+      - if: ${{ startsWith(matrix.name, 'ghcr.io/holos-run/substrate/') || startsWith(matrix.name, 'ghcr.io/holos-run/kagent/') || matrix.name == 'ghcr.io/holos-run/temporal-server' }}
         uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - if: ${{ startsWith(matrix.name, 'ghcr.io/holos-run/substrate/') || startsWith(matrix.name, 'ghcr.io/holos-run/kagent/') }}
+      - if: ${{ startsWith(matrix.name, 'ghcr.io/holos-run/substrate/') || startsWith(matrix.name, 'ghcr.io/holos-run/kagent/') || matrix.name == 'ghcr.io/holos-run/temporal-server' }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ matrix.name }}

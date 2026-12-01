@@ -251,6 +251,7 @@ none of them.
 | Substrate | `ghcr.io/holos-run/substrate/<name>` | the fork's `ate-setup publish release-images` |
 | kagent | `ghcr.io/holos-run/kagent/controller`, `ghcr.io/holos-run/kagent/ui` | the fork's `make build-controller` and `make build-ui` |
 | kagent | `oci://ghcr.io/holos-run/kagent/helm/kagent`, `oci://ghcr.io/holos-run/kagent/helm/kagent-crds` | the fork's `make helm-version`, then `helm push` |
+| none: this repository's [`images/temporal-server`](../images/temporal-server) | `ghcr.io/holos-run/temporal-server` | `docker buildx build` of the module's `Dockerfile` |
 
 The Substrate images are ate-idp-server, ateapi, atecontroller, atelet,
 atenet, ateworker-gvisor, ateworker-microvm, kubernetes-secrets,
@@ -260,6 +261,24 @@ fork's `cmd/ate-setup/internal/images/images.go`, the `released` import paths
 and the `releasedDockerfiles` images, and fails if what `ate-setup` reports
 pushing differs from it. A rebase that adds or drops an image changes what is
 published, and the platform's pins have to follow.
+
+The Temporal server image is not from a fork. It is upstream's
+`temporalio/server` of the same release with one file changed: the
+`temporal-server` binary, built from `images/temporal-server`, a Go module of
+its own, whose `main.go` is upstream's `cmd/server/main.go` at the version its
+`go.mod` requires, go.temporal.io/server v1.32.2, but for one statement, which
+wraps the configured Authorizer in the member authorizer (`authorizer.go`;
+[holos/README.md](../holos/README.md), Temporal). The binary is built as
+upstream builds it, with go1.26.10, `CGO_ENABLED=0` and `-s -w`, against
+the same module versions. The `Dockerfile` copies it over upstream's in
+`temporalio/server:1.32.2`, pinned by index digest, so the user, the working
+directory, the entrypoint and every other file are upstream's. It builds
+with `-trimpath -buildvcs=false`, so the binary's build information
+(`go version -m`) records no git revision or time; the image's
+`org.opencontainers.image.revision` label names the commit instead. The module is
+apart from the root module so that the root keeps its one dependency while
+this one takes Temporal's whole tree; CI's Temporal server job vets and
+tests it.
 
 Every image is built for `linux/amd64` and `linux/arm64`. kagent's sandbox
 guest and harness images and its CLI are not built: they carry no fork
@@ -274,6 +293,16 @@ Each fork's images and charts are tagged
 Substrate, whose publish command accepts only a `vMAJOR.MINOR.PATCH[-PRERELEASE]`
 tag. Helm wants a chart version without the `v`. At the pins above they are
 `v0.0.0-holos.20261124.e54c359` and `0.0.0-holos.20261125.c1dbae1`.
+
+The Temporal server image is tagged `<upstream>-holos.<n>`, such as
+`1.32.2-holos.1`: upstream's release, which upstream tags its own image with,
+and the distro's build of it, the number in `images/temporal-server/VERSION`.
+`n` starts at 1 for each upstream release and goes up by one, in the same
+pull request, whenever the module or its `Dockerfile` changes with no new
+upstream release. The program refuses a version that is not that file's, or
+whose upstream release is not the one `go.mod` requires and the
+`Dockerfile`'s base is tagged with, and the module's own test checks the file
+against the server it builds.
 
 The date is the commit's committer date in UTC, not the day of the run, so
 publishing one pin again gives the same tag. SemVer forbids a leading zero in
@@ -301,11 +330,25 @@ gh run watch --repo holos-run/distro \
   "$(gh run list --repo holos-run/distro --workflow publish-images.yaml --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```
 
-Either input may be left out to republish one fork alone, such as
-`-f kagent_sha=<pin>` by itself; the run fails if both are empty. The program
+Any input may be left out to publish the rest alone, such as
+`-f kagent_sha=<pin>` by itself; the run fails if all are empty. The program
 refuses a SHA that is not on one of the fork's `holos-*` branches before
 building anything. GitHub serves any commit in a fork network from
 every fork in it, so a commit fetched by SHA alone could be anyone's.
+
+The Temporal server image is built from this repository's checkout, so the
+branch the workflow is dispatched on decides what is built, as a `holos-*`
+branch does for a fork. The program builds it only from `main`, and only
+when the module has no change that is not committed, since the image's
+`org.opencontainers.image.revision` label names the commit. It checks both,
+and the version, before it builds anything, the forks included. Dispatch it on
+`main`, the default, with the version `images/temporal-server/VERSION`
+says there:
+
+```sh
+gh workflow run publish-images.yaml --repo holos-run/distro --ref main \
+  -f temporal_server_version=1.32.2-holos.1
+```
 
 The Publish job pushes with the job's `GITHUB_TOKEN`, so no secret is stored
 for it. Its summary lists every reference it pushed, as
@@ -324,24 +367,31 @@ content again. Any other failure is not retried.
 The run's output is the source of the digests: the Publish job's summary
 lists each `<name>:<tag>@<digest>`, and the program writes the same subjects
 as JSON with `-out`. A person copies them by hand into the pin file of each
-cluster that is to move, `holos/pins/<cluster>.cue` (`substrate` and `kagent`), and
-commits them; the run never commits, and a merge moves only that cluster. The
+cluster that is to move, `holos/pins/<cluster>.cue` (`substrate` and `kagent`,
+and `temporal` for the Temporal server image), and
+commits them. The Temporal server image's digest is not enough by itself: the
+temporal component names upstream's repository, `docker.io/temporalio/server`,
+and tags it with the upstream version, so the first move to the distro's
+image also adds the image's tag to `pins.temporal` and points the component's
+`images.server` at `ghcr.io/holos-run/temporal-server` with that tag
+([holos/README.md](../holos/README.md), Temporal, Members and the member
+authorizer). The run never commits, and a merge moves only that cluster. The
 components read the pins from there ([holos/README.md](../holos/README.md),
-Substrate, Bumping the pin).
+Substrate, Bumping the pin, and Temporal).
 Everything in the platform names these images and charts by digest, pulled
 anonymously, with no pull secret and no private CA.
 
 ### Package visibility, once
 
 A package created in the organization by a workflow is not necessarily
-public. After the first run, list the packages and their visibility. Listing
-packages needs the `read:packages` scope, which a `gh` login does not have by
-default:
+public. After the first run of a new package, such as `temporal-server`'s,
+list the packages and their visibility. Listing packages needs the
+`read:packages` scope, which a `gh` login does not have by default:
 
 ```sh
 gh auth refresh -h github.com -s read:packages
 gh api --paginate 'orgs/holos-run/packages?package_type=container' \
-  --jq '.[] | select(.name | test("^(substrate|kagent)/")) | "\(.visibility)\t\(.name)"'
+  --jq '.[] | select(.name | test("^(substrate|kagent)/|^temporal-server$")) | "\(.visibility)\t\(.name)"'
 ```
 
 Make each private one public under the package's settings, Danger Zone,
@@ -380,6 +430,9 @@ gh attestation verify oci://ghcr.io/holos-run/substrate/ateapi@sha256:<digest> \
   --signer-workflow holos-run/distro/.github/workflows/publish-images.yaml
 ```
 
+For the Temporal server image, add `--source-ref refs/heads/main`: the
+program builds it from `main` alone.
+
 `--owner holos-run` instead of `--repo` accepts any holos-run repository's
 workflow. The attestation records this repository's commit and the workflow
 run that built the subject; the fork commit is the run's input. The images
@@ -401,6 +454,11 @@ BUILDX_BUILDER=publish-images go run ./cmd/publish-images \
   -substrate-sha <sha> -kagent-sha <sha> \
   -registry localhost:5000/holos-run -platforms linux/amd64 -plain-http
 ```
+
+Add `-temporal-server-version <version>` for the Temporal server image, which
+builds the module as committed in the checkout it runs in; a module with a
+change not committed is refused. Outside Actions the program does not check
+the branch.
 
 `-plain-http` is for `helm push`; ko, buildx and imagetools already use plain
 HTTP for localhost. kagent's controller image needs QEMU to build for arm64 on

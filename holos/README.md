@@ -6058,6 +6058,41 @@ renders the rest. Every image is upstream's: the server and the admin tools
   what it accepts. The server fetches the keys through the ingress gateway,
   and trusts the private root from the `private-ca` ConfigMap, which it
   mounts and names in `SSL_CERT_DIR` beside the image's own roots.
+- **Members and the member authorizer.** The default Authorizer checks a
+  cluster-scoped API against the system role alone (`common/api/metadata.go`
+  and `common/authorization/default_authorizer.go` at v1.32.2), and the web
+  UI starts with two of them, in `routes/(app)/+layout.ts` of 2.56.1:
+  `ListNamespaces` and `GetClusterInfo`. So a person who holds only
+  namespace roles, such as `temporal-smoke:read`, is refused both, and cannot
+  open the UI at all. The distro's server image,
+  `ghcr.io/holos-run/temporal-server` (`images/temporal-server`), is
+  upstream's 1.32.2 with one change, the member authorizer
+  (`images/temporal-server/authorizer.go`), which wraps the configured one:
+  every call the default allows stays allowed, and of those it refuses, it
+  allows `WorkflowService/ListNamespaces` and `WorkflowService/GetClusterInfo`,
+  by exact name, to a token whose claims hold the read role, or more, in at
+  least one namespace, with the principal the default sets. Nothing else
+  changes: `GetSystemInfo`, the UI's third call, is a health check the
+  default already allows anyone; a worker role alone, no token, or a token
+  with no namespace role is still refused; the claim mapper and the
+  configuration are upstream's. What it gives away: `ListNamespaces` returns
+  every namespace, so any member sees the name, description, owner email and
+  settings of every claim's Temporal namespace, `temporal-system` included,
+  though none of their workflows; and `GetClusterInfo` returns the cluster's
+  name, ID, server version, shard count and the kinds of its stores. How it is built and
+  published, and its tag `<upstream>-holos.<n>`, are in
+  [docs/forks.md](../docs/forks.md), Images. It is not deployed yet: the
+  component names `docker.io/temporalio/server` and tags it with the pin's
+  `version`, so the server runs upstream's image, and a member without
+  `temporal-system:read` cannot use the UI. A digest of the distro's image
+  in `pins.temporal.digests.server` alone would not pull, since it is not in
+  that repository. Moving to it is one change: a `server` field in `#Pins`'
+  `temporal` (`pins/pins.cue`) for the image's tag, such as
+  `1.32.2-holos.1`, set in `pins/shipyard.cue` with the published digest in
+  `digests.server`; and, in `components/temporal.cue`,
+  `images.server.repository` set to `ghcr.io/holos-run/temporal-server` and
+  its tag to that `server` tag and digest. `version` stays upstream's, which
+  the admin tools and the chart's appVersion still use.
 - **The owners' role.** The `GroupAttribute` `platform-owners-system-read`
   in `temporal` adds `temporal-system:read` to the `temporal-permissions`
   attribute of `/platform/owners`, with a `ReferenceGrant` in `keycloak`

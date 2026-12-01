@@ -163,6 +163,58 @@ jobs:
       - name: test
         run: go test ./...
 
+  temporal-server:
+    name: Temporal server
+    # images/temporal-server is a module of its own, so the root module keeps
+    # its one dependency while this one takes Temporal's whole tree, and the
+    # Go job's ./... stops at it. Its toolchain is its own go.mod's, the
+    # release upstream builds the server with. It runs where the Go job runs;
+    # see that job's comments on RUNNER_LABELS.
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS) }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: images/temporal-server
+    steps:
+      - name: ran on the garage runner
+        if: contains(vars.RUNNER_LABELS, 'garage')
+        working-directory: .
+        run: |
+          echo "runner: ${RUNNER_NAME} (${RUNNER_OS}/${RUNNER_ARCH})"
+          case "${RUNNER_NAME}" in
+            garage-*) ;;
+            *) echo "::error::expected a garage-* runner, got ${RUNNER_NAME}"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      # Temporal's modules are hundreds of megabytes, so unlike the Go job's
+      # one dependency they are cached, keyed on this module's go.sum.
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: images/temporal-server/go.mod
+          cache: true
+          cache-dependency-path: images/temporal-server/go.sum
+
+      # go.mod and go.sum are what tidy writes, so the build is of the
+      # versions they name.
+      - name: tidy
+        run: go mod tidy -diff
+
+      # ./... is one main package, which go build would write as a 160 MB
+      # temporal-server in the checkout; the build only has to succeed.
+      - name: build
+        run: go build -o /dev/null ./...
+
+      - name: vet
+        run: go vet ./...
+
+      # The authorizer's tests, and VERSION against the server go.mod builds.
+      - name: test
+        run: go test ./...
+
   render:
     name: Render
     # The rendered manifests in holos/deploy/ are what Argo CD syncs, and
