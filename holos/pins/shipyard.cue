@@ -127,8 +127,8 @@ pins: shipyard: {
 
 	localPath: version: "v0.0.37"
 
-	// machines-api v0.14.0, which maps each Machine onto a Substrate actor, and which the
-	// machines-api component runs here. initDigest is the index digest of the same release's
+	// The machines-api release that version names maps each Machine onto a Substrate actor, and the
+	// machines-api component runs it here. initDigest is the index digest of the same release's
 	// machines-init image, which every actor mounts; with it the server answers the Machine calls
 	// on Substrate. The release that answers each app's own name takes requestPath: true with
 	// its version, which puts the server on the apps' request path (pins.cue). The release that

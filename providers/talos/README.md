@@ -64,7 +64,7 @@ Every VM boots the Talos `nocloud` ISO from
 | --- | --- |
 | `siderolabs/qemu-guest-agent` | Proxmox sees the VM's addresses and can shut it down cleanly. |
 | `siderolabs/gvisor` | Present from day one so a later sandbox item never rebuilds the nodes. Substrate brings its own `runsc` inside its worker pods and does not use it. |
-| `siderolabs/kata-containers` | The microVM sandbox class, configured by a later item. |
+| `siderolabs/kata-containers` | Present from day one so a later sandbox item never rebuilds the nodes. The microVM class (`holos/README.md`, The microVM class) boots its own Kata kernel, root image and Cloud Hypervisor from the asset bucket and does not use it. |
 
 The schematic is fixed in the program, so its ID is stable: Image Factory
 derives the ID from the content. `create` prints the schematic ID and the

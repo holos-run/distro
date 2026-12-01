@@ -4,7 +4,9 @@
 
 This is the Holos distro: a Kubernetes platform written in CUE, rendered into
 plain manifests that Argo CD syncs to Talos clusters. It is young, with one
-maintainer, no release yet and contracts that still change between commits.
+maintainer, releases tagged `v*` with notes in
+[`docs/releases/`](docs/releases/), and contracts that still change between
+commits.
 
 The maintainer's statement, which the repository cannot show:
 
