@@ -75,7 +75,7 @@ func TestRouterAdmitsProxyClient(t *testing.T) {
 		}
 		checkProxyClientSource(t, cluster)
 	}
-	for _, want := range []string{"tidepool", "treasury", "cartography", "marina"} {
+	for _, want := range []string{"tidepool", "treasury", "cartography", "marina", "shipyard"} {
 		if !slices.Contains(clusters, want) {
 			t.Errorf("no rendered atenet-router for cluster %s; found %v", want, clusters)
 		}

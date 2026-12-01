@@ -52,6 +52,14 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   `marina-microvm-1` and `-2` at .74 and .75, with its ingress gateway at 10.20.0.38. Its API
   endpoint is a name, `api.marina.bank.internal`.
 
+**shipyard**
+: The garage's fourth Talos cluster, where the Holos software is built and deployed apart from the
+  KRO work on marina: control plane `shipyard-cp-1` at 10.20.0.80, workers `shipyard-general-1` to
+  `-3` at .81 to .83 and the `microvm` pool's `shipyard-microvm-1` and `-2` at .84 and .85, with
+  its ingress gateway at 10.20.0.42. The `microvm` pool is where builds run, in microVMs. Its API
+  endpoint is a name, `api.shipyard.bank.internal`, and its versions follow marina's only after
+  marina has run them (`holos/pins/shipyard.cue`).
+
 **tidepool**
 : The laptop cluster, on the site `laptop`: Talos in Docker on one machine, control plane
   `tidepool-cp-1` at 10.213.17.10 and worker `tidepool-general-1` at .11 on the Docker network

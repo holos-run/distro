@@ -10,8 +10,8 @@ import (
 // project), a Go server from holos-run/machines-api that answers a stock fly
 // CLI on the cluster: the release the machines-api component runs, its
 // namespace and host, the issuer and audience of the tokens it accepts, and
-// the ServiceAccount an app's token must be for. Only marina takes the
-// component (clusters.cue).
+// the ServiceAccount an app's token must be for. Only marina and shipyard
+// take the component (clusters.cue).
 MachinesAPI: {
 	// version is the holos-run/machines-api release, and image its distroless
 	// nonroot image, the tag kept for the reader and the index digest the tag

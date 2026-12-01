@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    istio.io/use-waypoint: machines-api-waypoint
+  name: machines-api-apps
+  namespace: machines-api
+spec:
+  ports:
+  - name: http
+    port: 8082
+    targetPort: apps
+  selector:
+    app.kubernetes.io/name: machines-api

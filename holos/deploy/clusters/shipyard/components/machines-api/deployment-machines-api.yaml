@@ -1,0 +1,174 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: machines-api
+  namespace: machines-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: machines-api
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      annotations:
+        holos.run/rules-hash: b748d5c1
+      labels:
+        app.kubernetes.io/name: machines-api
+    spec:
+      automountServiceAccountToken: true
+      containers:
+      - env:
+        - name: MACHINES_API_LISTEN
+          value: :8080
+        - name: MACHINES_API_ISSUER
+          value: https://api.shipyard.bank.internal:6443
+        - name: MACHINES_API_ISSUER_CA_FILE
+          value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        - name: MACHINES_API_ISSUER_TOKEN_FILE
+          value: /var/run/secrets/kubernetes.io/serviceaccount/token
+        - name: MACHINES_API_AUDIENCE
+          value: machines-api
+        - name: MACHINES_API_SERVICE_ACCOUNT
+          value: machines-api-app
+        - name: MACHINES_API_ORGANIZATION
+          value: shipyard
+        - name: MACHINES_API_APP_DOMAIN
+          value: shipyard.bank.internal
+        - name: MACHINES_API_RULES_FILE
+          value: /etc/machines-api/rules.json
+        - name: MACHINES_API_SUBSTRATE_ADDRESS
+          value: api.ate-system.svc:443
+        - name: MACHINES_API_SUBSTRATE_CA_FILE
+          value: /var/run/ate/api/ca.pem
+        - name: MACHINES_API_SUBSTRATE_TOKEN_FILE
+          value: /var/run/ate/api/token
+        - name: MACHINES_API_INIT_IMAGE
+          value: ghcr.io/holos-run/machines-init:v0.16.0@sha256:ef01b07b9e00f064d99ab4444b08b8e3fb496bb8df37c64976e80a3d2856ad3f
+        - name: MACHINES_API_REGISTRIES
+          value: quay.shipyard.bank.internal
+        - name: MACHINES_API_REGISTRY_CA_FILE
+          value: /etc/private-ca/ca.crt
+        - name: MACHINES_API_WORKER_SELECTOR
+          value: kagent.dev/worker-pool-name=gvisor,kagent.dev/worker-pool-namespace=kagent
+        - name: MACHINES_API_ROUTER_ADDRESS
+          value: atenet-router.ate-system.svc:443
+        - name: MACHINES_API_ROUTER_CA_FILE
+          value: /var/run/ate/router/router-ca.pem
+        - name: MACHINES_API_ROUTER_CREDENTIAL_FILE
+          value: /var/run/ate/router/credential-bundle.pem
+        - name: MACHINES_API_HOST
+          value: machines-api.shipyard.bank.internal
+        - name: MACHINES_API_WORKER_LOG_NAMESPACE
+          value: ate-workers
+        - name: MACHINES_API_WORKER_LOG_CONTAINER
+          value: worker
+        - name: MACHINES_API_SECRETS_URL
+          value: http://machines-api.machines-api.svc.cluster.local:8081
+        - name: MACHINES_API_SECRETS_LISTEN
+          value: :8081
+        - name: MACHINES_API_ACTOR_ISSUER
+          value: https://idp.ate-system.svc
+        - name: MACHINES_API_ACTOR_ISSUER_CA_FILE
+          value: /var/run/ate/api/ca.pem
+        - name: MACHINES_API_ACTOR_AUDIENCE
+          value: machines-api-secrets
+        - name: MACHINES_API_ROBOT_NAMESPACE
+          value: machines-api
+        - name: MACHINES_API_ROBOT_SECRET
+          value: robot-{app}
+        - name: MACHINES_API_APP_LISTEN
+          value: :8082
+        - name: MACHINES_API_OIDC_ISSUER
+          value: https://keycloak.shipyard.bank.internal/realms/default
+        - name: MACHINES_API_OIDC_ISSUER_CA_FILE
+          value: /etc/private-ca/ca.crt
+        - name: MACHINES_API_OIDC_AUDIENCE
+          value: machines-api
+        - name: MACHINES_API_OIDC_AUTHORIZED_PARTY
+          value: machines-api
+        - name: MACHINES_API_OIDC_MEMBER
+          value: has(claims.groups) && "/platform/members" in claims.groups
+        image: ghcr.io/holos-run/machines-api:v0.16.0@sha256:b8516d12ad5ed2a4ee5db67ff4457a17d18288d3077df28fbebcc713149d9a41
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        name: machines-api
+        ports:
+        - containerPort: 8080
+          name: http
+        - containerPort: 8081
+          name: secrets
+        - containerPort: 8082
+          name: apps
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /etc/machines-api
+          name: rules
+          readOnly: true
+        - mountPath: /var/run/ate/api
+          name: api
+          readOnly: true
+        - mountPath: /etc/private-ca
+          name: private-ca
+          readOnly: true
+        - mountPath: /var/run/ate/router
+          name: router
+          readOnly: true
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: machines-api
+      volumes:
+      - configMap:
+          name: machines-api-rules
+        name: rules
+      - name: api
+        projected:
+          sources:
+          - serviceAccountToken:
+              audience: api.ate-system.svc
+              expirationSeconds: 600
+              path: token
+          - clusterTrustBundle:
+              labelSelector:
+                matchLabels:
+                  podcert.ate.dev/canarying: live
+              path: ca.pem
+              signerName: servicedns.podcert.ate.dev/identity
+      - configMap:
+          name: private-ca
+        name: private-ca
+      - name: router
+        projected:
+          sources:
+          - podCertificate:
+              credentialBundlePath: credential-bundle.pem
+              keyType: ECDSAP256
+              signerName: podidentity.podcert.ate.dev/identity
+          - clusterTrustBundle:
+              labelSelector:
+                matchLabels:
+                  podcert.ate.dev/canarying: live
+              path: router-ca.pem
+              signerName: servicedns.podcert.ate.dev/identity

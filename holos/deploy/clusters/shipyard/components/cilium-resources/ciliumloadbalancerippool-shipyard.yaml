@@ -1,0 +1,12 @@
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+    name: shipyard
+spec:
+    blocks:
+        - start: 10.20.0.42
+          stop: 10.20.0.42
+    serviceSelector:
+        matchLabels:
+            gateway.networking.k8s.io/gateway-name: ingress
+            io.kubernetes.service.namespace: istio-ingress

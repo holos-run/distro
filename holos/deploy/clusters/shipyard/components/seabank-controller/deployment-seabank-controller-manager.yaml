@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: seabank-controller
+    control-plane: controller-manager
+  name: seabank-controller-manager
+  namespace: seabank-controller
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      control-plane: controller-manager
+  template:
+    metadata:
+      labels:
+        control-plane: controller-manager
+    spec:
+      containers:
+      - args:
+        - --leader-elect
+        - --health-probe-bind-address=:8081
+        - --metrics-bind-address=:8080
+        - --atespace-namespace=ate-system
+        - --substrate-api-address=api.ate-system.svc:443
+        - --substrate-api-audience=api.ate-system.svc
+        - --substrate-ca-file=/var/run/ate/api/ca.pem
+        - --substrate-service-account=ate-client
+        env:
+        - name: SSL_CERT_DIR
+          value: /etc/ssl/certs:/etc/ssl/private-ca
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        image: ghcr.io/holos-run/holos-controller:v0.27.0@sha256:82ed781124f6729df93cb948498b6a309b691b07158ff6d9dc2f8bab80a12b1a
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8081
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        name: manager
+        ports:
+        - containerPort: 8080
+          name: metrics
+          protocol: TCP
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: 8081
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        resources:
+          limits:
+            cpu: 500m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /var/run/ate/api
+          name: substrate-api
+          readOnly: true
+        - mountPath: /etc/ssl/private-ca
+          name: private-ca
+          readOnly: true
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: seabank-controller-manager
+      terminationGracePeriodSeconds: 10
+      volumes:
+      - name: substrate-api
+        projected:
+          sources:
+          - clusterTrustBundle:
+              labelSelector:
+                matchLabels:
+                  podcert.ate.dev/canarying: live
+              path: ca.pem
+              signerName: servicedns.podcert.ate.dev/identity
+      - configMap:
+          name: private-ca
+        name: private-ca

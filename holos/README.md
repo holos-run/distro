@@ -232,8 +232,8 @@ job: the Docker Compute provider publishes the ports the cluster's
 
 The garage's ingress range is 10.20.0.30 to .49, five blocks of four
 addresses. `treasury` has the first, 10.20.0.30 to .33, `cartography` the
-second, .34 to .37, and `marina` the third, .38 to .41. A new cluster takes the
-next free block, syncs `upstream`, holos-run/distro's `main` signed with either
+second, .34 to .37, `marina` the third, .38 to .41, and `shipyard` the fourth,
+.42 to .45. A new cluster takes the next free block, syncs `upstream`, holos-run/distro's `main` signed with either
 key (Signed commits, below), and states its control plane's address and its
 Ceph pool and user, which have no defaults:
 
@@ -243,10 +243,10 @@ clusters: example: {
 	source: upstream
 	storage: ceph: {pool: "example-rbd", user: "example"}
 	registry: quay: {}
-	ingress: loadBalancer: {start: "10.20.0.42", stop: "10.20.0.45"}
-	// With no endpoint in talosvm.json: "https://10.20.0.80:6443".
+	ingress: loadBalancer: {start: "10.20.0.46", stop: "10.20.0.49"}
+	// With no endpoint in talosvm.json: "https://10.20.0.100:6443".
 	serviceAccountIssuer: "https://api.example.bank.internal:6443"
-	apiServer: address: "10.20.0.80"
+	apiServer: address: "10.20.0.100"
 }
 ```
 
@@ -261,10 +261,10 @@ sets `kubernetesVersion` records that here as `kubernetesVersion` too.
 
 Its names are `<service>.example.bank.internal`, under its own
 `*.example.bank.internal` wildcard, and the router gets a line of its own
-pointing that subdomain at its Gateway, `/example.bank.internal/10.20.0.42`
+pointing that subdomain at its Gateway, `/example.bank.internal/10.20.0.46`
 (`providers/proxmox/README.md`, "DNS"). A cluster that names its endpoint, as
 this one does, needs a second, more specific line for the name, at its control
-plane's address, `/api.example.bank.internal/10.20.0.80`. The whole procedure is
+plane's address, `/api.example.bank.internal/10.20.0.100`. The whole procedure is
 under Adding a cluster, below.
 
 The ingress Gateway's address, `ingress.loadBalancer.gateway`, the block's first
@@ -1100,9 +1100,9 @@ entries have no hand step.
    for the cluster's `talosVersion`, or a plain `talosctl` of that version, and
    refuses any other, printing the install steps, which are also under
    [Bringing a cluster up](../providers/talos/README.md#bringing-a-cluster-up).
-   Clusters can pin different versions: `marina` is on v1.14.7, `cartography` on
-   v1.14.5 and `treasury` on v1.14.4, so a machine that runs all three keeps
-   `talosctl-v1.14.7` and `talosctl-v1.14.5` beside `talosctl`. On a cluster
+   Clusters can pin different versions: `marina` and `shipyard` are on v1.14.7,
+   `cartography` on v1.14.5 and `treasury` on v1.14.4, so a machine that runs all
+   four keeps `talosctl-v1.14.7` and `talosctl-v1.14.5` beside `talosctl`. On a cluster
    whose binary has the version in its name, every `talosctl` run by hand below
    means that binary, and `talosvm restart` is passed it, such as
    `-talosctl talosctl-v1.14.7`.
@@ -1208,8 +1208,8 @@ entries have no hand step.
 | `kagent-crds` | kagent's eight `api.kagent.dev` CRDs from the holos-run fork's `kagent-crds` OCI chart, which Argo CD neither prunes nor deletes |
 | `kagent` | kagent from the holos-run fork's `kagent` OCI chart, images by digest, in `kagent` (not in the mesh), at `kagent.treasury.bank.internal` behind oauth2-proxy and Keycloak: the controller, the UI, the read-only tool server and oauth2-proxy; its schema and roles in `substrate-db`, with their role Job and passwords in `ate-system`; its Keycloak `Client` `kagent`, the copy of the platform secret `anthropic-api-key`, a zero-replica placeholder `WorkerPool` `gvisor` naming the platform pool, and the NetworkPolicies that admit only the hop before each pod; on a cluster where a binding runs an agent, the controller's `Role`s in each such claim's namespace too, a login limited to `/platform/owners` and those claims' owner and editor groups, and `kagent` closed to those users: no default `ModelConfig`, tool server, `kagent-api` `RemoteMCPServer`, Anthropic key or management `Role` there (The agent, below) |
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
-| `machines-api` | machines-api from holos-run/machines-api, the release `pins/marina.cue` names, on marina alone, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.marina.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
-| `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina alone, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
+| `machines-api` | machines-api from holos-run/machines-api, the release each cluster's pins name, on marina and shipyard, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.marina.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
+| `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `product-<product>-<claim>` | One per product of a binding in `bindings/` that lands on the cluster, from `components/product-<product>` (Products and bindings, below). `product-planboard-<claim>` is the board: the claim's three public Quay `Repository` objects, the credential provider's `Role` on the two Secrets the owner makes, an `AuthorizationPolicy` for the board's host on the shim's `Gateway`, the Sync hook `planboard-<claim>` in `ate-system`, which makes the actor, a `ConfigMap` of that name beside it, which carries the hook's hash so that a change to the hook starts a sync (The board as an actor, below), the board's `HTTPRoute` on the ingress Gateway, and the login it routes to: oauth2-proxy `planboard-oauth2-proxy` in the claim's namespace, its cookie secret, the Istio `AuthorizationPolicy` that admits the ingress Gateway to it, and the Keycloak public `Client` `planboard-<claim>`, and the waypoint the login reaches the board through: its `Gateway` and parameters `ConfigMap` `planboard-waypoint`, the `ServiceEntry` and `DestinationRule` `planboard-shim` and the `TrafficExtension` `planboard-waypoint`, in the claim's namespace, with the waypoint's `RequestAuthentication` and `AuthorizationPolicy` `planboard` in the claim's own directory (The board's hostname and The board's login, below); and the agent, on kagent's Claude harness: the `Harness` `claude`, the `ModelConfig`, `AgentTemplate` and `Agent` `<claim>-planning` and `<claim>-planning-test`, the `EgressPolicy` `github` and a placeholder `WorkerPool` `<class>` in the claim's namespace, and the `WorkerPool` `<class>-<claim>` in `ate-workers` that its actors run on, `<class>` the claim's `runtime.sandboxClass`, `gvisor` by default (The agent, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
@@ -2114,8 +2114,8 @@ hosts, survives losing one, and follows its pod to any worker.
 `clusters.cue` has the Ceph cluster as the site's (`ceph.fsid`,
 `ceph.monitors`) and the pool and Ceph user as the cluster's
 (`storage.ceph.pool`, `storage.ceph.user`). `cartography` uses pool `cartography-rbd` as
-`client.cartography`, `marina` uses `marina-rbd` as `client.marina`, and
-`treasury` uses `k8s-rbd` as `client.k8s`, a recorded exception to those names.
+`client.cartography`, `marina` uses `marina-rbd` as `client.marina`, `shipyard`
+uses `shipyard-rbd` as `client.shipyard`, and `treasury` uses `k8s-rbd` as `client.k8s`, a recorded exception to those names.
 A user's caps are `profile rbd`, limited to its own pool on the OSDs and the
 manager. The driver creates no pool and no user, so both are made by hand, once
 per cluster ([Ceph pool and
@@ -3875,7 +3875,7 @@ kubectl ate get actors -a demo            # both SUSPENDED until a request wakes
 #### The microVM class
 
 A cluster whose `sandboxClasses` (`clusters.cue`) name `microvm` beside
-`gvisor`, marina alone, runs Substrate's second sandbox class, a Kata guest on
+`gvisor`, marina and shipyard, runs Substrate's second sandbox class, a Kata guest on
 Cloud Hypervisor, on nodes with `/dev/kvm` kept for it: the `microvm` pool of
 its `talosvm.json`, tainted `ate.dev/sandboxClass=microvm:NoSchedule` and
 carrying the admin label `node-restriction.kubernetes.io/sandbox-class=microvm`
@@ -5235,7 +5235,8 @@ machines-api (holos-run/machines-api) answers a stock fly CLI on the cluster
 (the Machines_Service_On_Marina planning project), at
 `https://machines-api.marina.bank.internal`, the one host every plane the CLI
 calls points at: the Machines API under `/v1`, uiex under `/api/v1`, GraphQL
-at `/graphql` and the registry under `/v2`. Only marina takes it.
+at `/graphql` and the registry under `/v2`. Only marina and shipyard take it,
+and shipyard runs a release only after marina has run it (`pins/shipyard.cue`).
 `MachinesAPI` (`components/machines-api.cue`) holds the release, the names,
 the host, the issuer and the audience; the `machines-api` component renders
 the rest, in the Secrets Manager's shape.
@@ -5402,8 +5403,8 @@ on a name beside the platform's services.
 KRO (registry.k8s.io/kro/kro) expands a `ResourceGraphDefinition`'s kind
 into the objects each of its instances stands for, its children, which it
 server-side applies (the Claim_Records_On_KRO planning project). Only marina
-takes it: a cluster names `kro` and pins `machinesAPI.kro`
-(`pins/marina.cue`), and cue vet refuses the name without the pin and a
+and shipyard take it: a cluster names `kro` and pins `machinesAPI.kro`
+(`pins/marina.cue`, `pins/shipyard.cue`), and cue vet refuses the name without the pin and a
 version other than 0.10. `KRO` (`components/kro.cue`) holds the release, the
 names, the kinds of the children and the namespaces they may be in; the
 `kro` component renders the rest.
@@ -5938,7 +5939,7 @@ cluster differs in four places, listed after the steps.
    kubectl --context $cluster-oidc auth can-i create deployments -n default  # no
    ```
 
-On a garage cluster, `treasury`, `cartography` or `marina`, the steps are the
+On a garage cluster, `treasury`, `cartography`, `marina` or `shipyard`, the steps are the
 same but for four things:
 
 - **The image** goes to the claim's Quay organization,

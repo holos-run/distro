@@ -1,0 +1,9 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Group
+metadata:
+  name: platform-members
+  namespace: keycloak
+spec:
+  instanceRef:
+    name: default
+  path: platform/members

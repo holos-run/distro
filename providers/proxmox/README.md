@@ -255,11 +255,11 @@ is one more reason to keep to the table below.
 | 10.20.0.1 | Anycast gateway on every node |
 | 10.20.0.2 – .19 | Other garage VMs; .4, .5 and .10 were in use on 2026-10-23 |
 | 10.20.0.20 – .29 | **Reserved** (`manual`): Jeff's hand-made VMs for manual testing |
-| 10.20.0.30 – .49 | **Reserved** (`ingress`): ingress Gateway LoadBalancer addresses. Five blocks of four, block n at .30+4(n−1): .30 to .33 is `treasury`'s, .34 to .37 `cartography`'s, .38 to .41 `marina`'s, and .42 to .45 and .46 to .49 are free. |
+| 10.20.0.30 – .49 | **Reserved** (`ingress`): ingress Gateway LoadBalancer addresses. Five blocks of four, block n at .30+4(n−1): .30 to .33 is `treasury`'s, .34 to .37 `cartography`'s, .38 to .41 `marina`'s, .42 to .45 `shipyard`'s, and .46 to .49 is free. |
 | 10.20.0.50 – .59 | Cluster slot 1 (`treasury`, `firstAddress` default .50, `FirstNodeAddress`) |
 | 10.20.0.60 – .69 | Cluster slot 2 (`cartography`) |
 | 10.20.0.70 – .79 | Cluster slot 3 (`marina`) |
-| 10.20.0.80 – .89 | Cluster slot 4 |
+| 10.20.0.80 – .89 | Cluster slot 4 (`shipyard`) |
 | 10.20.0.90 – .99 | Unassigned; .99 was in use on 2026-10-23 |
 | 10.20.0.100 – .109 | Cluster slot 5 |
 | 10.20.0.110 – .119 | Cluster slot 6 |

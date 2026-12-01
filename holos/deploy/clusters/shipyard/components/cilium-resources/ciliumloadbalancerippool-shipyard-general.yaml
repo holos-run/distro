@@ -1,0 +1,14 @@
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+    name: shipyard-general
+spec:
+    blocks:
+        - start: 10.20.0.43
+          stop: 10.20.0.45
+    serviceSelector:
+        matchExpressions:
+            - key: io.kubernetes.service.namespace
+              operator: NotIn
+              values:
+                - istio-ingress

@@ -107,7 +107,9 @@ func frontEnv(objects []renderedObject) map[string]string {
 // server's robot env and its robots Role in machines-api, and a robot
 // ReferenceGrant in each opted-in claim's component. Where the pins also set
 // machinesAPI.claimObjectsOnly the shared robots Role is not rendered, and
-// each claim's own Role, machines-api-robots-<claim>, is in its stead. Then it renders
+// each claim's own Role, machines-api-robots-<claim>, is in its stead. A
+// cluster with no opted-in claim, a Namespace labelled machines.holos.run/app,
+// as shipyard before its first, renders no grant and no claim's Role. Then it renders
 // machines-api and the sample claim for marina at 0.10.0 in a copy of the
 // module, with the pin and without it. With it: the server's robot env; the
 // Role that lets it get each opted-in claim's robot Secret by name, and no
@@ -129,7 +131,7 @@ func TestMachinesAPIRegistryFrontWiring(t *testing.T) {
 			pinned = pinsRegistryFront(t, cluster)
 			only = pinsClaimObjectsOnly(t, cluster)
 		}
-		var env, role, claimRole, grant bool
+		var env, role, claimRole, grant, optedIn bool
 		dirs, err := filepath.Glob(filepath.Join(cdir, "components", "*"))
 		if err != nil {
 			t.Fatal(err)
@@ -148,13 +150,16 @@ func TestMachinesAPIRegistryFrontWiring(t *testing.T) {
 				case o.Kind == "ReferenceGrant" && strings.HasPrefix(o.Metadata.Name, "robot-"):
 					grant = true
 				}
+				if _, ok := o.Metadata.Labels["machines.holos.run/app"]; ok && o.Kind == "Namespace" {
+					optedIn = true
+				}
 			}
 		}
-		if env != pinned || role != (pinned && !only) || grant != pinned {
-			t.Errorf("%s: renders the robot env %v, the robots Role %v and a robot grant %v; its pins set registryFront %v and claimObjectsOnly %v",
-				cluster, env, role, grant, pinned, only)
+		if env != pinned || role != (pinned && !only) || grant != (pinned && optedIn) {
+			t.Errorf("%s: renders the robot env %v, the robots Role %v and a robot grant %v; its pins set registryFront %v and claimObjectsOnly %v, and an opted-in claim %v",
+				cluster, env, role, grant, pinned, only, optedIn)
 		}
-		if pinned && only && !claimRole {
+		if pinned && only && optedIn && !claimRole {
 			t.Errorf("%s: its pins set registryFront and claimObjectsOnly, but no claim renders a Role machines-api-robots-<claim>", cluster)
 		}
 	}

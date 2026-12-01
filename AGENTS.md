@@ -25,7 +25,7 @@ Bank of the Salish Sea, set in one place, `holos/brand.cue`.
 | Releases are tags `v*`, the first `v0.1.0`, with notes in `docs/releases/`. If `git tag -l 'v*'` lists one, read and render the newest tag, and for rung 2 make a branch from it in your fork (a detached tag cannot run `tidepool.sh up`; `docs/releases/`, Using the tag); if it lists none, there is no release yet: use `main`. | `git tag -l 'v*'`; `gh release list -R holos-run/distro` |
 | Its contracts still change: the cluster schema, the collections' schemas and the provider contracts change between commits, with no deprecation period, and its decision records are amended in place. | `holos/clusters.cue`, `holos/projects/projects.cue`, `providers/infra/`; the amendment dates at the top of `docs/adr/0001-talos-cluster-profile.md` |
 | A render runs on Linux (x86_64 or arm64) or macOS (arm64). A cluster of your own runs on Linux only: the Docker provider refuses Docker Desktop. | `holos/tools.sh` (header); `providers/docker/README.md`, The host |
-| It runs on Talos: three clusters on Proxmox in the maintainer's lab, the garage (`treasury`, `cartography`, `marina`), and `tidepool`, Talos in Docker on one machine. | `sites` and `clusters` in `holos/clusters.cue`; `docs/glossary.md` |
+| It runs on Talos: four clusters on Proxmox in the maintainer's lab, the garage (`treasury`, `cartography`, `marina`, `shipyard`), and `tidepool`, Talos in Docker on one machine. | `sites` and `clusters` in `holos/clusters.cue`; `docs/glossary.md` |
 | It has never run on a cloud. No site in `holos/clusters.cue` is a cloud, and ADR 0003 says nothing can test its EKS design until an EKS cluster exists. | `holos/clusters.cue`; `docs/adr/0003-control-plane-service-contract.md`, Providers |
 
 ### Use in production
@@ -281,7 +281,7 @@ clusters are built.
 | What a cluster installs | the stack, by priority | `holos/registry.cue`, `holos/README.md`, The stack |
 | Generated manifests | the render | `holos/deploy/` |
 | A local cluster, like kind | tidepool | `providers/talos/clusters/tidepool/` |
-| The maintainer's lab clusters | the garage: treasury, cartography, marina | `holos/clusters.cue` |
+| The maintainer's lab clusters | the garage: treasury, cartography, marina, shipyard | `holos/clusters.cue` |
 | The white-label brand | Bank of the Salish Sea, `Brand` | `holos/brand.cue` |
 
 ## After the first workload, by persona
@@ -347,5 +347,5 @@ AWS account. Side by side, the maintainer's sketch of that last part:
 The platform renders none of the AWS parts today, and no cluster's issuer
 could serve one: every `serviceAccountIssuer` in `holos/clusters.cue` is
 private. tidepool's is `https://10.213.17.10:6443`, treasury's and
-cartography's are addresses in 10.20.0.0/24, and marina's is under
-`bank.internal`. A cloud cluster would need an issuer AWS can reach.
+cartography's are addresses in 10.20.0.0/24, and marina's and shipyard's are
+under `bank.internal`. A cloud cluster would need an issuer AWS can reach.
