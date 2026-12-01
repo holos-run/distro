@@ -578,7 +578,8 @@ MachinesAPI: {
 	// released is whether the pinned release writes them. enabled is that,
 	// on a cluster whose KRO serves the App kind (app-definition): this
 	// component then renders the ClusterRole clusterRole, bound to the
-	// server, with create, get and list on Apps, and get on
+	// server, with create, get and list on Apps, delete where the release
+	// destroys them (destroys), and get on
 	// the registry Organizations, by which the server names a registry
 	// organization of the app's name that the platform did not make when it
 	// refuses a create. The server checks a Namespace of the name with the
@@ -586,10 +587,18 @@ MachinesAPI: {
 	// rest of an App's deploy path under the Roles the App's children grant
 	// it, and its atespace through Substrate as its editor.
 	//
+	// destroys is whether the pinned release serves fly apps destroy,
+	// 0.20.0 and later: the creator's destroy deletes the App, whose
+	// children KRO then removes (holos-run/machines-api,
+	// internal/server/appdestroy.go). Where it does, the ClusterRole also
+	// grants delete on Apps; the platform's admission lets the server
+	// delete one (app-writers, components/project/app_admission.cue).
+	//
 	// maxAppsPerMember and maxApps are the caps the rules carry.
 	appRecords: {
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
 		released:    strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 18
+		destroys:    strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 20
 		enabled:     released && list.Contains(Cluster.components, "app-definition")
 		clusterRole: "\(name)-apps"
 

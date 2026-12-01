@@ -5480,7 +5480,11 @@ the rest, in the Secrets Manager's shape.
   `machines-api-app-namespaces`, the rest of the deploy path under the
   Roles the App's children grant, and the atespace through Substrate.
   Only the creator reaches the app, and `fly apps list` lists the caller's
-  own apps.
+  own apps. From machines-api 0.20.0 the `ClusterRole` also grants `delete`
+  on `apps`: the creator's `fly apps destroy` deletes the `App`, the
+  platform's admission lets the server do so (`app-writers`), and KRO
+  removes all it expanded, the Quay organization and its images among
+  them, and frees the name.
 
 - **A person's sign-in** (`MachinesAPI.login`). With
   `machinesAPI.login: true` in the cluster's pins, from machines-api 0.16.0

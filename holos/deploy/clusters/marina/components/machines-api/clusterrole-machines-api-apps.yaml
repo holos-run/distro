@@ -11,6 +11,7 @@ rules:
   - create
   - get
   - list
+  - delete
 - apiGroups:
   - quay.holos.run
   resources:

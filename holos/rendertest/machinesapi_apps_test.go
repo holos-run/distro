@@ -15,10 +15,25 @@ import (
 // (MachinesAPI.appRecords).
 const appsRole = "machines-api-apps"
 
-// appsRoleRules are the rules appsRole must have, as group/resource: verbs.
+// appsRoleRules are the rules appsRole must have, as group/resource: verbs,
+// for a release that does not destroy Apps; one that does,
+// destroysApps, also has delete on Apps.
 var appsRoleRules = map[string][]string{
 	"machines.holos.run/apps":      {"create", "get", "list"},
 	"quay.holos.run/organizations": {"get"},
+}
+
+// wantAppsRoleRules is appsRoleRules for a release that destroys Apps or
+// does not.
+func wantAppsRoleRules(destroys bool) map[string][]string {
+	want := map[string][]string{}
+	for k, v := range appsRoleRules {
+		want[k] = slices.Clone(v)
+	}
+	if destroys {
+		want["machines.holos.run/apps"] = append(want["machines.holos.run/apps"], "delete")
+	}
+	return want
 }
 
 // appRecordsRender is what a render of machines-api holds of the App
@@ -69,20 +84,34 @@ var reMachinesAPIVersion = regexp.MustCompile(`(machinesAPI: \{\n\t\tversion: +)
 // release that writes App records, 0.18.0 or later.
 func writesAppRecords(t *testing.T, pins string) bool {
 	t.Helper()
+	return pinnedAtLeast(t, pins, 18)
+}
+
+// destroysApps reports whether a cluster's pins name a machines-api
+// release that serves fly apps destroy, 0.20.0 or later.
+func destroysApps(t *testing.T, pins string) bool {
+	t.Helper()
+	return pinnedAtLeast(t, pins, 20)
+}
+
+// pinnedAtLeast reports whether a cluster's pins name a machines-api
+// release 0.<minor>.0 or later.
+func pinnedAtLeast(t *testing.T, pins string, minor int) bool {
+	t.Helper()
 	m := reMachinesAPIVersion.FindStringSubmatch(pins)
 	if m == nil {
 		t.Fatal("the pins name no machinesAPI version")
 	}
-	major, _ := strconv.Atoi(m[2])
-	minor, _ := strconv.Atoi(m[3])
-	return major > 0 || minor >= 18
+	gotMajor, _ := strconv.Atoi(m[2])
+	gotMinor, _ := strconv.Atoi(m[3])
+	return gotMajor > 0 || gotMinor >= minor
 }
 
 // checkAppRecords checks a render of machines-api against what the
 // cluster's release and components ask for: the caps, 3 and 25, from
 // 0.18.0, and the ClusterRole, bound to the server, from 0.18.0 on a
-// cluster that names app-definition.
-func checkAppRecords(t *testing.T, cluster string, got appRecordsRender, release, definition bool) {
+// cluster that names app-definition, with delete on Apps from 0.20.0.
+func checkAppRecords(t *testing.T, cluster string, got appRecordsRender, release, destroys, definition bool) {
 	t.Helper()
 	if !release {
 		if got.rules != nil || got.bound || got.perUser != nil || got.total != nil {
@@ -102,10 +131,11 @@ func checkAppRecords(t *testing.T, cluster string, got appRecordsRender, release
 	if !got.bound {
 		t.Errorf("%s: %s is not bound to machines-api alone", cluster, appsRole)
 	}
-	if len(got.rules) != len(appsRoleRules) {
-		t.Errorf("%s: %s rules = %v, want %v", cluster, appsRole, got.rules, appsRoleRules)
+	want := wantAppsRoleRules(destroys)
+	if len(got.rules) != len(want) {
+		t.Errorf("%s: %s rules = %v, want %v", cluster, appsRole, got.rules, want)
 	}
-	for key, verbs := range appsRoleRules {
+	for key, verbs := range want {
 		if !slices.Equal(got.rules[key], verbs) {
 			t.Errorf("%s: %s on %s = %v, want %v", cluster, appsRole, key, got.rules[key], verbs)
 		}
@@ -138,7 +168,7 @@ func TestMachinesAPIAppRecords(t *testing.T) {
 		_, err = os.Stat(filepath.Join(filepath.Dir(dir), "app-definition"))
 		release, definition := writesAppRecords(t, string(pins)), err == nil
 		seen[cluster] = release && definition
-		checkAppRecords(t, cluster, readAppRecords(t, readRenderedObjects(t, dir)), release, definition)
+		checkAppRecords(t, cluster, readAppRecords(t, readRenderedObjects(t, dir)), release, destroysApps(t, string(pins)), definition)
 	}
 	if !seen["marina"] {
 		t.Errorf("marina does not both pin machines-api 0.18.0 or later and name app-definition")
@@ -174,5 +204,5 @@ func TestMachinesAPIAppRecords(t *testing.T) {
 		t.Fatalf("holos render component machines-api: %v:\n%s", err, out)
 	}
 	got := readAppRecords(t, readRenderedObjects(t, filepath.Join(dir, "rendered-shipyard", "clusters", "shipyard", "components", "machines-api")))
-	checkAppRecords(t, "shipyard", got, true, false)
+	checkAppRecords(t, "shipyard", got, true, destroysApps(t, string(marina)), false)
 }
