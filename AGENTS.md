@@ -101,7 +101,7 @@ host:
   on any other branch also gets a `fork.cue`, and stops for a push it cannot
   make there: fork first.
 
-Plan for 22 to 35 minutes for the second `up`, and about 25 to 40 minutes in
+Plan for 22 to 40 minutes for the second `up`, and about 25 to 45 minutes in
 all from a plain clone. Measured on a fresh Debian 13 VM with 8 vCPUs and
 16 GiB on a fast connection, from a clone of a branch, so with the stop for a
 push (`holos/README.md`, One command, the table). From upstream's `main` there is
@@ -118,7 +118,9 @@ A second walk on the same kind of VM, following `docs/getting-started.md`
 alone, took 2 min 39 s for the first `up` and 22 min 8 s for the second
 (`holos/README.md`, One command, below the table). A third, on 2026-12-01, by
 an agent with no memory of this repository, took 2 min 57 s for the first
-`up` and 32 min 30 s for the second (the same place).
+`up` and 32 min 30 s for the second (the same place). Four more, on
+2026-12-01, by coding agents with no memory of this repository, took 32, 31,
+32 and 36 minutes for the second `up` (the same place).
 
 - Memory: the node containers are capped at 3.5 GiB (control plane) and 7 GiB
   (worker), 10.5 GiB in all; they used 2.9 and 5.5 GiB, and the VM had 8 GiB
@@ -141,7 +143,15 @@ An agent may run, unattended:
   to the first `up` on this machine (stop 1 below). Neither uses sudo: each
   prints the commands that need it. Every step checks whether it is done
   first, so a second run is harmless and a failed run resumes. Exit status 2
-  means stopped for a push; 1 means failed (`tidepool.sh`, header).
+  means stopped for a push; 1 means failed (`tidepool.sh`, header). Every
+  `up` renders the working tree near its start
+  (`==> 5/11 the fork Argo CD syncs`, `cmd/tidepool/fork.go`), so write a new
+  claim only after `up` has finished. If `up` stops with
+  `tidepool: the render changed:` because a claim of yours is in the render,
+  do not commit only what it prints: commit and push the claim's files
+  together with the render (`docs/getting-started.md`, Your own workload,
+  step 5), or move them out of `holos/`, then run `up` again
+  (`docs/getting-started.md`, One command).
 - Reads of the cluster with the kubeconfig `up` prints.
 
 Stop and ask the person:

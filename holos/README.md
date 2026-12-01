@@ -522,8 +522,11 @@ took 22 min 8 s, the guide's claim, `rosa-app`, was `Synced` and `Healthy`
 walk, on 2026-12-01, on a VM built the same way, was made by a coding agent
 with no memory of this repository, given a newcomer's question: the first
 `tidepool.sh up` stopped for the push after 2 min 57 s, and the second took
-32 min 30 s. Plan for 22 to 35 minutes for the second `tidepool.sh up`, and
-about 25 to 40 minutes in all from a plain clone.
+32 min 30 s. Four more runs, on 2026-12-01, on VMs built the same way, by
+coding agents with no memory of this repository, took 32, 31, 32 and 36
+minutes for the second `tidepool.sh up`. Plan for 22 to 40 minutes for the
+second `tidepool.sh up`, and about 25 to 45 minutes in all from a plain
+clone.
 
 #### Restarting, tearing down and starting over
 
