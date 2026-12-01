@@ -9,6 +9,7 @@ rules:
         - ""
       resourceNames:
         - oidc:jeff
+        - oidc:ri-pienaar
       resources:
         - users
       verbs:
@@ -16,6 +17,7 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
+        - /projects/hello-app/roles/editor
         - /projects/hello-app/roles/owner
       resources:
         - groups

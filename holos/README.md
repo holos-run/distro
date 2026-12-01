@@ -3209,18 +3209,21 @@ takes this path:
   the whole request, which the API server would do for a group the
   impersonator may not impersonate. A user not on `users` is refused by the
   API server with 403. `users` is the site's owners (`Keycloak.users`, in the
-  garage `jeff`) and the owners of
-  every project on the cluster, and `groups` is `/platform/owners` and those
-  projects' owner
-  groups; the owners and their groups come from the ProjectClaim collection
-  (Projects, below), so an owner on another cluster is on neither list here.
+  garage `jeff`) and the owners and editors of every project on the cluster,
+  and `groups` is `/platform/owners` and those projects' owner and editor
+  groups (`#ProjectBoundGroupClaims` and `#ProjectBoundUsernames`, in
+  `collections.cue`); they come from the ProjectClaim collection (Projects,
+  below), so an owner or editor on another cluster is on neither list here.
+  A project's viewer group and viewers are on neither, since nothing binds
+  them.
 - **A claim's own grant.** Where the cluster pins holos-authenticator 0.23.0
   or later (`PlatformAuthenticator.groupGrants`), each claim also renders,
   in its `project-<claim>` Application, a `GroupGrant` `project-<claim>` in
-  `seabank-authenticator` that adds `/projects/<claim>/roles/owner` to the
-  `kubernetes` Backend's `anyOf`, and a `ClusterRole` and
-  `ClusterRoleBinding` `seabank-authenticator-impersonator-project-<claim>`
-  that let the impersonator impersonate that group and the claim's owners,
+  `seabank-authenticator` that adds `/projects/<claim>/roles/owner` and
+  `/projects/<claim>/roles/editor` to the `kubernetes` Backend's `anyOf`, and
+  a `ClusterRole` and `ClusterRoleBinding`
+  `seabank-authenticator-impersonator-project-<claim>` that let the
+  impersonator impersonate those groups and the claim's owners and editors,
   `oidc:<username>`, by name. The manager forwards a group in its `anyOf` or
   in any grant naming the Backend; a grant only widens a list that is not
   empty. The shared lists keep each claim's entries beside these, so
@@ -6361,9 +6364,14 @@ Q66), and on any other cluster it renders nothing:
   organization has. The two lower teams are all a role gives an editor or a
   viewer (Editors and viewers, below).
 - **RBAC**: the `RoleBinding` `<name>-owners` in `<name>`, the owner group
-  bound to the `admin` `ClusterRole` (`ownerAccess`), in that namespace and
-  no other. Its subject is the group's full path, with the leading slash
-  the groups claim carries: the bare path matches nothing. On a cluster with a
+  bound to the `admin` `ClusterRole` (`ownerAccess`), and the `RoleBinding`
+  `<name>-editors`, the editor group bound to `edit` (`view` on a claim whose
+  `ownerAccess` is `view`), in that namespace and
+  no other (`#ProjectBoundRoles` and `#ProjectRoleAccess`, in
+  `collections.cue`; Editors and viewers, below). The editor group is bound
+  whether or not the claim names an editor. Each subject is the group's full
+  path, with the leading slash the groups claim carries: the bare path
+  matches nothing. On a cluster with a
   binding `admin` also covers Istio's `AuthorizationPolicy` and
   `RequestAuthentication` (Istio, above).
 - **Argo CD**: the `AppProject` `<name>`, which may sync only from its
@@ -6380,16 +6388,18 @@ Q66), and on any other cluster it renders nothing:
   gone at the next render and fails CI. On a cluster where a binding names the
   claim, the `AppProject` also has a role, `owner`, for the owner group
   (Owners in Argo CD, below).
-- **The platform authenticator**: the owners' usernames and the owner group join
-  `PlatformAuthenticator.users` and `.groups` on that cluster, so the
-  authenticator forwards the group and may impersonate the owners. The
-  `RoleBinding`'s subject and the allowlist entry are the same definition,
-  `#ProjectRoleGroupPath`, so `grep -r /projects/<name>/roles/owner deploy/`
-  finds both.
+- **The platform authenticator**: the owners' and editors' usernames and the
+  owner and editor groups join `PlatformAuthenticator.users` and `.groups` on
+  that cluster, or the claim's own `GroupGrant` and impersonator `ClusterRole`
+  where the cluster pins `holosAuthenticator.groupGrantsOnly`
+  (holos-authenticator, above), so the authenticator forwards the groups and
+  may impersonate the members. Each `RoleBinding`'s subject and its allowlist
+  entry are the same definition, `#ProjectRoleGroupPath`, so
+  `grep -r /projects/<name>/roles/owner deploy/` finds both.
 - **Substrate**, on a cluster that names `substrate` and `substrate-shim`, and
   nowhere else: the atespace `<name>`, reached at
   `https://<actor>.<name>.ate.treasury.bank.internal` by the project's owner
-  group and `/platform/owners`. An atespace is an object in Substrate's API,
+  and editor groups and `/platform/owners`. An atespace is an object in Substrate's API,
   not in Kubernetes, so a Job makes it: `atespace-<name>`, an Argo CD Sync
   hook, which calls `CreateAtespace`, then `CreateAtespaceAccessPolicy`
   binding `owner` to `system:serviceaccount:<name>:ate-client`, each with
@@ -6408,7 +6418,9 @@ Q66), and on any other cluster it renders nothing:
   the Job to the API server. The claim also labels `<name>`
   `ate.dev/api-access: "true"`, so its pods may reach the API, and makes a
   ServiceAccount `ate-client` there, which owns this atespace and nothing else:
-  an owner who mints its token gets what the claim gave them already. It is
+  an owner or an editor who mints its token, or runs a pod as it, gets what
+  the claim gave them already, so the editors are the atespace's owners as
+  much as the owners are (Editors and viewers, below). It is
   not the `ate-client` ksa (`docs/glossary.md`). The route through the shim,
   a `ListenerSet`, a `Certificate` with its own `CertificateRequestPolicy`,
   an `HTTPRoute` and an `AuthorizationPolicy`, is in Adding an atespace,
@@ -6429,7 +6441,7 @@ Q66), and on any other cluster it renders nothing:
   opts in to Temporal, below).
 
 No Secrets Manager project (Q64), and no RBAC for the
-editor and viewer groups, whose members have Quay, and what a binding opens to
+viewer group, whose members have Quay, and what a binding opens to
 them, and nothing else of the project. `projects/` holds ten claims:
 `payments`, `ledger` and `checkout`, each selecting `treasury`, `splunk`,
 selecting `cartography`, `choria`, `hello-app` and `hello-two`, selecting
@@ -7072,14 +7084,18 @@ route, `sample` on tidepool and `hello-two` on marina.
   labels, nor name an object `signin`: the render refuses each, naming the
   file (`#ManifestImpersonation`, A claim's own manifests, above);
 - the claim's owner, `admin` in the namespace, can run a pod as `signin` with
-  `kubectl`, or change the proxy, as they can delete it or the policies.
+  `kubectl`, or change the proxy, as they can delete it or the policies, and
+  an editor, `edit` there, can do the same but for the policies, which `edit`
+  does not write.
 
-**What sign-in guards.** It keeps out everyone who is not the claim's owner.
-It does not keep out the owner, who administers the namespace and could remove
-the proxy or the policies, read the cookie secret and so decrypt the session
-of another of the claim's people, whose tokens are for the claim's client and
-open nothing else, or put a pod of theirs behind the proxy's `Service`. An
-editor's or viewer's trust in the route is trust in the claim's owner.
+**What sign-in guards.** It keeps out everyone who is not the claim's owner,
+editor or viewer. It does not keep out the owners, who administer the
+namespace and could remove the proxy or the policies, nor the editors, whose
+`edit` there could replace or remove the proxy: either could read the cookie
+secret and so decrypt the session of another of the claim's people, whose
+tokens are for the claim's client and open nothing else, or put a pod of
+theirs behind the proxy's `Service`. A viewer's trust in the route is trust in
+the claim's owners and editors.
 `hello` is a platform component and stays open to anyone who reaches the
 gateway.
 
@@ -7248,17 +7264,23 @@ git status deploy/
   #      member new to the cluster their Password and ExternalSecret in
   #      components/keycloak-realm/
   # changed: projects/<name>/configmap-project.yaml, and the ReferenceGrant
-  #      project-<name> for a member with a User here
-  # not seabank-authenticator's Backend or impersonator ClusterRole
+  #      project-<name> for a member with a User here; for an editor, the
+  #      users the impersonator may impersonate: the claim's own
+  #      clusterrole-seabank-authenticator-impersonator-project-<name>.yaml,
+  #      and, on a cluster without groupGrantsOnly, the shared ClusterRole
+  #      seabank-authenticator-impersonator in components/seabank-authenticator/
+  # not the RoleBinding <name>-editors or the allowlist's groups, which
+  #      every claim renders whether or not it names an editor
 ```
 
 A member's username takes part in `Projects.people`, as an owner's does, so it
 is also reserved: no project on the cluster may take it as a name, since they
 can log in to Quay, whose users and organizations share a namespace.
 
-**What they get** is the role's team in the project's Quay organization, and
-nothing else, but for what a product bound to the claim opens to them (The board
-as an actor, below). A member joins it at their next web login to Quay, since a team
+**What they get** is the role's team in the project's Quay organization, what
+a product bound to the claim opens to them (The board as an actor, below), and,
+for an editor, `edit` in the project's namespace (Editors in Kubernetes,
+below). A viewer gets nothing else. A member joins it at their next web login to Quay, since a team
 follows the groups claim at each such login, not before. `docker login` with a
 saved credential does not count. Each team has a role and a default permission,
 which are different grants:
@@ -7279,22 +7301,78 @@ defaults. They may delete it, make it public or take the viewers' read off it.
 Owners who want write and nothing more create the repositories themselves and
 have editors push to those.
 
+**Editors in Kubernetes.** The `RoleBinding` `<name>-editors` binds the
+editor group, `/projects/<name>/roles/editor`, to the built-in `ClusterRole`
+`edit` in `<name>` and nowhere else (`view` where the claim's `ownerAccess` is
+`view`, below), and the editors' usernames and the group
+join holos-authenticator's allowlist as the owners' do (`#ProjectBoundRoles`,
+`#ProjectBoundGroupClaims` and `#ProjectBoundUsernames`, in `collections.cue`;
+on a cluster that pins `holosAuthenticator.groupGrantsOnly`, the claim's own
+`GroupGrant` and impersonator `ClusterRole`, holos-authenticator, above). So
+an editor signs in to `kubectl` through `k8s.$domain` as an owner does
+(Logging in with kubectl, above), and in `<name>` may:
+
+- create, change and delete the namespace's workloads, `Deployment`s,
+  `StatefulSet`s, `Job`s and their pods, `Service`s, `ConfigMap`s, `Secret`s,
+  `ServiceAccount`s, `PersistentVolumeClaim`s, `NetworkPolicy`s and
+  `PodDisruptionBudget`s, and `exec` into, attach to and port-forward to its
+  pods;
+- read every `Secret` there, impersonate any `ServiceAccount` there, mint its
+  token and run a pod as it. So an editor can act as each of the namespace's
+  ServiceAccounts as an owner can. So editors are, in effect, owners of the
+  claim's atespace, since they act as `ate-client`, which owns it (Projects,
+  above), and the shim admits the editor group to its actors; and, on a claim
+  that opts in to the Machines API, they deploy its app, since they act as
+  `machines-api-app`, whose token deploys it (A claim opts in to the Machines
+  API, below). On a claim that opts in to Temporal it also reads the
+  workers' client secret and token, and can rewrite the `SecretStore`,
+  `Webhook` and `ExternalSecret`s that refresh them, all confined to `<name>`
+  (A claim opts in to Temporal, below). It can change the claim's route's
+  sign-in proxy and a bound product's pods in `<name>` until their
+  `Application` self-heals;
+- write the namespaced kinds that `edit` aggregates on the garage:
+  cert-manager's `Certificate`, `CertificateRequest` and `Issuer`, External
+  Secrets' `ExternalSecret`, `SecretStore`, `PushSecret` and its generators,
+  such as `Password` and `Webhook`. A `SecretStore` or `PushSecret` can send
+  the namespace's Secrets elsewhere, which an editor could read anyway, and
+  no cluster has a `ClusterSecretStore` or `ClusterGenerator` a namespaced
+  object could name. KRO's `edit` role names only the cluster-scoped
+  `ResourceGraphDefinition`, which a `RoleBinding` does not grant.
+
+`edit` does not reach the namespace's RBAC, its `ResourceQuota` and
+`LimitRange`, the `Namespace` itself, holos-controller's, Quay's, Substrate's,
+Istio's, the Gateway API's or Argo CD's kinds, or the Machines API's
+`Release` and `Machine`. Where a binding gives `admin` Istio's
+`AuthorizationPolicy` and `RequestAuthentication`, `edit` does not get them
+(Istio, above). The editors' role follows the claim's `ownerAccess`, so an
+editor never holds more than an owner (`#ProjectRoleAccess`, in
+`collections.cue`): `edit` where the owners hold `admin` or `edit`, and
+`view` where they hold `view`, which reads the namespace and its pods, and no
+`Secret`, and runs nothing as its ServiceAccounts. On a claim whose
+`ownerAccess` is `edit` the two roles are the same in Kubernetes.
+
 **What they do not get:**
 
-- **Kubernetes.** No `RoleBinding` names either group, and neither their
-  usernames nor their groups join `PlatformAuthenticator.users` or `.groups`
-  (`#ProjectOwnerGroupClaims`, in `collections.cue`, names the owner group alone,
-  and `#ProjectOwnerUsernames` reads `owners` alone). So `kubectl` through `k8s.$domain` is
-  refused with 403, as for a person nobody has named. Someone who owns another
-  project on the cluster is on the allowlist for that, and this project's group
-  is dropped from what is forwarded, so they have nothing in `<name>`. A change
-  that binds one of these groups adds it to `#ProjectOwnerGroupClaims` too.
+- **Kubernetes, for a viewer.** No `RoleBinding` names the viewer group, and
+  neither the viewers' usernames nor their group join
+  `PlatformAuthenticator.users` or `.groups` (`#ProjectBoundRoles`, in
+  `collections.cue`, is owner and editor alone). So `kubectl` through
+  `k8s.$domain` is refused with 403, as for a person nobody has named. Someone
+  who owns or edits another project on the cluster is on the allowlist for
+  that, and this project's viewer group is dropped from what is forwarded, so
+  they have nothing in `<name>`. A change that binds the viewer group adds it
+  to `#ProjectBoundRoles` too.
+- **Kubernetes, for an editor, beyond `<name>`.** Nothing binds the editor
+  group outside the namespace, and `edit` grants nothing cluster-scoped.
 - **Argo CD.** `policy.csv` names `/platform/owners` alone, `policy.default` is
   empty, and the project's `AppProject` has one role at most, on a bound claim,
   whose group is the owner group (Owners in Argo CD, above), so they see
   nothing there.
-- **Substrate.** The atespace's `AuthorizationPolicy` admits the owner group and
-  `/platform/owners`, and its access policy binds `<name>/ate-client` alone.
+- **Substrate, for a viewer.** The atespace's `AuthorizationPolicy` admits the
+  owner and editor groups and `/platform/owners`, and its access policy binds
+  `<name>/ate-client` alone. An editor is in it as an owner is: their `edit`
+  runs pods as `ate-client`, which owns the atespace, so the shim admits the
+  editor group to its actors too.
 
 A member is still a realm user, so they reach the two places that admit any
 realm user (People, below). The role neither gives them that nor takes it away.
@@ -7327,9 +7405,11 @@ Four things outlast the removal:
   membership. An editor's admin permission on a repository they created has no
   expiry and is not synced from anything, so a Quay admin removes it from each
   repository, and checks those repositories' visibility and permissions.
-- **Their token.** A token keeps its groups until it expires, which matters for
-  an owner's `kubectl` and not here: nothing reads these two groups from a token
-  but Quay, at a login, and a login mints a new one.
+- **Their token.** A token keeps its groups until it expires, so a removed
+  editor keeps their role in `<name>` through `kubectl` until the ID token
+  kubelogin holds expires, as a removed owner keeps `admin`. Nothing reads the
+  viewer group from a token but Quay, at a login, and a login mints a new
+  one.
 - **Their user.** A `User` the claim made goes with the member, and `Orphan`
   leaves the realm's user and password. They can still log in, to what any realm
   user reaches, until the user is deleted in Keycloak's admin console.
@@ -7461,9 +7541,11 @@ For a claim that opts in, `project-<name>` also renders:
 
 - **The deploy account.** ServiceAccount `machines-api-app` in the claim's
   namespace, the one account the server takes a token for, and a Role and
-  RoleBinding `machines-api-token` that let the owner group, and no one else,
-  `create` its `serviceaccounts/token`. Editors and viewers are bound to
-  nothing in Kubernetes, so they cannot mint it.
+  RoleBinding `machines-api-token` that let the owner group `create` its
+  `serviceaccounts/token`. Editors can mint it too, through `edit`, which
+  creates any ServiceAccount's token in the namespace and runs pods as any of
+  them (Editors and viewers, above); viewers are bound to nothing in
+  Kubernetes, so they cannot.
 - **The app's Secret.** `machines-api-secrets`, type `Opaque`, with no data,
   so it exists before the server writes to it. machines-api writes the data;
   the claim's Application ignores `/data` and `/stringData` on it, with
@@ -7730,10 +7812,10 @@ still makes and keeps each atespace, so nothing is lost.
 ### An actor in a project's atespace
 
 A platform operator puts an actor in a project's atespace with `kubectl ate`,
-as in the demo atespace (Substrate, above). The claim's owner can reach the
-actor, but not the API from a laptop, since `kubectl ate` port-forwards in
-`ate-system`; a pod in the project's namespace can use the API as
-`<project>/ate-client`, whose token the owner may mint.
+as in the demo atespace (Substrate, above). The claim's owners and editors can
+reach the actor, but not the API from a laptop, since `kubectl ate`
+port-forwards in `ate-system`; a pod in the project's namespace can use the
+API as `<project>/ate-client`, whose token an owner or an editor may mint.
 
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
@@ -7757,8 +7839,8 @@ kubectl ate create actor $a -a $project --template $a
 
 The template selects the gVisor pool, so the actor runs on `ate-workers/gvisor`, which
 `kubectl ate get actors -a $project` shows once it is awake. Then, with an ID
-token (Reaching an actor, above), an owner of the project or a member of
-`/platform/owners` gets `Name: echo`, and anyone else 403:
+token (Reaching an actor, above), an owner or editor of the project or a
+member of `/platform/owners` gets `Name: echo`, and anyone else 403:
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" https://$a.$project.ate.$domain/
@@ -8001,7 +8083,7 @@ A person is on a cluster in one of two ways:
   Orphan`, beside their Secret, so no grant. A claim on that cluster that
   names them adopts them and renders them no `User`, since theirs is the one
   in `keycloak` and a second resource would contend for it; it still puts
-  them in the role's group and, as an owner, on the allowlist. `morgan` on
+  them in the role's group and, as an owner or an editor, on the allowlist. `morgan` on
   cartography is one.
 
 A person with neither, on no cluster, fails `cue vet` (`personClusters`,

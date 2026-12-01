@@ -21,6 +21,7 @@ spec:
             - key: request.auth.claims[groups]
               values:
                 - /platform/owners
+                - /projects/hello-app/roles/editor
                 - /projects/hello-app/roles/owner
             - key: request.auth.audiences
               values:

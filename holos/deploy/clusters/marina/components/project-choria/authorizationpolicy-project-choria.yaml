@@ -21,6 +21,7 @@ spec:
             - key: request.auth.claims[groups]
               values:
                 - /platform/owners
+                - /projects/choria/roles/editor
                 - /projects/choria/roles/owner
             - key: request.auth.audiences
               values:

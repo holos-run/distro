@@ -16,6 +16,7 @@ rules:
   - ""
   resourceNames:
   - /platform/owners
+  - /projects/splunk/roles/editor
   - /projects/splunk/roles/owner
   resources:
   - groups

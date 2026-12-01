@@ -21,6 +21,7 @@ spec:
             - key: request.auth.claims[groups]
               values:
                 - /platform/owners
+                - /projects/checkout/roles/editor
                 - /projects/checkout/roles/owner
     targetRefs:
         - group: gateway.networking.k8s.io

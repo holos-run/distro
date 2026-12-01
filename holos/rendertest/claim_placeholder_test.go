@@ -209,6 +209,8 @@ func TestClaimPlaceholder(t *testing.T) {
 		{"User", placeholderUsername, `"email":"` + placeholderEmail + `"`},
 		{"ReferenceGrant", "project-" + placeholderName, `"name":"seabank-user-` + placeholderUsername + `"`},
 		{"GroupGrant", "project-" + placeholderName, `"/projects/` + placeholderName + `/roles/owner"`},
+		{"GroupGrant", "project-" + placeholderName, `"/projects/` + placeholderName + `/roles/editor"`},
+		{"RoleBinding", placeholderName + "-editors", `"name":"/projects/` + placeholderName + `/roles/editor"`},
 	} {
 		if got := find(objects, w.kind, w.name); !strings.Contains(got, w.want) {
 			t.Errorf("%s %s: %s, want %s in it", w.kind, w.name, got, w.want)
@@ -284,8 +286,8 @@ func TestClaimPlaceholder(t *testing.T) {
 		compared = append(compared, name)
 	}
 	sort.Strings(compared)
-	if len(compared) != 45 {
-		t.Errorf("compared %d objects with hello-app's, want 45: %v", len(compared), compared)
+	if len(compared) != 46 {
+		t.Errorf("compared %d objects with hello-app's, want 46: %v", len(compared), compared)
 	}
 
 	// The claim's own directory, but for its members.

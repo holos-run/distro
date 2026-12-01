@@ -516,10 +516,11 @@ import (
 		// parents, /projects, /projects/<project> and its roles, as it
 		// walks a path, so they have no resources of their own; deleting a
 		// Group deletes only its own group, and leaves the parents in the
-		// realm (README.md, Removing a project). Only the owner group is
-		// bound to anything in Kubernetes; editor and viewer sync Quay
-		// teams. Their members are the claim's, below, and whoever was
-		// added in Keycloak by hand, whom the claim leaves alone.
+		// realm (README.md, Removing a project). The owner and editor
+		// groups are bound in the namespace (#ProjectBoundRoles), the viewer
+		// group to nothing in Kubernetes; each syncs a Quay team. Their
+		// members are the claim's, below, and whoever was added in Keycloak
+		// by hand, whom the claim leaves alone.
 		for ROLE, G in Groups {
 			Group: (G.resource): {
 				metadata: {
@@ -779,55 +780,73 @@ import (
 			}
 		}
 
-		// The owners' access to the namespace, and to no other: the owner
-		// group bound to the built-in ClusterRole ownerAccess, admin by
-		// default, by a RoleBinding here.
+		// The owners' and the editors' access to the namespace, and to no
+		// other: each bound role's group (#ProjectBoundRoles) bound to a
+		// built-in ClusterRole (#ProjectRoleAccess) by a RoleBinding here,
+		// <project>-owners to ownerAccess, admin by default, and
+		// <project>-editors to edit, or to view where ownerAccess is view, so
+		// an editor never holds more than an owner. edit writes the
+		// namespace's workloads, Services, ConfigMaps and Secrets, and
+		// nothing of its RBAC, its ResourceQuota and LimitRange or the
+		// Namespace. It reads the namespace's Secrets, creates pods as any of
+		// its ServiceAccounts and mints their tokens, so an editor acts as
+		// each of them, as an owner can: ate-client, so editors are owners of
+		// the claim's atespace in effect, which the shim's policy admits them
+		// to (ShimAtespace), and, on a claim that opts in to the Machines API,
+		// machines-api-app, so editors deploy its app. The editor group
+		// is bound whether or not the claim names an editor, as its Group
+		// is made either way. The viewer group is bound to nothing.
 		//
 		// The subject is the group's full path with its leading slash,
-		// /projects/<project>/roles/owner, and the slash is the point. The
+		// /projects/<project>/roles/<role>, and the slash is the point. The
 		// realm writes full paths into the groups claim, holos-authenticator
 		// forwards each as an Impersonate-Group header with no prefix, and
 		// the API server compares the header with this subject character
 		// for character. A subject of the bare path, without the slash,
-		// matches nothing: the owner has no access, and nothing reports
+		// matches nothing: the member has no access, and nothing reports
 		// it. So the subject is the group's claim (#ProjectRoleGroupPath),
 		// the definition the authenticator's allowlist is made from
-		// (#ProjectOwnerGroupClaims),
+		// (#ProjectBoundGroupClaims),
 		// and `grep -r /projects/<project>/roles/owner deploy/` finds both.
-		RoleBinding: "\(NAME)-owners": {
-			metadata: {
-				namespace: NAME
-				labels:    Labels
+		let Access = #ProjectRoleAccess & {ownerAccess: P.ownerAccess}
+		for ROLE in #ProjectBoundRoles {
+			RoleBinding: "\(NAME)-\(ROLE)s": {
+				metadata: {
+					namespace: NAME
+					labels:    Labels
+				}
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     Access[ROLE]
+				}
+				subjects: [{
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "Group"
+					name:     Groups[ROLE].claim
+				}]
 			}
-			roleRef: {
-				apiGroup: "rbac.authorization.k8s.io"
-				kind:     "ClusterRole"
-				name:     P.ownerAccess
-			}
-			subjects: [{
-				apiGroup: "rbac.authorization.k8s.io"
-				kind:     "Group"
-				name:     Groups.owner.claim
-			}]
 		}
 
-		// The owners' kubectl sign-in as objects of the claim's own, where the
-		// authenticator's pin gate is on (PlatformAuthenticator.groupGrants),
-		// in place of an entry in the two shared lists, the Backend's
-		// groupMapping.anyOf and the impersonator's resourceNames, which an
-		// object a claim renders cannot append to. Only owners: nothing in the
-		// cluster binds the editor or viewer group.
+		// The owners' and the editors' kubectl sign-in as objects of the
+		// claim's own, where the authenticator's pin gate is on
+		// (PlatformAuthenticator.groupGrants), in place of an entry in the two
+		// shared lists, the Backend's groupMapping.anyOf and the
+		// impersonator's resourceNames, which an object a claim renders cannot
+		// append to. Only the bound roles (#ProjectBoundRoles): nothing in the
+		// cluster binds the viewer group.
 		//
-		// The GroupGrant adds the owner group's claim to the Backend's
-		// allowlist, in the authenticator's namespace, which the manager
-		// watches alone and a claim's owner cannot write. It is the same
-		// definition the RoleBinding above binds (#ProjectRoleGroupPath).
+		// The GroupGrant adds the owner and editor groups' claims to the
+		// Backend's allowlist, in the authenticator's namespace, which the
+		// manager watches alone and a claim's owner cannot write. It is the
+		// same definition the RoleBindings above bind (#ProjectRoleGroupPath).
 		//
-		// The ClusterRole lets the impersonator impersonate that group and the
-		// owners, oidc:<username> (PlatformAuthenticator.usernamePrefix and
-		// usernameClaim, preferred_username), by name, and nothing else; the
+		// The ClusterRole lets the impersonator impersonate those groups and
+		// the owners and editors, oidc:<username>
+		// (PlatformAuthenticator.usernamePrefix and usernameClaim,
+		// preferred_username), by name, and nothing else; the
 		// ClusterRoleBinding gives it to the impersonator. Neither list is
-		// ever empty: the owner group is always one name, and a claim with no
+		// ever empty: the groups are always two names, and a claim with no
 		// owners fails the render at its GroupMembership.
 		//
 		// The shared lists keep this claim's entries beside these, so turning
@@ -838,6 +857,7 @@ import (
 		if PlatformAuthenticator.groupGrants.enabled {
 			let HA = PlatformAuthenticator
 			let Impersonator = "\(HA.impersonator)-project-\(NAME)"
+			let BoundGroups = list.SortStrings([for ROLE in #ProjectBoundRoles {Groups[ROLE].claim}])
 			GroupGrant: "project-\(NAME)": {
 				metadata: {
 					namespace: HA.namespace
@@ -845,7 +865,7 @@ import (
 				}
 				spec: {
 					backendRef: name: HA.backend
-					groups: [Groups.owner.claim]
+					groups: BoundGroups
 				}
 			}
 			ClusterRole: (Impersonator): {
@@ -856,7 +876,7 @@ import (
 						resources: ["users"]
 						verbs: ["impersonate"]
 						resourceNames: list.SortStrings([
-							for USERNAME, _ in {for O in members.owner {(O.username): true}} {
+							for USERNAME, _ in {for ROLE in #ProjectBoundRoles for O in members[ROLE] {(O.username): true}} {
 								"\(HA.usernamePrefix)\(USERNAME)"
 							},
 						]) & [_, ...]
@@ -865,7 +885,7 @@ import (
 						apiGroups: [""]
 						resources: ["groups"]
 						verbs: ["impersonate"]
-						resourceNames: [Groups.owner.claim]
+						resourceNames: BoundGroups
 					},
 				]
 			}
@@ -1156,13 +1176,17 @@ import (
 				labels:    Labels
 			}
 
-			// Who may mint that token: the owner group, and nobody else
-			// the claim names. Being able to mint it is the proof of
-			// ownership (the project's section 3). The owners' admin may
-			// well include it, but this grant names the one account, so it
-			// does not rest on what the built-in roles aggregate. The
-			// editor and viewer groups are bound to nothing in Kubernetes,
-			// here or anywhere, so they cannot.
+			// Who may mint that token: the owner group, by this grant.
+			// Being able to mint it is the proof of ownership (the
+			// project's section 3). The owners' admin may well include it,
+			// but this grant names the one account, so it does not rest on
+			// what the built-in roles aggregate. The editors' edit
+			// (#ProjectRoleAccess) mints any ServiceAccount's token in the
+			// namespace, and runs pods as any of them, so an editor can mint
+			// this one too, and deploy the app: edit is meant to write the
+			// namespace's workloads, and no role that creates pods there
+			// can be kept from a ServiceAccount there. The viewer group is
+			// bound to nothing in Kubernetes, so a viewer cannot.
 			Role: "\(MA.name)-token": {
 				metadata: {
 					namespace: NAME

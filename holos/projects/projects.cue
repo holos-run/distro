@@ -113,7 +113,7 @@ import (
 
 	// username is the member's Keycloak username, which their tokens carry
 	// as preferred_username, and so the name Quay knows them by and, for an
-	// owner, the user holos-authenticator impersonates them as,
+	// owner or an editor, the user holos-authenticator impersonates them as,
 	// oidc:<username>. It defaults to the email's local part, lower-cased, with
 	// each run of anything outside [a-z0-9] turned to a dash and the dashes at
 	// either end trimmed: alice.smith@bank.internal is alice-smith. A member whose username is
@@ -352,10 +352,12 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// written as owners are and for the same reason. Either may be empty,
 	// unlike owners: a project needs someone to own it and no one to read it.
 	// Each is a membership of the role's group and so of its Quay team, and
-	// nothing more, though Quay makes an editor admin of any repository they
-	// create. Nothing in Kubernetes binds these groups, so neither map
-	// reaches holos-authenticator's allowlist (#ProjectOwnerGroupClaims,
-	// collections.cue).
+	// Quay makes an editor admin of any repository they create. The editor
+	// group is also bound to the edit ClusterRole in the project's namespace,
+	// so editors and their group reach holos-authenticator's allowlist
+	// (#ProjectBoundRoles, #ProjectBoundGroupClaims and
+	// #ProjectBoundUsernames, collections.cue). Nothing in Kubernetes binds
+	// the viewer group, so viewers do not.
 	editors: [EMAIL=string]: #Owner & {email: EMAIL}
 	viewers: [EMAIL=string]: #Owner & {email: EMAIL}
 }

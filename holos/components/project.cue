@@ -101,12 +101,12 @@ Projects: {
 	// may have: anyone's but a platform service user's
 	// (people.<username>.service), such as Quay's controller user, a Quay
 	// superuser, or a Keycloak client's service account,
-	// service-account-<client>. An owner's username joins
-	// holos-authenticator's allowlist and its group gets admin in the
-	// project's namespace, so naming one would let a claim make the
-	// platform's own credential a kubectl user. An editor or a viewer gets
-	// neither and is refused all the same: a service user is not a person, and
-	// no claim has a reason to put the platform's credential in its groups.
+	// service-account-<client>. An owner's or an editor's username joins
+	// holos-authenticator's allowlist and their group gets admin or edit in
+	// the project's namespace, so naming one would let a claim make the
+	// platform's own credential a kubectl user. A viewer gets neither and is
+	// refused all the same: a service user is not a person, and no claim has
+	// a reason to put the platform's credential in its groups.
 	#Person: #PersonName & !=#ClaimPlaceholder.owner.username
 
 	// #PersonName is every check of #Person but the placeholder owner's own

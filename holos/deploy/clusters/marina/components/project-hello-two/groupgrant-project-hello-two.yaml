@@ -9,4 +9,5 @@ spec:
     backendRef:
         name: kubernetes
     groups:
+        - /projects/hello-two/roles/editor
         - /projects/hello-two/roles/owner
