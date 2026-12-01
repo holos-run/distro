@@ -67,6 +67,12 @@ IngressGateway: {
 		"machines-api": _
 		if Quay.enabled {quay: _}
 		secrets:  _
+		// Temporal's web UI and its frontend's gRPC, where the cluster
+		// names temporal (components/temporal.cue).
+		if Takes.temporal {
+			temporal:        _
+			"temporal-grpc": _
+		}
 		toolhive: _
 	}
 

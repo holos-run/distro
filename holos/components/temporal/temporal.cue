@@ -10,13 +10,15 @@ import (
 
 // temporal is the Temporal server (Temporal, components/temporal.cue):
 // temporalio's temporal chart with the server's five services, the internal
-// frontend among them, and the admin tools, and beside it the namespace, the
-// ServiceAccounts, the CloudNativePG cluster with its two databases and its
-// generated password, the mesh policies of the server's pods, and the
-// GroupAttribute that grants the platform's owners Temporal's system role.
+// frontend among them, the web UI and the admin tools, and beside it the
+// namespace, the ServiceAccounts, the CloudNativePG cluster with its two
+// databases and its generated password, the mesh policies of the server's
+// pods and the UI's, the GroupAttribute that grants the platform's owners
+// Temporal's system role, the two Keycloak clients, the CLI's and the UI's,
+// and the two routes on the ingress gateway, the UI's HTTPRoute and the
+// frontend's GRPCRoute.
 //
-// The chart bundles no database in 1.8.0: every store is the platform's. The
-// web UI is off; a later part turns it on with its Keycloak client and route.
+// The chart bundles no database in 1.8.0: every store is the platform's.
 //
 // holos renders the chart with no hooks (#HelmArtifact), so nothing here is a
 // hook: schema.useHelmHooks is off, which makes the schema Job an ordinary
@@ -179,6 +181,13 @@ let Values = {
 		// place of the frontend, and which a later namespace Job and the
 		// admin tools use for admin calls with no token.
 		"internal-frontend": enabled: true
+
+		// The frontend's gRPC port is grpc, not the chart's tcp, on its
+		// Service and its headless Service alike, which must agree: the
+		// ingress gateway speaks HTTP/2 to a grpc port, and HTTP/1.1, which
+		// gRPC cannot use, to a tcp one, so the GRPCRoute (below) needs it.
+		// ztunnel carries the port at L4 whatever it says.
+		frontend: service: appProtocol: "grpc"
 	}
 
 	// The admin tools, a pod a platform owner execs into for repair work,
@@ -196,8 +205,51 @@ let Values = {
 		}
 	}
 
-	// The web UI is a later part's.
-	web: enabled: false
+	// The web UI, temporalio/ui's server, whose settings are its environment
+	// (its config/docker.yaml template). It signs a person in through
+	// the confidential client K.clients.web and does the code exchange
+	// itself; the browser then sends every API call with the person's access
+	// token in Authorization and the ID token in Authorization-Extras
+	// (src/lib/utilities/oss-provider.svelte.ts). The UI server checks the ID
+	// token against the issuer and its own client ID, and grpc-gateway
+	// forwards Authorization to the frontend as the authorization metadata
+	// (server/server.go): with TEMPORAL_AUTH_USE_ID_TOKEN_AS_BEARER false,
+	// the frontend gets the access token, whose aud and permissions it
+	// checks. It reaches the frontend in the cluster, at K.frontend.address,
+	// over the mesh. It trusts the private root for the issuer as the server
+	// does (CAMount).
+	web: {
+		enabled:         true
+		temporalAddress: K.frontend.address
+		image: K.images.ui & {pullPolicy: "IfNotPresent"}
+		serviceAccount: name:          SA.web
+		deploymentAnnotations: (Wave): "1"
+		securityContext:          RestrictedPod
+		containerSecurityContext: Restricted
+		resources: {
+			requests: {cpu: "10m", memory: "64Mi"}
+			limits: memory: "256Mi"
+		}
+
+		additionalVolumes: [{name: "private-ca", configMap: name: PrivateCA.bundle}]
+		additionalVolumeMounts: [{name: "private-ca", mountPath: CAMount, readOnly: true}]
+		additionalEnv: [
+			{name: "SSL_CERT_DIR", value: "/etc/ssl/certs:\(CAMount)"},
+			{name: "TEMPORAL_AUTH_ENABLED", value: "true"},
+			{name: "TEMPORAL_AUTH_PROVIDER_URL", value: Keycloak.issuer},
+			{name: "TEMPORAL_AUTH_CLIENT_ID", value: K.clients.web},
+			{name: "TEMPORAL_AUTH_CLIENT_SECRET", valueFrom: secretKeyRef: K.web.secret},
+			{name: "TEMPORAL_AUTH_CALLBACK_URL", value: K.web.callback},
+			{name: "TEMPORAL_AUTH_SCOPES", value: "openid,profile,email"},
+			{name: "TEMPORAL_AUTH_USE_ID_TOKEN_AS_BEARER", value: "false"},
+			{name: "TEMPORAL_CORS_ORIGINS", value: K.web.url},
+			// The only namespace until a claim has one is temporal-system,
+			// on which the owners hold the read role, so the UI shows it
+			// and opens on it.
+			{name: "TEMPORAL_SHOW_TEMPORAL_SYSTEM_NAMESPACE", value: "true"},
+			{name: "TEMPORAL_DEFAULT_NAMESPACE", value: Auth.systemNamespace},
+		]
+	}
 
 	// The schema Job, an ordinary object (no hooks), in the wave between the
 	// database and the Deployments. Its name and TTL are patched below.
@@ -253,6 +305,17 @@ let SchemaInputs = {
 let SchemaHash = strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(SchemaInputs))), 0, 10)
 let SchemaJob = "\(K.release)-schema-\(SchemaHash)"
 
+// Permissions is the access token claim both clients write: the
+// temporal-permissions attribute of the person and of every group they are
+// in, joined (aggregate), as a list even of one (multivalued), in the claim
+// Temporal's ClaimMapper reads.
+let Permissions = {
+	attribute:   Auth.attribute
+	claim:       Auth.permissionsClaim
+	aggregate:   true
+	multivalued: true
+}
+
 // Principal is the mesh identity of a ServiceAccount in the namespace.
 let Principal = {
 	sa:  string
@@ -289,8 +352,10 @@ holos: spec: artifacts: [if Cluster.pins.temporal != _|_ {(#HelmArtifact & {
 _Resources: #Resources & {
 	// In the mesh, and restricted: every pod here, the database's included,
 	// meets the restricted standard.
+	// Its routes are on the ingress Gateway's shared listener, which admits
+	// the platform's namespaces alone (IngressGateway.routes).
 	Namespace: (NS): metadata: {
-		labels: Istio.ambient & {"pod-security.kubernetes.io/enforce": "restricted"}
+		labels: Istio.ambient & IngressGateway.routes & {"pod-security.kubernetes.io/enforce": "restricted"}
 		annotations: (Wave): "-3"
 	}
 
@@ -370,8 +435,9 @@ _Resources: #Resources & {
 	// own five services on every port: gRPC between the services and the
 	// membership ring, 6933 to 6939. The frontend's admit any source on its
 	// gRPC and HTTP API ports alone, 7233 and 7243, where every call needs a
-	// token (Values.server.config.authorization): the ingress gateway and a
-	// claim's workers reach it there in later parts. The internal frontend
+	// token (Values.server.config.authorization): the web UI and the
+	// ingress gateway's GRPCRoute reach it there, and a claim's workers will
+	// in a later part. The internal frontend
 	// gives admin to every call, with no Authorizer, so its pods admit
 	// beside the server only the namespace Job and the admin tools, on its
 	// gRPC port, 7236, alone. Nothing admits the metrics port, 9090: no
@@ -398,6 +464,117 @@ _Resources: #Resources & {
 					},
 				]
 			}
+		}
+	}
+
+	// The web UI's pods admit the ingress gateway alone, on the UI's port.
+	// The UI itself reaches the frontend on 7233, which admits any source.
+	AuthorizationPolicy: "\(K.release)-web": {
+		metadata: namespace: NS
+		spec: {
+			selector: matchLabels: {
+				"app.kubernetes.io/name":      K.chart.name
+				"app.kubernetes.io/instance":  K.release
+				"app.kubernetes.io/component": "web"
+			}
+			action: "ALLOW"
+			rules: [{
+				from: [{source: principals: [IngressGateway.principal]}]
+				to: [{operation: ports: ["\(K.web.port)"]}]
+			}]
+		}
+	}
+
+	// The UI on temporal.<ingressDomain>, every path to its Service.
+	HTTPRoute: "\(K.release)-web": {
+		metadata: namespace: NS
+		spec: {
+			parentRefs: [IngressGateway.parentRef]
+			hostnames: [K.web.host]
+			rules: [{backendRefs: [{name: K.web.service, port: K.web.port}]}]
+		}
+	}
+
+	// The frontend's gRPC on temporal-grpc.<ingressDomain>, every service
+	// and method, on the shared HTTPS listener, which admits any route kind
+	// from a platform namespace: the gateway terminates TLS and sends
+	// HTTP/2 to the frontend's grpc port (Values.server.frontend). Nothing
+	// checks a token at the gateway: the frontend checks every call's itself
+	// (Values.server.config.authorization) and refuses one with none.
+	GRPCRoute: "\(K.release)-frontend": {
+		metadata: namespace: NS
+		spec: {
+			parentRefs: [IngressGateway.parentRef]
+			hostnames: [K.frontend.host]
+			rules: [{backendRefs: [{name: K.frontend.service, port: K.frontend.port}]}]
+		}
+	}
+
+	// The temporal CLI's client: public, so Keycloak requires PKCE (S256)
+	// of it, which the platform controller sets on every public client.
+	// The standard flow, to kubelogin's local redirects, as kubectl's, is
+	// what kubectl oidc-login uses: its authorization code flow sends PKCE.
+	// The device grant is on too, for a tool that sends a code_challenge
+	// with its device authorization request; kubelogin 1.36's device-code
+	// mode sends none, and Keycloak refuses it. With full scope off, the
+	// access token's aud names temporal alone (Auth.audience), and its
+	// permissions claim joins the temporal-permissions attribute of every
+	// group the person is in, as a list. Neither is in the ID token.
+	Client: (K.clients.cli): {
+		metadata: namespace: NS
+		spec: {
+			clientId:                 K.clients.cli
+			type:                     "public"
+			description:              "temporal CLI: a person's access token for the Temporal frontend"
+			instanceRef:              PlatformController.instance
+			deviceAuthorizationGrant: true
+			redirectUris: [
+				"http://localhost:8000",
+				"http://localhost:18000",
+				"http://127.0.0.1:8000",
+				"http://127.0.0.1:18000",
+			]
+			fullScopeAllowed: false
+			audiences: [Auth.audience]
+			userAttributeClaims: [Permissions]
+		}
+	}
+
+	// The web UI's client: confidential, the standard flow to the UI's
+	// callback alone, with the same audience and claim. The controller
+	// generates the secret once and delivers it to K.web.secret here, which
+	// the UI's pod reads.
+	Client: (K.clients.web): {
+		metadata: namespace: NS
+		spec: {
+			clientId:    K.clients.web
+			type:        "confidential"
+			description: "Temporal web UI"
+			instanceRef: PlatformController.instance
+			redirectUris: [K.web.callback]
+			secretRef:        K.web.secret
+			fullScopeAllowed: false
+			audiences: [Auth.audience]
+			userAttributeClaims: [Permissions]
+		}
+	}
+
+	// The Clients name the Instance in keycloak, another namespace, which
+	// the platform controller allows only with a ReferenceGrant there.
+	ReferenceGrant: "\(K.release)-clients": {
+		apiVersion: "security.holos.run/v1alpha1"
+		metadata: namespace: PlatformController.instance.namespace
+		spec: {
+			from: [{
+				group:     "keycloak.holos.run"
+				kind:      "Client"
+				namespace: NS
+			}]
+			to: [{
+				group: "keycloak.holos.run"
+				kind:  "Instance"
+				name:  PlatformController.instance.name
+			}]
 		}
 	}
 
