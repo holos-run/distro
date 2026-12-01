@@ -215,8 +215,13 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// Role allows, and trusts the live signer's bundle, projected as the
 		// atespace Job projects it (#AteAPIJob), at the path the flag
 		// names. The kubelet refreshes the bundle and the manager reads it
-		// on every connection. args replaces the deploy base's list, so it
-		// repeats the base's three.
+		// on every connection. The bundle is optional: the platform
+		// controller syncs before substrate, whose podcertificate controller
+		// writes the bundle, so on a new cluster a required bundle would hold
+		// the pod in ContainerCreating and the root at the controller for
+		// good. Until the bundle exists the reconciler's dial fails and it
+		// retries. args replaces the deploy base's list, so it repeats the
+		// base's three.
 		if PlatformController.atespaces.enabled {
 			let AS = PlatformController.atespaces
 			target: {kind: "Deployment", name: "\(Upstream)-manager"}
@@ -248,7 +253,8 @@ holos: spec: artifacts: [(#FileArtifact & {
 							clusterTrustBundle: {
 								signerName: Substrate.signers.serviceDNS
 								labelSelector: matchLabels: "podcert.ate.dev/canarying": "live"
-								path: "ca.pem"
+								path:     "ca.pem"
+								optional: true
 							}
 						}]
 					}]
