@@ -835,8 +835,8 @@ clusters: cartography: {
 // and the microvm pool's marina-microvm-1 and -2 at .74 and .75, on r620b and r620c.
 // It takes the third block of the ingress range and every optional component,
 // and shares only the site with the other two. It is the first whose endpoint is
-// a name. It alone takes machines-api, which is proved here first (the
-// Machines_Service_On_Marina planning project).
+// a name. It took machines-api first, which is proved here before shipyard runs
+// a release of it (the Machines_Service_On_Marina planning project).
 clusters: marina: {
 	site: sites.garage
 	components: [
@@ -882,6 +882,53 @@ clusters: marina: {
 	storage: ceph: {
 		pool: "marina-rbd"
 		user: "marina"
+	}
+}
+
+// shipyard is the fourth garage cluster, in slot 4: shipyard-cp-1 at 10.20.0.80,
+// shipyard-general-1 to -3 at .81 to .83 on the k8s vnet, one worker on each
+// R620, and the microvm pool's shipyard-microvm-1 and -2 at .84 and .85, on
+// r620b and r620c, where builds run in microVMs. It takes the fourth block of
+// the ingress range. It is where the Holos software is built and deployed,
+// apart from the KRO work on marina (the Build_Cluster planning project), so
+// its pins follow marina's only after marina has run them (pins/shipyard.cue).
+// It takes Substrate, machines-api and KRO, and no kagent and no ToolHive.
+clusters: shipyard: {
+	site: sites.garage
+	components: [
+		"substrate",
+		"substrate-shim",
+		"machines-api",
+		"kro",
+	]
+	// The microvm pool's nodes run the microVM class beside gVisor. A claim
+	// that builds there names sandboxClass: microvm itself: the class is not
+	// a cluster default.
+	sandboxClasses: ["gvisor", "microvm"]
+	// kubernetesVersion in its talosvm.json.
+	kubernetesVersion: "1.37.3"
+	// It syncs holos-run/distro's main, signed with either key.
+	source: upstream
+	// It is a production landing zone, since it builds the software Holos
+	// releases: machines-api's guard rails refuse every rule here. It names
+	// no organizationMembers, so no one signs in to machines-api yet.
+	production: true
+	// Its images are in its own Quay, and its ingress Gateway is at its
+	// block's first address.
+	registry: quay: {}
+	ingress: loadBalancer: {
+		start: "10.20.0.42"
+		stop:  "10.20.0.45"
+	}
+	// The control plane endpoint, endpoint in its talosvm.json: a name, which the
+	// router answers with shipyard-cp-1's address. apiServer.address stays the
+	// address, for the NetworkPolicies that take an ipBlock.
+	serviceAccountIssuer: "https://api.shipyard.bank.internal:6443"
+	apiServer: address: "10.20.0.80"
+	// Volumes are images in shipyard-rbd, as client.shipyard.
+	storage: ceph: {
+		pool: "shipyard-rbd"
+		user: "shipyard"
 	}
 }
 

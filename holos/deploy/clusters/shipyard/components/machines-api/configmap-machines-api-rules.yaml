@@ -1,0 +1,7 @@
+apiVersion: v1
+data:
+  rules.json: '{"production":true,"maxCPUs":2,"maxMemoryMB":2048,"maxMachines":4,"appRepositories":["quay.shipyard.bank.internal/{app}/{app}"],"admit":[]}'
+kind: ConfigMap
+metadata:
+  name: machines-api-rules
+  namespace: machines-api

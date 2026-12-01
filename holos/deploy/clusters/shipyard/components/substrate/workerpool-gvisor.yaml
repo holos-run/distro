@@ -1,0 +1,16 @@
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  labels:
+    kagent.dev/worker-pool-name: gvisor
+    kagent.dev/worker-pool-namespace: kagent
+  name: gvisor
+  namespace: ate-workers
+spec:
+  replicas: 3
+  sandboxClasses:
+  - name: gvisor
+  template:
+    nodeSelector:
+      holos.run/nodepool: general
+  workerImage: ghcr.io/holos-run/substrate/ateworker-gvisor:v0.0.0-holos.20261124.e54c359@sha256:0ab15956e9da7ef494c8318ed498885add98309892170e191b6ae8217aba6d21

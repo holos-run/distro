@@ -25,7 +25,7 @@ platform vendors Substrate from (`holos/vendor/substrate-<commit>`).
 
 Each cluster pins its own commits, in `pins.substrate` and `pins.kagent` of
 `holos/pins/<cluster>.cue`, and there is a submodule per Substrate commit a
-cluster pins. All three clusters are on the pins above. When they differ, the table
+cluster pins. Every cluster is on the pins above. When they differ, the table
 gets a row for each commit in use, and says which clusters are on it.
 
 It is not upstream's head. The next commit, `17fbd12f` (upstream #4053), moves
