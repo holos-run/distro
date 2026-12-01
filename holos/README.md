@@ -8204,7 +8204,16 @@ also be bound to the builder; its render fails with a sentence.
 
 The builder's image is `moby/buildkit` at the cluster's `pins.buildkit`,
 copied by the index's digest into the claim's repository, as the demo's
-image is (Bringing Substrate up, above). Once per cluster, and after a bump:
+image is (Bringing Substrate up, above). Once per cluster, and after a bump,
+before the merge that moves the pin. Nothing orders the copy before the hook:
+on a fresh cluster the hook makes the template and the actor at the first sync,
+and `product-buildkit-<claim>` reads Synced and Healthy, since an actor is not a
+Kubernetes object, while the actor cannot start until the image is in Quay. The
+copy, then the first wake, is the order. The robot `builder` has write on every
+repository of the organization, `buildkit` included, so whoever holds its
+Secret can delete or move the version's tag; the template names the digest,
+which a moved tag does not change, but a deleted image stops the next cold
+boot until it is copied again.
 
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig claim=holos-run
@@ -8231,16 +8240,35 @@ build step: `failed to mount /tmp/buildkit-mount...: [{Type:bind ...}]: ...
 operation not permitted`. So the container's root starts `buildkitd` in a user
 namespace of its own, with a mount and a cgroup namespace, and writes its ID
 maps, uid and gid 0 to 65535 to themselves: `buildkitd` is root in the guest,
-uid 0, with every capability inside its namespaces and none beyond the
-template's outside them. Mapping uid 0 takes `SETFCAP`; without it the kernel
+uid 0, with every capability in its own namespaces. Because the map is the
+identity, that root acts on the guest's files as their mapped owners, root
+included: `DAC_OVERRIDE`, `CHOWN` and `FOWNER` hold, in effect, over any file of
+the guest owned by uid or gid 0 to 65535, and it may write its cgroup
+namespace's control files. None of that reaches past the guest's kernel, the
+boundary interview Q17 accepts, and nothing beyond the template's capabilities
+holds outside the user namespace. Mapping uid 0 takes `SETFCAP`; without it the kernel
 refuses the write (`write error: Operation not permitted`). In its namespaces it
 mounts `cgroup2` over `/sys/fs/cgroup`, which the guest's container lacks and
 runc needs (`runc run failed: no cgroup mount found in mountinfo`). That is
 BuildKit's OCI worker in its rootless mode, with
 `--oci-worker-no-process-sandbox`, which BuildKit allows only there (`can't
-enable NoProcessSandbox without Rootless`): a build step shares `buildkitd`'s
-PID namespace and could signal it, inside the guest, which is the boundary.
-The snapshotter is `native`, which copies: overlayfs does not mount on the
+enable NoProcessSandbox without Rootless`).
+
+**Builds are not isolated from each other.** With
+`--oci-worker-no-process-sandbox` every build step runs in `buildkitd`'s PID
+namespace and its uid 0 user namespace, with BuildKit's default capabilities. A
+step can kill `buildkitd`, and can likely reach a concurrent step's root file
+system through `/proc/<pid>/root`, and the native snapshotter's directories
+under `/var/lib/buildkit`, so it can tamper with another build and with the
+shared cache that later builds reuse. `buildkitd`'s gRPC on 1234 has no
+authentication, and atenet-router lets every principal on its allowed list
+reach every actor: the shim's gateway, machines-api, kagent's controller and
+`kubectl ate proxy`'s `atenet-client`. So the builder is for trusted builds
+only. Before untrusted input runs on it, such as a pull request's build, a
+decision is needed, for example `--no-cache` for release builds, or one builder
+per trust level.
+
+The builder's snapshotter is `native`, which copies: overlayfs does not mount on the
 guest's virtio-fs root. Builds are amd64, the hosts' E5-2670s; arm64 is the Flox
 builds item's.
 
@@ -8260,7 +8288,9 @@ then suspended in under a second to a snapshot of 1,289 bytes, and woke in 6
 seconds with an empty cache. The design is a builder that is not suspended:
 Substrate suspends nothing on its own, and the router wakes a suspended one.
 Only a move to a new template, which the hook makes after a bump or a new root,
-or an operator suspends it, and then the next build starts cold. Its golden
+or an operator suspends it, and then the next build starts cold. The hook
+suspends a running builder to move it with no check for a build in flight, so a
+merge that changes the template fails any build running at that sync. Its golden
 snapshot is off, so no snapshot is cut before the CRNG is ready (The microVM
 class, above).
 
@@ -8325,7 +8355,7 @@ To check it, read the hook's log, then the actor and its policy:
 
 ```sh
 kubectl -n ate-system logs job/buildkit-$claim   # template, actor, egress policy
-kubectl ate get actors -a $claim                 # buildkitd, on the template the ConfigMap names
+kubectl ate get actors -a $claim                 # buildkitd, on the template the hook's log names
 kubectl ate get egress-policy buildkitd -a $claim -o yaml
 kubectl -n $claim get secret quay-builder        # kubernetes.io/dockerconfigjson
 buildctl --addr tcp://127.0.0.1:1234 debug workers -v   # through kubectl ate proxy, above
