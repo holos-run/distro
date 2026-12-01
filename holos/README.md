@@ -5947,10 +5947,10 @@ same but for four things:
   to Quay since the sync. Quay team membership follows the groups claim at
   each Quay login.
 - **The commit** is signed with a key the cluster trusts (Signed commits,
-  under Argo CD), and goes through a pull request on holos-run/distro: CI
-  renders the platform again and fails if `deploy/` differs from what the
-  claim renders. A merge in GitHub's UI is signed with GitHub's web-flow key,
-  which the garage trusts.
+  under Argo CD), carries a DCO sign-off (`git commit -s -S` does both), and
+  goes through a pull request on holos-run/distro: CI renders the platform
+  again and fails if `deploy/` differs from what the claim renders. A merge in
+  GitHub's UI is signed with GitHub's web-flow key, which the garage trusts.
 - **The password** is read with the admin kubeconfig,
   `~/.config/holos/talos/$cluster/kubeconfig`, by a platform owner, who hands
   it over.
@@ -7084,8 +7084,8 @@ kubectl -n keycloak delete secret,externalsecret,password.generators.external-se
      #      for a claim's member, the claim's files (Adding a project, above)
    ```
 
-3. Commit the file and `deploy/` together, signed, and open a pull request.
-   Merge it in GitHub's UI.
+3. Commit the file and `deploy/` together, signed and with a DCO sign-off
+   (`git commit -s -S`), and open a pull request. Merge it in GitHub's UI.
 
 4. Argo CD syncs `keycloak-realm`, which generates the password, and the
    controller makes the user, with their name and that password:
