@@ -639,6 +639,7 @@ cluster up, and its ending prints the trust step.
   quota).
 - **What sign-in keeps out.** A claim's route lets in its owners, editors and
   viewers, and keeps out everyone else, the platform's own admin among them.
-  It does not keep out the claim's owner from the rest of the claim: an owner
-  administers the namespace and could remove the sign-in proxy, so an editor's
-  or viewer's trust in the route is trust in the owner.
+  It does not keep out the claim's owners or editors from the rest of the
+  claim: an owner administers the namespace and an editor writes its
+  workloads, so either could replace or remove the sign-in proxy, and a
+  viewer's trust in the route is trust in the owners and editors.

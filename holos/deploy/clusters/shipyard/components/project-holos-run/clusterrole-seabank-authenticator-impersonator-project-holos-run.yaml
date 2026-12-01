@@ -16,6 +16,7 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
+        - /projects/holos-run/roles/editor
         - /projects/holos-run/roles/owner
       resources:
         - groups

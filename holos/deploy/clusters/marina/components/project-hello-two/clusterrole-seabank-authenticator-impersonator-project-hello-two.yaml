@@ -16,6 +16,7 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
+        - /projects/hello-two/roles/editor
         - /projects/hello-two/roles/owner
       resources:
         - groups

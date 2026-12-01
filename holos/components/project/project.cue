@@ -14,8 +14,9 @@ package holos
 //     its owners, editors and viewers, and their membership in the groups;
 //   - on a cluster that runs Quay, its Quay organization, with a team synced
 //     from each group;
-//   - the RoleBinding that gives the owner group ownerAccess, admin by
-//     default, in the namespace, and nowhere else;
+//   - the RoleBindings that give the owner group ownerAccess, admin by
+//     default, and the editor group edit, in the namespace, and nowhere else
+//     (#ProjectBoundRoles and #ProjectRoleAccess, collections.cue);
 //   - the namespace's ResourceQuota and LimitRange, from the cluster's
 //     claimQuota and the claim's quota (Quota, below);
 //   - its Argo CD AppProject, confined to the namespace and to the kinds of
@@ -48,10 +49,11 @@ package holos
 //     ConfigMap temporal (Temporal, claim.cue); the temporal component makes
 //     its Temporal namespace (Temporal.claims).
 //
-// The owner group's claim and the owners' usernames reach
-// holos-authenticator's allowlist from collections.cue, so the same
-// definition names the group the RoleBinding binds and the group the
-// authenticator forwards. Where the authenticator's pin gate is on
+// The owner and editor groups' claims and the owners' and editors' usernames
+// reach holos-authenticator's allowlist from collections.cue
+// (#ProjectBoundGroupClaims, #ProjectBoundUsernames), so the same definition
+// names the group a RoleBinding binds and the group the authenticator
+// forwards. Where the authenticator's pin gate is on
 // (PlatformAuthenticator.groupGrants), the claim also renders them as
 // objects of its own: a GroupGrant in the authenticator's namespace and the
 // impersonator's ClusterRole and ClusterRoleBinding for this claim.
@@ -61,10 +63,10 @@ package holos
 // clients are its route's sign-in's (ClaimRoute, components/project.cue) and,
 // where it opts in to Temporal, its workers', temporal-worker-<claim>. No
 // Secrets Manager project, seabank-prj-<project>, yet (Q64). No RBAC for the
-// editor and viewer groups, which nothing in Kubernetes binds: their
-// members reach the project's Quay organization, and what a product bound to the
-// claim opens to them, such as the Planboard's board, and nothing else of it, and
-// neither group joins the allowlist (#ProjectOwnerGroupClaims, collections.cue).
+// viewer group, which nothing in Kubernetes binds: its members reach the
+// project's Quay organization, and what a product bound to the claim opens to
+// them, such as the Planboard's board, and nothing else of it, and it does not
+// join the allowlist (#ProjectBoundGroupClaims, collections.cue).
 //
 // Every kind's CRD comes from an earlier component: Group, User,
 // GroupMembership, Organization and the security.holos.run ReferenceGrant

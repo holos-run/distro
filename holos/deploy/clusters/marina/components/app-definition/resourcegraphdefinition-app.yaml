@@ -119,6 +119,7 @@ spec:
                         - key: request.auth.claims[groups]
                           values:
                             - /platform/owners
+                            - /projects/${schema.metadata.name}/roles/editor
                             - /projects/${schema.metadata.name}/roles/owner
                         - key: request.auth.audiences
                           values:
@@ -277,6 +278,7 @@ spec:
                 - apiGroups:
                     - ""
                   resourceNames:
+                    - /projects/${schema.metadata.name}/roles/editor
                     - /projects/${schema.metadata.name}/roles/owner
                   resources:
                     - groups
@@ -493,6 +495,7 @@ spec:
                 backendRef:
                     name: kubernetes
                 groups:
+                    - /projects/${schema.metadata.name}/roles/editor
                     - /projects/${schema.metadata.name}/roles/owner
         - id: groupMembershipAppRolesOwner
           readyWhen:
@@ -812,6 +815,23 @@ spec:
                     pods: "20"
                     requests.cpu: "2"
                     requests.memory: 4Gi
+        - id: roleBindingAppEditors
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: ${schema.metadata.name}-editors
+                namespace: ${namespaceApp.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: edit
+            subjects:
+                - apiGroup: rbac.authorization.k8s.io
+                  kind: Group
+                  name: /projects/${schema.metadata.name}/roles/editor
         - id: roleBindingAppOwners
           template:
             apiVersion: rbac.authorization.k8s.io/v1

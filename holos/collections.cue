@@ -644,8 +644,37 @@ bindingGaps: {
 }
 
 // #ProjectRoles are the roles every project has a Keycloak group and a Quay
-// team for, in that order. Only owner is bound to anything in Kubernetes.
+// team for, in that order.
 #ProjectRoles: ["owner", "editor", "viewer"]
+
+// #ProjectBoundRoles are the roles whose group a project binds in Kubernetes,
+// each to a ClusterRole in the project's namespace (#ProjectRoleAccess), in
+// the order of #ProjectRoles: owner and editor. viewer is bound to nothing.
+// These are the roles whose group and members reach holos-authenticator's
+// allowlist (#ProjectBoundGroupClaims, #ProjectBoundUsernames).
+#ProjectBoundRoles: ["owner", "editor"]
+
+// #ProjectRoleAccess is the built-in ClusterRole each bound role's group holds
+// in the project's namespace, by a RoleBinding <project>-<role>s there
+// (components/project): the claim's ownerAccess, admin by default, for the
+// owners, and for the editors the most of edit and ownerAccess, so an editor
+// never holds more than an owner: edit where the owners hold admin or edit,
+// view where they hold view. edit writes the namespace's workloads,
+// Services, ConfigMaps and Secrets and nothing of its RBAC, its quota or the
+// Namespace. On these clusters edit also aggregates cert-manager's,
+// External Secrets' and, where it runs, KRO's edit roles, whose namespaced
+// kinds an editor may then write.
+//
+// edit, like admin, reads the namespace's Secrets, creates pods as any of its
+// ServiceAccounts and mints their tokens, so an editor with edit acts as each
+// of them: ate-client, so the claim's atespace is theirs as its owners'
+// (AteGateway.#Claimed admits the editor group), and, on a claim that opts
+// in to the Machines API, machines-api-app, so they deploy its app.
+#ProjectRoleAccess: {
+	ownerAccess: "admin" | "edit" | "view"
+	owner:       ownerAccess
+	editor:      {admin: "edit", edit: "edit", view: "view"}[ownerAccess]
+}
 
 // #ProjectRoleGroupPath is the one spelling of a project role's Keycloak
 // group, which three places must agree on character for character: the
@@ -675,32 +704,34 @@ bindingGaps: {
 	claim: "/\(path)"
 }
 
-// #ProjectOwnerGroupClaims are the claims of the owner group of every project
-// a cluster takes, by cluster name, sorted, which holos-authenticator adds to
-// the groups it forwards and may impersonate. Only the owner group: nothing
-// in the cluster binds the editor or viewer group, and an allowlist entry for
-// a group nothing binds would only widen what the impersonator may assert.
-// Add a role here when something binds it.
-#ProjectOwnerGroupClaims: {
+// #ProjectBoundGroupClaims are the claims of the bound groups
+// (#ProjectBoundRoles), owner and editor, of every project a cluster takes, by
+// cluster name, sorted, which holos-authenticator adds to the groups it
+// forwards and may impersonate. Not the viewer group: nothing in the cluster
+// binds it, and an allowlist entry for a group nothing binds would only widen
+// what the impersonator may assert. Add a role to #ProjectBoundRoles when
+// something binds it.
+#ProjectBoundGroupClaims: {
 	for CLUSTER, PROJECTS in clusterProjects {
 		(CLUSTER): list.SortStrings([
-			for NAME, _ in PROJECTS {
-				(#ProjectRoleGroupPath & {project: NAME, role: "owner"}).claim
+			for NAME, _ in PROJECTS for ROLE in #ProjectBoundRoles {
+				(#ProjectRoleGroupPath & {project: NAME, role: ROLE}).claim
 			},
 		])
 	}
 }
 
-// #ProjectOwnerUsernames are the Keycloak usernames of the owners of every
-// project a cluster takes, by cluster name, sorted, each once however many
-// projects it owns, which holos-authenticator adds to the users it may
-// impersonate. Without it an owner's token would be verified and the
-// impersonation refused.
-#ProjectOwnerUsernames: {
+// #ProjectBoundUsernames are the Keycloak usernames of the owners and editors
+// (#ProjectBoundRoles) of every project a cluster takes, by cluster name,
+// sorted, each once however many projects or roles they are in, which
+// holos-authenticator adds to the users it may impersonate. Without it a
+// member's token would be verified and the impersonation refused. Not the
+// viewers: their group is bound to nothing.
+#ProjectBoundUsernames: {
 	for CLUSTER, PROJECTS in clusterProjects {
 		(CLUSTER): list.SortStrings([
 			for USERNAME, _ in {
-				for P in PROJECTS for O in P.owners {(O.username): true}
+				for P in PROJECTS for ROLE in #ProjectBoundRoles for O in P[ROLE+"s"] {(O.username): true}
 			} {USERNAME},
 		])
 	}

@@ -100,15 +100,15 @@ PlatformAuthenticator: {
 	// verified, and the API server refuses the impersonation with 403. They
 	// are the resourceNames of the impersonator's users rule, each with
 	// usernamePrefix. Each is one of the platform's people, the site's
-	// owners (Keycloak.users), whose Users keycloak-realm renders, or is the owner
-	// of a project on this cluster, whose claim creates or adopts them
-	// (#ProjectOwnerUsernames, collections.cue), each once. Where the
-	// claims' own ClusterRoles alone name their owners (groupGrants.only),
-	// the site's owners alone.
+	// owners (Keycloak.users), whose Users keycloak-realm renders, or is an
+	// owner or editor of a project on this cluster, whose claim creates or
+	// adopts them (#ProjectBoundUsernames, collections.cue), each once. Where
+	// the claims' own ClusterRoles alone name their owners and editors
+	// (groupGrants.only), the site's owners alone.
 	users: [...string]
 	users: [for U, _ in {
 		for U, _ in Keycloak.users {(U): true}
-		if !groupGrants.only for U in #ProjectOwnerUsernames[Cluster.name] {(U): true}
+		if !groupGrants.only for U in #ProjectBoundUsernames[Cluster.name] {(U): true}
 	} {U}]
 
 	// groups are the groups, by the full path the groups claim carries
@@ -120,14 +120,14 @@ PlatformAuthenticator: {
 	// groups include one the impersonator may not impersonate. Granting a
 	// group something is a binding of its own, such as the cluster-admin
 	// binding of owners in the holos-authenticator component, or the
-	// RoleBinding of the owner group of each project on this cluster in its
-	// namespace (components/project), whose claim the ProjectClaim collection
-	// adds here (#ProjectOwnerGroupClaims, collections.cue) from the
-	// definition the RoleBinding's subject is made from. Where the claims'
-	// GroupGrants alone add them (groupGrants.only), the site's owner group
-	// alone.
+	// RoleBindings of the owner and editor groups of each project on this
+	// cluster in its namespace (components/project), whose claims the
+	// ProjectClaim collection adds here (#ProjectBoundGroupClaims,
+	// collections.cue) from the definition the RoleBindings' subjects are
+	// made from. Where the claims' GroupGrants alone add them
+	// (groupGrants.only), the site's owner group alone.
 	groups: [...string]
-	groups: list.Concat([[Keycloak.groups.owners.path], if !groupGrants.only {#ProjectOwnerGroupClaims[Cluster.name]}])
+	groups: list.Concat([[Keycloak.groups.owners.path], if !groupGrants.only {#ProjectBoundGroupClaims[Cluster.name]}])
 
 	// backend is the name of the one Backend (components/holos-authenticator),
 	// which a claim's GroupGrant names.
@@ -146,9 +146,9 @@ PlatformAuthenticator: {
 	// Application skips the dry run of a kind whose CRD is not established
 	// yet (components/argocd-apps), and each claim
 	// renders, in its platform Application (components/project), a GroupGrant
-	// in this namespace naming its owner group, and a ClusterRole and
-	// ClusterRoleBinding of its own that let the impersonator impersonate
-	// that group and its owners, by name. Everywhere else the pin is all that
+	// in this namespace naming its owner and editor groups, and a ClusterRole
+	// and ClusterRoleBinding of its own that let the impersonator impersonate
+	// those groups and its owners and editors, by name. Everywhere else the pin is all that
 	// moves, and nothing renders differently.
 	//
 	// The step is additive: groups and users, above, keep each claim's

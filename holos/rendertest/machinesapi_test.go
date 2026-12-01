@@ -252,10 +252,14 @@ func checkServiceRole(t *testing.T, claim string, o renderedObject) bool {
 // sample claim, hello-app on marina, opts in, and choria, on the same cluster,
 // does not.
 //
-// Neither editors nor viewers of any claim may mint the token: no RoleBinding a
-// claim renders binds the editor or viewer group, so they hold nothing in
-// Kubernetes, and the token's one grant is bound to the owner group alone,
-// which the pieces' check above holds to.
+// The token's one grant is bound to the owner group alone, which the pieces'
+// check above holds to. Viewers of any claim may not mint it: no binding a
+// claim renders names the viewer group, so it holds nothing in Kubernetes.
+// Editors may, through edit, which creates any ServiceAccount's token in the
+// namespace and runs pods as any of them: the one binding of the editor group
+// a claim renders is <claim>-editors, to edit, or view on a claim whose
+// ownerAccess is view, which no claim that opts in may have
+// (TestClaimRoleBindings).
 func TestClaimMachinesAPIRender(t *testing.T) {
 	root := filepath.Join("..", "deploy", "clusters")
 	dirs, err := filepath.Glob(filepath.Join(root, "*", "components", "project-*"))
@@ -275,8 +279,13 @@ func TestClaimMachinesAPIRender(t *testing.T) {
 				continue
 			}
 			for _, s := range o.Subjects {
-				if s.Kind == "Group" && (strings.HasSuffix(s.Name, "/roles/editor") || strings.HasSuffix(s.Name, "/roles/viewer")) {
+				if s.Kind == "Group" && strings.HasSuffix(s.Name, "/roles/viewer") {
 					t.Errorf("%s: %s %s binds %s, which holds nothing in Kubernetes", key, o.Kind, o.Metadata.Name, s.Name)
+				}
+				if s.Kind == "Group" && strings.HasSuffix(s.Name, "/roles/editor") &&
+					(o.Kind != "RoleBinding" || o.Metadata.Name != claim+"-editors" || o.RoleRef.Kind != "ClusterRole" || (o.RoleRef.Name != "edit" && o.RoleRef.Name != "view")) {
+					t.Errorf("%s: %s %s binds %s to %s %s; the editor group is bound by RoleBinding %s-editors to ClusterRole edit or view alone",
+						key, o.Kind, o.Metadata.Name, s.Name, o.RoleRef.Kind, o.RoleRef.Name, claim)
 				}
 			}
 		}

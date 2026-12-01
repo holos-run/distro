@@ -84,9 +84,10 @@ func find(docs []map[string]any, kind, name string) map[string]any {
 //   - The impersonator's shared ClusterRole names users and groups, each rule
 //     at least one, since an empty resourceNames would allow every name, and
 //     the Backend's anyOf is never empty. With
-//     holosAuthenticator.groupGrantsOnly neither names a claim's owner group,
-//     and every claim renders its GroupGrant and impersonator ClusterRole;
-//     without it, both name every claim's owner group.
+//     holosAuthenticator.groupGrantsOnly neither names a claim's owner or
+//     editor group, and every claim renders its GroupGrant and impersonator
+//     ClusterRole; without it, both name every claim's owner and editor
+//     groups.
 //   - With holosController.atespacesOnly no claim renders the atespace hook
 //     Job, and each renders its Atespace.
 //   - With machinesAPI.claimObjectsOnly the server has no MACHINES_API_APPS,
@@ -136,10 +137,12 @@ func TestSharedEntriesRemoved(t *testing.T) {
 			}
 			for _, c := range claims {
 				claim := strings.TrimPrefix(filepath.Base(c), "project-")
-				owner := "/projects/" + claim + "/roles/owner"
-				if slices.Contains(groups, owner) == grantsOnly || slices.Contains(anyOf, owner) == grantsOnly {
-					t.Errorf("%s: the impersonator names it %v and the Backend %v; groupGrantsOnly is %v",
-						owner, slices.Contains(groups, owner), slices.Contains(anyOf, owner), grantsOnly)
+				for _, role := range []string{"owner", "editor"} {
+					g := "/projects/" + claim + "/roles/" + role
+					if slices.Contains(groups, g) == grantsOnly || slices.Contains(anyOf, g) == grantsOnly {
+						t.Errorf("%s: the impersonator names it %v and the Backend %v; groupGrantsOnly is %v",
+							g, slices.Contains(groups, g), slices.Contains(anyOf, g), grantsOnly)
+					}
 				}
 				docs := readDocs(t, c)
 				if grantsOnly && (find(docs, "GroupGrant", "project-"+claim) == nil ||

@@ -7,8 +7,11 @@ spec:
   groupMapping:
     anyOf:
     - /platform/owners
+    - /projects/checkout/roles/editor
     - /projects/checkout/roles/owner
+    - /projects/ledger/roles/editor
     - /projects/ledger/roles/owner
+    - /projects/payments/roles/editor
     - /projects/payments/roles/owner
   groupsHeaderSeparator: '|'
   host: k8s.treasury.bank.internal

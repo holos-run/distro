@@ -16,6 +16,7 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
+        - /projects/temporal-smoke/roles/editor
         - /projects/temporal-smoke/roles/owner
       resources:
         - groups

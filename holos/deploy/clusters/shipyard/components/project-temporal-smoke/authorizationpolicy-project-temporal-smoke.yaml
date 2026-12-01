@@ -21,6 +21,7 @@ spec:
             - key: request.auth.claims[groups]
               values:
                 - /platform/owners
+                - /projects/temporal-smoke/roles/editor
                 - /projects/temporal-smoke/roles/owner
             - key: request.auth.audiences
               values:

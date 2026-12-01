@@ -183,8 +183,12 @@ AteGateway: {
 	// its own, so a claim stays inside its own Application: between
 	// Applications that already exist, a broken one holds back no other
 	// (interview Q66), though a root sync, which walks the waves, waits on it
-	// as on any component. The claim's owner group may reach its actors, and so
-	// may the platform's owners, as they may everywhere else.
+	// as on any component. The claim's owner and editor groups may reach its
+	// actors, and so may the platform's owners, as they may everywhere else.
+	// The editors are there because they are the atespace's owners in effect:
+	// their edit in the claim's namespace (#ProjectRoleAccess) runs pods as,
+	// and mints tokens for, ate-client, the ServiceAccount that owns the
+	// atespace in Substrate.
 	claimed: [NAME=string]: #Atespace & {name: NAME}
 	if servesClaims {
 		claimed: {
@@ -199,9 +203,9 @@ AteGateway: {
 	// collections.cue), has one too.
 	#Claimed: #Atespace & {
 		name: string
-		groups: [
-			(#ProjectRoleGroupPath & {project: name, role: "owner"}).claim,
-			Keycloak.groups.owners.path,
-		]
+		groups: list.Concat([
+			[for ROLE in #ProjectBoundRoles {(#ProjectRoleGroupPath & {project: name, role: ROLE}).claim}],
+			[Keycloak.groups.owners.path],
+		])
 	}
 }

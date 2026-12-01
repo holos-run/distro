@@ -16,6 +16,7 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
+        - /projects/choria/roles/editor
         - /projects/choria/roles/owner
       resources:
         - groups
