@@ -154,24 +154,11 @@ func TestAppDefinition(t *testing.T) {
 	dir := module(t, map[string]string{filepath.Join("projects", fixtureFile): fixtureClaim})
 
 	// The definition, as the registry's entry app-definition renders it.
-	args := []string{"holos", "render", "component", "./components/project",
-		"-t", "app=definition", "-t", "clusterName=marina",
-		"-t", "holos_component_name=app-definition", "--write-to", "rendered"}
-	if out, err := run(dir, args...); err != nil {
-		t.Fatalf("%s: %v:\n%s", strings.Join(args, " "), err, out)
-	}
-	var rgd map[string]any
-	for _, o := range decodeAll(t, filepath.Join(dir, "rendered", "clusters", "marina", "components", "app-definition")) {
-		if o["kind"] == "ResourceGraphDefinition" {
-			rgd = o
-		}
-	}
-	if rgd == nil {
-		t.Fatal("app-definition renders no ResourceGraphDefinition")
-	}
+	component := renderAppDefinition(t, dir)
+	rgd := findKind(t, component, "ResourceGraphDefinition", "app")
 
 	// The fixture claim.
-	args = []string{"holos", "render", "component", "./components/project",
+	args := []string{"holos", "render", "component", "./components/project",
 		"-t", "project=" + fixtureName, "-t", "clusterName=marina",
 		"-t", "holos_component_name=project-" + fixtureName, "--write-to", "rendered"}
 	if out, err := run(dir, args...); err != nil {
@@ -209,63 +196,7 @@ func TestAppDefinition(t *testing.T) {
 		"schema.spec.creator.email":    fixtureOwner,
 	}
 
-	// The children, with the schema's expressions evaluated first, and then
-	// the references to another child's name.
-	spec, _ := rgd["spec"].(map[string]any)
-	resources, _ := spec["resources"].([]any)
-	children := map[string]*child{}
-	var ids []string
-	for _, r := range resources {
-		m := r.(map[string]any)
-		c := &child{id: m["id"].(string), refs: map[string]bool{}}
-		c.template, _ = m["template"].(map[string]any)
-		c.readyWhen, _ = m["readyWhen"].([]any)
-		if children[c.id] != nil {
-			t.Errorf("two children have the id %s", c.id)
-		}
-		children[c.id] = c
-		ids = append(ids, c.id)
-		c.object = walkStrings(t, c.template, func(s string) string {
-			return expressionRE.ReplaceAllStringFunc(s, func(e string) string {
-				x := expressionRE.FindStringSubmatch(e)[1]
-				m := allowedExpressionRE.FindStringSubmatch(x)
-				if m == nil {
-					t.Errorf("%s holds %s, which is not an expression an App's child may hold", c.id, e)
-					return e
-				}
-				if v, ok := schema[x]; ok {
-					return v
-				}
-				c.refs[m[3]] = true
-				return e
-			})
-		}).(map[string]any)
-	}
-	byKey := map[string]*child{}
-	for _, id := range ids {
-		c := children[id]
-		c.object = walkStrings(t, c.object, func(s string) string {
-			return expressionRE.ReplaceAllStringFunc(s, func(e string) string {
-				m := allowedExpressionRE.FindStringSubmatch(expressionRE.FindStringSubmatch(e)[1])
-				to := children[m[3]]
-				if to == nil {
-					t.Errorf("%s refers to %s, which is no child", c.id, m[3])
-					return e
-				}
-				field, _ := to.object[m[4]].(map[string]any)
-				v, ok := field["name"].(string)
-				if !ok || strings.Contains(v, "${") {
-					t.Errorf("%s refers to %s.%s.name, which is not a name the schema alone gives", c.id, m[3], m[4])
-				}
-				return v
-			})
-		}).(map[string]any)
-		key := objectKey(c.object)
-		if byKey[key] != nil {
-			t.Errorf("%s and %s are both %s", byKey[key].id, c.id, key)
-		}
-		byKey[key] = c
-	}
+	children, ids, byKey := evalChildren(t, rgd, schema)
 
 	// The order: every child refers to the Namespace, and each of the refs.
 	idOf := func(kind, pattern string) string {
@@ -424,4 +355,276 @@ func TestAppDefinition(t *testing.T) {
 		t.Errorf("compared %d objects and omitted %d: the render is not what the test expects", compared, omitted)
 	}
 	t.Logf("compared %d children with the claim's objects; %d of the claim's are omitted by AppDifferences", compared, omitted)
+}
+
+// renderAppDefinition renders the app-definition component on marina in dir
+// and returns its objects.
+func renderAppDefinition(t *testing.T, dir string) []map[string]any {
+	t.Helper()
+	args := []string{"holos", "render", "component", "./components/project",
+		"-t", "app=definition", "-t", "clusterName=marina",
+		"-t", "holos_component_name=app-definition", "--write-to", "rendered"}
+	if out, err := run(dir, args...); err != nil {
+		t.Fatalf("%s: %v:\n%s", strings.Join(args, " "), err, out)
+	}
+	return decodeAll(t, filepath.Join(dir, "rendered", "clusters", "marina", "components", "app-definition"))
+}
+
+// findKind is the object of kind and name in objects.
+func findKind(t *testing.T, objects []map[string]any, kind, name string) map[string]any {
+	t.Helper()
+	for _, o := range objects {
+		if o["kind"] == kind && o["metadata"].(map[string]any)["name"] == name {
+			return o
+		}
+	}
+	t.Fatalf("no %s %s in the render", kind, name)
+	return nil
+}
+
+// evalChildren evaluates the definition's children for an App whose schema
+// expressions have the values in schema: the schema's expressions first, then
+// the references to another child's name. It returns the children by id, the
+// ids in order and the children by kind and name.
+func evalChildren(t *testing.T, rgd map[string]any, schema map[string]string) (map[string]*child, []string, map[string]*child) {
+	t.Helper()
+	spec, _ := rgd["spec"].(map[string]any)
+	resources, _ := spec["resources"].([]any)
+	children := map[string]*child{}
+	var ids []string
+	for _, r := range resources {
+		m := r.(map[string]any)
+		c := &child{id: m["id"].(string), refs: map[string]bool{}}
+		c.template, _ = m["template"].(map[string]any)
+		c.readyWhen, _ = m["readyWhen"].([]any)
+		if children[c.id] != nil {
+			t.Errorf("two children have the id %s", c.id)
+		}
+		children[c.id] = c
+		ids = append(ids, c.id)
+		c.object = walkStrings(t, c.template, func(s string) string {
+			return expressionRE.ReplaceAllStringFunc(s, func(e string) string {
+				x := expressionRE.FindStringSubmatch(e)[1]
+				m := allowedExpressionRE.FindStringSubmatch(x)
+				if m == nil {
+					t.Errorf("%s holds %s, which is not an expression an App's child may hold", c.id, e)
+					return e
+				}
+				if v, ok := schema[x]; ok {
+					return v
+				}
+				c.refs[m[3]] = true
+				return e
+			})
+		}).(map[string]any)
+	}
+	byKey := map[string]*child{}
+	for _, id := range ids {
+		c := children[id]
+		c.object = walkStrings(t, c.object, func(s string) string {
+			return expressionRE.ReplaceAllStringFunc(s, func(e string) string {
+				m := allowedExpressionRE.FindStringSubmatch(expressionRE.FindStringSubmatch(e)[1])
+				to := children[m[3]]
+				if to == nil {
+					t.Errorf("%s refers to %s, which is no child", c.id, m[3])
+					return e
+				}
+				field, _ := to.object[m[4]].(map[string]any)
+				v, ok := field["name"].(string)
+				if !ok || strings.Contains(v, "${") {
+					t.Errorf("%s refers to %s.%s.name, which is not a name the schema alone gives", c.id, m[3], m[4])
+				}
+				return v
+			})
+		}).(map[string]any)
+		key := objectKey(c.object)
+		if byKey[key] != nil {
+			t.Errorf("%s and %s are both %s", byKey[key].id, c.id, key)
+		}
+		byKey[key] = c
+	}
+
+	return children, ids, byKey
+}
+
+// plural is a kind's resource, as the API server names it for the kinds an
+// App's children are.
+func plural(kind string) string {
+	k := strings.ToLower(kind)
+	if strings.HasSuffix(k, "y") {
+		return strings.TrimSuffix(k, "y") + "ies"
+	}
+	return k + "s"
+}
+
+// resourceRules are the group/resource pairs of a policy's matchConstraints,
+// or of a ClusterRole's rules.
+func resourceRules(t *testing.T, rules any) map[string]bool {
+	t.Helper()
+	out := map[string]bool{}
+	list, _ := rules.([]any)
+	for _, r := range list {
+		m := r.(map[string]any)
+		for _, g := range m["apiGroups"].([]any) {
+			for _, res := range m["resources"].([]any) {
+				out[fmt.Sprintf("%v/%v", g, res)] = true
+			}
+		}
+	}
+	return out
+}
+
+func sortedKeys(m map[string]bool) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// guardEntry is one entry of the guard's children variable.
+type guardEntry struct {
+	Group     string `json:"group"`
+	Resource  string `json:"resource"`
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+	RoleRef   string `json:"roleRef"`
+	Subjects  string `json:"subjects"`
+}
+
+// guardVariable is the CEL expression of a policy's variable.
+func guardVariable(t *testing.T, policy map[string]any, name string) string {
+	t.Helper()
+	for _, v := range policy["spec"].(map[string]any)["variables"].([]any) {
+		m := v.(map[string]any)
+		if m["name"] == name {
+			return m["expression"].(string)
+		}
+	}
+	t.Fatalf("policy %v has no variable %s", policy["metadata"].(map[string]any)["name"], name)
+	return ""
+}
+
+// childEntry is a child as the guard's children variable holds it, with %s
+// for the App's name.
+func childEntry(o map[string]any, app string) string {
+	md := o["metadata"].(map[string]any)
+	group, _, found := strings.Cut(fmt.Sprint(o["apiVersion"]), "/")
+	if !found {
+		group = ""
+	}
+	ns, _ := md["namespace"].(string)
+	e := guardEntry{Group: group, Resource: plural(fmt.Sprint(o["kind"])), Namespace: ns, Name: fmt.Sprint(md["name"])}
+	if rr, ok := o["roleRef"].(map[string]any); ok {
+		e.RoleRef = fmt.Sprintf("%v/%v", rr["kind"], rr["name"])
+	}
+	if subs, ok := o["subjects"].([]any); ok {
+		var parts []string
+		for _, s := range subs {
+			m := s.(map[string]any)
+			sns, _ := m["namespace"].(string)
+			parts = append(parts, fmt.Sprintf("%v/%s/%v", m["kind"], sns, m["name"]))
+		}
+		e.Subjects = strings.Join(parts, ",")
+	}
+	b, _ := json.Marshal(e)
+	return strings.ReplaceAll(string(b), app, "%s")
+}
+
+// TestAppDefinitionRBACAndGuards renders the app-definition and kro
+// components on marina and checks that what KRO may write for an App is
+// exactly what the definition renders:
+//
+//   - kro-app-guard's children variable is the definition's children, with
+//     their namespaces, names, roleRefs and subjects;
+//   - kro:app:children grants on exactly the children's kinds, and
+//     kro-app-guard matches exactly those;
+//   - kro-child-guard's kinds and kro-app-kinds-guard's add up to them, with
+//     none in both, so every kind KRO may write is under one guard;
+//   - the App's Atespace never adopts.
+//
+// It runs only with RENDERTEST_TOOLS=1.
+func TestAppDefinitionRBACAndGuards(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+	}
+	requireTools(t)
+	dir := module(t, nil)
+	component := renderAppDefinition(t, dir)
+	rgd := findKind(t, component, "ResourceGraphDefinition", "app")
+	_, ids, byKey := evalChildren(t, rgd, map[string]string{
+		"schema.metadata.name":         fixtureName,
+		"schema.spec.creator.username": "creator",
+		"schema.spec.creator.email":    "creator@example.com",
+	})
+
+	// The guard's children are the definition's.
+	guard := findKind(t, component, "ValidatingAdmissionPolicy", "kro-app-guard")
+	var entries []guardEntry
+	if err := json.Unmarshal([]byte(guardVariable(t, guard, "children")), &entries); err != nil {
+		t.Fatalf("the guard's children: %v", err)
+	}
+	var fromGuard, fromRGD []string
+	for _, e := range entries {
+		b, _ := json.Marshal(e)
+		fromGuard = append(fromGuard, string(b))
+	}
+	kinds := map[string]bool{}
+	for _, c := range byKey {
+		fromRGD = append(fromRGD, childEntry(c.object, fixtureName))
+		group, _, found := strings.Cut(fmt.Sprint(c.object["apiVersion"]), "/")
+		if !found {
+			group = ""
+		}
+		kinds[group+"/"+plural(fmt.Sprint(c.object["kind"]))] = true
+	}
+	sort.Strings(fromGuard)
+	sort.Strings(fromRGD)
+	if !reflect.DeepEqual(fromGuard, fromRGD) {
+		t.Errorf("kro-app-guard's children are not the definition's:\n--- guard\n%s\n--- definition\n%s", strings.Join(fromGuard, "\n"), strings.Join(fromRGD, "\n"))
+	}
+	if len(ids) != len(entries) {
+		t.Errorf("%d children, %d guard entries", len(ids), len(entries))
+	}
+
+	// The kinds.
+	children := resourceRules(t, findKind(t, component, "ClusterRole", "kro:app:children")["rules"])
+	if !reflect.DeepEqual(sortedKeys(children), sortedKeys(kinds)) {
+		t.Errorf("kro:app:children grants on %v, want the children's kinds %v", sortedKeys(children), sortedKeys(kinds))
+	}
+	appGuard := resourceRules(t, guard["spec"].(map[string]any)["matchConstraints"].(map[string]any)["resourceRules"])
+	if !reflect.DeepEqual(sortedKeys(appGuard), sortedKeys(children)) {
+		t.Errorf("kro-app-guard matches %v, want %v", sortedKeys(appGuard), sortedKeys(children))
+	}
+	kindsGuard := resourceRules(t, findKind(t, component, "ValidatingAdmissionPolicy", "kro-app-kinds-guard")["spec"].(map[string]any)["matchConstraints"].(map[string]any)["resourceRules"])
+	args := []string{"holos", "render", "component", "./components/kro", "-t", "clusterName=marina",
+		"-t", "holos_component_name=kro", "--write-to", "rendered"}
+	if out, err := run(dir, args...); err != nil {
+		t.Fatalf("%s: %v:\n%s", strings.Join(args, " "), err, out)
+	}
+	kro := decodeAll(t, filepath.Join(dir, "rendered", "clusters", "marina", "components", "kro"))
+	childGuard := resourceRules(t, findKind(t, kro, "ValidatingAdmissionPolicy", "kro-child-guard")["spec"].(map[string]any)["matchConstraints"].(map[string]any)["resourceRules"])
+	union := map[string]bool{}
+	for k := range kindsGuard {
+		union[k] = true
+		if childGuard[k] {
+			t.Errorf("%s is under both kro-app-kinds-guard and kro-child-guard", k)
+		}
+	}
+	for k := range childGuard {
+		union[k] = true
+	}
+	if !reflect.DeepEqual(sortedKeys(union), sortedKeys(children)) {
+		t.Errorf("kro-child-guard's and kro-app-kinds-guard's kinds are %v, want kro:app:children's %v", sortedKeys(union), sortedKeys(children))
+	}
+
+	// The App's Atespace adopts nothing.
+	for _, c := range byKey {
+		if c.object["kind"] == "Atespace" {
+			if spec, _ := c.object["spec"].(map[string]any); spec["adopt"] == true {
+				t.Errorf("the App's Atespace sets spec.adopt")
+			}
+		}
+	}
 }

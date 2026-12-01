@@ -182,9 +182,19 @@ import (
 	// A cluster that names app-definition names kro, which expands its Apps,
 	// and machines-api, whose claim objects an App's children are
 	// (components/project/app.cue).
-	_appDefinition: "names app-definition with kro and machines-api"
+	//
+	// It also runs holos-controller 0.28.0 or later, whose Atespace refuses an
+	// existing atespace it did not make unless spec.adopt is set: before that
+	// release, an App named for another's atespace, such as the platform's
+	// demo, would take it over and, with its deletionPolicy Delete, delete it
+	// with the App.
+	_appDefinition: "names app-definition with kro, machines-api and a holos-controller that refuses an atespace it did not make"
+	let HCV = strings.Split(pins.holosController.version, ".")
 	if list.Contains(components, "app-definition") && !(list.Contains(components, "kro") && list.Contains(components, "machines-api")) {
 		_appDefinition: "\(name) names app-definition but not both kro and machines-api (clusters.cue)"
+	}
+	if list.Contains(components, "app-definition") && !(strconv.Atoi(HCV[0]) > 0 || strconv.Atoi(HCV[1]) >= 28) {
+		_appDefinition: "\(name) names app-definition but runs holos-controller \(pins.holosController.version), whose Atespace adopts an atespace it did not make: pin 0.28.0 or later (pins/\(name).cue)"
 	}
 
 	// A cluster that runs machines-api 0.13.0 or later sets
@@ -857,7 +867,8 @@ clusters: marina: {
 		"toolhive",
 		"machines-api",
 		"kro",
-		"app-definition",
+		// app-definition waits for holos-controller 0.28.0, which refuses an
+		// atespace an App did not make (_appDefinition, above).
 	]
 	// The microvm pool's nodes run the microVM class beside gVisor.
 	sandboxClasses: ["gvisor", "microvm"]

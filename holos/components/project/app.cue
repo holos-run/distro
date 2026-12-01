@@ -91,6 +91,17 @@ AppDifferences: {
 			to:   "Delete"
 			why:  "Deleting an App deletes its Quay organization and repository and its Substrate atespace, where removing a CUE claim leaves them."
 		},
+		// A claim adopts the atespace of its name, which the hook Job made; an
+		// App adopts none, so one named for an atespace it did not make is a
+		// Conflict in holos-controller, and its deletionPolicy Delete cannot
+		// delete another's. Only where the pinned controller has the field.
+		if PlatformController.atespaces.adopt {
+			kind: "Atespace"
+			path: ["spec", "adopt"]
+			from: true
+			to:   false
+			why:  "An App never adopts an existing atespace: one of its name that it did not make is a Conflict, and is not deleted with the App."
+		},
 		{
 			kind: "ExternalSecret"
 			path: ["spec", "target", "creationPolicy"]
@@ -258,11 +269,11 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				let FS = [for X in D.fields if X.kind == O.kind {X}]
 				let FOld = [for X in FS {"\"\(X.path[len(X.path)-1])\":\(json.Marshal(X.from))"}]
 				let FNew = [for X in FS {"\"\(X.path[len(X.path)-1])\":\(json.Marshal(X.to))"}]
-				_fields: len(FS) <= 1
-				let J3 = [if len(FS) == 1 {strings.Replace(J2, FOld[0], FNew[0], -1)}, J2][0]
-				if len(FS) == 1 {
-					_field: strings.Count(J2, FOld[0]) & 1
-				}
+				// At most two fields of a kind, each found once.
+				_fields: true & len(FS) <= 2
+				let J3a = [if len(FS) >= 1 {strings.Replace(J2, FOld[0], FNew[0], -1)}, J2][0]
+				let J3 = [if len(FS) == 2 {strings.Replace(J3a, FOld[1], FNew[1], -1)}, J3a][0]
+				_field: {for X in FOld {(X): strings.Count(J2, X) & 1}}
 				let P = json.Unmarshal(J3)
 
 				// Ref is the field that names another child, as a reference.
@@ -468,6 +479,31 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 
 			// Guard is the write guard of an App's children: the kro component's
 			// child guard leaves them to it (#AppChild, components/kro.cue).
+			//
+			// It checks what KRO writes, by group, resource, namespace and name,
+			// and each binding's roleRef and subjects, and not the contents of
+			// what it writes. So the admission policies of the next item
+			// (admission-policies-for-records-names-and-what-kro-writes) must
+			// also hold:
+			//
+			//   - Who writes an App, and what it says. spec.creator is free
+			//     text that becomes the impersonator ClusterRole's resourceNames
+			//     (oidc:<username>) and the owner GroupMembership's email, so
+			//     admission must tie creator to request.userInfo, or let only
+			//     the Machines service write Apps. And spec.impersonation must
+			//     never be turned on for a holos-authenticator Backend while
+			//     per-App impersonator roles exist.
+			//   - The App's name, which must not collide with a namespace, a
+			//     person's username, a CUE claim, an atespace that exists in
+			//     Substrate, or any hostname label a route or listener answers
+			//     on (secrets, k8s, demo, planboard, ...). An App takes the
+			//     names its children derive from it.
+			//   - The definition itself. Whoever may write a
+			//     ResourceGraphDefinition decides what this guard admits, and
+			//     KRO holds escalate and bind on every role, so that writer is
+			//     cluster-admin: restrict RGD writes to Argo CD, refuse a
+			//     cluster-wide binding to admin or edit, and check the rules of
+			//     the Roles and ClusterRoles an App writes.
 			ValidatingAdmissionPolicy: (K.app.guard): {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 				spec: {

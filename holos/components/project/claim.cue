@@ -938,6 +938,12 @@ import (
 						if OptedIn {
 							editors: [MA.principal]
 						}
+						// The claim takes over the atespace the hook Job
+						// made, where the release refuses an existing atespace
+						// without it (PlatformController.atespaces.adopt).
+						if PlatformController.atespaces.adopt {
+							adopt: true
+						}
 						deletionPolicy: "Orphan"
 					}
 				}

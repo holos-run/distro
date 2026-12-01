@@ -1226,7 +1226,7 @@ entries have no hand step.
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
 | `machines-api` | machines-api from holos-run/machines-api, the release each cluster's pins name, on marina and shipyard, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.<cluster>.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
 | `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
-| `app-definition` | On marina, from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds and the write guard of those children (KRO, The App definition, below) |
+| `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (none yet: marina names it once it pins 0.28.0), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds and the write guard of those children (KRO, The App definition, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `product-<product>-<claim>` | One per product of a binding in `bindings/` that lands on the cluster, from `components/product-<product>` (Products and bindings, below). `product-planboard-<claim>` is the board: the claim's three public Quay `Repository` objects, the credential provider's `Role` on the two Secrets the owner makes, an `AuthorizationPolicy` for the board's host on the shim's `Gateway`, the Sync hook `planboard-<claim>` in `ate-system`, which makes the actor, a `ConfigMap` of that name beside it, which carries the hook's hash so that a change to the hook starts a sync (The board as an actor, below), the board's `HTTPRoute` on the ingress Gateway, and the login it routes to: oauth2-proxy `planboard-oauth2-proxy` in the claim's namespace, its cookie secret, the Istio `AuthorizationPolicy` that admits the ingress Gateway to it, and the Keycloak public `Client` `planboard-<claim>`, and the waypoint the login reaches the board through: its `Gateway` and parameters `ConfigMap` `planboard-waypoint`, the `ServiceEntry` and `DestinationRule` `planboard-shim` and the `TrafficExtension` `planboard-waypoint`, in the claim's namespace, with the waypoint's `RequestAuthentication` and `AuthorizationPolicy` `planboard` in the claim's own directory (The board's hostname and The board's login, below); and the agent, on kagent's Claude harness: the `Harness` `claude`, the `ModelConfig`, `AgentTemplate` and `Agent` `<claim>-planning` and `<claim>-planning-test`, the `EgressPolicy` `github` and a placeholder `WorkerPool` `<class>` in the claim's namespace, and the `WorkerPool` `<class>-<claim>` in `ate-workers` that its actors run on, `<class>` the claim's `runtime.sandboxClass`, `gvisor` by default (The agent, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
@@ -5524,8 +5524,9 @@ names, the kinds of the children and the namespaces they may be in; the
 
 #### The App definition
 
-The `app-definition` component, on marina alone (a cluster names it with `kro`
-and `machines-api`), renders the `ResourceGraphDefinition` `app` from the
+The `app-definition` component, on a cluster that names it with `kro`,
+`machines-api` and holos-controller 0.28.0 or later (cue vet refuses it
+otherwise; marina names it once it pins that release), renders the `ResourceGraphDefinition` `app` from the
 claim's own CUE (`components/project/app.cue`). Its kind is `App` in
 `machines.holos.run/v1alpha1`, cluster-scoped and named for the app, 2 to 54
 characters in a claim's shape. Its spec is `creator` (`issuer`, `subject`,
@@ -5542,8 +5543,13 @@ creator as a person the platform knows), with the placeholder's name as
 `AppDifferences`, the list of intended differences that the definition and
 `TestAppDefinition` both read: no AppProject or Application, no zone on the
 ingress Gateway, no Keycloak `User`, no Argo CD annotations, `deletionPolicy:
-Delete` on the Organization, Repository and Atespace, and the sign-in's
-cookie Secret owned by its ExternalSecret. What KRO needs: every child refers
+Delete` on the Organization, Repository and Atespace, the sign-in's
+cookie Secret owned by its ExternalSecret, and no `spec.adopt` on the
+Atespace. From holos-controller 0.28.0 an Atespace refuses an existing
+atespace it did not make unless `spec.adopt` is set: a claim sets it, since
+it takes over the atespace the hook Job made, and an App does not, so an App
+named for another's atespace, such as the platform's `demo`, is a Conflict
+and its `deletionPolicy: Delete` cannot delete it. What KRO needs: every child refers
 to the Namespace child, `namespaceApp` (the id `namespace` is KRO's), by its
 `metadata.namespace` or an annotation `machines.holos.run/after-<id>`; the
 Keycloak kinds refer to the `keycloak` ReferenceGrant, the Repository to the
@@ -5572,9 +5578,18 @@ binds are named for it). Two more policies hold what that allows:
 - `kro-app-kinds-guard` refuses a child of any other instance of a kind only
   an App's children may be, such as a Deployment.
 
-Not yet held (the admission item that follows): the rules of a Role or
-ClusterRole an App writes, the App's name against the platform's reserved
-names, people and CUE claims, an App with no spec, and who may write an App.
+Not yet held (the admission item that follows, and the comment above the
+guard in `components/project/app.cue`): who may write an App and whether
+`spec.creator` is the writer, since it becomes the impersonator role's
+`resourceNames` and the owner's membership; the App's name against
+namespaces, people, CUE claims, existing atespaces and every hostname label;
+an App with no spec; the rules of the Roles and ClusterRoles an App writes;
+and who may write the definition, since its writer decides what the guard
+admits and KRO holds `escalate` and `bind`. With creationPolicy Owner,
+External Secrets takes ownership of an existing Secret
+`signin-<name>-cookie` in `machines-api` that no other object controls, such
+as one a removed CUE claim of the same name left, and deletes it with the
+App.
 
 ## Projects
 
