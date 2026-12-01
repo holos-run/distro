@@ -25,208 +25,215 @@ import "list"
 // machines-api component's shared policy also lists for every claim until a
 // later change removes them (the-shared-entries-and-the-hook-job-removed).
 MachinesAPIClaims: {
+	for APP, _ in MachinesAPI.appRoles.claims {(APP): #MachinesAPIClaim & {app: APP}}
+}
+
+// #MachinesAPIClaim is one opted-in claim's entry in MachinesAPIClaims from the
+// app's name alone (MachinesAPI.appRoles.#AppClaim), so that the claim's render
+// (#ClaimRender, components/project/claim.cue) builds it for a claim outside the
+// collection too, such as the placeholder (#ClaimPlaceholder, collections.cue).
+#MachinesAPIClaim: {
+	app: string
 	let MA = MachinesAPI
 	let NS = MA.namespace
 	let AR = MA.appRoles
-	for APP, C in AR.claims {
-		(APP): {
-			rules: [for R in [
-				{
-					to: [{operation: {hosts: C.hosts, methods: AR.reads}}]
-					groups: [C.owner, C.editor, C.viewer]
-				},
-				{
-					to: [{operation: {hosts: C.hosts, notMethods: AR.reads}}]
-					groups: [C.owner, C.editor]
-				},
-			] {
-				from: [{source: {
-					principals: [C.proxy.principal]
-					requestPrincipals: ["\(Keycloak.issuer)/*"]
-				}}]
-				to: R.to
-				when: [
-					{key: "request.auth.audiences", values: C.audiences},
-					{key: "request.auth.claims[\(Keycloak.groupsClaim)]", values: list.SortStrings(R.groups)},
-				]
-			}]
+	let APP = app
+	let C = AR.#AppClaim & {"app": app}
+	RULES=rules: [for R in [
+		{
+			to: [{operation: {hosts: C.hosts, methods: AR.reads}}]
+			groups: [C.owner, C.editor, C.viewer]
+		},
+		{
+			to: [{operation: {hosts: C.hosts, notMethods: AR.reads}}]
+			groups: [C.owner, C.editor]
+		},
+	] {
+		from: [{source: {
+			principals: [C.proxy.principal]
+			requestPrincipals: ["\(Keycloak.issuer)/*"]
+		}}]
+		to: R.to
+		when: [
+			{key: "request.auth.audiences", values: C.audiences},
+			{key: "request.auth.claims[\(Keycloak.groupsClaim)]", values: list.SortStrings(R.groups)},
+		]
+	}]
 
-			signin: #Resources & {
-				// The app's own route: its host alone, to its sign-in proxy,
-				// which removes a client's identity headers first. Gateway
-				// API prefers an exact hostname to the shared listener's
-				// wildcard, and no claim may take a platform service's label
-				// (Projects.reserved).
-				HTTPRoute: (C.proxy.name): {
-					metadata: namespace: NS
-					spec: {
-						parentRefs: [IngressGateway.parentRef]
-						hostnames: [C.host]
-						rules: [{
-							filters: [{
-								type: "RequestHeaderModifier"
-								requestHeaderModifier: remove: MachinesAPIIdentityHeaders
-							}]
-							backendRefs: [{name: C.proxy.name, port: AR.proxyPort}]
-						}]
-					}
-				}
-
-				// The app's own client: public, standard flow to the app's
-				// callback alone, with PKCE. It gets the realm's default
-				// scopes.
-				Client: (C.client): {
-					metadata: namespace: NS
-					spec: {
-						clientId:    C.client
-						type:        "public"
-						description: "App \(APP) on the Machines API"
-						instanceRef: PlatformController.instance
-						redirectUris: [C.callback]
-					}
-				}
-
-				// The proxy's own identity, which the waypoint's rules for the
-				// app name. It calls no Kubernetes API.
-				ServiceAccount: (C.proxy.name): {
-					metadata: namespace: NS
-					automountServiceAccountToken: false
-				}
-
-				// The app's sign-in proxy, one replica, as the board's: the
-				// image kagent's runs (OAuth2Proxy), the chart's user, probes
-				// and security context. The cookie secret is generated
-				// (below) and the private root is trust-manager's ConfigMap.
-				Deployment: (C.proxy.name): {
-					metadata: namespace: NS
-					spec: {
-						replicas: 1
-						selector: matchLabels: C.proxy.pods
-						template: {
-							metadata: labels: C.proxy.pods
-							spec: {
-								serviceAccountName:           C.proxy.name
-								automountServiceAccountToken: false
-								securityContext: {
-									runAsNonRoot: true
-									runAsUser:    2000
-									runAsGroup:   2000
-									seccompProfile: type: "RuntimeDefault"
-								}
-								containers: [{
-									name:  "oauth2-proxy"
-									image: OAuth2Proxy.image
-									args: (#MachinesAPIProxyArgs & {"C": C}).out
-									env: [
-										{
-											name: "OAUTH2_PROXY_COOKIE_SECRET"
-											valueFrom: secretKeyRef: {name: C.proxy.cookie, key: "cookie-secret"}
-										},
-										{name: "SSL_CERT_FILE", value: "\(MachinesAPIProxyCAMount)/\(PrivateCA.bundleKey)"},
-									]
-									ports: [{name: "http", containerPort: AR.proxyPort, protocol: "TCP"}]
-									livenessProbe: httpGet: {path: "/ping", port: "http"}
-									readinessProbe: httpGet: {path: "/ready", port: "http"}
-									volumeMounts: [{name: "private-ca", mountPath: MachinesAPIProxyCAMount, readOnly: true}]
-									resources: {
-										requests: {cpu: "10m", memory: "32Mi"}
-										limits: memory: "128Mi"
-									}
-									securityContext: {
-										allowPrivilegeEscalation: false
-										readOnlyRootFilesystem:   true
-										capabilities: drop: ["ALL"]
-									}
-								}]
-								volumes: [{name: "private-ca", configMap: name: PrivateCA.bundle}]
-							}
-						}
-					}
-				}
-
-				Service: (C.proxy.name): {
-					metadata: namespace: NS
-					spec: {
-						selector: C.proxy.pods
-						ports: [{name: "http", port: AR.proxyPort, targetPort: AR.proxyPort, protocol: "TCP"}]
-					}
-				}
-
-				// The proxy's cookie secret, 32 letters and digits, generated
-				// here, where only platform owners read Secrets, one for each
-				// app.
-				(#GeneratedSecret & {
-					name:      C.proxy.cookie
-					namespace: NS
-					generator: spec: secretKeys: ["cookie-secret"]
-				}).resources
-			}
-
-			policy: #Resources & {
-				// The host's two rules (rules, above), from the app's own
-				// proxy with a token for the app's client or kubectl. ALLOW
-				// policies on one target add up: a request is allowed when
-				// any rule of any of them matches, so this policy beside the
-				// shared one changes no answer, and once the shared one has
-				// no rules of the app's, this is the whole of the app's.
-				AuthorizationPolicy: (C.policy): {
-					metadata: namespace: NS
-					spec: {
-						targetRefs: [AR.waypoint.ref]
-						action: "ALLOW"
-						rules:  MachinesAPIClaims[APP].rules
-					}
-				}
-
-				// The app's audiences, its own client's and kubectl's, as a
-				// jwtRule of their own on the waypoint. istiod joins the
-				// jwtRules of every RequestAuthentication on a target into
-				// one Envoy filter, a provider for each, and passes a token
-				// that any one of them verifies, or none at all
-				// (pilot/pkg/security/authn/policy_applier.go,
-				// convertToEnvoyJwtConfig, Istio 1.31). So a token for an
-				// audience no rule on the waypoint names is a 403, which the
-				// waypoint's log gives as
-				// jwt_authn_access_denied{Audiences_in_Jwt_are_not_allowed}
-				// (marina, 2026-11-30), but one
-				// app's token passes this step on every app's host: the
-				// AuthorizationPolicy's audiences condition (rules, above)
-				// is what keeps it off another app's host.
-				RequestAuthentication: (C.policy): {
-					metadata: namespace: NS
-					spec: {
-						targetRefs: [AR.waypoint.ref]
-						jwtRules: [{
-							issuer:    Keycloak.issuer
-							audiences: C.audiences
-							fromHeaders: [{name: "Authorization", prefix: "Bearer "}]
-							forwardOriginalToken: false
-						}]
-					}
-				}
-			}
-
-			robot: #Resources & {
-				let N = "\(MA.registryFront.rbac)-\(APP)"
-				Role: (N): {
-					metadata: namespace: NS
-					rules: [{
-						apiGroups: [""]
-						resources: ["secrets"]
-						resourceNames: ["\(MA.registryFront.secretPrefix)\(APP)"]
-						verbs: ["get"]
+	signin: #Resources & {
+		// The app's own route: its host alone, to its sign-in proxy,
+		// which removes a client's identity headers first. Gateway
+		// API prefers an exact hostname to the shared listener's
+		// wildcard, and no claim may take a platform service's label
+		// (Projects.reserved).
+		HTTPRoute: (C.proxy.name): {
+			metadata: namespace: NS
+			spec: {
+				parentRefs: [IngressGateway.parentRef]
+				hostnames: [C.host]
+				rules: [{
+					filters: [{
+						type: "RequestHeaderModifier"
+						requestHeaderModifier: remove: MachinesAPIIdentityHeaders
 					}]
-				}
-				RoleBinding: (N): {
-					metadata: namespace: NS
-					roleRef: {
-						apiGroup: "rbac.authorization.k8s.io"
-						kind:     "Role"
-						name:     N
+					backendRefs: [{name: C.proxy.name, port: AR.proxyPort}]
+				}]
+			}
+		}
+
+		// The app's own client: public, standard flow to the app's
+		// callback alone, with PKCE. It gets the realm's default
+		// scopes.
+		Client: (C.client): {
+			metadata: namespace: NS
+			spec: {
+				clientId:    C.client
+				type:        "public"
+				description: "App \(APP) on the Machines API"
+				instanceRef: PlatformController.instance
+				redirectUris: [C.callback]
+			}
+		}
+
+		// The proxy's own identity, which the waypoint's rules for the
+		// app name. It calls no Kubernetes API.
+		ServiceAccount: (C.proxy.name): {
+			metadata: namespace: NS
+			automountServiceAccountToken: false
+		}
+
+		// The app's sign-in proxy, one replica, as the board's: the
+		// image kagent's runs (OAuth2Proxy), the chart's user, probes
+		// and security context. The cookie secret is generated
+		// (below) and the private root is trust-manager's ConfigMap.
+		Deployment: (C.proxy.name): {
+			metadata: namespace: NS
+			spec: {
+				replicas: 1
+				selector: matchLabels: C.proxy.pods
+				template: {
+					metadata: labels: C.proxy.pods
+					spec: {
+						serviceAccountName:           C.proxy.name
+						automountServiceAccountToken: false
+						securityContext: {
+							runAsNonRoot: true
+							runAsUser:    2000
+							runAsGroup:   2000
+							seccompProfile: type: "RuntimeDefault"
+						}
+						containers: [{
+							name:  "oauth2-proxy"
+							image: OAuth2Proxy.image
+							args: (#MachinesAPIProxyArgs & {"C": C}).out
+							env: [
+								{
+									name: "OAUTH2_PROXY_COOKIE_SECRET"
+									valueFrom: secretKeyRef: {name: C.proxy.cookie, key: "cookie-secret"}
+								},
+								{name: "SSL_CERT_FILE", value: "\(MachinesAPIProxyCAMount)/\(PrivateCA.bundleKey)"},
+							]
+							ports: [{name: "http", containerPort: AR.proxyPort, protocol: "TCP"}]
+							livenessProbe: httpGet: {path: "/ping", port: "http"}
+							readinessProbe: httpGet: {path: "/ready", port: "http"}
+							volumeMounts: [{name: "private-ca", mountPath: MachinesAPIProxyCAMount, readOnly: true}]
+							resources: {
+								requests: {cpu: "10m", memory: "32Mi"}
+								limits: memory: "128Mi"
+							}
+							securityContext: {
+								allowPrivilegeEscalation: false
+								readOnlyRootFilesystem:   true
+								capabilities: drop: ["ALL"]
+							}
+						}]
+						volumes: [{name: "private-ca", configMap: name: PrivateCA.bundle}]
 					}
-					subjects: [{kind: "ServiceAccount", name: MA.name, namespace: NS}]
 				}
 			}
+		}
+
+		Service: (C.proxy.name): {
+			metadata: namespace: NS
+			spec: {
+				selector: C.proxy.pods
+				ports: [{name: "http", port: AR.proxyPort, targetPort: AR.proxyPort, protocol: "TCP"}]
+			}
+		}
+
+		// The proxy's cookie secret, 32 letters and digits, generated
+		// here, where only platform owners read Secrets, one for each
+		// app.
+		(#GeneratedSecret & {
+			name:      C.proxy.cookie
+			namespace: NS
+			generator: spec: secretKeys: ["cookie-secret"]
+		}).resources
+	}
+
+	policy: #Resources & {
+		// The host's two rules (rules, above), from the app's own
+		// proxy with a token for the app's client or kubectl. ALLOW
+		// policies on one target add up: a request is allowed when
+		// any rule of any of them matches, so this policy beside the
+		// shared one changes no answer, and once the shared one has
+		// no rules of the app's, this is the whole of the app's.
+		AuthorizationPolicy: (C.policy): {
+			metadata: namespace: NS
+			spec: {
+				targetRefs: [AR.waypoint.ref]
+				action: "ALLOW"
+				rules:  RULES
+			}
+		}
+
+		// The app's audiences, its own client's and kubectl's, as a
+		// jwtRule of their own on the waypoint. istiod joins the
+		// jwtRules of every RequestAuthentication on a target into
+		// one Envoy filter, a provider for each, and passes a token
+		// that any one of them verifies, or none at all
+		// (pilot/pkg/security/authn/policy_applier.go,
+		// convertToEnvoyJwtConfig, Istio 1.31). So a token for an
+		// audience no rule on the waypoint names is a 403, which the
+		// waypoint's log gives as
+		// jwt_authn_access_denied{Audiences_in_Jwt_are_not_allowed}
+		// (marina, 2026-11-30), but one
+		// app's token passes this step on every app's host: the
+		// AuthorizationPolicy's audiences condition (rules, above)
+		// is what keeps it off another app's host.
+		RequestAuthentication: (C.policy): {
+			metadata: namespace: NS
+			spec: {
+				targetRefs: [AR.waypoint.ref]
+				jwtRules: [{
+					issuer:    Keycloak.issuer
+					audiences: C.audiences
+					fromHeaders: [{name: "Authorization", prefix: "Bearer "}]
+					forwardOriginalToken: false
+				}]
+			}
+		}
+	}
+
+	robot: #Resources & {
+		let N = "\(MA.registryFront.rbac)-\(APP)"
+		Role: (N): {
+			metadata: namespace: NS
+			rules: [{
+				apiGroups: [""]
+				resources: ["secrets"]
+				resourceNames: ["\(MA.registryFront.secretPrefix)\(APP)"]
+				verbs: ["get"]
+			}]
+		}
+		RoleBinding: (N): {
+			metadata: namespace: NS
+			roleRef: {
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "Role"
+				name:     N
+			}
+			subjects: [{kind: "ServiceAccount", name: MA.name, namespace: NS}]
 		}
 	}
 }

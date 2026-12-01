@@ -120,7 +120,8 @@ Projects: {
 	// them, and a claim can name them without it. Nor may a person have the
 	// name of one of Quay's organizations, on any cluster, since Quay's users
 	// and organizations share a namespace and their first login there would
-	// collide with it.
+	// collide with it. Nor may a person's email be in the placeholder's
+	// reserved domain (#ClaimPlaceholder, collections.cue).
 	collected: {
 		for EMAIL, P in clusterPeople[Cluster.name] {
 			(EMAIL): {
@@ -128,7 +129,7 @@ Projects: {
 				and([for U, O in people if O.platform {!=U}]) &
 				and([for NAME, _ in Quay.organizations {!=NAME}])
 				username: USERNAME
-				email:    EMAIL & people[USERNAME].email
+				email:    EMAIL & people[USERNAME].email & #ClaimPlaceholder.#Outside
 			}
 		}
 	}
@@ -266,7 +267,13 @@ Projects: {
 		}
 	}
 
-	#Unreserved: !~"^(kube|\(Brand.slug)|project)-" & and([for NAME, _ in reserved {!=NAME}])
+	#Unreserved: #Available & !=#ClaimPlaceholder.name
+
+	// #Available is every name check of #Unreserved but the placeholder's own
+	// (#ClaimPlaceholder, collections.cue), which no claim of the collection
+	// may take and which the placeholder's render passes
+	// (#ClaimPlaceholderRender, components/project/claim.cue).
+	#Available: !~"^(kube|\(Brand.slug)|project)-" & and([for NAME, _ in reserved {!=NAME}])
 }
 
 // #ProjectDirectory is the one spelling of a project's own directory in deploy/,
@@ -365,7 +372,7 @@ ClaimRoute: {
 			service: string
 			port:    int
 		}
-		let Zone = IngressGateway.claimed[project]
+		let Zone = IngressGateway.#Claim & {name: project}
 
 		// hostname is <host>.<claim>.<domain>, in the claim's zone, and
 		// callback oauth2-proxy's on it, the client's one redirect URI.

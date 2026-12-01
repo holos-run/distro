@@ -321,6 +321,9 @@ claimMembers: {
 					for ROLE, MEMBERS in {owner: P.owners, editor: P.editors, viewer: P.viewers}
 					for EMAIL, _ in MEMBERS {
 						(EMAIL): EMAIL
+						if strings.HasSuffix(EMAIL, "@\(#ClaimPlaceholder.domain)") {
+							(EMAIL): "claim \(NAME) names \(EMAIL) as \(ROLE), whose domain \(#ClaimPlaceholder.domain) is the placeholder claim's (#ClaimPlaceholder, collections.cue), which no claim may name"
+						}
 						if people[EMAIL] == _|_ if clusters[CLUSTER].site.owners[EMAIL] == _|_ {
 							(EMAIL): "claim \(NAME) names \(EMAIL) as \(ROLE), who is not in the people collection (people/) nor an owner of site \(clusters[CLUSTER].site.name)"
 						}
@@ -546,6 +549,36 @@ bindingGaps: {
 	for COMPONENT in COMPONENTS {
 		(CLUSTER): (NAME): (COMPONENT)!: string
 	}
+}
+
+// #ClaimPlaceholder is the placeholder claim: a name and an owner that pass
+// every check a claim's render makes of its name and its members, and that no
+// claim of the collection can take. The name is reserved
+// (Projects.#Unreserved, components/project.cue), and the owner's email is in
+// domain, which claimMembers refuses in a claim and Projects.collected in the
+// people collection. domain is under .invalid, which RFC 2606 reserves, so no
+// realm user has it.
+//
+// It is shaped as an App of machines.holos.run is (the Claim_Records_On_KRO
+// planning project): one owner, the creator, opted in to the Machines API,
+// with ownerAccess admin and no editors or viewers. Its render
+// (#ClaimPlaceholderRender, components/project/claim.cue) runs only in a test
+// (holos/rendertest, TestClaimPlaceholder), and the registry has no entry for
+// it, so it is in no cluster's deploy/ tree. The next step renders it into a
+// ResourceGraphDefinition and replaces name and the owner's username and
+// email with KRO expressions, so each is a string that occurs nowhere else in
+// the render, and none is a substring of another.
+#ClaimPlaceholder: {
+	name:   "app-placeholder"
+	domain: "placeholder.invalid"
+	owner: {
+		email:     "creator@\(domain)"
+		username:  "placeholder-creator"
+		firstName: "Placeholder"
+		lastName:  "Creator"
+	}
+	// #Outside is an email outside domain.
+	#Outside: !~"@placeholder\\.invalid$"
 }
 
 // #ProjectRoles are the roles every project has a Keycloak group and a Quay

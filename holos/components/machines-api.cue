@@ -392,29 +392,36 @@ MachinesAPI: {
 		// is at most 54; and its role groups as the groups claim carries
 		// them.
 		claims: {
-			for APP in apps {
-				(APP): {
-					host: "\(APP).\(appDomain)"
-					hosts: [host, "\(host):443"]
-					callback: "https://\(host)/oauth2/callback"
-					client:   "\(N)-\(APP)"
-					audiences: [client, Keycloak.clients.kubectl]
-					// policy is the name of the claim's own
-					// AuthorizationPolicy and RequestAuthentication on the
-					// waypoint (claimObjects), which no name of the shared
-					// objects here can take.
-					policy: "app-\(APP)"
-					proxy: {
-						name:      "signin-\(APP)"
-						cookie:    "signin-\(APP)-cookie"
-						principal: "\(Istio.trustDomain)/ns/\(namespace)/sa/signin-\(APP)"
-						pods: proxyPods & {"app.kubernetes.io/instance": "signin-\(APP)"}
-					}
-					owner: (#ProjectRoleGroupPath & {project: APP, role: "owner"}).claim
-					editor: (#ProjectRoleGroupPath & {project: APP, role: "editor"}).claim
-					viewer: (#ProjectRoleGroupPath & {project: APP, role: "viewer"}).claim
-				}
+			for APP in apps {(APP): #AppClaim & {app: APP}}
+		}
+
+		// #AppClaim is one opted-in claim's entry in claims from the app's
+		// name alone, so that the claim's render (#ClaimRender,
+		// components/project/claim.cue) builds it for a claim outside the
+		// collection too, such as the placeholder (#ClaimPlaceholder,
+		// collections.cue).
+		#AppClaim: {
+			app: string
+			let APP = app
+			host: "\(APP).\(appDomain)"
+			hosts: [host, "\(host):443"]
+			callback: "https://\(host)/oauth2/callback"
+			client:   "\(N)-\(APP)"
+			audiences: [client, Keycloak.clients.kubectl]
+			// policy is the name of the claim's own
+			// AuthorizationPolicy and RequestAuthentication on the
+			// waypoint (claimObjects), which no name of the shared
+			// objects here can take.
+			policy: "app-\(APP)"
+			proxy: {
+				name:      "signin-\(APP)"
+				cookie:    "signin-\(APP)-cookie"
+				principal: "\(Istio.trustDomain)/ns/\(namespace)/sa/signin-\(APP)"
+				pods: proxyPods & {"app.kubernetes.io/instance": "signin-\(APP)"}
 			}
+			owner: (#ProjectRoleGroupPath & {project: APP, role: "owner"}).claim
+			editor: (#ProjectRoleGroupPath & {project: APP, role: "editor"}).claim
+			viewer: (#ProjectRoleGroupPath & {project: APP, role: "viewer"}).claim
 		}
 
 		// audiences are every client's and kubectl's, the audiences the

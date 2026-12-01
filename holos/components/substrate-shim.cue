@@ -181,12 +181,20 @@ AteGateway: {
 	claimed: [NAME=string]: #Atespace & {name: NAME}
 	if servesClaims {
 		claimed: {
-			for NAME, _ in clusterProjects[Cluster.name] {
-				(NAME): groups: [
-					(#ProjectRoleGroupPath & {project: NAME, role: "owner"}).claim,
-					Keycloak.groups.owners.path,
-				]
-			}
+			for NAME, _ in clusterProjects[Cluster.name] {(NAME): #Claimed & {name: NAME}}
 		}
+	}
+
+	// #Claimed is one claim's atespace from its name alone, which claimed
+	// holds for each claim the cluster takes, and which the claim's render
+	// (#ClaimRender, components/project/claim.cue) builds for itself, so that a claim
+	// outside the collection, such as the placeholder (#ClaimPlaceholder,
+	// collections.cue), has one too.
+	#Claimed: #Atespace & {
+		name: string
+		groups: [
+			(#ProjectRoleGroupPath & {project: name, role: "owner"}).claim,
+			Keycloak.groups.owners.path,
+		]
 	}
 }
