@@ -217,6 +217,28 @@ func TestAppGuardCEL(t *testing.T) {
 	ns["metadata"].(map[string]any)["labels"].(map[string]any)["pod-security.kubernetes.io/enforce"] = "privileged"
 	refused("a Pod Security label", guard, "CREATE", ns, nil, "pod-security.kubernetes.io/*")
 
+	role := child("Role/machines-api-robots-" + fixtureName)
+	role["rules"] = append(role["rules"].([]any), map[string]any{"apiGroups": []any{""}, "resources": []any{"secrets"}, "verbs": []any{"list"}})
+	refused("a Role with a rule the definition does not render", guard, "CREATE", role, nil, "its rules are not")
+
+	role = child("Role/machines-api-robots-" + fixtureName)
+	role["rules"].([]any)[0].(map[string]any)["resourceNames"] = []any{"robot-other"}
+	refused("a Role naming another App's robot", guard, "CREATE", role, nil, "its rules are not")
+
+	imp := child("ClusterRole/seabank-authenticator-impersonator-project-" + fixtureName)
+	imp["rules"].([]any)[0].(map[string]any)["resourceNames"] = []any{"system:admin"}
+	refused("an impersonator role naming another user", guard, "CREATE", imp, nil, "its rules are not")
+
+	imp = child("ClusterRole/seabank-authenticator-impersonator-project-" + fixtureName)
+	imp["rules"].([]any)[0].(map[string]any)["resourceNames"] = []any{"oidc:someone-else"}
+	if matched, failed := guard.admit(t, kroRequest("CREATE", imp), imp, nil); !matched || len(failed) > 0 {
+		t.Errorf("an impersonator role for another creator's username: matched %v, refused %v; want admitted, as the guard cannot see the App", matched, failed)
+	}
+
+	inKube := child("ConfigMap/project")
+	inKube["metadata"].(map[string]any)["namespace"] = "kube-system"
+	refused("a ConfigMap in kube-system", guard, "CREATE", inKube, nil, "is in the App's own namespace or in one of")
+
 	deploy := asChild(byKey["Deployment/signin-"+fixtureName].object, "Probe", "kro-probe.holos.run", "p")
 	if matched, _ := guard.admit(t, kroRequest("CREATE", deploy), deploy, nil); matched {
 		t.Error("kro-app-guard matched a child of another kind of instance")

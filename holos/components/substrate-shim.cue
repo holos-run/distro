@@ -161,6 +161,13 @@ AteGateway: {
 		}
 	}
 
+	// byHand are the atespaces README.md makes by hand that the shim does not
+	// serve: microvm-test, which Checking it under the microVM class creates
+	// with kubectl ate. Each is reserved on every cluster
+	// (Projects.reserved), as a claim or an App of its name would make an
+	// atespace that is already there.
+	byHand: ["microvm-test"]
+
 	// servesClaims is whether a claim on this cluster gets an atespace. It
 	// needs both entries: the claim's Job and route land in Substrate's
 	// namespace, and its listener and wildcard in the shim's. Without both,

@@ -18,7 +18,10 @@ import (
 // adopting it, and deletes it with the instance (kubernetes-sigs/kro#957):
 // the guard refuses that, and the instance reports the refusal. It matches
 // the kinds of KRO.children, the CRDs and the Leases, and nothing else KRO
-// writes: its own kinds, its instances and its Events pass.
+// writes: its own kinds, its instances and its Events pass. Two more hold
+// who writes what KRO runs from, the definitions and their revisions, and
+// refuse a ClusterRoleBinding to admin or edit, which KRO's bind would
+// otherwise allow: kro-definition-guard and kro-cluster-binding-guard.
 let K = KRO
 let NS = K.namespace
 
@@ -300,6 +303,14 @@ _Resources: #Resources & {
 				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': KRO writes only the CRDs it generates, labelled \#(K.ownedLabel)'"#
 				reason:            "Forbidden"
 			},
+			// With the app-definition component, the App's definition is the
+			// only one (app_admission.cue holds who writes one), and so the
+			// App's is the only CRD KRO generates.
+			if K.app.enabled {
+				expression:        "request.name == '\(K.app.plural).\(K.app.group)'"
+				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': on this cluster KRO generates the CRD of the App kind, \#(K.app.plural).\#(K.app.group), and no other'"#
+				reason:            "Forbidden"
+			},
 		]
 	}
 
@@ -325,10 +336,78 @@ _Resources: #Resources & {
 		}]
 	}
 
+	// definition-guard holds who writes KRO's inputs. Whoever writes a
+	// ResourceGraphDefinition decides what KRO, which holds escalate and
+	// bind, writes, so that writer is in effect cluster-admin: only Argo CD,
+	// whose writes are the render. A policy cannot tell one Argo CD
+	// Application from another, as all write as one ServiceAccount: the
+	// AppProject is the limit on which Application may carry the kind. KRO
+	// may change a definition's finalizers and the keys it stamps, and the
+	// garbage collector its finalizers, which it takes off one deleted in
+	// the foreground, as Argo CD's prune does. A GraphRevision, the compiled
+	// revision of a definition KRO runs from, is KRO's alone; the garbage
+	// collector deletes one with its definition, its owner.
+	ValidatingAdmissionPolicy: "\(K.release)-definition-guard": spec: {
+		let U = K.admission.users
+		failurePolicy: "Fail"
+		matchConstraints: resourceRules: [
+			{
+				apiGroups: ["kro.run"]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE", "DELETE"]
+				resources: ["resourcegraphdefinitions"]
+			},
+			{
+				apiGroups: ["internal.kro.run"]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE", "DELETE"]
+				resources: ["graphrevisions", "graphrevisions/status"]
+			},
+		]
+		variables: list.Concat([[
+			{name: "user", expression: "request.userInfo.username"},
+			{name: "definition", expression: "request.resource.resource == 'resourcegraphdefinitions'"},
+		], (#InstanceMetadataOnly & {keys: K.admission.instanceKeys, exact: [K.admission.managedBy]}).variables, #FinalizersOnly.variables])
+		validations: [
+			{
+				expression:        "!variables.definition || variables.user == '\(U.argoCD)' || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
+				message:           "Only Argo CD may write a ResourceGraphDefinition."
+				messageExpression: "'Only Argo CD may write a ResourceGraphDefinition, and ' + variables.user + ' may not ' + request.operation.lowerAscii() + ' ' + request.name + ': what a definition says, KRO writes with escalate and bind, so its writer is in effect cluster-admin.'"
+				reason:            "Forbidden"
+			},
+			{
+				expression:        "variables.definition || variables.user == '\(U.kro)' || (variables.user == '\(U.garbageCollector)' && (request.operation == 'DELETE' || variables.finalizersOnly))"
+				message:           "Only KRO may write a GraphRevision."
+				messageExpression: "'Only KRO may write a GraphRevision, and ' + variables.user + ' may not ' + request.operation.lowerAscii() + ' ' + request.name + ': KRO runs a definition from its revisions.'"
+				reason:            "Forbidden"
+			},
+		]
+	}
+
+	// cluster-binding-guard refuses a ClusterRoleBinding to admin or edit, by
+	// anyone: they are a namespace's roles, and bound cluster-wide they grant
+	// every namespace, the platform's included. KRO holds bind, and the
+	// platform renders no such binding.
+	ValidatingAdmissionPolicy: "\(K.release)-cluster-binding-guard": spec: {
+		failurePolicy: "Fail"
+		matchConstraints: resourceRules: [{
+			apiGroups: ["rbac.authorization.k8s.io"]
+			apiVersions: ["*"]
+			operations: ["CREATE", "UPDATE"]
+			resources: ["clusterrolebindings"]
+		}]
+		validations: [{
+			expression:        "!(object.roleRef.kind == 'ClusterRole' && object.roleRef.name in ['admin', 'edit'])"
+			message:           "A ClusterRoleBinding may not bind the ClusterRole admin or edit: bind it in a namespace with a RoleBinding."
+			messageExpression: "'ClusterRoleBinding ' + request.name + ' may not bind the ClusterRole ' + object.roleRef.name + ', which would grant it in every namespace: bind it in a namespace with a RoleBinding.'"
+			reason:            "Forbidden"
+		}]
+	}
+
 	// Each policy has its binding. The policies and the bindings sync in
 	// the wave before the rest of the component, so the guard holds before
 	// the controller starts.
-	for P in ["child", "crd", "lease"] {
+	for P in ["child", "crd", "lease", "definition", "cluster-binding"] {
 		ValidatingAdmissionPolicy: "\(K.release)-\(P)-guard": metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 		ValidatingAdmissionPolicyBinding: "\(K.release)-\(P)-guard": {
 			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"

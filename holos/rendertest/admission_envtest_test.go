@@ -1,0 +1,804 @@
+package rendertest
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+)
+
+// envtestVar makes TestAdmissionPolicies a failure rather than a skip when the
+// API server's binaries are missing, as CI's Render job sets it.
+const envtestVar = "ADMISSION_ENVTEST"
+
+// envtestAssets is the directory holding etcd and kube-apiserver:
+// KUBEBUILDER_ASSETS, as setup-envtest prints it, or else the newest version
+// setup-envtest installed in its default store. Empty if there is none.
+func envtestAssets() string {
+	has := func(dir string) bool {
+		for _, b := range []string{"etcd", "kube-apiserver"} {
+			if _, err := os.Stat(filepath.Join(dir, b)); err != nil {
+				return false
+			}
+		}
+		return true
+	}
+	if dir := os.Getenv("KUBEBUILDER_ASSETS"); dir != "" && has(dir) {
+		return dir
+	}
+	home, _ := os.UserHomeDir()
+	dirs, _ := filepath.Glob(filepath.Join(home, ".local", "share", "kubebuilder-envtest", "k8s", "*"))
+	sort.Strings(dirs)
+	for i := len(dirs) - 1; i >= 0; i-- {
+		if has(dirs[i]) {
+			return dirs[i]
+		}
+	}
+	return ""
+}
+
+// apiServer is a kube-apiserver and its etcd, started for one test, and a
+// client that calls it with a token of system:masters, impersonating whom a
+// request names.
+type apiServer struct {
+	t      *testing.T
+	url    string
+	token  string
+	client *http.Client
+}
+
+func freePort(t *testing.T) int {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port
+}
+
+// startAPIServer starts etcd and kube-apiserver from assets, with RBAC, a
+// static token for system:masters and every default admission plugin, the
+// ValidatingAdmissionPolicy one among them.
+func startAPIServer(t *testing.T, assets string) *apiServer {
+	t.Helper()
+	dir := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	etcdPort, peerPort, apiPort := freePort(t), freePort(t), freePort(t)
+	etcdURL := fmt.Sprintf("http://127.0.0.1:%d", etcdPort)
+	etcd := exec.CommandContext(ctx, filepath.Join(assets, "etcd"),
+		"--data-dir", filepath.Join(dir, "etcd"),
+		"--listen-client-urls", etcdURL, "--advertise-client-urls", etcdURL,
+		"--listen-peer-urls", fmt.Sprintf("http://127.0.0.1:%d", peerPort),
+		"--unsafe-no-fsync")
+	etcdLog, _ := os.Create(filepath.Join(dir, "etcd.log"))
+	etcd.Stdout, etcd.Stderr = etcdLog, etcdLog
+	if err := etcd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = etcd.Process.Kill(); _ = etcd.Wait() })
+
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyFile := filepath.Join(dir, "sa.key")
+	if err := os.WriteFile(keyFile, pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	token := "admission-test-token"
+	tokens := filepath.Join(dir, "tokens.csv")
+	if err := os.WriteFile(tokens, []byte(token+`,admin,admin,"system:masters"`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	api := exec.CommandContext(ctx, filepath.Join(assets, "kube-apiserver"),
+		"--etcd-servers", etcdURL,
+		"--bind-address", "127.0.0.1",
+		"--secure-port", fmt.Sprint(apiPort),
+		"--cert-dir", filepath.Join(dir, "certs"),
+		"--token-auth-file", tokens,
+		"--authorization-mode", "RBAC",
+		"--service-account-issuer", "https://admission.test",
+		"--service-account-key-file", keyFile,
+		"--service-account-signing-key-file", keyFile,
+		"--service-cluster-ip-range", "10.0.0.0/24",
+		"--disable-admission-plugins", "ServiceAccount")
+	apiLog, _ := os.Create(filepath.Join(dir, "kube-apiserver.log"))
+	api.Stdout, api.Stderr = apiLog, apiLog
+	if err := api.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = api.Process.Kill(); _ = api.Wait() })
+
+	s := &apiServer{
+		t:     t,
+		url:   fmt.Sprintf("https://127.0.0.1:%d", apiPort),
+		token: token,
+		client: &http.Client{
+			Timeout:   30 * time.Second,
+			Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}},
+		},
+	}
+	deadline := time.Now().Add(90 * time.Second)
+	for {
+		code, _ := s.call("GET", "/readyz", nil, nil, false)
+		if code == 200 {
+			break
+		}
+		if time.Now().After(deadline) {
+			log, _ := os.ReadFile(filepath.Join(dir, "kube-apiserver.log"))
+			t.Fatalf("kube-apiserver is not ready after 90s:\n%s", tail(string(log), 40))
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return s
+}
+
+func tail(s string, n int) string {
+	lines := strings.Split(s, "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, "\n")
+}
+
+// identity is whom a request impersonates; the zero identity is the admin.
+type identity struct {
+	user   string
+	groups []string
+}
+
+var (
+	admin         = identity{}
+	asMachinesAPI = identity{user: "system:serviceaccount:machines-api:machines-api", groups: []string{"system:serviceaccounts"}}
+	asKRO         = identity{user: "system:serviceaccount:kro:kro", groups: []string{"system:serviceaccounts"}}
+	asArgoCD      = identity{user: "system:serviceaccount:argocd:argocd-application-controller", groups: []string{"system:serviceaccounts"}}
+	asController  = identity{user: "system:serviceaccount:seabank-controller:seabank-controller-manager", groups: []string{"system:serviceaccounts"}}
+	asAuthn       = identity{user: "system:serviceaccount:seabank-authenticator:seabank-authenticator", groups: []string{"system:serviceaccounts"}}
+	asOwner       = identity{user: "oidc:jeff", groups: []string{"/platform/owners"}}
+	asPerson      = identity{user: "oidc:bob", groups: []string{"/projects/choria/roles/owner"}}
+	asGC          = identity{user: "system:serviceaccount:kube-system:generic-garbage-collector", groups: []string{"system:serviceaccounts"}}
+)
+
+// call makes one request, as id, and returns the status code and the body,
+// or the Status's message for an error.
+func (s *apiServer) call(method, path string, body any, id *identity, dryRun bool) (int, string) {
+	s.t.Helper()
+	var r io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		r = bytes.NewReader(b)
+	}
+	if dryRun {
+		sep := "?"
+		if strings.Contains(path, "?") {
+			sep = "&"
+		}
+		path += sep + "dryRun=All"
+	}
+	req, err := http.NewRequest(method, s.url+path, r)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+s.token)
+	req.Header.Set("Content-Type", "application/json")
+	if id != nil && id.user != "" {
+		req.Header.Set("Impersonate-User", id.user)
+		for _, g := range id.groups {
+			req.Header.Add("Impersonate-Group", g)
+		}
+	}
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return 0, err.Error()
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode >= 300 {
+		var st struct {
+			Message string `json:"message"`
+		}
+		if json.Unmarshal(b, &st) == nil && st.Message != "" {
+			return resp.StatusCode, st.Message
+		}
+	}
+	return resp.StatusCode, string(b)
+}
+
+// path is the REST path of o's collection, or of o itself with named.
+func objectPath(o map[string]any, named bool) string {
+	apiVersion := fmt.Sprint(o["apiVersion"])
+	kind := fmt.Sprint(o["kind"])
+	md := o["metadata"].(map[string]any)
+	base := "/apis/" + apiVersion
+	if !strings.Contains(apiVersion, "/") {
+		base = "/api/" + apiVersion
+	}
+	resource := plural(kind)
+	switch kind {
+	case "ValidatingAdmissionPolicy":
+		resource = "validatingadmissionpolicies"
+	case "ValidatingAdmissionPolicyBinding":
+		resource = "validatingadmissionpolicybindings"
+	case "ResourceGraphDefinition":
+		resource = "resourcegraphdefinitions"
+	}
+	if ns, ok := md["namespace"].(string); ok && ns != "" {
+		base += "/namespaces/" + ns
+	}
+	p := base + "/" + resource
+	if named {
+		p += "/" + url.PathEscape(fmt.Sprint(md["name"]))
+	}
+	return p
+}
+
+// create creates o as the admin and fails the test unless it is created.
+func (s *apiServer) create(o map[string]any) {
+	s.t.Helper()
+	if code, msg := s.call("POST", objectPath(o, false), o, nil, false); code != 201 {
+		s.t.Fatalf("create %s %v: %d %s", o["kind"], o["metadata"].(map[string]any)["name"], code, msg)
+	}
+}
+
+// get is the object at o's path, as the admin.
+func (s *apiServer) get(o map[string]any) map[string]any {
+	s.t.Helper()
+	code, body := s.call("GET", objectPath(o, true), nil, nil, false)
+	if code != 200 {
+		s.t.Fatalf("get %s %v: %d %s", o["kind"], o["metadata"].(map[string]any)["name"], code, body)
+	}
+	var out map[string]any
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		s.t.Fatal(err)
+	}
+	return out
+}
+
+func copyObject(o map[string]any) map[string]any {
+	var out map[string]any
+	b, _ := json.Marshal(o)
+	_ = json.Unmarshal(b, &out)
+	return out
+}
+
+func meta(o map[string]any) map[string]any {
+	md, _ := o["metadata"].(map[string]any)
+	if md == nil {
+		md = map[string]any{}
+		o["metadata"] = md
+	}
+	return md
+}
+
+func setLabel(o map[string]any, k, v string) {
+	md := meta(o)
+	l, _ := md["labels"].(map[string]any)
+	if l == nil {
+		l = map[string]any{}
+		md["labels"] = l
+	}
+	l[k] = v
+}
+
+// committed are the committed render's objects of marina's components.
+func committed(t *testing.T, components ...string) []map[string]any {
+	t.Helper()
+	var out []map[string]any
+	for _, c := range components {
+		out = append(out, decodeAll(t, filepath.Join("..", "deploy", "clusters", "marina", "components", c))...)
+	}
+	return out
+}
+
+func ofKind(objects []map[string]any, kind string) []map[string]any {
+	var out []map[string]any
+	for _, o := range objects {
+		if o["kind"] == kind {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// appCRD is a stand-in for the CRD KRO generates for the App kind: the same
+// names and status subresource, a spec it does not check, so the policies
+// alone refuse what this test sends, and the label KRO puts on a CRD it owns.
+var appCRD = map[string]any{
+	"apiVersion": "apiextensions.k8s.io/v1",
+	"kind":       "CustomResourceDefinition",
+	"metadata": map[string]any{
+		"name":   "apps.machines.holos.run",
+		"labels": map[string]any{"kro.run/owned": "true"},
+	},
+	"spec": map[string]any{
+		"group": "machines.holos.run",
+		"scope": "Cluster",
+		"names": map[string]any{"kind": "App", "plural": "apps", "singular": "app", "listKind": "AppList"},
+		"versions": []any{map[string]any{
+			"name": "v1alpha1", "served": true, "storage": true,
+			"subresources": map[string]any{"status": map[string]any{}},
+			"schema": map[string]any{"openAPIV3Schema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"spec":   map[string]any{"type": "object", "x-kubernetes-preserve-unknown-fields": true},
+					"status": map[string]any{"type": "object", "x-kubernetes-preserve-unknown-fields": true},
+				},
+			}},
+		}},
+	},
+}
+
+func app(name string) map[string]any {
+	return map[string]any{
+		"apiVersion": "machines.holos.run/v1alpha1",
+		"kind":       "App",
+		"metadata":   map[string]any{"name": name},
+		"spec": map[string]any{
+			"org": "marina",
+			"creator": map[string]any{
+				"issuer":   "https://keycloak.marina.bank.internal/realms/default",
+				"subject":  "0b6a7b0c-0000-4000-8000-000000000001",
+				"username": "jeff",
+				"email":    "jeff@bank.internal",
+			},
+		},
+	}
+}
+
+// TestAdmissionPolicies runs the admission policies of marina's committed
+// render, app-definition's and kro's, in a real kube-apiserver, and sends
+// each at least one write it admits and one it refuses, as the identities
+// that write on marina: the Machines service, KRO, Argo CD, holos-controller,
+// holos-authenticator, a platform owner, a person and the admin. Every
+// Atespace, GroupGrant, Backend, ClusterRoleBinding and ResourceGraphDefinition
+// marina's render has is admitted as Argo CD writes it.
+//
+// It needs etcd and kube-apiserver: KUBEBUILDER_ASSETS, or setup-envtest's
+// default store. Without them it skips, unless ADMISSION_ENVTEST=1, which CI's
+// Render job sets.
+func TestAdmissionPolicies(t *testing.T) {
+	assets := envtestAssets()
+	if assets == "" {
+		if os.Getenv(envtestVar) == "1" {
+			t.Fatalf("%s=1 and no etcd and kube-apiserver: set KUBEBUILDER_ASSETS (setup-envtest use -p path)", envtestVar)
+		}
+		t.Skipf("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS, or %s=1 to fail", envtestVar)
+	}
+	s := startAPIServer(t, assets)
+
+	appDefinition := committed(t, "app-definition")
+	kro := committed(t, "kro")
+	authn := committed(t, "seabank-authenticator")
+	controller := committed(t, "seabank-controller")
+
+	// The CRDs the policies match, and the App's stand-in.
+	for _, o := range ofKind(append(append(append([]map[string]any{}, kro...), authn...), controller...), "CustomResourceDefinition") {
+		s.create(o)
+	}
+	s.create(appCRD)
+	waitFor(t, "the CRDs to be served", func() bool {
+		for _, p := range []string{"/apis/machines.holos.run/v1alpha1/apps", "/apis/substrate.holos.run/v1alpha1/atespaces", "/apis/authenticator.holos.run/v1alpha1/groupgrants", "/apis/kro.run/v1alpha1/resourcegraphdefinitions"} {
+			if code, _ := s.call("GET", p, nil, nil, false); code != 200 {
+				return false
+			}
+		}
+		return true
+	})
+
+	// Everyone the test impersonates may do anything RBAC decides, so what
+	// refuses a write is admission.
+	s.create(map[string]any{
+		"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRoleBinding",
+		"metadata": map[string]any{"name": "everyone-cluster-admin"},
+		"roleRef":  map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "cluster-admin"},
+		"subjects": []any{map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "system:authenticated"}},
+	})
+	for _, ns := range []string{"kro", "ate-system", "seabank-authenticator", "machines-api", "keycloak", "substrate-shim", "app-fixture"} {
+		s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}})
+	}
+
+	// What exists before the policies: an App, an Atespace and a GroupGrant
+	// of a claim, the definition, and a child Role of an App.
+	seeded := app("seeded")
+	s.create(seeded)
+	atespace := copyObject(findKind(t, committed(t, "project-choria"), "Atespace", "choria"))
+	s.create(atespace)
+	grant := copyObject(findKind(t, committed(t, "project-choria"), "GroupGrant", "project-choria"))
+	s.create(grant)
+	rgd := findKind(t, appDefinition, "ResourceGraphDefinition", "app")
+	s.create(rgd)
+
+	// The policies, their bindings and the parameter object.
+	for _, o := range append(append([]map[string]any{}, appDefinition...), kro...) {
+		switch o["kind"] {
+		case "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding", "ConfigMap":
+			s.create(o)
+		}
+	}
+	// The policies hold once the API server has loaded them: the admin may
+	// not create an App.
+	waitFor(t, "the policies to hold", func() bool {
+		code, _ := s.call("POST", objectPath(app("probe"), false), app("probe"), &admin, true)
+		return code == 403 || code == 422
+	})
+	// And once each binding is loaded; a refused write is the only sign, so
+	// wait for one of the last policy's.
+	waitFor(t, "app-backend-impersonation to hold", func() bool {
+		b := copyObject(findKind(t, authn, "Backend", "kubernetes"))
+		b["spec"].(map[string]any)["impersonation"] = map[string]any{"groups": []any{"/platform/owners"}}
+		code, _ := s.call("POST", objectPath(b, false), b, &admin, true)
+		return code == 403 || code == 422
+	})
+	// The API server loads each policy and binding on its own, so wait for a
+	// write each one alone refuses.
+	refusedBy := func(policy string, id identity, o map[string]any) {
+		t.Helper()
+		waitFor(t, policy+" to hold", func() bool {
+			code, msg := s.call("POST", objectPath(o, false), o, &id, true)
+			return (code == 403 || code == 422) && strings.Contains(msg, "'"+policy+"'")
+		})
+	}
+	probeRGD := copyObject(rgd)
+	meta(probeRGD)["name"] = "probe"
+	refusedBy("kro-definition-guard", admin, probeRGD)
+	refusedBy("kro-cluster-binding-guard", admin, map[string]any{
+		"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRoleBinding",
+		"metadata": map[string]any{"name": "probe"},
+		"roleRef":  map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "edit"},
+		"subjects": []any{map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "probe"}},
+	})
+	probeCRD := copyObject(appCRD)
+	meta(probeCRD)["name"] = "probes.example.com"
+	probeCRD["spec"].(map[string]any)["group"] = "example.com"
+	probeCRD["spec"].(map[string]any)["names"] = map[string]any{"kind": "Probe", "plural": "probes", "singular": "probe", "listKind": "ProbeList"}
+	refusedBy("kro-crd-guard", asKRO, probeCRD)
+	probeSpace := copyObject(atespace)
+	meta(probeSpace)["name"] = "probe"
+	delete(meta(probeSpace), "annotations")
+	refusedBy("app-atespaces", asPerson, probeSpace)
+	probeGrant := copyObject(grant)
+	meta(probeGrant)["name"] = "project-probe"
+	delete(meta(probeGrant), "annotations")
+	refusedBy("app-groupgrants", asPerson, probeGrant)
+	refusedBy("app-record", asMachinesAPI, app("kube-probe"))
+	probeChild := copyObject(findKind(t, appDefinitionChildren(t, rgd, "app-fixture"), "ConfigMap", "project"))
+	meta(probeChild)["name"] = "probe"
+	for k, v := range map[string]string{"applyset.kubernetes.io/part-of": "applyset-test-v1", "kro.run/instance-kind": "App", "kro.run/instance-group": "machines.holos.run", "kro.run/instance-name": "app-fixture"} {
+		setLabel(probeChild, k, v)
+	}
+	refusedBy("kro-app-guard", asKRO, probeChild)
+
+	// The API server compiles each expression when a policy is created,
+	// which refuses one that does not compile. Its type check, which warns,
+	// is kube-controller-manager's, which this test does not run.
+
+	type write struct {
+		name   string
+		as     identity
+		method string
+		obj    map[string]any
+		path   string // the object's own path, or a subresource's, when set
+		refuse string // "" admits; otherwise a part of the refusal's message
+	}
+	check := func(w write) {
+		t.Helper()
+		path := w.path
+		if path == "" {
+			path = objectPath(w.obj, w.method != "POST")
+		}
+		as := w.as
+		body := any(w.obj)
+		if w.method == "DELETE" {
+			body = nil
+		}
+		code, msg := s.call(w.method, path, body, &as, true)
+		switch {
+		case w.refuse == "" && (code < 200 || code >= 300):
+			t.Errorf("%s: refused with %d %s; want admitted", w.name, code, msg)
+		case w.refuse != "" && code < 300:
+			t.Errorf("%s: admitted; want refused with %q", w.name, w.refuse)
+		case w.refuse != "" && !strings.Contains(msg, w.refuse):
+			t.Errorf("%s: refused with %d %q; want %q", w.name, code, msg, w.refuse)
+		}
+	}
+	current := func(o map[string]any) map[string]any { return copyObject(s.get(o)) }
+	statusPath := func(o map[string]any) string { return objectPath(o, true) + "/status" }
+
+	// app-writers.
+	check(write{name: "the Machines service creates an App", as: asMachinesAPI, method: "POST", obj: app("web-shop")})
+	check(write{name: "the admin creates an App", as: admin, method: "POST", obj: app("web-shop"), refuse: "Only the Machines service may create an App"})
+	check(write{name: "a platform owner creates an App", as: asOwner, method: "POST", obj: app("web-shop"), refuse: "Only the Machines service may create an App"})
+	upd := current(seeded)
+	meta(upd)["finalizers"] = []any{"kro.run/finalizer"}
+	setLabel(upd, "kro.run/owned", "true")
+	setLabel(upd, "applyset.kubernetes.io/id", "applyset-x-v1")
+	setLabel(upd, "app.kubernetes.io/managed-by", "kro")
+	meta(upd)["annotations"] = map[string]any{"applyset.kubernetes.io/tooling": "kro/v0.10.0", "internal.kro.run/applyset-inventory-hash": "h"}
+	check(write{name: "KRO stamps an App's finalizer, labels and annotations", as: asKRO, method: "PUT", obj: upd})
+	upd = current(seeded)
+	upd["spec"].(map[string]any)["creator"].(map[string]any)["subject"] = "someone-else"
+	check(write{name: "KRO changes an App's spec", as: asKRO, method: "PUT", obj: upd, refuse: "KRO may change only the finalizers"})
+	upd = current(seeded)
+	setLabel(upd, "holos.run/project", "seeded")
+	check(write{name: "KRO sets a label of its own choosing on an App", as: asKRO, method: "PUT", obj: upd, refuse: "KRO may change only the finalizers"})
+	check(write{name: "the Machines service changes an App", as: asMachinesAPI, method: "PUT", obj: current(seeded)})
+	check(write{name: "a person changes an App", as: asPerson, method: "PUT", obj: current(seeded), refuse: "Only the Machines service may change App seeded"})
+	st := current(seeded)
+	st["status"] = map[string]any{"state": "ACTIVE"}
+	check(write{name: "KRO writes an App's status", as: asKRO, method: "PUT", obj: st, path: statusPath(seeded)})
+	check(write{name: "the Machines service writes an App's status", as: asMachinesAPI, method: "PUT", obj: st, path: statusPath(seeded), refuse: "Only KRO may write the status"})
+	upd = current(seeded)
+	meta(upd)["finalizers"] = []any{"foregroundDeletion"}
+	check(write{name: "the garbage collector changes an App's finalizers", as: asGC, method: "PUT", obj: upd})
+	upd = current(seeded)
+	setLabel(upd, "kro.run/owned", "true")
+	check(write{name: "the garbage collector changes an App's labels", as: asGC, method: "PUT", obj: upd, refuse: "Only the Machines service may change App seeded"})
+	check(write{name: "a platform owner deletes an App", as: asOwner, method: "DELETE", obj: seeded})
+	check(write{name: "the admin deletes an App", as: admin, method: "DELETE", obj: seeded})
+	check(write{name: "a person deletes an App", as: asPerson, method: "DELETE", obj: seeded, refuse: "Only the Machines service and the platform's owners may delete"})
+	check(write{name: "KRO deletes an App", as: asKRO, method: "DELETE", obj: seeded, refuse: "may delete"})
+
+	// app-record.
+	noSpec := app("no-spec")
+	delete(noSpec, "spec")
+	check(write{name: "an App with no spec", as: asMachinesAPI, method: "POST", obj: noSpec, refuse: "An App needs a spec"})
+	for _, c := range []struct{ name, refuse string }{
+		{"demo", "The name demo is taken: an atespace in Substrate has it."},
+		{"microvm-test", "an atespace in Substrate has it"},
+		{"choria", "a project claim of the platform has it"},
+		{"jeff", "it is a person's username"},
+		{"secrets", "the platform serves a host of that name"},
+		{"planboard", "a product of the platform has it"},
+		{"keycloak", "a component of the platform has it"},
+		{"toolhive-system", "a namespace or another name of its own"},
+		{"kube-tools", "begins with kube-"},
+		{"seabank-tools", "begins with seabank-"},
+		{"project-x", "begins with project-"},
+		{"a--b", "is not an app name"},
+		{"x", "is 1 characters long"},
+		{strings.Repeat("a", 55), "is 55 characters long"},
+	} {
+		check(write{name: "an App named " + c.name, as: asMachinesAPI, method: "POST", obj: app(c.name), refuse: c.refuse})
+	}
+	check(write{name: "an App named " + strings.Repeat("a", 54), as: asMachinesAPI, method: "POST", obj: app(strings.Repeat("a", 54))})
+	bad := app("bad-creator")
+	bad["spec"].(map[string]any)["creator"].(map[string]any)["username"] = "system:admin"
+	check(write{name: "an App whose creator's username is system:admin", as: asMachinesAPI, method: "POST", obj: bad, refuse: "is not a Keycloak username"})
+	bad = app("bad-email")
+	bad["spec"].(map[string]any)["creator"].(map[string]any)["email"] = "Jeff@bank"
+	check(write{name: "an App whose creator's email is malformed", as: asMachinesAPI, method: "POST", obj: bad, refuse: "is not an email address"})
+	bad = app("bad-org")
+	bad["spec"].(map[string]any)["org"] = "shipyard"
+	check(write{name: "an App in another organization", as: asMachinesAPI, method: "POST", obj: bad, refuse: "organization marina"})
+	bad = app("bad-issuer")
+	bad["spec"].(map[string]any)["creator"].(map[string]any)["issuer"] = "https://keycloak.shipyard.bank.internal/realms/default"
+	check(write{name: "an App whose creator signed in elsewhere", as: asMachinesAPI, method: "POST", obj: bad, refuse: "is not https://keycloak.marina.bank.internal/realms/default"})
+
+	// kro-definition-guard.
+	other := copyObject(rgd)
+	meta(other)["name"] = "other"
+	check(write{name: "Argo CD creates a definition", as: asArgoCD, method: "POST", obj: other})
+	check(write{name: "the admin creates a definition", as: admin, method: "POST", obj: other, refuse: "Only Argo CD may write a ResourceGraphDefinition"})
+	check(write{name: "KRO creates a definition", as: asKRO, method: "POST", obj: other, refuse: "Only Argo CD may write a ResourceGraphDefinition"})
+	upd = current(rgd)
+	meta(upd)["finalizers"] = []any{"kro.run/finalizer"}
+	check(write{name: "KRO adds a definition's finalizer", as: asKRO, method: "PUT", obj: upd})
+	upd = current(rgd)
+	upd["spec"].(map[string]any)["schema"].(map[string]any)["categories"] = []any{"other"}
+	check(write{name: "KRO changes a definition's spec", as: asKRO, method: "PUT", obj: upd, refuse: "Only Argo CD may write a ResourceGraphDefinition"})
+	upd = current(rgd)
+	meta(upd)["finalizers"] = []any{"foregroundDeletion"}
+	check(write{name: "the garbage collector changes a definition's finalizers", as: asGC, method: "PUT", obj: upd})
+	upd = current(rgd)
+	upd["spec"].(map[string]any)["schema"].(map[string]any)["categories"] = []any{"other"}
+	check(write{name: "the garbage collector changes a definition's spec", as: asGC, method: "PUT", obj: upd, refuse: "Only Argo CD may write a ResourceGraphDefinition"})
+	revision := map[string]any{
+		"apiVersion": "internal.kro.run/v1alpha1", "kind": "GraphRevision",
+		"metadata": map[string]any{"name": "app-r00001"},
+		"spec":     map[string]any{"revision": 1, "snapshot": map[string]any{"generation": 1, "name": "app", "spec": rgd["spec"]}},
+	}
+	check(write{name: "KRO creates a GraphRevision", as: asKRO, method: "POST", obj: revision})
+	check(write{name: "Argo CD creates a GraphRevision", as: asArgoCD, method: "POST", obj: revision, refuse: "Only KRO may write a GraphRevision"})
+	check(write{name: "the admin creates a GraphRevision", as: admin, method: "POST", obj: revision, refuse: "Only KRO may write a GraphRevision"})
+	check(write{name: "Argo CD deletes a definition", as: asArgoCD, method: "DELETE", obj: rgd})
+	check(write{name: "a platform owner deletes a definition", as: asOwner, method: "DELETE", obj: rgd, refuse: "Only Argo CD"})
+
+	// app-atespaces.
+	newSpace := copyObject(atespace)
+	meta(newSpace)["name"] = "web-shop"
+	delete(meta(newSpace), "annotations")
+	newSpace["spec"].(map[string]any)["owners"] = []any{"user:system:serviceaccount:web-shop:ate-client"}
+	newSpace["spec"].(map[string]any)["editors"] = []any{"user:system:serviceaccount:machines-api:machines-api"}
+	newSpace["spec"].(map[string]any)["adopt"] = false
+	asAppChild := func(o map[string]any, app string) map[string]any {
+		o = copyObject(o)
+		setLabel(o, "applyset.kubernetes.io/part-of", "applyset-test-v1")
+		setLabel(o, "kro.run/instance-kind", "App")
+		setLabel(o, "kro.run/instance-group", "machines.holos.run")
+		setLabel(o, "kro.run/instance-name", app)
+		return o
+	}
+	check(write{name: "KRO creates an App's Atespace", as: asKRO, method: "POST", obj: asAppChild(newSpace, "web-shop")})
+	adopting := copyObject(newSpace)
+	adopting["spec"].(map[string]any)["adopt"] = true
+	check(write{name: "KRO creates an Atespace that adopts", as: asKRO, method: "POST", obj: asAppChild(adopting, "web-shop"), refuse: "KRO may not write Atespace web-shop with spec.adopt"})
+	check(write{name: "a person creates an Atespace", as: asPerson, method: "POST", obj: newSpace, refuse: "Only Argo CD and KRO may create Atespace web-shop"})
+	foreign := copyObject(newSpace)
+	foreign["spec"].(map[string]any)["owners"] = []any{"user:system:serviceaccount:choria:ate-client"}
+	check(write{name: "an Atespace owned by another namespace's ServiceAccount", as: asArgoCD, method: "POST", obj: foreign, refuse: "user:system:serviceaccount:choria:ate-client is an owner"})
+	foreign = copyObject(newSpace)
+	foreign["spec"].(map[string]any)["editors"] = []any{"user:oidc:jeff"}
+	check(write{name: "an Atespace with a person as editor", as: asArgoCD, method: "POST", obj: foreign, refuse: "user:oidc:jeff is an editor"})
+	upd = current(atespace)
+	meta(upd)["finalizers"] = []any{"atespace.substrate.holos.run/finalizer"}
+	check(write{name: "holos-controller adds an Atespace's finalizer", as: asController, method: "PUT", obj: upd})
+	upd = current(atespace)
+	upd["spec"].(map[string]any)["deletionPolicy"] = "Delete"
+	check(write{name: "holos-controller changes an Atespace's spec", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace choria"})
+	st = current(atespace)
+	st["status"] = map[string]any{"observedGeneration": 1}
+	check(write{name: "holos-controller writes an Atespace's status", as: asController, method: "PUT", obj: st, path: statusPath(atespace)})
+	check(write{name: "KRO writes an Atespace's status", as: asKRO, method: "PUT", obj: st, path: statusPath(atespace), refuse: "may write the status of Atespace choria"})
+	check(write{name: "Argo CD deletes an Atespace", as: asArgoCD, method: "DELETE", obj: atespace})
+	check(write{name: "holos-controller deletes an Atespace", as: asController, method: "DELETE", obj: atespace, refuse: "Only Argo CD and KRO may delete Atespace choria"})
+
+	// app-groupgrants.
+	newGrant := copyObject(grant)
+	meta(newGrant)["name"] = "project-web-shop"
+	delete(meta(newGrant), "annotations")
+	newGrant["spec"].(map[string]any)["groups"] = []any{"/projects/web-shop/roles/owner"}
+	check(write{name: "KRO creates an App's GroupGrant", as: asKRO, method: "POST", obj: asAppChild(newGrant, "web-shop")})
+	check(write{name: "the Machines service creates a GroupGrant", as: asMachinesAPI, method: "POST", obj: newGrant, refuse: "Only Argo CD and KRO may create GroupGrant"})
+	wide := copyObject(newGrant)
+	wide["spec"].(map[string]any)["groups"] = []any{"/platform/owners"}
+	check(write{name: "a GroupGrant of /platform/owners", as: asArgoCD, method: "POST", obj: wide, refuse: "may grant only groups under /projects/web-shop/, and /platform/owners is not"})
+	misnamed := copyObject(newGrant)
+	meta(misnamed)["name"] = "web-shop"
+	otherBackend := copyObject(newGrant)
+	otherBackend["spec"].(map[string]any)["backendRef"] = map[string]any{"name": "other"}
+	check(write{name: "a GroupGrant for another Backend", as: asArgoCD, method: "POST", obj: otherBackend, refuse: "names the Backend other"})
+	check(write{name: "a GroupGrant not named project-<name>", as: asArgoCD, method: "POST", obj: misnamed, refuse: "A GroupGrant is named project-<name>"})
+	st = current(grant)
+	st["status"] = map[string]any{"observedGeneration": 1}
+	check(write{name: "holos-authenticator writes a GroupGrant's status", as: asAuthn, method: "PUT", obj: st, path: statusPath(grant)})
+	check(write{name: "holos-controller writes a GroupGrant's status", as: asController, method: "PUT", obj: st, path: statusPath(grant), refuse: "may write the status of GroupGrant"})
+
+	// kro-cluster-binding-guard.
+	crb := map[string]any{
+		"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRoleBinding",
+		"metadata": map[string]any{"name": "people-view"},
+		"roleRef":  map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "view"},
+		"subjects": []any{map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "people"}},
+	}
+	check(write{name: "a ClusterRoleBinding to view", as: admin, method: "POST", obj: crb})
+	for _, role := range []string{"admin", "edit"} {
+		b := copyObject(crb)
+		b["roleRef"].(map[string]any)["name"] = role
+		check(write{name: "a ClusterRoleBinding to " + role + " by the admin", as: admin, method: "POST", obj: b, refuse: "may not bind the ClusterRole " + role})
+		check(write{name: "a ClusterRoleBinding to " + role + " by Argo CD", as: asArgoCD, method: "POST", obj: b, refuse: "may not bind the ClusterRole " + role})
+	}
+
+	// app-backend-impersonation.
+	backend := findKind(t, authn, "Backend", "kubernetes")
+	check(write{name: "the Backend as rendered", as: asArgoCD, method: "POST", obj: backend})
+	imp := copyObject(backend)
+	imp["spec"].(map[string]any)["impersonation"] = map[string]any{"groups": []any{"/platform/owners"}}
+	check(write{name: "a Backend with delegated impersonation", as: asArgoCD, method: "POST", obj: imp, refuse: "may not set spec.impersonation"})
+
+	// kro-app-guard: a child Role's rules.
+	role := copyObject(findKind(t, appDefinitionChildren(t, rgd, "app-fixture"), "Role", "machines-api-token"))
+	setLabel(role, "applyset.kubernetes.io/part-of", "applyset-test-v1")
+	setLabel(role, "kro.run/instance-kind", "App")
+	setLabel(role, "kro.run/instance-group", "machines.holos.run")
+	setLabel(role, "kro.run/instance-name", "app-fixture")
+	check(write{name: "KRO writes an App's Role as the definition renders it", as: asKRO, method: "POST", obj: role})
+	wider := copyObject(role)
+	wider["rules"] = append(wider["rules"].([]any), map[string]any{"apiGroups": []any{""}, "resources": []any{"secrets"}, "verbs": []any{"get"}})
+	check(write{name: "KRO writes an App's Role with a rule more", as: asKRO, method: "POST", obj: wider, refuse: "its rules are not the ones the App definition renders"})
+
+	// kro-crd-guard: KRO generates the App's CRD and no other.
+	upd = current(appCRD)
+	meta(upd)["annotations"] = map[string]any{"kro.run/touched": "yes"}
+	check(write{name: "KRO updates the App's CRD", as: asKRO, method: "PUT", obj: upd})
+	widget := copyObject(appCRD)
+	meta(widget)["name"] = "widgets.example.com"
+	widget["spec"].(map[string]any)["group"] = "example.com"
+	widget["spec"].(map[string]any)["names"] = map[string]any{"kind": "Widget", "plural": "widgets", "singular": "widget", "listKind": "WidgetList"}
+	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRD of the App kind, apps.machines.holos.run, and no other"})
+
+	// Everything of these kinds that marina's render has is admitted as Argo
+	// CD writes it.
+	var rendered []map[string]any
+	for _, dir := range renderedComponents(t) {
+		for _, o := range decodeAll(t, dir) {
+			switch o["kind"] {
+			case "Atespace", "GroupGrant", "Backend", "ClusterRoleBinding", "ResourceGraphDefinition":
+				rendered = append(rendered, o)
+			}
+		}
+	}
+	if extra := os.Getenv("ADMISSION_EXTRA_OBJECTS"); extra != "" {
+		// A scratch check: objects exported from a live cluster, one JSON or
+		// YAML file each or a List, admitted as Argo CD writes them.
+		rendered = append(rendered, decodeAll(t, extra)...)
+	}
+	for _, o := range rendered {
+		o = copyObject(o)
+		md := meta(o)
+		for _, f := range []string{"resourceVersion", "uid", "creationTimestamp", "generation", "managedFields"} {
+			delete(md, f)
+		}
+		delete(o, "status")
+		if ns, ok := md["namespace"].(string); ok {
+			s.call("POST", "/api/v1/namespaces", map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}}, nil, false)
+		}
+		name := fmt.Sprintf("the rendered %s %v/%v", o["kind"], md["namespace"], md["name"])
+		// One that exists already is an update.
+		if code, _ := s.call("GET", objectPath(o, true), nil, nil, false); code == 200 {
+			md["resourceVersion"] = meta(s.get(o))["resourceVersion"]
+			check(write{name: name, as: asArgoCD, method: "PUT", obj: o})
+			continue
+		}
+		check(write{name: name, as: asArgoCD, method: "POST", obj: o})
+	}
+}
+
+// renderedComponents are the directories of marina's committed render: its
+// components and its claims' own manifests.
+func renderedComponents(t *testing.T) []string {
+	t.Helper()
+	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "marina", "*", "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dirs
+}
+
+// appDefinitionChildren are the definition's children for an App of name,
+// created by jeff.
+func appDefinitionChildren(t *testing.T, rgd map[string]any, name string) []map[string]any {
+	t.Helper()
+	_, _, byKey := evalChildren(t, rgd, map[string]string{
+		"schema.metadata.name":         name,
+		"schema.spec.creator.username": "jeff",
+		"schema.spec.creator.email":    "jeff@bank.internal",
+	})
+	var out []map[string]any
+	for _, c := range byKey {
+		out = append(out, c.object)
+	}
+	return out
+}
+
+func waitFor(t *testing.T, what string, f func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(60 * time.Second)
+	for !f() {
+		if time.Now().After(deadline) {
+			t.Fatalf("waited 60s for %s", what)
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+}
