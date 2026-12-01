@@ -453,10 +453,13 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						scope:      "Cluster"
 						categories: [MachinesAPI.name]
 						// The name is a claim's (#Name, projects/projects.cue): a DNS
-						// label without consecutive dashes, 2 to 54 characters. The
-						// names reserved for the platform, its people and its CUE
-						// claims are the admission policies' (the next item).
-						metadata: validation: name: #"minLength=2 maxLength=54 pattern="^[a-z0-9]+(-[a-z0-9]+)*$""#
+						// label without consecutive dashes, 2 to 54 characters, none
+						// of the refused prefixes and no reserved name. app-record
+						// alone checks it (app_admission.cue), not this schema: the
+						// API server checks a kind's schema before its admission
+						// policies, so a schema check of the name would answer the
+						// person with the schema's text rather than app-record's
+						// sentence, which the Machines service passes on.
 						// Creator is who created the App, from their OIDC token,
 						// a type so that creator itself is required.
 						types: Creator: {
