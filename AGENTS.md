@@ -313,8 +313,9 @@ end for a newcomer.
 - **A vendor makes a product and sets the brand.** A product in
   `holos/products/<product>.cue`, rendered by
   `holos/components/product-<product>/`, which a claim's owner binds in
-  `holos/bindings/`; `holos/products/planboard.cue` is the one example. Read
-  `holos/README.md`, Products and bindings. The brand is `Brand` in
+  `holos/bindings/`; `holos/products/planboard.cue` and
+  `holos/products/buildkit.cue` are the examples. Read `holos/README.md`,
+  Products and bindings. The brand is `Brand` in
   `holos/brand.cue`; the guide's Change the brand shows what it renames.
   Planboard's images are in Quay, so it cannot be bound on tidepool, whose
   registry is plain.

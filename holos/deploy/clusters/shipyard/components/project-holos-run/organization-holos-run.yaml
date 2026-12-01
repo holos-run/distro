@@ -11,6 +11,12 @@ spec:
     deletionPolicy: Orphan
     email: quay+holos-run@bank.internal
     name: holos-run
+    robot:
+        name: builder
+        role: write
+        secretRef:
+            name: quay-builder
+            namespace: holos-run
     syncedTeams:
         - name: platformowners
           oidcGroup: /platform/owners

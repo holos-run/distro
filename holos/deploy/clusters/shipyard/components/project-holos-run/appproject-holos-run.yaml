@@ -37,6 +37,17 @@ spec:
           kind: ReplicaSet
         - group: ""
           kind: Pod
+    roles:
+        - description: The owners of the project holos-run
+          groups:
+            - /projects/holos-run/roles/owner
+          name: owner
+          policies:
+            - p, proj:holos-run:owner, applications, get, holos-run/*, allow
+            - p, proj:holos-run:owner, applications, sync, holos-run/*, allow
+            - p, proj:holos-run:owner, applications, update, holos-run/*, allow
+            - p, proj:holos-run:owner, applications, action/*, holos-run/*, allow
+            - p, proj:holos-run:owner, logs, get, holos-run/*, allow
     signatureKeys:
         - keyID: 7716CCA9F8F7BE25
         - keyID: B5690EEEBB952194

@@ -1,0 +1,10 @@
+apiVersion: v1
+data:
+    job: 98a0bd461406330d9e8c5c2a3b17ac6a21230e5c7956850acddf954d7474c16d
+    templatePrefix: buildkitd-baf6138eb8c3-39a106f9
+kind: ConfigMap
+metadata:
+    labels:
+        holos.run/project: holos-run
+    name: buildkit-holos-run
+    namespace: ate-system

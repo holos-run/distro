@@ -86,6 +86,22 @@ import proj "go.holos.run/distro/holos/projects"
 	// manifests never may. Most products add none.
 	projectKinds: [KIND=string]: group: string
 
+	// pushRobot is a Quay robot of the claim's organization, with write on its
+	// repositories, whose credential holos-controller writes into the claim's
+	// own namespace as the Secret secret, for whatever pushes the images the
+	// product makes: the builder's clients (products/buildkit.cue). The claim's
+	// Organization declares it (components/project) on each cluster where the
+	// claim is bound to the product. An Organization has one robot, so a claim
+	// may be bound to one product that names a robot, and a claim that also
+	// opts in to the Machines API, whose registry front has the robot, fails
+	// its render with a sentence. Most products name none.
+	pushRobot?: {
+		// name is the robot's short name; Quay names it <claim>+<name>.
+		name: =~"^[a-z][a-z0-9_]{1,63}$"
+		// secret is the Secret's name in the claim's namespace.
+		secret: proj.#Name
+	}
+
 	// #Values is the schema of the product's entry in a binding's values, with
 	// its defaults by convention, for the root to resolve against the binding
 	// (bindingValues, collections.cue). It is a definition, so a struct written

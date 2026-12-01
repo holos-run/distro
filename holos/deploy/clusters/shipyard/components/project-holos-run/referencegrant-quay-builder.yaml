@@ -1,0 +1,18 @@
+apiVersion: security.holos.run/v1alpha1
+kind: ReferenceGrant
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    labels:
+        holos.run/project: holos-run
+    name: quay-builder
+    namespace: holos-run
+spec:
+    from:
+        - group: quay.holos.run
+          kind: Organization
+          namespace: holos-run
+    to:
+        - group: ""
+          kind: Secret
+          name: quay-builder

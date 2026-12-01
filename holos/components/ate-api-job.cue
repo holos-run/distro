@@ -49,8 +49,13 @@ import (
 	// Substrate.atespaceSetup.dir.
 	script: string
 	// env is the script's, for anything that should not be spliced into its
-	// text.
-	env: [...{name: string, value: string}]
+	// text: a value, or a key of a ConfigMap in the Job's namespace, such as
+	// the private root's (product-buildkit), which is not in git.
+	env: [...{
+		name:       string
+		value?:     string
+		valueFrom?: configMapKeyRef: {name: string, key: string}
+	}]
 
 	let PodLabels = labels & Substrate.atespaceSetup.labels
 

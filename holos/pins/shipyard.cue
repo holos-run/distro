@@ -162,6 +162,13 @@ pins: shipyard: {
 		}
 	}
 
+	// BuildKit v0.35.1, moby/buildkit's multi-platform index, for the builder
+	// of the holos-run claim (bindings/holos-run-buildkit.cue).
+	buildkit: {
+		version: "v0.35.1"
+		digest:  "sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c"
+	}
+
 	oauth2Proxy: {
 		version: "v7.15.6"
 		digest:  "sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
