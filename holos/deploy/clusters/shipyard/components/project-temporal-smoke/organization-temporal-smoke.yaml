@@ -1,0 +1,28 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    labels:
+        holos.run/project: temporal-smoke
+    name: temporal-smoke
+    namespace: temporal-smoke
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+temporal-smoke@bank.internal
+    name: temporal-smoke
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin
+        - name: projectowners
+          oidcGroup: /projects/temporal-smoke/roles/owner
+          role: admin
+        - name: projecteditors
+          oidcGroup: /projects/temporal-smoke/roles/editor
+          repositoryPermission: write
+          role: creator
+        - name: projectviewers
+          oidcGroup: /projects/temporal-smoke/roles/viewer
+          repositoryPermission: read
+          role: member

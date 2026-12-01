@@ -1,0 +1,15 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: GroupAttribute
+metadata:
+    labels:
+        holos.run/project: temporal-smoke
+    name: temporal-smoke-temporal-workers-write
+    namespace: temporal-smoke
+spec:
+    groupRef:
+        name: temporal-smoke-temporal-workers
+    instanceRef:
+        name: default
+        namespace: keycloak
+    key: temporal-permissions
+    value: temporal-smoke:write

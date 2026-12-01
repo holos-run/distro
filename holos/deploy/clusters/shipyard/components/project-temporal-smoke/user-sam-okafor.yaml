@@ -1,0 +1,20 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: User
+metadata:
+    labels:
+        holos.run/project: temporal-smoke
+    name: sam-okafor
+    namespace: temporal-smoke
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    email: sam.okafor@bank.internal
+    firstName: Sam
+    instanceRef:
+        name: default
+        namespace: keycloak
+    lastName: Okafor
+    passwordSecretRef:
+        name: seabank-user-sam-okafor
+        namespace: keycloak
+    username: sam-okafor

@@ -1,0 +1,12 @@
+apiVersion: authenticator.holos.run/v1alpha1
+kind: GroupGrant
+metadata:
+    labels:
+        holos.run/project: temporal-smoke
+    name: project-temporal-smoke
+    namespace: seabank-authenticator
+spec:
+    backendRef:
+        name: kubernetes
+    groups:
+        - /projects/temporal-smoke/roles/owner

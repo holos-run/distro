@@ -70,6 +70,7 @@ data:
     project-payments: a component of the platform has it
     project-sample: a component of the platform has it
     project-splunk: a component of the platform has it
+    project-temporal-smoke: a component of the platform has it
     quay: a component of the platform has it
     ri-pienaar: it is a person's username
     rustfs: a component of the platform has it
@@ -84,6 +85,7 @@ data:
     substrate-shim: a component of the platform has it
     svc-quay-controller: it is a person's username
     temporal: a component of the platform has it
+    temporal-smoke: a project claim of the platform has it
     temporal-system: the platform uses it for a namespace or another name of its own
     toolhive: a component of the platform has it
     toolhive-crds: a component of the platform has it

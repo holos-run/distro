@@ -1,0 +1,23 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    labels:
+        holos.run/project: temporal-smoke
+    name: seabank-authenticator-impersonator-project-temporal-smoke
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - oidc:jeff
+      resources:
+        - users
+      verbs:
+        - impersonate
+    - apiGroups:
+        - ""
+      resourceNames:
+        - /projects/temporal-smoke/roles/owner
+      resources:
+        - groups
+      verbs:
+        - impersonate
