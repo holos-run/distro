@@ -58,6 +58,15 @@ import (
 //
 //	crd/keycloak.holos.run_clients.yaml               sha256:d625527ac991eaccfeb41037b8fef9d84b4312fb04e2940725a46761ba97af5f
 //
+// 0.27.0's are 0.26.0's but for three files, whose status.created
+// descriptions say a Keycloak client, group or user the resource creates
+// carries the attribute holos.run/owner-uid, which keeps the record of the
+// create through a lost status write:
+//
+//	crd/keycloak.holos.run_clients.yaml               sha256:3669f1ea67607db7b6ed93943ebd843ad50b170aa586be3725264d541c799a8d
+//	crd/keycloak.holos.run_groups.yaml                sha256:cdb2f63f4dbc768e4a50eb4cdc0859f8691add5f752580f3ea508ad973482e48
+//	crd/keycloak.holos.run_users.yaml                 sha256:1aac6903abfd98b1018c6c8164d4912fea52de8c7c1f83704dd5488e48b00c95
+//
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for
 // every kind it serves and needs each kind's CRD to start. From 0.25.0 the
 // ninth, Atespace's, on every cluster, though the manager starts its
