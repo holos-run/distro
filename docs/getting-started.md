@@ -43,6 +43,8 @@ and can be run again at any time; it downloads only what is missing.
 having changed nothing, if one is missing or at another version. Then it
 runs `cue vet ./...`, removes `deploy/clusters`, and runs
 `holos render platform`: about 7 seconds for the vet and 10 for the render.
+On a fresh Debian 13 VM with 8 vCPUs and 16 GiB, on 2026-11-30, `tools.sh`
+and `render.sh` together took 43 seconds. Plan for under a minute.
 
 `git status` then prints nothing to commit. That is the result: the
 manifests in git are exactly what the CUE renders, and CI holds every pull
@@ -173,8 +175,9 @@ This guide forks, because its goal is your own workload.
 - A Linux machine with 16 GB of memory and 6 CPUs. Not macOS and not Docker
   Desktop: the cluster is privileged containers on the host's kernel.
 - A kernel that runs Talos v1.14 as a container: 6.15 or later, 6.14.2 or
-  later, or 6.13.11 or later. Debian 13's own 6.12 is refused; its
-  trixie-backports kernel works.
+  later, or 6.13.11 or later. Debian 13 runs tidepool on its trixie-backports
+  kernel, not on the 6.12 kernel it ships with, once the install block below
+  puts it in and the machine reboots.
 - Rootful Docker Engine 28 or later, with cgroup v2 and buildx, which your
   user can reach.
 - git, Go (any version that fetches a newer toolchain itself, as Debian 13's
@@ -186,7 +189,7 @@ This guide forks, because its goal is your own workload.
 
 On Debian 13, which the times below were measured on, this installs all of
 it. Every line with sudo changes your machine and is yours to run, or your
-agent's only once you have said yes. On another distribution install the same
+agent's only once you have said yes. The reboot after it is yours alone. On another distribution install the same
 with its own packages, and Docker Engine as
 <https://docs.docker.com/engine/install/> says.
 
@@ -211,7 +214,12 @@ sudo apt-get install -y git golang-go libnss3-tools \
 sudo usermod -aG docker "$USER"
 ```
 
-Then reboot, into the new kernel and your new group:
+Then reboot, into the new kernel and your new group. The reboot ends every
+session on the machine, an agent's too. If an agent does this guide for you,
+it does not run or schedule the reboot: it gives it to you, and tells you what
+to say when the machine is back, such as "the machine is back from the
+reboot; continue docs/getting-started.md at the `uname -r` and `docker info`
+check". A new session with no memory of the old one can continue from that.
 
 ```sh
 sudo reboot
@@ -257,7 +265,7 @@ before it makes anything. Each check says what is missing. It uses no sudo,
 and writes only the clone, Go's caches, Docker, and its state directory,
 `~/.config/holos/talos/tidepool`.
 
-The first run takes about two and a half minutes, most of it Go fetching its
+The first run takes two and a half to three minutes, most of it Go fetching its
 toolchain and building the programs `up` runs. It writes `holos/fork.cue`,
 which points tidepool at your fork's branch, renders, and stops with exit
 status 2, printing a `git add`, a `git commit` and a `git push`. Run them: the
@@ -268,9 +276,10 @@ render Argo CD syncs is the one in your fork. Then run it again:
 ```
 
 This one builds the cluster and waits until every Argo CD Application is
-`Synced` and `Healthy`, saying each minute what it waits on. It took 22 to 28
-minutes on a fast connection and downloaded about 3.4 GB, most of it images,
-so about 30 minutes and 3.9 GB in all from the clone. It ends by printing:
+`Synced` and `Healthy`, saying each minute what it waits on. It took 22 to 33
+minutes in three runs on a fast connection, so plan for 22 to 35, and
+downloaded about 3.4 GB, most of it images: about 25 to 40 minutes and 3.9 GB
+in all from the clone. It ends by printing:
 
 - three `export` lines, `PATH` with the clone's tools, and the cluster's
   `KUBECONFIG` and `TALOSCONFIG`, for the shell you use with tidepool;

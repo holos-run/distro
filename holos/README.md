@@ -518,7 +518,12 @@ A second walk, later on 2026-11-30, followed the [getting-started
 guide](../docs/getting-started.md) alone on a VM built the same way: the
 first `tidepool.sh up` stopped for the push after 2 min 39 s, the second
 took 22 min 8 s, the guide's claim, `rosa-app`, was `Synced` and `Healthy`
-143 seconds after its push, and `tidepool.sh down` took 76 seconds.
+143 seconds after its push, and `tidepool.sh down` took 76 seconds. A third
+walk, on 2026-12-01, on a VM built the same way, was made by a coding agent
+with no memory of this repository, given a newcomer's question: the first
+`tidepool.sh up` stopped for the push after 2 min 57 s, and the second took
+32 min 30 s. Plan for 22 to 35 minutes for the second `tidepool.sh up`, and
+about 25 to 40 minutes in all from a plain clone.
 
 #### Restarting, tearing down and starting over
 

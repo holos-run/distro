@@ -62,7 +62,7 @@ being useful to read about at the point where the next one starts.
 
 | Rung | What you get | What it takes |
 | --- | --- | --- |
-| 1. Look | Clone, render, read the manifests. Change the brand or add a claim and see the diff. | Linux (x86_64 or arm64) or macOS (arm64); git, curl, tar, gzip, bash, and sha256sum or shasum; about 500 MB of disk. Under 275 MB downloaded: the clone and the tools with talosctl came to 275 MB (`holos/README.md`, One command, the table), and rung 1 does not need talosctl. The tools install in under a minute; the vet takes about 7 s and the render about 10 s. No cluster, no sudo, nothing written outside the clone. |
+| 1. Look | Clone, render, read the manifests. Change the brand or add a claim and see the diff. | Linux (x86_64 or arm64) or macOS (arm64); git, curl, tar, gzip, bash, and sha256sum or shasum; about 500 MB of disk. Under 275 MB downloaded: the clone and the tools with talosctl came to 275 MB (`holos/README.md`, One command, the table), and rung 1 does not need talosctl. The tools and the render take under a minute: one measurement gave about 7 s for the vet and 10 s for the render, and a second, on a fresh Debian 13 VM with 8 vCPUs and 16 GiB on 2026-11-30, 43 s for the tools and the render together (`docs/getting-started.md`, Rung 1: look). No cluster, no sudo, nothing written outside the clone. |
 | 2. Build | `tidepool`, a cluster of your own, with your workload deployed through a claim behind sign-in. | See below. |
 | 3. Run it for real | Talos on Proxmox as the garage runs it, then a cloud. | The garage: three Proxmox hosts, each with 2 Xeon E5-2670 (16 cores) and 251 GiB, running Ceph (`providers/proxmox/README.md`, Inventory). A cluster like `treasury` is one control plane VM of 2 cores, 8 GiB and 32 GiB of disk, and three workers of 4 cores, 16 GiB and 64 GiB each: 14 cores, 56 GiB of memory and 224 GiB of disk (`providers/talos/clusters/treasury/talosvm.json`). Its time and downloads were not measured. A cloud's cost is unknown: it has not been built. |
 
@@ -79,8 +79,10 @@ host:
 
 - A Linux machine with 16 GB of memory and 6 CPUs.
 - A kernel that runs Talos v1.14 as a container: 6.15 or later, 6.14.2 or
-  later, or 6.13.11 or later. Debian 13's stable 6.12 kernel is refused; the
-  trixie-backports kernel works.
+  later, or 6.13.11 or later. Debian 13 runs rung 2 on its trixie-backports
+  kernel, not on the 6.12 kernel it ships with, once the install block in
+  `docs/getting-started.md`, What it takes, puts it in and the machine
+  reboots.
 - Rootful Docker Engine 28 or later, with cgroup v2 and buildx. Not Docker
   Desktop, not rootless.
 - Ports 443, 80 and 5001 free on the host's loopback, and the subnet
@@ -99,9 +101,10 @@ host:
   on any other branch also gets a `fork.cue`, and stops for a push it cannot
   make there: fork first.
 
-Measured on a fresh Debian 13 VM with 8 vCPUs and 16 GiB on a fast
-connection, from a clone of a branch, so with the stop for a push
-(`holos/README.md`, One command, the table). From upstream's `main` there is
+Plan for 22 to 35 minutes for the second `up`, and about 25 to 40 minutes in
+all from a plain clone. Measured on a fresh Debian 13 VM with 8 vCPUs and
+16 GiB on a fast connection, from a clone of a branch, so with the stop for a
+push (`holos/README.md`, One command, the table). From upstream's `main` there is
 no stop, and the two runs are one:
 
 | Step | Wall clock | Downloaded |
@@ -113,7 +116,9 @@ no stop, and the two runs are one:
 
 A second walk on the same kind of VM, following `docs/getting-started.md`
 alone, took 2 min 39 s for the first `up` and 22 min 8 s for the second
-(`holos/README.md`, One command, below the table).
+(`holos/README.md`, One command, below the table). A third, on 2026-12-01, by
+an agent with no memory of this repository, took 2 min 57 s for the first
+`up` and 32 min 30 s for the second (the same place).
 
 - Memory: the node containers are capped at 3.5 GiB (control plane) and 7 GiB
   (worker), 10.5 GiB in all; they used 2.9 and 5.5 GiB, and the VM had 8 GiB
@@ -150,7 +155,13 @@ Stop and ask the person:
    `talosvm untrust` prints. Putting back the kernel parameters and removing
    the hosts line, which `down` prints. Sources: `providers/talos/root.go`,
    `providers/talos/hosttrust.go`, `cmd/tidepool/sysctl.go`,
-   `cmd/tidepool/down.go`.
+   `cmd/tidepool/down.go`. The reboot after the install block in
+   `docs/getting-started.md`, What it takes, is the person's too: it ends the
+   agent's session. Do not run or schedule it. Give the reboot to the person,
+   tell the person what to say when the machine is back, so that a new
+   session with no memory can continue (for example "the machine is back from
+   the reboot; continue docs/getting-started.md at the `uname -r` and
+   `docker info` check"), and continue from that check.
 3. **Trusting the root.** It is the person's decision, not only a sudo
    prompt, and it includes the browser stores: `talosvm root` also prints
    `certutil` commands that add the root to `~/.pki/nssdb`, which Chromium
