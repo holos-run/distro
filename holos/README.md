@@ -5705,6 +5705,87 @@ External Secrets takes ownership of an existing Secret
 as one a removed CUE claim of the same name left, and deletes it with the
 App.
 
+##### Changing the App definition
+
+Argo CD syncs a change to the definition to every App that exists: KRO
+issues a new revision, updates the kind's CRD, applies the new children to
+each App and prunes the children that left. Two tests in `holos/rendertest`
+gate every pull request, in CI's Render job (`.github/workflows/ci.yaml`,
+App definition gate and upgrade), against the definition in force, main's
+(`APP_DEFINITION_BASE`, a revision; `origin/main` by default):
+
+- **No child leaves by accident.** `TestAppDefinitionGate` compares the
+  children of the new definition with main's, by id and by the group, kind,
+  namespace and name each writes, and fails on a child removed or renamed,
+  which KRO deletes from every App, with what it holds, such as an
+  Atespace's sandboxes or an Organization's images. A removal on purpose
+  names main's id, with the reason, in
+  `components/project/app_removals.yaml`, which the reviewer reads. The list
+  holds one change's removals: an entry the change does not make fails once
+  the definition changes again, so empty it in the next change.
+- **A schema change.** The same test fails on a field of the spec removed,
+  retyped or newly required, a field of the status removed, and another
+  group, kind, version, scope or plural. KRO refuses such a change to the
+  generated CRD as breaking, but only once it has issued the new revision,
+  with the kind left on the old schema. There is no list for these: add a
+  field beside the old one, or a new version.
+- **Compile and apply.** `TestAppDefinitionUpgrade` runs KRO's controller,
+  from the image the kro component runs, by its digest, against a
+  `kube-apiserver` from setup-envtest with marina's CRDs of the children's
+  kinds, the kro and app-definition components' RBAC and admission
+  policies, and KRO as its ServiceAccount (its aggregated roles bound
+  directly, as the API server alone does not aggregate). It applies main's
+  world and definition, creates an App as the Machines service and waits
+  for it to be `ACTIVE`; applies this change's world and definition over
+  it, with this change's KRO if the pin moved, and waits for the definition
+  to be Ready at its generation and the App `ACTIVE` with exactly the new
+  children; rolls out a further revision of its own, to see a revision reach
+  an App that exists; and deletes the App. A stand-in sets the `Ready`
+  condition of the controllers' kinds that `readyWhen` reads and finalizes a
+  deleted Namespace. It takes about a minute; `APP_UPGRADE_ENVTEST=1` makes
+  a missing API server, revision or image a failure rather than a skip.
+
+`TestAppDefinitionGateCatches` checks the first two on changed copies of the
+definition: a child removed, renamed, moved or given another id, a removal
+listed without a reason or not made, a field removed, retyped or newly
+required, a status field removed and another kind each fail; a listed
+removal, a new optional field and a stale list on an unchanged definition
+pass.
+
+Upgrades of what an App rests on:
+
+1. **KRO.** Apply KRO's CRDs (`kro.run`, `internal.kro.run`) before its
+   controller: the kro component's CRDs sync in an earlier wave than the
+   Deployment, so a sync by Argo CD does this; by hand, `kubectl apply` the
+   `customresourcedefinition-*.yaml` of `deploy/clusters/<cluster>/components/kro`
+   first. A pull request that moves `machinesAPI.kro` runs
+   `TestAppDefinitionUpgrade` with main's KRO for the App and the new one
+   for the change.
+2. **holos-controller, or any component that owns a child's kind.** An
+   upgrade that changes a CRD of a child's kind (Group, GroupMembership,
+   Client, Organization, Repository, Atespace, GroupGrant, or a kind of
+   Istio, Gateway API, cert-manager, approver-policy or External Secrets) is
+   followed by the same apply test: CI runs it on every pull request, with
+   the new CRDs over main's, and by hand:
+
+   ```sh
+   git fetch origin main
+   KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 -p path)" \
+     APP_UPGRADE_ENVTEST=1 go test -count=1 -v -run 'TestAppDefinitionGate|TestAppDefinitionUpgrade' ./holos/rendertest
+   ```
+3. **Never take `kro` off a cluster, or its `machinesAPI.kro` pin, while an
+   App exists.** KRO stops serving an App's finalizer once the definition
+   or the controller is gone, so a delete of the App hangs and its children
+   are orphaned, still running, with no one to delete them. `pins.cue` cannot
+   see the cluster, so cue vet does not refuse it; before such a change,
+   list the Apps and delete each, as the Machines service, until the list is
+   empty:
+
+   ```sh
+   kubectl get apps.machines.holos.run -A
+   kubectl --as=system:serviceaccount:machines-api:machines-api delete app <name>
+   ```
+
 ### Temporal
 
 Temporal (temporalio/server) runs durable workflows for the software the

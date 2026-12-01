@@ -152,8 +152,8 @@ func walkStrings(t *testing.T, v any, f func(string) string) any {
 //     the child it refers to and is then left out of the comparison;
 //   - the children with a readyWhen are exactly the kinds it lists.
 //
-// That proves the text, not that KRO evaluates it: the definition is applied
-// to a real KRO on marina after the merge.
+// That proves the text, not that KRO evaluates it: TestAppDefinitionUpgrade
+// applies the definition to a real KRO that holds an App of main's.
 //
 // It runs only with RENDERTEST_TOOLS=1.
 func TestAppDefinition(t *testing.T) {
