@@ -133,9 +133,9 @@ pins: marina: {
 	// secrets: true with its version and initDigest, which opens the server's secrets listener
 	// and points it at Substrate's actor JWT issuer; cue vet refuses it on an older release.
 	machinesAPI: {
-		version:       "0.19.0"
-		digest:        "sha256:91d691aee6b4b80efad505c1ca27d1b260c0568ae8802e5383cd251d45148148"
-		initDigest:    "sha256:aedefb28bedfa34974c3a26eb130b31743aaa2df62c2f9a900d8e77537c3a987"
+		version:       "0.20.0"
+		digest:        "sha256:65bae0e5ae4532fe1a0dc2eedc571b865d1b44ce097d6ab6e3696f006fa0d16c"
+		initDigest:    "sha256:c0125867a086e3ecbd7f066c2e9e96e0d83be05e4c642a60fe72dba3920ec15a"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true
