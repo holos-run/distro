@@ -748,8 +748,14 @@ them, then `gen` and `apply`.
 
 `apply` sends every node its whole config, so it also takes off what was
 patched in live ([Adding a pool to a running
-cluster](#adding-a-pool-to-a-running-cluster)). To give a running cluster one
-patch alone, patch it onto the nodes it is for. A cluster generated before
+cluster](#adding-a-pool-to-a-running-cluster)). On a running garage cluster
+that includes the workers' trust of the private root, a `TrustedRootsConfig`
+patched in at bootstrap: after an `apply`, patch it on again and restart the
+workers ([Trusting the root on the
+workers](../../holos/README.md#trusting-the-root-on-the-workers)), until the
+tech debt item `cluster-sh-apply-keeps-the-workers-trust-of-the-root`
+(Marina_Cluster_Tech_Debt in the planning board) keeps it. To give a running
+cluster one patch alone, patch it onto the nodes it is for. A cluster generated before
 `patches/worker.yaml` existed takes the workers' volume this way, before the
 platform's `local-path` with the path under `/var/mnt` is synced: on a node
 without the volume the kubelet cannot make the directory, `/var/mnt` being
