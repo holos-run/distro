@@ -121,8 +121,8 @@ func checkAppRecords(t *testing.T, cluster string, got appRecordsRender, release
 // the pinned release, which an older release would refuse to start on: in
 // the committed render, where marina, which names app-definition, pins
 // 0.18.0 or later and shipyard an older release; and, with
-// RENDERTEST_TOOLS=1, in a render of a copy of the module that pins 0.18.0
-// on shipyard, which names no app-definition, so it gets the caps alone.
+// RENDERTEST_TOOLS=1, in a render of a copy of the module that pins
+// marina's release on shipyard, which names no app-definition, so it gets the caps alone.
 func TestMachinesAPIAppRecords(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "machines-api"))
 	if err != nil || len(dirs) == 0 {
@@ -145,7 +145,7 @@ func TestMachinesAPIAppRecords(t *testing.T) {
 	}
 
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to render shipyard with machines-api 0.18.0 pinned, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to render shipyard with marina's machines-api release pinned, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
 	}
 	requireTools(t)
 	name := filepath.Join("pins", "shipyard.cue")
@@ -156,7 +156,18 @@ func TestMachinesAPIAppRecords(t *testing.T) {
 	if writesAppRecords(t, string(data)) {
 		t.Skip("shipyard already pins 0.18.0 or later, which the committed render checks")
 	}
-	pinned := reMachinesAPIVersion.ReplaceAllString(string(data), `$1"0.18.0"`)
+	// The release marina pins, whose CRDs are vendored, and which writes
+	// App records.
+	marina, err := os.ReadFile(filepath.Join("..", "pins", "marina.cue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := reMachinesAPIVersion.FindSubmatch(marina)
+	if m == nil {
+		t.Fatal("marina pins no machines-api version")
+	}
+	version := string(m[0][len(m[1]):]) // the quoted version
+	pinned := reMachinesAPIVersion.ReplaceAllString(string(data), `$1`+version)
 	dir := module(t, map[string]string{name: pinned})
 	if out, err := run(dir, "holos", "render", "component", "./components/machines-api",
 		"-t", "clusterName=shipyard", "-t", "holos_component_name=machines-api", "--write-to", "rendered-shipyard"); err != nil {
