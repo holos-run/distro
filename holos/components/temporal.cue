@@ -29,13 +29,12 @@ import "list"
 // the component's vendor/ cache, which is committed. The schema Job's name
 // follows the chart's version and the schema settings, so it runs again.
 //
-// The server's image is upstream's: images.server below names
-// docker.io/temporalio/server and tags it with the pin's version. The
-// distro's build of it, ghcr.io/holos-run/temporal-server (docs/forks.md,
-// Images), is not in that repository, so its digest in digests.server alone
-// would not pull. Moving to it also moves images.server.repository to
-// ghcr.io/holos-run/temporal-server and its tag to the image's own,
-// <upstream>-holos.<n>, from a server field the pin gains for it.
+// The server's image is the distro's build of upstream's,
+// ghcr.io/holos-run/temporal-server (docs/forks.md, Images): upstream's
+// server with a member authorizer that lets a claim's members open the web
+// UI. images.server names it and tags it with the pin's server field,
+// <version>-holos.<n>, and its digest; the admin tools and the UI stay
+// upstream's, tagged with version and ui.
 Temporal: {
 	// version is the server's release, the chart's appVersion, which is the
 	// admin tools' tag too.
@@ -51,12 +50,13 @@ Temporal: {
 		}
 	}
 
-	// images are the upstream server, admin tools and web UI, by index
-	// digest. None is rebuilt: what Temporal needs of the platform, the
-	// private root, each pod mounts.
+	// images are the server, the distro's build, and the upstream admin
+	// tools and web UI, by index digest. Only the server is rebuilt, for its
+	// authorizer; what Temporal needs of the platform, the private root, each
+	// pod mounts.
 	images: {
 		server: {
-			repository: "docker.io/temporalio/server"
+			repository: "ghcr.io/holos-run/temporal-server"
 			tag?:       string
 		}
 		adminTools: {
@@ -265,7 +265,7 @@ Temporal: {
 		version: P.version
 		chart: version: P.chart
 		images: {
-			server: tag:     "\(version)@\(P.digests.server)"
+			server: tag:     "\(P.server)@\(P.digests.server)"
 			adminTools: tag: "\(version)@\(P.digests.adminTools)"
 			ui: tag:         "\(P.ui)@\(P.digests.ui)"
 		}

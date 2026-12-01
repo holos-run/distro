@@ -62,7 +62,7 @@ spec:
           value: "1"
         - name: SSL_CERT_DIR
           value: /etc/ssl/certs:/etc/ssl/private-ca
-        image: docker.io/temporalio/server:1.32.2@sha256:7bf69188a6232fea14869b9cef3d94aa82a1601d99517f7e86c71f22da4e0670
+        image: ghcr.io/holos-run/temporal-server:1.32.2-holos.1@sha256:2853cb7caf2dfd9d23abd3faddb54bc84c961a81c230600c139c045496b72c65
         imagePullPolicy: IfNotPresent
         name: temporal-worker
         ports:

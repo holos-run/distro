@@ -459,13 +459,16 @@ import (
 	// (components/temporal.cue): the version of temporalio's temporal chart,
 	// the server's release, which the chart's appVersion names and which is
 	// also the admin tools' tag, the web UI's release, the tag the chart's
-	// web.image names, the index digests of the server's, the admin tools'
-	// and the UI's images, and the tag of its database's image. Optional, as
+	// web.image names, the tag of the distro's server image,
+	// ghcr.io/holos-run/temporal-server, <version>-holos.<n> (docs/forks.md,
+	// Images), the index digests of the server's, the admin tools' and the
+	// UI's images, and the tag of its database's image. Optional, as
 	// only a cluster that names temporal pins it, and cue vet refuses one that
 	// names it without this pin (clusters.cue).
 	temporal?: {
 		chart:   #Version
 		version: #Version
+		server:  =~"^[0-9]+\\.[0-9]+\\.[0-9]+-holos\\.[1-9][0-9]*$"
 		ui:      #Version
 		digests: {
 			server:     #Digest

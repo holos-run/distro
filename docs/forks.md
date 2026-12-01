@@ -369,11 +369,9 @@ lists each `<name>:<tag>@<digest>`, and the program writes the same subjects
 as JSON with `-out`. A person copies them by hand into the pin file of each
 cluster that is to move, `holos/pins/<cluster>.cue` (`substrate` and `kagent`,
 and `temporal` for the Temporal server image), and
-commits them. The Temporal server image's digest is not enough by itself: the
-temporal component names upstream's repository, `docker.io/temporalio/server`,
-and tags it with the upstream version, so the first move to the distro's
-image also adds the image's tag to `pins.temporal` and points the component's
-`images.server` at `ghcr.io/holos-run/temporal-server` with that tag
+commits them. The Temporal server image takes its tag too, in
+`pins.temporal.server`, with its digest in `digests.server`; the temporal
+component's `images.server` names `ghcr.io/holos-run/temporal-server`
 ([holos/README.md](../holos/README.md), Temporal, Members and the member
 authorizer). The run never commits, and a merge moves only that cluster. The
 components read the pins from there ([holos/README.md](../holos/README.md),
