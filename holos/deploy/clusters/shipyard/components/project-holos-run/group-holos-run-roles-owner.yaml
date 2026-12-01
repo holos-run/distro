@@ -1,0 +1,12 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Group
+metadata:
+    labels:
+        holos.run/project: holos-run
+    name: holos-run-roles-owner
+    namespace: holos-run
+spec:
+    instanceRef:
+        name: default
+        namespace: keycloak
+    path: projects/holos-run/roles/owner

@@ -1,0 +1,28 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    labels:
+        holos.run/project: holos-run
+    name: holos-run
+    namespace: holos-run
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+holos-run@bank.internal
+    name: holos-run
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin
+        - name: projectowners
+          oidcGroup: /projects/holos-run/roles/owner
+          role: admin
+        - name: projecteditors
+          oidcGroup: /projects/holos-run/roles/editor
+          repositoryPermission: write
+          role: creator
+        - name: projectviewers
+          oidcGroup: /projects/holos-run/roles/viewer
+          repositoryPermission: read
+          role: member

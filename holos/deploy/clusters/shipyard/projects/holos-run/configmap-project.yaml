@@ -1,0 +1,12 @@
+apiVersion: v1
+data:
+    name: holos-run
+    ownerAccess: admin
+    ownerGroup: /projects/holos-run/roles/owner
+    owners: jeff@bank.internal
+kind: ConfigMap
+metadata:
+    labels:
+        holos.run/project: holos-run
+    name: project
+    namespace: holos-run
