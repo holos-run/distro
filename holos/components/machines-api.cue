@@ -94,6 +94,15 @@ MachinesAPI: {
 	// flyctl's organization calls with: the cluster's name.
 	organization: Cluster.name
 
+	// region is the cluster's one region (#Cluster.region), its code and its
+	// name, which the server lists for fly platform regions, answers every
+	// placement fly launch asks for with, and reports on each Machine:
+	// MACHINES_API_REGION and MACHINES_API_REGION_NAME. Absent on a cluster
+	// with none, and then the server names no region.
+	if Cluster.region != _|_ {
+		region: Cluster.region
+	}
+
 	// initImage is the init helper's image of the same release,
 	// machines-init, by its own index digest (pins/<cluster>.cue,
 	// machinesAPI.initDigest), which every actor mounts as a read-only image

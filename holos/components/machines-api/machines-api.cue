@@ -405,9 +405,6 @@ let OnLogin = {
 		{name: "MACHINES_API_OIDC_AUDIENCE", value: L.client},
 		{name: "MACHINES_API_OIDC_AUTHORIZED_PARTY", value: L.client},
 		{name: "MACHINES_API_OIDC_MEMBER", value: L.member},
-		// No MACHINES_API_REGION: no cluster has a region in its data yet.
-		// The regions item gives #Cluster one and sets it here, and until
-		// then the discovery document names none.
 	]
 	env: [if L.enabled for X in Set {X}]
 }
@@ -689,7 +686,20 @@ let OnAppRoles = {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env])
+let Env = list.Concat([Base, OnRegion.env, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env])
+
+// OnRegion is the cluster's one region (MachinesAPI.region), when it has
+// one; empty otherwise: MACHINES_API_REGION, the code, which every release
+// from 0.16.0 names in the discovery document, and from 0.17.0 also lists
+// for the regions call, answers every placement with and reports on each
+// Machine; and MACHINES_API_REGION_NAME, its name, which fly launch prints
+// and releases before 0.17.0 ignore.
+let OnRegion = {
+	env: [if MA.region != _|_ for X in [
+		{name: "MACHINES_API_REGION", value: MA.region.code},
+		{name: "MACHINES_API_REGION_NAME", value: MA.region.name},
+	] {X}]
+}
 
 let Base = [
 	{name: "MACHINES_API_LISTEN", value: ":\(MA.port)"},
