@@ -1,18 +1,23 @@
 package holos
 
+import "list"
+
 // Temporal is the Temporal server on a cluster that names temporal (the
 // Temporal planning project): temporalio's temporal chart, its own
 // CloudNativePG cluster in its own namespace, and Keycloak as the issuer of
 // every token it accepts. The temporal component renders it, with its web UI,
-// its two Keycloak clients and its two routes; the later parts, a claim's
-// Temporal namespace and the worker controller, read its names here.
+// its two Keycloak clients and its two routes, and the Temporal namespace of
+// each claim that opts in (claims); the project component renders the rest of
+// a claim's opt-in from #Claim, and the later worker controller reads its
+// names here.
 //
 // Temporal's default Authorizer and ClaimMapper check a token's signature
 // against the realm's JWKS and its aud against authorization.audience, and
 // read the permissions claim, a list of <namespace>:<role> entries. The
 // realm puts each user's groups' temporal-permissions attribute in that claim
-// (a later Client's userAttributeClaims); a GroupAttribute adds one value to
-// a group's attribute, as the component does for the platform's owners.
+// (each Client's userAttributeClaims); a GroupAttribute adds one value to
+// a group's attribute, as the component does for the platform's owners and
+// the project component does for a claim's role groups and its workers.
 // Both clients put the attribute in that claim, and temporal in aud, of the
 // access token alone: an ID token, such as kubectl's, names its own client in
 // aud and is refused.
@@ -69,7 +74,7 @@ Temporal: {
 
 	// serviceAccounts are the ServiceAccounts of the server's services, of
 	// the web UI, of the admin tools, of the schema Job and of the namespace
-	// Job a later part adds, each the mesh identity its pods carry. The
+	// Job, each the mesh identity its pods carry. The
 	// internal frontend's policy admits them by it.
 	serviceAccounts: {
 		for S in services {(S): "\(release)-\(S)"}
@@ -169,6 +174,80 @@ Temporal: {
 	// owners is the permission the platform's owners hold, Temporal's system
 	// read role, on Keycloak.groups.owners.
 	owners: permission: "\(authorization.systemNamespace):read"
+
+	// claims are the claims on this cluster that opt in to Temporal
+	// (#Project.temporal), sorted, each a Temporal namespace of its own name,
+	// which the namespace Job makes (components/temporal). claimTemporal
+	// (collections.cue) refuses a claim that opts in on a cluster without
+	// temporal, so on such a cluster this list is read by nothing that
+	// renders.
+	claims: list.SortStrings([for NAME, C in clusterProjects[Cluster.name] if C.temporal {NAME}])
+
+	// retention is how long a claim's namespace keeps a closed workflow's
+	// history: Temporal's own default, and the chart's for its example
+	// namespace. The namespace Job sets it only when it creates the
+	// namespace, so a change here reaches only namespaces made after it.
+	retention: "3d"
+
+	// claim is what a claim that opts in renders (components/project), by
+	// the claim's name:
+	//
+	//   - roles: the temporal-permissions value each role group gets, on the
+	//     claim's namespace: admin for the owners, write for the editors, read
+	//     for the viewers.
+	//   - worker: the claim's machine identity, a confidential Client whose
+	//     service account is in the group workers, which holds worker and
+	//     write. Its client ID is temporal-worker-<claim>: the realm's client
+	//     IDs are one namespace, and the claims' other clients are
+	//     project-<claim>, planboard-<claim> and machines-api-<claim>, none
+	//     of which can begin temporal-worker-, nor can the platform's,
+	//     temporal and temporal-ui. 16 characters and a name of at most 46
+	//     (claimTemporal) keep it, and the Client's name, within a DNS
+	//     label. secret is where the controller delivers its secret, and
+	//     webhookSecret the labelled copy the token's generator reads
+	//     (External Secrets' Webhook generator reads only a Secret labelled
+	//     external-secrets.io/type: webhook, which the controller's is not).
+	//   - token: the Secret, and its key, where an access token of the worker
+	//     client is kept, fetched every refresh, and lifespan how long Keycloak
+	//     lets each live.
+	//   - configMap: the discovery ConfigMap in the claim's namespace, and
+	//     connection the name a temporal-worker-controller Connection there
+	//     will take.
+	#Claim: {
+		name: string
+		roles: {
+			owner:  "\(name):admin"
+			editor: "\(name):write"
+			viewer: "\(name):read"
+		}
+		worker: {
+			client: "temporal-worker-\(name)"
+			group: {
+				path:     "projects/\(name)/temporal/workers"
+				resource: "\(name)-temporal-workers"
+			}
+			permissions: ["\(name):worker", "\(name):write"]
+			secret: {
+				name: "\(client)-oidc"
+				key:  "client-secret"
+			}
+			webhookSecret: "\(client)-webhook"
+			store:         "temporal-worker"
+		}
+		token: {
+			secret:          "\(name)-temporal-token"
+			key:             "token"
+			refreshInterval: "5m"
+			lifespan:        "15m"
+		}
+		configMap:  "temporal"
+		connection: "temporal"
+		namespace:  name
+		if Takes.temporal {
+			address: "\(frontend.host):443"
+			ui:      "\(web.url)/namespaces/\(name)/workflows"
+		}
+	}
 
 	// The versions, from the cluster's pin, which only a cluster that names
 	// temporal sets (clusters.cue): elsewhere they are left open, and the

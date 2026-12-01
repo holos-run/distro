@@ -725,6 +725,9 @@ spec:
                     - group: keycloak.holos.run
                       kind: Client
                       namespace: ${namespaceApp.metadata.name}
+                    - group: keycloak.holos.run
+                      kind: GroupAttribute
+                      namespace: ${namespaceApp.metadata.name}
                 to:
                     - group: keycloak.holos.run
                       kind: Instance

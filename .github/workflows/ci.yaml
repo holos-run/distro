@@ -305,6 +305,15 @@ jobs:
       # of its component, with the claim and what is wrong in the message,
       # and one on marina renders. Its claim is in a copy of the module too.
       #
+      # TestClaimTemporal runs here too. It checks that a claim opted in to
+      # Temporal on shipyard renders its roles, its worker client, group and
+      # token, and its ConfigMap temporal, and that temporal's namespace Job
+      # makes its namespace, while a claim that does not opt in renders none
+      # of them and no Job; one on treasury, which does not take temporal,
+      # and one whose name is too long for the Job fail cue vet and the
+      # render of its component (README.md, A claim opts in to Temporal). Its
+      # claim is in a copy of the module too.
+      #
       # TestClaimManifests runs here too. It checks a claim's own manifests,
       # the plain YAML in holos/projects/<claim>/: a Deployment and a Service
       # render into the claim's directory, in its namespace, while a kind off
@@ -332,7 +341,7 @@ jobs:
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL' ./holos/rendertest
 
       # holos/rendertest's TestAdmissionPolicies runs the admission policies of
       # marina's render, the app-definition and kro components', in a real

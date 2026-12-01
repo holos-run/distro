@@ -150,8 +150,14 @@ let Values = {
 				audience:             Auth.audience
 			}
 
-			// The namespace Job is a later part's (SA.namespaces).
-			namespaces: create: false
+			// The Temporal namespace of each claim that opts in (K.claims),
+			// which the namespace Job makes (NamespaceJob, below): none, and
+			// no Job, until a claim opts in. No hooks, as for the schema Job.
+			namespaces: {
+				create:       len(K.claims) > 0
+				useHelmHooks: false
+				namespace: [for N in K.claims {name: N, retention: K.retention}]
+			}
 		}
 
 		// Worker Deployment versioning, which temporal-worker-controller
@@ -178,7 +184,7 @@ let Values = {
 		}
 
 		// The internal frontend, which the server's worker service calls in
-		// place of the frontend, and which a later namespace Job and the
+		// place of the frontend, and which the namespace Job and the
 		// admin tools use for admin calls with no token.
 		"internal-frontend": enabled: true
 
@@ -305,6 +311,39 @@ let SchemaInputs = {
 let SchemaHash = strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(SchemaInputs))), 0, 10)
 let SchemaJob = "\(K.release)-schema-\(SchemaHash)"
 
+// ChartNamespaceJob is the name the chart gives the namespace Job without
+// hooks, temporal-namespace-<chart version>-<Release.Revision>, as ChartJob
+// is the schema Job's. The chart's Job has one init container for each
+// namespace, create-<name>-namespace, which runs
+//
+//	temporal operator namespace describe -n <name> ||
+//	  temporal operator namespace create -n <name> --retention <retention>
+//
+// against the internal frontend, temporal-internal-frontend:7236, so a
+// namespace that exists is left as it is, its retention included, and the
+// Job succeeds; then a container that prints that it is done. It is patched
+// below the way the schema Job is: NamespaceJob is a hash of what it runs
+// from, so a claim that opts in or out gives a new Job, which Argo CD runs
+// once, and the TTL is removed, so a finished Job stays. The chart runs it as
+// the schema Job's ServiceAccount, with the schema Job's annotations: the
+// patch runs it as SA.namespaces, the identity the internal frontend's mesh
+// policy admits it by, and in wave 2, after the Deployments (wave 1), so the
+// internal frontend answers by the time it starts. Opting out deletes no
+// namespace: the Job only creates.
+let ChartNamespaceJob = "\(K.release)-namespace-\(strings.Replace(K.chart.version, ".", "-", -1))-1"
+let NamespaceInputs = {
+	chart:      K.chart.version
+	image:      Values.admintools.image
+	namespaces: Values.server.config.namespaces
+	sa:         SA.namespaces
+	security: {
+		pod:       Values.schema.securityContext
+		container: Values.schema.containerSecurityContext
+	}
+}
+let NamespaceHash = strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(NamespaceInputs))), 0, 10)
+let NamespaceJob = "\(K.release)-namespaces-\(NamespaceHash)"
+
 // Permissions is the access token claim both clients write: the
 // temporal-permissions attribute of the person and of every group they are
 // in, joined (aggregate), as a list even of one (multivalued), in the claim
@@ -345,6 +384,19 @@ holos: spec: artifacts: [if Cluster.pins.temporal != _|_ {(#HelmArtifact & {
 			// no deadline, as the null says, without the null.
 			{op: "remove", path: "/spec/activeDeadlineSeconds"},
 		])
+	}, if len(K.claims) > 0 {
+		target: {
+			group: "batch"
+			kind:  "Job"
+			name:  ChartNamespaceJob
+		}
+		patch: yaml.Marshal([
+			{op: "replace", path: "/metadata/name", value: NamespaceJob},
+			{op: "replace", path: "/spec/template/metadata/name", value: NamespaceJob},
+			{op: "remove", path: "/spec/ttlSecondsAfterFinished"},
+			{op: "replace", path: "/spec/template/spec/serviceAccountName", value: SA.namespaces},
+			{op: "replace", path: "/metadata/annotations/\(strings.Replace(Wave, "/", "~1", -1))", value: "2"},
+		])
 	}]
 }).artifact
 }]
@@ -359,8 +411,8 @@ _Resources: #Resources & {
 		annotations: (Wave): "-3"
 	}
 
-	// Every ServiceAccount the chart's pods and the later namespace Job run
-	// as. None calls the Kubernetes API, so no token is mounted; the mesh
+	// Every ServiceAccount the chart's pods and the namespace Job run as.
+	// None calls the Kubernetes API, so no token is mounted; the mesh
 	// identity does not need one.
 	for _, N in SA {
 		ServiceAccount: (N): {
@@ -436,8 +488,8 @@ _Resources: #Resources & {
 	// membership ring, 6933 to 6939. The frontend's admit any source on its
 	// gRPC and HTTP API ports alone, 7233 and 7243, where every call needs a
 	// token (Values.server.config.authorization): the web UI and the
-	// ingress gateway's GRPCRoute reach it there, and a claim's workers will
-	// in a later part. The internal frontend
+	// ingress gateway's GRPCRoute reach it there, and so do a claim's workers,
+	// through the gateway at the public name. The internal frontend
 	// gives admin to every call, with no Authorizer, so its pods admit
 	// beside the server only the namespace Job and the admin tools, on its
 	// gRPC port, 7236, alone. Nothing admits the metrics port, 9090: no

@@ -42,6 +42,11 @@ package holos
 //     Namespace and the app's objects of its own in machines-api's
 //     namespace: its sign-in, the waypoint's check of its host and the
 //     server's get on its robot Secret.
+//   - where it opts in to Temporal (#Project.temporal), the Temporal roles of
+//     its groups, its workers' confidential client, group and membership,
+//     the token External Secrets refreshes from that client, and the
+//     ConfigMap temporal (Temporal, claim.cue); the temporal component makes
+//     its Temporal namespace (Temporal.claims).
 //
 // The owner group's claim and the owners' usernames reach
 // holos-authenticator's allowlist from collections.cue, so the same
@@ -52,8 +57,9 @@ package holos
 // impersonator's ClusterRole and ClusterRoleBinding for this claim.
 //
 // No Keycloak client for Quay: Quay syncs teams from the full group paths in
-// the groups claim (interview Q65), not from a client's roles. A claim's one
-// client is its route's sign-in's (ClaimRoute, components/project.cue). No
+// the groups claim (interview Q65), not from a client's roles. A claim's
+// clients are its route's sign-in's (ClaimRoute, components/project.cue) and,
+// where it opts in to Temporal, its workers', temporal-worker-<claim>. No
 // Secrets Manager project, seabank-prj-<project>, yet (Q64). No RBAC for the
 // editor and viewer groups, which nothing in Kubernetes binds: their
 // members reach the project's Quay organization, and what a product bound to the
@@ -85,7 +91,10 @@ ProjectName: string | *"" @tag(project)
 //
 // It is also the claim's entry in claimMachinesAPI (collections.cue), which
 // conflicts in the same way for a claim that opts in to the Machines API on a
-// cluster that does not run Substrate, the shim and machines-api.
+// cluster that does not run Substrate, the shim and machines-api, and in
+// claimTemporal (collections.cue), which conflicts for a claim that opts in to
+// Temporal on a cluster that does not take temporal, or whose name is too long
+// for the namespace Job.
 //
 // It is also the claim's entry in claimQuotas (collections.cue), which
 // conflicts in the same way for a claim that asks for a quota figure above the
@@ -101,7 +110,7 @@ ProjectName: string | *"" @tag(project)
 // conflicts with a sentence when a person on the cluster has the claim's name
 // as their username. Projects.#Unreserved refuses that name too, with only a
 // bound, so the sentence comes ahead of it to say why.
-let NAME = ProjectName & claimNames[Cluster.name][ProjectName] & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimMachinesAPI[Cluster.name][ProjectName] & claimQuotas[Cluster.name][ProjectName] & claimManifests[ProjectName] & ClaimRoute.check[ProjectName]
+let NAME = ProjectName & claimNames[Cluster.name][ProjectName] & Projects.#Unreserved & claimSandboxClasses[Cluster.name][ProjectName] & claimMachinesAPI[Cluster.name][ProjectName] & claimTemporal[Cluster.name][ProjectName] & claimQuotas[Cluster.name][ProjectName] & claimManifests[ProjectName] & ClaimRoute.check[ProjectName]
 let P = projects[NAME]
 
 // Claimed is the claim's map of each role (#ProjectRoles).

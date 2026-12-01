@@ -21,6 +21,9 @@ spec:
         - group: keycloak.holos.run
           kind: Client
           namespace: choria
+        - group: keycloak.holos.run
+          kind: GroupAttribute
+          namespace: choria
     to:
         - group: keycloak.holos.run
           kind: Instance

@@ -25,7 +25,8 @@ projects: "` + name + `": {
 // and machines-api, k8s, the platform authenticator's host, and api, the
 // label of marina's named API endpoint, api.marina.bank.internal, fail the
 // render of the claim's component with the name in the message, as does a
-// name reserved before, keycloak. A name nothing else has renders.
+// name reserved before, keycloak, and Temporal's system namespace,
+// temporal-system. A name nothing else has renders.
 //
 // The render is holos's, not cue vet's: Projects.#Unreserved is folded into
 // the project component's name, so only a render of the claim's component
@@ -46,6 +47,7 @@ func TestClaimReservedNames(t *testing.T) {
 		{name: "k8s", fails: true},
 		{name: "api", fails: true},
 		{name: "keycloak", fails: true},
+		{name: "temporal-system", fails: true},
 		{name: "reserved-name-test"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

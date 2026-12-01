@@ -21,8 +21,10 @@
 // makes its owners admins of its namespace, its owner group's entry in
 // holos-authenticator's allowlist, and on a cluster that names substrate and
 // substrate-shim, its Substrate atespace, with the atespace's route through the
-// Substrate shim; its zone on the ingress Gateway; and, where it declares a
-// route, the route behind sign-in (route, below). Everything past Quay is the
+// Substrate shim; its zone on the ingress Gateway; where it declares a
+// route, the route behind sign-in (route, below); and, where it opts in to
+// Temporal, its Temporal namespace, roles and worker identity (temporal,
+// below). Everything past Quay is the
 // owners': an editor or a viewer
 // gets the Quay team of their role and nothing else, though an editor is admin
 // of any repository they create there (README.md, Editors and viewers).
@@ -280,6 +282,26 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// server's own kinds are off every claim's list of kinds
 	// (#ProjectKinds, manifests.cue), so only the server writes them.
 	machinesAPI: *false | true
+
+	// temporal opts the claim in to Temporal, the server the temporal
+	// component runs (the Temporal planning project): a Temporal namespace
+	// named for the claim, roles in it for the claim's owners, editors and
+	// viewers, and a machine identity for its workers. False by default, so
+	// a claim that says nothing renders as before. Each cluster it lands on
+	// must take temporal, and its name must leave room for the namespace
+	// Job's container, create-<claim>-namespace, in 63 characters, so at most
+	// 46; otherwise it fails cue vet and the render with a sentence naming
+	// the claim, the cluster and what is wrong (claimTemporal,
+	// collections.cue). The temporal component makes the namespace, and the
+	// project component renders the rest (components/project, README.md, A
+	// claim opts in to Temporal): the temporal-permissions attribute of the
+	// role groups, <claim>:admin, <claim>:write and <claim>:read; the
+	// confidential Keycloak client temporal-worker-<claim>, whose service account is
+	// in the group /projects/<claim>/temporal/workers, <claim>:worker and
+	// <claim>:write; its access token, refreshed into the Secret
+	// <claim>-temporal-token; and the ConfigMap temporal that says where the
+	// server is.
+	temporal: *false | true
 
 	// quota asks for other figures than the platform's default for the
 	// claim's ResourceQuota (#Quota). A claim that says nothing gets each

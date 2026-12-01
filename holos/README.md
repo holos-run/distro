@@ -5796,6 +5796,24 @@ renders the rest. Every image is upstream's: the server and the admin tools
   admin tools and the namespace Job's `temporal-namespaces` alone. The
   metrics port, 9090, admits no one: no scraper runs. The UI's pods admit
   the ingress gateway's identity on 8080 alone.
+- **A claim's namespace.** A claim that opts in (`temporal: true`, A claim
+  opts in to Temporal, below) has a Temporal namespace of its own name. The
+  chart's namespace Job makes them, without Helm hooks, as the schema Job
+  is rendered: `temporal-namespaces-<hash>`, for a hash of the chart's
+  version, the image, the list of namespaces with their retention and the
+  Job's identity, with no TTL, as `temporal-namespaces`, the identity the
+  internal frontend's policy admits, in wave 2, after the Deployments. The
+  list is every claim on the cluster that opts in, sorted
+  (`Temporal.claims`), so a claim that opts in or out gives a new Job, which
+  Argo CD runs once. Each namespace is an init container,
+  `create-<claim>-namespace`, which runs `temporal operator namespace
+  describe -n <claim> || temporal operator namespace create -n <claim>
+  --retention 3d` against `temporal-internal-frontend:7236`: a namespace
+  that exists is left as it is, and the Job succeeds. Retention is 3 days,
+  Temporal's default, set only when the namespace is created. Opting out
+  deletes nothing: the Job only creates, so the namespace and its history
+  stay until a platform owner deletes them with the admin tools. With no
+  claim opted in there is no Job.
 - **Worker versioning.** Dynamic config turns on
   `system.enableDeploymentVersions` and
   `frontend.workerVersioningWorkflowAPIs`, which temporal-worker-controller
@@ -5919,7 +5937,7 @@ Q66), and on any other cluster it renders nothing:
   `keycloak` that lets these resources name the `Instance` there and lets
   each of the claim's `User`s read its member's password Secret, by name. The controller makes the
   parent groups `/projects`, `/projects/<name>` and `/projects/<name>/roles`
-  itself. No client (Q65): Quay syncs its teams from the groups claim.
+  itself. No client for Quay (Q65): Quay syncs its teams from the groups claim.
 - **Quay**: the `Organization` `<name>`, with the teams `projectowners`
   (admin), `projecteditors` (creator, write) and `projectviewers` (member,
   read), each synced from its group, and `platformowners`, as every
@@ -5988,6 +6006,10 @@ Q66), and on any other cluster it renders nothing:
 - **Its route**, where it declares one: `<host>.<name>.<ingressDomain>`,
   behind a sign-in proxy of its own that admits the claim's owners, editors
   and viewers alone (A claim's route, below).
+- **Temporal**, where it opts in, on a cluster that takes `temporal`: a
+  Temporal namespace named for it, roles there for its owners, editors and
+  viewers, a Keycloak client for its workers and a token for them (A claim
+  opts in to Temporal, below).
 
 No Secrets Manager project (Q64), and no RBAC for the
 editor and viewer groups, whose members have Quay, and what a binding opens to
@@ -6153,7 +6175,8 @@ cluster differs in four places, listed after the steps.
    dashes, 2 to 54 characters. It may not be a name the platform uses: a
    component's, a platform namespace, Argo CD's `platform` or `default`, a
    Quay organization, a person's username, a Substrate atespace, a host label
-   of the ingress Gateway such as `secrets` or `machines-api`, `k8s`, the
+   of the ingress Gateway such as `secrets` or `machines-api`, `k8s`, Temporal's
+   `temporal-system`, the
    label of the cluster's API endpoint where it is under the ingress domain
    (`api` on marina), or anything starting `kube-`, `seabank-` or `project-` (`Projects.reserved`,
    `components/project.cue`). A claim that takes one fails the render, which
@@ -6200,6 +6223,8 @@ cluster differs in four places, listed after the steps.
    board's login, below); a claim with no binding renders nothing for it.
    `runtime` is what runs the claim's actors (A claim's runtime, below);
    a claim that says nothing puts its pools and its agent's actors on gVisor.
+   `temporal: true` gives the claim a Temporal namespace on a cluster that
+   takes `temporal` (A claim opts in to Temporal, below).
 
    `route` gives the workload a hostname behind Keycloak sign-in, with three
    fields: `host`, a DNS label, which makes the hostname
@@ -7085,6 +7110,110 @@ and that only an opted-in claim's ConfigMap `project` names the service.
 `TestClaimMachinesAPI` puts opted-in claims on treasury, on tidepool and with
 `ownerAccess: edit`, in a copy of the module, and expects the failure above
 (Render, below).
+
+### A claim opts in to Temporal
+
+A claim opts in to Temporal (Temporal, above) with one field:
+
+```cue
+projects: "my-project": {
+	clusterSelector: matchLabels: "holos.run/cluster-name": "shipyard"
+	owners: "jeff@bank.internal": _
+	temporal: true
+}
+```
+
+No claim may be named `temporal-system`, on any cluster: Temporal reads a
+permission on that namespace as a role over the whole server
+(`Projects.reserved`, `components/project.cue`). Each cluster it lands on
+must take `temporal`, which only shipyard does, and
+its name must be at most 46 characters, so that the namespace Job's
+container, `create-<name>-namespace`, fits a container name's 63. Anything
+else fails `cue vet` at `claimTemporal` (`collections.cue`), and the claim's
+render, with the claim and what is wrong in the message:
+
+```
+claimTemporal.treasury."my-project": conflicting values "claim my-project opts in to Temporal, which needs temporal on each of its clusters and a name of at most 46 characters: cluster treasury does not take temporal (clusters.cue, projects/)" and "my-project"
+```
+
+The temporal component makes the Temporal namespace `<name>` (Temporal,
+above, A claim's namespace), and `project-<name>` renders the rest, in the
+claim's namespace, from `Temporal.#Claim` (`components/temporal.cue`):
+
+- **The roles.** A `GroupAttribute` on each role group, the key
+  `temporal-permissions`: `<name>:admin` on `/projects/<name>/roles/owner`,
+  `<name>:write` on `editor` and `<name>:read` on `viewer`, named
+  `<name>-temporal-<role>`. The `temporal` and `temporal-ui` clients
+  aggregate the attribute of every group a person is in into the access
+  token's `permissions` claim, so a member signs in to the UI and the CLI as
+  before and sees the claim's namespace. Every claim's `ReferenceGrant`
+  `project-<name>` in `keycloak` lets `GroupAttribute` name the Instance,
+  opted in or not, so a claim that opts out keeps the grant while the
+  controller's finalizer takes its values out of the realm. A token minted
+  before the sync lacks the role: log in again.
+- **The workers' identity.** The confidential `Client`
+  `temporal-worker-<name>`, a client ID no other client's prefix can take
+  (`project-`, `planboard-`, `machines-api-`),
+  with a service account (`serviceAccounts: true`), no standard flow, full
+  scope off, the audience `temporal`, the same `permissions` mapper, and an
+  access token lifespan of 15 minutes (`accessTokenLifespan`, which
+  holos-controller 0.29.0's Client has). The controller delivers its secret
+  to the Secret `temporal-worker-<name>-oidc`, key `client-secret`, beside it. The
+  `Group` `/projects/<name>/temporal/workers`, with a `GroupAttribute` each
+  for `<name>:worker` and `<name>:write`, and the `GroupMembership`
+  `<name>-temporal-workers`, whose one `serviceAccountMembers` entry is the
+  client. One client a claim: every worker of the claim is the same
+  identity to Temporal.
+- **The token.** External Secrets' `Webhook` generator
+  `<name>-temporal-token` POSTs the client credentials grant to the realm's
+  token endpoint, `https://keycloak.$domain/realms/default/protocol/openid-connect/token`,
+  through the ingress gateway, trusting the private root from the
+  `private-ca` ConfigMap in the namespace (`caProvider`). The ExternalSecret
+  `<name>-temporal-token` runs it every 5 minutes and keeps the answer's
+  `access_token` alone in the Secret `<name>-temporal-token`, key `token`:
+  a worker that reads the Secret again holds a token with at least 10
+  minutes to live. The first token may come before the GroupMembership and
+  the GroupAttributes have reconciled, with an empty `permissions` claim,
+  which the frontend refuses; the next refresh, within 5 minutes, heals it. The generator reads only a Secret labelled
+  `external-secrets.io/type: webhook`, and the controller delivers the
+  client's secret with no label, so a `SecretStore` `temporal-worker` of
+  the kubernetes provider (`#ScopedSecretStore`, `components/secret-store.cue`),
+  whose Role may get `temporal-worker-<name>-oidc` in the namespace and nothing else,
+  copies it into `temporal-worker-<name>-webhook` with the label, through the
+  ExternalSecret of that name.
+- **Where the server is.** The ConfigMap `temporal`: `namespace`, the
+  frontend's public `address`, `temporal-grpc.$domain:443`, the `ui` link,
+  `https://temporal.$domain/namespaces/<name>/workflows`, `connection`,
+  `temporal`, the name a temporal-worker-controller `Connection` in the
+  namespace will take, `audience`, `tokenSecret` and `tokenKey`, and
+  `caConfigMap` and `caKey`, `private-ca` and `ca.crt`: the private root is
+  made in the cluster, so the ConfigMap names trust-manager's, which every
+  namespace has, and does not copy it. Nothing in it is secret.
+
+The claim's owners, admin in the namespace, can read the client's secret,
+its copy and the token, which reach the claim's namespace in Temporal and
+nothing more. A worker dials the address with TLS, trusting `ca.crt`, and
+sends the token as `Authorization: Bearer` (the CLI's `--api-key`); the
+frontend's 7233 admits any source, the gateway reaches it, and nothing
+restricts a claim namespace's egress, so no policy is added. The internal
+frontend's 7236 stays closed to the claim's pods.
+
+```sh
+kubectl -n <name> get groupattribute,client,group,groupmembership,externalsecret,webhook.generators.external-secrets.io,configmap/temporal
+TOKEN=$(kubectl -n <name> get secret <name>-temporal-token -o jsonpath='{.data.token}' | base64 -d)
+jq -R 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson
+  | {aud, permissions, exp}' <<<"$TOKEN"
+# {"aud": "temporal", "permissions": ["<name>:worker", "<name>:write"], ...}
+temporal workflow list --namespace <name> --address temporal-grpc.$domain:443 \
+  --tls --tls-ca-path "$root_ca" --api-key "$TOKEN"
+```
+
+`holos/rendertest`'s `TestClaimTemporalRender` checks every claim in the
+committed tree has all of these or none, and that the namespace Job makes
+exactly the opted-in claims' namespaces, or that there is no Job.
+`TestClaimTemporal` renders a claim that opts in, and one that does not, on
+shipyard, and expects the failure above on treasury and for a name of 47
+characters, in a copy of the module (Render, below).
 
 ### Checking a project
 

@@ -271,6 +271,50 @@ claimMachinesAPI: {
 	}
 }
 
+// claimTemporal checks each claim that opts in to Temporal (#Project.temporal)
+// against each cluster the claim lands on, by cluster and then project name, as
+// claimMachinesAPI checks the Machines API: the claim's name where the cluster
+// takes temporal and the name fits, and otherwise also a sentence naming the
+// claim, the cluster and what is wrong, which conflicts with the name and fails
+// cue vet. It needs:
+//
+//   - temporal on the cluster, which makes the claim's Temporal namespace and
+//     whose server checks the tokens the claim's roles and worker carry;
+//   - a name of at most 46 characters: the namespace Job (components/temporal)
+//     makes each namespace in an init container named
+//     create-<claim>-namespace, and a container's name is a DNS label of at
+//     most 63.
+//
+// The project component folds the entry into the claim's name
+// (components/project), so the render fails on it too. A claim that does not
+// opt in is its name on every cluster.
+//
+//	claimTemporal.treasury.checkout: conflicting values "claim checkout opts
+//	in to Temporal, which needs temporal on each of its clusters and a name of
+//	at most 46 characters: cluster treasury does not take temporal
+//	(clusters.cue, projects/)" and "checkout"
+claimTemporal: {
+	for CLUSTER, PROJECTS in clusterProjects {
+		(CLUSTER): {
+			for NAME, P in PROJECTS {
+				let C = clusters[CLUSTER]
+				let PROBLEMS = [
+					if !list.Contains(C.components, "temporal") {"cluster \(CLUSTER) does not take temporal"},
+					if len(NAME) > #TemporalClaimNameMax {"its name is \(len(NAME)) characters"},
+				]
+				(NAME): NAME
+				if P.temporal && len(PROBLEMS) > 0 {
+					(NAME): "claim \(NAME) opts in to Temporal, which needs temporal on each of its clusters and a name of at most \(#TemporalClaimNameMax) characters: \(strings.Join(PROBLEMS, "; ")) (clusters.cue, projects/)"
+				}
+			}
+		}
+	}
+}
+
+// #TemporalClaimNameMax is the longest name of a claim that opts in to
+// Temporal (claimTemporal): 63 less create- and -namespace.
+#TemporalClaimNameMax: 46
+
 // #MachinesAPISecret is the name of the one Secret that holds an opted-in
 // claim's app secrets (MachinesAPI.appSecret, components/machines-api.cue).
 // It is here, in the root, because the claim's registry entry
