@@ -1,0 +1,40 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: app-argocd-namespace-guard
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller'
+          name: argocd
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - '*'
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - '*'
+              scope: Namespaced
+    validations:
+        - expression: '!(variables.nsLabels[?''kro.run/instance-kind''].orValue('''') == ''App'' && variables.nsLabels[?''kro.run/instance-group''].orValue('''') == ''machines.holos.run'') || variables.held'
+          message: The object is in the Namespace of an App, which KRO manages; a CUE claim of the same name cannot write in it.
+          messageExpression: 'request.kind.kind + '' '' + (has(request.namespace) && request.namespace != '''' && request.kind.kind != ''Namespace'' ? request.namespace + ''/'' : '''') + request.name + '' is in Namespace '' + request.namespace + '', which belongs to App '' + variables.nsLabels[?''kro.run/instance-name''].orValue('''') + '' and KRO manages; a CUE claim of the same name cannot write in it, and Argo CD may not '' + variables.op + '' it. Rename the claim, or have a platform owner delete the App first (holos/README.md, A claim\''s name and an App\''s).'''
+          reason: Forbidden
+    variables:
+        - expression: 'namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})'
+          name: nsLabels
+        - expression: 'request.operation == ''CREATE'' || oldObject == null ? {} : oldObject.metadata.?labels.orValue({})'
+          name: oldLabels
+        - expression: 'request.operation == ''DELETE'' || object == null ? {} : object.metadata.?labels.orValue({})'
+          name: newLabels
+        - expression: (variables.oldLabels[?'kro.run/instance-kind'].orValue('') == 'App' && variables.oldLabels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run') || (variables.newLabels[?'kro.run/instance-kind'].orValue('') == 'App' && variables.newLabels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run')
+          name: held
+        - expression: request.operation.lowerAscii()
+          name: op

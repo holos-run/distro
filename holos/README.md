@@ -5615,7 +5615,7 @@ namespaced child to the App's own namespace or, by an anchored pattern, one of
 
 ##### The App's admission policies
 
-The same component renders six more ValidatingAdmissionPolicies
+The same component renders seven more ValidatingAdmissionPolicies
 (`components/project/app_admission.cue`), each with a binding that denies,
 `failurePolicy: Fail` and no webhook, whose messages are sentences the
 Machines service passes on:
@@ -5626,7 +5626,8 @@ Machines service passes on:
 | `app-record` | `apps` | an App with no spec; on create, a name not of `#Name`'s shape, outside 2 to 54 characters, beginning `kube-`, `seabank-` or `project-`, or a key of the ConfigMap `app-admission` in `kro`, its parameter object, which holds every name `Projects.reserved` holds, every claim and person of the collections and every product, each with the reason the refusal gives; a creator's username or email of the wrong shape, or an issuer other than the cluster's realm; another organization |
 | `app-atespaces`, `app-groupgrants` | `atespaces`, `groupgrants`, and their status | a write by anyone but Argo CD and KRO, but for the reconciler (holos-controller, holos-authenticator) and the garbage collector changing finalizers alone, and the reconciler's status; an Atespace whose owners are not ServiceAccounts of the namespace of its name, or whose editors are neither those nor the Machines service; one KRO writes with `spec.adopt`; a GroupGrant not named `project-<name>`, naming a Backend other than `kubernetes`, or granting a group outside `/projects/<name>/` |
 | `app-backend-impersonation` | `backends` | a Backend with `spec.impersonation`, as each App's impersonator role names its creator |
-| `app-argocd-guard` | the kinds of the App's children, as `kro-app-guard` matches them, written by Argo CD's application controller | a create, change or delete of an object that carries the `kro.run/instance-kind: App` and `kro.run/instance-group: machines.holos.run` labels, before or after the write, or that is in a Namespace that carries them, with a message that names the App; and of an object that carries `applyset.kubernetes.io/part-of`, which an instance of KRO owns. A CUE claim of an App's name fails its sync on it (A claim's name and an App's, under Projects) |
+| `app-argocd-guard` | the kinds of the App's children, as `kro-app-guard` matches them, written by Argo CD's application controller | a create, change or delete of an object that carries the `kro.run/instance-kind: App` and `kro.run/instance-group: machines.holos.run` labels, before or after the write, with a message that names the App; and of one that carries another KRO instance's `kro.run/instance-kind` with `applyset.kubernetes.io/part-of`. An ApplySet of another tool, such as kubectl's, has no `kro.run/` label and is admitted |
+| `app-argocd-namespace-guard` | every namespaced resource, written by Argo CD's application controller | a create, change or delete of any object in a Namespace that carries an App's instance labels, with a message that names the App. It reads only the Namespace's labels, so it refuses nothing outside an App's Namespace. With `app-argocd-guard`, a CUE claim of an App's name never syncs (A claim's name and an App's, under Projects) |
 
 On every cluster that runs KRO, the kro component renders two more:
 
@@ -7155,21 +7156,27 @@ component, marina, neither takes the other's.
   exists, whatever made it (the `fly apps create` item, not yet built).
 - **A claim on an App's name.** Nothing in CUE knows the App, so the render
   and its tests pass. `app-argocd-guard` refuses Argo CD's write to an object
-  that carries KRO's instance labels of an App, or that is in an App's
-  Namespace, so `project-<name>` fails its sync at its first object, the
-  Namespace in wave -3, and nothing of the App's changes:
+  that carries KRO's instance labels of an App, and
+  `app-argocd-namespace-guard` its write of any object in an App's
+  Namespace. Argo CD on marina diffs server-side, sending each object to
+  the API server as a dry run when it compares, so the refusal comes while
+  `project-<name>` is compared, not synced: the Application reports a
+  `ComparisonError` and its sync status stays `Unknown`, it never syncs,
+  and nothing is written, not even its first wave:
 
   ```sh
   kubectl -n argocd get application project-<name> \
-    -o jsonpath='{.status.operationState.message}'
+    -o jsonpath='{.status.conditions[?(@.type=="ComparisonError")].message}'
   # ... ValidatingAdmissionPolicy 'app-argocd-guard' ... denied request:
   # Namespace <name> belongs to App <name>, which KRO manages; a CUE claim
   # of the same name cannot take it, and Argo CD may not update it. ...
   ```
 
   Rename the claim, or, if the App should go, have a platform owner delete
-  it (`kubectl delete app <name>`, as `/platform/owners`); once KRO has
-  deleted its children, the claim's next sync makes its own.
+  it (`kubectl delete apps.machines.holos.run <name>`, as
+  `/platform/owners`; plain `app` is also Argo CD's Application's short
+  name); once KRO has deleted its children, the claim's next comparison
+  passes and its sync makes its own.
 
 #### A name held by a removed claim
 
@@ -7178,8 +7185,8 @@ An App whose name a removed claim held is admitted, and stays short of
 claim's object holds, is refused as an adoption, and the App reports it:
 
 ```sh
-kubectl get app <name>                 # State is not ACTIVE
-kubectl get app <name> -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.message}{"\n"}{end}'
+kubectl get apps.machines.holos.run <name>       # State is not ACTIVE
+kubectl get apps.machines.holos.run <name> -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.message}{"\n"}{end}'
 # ... KRO may not adopt namespaces <name>: it exists and does not carry the
 # applyset.kubernetes.io/part-of label of the App that applies it ...
 ```

@@ -761,10 +761,40 @@ func TestAdmissionPolicies(t *testing.T) {
 	meta(claimRole)["resourceVersion"] = meta(current(appRole))["resourceVersion"]
 	check(write{name: "Argo CD applies a claim's ClusterRole over an App's", as: asArgoCD, method: "PUT", obj: claimRole, refuse: "ClusterRole " + impersonator + " belongs to App web-app"})
 	check(write{name: "Argo CD creates an object with an App's labels", as: asArgoCD, method: "POST", obj: child("Namespace", "web-app"), refuse: "belongs to App web-app"})
+	// An ApplySet of another tool, such as kubectl's, carries no kro.run/
+	// label; another instance of KRO's child carries both.
 	tagged := asClaim("Namespace", "choria")
 	meta(tagged)["name"] = "tagged"
 	setLabel(tagged, "applyset.kubernetes.io/part-of", "applyset-other-v1")
-	check(write{name: "Argo CD creates an object with KRO's applyset label", as: asArgoCD, method: "POST", obj: tagged, refuse: "Namespace tagged carries the label applyset.kubernetes.io/part-of=applyset-other-v1"})
+	check(write{name: "Argo CD creates an object in kubectl's ApplySet", as: asArgoCD, method: "POST", obj: tagged})
+	setLabel(tagged, "kro.run/instance-kind", "Widget")
+	setLabel(tagged, "kro.run/instance-group", "example.com")
+	setLabel(tagged, "kro.run/instance-name", "w1")
+	check(write{name: "Argo CD creates an object of another KRO instance", as: asArgoCD, method: "POST", obj: tagged, refuse: "Namespace tagged belongs to Widget w1, an instance KRO manages (applyset.kubernetes.io/part-of=applyset-other-v1)"})
+
+	// app-argocd-namespace-guard: an object of a kind no App child is, in
+	// an App's Namespace and elsewhere.
+	statefulSet := func(ns string) map[string]any {
+		labels := map[string]any{"app": "db"}
+		return map[string]any{
+			"apiVersion": "apps/v1", "kind": "StatefulSet",
+			"metadata": map[string]any{"name": "db", "namespace": ns},
+			"spec": map[string]any{
+				"selector": map[string]any{"matchLabels": labels},
+				"template": map[string]any{
+					"metadata": map[string]any{"labels": labels},
+					"spec":     map[string]any{"containers": []any{map[string]any{"name": "db", "image": "postgres"}}},
+				},
+			},
+		}
+	}
+	refusedBy("app-argocd-namespace-guard", asArgoCD, statefulSet("web-app"))
+	check(write{name: "Argo CD creates a claim's StatefulSet in an App's Namespace", as: asArgoCD, method: "POST", obj: statefulSet("web-app"), refuse: "StatefulSet web-app/db is in Namespace web-app, which belongs to App web-app"})
+	check(write{name: "the admin creates a StatefulSet in an App's Namespace", as: admin, method: "POST", obj: statefulSet("web-app")})
+	check(write{name: "Argo CD creates a StatefulSet in a Namespace of no App", as: asArgoCD, method: "POST", obj: statefulSet("app-fixture")})
+	if code, msg := s.call("POST", objectPath(statefulSet("nowhere"), false), statefulSet("nowhere"), &asArgoCD, true); code != 404 || strings.Contains(msg, "ValidatingAdmissionPolicy") {
+		t.Errorf("Argo CD creates a StatefulSet in a namespace that does not exist: %d %s; want 404 from the namespace's lifecycle", code, msg)
+	}
 	check(write{name: "KRO updates an App's Namespace", as: asKRO, method: "PUT", obj: current(appNS)})
 	check(write{name: "KRO updates an App's ClusterRole", as: asKRO, method: "PUT", obj: current(appRole)})
 	check(write{name: "a platform owner deletes an App's Namespace", as: asOwner, method: "DELETE", obj: appNS})

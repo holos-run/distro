@@ -60,10 +60,12 @@ import (
 //
 //   - A claim on an App's name: app-argocd-guard refuses a write by Argo CD
 //     to an object of a kind an App's children are, which carries KRO's
-//     instance labels of an App, before or after the write, or KRO's applyset
-//     label, or which is in an App's Namespace. The claim's Application fails
-//     its sync at its first object, the Namespace, with a refusal that names
-//     the App, and the App's objects stay as they are.
+//     instance labels of an App, before or after the write, or those of
+//     another instance of KRO; app-argocd-namespace-guard refuses its write
+//     of any object in an App's Namespace. Argo CD's server-side diff sends
+//     each object as a dry run when it compares, so the refusal is the
+//     Application's ComparisonError, with the App named, the Application
+//     never syncs, and nothing is written, not even its first wave.
 //   - An App on a claim's name: the reserved names (app-record) hold every
 //     claim of the collection, and the write guard (kro-app-guard) refuses
 //     KRO's write to an object that exists without the App's applyset label,
@@ -93,6 +95,9 @@ AppAdmission: {
 	// argoCDGuard is the policy that refuses Argo CD's write of an App's
 	// object (README, A claim's name and an App's).
 	argoCDGuard: "app-argocd-guard"
+	// argoCDNamespaceGuard is the one that refuses Argo CD's write of any
+	// object in an App's Namespace.
+	argoCDNamespaceGuard: "app-argocd-namespace-guard"
 
 	// instanceKeys and managedBy are the keys KRO stamps on an instance
 	// (KRO.admission).
@@ -414,70 +419,110 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			}]
 		}
 
-		// app-argocd-guard refuses Argo CD's write of an App's object: a CUE
-		// claim of an App's name renders objects of the same names, and its
-		// Application would otherwise take them over, or prune them. It
-		// matches the kinds of the App's children, as the write guard does
-		// (app.cue), and Argo CD's application controller alone, so KRO, the
-		// reconcilers and the admin are not matched.
-		ValidatingAdmissionPolicy: (A.argoCDGuard): spec: {
-			let L = {
-				kind:     K.instanceKindLabel
-				group:    K.instanceGroupLabel
-				name:     K.instanceNameLabel
-				applyset: K.applysetLabel
-			}
+		// app-argocd-guard and app-argocd-namespace-guard refuse Argo CD's
+		// write of an App's object: a CUE claim of an App's name renders
+		// objects of the same names, and its Application would otherwise take
+		// them over, or prune them. Both match Argo CD's application
+		// controller alone, so KRO, the reconcilers and the admin are not
+		// matched.
+		//
+		// app-argocd-guard matches the kinds of the App's children, as the
+		// write guard does (app.cue), and refuses an object that carries an
+		// App's instance labels, before or after the write, or those of
+		// another instance of KRO with KRO's applyset label. An ApplySet of
+		// another tool, such as kubectl's, carries no kro.run/ label and is
+		// not refused.
+		let L = {
+			kind:     K.instanceKindLabel
+			group:    K.instanceGroupLabel
+			name:     K.instanceNameLabel
+			applyset: K.applysetLabel
+		}
 
-			// AppOf is CEL true of a map of labels that are an App's child's.
-			let AppOf = {
-				in:  string
-				out: "(\(in)[?'\(L.kind)'].orValue('') == '\(K.app.kind)' && \(in)[?'\(L.group)'].orValue('') == '\(K.app.group)')"
-			}
-			let Old = "variables.oldLabels"
-			let New = "variables.newLabels"
-			let NS = "variables.nsLabels"
-			let Where = "request.kind.kind + ' ' + (has(request.namespace) && request.namespace != '' && request.kind.kind != 'Namespace' ? request.namespace + '/' : '') + request.name"
+		// AppOf is CEL true of a map of labels that are an App's child's.
+		let AppOf = {
+			in:  string
+			out: "(\(in)[?'\(L.kind)'].orValue('') == '\(K.app.kind)' && \(in)[?'\(L.group)'].orValue('') == '\(K.app.group)')"
+		}
+		// KROOf is CEL true of a map of labels that are any KRO instance's
+		// child's: KRO's applyset label with its instance labels.
+		let KROOf = {
+			in:  string
+			out: "(\(in)[?'\(L.applyset)'].orValue('') != '' && \(in)[?'\(L.kind)'].orValue('') != '')"
+		}
+		let Old = "variables.oldLabels"
+		let New = "variables.newLabels"
+		let NS = "variables.nsLabels"
+		let Where = "request.kind.kind + ' ' + (has(request.namespace) && request.namespace != '' && request.kind.kind != 'Namespace' ? request.namespace + '/' : '') + request.name"
+		let Labels = [
+			{name: "oldLabels", expression: "request.operation == 'CREATE' || oldObject == null ? {} : oldObject.metadata.?labels.orValue({})"},
+			{name: "newLabels", expression: "request.operation == 'DELETE' || object == null ? {} : object.metadata.?labels.orValue({})"},
+			{name: "held", expression: "\((AppOf & {in: Old}).out) || \((AppOf & {in: New}).out)"},
+			{name: "op", expression: "request.operation.lowerAscii()"},
+		]
+		let Rename = "Rename the claim, or have a platform owner delete the App first (holos/README.md, A claim\\'s name and an App\\'s)."
+		ValidatingAdmissionPolicy: (A.argoCDGuard): spec: {
 			failurePolicy: "Fail"
 			matchConstraints: resourceRules: _appDefinition.resources.ValidatingAdmissionPolicy[K.app.guard].spec.matchConstraints.resourceRules
 			matchConditions: [{
 				name:       "argocd"
 				expression: "request.userInfo.username == '\(U.argoCD)'"
 			}]
-			variables: [
-				{name: "oldLabels", expression: "request.operation == 'CREATE' || oldObject == null ? {} : oldObject.metadata.?labels.orValue({})"},
-				{name: "newLabels", expression: "request.operation == 'DELETE' || object == null ? {} : object.metadata.?labels.orValue({})"},
-				// nsLabels are the labels of the Namespace the object is in;
-				// none for a cluster-scoped object or a Namespace.
-				{name: "nsLabels", expression: "namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})"},
-				{name: "held", expression: "\((AppOf & {in: Old}).out) || \((AppOf & {in: New}).out)"},
+			variables: list.Concat([Labels, [
 				{name: "app", expression: "\((AppOf & {in: Old}).out) ? \(Old)[?'\(L.name)'].orValue('') : \(New)[?'\(L.name)'].orValue('')"},
-				{name: "nsApp", expression: "\((AppOf & {in: NS}).out) ? \(NS)[?'\(L.name)'].orValue('') : ''"},
-				{name: "applyset", expression: "\(Old)[?'\(L.applyset)'].orValue(\(New)[?'\(L.applyset)'].orValue(''))"},
-				{name: "op", expression: "request.operation.lowerAscii()"},
-			]
+				{name: "kro", expression: "\((KROOf & {in: Old}).out) ? \(Old) : \((KROOf & {in: New}).out) ? \(New) : {}"},
+			]])
 			validations: [
 				{
 					expression:        "!variables.held"
 					message:           "The object belongs to an App, which KRO manages; a CUE claim of the same name cannot take it, and Argo CD may not write it."
-					messageExpression: "\(Where) + ' belongs to App ' + variables.app + ', which KRO manages; a CUE claim of the same name cannot take it, and Argo CD may not ' + variables.op + ' it. Rename the claim, or have a platform owner delete the App first (holos/README.md, A claim\\'s name and an App\\'s).'"
+					messageExpression: "\(Where) + ' belongs to App ' + variables.app + ', which KRO manages; a CUE claim of the same name cannot take it, and Argo CD may not ' + variables.op + ' it. \(Rename)'"
 					reason:            "Forbidden"
 				},
 				{
-					expression:        "variables.held || !(\((AppOf & {in: NS}).out))"
-					message:           "The object is in the Namespace of an App, which KRO manages; a CUE claim of the same name cannot write in it."
-					messageExpression: "\(Where) + ' is in Namespace ' + request.namespace + ', which belongs to App ' + variables.nsApp + ' and KRO manages; a CUE claim of the same name cannot write in it, and Argo CD may not ' + variables.op + ' it. Rename the claim, or have a platform owner delete the App first (holos/README.md, A claim\\'s name and an App\\'s).'"
-					reason:            "Forbidden"
-				},
-				{
-					expression:        "variables.held || variables.applyset == ''"
-					message:           "The object carries KRO's applyset label, so an instance of KRO owns it, and Argo CD may not write it."
-					messageExpression: "\(Where) + ' carries the label \(L.applyset)=' + variables.applyset + ', so an instance of KRO owns it, and Argo CD may not ' + variables.op + ' it.'"
+					expression:        "variables.held || size(variables.kro) == 0"
+					message:           "The object belongs to an instance of KRO, and Argo CD may not write it."
+					messageExpression: "\(Where) + ' belongs to ' + variables.kro[?'\(L.kind)'].orValue('') + ' ' + variables.kro[?'\(L.name)'].orValue('') + ', an instance KRO manages (\(L.applyset)=' + variables.kro[?'\(L.applyset)'].orValue('') + '), and Argo CD may not ' + variables.op + ' it.'"
 					reason:            "Forbidden"
 				},
 			]
 		}
 
-		for P in ["app-writers", "app-record", "app-atespaces", "app-groupgrants", "app-backend-impersonation", A.argoCDGuard] {
+		// app-argocd-namespace-guard matches every namespaced resource, so
+		// that the claim's objects of kinds no App child is, such as a
+		// StatefulSet of its own manifests, are refused in an App's Namespace
+		// too, whatever order Argo CD writes them in. Its one check reads the
+		// labels of the Namespace the object is in, which the API server has
+		// at hand; a Namespace and a cluster-scoped object are not matched,
+		// and a write in a namespace that does not exist is refused before
+		// admission policies run.
+		ValidatingAdmissionPolicy: (A.argoCDNamespaceGuard): spec: {
+			failurePolicy: "Fail"
+			matchConstraints: resourceRules: [{
+				apiGroups: ["*"]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE", "DELETE"]
+				resources: ["*"]
+				scope: "Namespaced"
+			}]
+			matchConditions: [{
+				name:       "argocd"
+				expression: "request.userInfo.username == '\(U.argoCD)'"
+			}]
+			variables: list.Concat([[
+				{name: "nsLabels", expression: "namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})"},
+			], Labels])
+			validations: [{
+				// An object that is the App's own is app-argocd-guard's to
+				// refuse, with the message that says so.
+				expression:        "!\((AppOf & {in: NS}).out) || variables.held"
+				message:           "The object is in the Namespace of an App, which KRO manages; a CUE claim of the same name cannot write in it."
+				messageExpression: "\(Where) + ' is in Namespace ' + request.namespace + ', which belongs to App ' + \(NS)[?'\(L.name)'].orValue('') + ' and KRO manages; a CUE claim of the same name cannot write in it, and Argo CD may not ' + variables.op + ' it. \(Rename)'"
+				reason:            "Forbidden"
+			}]
+		}
+
+		for P in ["app-writers", "app-record", "app-atespaces", "app-groupgrants", "app-backend-impersonation", A.argoCDGuard, A.argoCDNamespaceGuard] {
 			ValidatingAdmissionPolicy: (P): metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 			ValidatingAdmissionPolicyBinding: (P): {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
