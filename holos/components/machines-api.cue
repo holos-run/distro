@@ -423,6 +423,53 @@ MachinesAPI: {
 		audiences: list.SortStrings(list.Concat([[for _, C in claims {C.client}], [Keycloak.clients.kubectl]]))
 	}
 
+	// login is a person's sign-in to the service, for a member of the
+	// organization who has no app yet (kubectl-machines-login-for-a-person-with-no-app,
+	// the Claim_Records_On_KRO project's section 3): `kubectl machines login
+	// --server <url>` reads the server's discovery document, runs the device
+	// flow against the realm for client, and caches the access token, which
+	// the server accepts beside an app's ServiceAccount token, told apart by
+	// its iss.
+	//
+	//   - client is the realm's public client machines-api, the service's own,
+	//     so the service never receives a token the Kubernetes API accepts
+	//     (kubectl's). The device grant alone: no standard flow and no
+	//     redirect. PKCE S256, as on every public client the controller makes,
+	//     which Keycloak applies to the device grant too, and the plugin
+	//     sends. Full scope off, so the realm's roles scope adds no other
+	//     client, account among them, to aud, and the audience mapper puts
+	//     machines-api there: the access token's aud is machines-api alone,
+	//     which the server checks exactly, with its azp the client. No other
+	//     client may emit that audience, and none does: no person holds a
+	//     role of this client. Its access token lives lifespan, an hour,
+	//     enough for a fly launch: flyctl reads FLY_API_TOKEN once and never
+	//     refreshes it. The realm's groups scope puts the person's groups in
+	//     it, by full path.
+	//   - group is /platform/members (Keycloak.groups.members), whose members
+	//     are the cluster's organizationMembers, and member is the server's
+	//     CEL expression that tests for it.
+	//
+	// enabled on a cluster whose pins set machinesAPI.login, which pins.cue
+	// checks against the two releases.
+	login: {
+		enabled: bool | *false
+		if Cluster.pins.machinesAPI.login != _|_ {
+			enabled: Cluster.pins.machinesAPI.login
+		}
+		client:   name
+		issuer:   Keycloak.issuer
+		lifespan: "1h"
+		// caFile is the private root, which the realm's certificate chains
+		// to, mounted with the Substrate wiring (OnSubstrate).
+		caFile: registryCAFile
+		group:  Keycloak.groups.members
+		member: "has(claims.groups) && \"\(group.path)\" in claims.groups"
+		// members are the group's members, by email, each a person with a
+		// login on the cluster: an email that is not one fails here.
+		let ByEmail = {for _, A in Projects.accounts {(A.email): A}}
+		members: [for EMAIL, _ in Cluster.organizationMembers {ByEmail[EMAIL].email}]
+	}
+
 	// spiffeID is the SPIFFE ID of the server's pod certificate from
 	// Substrate's pod identity signer, which the substrate component puts on
 	// the router's allowed list when requestPath is set. The router admits

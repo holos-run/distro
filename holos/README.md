@@ -5371,6 +5371,27 @@ the rest, in the Secrets Manager's shape.
   refused by the RequestAuthentication with 403, not 401
   (`jwt_authn_access_denied{Audiences_in_Jwt_are_not_allowed}`).
 
+- **A person's sign-in** (`MachinesAPI.login`). With
+  `machinesAPI.login: true` in the cluster's pins, from machines-api 0.16.0
+  with holos-controller 0.26.0, a member of the organization who has no app
+  signs in with `kubectl machines login --server https://machines-api.<ingress domain>`,
+  the device flow against the realm, and `eval "$(kubectl machines env)"`
+  points flyctl at the service with their own token. The component renders
+  the public `Client` `machines-api`, the service's own, so the service never
+  receives a token the Kubernetes API accepts: the device grant alone, PKCE,
+  full scope off and the audience mapper, so the access token's `aud` is
+  `machines-api` alone, and an access token lifespan of one hour, enough for
+  a `fly launch`, since flyctl reads `FLY_API_TOKEN` once. It renders, in
+  `keycloak`, the `Group` `/platform/members` and its `GroupMembership`,
+  whose members are the cluster's `organizationMembers` in `clusters.cue`,
+  each a person with a login on the cluster, so adding a member is a commit.
+  The server gets `MACHINES_API_OIDC_ISSUER` (the realm),
+  `MACHINES_API_OIDC_ISSUER_CA_FILE` (the private root),
+  `MACHINES_API_OIDC_AUDIENCE` and `MACHINES_API_OIDC_AUTHORIZED_PARTY`
+  (`machines-api`), and `MACHINES_API_OIDC_MEMBER`, which tests the groups
+  claim for `/platform/members`. On marina the members are
+  `jeff@bank.internal` and `ri.pienaar@bank.internal`.
+
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
 `api` on marina, is a name no claim may take (Adding a project, below), since an app answers

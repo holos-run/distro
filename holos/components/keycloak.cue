@@ -71,6 +71,14 @@ Keycloak: {
 			name: "platform-owners"
 			path: "/platform/owners"
 		}
+		// members is the group of the members of machines-api's
+		// organization (Cluster.organizationMembers), which the server's
+		// -oidc-member expression tests for. The machines-api component
+		// makes it, on a cluster with MachinesAPI.login.
+		members: {
+			name: "platform-members"
+			path: "/platform/members"
+		}
 	}
 
 	// users are the platform's people in the realm, by username: the owners

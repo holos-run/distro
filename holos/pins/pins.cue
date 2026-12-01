@@ -289,6 +289,14 @@ import (
 		// so it finds its apps by the watch of the labelled Namespaces alone.
 		// Set it in a change of its own after 0.12.0 has synced.
 		claimObjectsOnly?: bool
+		// login, from the release that serves the discovery document and
+		// `kubectl machines login` (kubectl-machines-login-for-a-person-with-no-app,
+		// 0.16.0), with a holosController whose Client has the device grant
+		// (0.26.0), lets a person with no app sign in to the service: the
+		// realm's public client machines-api, the members group and the
+		// server's -oidc- flags (MachinesAPI.login). It needs initDigest,
+		// whose private root the server trusts the realm with.
+		login?: bool
 
 		if MA.kro != _|_ {
 			_kro: "agrees with the write guard"
@@ -343,6 +351,19 @@ import (
 		}
 		if ServesAppPlane && Path && !Roles {
 			_appRoles: "machines-api \(MA.version) serves each app's name only on its app plane, behind sign-in, and needs machinesAPI.appRoles with requestPath (pins.cue)"
+		}
+		let Login = [if MA.login != _|_ {MA.login}, false][0]
+		let ServesLogin = strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 16
+		let DeviceClients = strconv.Atoi(C[1]) > 0 || strconv.Atoi(C[2]) >= 26
+		_login: "agrees with the version"
+		if Login && !ServesLogin {
+			_login: "machinesAPI.login is set, but machines-api \(MA.version) is before 0.16.0, which serves the discovery document kubectl machines login reads: unset it, or set it with version 0.16.0 or later (pins.cue)"
+		}
+		if Login && !DeviceClients {
+			_login: "machinesAPI.login needs holosController 0.26.0 or later, whose Client has the device grant, the token lifespan and the audience mapper (pins.cue)"
+		}
+		if Login && MA.initDigest == _|_ {
+			_login: "machinesAPI.login needs initDigest: the server trusts the realm with the private root it mounts with it (pins.cue)"
 		}
 		let Only = [if MA.claimObjectsOnly != _|_ {MA.claimObjectsOnly}, false][0]
 		_claimObjectsOnly: "agrees with the version"
