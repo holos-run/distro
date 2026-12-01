@@ -476,11 +476,14 @@ two into each node's config; `labels` sets the third once the nodes have joined.
 `gen` and `apply` apply config to every node again, not to the new ones alone.
 A node whose config `gen` has not changed takes it without a change, but any
 other difference goes with it: a patch edited since the last `apply`, and what
-was patched in live and is not in the saved configs. The workers' [trust of the
-root](../../holos/README.md#trusting-the-root-on-the-workers) is such a patch.
-`apply` takes it off every worker, and the new ones never had it, so the last
-steps below patch it in and restart the new ones. They come after `labels`: the
-patch goes to the nodes Kubernetes has, and `labels` waits for the new ones.
+was patched in live and is not in the saved configs. The private root is
+not such a patch once `talosvm trust` has written `trusted-roots.yaml`: `gen`
+puts it in every node's config, the new ones' included, and `apply` keeps it
+([The cluster's private root](#the-clusters-private-root)). A cluster whose
+state directory lacks the file runs `trust` and `gen` first, or `apply` takes
+the root off its workers. The new nodes still need a restart, since
+containerd reads the trust store when it starts; it comes after `labels`,
+which waits for them to join.
 
 Add the pool to the cluster's `talosvm.json`, after the pools that are there:
 VMs take their addresses in order, and `create` refuses a pool that would move
@@ -502,7 +505,7 @@ go run ./providers/talos/cmd/talosvm gen -cluster "$cluster"
 export TALOSCONFIG=~/.config/holos/talos/$cluster/talosconfig
 jq -r '.[] | "\(.name) \(.address)"' ~/.config/holos/talos/$cluster/nodes.json | while read -r n a; do
   case " $new " in *" $a "*) continue ;; esac
-  # Stop if one would reboot, or shows more than the trust of the root going.
+  # Stop if one would reboot, or shows more than the order of its documents.
   talosctl apply-config -n "$a" -e "$a" --dry-run --file ~/.config/holos/talos/$cluster/nodes/$n.yaml </dev/null
 done
 
@@ -511,7 +514,7 @@ go run ./providers/talos/cmd/talosvm labels -cluster "$cluster"
 kubectl --kubeconfig ~/.config/holos/talos/$cluster/kubeconfig get nodes \
   -o custom-columns='NAME:.metadata.name,TAINTS:.spec.taints[*].key'
 
-# Now run the loop in "Trusting the root on the workers", linked above, and then:
+# containerd on the new nodes reads the root from their next start:
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 # restart refuses a node that is not Ready or has no Ready Cilium and ztunnel pod.
 kubectl wait --for=condition=Ready node --all --timeout=10m
@@ -748,13 +751,12 @@ them, then `gen` and `apply`.
 
 `apply` sends every node its whole config, so it also takes off what was
 patched in live ([Adding a pool to a running
-cluster](#adding-a-pool-to-a-running-cluster)). On a running garage cluster
-that includes the workers' trust of the private root, a `TrustedRootsConfig`
-patched in at bootstrap: after an `apply`, patch it on again and restart the
-workers ([Trusting the root on the
-workers](../../holos/README.md#trusting-the-root-on-the-workers)), until the
-tech debt item `cluster-sh-apply-keeps-the-workers-trust-of-the-root`
-(Marina_Cluster_Tech_Debt in the planning board) keeps it. To give a running
+cluster](#adding-a-pool-to-a-running-cluster)). The private root is not
+among them once `talosvm trust` has written `trusted-roots.yaml`, since `gen`
+puts it in every saved config ([The cluster's private
+root](#the-clusters-private-root)); a cluster whose state directory lacks the
+file, as treasury's, cartography's and marina's did when shipyard was built,
+runs `trust` and `gen` before an `apply`. To give a running
 cluster one patch alone, patch it onto the nodes it is for. A cluster generated before
 `patches/worker.yaml` existed takes the workers' volume this way, before the
 platform's `local-path` with the path under `/var/mnt` is synced: on a node
@@ -853,8 +855,8 @@ go run ./providers/talos/cmd/talosvm trust -cluster tidepool   # the nodes
 go run ./providers/talos/cmd/talosvm root  -cluster tidepool   # this machine: prints, runs nothing
 ```
 
-`trust` gives every node the root, the step the garage does by hand
-([Trusting the root on the
+`trust` gives every node the root, as the garage does too, followed there by
+`gen` and a restart of the workers ([Trusting the root on the
 workers](../../holos/README.md#trusting-the-root-on-the-workers)). It writes
 the root as a `TrustedRootsConfig` named `private-ca` to `trusted-roots.yaml`
 in the state directory, patches it onto each node that does not yet trust it
