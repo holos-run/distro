@@ -117,8 +117,8 @@ pins: tidepool: {
 	// machines-api v0.14.0, which maps each Machine onto a Substrate actor. This cluster
 	// does not take the component, so nothing renders it.
 	machinesAPI: {
-		version: "0.14.0"
-		digest:  "sha256:f83890003e2353738292665359506d0cfd0954bb31328451083281ca434d65b7"
+		version: "0.16.0"
+		digest:  "sha256:b8516d12ad5ed2a4ee5db67ff4457a17d18288d3077df28fbebcc713149d9a41"
 	}
 
 	oauth2Proxy: {

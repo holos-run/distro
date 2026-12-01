@@ -52,6 +52,12 @@ import (
 //	crd/substrate.holos.run_atespaces.yaml            sha256:afeb043124eaace19d132bafa838f90e685bfe36f6b3ab16ad8f5585ec6abf86
 //	deploy/rbac/role.yaml                             sha256:bd76d71736f4a029f99e863b091970294e882a7374e7c8a2f0787f133e0254a1
 //
+// 0.26.0's are 0.25.0's but for one file: the Client gains standardFlow,
+// deviceAuthorizationGrant, accessTokenLifespan, fullScopeAllowed and
+// ownAudience, which machines-api's login client sets (MachinesAPI.login):
+//
+//	crd/keycloak.holos.run_clients.yaml               sha256:d625527ac991eaccfeb41037b8fef9d84b4312fb04e2940725a46761ba97af5f
+//
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for
 // every kind it serves and needs each kind's CRD to start. From 0.25.0 the
 // ninth, Atespace's, on every cluster, though the manager starts its
