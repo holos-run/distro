@@ -13,7 +13,7 @@ spec:
   template:
     metadata:
       annotations:
-        holos.run/rules-hash: 9a737f6c
+        holos.run/rules-hash: ac03dcb9
       labels:
         app.kubernetes.io/name: machines-api
     spec:
@@ -49,7 +49,7 @@ spec:
         - name: MACHINES_API_SUBSTRATE_TOKEN_FILE
           value: /var/run/ate/api/token
         - name: MACHINES_API_INIT_IMAGE
-          value: ghcr.io/holos-run/machines-init:v0.17.0@sha256:3aa90453512dfe0d54f1393bb286fc7bc67a1aada05a1a6720ffcf4394571758
+          value: ghcr.io/holos-run/machines-init:v0.18.0@sha256:3d351c0f991532deb042da95002795ec56b10e8f823caed84e4adf089ff91680
         - name: MACHINES_API_REGISTRIES
           value: quay.marina.bank.internal
         - name: MACHINES_API_REGISTRY_CA_FILE
@@ -94,7 +94,7 @@ spec:
           value: machines-api
         - name: MACHINES_API_OIDC_MEMBER
           value: has(claims.groups) && "/platform/members" in claims.groups
-        image: ghcr.io/holos-run/machines-api:v0.17.0@sha256:6f295b98d63263cebb3a7d6bc5aa23d6bbaedf1c75638339d8a81aa9ccf79ed8
+        image: ghcr.io/holos-run/machines-api:v0.18.0@sha256:274cb09df1277a52e1a916c6d64c2fb16eb42a211aeba8418502ae9b2cf8d606
         livenessProbe:
           httpGet:
             path: /healthz
