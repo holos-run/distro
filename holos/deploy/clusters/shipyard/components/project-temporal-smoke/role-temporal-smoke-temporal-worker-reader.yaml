@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+    name: temporal-smoke-temporal-worker-reader
+    namespace: temporal-smoke
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - temporal-worker-temporal-smoke-oidc
+      resources:
+        - secrets
+      verbs:
+        - get

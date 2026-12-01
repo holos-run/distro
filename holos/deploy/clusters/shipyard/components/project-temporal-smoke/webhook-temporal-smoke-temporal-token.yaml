@@ -1,0 +1,24 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Webhook
+metadata:
+    labels:
+        holos.run/project: temporal-smoke
+    name: temporal-smoke-temporal-token
+    namespace: temporal-smoke
+spec:
+    body: grant_type=client_credentials&client_id=temporal-worker-temporal-smoke&client_secret={{ index .client "client-secret" | urlquery }}
+    caProvider:
+        key: ca.crt
+        name: private-ca
+        type: ConfigMap
+    headers:
+        Content-Type: application/x-www-form-urlencoded
+    method: POST
+    result: {}
+    secrets:
+        - name: client
+          secretRef:
+            key: client-secret
+            name: temporal-worker-temporal-smoke-webhook
+    timeout: 10s
+    url: https://keycloak.shipyard.bank.internal/realms/default/protocol/openid-connect/token

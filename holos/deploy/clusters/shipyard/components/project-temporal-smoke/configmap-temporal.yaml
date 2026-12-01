@@ -1,0 +1,17 @@
+apiVersion: v1
+data:
+    address: temporal-grpc.shipyard.bank.internal:443
+    audience: temporal
+    caConfigMap: private-ca
+    caKey: ca.crt
+    connection: temporal
+    namespace: temporal-smoke
+    tokenKey: token
+    tokenSecret: temporal-smoke-temporal-token
+    ui: https://temporal.shipyard.bank.internal/namespaces/temporal-smoke/workflows
+kind: ConfigMap
+metadata:
+    labels:
+        holos.run/project: temporal-smoke
+    name: temporal
+    namespace: temporal-smoke
