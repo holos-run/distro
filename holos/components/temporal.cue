@@ -28,6 +28,14 @@ import "list"
 // values and patches, and re-render: holos pulls the chart by version into
 // the component's vendor/ cache, which is committed. The schema Job's name
 // follows the chart's version and the schema settings, so it runs again.
+//
+// The server's image is upstream's: images.server below names
+// docker.io/temporalio/server and tags it with the pin's version. The
+// distro's build of it, ghcr.io/holos-run/temporal-server (docs/forks.md,
+// Images), is not in that repository, so its digest in digests.server alone
+// would not pull. Moving to it also moves images.server.repository to
+// ghcr.io/holos-run/temporal-server and its tag to the image's own,
+// <upstream>-holos.<n>, from a server field the pin gains for it.
 Temporal: {
 	// version is the server's release, the chart's appVersion, which is the
 	// admin tools' tag too.

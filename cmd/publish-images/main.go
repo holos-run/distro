@@ -1,10 +1,12 @@
 // Command publish-images builds the Substrate and kagent images and kagent's
-// charts from the holos-run forks at two pinned commits, pushes them under one
-// registry prefix, and reports the digest of everything it pushed. It is what
+// charts from the holos-run forks at two pinned commits, and the Temporal
+// server image from this repository, pushes them under one registry prefix,
+// and reports the digest of everything it pushed. It is what
 // .github/workflows/publish-images.yaml runs, and it runs the same way on a
 // workstation against a local registry.
 //
-//	go run ./cmd/publish-images -substrate-sha <sha> -kagent-sha <sha> [flags]
+//	go run ./cmd/publish-images -substrate-sha <sha> -kagent-sha <sha> \
+//	  -temporal-server-version <version> [flags]
 //
 // Each fork is cloned at its SHA, which must be on one of the fork's holos-*
 // branches (docs/forks.md), and is tagged with
@@ -27,7 +29,15 @@
 // packaging wants are not built; the platform takes them from kagent's own
 // registry. The CLI is not built either.
 //
-// Both builds use the current buildx builder, so the caller decides how images
+// The Temporal server image is built from images/temporal-server in this
+// checkout, which must be committed, and from main when run in Actions: `docker
+// buildx build` of its Dockerfile for every -platforms entry, pushed as
+// <registry>/temporal-server:<version>. -temporal-server-version names the
+// version, <upstream>-holos.<n>, and must be what the module's VERSION file
+// says, whose upstream release must be the one its go.mod requires and its
+// Dockerfile's base is tagged with.
+//
+// All builds use the current buildx builder, so the caller decides how images
 // are built: the workflow sets up QEMU and a docker-container builder, which
 // kagent's controller image needs for arm64. Registry credentials are docker's,
 // which ko, buildx, imagetools and helm all read.
@@ -56,15 +66,19 @@ import (
 )
 
 type options struct {
-	substrateSHA  string
-	kagentSHA     string
-	substrateRepo string
-	kagentRepo    string
-	registry      string
-	platforms     []string
-	out           string
-	workDir       string
-	plainHTTP     bool
+	substrateSHA string
+	kagentSHA    string
+	// temporalServerVersion is the Temporal server image's version, empty to
+	// skip it; temporalServerDir is its module.
+	temporalServerVersion string
+	temporalServerDir     string
+	substrateRepo         string
+	kagentRepo            string
+	registry              string
+	platforms             []string
+	out                   string
+	workDir               string
+	plainHTTP             bool
 }
 
 // build is one fork's part of the result.
@@ -86,16 +100,20 @@ type subject struct {
 	Ref string `json:"ref"`
 	// Kind is image or chart.
 	Kind string `json:"kind"`
-	// Fork is substrate or kagent.
+	// Fork is substrate, kagent or temporal-server, the source it was built
+	// from.
 	Fork string `json:"fork"`
 }
 
 type result struct {
-	Registry  string    `json:"registry"`
-	Platforms []string  `json:"platforms"`
-	Substrate *build    `json:"substrate,omitempty"`
-	Kagent    *build    `json:"kagent,omitempty"`
-	Subjects  []subject `json:"subjects"`
+	Registry  string   `json:"registry"`
+	Platforms []string `json:"platforms"`
+	Substrate *build   `json:"substrate,omitempty"`
+	Kagent    *build   `json:"kagent,omitempty"`
+	// TemporalServer's Repository is the module's directory in this
+	// checkout, and its SHA the checkout's commit.
+	TemporalServer *build    `json:"temporalServer,omitempty"`
+	Subjects       []subject `json:"subjects"`
 }
 
 func main() {
@@ -118,6 +136,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs.SetOutput(stderr)
 	fs.StringVar(&o.substrateSHA, "substrate-sha", "", "full commit SHA to build in the Substrate fork; empty skips Substrate")
 	fs.StringVar(&o.kagentSHA, "kagent-sha", "", "full commit SHA to build in the kagent fork; empty skips kagent")
+	fs.StringVar(&o.temporalServerVersion, "temporal-server-version", "", "version of the Temporal server image to build, <upstream>-holos.<n>, which must be the module's VERSION; empty skips it")
+	fs.StringVar(&o.temporalServerDir, "temporal-server-dir", "images/temporal-server", "the Temporal server image's module, in a git checkout")
 	fs.StringVar(&o.substrateRepo, "substrate-repo", "https://github.com/holos-run/substrate.git", "Substrate fork to clone")
 	fs.StringVar(&o.kagentRepo, "kagent-repo", "https://github.com/holos-run/kagent.git", "kagent fork to clone")
 	fs.StringVar(&o.registry, "registry", "ghcr.io/holos-run", "registry prefix the images and charts are pushed under")
@@ -131,9 +151,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected argument %q", fs.Arg(0))
 	}
-	if o.substrateSHA == "" && o.kagentSHA == "" {
+	if o.substrateSHA == "" && o.kagentSHA == "" && o.temporalServerVersion == "" {
 		fs.Usage()
-		return errors.New("nothing to build: give -substrate-sha, -kagent-sha or both")
+		return errors.New("nothing to build: give -substrate-sha, -kagent-sha, -temporal-server-version or more than one")
 	}
 	if o.substrateSHA != "" {
 		if err := checkSHA("substrate-sha", o.substrateSHA); err != nil {
@@ -142,6 +162,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	}
 	if o.kagentSHA != "" {
 		if err := checkSHA("kagent-sha", o.kagentSHA); err != nil {
+			return err
+		}
+	}
+	if o.temporalServerVersion != "" {
+		if err := checkTemporalServerVersion(o.temporalServerVersion); err != nil {
 			return err
 		}
 	}
@@ -173,6 +198,18 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 
+	// The Temporal server image's source is this checkout, so it is
+	// checked before the forks' builds, which take half an hour, rather
+	// than after.
+	var temporalServer *build
+	if o.temporalServerVersion != "" {
+		b, err := prepareTemporalServer(ctx, x, o)
+		if err != nil {
+			return fmt.Errorf("temporal-server: %w", err)
+		}
+		temporalServer = b
+	}
+
 	res := &result{Registry: o.registry, Platforms: o.platforms}
 	if o.substrateSHA != "" {
 		b, subjects, err := publishSubstrate(ctx, x, o)
@@ -188,6 +225,14 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			return fmt.Errorf("kagent: %w", err)
 		}
 		res.Kagent = b
+		res.Subjects = append(res.Subjects, subjects...)
+	}
+	if temporalServer != nil {
+		subjects, err := publishTemporalServer(ctx, x, o, temporalServer)
+		if err != nil {
+			return fmt.Errorf("temporal-server: %w", err)
+		}
+		res.TemporalServer = temporalServer
 		res.Subjects = append(res.Subjects, subjects...)
 	}
 	return report(res, o.out, stdout)
@@ -232,7 +277,7 @@ func report(res *result, out string, stdout io.Writer) error {
 	for _, b := range []struct {
 		fork string
 		b    *build
-	}{{"substrate", res.Substrate}, {"kagent", res.Kagent}} {
+	}{{"substrate", res.Substrate}, {"kagent", res.Kagent}, {temporalServerFork, res.TemporalServer}} {
 		if b.b == nil {
 			continue
 		}

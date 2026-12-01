@@ -136,6 +136,9 @@ cluster holds before it is destroyed and restores it to the cluster that
 replaces it ([holos/README.md](holos/README.md), Rebuilding a cluster). See
 [the Go module](docs/go-module.md)
 for how `go.holos.run/distro` resolves to this repository.
+`images/temporal-server` is a Go module of its own, apart from the root's,
+which builds the platform's Temporal server image
+([docs/forks.md](docs/forks.md), Images).
 
 The platform, its components and the rendered manifests live under
 [`holos/`](holos/README.md), a CUE module of its own beside the Go code.
