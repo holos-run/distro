@@ -10,7 +10,9 @@ import (
 // https://keycloak.treasury.bank.internal/realms/default, in two halves,
 // because holos-controller 0.24.1, the platform controller, has no kind for
 // a realm, a client scope or a protocol mapper, and no field for the device
-// grant (interview Q50):
+// grant (interview Q50). holos-controller 0.26.0's Client has the device
+// grant, a token lifespan and an audience mapper, which machines-api's login
+// client uses (MachinesAPI.login); kubectl's client stays in the import:
 //
 //   - A KeycloakRealmImport creates the realm with what the controller cannot
 //     reconcile: the groups client scope, the kubectl, argocd and

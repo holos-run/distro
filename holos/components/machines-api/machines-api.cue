@@ -34,9 +34,9 @@ import (
 // CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
 // unmodified in vendor/<version>/ for each version a cluster pins. They are
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
-// nothing to check. v0.14.0's, with the sha256 the release's
-// kubectl-machines_v0.14.0_checksums.txt lists for it:
-// https://github.com/holos-run/machines-api/releases/download/v0.14.0/machines-api-crds-v0.14.0.yaml
+// nothing to check. v0.16.0's, with the sha256 the release's
+// kubectl-machines_v0.16.0_checksums.txt lists for it:
+// https://github.com/holos-run/machines-api/releases/download/v0.16.0/machines-api-crds-v0.16.0.yaml
 // sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
 //
 // They render in this component, beside the server, and Argo CD applies a
@@ -323,8 +323,94 @@ holos: spec: artifacts: [(#FileArtifact & {
 		if MA.appRoles.enabled {
 			AppRoles
 		}
+
+		// Each client here, every claim's sign-in client (AppRoles) and the
+		// login client (Login), names the Instance in keycloak, which
+		// holos-controller allows only with a ReferenceGrant there.
+		if MA.appRoles.enabled || MA.login.enabled {
+			ReferenceGrant: "\(Name)-clients": {
+				apiVersion: "security.holos.run/v1alpha1"
+				metadata: namespace: PlatformController.instance.namespace
+				spec: {
+					from: [{
+						group:     "keycloak.holos.run"
+						kind:      "Client"
+						namespace: NS
+					}]
+					to: [{
+						group: "keycloak.holos.run"
+						kind:  "Instance"
+						name:  PlatformController.instance.name
+					}]
+				}
+			}
+		}
+
+		if MA.login.enabled {
+			Login
+		}
 	}
 }).artifact]
+
+let L = MA.login
+
+// Login is a person's sign-in to the service (MachinesAPI.login): the login
+// client, here beside the claims' sign-in clients, and the members group with
+// its membership, in keycloak beside /platform/owners, where they need no
+// ReferenceGrant. The controller finds a member by email among the realm's
+// users, whose Users keycloak-realm and the claims make. The Client leaves
+// spec.adopt unset, which is false: a client of that name that this Client
+// did not create, such as one made by hand, is a Conflict (Ready=False) and is
+// never seized.
+let Login = {
+	Client: (L.client): {
+		metadata: namespace: NS
+		spec: {
+			clientId:                 L.client
+			type:                     "public"
+			description:              "kubectl machines login: a person's sign-in to machines-api"
+			instanceRef:              PlatformController.instance
+			standardFlow:             false
+			deviceAuthorizationGrant: true
+			accessTokenLifespan:      L.lifespan
+			fullScopeAllowed:         false
+			ownAudience:              true
+		}
+	}
+	Group: (L.group.name): {
+		metadata: namespace: PlatformController.instance.namespace
+		spec: {
+			path: strings.TrimPrefix(L.group.path, "/")
+			instanceRef: name: PlatformController.instance.name
+		}
+	}
+	GroupMembership: (L.group.name): {
+		metadata: namespace: PlatformController.instance.namespace
+		spec: {
+			instanceRef: name: PlatformController.instance.name
+			groupRef: name:    L.group.name
+			members: [for E in L.members {email: E}]
+		}
+	}
+}
+
+// OnLogin is the server's -oidc- flags, which make it take a person's token
+// of the realm for the login client (MachinesAPI.login), when enabled; empty
+// otherwise. The issuer's discovery and keys are public and fetched with no
+// bearer, over the private root the server mounts with the Substrate wiring.
+let OnLogin = {
+	let Set = [
+		{name: "MACHINES_API_OIDC_ISSUER", value: L.issuer},
+		{name: "MACHINES_API_OIDC_ISSUER_CA_FILE", value: L.caFile},
+		{name: "MACHINES_API_OIDC_AUDIENCE", value: L.client},
+		{name: "MACHINES_API_OIDC_AUTHORIZED_PARTY", value: L.client},
+		{name: "MACHINES_API_OIDC_MEMBER", value: L.member},
+		// No MACHINES_API_REGION: no cluster has a region in its data yet.
+		// The regions item gives #Cluster one and sets it here, and until
+		// then the discovery document names none.
+	]
+	env: [if L.enabled for X in Set {X}]
+}
 
 let AR = MA.appRoles
 
@@ -553,25 +639,6 @@ let AppRoles = {
 		}
 	}
 
-	// Each client names the Instance in keycloak, which holos-controller
-	// allows only with a ReferenceGrant there.
-	ReferenceGrant: "\(Name)-clients": {
-		apiVersion: "security.holos.run/v1alpha1"
-		metadata: namespace: PlatformController.instance.namespace
-		spec: {
-			from: [{
-				group:     "keycloak.holos.run"
-				kind:      "Client"
-				namespace: NS
-			}]
-			to: [{
-				group: "keycloak.holos.run"
-				kind:  "Instance"
-				name:  PlatformController.instance.name
-			}]
-		}
-	}
-
 	// Each claim's sign-in (MachinesAPIClaims, signin), here until the
 	// claims render their own (Moved), each object with PruneGuard but the
 	// cookie secret's two, which have Prune=false,Delete=false of their own.
@@ -622,7 +689,7 @@ let OnAppRoles = {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnRegistryFront.env, OnAppRoles.env])
+let Env = list.Concat([Base, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env])
 
 let Base = [
 	{name: "MACHINES_API_LISTEN", value: ":\(MA.port)"},

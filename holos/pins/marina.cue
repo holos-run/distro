@@ -61,8 +61,8 @@ pins: marina: {
 	}
 
 	holosController: {
-		version:       "0.25.0"
-		digest:        "sha256:7417791956e1715dad50913fa42b9e5f0d1bec35764570fd2785a4a16f99b5d0"
+		version:       "0.26.0"
+		digest:        "sha256:ba5b509f7080c3e302abb14c8744253bb7c414335d039aef8510935493db65e8"
 		atespacesOnly: true
 	}
 
@@ -133,14 +133,15 @@ pins: marina: {
 	// secrets: true with its version and initDigest, which opens the server's secrets listener
 	// and points it at Substrate's actor JWT issuer; cue vet refuses it on an older release.
 	machinesAPI: {
-		version:       "0.14.0"
-		digest:        "sha256:f83890003e2353738292665359506d0cfd0954bb31328451083281ca434d65b7"
-		initDigest:    "sha256:069b0b6718d7951e8002023d68c784a225ae7645250a64424540eb047a5a7b66"
+		version:       "0.16.0"
+		digest:        "sha256:b8516d12ad5ed2a4ee5db67ff4457a17d18288d3077df28fbebcc713149d9a41"
+		initDigest:    "sha256:ef01b07b9e00f064d99ab4444b08b8e3fb496bb8df37c64976e80a3d2856ad3f"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true
 		secrets:       true
 		registryFront: true
+		login:         true
 		appRoles:      true
 		// The claims' own objects were verified here on 2026-11-30, so the
 		// shared entries and MACHINES_API_APPS go (pins.cue).

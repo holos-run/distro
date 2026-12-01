@@ -45,7 +45,7 @@ spec:
         - name: MACHINES_API_SUBSTRATE_TOKEN_FILE
           value: /var/run/ate/api/token
         - name: MACHINES_API_INIT_IMAGE
-          value: ghcr.io/holos-run/machines-init:v0.14.0@sha256:069b0b6718d7951e8002023d68c784a225ae7645250a64424540eb047a5a7b66
+          value: ghcr.io/holos-run/machines-init:v0.16.0@sha256:ef01b07b9e00f064d99ab4444b08b8e3fb496bb8df37c64976e80a3d2856ad3f
         - name: MACHINES_API_REGISTRIES
           value: quay.marina.bank.internal
         - name: MACHINES_API_REGISTRY_CA_FILE
@@ -80,7 +80,17 @@ spec:
           value: robot-{app}
         - name: MACHINES_API_APP_LISTEN
           value: :8082
-        image: ghcr.io/holos-run/machines-api:v0.14.0@sha256:f83890003e2353738292665359506d0cfd0954bb31328451083281ca434d65b7
+        - name: MACHINES_API_OIDC_ISSUER
+          value: https://keycloak.marina.bank.internal/realms/default
+        - name: MACHINES_API_OIDC_ISSUER_CA_FILE
+          value: /etc/private-ca/ca.crt
+        - name: MACHINES_API_OIDC_AUDIENCE
+          value: machines-api
+        - name: MACHINES_API_OIDC_AUTHORIZED_PARTY
+          value: machines-api
+        - name: MACHINES_API_OIDC_MEMBER
+          value: has(claims.groups) && "/platform/members" in claims.groups
+        image: ghcr.io/holos-run/machines-api:v0.16.0@sha256:b8516d12ad5ed2a4ee5db67ff4457a17d18288d3077df28fbebcc713149d9a41
         livenessProbe:
           httpGet:
             path: /healthz

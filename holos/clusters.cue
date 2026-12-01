@@ -145,6 +145,16 @@ import (
 	// is never loosened by leaving the field out.
 	production: bool | *true
 
+	// organizationMembers are the people who are members of machines-api's
+	// one organization on the cluster (MachinesAPI.organization), by email:
+	// each may sign in with `kubectl machines login` and create apps of
+	// their own (MachinesAPI.login). The members are the realm's group
+	// /platform/members (Keycloak.groups.members), rendered from this list,
+	// so adding a member is a commit. Each must be a person with a login on
+	// the cluster (Projects.accounts): a site's owner, or a person of the
+	// people collection the cluster has. None unless a cluster names them.
+	organizationMembers: [EMAIL=string]: {}
+
 	// sandboxClasses are the Substrate sandbox classes the cluster runs, ate-setup's
 	// --sandbox-classes, on a cluster that names substrate. gvisor is always one:
 	// the platform's pool is gVisor (Substrate.workerPool), and so is every
@@ -849,6 +859,13 @@ clusters: marina: {
 	// It is not a production landing zone: machines-api admits the guard
 	// rails marked to admit and writes their findings on the Release.
 	production: false
+	// The members of machines-api's organization: the site's owner and the
+	// owner of choria, the two who own a claim here. sam.okafor, a viewer
+	// with no claim of their own, is not one.
+	organizationMembers: {
+		"jeff@bank.internal": {}
+		"ri.pienaar@bank.internal": {}
+	}
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}
