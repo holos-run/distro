@@ -202,4 +202,14 @@ PlatformController: {
 		// Substrate's API admits them by.
 		labels: "control-plane": "controller-manager"
 	}
+
+	// groupAttributes is whether the pinned release has keycloak.holos.run's
+	// GroupAttribute, 0.29.0 and later, so the component vendors its CRD and
+	// its editor and viewer roles (components/holos-controller). The manager
+	// starts its controller on every cluster that runs such a release, and
+	// needs the CRD to start.
+	groupAttributes: {
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
+		released: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 29
+	}
 }

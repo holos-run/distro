@@ -73,10 +73,26 @@ import (
 //
 //	crd/substrate.holos.run_atespaces.yaml            sha256:1585040f84ec02f13f999044af994a74492ccf782fe8e5420178ae8a8659266a
 //
+// 0.29.0's are 0.28.0's but for six files: the Client gains serviceAccounts,
+// audiences and userAttributeClaims, the GroupMembership gains
+// spec.serviceAccountMembers and status.managedServiceAccountMembers, the
+// manager's ClusterRole gains GroupAttribute, and the new kind
+// keycloak.holos.run's GroupAttribute brings its CRD and its editor and
+// viewer roles, which only a release from 0.29.0 vendors
+// (PlatformController.groupAttributes):
+//
+//	crd/keycloak.holos.run_clients.yaml               sha256:615feb4457415e017eb073f8664ae8da8ec82f8891ddd5eef9117a24195889bd
+//	crd/keycloak.holos.run_groupattributes.yaml       sha256:ee3da80ff138591e33a45af1811fee6daa275452ca1b6ac05a471b4ff37edf5d
+//	crd/keycloak.holos.run_groupmemberships.yaml      sha256:45c775287b12853ad1a22df9cd86ffab96131b3a5ae787d3013988b0cebf2286
+//	deploy/rbac/groupattribute_editor_role.yaml       sha256:2b941726ed5d2ed44752b35f939182c2652ab9b4c976e3912cbb7f60d8ffa95b
+//	deploy/rbac/groupattribute_viewer_role.yaml       sha256:bd206530abf2efa18cae8e4a99ae424f44c176d34011682fcdb42e15f051d487
+//	deploy/rbac/role.yaml                             sha256:d54caefa79be2c5d2be3bb988dac19e1a05ea910652bc0684a3cb6f74ff36c33
+//
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for
 // every kind it serves and needs each kind's CRD to start. From 0.25.0 the
 // ninth, Atespace's, on every cluster, though the manager starts its
-// controller only where the pin gate turns it on. The manager
+// controller only where the pin gate turns it on. From 0.29.0 the tenth,
+// GroupAttribute's, whose controller the manager always starts. The manager
 // registers no admission webhook. Its own resources, the Instance and the
 // rest, are the keycloak-realm and quay components', after this one, so
 // their CRDs are established before Argo CD applies them.
@@ -126,6 +142,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 	files: [
 		for F in [
 			"keycloak.holos.run_clients",
+			if PlatformController.groupAttributes.released {"keycloak.holos.run_groupattributes"},
 			"keycloak.holos.run_groupmemberships",
 			"keycloak.holos.run_groups",
 			"keycloak.holos.run_instances",
@@ -141,6 +158,8 @@ holos: spec: artifacts: [(#FileArtifact & {
 			"rbac/role_binding",
 			"rbac/groupmembership_editor_role",
 			"rbac/groupmembership_viewer_role",
+			if PlatformController.groupAttributes.released {"rbac/groupattribute_editor_role"},
+			if PlatformController.groupAttributes.released {"rbac/groupattribute_viewer_role"},
 			"rbac/leader_election_role",
 			"rbac/leader_election_role_binding",
 			"rbac/metrics_reader_role",

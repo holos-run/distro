@@ -34,7 +34,7 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: metadata.namespace
-        image: ghcr.io/holos-run/holos-controller:v0.28.0@sha256:c512e8af54064100a6ec3784d2b403a2bd1cd29374651df369fb814a90467cb3
+        image: ghcr.io/holos-run/holos-controller:v0.29.0@sha256:d4acd35848777aafaaedf3d0f4eb4a0c6dab35cde8e39ed594d15e50dc3b899c
         imagePullPolicy: IfNotPresent
         livenessProbe:
           httpGet:
