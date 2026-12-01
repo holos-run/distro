@@ -87,6 +87,7 @@ spec:
               labelSelector:
                 matchLabels:
                   podcert.ate.dev/canarying: live
+              optional: true
               path: ca.pem
               signerName: servicedns.podcert.ate.dev/identity
       - configMap:
