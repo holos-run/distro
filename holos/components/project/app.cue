@@ -91,6 +91,18 @@ AppDifferences: {
 			to:   "Delete"
 			why:  "Deleting an App deletes its Quay organization and repository and its Substrate atespace, where removing a CUE claim leaves them."
 		},
+		{
+			kind: "ExternalSecret"
+			path: ["spec", "target", "creationPolicy"]
+			from: "Orphan"
+			to:   "Owner"
+			why:  "The sign-in's cookie Secret is owned by its ExternalSecret, so deleting the App removes it, where a CUE claim leaves it in machines-api."
+		},
+	]
+
+	// removed are the fields of the claim's objects an App's children leave
+	// out, by kind and path, two deep, with the claim's value.
+	removed: [
 		// A claim adopts the atespace of its name, which the hook Job made; an
 		// App adopts none, so one named for an atespace it did not make is a
 		// Conflict in holos-controller, and its deletionPolicy Delete cannot
@@ -99,15 +111,7 @@ AppDifferences: {
 			kind: "Atespace"
 			path: ["spec", "adopt"]
 			from: true
-			to:   false
-			why:  "An App never adopts an existing atespace: one of its name that it did not make is a Conflict, and is not deleted with the App."
-		},
-		{
-			kind: "ExternalSecret"
-			path: ["spec", "target", "creationPolicy"]
-			from: "Orphan"
-			to:   "Owner"
-			why:  "The sign-in's cookie Secret is owned by its ExternalSecret, so deleting the App removes it, where a CUE claim leaves it in machines-api."
+			why:  "An App never adopts an existing atespace: one of its name that it did not make is a Conflict, and is not deleted with the App. The field is left out, not false: holos-controller adds its finalizer with a typed Update, whose omitempty drops a false adopt, and an absent adopt is false."
 		},
 	]
 
@@ -274,7 +278,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 
 				// The placeholder's strings as the schema's expressions, the
 				// namespace as a reference to the Namespace child, and the
-				// fields AppDifferences sets otherwise.
+				// fields AppDifferences sets otherwise or removes.
 				let J0 = json.Marshal(O)
 				let J1 = strings.Replace(strings.Replace(strings.Replace(J0, PH.owner.email, E.email, -1), PH.owner.username, E.username, -1), PH.name, E.name, -1)
 				let J2 = [
@@ -289,7 +293,10 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				let J3a = [if len(FS) >= 1 {strings.Replace(J2, FOld[0], FNew[0], -1)}, J2][0]
 				let J3 = [if len(FS) == 2 {strings.Replace(J3a, FOld[1], FNew[1], -1)}, J3a][0]
 				_field: {for X in FOld {(X): strings.Count(J2, X) & 1}}
-				let P0 = json.Unmarshal(J3)
+				let RS = [for X in D.removed if X.kind == O.kind {X}]
+				_removed: true & len(RS) <= 1
+				_removedFrom: [for X in RS {json.Unmarshal(J3)[X.path[0]][X.path[1]] & X.from}]
+				let P0 = [for X in RS {(#AppUnset2 & {in: json.Unmarshal(J3), path: X.path}).out}, json.Unmarshal(J3)][0]
 				let AS = [for X in D.added if X.kind == O.kind {X}]
 				_added: true & len(AS) <= 1
 				let P = [for X in AS {(#AppSet3 & {in: P0, path: X.path, value: X.value}).out}, P0][0]
@@ -764,6 +771,16 @@ let What = #"request.resource.resource + ' ' + (variables.ns != '' ? variables.n
 // #AppUsernamePattern is a creator's username, the RE2 of #Username
 // (projects/projects.cue) and of the App's schema.
 #AppUsernamePattern: "^[a-z0-9]+([-.][a-z0-9]+)*$"
+
+// #AppUnset2 is in without the field at path, two deep.
+#AppUnset2: {
+	in: {...}
+	path: [string, string]
+	out: {
+		for F, V in in if F != path[0] {(F): V}
+		(path[0]): {for F, V in in[path[0]] if F != path[1] {(F): V}}
+	}
+}
 
 // #AppSet2 and #AppSet3 are in with the field at path, two or three deep,
 // set to value.
