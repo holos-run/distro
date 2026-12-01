@@ -2,14 +2,14 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: groupmembership-viewer-role
+  name: groupattribute-viewer-role
   labels:
     rbac.authorization.k8s.io/aggregate-to-view: "true"
 rules:
   - apiGroups:
       - keycloak.holos.run
     resources:
-      - groupmemberships
+      - groupattributes
     verbs:
       - get
       - list

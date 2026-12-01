@@ -1,28 +1,31 @@
----
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     controller-gen.kubebuilder.io/version: v0.20.1
-  name: groupmemberships.keycloak.holos.run
+  name: groupattributes.keycloak.holos.run
 spec:
   group: keycloak.holos.run
   names:
     categories:
     - holos
     - keycloak
-    kind: GroupMembership
-    listKind: GroupMembershipList
-    plural: groupmemberships
-    singular: groupmembership
+    kind: GroupAttribute
+    listKind: GroupAttributeList
+    plural: groupattributes
+    singular: groupattribute
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
     - jsonPath: .spec.groupRef.name
       name: Group
       type: string
-    - jsonPath: .spec.instanceRef.name
-      name: Instance
+    - jsonPath: .spec.key
+      name: Key
+      type: string
+    - jsonPath: .spec.value
+      name: Value
       type: string
     - jsonPath: .status.conditions[?(@.type=="Ready")].status
       name: Ready
@@ -30,6 +33,10 @@ spec:
     - jsonPath: .metadata.creationTimestamp
       name: Age
       type: date
+    - jsonPath: .spec.instanceRef.name
+      name: Instance
+      priority: 1
+      type: string
     - jsonPath: .status.lastValidatedTime
       name: Validated
       priority: 1
@@ -38,8 +45,17 @@ spec:
     schema:
       openAPIV3Schema:
         description: |-
-          GroupMembership is the Schema for the groupmemberships API.
-          It manages the members this CR declares for one Group.
+          GroupAttribute is the Schema for the groupattributes API. It ensures one
+          value is in the list of one attribute key on the Keycloak group of a Group,
+          without patching the Group itself, and removes only that value when it is
+          deleted. A value already in the list when the resource is created is treated
+          as its own and removed on deletion, unless deletionPolicy is Orphan or
+          another GroupAttribute declares it.
+
+          It writes any key and value on any group it can reach. The editor role is
+          therefore not aggregated to tenants: the platform renders GroupAttributes.
+          A consumer that maps group attributes to permissions must not let a tenant
+          write them.
         properties:
           apiVersion:
             description: |-
@@ -60,28 +76,34 @@ spec:
             type: object
           spec:
             description: |-
-              GroupMembershipSpec defines the desired state of one membership
-              binding: a single target Group plus the users this CR should ensure are
-              members of that group.
+              GroupAttributeSpec defines the desired state of one attribute value on a
+              Keycloak group: a single target Group, an attribute key, and one value this
+              CR ensures the key's list holds. Several GroupAttributes may name the same
+              group and key; each adds and removes only its own value.
             properties:
               deletionPolicy:
                 description: |-
-                  DeletionPolicy controls how the controller handles the group memberships
+                  DeletionPolicy controls what the controller does to the attribute value
                   this resource manages when the resource is deleted. Delete removes the
-                  managed memberships unless another membership resource still declares the
-                  same user for the same group. Orphan leaves all Keycloak memberships
-                  untouched. When omitted, the controller removes managed memberships, matching
-                  Delete.
+                  value from the key's list, unless another GroupAttribute still declares
+                  the same value for the same group and key, and removes the key when its
+                  list becomes empty. Orphan leaves the value in Keycloak. When omitted, the
+                  controller removes the value, matching Delete. A value that was already in
+                  the key's list when this resource was created is treated as managed by it
+                  and is removed too, unless deletionPolicy is Orphan or another
+                  GroupAttribute declares it. A Keycloak group that no
+                  longer exists counts as removed, so deleting the Group first does not
+                  block the deletion.
                 enum:
                 - Delete
                 - Orphan
                 type: string
               groupRef:
                 description: |-
-                  GroupRef names the Group whose membership this CR manages. It is
-                  immutable. An omitted namespace defaults to this CR's namespace; a
+                  GroupRef names the Group whose Keycloak group carries the attribute. It
+                  is immutable. An omitted namespace defaults to this CR's namespace; a
                   cross-namespace reference requires a security.holos.run ReferenceGrant in
-                  the group's namespace.
+                  the group's namespace that allows the GroupAttribute kind.
                 properties:
                   name:
                     description: Name is the metadata.name of the Group resource.
@@ -102,7 +124,7 @@ spec:
                   rule: self == oldSelf
               instanceRef:
                 description: |-
-                  InstanceRef references the Instance this membership is reconciled
+                  InstanceRef references the Instance this attribute value is reconciled
                   against. It is immutable. The reconciler also requires the referenced
                   Group's instanceRef, after namespace defaulting, to match this value
                   exactly; a mismatch is Ready=False with reason InstanceMismatch and no
@@ -125,42 +147,45 @@ spec:
                 x-kubernetes-validations:
                 - message: instanceRef is immutable
                   rule: self == oldSelf
-              members:
+              key:
                 description: |-
-                  Members is the desired set of Keycloak users, by email, this CR should add
-                  to the referenced group. A member email with no corresponding Keycloak user
-                  reports Ready=False with reason MemberNotFound; users are not created here.
-                items:
-                  description: |-
-                    GroupMembershipMember declares one Keycloak user, by email, that
-                    should be a member of the referenced group. Users are provisioned separately by
-                    User; this Kind never creates users.
-                  properties:
-                    email:
-                      description: Email is the Keycloak user's email address.
-                      minLength: 1
-                      type: string
-                  required:
-                  - email
-                  type: object
-                type: array
-                x-kubernetes-list-map-keys:
-                - email
-                x-kubernetes-list-type: map
+                  Key is the name of the Keycloak group attribute, e.g. temporal.io/namespaces.
+                  The controller's own owner marker, holos.run/owner-uid, is reserved and
+                  refused. Changing the key moves this CR's value: the reconciler removes
+                  the value from the old key, unless another GroupAttribute declares it,
+                  and adds it to the new one.
+                maxLength: 255
+                minLength: 1
+                type: string
+                x-kubernetes-validations:
+                - message: holos.run/owner-uid is reserved for the controller's owner
+                    marker
+                  rule: self != 'holos.run/owner-uid'
+              value:
+                description: |-
+                  Value is the one value this CR ensures the key's list holds. Other values
+                  of the key, written by other GroupAttributes or out of band, are left
+                  alone. Changing the value removes the old one, unless another
+                  GroupAttribute declares it, and adds the new one.
+                maxLength: 255
+                minLength: 1
+                type: string
             required:
             - groupRef
             - instanceRef
+            - key
+            - value
             type: object
           status:
             description: |-
-              GroupMembershipStatus defines the observed state of a
-              GroupMembership. It follows the Gateway-API status convention and the
-              drift-observability timestamp contract for external-resource CRs.
+              GroupAttributeStatus defines the observed state of a GroupAttribute. It
+              follows the Gateway-API status convention and the drift-observability
+              timestamp contract for external-resource CRs.
             properties:
               conditions:
                 description: |-
-                  Conditions represent the latest available observations of the membership
-                  binding's state.
+                  Conditions represent the latest available observations of the attribute
+                  value's state.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
@@ -221,22 +246,21 @@ spec:
                 x-kubernetes-list-type: map
               groupID:
                 description: |-
-                  GroupID is the immutable Keycloak UUID of the referenced group at the time
-                  this membership was reconciled. It lets pruning and finalization verify
-                  they are still touching the same remote group, not a replacement at the same
-                  path.
+                  GroupID is the immutable Keycloak UUID of the group this CR last wrote its
+                  value to. Finalization removes the value from this group, so a replacement
+                  group at the same path is never touched.
                 type: string
               lastDriftTime:
                 description: |-
-                  LastDriftTime is the last time the controller remediated out-of-band drift.
-                  It is set with LastMutationReason=DriftRemediation and preserved across
-                  later spec-driven mutations.
+                  LastDriftTime is the last time the controller put back a value another
+                  writer had dropped. It is set with LastMutationReason=DriftRemediation and
+                  preserved across later spec-driven mutations.
                 format: date-time
                 type: string
               lastMutatedTime:
                 description: |-
                   LastMutatedTime is the last time the controller actually changed Keycloak
-                  for this membership binding, such as adding or removing a member.
+                  for this attribute value, by adding or removing it.
                 format: date-time
                 type: string
               lastMutationReason:
@@ -250,44 +274,25 @@ spec:
               lastValidatedTime:
                 description: |-
                   LastValidatedTime is the last time the controller successfully read
-                  Keycloak and confirmed or restored the declared membership state. It is not
-                  advanced on failed remote reads or failed verification, so stale values
-                  remain visible.
+                  Keycloak and confirmed or restored the declared attribute value. It is not
+                  advanced on failed remote reads or writes, so stale values remain visible.
                 format: date-time
                 type: string
-              managedMembers:
+              managedKey:
                 description: |-
-                  ManagedMembers records the remote memberships this CR has added and may
-                  later prune. The list is controller-owned; users should not edit it. Entries
-                  are structured so the reconciler can match desired email identity to the
-                  exact remote Keycloak user UUID without delimiter parsing.
-                items:
-                  description: |-
-                    ManagedGroupMember records one remote group membership this CR owns.
-                    The email ties the status entry back to spec.members, while userID lets the
-                    reconciler safely prune only the exact Keycloak user it previously added.
-                  properties:
-                    email:
-                      description: Email is the member email from spec.members.
-                      minLength: 1
-                      type: string
-                    userID:
-                      description: UserID is the immutable Keycloak UUID of the resolved
-                        user.
-                      minLength: 1
-                      type: string
-                  required:
-                  - email
-                  - userID
-                  type: object
-                type: array
-                x-kubernetes-list-map-keys:
-                - email
-                x-kubernetes-list-type: map
+                  ManagedKey is the attribute key this CR last ensured its value under.
+                  Together with managedValue it records what finalization, or a later
+                  change of spec.key or spec.value, removes. Controller-owned.
+                type: string
+              managedValue:
+                description: |-
+                  ManagedValue is the attribute value this CR last ensured under managedKey.
+                  Controller-owned.
+                type: string
               observedGeneration:
                 description: |-
                   ObservedGeneration is the most recent generation observed for this
-                  GroupMembership by the controller.
+                  GroupAttribute by the controller.
                 format: int64
                 type: integer
             type: object
