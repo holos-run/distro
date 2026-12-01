@@ -111,6 +111,21 @@ AppDifferences: {
 		},
 	]
 
+	// added are the fields an App's children set that the claim's do not,
+	// by kind and path, three deep.
+	added: [{
+		kind: "ExternalSecret"
+		path: ["spec", "target", "template"]
+		// A template, with no data of its own, so the generator's key is
+		// the Secret's as before (External Secrets 2.14 includes the data
+		// when a template has none), and no labels or annotations.
+		value: {
+			engineVersion: "v2"
+			mergePolicy:   "Merge"
+		}
+		why: "External Secrets copies an ExternalSecret's labels and annotations onto its Secret unless the target has a template, and then copies the template's alone. An App's ExternalSecret carries KRO's applyset and kro.run labels and annotations, which on the Secret would make KRO take it for a retired child of the App and prune it."
+	}]
+
 	// kro is what KRO needs and the claim's CUE has not. None of it is a
 	// difference once the expressions are evaluated, but the order
 	// annotations, which the test checks and then leaves out.
@@ -274,7 +289,10 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				let J3a = [if len(FS) >= 1 {strings.Replace(J2, FOld[0], FNew[0], -1)}, J2][0]
 				let J3 = [if len(FS) == 2 {strings.Replace(J3a, FOld[1], FNew[1], -1)}, J3a][0]
 				_field: {for X in FOld {(X): strings.Count(J2, X) & 1}}
-				let P = json.Unmarshal(J3)
+				let P0 = json.Unmarshal(J3)
+				let AS = [for X in D.added if X.kind == O.kind {X}]
+				_added: true & len(AS) <= 1
+				let P = [for X in AS {(#AppSet3 & {in: P0, path: X.path, value: X.value}).out}, P0][0]
 
 				// Ref is the field that names another child, as a reference.
 				let Ref = {

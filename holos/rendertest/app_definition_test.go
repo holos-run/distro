@@ -47,6 +47,11 @@ type appDifferences struct {
 		From any      `json:"from"`
 		To   any      `json:"to"`
 	} `json:"fields"`
+	Added []struct {
+		Kind  string   `json:"kind"`
+		Path  []string `json:"path"`
+		Value any      `json:"value"`
+	} `json:"added"`
 	KRO struct {
 		ReadyWhen struct {
 			Kinds []struct {
@@ -256,6 +261,34 @@ func TestAppDefinition(t *testing.T) {
 		}
 	}
 
+	// No child that makes a Secret passes KRO's labels or annotations to it:
+	// External Secrets copies an ExternalSecret's own onto its Secret unless
+	// the target has a template, and then the template's alone, so every
+	// ExternalSecret has a template whose metadata holds no key of KRO's.
+	kroKey := regexp.MustCompile(`^(kro\.run/|internal\.kro\.run/|applyset\.kubernetes\.io/)`)
+	for _, id := range ids {
+		o := children[id].object
+		if o["kind"] != "ExternalSecret" {
+			continue
+		}
+		spec, _ := o["spec"].(map[string]any)
+		target, _ := spec["target"].(map[string]any)
+		tmpl, ok := target["template"].(map[string]any)
+		if !ok {
+			t.Errorf("%s has no spec.target.template, so External Secrets copies KRO's labels onto its Secret", id)
+			continue
+		}
+		md, _ := tmpl["metadata"].(map[string]any)
+		for _, f := range []string{"labels", "annotations"} {
+			kv, _ := md[f].(map[string]any)
+			for k := range kv {
+				if kroKey.MatchString(k) {
+					t.Errorf("%s's template puts %s %s on its Secret", id, f, k)
+				}
+			}
+		}
+	}
+
 	// The order annotations name the child they refer to, and leave the
 	// comparison.
 	for _, id := range ids {
@@ -321,6 +354,21 @@ func TestAppDefinition(t *testing.T) {
 				continue
 			}
 			m[last] = f.To
+		}
+		for _, a := range diff.Added {
+			if a.Kind != o["kind"] {
+				continue
+			}
+			m := o
+			for _, p := range a.Path[:len(a.Path)-1] {
+				m, _ = m[p].(map[string]any)
+			}
+			last := a.Path[len(a.Path)-1]
+			if m == nil || m[last] != nil {
+				t.Errorf("%s: AppDifferences adds %s, which the claim already has or cannot hold", objectKey(o), strings.Join(a.Path, "."))
+				continue
+			}
+			m[last] = a.Value
 		}
 	}
 
