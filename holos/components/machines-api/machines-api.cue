@@ -247,9 +247,9 @@ holos: spec: artifacts: [(#FileArtifact & {
 		}
 
 		// The server's App records (MachinesAPI.appRecords): it creates an
-		// App for a person's fly apps create or fly launch, reads and lists
-		// them for the name check, the caps and the creator's reach, and
-		// deletes one; and gets an App's registry Organization, to name a
+		// App for a person's fly apps create or fly launch, and reads and
+		// lists them for the caps, the wait and the creator's reach; and
+		// gets an App's registry Organization, to name a
 		// registry organization the platform did not make. Only the server
 		// writes an App: the platform's admission refuses every other
 		// writer (components/project/app_admission.cue).
@@ -258,7 +258,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 			ClusterRole: (A): rules: [{
 				apiGroups: [MA.group]
 				resources: ["apps"]
-				verbs: ["create", "get", "list", "watch", "delete"]
+				verbs: ["create", "get", "list"]
 			}, {
 				apiGroups: ["quay.holos.run"]
 				resources: ["organizations"]

@@ -5472,7 +5472,7 @@ the rest, in the Secrets Manager's shape.
   them, which an older release would refuse, so they render only from
   0.18.0. On a cluster that names `app-definition` the component renders
   the `ClusterRole` and `ClusterRoleBinding` `machines-api-apps`: `create`,
-  `get`, `list`, `watch` and `delete` on `apps` of `machines.holos.run`, and
+  `get` and `list` on `apps` of `machines.holos.run`, and
   `get` on `organizations` of `quay.holos.run`, by which the server names a
   registry organization of the app's name the platform did not make. A
   Namespace of the name is checked with the `list` on namespaces of

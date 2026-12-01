@@ -578,7 +578,7 @@ MachinesAPI: {
 	// released is whether the pinned release writes them. enabled is that,
 	// on a cluster whose KRO serves the App kind (app-definition): this
 	// component then renders the ClusterRole clusterRole, bound to the
-	// server, with create, get, list, watch and delete on Apps, and get on
+	// server, with create, get and list on Apps, and get on
 	// the registry Organizations, by which the server names a registry
 	// organization of the app's name that the platform did not make when it
 	// refuses a create. The server checks a Namespace of the name with the

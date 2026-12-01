@@ -16,7 +16,7 @@ const appsRole = "machines-api-apps"
 
 // appsRoleRules are the rules appsRole must have, as group/resource: verbs.
 var appsRoleRules = map[string][]string{
-	"machines.holos.run/apps":      {"create", "get", "list", "watch", "delete"},
+	"machines.holos.run/apps":      {"create", "get", "list"},
 	"quay.holos.run/organizations": {"get"},
 }
 
