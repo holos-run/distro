@@ -154,7 +154,13 @@ An agent may run, unattended:
   (`docs/getting-started.md`, One command).
 - Reads of the cluster with the kubeconfig `up` prints.
 
-Stop and ask the person:
+Stop and ask the person at each of the stops below. For stops 1 to 4, a yes
+names the stop: a request to try tidepool, or to get a workload running, is
+not a yes to any of them, and neither is a reply that answers something else,
+such as the person's name. Ask for each by name, and go on only when the
+person's answer says yes to it. One answer may say yes to several stops if it
+names each, such as "yes to the install block and to the first up". The
+reboot stays the person's even after a yes to the install block (stop 2).
 
 1. **The first `up` on a machine.** Before it, tell the person what What
    tidepool does to the machine, below, says, and get a yes. After that, `up`
@@ -175,9 +181,9 @@ Stop and ask the person:
 3. **Trusting the root.** It is the person's decision, not only a sudo
    prompt, and it includes the browser stores: `talosvm root` also prints
    `certutil` commands that add the root to `~/.pki/nssdb`, which Chromium
-   and Chrome read, and to each Firefox profile. They need no sudo, and are
-   still the person's to run. What makes trusting it reasonable is under the
-   next heading.
+   and Chrome read, and to each Firefox profile. They need no sudo, but are
+   part of this decision: run them only after a yes to trusting the root.
+   What makes trusting it reasonable is under the next heading.
 4. **The fork and the push.** Making the fork on GitHub, and the commit and
    push the first `up` prints for it. `up` never pushes.
 5. **Sign-in in a browser.** Argo CD and a claim's route sign in through
