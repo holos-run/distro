@@ -248,7 +248,9 @@ holos: spec: artifacts: [(#FileArtifact & {
 
 		// The server's App records (MachinesAPI.appRecords): it creates an
 		// App for a person's fly apps create or fly launch, and reads and
-		// lists them for the caps, the wait and the creator's reach; and
+		// lists them for the caps, the wait and the creator's reach; from
+		// the release that serves fly apps destroy, deletes the creator's
+		// App, whose children KRO then removes; and
 		// gets an App's registry Organization, to name a
 		// registry organization the platform did not make. Only the server
 		// writes an App: the platform's admission refuses every other
@@ -258,7 +260,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 			ClusterRole: (A): rules: [{
 				apiGroups: [MA.group]
 				resources: ["apps"]
-				verbs: ["create", "get", "list"]
+				verbs: ["create", "get", "list", if MA.appRecords.destroys {"delete"}]
 			}, {
 				apiGroups: ["quay.holos.run"]
 				resources: ["organizations"]
