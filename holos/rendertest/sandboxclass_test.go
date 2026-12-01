@@ -52,7 +52,8 @@ bindings: "sandbox-class-test-planboard": {
 // and each of those directories is one of its own, holding copies of the
 // original's files, those of its subdirectories included, such as a claim's
 // own manifests in projects/<claim>/, and the test's. A file at the root is
-// written beside the links.
+// written beside the links, in place of the link to the original's file of
+// the same name.
 func module(t *testing.T, files map[string]string) string {
 	t.Helper()
 	src, err := filepath.Abs("..")
@@ -108,7 +109,16 @@ func module(t *testing.T, files map[string]string) string {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
+		// A file at the root that replaces one of the original's is a link
+		// to it: remove the link, or the write would go through to the
+		// original.
+		path := filepath.Join(dir, name)
+		if fi, err := os.Lstat(path); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
