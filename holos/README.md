@@ -3270,6 +3270,15 @@ domain=$cluster.bank.internal
 root_ca=$HOME/$cluster-root-ca.pem   # exported as in The private CA, above
 ```
 
+On marina, as a member of the Machines service's organization does it (A
+member's first app, below), with the root your platform owner gives you:
+
+```sh
+cluster=marina
+domain=marina.bank.internal
+root_ca=$HOME/marina-root-ca.pem
+```
+
 On tidepool the domain is `tidepool.localhost`, and the root is the file
 `talosvm root` wrote beside the admin kubeconfig, the one the trust step of
 `tidepool.sh up` runs. `kubectl` is the clone's, in `.tools/bin`, which the
@@ -3299,9 +3308,17 @@ kubectl config set-context $cluster-oidc --cluster=$cluster-oidc --user=$cluster
 kubectl --context $cluster-oidc auth whoami   # oidc:jeff, [/platform/owners system:authenticated]
 ```
 
+The block makes the context `$cluster-oidc` but does not make it current.
+Give `--context $cluster-oidc` to each command, or make it current:
+`kubectl config use-context $cluster-oidc`. A kubectl plugin that reads the
+kubeconfig, such as `kubectl machines`, fails with `no configuration has been
+provided` when no context is current.
+
 The ID token lasts five minutes; kubelogin renews it with its refresh token
 from its cache, the same cache `kubectl oidc-login get-token` reads for the
-Substrate shim.
+Substrate shim. On a machine with no keyring, kubelogin warns that
+`org.freedesktop.secrets was not provided`; the warning is harmless, and the
+token is cached in a file.
 
 #### Adding a person or a group
 
@@ -5490,31 +5507,33 @@ the rest, in the Secrets Manager's shape.
   removes all it expanded, the Quay organization and its images among
   them, and frees the name.
 
-- **A person's sign-in** (`MachinesAPI.login`). With
-  `machinesAPI.login: true` in the cluster's pins, from machines-api 0.16.0
-  with holos-controller 0.26.0, a member of the organization who has no app
-  signs in with `kubectl machines login --server https://machines-api.<ingress domain>`,
-  the device flow against the realm, and `eval "$(kubectl machines env)"`
-  points flyctl at the service with their own token. The component renders
-  the public `Client` `machines-api`, the service's own, so the service never
-  receives a token the Kubernetes API accepts: the device grant alone, PKCE,
-  full scope off and the audience mapper, so the access token's `aud` is
-  `machines-api` alone, and an access token lifespan of one hour, enough for
-  a `fly launch`, since flyctl reads `FLY_API_TOKEN` once. It renders, in
-  `keycloak`, the `Group` `/platform/members` and its `GroupMembership`,
-  whose members are the cluster's `organizationMembers` in `clusters.cue`,
-  each a person with a login on the cluster, so adding a member is a commit.
-  The server gets `MACHINES_API_OIDC_ISSUER` (the realm),
-  `MACHINES_API_OIDC_ISSUER_CA_FILE` (the private root),
-  `MACHINES_API_OIDC_AUDIENCE` and `MACHINES_API_OIDC_AUTHORIZED_PARTY`
-  (`machines-api`), and `MACHINES_API_OIDC_MEMBER`, which tests the groups
-  claim for `/platform/members`. On marina the members are
-  `jeff@bank.internal` and `ri.pienaar@bank.internal`.
-
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
 `api` on marina, is a name no claim may take (Adding a project, below), since an app answers
 on a name beside the platform's services.
+
+#### A person's sign-in
+
+This is `MachinesAPI.login`. With `machinesAPI.login: true` in the
+cluster's pins, from machines-api 0.16.0
+with holos-controller 0.26.0, a member of the organization who has no app
+signs in with `kubectl machines login --server https://machines-api.<ingress domain>`,
+the device flow against the realm, and `eval "$(kubectl machines env)"`
+points flyctl at the service with their own token. The component renders
+the public `Client` `machines-api`, the service's own, so the service never
+receives a token the Kubernetes API accepts: the device grant alone, PKCE,
+full scope off and the audience mapper, so the access token's `aud` is
+`machines-api` alone, and an access token lifespan of one hour, enough for
+a `fly launch`, since flyctl reads `FLY_API_TOKEN` once. It renders, in
+`keycloak`, the `Group` `/platform/members` and its `GroupMembership`,
+whose members are the cluster's `organizationMembers` in `clusters.cue`,
+each a person with a login on the cluster, so adding a member is a commit.
+The server gets `MACHINES_API_OIDC_ISSUER` (the realm),
+`MACHINES_API_OIDC_ISSUER_CA_FILE` (the private root),
+`MACHINES_API_OIDC_AUDIENCE` and `MACHINES_API_OIDC_AUTHORIZED_PARTY`
+(`machines-api`), and `MACHINES_API_OIDC_MEMBER`, which tests the groups
+claim for `/platform/members`. On marina the members are
+`jeff@bank.internal` and `ri.pienaar@bank.internal`.
 
 ### KRO
 
@@ -5799,13 +5818,14 @@ Upgrades of what an App rests on:
 ### A member's first app
 
 This page is for a member of the Machines service's organization on marina,
-a person in `organizationMembers` (A person's sign-in, under machines-api,
-above), who has no app yet. It uses the pinned flyctl the service is tested
+a person in `organizationMembers` (A person's sign-in, above), who has no app yet. It uses the pinned flyctl the service is tested
 with, v0.5.19 (holos-run/machines-api, README).
 
 **What you need.**
 
 - `kubectl-machines` on your `PATH`, from a holos-run/machines-api release.
+- kubelogin, as `kubectl-oidc_login` on your `PATH` (int128/kubelogin), for
+  the kubectl sign-in that the app's own token needs.
 - flyctl.
 - A Docker daemon on your machine. Every build is local.
 - marina's private root, trusted by the system and by Docker. See
@@ -5817,7 +5837,9 @@ with, v0.5.19 (holos-run/machines-api, README).
 **The two tokens.** Your own token, from `kubectl machines login`, creates,
 lists, deploys and destroys your own apps, and lasts an hour. An app's token,
 from `kubectl machines token <app>` or `kubectl machines env <app>`, deploys
-that one app, lasts a working day, and is the one for CI.
+that one app, lasts a working day, and is the one for CI. The app's token
+needs a kubectl sign-in to marina, since the plugin reads the app's
+namespace as its owner (steps 4 and 5).
 
 Never run a bare flyctl with your token. Run flyctl only in a shell where
 you ran `eval "$(kubectl machines env)"`. Without the variables it sets,
@@ -5856,8 +5878,9 @@ flyctl sends the token to Fly.io's own hosts.
      --deploy-retries 0 --yes --name <name>
    ```
 
-   - `--copy-config` keeps your `fly.toml`. Without it, `fly launch` writes
-     one of its own, with a port the service refuses.
+   - `--copy-config` starts from your `fly.toml`, so its port and region
+     stay. Without it, `fly launch` makes one of its own, with a port the
+     service refuses.
    - `--local-only`, `--depot=false` and `--builder-pool=false` build with
      your Docker daemon. Without them, flyctl can pick Fly.io's Depot
      builder or its builder pool. The service refuses Depot with a sentence
@@ -5867,9 +5890,48 @@ flyctl sends the token to Fly.io's own hosts.
      claim's shape. The service refuses a taken or reserved name, with the
      reason.
 
-   Later deploys are `fly deploy --local-only --depot=false
-   --builder-pool=false --deploy-retries 0` (holos-run/machines-api,
-   `docs/kubectl-machines.md`, Deploying).
+   `fly launch` writes your `fly.toml` again: it adds `app = '<name>'`, an
+   empty `[build]` and a `[[vm]]` of `memory = '1gb'`. Keep the file it
+   writes. It starts two Machines; add `--ha=false` for one.
+
+   Ignore the `fly.dev` hostname, the `fly.io` admin URL and the "Visit"
+   URL that flyctl prints. The app's URL is
+   `https://<name>.marina.bank.internal`.
+
+4. Sign in to kubectl on marina, after the create. Run the block of Logging
+   in with kubectl, above, with marina's values, then make the context
+   current:
+
+   ```sh
+   cluster=marina
+   domain=marina.bank.internal
+   root_ca=$HOME/marina-root-ca.pem
+   # ... the block of Logging in with kubectl ...
+   kubectl config use-context marina-oidc
+   ```
+
+   The groups claim is written when a token is minted. If you signed in to
+   kubectl before the create, clear kubelogin's cache first:
+   `kubectl oidc-login clean`. On a machine with no keyring, kubelogin warns
+   that `org.freedesktop.secrets was not provided`. The warning is harmless.
+
+   ```sh
+   kubectl auth whoami   # lists /projects/<name>/roles/owner
+   ```
+
+5. Get the app's own token, and deploy with it:
+
+   ```sh
+   eval "$(kubectl machines env <name>)"
+   fly status
+   fly deploy --local-only --depot=false --builder-pool=false --deploy-retries 0
+   ```
+
+   Without a current context, give `--context marina-oidc` to
+   `kubectl machines env`. Without either, it fails with `no configuration
+   has been provided`. `kubectl machines token <name> --print` prints the
+   token alone, for CI. See holos-run/machines-api,
+   `docs/kubectl-machines.md`, Deploying.
 
 **What you have after the create.**
 
@@ -5878,13 +5940,8 @@ flyctl sends the token to Fly.io's own hosts.
 - **The registry.** flyctl pushes to `machines-api.marina.bank.internal/<name>`.
   The service passes the push to the app's repository in Quay,
   `quay.marina.bank.internal/<name>/<name>`.
-- **kubectl access to the namespace `<name>`**, as its owner. The groups
-  claim is written when a token is minted, so sign in to kubectl again:
-
-  1. Clear kubelogin's cache: `kubectl oidc-login clean`.
-  2. Run `kubectl --context marina-oidc auth whoami`. It lists
-     `/projects/<name>/roles/owner`. Logging in with kubectl, above, makes
-     the context.
+- **kubectl access to the namespace `<name>`**, as its owner, once you
+  sign in to kubectl after the create (step 4).
 - **A ResourceQuota and a LimitRange** in the namespace, the garage's default
   (A claim's quota, below). Machines run in `ate-workers`, not in the
   namespace, so the quota does not count them.
