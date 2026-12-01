@@ -246,6 +246,34 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 		}
 
+		// The server's App records (MachinesAPI.appRecords): it creates an
+		// App for a person's fly apps create or fly launch, reads and lists
+		// them for the name check, the caps and the creator's reach, and
+		// deletes one; and gets an App's registry Organization, to name a
+		// registry organization the platform did not make. Only the server
+		// writes an App: the platform's admission refuses every other
+		// writer (components/project/app_admission.cue).
+		if MA.appRecords.enabled {
+			let A = MA.appRecords.clusterRole
+			ClusterRole: (A): rules: [{
+				apiGroups: [MA.group]
+				resources: ["apps"]
+				verbs: ["create", "get", "list", "watch", "delete"]
+			}, {
+				apiGroups: ["quay.holos.run"]
+				resources: ["organizations"]
+				verbs: ["get"]
+			}]
+			ClusterRoleBinding: (A): {
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     A
+				}
+				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
+			}
+		}
+
 		// The server's get on the claims' robot Secrets in its own namespace,
 		// by name, and no other Secret (MachinesAPI.registryFront). Only with
 		// an opted-in claim: a rule with no resourceNames would reach every

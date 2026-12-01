@@ -5463,6 +5463,24 @@ the rest, in the Secrets Manager's shape.
   refused by the RequestAuthentication with 403, not 401
   (`jwt_authn_access_denied{Audiences_in_Jwt_are_not_allowed}`).
 
+- **Apps a person creates** (`MachinesAPI.appRecords`). From machines-api
+  0.18.0, a member's `fly apps create` and the create step of `fly launch`
+  write an `App` (the App kind, `app-definition`), which KRO expands; the
+  create is held until the app's namespace, the server's Role there, its
+  ServiceAccount, its atespace and its robot Secret are ready. The rules
+  gain `maxAppsPerMember` and `maxApps`, 3 and 25 unless the cluster sets
+  them, which an older release would refuse, so they render only from
+  0.18.0. On a cluster that names `app-definition` the component renders
+  the `ClusterRole` and `ClusterRoleBinding` `machines-api-apps`: `create`,
+  `get`, `list`, `watch` and `delete` on `apps` of `machines.holos.run`, and
+  `get` on `organizations` of `quay.holos.run`, by which the server names a
+  registry organization of the app's name the platform did not make. A
+  Namespace of the name is checked with the `list` on namespaces of
+  `machines-api-app-namespaces`, the rest of the deploy path under the
+  Roles the App's children grant, and the atespace through Substrate.
+  Only the creator reaches the app, and `fly apps list` lists the caller's
+  own apps.
+
 - **A person's sign-in** (`MachinesAPI.login`). With
   `machinesAPI.login: true` in the cluster's pins, from machines-api 0.16.0
   with holos-controller 0.26.0, a member of the organization who has no app
