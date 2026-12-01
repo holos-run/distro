@@ -6,6 +6,7 @@ metadata:
     name: hello-app
     namespace: ate-system
 spec:
+    adopt: true
     deletionPolicy: Orphan
     editors:
         - user:system:serviceaccount:machines-api:machines-api

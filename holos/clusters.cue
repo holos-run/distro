@@ -867,8 +867,7 @@ clusters: marina: {
 		"toolhive",
 		"machines-api",
 		"kro",
-		// app-definition waits for holos-controller 0.28.0, which refuses an
-		// atespace an App did not make (_appDefinition, above).
+		"app-definition",
 	]
 	// The microvm pool's nodes run the microVM class beside gVisor.
 	sandboxClasses: ["gvisor", "microvm"]

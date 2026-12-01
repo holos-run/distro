@@ -1,0 +1,156 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: kro-app-kinds-guard
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.userInfo.username == 'system:serviceaccount:kro:kro'
+          name: kro
+        - expression: '!((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') == ''App'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''') == ''machines.holos.run'')'
+          name: not-an-app-child
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - ""
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - limitranges
+                - resourcequotas
+                - serviceaccounts
+                - services
+            - apiGroups:
+                - apps
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - deployments
+            - apiGroups:
+                - authenticator.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - groupgrants
+            - apiGroups:
+                - cert-manager.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - certificates
+            - apiGroups:
+                - external-secrets.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - externalsecrets
+            - apiGroups:
+                - gateway.networking.k8s.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - httproutes
+                - listenersets
+            - apiGroups:
+                - generators.external-secrets.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - passwords
+            - apiGroups:
+                - keycloak.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - clients
+                - groupmemberships
+            - apiGroups:
+                - policy.cert-manager.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - certificaterequestpolicies
+            - apiGroups:
+                - quay.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - organizations
+                - repositories
+            - apiGroups:
+                - rbac.authorization.k8s.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - clusterrolebindings
+            - apiGroups:
+                - security.istio.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - authorizationpolicies
+                - requestauthentications
+            - apiGroups:
+                - substrate.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - atespaces
+    validations:
+        - expression: "false"
+          messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' '' + request.resource.resource + '' '' + (has(request.namespace) && request.namespace != '''' ? request.namespace + ''/'' : '''') + request.name + '': only the children of an App may be of this kind'''
+          reason: Forbidden
