@@ -159,6 +159,9 @@ func TestMachinesAPIRegistryFrontWiring(t *testing.T) {
 			t.Errorf("%s: renders the robot env %v, the robots Role %v and a robot grant %v; its pins set registryFront %v and claimObjectsOnly %v, and an opted-in claim %v",
 				cluster, env, role, grant, pinned, only, optedIn)
 		}
+		if cluster == machinesSampleCluster && !optedIn {
+			t.Errorf("%s: renders no Namespace labelled machines.holos.run/app, so the robot grant and the claim's Role go unchecked", cluster)
+		}
 		if pinned && only && optedIn && !claimRole {
 			t.Errorf("%s: its pins set registryFront and claimObjectsOnly, but no claim renders a Role machines-api-robots-<claim>", cluster)
 		}
