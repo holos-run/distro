@@ -1,0 +1,24 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: app-cluster-bindings
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - rbac.authorization.k8s.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - clusterrolebindings
+    validations:
+        - expression: '!(object.roleRef.kind == ''ClusterRole'' && object.roleRef.name in [''admin'', ''edit''])'
+          message: 'A ClusterRoleBinding may not bind the ClusterRole admin or edit: bind it in a namespace with a RoleBinding.'
+          messageExpression: '''ClusterRoleBinding '' + request.name + '' may not bind the ClusterRole '' + object.roleRef.name + '', which would grant it in every namespace: bind it in a namespace with a RoleBinding.'''
+          reason: Forbidden

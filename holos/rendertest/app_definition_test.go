@@ -539,6 +539,7 @@ type guardEntry struct {
 	Name      string `json:"name"`
 	RoleRef   string `json:"roleRef"`
 	Subjects  string `json:"subjects"`
+	Rules     string `json:"rules"`
 }
 
 // guardVariable is the CEL expression of a policy's variable.
@@ -576,16 +577,48 @@ func childEntry(o map[string]any, app string) string {
 		}
 		e.Subjects = strings.Join(parts, ",")
 	}
+	if rules, ok := o["rules"].([]any); ok {
+		e.Rules = rulesString(rules)
+	}
 	b, _ := json.Marshal(e)
 	return strings.ReplaceAll(string(b), app, "%s")
 }
+
+// rulesString is RBAC rules as kro-app-guard compares them (#AppRules,
+// components/project/app.cue): each rule's apiGroups, resources, verbs,
+// resourceNames and nonResourceURLs, each list joined by commas, the five by
+// |, the rules by ;, with oidc:<username> as oidc:%u.
+func rulesString(rules []any) string {
+	var out []string
+	for _, r := range rules {
+		m := r.(map[string]any)
+		var fields []string
+		for _, f := range []string{"apiGroups", "resources", "verbs", "resourceNames", "nonResourceURLs"} {
+			var vs []string
+			l, _ := m[f].([]any)
+			for _, v := range l {
+				s := fmt.Sprint(v)
+				if f == "resourceNames" && strings.HasPrefix(s, "oidc:") && usernameRE.MatchString(strings.TrimPrefix(s, "oidc:")) {
+					s = "oidc:%u"
+				}
+				vs = append(vs, s)
+			}
+			fields = append(fields, strings.Join(vs, ","))
+		}
+		out = append(out, strings.Join(fields, "|"))
+	}
+	return strings.Join(out, ";")
+}
+
+// usernameRE is a creator's username (#AppUsernamePattern).
+var usernameRE = regexp.MustCompile(`^[a-z0-9]+([-.][a-z0-9]+)*$`)
 
 // TestAppDefinitionRBACAndGuards renders the app-definition and kro
 // components on marina and checks that what KRO may write for an App is
 // exactly what the definition renders:
 //
 //   - kro-app-guard's children variable is the definition's children, with
-//     their namespaces, names, roleRefs and subjects;
+//     their namespaces, names, roleRefs, subjects and rules;
 //   - kro:app:children grants on exactly the children's kinds, and
 //     kro-app-guard matches exactly those;
 //   - kro-child-guard's kinds and kro-app-kinds-guard's add up to them, with

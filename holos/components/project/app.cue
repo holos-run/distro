@@ -413,7 +413,26 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				}], ",")},
 				"",
 			][0]
+			// rules are a Role's or ClusterRole's rules as the guard compares
+			// them (#AppRules), with %s for the App's name and %u for its
+			// creator's username, which the impersonator role names as
+			// oidc:%u and nothing else does.
+			rules: [
+				if C.object.rules != _|_ {
+					let R = (#AppRules & {in: C.object.rules}).out
+					let U = strings.Replace(R, PlatformAuthenticator.usernamePrefix+PH.owner.username, PlatformAuthenticator.usernamePrefix+"%u", -1)
+					(Pattern & {in: U & !~PH.owner.username}).out
+				},
+				"",
+			][0]
 		}]
+
+		// Namespaces are the namespaces outside the App's own that its
+		// children are in, which the guard holds KRO's writes to by an
+		// anchored pattern.
+		let Namespaces = list.SortStrings([for N, _ in {
+			for C in GuardChildren if C.namespace != "" && C.namespace != "%s" {(C.namespace): true}
+		} {N}])
 
 		resources: #Resources & {
 			ResourceGraphDefinition: (K.app.definition): {
@@ -436,7 +455,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						types: Creator: {
 							issuer:   #"string | required=true immutable=true description="The issuer of the creator's OIDC token.""#
 							subject:  #"string | required=true immutable=true description="The subject of the creator's OIDC token.""#
-							username: #"string | required=true immutable=true maxLength=253 pattern="^[a-z0-9]+([-.][a-z0-9]+)*$" description="The creator's Keycloak username, the App's owner.""#
+							username: #"string | required=true immutable=true maxLength=253 pattern="\#(#AppUsernamePattern)" description="The creator's Keycloak username, the App's owner.""#
 							email:    #"string | required=true immutable=true pattern="^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$" description="The creator's email, by which holos-controller finds them in the realm.""#
 						}
 						spec: {
@@ -499,29 +518,12 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			// child guard leaves them to it (#AppChild, components/kro.cue).
 			//
 			// It checks what KRO writes, by group, resource, namespace and name,
-			// and each binding's roleRef and subjects, and not the contents of
-			// what it writes. So the admission policies of the next item
-			// (admission-policies-for-records-names-and-what-kro-writes) must
-			// also hold:
-			//
-			//   - Who writes an App, and what it says. spec.creator is free
-			//     text that becomes the impersonator ClusterRole's resourceNames
-			//     (oidc:<username>) and the owner GroupMembership's email, so
-			//     admission must tie creator to request.userInfo, or let only
-			//     the Machines service write Apps. And spec.impersonation must
-			//     never be turned on for a holos-authenticator Backend while
-			//     per-App impersonator roles exist.
-			//   - The App's name, which must not collide with a namespace, a
-			//     person's username, a CUE claim, an atespace that exists in
-			//     Substrate, or any hostname label a route or listener answers
-			//     on (secrets, k8s, demo, planboard, ...). An App takes the
-			//     names its children derive from it.
-			//   - The definition itself. Whoever may write a
-			//     ResourceGraphDefinition decides what this guard admits, and
-			//     KRO holds escalate and bind on every role, so that writer is
-			//     cluster-admin: restrict RGD writes to Argo CD, refuse a
-			//     cluster-wide binding to admin or edit, and check the rules of
-			//     the Roles and ClusterRoles an App writes.
+			// each binding's roleRef and subjects, and each role's rules. The
+			// rest of what makes an App safe to expand is the admission
+			// policies of app_admission.cue: who writes an App and what its
+			// name and creator may be, who writes the definition, the
+			// Atespaces and the GroupGrants, and what no ClusterRoleBinding
+			// and no Backend may say.
 			ValidatingAdmissionPolicy: (K.app.guard): {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 				spec: {
@@ -601,6 +603,29 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 								"(size(variables.match) == 1 && object.roleRef.kind + '/' + object.roleRef.name == variables.match[0].roleRef.replace('%s', variables.app) && (has(object.subjects) ? object.subjects.map(s, s.kind + '/' + s.?namespace.orValue('') + '/' + s.name).join(',') : '') == variables.match[0].subjects.replace('%s', variables.app))",
 							], " || ")
 							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': its roleRef and subjects are not the ones the App definition renders'"#
+							reason:            "Forbidden"
+						},
+						// A Role or ClusterRole has exactly the rules the
+						// definition renders for it, with the App's name for %s
+						// in its resourceNames, and the impersonator role's
+						// oidc:%u is a username of a creator's shape: KRO holds
+						// escalate, so the name alone would not hold what a role
+						// grants.
+						{
+							expression: strings.Join([
+								"request.operation == 'DELETE'",
+								"!(request.resource.resource in ['roles', 'clusterroles'])",
+								"(size(variables.match) == 1 && \(#AppRulesCEL) == variables.match[0].rules.replace('%s', variables.app))",
+							], " || ")
+							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': its rules are not the ones the App definition renders for it'"#
+							reason:            "Forbidden"
+						},
+						// A child in a namespace is in the App's own, or in one of
+						// the platform namespaces the definition names, by an
+						// anchored pattern.
+						{
+							expression:        "variables.ns == '' || (variables.app != '' && variables.ns == variables.app) || variables.ns.matches('^(\(strings.Join(Namespaces, "|")))$')"
+							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': a child of an App is in the App\'s own namespace or in one of \#(strings.Join(Namespaces, ", ")) alone'"#
 							reason:            "Forbidden"
 						},
 						{
@@ -714,6 +739,31 @@ let What = #"request.resource.resource + ' ' + (variables.ns != '' ? variables.n
 	ExternalSecret:           "externalsecrets"
 	Password:                 "passwords"
 }
+
+// #AppRules are RBAC rules as one string, as the guard compares them: each
+// rule's apiGroups, resources, verbs, resourceNames and nonResourceURLs, each
+// list joined by commas, the five joined by |, and the rules by ;.
+// #AppRulesCEL spells the rules of the object written the same way, with each
+// resourceName that is the authenticator's username prefix and a username of
+// a creator's shape as that prefix and %u.
+#AppRules: {
+	in: [...{...}]
+	out: strings.Join([for R in in {
+		strings.Join([for F in #AppRuleFields {
+			[if R[F] != _|_ {strings.Join(R[F], ",")}, ""][0]
+		}], "|")
+	}], ";")
+}
+#AppRuleFields: ["apiGroups", "resources", "verbs", "resourceNames", "nonResourceURLs"]
+#AppRulesCEL: {
+	let P = PlatformAuthenticator.usernamePrefix
+	let Names = "r.?resourceNames.orValue([]).map(n, n.startsWith('\(P)') && n.substring(\(len(P))).matches('\(#AppUsernamePattern)') ? '\(P)%u' : n)"
+	"object.?rules.orValue([]).map(r, r.?apiGroups.orValue([]).join(',') + '|' + r.?resources.orValue([]).join(',') + '|' + r.?verbs.orValue([]).join(',') + '|' + \(Names).join(',') + '|' + r.?nonResourceURLs.orValue([]).join(',')).join(';')"
+}
+
+// #AppUsernamePattern is a creator's username, the RE2 of #Username
+// (projects/projects.cue) and of the App's schema.
+#AppUsernamePattern: "^[a-z0-9]+([-.][a-z0-9]+)*$"
 
 // #AppSet2 and #AppSet3 are in with the field at path, two or three deep,
 // set to value.

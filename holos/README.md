@@ -1227,7 +1227,7 @@ entries have no hand step.
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
 | `machines-api` | machines-api from holos-run/machines-api, the release each cluster's pins name, on marina and shipyard, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.<cluster>.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
 | `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
-| `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (none yet: marina names it once it pins 0.28.0), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds and the write guard of those children (KRO, The App definition, below) |
+| `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (none yet: marina names it once it pins 0.28.0), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `product-<product>-<claim>` | One per product of a binding in `bindings/` that lands on the cluster, from `components/product-<product>` (Products and bindings, below). `product-planboard-<claim>` is the board: the claim's three public Quay `Repository` objects, the credential provider's `Role` on the two Secrets the owner makes, an `AuthorizationPolicy` for the board's host on the shim's `Gateway`, the Sync hook `planboard-<claim>` in `ate-system`, which makes the actor, a `ConfigMap` of that name beside it, which carries the hook's hash so that a change to the hook starts a sync (The board as an actor, below), the board's `HTTPRoute` on the ingress Gateway, and the login it routes to: oauth2-proxy `planboard-oauth2-proxy` in the claim's namespace, its cookie secret, the Istio `AuthorizationPolicy` that admits the ingress Gateway to it, and the Keycloak public `Client` `planboard-<claim>`, and the waypoint the login reaches the board through: its `Gateway` and parameters `ConfigMap` `planboard-waypoint`, the `ServiceEntry` and `DestinationRule` `planboard-shim` and the `TrafficExtension` `planboard-waypoint`, in the claim's namespace, with the waypoint's `RequestAuthentication` and `AuthorizationPolicy` `planboard` in the claim's own directory (The board's hostname and The board's login, below); and the agent, on kagent's Claude harness: the `Harness` `claude`, the `ModelConfig`, `AgentTemplate` and `Agent` `<claim>-planning` and `<claim>-planning-test`, the `EgressPolicy` `github` and a placeholder `WorkerPool` `<class>` in the claim's namespace, and the `WorkerPool` `<class>-<claim>` in `ate-workers` that its actors run on, `<class>` the claim's `runtime.sandboxClass`, `gvisor` by default (The agent, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
@@ -5559,8 +5559,9 @@ characters in a claim's shape. Its spec is `creator` (`issuer`, `subject`,
 `username`, `email`) and `org`, the cluster's organization, all required and
 immutable. `kubectl get apps.machines.holos.run` shows the creator's
 username, the state and the age. Like `Release` and `Machine`, no role
-aggregates it to admin or edit, so an owner cannot write one; nothing writes
-one yet but a platform owner by hand.
+aggregates it to admin or edit, so an owner cannot write one, and only the
+Machines service's ServiceAccount may create or change one (The App's
+admission policies, below).
 
 Its 42 children are the placeholder claim's objects
 (`#ClaimPlaceholderRender`, with `machinesAPI` and marina's pins, and the
@@ -5604,14 +5605,41 @@ binds are named for it). Two more policies hold what that allows:
 - `kro-app-kinds-guard` refuses a child of any other instance of a kind only
   an App's children may be, such as a Deployment.
 
-Not yet held (the admission item that follows, and the comment above the
-guard in `components/project/app.cue`): who may write an App and whether
-`spec.creator` is the writer, since it becomes the impersonator role's
-`resourceNames` and the owner's membership; the App's name against
-namespaces, people, CUE claims, existing atespaces and every hostname label;
-an App with no spec; the rules of the Roles and ClusterRoles an App writes;
-and who may write the definition, since its writer decides what the guard
-admits and KRO holds `escalate` and `bind`. With creationPolicy Owner,
+`kro-app-guard` also compares each Role's and ClusterRole's rules with the
+rendered ones, the App's name for `%s` in their `resourceNames` and, in the
+impersonator role, `oidc:` and a username of a creator's shape, and holds a
+namespaced child to the App's own namespace or, by an anchored pattern, one of
+`ate-system`, `keycloak`, `machines-api`, the authenticator's and
+`substrate-shim`. With this component `kro-crd-guard` lets KRO write the CRD
+`apps.machines.holos.run` and no other.
+
+##### The App's admission policies
+
+The same component renders seven more ValidatingAdmissionPolicies
+(`components/project/app_admission.cue`), each with a binding that denies,
+`failurePolicy: Fail` and no webhook, whose messages are sentences the
+Machines service passes on:
+
+| Policy | Matches | Refuses |
+| --- | --- | --- |
+| `app-writers` | `apps`, `apps/status` | a create or change of an App by anyone but the Machines service's ServiceAccount; KRO changing more than its finalizers, its status and the `kro.run/`, `internal.kro.run/`, `applyset.kubernetes.io/` and `app.kubernetes.io/managed-by` keys it stamps; a status write by anyone but KRO; a delete by anyone but the service, `/platform/owners` and `system:masters` |
+| `app-record` | `apps` | an App with no spec; on create, a name not of `#Name`'s shape, outside 2 to 54 characters, beginning `kube-`, `seabank-` or `project-`, or a key of the ConfigMap `app-admission` in `kro`, its parameter object, which holds every name `Projects.reserved` holds, every claim and person of the collections and every product, each with the reason the refusal gives; a creator's username or email of the wrong shape; another organization |
+| `app-definition-writers` | `resourcegraphdefinitions` | any write but Argo CD's, and KRO's of finalizers and its own labels |
+| `app-atespaces`, `app-groupgrants` | `atespaces`, `groupgrants`, and their status | a write by anyone but Argo CD and KRO, but for the reconciler (holos-controller, holos-authenticator) and the garbage collector changing finalizers alone, and the reconciler's status; an Atespace whose owners are not ServiceAccounts of the namespace of its name, or whose editors are neither those nor the Machines service; a GroupGrant not named `project-<name>`, or granting a group outside `/projects/<name>/` |
+| `app-cluster-bindings` | `clusterrolebindings` | a binding of the ClusterRole `admin` or `edit`, by anyone |
+| `app-backend-impersonation` | `backends` | a Backend with `spec.impersonation`, as each App's impersonator role names its creator |
+
+A platform owner who writes an App by hand acts as the service:
+`kubectl --as=system:serviceaccount:machines-api:machines-api create -f app.yaml`.
+`TestAdmissionPolicies` (`holos/rendertest`) runs the policies of marina's
+render in a real `kube-apiserver` from setup-envtest, with an admitted and a
+refused write for each, and every Atespace, GroupGrant, Backend,
+ClusterRoleBinding and definition of the render admitted as Argo CD writes
+it; `ADMISSION_EXTRA_OBJECTS=<dir>` adds objects exported from a cluster.
+`TestAppReservedNames` checks that the parameter object holds every
+namespace, claim and host label marina's render has.
+
+With creationPolicy Owner,
 External Secrets takes ownership of an existing Secret
 `signin-<name>-cookie` in `machines-api` that no other object controls, such
 as one a removed CUE claim of the same name left, and deletes it with the

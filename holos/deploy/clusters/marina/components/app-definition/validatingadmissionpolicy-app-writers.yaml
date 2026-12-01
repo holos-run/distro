@@ -1,0 +1,47 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: app-writers
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - machines.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - apps
+                - apps/status
+    validations:
+        - expression: request.operation != 'CREATE' || variables.writer
+          message: Only the Machines service may create an App.
+          messageExpression: '''Only the Machines service may create an App, and '' + variables.user + '' is not it: create the app through the Machines service.'''
+          reason: Forbidden
+        - expression: request.operation != 'UPDATE' || !variables.status || variables.user == 'system:serviceaccount:kro:kro'
+          message: Only KRO may write an App's status.
+          messageExpression: '''Only KRO may write the status of App '' + request.name + '', and '' + variables.user + '' is not KRO.'''
+          reason: Forbidden
+        - expression: request.operation != 'UPDATE' || variables.status || variables.writer || (variables.user == 'system:serviceaccount:kro:kro' && variables.metadataOnly)
+          message: Only the Machines service may change an App.
+          messageExpression: 'variables.user == ''system:serviceaccount:kro:kro'' ? ''KRO may change only the finalizers, the status and its own labels and annotations of App '' + request.name + '', not its spec or other metadata.'' : ''Only the Machines service may change App '' + request.name + '', and '' + variables.user + '' is not it.'''
+          reason: Forbidden
+        - expression: request.operation != 'DELETE' || variables.writer || request.userInfo.?groups.orValue([]).exists(g, g in ["/platform/owners","system:masters"])
+          message: Only the Machines service and the platform's owners may delete an App.
+          messageExpression: '''Only the Machines service and the platform\''s owners may delete App '' + request.name + '', and '' + variables.user + '' is neither.'''
+          reason: Forbidden
+    variables:
+        - expression: request.userInfo.username
+          name: user
+        - expression: request.userInfo.username in ["system:serviceaccount:machines-api:machines-api"]
+          name: writer
+        - expression: has(request.subResource) && request.subResource == 'status'
+          name: status
+        - expression: request.operation == 'UPDATE' && has(object.spec) == has(oldObject.spec) && (!has(object.spec) || object.spec == oldObject.spec) && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) && (object.metadata.?labels.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || (k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.?labels.orValue({})[k] == object.metadata.?labels.orValue({})[k])) && oldObject.metadata.?labels.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || k in object.metadata.?labels.orValue({}))) && (object.metadata.?annotations.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || (k in oldObject.metadata.?annotations.orValue({}) && oldObject.metadata.?annotations.orValue({})[k] == object.metadata.?annotations.orValue({})[k])) && oldObject.metadata.?annotations.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || k in object.metadata.?annotations.orValue({})))
+          name: metadataOnly

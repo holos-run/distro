@@ -1,0 +1,66 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: app-record
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - machines.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - apps
+    paramKind:
+        apiVersion: v1
+        kind: ConfigMap
+    validations:
+        - expression: has(object.spec)
+          message: An App needs a spec that names its creator and its organization, and this one has none.
+          reason: Invalid
+        - expression: '!variables.create || variables.name.matches(''^[a-z0-9]+(-[a-z0-9]+)*$'')'
+          message: An app's name is lower-case letters and digits, with single dashes between them.
+          messageExpression: '''The name '' + variables.name + '' is not an app name: use lower-case letters and digits, with single dashes between them.'''
+          reason: Invalid
+        - expression: '!variables.create || (size(variables.name) >= 2 && size(variables.name) <= 54)'
+          message: An app's name is 2 to 54 characters long.
+          messageExpression: '''The name '' + variables.name + '' is '' + string(size(variables.name)) + '' characters long, and an app\''s name is 2 to 54, so that the names the platform makes from it, such as signin-'' + variables.name + '', fit.'''
+          reason: Invalid
+        - expression: '!variables.create || !variables.prefixes.exists(p, variables.name.startsWith(p))'
+          message: An app's name may not begin with kube-, seabank-, project-, which the platform keeps for its own names.
+          messageExpression: '''The name '' + variables.name + '' begins with '' + variables.prefixes.filter(p, variables.name.startsWith(p))[0] + '', and the platform keeps the prefixes kube-, seabank-, project- for its own names.'''
+          reason: Invalid
+        - expression: '!variables.create || !(variables.name in variables.reserved)'
+          message: The name is taken by the platform.
+          messageExpression: '''The name '' + variables.name + '' is taken: '' + variables.reserved[variables.name] + ''. Choose another name for the app.'''
+          reason: Invalid
+        - expression: '!has(object.spec) || (variables.username.matches(''^[a-z0-9]+([-.][a-z0-9]+)*$'') && size(variables.username) <= 253)'
+          message: The creator's username is not a Keycloak username.
+          messageExpression: '''The creator\''s username '' + variables.username + '' is not a Keycloak username: lower-case letters and digits, joined by single dashes or dots, at most 253 characters.'''
+          reason: Invalid
+        - expression: '!has(object.spec) || variables.email.matches(''^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$'')'
+          message: The creator's email is not an email address.
+          messageExpression: '''The creator\''s email '' + variables.email + '' is not an email address in lower case.'''
+          reason: Invalid
+        - expression: '!has(object.spec) || object.spec.?org.orValue('''') == ''marina'''
+          message: An App is in the organization marina, the Machines service's on this cluster.
+          reason: Invalid
+    variables:
+        - expression: object.metadata.name
+          name: name
+        - expression: request.operation == 'CREATE'
+          name: create
+        - expression: '["kube-","seabank-","project-"]'
+          name: prefixes
+        - expression: params.?data.orValue({})
+          name: reserved
+        - expression: 'has(object.spec) ? object.spec.?creator.?username.orValue('''') : '''''
+          name: username
+        - expression: 'has(object.spec) ? object.spec.?creator.?email.orValue('''') : '''''
+          name: email

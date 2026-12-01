@@ -213,6 +213,7 @@ Projects: {
 			Substrate.workerPool.namespace,
 			AteGateway.namespace,
 			Kagent.namespace,
+			ToolHive.operator.namespace,
 			"cilium-secrets",
 			"cnpg-system",
 			"local-path-storage",
@@ -241,6 +242,7 @@ Projects: {
 		// of a listed atespace would be handed that atespace and its actors,
 		// and its listener would collide with the Gateway's.
 		for A in AteGateway.atespaces {(A.name): true}
+		for A in AteGateway.byHand {(A): true}
 
 		// The shim's zone's label. A claim with a binding gets a zone of its
 		// own on the ingress Gateway, *.<claim>.<ingressDomain>

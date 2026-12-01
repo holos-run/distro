@@ -300,6 +300,14 @@ _Resources: #Resources & {
 				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': KRO writes only the CRDs it generates, labelled \#(K.ownedLabel)'"#
 				reason:            "Forbidden"
 			},
+			// With the app-definition component, the App's definition is the
+			// only one (app_admission.cue holds who writes one), and so the
+			// App's is the only CRD KRO generates.
+			if K.app.enabled {
+				expression:        "request.name == '\(K.app.plural).\(K.app.group)'"
+				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': on this cluster KRO generates the CRD of the App kind, \#(K.app.plural).\#(K.app.group), and no other'"#
+				reason:            "Forbidden"
+			},
 		]
 	}
 
