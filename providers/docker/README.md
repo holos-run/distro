@@ -33,9 +33,10 @@ then that the host's kernel runs the cluster's Talos release as a container;
 then everything `create` checks below, by planning the containers without
 making them, and it says how many `create` would make. Talos v1.14 needs a kernel of 6.15 or later, 6.14.2
 or later, or 6.13.11 or later ([The image](../talos/README.md#the-image)), so
-Debian 13's stable 6.12 kernel is refused; `create` and `gen` refuse it too,
-before they make or configure anything. The kernel is the one `docker info`
-reports, which is the Docker daemon's.
+Debian 13's stable 6.12 kernel is refused, and Debian 13 with the
+trixie-backports kernel, after a reboot into it, is not; `create` and `gen`
+refuse the 6.12 kernel too, before they make or configure anything. The
+kernel is the one `docker info` reports, which is the Docker daemon's.
 
 Rootful Docker is required: a Talos container is privileged, loads kernel
 modules and sets the host's kernel parameters. On a daemon that remaps user
