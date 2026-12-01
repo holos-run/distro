@@ -1,0 +1,197 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: app-argocd-guard
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller'
+          name: argocd
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - ""
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - configmaps
+                - limitranges
+                - namespaces
+                - resourcequotas
+                - secrets
+                - serviceaccounts
+                - services
+            - apiGroups:
+                - apps
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - deployments
+            - apiGroups:
+                - authenticator.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - groupgrants
+            - apiGroups:
+                - cert-manager.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - certificates
+            - apiGroups:
+                - external-secrets.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - externalsecrets
+            - apiGroups:
+                - gateway.networking.k8s.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - httproutes
+                - listenersets
+            - apiGroups:
+                - generators.external-secrets.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - passwords
+            - apiGroups:
+                - keycloak.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - clients
+                - groupmemberships
+                - groups
+            - apiGroups:
+                - policy.cert-manager.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - certificaterequestpolicies
+            - apiGroups:
+                - quay.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - organizations
+                - repositories
+            - apiGroups:
+                - rbac.authorization.k8s.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - clusterrolebindings
+                - clusterroles
+                - rolebindings
+                - roles
+            - apiGroups:
+                - security.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - referencegrants
+            - apiGroups:
+                - security.istio.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - authorizationpolicies
+                - requestauthentications
+            - apiGroups:
+                - substrate.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - atespaces
+    validations:
+        - expression: '!variables.held'
+          message: The object belongs to an App, which KRO manages; a CUE claim of the same name cannot take it, and Argo CD may not write it.
+          messageExpression: 'request.kind.kind + '' '' + (has(request.namespace) && request.namespace != '''' && request.kind.kind != ''Namespace'' ? request.namespace + ''/'' : '''') + request.name + '' belongs to App '' + variables.app + '', which KRO manages; a CUE claim of the same name cannot take it, and Argo CD may not '' + variables.op + '' it. Rename the claim, or have a platform owner delete the App first (holos/README.md, A claim\''s name and an App\''s).'''
+          reason: Forbidden
+        - expression: variables.held || !((variables.nsLabels[?'kro.run/instance-kind'].orValue('') == 'App' && variables.nsLabels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run'))
+          message: The object is in the Namespace of an App, which KRO manages; a CUE claim of the same name cannot write in it.
+          messageExpression: 'request.kind.kind + '' '' + (has(request.namespace) && request.namespace != '''' && request.kind.kind != ''Namespace'' ? request.namespace + ''/'' : '''') + request.name + '' is in Namespace '' + request.namespace + '', which belongs to App '' + variables.nsApp + '' and KRO manages; a CUE claim of the same name cannot write in it, and Argo CD may not '' + variables.op + '' it. Rename the claim, or have a platform owner delete the App first (holos/README.md, A claim\''s name and an App\''s).'''
+          reason: Forbidden
+        - expression: variables.held || variables.applyset == ''
+          message: The object carries KRO's applyset label, so an instance of KRO owns it, and Argo CD may not write it.
+          messageExpression: 'request.kind.kind + '' '' + (has(request.namespace) && request.namespace != '''' && request.kind.kind != ''Namespace'' ? request.namespace + ''/'' : '''') + request.name + '' carries the label applyset.kubernetes.io/part-of='' + variables.applyset + '', so an instance of KRO owns it, and Argo CD may not '' + variables.op + '' it.'''
+          reason: Forbidden
+    variables:
+        - expression: 'request.operation == ''CREATE'' || oldObject == null ? {} : oldObject.metadata.?labels.orValue({})'
+          name: oldLabels
+        - expression: 'request.operation == ''DELETE'' || object == null ? {} : object.metadata.?labels.orValue({})'
+          name: newLabels
+        - expression: 'namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})'
+          name: nsLabels
+        - expression: (variables.oldLabels[?'kro.run/instance-kind'].orValue('') == 'App' && variables.oldLabels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run') || (variables.newLabels[?'kro.run/instance-kind'].orValue('') == 'App' && variables.newLabels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run')
+          name: held
+        - expression: '(variables.oldLabels[?''kro.run/instance-kind''].orValue('''') == ''App'' && variables.oldLabels[?''kro.run/instance-group''].orValue('''') == ''machines.holos.run'') ? variables.oldLabels[?''kro.run/instance-name''].orValue('''') : variables.newLabels[?''kro.run/instance-name''].orValue('''')'
+          name: app
+        - expression: '(variables.nsLabels[?''kro.run/instance-kind''].orValue('''') == ''App'' && variables.nsLabels[?''kro.run/instance-group''].orValue('''') == ''machines.holos.run'') ? variables.nsLabels[?''kro.run/instance-name''].orValue('''') : '''''
+          name: nsApp
+        - expression: variables.oldLabels[?'applyset.kubernetes.io/part-of'].orValue(variables.newLabels[?'applyset.kubernetes.io/part-of'].orValue(''))
+          name: applyset
+        - expression: request.operation.lowerAscii()
+          name: op

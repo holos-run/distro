@@ -53,6 +53,23 @@ import (
 // KRO's writes of an App's children are the write guards' (app.cue, and the
 // kro component's crd guard): names, namespaces, roleRefs, subjects and the
 // rules of each role.
+//
+// A CUE claim and an App of one name render objects of the same names, so
+// each side refuses to take the other's (README, A claim's name and an
+// App's):
+//
+//   - A claim on an App's name: app-argocd-guard refuses a write by Argo CD
+//     to an object of a kind an App's children are, which carries KRO's
+//     instance labels of an App, before or after the write, or KRO's applyset
+//     label, or which is in an App's Namespace. The claim's Application fails
+//     its sync at its first object, the Namespace, with a refusal that names
+//     the App, and the App's objects stay as they are.
+//   - An App on a claim's name: the reserved names (app-record) hold every
+//     claim of the collection, and the write guard (kro-app-guard) refuses
+//     KRO's write to an object that exists without the App's applyset label,
+//     such as a removed claim's Namespace, which Argo CD leaves. A removed
+//     claim's Quay organization, Orphan, is left in Quay alone, and the App's
+//     Organization reports it as a Conflict.
 AppAdmission: {
 	let K = KRO
 
@@ -72,6 +89,10 @@ AppAdmission: {
 	// writers: the site's owners, and system:masters, the cluster's
 	// break-glass credential.
 	deleters: [Keycloak.groups.owners.path, "system:masters"]
+
+	// argoCDGuard is the policy that refuses Argo CD's write of an App's
+	// object (README, A claim's name and an App's).
+	argoCDGuard: "app-argocd-guard"
 
 	// instanceKeys and managedBy are the keys KRO stamps on an instance
 	// (KRO.admission).
@@ -393,7 +414,70 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			}]
 		}
 
-		for P in ["app-writers", "app-record", "app-atespaces", "app-groupgrants", "app-backend-impersonation"] {
+		// app-argocd-guard refuses Argo CD's write of an App's object: a CUE
+		// claim of an App's name renders objects of the same names, and its
+		// Application would otherwise take them over, or prune them. It
+		// matches the kinds of the App's children, as the write guard does
+		// (app.cue), and Argo CD's application controller alone, so KRO, the
+		// reconcilers and the admin are not matched.
+		ValidatingAdmissionPolicy: (A.argoCDGuard): spec: {
+			let L = {
+				kind:     K.instanceKindLabel
+				group:    K.instanceGroupLabel
+				name:     K.instanceNameLabel
+				applyset: K.applysetLabel
+			}
+
+			// AppOf is CEL true of a map of labels that are an App's child's.
+			let AppOf = {
+				in:  string
+				out: "(\(in)[?'\(L.kind)'].orValue('') == '\(K.app.kind)' && \(in)[?'\(L.group)'].orValue('') == '\(K.app.group)')"
+			}
+			let Old = "variables.oldLabels"
+			let New = "variables.newLabels"
+			let NS = "variables.nsLabels"
+			let Where = "request.kind.kind + ' ' + (has(request.namespace) && request.namespace != '' && request.kind.kind != 'Namespace' ? request.namespace + '/' : '') + request.name"
+			failurePolicy: "Fail"
+			matchConstraints: resourceRules: _appDefinition.resources.ValidatingAdmissionPolicy[K.app.guard].spec.matchConstraints.resourceRules
+			matchConditions: [{
+				name:       "argocd"
+				expression: "request.userInfo.username == '\(U.argoCD)'"
+			}]
+			variables: [
+				{name: "oldLabels", expression: "request.operation == 'CREATE' || oldObject == null ? {} : oldObject.metadata.?labels.orValue({})"},
+				{name: "newLabels", expression: "request.operation == 'DELETE' || object == null ? {} : object.metadata.?labels.orValue({})"},
+				// nsLabels are the labels of the Namespace the object is in;
+				// none for a cluster-scoped object or a Namespace.
+				{name: "nsLabels", expression: "namespaceObject == null ? {} : namespaceObject.metadata.?labels.orValue({})"},
+				{name: "held", expression: "\((AppOf & {in: Old}).out) || \((AppOf & {in: New}).out)"},
+				{name: "app", expression: "\((AppOf & {in: Old}).out) ? \(Old)[?'\(L.name)'].orValue('') : \(New)[?'\(L.name)'].orValue('')"},
+				{name: "nsApp", expression: "\((AppOf & {in: NS}).out) ? \(NS)[?'\(L.name)'].orValue('') : ''"},
+				{name: "applyset", expression: "\(Old)[?'\(L.applyset)'].orValue(\(New)[?'\(L.applyset)'].orValue(''))"},
+				{name: "op", expression: "request.operation.lowerAscii()"},
+			]
+			validations: [
+				{
+					expression:        "!variables.held"
+					message:           "The object belongs to an App, which KRO manages; a CUE claim of the same name cannot take it, and Argo CD may not write it."
+					messageExpression: "\(Where) + ' belongs to App ' + variables.app + ', which KRO manages; a CUE claim of the same name cannot take it, and Argo CD may not ' + variables.op + ' it. Rename the claim, or have a platform owner delete the App first (holos/README.md, A claim\\'s name and an App\\'s).'"
+					reason:            "Forbidden"
+				},
+				{
+					expression:        "variables.held || !(\((AppOf & {in: NS}).out))"
+					message:           "The object is in the Namespace of an App, which KRO manages; a CUE claim of the same name cannot write in it."
+					messageExpression: "\(Where) + ' is in Namespace ' + request.namespace + ', which belongs to App ' + variables.nsApp + ' and KRO manages; a CUE claim of the same name cannot write in it, and Argo CD may not ' + variables.op + ' it. Rename the claim, or have a platform owner delete the App first (holos/README.md, A claim\\'s name and an App\\'s).'"
+					reason:            "Forbidden"
+				},
+				{
+					expression:        "variables.held || variables.applyset == ''"
+					message:           "The object carries KRO's applyset label, so an instance of KRO owns it, and Argo CD may not write it."
+					messageExpression: "\(Where) + ' carries the label \(L.applyset)=' + variables.applyset + ', so an instance of KRO owns it, and Argo CD may not ' + variables.op + ' it.'"
+					reason:            "Forbidden"
+				},
+			]
+		}
+
+		for P in ["app-writers", "app-record", "app-atespaces", "app-groupgrants", "app-backend-impersonation", A.argoCDGuard] {
 			ValidatingAdmissionPolicy: (P): metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 			ValidatingAdmissionPolicyBinding: (P): {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
