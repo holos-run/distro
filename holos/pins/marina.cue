@@ -61,8 +61,8 @@ pins: marina: {
 	}
 
 	holosController: {
-		version:       "0.26.0"
-		digest:        "sha256:ba5b509f7080c3e302abb14c8744253bb7c414335d039aef8510935493db65e8"
+		version:       "0.27.0"
+		digest:        "sha256:82ed781124f6729df93cb948498b6a309b691b07158ff6d9dc2f8bab80a12b1a"
 		atespacesOnly: true
 	}
 
