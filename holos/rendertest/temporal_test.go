@@ -79,6 +79,22 @@ func readTemporalObjects(t *testing.T, dir string) []temporalObject {
 	return objects
 }
 
+// committedTemporalClaims are the claims the committed render's namespace Job
+// makes on cluster, none when the cluster has no temporal component or no
+// claim on it opts in.
+func committedTemporalClaims(t *testing.T, cluster string) []string {
+	t.Helper()
+	dir := filepath.Join("..", "deploy", "clusters", cluster, "components", "temporal")
+	if _, err := os.Stat(dir); err != nil {
+		return nil
+	}
+	var claims []string
+	for _, names := range namespaceJobs(t, readTemporalObjects(t, dir)) {
+		claims = append(claims, names...)
+	}
+	return claims
+}
+
 // namespaceJobs are the namespace Jobs among the temporal component's objects,
 // and the Temporal namespaces each makes, from its init containers' names,
 // create-<namespace>-namespace.
@@ -442,10 +458,14 @@ func TestClaimTemporal(t *testing.T) {
 			if got, err := run(dir, args...); err != nil {
 				t.Fatalf("%s: %v:\n%s", strings.Join(args, " "), err, got)
 			}
-			var claims []string
-			if tc.optIn {
-				claims = []string{tc.claim}
+			// The Job makes the committed claims that opt in on the
+			// cluster, such as temporal-smoke on shipyard, and the test's
+			// claim when it opts in.
+			claims := committedTemporalClaims(t, tc.cluster)
+			if tc.optIn && !slices.Contains(claims, tc.claim) {
+				claims = append(claims, tc.claim)
 			}
+			slices.Sort(claims)
 			checkNamespaceJob(t, tc.cluster, readTemporalObjects(t, filepath.Join(base, "temporal")), claims)
 		})
 	}

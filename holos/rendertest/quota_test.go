@@ -259,16 +259,21 @@ type claimLoad struct {
 // claimNamespaceKinds are the kinds the render puts in a claim's namespace
 // that make no pods there, by group/kind, beyond noPods. kagent's run every
 // agent as a Substrate actor in the claim's atespace, on a worker in
-// ate-workers (components/kagent), and Quay's are the registry's.
+// ate-workers (components/kagent), and Quay's are the registry's. A claim that
+// opts in to Temporal adds a Webhook generator, which External Secrets runs in
+// its own namespace, and GroupAttributes, which holos-controller writes to
+// Keycloak.
 var claimNamespaceKinds = map[string]bool{
-	"api.kagent.dev/Agent":             true,
-	"api.kagent.dev/AgentTemplate":     true,
-	"api.kagent.dev/EgressPolicy":      true,
-	"api.kagent.dev/Harness":           true,
-	"api.kagent.dev/ModelConfig":       true,
-	"networking.istio.io/ServiceEntry": true,
-	"quay.holos.run/Organization":      true,
-	"quay.holos.run/Repository":        true,
+	"api.kagent.dev/Agent":                   true,
+	"api.kagent.dev/AgentTemplate":           true,
+	"api.kagent.dev/EgressPolicy":            true,
+	"api.kagent.dev/Harness":                 true,
+	"api.kagent.dev/ModelConfig":             true,
+	"generators.external-secrets.io/Webhook": true,
+	"keycloak.holos.run/GroupAttribute":      true,
+	"networking.istio.io/ServiceEntry":       true,
+	"quay.holos.run/Organization":            true,
+	"quay.holos.run/Repository":              true,
 }
 
 // TestClaimPodsFitQuota checks, on every cluster of the committed render, that
