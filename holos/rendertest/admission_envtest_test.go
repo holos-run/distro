@@ -372,8 +372,8 @@ func app(name string) map[string]any {
 // each at least one write it admits and one it refuses, as the identities
 // that write on marina: the Machines service, KRO, Argo CD, holos-controller,
 // holos-authenticator, a platform owner, a person and the admin. Every
-// Atespace, GroupGrant, Backend, ClusterRoleBinding and ResourceGraphDefinition
-// marina's render has is admitted as Argo CD writes it.
+// Atespace, GroupGrant, Backend, ClusterRoleBinding, ResourceGraphDefinition
+// and Namespace marina's render has is admitted as Argo CD writes it.
 //
 // It needs etcd and kube-apiserver: KUBEBUILDER_ASSETS, or setup-envtest's
 // default store. Without them it skips, unless ADMISSION_ENVTEST=1, which CI's
@@ -489,6 +489,7 @@ func TestAdmissionPolicies(t *testing.T) {
 		setLabel(probeChild, k, v)
 	}
 	refusedBy("kro-app-guard", asKRO, probeChild)
+	refusedBy("app-argocd-guard", asArgoCD, probeChild)
 
 	// The API server compiles each expression when a policy is created,
 	// which refuses one that does not compile. Its type check, which warns,
@@ -728,13 +729,101 @@ func TestAdmissionPolicies(t *testing.T) {
 	widget["spec"].(map[string]any)["names"] = map[string]any{"kind": "Widget", "plural": "widgets", "singular": "widget", "listKind": "WidgetList"}
 	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRD of the App kind, apps.machines.holos.run, and no other"})
 
+	// app-argocd-guard: a CUE claim on an App's name. The App web-app's
+	// Namespace, a ConfigMap in it and its impersonator ClusterRole exist,
+	// as KRO wrote them; the claim of the same name renders objects of the
+	// same names, which Argo CD writes.
+	appChildren := appDefinitionChildren(t, rgd, "web-app")
+	child := func(kind, name string) map[string]any {
+		return asAppChild(findKind(t, appChildren, kind, name), "web-app")
+	}
+	appNS := child("Namespace", "web-app")
+	s.create(appNS)
+	appCM := child("ConfigMap", "project")
+	s.create(appCM)
+	impersonator := "seabank-authenticator-impersonator-project-web-app"
+	appRole := child("ClusterRole", impersonator)
+	s.create(appRole)
+	claim := committed(t, "project-choria")
+	asClaim := func(kind, name string) map[string]any {
+		o := copyObject(findKind(t, claim, kind, name))
+		b, _ := json.Marshal(o)
+		_ = json.Unmarshal([]byte(strings.ReplaceAll(string(b), "choria", "web-app")), &o)
+		return o
+	}
+	claimNS := asClaim("Namespace", "choria")
+	meta(claimNS)["resourceVersion"] = meta(current(appNS))["resourceVersion"]
+	check(write{name: "Argo CD applies a claim's Namespace over an App's", as: asArgoCD, method: "PUT", obj: claimNS, refuse: "Namespace web-app belongs to App web-app, which KRO manages; a CUE claim of the same name cannot take it, and Argo CD may not update it"})
+	check(write{name: "Argo CD prunes an App's Namespace", as: asArgoCD, method: "DELETE", obj: appNS, refuse: "Namespace web-app belongs to App web-app"})
+	check(write{name: "Argo CD creates a claim's RoleBinding in an App's Namespace", as: asArgoCD, method: "POST", obj: asClaim("RoleBinding", "choria-owners"), refuse: "RoleBinding web-app/web-app-owners is in Namespace web-app, which belongs to App web-app"})
+	check(write{name: "Argo CD updates an App's ConfigMap", as: asArgoCD, method: "PUT", obj: current(appCM), refuse: "ConfigMap web-app/project belongs to App web-app"})
+	claimRole := asClaim("ClusterRole", "seabank-authenticator-impersonator-project-choria")
+	meta(claimRole)["resourceVersion"] = meta(current(appRole))["resourceVersion"]
+	check(write{name: "Argo CD applies a claim's ClusterRole over an App's", as: asArgoCD, method: "PUT", obj: claimRole, refuse: "ClusterRole " + impersonator + " belongs to App web-app"})
+	check(write{name: "Argo CD creates an object with an App's labels", as: asArgoCD, method: "POST", obj: child("Namespace", "web-app"), refuse: "belongs to App web-app"})
+	// An ApplySet of another tool, such as kubectl's, carries no kro.run/
+	// label; another instance of KRO's child carries both.
+	tagged := asClaim("Namespace", "choria")
+	meta(tagged)["name"] = "tagged"
+	setLabel(tagged, "applyset.kubernetes.io/part-of", "applyset-other-v1")
+	check(write{name: "Argo CD creates an object in kubectl's ApplySet", as: asArgoCD, method: "POST", obj: tagged})
+	setLabel(tagged, "kro.run/instance-kind", "Widget")
+	setLabel(tagged, "kro.run/instance-group", "example.com")
+	setLabel(tagged, "kro.run/instance-name", "w1")
+	check(write{name: "Argo CD creates an object of another KRO instance", as: asArgoCD, method: "POST", obj: tagged, refuse: "Namespace tagged belongs to Widget w1, an instance KRO manages (applyset.kubernetes.io/part-of=applyset-other-v1)"})
+
+	// app-argocd-namespace-guard: an object of a kind no App child is, in
+	// an App's Namespace and elsewhere.
+	statefulSet := func(ns string) map[string]any {
+		labels := map[string]any{"app": "db"}
+		return map[string]any{
+			"apiVersion": "apps/v1", "kind": "StatefulSet",
+			"metadata": map[string]any{"name": "db", "namespace": ns},
+			"spec": map[string]any{
+				"selector": map[string]any{"matchLabels": labels},
+				"template": map[string]any{
+					"metadata": map[string]any{"labels": labels},
+					"spec":     map[string]any{"containers": []any{map[string]any{"name": "db", "image": "postgres"}}},
+				},
+			},
+		}
+	}
+	refusedBy("app-argocd-namespace-guard", asArgoCD, statefulSet("web-app"))
+	check(write{name: "Argo CD creates a claim's StatefulSet in an App's Namespace", as: asArgoCD, method: "POST", obj: statefulSet("web-app"), refuse: "StatefulSet web-app/db is in Namespace web-app, which belongs to App web-app"})
+	check(write{name: "the admin creates a StatefulSet in an App's Namespace", as: admin, method: "POST", obj: statefulSet("web-app")})
+	check(write{name: "Argo CD creates a StatefulSet in a Namespace of no App", as: asArgoCD, method: "POST", obj: statefulSet("app-fixture")})
+	if code, msg := s.call("POST", objectPath(statefulSet("nowhere"), false), statefulSet("nowhere"), &asArgoCD, true); code != 404 || strings.Contains(msg, "ValidatingAdmissionPolicy") {
+		t.Errorf("Argo CD creates a StatefulSet in a namespace that does not exist: %d %s; want 404 from the namespace's lifecycle", code, msg)
+	}
+	check(write{name: "KRO updates an App's Namespace", as: asKRO, method: "PUT", obj: current(appNS)})
+	check(write{name: "KRO updates an App's ClusterRole", as: asKRO, method: "PUT", obj: current(appRole)})
+	check(write{name: "a platform owner deletes an App's Namespace", as: asOwner, method: "DELETE", obj: appNS})
+
+	// An App on a removed claim's name: Argo CD leaves the claim's Namespace
+	// and its Organization, and KRO may not take either over.
+	goneNS := copyObject(findKind(t, claim, "Namespace", "choria"))
+	b, _ := json.Marshal(goneNS)
+	_ = json.Unmarshal([]byte(strings.ReplaceAll(string(b), "choria", "gone")), &goneNS)
+	check(write{name: "Argo CD creates a claim's Namespace, which carries no KRO label", as: asArgoCD, method: "POST", obj: goneNS})
+	s.create(goneNS)
+	goneOrg := copyObject(findKind(t, claim, "Organization", "choria"))
+	b, _ = json.Marshal(goneOrg)
+	_ = json.Unmarshal([]byte(strings.ReplaceAll(string(b), "choria", "gone")), &goneOrg)
+	s.create(goneOrg)
+	goneChildren := appDefinitionChildren(t, rgd, "gone")
+	for _, kind := range []string{"Namespace", "Organization"} {
+		o := asAppChild(findKind(t, goneChildren, kind, "gone"), "gone")
+		meta(o)["resourceVersion"] = meta(s.get(o))["resourceVersion"]
+		check(write{name: "KRO applies an App's " + kind + " over a removed claim's", as: asKRO, method: "PUT", obj: o, refuse: "KRO may not adopt"})
+	}
+
 	// Everything of these kinds that marina's render has is admitted as Argo
 	// CD writes it.
 	var rendered []map[string]any
 	for _, dir := range renderedComponents(t) {
 		for _, o := range decodeAll(t, dir) {
 			switch o["kind"] {
-			case "Atespace", "GroupGrant", "Backend", "ClusterRoleBinding", "ResourceGraphDefinition":
+			case "Atespace", "GroupGrant", "Backend", "ClusterRoleBinding", "ResourceGraphDefinition", "Namespace":
 				rendered = append(rendered, o)
 			}
 		}

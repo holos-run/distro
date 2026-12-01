@@ -5615,7 +5615,7 @@ namespaced child to the App's own namespace or, by an anchored pattern, one of
 
 ##### The App's admission policies
 
-The same component renders five more ValidatingAdmissionPolicies
+The same component renders seven more ValidatingAdmissionPolicies
 (`components/project/app_admission.cue`), each with a binding that denies,
 `failurePolicy: Fail` and no webhook, whose messages are sentences the
 Machines service passes on:
@@ -5626,6 +5626,8 @@ Machines service passes on:
 | `app-record` | `apps` | an App with no spec; on create, a name not of `#Name`'s shape, outside 2 to 54 characters, beginning `kube-`, `seabank-` or `project-`, or a key of the ConfigMap `app-admission` in `kro`, its parameter object, which holds every name `Projects.reserved` holds, every claim and person of the collections and every product, each with the reason the refusal gives; a creator's username or email of the wrong shape, or an issuer other than the cluster's realm; another organization |
 | `app-atespaces`, `app-groupgrants` | `atespaces`, `groupgrants`, and their status | a write by anyone but Argo CD and KRO, but for the reconciler (holos-controller, holos-authenticator) and the garbage collector changing finalizers alone, and the reconciler's status; an Atespace whose owners are not ServiceAccounts of the namespace of its name, or whose editors are neither those nor the Machines service; one KRO writes with `spec.adopt`; a GroupGrant not named `project-<name>`, naming a Backend other than `kubernetes`, or granting a group outside `/projects/<name>/` |
 | `app-backend-impersonation` | `backends` | a Backend with `spec.impersonation`, as each App's impersonator role names its creator |
+| `app-argocd-guard` | the kinds of the App's children, as `kro-app-guard` matches them, written by Argo CD's application controller | a create, change or delete of an object that carries the `kro.run/instance-kind: App` and `kro.run/instance-group: machines.holos.run` labels, before or after the write, with a message that names the App; and of one that carries another KRO instance's `kro.run/instance-kind` with `applyset.kubernetes.io/part-of`. An ApplySet of another tool, such as kubectl's, has no `kro.run/` label and is admitted |
+| `app-argocd-namespace-guard` | every namespaced resource, written by Argo CD's application controller | a create, change or delete of any object in a Namespace that carries an App's instance labels, with a message that names the App. It reads only the Namespace's labels, so it refuses nothing outside an App's Namespace. With `app-argocd-guard`, a CUE claim of an App's name never syncs (A claim's name and an App's, under Projects) |
 
 On every cluster that runs KRO, the kro component renders two more:
 
@@ -5662,8 +5664,8 @@ No cluster runs one.
 `TestAdmissionPolicies` (`holos/rendertest`) runs the policies of marina's
 render, and the kro component's, in a real `kube-apiserver` from setup-envtest, with an admitted and a
 refused write for each, and every Atespace, GroupGrant, Backend,
-ClusterRoleBinding and definition of the render admitted as Argo CD writes
-it; `ADMISSION_EXTRA_OBJECTS=<dir>` adds objects exported from a cluster.
+ClusterRoleBinding, definition and Namespace of the render admitted as Argo
+CD writes it; `ADMISSION_EXTRA_OBJECTS=<dir>` adds objects exported from a cluster.
 `TestAppReservedNames` checks that the parameter object holds every
 namespace, claim and host label marina's render has.
 
@@ -7134,6 +7136,106 @@ admin console or Quay's API once nobody needs them:
   before a claim of the same name is added again: the new `Organization`
   does not adopt, so the controller reports a `Conflict` on an
   organization it did not create, and the project's never becomes Ready.
+
+### A claim's name and an App's
+
+A CUE claim and an App of the Machines service (The App definition, above)
+of one name render objects of the same names: the Namespace, its roles and
+bindings, the Keycloak groups, the Quay organization, the Atespace, the
+sign-in's objects in `machines-api`. On a cluster with the `app-definition`
+component, marina, neither takes the other's.
+
+- **An App on a claim's name.** `app-record` refuses an App named for any
+  claim of the collection, whichever cluster it selects, with the reason
+  `a project claim of the platform has it`. A removed claim is no longer in
+  the collection, but what it made stays (Removing a project, above), and
+  `kro-app-guard` refuses KRO's write to an object that exists without the
+  App's `applyset.kubernetes.io/part-of` label, so the App's children cannot
+  take over the claim's Namespace or anything else of the same name. The
+  Machines service will refuse to create an App when a Namespace of its name
+  exists, whatever made it (the `fly apps create` item, not yet built).
+- **A claim on an App's name.** Nothing in CUE knows the App, so the render
+  and its tests pass. `app-argocd-guard` refuses Argo CD's write to an object
+  that carries KRO's instance labels of an App, and
+  `app-argocd-namespace-guard` its write of any object in an App's
+  Namespace. Argo CD on marina diffs server-side, sending each object to
+  the API server as a dry run when it compares, so the refusal comes while
+  `project-<name>` is compared, not synced: the Application reports a
+  `ComparisonError` and its sync status stays `Unknown`, it never syncs,
+  and nothing is written, not even its first wave:
+
+  ```sh
+  kubectl -n argocd get application project-<name> \
+    -o jsonpath='{.status.conditions[?(@.type=="ComparisonError")].message}'
+  # ... ValidatingAdmissionPolicy 'app-argocd-guard' ... denied request:
+  # Namespace <name> belongs to App <name>, which KRO manages; a CUE claim
+  # of the same name cannot take it, and Argo CD may not update it. ...
+  ```
+
+  Rename the claim, or, if the App should go, have a platform owner delete
+  it (`kubectl delete apps.machines.holos.run <name>`, as
+  `/platform/owners`; plain `app` is also Argo CD's Application's short
+  name); once KRO has deleted its children, the claim's next comparison
+  passes and its sync makes its own.
+
+#### A name held by a removed claim
+
+An App whose name a removed claim held is admitted, and stays short of
+`ACTIVE`: KRO's apply of its Namespace, or of another child whose name the
+claim's object holds, is refused as an adoption, and the App reports it:
+
+```sh
+kubectl get apps.machines.holos.run <name>       # State is not ACTIVE
+kubectl get apps.machines.holos.run <name> -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.message}{"\n"}{end}'
+# ... KRO may not adopt namespaces <name>: it exists and does not carry the
+# applyset.kubernetes.io/part-of label of the App that applies it ...
+```
+
+To free the name, a platform owner removes what the claim left, as Removing
+a project, above, lists it, with the admin kubeconfig, after making sure the
+claim is gone for good and no one needs its data:
+
+- the Atespace, its actors, templates and tags, its route and Job, and the
+  objects in `substrate-shim`; the atespace in Substrate too (`kubectl ate
+  delete atespace <name>`), or the App's Atespace, which never adopts,
+  reports a `Conflict` on it;
+- the `Application` and `AppProject` `<name>` in `argocd`, if the root has
+  not pruned them;
+- the Namespace, whose deletion takes the Organization, Repository, Keycloak
+  Groups and GroupMemberships, roles and bindings in it, and then the
+  `ReferenceGrant` `project-<name>` in `keycloak`;
+- for a claim that opted in to the Machines API, its objects in
+  `machines-api`: the Client, the sign-in's route, Deployment, Service and
+  ServiceAccount, its policies, the robot's Role and RoleBinding, and the
+  cookie Secret with its ExternalSecret and generator;
+- the Quay organization `<name>` and its images, which the claim's
+  `Organization` left in Quay (`Orphan`), in Quay's API or console;
+- the parent groups `/projects/<name>` and `/projects/<name>/roles` in
+  Keycloak's admin console.
+
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+# What still carries the claim's name, and is not the App's:
+kubectl get namespace <name> --show-labels
+kubectl get clusterrole,clusterrolebinding,certificaterequestpolicy -o name | grep -e '-<name>$' -e ':project-<name>$'
+kubectl -n machines-api get all,client.keycloak.holos.run,externalsecret,secret,role,rolebinding -o name | grep -e '-<name>$' -e '-<name>-' -e '/<name>$'
+kubectl -n ate-system get atespace <name>
+```
+
+KRO retries, so the App becomes `ACTIVE` once nothing of its name is left.
+Where only the Quay organization is left, every child is written but the
+App's `Organization`, which holos-controller reports as a `Conflict` on an
+organization it did not create, and the App stays short of `ACTIVE`:
+
+```sh
+kubectl -n <name> get organization.quay.holos.run <name> \
+  -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}'
+# Ready=False Conflict: ...
+```
+
+Delete the organization in Quay, and holos-controller creates the App's on its
+next reconcile. The Atespace is the same: one left in Substrate is a
+`Conflict` on the App's `Atespace`, until it is deleted there.
 
 ## People
 

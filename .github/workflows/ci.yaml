@@ -338,9 +338,9 @@ jobs:
       # marina's render, the app-definition and kro components', in a real
       # kube-apiserver and etcd, and sends each policy a write it admits and
       # one it refuses, as the identities that write on marina, and every
-      # Atespace, GroupGrant, Backend, ClusterRoleBinding and
-      # ResourceGraphDefinition of marina's render as Argo CD writes it
-      # (holos/components/project/app_admission.cue). setup-envtest, at a
+      # Atespace, GroupGrant, Backend, ClusterRoleBinding,
+      # ResourceGraphDefinition and Namespace of marina's render as Argo CD
+      # writes it (holos/components/project/app_admission.cue). setup-envtest, at a
       # pinned version, downloads the binaries of the Kubernetes version
       # marina runs into the runner's temporary directory; ADMISSION_ENVTEST=1
       # makes their absence a failure rather than a skip. The Go job skips
