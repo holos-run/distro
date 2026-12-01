@@ -1,7 +1,7 @@
 // Command tidepool brings tidepool, the laptop cluster, up on this machine in
-// one command, from a clone of a fork of the distro, unattended, brings the
-// same cluster back with the same command after a reboot or a restart of
-// Docker, and tears it down:
+// one command, from a clone of the distro or of a fork of it, unattended,
+// brings the same cluster back with the same command after a reboot or a
+// restart of Docker, and tears it down:
 //
 //	./tidepool.sh up [-revision branch] [-timeout 2h]
 //	./tidepool.sh down
@@ -21,13 +21,14 @@
 //     anything is made.
 //  2. The fork. Argo CD on tidepool syncs the fork on GitHub, not this working
 //     tree, so up writes holos/fork.cue from the clone's origin and the branch
-//     checked out, and renders. If the render changed, or the branch on the
-//     fork, read anonymously over HTTPS as Argo CD reads it, does not hold
-//     this render of tidepool, it stops with exit status 2 and prints the
-//     commit and the push, or the pull, to make. It never pushes, and never
-//     prints a push to holos-run/distro: a clone of it on a branch other than
-//     main gets a warning, since its fork.cue must not reach upstream's main.
-//     Run again after the push, it carries on.
+//     checked out, and renders; a clone of holos-run/distro on main needs no
+//     fork.cue, and syncs upstream's main (forkCUE). If the render changed, or
+//     the branch on the fork, read anonymously over HTTPS as Argo CD reads it,
+//     does not hold this render of tidepool, it stops with exit status 2 and
+//     prints the commit and the push, or the pull, to make. It never pushes,
+//     and never prints a push to holos-run/distro: a clone of it on a branch
+//     other than main gets a warning, since its fork.cue must not reach
+//     upstream's main. Run again after the push, it carries on.
 //  3. The machines and Talos: talosvm create, the wait for every node, and
 //     talosvm up, unless the API server answers with every node registered.
 //  4. The plain registry beside the cluster, and the demo actor's image in

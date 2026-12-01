@@ -48,12 +48,13 @@ The platform uses its v1alpha6 API, as released in v0.106.0 (`holos/README.md`,
 second paragraph).
 
 holos-run/holos has not released since. Its `main` has moved on without a
-release: `gh api repos/holos-run/holos/compare/v0.106.0...main` lists 79
-commits, most of them the design and first code of a v1beta1 API in July 2026,
-which the distro does not use; the newest, in October 2026, are website
-changes. The distro needs nothing newer than v0.106.0: CI's Render job
-(`.github/workflows/ci.yaml`) renders every pull request with it and fails if
-`holos/deploy/` differs from what is committed.
+release: on 2026-12-01, `gh api repos/holos-run/holos/compare/v0.106.0...main`
+listed 101 commits, most of them the design and first code of a v1beta1 API
+in July 2026, which the distro does not use; the newest, from October to
+December 2026, are website, contributing (a DCO sign-off in place of the CLA)
+and build and toolchain changes (Go 1.27, CUE v0.18.0). The distro needs nothing newer than v0.106.0: CI's Render
+job (`.github/workflows/ci.yaml`) renders every pull request with it and
+fails if `holos/deploy/` differs from what is committed.
 
 ## The ladder
 
@@ -260,11 +261,11 @@ From `holos/README.md`, tidepool and Names and trust on tidepool, and
 
 ## What not to read first
 
-Not `holos/README.md` whole. It is about 8,500 lines, the reference for every
-component and the runbook of the garage. Its first section, Before you
-start, sets shell variables for a garage cluster and its Ceph host, which
-tidepool has neither of. Read these sections of it, in this order, when you
-need them:
+Not `holos/README.md` whole. It is over 9,000 lines (`wc -l`), the
+reference for every component and the runbook of the garage. Its first
+section, Before you start, sets shell variables for a garage cluster and its
+Ceph host, which tidepool has neither of. Read these sections of it, in this
+order, when you need them:
 
 1. Clusters, then Variants, tidepool, One command, Restarting, tearing down
    and starting over, Names and trust on tidepool, and The plain registry.
