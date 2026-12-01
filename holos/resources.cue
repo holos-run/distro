@@ -82,6 +82,9 @@ import (
 	// v2alpha1 is deprecated.
 	NetworkPolicy?: [_]: {apiVersion: "networking.k8s.io/v1", metadata: {...}, ...}
 	Cluster?: [_]: {apiVersion: "postgresql.cnpg.io/v1", metadata: {...}, ...}
+	// CloudNativePG's Database, a database of a Cluster beside the one its
+	// initdb creates, such as Temporal's visibility store (components/temporal).
+	Database?: [_]: {apiVersion: "postgresql.cnpg.io/v1", metadata: {...}, ...}
 	Keycloak?: [_]: {apiVersion: "k8s.keycloak.org/v2beta1", metadata: {...}, ...}
 	KeycloakRealmImport?: [_]: {apiVersion: "k8s.keycloak.org/v2beta1", metadata: {...}, ...}
 
@@ -102,6 +105,10 @@ import (
 	GroupMembership?: [_]: {apiVersion: "keycloak.holos.run/v1alpha1", metadata: {...}, ...}
 	User?: [_]: {apiVersion: "keycloak.holos.run/v1alpha1", metadata: {...}, ...}
 	Client?: [_]: {apiVersion: "keycloak.holos.run/v1alpha1", metadata: {...}, ...}
+	// Its GroupAttribute, from 0.29.0, one value of an attribute on a
+	// group, such as the Temporal system role of the platform's owners
+	// (components/temporal). Namespaced too.
+	GroupAttribute?: [_]: {apiVersion: "keycloak.holos.run/v1alpha1", metadata: {...}, ...}
 	Organization?: [_]: {apiVersion: "quay.holos.run/v1alpha1", metadata: {...}, ...}
 	Repository?: [_]: {apiVersion: "quay.holos.run/v1alpha1", metadata: {...}, ...}
 

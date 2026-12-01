@@ -83,6 +83,7 @@ data:
     substrate: a component of the platform has it
     substrate-shim: a component of the platform has it
     svc-quay-controller: it is a person's username
+    temporal: a component of the platform has it
     toolhive: a component of the platform has it
     toolhive-crds: a component of the platform has it
     toolhive-operator: a component of the platform has it

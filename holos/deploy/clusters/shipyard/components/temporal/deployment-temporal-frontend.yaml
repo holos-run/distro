@@ -1,0 +1,129 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels:
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/instance: temporal
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: temporal
+    app.kubernetes.io/part-of: temporal
+    app.kubernetes.io/version: 1.32.2
+    helm.sh/chart: temporal-1.8.0
+  name: temporal-frontend
+  namespace: temporal
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: frontend
+      app.kubernetes.io/instance: temporal
+      app.kubernetes.io/name: temporal
+  template:
+    metadata:
+      annotations:
+        checksum/config: fde4d2b1985666f98a9e5eb35fdff88873a0e568701026e6a9d33add33d4e116
+        prometheus.io/job: temporal-frontend
+        prometheus.io/port: "9090"
+        prometheus.io/scheme: http
+        prometheus.io/scrape: "true"
+      labels:
+        app.kubernetes.io/component: frontend
+        app.kubernetes.io/instance: temporal
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: temporal
+        app.kubernetes.io/part-of: temporal
+        app.kubernetes.io/version: 1.32.2
+        helm.sh/chart: temporal-1.8.0
+    spec:
+      containers:
+      - env:
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: SERVICES
+          value: frontend
+        - name: TEMPORAL_SERVICES
+          value: frontend
+        - name: TEMPORAL_SERVER_CONFIG_FILE_PATH
+          value: /etc/temporal/config/config_template.yaml
+        - name: TEMPORAL_DEFAULT_STORE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: temporal-db
+        - name: TEMPORAL_VISIBILITY_STORE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: temporal-db
+        - name: USE_INTERNAL_FRONTEND
+          value: "1"
+        - name: SSL_CERT_DIR
+          value: /etc/ssl/certs:/etc/ssl/private-ca
+        image: docker.io/temporalio/server:1.32.2@sha256:7bf69188a6232fea14869b9cef3d94aa82a1601d99517f7e86c71f22da4e0670
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          initialDelaySeconds: 150
+          tcpSocket:
+            port: rpc
+        name: temporal-frontend
+        ports:
+        - containerPort: 7233
+          name: rpc
+          protocol: TCP
+        - containerPort: 6933
+          name: membership
+          protocol: TCP
+        - containerPort: 7243
+          name: http
+          protocol: TCP
+        - containerPort: 9090
+          name: metrics
+          protocol: TCP
+        readinessProbe:
+          tcpSocket:
+            port: rpc
+        resources:
+          limits:
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - mountPath: /etc/temporal/config/config_template.yaml
+          name: config
+          subPath: config_template.yaml
+        - mountPath: /etc/temporal/dynamic_config
+          name: dynamic-config
+        - mountPath: /etc/ssl/private-ca
+          name: private-ca
+          readOnly: true
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: temporal-frontend
+      terminationGracePeriodSeconds: null
+      volumes:
+      - configMap:
+          name: temporal-config
+        name: config
+      - configMap:
+          items:
+          - key: dynamic_config.yaml
+            path: dynamic_config.yaml
+          name: temporal-dynamic-config
+        name: dynamic-config
+      - configMap:
+          name: private-ca
+        name: private-ca

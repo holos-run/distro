@@ -1227,6 +1227,7 @@ entries have no hand step.
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
 | `machines-api` | machines-api from holos-run/machines-api, the release each cluster's pins name, on marina and shipyard, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.<cluster>.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
 | `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
+| `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard, in the ambient namespace `temporal` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
 | `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (none yet: marina names it once it pins 0.28.0), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `product-<product>-<claim>` | One per product of a binding in `bindings/` that lands on the cluster, from `components/product-<product>` (Products and bindings, below). `product-planboard-<claim>` is the board: the claim's three public Quay `Repository` objects, the credential provider's `Role` on the two Secrets the owner makes, an `AuthorizationPolicy` for the board's host on the shim's `Gateway`, the Sync hook `planboard-<claim>` in `ate-system`, which makes the actor, a `ConfigMap` of that name beside it, which carries the hook's hash so that a change to the hook starts a sync (The board as an actor, below), the board's `HTTPRoute` on the ingress Gateway, and the login it routes to: oauth2-proxy `planboard-oauth2-proxy` in the claim's namespace, its cookie secret, the Istio `AuthorizationPolicy` that admits the ingress Gateway to it, and the Keycloak public `Client` `planboard-<claim>`, and the waypoint the login reaches the board through: its `Gateway` and parameters `ConfigMap` `planboard-waypoint`, the `ServiceEntry` and `DestinationRule` `planboard-shim` and the `TrafficExtension` `planboard-waypoint`, in the claim's namespace, with the waypoint's `RequestAuthentication` and `AuthorizationPolicy` `planboard` in the claim's own directory (The board's hostname and The board's login, below); and the agent, on kagent's Claude harness: the `Harness` `claude`, the `ModelConfig`, `AgentTemplate` and `Agent` `<claim>-planning` and `<claim>-planning-test`, the `EgressPolicy` `github` and a placeholder `WorkerPool` `<class>` in the claim's namespace, and the `WorkerPool` `<class>-<claim>` in `ate-workers` that its actors run on, `<class>` the claim's `runtime.sandboxClass`, `gvisor` by default (The agent, below) |
@@ -5696,6 +5697,67 @@ External Secrets takes ownership of an existing Secret
 `signin-<name>-cookie` in `machines-api` that no other object controls, such
 as one a removed CUE claim of the same name left, and deletes it with the
 App.
+
+### Temporal
+
+Temporal (temporalio/server) runs durable workflows for the software the
+build cluster makes (the Temporal planning project). Only shipyard takes it:
+a cluster names `temporal` and pins `temporal` (`pins/shipyard.cue`), and cue
+vet refuses the name without the pin or with a holos-controller older than
+0.29.0, whose `GroupAttribute` the component renders. `Temporal`
+(`components/temporal.cue`) holds the chart, the images, the names and what
+a token is checked against; the `temporal` component renders the rest. The
+server image is upstream's.
+
+- **Tokens.** Keycloak issues every token the server accepts. Temporal's
+  default Authorizer and ClaimMapper check a bearer token's signature
+  against the realm's JWKS,
+  `https://keycloak.$domain/realms/default/protocol/openid-connect/certs`,
+  and its `aud` against `temporal` (`global.authorization.audience`), and
+  read its `permissions` claim, a list of `<namespace>:<role>` entries. The
+  ClaimMapper does not check `iss`: the realm's keys and the audience bound
+  what it accepts. The server fetches the keys through the ingress gateway,
+  and trusts the private root from the `private-ca` ConfigMap, which it
+  mounts and names in `SSL_CERT_DIR` beside the image's own roots.
+- **The owners' role.** The `GroupAttribute` `platform-owners-system-read`
+  in `temporal` adds `temporal-system:read` to the `temporal-permissions`
+  attribute of `/platform/owners`, with a `ReferenceGrant` in `keycloak`
+  that lets it name the group and the Instance. The realm maps the
+  attribute into the `permissions` claim through the Temporal clients.
+- **The database.** `temporal-db`, one instance on `ceph-rbd`, as
+  Keycloak's: initdb creates the default store's database `temporal`, and a
+  CloudNativePG `Database` the visibility store's, `temporal_visibility`,
+  with `btree_gin`, both owned by `temporal`, whose password is generated in
+  the cluster. Argo CD neither prunes nor deletes either. Its
+  `max_connections` is 250, above the 200 the five services' pools may hold
+  (20 to each of the two stores).
+- **The schema Job.** The chart's Job, without Helm hooks, named
+  `temporal-schema-<hash>` for a hash of the chart's version and everything
+  the Job runs from, with no TTL: a change gives a new Job, which Argo CD
+  runs once, and a finished Job stays and never reruns. Sync waves order the
+  namespace, the password, the database, the Job, then the Deployments.
+- **The mesh.** Each server service's pods carry an ALLOW
+  `AuthorizationPolicy`, which ztunnel enforces at L4: the five services'
+  ServiceAccounts on every port, for gRPC and the membership ring; anyone
+  on the frontend's 7233 and 7243, where every call needs a token; and on
+  the internal frontend's 7236, which gives admin with no Authorizer, the
+  admin tools and the namespace Job's `temporal-namespaces` alone. The
+  metrics port, 9090, admits no one: no scraper runs.
+- **Worker versioning.** Dynamic config turns on
+  `system.enableDeploymentVersions` and
+  `frontend.workerVersioningWorkflowAPIs`, which temporal-worker-controller
+  needs.
+
+#### Checking Temporal
+
+```sh
+export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+kubectl -n temporal get pods,job,cluster.postgresql.cnpg.io,database.postgresql.cnpg.io
+kubectl -n temporal exec deploy/temporal-admintools -- temporal operator cluster health
+# SERVING
+kubectl -n temporal get groupattribute
+# platform-owners-system-read ... True
+```
 
 ## Projects
 
