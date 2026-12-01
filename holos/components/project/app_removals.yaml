@@ -9,10 +9,10 @@
 # child that is gone or whose kind, namespace or name changed, unless the
 # child's id on main is here with the reason, for the reviewer to read.
 #
-# It holds one change's removals: an entry that the change does not remove
-# fails the check once the definition changes again, so empty the list in
-# the next change to the definition (holos/README.md, Changing the App
-# definition).
+# The check counts only the entries a change adds to main's list: each must
+# be a child the change removes or renames, and an entry an earlier change
+# left is ignored, so the list may be emptied at any time (holos/README.md,
+# Changing the App definition).
 #
 # removals:
 #   - id: configMapProject

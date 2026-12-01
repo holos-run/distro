@@ -2,7 +2,6 @@ package rendertest
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -219,20 +218,31 @@ func simpleSchemaFields(rgd map[string]any) (map[string]schemaField, map[string]
 // force, base, and returns what would break the Apps that exist:
 //
 //   - a child of base whose id is gone, or whose group, kind, namespace or
-//     name changed, unless removals lists its id: KRO prunes its object from
-//     every App;
-//   - an entry of removals that names no such child, once the definition
-//     changes: the list holds one change's removals;
+//     name changed, unless removals lists its id and main's list,
+//     baseRemovals, does not: KRO prunes its object from every App;
+//   - an entry of removals that main's list does not have and that names no
+//     such child: an entry counts for the change that adds it, and an entry
+//     an earlier change left is ignored;
 //   - a field of the spec that is gone, has another type or is newly
 //     required, and a field of the status that is gone: KRO refuses the
 //     generated CRD's update as a breaking change, with the App kind left
 //     on the old schema while the new graph serves;
 //   - another group, kind, version, scope or plural: another kind, and every
 //     App is left to a definition that no longer exists.
-func definitionGate(base, next map[string]any, removals []removal) []string {
+func definitionGate(base, next map[string]any, removals, baseRemovals []removal) []string {
 	var problems []string
-	listed := map[string]removal{}
+	inherited := map[removal]bool{}
+	for _, r := range baseRemovals {
+		inherited[r] = true
+	}
+	var added []removal
 	for _, r := range removals {
+		if !inherited[r] {
+			added = append(added, r)
+		}
+	}
+	listed := map[string]removal{}
+	for _, r := range added {
 		if r.ID == "" || strings.TrimSpace(r.Reason) == "" {
 			problems = append(problems, fmt.Sprintf("%s: an entry needs an id and a reason: %+v", appRemovalsFile, r))
 			continue
@@ -265,11 +275,9 @@ func definitionGate(base, next map[string]any, removals []removal) []string {
 		}
 		problems = append(problems, change+": KRO deletes it from every App; if that is intended, list its id with the reason in "+appRemovalsFile)
 	}
-	if !equalJSON(base["spec"], next["spec"]) {
-		for _, r := range removals {
-			if r.ID != "" && !used[r.ID] {
-				problems = append(problems, fmt.Sprintf("%s lists %s, which this change does not remove or rename: empty the list of an earlier change's removals", appRemovalsFile, r.ID))
-			}
+	for _, r := range added {
+		if r.ID != "" && !used[r.ID] {
+			problems = append(problems, fmt.Sprintf("%s adds %s, which this change does not remove or rename: list only the children the change removes", appRemovalsFile, r.ID))
 		}
 	}
 
@@ -319,11 +327,17 @@ func definitionGate(base, next map[string]any, removals []removal) []string {
 	return problems
 }
 
-// equalJSON is whether a and b are the same as JSON.
-func equalJSON(a, b any) bool {
-	x, _ := json.Marshal(a)
-	y, _ := json.Marshal(b)
-	return bytes.Equal(x, y)
+// baseDefinition is the App definition at rev. A revision from before the
+// definition has nothing to compare with or upgrade from: both
+// TestAppDefinitionGate and TestAppDefinitionUpgrade skip, saying so, even
+// with APP_UPGRADE_ENVTEST=1, since no App can exist there.
+func baseDefinition(t *testing.T, rev string) []byte {
+	t.Helper()
+	data, ok := gitShow(t, rev, appDefinitionFile)
+	if !ok {
+		t.Skipf("%s predates the App definition: it has no %s, so no App of it can exist to compare with or upgrade", rev, appDefinitionFile)
+	}
+	return data
 }
 
 // TestAppDefinitionGate compares the committed App definition with the one
@@ -332,10 +346,7 @@ func equalJSON(a, b any) bool {
 // as KRO accepts. CI's Render job fetches main and sets the variable.
 func TestAppDefinitionGate(t *testing.T) {
 	rev := baseRevision(t)
-	baseData, ok := gitShow(t, rev, appDefinitionFile)
-	if !ok {
-		t.Skipf("%s has no %s: no App definition to compare with", rev, appDefinitionFile)
-	}
+	baseData := baseDefinition(t, rev)
 	root := repoRoot(t)
 	nextData, err := os.ReadFile(filepath.Join(root, appDefinitionFile))
 	if err != nil {
@@ -348,7 +359,11 @@ func TestAppDefinitionGate(t *testing.T) {
 	base := findKind(t, decodeBytes(t, rev+":"+appDefinitionFile, baseData), "ResourceGraphDefinition", "app")
 	next := findKind(t, decodeBytes(t, appDefinitionFile, nextData), "ResourceGraphDefinition", "app")
 	removals := readRemovals(t, removalsData)
-	for _, p := range definitionGate(base, next, removals) {
+	var baseRemovals []removal
+	if data, ok := gitShow(t, rev, appRemovalsFile); ok {
+		baseRemovals = readRemovals(t, data)
+	}
+	for _, p := range definitionGate(base, next, removals, baseRemovals) {
 		t.Error(p)
 	}
 	t.Logf("compared the definition with %s's: %d children before, %d after, %d listed removals", rev, len(definitionChildren(base)), len(definitionChildren(next)), len(removals))
@@ -383,80 +398,86 @@ func TestAppDefinitionGateCatches(t *testing.T) {
 	schema := func(o map[string]any) map[string]any { return o["spec"].(map[string]any)["schema"].(map[string]any) }
 
 	cases := []struct {
-		name     string
-		change   func() map[string]any
-		removals []removal
-		want     string // "" passes
+		name      string
+		change    func() map[string]any
+		removals  []removal
+		inherited []removal // main's list
+		want      string    // "" passes
 	}{
-		{"no change", func() map[string]any { return copyObject(base) }, nil, ""},
-		{"a removed child", func() map[string]any { return without(base, "configMapProject") }, nil, "child configMapProject (ConfigMap ${namespaceApp.metadata.name}/project) is removed"},
-		{"a removed child the list names", func() map[string]any { return without(base, "configMapProject") }, []removal{{ID: "configMapProject", Reason: "test"}}, ""},
-		{"a removal listed with no reason", func() map[string]any { return without(base, "configMapProject") }, []removal{{ID: "configMapProject"}}, "an entry needs an id and a reason"},
+		{"no change", func() map[string]any { return copyObject(base) }, nil, nil, ""},
+		{"a removed child", func() map[string]any { return without(base, "configMapProject") }, nil, nil, "child configMapProject (ConfigMap ${namespaceApp.metadata.name}/project) is removed"},
+		{"a removed child the list names", func() map[string]any { return without(base, "configMapProject") }, []removal{{ID: "configMapProject", Reason: "test"}}, nil, ""},
+		{"a removal listed with no reason", func() map[string]any { return without(base, "configMapProject") }, []removal{{ID: "configMapProject"}}, nil, "an entry needs an id and a reason"},
 		{"a renamed child", func() map[string]any {
 			o := copyObject(base)
 			meta(child(o, "configMapProject")["template"].(map[string]any))["name"] = "project-config"
 			return o
-		}, nil, "child configMapProject is renamed: ConfigMap ${namespaceApp.metadata.name}/project becomes ConfigMap ${namespaceApp.metadata.name}/project-config"},
+		}, nil, nil, "child configMapProject is renamed: ConfigMap ${namespaceApp.metadata.name}/project becomes ConfigMap ${namespaceApp.metadata.name}/project-config"},
 		{"a child moved to another namespace", func() map[string]any {
 			o := copyObject(base)
 			meta(child(o, "configMapProject")["template"].(map[string]any))["namespace"] = "machines-api"
 			return o
-		}, nil, "child configMapProject is renamed"},
+		}, nil, nil, "child configMapProject is renamed"},
 		{"a child's id renamed", func() map[string]any {
 			o := copyObject(base)
 			child(o, "configMapProject")["id"] = "configMapTheProject"
 			return o
-		}, nil, "child configMapProject (ConfigMap ${namespaceApp.metadata.name}/project) is removed"},
+		}, nil, nil, "child configMapProject (ConfigMap ${namespaceApp.metadata.name}/project) is removed"},
 		{"a listed removal the change does not make", func() map[string]any {
 			o := copyObject(base)
 			schema(o)["categories"] = []any{"machines-api", "apps"}
 			return o
-		}, []removal{{ID: "configMapProject", Reason: "an earlier change"}}, "which this change does not remove or rename"},
-		{"a stale list on an unchanged definition", func() map[string]any { return copyObject(base) }, []removal{{ID: "configMapProject", Reason: "an earlier change"}}, ""},
+		}, []removal{{ID: "configMapProject", Reason: "an earlier change"}}, nil, "which this change does not remove or rename"},
+		{"an entry already on main's list", func() map[string]any {
+			o := copyObject(base)
+			schema(o)["categories"] = []any{"machines-api", "apps"}
+			return o
+		}, []removal{{ID: "configMapProject", Reason: "an earlier change"}}, []removal{{ID: "configMapProject", Reason: "an earlier change"}}, ""},
+		{"a removal main's list already names, made again", func() map[string]any { return without(base, "configMapProject") }, []removal{{ID: "configMapProject", Reason: "an earlier change"}}, []removal{{ID: "configMapProject", Reason: "an earlier change"}}, "child configMapProject (ConfigMap ${namespaceApp.metadata.name}/project) is removed"},
 		{"a removed spec field", func() map[string]any {
 			o := copyObject(base)
 			delete(schema(o)["types"].(map[string]any)["Creator"].(map[string]any), "email")
 			return o
-		}, nil, "schema field spec.creator.email (string) is removed"},
+		}, nil, nil, "schema field spec.creator.email (string) is removed"},
 		{"a removed top-level spec field", func() map[string]any {
 			o := copyObject(base)
 			delete(schema(o)["spec"].(map[string]any), "org")
 			return o
-		}, nil, "schema field spec.org (string) is removed"},
+		}, nil, nil, "schema field spec.org (string) is removed"},
 		{"a retyped spec field", func() map[string]any {
 			o := copyObject(base)
 			schema(o)["spec"].(map[string]any)["org"] = `integer | required=true immutable=true description="The organization."`
 			return o
-		}, nil, "schema field spec.org changes type from string to integer"},
+		}, nil, nil, "schema field spec.org changes type from string to integer"},
 		{"a field retyped to a list", func() map[string]any {
 			o := copyObject(base)
 			schema(o)["types"].(map[string]any)["Creator"].(map[string]any)["email"] = `[]string | required=true`
 			return o
-		}, nil, "schema field spec.creator.email changes type from string to []string"},
+		}, nil, nil, "schema field spec.creator.email changes type from string to []string"},
 		{"a new required field", func() map[string]any {
 			o := copyObject(base)
 			schema(o)["spec"].(map[string]any)["region"] = `string | required=true`
 			return o
-		}, nil, "schema field spec.region becomes required"},
+		}, nil, nil, "schema field spec.region becomes required"},
 		{"a new optional field", func() map[string]any {
 			o := copyObject(base)
 			schema(o)["spec"].(map[string]any)["region"] = `string | default="marina"`
 			return o
-		}, nil, ""},
+		}, nil, nil, ""},
 		{"a removed status field", func() map[string]any {
 			o := copyObject(base)
 			delete(schema(o)["status"].(map[string]any), "namespace")
 			return o
-		}, nil, "status field status.namespace is removed"},
+		}, nil, nil, "status field status.namespace is removed"},
 		{"another kind", func() map[string]any {
 			o := copyObject(base)
 			schema(o)["kind"] = "Application"
 			return o
-		}, nil, "schema.kind changes from App to Application"},
+		}, nil, nil, "schema.kind changes from App to Application"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			problems := definitionGate(base, c.change(), c.removals)
+			problems := definitionGate(base, c.change(), c.removals, c.inherited)
 			switch {
 			case c.want == "" && len(problems) > 0:
 				t.Errorf("failed, want it to pass:\n%s", strings.Join(problems, "\n"))

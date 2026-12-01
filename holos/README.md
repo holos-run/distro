@@ -5682,7 +5682,7 @@ kubectl --as=system:serviceaccount:argocd:argocd-application-controller \
   -p '[{"op":"remove","path":"/metadata/finalizers"}]'
 # an App: the Machines service
 kubectl --as=system:serviceaccount:machines-api:machines-api \
-  patch app <name> --type=json -p '[{"op":"remove","path":"/metadata/finalizers"}]'
+  patch apps.machines.holos.run <name> --type=json -p '[{"op":"remove","path":"/metadata/finalizers"}]'
 ```
 
 A storage version migration rewrites each object unchanged, as the
@@ -5721,8 +5721,9 @@ App definition gate and upgrade), against the definition in force, main's
   Atespace's sandboxes or an Organization's images. A removal on purpose
   names main's id, with the reason, in
   `components/project/app_removals.yaml`, which the reviewer reads. The list
-  holds one change's removals: an entry the change does not make fails once
-  the definition changes again, so empty it in the next change.
+  counts only the entries a change adds to main's: each must be a removal
+  the change makes, and an entry an earlier change left is ignored, so the
+  list may be emptied at any time.
 - **A schema change.** The same test fails on a field of the spec removed,
   retyped or newly required, a field of the status removed, and another
   group, kind, version, scope or plural. KRO refuses such a change to the
@@ -5736,31 +5737,39 @@ App definition gate and upgrade), against the definition in force, main's
   policies, and KRO as its ServiceAccount (its aggregated roles bound
   directly, as the API server alone does not aggregate). It applies main's
   world and definition, creates an App as the Machines service and waits
-  for it to be `ACTIVE`; applies this change's world and definition over
-  it, with this change's KRO if the pin moved, and waits for the definition
-  to be Ready at its generation and the App `ACTIVE` with exactly the new
-  children; rolls out a further revision of its own, to see a revision reach
+  for it to be `ACTIVE`; applies this change's world over it, starts this
+  change's KRO if the pin moved, applies the change's definition, and waits
+  for the definition and its GraphRevision to be Ready at its generation and
+  the App `ACTIVE` with exactly the new children, each holding what the new
+  definition's template sets; rolls out a further revision of its own, to see a revision reach
   an App that exists; and deletes the App. A stand-in sets the `Ready`
   condition of the controllers' kinds that `readyWhen` reads and finalizes a
   deleted Namespace. It takes about a minute; `APP_UPGRADE_ENVTEST=1` makes
-  a missing API server, revision or image a failure rather than a skip.
+  a missing API server, revision or image a failure rather than a skip. The
+  controller is read with each response's size bounded and its digest
+  checked, and cached by digest, with its SHA-256 beside it, which a cached
+  binary must still match (CI caches it too, keyed by the pinned digest).
+
+Against a revision from before the definition, both tests skip and say so,
+even with `APP_UPGRADE_ENVTEST=1`: no App can exist there.
 
 `TestAppDefinitionGateCatches` checks the first two on changed copies of the
 definition: a child removed, renamed, moved or given another id, a removal
 listed without a reason or not made, a field removed, retyped or newly
 required, a status field removed and another kind each fail; a listed
-removal, a new optional field and a stale list on an unchanged definition
-pass.
+removal, a new optional field and an entry already on main's list pass.
 
 Upgrades of what an App rests on:
 
 1. **KRO.** Apply KRO's CRDs (`kro.run`, `internal.kro.run`) before its
-   controller: the kro component's CRDs sync in an earlier wave than the
-   Deployment, so a sync by Argo CD does this; by hand, `kubectl apply` the
+   controller. The kro component's CRDs and its Deployment are in the same
+   sync wave, the default, and Argo CD applies a wave's
+   CustomResourceDefinitions before its Deployments by its ordering of kinds,
+   so a sync by Argo CD does this; by hand, `kubectl apply` the
    `customresourcedefinition-*.yaml` of `deploy/clusters/<cluster>/components/kro`
    first. A pull request that moves `machinesAPI.kro` runs
-   `TestAppDefinitionUpgrade` with main's KRO for the App and the new one
-   for the change.
+   `TestAppDefinitionUpgrade` with main's KRO for the App, then this
+   change's CRDs, then the new KRO, then the change's definition.
 2. **holos-controller, or any component that owns a child's kind.** An
    upgrade that changes a CRD of a child's kind (Group, GroupMembership,
    Client, Organization, Repository, Atespace, GroupGrant, or a kind of
@@ -5783,7 +5792,7 @@ Upgrades of what an App rests on:
 
    ```sh
    kubectl get apps.machines.holos.run -A
-   kubectl --as=system:serviceaccount:machines-api:machines-api delete app <name>
+   kubectl --as=system:serviceaccount:machines-api:machines-api delete apps.machines.holos.run <name>
    ```
 
 ### Temporal

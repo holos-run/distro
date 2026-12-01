@@ -160,6 +160,40 @@ func childCRDFiles(t *testing.T, rgds ...map[string]any) []string {
 // imageRE splits an image reference pinned by digest.
 var imageRE = regexp.MustCompile(`^([^/]+)/([^:@]+)(:[^@]+)?@(sha256:[0-9a-f]{64})$`)
 
+// What kroController reads may be at most this large.
+const (
+	maxManifest = 4 << 20
+	maxLayer    = 200 << 20
+	maxBinary   = 500 << 20
+)
+
+// fileSHA256 is the hex SHA-256 of a file.
+func fileSHA256(name string) (string, error) {
+	f, err := os.Open(name)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// kroControllerRetry is kroController, tried a second time after a failure,
+// as a registry or its storage can fail one request.
+func kroControllerRetry(t *testing.T, image string) (string, error) {
+	t.Helper()
+	bin, err := kroController(t, image)
+	if err != nil {
+		t.Logf("reading KRO's controller from %s: %v; trying once more", image, err)
+		time.Sleep(3 * time.Second)
+		bin, err = kroController(t, image)
+	}
+	return bin, err
+}
+
 // kroController is the path of KRO's controller binary from image, the
 // image the kro component runs, pinned by its index digest: read from the
 // registry, each manifest and layer checked against its digest, and cached
@@ -177,14 +211,24 @@ func kroController(t *testing.T, image string) (string, error) {
 	}
 	dir := filepath.Join(cache, "holos-rendertest", "kro", strings.TrimPrefix(digest, "sha256:"), runtime.GOARCH)
 	bin := filepath.Join(dir, "controller")
-	if _, err := os.Stat(bin); err == nil {
-		return bin, nil
+	sumFile := bin + ".sha256"
+	// A cached binary is used only if it still hashes to the sum recorded
+	// when it was extracted from the verified layer; otherwise it is read
+	// again.
+	if want, err := os.ReadFile(sumFile); err == nil {
+		if got, err := fileSHA256(bin); err == nil && got == strings.TrimSpace(string(want)) {
+			return bin, nil
+		}
+		_ = os.Remove(bin)
+		_ = os.Remove(sumFile)
 	}
 	if runtime.GOOS != "linux" {
 		return "", fmt.Errorf("%s runs on linux, not %s", image, runtime.GOOS)
 	}
 	client := &http.Client{Timeout: 5 * time.Minute}
-	fetch := func(kind, ref, want string, accept ...string) ([]byte, error) {
+	// limit bounds what a response may be: an index or a manifest is a few
+	// KiB, a layer of this image tens of MiB.
+	fetch := func(kind, ref, want string, limit int64, accept ...string) ([]byte, error) {
 		req, err := http.NewRequest("GET", fmt.Sprintf("https://%s/v2/%s/%s/%s", registry, repo, kind, ref), nil)
 		if err != nil {
 			return nil, err
@@ -200,9 +244,12 @@ func kroController(t *testing.T, image string) (string, error) {
 		if resp.StatusCode != 200 {
 			return nil, fmt.Errorf("GET %s %s: %s", kind, ref, resp.Status)
 		}
-		b, err := io.ReadAll(resp.Body)
+		b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 		if err != nil {
 			return nil, err
+		}
+		if int64(len(b)) > limit {
+			return nil, fmt.Errorf("%s %s is larger than %d bytes", kind, ref, limit)
 		}
 		sum := sha256.Sum256(b)
 		if got := "sha256:" + hex.EncodeToString(sum[:]); got != want {
@@ -210,7 +257,7 @@ func kroController(t *testing.T, image string) (string, error) {
 		}
 		return b, nil
 	}
-	idx, err := fetch("manifests", digest, digest, "application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json")
+	idx, err := fetch("manifests", digest, digest, maxManifest, "application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json")
 	if err != nil {
 		return "", err
 	}
@@ -235,7 +282,7 @@ func kroController(t *testing.T, image string) (string, error) {
 	if manifestDigest == "" {
 		return "", fmt.Errorf("%s has no linux/%s image", image, runtime.GOARCH)
 	}
-	mb, err := fetch("manifests", manifestDigest, manifestDigest, "application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json")
+	mb, err := fetch("manifests", manifestDigest, manifestDigest, maxManifest, "application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json")
 	if err != nil {
 		return "", err
 	}
@@ -250,7 +297,7 @@ func kroController(t *testing.T, image string) (string, error) {
 	// ko puts the binary, /ko-app/controller, in the last layer; look from
 	// the last.
 	for i := len(manifest.Layers) - 1; i >= 0; i-- {
-		layer, err := fetch("blobs", manifest.Layers[i].Digest, manifest.Layers[i].Digest)
+		layer, err := fetch("blobs", manifest.Layers[i].Digest, manifest.Layers[i].Digest, maxLayer)
 		if err != nil {
 			return "", err
 		}
@@ -276,15 +323,22 @@ func kroController(t *testing.T, image string) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			if _, err := io.Copy(tmp, tr); err != nil {
-				tmp.Close()
+			h256 := sha256.New()
+			n, err := io.Copy(io.MultiWriter(tmp, h256), io.LimitReader(tr, maxBinary+1))
+			tmp.Close()
+			if err != nil {
 				return "", err
 			}
-			tmp.Close()
+			if n > maxBinary {
+				return "", fmt.Errorf("%s: /ko-app/controller is larger than %d bytes", image, maxBinary)
+			}
 			if err := os.Chmod(tmp.Name(), 0o755); err != nil {
 				return "", err
 			}
-			return bin, os.Rename(tmp.Name(), bin)
+			if err := os.Rename(tmp.Name(), bin); err != nil {
+				return "", err
+			}
+			return bin, os.WriteFile(sumFile, []byte(hex.EncodeToString(h256.Sum(nil))+"\n"), 0o644)
 		}
 	}
 	return "", fmt.Errorf("%s has no /ko-app/controller", image)
@@ -398,6 +452,57 @@ func (s *apiServer) apply(o map[string]any, id identity) {
 	default:
 		s.t.Fatalf("get %s %v: %d %s", o["kind"], meta(o)["name"], code, body)
 	}
+}
+
+// notHeld is where live does not hold want, every field want sets with the
+// same value, as KRO's server-side apply leaves a child: "" if it does. A
+// list must hold want's elements in order; live may hold more fields, which
+// the API server and KRO add.
+func notHeld(live, want any, path string) string {
+	switch w := want.(type) {
+	case map[string]any:
+		l, ok := live.(map[string]any)
+		if !ok {
+			return fmt.Sprintf("%s is %v, want an object", path, live)
+		}
+		for _, k := range sortedMapKeys(w) {
+			if p := notHeld(l[k], w[k], path+"."+k); p != "" {
+				return p
+			}
+		}
+		return ""
+	case []any:
+		l, ok := live.([]any)
+		if !ok || len(l) != len(w) {
+			return fmt.Sprintf("%s is %v, want %v", path, live, want)
+		}
+		for i := range w {
+			if p := notHeld(l[i], w[i], fmt.Sprintf("%s[%d]", path, i)); p != "" {
+				return p
+			}
+		}
+		return ""
+	default:
+		if fmt.Sprint(live) != fmt.Sprint(want) {
+			return fmt.Sprintf("%s is %v, want %v", path, live, want)
+		}
+		return ""
+	}
+}
+
+func sortedMapKeys(m map[string]any) []string {
+	var k []string
+	for key := range m {
+		k = append(k, key)
+	}
+	sort.Strings(k)
+	return k
+}
+
+func equalObjects(a, b map[string]any) bool {
+	x, _ := json.Marshal(a)
+	y, _ := json.Marshal(b)
+	return bytes.Equal(x, y)
 }
 
 // waitUntil is waitFor with a deadline of d, and what to show if it passes.
@@ -523,9 +628,7 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 		need("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS (setup-envtest use -p path)")
 	}
 	rev := baseRevision(t)
-	if _, ok := gitShow(t, rev, appDefinitionFile); !ok {
-		need("%s has no App definition", rev)
-	}
+	baseDefinition(t, rev)
 	start := time.Now()
 
 	next := loadWorld(t, "this change", "", nil)
@@ -534,11 +637,11 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 	base := loadWorld(t, rev, rev, crdFiles)
 	next = loadWorld(t, "this change", "", crdFiles)
 
-	baseBin, err := kroController(t, base.image)
+	baseBin, err := kroControllerRetry(t, base.image)
 	if err != nil {
 		need("KRO's controller from %s: %v", base.image, err)
 	}
-	nextBin, err := kroController(t, next.image)
+	nextBin, err := kroControllerRetry(t, next.image)
 	if err != nil {
 		need("KRO's controller from %s: %v", next.image, err)
 	}
@@ -571,10 +674,11 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 		})
 	}
 
-	// install applies a world: the CRDs, then the components but the
-	// definition and KRO's Deployment, each ClusterRole that aggregates to
-	// KRO's bound to KRO directly (an API server alone does not aggregate),
-	// then the definition as Argo CD.
+	// install applies a world but its definition: the CRDs, then the
+	// components but the definition and KRO's Deployment, each ClusterRole
+	// that aggregates to KRO's bound to KRO directly (an API server alone
+	// does not aggregate). The caller starts KRO, if it is another, and
+	// applies the definition as Argo CD after it, as a sync does.
 	install := func(w world) {
 		t.Helper()
 		for _, o := range w.crds {
@@ -621,21 +725,53 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 			code, msg := s.call("POST", objectPath(probe, false), probe, &admin, true)
 			return (code == 403 || code == 422) && strings.Contains(msg, "kro-definition-guard")
 		}, func() string { return "" })
-		s.apply(w.rgd, asArgoCD)
 	}
 
 	var kro *kroProcess
+	revisions := func() []map[string]any {
+		_, body := s.call("GET", "/apis/internal.kro.run/v1alpha1/graphrevisions", nil, nil, false)
+		var l struct {
+			Items []map[string]any `json:"items"`
+		}
+		_ = json.Unmarshal([]byte(body), &l)
+		return l.Items
+	}
 	rgdStatus := func() string {
 		o := s.get(map[string]any{"apiVersion": "kro.run/v1alpha1", "kind": "ResourceGraphDefinition", "metadata": map[string]any{"name": "app"}})
-		b, _ := json.MarshalIndent(map[string]any{"generation": meta(o)["generation"], "status": o["status"]}, "", "  ")
+		var revs []any
+		for _, r := range revisions() {
+			revs = append(revs, map[string]any{"name": meta(r)["name"], "snapshotGeneration": r["spec"].(map[string]any)["snapshot"].(map[string]any)["generation"], "status": r["status"]})
+		}
+		b, _ := json.MarshalIndent(map[string]any{"generation": meta(o)["generation"], "status": o["status"], "graphRevisions": revs}, "", "  ")
 		return string(b) + "\nKRO:\n" + kro.tail()
 	}
+	// revisionReady is whether a GraphRevision of the definition's
+	// generation is Ready: the revision KRO compiled from this generation,
+	// which the instance controller then serves.
+	revisionReady := func(gen any) bool {
+		for _, r := range revisions() {
+			snap, _ := r["spec"].(map[string]any)["snapshot"].(map[string]any)
+			if snap["name"] != "app" || fmt.Sprint(snap["generation"]) != fmt.Sprint(gen) {
+				continue
+			}
+			st, _ := r["status"].(map[string]any)
+			conds, _ := st["conditions"].([]any)
+			for _, c := range conds {
+				m := c.(map[string]any)
+				if m["type"] == "Ready" && m["status"] == "True" {
+					return true
+				}
+			}
+		}
+		return false
+	}
 	// rgdReady is whether the definition's every condition is true for its
-	// generation and it is Active.
+	// generation, it is Active, and the GraphRevision of its generation is
+	// Ready.
 	rgdReady := func() bool {
 		o := s.get(map[string]any{"apiVersion": "kro.run/v1alpha1", "kind": "ResourceGraphDefinition", "metadata": map[string]any{"name": "app"}})
 		st, _ := o["status"].(map[string]any)
-		if st["state"] != "Active" {
+		if st["state"] != "Active" || !revisionReady(meta(o)["generation"]) {
 			return false
 		}
 		conds, _ := st["conditions"].([]any)
@@ -672,9 +808,25 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 		code, _ := s.call("GET", objectPath(o, true), nil, nil, false)
 		return code == 200
 	}
-	// settled waits for the App to be ACTIVE with every child of rgd and
-	// none of gone, and then for it to stay so through two requeues.
-	settled := func(step string, rgd map[string]any, gone []map[string]any, extra func() bool) {
+	// differs is why the live object of child c does not hold what the
+	// definition's template sets, or "" if it does: KRO applied this
+	// definition's child, not an earlier revision's.
+	differs := func(c map[string]any) string {
+		code, body := s.call("GET", objectPath(c, true), nil, nil, false)
+		if code != 200 {
+			return "missing " + objectKey(c)
+		}
+		var live map[string]any
+		_ = json.Unmarshal([]byte(body), &live)
+		if p := notHeld(live, c, ""); p != "" {
+			return objectKey(c) + ": " + p
+		}
+		return ""
+	}
+	// settled waits for the App to be ACTIVE with every child of rgd, each
+	// holding what its template sets, and none of gone, and then for it to
+	// stay so through two requeues.
+	settled := func(step string, rgd map[string]any, gone []map[string]any) {
 		t.Helper()
 		children := appDefinitionChildren(t, rgd, name)
 		check := func() bool {
@@ -682,7 +834,7 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 				return false
 			}
 			for _, c := range children {
-				if !exists(c) {
+				if differs(c) != "" {
 					return false
 				}
 			}
@@ -691,13 +843,13 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 					return false
 				}
 			}
-			return extra == nil || extra()
+			return true
 		}
 		missing := func() string {
 			var m []string
 			for _, c := range children {
-				if !exists(c) {
-					m = append(m, "missing "+objectKey(c))
+				if d := differs(c); d != "" {
+					m = append(m, d)
 				}
 			}
 			for _, c := range gone {
@@ -724,19 +876,23 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 	t.Cleanup(stopStandIn)
 	go standIn(ctx, s)
 	kro = startKRO(t, s, baseBin, kroArgs(t, base.kro), "kro-base")
+	s.apply(base.rgd, asArgoCD)
 	waitUntil(t, 2*time.Minute, "main's definition to be Ready", rgdReady, rgdStatus)
 	t.Logf("main's definition is Ready (%s)", time.Since(start).Round(time.Millisecond))
 	if code, msg := s.call("POST", objectPath(theApp, false), theApp, &asMachinesAPI, false); code != 201 {
 		t.Fatalf("the Machines service creates App %s: %d %s", name, code, msg)
 	}
-	settled("main's definition", base.rgd, nil, nil)
+	settled("main's definition", base.rgd, nil)
 
-	// 2. this change's world over it.
+	// 2. this change's world over it: its CRDs, KRO's among them, and the
+	// components first, then its KRO if the pin moved, then its definition.
+	install(next)
 	if next.image != base.image {
 		kro.stop()
 		kro = startKRO(t, s, nextBin, kroArgs(t, next.kro), "kro-next")
+		t.Logf("KRO is now %s", next.image)
 	}
-	install(next)
+	s.apply(next.rgd, asArgoCD)
 	waitUntil(t, 2*time.Minute, "this change's definition to be Ready", rgdReady, rgdStatus)
 	t.Logf("this change's definition is Ready (%s)", time.Since(start).Round(time.Millisecond))
 	nextKeys := map[string]bool{}
@@ -749,11 +905,10 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 			removed = append(removed, c)
 		}
 	}
-	settled("this change's definition", next.rgd, removed, nil)
+	settled("this change's definition", next.rgd, removed)
 
 	// 3. a further revision reaches the App.
 	further := copyObject(next.rgd)
-	var projectCM map[string]any
 	for _, r := range further["spec"].(map[string]any)["resources"].([]any) {
 		if r.(map[string]any)["id"] == "configMapProject" {
 			tpl := r.(map[string]any)["template"].(map[string]any)
@@ -765,21 +920,14 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 			data["upgrade-probe"] = "a further revision"
 		}
 	}
-	for _, c := range appDefinitionChildren(t, further, name) {
-		if c["kind"] == "ConfigMap" && meta(c)["name"] == "project" {
-			projectCM = c
-		}
-	}
-	if projectCM == nil {
+	if equalObjects(further, next.rgd) {
 		t.Fatal("the definition has no child configMapProject, which step 3 changes: change the test with it")
 	}
 	s.apply(further, asArgoCD)
 	waitUntil(t, 2*time.Minute, "the further revision to be Ready", rgdReady, rgdStatus)
-	settled("a further revision", further, nil, func() bool {
-		o := s.get(projectCM)
-		data, _ := o["data"].(map[string]any)
-		return data["upgrade-probe"] == "a further revision"
-	})
+	// settled compares each child with the further revision's template, so
+	// the project ConfigMap must hold the new key.
+	settled("a further revision", further, nil)
 
 	// 4. the App deleted.
 	if code, msg := s.call("DELETE", objectPath(theApp, true), nil, &asMachinesAPI, false); code != 200 && code != 202 {
@@ -806,4 +954,26 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 		return strings.Join(m, "\n") + "\n" + appStatus()
 	})
 	t.Logf("the App and its %d children are gone (%s)", len(children), time.Since(start).Round(time.Millisecond))
+}
+
+// TestNotHeld checks the comparison TestAppDefinitionUpgrade makes of a live
+// child with its template: fields the API server or KRO add pass, and a value
+// of an earlier revision, a missing field or another list fails.
+func TestNotHeld(t *testing.T) {
+	want := map[string]any{"metadata": map[string]any{"name": "project"}, "data": map[string]any{"a": "1"}, "list": []any{"x", map[string]any{"k": 2}}}
+	for _, c := range []struct {
+		name string
+		live map[string]any
+		fail bool
+	}{
+		{"the same", copyObject(want), false},
+		{"more fields", map[string]any{"metadata": map[string]any{"name": "project", "uid": "u", "labels": map[string]any{"kro.run/owned": "true"}}, "data": map[string]any{"a": "1", "b": "2"}, "list": []any{"x", map[string]any{"k": 2, "d": true}}}, false},
+		{"an earlier revision's value", map[string]any{"metadata": map[string]any{"name": "project"}, "data": map[string]any{"a": "0"}, "list": []any{"x", map[string]any{"k": 2}}}, true},
+		{"a missing field", map[string]any{"metadata": map[string]any{"name": "project"}, "list": []any{"x", map[string]any{"k": 2}}}, true},
+		{"another list", map[string]any{"metadata": map[string]any{"name": "project"}, "data": map[string]any{"a": "1"}, "list": []any{"x"}}, true},
+	} {
+		if got := notHeld(c.live, want, ""); (got != "") != c.fail {
+			t.Errorf("%s: notHeld = %q, want a failure: %v", c.name, got, c.fail)
+		}
+	}
 }
