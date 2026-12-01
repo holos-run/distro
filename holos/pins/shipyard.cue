@@ -233,9 +233,10 @@ pins: shipyard: {
 	temporal: {
 		chart:   "1.8.0"
 		version: "1.32.2"
+		server:  "1.32.2-holos.1"
 		ui:      "2.56.1"
 		digests: {
-			server:     "sha256:7bf69188a6232fea14869b9cef3d94aa82a1601d99517f7e86c71f22da4e0670"
+			server:     "sha256:2853cb7caf2dfd9d23abd3faddb54bc84c961a81c230600c139c045496b72c65"
 			adminTools: "sha256:4a95866efba29d7e17ab012df5232795e8b0ad0f7d5f9d1ec4df321f7792a754"
 			ui:         "sha256:584dd3408ab8333888d50b12d4a683e550e963409bf95fa2c9159d40d7cb825f"
 		}

@@ -6044,9 +6044,10 @@ vet refuses the name without the pin or with a holos-controller older than
 0.29.0, whose `GroupAttribute` the component renders. `Temporal`
 (`components/temporal.cue`) holds the chart, the images, the names, the
 clients and what a token is checked against; the `temporal` component
-renders the rest. Every image is upstream's: the server and the admin tools
-1.32.2, and the web UI, `temporalio/ui` 2.56.1, the tag chart 1.8.0's
-`web.image` names, each pinned by index digest.
+renders the rest. The server is the distro's build of upstream's 1.32.2,
+`ghcr.io/holos-run/temporal-server`, for its member authorizer (below); the
+admin tools 1.32.2 and the web UI, `temporalio/ui` 2.56.1, the tag chart
+1.8.0's `web.image` names, are upstream's; each is pinned by index digest.
 
 - **Tokens.** Keycloak issues every token the server accepts. Temporal's
   default Authorizer and ClaimMapper check a bearer token's signature
@@ -6081,18 +6082,12 @@ renders the rest. Every image is upstream's: the server and the admin tools
   though none of their workflows; and `GetClusterInfo` returns the cluster's
   name, ID, server version, shard count and the kinds of its stores. How it is built and
   published, and its tag `<upstream>-holos.<n>`, are in
-  [docs/forks.md](../docs/forks.md), Images. It is not deployed yet: the
-  component names `docker.io/temporalio/server` and tags it with the pin's
-  `version`, so the server runs upstream's image, and a member without
-  `temporal-system:read` cannot use the UI. A digest of the distro's image
-  in `pins.temporal.digests.server` alone would not pull, since it is not in
-  that repository. Moving to it is one change: a `server` field in `#Pins`'
-  `temporal` (`pins/pins.cue`) for the image's tag, such as
-  `1.32.2-holos.1`, set in `pins/shipyard.cue` with the published digest in
-  `digests.server`; and, in `components/temporal.cue`,
-  `images.server.repository` set to `ghcr.io/holos-run/temporal-server` and
-  its tag to that `server` tag and digest. `version` stays upstream's, which
-  the admin tools and the chart's appVersion still use.
+  [docs/forks.md](../docs/forks.md), Images. shipyard runs it:
+  `pins.temporal.server` is its tag, `1.32.2-holos.1`, and
+  `digests.server` its index digest, and `images.server` in
+  `components/temporal.cue` names `ghcr.io/holos-run/temporal-server`.
+  `version` stays upstream's, which the admin tools and the chart's
+  appVersion still use.
 - **The owners' role.** The `GroupAttribute` `platform-owners-system-read`
   in `temporal` adds `temporal-system:read` to the `temporal-permissions`
   attribute of `/platform/owners`, with a `ReferenceGrant` in `keycloak`
