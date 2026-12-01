@@ -358,9 +358,10 @@ let L = MA.login
 // client, here beside the claims' sign-in clients, and the members group with
 // its membership, in keycloak beside /platform/owners, where they need no
 // ReferenceGrant. The controller finds a member by email among the realm's
-// users, whose Users keycloak-realm and the claims make. The client is
-// adopt: false, so a client of that name made by hand is a Conflict rather
-// than seized.
+// users, whose Users keycloak-realm and the claims make. The Client leaves
+// spec.adopt unset, which is false: a client of that name that this Client
+// did not create, such as one made by hand, is a Conflict (Ready=False) and is
+// never seized.
 let Login = {
 	Client: (L.client): {
 		metadata: namespace: NS
@@ -404,6 +405,9 @@ let OnLogin = {
 		{name: "MACHINES_API_OIDC_AUDIENCE", value: L.client},
 		{name: "MACHINES_API_OIDC_AUTHORIZED_PARTY", value: L.client},
 		{name: "MACHINES_API_OIDC_MEMBER", value: L.member},
+		// No MACHINES_API_REGION: no cluster has a region in its data yet.
+		// The regions item gives #Cluster one and sets it here, and until
+		// then the discovery document names none.
 	]
 	env: [if L.enabled for X in Set {X}]
 }
