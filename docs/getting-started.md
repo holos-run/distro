@@ -482,11 +482,15 @@ Ctrl-C once both are `Synced` and `Healthy`:
 kubectl -n argocd get applications -w | grep -E '^NAME|rosa-app'
 ```
 
-Or wait for them, as an agent would, with commands that end: the first until
-both exist, the second until both are `Healthy`:
+Or wait for them, as an agent would, with commands that end: the first two
+until each exists, the third until both are `Healthy`. Each wait for an
+Application to exist names only that one: with two names, `--for=create`
+(kubectl v1.37) fails at once with `NotFound` instead of waiting. By the
+third, both exist, so it can name both.
 
 ```sh
-kubectl -n argocd wait application/project-rosa-app application/rosa-app --for=create --timeout=10m
+kubectl -n argocd wait application/project-rosa-app --for=create --timeout=10m
+kubectl -n argocd wait application/rosa-app --for=create --timeout=10m
 kubectl -n argocd wait application/project-rosa-app application/rosa-app --for=jsonpath='{.status.health.status}'=Healthy --timeout=10m
 kubectl -n rosa-app get deployment,service
 ```
