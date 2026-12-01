@@ -1,0 +1,20 @@
+# The children of the App definition (app.cue) that a change removes or
+# renames on purpose, by their id in the definition on main.
+#
+# KRO prunes a child that leaves the definition from every App, on its next
+# reconcile, and a child whose id or object changes is one child removed and
+# another added: its object is deleted, with what it holds, such as an
+# Atespace's sandboxes or an Organization's images. TestAppDefinitionGate
+# (holos/rendertest) compares the definition with main's and fails on a
+# child that is gone or whose kind, namespace or name changed, unless the
+# child's id on main is here with the reason, for the reviewer to read.
+#
+# The check counts only the entries a change adds to main's list: each must
+# be a child the change removes or renames, and an entry an earlier change
+# left is ignored, so the list may be emptied at any time (holos/README.md,
+# Changing the App definition).
+#
+# removals:
+#   - id: configMapProject
+#     reason: The project ConfigMap moves to the machines-api namespace.
+removals: []

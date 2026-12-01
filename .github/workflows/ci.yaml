@@ -362,6 +362,53 @@ jobs:
           export KUBEBUILDER_ASSETS
           go test -count=1 -v -run 'TestAdmissionPolicies' ./holos/rendertest
 
+      # The gate on a change to the App's definition (holos/README.md,
+      # Changing the App definition), against the definition in force: main
+      # for a pull request, and the commit main was at before a push.
+      # TestAppDefinitionGate compares the two definitions' children and
+      # schemas, and fails on a child removed or renamed that
+      # holos/components/project/app_removals.yaml does not list, and on a
+      # field removed, retyped or newly required.
+      # TestAppDefinitionUpgrade applies this commit's definition to a real
+      # KRO, the controller of the image marina's kro component runs, read
+      # from registry.k8s.io by its digest, against setup-envtest's
+      # kube-apiserver with marina's CRDs, RBAC and admission policies, that
+      # holds an App made from main's definition, and sees the App return to
+      # ACTIVE; it takes about a minute. It runs on every change, not only
+      # one to the definition: a CRD of a child's kind, KRO's pin or a
+      # policy can break an App too. APP_UPGRADE_ENVTEST=1 makes anything
+      # missing a failure rather than a skip.
+      #
+      # The controller binary the test extracts is cached by the digest of
+      # the image this commit pins, the key, and restored from any earlier
+      # digest, since main's KRO, which the test runs first, may be the one
+      # before. The test re-hashes a cached binary against the sum it
+      # recorded beside it, and reads the image again on a mismatch.
+      - name: KRO's image digest
+        id: kro
+        run: |
+          digest="$(grep -o 'image: registry.k8s.io/kro/kro:.*@sha256:[0-9a-f]\{64\}' holos/deploy/clusters/marina/components/kro/deployment-kro.yaml | grep -o 'sha256:[0-9a-f]\{64\}')"
+          test -n "${digest}"
+          echo "digest=${digest#sha256:}" >> "${GITHUB_OUTPUT}"
+
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.cache/holos-rendertest/kro
+          key: kro-controller-${{ runner.os }}-${{ runner.arch }}-${{ steps.kro.outputs.digest }}
+          restore-keys: kro-controller-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: App definition gate and upgrade
+        env:
+          APP_UPGRADE_ENVTEST: "1"
+          BASE: ${{ github.event_name == 'push' && github.event.before || github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "${BASE}"
+          APP_DEFINITION_BASE="$(git rev-parse FETCH_HEAD)"
+          export APP_DEFINITION_BASE
+          KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
+          export KUBEBUILDER_ASSETS
+          go test -count=1 -v -run 'TestAppDefinitionGate|TestAppDefinitionUpgrade' ./holos/rendertest
+
       # ADR 0003's Service contract, checked over the render just shown to be
       # the committed one: every webhook configuration, conversion webhook
       # and APIService names a Service by service:, the Service has a selector
