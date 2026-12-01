@@ -8187,7 +8187,7 @@ platform has: an actor may not be privileged, and Pod Security `baseline`
 refuses a privileged pod in a claim's namespace.
 
 `product-buildkit-<claim>` (`components/product-buildkit`) renders the claim's
-public Quay repository `buildkit`, a Sync hook `buildkit-<claim>` in
+public Quay repository `buildkit`, the private `buildkit-check`, a Sync hook `buildkit-<claim>` in
 `ate-system` that makes the template, the actor and its egress policy through
 Substrate's API on every sync, as Planboard's does (The board as an actor,
 above), and a ConfigMap of the hook's revision, so a change to the hook syncs.
@@ -8313,9 +8313,13 @@ SSL_CERT_DIR=$DOCKER_CONFIG:/etc/ssl/certs buildctl --addr tcp://127.0.0.1:1234 
 rm -rf $DOCKER_CONFIG; unset DOCKER_CONFIG; kill %1
 ```
 
-A push makes a private repository, which the robot can write, since its role
-holds on every repository of the organization. `buildctl` is in the same image,
-`docker create` it and copy `/usr/bin/buildctl` out, at the pinned version.
+The robot writes every repository of the organization, those made later
+too, but cannot make one: a push to a repository that does not exist gets `401
+Unauthorized` on its first `HEAD`. So whatever pushes through the builder has
+its repository rendered first, as the binding renders the private
+`buildkit-check`, which the check pushes to with `<repository>` as
+`buildkit-check`. `buildctl` is in the builder's image: `docker create` it and
+copy `/usr/bin/buildctl` out, at the pinned version.
 
 To check it, read the hook's log, then the actor and its policy:
 

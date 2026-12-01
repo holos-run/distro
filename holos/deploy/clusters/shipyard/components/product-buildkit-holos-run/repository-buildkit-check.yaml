@@ -1,0 +1,15 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Repository
+metadata:
+    labels:
+        holos.run/project: holos-run
+    name: buildkit-check
+    namespace: holos-run
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    description: The image the builder's check pushes (README.md, The builder).
+    name: buildkit-check
+    organizationRef: holos-run
+    visibility: private

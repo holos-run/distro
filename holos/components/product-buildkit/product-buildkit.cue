@@ -47,7 +47,8 @@ import (
 // change in git:
 //
 //   - the claim's public Quay repository buildkit, which the image is copied
-//     into and atelet pulls from anonymously;
+//     into and atelet pulls from anonymously, and the private buildkit-check,
+//     which the check pushes to;
 //   - a Sync hook that makes the template, the actor and its egress policy
 //     through Substrate's API, since none is a Kubernetes object, on every
 //     sync (#AteAPIJob, components/ate-api-job.cue);
@@ -355,6 +356,26 @@ if ProjectName != "" {
 					organizationRef: CLAIM
 					visibility:      "public"
 					description:     "BuildKit's buildkitd, which the builder actor runs."
+					deletionPolicy:  "Orphan"
+					credentialsSecretRef: name: Quay.credentials.controller
+				}
+			}
+
+			// What the README's check builds and pushes, private. The robot has
+			// write on every repository of the organization but cannot make
+			// one, so a push goes to a repository that exists, and whatever
+			// the builder makes for real has its repository rendered by the
+			// item that builds it.
+			Repository: "buildkit-check": {
+				metadata: {
+					namespace: CLAIM
+					labels:    Labels
+				}
+				spec: {
+					name:            "buildkit-check"
+					organizationRef: CLAIM
+					visibility:      "private"
+					description:     "The image the builder's check pushes (README.md, The builder)."
 					deletionPolicy:  "Orphan"
 					credentialsSecretRef: name: Quay.credentials.controller
 				}
