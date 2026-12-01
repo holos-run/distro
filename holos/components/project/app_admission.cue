@@ -21,16 +21,12 @@ import (
 //     one (writers; Argo CD's account joins at extraction). The site's owners,
 //     /platform/owners, and system:masters may delete one. KRO may change
 //     only its finalizers, its status and the labels and annotations KRO
-//     stamps on an instance, which it needs to reconcile. A platform owner
+//     stamps on an instance, which it needs to reconcile, and the garbage
+//     collector its finalizers, after a delete in the foreground. A platform owner
 //     who tests by hand acts as the service:
 //     kubectl --as=system:serviceaccount:machines-api:machines-api.
-//   - The App's ResourceGraphDefinition: only Argo CD, whose writes are the
-//     render, and KRO, which may change its finalizers and its own labels and
-//     annotations alone. Whoever writes the definition decides what KRO,
-//     which holds escalate and bind, writes, so that writer is in effect
-//     cluster-admin. A policy cannot tell one Argo CD Application from
-//     another, as all write as one ServiceAccount: the AppProject is the limit
-//     on which Application may carry the kind.
+//   - The App's ResourceGraphDefinition: only Argo CD, by the kro
+//     component's kro-definition-guard, on every cluster with KRO.
 //   - An Atespace or a GroupGrant: only Argo CD, for a CUE claim, and KRO, for
 //     an App. The reconciler of each, holos-controller and holos-authenticator,
 //     and the garbage collector may change finalizers and status alone.
@@ -40,14 +36,15 @@ import (
 //   - An App has a spec; its name has the shape and length of a claim's
 //     (#Name, projects/projects.cue), takes none of the refused prefixes and
 //     is not reserved (reserved, below); its creator's username and email
-//     have the shapes of #Username and #Email, and its organization is the
-//     Machines service's.
+//     have the shapes of #Username and #Email, its issuer is the cluster's
+//     realm, and its organization is the Machines service's.
 //   - An Atespace names as owners only ServiceAccounts in the namespace of its
-//     own name, and as editors those and the Machines service.
-//   - A GroupGrant, project-<name>, grants only groups under
-//     /projects/<name>/.
-//   - No ClusterRoleBinding binds the ClusterRole admin or edit, by anyone:
-//     that is a namespace's role, granted in every namespace at once.
+//     own name, and as editors those and the Machines service; one KRO
+//     writes, an App's, never sets spec.adopt.
+//   - A GroupGrant, project-<name>, names the platform authenticator's
+//     Backend and grants only groups under /projects/<name>/.
+//   - No ClusterRoleBinding binds the ClusterRole admin or edit, by anyone
+//     (the kro component's kro-cluster-binding-guard).
 //   - No Backend of holos-authenticator sets spec.impersonation: delegated
 //     impersonation lets a person act as another, and each App's
 //     impersonator ClusterRole names its creator, so the two must never be on
@@ -59,15 +56,13 @@ import (
 AppAdmission: {
 	let K = KRO
 
-	// users are the identities the policies name.
-	users: {
-		machinesAPI:         "system:serviceaccount:\(MachinesAPI.namespace):\(MachinesAPI.name)"
-		kro:                 K.username
-		argoCD:              "system:serviceaccount:\(ArgoCD.namespace):argocd-application-controller"
-		controller:          "system:serviceaccount:\(PlatformController.namespace):\(PlatformController.name)-manager"
-		authenticator:       "system:serviceaccount:\(PlatformAuthenticator.namespace):\(PlatformAuthenticator.name)"
-		garbageCollector:    "system:serviceaccount:kube-system:generic-garbage-collector"
-		namespaceController: "system:serviceaccount:kube-system:namespace-controller"
+	// users are the identities the policies name: the kro component's
+	// (KRO.admission.users), and the writers of an App and of the kinds it
+	// shares with a claim.
+	users: K.admission.users & {
+		machinesAPI:   "system:serviceaccount:\(MachinesAPI.namespace):\(MachinesAPI.name)"
+		controller:    "system:serviceaccount:\(PlatformController.namespace):\(PlatformController.name)-manager"
+		authenticator: "system:serviceaccount:\(PlatformAuthenticator.namespace):\(PlatformAuthenticator.name)"
 	}
 
 	// writers are who create and change an App: the Machines service alone,
@@ -78,13 +73,10 @@ AppAdmission: {
 	// break-glass credential.
 	deleters: [Keycloak.groups.owners.path, "system:masters"]
 
-	// instanceKeys are the label and annotation key prefixes KRO 0.10 stamps
-	// on an instance (stampInstanceMetadata): its own labels, kro.run/, the
-	// ApplySet parent's label and annotations, applyset.kubernetes.io/, and
-	// its inventory hash, internal.kro.run/. managedBy is the one label it
-	// stamps outside them.
-	instanceKeys: ["kro.run/", "internal.kro.run/", "applyset.kubernetes.io/"]
-	managedBy: "app.kubernetes.io/managed-by"
+	// instanceKeys and managedBy are the keys KRO stamps on an instance
+	// (KRO.admission).
+	instanceKeys: K.admission.instanceKeys
+	managedBy:    K.admission.managedBy
 
 	// prefixes are the prefixes no App's name may begin with, as no claim's
 	// may (Projects.#Available).
@@ -176,7 +168,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				{name: "user", expression: "request.userInfo.username"},
 				{name: "writer", expression: "request.userInfo.username in \(json.Marshal(A.writers))"},
 				{name: "status", expression: "has(request.subResource) && request.subResource == 'status'"},
-			], (#InstanceMetadataOnly & {keys: A.instanceKeys, exact: [A.managedBy]}).variables])
+			], (#InstanceMetadataOnly & {keys: A.instanceKeys, exact: [A.managedBy]}).variables, #FinalizersOnly.variables])
 			validations: [
 				{
 					expression:        "request.operation != 'CREATE' || variables.writer"
@@ -191,7 +183,10 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					reason:            "Forbidden"
 				},
 				{
-					expression:        "request.operation != 'UPDATE' || variables.status || variables.writer || (variables.user == '\(U.kro)' && variables.metadataOnly)"
+					// The garbage collector takes its finalizer off an App
+					// deleted in the foreground, as Argo CD's prune and
+					// --cascade=foreground delete.
+					expression:        "request.operation != 'UPDATE' || variables.status || variables.writer || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
 					message:           "Only the Machines service may change an App."
 					messageExpression: "variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of App ' + request.name + ', not its spec or other metadata.' : 'Only the Machines service may change App ' + request.name + ', and ' + variables.user + ' is not it.'"
 					reason:            "Forbidden"
@@ -271,32 +266,20 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					messageExpression: "'The creator\\'s email ' + variables.email + ' is not an email address in lower case.'"
 					reason:            "Invalid"
 				},
+				// The creator signed in to this cluster's realm: the service
+				// records the issuer of the token it verified.
+				{
+					expression:        "!has(object.spec) || object.spec.?creator.?issuer.orValue('') == '\(Keycloak.issuer)'"
+					message:           "An App's creator signed in to \(Keycloak.issuer), the realm of this cluster."
+					messageExpression: "'The creator\\'s issuer ' + (has(object.spec) ? object.spec.?creator.?issuer.orValue('') : '') + ' is not \(Keycloak.issuer), the realm of this cluster.'"
+					reason:            "Invalid"
+				},
 				{
 					expression:        "!has(object.spec) || object.spec.?org.orValue('') == '\(MachinesAPI.organization)'"
 					message:           "An App is in the organization \(MachinesAPI.organization), the Machines service's on this cluster."
 					reason:            "Invalid"
 				},
 			]
-		}
-
-		// app-definition-writers holds who writes a ResourceGraphDefinition.
-		ValidatingAdmissionPolicy: "app-definition-writers": spec: {
-			failurePolicy: "Fail"
-			matchConstraints: resourceRules: [{
-				apiGroups: ["kro.run"]
-				apiVersions: ["*"]
-				operations: ["CREATE", "UPDATE", "DELETE"]
-				resources: ["resourcegraphdefinitions"]
-			}]
-			variables: list.Concat([[
-				{name: "user", expression: "request.userInfo.username"},
-			], (#InstanceMetadataOnly & {keys: A.instanceKeys, exact: [A.managedBy]}).variables])
-			validations: [{
-				expression:        "variables.user == '\(U.argoCD)' || (request.operation == 'UPDATE' && variables.user == '\(U.kro)' && variables.metadataOnly)"
-				message:           "Only Argo CD may write a ResourceGraphDefinition."
-				messageExpression: "'Only Argo CD may write a ResourceGraphDefinition, and ' + variables.user + ' may not ' + request.operation.lowerAscii() + ' ' + request.name + ': what a definition says, KRO writes with escalate and bind, so its writer is in effect cluster-admin.'"
-				reason:            "Forbidden"
-			}]
 		}
 
 		// app-atespaces and app-groupgrants hold who writes the kinds an App's
@@ -309,13 +292,25 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				kind:       "Atespace"
 				reconciler: U.controller
 				// owners are ServiceAccounts in the namespace of the
-				// Atespace's name, and editors those or the Machines service.
-				let SA = "'^user:system:serviceaccount:' + object.metadata.name + ':[a-z0-9]([-a-z0-9]*[a-z0-9])?$'"
+				// Atespace's name, and editors those or the Machines service:
+				// own is the prefix of such a principal, compared as a string
+				// so that the name is never read as a pattern.
+				variables: [{name: "own", expression: "'user:system:serviceaccount:' + object.metadata.name + ':'"}]
+				let OWN = "(p.startsWith(variables.own) && p.substring(size(variables.own)).matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'))"
+				let ED = "(p == '\(MachinesAPI.principal)' || \(OWN))"
 				content: {
-					expression: "object.spec.?owners.orValue([]).all(p, p.matches(\(SA))) && object.spec.?editors.orValue([]).all(p, p == '\(MachinesAPI.principal)' || p.matches(\(SA)))"
+					expression: "object.spec.?owners.orValue([]).all(p, \(OWN)) && object.spec.?editors.orValue([]).all(p, \(ED))"
 					message:    "An Atespace's owners are ServiceAccounts in the namespace of its name, and its editors those and the Machines service."
-					messageExpression: "'Atespace ' + request.name + ' may name as owners only the ServiceAccounts of namespace ' + object.metadata.name + ', and as editors those and \(MachinesAPI.principal); ' + object.spec.?owners.orValue([]).filter(p, !p.matches(\(SA))).map(p, p + ' is an owner').join(', ') + (object.spec.?owners.orValue([]).exists(p, !p.matches(\(SA))) && object.spec.?editors.orValue([]).exists(p, !(p == '\(MachinesAPI.principal)' || p.matches(\(SA)))) ? ', ' : '') + object.spec.?editors.orValue([]).filter(p, !(p == '\(MachinesAPI.principal)' || p.matches(\(SA)))).map(p, p + ' is an editor').join(', ') + '.'"
+					messageExpression: "'Atespace ' + request.name + ' may name as owners only the ServiceAccounts of namespace ' + object.metadata.name + ', and as editors those and \(MachinesAPI.principal); ' + object.spec.?owners.orValue([]).filter(p, !\(OWN)).map(p, p + ' is an owner').join(', ') + (object.spec.?owners.orValue([]).exists(p, !\(OWN)) && object.spec.?editors.orValue([]).exists(p, !\(ED)) ? ', ' : '') + object.spec.?editors.orValue([]).filter(p, !\(ED)).map(p, p + ' is an editor').join(', ') + '.'"
 				}
+				// KRO writes an App's Atespace, which never adopts an atespace
+				// it did not make (AppDifferences, app.cue); only a claim's,
+				// which Argo CD writes, takes over the one its hook Job made.
+				extra: [{
+					expression:        "variables.user != '\(U.kro)' || !object.spec.?adopt.orValue(false)"
+					message:           "KRO may not write an Atespace with spec.adopt: an App never takes over an atespace it did not make."
+					messageExpression: "'KRO may not write Atespace ' + request.name + ' with spec.adopt: an App never takes over an atespace it did not make.'"
+				}]
 			},
 			{
 				policy:     "app-groupgrants"
@@ -325,6 +320,13 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				reconciler: U.authenticator
 				// project-<name> grants groups under /projects/<name>/.
 				let Under = "'/projects/' + object.metadata.name.substring(8) + '/'"
+				variables: []
+				// The Backend is the platform authenticator's one.
+				extra: [{
+					expression:        "object.spec.?backendRef.?name.orValue('') == '\(PlatformAuthenticator.backend)'"
+					message:           "A GroupGrant names the Backend \(PlatformAuthenticator.backend), the platform authenticator's one."
+					messageExpression: "'GroupGrant ' + request.name + ' names the Backend ' + object.spec.?backendRef.?name.orValue('') + ', and a GroupGrant names \(PlatformAuthenticator.backend), the platform authenticator\\'s one.'"
+				}]
 				content: {
 					expression: "object.metadata.name.startsWith('project-') && size(object.metadata.name) > 8 && object.spec.?groups.orValue([]).all(g, g.startsWith(\(Under)) && size(g) > size(\(Under)))"
 					message:    "A GroupGrant is named project-<name> and grants groups under /projects/<name>/ alone."
@@ -344,8 +346,8 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					{name: "user", expression: "request.userInfo.username"},
 					{name: "status", expression: "has(request.subResource) && request.subResource == 'status'"},
 					{name: "writer", expression: "request.userInfo.username in \(json.Marshal([U.argoCD, U.kro]))"},
-				], (#InstanceMetadataOnly & {keys: [], exact: [], ownerReferences: false}).variables])
-				validations: [
+				], #FinalizersOnly.variables, P.variables])
+				validations: list.Concat([[
 					{
 						expression:        "request.operation != 'UPDATE' || !variables.status || variables.user == '\(P.reconciler)'"
 						message:           "Only its reconciler may write the status of \(A.#article[P.kind]) \(P.kind)."
@@ -353,7 +355,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						reason:            "Forbidden"
 					},
 					{
-						expression:        "variables.status || variables.writer || (request.operation == 'UPDATE' && variables.user in \(json.Marshal([P.reconciler, U.garbageCollector])) && variables.metadataOnly) || (request.operation == 'DELETE' && variables.user in \(json.Marshal([U.garbageCollector, U.namespaceController])))"
+						expression:        "variables.status || variables.writer || (request.operation == 'UPDATE' && variables.user in \(json.Marshal([P.reconciler, U.garbageCollector])) && variables.finalizersOnly) || (request.operation == 'DELETE' && variables.user in \(json.Marshal([U.garbageCollector, U.namespaceController])))"
 						message:           "Only Argo CD and KRO may write \(A.#article[P.kind]) \(P.kind), and its reconciler may change only its finalizers and status."
 						messageExpression: "variables.user == '\(P.reconciler)' && request.operation == 'UPDATE' ? 'The reconciler may change only the finalizers and the status of \(P.kind) ' + request.name + '.' : 'Only Argo CD and KRO may ' + request.operation.lowerAscii() + ' \(P.kind) ' + request.name + ', and ' + variables.user + ' is neither.'"
 						reason:            "Forbidden"
@@ -364,28 +366,13 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						messageExpression: P.content.messageExpression
 						reason:            "Invalid"
 					},
-				]
+				], [for X in P.extra {
+					expression:        "request.operation == 'DELETE' || variables.status || (\(X.expression))"
+					message:           X.message
+					messageExpression: X.messageExpression
+					reason:            "Invalid"
+				}]])
 			}
-		}
-
-		// app-cluster-bindings refuses a ClusterRoleBinding to admin or edit,
-		// by anyone: they are a namespace's roles, and bound cluster-wide they
-		// grant every namespace, the platform's included. KRO's own bindings
-		// are its write guards'.
-		ValidatingAdmissionPolicy: "app-cluster-bindings": spec: {
-			failurePolicy: "Fail"
-			matchConstraints: resourceRules: [{
-				apiGroups: ["rbac.authorization.k8s.io"]
-				apiVersions: ["*"]
-				operations: ["CREATE", "UPDATE"]
-				resources: ["clusterrolebindings"]
-			}]
-			validations: [{
-				expression:        "!(object.roleRef.kind == 'ClusterRole' && object.roleRef.name in ['admin', 'edit'])"
-				message:           "A ClusterRoleBinding may not bind the ClusterRole admin or edit: bind it in a namespace with a RoleBinding."
-				messageExpression: "'ClusterRoleBinding ' + request.name + ' may not bind the ClusterRole ' + object.roleRef.name + ', which would grant it in every namespace: bind it in a namespace with a RoleBinding.'"
-				reason:            "Forbidden"
-			}]
 		}
 
 		// app-backend-impersonation refuses delegated impersonation on any
@@ -406,7 +393,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			}]
 		}
 
-		for P in ["app-writers", "app-record", "app-definition-writers", "app-atespaces", "app-groupgrants", "app-cluster-bindings", "app-backend-impersonation"] {
+		for P in ["app-writers", "app-record", "app-atespaces", "app-groupgrants", "app-backend-impersonation"] {
 			ValidatingAdmissionPolicy: (P): metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 			ValidatingAdmissionPolicyBinding: (P): {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
@@ -434,34 +421,3 @@ AppAdmission: #article: {
 // #AppEmailPattern is a creator's email, the RE2 of #Email
 // (projects/projects.cue) and of the App's schema.
 #AppEmailPattern: "^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$"
-
-// #InstanceMetadataOnly are CEL variables, metadataOnly last, that are true of
-// an update that changes no spec, no owner reference and no label or
-// annotation but those whose keys begin with one of keys or are one of exact:
-// what a reconciler may change beside finalizers and status. Before a create
-// or a delete it is false.
-#InstanceMetadataOnly: {
-	keys: [...string]
-	exact: [...string]
-	// ownerReferences is whether the owner references must stay as they
-	// were too; the garbage collector changes them.
-	ownerReferences: *true | false
-	let Allowed = "(\(json.Marshal(keys)).exists(p, k.startsWith(p)) || k in \(json.Marshal(exact)))"
-	let Same = {
-		m: string
-		let New = "object.metadata.?\(m).orValue({})"
-		let Old = "oldObject.metadata.?\(m).orValue({})"
-		out: "\(New).all(k, \(Allowed) || (k in \(Old) && \(Old)[k] == \(New)[k])) && \(Old).all(k, \(Allowed) || k in \(New))"
-	}
-	variables: [{
-		name: "metadataOnly"
-		expression: strings.Join(list.Concat([[
-			"request.operation == 'UPDATE'",
-			"has(object.spec) == has(oldObject.spec)",
-			"(!has(object.spec) || object.spec == oldObject.spec)",
-		], [if ownerReferences {"object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([])"}], [
-			"(\((Same & {m: "labels"}).out))",
-			"(\((Same & {m: "annotations"}).out))",
-		]]), " && ")
-	}]
-}

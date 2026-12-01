@@ -1,6 +1,7 @@
 package holos
 
 import (
+	"encoding/json"
 	"list"
 	"strings"
 )
@@ -107,6 +108,37 @@ KRO: {
 	instanceGroupLabel: "kro.run/instance-group"
 	instanceNameLabel:  "kro.run/instance-name"
 
+	// admission is what the admission policies of who writes KRO's inputs
+	// (components/kro) and an App (components/project/app_admission.cue)
+	// name.
+	admission: {
+		// users are the identities the policies name: KRO, Argo CD's
+		// application controller, which syncs the render, and the
+		// controllers of kube-controller-manager that write any object,
+		// each as its own ServiceAccount.
+		//
+		// kube-storage-version-migrator, where a cluster runs one, rewrites
+		// every object of a resource unchanged, as its own identity: it is
+		// not here, so a migration of a ResourceGraphDefinition, a
+		// GraphRevision, an App, an Atespace or a GroupGrant is refused
+		// until it is added as a writer of finalizers alone (#FinalizersOnly
+		// admits a write that changes nothing). No cluster runs one.
+		users: {
+			kro:                 username
+			argoCD:              "system:serviceaccount:\(ArgoCD.namespace):argocd-application-controller"
+			garbageCollector:    "system:serviceaccount:kube-system:generic-garbage-collector"
+			namespaceController: "system:serviceaccount:kube-system:namespace-controller"
+		}
+		// instanceKeys are the label and annotation key prefixes KRO 0.10
+		// stamps on an instance and on a ResourceGraphDefinition
+		// (stampInstanceMetadata): its own labels, kro.run/, the ApplySet
+		// parent's label and annotations, applyset.kubernetes.io/, and its
+		// inventory hash, internal.kro.run/. managedBy is the one label it
+		// stamps outside them.
+		instanceKeys: ["kro.run/", "internal.kro.run/", "applyset.kubernetes.io/"]
+		managedBy: "app.kubernetes.io/managed-by"
+	}
+
 	// app is the App kind, an app of the Machines service as a record, whose
 	// ResourceGraphDefinition the app-definition component renders from the
 	// claim's own CUE (components/project/app.cue), on a cluster that names
@@ -137,3 +169,46 @@ KRO: {
 	"(request.operation == 'DELETE' ? oldObject : object).metadata.?labels[?'\(KRO.instanceKindLabel)'].orValue('') == '\(KRO.app.kind)'",
 	"(request.operation == 'DELETE' ? oldObject : object).metadata.?labels[?'\(KRO.instanceGroupLabel)'].orValue('') == '\(KRO.app.group)'",
 ], " && ")
+
+// #InstanceMetadataOnly are CEL variables, the last named name, that are true
+// of an update that changes no spec, no owner reference and no label or
+// annotation but those whose keys begin with one of keys or are one of exact:
+// what a reconciler may change beside finalizers and status. Before a create
+// or a delete it is false.
+#InstanceMetadataOnly: {
+	name: *"metadataOnly" | string
+	keys: [...string]
+	exact: [...string]
+	// ownerReferences is whether the owner references must stay as they
+	// were too.
+	ownerReferences: *true | false
+	let Allowed = "(\(json.Marshal(keys)).exists(p, k.startsWith(p)) || k in \(json.Marshal(exact)))"
+	let Same = {
+		m: string
+		let New = "object.metadata.?\(m).orValue({})"
+		let Old = "oldObject.metadata.?\(m).orValue({})"
+		out: "\(New).all(k, \(Allowed) || (k in \(Old) && \(Old)[k] == \(New)[k])) && \(Old).all(k, \(Allowed) || k in \(New))"
+	}
+	variables: [{
+		"name": name
+		expression: strings.Join(list.Concat([[
+			"request.operation == 'UPDATE'",
+			"has(object.spec) == has(oldObject.spec)",
+			"(!has(object.spec) || object.spec == oldObject.spec)",
+		], [if ownerReferences {"object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([])"}], [
+			"(\((Same & {m: "labels"}).out))",
+			"(\((Same & {m: "annotations"}).out))",
+		]]), " && ")
+	}]
+}
+
+// #FinalizersOnly is the variable finalizersOnly, true of an update that
+// changes nothing but finalizers and owner references: what the garbage
+// collector does to an object deleted in the foreground, and to a dependent
+// it orphans.
+#FinalizersOnly: #InstanceMetadataOnly & {
+	name: "finalizersOnly"
+	keys: []
+	exact: []
+	ownerReferences: false
+}

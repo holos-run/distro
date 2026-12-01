@@ -5615,24 +5615,46 @@ namespaced child to the App's own namespace or, by an anchored pattern, one of
 
 ##### The App's admission policies
 
-The same component renders seven more ValidatingAdmissionPolicies
+The same component renders five more ValidatingAdmissionPolicies
 (`components/project/app_admission.cue`), each with a binding that denies,
 `failurePolicy: Fail` and no webhook, whose messages are sentences the
 Machines service passes on:
 
 | Policy | Matches | Refuses |
 | --- | --- | --- |
-| `app-writers` | `apps`, `apps/status` | a create or change of an App by anyone but the Machines service's ServiceAccount; KRO changing more than its finalizers, its status and the `kro.run/`, `internal.kro.run/`, `applyset.kubernetes.io/` and `app.kubernetes.io/managed-by` keys it stamps; a status write by anyone but KRO; a delete by anyone but the service, `/platform/owners` and `system:masters` |
-| `app-record` | `apps` | an App with no spec; on create, a name not of `#Name`'s shape, outside 2 to 54 characters, beginning `kube-`, `seabank-` or `project-`, or a key of the ConfigMap `app-admission` in `kro`, its parameter object, which holds every name `Projects.reserved` holds, every claim and person of the collections and every product, each with the reason the refusal gives; a creator's username or email of the wrong shape; another organization |
-| `app-definition-writers` | `resourcegraphdefinitions` | any write but Argo CD's, and KRO's of finalizers and its own labels |
-| `app-atespaces`, `app-groupgrants` | `atespaces`, `groupgrants`, and their status | a write by anyone but Argo CD and KRO, but for the reconciler (holos-controller, holos-authenticator) and the garbage collector changing finalizers alone, and the reconciler's status; an Atespace whose owners are not ServiceAccounts of the namespace of its name, or whose editors are neither those nor the Machines service; a GroupGrant not named `project-<name>`, or granting a group outside `/projects/<name>/` |
-| `app-cluster-bindings` | `clusterrolebindings` | a binding of the ClusterRole `admin` or `edit`, by anyone |
+| `app-writers` | `apps`, `apps/status` | a create or change of an App by anyone but the Machines service's ServiceAccount; KRO changing more than its finalizers, its status and the `kro.run/`, `internal.kro.run/`, `applyset.kubernetes.io/` and `app.kubernetes.io/managed-by` keys it stamps; the garbage collector changing more than finalizers; a status write by anyone but KRO; a delete by anyone but the service, `/platform/owners` and `system:masters` |
+| `app-record` | `apps` | an App with no spec; on create, a name not of `#Name`'s shape, outside 2 to 54 characters, beginning `kube-`, `seabank-` or `project-`, or a key of the ConfigMap `app-admission` in `kro`, its parameter object, which holds every name `Projects.reserved` holds, every claim and person of the collections and every product, each with the reason the refusal gives; a creator's username or email of the wrong shape, or an issuer other than the cluster's realm; another organization |
+| `app-atespaces`, `app-groupgrants` | `atespaces`, `groupgrants`, and their status | a write by anyone but Argo CD and KRO, but for the reconciler (holos-controller, holos-authenticator) and the garbage collector changing finalizers alone, and the reconciler's status; an Atespace whose owners are not ServiceAccounts of the namespace of its name, or whose editors are neither those nor the Machines service; one KRO writes with `spec.adopt`; a GroupGrant not named `project-<name>`, naming a Backend other than `kubernetes`, or granting a group outside `/projects/<name>/` |
 | `app-backend-impersonation` | `backends` | a Backend with `spec.impersonation`, as each App's impersonator role names its creator |
+
+On every cluster that runs KRO, the kro component renders two more:
+
+| Policy | Matches | Refuses |
+| --- | --- | --- |
+| `kro-definition-guard` | `resourcegraphdefinitions`, `graphrevisions` | a definition written by anyone but Argo CD, but for KRO changing its finalizers and its own keys and the garbage collector its finalizers: whoever writes one is in effect cluster-admin, as KRO holds `escalate` and `bind`; a GraphRevision written by anyone but KRO and, deleting one with its definition, the garbage collector |
+| `kro-cluster-binding-guard` | `clusterrolebindings` | a binding of the ClusterRole `admin` or `edit`, by anyone |
 
 A platform owner who writes an App by hand acts as the service:
 `kubectl --as=system:serviceaccount:machines-api:machines-api create -f app.yaml`.
+A finalizer whose controller is gone, which no one but the writers may
+take off, comes off as the writer, by impersonation, with a credential that may
+impersonate (the admin kubeconfig):
+
+```sh
+# a ResourceGraphDefinition, an Atespace or a GroupGrant: Argo CD
+kubectl --as=system:serviceaccount:argocd:argocd-application-controller \
+  patch resourcegraphdefinition app --type=json \
+  -p '[{"op":"remove","path":"/metadata/finalizers"}]'
+kubectl --as=system:serviceaccount:argocd:argocd-application-controller \
+  -n ate-system patch atespace <name> --type=json \
+  -p '[{"op":"remove","path":"/metadata/finalizers"}]'
+# an App: the Machines service
+kubectl --as=system:serviceaccount:machines-api:machines-api \
+  patch app <name> --type=json -p '[{"op":"remove","path":"/metadata/finalizers"}]'
+```
+
 `TestAdmissionPolicies` (`holos/rendertest`) runs the policies of marina's
-render in a real `kube-apiserver` from setup-envtest, with an admitted and a
+render, and the kro component's, in a real `kube-apiserver` from setup-envtest, with an admitted and a
 refused write for each, and every Atespace, GroupGrant, Backend,
 ClusterRoleBinding and definition of the render admitted as Argo CD writes
 it; `ADMISSION_EXTRA_OBJECTS=<dir>` adds objects exported from a cluster.

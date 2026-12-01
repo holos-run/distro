@@ -175,6 +175,7 @@ var (
 	asAuthn       = identity{user: "system:serviceaccount:seabank-authenticator:seabank-authenticator", groups: []string{"system:serviceaccounts"}}
 	asOwner       = identity{user: "oidc:jeff", groups: []string{"/platform/owners"}}
 	asPerson      = identity{user: "oidc:bob", groups: []string{"/projects/choria/roles/owner"}}
+	asGC          = identity{user: "system:serviceaccount:kube-system:generic-garbage-collector", groups: []string{"system:serviceaccounts"}}
 )
 
 // call makes one request, as id, and returns the status code and the body,
@@ -510,6 +511,12 @@ func TestAdmissionPolicies(t *testing.T) {
 	st["status"] = map[string]any{"state": "ACTIVE"}
 	check(write{name: "KRO writes an App's status", as: asKRO, method: "PUT", obj: st, path: statusPath(seeded)})
 	check(write{name: "the Machines service writes an App's status", as: asMachinesAPI, method: "PUT", obj: st, path: statusPath(seeded), refuse: "Only KRO may write the status"})
+	upd = current(seeded)
+	meta(upd)["finalizers"] = []any{"foregroundDeletion"}
+	check(write{name: "the garbage collector changes an App's finalizers", as: asGC, method: "PUT", obj: upd})
+	upd = current(seeded)
+	setLabel(upd, "kro.run/owned", "true")
+	check(write{name: "the garbage collector changes an App's labels", as: asGC, method: "PUT", obj: upd, refuse: "Only the Machines service may change App seeded"})
 	check(write{name: "a platform owner deletes an App", as: asOwner, method: "DELETE", obj: seeded})
 	check(write{name: "the admin deletes an App", as: admin, method: "DELETE", obj: seeded})
 	check(write{name: "a person deletes an App", as: asPerson, method: "DELETE", obj: seeded, refuse: "Only the Machines service and the platform's owners may delete"})
@@ -547,8 +554,11 @@ func TestAdmissionPolicies(t *testing.T) {
 	bad = app("bad-org")
 	bad["spec"].(map[string]any)["org"] = "shipyard"
 	check(write{name: "an App in another organization", as: asMachinesAPI, method: "POST", obj: bad, refuse: "organization marina"})
+	bad = app("bad-issuer")
+	bad["spec"].(map[string]any)["creator"].(map[string]any)["issuer"] = "https://keycloak.shipyard.bank.internal/realms/default"
+	check(write{name: "an App whose creator signed in elsewhere", as: asMachinesAPI, method: "POST", obj: bad, refuse: "is not https://keycloak.marina.bank.internal/realms/default"})
 
-	// app-definition-writers.
+	// kro-definition-guard.
 	other := copyObject(rgd)
 	meta(other)["name"] = "other"
 	check(write{name: "Argo CD creates a definition", as: asArgoCD, method: "POST", obj: other})
@@ -560,6 +570,20 @@ func TestAdmissionPolicies(t *testing.T) {
 	upd = current(rgd)
 	upd["spec"].(map[string]any)["schema"].(map[string]any)["categories"] = []any{"other"}
 	check(write{name: "KRO changes a definition's spec", as: asKRO, method: "PUT", obj: upd, refuse: "Only Argo CD may write a ResourceGraphDefinition"})
+	upd = current(rgd)
+	meta(upd)["finalizers"] = []any{"foregroundDeletion"}
+	check(write{name: "the garbage collector changes a definition's finalizers", as: asGC, method: "PUT", obj: upd})
+	upd = current(rgd)
+	upd["spec"].(map[string]any)["schema"].(map[string]any)["categories"] = []any{"other"}
+	check(write{name: "the garbage collector changes a definition's spec", as: asGC, method: "PUT", obj: upd, refuse: "Only Argo CD may write a ResourceGraphDefinition"})
+	revision := map[string]any{
+		"apiVersion": "internal.kro.run/v1alpha1", "kind": "GraphRevision",
+		"metadata": map[string]any{"name": "app-r00001"},
+		"spec":     map[string]any{"revision": 1, "snapshot": map[string]any{"generation": 1, "name": "app", "spec": rgd["spec"]}},
+	}
+	check(write{name: "KRO creates a GraphRevision", as: asKRO, method: "POST", obj: revision})
+	check(write{name: "Argo CD creates a GraphRevision", as: asArgoCD, method: "POST", obj: revision, refuse: "Only KRO may write a GraphRevision"})
+	check(write{name: "the admin creates a GraphRevision", as: admin, method: "POST", obj: revision, refuse: "Only KRO may write a GraphRevision"})
 	check(write{name: "Argo CD deletes a definition", as: asArgoCD, method: "DELETE", obj: rgd})
 	check(write{name: "a platform owner deletes a definition", as: asOwner, method: "DELETE", obj: rgd, refuse: "Only Argo CD"})
 
@@ -569,6 +593,7 @@ func TestAdmissionPolicies(t *testing.T) {
 	delete(meta(newSpace), "annotations")
 	newSpace["spec"].(map[string]any)["owners"] = []any{"user:system:serviceaccount:web-shop:ate-client"}
 	newSpace["spec"].(map[string]any)["editors"] = []any{"user:system:serviceaccount:machines-api:machines-api"}
+	newSpace["spec"].(map[string]any)["adopt"] = false
 	asAppChild := func(o map[string]any, app string) map[string]any {
 		o = copyObject(o)
 		setLabel(o, "applyset.kubernetes.io/part-of", "applyset-test-v1")
@@ -578,6 +603,9 @@ func TestAdmissionPolicies(t *testing.T) {
 		return o
 	}
 	check(write{name: "KRO creates an App's Atespace", as: asKRO, method: "POST", obj: asAppChild(newSpace, "web-shop")})
+	adopting := copyObject(newSpace)
+	adopting["spec"].(map[string]any)["adopt"] = true
+	check(write{name: "KRO creates an Atespace that adopts", as: asKRO, method: "POST", obj: asAppChild(adopting, "web-shop"), refuse: "KRO may not write Atespace web-shop with spec.adopt"})
 	check(write{name: "a person creates an Atespace", as: asPerson, method: "POST", obj: newSpace, refuse: "Only Argo CD and KRO may create Atespace web-shop"})
 	foreign := copyObject(newSpace)
 	foreign["spec"].(map[string]any)["owners"] = []any{"user:system:serviceaccount:choria:ate-client"}
@@ -610,13 +638,16 @@ func TestAdmissionPolicies(t *testing.T) {
 	check(write{name: "a GroupGrant of /platform/owners", as: asArgoCD, method: "POST", obj: wide, refuse: "may grant only groups under /projects/web-shop/, and /platform/owners is not"})
 	misnamed := copyObject(newGrant)
 	meta(misnamed)["name"] = "web-shop"
+	otherBackend := copyObject(newGrant)
+	otherBackend["spec"].(map[string]any)["backendRef"] = map[string]any{"name": "other"}
+	check(write{name: "a GroupGrant for another Backend", as: asArgoCD, method: "POST", obj: otherBackend, refuse: "names the Backend other"})
 	check(write{name: "a GroupGrant not named project-<name>", as: asArgoCD, method: "POST", obj: misnamed, refuse: "A GroupGrant is named project-<name>"})
 	st = current(grant)
 	st["status"] = map[string]any{"observedGeneration": 1}
 	check(write{name: "holos-authenticator writes a GroupGrant's status", as: asAuthn, method: "PUT", obj: st, path: statusPath(grant)})
 	check(write{name: "holos-controller writes a GroupGrant's status", as: asController, method: "PUT", obj: st, path: statusPath(grant), refuse: "may write the status of GroupGrant"})
 
-	// app-cluster-bindings.
+	// kro-cluster-binding-guard.
 	crb := map[string]any{
 		"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRoleBinding",
 		"metadata": map[string]any{"name": "people-view"},

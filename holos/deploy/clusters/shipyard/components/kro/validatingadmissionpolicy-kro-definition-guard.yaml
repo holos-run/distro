@@ -1,0 +1,80 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: kro-definition-guard
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - kro.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - resourcegraphdefinitions
+    - apiGroups:
+      - internal.kro.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - graphrevisions
+      - graphrevisions/status
+  validations:
+  - expression: '!variables.definition || variables.user == ''system:serviceaccount:argocd:argocd-application-controller''
+      || (variables.user == ''system:serviceaccount:kro:kro'' && variables.metadataOnly)
+      || (variables.user == ''system:serviceaccount:kube-system:generic-garbage-collector''
+      && variables.finalizersOnly)'
+    message: Only Argo CD may write a ResourceGraphDefinition.
+    messageExpression: '''Only Argo CD may write a ResourceGraphDefinition, and ''
+      + variables.user + '' may not '' + request.operation.lowerAscii() + '' '' +
+      request.name + '': what a definition says, KRO writes with escalate and bind,
+      so its writer is in effect cluster-admin.'''
+    reason: Forbidden
+  - expression: variables.definition || variables.user == 'system:serviceaccount:kro:kro'
+      || (variables.user == 'system:serviceaccount:kube-system:generic-garbage-collector'
+      && (request.operation == 'DELETE' || variables.finalizersOnly))
+    message: Only KRO may write a GraphRevision.
+    messageExpression: '''Only KRO may write a GraphRevision, and '' + variables.user
+      + '' may not '' + request.operation.lowerAscii() + '' '' + request.name + '':
+      KRO runs a definition from its revisions.'''
+    reason: Forbidden
+  variables:
+  - expression: request.userInfo.username
+    name: user
+  - expression: request.resource.resource == 'resourcegraphdefinitions'
+    name: definition
+  - expression: request.operation == 'UPDATE' && has(object.spec) == has(oldObject.spec)
+      && (!has(object.spec) || object.spec == oldObject.spec) && object.metadata.?ownerReferences.orValue([])
+      == oldObject.metadata.?ownerReferences.orValue([]) && (object.metadata.?labels.orValue({}).all(k,
+      (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p))
+      || k in ["app.kubernetes.io/managed-by"]) || (k in oldObject.metadata.?labels.orValue({})
+      && oldObject.metadata.?labels.orValue({})[k] == object.metadata.?labels.orValue({})[k]))
+      && oldObject.metadata.?labels.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p,
+      k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || k in object.metadata.?labels.orValue({})))
+      && (object.metadata.?annotations.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p,
+      k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || (k in oldObject.metadata.?annotations.orValue({})
+      && oldObject.metadata.?annotations.orValue({})[k] == object.metadata.?annotations.orValue({})[k]))
+      && oldObject.metadata.?annotations.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p,
+      k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || k in object.metadata.?annotations.orValue({})))
+    name: metadataOnly
+  - expression: request.operation == 'UPDATE' && has(object.spec) == has(oldObject.spec)
+      && (!has(object.spec) || object.spec == oldObject.spec) && (object.metadata.?labels.orValue({}).all(k,
+      ([].exists(p, k.startsWith(p)) || k in []) || (k in oldObject.metadata.?labels.orValue({})
+      && oldObject.metadata.?labels.orValue({})[k] == object.metadata.?labels.orValue({})[k]))
+      && oldObject.metadata.?labels.orValue({}).all(k, ([].exists(p, k.startsWith(p))
+      || k in []) || k in object.metadata.?labels.orValue({}))) && (object.metadata.?annotations.orValue({}).all(k,
+      ([].exists(p, k.startsWith(p)) || k in []) || (k in oldObject.metadata.?annotations.orValue({})
+      && oldObject.metadata.?annotations.orValue({})[k] == object.metadata.?annotations.orValue({})[k]))
+      && oldObject.metadata.?annotations.orValue({}).all(k, ([].exists(p, k.startsWith(p))
+      || k in []) || k in object.metadata.?annotations.orValue({})))
+    name: finalizersOnly
