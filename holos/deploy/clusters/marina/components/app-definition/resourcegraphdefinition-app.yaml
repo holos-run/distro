@@ -420,6 +420,9 @@ spec:
                     creationPolicy: Owner
                     immutable: true
                     name: signin-${schema.metadata.name}-cookie
+                    template:
+                        engineVersion: v2
+                        mergePolicy: Merge
         - id: groupAppRolesEditor
           readyWhen:
             - ${groupAppRolesEditor.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == groupAppRolesEditor.metadata.generation)}

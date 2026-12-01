@@ -233,9 +233,20 @@ func TestClaimPlaceholder(t *testing.T) {
 			text[f] = string(data)
 		}
 	}
+	// The cluster's source repository is cluster data too, the same for
+	// every claim, and its URL may hold a claim's name as a word, as
+	// https://github.com/holos-run/distro.git holds the claim holos-run's.
+	out, err := run(dir, "cue", "export", ".", "-e", "clusters.marina.source.repoURL", "--out", "json")
+	if err != nil {
+		t.Fatalf("cue export the source repository: %v:\n%s", err, out)
+	}
+	var repoURL string
+	if err := json.Unmarshal([]byte(out), &repoURL); err != nil || repoURL == "" {
+		t.Fatalf("the source repository %q: %v", out, err)
+	}
 	for _, re := range realData(t, dir) {
 		for f, data := range text {
-			if m := re.FindString(data); m != "" {
+			if m := re.FindString(strings.ReplaceAll(data, repoURL, "")); m != "" {
 				t.Errorf("%s holds %q, a real claim's or person's", filepath.Base(f), m)
 			}
 		}
