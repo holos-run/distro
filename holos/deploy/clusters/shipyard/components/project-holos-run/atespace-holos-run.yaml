@@ -1,0 +1,11 @@
+apiVersion: substrate.holos.run/v1alpha1
+kind: Atespace
+metadata:
+    labels:
+        holos.run/project: holos-run
+    name: holos-run
+    namespace: ate-system
+spec:
+    deletionPolicy: Orphan
+    owners:
+        - user:system:serviceaccount:holos-run:ate-client

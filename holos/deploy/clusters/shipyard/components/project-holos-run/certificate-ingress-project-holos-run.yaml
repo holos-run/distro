@@ -1,0 +1,18 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+    labels:
+        holos.run/project: holos-run
+    name: ingress-project-holos-run
+    namespace: istio-ingress
+spec:
+    dnsNames:
+        - '*.holos-run.shipyard.bank.internal'
+    issuerRef:
+        group: cert-manager.io
+        kind: ClusterIssuer
+        name: private-ca
+    privateKey:
+        algorithm: ECDSA
+        size: 256
+    secretName: ingress-project-holos-run-tls

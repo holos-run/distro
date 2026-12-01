@@ -5751,10 +5751,11 @@ Q66), and on any other cluster it renders nothing:
 
 No Secrets Manager project (Q64), and no RBAC for the
 editor and viewer groups, whose members have Quay, and what a binding opens to
-them, and nothing else of the project. `projects/` holds nine claims:
+them, and nothing else of the project. `projects/` holds ten claims:
 `payments`, `ledger` and `checkout`, each selecting `treasury`, `splunk`,
 selecting `cartography`, `choria`, `hello-app` and `hello-two`, selecting
-`marina`, and `sample`, selecting `tidepool`. Two have manifests of their own
+`marina`, `holos-run`, selecting `shipyard`, and `sample`, selecting
+`tidepool`. Two have manifests of their own
 and a route, `sample`, in `projects/sample/`, and `hello-two`, in
 `projects/hello-two/` (A claim's own manifests and A claim's route, below).
 
