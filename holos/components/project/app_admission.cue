@@ -29,7 +29,9 @@ import (
 //     component's kro-definition-guard, on every cluster with KRO.
 //   - An Atespace or a GroupGrant: only Argo CD, for a CUE claim, and KRO, for
 //     an App. The reconciler of each, holos-controller and holos-authenticator,
-//     and the garbage collector may change finalizers and status alone.
+//     and the garbage collector may change finalizers and status alone; a
+//     spec field that holos-controller's typed client leaves out at its zero
+//     value, such as adopt: false, counts as unchanged (omitEmpty).
 //
 // What may be written:
 //
@@ -322,6 +324,12 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				// own is the prefix of such a principal, compared as a string
 				// so that the name is never read as a pattern.
 				variables: [{name: "own", expression: "'user:system:serviceaccount:' + object.metadata.name + ':'"}]
+				// omitEmpty are the spec fields holos-controller's typed
+				// client drops at their zero values when it adds its
+				// finalizer with an Update (AtespaceSpec, omitempty): an
+				// adopt of false and an empty editors list mean what their
+				// absence means.
+				omitEmpty: {adopt: false, editors: []}
 				let OWN = "(p.startsWith(variables.own) && p.substring(size(variables.own)).matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'))"
 				let ED = "(p == '\(MachinesAPI.principal)' || \(OWN))"
 				content: {
@@ -347,6 +355,9 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				// project-<name> grants groups under /projects/<name>/.
 				let Under = "'/projects/' + object.metadata.name.substring(8) + '/'"
 				variables: []
+				// holos-authenticator writes only a GroupGrant's status, and
+				// GroupGrantSpec has no field tagged omitempty.
+				omitEmpty: {}
 				// The Backend is the platform authenticator's one.
 				extra: [{
 					expression:        "object.spec.?backendRef.?name.orValue('') == '\(PlatformAuthenticator.backend)'"
@@ -372,7 +383,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					{name: "user", expression: "request.userInfo.username"},
 					{name: "status", expression: "has(request.subResource) && request.subResource == 'status'"},
 					{name: "writer", expression: "request.userInfo.username in \(json.Marshal([U.argoCD, U.kro]))"},
-				], #FinalizersOnly.variables, P.variables])
+				], (#FinalizersOnly & {omitEmpty: P.omitEmpty}).variables, P.variables])
 				validations: list.Concat([[
 					{
 						expression:        "request.operation != 'UPDATE' || !variables.status || variables.user == '\(P.reconciler)'"

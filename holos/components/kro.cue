@@ -182,6 +182,24 @@ KRO: {
 	// ownerReferences is whether the owner references must stay as they
 	// were too.
 	ownerReferences: *true | false
+	// omitEmpty are the spec fields, with their zero values, that the
+	// writer's typed client drops when it sends the object back: a Go field
+	// tagged omitempty that holds its zero value is left out of the update,
+	// so a spec of adopt: false comes back with no adopt. Such a field
+	// counts as unchanged when the old spec held its zero value and the new
+	// one does not hold it at all. Any other change of it, such as true to
+	// absent, which omitempty never makes, is a change of the spec.
+	omitEmpty: {[string]: _}
+	let OldSpec = "dyn(oldObject.spec)"
+	let NewSpec = "dyn(object.spec)"
+	// Dropped is true of a key k of the old spec that the typed client may
+	// have dropped: one of omitEmpty that held its zero value. One clause a
+	// key, since CEL refuses a map literal of values of more than one type.
+	let Dropped = "(" + strings.Join([for K, V in omitEmpty {"(k == '\(K)' && \(OldSpec)[k] == \(json.Marshal(V)))"}], " || ") + ")"
+	let Spec = [
+		if len(omitEmpty) == 0 {"object.spec == oldObject.spec"},
+		"(object.spec == oldObject.spec || (\(NewSpec).all(k, k in \(OldSpec) && \(OldSpec)[k] == \(NewSpec)[k]) && \(OldSpec).all(k, k in \(NewSpec) || \(Dropped))))",
+	][0]
 	let Allowed = "(\(json.Marshal(keys)).exists(p, k.startsWith(p)) || k in \(json.Marshal(exact)))"
 	let Same = {
 		m: string
@@ -194,7 +212,7 @@ KRO: {
 		expression: strings.Join(list.Concat([[
 			"request.operation == 'UPDATE'",
 			"has(object.spec) == has(oldObject.spec)",
-			"(!has(object.spec) || object.spec == oldObject.spec)",
+			"(!has(object.spec) || \(Spec))",
 		], [if ownerReferences {"object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([])"}], [
 			"(\((Same & {m: "labels"}).out))",
 			"(\((Same & {m: "annotations"}).out))",
@@ -205,7 +223,9 @@ KRO: {
 // #FinalizersOnly is the variable finalizersOnly, true of an update that
 // changes nothing but finalizers and owner references: what the garbage
 // collector does to an object deleted in the foreground, and to a dependent
-// it orphans.
+// it orphans. A policy whose reconciler writes with a typed client sets
+// omitEmpty, so the reconciler's update of the finalizers is not refused for
+// the zero values its client drops.
 #FinalizersOnly: #InstanceMetadataOnly & {
 	name: "finalizersOnly"
 	keys: []

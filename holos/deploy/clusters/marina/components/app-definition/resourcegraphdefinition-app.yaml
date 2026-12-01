@@ -20,7 +20,6 @@ spec:
                 name: ${schema.metadata.name}
                 namespace: ate-system
             spec:
-                adopt: false
                 deletionPolicy: Delete
                 editors:
                     - user:system:serviceaccount:machines-api:machines-api

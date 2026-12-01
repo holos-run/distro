@@ -420,7 +420,8 @@ func TestAdmissionPolicies(t *testing.T) {
 	}
 
 	// What exists before the policies: an App, an Atespace and a GroupGrant
-	// of a claim, the definition, and a child Role of an App.
+	// of a claim, the definition, two more Atespaces, and a child Role of an
+	// App.
 	seeded := app("seeded")
 	s.create(seeded)
 	atespace := copyObject(findKind(t, committed(t, "project-choria"), "Atespace", "choria"))
@@ -429,6 +430,16 @@ func TestAdmissionPolicies(t *testing.T) {
 	s.create(grant)
 	rgd := findKind(t, appDefinition, "ResourceGraphDefinition", "app")
 	s.create(rgd)
+	// An Atespace written with adopt: false, as an App's was before it left
+	// adopt out, and an App's Atespace as the definition renders it.
+	notAdopting := copyObject(atespace)
+	meta(notAdopting)["name"] = "not-adopting"
+	delete(meta(notAdopting), "annotations")
+	notAdopting["spec"].(map[string]any)["owners"] = []any{"user:system:serviceaccount:not-adopting:ate-client"}
+	notAdopting["spec"].(map[string]any)["adopt"] = false
+	s.create(notAdopting)
+	appSpace := copyObject(findKind(t, appDefinitionChildren(t, rgd, "app-fixture"), "Atespace", "app-fixture"))
+	s.create(appSpace)
 
 	// The policies, their bindings and the parameter object.
 	for _, o := range append(append([]map[string]any{}, appDefinition...), kro...) {
@@ -655,6 +666,35 @@ func TestAdmissionPolicies(t *testing.T) {
 	upd = current(atespace)
 	meta(upd)["finalizers"] = []any{"atespace.substrate.holos.run/finalizer"}
 	check(write{name: "holos-controller adds an Atespace's finalizer", as: asController, method: "PUT", obj: upd})
+	// holos-controller adds its finalizer with a typed Update, whose
+	// omitempty drops a false adopt and an empty editors list; a true adopt
+	// it keeps, so one that goes missing is a change of the spec.
+	if _, ok := appSpace["spec"].(map[string]any)["adopt"]; ok {
+		t.Errorf("the App's Atespace sets spec.adopt: %v", appSpace["spec"].(map[string]any)["adopt"])
+	}
+	upd = current(appSpace)
+	meta(upd)["finalizers"] = []any{"atespace.substrate.holos.run/finalizer"}
+	check(write{name: "holos-controller adds the finalizer of an App's Atespace", as: asController, method: "PUT", obj: upd})
+	upd = current(notAdopting)
+	meta(upd)["finalizers"] = []any{"atespace.substrate.holos.run/finalizer"}
+	check(write{name: "holos-controller adds an Atespace's finalizer and keeps adopt: false", as: asController, method: "PUT", obj: upd})
+	delete(upd["spec"].(map[string]any), "adopt")
+	check(write{name: "holos-controller adds an Atespace's finalizer and drops adopt: false", as: asController, method: "PUT", obj: upd})
+	upd["spec"].(map[string]any)["adopt"] = true
+	check(write{name: "holos-controller turns adopt: false to true", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace not-adopting"})
+	upd = current(atespace)
+	meta(upd)["finalizers"] = []any{"atespace.substrate.holos.run/finalizer"}
+	delete(upd["spec"].(map[string]any), "adopt")
+	check(write{name: "holos-controller drops adopt: true", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace choria"})
+	upd = current(atespace)
+	upd["spec"].(map[string]any)["adopt"] = false
+	check(write{name: "holos-controller turns adopt: true to false", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace choria"})
+	upd = current(atespace)
+	upd["spec"].(map[string]any)["editors"] = []any{}
+	check(write{name: "holos-controller adds an empty editors list", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace choria"})
+	upd = current(appSpace)
+	delete(upd["spec"].(map[string]any), "deletionPolicy")
+	check(write{name: "holos-controller drops an App's Atespace's deletionPolicy", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace app-fixture"})
 	upd = current(atespace)
 	upd["spec"].(map[string]any)["deletionPolicy"] = "Delete"
 	check(write{name: "holos-controller changes an Atespace's spec", as: asController, method: "PUT", obj: upd, refuse: "The reconciler may change only the finalizers and the status of Atespace choria"})

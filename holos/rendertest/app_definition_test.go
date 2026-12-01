@@ -47,6 +47,11 @@ type appDifferences struct {
 		From any      `json:"from"`
 		To   any      `json:"to"`
 	} `json:"fields"`
+	Removed []struct {
+		Kind string   `json:"kind"`
+		Path []string `json:"path"`
+		From any      `json:"from"`
+	} `json:"removed"`
 	Added []struct {
 		Kind  string   `json:"kind"`
 		Path  []string `json:"path"`
@@ -355,6 +360,21 @@ func TestAppDefinition(t *testing.T) {
 			}
 			m[last] = f.To
 		}
+		for _, r := range diff.Removed {
+			if r.Kind != o["kind"] {
+				continue
+			}
+			m := o
+			for _, p := range r.Path[:len(r.Path)-1] {
+				m, _ = m[p].(map[string]any)
+			}
+			last := r.Path[len(r.Path)-1]
+			if m == nil || !reflect.DeepEqual(m[last], r.From) {
+				t.Errorf("%s: %s is %v in the claim, where AppDifferences says %v", objectKey(o), strings.Join(r.Path, "."), m[last], r.From)
+				continue
+			}
+			delete(m, last)
+		}
 		for _, a := range diff.Added {
 			if a.Kind != o["kind"] {
 				continue
@@ -623,7 +643,9 @@ var usernameRE = regexp.MustCompile(`^[a-z0-9]+([-.][a-z0-9]+)*$`)
 //     kro-app-guard matches exactly those;
 //   - kro-child-guard's kinds and kro-app-kinds-guard's add up to them, with
 //     none in both, so every kind KRO may write is under one guard;
-//   - the App's Atespace never adopts.
+//   - the App's Atespace never adopts, and leaves adopt out rather than
+//     setting it false, since holos-controller's typed Update drops a false
+//     adopt and app-atespaces would see the spec change.
 //
 // It runs only with RENDERTEST_TOOLS=1.
 func TestAppDefinitionRBACAndGuards(t *testing.T) {
@@ -705,6 +727,8 @@ func TestAppDefinitionRBACAndGuards(t *testing.T) {
 		if c.object["kind"] == "Atespace" {
 			if spec, _ := c.object["spec"].(map[string]any); spec["adopt"] == true {
 				t.Errorf("the App's Atespace sets spec.adopt")
+			} else if _, ok := spec["adopt"]; ok {
+				t.Errorf("the App's Atespace writes spec.adopt: %v; leave it out, since a typed Update drops a false adopt", spec["adopt"])
 			}
 		}
 	}
