@@ -775,8 +775,8 @@ miss, such as a snap's Chromium, then the `/etc/hosts` line and the commands
 that undo all of it ([The cluster's private
 root](../providers/talos/README.md#the-clusters-private-root)). It is one stop
 for sudo, made by the newcomer or their agent; nothing changes a trust store
-behind their back. `talosvm trust` gives the nodes the root, the hand step of
-the garage (Trusting the root on the workers, under Quay, below).
+behind their back. `talosvm trust` gives the nodes the root, as the garage
+does too (Trusting the root on the workers, under Quay, below).
 
 ```sh
 go run ./providers/talos/cmd/talosvm trust -cluster tidepool
@@ -1131,19 +1131,17 @@ entries have no hand step.
     `-quay-url`, whose default is
     treasury's, and `-email-domain`, the site's `emailDomain`, which has no
     default.
-13. **The workers' trust.** The `TrustedRootsConfig` patch and `talosvm restart`
-    (Trusting the root on the workers, under Quay, below). A rebuild does this
-    even when it restored the root, since the patch went with the old nodes.
-    Two hand steps meet you here and stay until tech debt in
-    Marina_Cluster_Tech_Debt removes them, both under Trusting the root on
-    the workers. A pod that outlives its worker's reboot can come back outside
-    the mesh, after this restart and after any later reboot of a worker: once
-    the restart ends, and after every reboot, find such pods and delete them,
-    until `security-a-pod-can-lose-its-mesh-enrolment-when-its-node` makes it
-    visible or repairs it. And the patch is not in the nodes' saved configs, so
-    a later `talosvm apply`, or `up`, takes it off the workers: run the loop
-    and the restart again after one, until
-    `cluster-sh-apply-keeps-the-workers-trust-of-the-root` keeps it.
+13. **The workers' trust.** `talosvm trust`, `talosvm gen` and `talosvm
+    restart` (Trusting the root on the workers, under Quay, below). A rebuild
+    does this even when it restored the root, since the patch went with the
+    old nodes. One hand step meets you here and stays until tech debt in
+    Marina_Cluster_Tech_Debt removes it: a pod that outlives its worker's
+    reboot can come back outside the mesh, after this restart and after any
+    later reboot of a worker. Once the restart ends, and after every reboot,
+    run the mesh check under Trusting the root on the workers and delete the
+    pods it names, until
+    `security-a-pod-can-lose-its-mesh-enrolment-when-its-node` makes it
+    visible or repairs it.
 14. *Only with `substrate`.* **The demo atespace and its actors** (Bringing
     Substrate up, under Substrate, below). Their image is copied into Quay, so
     this comes after step 12. *Only with the `microvm` class* in the
@@ -5076,30 +5074,41 @@ kubectl -n quay wait --for=condition=Ready repository --all --timeout=5m
 
 The kubelet pulls through containerd, which checks Quay's certificate
 against the node's trust store. The root is minted in the cluster (Q52), so
-Talos gets it by hand, as a `TrustedRootsConfig` document patched onto
-every worker, at bootstrap and again after a rebuild (Q59). Talos 1.14
-rewrites `/etc/ssl/certs/ca-certificates.crt` with it, under a header of
-the document's name, without a reboot:
+Talos gets it after bootstrap, as a `TrustedRootsConfig` document, and again
+after a rebuild (Q59). `talosvm trust` reads the root from the cluster's
+`private-ca` ConfigMap, writes it to `trusted-roots.yaml` in the cluster's
+Talos state directory, patches it onto every node that does not trust it yet,
+the control plane included, and reads each node's trust store back ([The
+cluster's private root](../providers/talos/README.md#the-clusters-private-root)).
+Talos 1.14 rewrites `/etc/ssl/certs/ca-certificates.crt` with it, under a
+header of the document's name, without a reboot. `gen` then puts the file in
+every node's saved config, so a later `talosvm apply`, or `up`, keeps the
+root rather than taking it off:
 
 ```sh
-export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
-export TALOSCONFIG=~/.config/holos/talos/$cluster/talosconfig
-kubectl -n default get configmap private-ca -o jsonpath='{.data.ca\.crt}' > root.pem
-{ printf 'apiVersion: v1alpha1\nkind: TrustedRootsConfig\nname: private-ca\ncertificates: |\n'
-  sed 's/^/  /' root.pem; } > trusted-roots.yaml
-for n in $(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' \
-    -o jsonpath='{.items[*].status.addresses[?(@.type=="InternalIP")].address}'); do
-  talosctl -n $n patch mc --mode no-reboot -p @trusted-roots.yaml --dry-run   # the diff, "without a reboot"
-  talosctl -n $n patch mc --mode no-reboot -p @trusted-roots.yaml
-  talosctl -n $n read /etc/ssl/certs/ca-certificates.crt | grep -A1 '^private-ca:$'   # private-ca: then ====
-done
+# From the repository's root, with the cluster's talosctl (Adding a cluster, step 7).
+set -a; . ~/.config/holos/proxmox.env; set +a
+export TALOSCTL=talosctl-$(jq -r .talosVersion providers/talos/clusters/$cluster/talosvm.json)
+go run ./providers/talos/cmd/talosvm trust -cluster "${cluster:?set cluster first}"   # <node>: patching, then: trusts the root
+go run ./providers/talos/cmd/talosvm gen -cluster "$cluster"     # every node takes the private root in .../trusted-roots.yaml
+grep -c 'kind: TrustedRootsConfig' ~/.config/holos/talos/$cluster/nodes/*.yaml   # 1 in each
 ```
 
-`certificates` is a string, so patching again replaces it: after a rebuild,
-run the same loop, even with a restored root, since the new nodes do not have
-it. containerd reads the trust store once, when it starts, so the
+A second `trust` patches nothing. After a rebuild run it again, even with a
+restored root, since the new nodes do not have it; where the rebuild makes a
+new root, remove `trusted-roots.yaml` before `talosvm up` (Rebuilding a
+cluster, below). Treasury, cartography and marina were given the root by a
+hand `talosctl patch` loop before `trust` was used on the garage, so their
+state directories have no `trusted-roots.yaml`, and an `apply` there would
+take the root off their workers: run `trust` and `gen` once for each, as
+shipyard's were on 2026-12-01. On shipyard `trust` found every worker already
+trusting the root and patched only the control plane, without a reboot, and
+`apply-config --dry-run` of the new saved configs showed no change on any
+node but the order of its documents.
+
+containerd reads the trust store once, when it starts, so the
 patch alone does not reach it: restart the workers with `talosvm restart`,
-after the first patch and after every rebuild's. It reboots them one at a
+after the first `trust` and after every rebuild's. It reboots them one at a
 time, each cordoned while it goes down, and moves to the next only once the
 last is back `Ready` with its Cilium and ztunnel pods and every Deployment
 and StatefulSet that ran on it, Keycloak and Quay among them, is available
@@ -5168,30 +5177,44 @@ for node in $(kubectl get nodes -o jsonpath='{.items[*].metadata.name}'); do
   zt=$(kubectl -n istio-system get pods -l app=ztunnel --field-selector spec.nodeName=$node \
     -o jsonpath='{.items[*].metadata.name}')
   [ -n "$zt" ] || continue   # no ztunnel, as on the control plane
-  kubectl -n istio-system port-forward pod/$zt 15999:15000 >/dev/null & pf=$!; sleep 3
-  held=$(curl -s localhost:15999/config_dump | jq -r '.workloadState | keys[]')
+  kubectl -n istio-system port-forward pod/$zt 15999:15000 >/dev/null & pf=$!
+  dump=
+  for i in $(seq 1 20); do
+    dump=$(curl -sf localhost:15999/config_dump) && break
+    sleep 1
+  done
   kill $pf; wait $pf 2>/dev/null
+  if ! printf '%s' "$dump" | jq -e '.workloadState' >/dev/null 2>&1; then
+    echo "$node: could not read $zt's config_dump; run the check again" >&2
+    continue
+  fi
+  held=$(printf '%s' "$dump" | jq -r '.workloadState | keys[]')
+  # Running and Ready only: a pod still starting may not be held yet.
   kubectl get pods -A --field-selector spec.nodeName=$node,status.phase=Running -o json |
-    jq -r '.items[] | select(.metadata.annotations["ambient.istio.io/redirection"] == "enabled")
+    jq -r '.items[]
+      | select(.metadata.annotations["ambient.istio.io/redirection"] == "enabled")
+      | select(any(.status.conditions[]?; .type == "Ready" and .status == "True"))
       | "\(.metadata.uid) \(.metadata.namespace) \(.metadata.name)"' |
     while read uid ns pod; do
       grep -qx "$uid" <<<"$held" || echo "$node: $ns/$pod is outside the mesh"
     done
-done   # prints nothing when every pod is in the mesh
+done   # prints nothing when every pod is in the mesh and every ztunnel was read
 ```
+
+A ztunnel whose port-forward did not answer within 20 seconds, or whose
+answer has no `workloadState`, is named on standard error and its node
+skipped, so a failed read never names every pod on the node: run the check
+again until no node is named. A ztunnel that answers with an empty
+`workloadState` is read as holding nothing, as on shipyard's microvm nodes,
+where no meshed pod runs. A pod outside the mesh that is not `Ready`, as Keycloak's was while
+its database was cut off, is not named either; it is found through the pod
+it cannot reach, as `keycloak-db-1` was.
 
 Delete each pod it names, one at a time, if a controller owns it, and run it
 again. This is by hand until the tech debt item
 `security-a-pod-can-lose-its-mesh-enrolment-when-its-node`
 (Marina_Cluster_Tech_Debt in the planning board) makes `talosvm restart`
 name such a pod or has it repaired.
-
-The patch is not in the nodes' saved configs under
-`~/.config/holos/talos/$cluster/nodes/`, so `talosvm apply`, and `up`, which
-runs it, send the workers their config without it and take it off. After
-any `apply` to a worker, run the patch loop at the top of this section and
-`talosvm restart` again for it, until the tech debt item
-`cluster-sh-apply-keeps-the-workers-trust-of-the-root` keeps it.
 
 #### Rotation
 
