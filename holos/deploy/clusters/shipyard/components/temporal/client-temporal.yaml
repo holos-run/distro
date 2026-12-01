@@ -1,0 +1,26 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+  name: temporal
+  namespace: temporal
+spec:
+  audiences:
+  - temporal
+  clientId: temporal
+  description: 'temporal CLI: a person''s access token for the Temporal frontend'
+  deviceAuthorizationGrant: true
+  fullScopeAllowed: false
+  instanceRef:
+    name: default
+    namespace: keycloak
+  redirectUris:
+  - http://localhost:8000
+  - http://localhost:18000
+  - http://127.0.0.1:8000
+  - http://127.0.0.1:18000
+  type: public
+  userAttributeClaims:
+  - aggregate: true
+    attribute: temporal-permissions
+    claim: permissions
+    multivalued: true

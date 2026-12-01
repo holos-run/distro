@@ -2068,15 +2068,18 @@ is `hostPort` (Variants, above).
   (`IngressGateway.routes`). `http` on 80 takes only the `https-redirect`
   route, which answers every request with a 301 to the same URL over HTTPS. A
   route attaches with `IngressGateway.parentRef`, which names the `https`
-  listener.
+  listener. `https` names no route kinds, so it takes both kinds Istio
+  serves on an HTTPS listener, `HTTPRoute` and `GRPCRoute` (the Gateway's
+  `status.listeners[].supportedKinds`); Temporal's frontend is the one
+  `GRPCRoute`.
 - **The platform's namespaces.** A route on `https` could take a path on any
   host under the wildcard, Keycloak's and Argo CD's among them, so the
   listener refuses a route from a namespace without the label: its status
   says `Accepted=False` with the reason `NotAllowedByListeners`, and its host
   does not answer. The label is on each `Namespace` whose component renders a
   route there: `argocd`, `hello`, `kagent`, `keycloak`, `machines-api` (its
-  API's route and every app's, `signin-<app>`), `quay`, `secrets-manager` and
-  `toolhive`, where the cluster takes them. A component that adds a route on
+  API's route and every app's, `signin-<app>`), `quay`, `secrets-manager`,
+  `temporal` and `toolhive`, where the cluster takes them. A component that adds a route on
   `https` labels its namespace with `IngressGateway.routes`, and
   holos/rendertest's `TestSharedListenerNamespaces` fails the render of a
   route on the listener in a namespace without it, and a claim's namespace
@@ -5709,9 +5712,11 @@ build cluster makes (the Temporal planning project). Only shipyard takes it:
 a cluster names `temporal` and pins `temporal` (`pins/shipyard.cue`), and cue
 vet refuses the name without the pin or with a holos-controller older than
 0.29.0, whose `GroupAttribute` the component renders. `Temporal`
-(`components/temporal.cue`) holds the chart, the images, the names and what
-a token is checked against; the `temporal` component renders the rest. The
-server image is upstream's.
+(`components/temporal.cue`) holds the chart, the images, the names, the
+clients and what a token is checked against; the `temporal` component
+renders the rest. Every image is upstream's: the server and the admin tools
+1.32.2, and the web UI, `temporalio/ui` 2.56.1, the tag chart 1.8.0's
+`web.image` names, each pinned by index digest.
 
 - **Tokens.** Keycloak issues every token the server accepts. Temporal's
   default Authorizer and ClaimMapper check a bearer token's signature
@@ -5728,6 +5733,48 @@ server image is upstream's.
   attribute of `/platform/owners`, with a `ReferenceGrant` in `keycloak`
   that lets it name the group and the Instance. The realm maps the
   attribute into the `permissions` claim through the Temporal clients.
+- **The clients.** Two platform controller `Client`s in `temporal`, with the
+  `ReferenceGrant` `temporal-clients` in `keycloak` that lets them name the
+  Instance. Each has `audiences: [temporal]` and one `userAttributeClaims`
+  entry, `temporal-permissions` into `permissions`, aggregated over the
+  person's groups and always a list, and `fullScopeAllowed: false`, so the
+  access token's `aud` is `temporal` alone. Both are in the access token
+  only: an ID token, the `kubectl` client's among them, names its own client
+  in `aud`, and the frontend refuses it. `temporal` is the CLI's, public,
+  with the standard flow to kubelogin's local redirects (`localhost` and
+  `127.0.0.1`, ports 8000 and 18000) and the device grant. The controller
+  makes Keycloak require PKCE (S256) of every public client, and Keycloak
+  applies it to the device grant too: kubelogin 1.36's `device-code` mode
+  sends no `code_challenge`, and Keycloak refuses it with `Missing parameter:
+  code_challenge_method`, so the CLI's token comes from kubelogin's
+  authorization code flow, which sends PKCE. `temporal-ui` is the UI's,
+  confidential, to `https://temporal.$domain/auth/sso/callback`; the
+  controller delivers its secret to the Secret `temporal-ui-oidc` in
+  `temporal`, which the UI's pod reads.
+- **The web UI.** The chart's `temporal-web`, as `temporal-web`'s
+  ServiceAccount, at `https://temporal.$domain` through an `HTTPRoute` on
+  the gateway's shared listener. Its settings are environment variables
+  (its `config/docker.yaml` template): `TEMPORAL_AUTH_ENABLED`, the realm as
+  `TEMPORAL_AUTH_PROVIDER_URL`, `temporal-ui` and its secret, the callback,
+  the scopes `openid,profile,email`, and `TEMPORAL_AUTH_USE_ID_TOKEN_AS_BEARER`
+  false. The UI server does the code exchange and gives the browser both
+  tokens; the browser sends the access token in `Authorization` and the ID
+  token in `Authorization-Extras` with every API call
+  (`src/lib/utilities/oss-provider.svelte.ts`), the UI server checks the ID
+  token against the realm and `temporal-ui`, and grpc-gateway forwards
+  `Authorization` to the frontend (`server/server/server.go`), which checks
+  the access token. It calls the frontend in the cluster,
+  `temporal-frontend.temporal.svc:7233`, and trusts the private root for
+  the realm as the server does. It shows `temporal-system`, the one
+  namespace until a claim has its own, and opens on it.
+- **The frontend's gRPC.** A `GRPCRoute`, the distro's first, sends
+  `temporal-grpc.$domain` on the gateway's shared listener, which admits any
+  route kind from a namespace labelled `holos.run/ingress: platform`, as
+  `temporal` now is, to the frontend's 7233. The gateway terminates TLS and
+  speaks HTTP/2 to the frontend, whose port, on its Service and its
+  headless Service, is `appProtocol: grpc`, not the chart's `tcp`. Nothing
+  checks a token at the gateway: there is no `RequestAuthentication`, and
+  the frontend checks every call's itself.
 - **The database.** `temporal-db`, one instance on `ceph-rbd`, as
   Keycloak's: initdb creates the default store's database `temporal`, and a
   CloudNativePG `Database` the visibility store's, `temporal_visibility`,
@@ -5743,10 +5790,12 @@ server image is upstream's.
 - **The mesh.** Each server service's pods carry an ALLOW
   `AuthorizationPolicy`, which ztunnel enforces at L4: the five services'
   ServiceAccounts on every port, for gRPC and the membership ring; anyone
-  on the frontend's 7233 and 7243, where every call needs a token; and on
+  on the frontend's 7233 and 7243, where every call needs a token, which is
+  how the UI and the gateway reach it; and on
   the internal frontend's 7236, which gives admin with no Authorizer, the
   admin tools and the namespace Job's `temporal-namespaces` alone. The
-  metrics port, 9090, admits no one: no scraper runs.
+  metrics port, 9090, admits no one: no scraper runs. The UI's pods admit
+  the ingress gateway's identity on 8080 alone.
 - **Worker versioning.** Dynamic config turns on
   `system.enableDeploymentVersions` and
   `frontend.workerVersioningWorkflowAPIs`, which temporal-worker-controller
@@ -5761,7 +5810,52 @@ kubectl -n temporal exec deploy/temporal-admintools -- temporal operator cluster
 # SERVING
 kubectl -n temporal get groupattribute
 # platform-owners-system-read ... True
+kubectl -n temporal get client,secret/temporal-ui-oidc,httproute,grpcroute
+# temporal and temporal-ui Ready True; both routes Accepted
 ```
+
+The UI: open `https://temporal.$domain` as a member of `/platform/owners`,
+sign in through Keycloak, and it lists `temporal-system`.
+
+The CLI, from a machine that trusts the private root, with kubelogin
+(`kubectl oidc-login`, Logging in with kubectl) and the `temporal` CLI.
+kubelogin opens the browser and listens on `localhost:8000`;
+`--oidc-use-access-token` makes it print the access token, not the ID
+token. Pass it to the CLI with `--api-key`, which sends it as
+`Authorization: Bearer`:
+
+```sh
+TOKEN=$(kubectl oidc-login get-token \
+  --oidc-issuer-url=https://keycloak.$domain/realms/default \
+  --oidc-client-id=temporal --oidc-use-access-token \
+  --certificate-authority="$root_ca" | jq -r .status.token)
+jq -R 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson
+  | {aud, permissions}' <<<"$TOKEN"
+# {"aud": "temporal", "permissions": ["temporal-system:read"]}
+temporal operator namespace list --address temporal-grpc.$domain:443 \
+  --tls --tls-ca-path "$root_ca" --api-key "$TOKEN"
+# temporal-system
+temporal operator namespace create --namespace check --address temporal-grpc.$domain:443 \
+  --tls --tls-ca-path "$root_ca" --api-key "$TOKEN"
+# PermissionDenied: Request unauthorized (the system read role)
+```
+
+kubelogin's token cache keys on `--oidc-use-access-token`, so this token
+does not mix with the `kubectl` client's. That client's ID token, and no
+token at all, are refused:
+
+```sh
+KTOKEN=$(kubectl oidc-login get-token --oidc-issuer-url=https://keycloak.$domain/realms/default \
+  --oidc-client-id=kubectl --certificate-authority="$root_ca" | jq -r .status.token)
+temporal operator namespace list --address temporal-grpc.$domain:443 \
+  --tls --tls-ca-path "$root_ca" --api-key "$KTOKEN"     # PermissionDenied: Request unauthorized
+temporal operator namespace list --address temporal-grpc.$domain:443 \
+  --tls --tls-ca-path "$root_ca"                         # PermissionDenied: Request unauthorized
+```
+
+From a pod in a claim's namespace, the internal frontend's 7236 is refused
+(its policy admits the server, the admin tools and the namespace Job alone),
+while the frontend's 7233 answers, and refuses a call without a token.
 
 ## Projects
 

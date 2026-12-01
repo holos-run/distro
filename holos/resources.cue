@@ -11,6 +11,7 @@ import (
 	certv1 "cert-manager.io/certificate/v1"
 	issuer "cert-manager.io/issuer/v1"
 	hrv1 "gateway.networking.k8s.io/httproute/v1"
+	grv1 "gateway.networking.k8s.io/grpcroute/v1"
 	tlsv1 "gateway.networking.k8s.io/tlsroute/v1"
 	gwv1 "gateway.networking.k8s.io/gateway/v1"
 	app "argoproj.io/application/v1alpha1"
@@ -32,6 +33,7 @@ import (
 	ConfigMap?: [_]:          corev1.#ConfigMap
 	CronJob?: [_]:            batchv1.#CronJob
 	Deployment?: [_]:         appsv1.#Deployment
+	GRPCRoute?: [_]:          grv1.#GRPCRoute
 	HTTPRoute?: [_]:          hrv1.#HTTPRoute
 	Job?: [_]:                batchv1.#Job
 	LimitRange?: [_]:         corev1.#LimitRange

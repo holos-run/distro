@@ -13,7 +13,7 @@ metadata:
   namespace: temporal
 spec:
   ports:
-  - appProtocol: tcp
+  - appProtocol: grpc
     name: grpc-rpc
     port: 7233
     protocol: TCP

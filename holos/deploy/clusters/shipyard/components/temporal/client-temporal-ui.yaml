@@ -1,0 +1,25 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+  name: temporal-ui
+  namespace: temporal
+spec:
+  audiences:
+  - temporal
+  clientId: temporal-ui
+  description: Temporal web UI
+  fullScopeAllowed: false
+  instanceRef:
+    name: default
+    namespace: keycloak
+  redirectUris:
+  - https://temporal.shipyard.bank.internal/auth/sso/callback
+  secretRef:
+    key: client-secret
+    name: temporal-ui-oidc
+  type: confidential
+  userAttributeClaims:
+  - aggregate: true
+    attribute: temporal-permissions
+    claim: permissions
+    multivalued: true

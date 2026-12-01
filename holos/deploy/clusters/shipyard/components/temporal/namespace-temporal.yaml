@@ -4,6 +4,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-3"
   labels:
+    holos.run/ingress: platform
     istio.io/dataplane-mode: ambient
     kubernetes.io/metadata.name: temporal
     pod-security.kubernetes.io/enforce: restricted
