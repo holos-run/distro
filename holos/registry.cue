@@ -385,6 +385,19 @@ registry: [
 	// after it do, so it comes straight after kro. Only a cluster that names
 	// it, with kro and machines-api, takes it.
 	{name: "app-definition", component: "project", priority: "optional", parameters: app: "definition"},
+	// temporal is the Temporal server (components/temporal): temporalio's
+	// chart with its server's services, the internal frontend and the admin
+	// tools, its own CloudNativePG cluster with the default and visibility
+	// databases, the schema Job, the mesh policy that holds the internal
+	// frontend to the server and its admin Jobs, and the GroupAttribute
+	// that grants the platform's owners its system role. It needs
+	// CloudNativePG, External Secrets, the mesh, trust-manager's private-ca
+	// bundle, Keycloak's realm, whose keys it checks every token against,
+	// and holos-controller's GroupAttribute. It comes after kro and
+	// app-definition and before the claims, which are to opt in to a
+	// Temporal namespace of their own. Only a cluster that names it, with
+	// its pin, takes it.
+	{name: "temporal", priority: "optional"},
 	// The ProjectClaim collection's components, project-<name>, one per
 	// claim in projects/ (collections.cue), on the clusters the claim
 	// selects, each the project's namespace,

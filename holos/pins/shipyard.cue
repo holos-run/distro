@@ -227,6 +227,18 @@ pins: shipyard: {
 		postgresql: "18.6-system-trixie"
 	}
 
+	// Temporal server 1.32.2, from temporalio's temporal chart 1.8.0, whose
+	// appVersion it is, with the admin tools of the same release.
+	temporal: {
+		chart:   "1.8.0"
+		version: "1.32.2"
+		digests: {
+			server:     "sha256:7bf69188a6232fea14869b9cef3d94aa82a1601d99517f7e86c71f22da4e0670"
+			adminTools: "sha256:4a95866efba29d7e17ab012df5232795e8b0ad0f7d5f9d1ec4df321f7792a754"
+		}
+		postgresql: "18.6-system-trixie"
+	}
+
 	toolhive: {
 		version: "0.63.0"
 		charts: {

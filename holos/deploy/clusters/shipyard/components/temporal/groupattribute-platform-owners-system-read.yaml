@@ -1,0 +1,14 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: GroupAttribute
+metadata:
+  name: platform-owners-system-read
+  namespace: temporal
+spec:
+  groupRef:
+    name: platform-owners
+    namespace: keycloak
+  instanceRef:
+    name: default
+    namespace: keycloak
+  key: temporal-permissions
+  value: temporal-system:read

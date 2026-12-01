@@ -1,0 +1,21 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: temporal-history
+  namespace: temporal
+spec:
+  action: ALLOW
+  rules:
+  - from:
+    - source:
+        principals:
+        - cluster.local/ns/temporal/sa/temporal-frontend
+        - cluster.local/ns/temporal/sa/temporal-internal-frontend
+        - cluster.local/ns/temporal/sa/temporal-history
+        - cluster.local/ns/temporal/sa/temporal-matching
+        - cluster.local/ns/temporal/sa/temporal-worker
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: history
+      app.kubernetes.io/instance: temporal
+      app.kubernetes.io/name: temporal

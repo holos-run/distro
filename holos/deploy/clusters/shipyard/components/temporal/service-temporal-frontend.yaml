@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/instance: temporal
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: temporal
+    app.kubernetes.io/part-of: temporal
+    app.kubernetes.io/version: 1.32.2
+    helm.sh/chart: temporal-1.8.0
+  name: temporal-frontend
+  namespace: temporal
+spec:
+  ports:
+  - appProtocol: tcp
+    name: grpc-rpc
+    port: 7233
+    protocol: TCP
+    targetPort: rpc
+  - appProtocol: http
+    name: http
+    port: 7243
+    protocol: TCP
+    targetPort: http
+  selector:
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/instance: temporal
+    app.kubernetes.io/name: temporal
+  type: ClusterIP

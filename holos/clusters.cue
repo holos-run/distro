@@ -179,6 +179,18 @@ import (
 		_kroPinned: "\(name) names kro but sets no pins.machinesAPI.kro (pins/\(name).cue)"
 	}
 
+	// A cluster that names temporal sets its pin, pins.temporal, and runs
+	// holos-controller 0.29.0 or later, the first release with the
+	// GroupAttribute kind, which grants the platform's owners Temporal's
+	// system role (components/temporal).
+	_temporal: "names temporal with its pin and a holos-controller that serves GroupAttribute"
+	if list.Contains(components, "temporal") && pins.temporal == _|_ {
+		_temporal: "\(name) names temporal but sets no pins.temporal (pins/\(name).cue)"
+	}
+	if list.Contains(components, "temporal") && !(strconv.Atoi(HCV[0]) > 0 || strconv.Atoi(HCV[1]) >= 29) {
+		_temporal: "\(name) names temporal but runs holos-controller \(pins.holosController.version), which has no GroupAttribute: pin 0.29.0 or later (pins/\(name).cue)"
+	}
+
 	// A cluster that names app-definition names kro, which expands its Apps,
 	// and machines-api, whose claim objects an App's children are
 	// (components/project/app.cue).
@@ -932,7 +944,8 @@ clusters: marina: {
 // the ingress range. It is where the Holos software is built and deployed,
 // apart from the KRO work on marina (the Build_Cluster planning project), so
 // its pins follow marina's only after marina has run them (pins/shipyard.cue).
-// It takes Substrate, machines-api and KRO, and no kagent and no ToolHive.
+// It takes Substrate, machines-api, KRO and Temporal, and no kagent and no
+// ToolHive.
 clusters: shipyard: {
 	site: sites.garage
 	components: [
@@ -940,6 +953,7 @@ clusters: shipyard: {
 		"substrate-shim",
 		"machines-api",
 		"kro",
+		"temporal",
 	]
 	// The microvm pool's nodes run the microVM class beside gVisor. A claim
 	// that builds there names sandboxClass: microvm itself: the class is not
