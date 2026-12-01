@@ -34,9 +34,10 @@ import (
 // CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
 // unmodified in vendor/<version>/ for each version a cluster pins. They are
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
-// nothing to check. v0.16.0's, with the sha256 the release's
-// kubectl-machines_v0.16.0_checksums.txt lists for it:
-// https://github.com/holos-run/machines-api/releases/download/v0.16.0/machines-api-crds-v0.16.0.yaml
+// nothing to check. v0.17.0's, with the sha256 the release's
+// kubectl-machines_v0.17.0_checksums.txt lists for it, which is v0.16.0's,
+// byte for byte; shipyard still pins v0.16.0, so both are vendored:
+// https://github.com/holos-run/machines-api/releases/download/v0.17.0/machines-api-crds-v0.17.0.yaml
 // sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
 //
 // They render in this component, beside the server, and Argo CD applies a
@@ -405,9 +406,6 @@ let OnLogin = {
 		{name: "MACHINES_API_OIDC_AUDIENCE", value: L.client},
 		{name: "MACHINES_API_OIDC_AUTHORIZED_PARTY", value: L.client},
 		{name: "MACHINES_API_OIDC_MEMBER", value: L.member},
-		// No MACHINES_API_REGION: no cluster has a region in its data yet.
-		// The regions item gives #Cluster one and sets it here, and until
-		// then the discovery document names none.
 	]
 	env: [if L.enabled for X in Set {X}]
 }
@@ -689,7 +687,20 @@ let OnAppRoles = {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env])
+let Env = list.Concat([Base, OnRegion.env, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env])
+
+// OnRegion is the cluster's one region (MachinesAPI.region), when it has
+// one; empty otherwise: MACHINES_API_REGION, the code, which every release
+// from 0.16.0 names in the discovery document, and from 0.17.0 also lists
+// for the regions call, answers every placement with and reports on each
+// Machine; and MACHINES_API_REGION_NAME, its name, which fly launch prints
+// and releases before 0.17.0 ignore.
+let OnRegion = {
+	env: [if MA.region != _|_ for X in [
+		{name: "MACHINES_API_REGION", value: MA.region.code},
+		{name: "MACHINES_API_REGION_NAME", value: MA.region.name},
+	] {X}]
+}
 
 let Base = [
 	{name: "MACHINES_API_LISTEN", value: ":\(MA.port)"},

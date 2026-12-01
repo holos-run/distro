@@ -212,6 +212,21 @@ import (
 		_machinesWatchOnly: "\(name) runs machines-api \(pins.machinesAPI.version), which finds its apps by the labelled Namespaces alone, but sets no pins.machinesAPI.claimObjectsOnly: run 0.12.0 first, verify the claims' objects, and set it (pins/\(name).cue)"
 	}
 
+	// region is the cluster's one region, which machines-api serves
+	// (MachinesAPI.region): the region fly launch places a new app in and
+	// every Machine reports, and the only one a Machine may name. code is
+	// what flyctl and fly.toml's primary_region name, a code of its own
+	// rather than the cluster's name, so it stays the same if the cluster is
+	// renamed or rebuilt; it need not be a Fly.io region, since flyctl holds
+	// no list of them. Avoid a Fly.io region flyctl retires, which it
+	// replaces with another before it asks. name is what fly launch prints.
+	// A cluster on a cloud can later set the cloud's region. None unless a
+	// cluster sets one, and then machines-api names no region.
+	region?: {
+		code!: =~"^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$"
+		name!: =~"^[[:print:]]{1,64}$"
+	}
+
 	// ingressDomain is the zone the cluster's hostnames are in: every
 	// service is <service>.<ingressDomain>, by default
 	// <service>.<cluster>.<privateDomain> (the Cluster_Qualified_Hostnames
@@ -878,6 +893,12 @@ clusters: marina: {
 	// It is not a production landing zone: machines-api admits the guard
 	// rails marked to admit and writes their findings on the Release.
 	production: false
+	// Its one region, which machines-api serves: mar, a code of its own,
+	// which is no Fly.io region.
+	region: {
+		code: "mar"
+		name: "Marina, garage"
+	}
 	// The members of machines-api's organization: the site's owner and the
 	// owner of choria, the two who own a claim here. sam.okafor, a viewer
 	// with no claim of their own, is not one.
