@@ -321,6 +321,19 @@ import (
 	let Robot = OptedIn && MA.registryFront.enabled
 	let RobotSecret = "\(MA.registryFront.secretPrefix)\(NAME)"
 
+	// PushRobots are the push robots of the products the claim is bound to on
+	// this cluster (#Product.pushRobot, products/): a robot of the claim's
+	// Organization, whose Secret holos-controller writes into the claim's own
+	// namespace, for the product's clients. An Organization has one robot, so
+	// a second, or one beside machines-api's, fails the render with a sentence
+	// (RobotConflict).
+	let PushRobots = [for B in bindings for R in B.productRefs if products[R.name].pushRobot != _|_ {products[R.name].pushRobot}]
+	let PushRobot = len(PushRobots) > 0
+	let RobotConflict = [
+		if len(PushRobots) > 1 {"claim \(NAME) is bound to more than one product with a push robot, and its Organization has one robot (#Product.pushRobot, products/products.cue)"},
+		if PushRobot && Robot {"claim \(NAME) opts in to the Machines API, whose registry front has the Organization's one robot, and is bound to a product with a push robot (#Product.pushRobot, products/products.cue)"},
+	]
+
 	// SetupPolicy is the CreateAtespaceAccessPolicy request: a policy's name is
 	// always default, and its members are principals as kubectl ate's manifests
 	// write them, with the user: prefix. ProjectClient owns the atespace, and on a
@@ -671,6 +684,22 @@ import (
 					// this organization with write on its repositories,
 					// whose Secret holos-controller writes into
 					// machines-api's namespace under RobotGrant, below.
+					// The push robot of the product the claim is bound to
+					// (PushRobots), whose Secret holos-controller writes into
+					// the claim's own namespace under PushRobotGrant, below.
+					if PushRobot && !Robot {
+						robot: {
+							name: PushRobots[0].name
+							role: "write"
+							secretRef: {
+								namespace: NAME
+								name:      PushRobots[0].secret
+							}
+						}
+					}
+					if len(RobotConflict) > 0 {
+						robot: RobotConflict[0] & {}
+					}
 					if Robot {
 						robot: {
 							name: MA.registryFront.robot
@@ -694,6 +723,31 @@ import (
 			// claim, so removing the claim withdraws it and the controller
 			// deletes the Secret and regenerates the token. Wave -1, so it
 			// is there before the Organization asks for it.
+			// The grant that lets the claim's Organization write its push
+			// robot's Secret into the claim's own namespace, by that one name:
+			// holos-controller asks for one even there. Wave -1, as above.
+			if PushRobot && !Robot {
+				ReferenceGrant: (PushRobots[0].secret): {
+					apiVersion: "security.holos.run/v1alpha1"
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+						annotations: "argocd.argoproj.io/sync-wave": "-1"
+					}
+					spec: {
+						from: [{
+							group:     "quay.holos.run"
+							kind:      "Organization"
+							namespace: NAME
+						}]
+						to: [{
+							group: ""
+							kind:  "Secret"
+							name:  PushRobots[0].secret
+						}]
+					}
+				}
+			}
 			if Robot {
 				ReferenceGrant: (RobotSecret): {
 					apiVersion: "security.holos.run/v1alpha1"

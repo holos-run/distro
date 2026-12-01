@@ -67,6 +67,13 @@ import (
 		redis: #Image
 	}
 
+	// buildkit is BuildKit's release, the image the builder product's actor
+	// runs (products/buildkit.cue), copied by its index's digest into the
+	// claim's Quay organization (README.md, The builder). Optional, as only a
+	// cluster with a binding of the product pins it: a binding on a cluster
+	// without it fails the product's render.
+	buildkit?: #Image
+
 	// cephCSI is the chart's version, the driver's, and its image's digest.
 	cephCSI: #Image
 

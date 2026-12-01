@@ -7381,9 +7381,11 @@ Claims carry `metadata.labels` for selectors to come: `holos.run/project-name`
 from the name, as a cluster has `holos.run/cluster-name`, and any of their own.
 Nothing reads them yet, and they render nowhere.
 
-The one product so far is `planboard` (`products/planboard.cue`), and the
-bindings are `bindings/splunk-planboard.cue`, on cartography, and
-`bindings/choria-planboard.cue`, on marina.
+The products are `planboard` (`products/planboard.cue`) and `buildkit`, the
+builder (`products/buildkit.cue`, The builder, below). The bindings are
+`bindings/splunk-planboard.cue`, on cartography,
+`bindings/choria-planboard.cue`, on marina, and
+`bindings/holos-run-buildkit.cue`, on shipyard.
 
 No cluster takes a second binding of a product that runs kagent, such as
 `planboard`, until the security tech debt
@@ -8171,6 +8173,164 @@ node without it cannot pull.
 
 This is the interim: the push uses the platform controller's token from the VM,
 until the workflow runner rebuilds the images in the cluster.
+
+### The builder
+
+A binding of `buildkit` (`products/buildkit.cue`) gives a claim an image
+builder: BuildKit's `buildkitd` as one actor, `buildkitd`, in the claim's
+atespace, of the microVM class (The microVM class, under Substrate, above), a
+Kata guest on Cloud Hypervisor with a kernel of its own. `holos-run` on
+shipyard is bound to it (`bindings/holos-run-buildkit.cue`), and that is the
+builder Temporal will drive once its items land; nothing calls it yet. It
+replaces a privileged pod and a Kata RuntimeClass, neither of which the
+platform has: an actor may not be privileged, and Pod Security `baseline`
+refuses a privileged pod in a claim's namespace.
+
+`product-buildkit-<claim>` (`components/product-buildkit`) renders the claim's
+public Quay repository `buildkit`, a Sync hook `buildkit-<claim>` in
+`ate-system` that makes the template, the actor and its egress policy through
+Substrate's API on every sync, as Planboard's does (The board as an actor,
+above), and a ConfigMap of the hook's revision, so a change to the hook syncs.
+The template is `buildkitd-<digest12>-<spec8>-<root8>`: the image's digest,
+a hash of the spec, and a hash of the cluster's private root, which the hook
+reads from the `private-ca` ConfigMap, since the root is not in git. The hook
+deletes the other templates of that shape. A claim bound to it renders, in
+`project-<claim>`, the Organization's robot `builder`, with write on its
+repositories, whose credential holos-controller writes into the claim's
+namespace as the Secret `quay-builder`, under a ReferenceGrant there
+(`pushRobot`, `products/products.cue`). An Organization has one robot, so a
+claim that opts in to the Machines API, whose registry front has it, cannot
+also be bound to the builder; its render fails with a sentence.
+
+The builder's image is `moby/buildkit` at the cluster's `pins.buildkit`,
+copied by the index's digest into the claim's repository, as the demo's
+image is (Bringing Substrate up, above). Once per cluster, and after a bump:
+
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig claim=holos-run
+digest=$(cd holos && cue export . -e "clusters.$cluster.pins.buildkit.digest" --out text)
+version=$(cd holos && cue export . -e "clusters.$cluster.pins.buildkit.version" --out text)
+export DOCKER_CONFIG=$(mktemp -d)
+kubectl -n default get configmap private-ca -o jsonpath='{.data.ca\.crt}' > $DOCKER_CONFIG/root.pem
+tok=$(kubectl -n seabank-prj-platform get secret quay-controller-token -o jsonpath='{.data.token}' | base64 -d)
+printf '{"auths":{"%s":{"auth":"%s"}}}' "quay.$domain" \
+  "$(printf '%s' "\$oauthtoken:$tok" | base64 -w0)" > $DOCKER_CONFIG/config.json
+unset tok
+SSL_CERT_DIR=$DOCKER_CONFIG docker buildx imagetools create \
+  -t quay.$domain/$claim/buildkit:$version docker.io/moby/buildkit:$version@$digest
+rm -rf $DOCKER_CONFIG; unset DOCKER_CONFIG
+```
+
+**buildkitd in the guest.** The guest's container runs as root with the
+default capabilities, `AUDIT_WRITE`, `KILL` and `NET_BIND_SERVICE`, and the
+template adds `SETUID`, `SETGID` and `SETFCAP`, three of the twelve an
+ActorTemplate may add. It is not privileged, and no template may add
+`SYS_ADMIN` (`internal/resources/validate.go` in the fork). Root without
+`SYS_ADMIN` cannot mount, so rootful `buildkitd` starts but fails at the first
+build step: `failed to mount /tmp/buildkit-mount...: [{Type:bind ...}]: ...
+operation not permitted`. So the container's root starts `buildkitd` in a user
+namespace of its own, with a mount and a cgroup namespace, and writes its ID
+maps, uid and gid 0 to 65535 to themselves: `buildkitd` is root in the guest,
+uid 0, with every capability inside its namespaces and none beyond the
+template's outside them. Mapping uid 0 takes `SETFCAP`; without it the kernel
+refuses the write (`write error: Operation not permitted`). In its namespaces it
+mounts `cgroup2` over `/sys/fs/cgroup`, which the guest's container lacks and
+runc needs (`runc run failed: no cgroup mount found in mountinfo`). That is
+BuildKit's OCI worker in its rootless mode, with
+`--oci-worker-no-process-sandbox`, which BuildKit allows only there (`can't
+enable NoProcessSandbox without Rootless`): a build step shares `buildkitd`'s
+PID namespace and could signal it, inside the guest, which is the boundary.
+The snapshotter is `native`, which copies: overlayfs does not mount on the
+guest's virtio-fs root. Builds are amd64, the hosts' E5-2670s; arm64 is the Flox
+builds item's.
+
+**The cache.** It is in the guest's root file system, `/var/lib/buildkit`,
+which is an overlay on the microvm node's disk served over virtio-fs, so it
+costs the node's 200 GiB and not the guest's memory. `buildkitd`'s garbage
+collection holds it to `maxUsedSpace` 40 GB, keeping 40 GB of that disk free
+(`Builder.cache`). A snapshot of the actor's root file system would carry the
+cache to RustFS, whose volume is 50 GiB and also holds Quay's images: a MEMORY
+snapshot of a builder with a 1.2 GB cache was 942 MiB there, 592 MiB of root
+file system and 351 MiB of memory. So the template's snapshots keep volumes
+alone (`SNAPSHOT_FIDELITY_VOLUMES`), and its one volume, an empty durable
+directory at `/var/lib/builder-state`, is there because Substrate crashes an
+actor it is asked to snapshot that has none (`no durable-dir or CSI volumes
+found for a VOLUMES snapshot`). The same builder with the same 1.2 GB cache
+then suspended in under a second to a snapshot of 1,289 bytes, and woke in 6
+seconds with an empty cache. The design is a builder that is not suspended:
+Substrate suspends nothing on its own, and the router wakes a suspended one.
+Only a move to a new template, which the hook makes after a bump or a new root,
+or an operator suspends it, and then the next build starts cold. Its golden
+snapshot is off, so no snapshot is cut before the CRNG is ready (The microVM
+class, above).
+
+**The client.** `buildkitd` serves gRPC, plain, on 1234 in the guest, and its
+debug server on 8080, whose `/debug/vars` is the wakeup probe. An actor is
+reached only through atenet-router, and `kubectl ate proxy` tunnels TCP to any
+port of it through the router's CONNECT listener, waking it if it is suspended;
+the router carries a request whose content type is gRPC to the actor as HTTP/2.
+So `buildctl` speaks to it as to any `buildkitd`. `kubectl ate proxy` takes a
+pod certificate in `ate-system`, so this is a platform operator's path, not the
+claim owner's. A route's ceiling of five minutes holds every RPC (`defaultRouteTimeout`
+in the fork's router), so a build that takes longer fails there.
+
+The builder holds no registry credential. Its client does: `buildctl` reads the
+robot from its Docker config, and BuildKit asks the client for each token, so the
+client fetches a token from Quay scoped to the push and gives `buildkitd` that,
+and never the robot's token (`[auth] holos-run/<repository>:pull,push token for
+quay.<domain>` in the build's output; `sharing credentials`, BuildKit's other
+path, never appears). The guest's egress policy lets it reach the cluster's
+Quay on 443 and nothing else, by TLS passthrough, and the guest verifies Quay
+with the private root, which the hook puts in the template's environment and
+`buildkitd.toml` names for that registry. Base images come from Quay too, until
+an item widens the policy.
+
+Substrate's path for an actor's secrets, egress credential injection, does not
+work for a push to Quay, for two reasons, both seen on shipyard. The egress
+gateway re-originates TLS against the public roots in its image, which do not
+hold the cluster's private root: a request through an `https` rule for Quay
+fails with `CERTIFICATE_VERIFY_FAILED ... unable to get local issuer
+certificate` in `atenet-egress`'s log. And the gateway replaces the header on
+every request that carries it, while Quay's registry API takes nothing but its
+own bearer tokens: `Authorization: Basic` with the robot's or the controller's
+token on `/v2/` gets `401 {"error": "Invalid bearer token format"}`, so a
+gateway that injected the credential into the token request would also
+overwrite every push's bearer token with it. So the credential stays with the
+client.
+
+To build and push from the laptop, with the robot from the claim's namespace and
+the root trusted for the client's token request:
+
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig claim=holos-run
+kubectl ate proxy actor buildkitd -a $claim 1234:1234 &
+export DOCKER_CONFIG=$(mktemp -d)
+kubectl -n $claim get secret quay-builder -o jsonpath='{.data.\.dockerconfigjson}' | base64 -d > $DOCKER_CONFIG/config.json
+kubectl -n default get configmap private-ca -o jsonpath='{.data.ca\.crt}' > $DOCKER_CONFIG/root.pem
+SSL_CERT_DIR=$DOCKER_CONFIG:/etc/ssl/certs buildctl --addr tcp://127.0.0.1:1234 build \
+  --frontend dockerfile.v0 --local context=. --local dockerfile=. \
+  --output type=image,name=quay.$domain/$claim/<repository>:<tag>,push=true
+rm -rf $DOCKER_CONFIG; unset DOCKER_CONFIG; kill %1
+```
+
+A push makes a private repository, which the robot can write, since its role
+holds on every repository of the organization. `buildctl` is in the same image,
+`docker create` it and copy `/usr/bin/buildctl` out, at the pinned version.
+
+To check it, read the hook's log, then the actor and its policy:
+
+```sh
+kubectl -n ate-system logs job/buildkit-$claim   # template, actor, egress policy
+kubectl ate get actors -a $claim                 # buildkitd, on the template the ConfigMap names
+kubectl ate get egress-policy buildkitd -a $claim -o yaml
+kubectl -n $claim get secret quay-builder        # kubernetes.io/dockerconfigjson
+buildctl --addr tcp://127.0.0.1:1234 debug workers -v   # through kubectl ate proxy, above
+```
+
+`buildctl debug workers -v` names the worker's `oci.process-mode` as
+`no-sandbox` and its snapshotter as `native`. After the cluster's root is
+renewed in place (The private CA, above), sync `product-buildkit-<claim>` by
+hand: the new root is a new template, which nothing compared in git shows.
 
 ## Render
 

@@ -1,0 +1,182 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+    annotations:
+        argocd.argoproj.io/hook: Sync
+        argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    labels:
+        app.kubernetes.io/name: atespace-setup
+        holos.run/project: holos-run
+    name: buildkit-holos-run
+    namespace: ate-system
+spec:
+    activeDeadlineSeconds: 300
+    backoffLimit: 3
+    template:
+        metadata:
+            labels:
+                app.kubernetes.io/name: atespace-setup
+                holos.run/project: holos-run
+        spec:
+            automountServiceAccountToken: false
+            containers:
+                - command:
+                    - /bin/sh
+                    - -c
+                    - |-
+                      set -eu
+                      ATE_TOKEN=$(cat /var/run/ate/api/token)
+                      export ATE_TOKEN
+
+                      rpc() {
+                        grpcurl -cacert /var/run/ate/api/ca.pem -max-time 60 \
+                          -expand-headers -H 'authorization: Bearer ${ATE_TOKEN}' \
+                          -d "$2" api.ate-system.svc:443 substrate.ateapi.v1.Control/"$1"
+                      }
+
+                      uid() { printf '%s\n' "$1" | sed -n 's/.*"uid": *"\([^"]*\)".*/\1/p' | head -n 1; }
+                      version() { printf '%s\n' "$1" | sed -n 's/.*"version": *"\([0-9]*\)".*/\1/p' | head -n 1; }
+                      state() { printf '%s\n' "$1" | sed -n 's/.*"state": *"ACTOR_STATE_\([A-Z]*\)".*/\1/p' | head -n 1; }
+                      template() { printf '%s\n' "$1" | sed -n '/"actorTemplate": *{/,/}/s/.*"name": *"\([^"]*\)".*/\1/p' | head -n 1; }
+
+                      # The root as a JSON string's content, and the template's name.
+                      CA_JSON=$(printf '%s\n' "$PRIVATE_CA" | awk '{printf "%s\\n", $0}')
+                      TEMPLATE="$TEMPLATE_PREFIX-$(printf '%s\n' "$PRIVATE_CA" | sha256sum | cut -c1-8)"
+                      export CA_JSON TEMPLATE
+                      subst() {
+                        printf '%s\n' "$1" | awk '
+                          function rep(s, k, v,   i, out) {
+                            out = ""
+                            while ((i = index(s, k)) > 0) { out = out substr(s, 1, i - 1) v; s = substr(s, i + length(k)) }
+                            return out s
+                          }
+                          { print rep(rep($0, "@@TEMPLATE@@", ENVIRON["TEMPLATE"]), "@@PRIVATE_CA@@", ENVIRON["CA_JSON"]) }'
+                      }
+
+                      status=0
+                      rpc CreateActorTemplate "$(subst "$CREATE_TEMPLATE")" >/dev/null || status=$?
+                      case "$status" in
+                      0) echo "template $TEMPLATE: created" ;;
+                      70) echo "template $TEMPLATE: already exists" ;;
+                      *) exit "$status" ;;
+                      esac
+
+                      status=0
+                      actor=$(rpc GetActor "$ACTOR_REF") || status=$?
+                      case "$status" in
+                      0)
+                        if [ "$(state "$actor")" = CRASHED ]; then
+                          rpc RevertActor "$ACTOR_REF" >/dev/null
+                          actor=$(rpc GetActor "$ACTOR_REF")
+                          echo "actor: reverted from CRASHED"
+                        fi
+                        current=$(template "$actor")
+                        if [ "$current" = "$TEMPLATE" ]; then
+                          echo "actor: on $TEMPLATE"
+                        else
+                          if [ "$(state "$actor")" != SUSPENDED ]; then
+                            rpc SuspendActor "$ACTOR_REF" >/dev/null
+                          fi
+                          actor=$(rpc GetActor "$ACTOR_REF")
+                          rpc UpdateActor "$(printf "$(subst "$UPDATE_ACTOR")" "$(uid "$actor")" "$(version "$actor")")" >/dev/null
+                          echo "actor: moved from $current to $TEMPLATE"
+                        fi
+                        ;;
+                      69)
+                        rpc CreateActor "$(subst "$CREATE_ACTOR")" >/dev/null
+                        echo "actor: created on $TEMPLATE"
+                        ;;
+                      *) exit "$status" ;;
+                      esac
+
+                      status=0
+                      policy=$(rpc GetActorEgressPolicy "$POLICY_REF") || status=$?
+                      case "$status" in
+                      0)
+                        rpc UpdateActorEgressPolicy "$(printf "$UPDATE_POLICY" "$(uid "$policy")" "$(version "$policy")")" >/dev/null
+                        echo "egress policy: updated"
+                        ;;
+                      69)
+                        rpc CreateActorEgressPolicy "$CREATE_POLICY" >/dev/null
+                        echo "egress policy: created"
+                        ;;
+                      *) exit "$status" ;;
+                      esac
+
+                      templates=$(rpc ListActorTemplates "$LIST_TEMPLATES")
+                      for old in $(printf '%s\n' "$templates" | sed -n 's/.*"name": *"\(buildkitd-[0-9a-f]\{12\}-[0-9a-f]\{8\}-[0-9a-f]\{8\}\)".*/\1/p'); do
+                        [ "$old" != "$TEMPLATE" ] || continue
+                        status=0
+                        rpc DeleteActorTemplate "$(printf "$DELETE_TEMPLATE" "$old")" >/dev/null || status=$?
+                        case "$status" in
+                        0) echo "template $old: deleted" ;;
+                        69) echo "template $old: already gone" ;;
+                        *) exit "$status" ;;
+                        esac
+                      done
+                  env:
+                    - name: TEMPLATE_PREFIX
+                      value: buildkitd-baf6138eb8c3-39a106f9
+                    - name: ACTOR_REF
+                      value: '{"actor":{"atespace":"holos-run","name":"buildkitd"}}'
+                    - name: POLICY_REF
+                      value: '{"actor":{"atespace":"holos-run","name":"buildkitd"},"name":"default"}'
+                    - name: LIST_TEMPLATES
+                      value: '{"atespace":"holos-run","options":{"pageSize":1000}}'
+                    - name: CREATE_TEMPLATE
+                      value: '{"actorTemplate":{"metadata":{"atespace":"holos-run","name":"@@TEMPLATE@@"},"workerSelector":{"matchLabels":{"holos.run/worker-pool":"microvm"}},"containers":[{"name":"buildkitd","image":"quay.shipyard.bank.internal/holos-run/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c","command":["/bin/sh","-c","set -eu\nhead -c 1 /dev/random >/dev/null\nmkdir -p /etc/buildkit\nprintf ''%s\\n'' \"$PRIVATE_CA\" >/etc/buildkit/private-ca.pem\nprintf ''%s'' \"$BUILDKITD_TOML\" >/etc/buildkit/buildkitd.toml\nmkfifo /tmp/userns\nunshare --user --mount --cgroup --propagation private sh -c ''\n  read _ </tmp/userns\n  mount -t cgroup2 cgroup2 /sys/fs/cgroup\n  exec buildkitd --config /etc/buildkit/buildkitd.toml --root /var/lib/buildkit \\\n    --oci-worker-rootless --oci-worker-no-process-sandbox --oci-worker-net=host \\\n    --addr tcp://0.0.0.0:1234 --debugaddr 0.0.0.0:8080'' &\npid=$!\nwhile [ \"$(readlink /proc/$pid/ns/user)\" = \"$(readlink /proc/self/ns/user)\" ]; do sleep 0.05; done\necho ''0 0 65536'' >/proc/$pid/uid_map\necho ''0 0 65536'' >/proc/$pid/gid_map\necho go >/tmp/userns\nwait $pid"],"env":[{"name":"PRIVATE_CA","value":"@@PRIVATE_CA@@"},{"name":"BUILDKITD_TOML","value":"[worker.oci]\n  gc = true\n  maxUsedSpace = \"40GB\"\n  minFreeSpace = \"40GB\"\n  reservedSpace = \"4GB\"\n[worker.containerd]\n  enabled = false\n[registry.\"quay.shipyard.bank.internal\"]\n  ca = [\"/etc/buildkit/private-ca.pem\"]\n"}],"securityContext":{"capabilities":{"add":["SETUID","SETGID","SETFCAP"]}},"volumeMounts":[{"name":"state","mountPath":"/var/lib/builder-state"}],"wakeupProbe":{"httpGet":{"path":"/debug/vars","port":8080},"timeoutSeconds":120}}],"volumes":[{"name":"state","durableDir":{}}],"resources":{"limits":{"cpuMillicores":4000,"memoryBytes":8589934592}},"snapshotConfig":{"preferredFidelity":"SNAPSHOT_FIDELITY_VOLUMES","goldenSnapshotConfig":{"mode":"GOLDEN_SNAPSHOT_MODE_DISABLED"}}}}'
+                    - name: CREATE_ACTOR
+                      value: '{"actor":{"metadata":{"atespace":"holos-run","name":"buildkitd"},"actorTemplate":{"atespace":"holos-run","name":"@@TEMPLATE@@"}}}'
+                    - name: UPDATE_ACTOR
+                      value: '{"actor":{"metadata":{"atespace":"holos-run","name":"buildkitd","uid":"%s","version":"%s"},"actorTemplate":{"atespace":"holos-run","name":"@@TEMPLATE@@"}}}'
+                    - name: CREATE_POLICY
+                      value: '{"actor":{"atespace":"holos-run","name":"buildkitd"},"egressPolicy":{"metadata":{"atespace":"holos-run","name":"default"},"rules":[{"tlsPassthrough":{"hostnames":["quay.shipyard.bank.internal"],"ports":{"numbers":[443]}}}]}}'
+                    - name: UPDATE_POLICY
+                      value: '{"actor":{"atespace":"holos-run","name":"buildkitd"},"egressPolicy":{"metadata":{"atespace":"holos-run","name":"default","uid":"%s","version":"%s"},"rules":[{"tlsPassthrough":{"hostnames":["quay.shipyard.bank.internal"],"ports":{"numbers":[443]}}}]}}'
+                    - name: DELETE_TEMPLATE
+                      value: '{"actorTemplate":{"atespace":"holos-run","name":"%s"}}'
+                    - name: PRIVATE_CA
+                      valueFrom:
+                        configMapKeyRef:
+                            key: ca.crt
+                            name: private-ca
+                  image: docker.io/fullstorydev/grpcurl:v1.9.3-alpine@sha256:4614424ed58e9b9837c48b6b8eadb9ef40491d5af3499bcc8b378e9c64a9e4a9
+                  name: setup
+                  resources:
+                    limits:
+                        memory: 64Mi
+                    requests:
+                        cpu: 10m
+                        memory: 32Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /var/run/ate/api
+                      name: api
+                      readOnly: true
+            restartPolicy: OnFailure
+            securityContext:
+                runAsGroup: 101
+                runAsNonRoot: true
+                runAsUser: 100
+                seccompProfile:
+                    type: RuntimeDefault
+            serviceAccountName: ate-client
+            volumes:
+                - name: api
+                  projected:
+                    sources:
+                        - serviceAccountToken:
+                            audience: api.ate-system.svc
+                            expirationSeconds: 600
+                            path: token
+                        - clusterTrustBundle:
+                            labelSelector:
+                                matchLabels:
+                                    podcert.ate.dev/canarying: live
+                            path: ca.pem
+                            signerName: servicedns.podcert.ate.dev/identity
