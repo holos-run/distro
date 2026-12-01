@@ -1074,8 +1074,10 @@ entries have no hand step.
    cluster with no committed file. A named endpoint is `endpoint` there and the
    host of `serviceAccountIssuer` in `clusters.cue`, and `kubernetesVersion`,
    when set, is in both. Nothing compares the two files, so compare them by
-   hand. Its versions at `pins/<cluster>.cue` (Versions, above): copy the file of
-   the cluster whose versions it starts on, and change the cluster's name in it. It
+   hand, until the tech debt item
+   `compare-clusters-cue-with-talosvm-json-in-a-test` (Marina_Cluster_Tech_Debt
+   in the planning board) adds the check. Its versions at `pins/<cluster>.cue`
+   (Versions, above): copy the file of the cluster whose versions it starts on, and change the cluster's name in it. It
    needs at least three workers, since ceph-csi's three provisioner replicas take one worker each. *Only with
    `substrate`*, one pool is named `general`, which `WorkerPool` `gvisor`
    selects.
@@ -1132,12 +1134,26 @@ entries have no hand step.
 13. **The workers' trust.** The `TrustedRootsConfig` patch and `talosvm restart`
     (Trusting the root on the workers, under Quay, below). A rebuild does this
     even when it restored the root, since the patch went with the old nodes.
+    Two hand steps meet you here and stay until tech debt in
+    Marina_Cluster_Tech_Debt removes them, both under Trusting the root on
+    the workers. A pod that outlives its worker's reboot can come back outside
+    the mesh, after this restart and after any later reboot of a worker: once
+    the restart ends, and after every reboot, find such pods and delete them,
+    until `security-a-pod-can-lose-its-mesh-enrolment-when-its-node` makes it
+    visible or repairs it. And the patch is not in the nodes' saved configs, so
+    a later `talosvm apply`, or `up`, takes it off the workers: run the loop
+    and the restart again after one, until
+    `cluster-sh-apply-keeps-the-workers-trust-of-the-root` keeps it.
 14. *Only with `substrate`.* **The demo atespace and its actors** (Bringing
     Substrate up, under Substrate, below). Their image is copied into Quay, so
     this comes after step 12. *Only with the `microvm` class* in the
     cluster's `sandboxClasses`, stage its assets too, once `rustfs` has synced
     (The microVM class, under Substrate, below); a rebuild that did not
-    restore the bucket stages them again.
+    restore the bucket stages them again. So does a later bump of the cluster's
+    Substrate pin whose template names new digests, on marina or shipyard,
+    before the bump is applied (Bumping the pin, under Substrate, below):
+    shipyard's pins follow marina's, so each bump marina has run reaches
+    shipyard as a bump of its own, and stages its assets again.
 15. *Only with `kagent`.* **The Anthropic key** (Adding the Anthropic key, under
     kagent, below). A rebuild skips this only if `state restore` listed
     the key as created or left as is. If it skipped the key, this step stands:
@@ -5127,6 +5143,54 @@ kubectl -n quay rollout status deploy/quay
 istio-cni's `failed to reconcile inpod rules` does not tell the two apart: on
 marina it named `keycloak-db-1` too, which was added to the mesh 13 seconds
 later.
+
+On shipyard, on 2026-12-01, it was `keycloak-db-1`, after the reboot of
+shipyard-general-2. Keycloak could not reach its database and crash-looped,
+`talosvm restart` waited on it through the next worker, and Quay, which logs
+in to Keycloak at start, crash-looped too. Deleting the database's pod, which
+CloudNativePG replaced on the same volume within a minute, brought Keycloak
+back, and the restart ended with exit status 0. Quay then waited out its
+back-off; deleting its pod as well saved five minutes.
+
+Quay is only the pod that shows it. Any pod can be left out, and most stay
+`Running` and `Ready` with nothing reporting them: on treasury and
+cartography, after their nodes restarted together on 2026-11-11, six were,
+and an authenticator replica outside the mesh answered a request its
+`AuthorizationPolicy` should have refused. A pod the node's ztunnel holds is
+in the mesh, so compare each node's ztunnel with the pods that carry the
+annotation, once `talosvm restart` has ended, and after any reboot of a
+worker that it did not drive, such as the hosts' power coming back:
+
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+for node in $(kubectl get nodes -o jsonpath='{.items[*].metadata.name}'); do
+  zt=$(kubectl -n istio-system get pods -l app=ztunnel --field-selector spec.nodeName=$node \
+    -o jsonpath='{.items[*].metadata.name}')
+  [ -n "$zt" ] || continue   # no ztunnel, as on the control plane
+  kubectl -n istio-system port-forward pod/$zt 15999:15000 >/dev/null & pf=$!; sleep 3
+  held=$(curl -s localhost:15999/config_dump | jq -r '.workloadState | keys[]')
+  kill $pf; wait $pf 2>/dev/null
+  kubectl get pods -A --field-selector spec.nodeName=$node,status.phase=Running -o json |
+    jq -r '.items[] | select(.metadata.annotations["ambient.istio.io/redirection"] == "enabled")
+      | "\(.metadata.uid) \(.metadata.namespace) \(.metadata.name)"' |
+    while read uid ns pod; do
+      grep -qx "$uid" <<<"$held" || echo "$node: $ns/$pod is outside the mesh"
+    done
+done   # prints nothing when every pod is in the mesh
+```
+
+Delete each pod it names, one at a time, if a controller owns it, and run it
+again. This is by hand until the tech debt item
+`security-a-pod-can-lose-its-mesh-enrolment-when-its-node`
+(Marina_Cluster_Tech_Debt in the planning board) makes `talosvm restart`
+name such a pod or has it repaired.
+
+The patch is not in the nodes' saved configs under
+`~/.config/holos/talos/$cluster/nodes/`, so `talosvm apply`, and `up`, which
+runs it, send the workers their config without it and take it off. After
+any `apply` to a worker, run the patch loop at the top of this section and
+`talosvm restart` again for it, until the tech debt item
+`cluster-sh-apply-keeps-the-workers-trust-of-the-root` keeps it.
 
 #### Rotation
 
