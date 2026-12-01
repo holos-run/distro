@@ -5472,8 +5472,9 @@ the rest, in the Secrets Manager's shape.
   write an `App` (the App kind, `app-definition`), which KRO expands; the
   create is held until the app's namespace, the server's Role there, its
   ServiceAccount, its atespace and its robot Secret are ready. The rules
-  gain `maxAppsPerMember` and `maxApps`, 3 and 25 unless the cluster sets
-  them, which an older release would refuse, so they render only from
+  gain `maxAppsPerMember` and `maxApps`, 3 and 25, defaults in
+  `MachinesAPI.appRecords` for every cluster with no field of a cluster's
+  own, which an older release would refuse, so they render only from
   0.18.0. On a cluster that names `app-definition` the component renders
   the `ClusterRole` and `ClusterRoleBinding` `machines-api-apps`: `create`,
   `get` and `list` on `apps` of `machines.holos.run`, and
@@ -5794,6 +5795,245 @@ Upgrades of what an App rests on:
    kubectl get apps.machines.holos.run -A
    kubectl --as=system:serviceaccount:machines-api:machines-api delete apps.machines.holos.run <name>
    ```
+
+### A member's first app
+
+This page is for a member of the Machines service's organization on marina,
+a person in `organizationMembers` (A person's sign-in, under machines-api,
+above), who has no app yet. It uses the pinned flyctl the service is tested
+with, v0.5.19 (holos-run/machines-api, README).
+
+**What you need.**
+
+- `kubectl-machines` on your `PATH`, from a holos-run/machines-api release.
+- flyctl.
+- A Docker daemon on your machine. Every build is local.
+- marina's private root, trusted by the system and by Docker. See
+  holos-run/machines-api, `docs/kubectl-machines.md`, Trusting the cluster's
+  private root, which also covers Docker's `certs.d`.
+- The laptop's network set to refuse LaunchDarkly and Sentry with a reset,
+  not a drop. See the same document, The laptop's network.
+
+**The two tokens.** Your own token, from `kubectl machines login`, creates,
+lists, deploys and destroys your own apps, and lasts an hour. An app's token,
+from `kubectl machines token <app>` or `kubectl machines env <app>`, deploys
+that one app, lasts a working day, and is the one for CI.
+
+Never run a bare flyctl with your token. Run flyctl only in a shell where
+you ran `eval "$(kubectl machines env)"`. Without the variables it sets,
+flyctl sends the token to Fly.io's own hosts.
+
+**The first run.**
+
+1. Sign in. `login` runs the device flow. It prints a URL and a code. Open
+   the URL and sign in. It remembers the server, so later runs need no
+   `--server`.
+
+   ```sh
+   kubectl machines login --server https://machines-api.marina.bank.internal
+   eval "$(kubectl machines env)"
+   ```
+
+   With no app, `env` gives your own token. It sets `FLY_ORG` to `marina`
+   and unsets `FLY_APP`. It reuses the token while it has 30 minutes left.
+   After that, it says to run `login` again. flyctl reads the token once, at
+   its start, so run `eval` again before each launch and each deploy.
+
+2. Write a `fly.toml` beside your `Dockerfile`. The service refuses an
+   `internal_port` other than 80, and the one region is `mar`:
+
+   ```toml
+   primary_region = 'mar'
+
+   [http_service]
+     internal_port = 80
+   ```
+
+3. Launch:
+
+   ```sh
+   fly launch --copy-config --local-only --depot=false --builder-pool=false \
+     --deploy-retries 0 --yes --name <name>
+   ```
+
+   - `--copy-config` keeps your `fly.toml`. Without it, `fly launch` writes
+     one of its own, with a port the service refuses.
+   - `--local-only`, `--depot=false` and `--builder-pool=false` build with
+     your Docker daemon. Without them, flyctl can pick Fly.io's Depot
+     builder or its builder pool. The service refuses Depot with a sentence
+     that opens "Do not retry".
+   - `--deploy-retries 0` stops a failed deploy at once.
+   - `--name` is the app's name and its namespace: 2 to 54 characters, in a
+     claim's shape. The service refuses a taken or reserved name, with the
+     reason.
+
+   Later deploys are `fly deploy --local-only --depot=false
+   --builder-pool=false --deploy-retries 0` (holos-run/machines-api,
+   `docs/kubectl-machines.md`, Deploying).
+
+**What you have after the create.**
+
+- **The app's URL**, `https://<name>.marina.bank.internal`, behind sign-in.
+  You are its owner. Anyone else who signs in gets 403.
+- **The registry.** flyctl pushes to `machines-api.marina.bank.internal/<name>`.
+  The service passes the push to the app's repository in Quay,
+  `quay.marina.bank.internal/<name>/<name>`.
+- **kubectl access to the namespace `<name>`**, as its owner. The groups
+  claim is written when a token is minted, so sign in to kubectl again:
+
+  1. Clear kubelogin's cache: `kubectl oidc-login clean`.
+  2. Run `kubectl --context marina-oidc auth whoami`. It lists
+     `/projects/<name>/roles/owner`. Logging in with kubectl, above, makes
+     the context.
+- **A ResourceQuota and a LimitRange** in the namespace, the garage's default
+  (A claim's quota, below). Machines run in `ate-workers`, not in the
+  namespace, so the quota does not count them.
+
+**Limits.**
+
+- `fly apps list` shows only the apps you created.
+- 3 apps per member and 25 in the organization. An app counts until it is
+  gone.
+- `fly apps destroy <name>` is for the creator alone. It stops the app's
+  Machines first. Then the platform deletes all the app had, the Quay
+  organization and its images among them. The name is then free.
+- Your token lasts an hour. The service refuses an expired token with a
+  sentence that says to run `kubectl machines login` again. Your apps still
+  exist.
+- If a platform owner removes you from the organization, your apps keep
+  running, and each app's own token still works. Your token can no longer
+  create, deploy or destroy an app. A platform owner removes your apps.
+
+### The platform owner's Apps runbook
+
+The tasks below act on the Apps of the Machines service (The App definition,
+above) with the admin kubeconfig, `~/.config/holos/talos/marina/kubeconfig`.
+Always write the kind in full, `apps.machines.holos.run`: on marina `app`
+and `apps` are the short names of Argo CD's `Application`.
+
+**Who made which app.**
+
+```sh
+kubectl get apps.machines.holos.run
+# NAME   CREATOR   STATE    AGE
+```
+
+`CREATOR` is the creator's username (`spec.creator.username`), `STATE` is
+KRO's state of the App, such as `ACTIVE`, `IN_PROGRESS`, `DELETING` or
+`ERROR`, and `AGE` is the time since the create. An App is cluster-scoped and
+named for the app and its namespace. `spec.creator` also holds the issuer,
+the subject and the email.
+
+**Why an App is stuck.** KRO v0.10 writes four conditions on an App:
+`InstanceManaged`, `GraphResolved`, `ResourcesReady` and `Ready`. An App
+that is not `ACTIVE` names in them the child KRO waits for, or the refusal.
+`GraphResolved=False` means the definition is the problem, not the App
+(Changing the App definition, above).
+
+```sh
+kubectl get apps.machines.holos.run <name> -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}'
+kubectl -n kro logs deploy/kro | grep <name>
+```
+
+Then read the conditions of the child it names, in that child's namespace:
+
+| Namespace | The App's children there |
+| --- | --- |
+| `<name>` | the Organization, the Repository, the Keycloak Groups and GroupMembership, the roles and bindings, the ServiceAccounts, the quota |
+| `ate-system` | the Atespace `<name>`, the HTTPRoute `ate-<name>` |
+| `machines-api` | the Client `machines-api-<name>`, the sign-in's `signin-<name>` objects, the policies `app-<name>`, the robot's Role and RoleBinding `machines-api-robots-<name>`, the ReferenceGrant `robot-<name>` |
+| `substrate-shim` | the ListenerSet and AuthorizationPolicy `project-<name>`, the Certificate `<name>-wildcard` |
+| `seabank-authenticator` | the GroupGrant `project-<name>` |
+| `keycloak` | the ReferenceGrant `project-<name>` |
+
+```sh
+kubectl -n <name> get organization.quay.holos.run <name> -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}'
+kubectl -n ate-system get atespace <name> -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}'
+```
+
+The usual causes:
+
+- **A name a removed claim held.** KRO's apply of the Namespace, or another
+  child, is refused as an adoption (A name held by a removed claim, under
+  Projects).
+- **A Quay organization or an atespace left from before.** The App's
+  `Organization` or `Atespace` is `Ready=False` with reason `Conflict`. One
+  of that name exists that the platform did not make, and an App's Atespace
+  never adopts. Delete it in Quay, or in Substrate. The controller then
+  makes the App's on its next reconcile (the same section).
+- **A guard's refusal.** `kro-app-guard` or another policy refused KRO's
+  write of a child. The message names the policy, and KRO's log shows it
+  (The App definition, above).
+
+**Adding a member.**
+
+1. Add the person's email to `organizationMembers` of the cluster in
+   `clusters.cue`. The person must already have a login on the cluster: a
+   site's owner, or a person of the people collection the cluster has.
+2. Render and commit.
+3. Once the sync adds them to `/platform/members`, the person signs in with
+   `kubectl machines login`. If they signed in before the sync, they sign in
+   again: their old token has no such group.
+
+Removing a member is the same commit the other way. Their apps stay
+(Removing an app for someone else, below).
+
+**Raising a cap.**
+
+- The caps are `maxAppsPerMember` (3) and `maxApps` (25) in
+  `MachinesAPI.appRecords` (`components/machines-api.cue`).
+- They are defaults for every cluster that runs machines-api 0.18.0 or
+  later: marina today, and shipyard once it runs that release. No cluster
+  has a field of its own for them.
+- They render into the ConfigMap `machines-api-rules`.
+- The service reads the rules once, at start. A change replaces the pod.
+- The Deployment is `Recreate`. The old pod stops before the new one
+  starts, which cuts each launch, deploy and destroy in flight. Merge such a
+  change when no one is deploying.
+- There is no cap for one member. Every member has the same.
+
+**Removing an app for someone else**, such as one whose creator has left the
+organization. Delete the App with the admin kubeconfig:
+
+```sh
+kubectl delete apps.machines.holos.run <name>
+```
+
+`app-writers` lets `/platform/owners` and `system:masters` delete an App. A
+create or any change is the Machines service's alone, by impersonation (The
+App's admission policies, above). KRO then deletes all the App made, the
+Quay organization and its images among them. The App's Atespace has
+`deletionPolicy: Delete`, so holos-controller deletes the atespace's actor
+templates, actors and tags, then the atespace. A running actor is stopped
+when it is deleted. The name is then free.
+
+The creator's `fly apps destroy` is gentler: it stops the Machines first.
+
+If the App stays, read the Atespace's conditions, as above. Reason
+`Deleting` means the controller is still deleting what the atespace holds.
+
+**A removed claim's leftovers block a name.** See A name held by a removed
+claim, under Projects.
+
+**Upgrading KRO, and turning its pin off.** See Changing the App definition,
+above. Apply KRO's CRDs before its controller. Never take `kro` or the
+`machinesAPI.kro` pin off a cluster while an App exists. Delete every App
+first, as above.
+
+**What changed for the owners of CUE claims.**
+
+- Nothing they type: `kubectl machines env <app>` and `fly deploy` are the
+  same.
+- Their namespace has a `ResourceQuota` and a `LimitRange` (A claim's quota,
+  below).
+- Each change of the `machinesAPI` pin restarts the service. It cuts their
+  deploys in flight, as a raised cap does.
+
+**An App is not in Git.** The service writes it in the cluster, and nothing
+in `holos/` renders it. So a rebuild of the cluster (Rebuilding a cluster,
+below) loses every App until the planned extraction of Apps to Git exists.
+`kubectl get apps.machines.holos.run -o yaml` lists what a rebuild would
+lose.
 
 ### Temporal
 
