@@ -5653,6 +5653,12 @@ kubectl --as=system:serviceaccount:machines-api:machines-api \
   patch app <name> --type=json -p '[{"op":"remove","path":"/metadata/finalizers"}]'
 ```
 
+A storage version migration rewrites each object unchanged, as the
+migrator's own identity, which none of these policies names: on a cluster that
+runs kube-storage-version-migrator, add it as a writer of finalizers alone
+(`KRO.admission.users`, `components/kro.cue`) before migrating these kinds.
+No cluster runs one.
+
 `TestAdmissionPolicies` (`holos/rendertest`) runs the policies of marina's
 render, and the kro component's, in a real `kube-apiserver` from setup-envtest, with an admitted and a
 refused write for each, and every Atespace, GroupGrant, Backend,

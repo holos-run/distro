@@ -451,6 +451,44 @@ func TestAdmissionPolicies(t *testing.T) {
 		code, _ := s.call("POST", objectPath(b, false), b, &admin, true)
 		return code == 403 || code == 422
 	})
+	// The API server loads each policy and binding on its own, so wait for a
+	// write each one alone refuses.
+	refusedBy := func(policy string, id identity, o map[string]any) {
+		t.Helper()
+		waitFor(t, policy+" to hold", func() bool {
+			code, msg := s.call("POST", objectPath(o, false), o, &id, true)
+			return (code == 403 || code == 422) && strings.Contains(msg, "'"+policy+"'")
+		})
+	}
+	probeRGD := copyObject(rgd)
+	meta(probeRGD)["name"] = "probe"
+	refusedBy("kro-definition-guard", admin, probeRGD)
+	refusedBy("kro-cluster-binding-guard", admin, map[string]any{
+		"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRoleBinding",
+		"metadata": map[string]any{"name": "probe"},
+		"roleRef":  map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "edit"},
+		"subjects": []any{map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "probe"}},
+	})
+	probeCRD := copyObject(appCRD)
+	meta(probeCRD)["name"] = "probes.example.com"
+	probeCRD["spec"].(map[string]any)["group"] = "example.com"
+	probeCRD["spec"].(map[string]any)["names"] = map[string]any{"kind": "Probe", "plural": "probes", "singular": "probe", "listKind": "ProbeList"}
+	refusedBy("kro-crd-guard", asKRO, probeCRD)
+	probeSpace := copyObject(atespace)
+	meta(probeSpace)["name"] = "probe"
+	delete(meta(probeSpace), "annotations")
+	refusedBy("app-atespaces", asPerson, probeSpace)
+	probeGrant := copyObject(grant)
+	meta(probeGrant)["name"] = "project-probe"
+	delete(meta(probeGrant), "annotations")
+	refusedBy("app-groupgrants", asPerson, probeGrant)
+	refusedBy("app-record", asMachinesAPI, app("kube-probe"))
+	probeChild := copyObject(findKind(t, appDefinitionChildren(t, rgd, "app-fixture"), "ConfigMap", "project"))
+	meta(probeChild)["name"] = "probe"
+	for k, v := range map[string]string{"applyset.kubernetes.io/part-of": "applyset-test-v1", "kro.run/instance-kind": "App", "kro.run/instance-group": "machines.holos.run", "kro.run/instance-name": "app-fixture"} {
+		setLabel(probeChild, k, v)
+	}
+	refusedBy("kro-app-guard", asKRO, probeChild)
 
 	// The API server compiles each expression when a policy is created,
 	// which refuses one that does not compile. Its type check, which warns,
