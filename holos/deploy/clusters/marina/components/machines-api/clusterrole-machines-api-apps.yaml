@@ -1,0 +1,19 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: machines-api-apps
+rules:
+- apiGroups:
+  - machines.holos.run
+  resources:
+  - apps
+  verbs:
+  - create
+  - get
+  - list
+- apiGroups:
+  - quay.holos.run
+  resources:
+  - organizations
+  verbs:
+  - get

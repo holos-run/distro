@@ -557,8 +557,45 @@ MachinesAPI: {
 		// two caps, and never the image rule, which keeps one app from
 		// running another's image. The unsupported config is never admitted.
 		admit: [...#MachinesAPIRule] | *[if !production for R in ["machine-size", "machine-count"] {R}]
+		// maxAppsPerMember and maxApps cap the apps a person may have
+		// created with fly apps create or fly launch, and the apps of the
+		// organization (appRecords), each App counting until it is gone.
+		// Only a release that reads them, since an older one refuses a field
+		// it does not know and does not start.
+		if appRecords.released {
+			maxAppsPerMember: appRecords.maxAppsPerMember
+			maxApps:          appRecords.maxApps
+		}
 	}
 	rulesConfigMap: "\(name)-rules"
+
+	// appRecords are the apps a person creates through the service, each an
+	// App record that KRO expands (components/project/app.cue), from the
+	// release that writes them, 0.18.0: fly apps create and the create step
+	// of fly launch, the name check, and fly apps list of the caller's own
+	// apps (holos-run/machines-api, internal/server/appcreate.go).
+	//
+	// released is whether the pinned release writes them. enabled is that,
+	// on a cluster whose KRO serves the App kind (app-definition): this
+	// component then renders the ClusterRole clusterRole, bound to the
+	// server, with create, get and list on Apps, and get on
+	// the registry Organizations, by which the server names a registry
+	// organization of the app's name that the platform did not make when it
+	// refuses a create. The server checks a Namespace of the name with the
+	// list on Namespaces the watch of the app namespaces holds, reads the
+	// rest of an App's deploy path under the Roles the App's children grant
+	// it, and its atespace through Substrate as its editor.
+	//
+	// maxAppsPerMember and maxApps are the caps the rules carry.
+	appRecords: {
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
+		released:    strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 18
+		enabled:     released && list.Contains(Cluster.components, "app-definition")
+		clusterRole: "\(name)-apps"
+
+		maxAppsPerMember: int & >=0 | *3
+		maxApps:          int & >=0 | *25
+	}
 	rulesDir:       "/etc/machines-api"
 	rulesKey:       "rules.json"
 	rulesFile:      "\(rulesDir)/\(rulesKey)"

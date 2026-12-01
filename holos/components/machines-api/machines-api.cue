@@ -34,10 +34,10 @@ import (
 // CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
 // unmodified in vendor/<version>/ for each version a cluster pins. They are
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
-// nothing to check. v0.17.0's, with the sha256 the release's
-// kubectl-machines_v0.17.0_checksums.txt lists for it, which is v0.16.0's,
+// nothing to check. v0.18.0's, with the sha256 the release's
+// kubectl-machines_v0.18.0_checksums.txt lists for it, which is v0.16.0's,
 // byte for byte; shipyard still pins v0.16.0, so both are vendored:
-// https://github.com/holos-run/machines-api/releases/download/v0.17.0/machines-api-crds-v0.17.0.yaml
+// https://github.com/holos-run/machines-api/releases/download/v0.18.0/machines-api-crds-v0.18.0.yaml
 // sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
 //
 // They render in this component, beside the server, and Argo CD applies a
@@ -241,6 +241,34 @@ holos: spec: artifacts: [(#FileArtifact & {
 					apiGroup: "rbac.authorization.k8s.io"
 					kind:     "ClusterRole"
 					name:     W
+				}
+				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
+			}
+		}
+
+		// The server's App records (MachinesAPI.appRecords): it creates an
+		// App for a person's fly apps create or fly launch, and reads and
+		// lists them for the caps, the wait and the creator's reach; and
+		// gets an App's registry Organization, to name a
+		// registry organization the platform did not make. Only the server
+		// writes an App: the platform's admission refuses every other
+		// writer (components/project/app_admission.cue).
+		if MA.appRecords.enabled {
+			let A = MA.appRecords.clusterRole
+			ClusterRole: (A): rules: [{
+				apiGroups: [MA.group]
+				resources: ["apps"]
+				verbs: ["create", "get", "list"]
+			}, {
+				apiGroups: ["quay.holos.run"]
+				resources: ["organizations"]
+				verbs: ["get"]
+			}]
+			ClusterRoleBinding: (A): {
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     A
 				}
 				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
 			}
