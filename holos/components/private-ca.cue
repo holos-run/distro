@@ -26,6 +26,7 @@ let DB = Substrate.database
 // Secrets, whose serving certificates are the private CA's.
 let CNPG = {name: "cnpg-webhook-service", namespace: "cnpg-system"}
 let ESO = {name: "external-secrets-webhook", namespace: "external-secrets"}
+let TWC = TemporalWorkerController
 
 // The root's permitted DNS subtrees (PrivateCA.permittedDNSDomains), which
 // every name below must be within:
@@ -66,6 +67,12 @@ PrivateCA: requesters: {
 	// API server dials by the configurations' service: reference (ADR 0003).
 	(CNPG.namespace): "cnpg-webhook": dnsNames: ["\(CNPG.name).\(CNPG.namespace).svc"]
 	(ESO.namespace): "external-secrets-webhook": dnsNames: ["\(ESO.name).\(ESO.namespace).svc"]
+	// temporal-worker-controller's webhook, on a cluster that names it
+	// (components/temporal-worker-controller).
+	(TWC.namespace): (TWC.webhook.certificate): {
+		_rendered: Takes["temporal-worker-controller"]
+		dnsNames: ["\(TWC.webhook.service).\(TWC.namespace).svc"]
+	}
 	// The Kubernetes API's host on holos-authenticator's Gateway
 	// (components/holos-authenticator).
 	(PlatformAuthenticator.namespace): (PlatformAuthenticator.gateway.name): dnsNames: [PlatformAuthenticator.host]

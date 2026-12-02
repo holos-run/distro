@@ -449,7 +449,13 @@ func TestClaimTemporal(t *testing.T) {
 				return
 			}
 			base := filepath.Join(dir, "rendered", "clusters", tc.cluster, "components")
-			checkClaimTemporal(t, tc.cluster, tc.claim, readTemporalObjects(t, filepath.Join(base, "project-"+tc.claim)), tc.optIn)
+			claimObjects := readTemporalObjects(t, filepath.Join(base, "project-"+tc.claim))
+			checkClaimTemporal(t, tc.cluster, tc.claim, claimObjects, tc.optIn)
+			// shipyard takes the worker controller, so the claim that opts
+			// in there has its Connection (checkClaimConnection).
+			if tc.optIn {
+				checkClaimConnection(t, tc.cluster, tc.claim, claimObjects, tc.cluster == temporalCluster)
+			}
 			if tc.cluster != temporalCluster {
 				return
 			}

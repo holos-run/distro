@@ -1,0 +1,292 @@
+image:
+  repository: temporalio/temporal-worker-controller
+  tag: "" # Defaults to Chart.appVersion if not specified
+  pullPolicy: IfNotPresent # @schema enum:[Always, IfNotPresent, Never]
+  pullSecrets: [] # @schema items.type:object; items.required:[name]; items.properties.name.type:string; items.properties.name.description:Name of the secret containing registry credentials
+
+podAnnotations: {} # @schema additionalProperties.type:string
+  # Additional pod annotations can be added here
+# example:
+#   custom.annotation: value
+
+podLabels: {} # @schema additionalProperties.type:string
+  # Additional pod labels can be added here
+  # example:
+#   custom.label: value
+
+# Configure the resources accordingly based on the project requirements.
+# More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+resources:
+  limits:
+    cpu: 500m # @schema pattern:^[0-9]+(\.[0-9]+)?([m]?)$
+    memory: 128Mi # @schema pattern:^[0-9]+([kKmMgGtTpP]i?)?$
+  requests:
+    cpu: 10m # @schema pattern:^[0-9]+(\.[0-9]+)?([m]?)$
+    memory: 64Mi # @schema pattern:^[0-9]+([kKmMgGtTpP]i?)?$
+
+terminationGracePeriodSeconds: 10 # @schema minimum:1
+
+# Optional Pod priority scheduling. Prefer priorityClassName (references a
+# cluster PriorityClass). Set priority only when you need an explicit integer;
+# see https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/
+# priority: 1000
+priorityClassName: ""
+
+# All RBAC will be applied under this service account in
+# the deployment namespace. You may disable creation of this resource
+# if your manager will use a service account that exists at
+# runtime. Be sure to update serviceAccount.name if changing
+# service account names.
+rbac:
+  # Specifies whether RBAC resources should be created
+  create: true
+  # restrictWatchNamespaces keeps the namespaces the controller watches and the
+  # namespaces its RBAC grants access to in sync. Empty (the default) watches all
+  # namespaces with cluster-wide RBAC (ClusterRole + ClusterRoleBinding). When set,
+  # the manager role is emitted as a namespaced Role (one per listed namespace) bound
+  # via a RoleBinding, plus a minimal cluster-scoped role for the two grants that
+  # cannot be namespaced (namespaces get, subjectaccessreviews create).
+  restrictWatchNamespaces: [] # @schema items.type:string
+  # createEndUserRoles controls whether the chart creates the optional ClusterRoles
+  # that grant end users permission to edit/view temporal.io custom resources
+  # (connections, workerdeployments, workerresourcetemplates). These roles have no
+  # bindings by default — they exist so cluster admins can bind them as needed.
+  # Set to false to skip creating them entirely.
+  createEndUserRoles: true
+
+serviceAccount:
+  # Specifies whether a ServiceAccount should be created
+  create: true
+  # The name of the ServiceAccount to use.
+  # If not set and create is true, a name is generated.
+  name:
+
+# For common cases that do not require escalating privileges it is recommended to ensure that
+# all your Pods/Containers are restrictive.
+# More info: https://kubernetes.io/docs/concepts/security/pod-security-standards/#restricted
+# Please enable the following if your project does NOT have to work on old Kubernetes versions < 1.19
+# or on vendors versions which do NOT support this field by default (i.e. Openshift < 4.11 ).
+securityContext:
+  seccompProfile:
+    enabled: false
+
+# podSecurityContext overrides the default pod-level securityContext entirely when set.
+# If empty (default), the chart uses the legacy behavior above (runAsNonRoot: true +
+# optional seccompProfile toggle).
+# Example for restricted Pod Security Standards / Kyverno compliance:
+#   podSecurityContext:
+#     runAsNonRoot: true
+#     runAsUser: 65532
+#     runAsGroup: 65532
+#     fsGroup: 65532
+#     seccompProfile:
+#       type: RuntimeDefault
+podSecurityContext: {}
+
+# containerSecurityContext overrides the default container-level securityContext for both
+# the manager and kube-rbac-proxy containers when set. If empty (default), the chart uses
+# the legacy behavior (allowPrivilegeEscalation: false + capabilities.drop: ALL).
+# Example for restricted Pod Security Standards / Kyverno compliance:
+#   containerSecurityContext:
+#     allowPrivilegeEscalation: false
+#     readOnlyRootFilesystem: true
+#     runAsGroup: 65532
+#     seccompProfile:
+#       type: RuntimeDefault
+#     capabilities:
+#       drop:
+#         - "ALL"
+containerSecurityContext: {}
+
+# Default podAntiAffinity uses preferredDuringSchedulingIgnoredDuringExecution to spread manager
+# pods across nodes. For strict HA, switch to requiredDuringSchedulingIgnoredDuringExecution.
+# When set, affinity replaces the default podAntiAffinity.
+affinity: {}
+
+# Render the default podAntiAffinity when affinity is empty. Set to false to render no
+# affinity at all, e.g. when relying on topologySpreadConstraints only.
+defaultPodAntiAffinity: true
+
+# Topology spread constraints for the manager pods, e.g. to spread replicas across
+# nodes and zones. Rendered alongside affinity (or the default podAntiAffinity).
+topologySpreadConstraints: []
+
+# More than one replica is required for high availability.
+replicas: 2
+
+# deprecated. disable authenticated metrics endpoint access with the
+# metrics.disableAuth value.
+authProxy:
+  enabled: true
+
+metrics:
+  enabled: true
+  port: 8080 # @schema minimum:1; maximum:65535
+  # Set to true if you want your controller-manager to expose the /metrics
+  # endpoint w/o any authn/z.
+  #
+  # If false (the default), a kube-rbac-proxy sidecar
+  # (https://github.com/brancz/kube-rbac-proxy) is injected into the manager
+  # pod. It listens on HTTPS port 8443 and proxies to the manager's metrics
+  # endpoint on localhost, authorizing each request via Kubernetes
+  # SubjectAccessReviews. The manager binds metrics to 127.0.0.1 so it is only
+  # reachable through the proxy.
+  #
+  # Set to true when network-level controls already restrict access
+  # (NetworkPolicy, service mesh, same-namespace Prometheus), your scraper
+  # cannot present a bearer token, or simplicity is preferred (e.g.
+  # dev/staging).
+  disableAuth: false
+
+namespace:
+  create: false
+
+webhook:
+  # enabled controls the optional WorkerDeployment validating webhook.
+  # The WorkerResourceTemplate validating webhook is always enabled and does
+  # not require this flag.
+  enabled: false
+  port: 9443 # @schema minimum:1; maximum:65535
+  certDir: /tmp/k8s-webhook-server/serving-certs
+  certSecretName: webhook-server-cert
+
+# Configuration for WorkerResourceTemplate objects.
+workerResourceTemplate:
+  # hpaMatchLabelsStripTemporalPrefix removes the "temporal_" prefix from
+  # controller-managed HPA external metric matchLabels. Enable this for
+  # self-hosted Temporal Server metrics that use worker_deployment_name,
+  # worker_build_id, and namespace.
+  hpaMatchLabelsStripTemporalPrefix: false
+
+  # allowedResources defines which resource kinds may be embedded in WRT objects.
+  # The webhook rejects any kind not listed here, and the controller is granted RBAC
+  # to manage exactly these resource types. An empty list rejects all kinds — at
+  # least one entry must be configured.
+  #
+  # Each entry has three fields:
+  #   kinds:      kind names the webhook will accept (case-insensitive)
+  #   apiGroups:  API groups for the controller's RBAC policy
+  #   resources:  resource names for the controller's RBAC policy
+  #
+  allowedResources:
+    # HPA (autoscaling/v1 and autoscaling/v2 share the same API group)
+    - kinds: ["HorizontalPodAutoscaler"]
+      apiGroups: ["autoscaling"]
+      resources: ["horizontalpodautoscalers"]
+
+certmanager:
+  # enabled controls creation of the cert-manager Issuer and Certificate used for
+  # webhook TLS. cert-manager must be installed in the cluster independently.
+  # Set to false only if you are providing your own TLS certificate (see caBundle below).
+  enabled: true
+
+  # caBundle is only used when enabled: false (i.e. you are managing webhook TLS yourself).
+  # Set this to the base64-encoded PEM CA certificate that signed the TLS certificate in
+  # the webhook cert Secret (see webhook.certSecretName). The Kubernetes API server uses this
+  # to verify the webhook server's TLS certificate.
+  # Leave empty when enabled: true — cert-manager injects the CA bundle automatically.
+  # Leave empty (and use caInjectorJob below instead) if that CA rotates and you don't want
+  # to keep this value in sync by hand.
+  caBundle: ""
+
+  # caInjectorJob runs a Helm post-install/post-upgrade hook Job that patches the
+  # caBundle onto both ValidatingWebhookConfigurations from a Secret, instead of
+  # the static caBundle value above. Use this when your TLS cert is issued by an
+  # external PKI whose CA can rotate — every install/upgrade re-reads the CA, so
+  # there's nothing to keep in sync by hand. Only relevant when enabled: false;
+  # ignored otherwise.
+  caInjectorJob:
+    enabled: false
+    image: bitnami/kubectl:1.31
+    # Secret holding the CA that signed the webhook server's TLS certificate.
+    # Must exist in the release namespace before install/upgrade.
+    secret:
+      name: ca-injector
+      key: ca.crt
+
+prometheus:
+  # enabled creates a Prometheus ServiceMonitor for the metrics endpoint.
+  # Needs metrics.enabled and Prometheus Operator installed.
+  # A Prometheus ServiceMonitor is a Custom Resource Definition (CRD) provided
+  # by the Prometheus Operator that defines how Prometheus should discover
+  # and scrape metrics from Kubernetes Services.
+  #
+  # Ref: https://prometheus-operator.dev/docs/developer/getting-started/
+  enabled: false
+  # labels are added to the ServiceMonitor, so a Prometheus serviceMonitorSelector can match it.
+  # None by default. kube-prometheus-stack, for example, selects on its release name,
+  # so set release: <your kube-prometheus-stack release name>.
+  labels: {} # @schema additionalProperties.type:string
+
+nodeSelector: {}
+
+tolerations: []
+
+# extraEnv adds Kubernetes EnvVar entries to the manager container. Each entry
+# needs a name and either a literal value or a valueFrom source
+# (secretKeyRef / configMapKeyRef). The Go runtime, gRPC (Temporal SDK), and
+# net/http (controller-runtime / client-go) honor standard proxy variables.
+#
+# Use extraVolumes/extraVolumeMounts together with SSL_CERT_FILE to trust a
+# private CA. The controller verifies the Temporal server certificate against
+# the system trust store; Go reads SSL_CERT_FILE.
+#
+# extraEnv:
+#   - name: HTTP_PROXY
+#     value: "http://proxy.corp.example.com:8080"
+#   - name: HTTPS_PROXY
+#     value: "http://proxy.corp.example.com:8080"
+#   - name: NO_PROXY
+#     value: "localhost,127.0.0.1,.svc,.cluster.local,10.0.0.0/8"
+#   - name: SSL_CERT_FILE
+#     value: /etc/ssl/custom-ca/ca.crt
+#   - name: API_TOKEN
+#     valueFrom:
+#       secretKeyRef:
+#         name: controller-secrets
+#         key: api-token
+# @schema items.type:object; items.required:[name]; items.properties.name.type:string; items.properties.name.minLength:1; items.properties.name.description:Environment variable name; items.properties.value.type:string; items.properties.value.description:Literal environment variable value; items.properties.valueFrom.type:object; items.properties.valueFrom.description:Kubernetes EnvVarSource, such as secretKeyRef or configMapKeyRef
+extraEnv: []
+
+# extraVolumes adds volumes to the manager pod, alongside the webhook certificate
+# volume the chart already creates.
+#
+# extraVolumes:
+#   - name: custom-ca
+#     secret:
+#       secretName: custom-ca
+extraVolumes: [] # @schema items.type:object
+
+# extraVolumeMounts adds volume mounts to the manager container. Volumes must be
+# supplied via extraVolumes above.
+#
+# extraVolumeMounts:
+#   - name: custom-ca
+#     mountPath: /etc/ssl/custom-ca
+#     readOnly: true
+extraVolumeMounts: [] # @schema items.type:object
+
+# Configure the kube-rbac-proxy sidecar that protects the controller metrics
+# endpoint. The sidecar is enabled unless metrics.disableAuth is true.
+kubeRBACProxy:
+  image:
+    registry: registry.k8s.io
+    repository: kubebuilder/kube-rbac-proxy
+    tag: v0.14.1
+    sha: ""
+    pullPolicy: IfNotPresent # @schema enum:[Always, IfNotPresent, Never]
+  # Additional arguments for kube-rbac-proxy.
+  extraArgs: [] # @schema items.type:string
+  # Overrides the global containerSecurityContext for this sidecar only.
+  # When empty, the global containerSecurityContext remains the fallback.
+  containerSecurityContext: {}
+  resources:
+    limits:
+      cpu: 500m
+      memory: 128Mi
+    requests:
+      cpu: 5m
+      memory: 64Mi
+  # Additional volume mounts for kube-rbac-proxy. Volumes must be supplied by
+  # the chart or another supported configuration option.
+  volumeMounts: [] # @schema items.type:object

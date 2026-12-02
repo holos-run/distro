@@ -1,0 +1,6 @@
+apiVersion: v2
+description: CRDs for the Temporal Worker Controller. Install this chart before the
+  temporal-worker-controller chart.
+name: temporal-worker-controller-crds
+type: application
+version: 0.34.0

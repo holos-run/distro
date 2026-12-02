@@ -87,6 +87,8 @@ data:
     temporal: a component of the platform has it
     temporal-smoke: a project claim of the platform has it
     temporal-system: the platform uses it for a namespace or another name of its own
+    temporal-worker-controller: a component of the platform has it
+    temporal-worker-controller-crds: a component of the platform has it
     toolhive: a component of the platform has it
     toolhive-crds: a component of the platform has it
     toolhive-operator: a component of the platform has it

@@ -1816,6 +1816,16 @@ import (
 			// Secret keeps access_token alone, under T.token.key. Refreshed
 			// every 5 minutes, a third of its life, so a worker that reads
 			// the Secret again holds one with at least 10 minutes left.
+			// Beside it, under T.token.caKey, the private root, which the
+			// template copies from trust-manager's ConfigMap here with every
+			// refresh: the worker controller's Connection takes its CA from
+			// a Secret's ca.crt alone (tls.caCertSecretRef), and mounts that
+			// Secret into every worker pod it makes. So every refresh now
+			// needs that ConfigMap: without it, or without its key, the
+			// template fails, the ExternalSecret reports the error, and the
+			// Secret keeps its last token until the token expires. The
+			// Secret's type stays Opaque, which the controller's API-key
+			// mode requires of it.
 			ExternalSecret: (T.token.secret): {
 				metadata: {
 					namespace: NAME
@@ -1831,6 +1841,10 @@ import (
 							mergePolicy:   "Replace"
 							type:          "Opaque"
 							data: (T.token.key): "{{ .access_token }}"
+							templateFrom: [{configMap: {
+								name: PrivateCA.bundle
+								items: [{key: T.token.caKey, templateAs: "Values"}]
+							}}]
 						}
 					}
 					dataFrom: [{sourceRef: generatorRef: {
@@ -1838,6 +1852,37 @@ import (
 						kind:       "Webhook"
 						name:       T.token.secret
 					}}]
+				}
+			}
+
+			// The worker controller's Connection, on a cluster that takes
+			// it: the frontend's public address, the token Secret's token as
+			// the API key, and its ca.crt as the CA to trust beside the
+			// system's. The controller reads the token from the Secret again
+			// for every call (sdkclient.NewAPIKeyDynamicCredentials), and the
+			// CA when it first dials. It hands a worker pod the address, the
+			// namespace, TEMPORAL_TLS, the CA's path and the token as
+			// TEMPORAL_API_KEY (internal/k8s at v1.15.0). That variable is
+			// read once, when the pod starts, and its token expires 15
+			// minutes later: a worker that runs longer reads the token again
+			// from /etc/temporal/tls-ca/token, where the controller mounts
+			// this Secret and the kubelet keeps it current. The claim's people
+			// may read it but not write it: no role that writes the kind
+			// aggregates into admin or edit (components/temporal-worker-controller).
+			if Takes["temporal-worker-controller"] {
+				Connection: (T.connection): {
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+					}
+					spec: {
+						hostPort: T.address
+						apiKeySecretRef: {
+							name: T.token.secret
+							key:  T.token.key
+						}
+						tls: caCertSecretRef: name: T.token.secret
+					}
 				}
 			}
 

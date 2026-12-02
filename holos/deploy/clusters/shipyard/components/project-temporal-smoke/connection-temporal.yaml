@@ -1,0 +1,15 @@
+apiVersion: temporal.io/v1alpha1
+kind: Connection
+metadata:
+    labels:
+        holos.run/project: temporal-smoke
+    name: temporal
+    namespace: temporal-smoke
+spec:
+    apiKeySecretRef:
+        key: token
+        name: temporal-smoke-temporal-token
+    hostPort: temporal-grpc.shipyard.bank.internal:443
+    tls:
+        caCertSecretRef:
+            name: temporal-smoke-temporal-token

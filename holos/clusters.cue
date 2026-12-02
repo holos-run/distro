@@ -191,6 +191,31 @@ import (
 		_temporal: "\(name) names temporal but runs holos-controller \(pins.holosController.version), which has no GroupAttribute: pin 0.29.0 or later (pins/\(name).cue)"
 	}
 
+	// A cluster that names temporal-worker-controller names its CRDs,
+	// temporal-worker-controller-crds, and the other way round: the claims
+	// that opt in to Temporal render a Connection where the cluster takes the
+	// controller, and the CRDs come in a component of their own ahead of
+	// them. It also names temporal, whose server the controller drives and
+	// whose claims' tokens its Connections hold, runs a Temporal server of
+	// 1.29.1 or later, the release the controller needs, and sets the pin,
+	// pins.temporalWorkerController (components/temporal-worker-controller.cue).
+	_temporalWorkerController: "names temporal-worker-controller with its CRDs, temporal and its pin"
+	if list.Contains(components, "temporal-worker-controller") != list.Contains(components, "temporal-worker-controller-crds") {
+		_temporalWorkerController: "\(name) names one of temporal-worker-controller and temporal-worker-controller-crds but not both (clusters.cue)"
+	}
+	if list.Contains(components, "temporal-worker-controller") && !list.Contains(components, "temporal") {
+		_temporalWorkerController: "\(name) names temporal-worker-controller but not temporal, whose server it drives (clusters.cue)"
+	}
+	if (list.Contains(components, "temporal-worker-controller") || list.Contains(components, "temporal-worker-controller-crds")) && pins.temporalWorkerController == _|_ {
+		_temporalWorkerController: "\(name) names temporal-worker-controller but sets no pins.temporalWorkerController (pins/\(name).cue)"
+	}
+	if list.Contains(components, "temporal-worker-controller") && pins.temporal != _|_ {
+		let TV = [for V in strings.Split(pins.temporal.version, ".") {strconv.Atoi(V)}]
+		if TV[0] < 1 || (TV[0] == 1 && (TV[1] < 29 || (TV[1] == 29 && TV[2] < 1))) {
+			_temporalWorkerController: "\(name) names temporal-worker-controller but runs Temporal \(pins.temporal.version), older than the 1.29.1 it needs: pin 1.29.1 or later (pins/\(name).cue)"
+		}
+	}
+
 	// A cluster that names app-definition names kro, which expands its Apps,
 	// and machines-api, whose claim objects an App's children are
 	// (components/project/app.cue).
@@ -944,8 +969,8 @@ clusters: marina: {
 // the ingress range. It is where the Holos software is built and deployed,
 // apart from the KRO work on marina (the Build_Cluster planning project), so
 // its pins follow marina's only after marina has run them (pins/shipyard.cue).
-// It takes Substrate, machines-api, KRO and Temporal, and no kagent and no
-// ToolHive.
+// It takes Substrate, machines-api, KRO, Temporal and Temporal's worker
+// controller, and no kagent and no ToolHive.
 clusters: shipyard: {
 	site: sites.garage
 	components: [
@@ -954,6 +979,8 @@ clusters: shipyard: {
 		"machines-api",
 		"kro",
 		"temporal",
+		"temporal-worker-controller-crds",
+		"temporal-worker-controller",
 	]
 	// The microvm pool's nodes run the microVM class beside gVisor. A claim
 	// that builds there names sandboxClass: microvm itself: the class is not

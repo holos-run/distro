@@ -1228,6 +1228,8 @@ entries have no hand step.
 | `machines-api` | machines-api from holos-run/machines-api, the release each cluster's pins name, on marina and shipyard, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.<cluster>.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
 | `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
 | `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard, in the ambient namespace `temporal` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
+| `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard, which Argo CD neither prunes nor deletes |
+| `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
 | `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (marina), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `product-<product>-<claim>` | One per product of a binding in `bindings/` that lands on the cluster, from `components/product-<product>` (Products and bindings, below). `product-planboard-<claim>` is the board: the claim's three public Quay `Repository` objects, the credential provider's `Role` on the two Secrets the owner makes, an `AuthorizationPolicy` for the board's host on the shim's `Gateway`, the Sync hook `planboard-<claim>` in `ate-system`, which makes the actor, a `ConfigMap` of that name beside it, which carries the hook's hash so that a change to the hook starts a sync (The board as an actor, below), the board's `HTTPRoute` on the ingress Gateway, and the login it routes to: oauth2-proxy `planboard-oauth2-proxy` in the claim's namespace, its cookie secret, the Istio `AuthorizationPolicy` that admits the ingress Gateway to it, and the Keycloak public `Client` `planboard-<claim>`, and the waypoint the login reaches the board through: its `Gateway` and parameters `ConfigMap` `planboard-waypoint`, the `ServiceEntry` and `DestinationRule` `planboard-shim` and the `TrafficExtension` `planboard-waypoint`, in the claim's namespace, with the waypoint's `RequestAuthentication` and `AuthorizationPolicy` `planboard` in the claim's own directory (The board's hostname and The board's login, below); and the agent, on kagent's Claude harness: the `Harness` `claude`, the `ModelConfig`, `AgentTemplate` and `Agent` `<claim>-planning` and `<claim>-planning-test`, the `EgressPolicy` `github` and a placeholder `WorkerPool` `<class>` in the claim's namespace, and the `WorkerPool` `<class>-<claim>` in `ate-workers` that its actors run on, `<class>` the claim's `runtime.sandboxClass`, `gvisor` by default (The agent, below) |
@@ -6237,7 +6239,8 @@ admin tools 1.32.2 and the web UI, `temporalio/ui` 2.56.1, the tag chart
 - **Worker versioning.** Dynamic config turns on
   `system.enableDeploymentVersions` and
   `frontend.workerVersioningWorkflowAPIs`, which temporal-worker-controller
-  needs.
+  needs: the two its own Makefile's `start-temporal-server` sets, at
+  v1.15.0 (Temporal's worker controller, below).
 
 #### Checking Temporal
 
@@ -6294,6 +6297,117 @@ temporal operator namespace list --address temporal-grpc.$domain:443 \
 From a pod in a claim's namespace, the internal frontend's 7236 is refused
 (its policy admits the server, the admin tools and the namespace Job alone),
 while the frontend's 7233 answers, and refuses a call without a token.
+
+### Temporal's worker controller
+
+temporalio's temporal-worker-controller rolls out a claim's Temporal workers
+with worker versioning: a person writes a `WorkerDeployment`, and each change
+of its pod template becomes a new version, a `Deployment` of its own, which
+the controller registers with Temporal, ramps to and makes current by the
+rollout strategy, and scales down and deletes once its pinned workflows have
+drained. Only shipyard takes it: a cluster names
+`temporal-worker-controller-crds` and `temporal-worker-controller` and pins
+`temporalWorkerController` (`pins/shipyard.cue`), and cue vet refuses either
+name without the other, the controller without `temporal`, either without
+the pin, or the controller with a Temporal server older than 1.29.1, the
+release the controller needs (`clusters.cue`). Release 1.15.0, image
+`docker.io/temporalio/temporal-worker-controller:v1.15.0` by index digest,
+from its two OCI charts, `oci://docker.io/temporalio/temporal-worker-controller-crds`
+and `oci://docker.io/temporalio/temporal-worker-controller`, 0.34.0, whose
+appVersion it is. `TemporalWorkerController`
+(`components/temporal-worker-controller.cue`) holds the names.
+
+- **The kinds.** `WorkerDeployment` and `WorkerResourceTemplate`, which a
+  claim's people write; `Connection`, where a worker dials and with which
+  credentials, which the platform renders for each claim that opts in to
+  Temporal (A claim opts in to Temporal, below); `ClusterConnection`, which
+  nothing renders; and the deprecated `TemporalWorkerDeployment` and
+  `TemporalConnection`, which 1.15.0 still serves and nothing uses. All are
+  `temporal.io/v1alpha1`. Argo CD neither prunes nor deletes the CRDs.
+- **Who writes them.** The chart's end-user roles bind no one, and carry no
+  aggregation label. The component adds `aggregate-to-admin` and
+  `aggregate-to-edit` to the `WorkerDeployment` and `WorkerResourceTemplate`
+  editor roles, and `aggregate-to-view` to their viewer roles and the
+  `Connection`'s, so a claim's owners and editors write the two tenant kinds
+  in its namespace, and every member reads them and the claim's
+  `Connection`. No role that writes `Connection`, `ClusterConnection` or
+  `TemporalConnection` is labelled, so no claim's person can point a worker
+  elsewhere or change its token. A `WorkerDeployment` may name any
+  `temporalNamespace`, but its Connection's token holds roles on the claim's
+  own Temporal namespace alone, and the frontend refuses the rest.
+- **The controller.** Two replicas with leader election, in
+  `temporal-worker-controller`, restricted and outside the mesh, as the other
+  webhooks are; no metrics, so no kube-rbac-proxy sidecar. Its `ClusterRole`
+  is the chart's, cluster-wide: it gets, lists and watches every `Secret` and
+  `ConfigMap`, and writes `Deployment`s, and `HorizontalPodAutoscaler`s
+  through a `WorkerResourceTemplate`, in every namespace. It dials a
+  Connection's `hostPort`, the frontend's public address
+  `temporal-grpc.$domain:443`, through the ingress gateway, with TLS, the
+  Connection's CA added to the system's, and the token as an API key
+  (`internal/controller/clientpool/clientpool.go` at v1.15.0). The API key is
+  read from the Secret again for every call (`NewAPIKeyDynamicCredentials`),
+  so a refreshed token is used at once. The CA is read only when a client
+  is first dialled, and the client is cached: after the private root is
+  rotated, restart the controller
+  (`kubectl -n temporal-worker-controller rollout restart deploy/temporal-worker-controller-manager`)
+  so that it dials again with the new root.
+- **Its finalizer.** The controller puts `temporal.io/delete-protection` on
+  each `WorkerDeployment`, and on the `Connection` it names, and takes it off
+  a `WorkerDeployment` only once it has cleaned up the deployment's
+  versioning data in Temporal, which needs the claim's token Secret and the
+  server; the Connection's goes once no `WorkerDeployment` names it
+  (`internal/controller/worker_controller.go` at v1.15.0). With the
+  controller, the token or Temporal gone, a `WorkerDeployment` being deleted,
+  and its namespace, stay `Terminating`. So a claim's `WorkerDeployment`s are
+  deleted, and gone, before the claim is removed or sets `temporal: false`
+  (A claim opts in to Temporal, below).
+- **What it calls.** `DescribeWorkerDeployment` and
+  `DescribeWorkerDeploymentVersion`, `DescribeTaskQueue`, `CountWorkflowExecutions`
+  and `DescribeWorkflowExecution`, which need read, and
+  `SetWorkerDeploymentCurrentVersion`, `SetWorkerDeploymentRampingVersion`,
+  `SetWorkerDeploymentManager`, `DeleteWorkerDeploymentVersion`,
+  `UpdateWorkerDeploymentVersionMetadata` and `StartWorkflowExecution`, for
+  its gate workflows, which need write (`common/api/metadata.go` at
+  v1.32.2). The default authorizer compares the role bits as a number
+  (`hasRole >= required`), and write is above read and worker, so the
+  claim's token, `<claim>:worker` and `<claim>:write`, is enough.
+  `GetSystemInfo`, which a dial calls, is a health check anyone may call.
+- **The webhook.** The chart's `WorkerResourceTemplate` webhook, always on,
+  `failurePolicy: Fail` on `CREATE`, `UPDATE` and `DELETE`, so while the
+  controller is down no `WorkerResourceTemplate` can be written or deleted,
+  a namespace holding one included; it allows a template of a
+  `HorizontalPodAutoscaler` alone and checks with a `SubjectAccessReview`
+  that the person may write that kind. The optional `WorkerDeployment`
+  webhook stays off. Its serving certificate is the private CA's, the
+  `Certificate` `temporal-worker-controller-serving-cert`, for
+  `temporal-worker-controller-webhook-service.temporal-worker-controller.svc`
+  from its entry in `PrivateCA.requesters`, and not the chart's self-signed
+  `Issuer`, which approver-policy would deny; cert-manager's cainjector
+  writes the root into the configuration's `caBundle`, by the
+  `cert-manager.io/inject-ca-from` annotation the component adds. The API
+  server reaches the pod's 9443 directly.
+
+`holos/rendertest`'s `TestTemporalWorkerControllerRender` checks the
+committed tree: the aggregated roles, the webhook's certificate and
+namespace, and a `Connection` in each claim that opts in to Temporal on a
+cluster with the controller, and none elsewhere.
+`TestTemporalWorkerControllerGate` checks cue vet's refusals, on copies of
+shipyard's files.
+
+#### Checking the worker controller
+
+```sh
+export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+kubectl -n temporal-worker-controller get pods,certificate
+# two manager pods Running; the Certificate Ready True
+kubectl get validatingwebhookconfiguration temporal-worker-controller-wrt-validating-webhook-configuration \
+  -o jsonpath='{.webhooks[0].clientConfig.caBundle}' | base64 -d | openssl x509 -noout -subject
+# the private root
+kubectl auth can-i create workerdeployments.temporal.io -n <claim> --as <owner> --as-group <owner's groups>
+# yes
+kubectl auth can-i update connections.temporal.io -n <claim> --as <owner> --as-group <owner's groups>
+# no
+```
 
 ## Projects
 
@@ -6437,8 +6551,9 @@ Q66), and on any other cluster it renders nothing:
   and viewers alone (A claim's route, below).
 - **Temporal**, where it opts in, on a cluster that takes `temporal`: a
   Temporal namespace named for it, roles there for its owners, editors and
-  viewers, a Keycloak client for its workers and a token for them (A claim
-  opts in to Temporal, below).
+  viewers, a Keycloak client for its workers and a token for them, and on a
+  cluster that takes `temporal-worker-controller`, the `Connection` its
+  `WorkerDeployment`s name (A claim opts in to Temporal, below).
 
 No Secrets Manager project (Q64), and no RBAC for the
 viewer group, whose members have Quay, and what a binding opens to
@@ -7671,7 +7786,10 @@ claim's namespace, from `Temporal.#Claim` (`components/temporal.cue`):
   `<name>-temporal-token` runs it every 5 minutes and keeps the answer's
   `access_token` alone in the Secret `<name>-temporal-token`, key `token`:
   a worker that reads the Secret again holds a token with at least 10
-  minutes to live. The first token may come before the GroupMembership and
+  minutes to live. The same Secret holds the private root under `ca.crt`,
+  which the ExternalSecret's template copies from the `private-ca`
+  ConfigMap with every refresh (`templateFrom`): a `Connection` takes its CA
+  from a Secret's `ca.crt` alone (`tls.caCertSecretRef`). The first token may come before the GroupMembership and
   the GroupAttributes have reconciled, with an empty `permissions` claim,
   which the frontend refuses; the next refresh, within 5 minutes, heals it. The generator reads only a Secret labelled
   `external-secrets.io/type: webhook`, and the controller delivers the
@@ -7683,11 +7801,53 @@ claim's namespace, from `Temporal.#Claim` (`components/temporal.cue`):
 - **Where the server is.** The ConfigMap `temporal`: `namespace`, the
   frontend's public `address`, `temporal-grpc.$domain:443`, the `ui` link,
   `https://temporal.$domain/namespaces/<name>/workflows`, `connection`,
-  `temporal`, the name a temporal-worker-controller `Connection` in the
-  namespace will take, `audience`, `tokenSecret` and `tokenKey`, and
+  `temporal`, the name of the temporal-worker-controller `Connection` in the
+  namespace, `audience`, `tokenSecret` and `tokenKey`, and
   `caConfigMap` and `caKey`, `private-ca` and `ca.crt`: the private root is
   made in the cluster, so the ConfigMap names trust-manager's, which every
   namespace has, and does not copy it. Nothing in it is secret.
+
+- **The Connection**, on a cluster that takes `temporal-worker-controller`
+  (Temporal's worker controller, above): `temporal`, the name in the
+  ConfigMap, with `hostPort` the frontend's public address,
+  `apiKeySecretRef` the token Secret's `token`, and `tls.caCertSecretRef`
+  the same Secret, for its `ca.crt`. The claim's people read it and cannot
+  write it; a `WorkerDeployment` names it with
+  `workerOptions.connectionRef.name: temporal` and
+  `workerOptions.temporalNamespace: <name>`.
+
+Opting out, or removing the claim, on a cluster with the worker controller:
+delete the claim's `WorkerDeployment`s first, and wait until they are gone,
+while the controller, the token and Temporal are still there. The
+controller's finalizer, `temporal.io/delete-protection`, holds each
+`WorkerDeployment` and the `Connection` until it has cleaned up in Temporal
+with the claim's token (Temporal's worker controller, above); removed after
+the token, they, and the namespace, stay `Terminating`.
+
+```sh
+kubectl -n <name> delete workerdeployments.temporal.io --all --wait
+kubectl -n <name> get workerdeployments.temporal.io,connections.temporal.io -o name
+# nothing but connection.temporal.io/temporal, with no finalizer left
+```
+
+A worker under the controller. The claim's owners and editors write a
+`WorkerDeployment` in the namespace with `kubectl`; the claim's own
+manifests cannot hold one (`#ProjectKinds`, A claim's own manifests), since
+its pod template would pass by the checks the platform makes of a
+`Deployment`'s there. Into each container of each version's pods the
+controller puts `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`,
+`TEMPORAL_DEPLOYMENT_NAME` and `TEMPORAL_WORKER_BUILD_ID`, `TEMPORAL_TLS`
+`true` and `TEMPORAL_TLS_SERVER_CA_CERT_PATH`
+`/etc/temporal/tls-ca/ca.crt`, from the token Secret, which it mounts at
+`/etc/temporal/tls-ca`, and `TEMPORAL_API_KEY` from the Secret's `token`
+(`internal/k8s/deployments.go` at v1.15.0). The environment variable is read
+once, when the pod starts, and the token lives 15 minutes: a worker that
+runs longer reads `/etc/temporal/tls-ca/token`, which the kubelet keeps
+current, again for every connection, such as with the Go SDK's
+`client.NewAPIKeyDynamicCredentials`, and uses the variable only as the
+first value. The worker must call itself by its deployment name and build
+ID, with versioning on, as the controller's guide says. Its pods count
+against the claim's quota (A claim's quota, above).
 
 The claim's owners, admin in the namespace, can read the client's secret,
 its copy and the token, which reach the claim's namespace in Temporal and
@@ -7699,6 +7859,7 @@ frontend's 7236 stays closed to the claim's pods.
 
 ```sh
 kubectl -n <name> get groupattribute,client,group,groupmembership,externalsecret,webhook.generators.external-secrets.io,configmap/temporal
+kubectl -n <name> get connection.temporal.io temporal   # on a cluster with the worker controller
 TOKEN=$(kubectl -n <name> get secret <name>-temporal-token -o jsonpath='{.data.token}' | base64 -d)
 jq -R 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson
   | {aud, permissions, exp}' <<<"$TOKEN"
@@ -7711,7 +7872,7 @@ temporal workflow list --namespace <name> --address temporal-grpc.$domain:443 \
 committed tree has all of these or none, and that the namespace Job makes
 exactly the opted-in claims' namespaces, or that there is no Job.
 `TestClaimTemporal` renders a claim that opts in, and one that does not, on
-shipyard, and expects the failure above on treasury and for a name of 47
+shipyard, where the one that opts in also has its `Connection`, and expects the failure above on treasury and for a name of 47
 characters, in a copy of the module (Render, below).
 
 ### Checking a project

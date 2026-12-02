@@ -243,6 +243,19 @@ pins: shipyard: {
 		postgresql: "18.6-system-trixie"
 	}
 
+	// temporal-worker-controller 1.15.0, from its two OCI charts 0.34.0,
+	// whose appVersion it is. It needs a Temporal server of 1.29.1 or later,
+	// with worker deployment versioning on (components/temporal).
+	temporalWorkerController: {
+		version: "1.15.0"
+		chart:   "0.34.0"
+		digest:  "sha256:5e6943f0f624f2c56f4943034880bba70902d713ff3fa2cac37bd6194caa8261"
+		charts: {
+			crds:       "sha256:6a975e9f3243dc10cea8c0c2d76ad949abf2feb2fd4de0f0c0a08ecf5f7cc1ee"
+			controller: "sha256:81f1369bc5d367a54a374a7666e8e444acb867c79752ae87d97e030bc69b250b"
+		}
+	}
+
 	toolhive: {
 		version: "0.63.0"
 		charts: {

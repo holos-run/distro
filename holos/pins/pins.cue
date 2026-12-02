@@ -478,6 +478,26 @@ import (
 		postgresql: #Version
 	}
 
+	// temporalWorkerController is temporalio's temporal-worker-controller
+	// the temporal-worker-controller and temporal-worker-controller-crds
+	// components run (components/temporal-worker-controller.cue): version is
+	// the release, without its v, the chart's appVersion and, with a v, the
+	// image's tag; chart is the version of its two OCI charts, which have a
+	// numbering of their own; digest is the image's index digest, and charts
+	// the two charts' digests, for the reader, since holos pulls a chart by
+	// version. Optional, as only a cluster that names the components pins
+	// it, and cue vet refuses one that names them without this pin
+	// (clusters.cue).
+	temporalWorkerController?: {
+		version: #Version
+		chart:   #Version
+		digest:  #Digest
+		charts: {
+			crds:       #Digest
+			controller: #Digest
+		}
+	}
+
 	// trustManager is the chart's version, its image's, and the public CA
 	// package its Bundles can include.
 	trustManager: {

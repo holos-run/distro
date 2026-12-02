@@ -112,6 +112,12 @@ import (
 	// (components/temporal). Namespaced too.
 	GroupAttribute?: [_]: {apiVersion: "keycloak.holos.run/v1alpha1", metadata: {...}, ...}
 	Organization?: [_]: {apiVersion: "quay.holos.run/v1alpha1", metadata: {...}, ...}
+
+	// temporal-worker-controller's Connection, v1alpha1, the one version its
+	// 1.15.0 CRD serves (components/temporal-worker-controller), which a
+	// claim that opts in to Temporal renders (components/project).
+	// Namespaced too.
+	Connection?: [_]: {apiVersion: "temporal.io/v1alpha1", metadata: {...}, ...}
 	Repository?: [_]: {apiVersion: "quay.holos.run/v1alpha1", metadata: {...}, ...}
 
 	// Its substrate.holos.run Atespace, v1alpha1, from 0.25.0

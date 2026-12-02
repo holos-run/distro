@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/component: manager
+    app.kubernetes.io/instance: temporal-worker-controller
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: temporal-worker-controller
+    app.kubernetes.io/version: 1.15.0
+  name: temporal-worker-controller-manager
+  namespace: temporal-worker-controller
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: temporal-worker-controller
+      app.kubernetes.io/name: temporal-worker-controller
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/default-container: manager
+      labels:
+        app.kubernetes.io/component: manager
+        app.kubernetes.io/instance: temporal-worker-controller
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: temporal-worker-controller
+        app.kubernetes.io/version: 1.15.0
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: temporal-worker-controller
+                  app.kubernetes.io/name: temporal-worker-controller
+              topologyKey: kubernetes.io/hostname
+            weight: 100
+      containers:
+      - args:
+        - --leader-elect
+        - --health-probe-bind-address=:8081
+        env:
+        - name: CONTROLLER_IDENTITY
+          value: temporal-worker-controller/temporal-worker-controller
+        - name: CONTROLLER_VERSION
+          value: v1.15.0@sha256:5e6943f0f624f2c56f4943034880bba70902d713ff3fa2cac37bd6194caa8261
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: SERVICE_ACCOUNT_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.serviceAccountName
+        - name: ALLOWED_KINDS
+          value: HorizontalPodAutoscaler
+        - name: WRT_HPA_MATCH_LABELS_STRIP_TEMPORAL_PREFIX
+          value: "false"
+        image: docker.io/temporalio/temporal-worker-controller:v1.15.0@sha256:5e6943f0f624f2c56f4943034880bba70902d713ff3fa2cac37bd6194caa8261
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8081
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        name: manager
+        ports:
+        - containerPort: 9443
+          name: webhook-server
+          protocol: TCP
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: 8081
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        resources:
+          limits:
+            cpu: 500m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /tmp/k8s-webhook-server/serving-certs
+          name: cert
+          readOnly: true
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: temporal-worker-controller-service-account
+      terminationGracePeriodSeconds: 10
+      volumes:
+      - name: cert
+        secret:
+          defaultMode: 420
+          secretName: webhook-server-cert
