@@ -398,6 +398,23 @@ registry: [
 	// Temporal namespace of their own. Only a cluster that names it, with
 	// its pin, takes it.
 	{name: "temporal", priority: "optional"},
+	// temporal-worker-controller-crds is temporal-worker-controller's CRDs,
+	// from its own OCI chart, which Argo CD neither prunes nor deletes. It
+	// needs nothing, and comes straight after temporal and before the
+	// claims, each of which, where it opts in to Temporal, renders a
+	// Connection of its kinds.
+	{name: "temporal-worker-controller-crds", priority: "optional"},
+	// temporal-worker-controller is temporalio's worker controller
+	// (components/temporal-worker-controller): its controller, which rolls
+	// out a claim's WorkerDeployments as versioned Deployments and drives
+	// Temporal's worker deployment versioning, its webhook with a serving
+	// certificate from the private CA, and the aggregated roles that let a
+	// claim's owners and editors write its tenant kinds. It needs the CRDs,
+	// cert-manager, the private-ca ClusterIssuer and its policy, and the
+	// temporal server, whose public gRPC address its Connections dial, so it
+	// comes straight after them and before the claims. Only a cluster that
+	// names it, with temporal, its CRDs and its pin, takes it.
+	{name: "temporal-worker-controller", priority: "optional"},
 	// The ProjectClaim collection's components, project-<name>, one per
 	// claim in projects/ (collections.cue), on the clusters the claim
 	// selects, each the project's namespace,

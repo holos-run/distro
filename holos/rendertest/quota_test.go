@@ -262,7 +262,9 @@ type claimLoad struct {
 // ate-workers (components/kagent), and Quay's are the registry's. A claim that
 // opts in to Temporal adds a Webhook generator, which External Secrets runs in
 // its own namespace, and GroupAttributes, which holos-controller writes to
-// Keycloak.
+// Keycloak, and on a cluster with temporal-worker-controller a Connection,
+// which makes no pods: the Deployments the controller makes are a
+// WorkerDeployment's, which the claim's people write, not the render.
 var claimNamespaceKinds = map[string]bool{
 	"api.kagent.dev/Agent":                   true,
 	"api.kagent.dev/AgentTemplate":           true,
@@ -274,6 +276,7 @@ var claimNamespaceKinds = map[string]bool{
 	"networking.istio.io/ServiceEntry":       true,
 	"quay.holos.run/Organization":            true,
 	"quay.holos.run/Repository":              true,
+	"temporal.io/Connection":                 true,
 }
 
 // TestClaimPodsFitQuota checks, on every cluster of the committed render, that

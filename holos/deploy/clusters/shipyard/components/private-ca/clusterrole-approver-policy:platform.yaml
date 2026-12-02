@@ -13,6 +13,7 @@ rules:
         - private-ca-root
         - private-ca-seabank-authenticator
         - private-ca-substrate-shim
+        - private-ca-temporal-worker-controller
         - trust-manager-webhook
       resources:
         - certificaterequestpolicies

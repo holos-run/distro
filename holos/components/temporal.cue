@@ -217,10 +217,13 @@ Temporal: {
 	//     external-secrets.io/type: webhook, which the controller's is not).
 	//   - token: the Secret, and its key, where an access token of the worker
 	//     client is kept, fetched every refresh, and lifespan how long Keycloak
-	//     lets each live.
+	//     lets each live. caKey is the key of the same Secret that holds the
+	//     private root, copied from trust-manager's ConfigMap every refresh,
+	//     where a temporal-worker-controller Connection, which takes a CA
+	//     from a Secret alone, finds it.
 	//   - configMap: the discovery ConfigMap in the claim's namespace, and
-	//     connection the name a temporal-worker-controller Connection there
-	//     will take.
+	//     connection the name of the temporal-worker-controller Connection
+	//     there, on a cluster that takes the controller.
 	#Claim: {
 		name: string
 		roles: {
@@ -247,6 +250,7 @@ Temporal: {
 			key:             "token"
 			refreshInterval: "5m"
 			lifespan:        "15m"
+			caKey:           "ca.crt" & PrivateCA.bundleKey
 		}
 		configMap:  "temporal"
 		connection: "temporal"
