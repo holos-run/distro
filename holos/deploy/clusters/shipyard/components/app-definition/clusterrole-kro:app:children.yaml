@@ -1,0 +1,189 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    labels:
+        rbac.kro.run/aggregate-to-controller: "true"
+    name: kro:app:children
+rules:
+    - apiGroups:
+        - ""
+      resources:
+        - configmaps
+        - limitranges
+        - namespaces
+        - resourcequotas
+        - secrets
+        - serviceaccounts
+        - services
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - apps
+      resources:
+        - deployments
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - authenticator.holos.run
+      resources:
+        - groupgrants
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - cert-manager.io
+      resources:
+        - certificates
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - external-secrets.io
+      resources:
+        - externalsecrets
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - gateway.networking.k8s.io
+      resources:
+        - httproutes
+        - listenersets
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - generators.external-secrets.io
+      resources:
+        - passwords
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - keycloak.holos.run
+      resources:
+        - clients
+        - groupmemberships
+        - groups
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - policy.cert-manager.io
+      resources:
+        - certificaterequestpolicies
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - quay.holos.run
+      resources:
+        - organizations
+        - repositories
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - rbac.authorization.k8s.io
+      resources:
+        - clusterrolebindings
+        - clusterroles
+        - rolebindings
+        - roles
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - security.holos.run
+      resources:
+        - referencegrants
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - security.istio.io
+      resources:
+        - authorizationpolicies
+        - requestauthentications
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - substrate.holos.run
+      resources:
+        - atespaces
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete

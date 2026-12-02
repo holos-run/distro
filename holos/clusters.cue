@@ -978,6 +978,7 @@ clusters: shipyard: {
 		"substrate-shim",
 		"machines-api",
 		"kro",
+		"app-definition",
 		"temporal",
 		"temporal-worker-controller-crds",
 		"temporal-worker-controller",
@@ -991,9 +992,10 @@ clusters: shipyard: {
 	// It syncs holos-run/distro's main, signed with either key.
 	source: upstream
 	// It is a production landing zone, since it builds the software Holos
-	// releases: machines-api's guard rails refuse every rule here. It names
-	// no organizationMembers, so no one signs in to machines-api yet.
+	// releases: machines-api's guard rails refuse every rule here. Its one
+	// organization member is the site's owner.
 	production: true
+	organizationMembers: "jeff@bank.internal": {}
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}

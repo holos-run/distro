@@ -1,0 +1,104 @@
+apiVersion: v1
+data:
+    alex: it is a person's username
+    alice: it is a person's username
+    api: the platform uses it for a namespace or another name of its own
+    app-definition: a component of the platform has it
+    approver-policy: a component of the platform has it
+    argocd: a component of the platform has it
+    argocd-apps: a component of the platform has it
+    ate: the platform serves a host of that name
+    ate-system: the platform uses it for a namespace or another name of its own
+    ate-workers: the platform uses it for a namespace or another name of its own
+    bob: it is a person's username
+    buildkit: a product of the platform has it, which answers on a host of that name
+    carol: it is a person's username
+    ceph-csi-rbd: a component of the platform has it
+    cert-manager: a component of the platform has it
+    checkout: a project claim of the platform has it
+    choria: a project claim of the platform has it
+    cilium: a component of the platform has it
+    cilium-resources: a component of the platform has it
+    cilium-secrets: the platform uses it for a namespace or another name of its own
+    cloudnative-pg: a component of the platform has it
+    cnpg-system: the platform uses it for a namespace or another name of its own
+    coredns: a component of the platform has it
+    default: the platform uses it for a namespace or another name of its own
+    demo: an atespace in Substrate has it
+    external-secrets: a component of the platform has it
+    gateway-api: a component of the platform has it
+    hello: a component of the platform has it
+    hello-app: a project claim of the platform has it
+    hello-two: a project claim of the platform has it
+    holos-run: a project claim of the platform has it
+    ingress-gateway: a component of the platform has it
+    istio-base: a component of the platform has it
+    istio-cni: a component of the platform has it
+    istio-ingress: the platform uses it for a namespace or another name of its own
+    istio-system: the platform uses it for a namespace or another name of its own
+    istiod: a component of the platform has it
+    jeff: it is a person's username
+    k8s: the platform serves a host of that name
+    kagent: an atespace in Substrate has it
+    kagent-crds: a component of the platform has it
+    keycloak: a component of the platform has it
+    keycloak-operator: a component of the platform has it
+    keycloak-realm: a component of the platform has it
+    kro: a component of the platform has it
+    ledger: a project claim of the platform has it
+    local-path: a component of the platform has it
+    local-path-storage: the platform uses it for a namespace or another name of its own
+    machines-api: a component of the platform has it
+    management-namespaces: a component of the platform has it
+    microvm-test: an atespace in Substrate has it
+    morgan: it is a person's username
+    payments: a project claim of the platform has it
+    planboard: a product of the platform has it, which answers on a host of that name
+    platform: the platform uses it for a namespace or another name of its own
+    podcertificate-controller-system: the platform uses it for a namespace or another name of its own
+    private-ca: a component of the platform has it
+    private-ca-bundle: a component of the platform has it
+    product-buildkit-holos-run: a component of the platform has it
+    product-planboard-choria: a component of the platform has it
+    product-planboard-splunk: a component of the platform has it
+    project-checkout: a component of the platform has it
+    project-choria: a component of the platform has it
+    project-hello-app: a component of the platform has it
+    project-hello-two: a component of the platform has it
+    project-holos-run: a component of the platform has it
+    project-ledger: a component of the platform has it
+    project-payments: a component of the platform has it
+    project-sample: a component of the platform has it
+    project-splunk: a component of the platform has it
+    project-temporal-smoke: a component of the platform has it
+    quay: a component of the platform has it
+    ri-pienaar: it is a person's username
+    rustfs: a component of the platform has it
+    sam-okafor: it is a person's username
+    sample: a project claim of the platform has it
+    seabank-authenticator: a component of the platform has it
+    seabank-controller: a component of the platform has it
+    secrets: the platform serves a host of that name
+    secrets-manager: a component of the platform has it
+    splunk: a project claim of the platform has it
+    substrate: a component of the platform has it
+    substrate-shim: a component of the platform has it
+    svc-quay-controller: it is a person's username
+    temporal: a component of the platform has it
+    temporal-grpc: the platform serves a host of that name
+    temporal-smoke: a project claim of the platform has it
+    temporal-system: the platform uses it for a namespace or another name of its own
+    temporal-worker-controller: a component of the platform has it
+    temporal-worker-controller-crds: a component of the platform has it
+    toolhive: a component of the platform has it
+    toolhive-crds: a component of the platform has it
+    toolhive-operator: a component of the platform has it
+    toolhive-system: the platform uses it for a namespace or another name of its own
+    trust-manager: a component of the platform has it
+    ztunnel: a component of the platform has it
+kind: ConfigMap
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: app-admission
+    namespace: kro

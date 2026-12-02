@@ -28,3 +28,8 @@ spec:
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' CustomResourceDefinition
       '' + request.name + '': KRO writes only the CRDs it generates, labelled kro.run/owned'''
     reason: Forbidden
+  - expression: request.name == 'apps.machines.holos.run'
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' CustomResourceDefinition
+      '' + request.name + '': on this cluster KRO generates the CRD of the App kind,
+      apps.machines.holos.run, and no other'''
+    reason: Forbidden

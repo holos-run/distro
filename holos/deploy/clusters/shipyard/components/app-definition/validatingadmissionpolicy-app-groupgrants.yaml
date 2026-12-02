@@ -1,0 +1,47 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: app-groupgrants
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - authenticator.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - groupgrants
+                - groupgrants/status
+    validations:
+        - expression: request.operation != 'UPDATE' || !variables.status || variables.user == 'system:serviceaccount:seabank-authenticator:seabank-authenticator'
+          message: Only its reconciler may write the status of a GroupGrant.
+          messageExpression: '''Only '' + ''system:serviceaccount:seabank-authenticator:seabank-authenticator'' + '' may write the status of GroupGrant '' + request.name + '', and '' + variables.user + '' is not it.'''
+          reason: Forbidden
+        - expression: variables.status || variables.writer || (request.operation == 'UPDATE' && variables.user in ["system:serviceaccount:seabank-authenticator:seabank-authenticator","system:serviceaccount:kube-system:generic-garbage-collector"] && variables.finalizersOnly) || (request.operation == 'DELETE' && variables.user in ["system:serviceaccount:kube-system:generic-garbage-collector","system:serviceaccount:kube-system:namespace-controller"])
+          message: Only Argo CD and KRO may write a GroupGrant, and its reconciler may change only its finalizers and status.
+          messageExpression: 'variables.user == ''system:serviceaccount:seabank-authenticator:seabank-authenticator'' && request.operation == ''UPDATE'' ? ''The reconciler may change only the finalizers and the status of GroupGrant '' + request.name + ''.'' : ''Only Argo CD and KRO may '' + request.operation.lowerAscii() + '' GroupGrant '' + request.name + '', and '' + variables.user + '' is neither.'''
+          reason: Forbidden
+        - expression: request.operation == 'DELETE' || variables.status || (object.metadata.name.startsWith('project-') && size(object.metadata.name) > 8 && object.spec.?groups.orValue([]).all(g, g.startsWith('/projects/' + object.metadata.name.substring(8) + '/') && size(g) > size('/projects/' + object.metadata.name.substring(8) + '/')))
+          message: A GroupGrant is named project-<name> and grants groups under /projects/<name>/ alone.
+          messageExpression: 'object.metadata.name.startsWith(''project-'') && size(object.metadata.name) > 8 ? ''GroupGrant '' + request.name + '' may grant only groups under '' + ''/projects/'' + object.metadata.name.substring(8) + ''/'' + '', and '' + object.spec.?groups.orValue([]).filter(g, !(g.startsWith(''/projects/'' + object.metadata.name.substring(8) + ''/'') && size(g) > size(''/projects/'' + object.metadata.name.substring(8) + ''/''))).join('', '') + '' is not.'' : ''A GroupGrant is named project-<name>, for the project whose groups it grants, and '' + request.name + '' is not.'''
+          reason: Invalid
+        - expression: request.operation == 'DELETE' || variables.status || (object.spec.?backendRef.?name.orValue('') == 'kubernetes')
+          message: A GroupGrant names the Backend kubernetes, the platform authenticator's one.
+          messageExpression: '''GroupGrant '' + request.name + '' names the Backend '' + object.spec.?backendRef.?name.orValue('''') + '', and a GroupGrant names kubernetes, the platform authenticator\''s one.'''
+          reason: Invalid
+    variables:
+        - expression: request.userInfo.username
+          name: user
+        - expression: has(request.subResource) && request.subResource == 'status'
+          name: status
+        - expression: request.userInfo.username in ["system:serviceaccount:argocd:argocd-application-controller","system:serviceaccount:kro:kro"]
+          name: writer
+        - expression: request.operation == 'UPDATE' && has(object.spec) == has(oldObject.spec) && (!has(object.spec) || object.spec == oldObject.spec) && (object.metadata.?labels.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || (k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.?labels.orValue({})[k] == object.metadata.?labels.orValue({})[k])) && oldObject.metadata.?labels.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || k in object.metadata.?labels.orValue({}))) && (object.metadata.?annotations.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || (k in oldObject.metadata.?annotations.orValue({}) && oldObject.metadata.?annotations.orValue({})[k] == object.metadata.?annotations.orValue({})[k])) && oldObject.metadata.?annotations.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || k in object.metadata.?annotations.orValue({})))
+          name: finalizersOnly

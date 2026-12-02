@@ -8,4 +8,5 @@ spec:
     name: platform-members
   instanceRef:
     name: default
-  members: []
+  members:
+  - email: jeff@bank.internal

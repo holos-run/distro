@@ -1,0 +1,24 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: app-backend-impersonation
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - authenticator.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - backends
+    validations:
+        - expression: '!has(object.spec) || !has(object.spec.impersonation)'
+          message: 'A Backend may not set spec.impersonation on a cluster with Apps: each App''s impersonator role names its creator, and delegated impersonation would let a person act as another.'
+          messageExpression: '''Backend '' + request.name + '' may not set spec.impersonation on this cluster: each App\''s impersonator role names its creator, and delegated impersonation would let a person act as another.'''
+          reason: Forbidden
