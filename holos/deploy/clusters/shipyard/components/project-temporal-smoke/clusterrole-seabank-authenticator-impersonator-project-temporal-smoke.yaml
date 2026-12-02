@@ -8,6 +8,7 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
+        - oidc:bob
         - oidc:jeff
       resources:
         - users

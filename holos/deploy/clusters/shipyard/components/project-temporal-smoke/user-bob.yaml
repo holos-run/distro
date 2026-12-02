@@ -1,0 +1,20 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: User
+metadata:
+    labels:
+        holos.run/project: temporal-smoke
+    name: bob
+    namespace: temporal-smoke
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    email: bob@bank.internal
+    firstName: Bob
+    instanceRef:
+        name: default
+        namespace: keycloak
+    lastName: Demo
+    passwordSecretRef:
+        name: seabank-user-bob
+        namespace: keycloak
+    username: bob
