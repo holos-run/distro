@@ -5876,11 +5876,14 @@ flyctl sends the token to Fly.io's own hosts.
      internal_port = 80
    ```
 
-3. Launch:
+3. Launch. The `grep` line stops before `fly launch` when `fly.toml` is
+   missing or its `internal_port` is not 80:
 
    ```sh
-   fly launch --copy-config --local-only --depot=false --builder-pool=false \
-     --deploy-retries 0 --yes --name <name>
+   grep -Eqs '^ *internal_port *= *80 *$' fly.toml \
+     || { echo "STOP: fly.toml missing or not port 80"; false; } \
+     && fly launch --copy-config --local-only --depot=false --builder-pool=false \
+       --deploy-retries 0 --yes --name <name>
    ```
 
    - `--copy-config` starts from your `fly.toml`, so its port and region
@@ -5894,6 +5897,15 @@ flyctl sends the token to Fly.io's own hosts.
    - `--name` is the app's name and its namespace: 2 to 54 characters, in a
      claim's shape. The service refuses a taken or reserved name, with the
      reason.
+
+   The service can refuse the port only at the last call of `fly launch`.
+   No call before it carries `fly.toml`, so by then `fly launch` has made
+   the app, written `fly.toml`, and built and pushed the image. A refusal
+   there leaves the app with no Machine. Fix the port in `fly.toml` and run
+   `fly deploy` with the same build flags (add `--ha=false` for one
+   Machine), or run `fly apps destroy <name>` to start again. Do not run
+   `fly launch` again: it finds the name taken and makes up another, a
+   second app.
 
    `fly launch` writes your `fly.toml` again: it adds `app = '<name>'`, an
    empty `[build]` and a `[[vm]]` of `memory = '1gb'`. Keep the file it
