@@ -58,9 +58,9 @@ func wantRegionEnv(t *testing.T, src, cluster string) map[string]string {
 // TestMachinesAPIRegion checks machines-api's Deployment on each cluster
 // sets MACHINES_API_REGION and MACHINES_API_REGION_NAME to the cluster's
 // region (#Cluster.region) when it has one, and neither when it has none:
-// in the committed render, where marina has a region and shipyard none; and,
+// in the committed render, where marina has mar and shipyard has gar; and,
 // with RENDERTEST_TOOLS=1, in renders of a copy of the module with marina's
-// region removed and with one added to shipyard.
+// region removed, the cluster with none, and shipyard's changed to another.
 func TestMachinesAPIRegion(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "clusters.cue"))
 	if err != nil {
@@ -71,35 +71,38 @@ func TestMachinesAPIRegion(t *testing.T) {
 	if err != nil || len(dirs) == 0 {
 		t.Fatalf("no cluster renders machines-api: %v", err)
 	}
-	var some, none bool
+	var some bool
 	for _, dir := range dirs {
 		cluster := filepath.Base(filepath.Dir(filepath.Dir(dir)))
 		want := wantRegionEnv(t, src, cluster)
-		some, none = some || len(want) > 0, none || len(want) == 0
+		some = some || len(want) > 0
 		if got := regionEnv(readRenderedObjects(t, dir)); !maps.Equal(got, want) {
 			t.Errorf("%s: machines-api's region env = %v, want %v", cluster, got, want)
 		}
 	}
-	if !some || !none {
-		t.Errorf("the committed render has a cluster with a region %v and one without %v; want both", some, none)
+	if !some {
+		t.Error("the committed render has no cluster with a region; want at least one")
 	}
 	if got := wantRegionEnv(t, src, "marina"); got["MACHINES_API_REGION"] != "mar" {
 		t.Errorf("marina's region = %v, want mar", got)
 	}
+	if got := wantRegionEnv(t, src, "shipyard"); got["MACHINES_API_REGION"] != "gar" {
+		t.Errorf("shipyard's region = %v, want gar", got)
+	}
 
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to render with marina's region removed and one added to shipyard, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to render with marina's region removed and shipyard's changed, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
 	}
 	requireTools(t)
 	marina := clusterBlock(t, src, "marina")
 	shipyard := clusterBlock(t, src, "shipyard")
 	edited := strings.Replace(src, marina, reClusterRegion.ReplaceAllString(marina, "\n"), 1)
-	added := "\n\tregion: {\n\t\tcode: \"shp\"\n\t\tname: \"Shipyard, garage\"\n\t}\n"
-	edited = strings.Replace(edited, shipyard, strings.Replace(shipyard, ": {\n", ": {"+added, 1), 1)
+	changed := "\n\tregion: {\n\t\tcode: \"shp\"\n\t\tname: \"Shipyard, other\"\n\t}\n"
+	edited = strings.Replace(edited, shipyard, reClusterRegion.ReplaceAllString(shipyard, changed), 1)
 	dir := module(t, map[string]string{"clusters.cue": edited})
 	for cluster, want := range map[string]map[string]string{
 		"marina":   {},
-		"shipyard": {"MACHINES_API_REGION": "shp", "MACHINES_API_REGION_NAME": "Shipyard, garage"},
+		"shipyard": {"MACHINES_API_REGION": "shp", "MACHINES_API_REGION_NAME": "Shipyard, other"},
 	} {
 		t.Run(cluster, func(t *testing.T) {
 			if got, err := run(dir, "holos", "render", "component", "./components/machines-api",
