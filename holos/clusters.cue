@@ -996,6 +996,12 @@ clusters: shipyard: {
 	// organization member is the site's owner.
 	production: true
 	organizationMembers: "jeff@bank.internal": {}
+	// Its one region, which machines-api serves: gar, a code of its own,
+	// which is no Fly.io region. Without one, fly launch cannot place an app.
+	region: {
+		code: "gar"
+		name: "Shipyard, garage"
+	}
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}
