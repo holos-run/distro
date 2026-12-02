@@ -541,6 +541,12 @@ field of a claim and what its render holds, A claim's own manifests for what a
 claim may sync, A claim's route for how sign-in works, Adding a person, and
 Logging in with kubectl for `kubectl` as yourself through Keycloak.
 
+**Temporal.** On shipyard, the one cluster that runs Temporal, a claim opts
+in with `temporal: true`, and its owners and editors run workers for its
+workflows. tidepool does not take Temporal. [`temporal.md`](temporal.md) is
+the guide, from opting in to a worker and what to check when a call is
+refused.
+
 ## Living with it
 
 **Restart.** tidepool's containers have no restart policy, so after your

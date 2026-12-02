@@ -215,6 +215,48 @@ jobs:
       - name: test
         run: go test ./...
 
+  temporal-example:
+    name: Temporal example worker
+    # examples/temporal-hello-worker, the sample worker of docs/temporal.md, is
+    # a module of its own, so the root module does not take the Temporal SDK
+    # and the Go job's ./... stops at it. It runs where the Go job runs; see
+    # that job's comments on RUNNER_LABELS.
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS) }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: examples/temporal-hello-worker
+    steps:
+      - name: ran on the garage runner
+        if: contains(vars.RUNNER_LABELS, 'garage')
+        working-directory: .
+        run: |
+          echo "runner: ${RUNNER_NAME} (${RUNNER_OS}/${RUNNER_ARCH})"
+          case "${RUNNER_NAME}" in
+            garage-*) ;;
+            *) echo "::error::expected a garage-* runner, got ${RUNNER_NAME}"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: examples/temporal-hello-worker/go.mod
+          cache: true
+          cache-dependency-path: examples/temporal-hello-worker/go.sum
+
+      - name: tidy
+        run: go mod tidy -diff
+
+      # One main package; the build only has to succeed.
+      - name: build
+        run: go build -o /dev/null ./...
+
+      - name: vet
+        run: go vet ./...
+
   render:
     name: Render
     # The rendered manifests in holos/deploy/ are what Argo CD syncs, and

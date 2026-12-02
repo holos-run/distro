@@ -147,6 +147,9 @@ The platform, its components and the rendered manifests live under
 
 - [docs/getting-started.md](docs/getting-started.md), the commands from a
   clone to your own workload on tidepool.
+- [docs/temporal.md](docs/temporal.md), Temporal for a claim on shipyard:
+  opting in, signing in, the roles and a worker, with the sample worker in
+  [examples/temporal-hello-worker/](examples/temporal-hello-worker/).
 - [holos/README.md](holos/README.md), the platform and every component, and
   the runbook of the garage's clusters.
 - [docs/glossary.md](docs/glossary.md), the distro's own terms, such as
