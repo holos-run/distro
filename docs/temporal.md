@@ -36,7 +36,12 @@ You need:
   were checked with 1.10.0, the CLI in the admin tools image shipyard pins
   (`adminTools` in `holos/pins/shipyard.cue`). In that image,
   `temporal --version` prints `temporal version 1.10.0 (Server 1.32.2, UI
-  2.56.1)`.
+  2.56.1)`. Install it one of three ways: the archive for your platform from
+  the v1.10.0 release on GitHub (temporalio/cli, Releases); Temporal's
+  install script, which puts it in `~/.temporalio/bin`
+  (`curl -sSf https://temporal.download/cli.sh | sh -s -- --version 1.10.0`);
+  or Homebrew (`brew install temporal`), which installs the latest release,
+  which may be newer. Check with `temporal --version`.
 - `jq`, to read tokens.
 
 A viewer needs only the root, kubelogin, the CLI and `jq`. A viewer has no
@@ -90,7 +95,7 @@ Once Argo CD syncs the merge, the claim has these in its own namespace
 | --- | --- |
 | ConfigMap `temporal` | Where to connect, below. Nothing in it is secret. |
 | Secret `<claim>-temporal-token` | The workers' access token, key `token`, and the private root, key `ca.crt`. |
-| Connection `temporal` (`temporal.io/v1alpha1`) | Where a `WorkerDeployment` dials, with that token and root. You read it and cannot change it. |
+| Connection `temporal` (`temporal.io/v1alpha1`) | Where a `WorkerDeployment` dials, with that token and root. You read it; no claim role changes it (Roles, below). |
 | Client `temporal-worker-<claim>` and Secret `temporal-worker-<claim>-oidc` | The workers' identity in Keycloak and its client secret, from which the token is made. |
 | Group `/projects/<claim>/temporal/workers`, its GroupAttributes and the GroupMembership `<claim>-temporal-workers` | The roles of the workers' identity. |
 | GroupAttributes `<claim>-temporal-<role>` | Your roles in Temporal, added to your token at sign-in. |
@@ -166,9 +171,14 @@ tok() {
 }
 ```
 
-The first call opens the browser and listens on `localhost:8000`. Sign in
-with the realm, as for `kubectl`. Then check the claim's namespace and list
-its workflows:
+The first call opens the browser and listens on `localhost:8000`, and waits
+until you sign in: the first command that uses `$(tok)` does not run until
+then. Sign in with the realm, as for `kubectl`. In an SSH or headless
+session, add `--skip-open-browser` to `get-token` in `tok`: kubelogin then
+prints the URL to open on stderr, and still listens on `localhost:8000`, so
+open the URL in a browser on the same machine, or forward that port
+(`ssh -L 8000:localhost:8000`). Then check the claim's namespace and list its
+workflows:
 
 ```sh
 temporal operator namespace describe -n $claim --address temporal-grpc.$domain:443 \
@@ -180,11 +190,14 @@ temporal workflow list -n $claim --address temporal-grpc.$domain:443 \
 `--tls` turns on by itself when `--api-key` or a TLS option is given
 (`temporal options`).
 
-**Do not use device code.** The realm requires PKCE of every public client,
-and applies it to the device grant too. kubelogin's `device-code` mode sends
-no PKCE, and Keycloak refuses it with `Missing parameter:
-code_challenge_method`. Leave out `--grant-type`, and the browser flow sends
-PKCE (`holos/README.md`, Temporal, The clients).
+**Do not use device code for `temporal`.** The realm requires PKCE of every
+public client, and applies it to the device grant too. kubelogin's
+`device-code` mode sends no PKCE, and Keycloak refuses it with `Missing
+parameter: code_challenge_method`. Leave out `--grant-type` in `tok`, and the
+browser flow sends PKCE (`holos/README.md`, Temporal, The clients). This is
+about the `temporal` client's token alone. The `shipyard-oidc` context of
+`kubectl` signs in with its own client, `kubectl`, through a device code, and
+that works (`holos/README.md`, Logging in with kubectl).
 
 **The token lasts five minutes.** The `temporal` client sets no lifespan of
 its own
@@ -255,7 +268,7 @@ Editors and viewers):
 | --- | --- | --- |
 | Owner | `<claim>:admin` | `admin`, or `edit` or `view` as the claim's `ownerAccess` says |
 | Editor | `<claim>:write` | `edit`, or `view` where `ownerAccess` is `view` |
-| Viewer | `<claim>:read` | none: `kubectl` is refused with 403 |
+| Viewer | `<claim>:read` | none: `kubectl` is refused with 403, with the messages below |
 | The workers' token | `<claim>:worker` and `<claim>:write` | none: it is not a person |
 
 Temporal's default authorizer compares role bits as a number: worker 1, read
@@ -281,9 +294,25 @@ namespace:
 
 In Kubernetes, owners and editors with `admin` or `edit` write
 `WorkerDeployment`s and `WorkerResourceTemplate`s in the namespace. They read
-the Connection, the token Secret and the client's secret. No member can write
-a Connection, so no one can point a worker elsewhere or change its token
-(`holos/README.md`, Temporal's worker controller, Who writes them).
+the Connection, the token Secret and the client's secret. No claim role
+writes a Connection, so no member can point a worker elsewhere or change its
+token through the claim (`holos/README.md`, Temporal's worker controller, Who
+writes them). A person who is also a platform owner holds `cluster-admin`,
+and can change it, but Argo CD's self-heal puts the rendered Connection back
+within seconds. The controller dials and authenticates from the Connection,
+which is why the platform keeps it.
+
+A viewer's `kubectl` is refused before it reaches the namespace. A read's
+error holds:
+
+```text
+users "oidc:<name>" is forbidden: User "system:serviceaccount:seabank-authenticator:seabank-authenticator-impersonator" cannot impersonate resource "users"
+```
+
+and `kubectl apply` fails first on its schema download, with
+`failed to download openapi: unknown`, before it sends the object. Both mean
+the same: the viewer has no role in Kubernetes. Read workflows in the UI or
+with the CLI.
 
 ## A worker
 
@@ -301,6 +330,19 @@ Do not run both on one task queue. Once a versioned worker's version is
 current, the queue's tasks go to versioned workers, and an unversioned one
 gets none (temporal-worker-controller v1.15.0,
 `internal/controller/worker_controller.go`, the comment on deletion).
+
+To move a task queue from a plain Deployment to the controller, in this
+order:
+
+1. Apply the `WorkerDeployment` (A WorkerDeployment, below), and leave the
+   plain Deployment running.
+2. Wait until `kubectl -n $claim get workerdeployments` shows a build ID
+   under `CURRENT`. From then on the queue's tasks go to the new version.
+3. Delete the plain Deployment.
+
+In the end-to-end run in `temporal-smoke`, the versioned worker became
+current while the plain one still polled the same queue, and no workflow
+failed.
 
 ### The token: read the file, every call
 
@@ -518,25 +560,28 @@ Owners and editors write it with `kubectl`. A claim's own manifests cannot
 hold one: its pod template would pass by the checks the render makes of a
 `Deployment` there (`holos/README.md`, A claim opts in to Temporal).
 
-This section was checked by a server-side dry run on shipyard
-(`kubectl apply --dry-run=server`), which accepted the manifest below. It
-has not yet been run end to end: the outputs shown are what the controller's
-source and CRD say to expect.
+This section ran end to end on shipyard on 2026-12-02, in the claim
+`temporal-smoke`, applied by an editor who followed this guide alone. The
+outputs below are from that run.
 
-This one runs one pod of the image, as a non-root user:
+This one runs one pod of the image, as a non-root user. Set `image` to the
+digest you pushed (Push by tag, and deploy by digest, above). The shell fills
+in `$claim` and `$image`:
 
-```yaml
+```sh
+image=quay.$domain/$claim/hello-worker@sha256:<digest>
+kubectl apply -f - <<EOF
 apiVersion: temporal.io/v1alpha1
 kind: WorkerDeployment
 metadata:
   name: hello
-  namespace: my-project
+  namespace: $claim
 spec:
   replicas: 1
   workerOptions:
     connectionRef:
       name: temporal               # the Connection the platform renders
-    temporalNamespace: my-project  # the claim's Temporal namespace
+    temporalNamespace: $claim      # the claim's Temporal namespace
   rollout:
     strategy: AllAtOnce
   sunset:
@@ -552,7 +597,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: worker
-          image: quay.shipyard.bank.internal/my-project/hello-worker@sha256:<digest>
+          image: $image
           resources:
             requests:
               cpu: 10m
@@ -564,7 +609,12 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+EOF
 ```
+
+To keep it in a file instead, write it with the claim's name in both
+`namespace` and `temporalNamespace`, and the image's digest, and apply the
+file with `kubectl apply -f`.
 
 The fields come from the CRD the platform installs
 (`holos/components/temporal-worker-controller-crds/vendor/0.34.0/temporal-worker-controller-crds/templates/temporal.io_workerdeployments.yaml`):
@@ -579,20 +629,34 @@ The fields come from the CRD the platform installs
 | `template` | A pod template, as a `Deployment`'s. Set exactly one of `template` and `deployment` (a whole `Deployment` spec). A change to it is a new version. |
 | `replicas` | Pods for each live version. |
 
-Apply it and watch:
+Watch it:
 
 ```sh
-kubectl apply -f hello.yaml
 kubectl -n $claim get workerdeployments
 # NAME    CURRENT   TARGET   RAMP %   AGE
 kubectl -n $claim get deployments,pods
+kubectl -n $claim describe workerdeployment hello
 ```
 
-`CURRENT` and `TARGET` are build IDs, and `RAMP %` the ramp. Wait until
-`CURRENT` shows a build ID before you start a workflow: until a version is
-current, nothing polls for it under versioning. The controller names each
-version's `Deployment` from the `WorkerDeployment`'s name and the build ID,
-in at most 47 characters (`ComputeVersionedDeploymentName`). Its pods count
+`CURRENT` and `TARGET` are build IDs, and `RAMP %` the ramp. With
+`AllAtOnce`, the new version became current 10 to 20 seconds after the apply
+in the end-to-end run, and `CURRENT` and `TARGET` then both held the same
+build ID, such as:
+
+```text
+78f0df299b2b3e2c7bcbf275b4b395adbbda4aa40099b7235c83703537-976c
+```
+
+A build ID is the start of the image's digest, a `-`, and 4 hex digits of a
+hash of the pod template. Wait until `CURRENT` shows one before you start a
+workflow: until a version is current, nothing polls for it under versioning.
+The `describe` shows the conditions `ConnectionHealthy` and then
+`RolloutComplete`.
+
+The controller names each version's `Deployment` from the
+`WorkerDeployment`'s name, 10 hex digits of the image's digest and 10 of a
+hash, `<name>-<10 hex>-<10 hex>`, such as `hello-78f0df299b-b0ed151992`, in
+at most 47 characters (`ComputeVersionedDeploymentName`). Its pods count
 against the claim's quota (`holos/README.md`, A claim's quota).
 
 With the profile above, start a workflow on the task queue the worker polls:
@@ -603,9 +667,41 @@ temporal workflow execute --type Hello --task-queue hello --workflow-id hello-1 
 ```
 
 To roll out new code, push a new image and change `image` to its digest. The
-controller makes a new version beside the old one and makes it current. It
-leaves the old one running until its pinned runs are done, then scales it
-down and deletes it by `sunset`.
+controller makes a new version beside the old one and makes it current. The
+old version shows as `draining` while pinned runs are still open on it, and
+then `drained`. Its pods stay through `scaledownDelay` after it has drained,
+`1h` in the manifest above, and count against the claim's quota all that
+time; its `Deployment` goes after `deleteDelay`. Lower `scaledownDelay` if the
+quota is tight.
+
+To see whether a version has drained, describe it in Temporal. The deployment
+name is `<claim>/<WorkerDeployment name>`, and the build ID is the one
+`kubectl get workerdeployments` showed:
+
+```sh
+temporal worker deployment describe --name $claim/hello --api-key "$(tok)"
+temporal worker deployment describe-version --deployment-name $claim/hello \
+  --build-id <build ID> --api-key "$(tok)"
+```
+
+The first lists the deployment's versions with their status; the second
+shows one version's drainage and the task queues it polls. The
+`WorkerDeployment`'s own status says the same:
+`kubectl -n $claim get workerdeployment hello -o yaml`, under `status`.
+
+To see which version ran a workflow:
+
+```sh
+temporal workflow describe -w hello-1 -o json --api-key "$(tok)" |
+  jq .workflowExecutionInfo.versioningInfo
+```
+
+To list the pollers of a task queue that versioned workers poll, CLI 1.10.0
+needs `--legacy-mode`; without it, `task-queue describe` does not list them:
+
+```sh
+temporal task-queue describe --task-queue hello --legacy-mode --api-key "$(tok)"
+```
 
 ### A plain Deployment
 
@@ -695,7 +791,9 @@ kubectl -n $claim get secret $claim-temporal-token -o jsonpath='{.data.token}' |
 | `Request unauthorized` for a start, a signal or a terminate | Your role is read: you are a viewer | Ask an owner to make you an editor. |
 | The namespace `<claim>` is not found, just after the sync | The namespace Job in `temporal` has not run yet | Wait a minute and run `temporal operator namespace describe -n $claim` again. A platform owner reads the Job: `kubectl -n temporal get jobs`. |
 | The namespace `<claim>` is not found, long after the sync | An owner deleted it | A platform owner runs the namespace Job again (What the platform keeps, below). |
-| `Missing parameter: code_challenge_method` | `--grant-type=device-code`, which sends no PKCE | Leave it out, and use the browser flow. |
+| `users "oidc:<name>" is forbidden: User "system:serviceaccount:seabank-authenticator:seabank-authenticator-impersonator" cannot impersonate resource "users"` | You are a viewer: a viewer has no role in Kubernetes | Read workflows in the UI or with the CLI, or ask an owner to make you an editor. |
+| `kubectl apply` says `failed to download openapi: unknown` | The same refusal, met first when `kubectl` fetches the schema | As above. |
+| `Missing parameter: code_challenge_method` | `--grant-type=device-code` in `tok`, which sends no PKCE to the `temporal` client | Leave it out, and use the browser flow. `kubectl`'s own context keeps its device code. |
 | The UI says you do not have permission, or shows nothing | The UI opened on `temporal-system`, or your session's token predates the sync | Choose your namespace, or open the `ui` link. Sign out and in again. If it still refuses, decode the token as above: it holds no role. |
 | A worker logs `Request unauthorized` about 15 minutes after it started | It sends `TEMPORAL_API_KEY`, fixed at start | Read `/etc/temporal/tls-ca/token` for each call (A worker, above). |
 | A new worker is refused for its first few minutes | The first token can come before the roles reconcile, with empty `permissions` | Wait for the next refresh, within 5 minutes, and check the Secret's token as above (`holos/README.md`, A claim opts in to Temporal, The token). |
@@ -708,7 +806,9 @@ kubectl -n $claim get secret $claim-temporal-token -o jsonpath='{.data.token}' |
 
 The platform owns the Connection `temporal`, the workers' Client and its
 secret, the token Secret and what refreshes it, and the ConfigMap
-`temporal`. You cannot change them. It also makes the Temporal namespace,
+`temporal`. No claim role changes them. A platform owner can, with
+`cluster-admin`, but Argo CD's self-heal puts each back within seconds
+(Roles, above). It also makes the Temporal namespace,
 which an owner can change and delete (Roles, above). What you write is the
 workers: `WorkerDeployment`s, and any plain Deployment.
 
