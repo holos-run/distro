@@ -320,6 +320,9 @@ end for a newcomer.
   `holos/brand.cue`; the guide's Change the brand shows what it renames.
   Planboard's images are in Quay, so it cannot be bound on tidepool, whose
   registry is plain.
+- **A claim's owner or editor runs Temporal workflows.** Only on shipyard:
+  `temporal: true` in the claim, then `docs/temporal.md`, from signing in to
+  a worker, with the sample worker in `examples/temporal-hello-worker/`.
 
 ## Rung 3, said plainly
 

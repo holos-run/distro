@@ -6111,6 +6111,12 @@ renders the rest. The server is the distro's build of upstream's 1.32.2,
 admin tools 1.32.2 and the web UI, `temporalio/ui` 2.56.1, the tag chart
 1.8.0's `web.image` names, are upstream's; each is pinned by index digest.
 
+A claim's owner or editor who wants to use Temporal follows
+[docs/temporal.md](../docs/temporal.md), the tenant's guide. It cites this
+section, Temporal's worker controller, A claim opts in to Temporal, Editors
+and viewers, Adding a project, A claim's own manifests, A claim's quota, The
+private CA, The realm and Logging in with kubectl.
+
 - **Tokens.** Keycloak issues every token the server accepts. Temporal's
   default Authorizer and ClaimMapper check a bearer token's signature
   against the realm's JWKS,
@@ -6236,6 +6242,23 @@ admin tools 1.32.2 and the web UI, `temporalio/ui` 2.56.1, the tag chart
   deletes nothing: the Job only creates, so the namespace and its history
   stay until a platform owner deletes them with the admin tools. With no
   claim opted in there is no Job.
+
+  The claim's owners hold `<claim>:admin`, and in v1.32.2 the calls that
+  need admin on a namespace (`common/api/metadata.go`) are theirs too:
+  `UpdateNamespace`, which changes its retention among other settings,
+  `AddSearchAttributes` and `RemoveSearchAttributes`, and
+  `OperatorService/DeleteNamespace`. So an owner can delete the claim's
+  namespace, with its workflows. Nothing makes it again on its own: the
+  Job ran once and stays `Complete`. A platform owner runs it again by
+  deleting it, once Temporal has finished deleting the namespace;
+  the `temporal` Application's self-heal makes the same Job, which runs once
+  more and creates the namespaces that are missing:
+
+  ```sh
+  kubectl -n temporal get jobs -o name | grep temporal-namespaces-
+  kubectl -n temporal delete job temporal-namespaces-<hash>
+  kubectl -n argocd get application temporal   # Synced, Healthy once the Job completes
+  ```
 - **Worker versioning.** Dynamic config turns on
   `system.enableDeploymentVersions` and
   `frontend.workerVersioningWorkflowAPIs`, which temporal-worker-controller
@@ -7841,11 +7864,10 @@ controller puts `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`,
 `/etc/temporal/tls-ca/ca.crt`, from the token Secret, which it mounts at
 `/etc/temporal/tls-ca`, and `TEMPORAL_API_KEY` from the Secret's `token`
 (`internal/k8s/deployments.go` at v1.15.0). The environment variable is read
-once, when the pod starts, and the token lives 15 minutes: a worker that
-runs longer reads `/etc/temporal/tls-ca/token`, which the kubelet keeps
-current, again for every connection, such as with the Go SDK's
-`client.NewAPIKeyDynamicCredentials`, and uses the variable only as the
-first value. The worker must call itself by its deployment name and build
+once, when the pod starts, and the token lives 15 minutes, so a worker does
+not use it: it reads `/etc/temporal/tls-ca/token`, which the kubelet keeps
+current, again for every call, such as with the Go SDK's
+`client.NewAPIKeyDynamicCredentials`. The worker must call itself by its deployment name and build
 ID, with versioning on, as the controller's guide says. Its pods count
 against the claim's quota (A claim's quota, above).
 
