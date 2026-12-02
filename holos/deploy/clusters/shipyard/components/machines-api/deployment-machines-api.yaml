@@ -38,6 +38,10 @@ spec:
           value: shipyard.bank.internal
         - name: MACHINES_API_RULES_FILE
           value: /etc/machines-api/rules.json
+        - name: MACHINES_API_REGION
+          value: gar
+        - name: MACHINES_API_REGION_NAME
+          value: Shipyard, garage
         - name: MACHINES_API_SUBSTRATE_ADDRESS
           value: api.ate-system.svc:443
         - name: MACHINES_API_SUBSTRATE_CA_FILE
