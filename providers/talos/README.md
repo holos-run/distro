@@ -939,8 +939,8 @@ cluster](#adding-a-pool-to-a-running-cluster)). The private root is not
 among them once `talosvm trust` has written `trusted-roots.yaml`, since `gen`
 puts it in every saved config ([The cluster's private
 root](#the-clusters-private-root)); a cluster whose state directory lacks the
-file, as treasury's, cartography's and marina's did when shipyard was built,
-runs `trust` and `gen` before an `apply`. To give a running
+file runs `trust` and `gen` before an `apply`. Treasury's, cartography's and
+marina's lacked it until 2026-12-01; every garage cluster has it now. To give a running
 cluster one patch alone, patch it onto the nodes it is for. A cluster generated before
 `patches/worker.yaml` existed takes the workers' volume this way, before the
 platform's `local-path` with the path under `/var/mnt` is synced: on a node
