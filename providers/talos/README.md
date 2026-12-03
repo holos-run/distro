@@ -472,16 +472,24 @@ cherry-pick #62923), which adds re-enrolment for a pod whose network namespace
 was replaced, and the setting `AMBIENT_RECONCILE_ENROLLMENT_INTERVAL`,
 off by default. With it set, `istio-cni-node` checks every pod with the
 annotation at that interval, and adds again a pod whose network namespace it
-does not have. This reads as the fix for this bug, but it has not been tried
-here. It is set as the istio-cni chart's `env`. Two other settings do not
-help: `istioOwnedCNIConfig` (Istio 1.27 and later) stops Cilium from
+does not have. The variable is a Go duration, read by the node agent in
+`cni/pkg/nodeagent/options.go`; 0, the default, turns the check off. 1.31.5
+also re-enrols such a pod, with no setting, when its IPs change. This reads
+as the fix for this bug.
+
+Marina runs 1.31.5 with the interval at `1m`, set as the istio-cni chart's
+`env` (`holos/components/istio-cni`); the other clusters stay on 1.31.4 and
+follow in a later change. It is not yet proven on marina: no worker reboot
+has been watched with it.
+
+Two other settings do not help: `istioOwnedCNIConfig` (Istio 1.27 and later) stops Cilium from
 overwriting Istio's entry at boot, but the reporters of #60882 say a race
 remains. The node taint that istiod removes once `istio-cni` is ready
 (`pilot.taint.enabled`) is `NoSchedule`, which does not stop a pod already
 on the node from starting again after a reboot.
 
-Until a cluster runs 1.31.5 with the interval set, and a worker reboot shows
-that it re-enrols every pod, the timer above is the repair.
+Until a worker reboot on marina shows that it re-enrols every pod, the timer
+above is the repair, there and on the other clusters.
 
 ### Config
 
