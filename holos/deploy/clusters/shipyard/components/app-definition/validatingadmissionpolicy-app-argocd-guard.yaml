@@ -101,6 +101,17 @@ spec:
                 - groupmemberships
                 - groups
             - apiGroups:
+                - machines.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - claims
+                - machinesapis
+            - apiGroups:
                 - policy.cert-manager.io
               apiVersions:
                 - '*'
@@ -179,11 +190,11 @@ spec:
           name: oldLabels
         - expression: 'request.operation == ''DELETE'' || object == null ? {} : object.metadata.?labels.orValue({})'
           name: newLabels
-        - expression: (variables.oldLabels[?'kro.run/instance-kind'].orValue('') == 'App' && variables.oldLabels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run') || (variables.newLabels[?'kro.run/instance-kind'].orValue('') == 'App' && variables.newLabels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run')
+        - expression: (variables.oldLabels[?'kro.run/instance-kind'].orValue('') in ["App","Claim","MachinesAPI"] && variables.oldLabels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run') || (variables.newLabels[?'kro.run/instance-kind'].orValue('') in ["App","Claim","MachinesAPI"] && variables.newLabels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run')
           name: held
         - expression: request.operation.lowerAscii()
           name: op
-        - expression: '(variables.oldLabels[?''kro.run/instance-kind''].orValue('''') == ''App'' && variables.oldLabels[?''kro.run/instance-group''].orValue('''') == ''machines.holos.run'') ? variables.oldLabels[?''kro.run/instance-name''].orValue('''') : variables.newLabels[?''kro.run/instance-name''].orValue('''')'
+        - expression: '(variables.oldLabels[?''kro.run/instance-kind''].orValue('''') in ["App","Claim","MachinesAPI"] && variables.oldLabels[?''kro.run/instance-group''].orValue('''') == ''machines.holos.run'') ? variables.oldLabels[?''kro.run/instance-name''].orValue('''') : variables.newLabels[?''kro.run/instance-name''].orValue('''')'
           name: app
         - expression: '(variables.oldLabels[?''applyset.kubernetes.io/part-of''].orValue('''') != '''' && variables.oldLabels[?''kro.run/instance-kind''].orValue('''') != '''') ? variables.oldLabels : (variables.newLabels[?''applyset.kubernetes.io/part-of''].orValue('''') != '''' && variables.newLabels[?''kro.run/instance-kind''].orValue('''') != '''') ? variables.newLabels : {}'
           name: kro

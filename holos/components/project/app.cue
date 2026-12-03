@@ -7,30 +7,40 @@ import (
 	"strings"
 )
 
-// app-definition is the ResourceGraphDefinition of the App kind (KRO.app,
+// app-definition is the ResourceGraphDefinitions of the App kind and of the
+// two compositions it nests, Claim and MachinesAPI (KRO.app,
 // components/kro.cue), rendered from this directory with the parameter app:
 // definition, on a cluster that names the component (registry.cue). An App
 // is an app of the Machines service as a record: a cluster-scoped object,
 // named for the app, whose spec holds who created it and in which
 // organization, and which KRO expands into what a claim that opts in to the
 // Machines API stands for (#ClaimRender, claim.cue), with the App's name in
-// place of the claim's and its creator in place of the owner. Nothing writes
-// an App yet but a platform owner by hand.
+// place of the claim's and its creator in place of the owner. The Machines
+// service writes an App for a person's fly apps create or fly launch.
 //
-// The children are the placeholder claim's objects (#ClaimPlaceholderRender,
-// claim.cue), with machinesAPI and every pin of this cluster, and with the
-// creator as a person the platform knows (#creatorKnown): every string of the
-// placeholder's name becomes ${schema.metadata.name}, and its owner's
-// username and email the creator's. So the definition and a CUE claim are one
-// render, and TestAppDefinition (holos/rendertest) checks that, object by
-// object, an App's children are what a CUE claim of the same name and owner
-// renders, but for the differences AppDifferences lists, which this file reads
-// too, so the list is the one place either changes.
+// An App is a composition, with no inheritance (the Preview_Environments
+// planning project, interview Q10 and Q14): its children are one Claim and
+// one MachinesAPI of its name, each a KRO instance of a definition of its
+// own, and the MachinesAPI reads the namespace the Claim made from the
+// Claim's status. AppCompositions says which objects are the MachinesAPI's.
+// A kind of app a later change adds nests the same two beside resources of
+// its own.
+//
+// The children of the Claim and the MachinesAPI are the placeholder claim's
+// objects (#ClaimPlaceholderRender, claim.cue), with machinesAPI and every
+// pin of this cluster, and with the creator as a person the platform knows
+// (#creatorKnown): every string of the placeholder's name becomes
+// ${schema.metadata.name}, and its owner's username and email the creator's.
+// So the definitions and a CUE claim are one render, and TestAppDefinition
+// (holos/rendertest) checks that, object by object, the children of an App's
+// Claim and MachinesAPI are what a CUE claim of the same name and owner
+// renders, but for the differences AppDifferences lists, which this file
+// reads too, so the list is the one place either changes.
 //
 // The component also renders what KRO needs to expand an App: the aggregated
-// ClusterRoles for the App kind and for exactly the children's kinds, and the
-// write guard that holds KRO's writes of an App's children to exactly the
-// objects, namespaces and names the definition renders (Guard, below).
+// ClusterRoles for the three kinds and for exactly their children's kinds,
+// and the write guard that holds KRO's writes of their children to exactly
+// the objects, namespaces and names each definition renders (Guard, below).
 //
 // It renders from components/project/, beside claim.cue, rather than from a
 // directory of its own: holos v0.106.0's CUE fails other components' renders
@@ -185,6 +195,56 @@ AppDifferences: {
 	}
 }
 
+// AppCompositions says which composition renders each of the placeholder
+// claim's objects an App has a child for (the Preview_Environments planning
+// project, interview Q10 and Q14). The MachinesAPI composition renders the
+// objects of machinesAPI, by kind and name with %s for the name, and the
+// Claim composition the rest. So a kind that nests both is what a claim that
+// opts in to the Machines API stands for.
+//
+// machinesAPI are the objects only a claim that opts in renders, and the
+// objects of moved, which a claim renders whether it opts in or not.
+// TestAppCompositions (holos/rendertest) renders the placeholder claim both
+// ways and fails unless that is so, so an object the claim starts to render
+// for the opt-in alone is added here. The Claim renders the objects a claim
+// renders either way as the opt-in renders them: the Namespace with
+// machines-api's app label, the Atespace with the Machines service as an
+// editor and the ConfigMap project with the service's keys.
+AppCompositions: {
+	machinesAPI: [
+		for X in [
+			{kind: "AuthorizationPolicy", name: "app-%s"},
+			{kind: "Client", name: "machines-api-%s"},
+			{kind: "Deployment", name: "signin-%s"},
+			{kind: "ExternalSecret", name: "signin-%s-cookie"},
+			{kind: "HTTPRoute", name: "signin-%s"},
+			{kind: "Password", name: "signin-%s-cookie"},
+			{kind: "ReferenceGrant", name: "robot-%s"},
+			{kind: "Repository", name: "%s"},
+			{kind: "RequestAuthentication", name: "app-%s"},
+			{kind: "Role", name: "machines-api"},
+			{kind: "Role", name: "machines-api-robots-%s"},
+			{kind: "Role", name: "machines-api-token"},
+			{kind: "RoleBinding", name: "machines-api"},
+			{kind: "RoleBinding", name: "machines-api-robots-%s"},
+			{kind: "RoleBinding", name: "machines-api-token"},
+			{kind: "Secret", name: "machines-api-secrets"},
+			{kind: "Service", name: "signin-%s"},
+			{kind: "ServiceAccount", name: "machines-api-app"},
+			{kind: "ServiceAccount", name: "signin-%s"},
+		] {X},
+		for X in moved {X},
+	]
+
+	// moved are the objects a claim renders either way that the MachinesAPI
+	// composition renders all the same.
+	moved: [{
+		kind: "Organization"
+		name: "%s"
+		why:  "The Quay organization, with the robot the Machines service pushes with, is the MachinesAPI composition's, with the Repository in it and the grant for the robot's Secret (Preview_Environments, the item claim-and-machinesapi-compositions)."
+	}]
+}
+
 // _appObjects are the placeholder claim's objects, both artifacts, with the
 // creator as a person the platform knows, by kind and name, as plain data:
 // _appDefinition's input. They are read from the artifacts, as the render
@@ -200,19 +260,21 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 	}
 	holos: spec: artifacts: [(#ResourcesArtifact & {resources: _appDefinition.resources}).artifact]
 
-	// _appDefinition is the App's ResourceGraphDefinition and what KRO needs
-	// for it, on this cluster.
+	// _appDefinition are the ResourceGraphDefinitions of the App and of the
+	// Claim and MachinesAPI compositions it nests, and what KRO needs for
+	// them, on this cluster.
 	_appDefinition: {
 		objects: _appObjects
 
 		let PH = #ClaimPlaceholder
 		let D = AppDifferences
 		let K = KRO
+		let KA = K.app
 
 		// Pattern is the placeholder's name as %s, for the names in
-		// AppDifferences and the write guard.
+		// AppDifferences, AppCompositions and the write guard.
 		let Unpattern = {
-			for X in list.Concat([D.omitted, [for X in D.kro.order.refs {X.to}], [for X in D.kro.order.refs if X.from.name != _|_ {X.from}], [D.kro.order.namespace]]) if X.name != _|_ {
+			for X in list.Concat([D.omitted, AppCompositions.machinesAPI, [for X in D.kro.order.refs {X.to}], [for X in D.kro.order.refs if X.from.name != _|_ {X.from}], [D.kro.order.namespace]]) if X.name != _|_ {
 				(X.name): strings.Replace(X.name, "%s", PH.name, -1)
 			}
 		}
@@ -233,10 +295,22 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			for KEY, O in All if OmittedKeys[KEY] == _|_ if OmittedKinds[O.kind] == _|_ {(KEY): O}
 		}
 
+		// CompOf is the composition of each kept object, claim or
+		// machinesAPI (AppCompositions).
+		let MachinesAPIKeys = {for X in AppCompositions.machinesAPI {((KeyOf & {kind: X.kind, name: X.name}).key): X}}
+		_machinesAPIRendered: [for KEY, _ in MachinesAPIKeys if Kept[KEY] == _|_ {"AppCompositions gives the MachinesAPI \(KEY), which the placeholder claim does not render"}] & []
+		let CompOf = {
+			for KEY, _ in Kept {
+				(KEY): [if MachinesAPIKeys[KEY] != _|_ {"machinesAPI"}, "claim"][0]
+			}
+		}
+
 		// ID is each child's resource id: its kind in lower camel case
 		// (HTTPRoute as httpRoute), then
 		// its name's words with the placeholder's name as App. Two children with
-		// one id conflict (IDs), and KRO's rules for an id are checked.
+		// one id conflict (IDs), and KRO's rules for an id are checked. The ids
+		// are unique across the compositions, though each is a definition of
+		// its own.
 		let ID = {
 			for KEY, O in Kept {
 				let N = strings.Replace(O.metadata.name, PH.name, "app", -1)
@@ -250,18 +324,22 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 
 		let NamespaceKey = (KeyOf & {kind: D.kro.order.namespace.kind, name: D.kro.order.namespace.name}).key
 		let NSID = ID[NamespaceKey]
+		// The Namespace is the Claim's.
+		_namespaceComposition: CompOf[NamespaceKey] & "claim"
 
-		// E are the expressions of the App's schema that stand for the
-		// placeholder's strings.
+		// E are the expressions of a composition's schema that stand for the
+		// placeholder's strings, and namespace the MachinesAPI's namespace,
+		// the one its Claim made.
 		let E = {
-			name:     "${schema.metadata.name}"
-			username: "${schema.spec.creator.username}"
-			email:    "${schema.spec.creator.email}"
+			name:      "${schema.metadata.name}"
+			username:  "${schema.spec.creator.username}"
+			email:     "${schema.spec.creator.email}"
+			namespace: "${schema.spec.namespace}"
 		}
 
-		// Expressions are the only ${...} a child may hold: the schema's three,
+		// Expressions are the only ${...} a child may hold: the schema's four,
 		// and a reference to another child's name.
-		let Expression = #"^\$\{(schema\.metadata\.name|schema\.spec\.creator\.(username|email)|[a-z][a-zA-Z0-9]*\.(metadata|spec)\.name)\}$"#
+		let Expression = #"^\$\{(schema\.metadata\.name|schema\.spec\.creator\.(username|email)|schema\.spec\.namespace|[a-z][a-zA-Z0-9]*\.(metadata|spec)\.name)\}$"#
 
 		// Group is each child's API group.
 		let GroupOf = {
@@ -270,20 +348,38 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			group: [if len(P) == 2 {P[0]}, ""][0]
 		}
 
-		// Children are the App's resources, by the claim's key.
+		// Pattern is a name with the App's name as %s.
+		let Pattern = {
+			in:  string
+			out: strings.Replace(in, PH.name, "%s", -1)
+		}
+
+		// Ready is the readyWhen of a child of a controller's kind, id I, and
+		// of a nested composition: its controller, or KRO, reports it Ready
+		// for its generation.
+		let Ready = {
+			id:  string
+			out: "${\(id).?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == \(id).metadata.generation)}"
+		}
+
+		// Children are the compositions' resources, by the claim's key.
 		let Children = {
 			for KEY, O in Kept {
 				let I = ID[KEY]
 				let G = (GroupOf & {apiVersion: O.apiVersion}).group
+				let C = CompOf[KEY]
 
 				// The placeholder's strings as the schema's expressions, the
-				// namespace as a reference to the Namespace child, and the
-				// fields AppDifferences sets otherwise or removes.
+				// namespace as a reference to the Namespace child in the
+				// Claim and as the namespace its Claim made in the
+				// MachinesAPI, and the fields AppDifferences sets otherwise
+				// or removes.
 				let J0 = json.Marshal(O)
 				let J1 = strings.Replace(strings.Replace(strings.Replace(J0, PH.owner.email, E.email, -1), PH.owner.username, E.username, -1), PH.name, E.name, -1)
+				let NSExpr = [if C == "claim" {"${\(NSID).metadata.name}"}, E.namespace][0]
 				let J2 = [
 					if O.kind == "Namespace" {J1},
-					strings.Replace(J1, "\"namespace\":\"\(E.name)\"", "\"namespace\":\"${\(NSID).metadata.name}\"", -1),
+					strings.Replace(J1, "\"namespace\":\"\(E.name)\"", "\"namespace\":\"\(NSExpr)\"", -1),
 				][0]
 				let FS = [for X in D.fields if X.kind == O.kind {X}]
 				let FOld = [for X in FS {"\"\(X.path[len(X.path)-1])\":\(json.Marshal(X.from))"}]
@@ -301,41 +397,54 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				_added: true & len(AS) <= 1
 				let P = [for X in AS {(#AppSet3 & {in: P0, path: X.path, value: X.value}).out}, P0][0]
 
-				// Ref is the field that names another child, as a reference.
+				// Ref is the field that names another child, as a reference,
+				// to a child of the same composition.
 				let Ref = {
 					if O.roleRef != _|_ {
 						let T = "\(O.roleRef.kind)/\(O.roleRef.name)"
 						if Kept[T] != _|_ {
 							path: ["roleRef", "name"]
-							expr: "${\(ID[T]).metadata.name}"
+							target: T
+							field:  "metadata.name"
 						}
 					}
 					if O.kind == "GroupMembership" {
 						path: ["spec", "groupRef", "name"]
-						expr: "${\(ID["Group/\(O.spec.groupRef.name)"]).metadata.name}"
+						target: "Group/\(O.spec.groupRef.name)"
+						field:  "metadata.name"
 					}
 					if O.kind == "Repository" {
 						path: ["spec", "organizationRef"]
-						expr: "${\(ID["Organization/\(O.spec.organizationRef)"]).spec.name}"
+						target: "Organization/\(O.spec.organizationRef)"
+						field:  "spec.name"
 					}
 				}
+				_refComposition: [if Ref.target != _|_ {CompOf[Ref.target] & C}]
 				let P2 = [
-					if Ref.path != _|_ if len(Ref.path) == 2 {(#AppSet2 & {in: P, path: Ref.path, value: Ref.expr}).out},
-					if Ref.path != _|_ if len(Ref.path) == 3 {(#AppSet3 & {in: P, path: Ref.path, value: Ref.expr}).out},
+					if Ref.path != _|_ if len(Ref.path) == 2 {(#AppSet2 & {in: P, path: Ref.path, value: "${\(ID[Ref.target]).\(Ref.field)}"}).out},
+					if Ref.path != _|_ if len(Ref.path) == 3 {(#AppSet3 & {in: P, path: Ref.path, value: "${\(ID[Ref.target]).\(Ref.field)}"}).out},
 					P,
 				][0]
 				let J4 = json.Marshal(P2)
 
 				// Targets are the children this one must refer to for the order,
-				// by id: the Namespace, and the refs of AppDifferences whose from
-				// is this child.
+				// by id: the Namespace, in the Claim, and the refs of
+				// AppDifferences whose from is this child and whose to is in
+				// the same composition. A ref from a MachinesAPI child to a
+				// Claim child is the App's to keep: the MachinesAPI is made
+				// after its Claim is Ready, from its status, and deleted, with
+				// its children, before it (_crossRefs).
+				let Refs = [
+					for X in D.kro.order.refs
+					let FG = [if X.from.group != _|_ {X.from.group}, "-"][0]
+					let FK = [if X.from.name != _|_ {(KeyOf & X.from).key}, "-"][0]
+					if FG == G || FK == KEY {(KeyOf & X.to).key},
+				]
 				let Targets = {
-					if KEY != NamespaceKey {(NSID): true}
-					for X in D.kro.order.refs {
-						if X.from.group != _|_ if X.from.group == G {((ID[(KeyOf & X.to).key])): true}
-						if X.from.name != _|_ if (KeyOf & X.from).key == KEY {((ID[(KeyOf & X.to).key])): true}
-					}
+					if KEY != NamespaceKey && C == "claim" {(NSID): true}
+					for T in Refs if CompOf[T] == C {(ID[T]): true}
 				}
+				_crossRefs: [for T in Refs if CompOf[T] != C {[C, CompOf[T]] & ["machinesAPI", "claim"]}]
 				let Annotations = {
 					if P2.metadata.annotations != _|_ {
 						for A, V in P2.metadata.annotations
@@ -349,10 +458,11 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				}
 
 				(KEY): {
-					id:       I
-					group:    G
-					resource: #AppResources[O.kind]
-					object:   O
+					id:          I
+					group:       G
+					composition: C
+					resource:    #AppResources[O.kind]
+					object:      O
 					template: {
 						for F, V in P2 if F != "metadata" {(F): V}
 						metadata: {
@@ -361,7 +471,41 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						}
 					}
 					for X in D.kro.readyWhen.kinds if X.group == G && X.kind == O.kind {
-						readyWhen: ["${\(I).?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == \(I).metadata.generation)}"]
+						readyWhen: [(Ready & {id: I}).out]
+					}
+
+					// guard is the child as the guard matches it: API group,
+					// resource, namespace and name, with %s for the App's
+					// name, and for a binding its roleRef, Kind/name, and its
+					// subjects, Kind/namespace/name, joined by commas.
+					guard: {
+						group:     G
+						resource:  #AppResources[O.kind]
+						namespace: (Pattern & {in: [if O.metadata.namespace != _|_ {O.metadata.namespace}, ""][0]}).out
+						name: (Pattern & {in: O.metadata.name}).out
+						roleRef: [
+							if O.roleRef != _|_ {(Pattern & {in: "\(O.roleRef.kind)/\(O.roleRef.name)"}).out},
+							"",
+						][0]
+						subjects: [
+							if O.subjects != _|_ {strings.Join([for S in O.subjects {
+								(Pattern & {in: "\(S.kind)/\([if S.namespace != _|_ {S.namespace}, ""][0])/\(S.name)"}).out
+							}], ",")},
+							"",
+						][0]
+						// rules are a Role's or ClusterRole's rules as the guard
+						// compares them (#AppRules), with %s for the App's name
+						// and %u for its creator's username, which the
+						// impersonator role names as oidc:%u and nothing else
+						// does.
+						rules: [
+							if O.rules != _|_ {
+								let R = (#AppRules & {in: O.rules}).out
+								let U = strings.Replace(R, PlatformAuthenticator.usernamePrefix+PH.owner.username, PlatformAuthenticator.usernamePrefix+"%u", -1)
+								(Pattern & {in: U & !~PH.owner.username}).out
+							},
+							"",
+						][0]
 					}
 
 					// No ${ but the expressions above, and no word of the
@@ -370,6 +514,9 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					_expressions: [for X in regexp.FindAll(#"\$\{[^}]*\}"#, T, -1) if X !~ Expression {X}] & []
 					_dollars:     strings.Count(T, "${") & len(regexp.FindAll(#"\$\{[^}]*\}"#, T, -1))
 					_placeholder: strings.Contains(T, "placeholder") & false
+					// The MachinesAPI refers to no child of the Claim: it has
+					// none, and reads its namespace from its spec.
+					_machinesAPINamespace: [if C == "machinesAPI" {strings.Contains(T, "${\(NSID).") & false}]
 				}
 			}
 		}
@@ -378,10 +525,91 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		// read: it orders them by their references.
 		let Sorted = [for I in list.SortStrings([for _, C in Children {C.id}]) {Children[_ids[I]]}]
 
+		// Creator is the schema's type of a creator in the Claim and the
+		// MachinesAPI: the username and the email their children name, from
+		// the App, whose admission checked them (app-record).
+		let NestedCreator = {
+			username: #"string | required=true immutable=true maxLength=253 pattern="\#(#AppUsernamePattern)" description="The creator's Keycloak username, the owner.""#
+			email:    #"string | required=true immutable=true pattern="\#(#AppEmailPattern)" description="The creator's email, by which holos-controller finds them in the realm.""#
+		}
+
+		// Nested are the two compositions an App nests, each with its kind
+		// (KRO.app), its children and its schema.
+		let Nested = {
+			claim: {
+				kind: KA.claim
+				children: [for X in Sorted if X.composition == "claim" {X}]
+				schema: {
+					spec: creator: #"Creator | required=true immutable=true description="Who created the root this Claim is the namespace and the roles of.""#
+					status: namespace: "${\(NSID).metadata.name}"
+				}
+			}
+			machinesAPI: {
+				kind: KA.machinesAPI
+				children: [for X in Sorted if X.composition == "machinesAPI" {X}]
+				schema: spec: {
+					creator:   #"Creator | required=true immutable=true description="Who created the root this MachinesAPI serves.""#
+					namespace: #"string | required=true immutable=true description="The namespace the Claim of the same root made, from its status.""#
+				}
+			}
+		}
+
+		// AppChildren are the App's own children, a Claim and a MachinesAPI
+		// of its name, by composition: the MachinesAPI reads its namespace
+		// from the Claim's status, so KRO makes it once the Claim is Ready,
+		// and deletes it, and what it made, before the Claim.
+		let NestedCreatorExpr = {
+			username: E.username
+			email:    E.email
+		}
+		let AppChildren = {
+			claim: {
+				id:       "claim"
+				group:    KA.group
+				resource: KA.claim.plural
+				template: {
+					apiVersion: "\(KA.group)/\(KA.version)"
+					kind:       KA.claim.kind
+					metadata: name: E.name
+					spec: creator: NestedCreatorExpr
+				}
+			}
+			machinesAPI: {
+				id:       "machinesAPI"
+				group:    KA.group
+				resource: KA.machinesAPI.plural
+				template: {
+					apiVersion: "\(KA.group)/\(KA.version)"
+					kind:       KA.machinesAPI.kind
+					metadata: name: E.name
+					spec: {
+						creator:   NestedCreatorExpr
+						namespace: "${claim.status.namespace}"
+					}
+				}
+			}
+		}
+
+		// GuardChildren are each composition's children as the guard matches
+		// them, by the kind of the instance that writes them.
+		let GuardChildren = {
+			(KA.kind): [for N in ["claim", "machinesAPI"] {
+				group:     KA.group
+				resource:  AppChildren[N].resource
+				namespace: ""
+				name:      "%s"
+				roleRef:   ""
+				subjects:  ""
+				rules:     ""
+			}]
+			for N, X in Nested {(X.kind.kind): [for C in X.children {C.guard}]}
+		}
+
 		// ByGroup are the children's resources by API group, for the roles and
 		// the guard.
 		let ByGroup = {
 			for C in Children {(C.group): (C.resource): true}
+			for _, C in AppChildren {(C.group): (C.resource): true}
 		}
 
 		// AppOnly are the resources of ByGroup that are not the kro
@@ -395,61 +623,54 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		// children (components/kro).
 		let Verbs = ["get", "list", "watch", "create", "update", "patch", "delete"]
 
-		// Pattern is a name with the App's name as %s.
-		let Pattern = {
-			in:  string
-			out: strings.Replace(in, PH.name, "%s", -1)
-		}
-
-		// GuardChildren are the children as the guard matches them: API group,
-		// resource, namespace and name, with %s for the App's name, and for a
-		// binding its roleRef, Kind/name, and its subjects,
-		// Kind/namespace/name, joined by commas.
-		let GuardChildren = [for C in Sorted {
-			group:     C.group
-			resource:  C.resource
-			namespace: (Pattern & {in: [if C.object.metadata.namespace != _|_ {C.object.metadata.namespace}, ""][0]}).out
-			name: (Pattern & {in: C.object.metadata.name}).out
-			roleRef: [
-				if C.object.roleRef != _|_ {(Pattern & {in: "\(C.object.roleRef.kind)/\(C.object.roleRef.name)"}).out},
-				"",
-			][0]
-			subjects: [
-				if C.object.subjects != _|_ {strings.Join([for S in C.object.subjects {
-					(Pattern & {in: "\(S.kind)/\([if S.namespace != _|_ {S.namespace}, ""][0])/\(S.name)"}).out
-				}], ",")},
-				"",
-			][0]
-			// rules are a Role's or ClusterRole's rules as the guard compares
-			// them (#AppRules), with %s for the App's name and %u for its
-			// creator's username, which the impersonator role names as
-			// oidc:%u and nothing else does.
-			rules: [
-				if C.object.rules != _|_ {
-					let R = (#AppRules & {in: C.object.rules}).out
-					let U = strings.Replace(R, PlatformAuthenticator.usernamePrefix+PH.owner.username, PlatformAuthenticator.usernamePrefix+"%u", -1)
-					(Pattern & {in: U & !~PH.owner.username}).out
-				},
-				"",
-			][0]
-		}]
-
-		// Namespaces are the namespaces outside the App's own that its
-		// children are in, which the guard holds KRO's writes to by an
-		// anchored pattern.
+		// Namespaces are the namespaces outside the App's own that the
+		// compositions' children are in, which the guard holds KRO's writes
+		// to by an anchored pattern.
 		let Namespaces = list.SortStrings([for N, _ in {
-			for C in GuardChildren if C.namespace != "" && C.namespace != "%s" {(C.namespace): true}
+			for _, CS in GuardChildren for C in CS if C.namespace != "" && C.namespace != "%s" {(C.namespace): true}
 		} {N}])
 
 		resources: #Resources & {
-			ResourceGraphDefinition: (K.app.definition): {
-				metadata: labels: "holos.run/component": "app-definition"
+			// The Claim and the MachinesAPI.
+			for _, X in Nested {
+				ResourceGraphDefinition: (X.kind.definition): {
+					metadata: labels: "holos.run/component": "app-definition"
+					spec: {
+						schema: X.schema & {
+							apiVersion: KA.version
+							kind:       X.kind.kind
+							group:      KA.group
+							plural:     X.kind.plural
+							scope:      "Cluster"
+							types: Creator: NestedCreator
+							additionalPrinterColumns: [
+								{name: "Creator", type: "string", jsonPath: ".spec.creator.username"},
+								{name: "State", type: "string", jsonPath: ".status.state"},
+								{name: "Age", type: "date", jsonPath: ".metadata.creationTimestamp"},
+							]
+						}
+						resources: [for C in X.children {
+							id:       C.id
+							template: C.template
+							if C.readyWhen != _|_ {readyWhen: C.readyWhen}
+						}]
+					}
+				}
+			}
+
+			ResourceGraphDefinition: (KA.definition): {
+				metadata: {
+					labels: "holos.run/component": "app-definition"
+					// After the two it nests, whose CRDs KRO needs to build
+					// it; KRO retries one it cannot build yet all the same.
+					annotations: "argocd.argoproj.io/sync-wave": "1"
+				}
 				spec: {
 					schema: {
-						apiVersion: K.app.version
-						kind:       K.app.kind
-						group:      K.app.group
-						plural:     K.app.plural
+						apiVersion: KA.version
+						kind:       KA.kind
+						group:      KA.group
+						plural:     KA.plural
 						scope:      "Cluster"
 						categories: [MachinesAPI.name]
 						// The name is a claim's (#Name, projects/projects.cue): a DNS
@@ -472,37 +693,40 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 							creator: #"Creator | required=true immutable=true description="Who created the App.""#
 							org:     #"string | required=true immutable=true enum="\#(MachinesAPI.organization)" description="The Machines service's organization the App is in.""#
 						}
-						status: namespace: "${\(NSID).metadata.name}"
+						// The namespace the App's Claim made, as before the
+						// split.
+						status: namespace: "${claim.status.namespace}"
 						additionalPrinterColumns: [
 							{name: "Creator", type: "string", jsonPath: ".spec.creator.username"},
 							{name: "State", type: "string", jsonPath: ".status.state"},
 							{name: "Age", type: "date", jsonPath: ".metadata.creationTimestamp"},
 						]
 					}
-					resources: [for C in Sorted {
-						id:       C.id
-						template: C.template
-						if C.readyWhen != _|_ {readyWhen: C.readyWhen}
+					resources: [for N in ["claim", "machinesAPI"] {
+						id:       AppChildren[N].id
+						template: AppChildren[N].template
+						readyWhen: [(Ready & {id: AppChildren[N].id}).out]
 					}]
 				}
 			}
 
-			// KRO's own access to the App kind and its status, which it does not
-			// hold in the chart's aggregation mode. No aggregate-to-admin or
-			// aggregate-to-edit label, as Release and Machine have none, so an
-			// owner cannot write an App with kubectl.
-			ClusterRole: "\(K.release):\(K.app.definition)": {
+			// KRO's own access to the three kinds and their status, which it
+			// does not hold in the chart's aggregation mode. No
+			// aggregate-to-admin or aggregate-to-edit label, as Release and
+			// Machine have none, so an owner cannot write one with kubectl.
+			ClusterRole: "\(K.release):\(KA.definition)": {
 				metadata: labels: (K.aggregateLabel): "true"
 				rules: [{
-					apiGroups: [K.app.group]
-					resources: [K.app.plural, "\(K.app.plural)/status"]
+					apiGroups: [KA.group]
+					resources: list.Concat([for P in [KA.plural, KA.claim.plural, KA.machinesAPI.plural] {[P, "\(P)/status"]}])
 					verbs: ["get", "list", "watch", "update", "patch"]
 				}]
 			}
 
-			// KRO's access to exactly the kinds of an App's children, cluster-wide
-			// as an aggregated role is. The guard holds the writes.
-			ClusterRole: "\(K.release):\(K.app.definition):children": {
+			// KRO's access to exactly the kinds of the compositions' children,
+			// cluster-wide as an aggregated role is. The guard holds the
+			// writes.
+			ClusterRole: "\(K.release):\(KA.definition):children": {
 				metadata: labels: (K.aggregateLabel): "true"
 				rules: [for GROUP in list.SortStrings([for G, _ in ByGroup {G}]) {
 					apiGroups: [GROUP]
@@ -511,11 +735,12 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				}]
 			}
 
-			// bind on every Role and ClusterRole, for the App's bindings to the
-			// roles it renders, which are named for the App, so bind cannot name
-			// them; escalate is the kro component's (kro:children:rbac). The
-			// guard holds each binding to its roleRef and subjects as rendered.
-			ClusterRole: "\(K.release):\(K.app.definition):bind": {
+			// bind on every Role and ClusterRole, for the Claim's and the
+			// MachinesAPI's bindings to the roles they render, which are named
+			// for the App, so bind cannot name them; escalate is the kro
+			// component's (kro:children:rbac). The guard holds each binding
+			// to its roleRef and subjects as rendered.
+			ClusterRole: "\(K.release):\(KA.definition):bind": {
 				metadata: labels: (K.aggregateLabel): "true"
 				rules: [{
 					apiGroups: ["rbac.authorization.k8s.io"]
@@ -524,17 +749,20 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				}]
 			}
 
-			// Guard is the write guard of an App's children: the kro component's
-			// child guard leaves them to it (#AppChild, components/kro.cue).
+			// Guard is the write guard of the children of an App, a Claim and
+			// a MachinesAPI: the kro component's child guard leaves them to it
+			// (#AppChild, components/kro.cue).
 			//
-			// It checks what KRO writes, by group, resource, namespace and name,
-			// each binding's roleRef and subjects, and each role's rules. The
-			// rest of what makes an App safe to expand is the admission
-			// policies of app_admission.cue: who writes an App and what its
-			// name and creator may be, who writes the definition, the
-			// Atespaces and the GroupGrants, and what no ClusterRoleBinding
-			// and no Backend may say.
-			ValidatingAdmissionPolicy: (K.app.guard): {
+			// It checks what KRO writes, by the kind of the instance that
+			// writes it, group, resource, namespace and name, each binding's
+			// roleRef and subjects, and each role's rules, and that a child in
+			// the App's namespace is in the one the App's Claim made. The rest
+			// of what makes an App safe to expand is the admission policies of
+			// app_admission.cue: who writes an App, a Claim and a MachinesAPI
+			// and what an App's name and creator may be, who writes the
+			// definitions, the Atespaces and the GroupGrants, and what no
+			// ClusterRoleBinding and no Backend may say.
+			ValidatingAdmissionPolicy: (KA.guard): {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 				spec: {
 					failurePolicy: "Fail"
@@ -559,8 +787,8 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 							name:       "obj"
 							expression: "request.operation == 'DELETE' ? oldObject : object"
 						},
-						// applyset is the ApplySet ID of the App that writes the
-						// object, and oldApplyset the label before an update.
+						// applyset is the ApplySet ID of the instance that writes
+						// the object, and oldApplyset the label before an update.
 						{
 							name:       "applyset"
 							expression: "variables.obj.metadata.?labels[?'\(K.applysetLabel)'].orValue('')"
@@ -569,41 +797,55 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 							name:       "oldApplyset"
 							expression: "request.operation == 'CREATE' ? '' : oldObject.metadata.?labels[?'\(K.applysetLabel)'].orValue('')"
 						},
-						// app is the App's name, which KRO labels its children with.
+						// app is the name of the instance that writes the object,
+						// which KRO labels its children with: the App's name, as
+						// the Claim and the MachinesAPI an App nests are named for
+						// it. kind is the instance's kind.
 						{
 							name:       "app"
 							expression: "variables.obj.metadata.?labels[?'\(K.instanceNameLabel)'].orValue('')"
 						},
 						{
+							name:       "kind"
+							expression: "variables.obj.metadata.?labels[?'\(K.instanceKindLabel)'].orValue('')"
+						},
+						{
 							name:       "ns"
 							expression: "has(request.namespace) && request.namespace != '' && !(request.resource.group == '' && request.resource.resource == 'namespaces') ? request.namespace : ''"
 						},
-						// children are the definition's children (GuardChildren), and
-						// match the one this write is to, by group, resource,
-						// namespace and name.
+						// children are each definition's children (GuardChildren),
+						// by the kind of the instance, and match the one this write
+						// is to, by group, resource, namespace and name.
 						{
 							name:       "children"
 							expression: json.Marshal(GuardChildren)
 						},
 						{
 							name:       "match"
-							expression: "variables.children.filter(c, c.group == request.resource.group && c.resource == request.resource.resource && c.namespace.replace('%s', variables.app) == variables.ns && c.name.replace('%s', variables.app) == request.name)"
+							expression: "(variables.kind in variables.children ? variables.children[variables.kind] : []).filter(c, c.group == request.resource.group && c.resource == request.resource.resource && c.namespace.replace('%s', variables.app) == variables.ns && c.name.replace('%s', variables.app) == request.name)"
 						},
 					]
 					validations: [
 						{
 							expression:        "variables.applyset != ''"
-							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': it carries no \#(K.applysetLabel) label, so no App owns it'"#
+							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': it carries no \#(K.applysetLabel) label, so no instance owns it'"#
 							reason:            "Forbidden"
 						},
 						{
 							expression:        "request.operation != 'UPDATE' || variables.oldApplyset == variables.applyset"
-							messageExpression: #"'KRO may not adopt ' + \#(What) + ': it exists and does not carry the \#(K.applysetLabel) label of the App that applies it (kubernetes-sigs/kro#957)'"#
+							messageExpression: #"'KRO may not adopt ' + \#(What) + ': it exists and does not carry the \#(K.applysetLabel) label of the instance that applies it (kubernetes-sigs/kro#957)'"#
 							reason:            "Forbidden"
 						},
+						// A delete is KRO removing what an instance made, which
+						// carries that instance's applyset label (above): the
+						// prune of a child a definition dropped, or the delete
+						// of an instance's children, such as those of an App
+						// from before the split, which no definition renders
+						// now. Refusing it would leave the instance's
+						// finalizer for ever.
 						{
-							expression:        "variables.app != '' && size(variables.match) == 1"
-							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': the App definition renders no such child of App ' + variables.app"#
+							expression:        "request.operation == 'DELETE' || (variables.app != '' && size(variables.match) == 1)"
+							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': the definition of ' + variables.kind + ' renders no such child of ' + variables.kind + ' ' + variables.app"#
 							reason:            "Forbidden"
 						},
 						{
@@ -612,7 +854,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 								"!(request.resource.resource in ['rolebindings', 'clusterrolebindings'])",
 								"(size(variables.match) == 1 && object.roleRef.kind + '/' + object.roleRef.name == variables.match[0].roleRef.replace('%s', variables.app) && (has(object.subjects) ? object.subjects.map(s, s.kind + '/' + s.?namespace.orValue('') + '/' + s.name).join(',') : '') == variables.match[0].subjects.replace('%s', variables.app))",
 							], " || ")
-							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': its roleRef and subjects are not the ones the App definition renders'"#
+							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': its roleRef and subjects are not the ones the definition of ' + variables.kind + ' renders'"#
 							reason:            "Forbidden"
 						},
 						// A Role or ClusterRole has exactly the rules the
@@ -627,15 +869,19 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 								"!(request.resource.resource in ['roles', 'clusterroles'])",
 								"(size(variables.match) == 1 && \(#AppRulesCEL) == variables.match[0].rules.replace('%s', variables.app))",
 							], " || ")
-							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': its rules are not the ones the App definition renders for it'"#
+							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': its rules are not the ones the definition of ' + variables.kind + ' renders for it'"#
 							reason:            "Forbidden"
 						},
-						// A child in a namespace is in the App's own, or in one of
-						// the platform namespaces the definition names, by an
-						// anchored pattern.
+						// A child in a namespace is in one of the platform
+						// namespaces the definitions name, by an anchored
+						// pattern, or in the App's own, the one the Claim of its
+						// composition made (#ClaimMade, components/kro.cue): the
+						// Claim's own children, and the MachinesAPI's, whose
+						// namespace is a field of its spec but is admitted here
+						// for who made it alone.
 						{
-							expression:        "variables.ns == '' || (variables.app != '' && variables.ns == variables.app) || variables.ns.matches('^(\(strings.Join(Namespaces, "|")))$')"
-							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': a child of an App is in the App\'s own namespace or in one of \#(strings.Join(Namespaces, ", ")) alone'"#
+							expression:        "request.operation == 'DELETE' || variables.ns == '' || variables.ns.matches('^(\(strings.Join(Namespaces, "|")))$') || (variables.app != '' && variables.ns == variables.app && \((#ClaimMade & {labels: "variables.obj.metadata.?labels.orValue({})"}).out))"
+							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': a child of an App, a Claim or a MachinesAPI is in the namespace the Claim of its App made or in one of \#(strings.Join(Namespaces, ", ")) alone'"#
 							reason:            "Forbidden"
 						},
 						{
@@ -652,7 +898,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': a ClusterRole KRO writes may not aggregate or be aggregated'"#
 							reason:            "Forbidden"
 						},
-						// An App's Namespace carries the labels a claim's does,
+						// A Claim's Namespace carries the labels a claim's does,
 						// Substrate's API access and machines-api's app label among
 						// them, but not a Pod Security level, which the platform
 						// sets.
@@ -668,11 +914,11 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					]
 				}
 			}
-			// The kinds only an App's children may be: KRO holds every verb on
-			// them for the App, cluster-wide, and any other instance's child
-			// of one is refused here, as the kro component's child guard
-			// matches only its own kinds (KRO.children).
-			ValidatingAdmissionPolicy: (K.app.kindsGuard): {
+			// The kinds only the compositions' children may be: KRO holds every
+			// verb on them, cluster-wide, and any other instance's child of
+			// one is refused here, as the kro component's child guard matches
+			// only its own kinds (KRO.children).
+			ValidatingAdmissionPolicy: (KA.kindsGuard): {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 				spec: {
 					failurePolicy: "Fail"
@@ -694,12 +940,12 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					]
 					validations: [{
 						expression:        "false"
-						messageExpression: #"'KRO may not ' + request.operation.lowerAscii() + ' ' + request.resource.resource + ' ' + (has(request.namespace) && request.namespace != '' ? request.namespace + '/' : '') + request.name + ': only the children of an App may be of this kind'"#
+						messageExpression: #"'KRO may not ' + request.operation.lowerAscii() + ' ' + request.resource.resource + ' ' + (has(request.namespace) && request.namespace != '' ? request.namespace + '/' : '') + request.name + ': only the children of an App, a Claim or a MachinesAPI may be of this kind'"#
 						reason:            "Forbidden"
 					}]
 				}
 			}
-			for P in [K.app.guard, K.app.kindsGuard] {
+			for P in [KA.guard, KA.kindsGuard] {
 				ValidatingAdmissionPolicyBinding: (P): {
 					metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 					spec: {

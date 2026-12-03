@@ -135,10 +135,11 @@ _Resources: #Resources & {
 			name:       "kro"
 			expression: "request.userInfo.username == '\(K.username)'"
 		},
-			// On a cluster that takes the app-definition component, an App's
-			// children are held by that component's own guard (KRO.app.guard),
-			// to exactly what the definition renders, and not by this one,
-			// whose namespaces and labels they would fail.
+			// On a cluster that takes the app-definition component, the
+			// children of an App, a Claim and a MachinesAPI are held by that
+			// component's own guard (KRO.app.guard), to exactly what each
+			// definition renders, and not by this one, whose namespaces and
+			// labels they would fail.
 			if K.app.enabled {
 				name:       "not-an-app-child"
 				expression: "!(\(#AppChild))"
@@ -175,6 +176,12 @@ _Resources: #Resources & {
 			{
 				name:       "owner"
 				expression: "variables.release ? variables.oldApplyset : variables.applyset"
+			},
+			// ownerLabels are the labels of the object that name the
+			// instance the write is for: for a release, the old object's.
+			{
+				name:       "ownerLabels"
+				expression: "variables.release ? oldObject.metadata.?labels.orValue({}) : variables.obj.metadata.?labels.orValue({})"
 			},
 			// namespaced is whether the object is in a namespace, and ns
 			// the namespace. A request for a cluster-scoped object has
@@ -218,16 +225,25 @@ _Resources: #Resources & {
 			// A child in a namespace is in its instance's own namespace,
 			// or is of a resource its platform namespace takes: the
 			// instance's own is the one a namespaced instance is in,
-			// which KRO labels its children with, or a Namespace the same
-			// instance made, which carries the instance's applyset label.
+			// which KRO labels its children with, a Namespace the same
+			// instance made, which carries the instance's applyset label,
+			// or, with the app-definition component, a Namespace its
+			// ancestors made: the one the Claim of its own composition made
+			// (#ClaimMade, components/kro.cue), so that a kind's own
+			// resources, such as a database, live in the namespace its Claim
+			// made (Preview_Environments, interview Q24). Each decides by
+			// who made the namespace, from labels only KRO writes, and never
+			// by a namespace a field names.
 			{
-				expression: strings.Join([
+				expression: strings.Join(list.Concat([[
 					"!variables.namespaced",
 					"(variables.ns in variables.platform && request.resource.resource in variables.platform[variables.ns])",
 					"(!(variables.ns in variables.platform) && variables.obj.metadata.?labels[?'\(K.instanceNamespaceLabel)'].orValue('') == variables.ns)",
 					"(!(variables.ns in variables.platform) && namespaceObject.metadata.?labels[?'\(K.applysetLabel)'].orValue('') == variables.owner)",
-				], " || ")
-				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': ' + (variables.ns in variables.platform ? 'a child in the platform namespace ' + variables.ns + ' may only be one of ' + variables.platform[variables.ns].join(', ') : 'namespace ' + variables.ns + ' is not the namespace of the instance nor a platform namespace')"#
+				], [if K.app.enabled {
+					"(!(variables.ns in variables.platform) && \((#ClaimMade & {labels: "variables.ownerLabels"}).out))"
+				}]]), " || ")
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': ' + (variables.ns in variables.platform ? 'a child in the platform namespace ' + variables.ns + ' may only be one of ' + variables.platform[variables.ns].join(', ') : 'namespace ' + variables.ns + ' is not the namespace of the instance, nor one the Claim of its composition made, nor a platform namespace')"#
 				reason:            "Forbidden"
 			},
 			// No child is tracked by Argo CD: an object Argo CD tracks is
@@ -303,12 +319,13 @@ _Resources: #Resources & {
 				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': KRO writes only the CRDs it generates, labelled \#(K.ownedLabel)'"#
 				reason:            "Forbidden"
 			},
-			// With the app-definition component, the App's definition is the
-			// only one (app_admission.cue holds who writes one), and so the
-			// App's is the only CRD KRO generates.
+			// With the app-definition component, the definitions of the App
+			// and of the two compositions it nests are the only ones
+			// (app_admission.cue holds who writes one), and so theirs are the
+			// only CRDs KRO generates.
 			if K.app.enabled {
-				expression:        "request.name == '\(K.app.plural).\(K.app.group)'"
-				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': on this cluster KRO generates the CRD of the App kind, \#(K.app.plural).\#(K.app.group), and no other'"#
+				expression:        "request.name in \(json.Marshal(K.app.crds))"
+				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': on this cluster KRO generates the CRDs of the App kind and the compositions it nests, \#(strings.Join(K.app.crds, ", ")), and no other'"#
 				reason:            "Forbidden"
 			},
 		]

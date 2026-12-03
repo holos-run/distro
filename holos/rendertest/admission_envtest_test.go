@@ -322,32 +322,57 @@ func ofKind(objects []map[string]any, kind string) []map[string]any {
 	return out
 }
 
-// appCRD is a stand-in for the CRD KRO generates for the App kind: the same
-// names and status subresource, a spec it does not check, so the policies
-// alone refuse what this test sends, and the label KRO puts on a CRD it owns.
-var appCRD = map[string]any{
-	"apiVersion": "apiextensions.k8s.io/v1",
-	"kind":       "CustomResourceDefinition",
-	"metadata": map[string]any{
-		"name":   "apps.machines.holos.run",
-		"labels": map[string]any{"kro.run/owned": "true"},
-	},
-	"spec": map[string]any{
-		"group": "machines.holos.run",
-		"scope": "Cluster",
-		"names": map[string]any{"kind": "App", "plural": "apps", "singular": "app", "listKind": "AppList"},
-		"versions": []any{map[string]any{
-			"name": "v1alpha1", "served": true, "storage": true,
-			"subresources": map[string]any{"status": map[string]any{}},
-			"schema": map[string]any{"openAPIV3Schema": map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"spec":   map[string]any{"type": "object", "x-kubernetes-preserve-unknown-fields": true},
-					"status": map[string]any{"type": "object", "x-kubernetes-preserve-unknown-fields": true},
-				},
+// kindCRD is a stand-in for the CRD KRO generates for one of the kinds of
+// the App's definitions: the same names and status subresource, a spec it
+// does not check, so the policies alone refuse what this test sends, and the
+// label KRO puts on a CRD it owns. appCRD is the App's, and nestedCRDs the
+// Claim's and the MachinesAPI's.
+func kindCRD(kind, plural string) map[string]any {
+	return map[string]any{
+		"apiVersion": "apiextensions.k8s.io/v1",
+		"kind":       "CustomResourceDefinition",
+		"metadata": map[string]any{
+			"name":   plural + ".machines.holos.run",
+			"labels": map[string]any{"kro.run/owned": "true"},
+		},
+		"spec": map[string]any{
+			"group": "machines.holos.run",
+			"scope": "Cluster",
+			"names": map[string]any{"kind": kind, "plural": plural, "singular": strings.ToLower(kind), "listKind": kind + "List"},
+			"versions": []any{map[string]any{
+				"name": "v1alpha1", "served": true, "storage": true,
+				"subresources": map[string]any{"status": map[string]any{}},
+				"schema": map[string]any{"openAPIV3Schema": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"spec":   map[string]any{"type": "object", "x-kubernetes-preserve-unknown-fields": true},
+						"status": map[string]any{"type": "object", "x-kubernetes-preserve-unknown-fields": true},
+					},
+				}},
 			}},
-		}},
-	},
+		},
+	}
+}
+
+var (
+	appCRD     = kindCRD("App", "apps")
+	nestedCRDs = []map[string]any{kindCRD("Claim", "claims"), kindCRD("MachinesAPI", "machinesapis")}
+)
+
+// nestedInstance is a Claim or a MachinesAPI, kind, as KRO writes it for
+// the App app: of the App's name, with the labels KRO puts on an App's
+// child.
+func nestedInstance(kind, app string) map[string]any {
+	o := map[string]any{
+		"apiVersion": "machines.holos.run/v1alpha1",
+		"kind":       kind,
+		"metadata":   map[string]any{"name": app},
+		"spec":       map[string]any{"creator": map[string]any{"username": "jeff", "email": "jeff@bank.internal"}},
+	}
+	if kind == "MachinesAPI" {
+		o["spec"].(map[string]any)["namespace"] = app
+	}
+	return asChild(o, "App", "machines.holos.run", app)
 }
 
 func app(name string) map[string]any {
@@ -398,8 +423,11 @@ func TestAdmissionPolicies(t *testing.T) {
 		s.create(o)
 	}
 	s.create(appCRD)
+	for _, o := range nestedCRDs {
+		s.create(o)
+	}
 	waitFor(t, "the CRDs to be served", func() bool {
-		for _, p := range []string{"/apis/machines.holos.run/v1alpha1/apps", "/apis/substrate.holos.run/v1alpha1/atespaces", "/apis/authenticator.holos.run/v1alpha1/groupgrants", "/apis/kro.run/v1alpha1/resourcegraphdefinitions"} {
+		for _, p := range []string{"/apis/machines.holos.run/v1alpha1/apps", "/apis/machines.holos.run/v1alpha1/claims", "/apis/machines.holos.run/v1alpha1/machinesapis", "/apis/substrate.holos.run/v1alpha1/atespaces", "/apis/authenticator.holos.run/v1alpha1/groupgrants", "/apis/kro.run/v1alpha1/resourcegraphdefinitions"} {
 			if code, _ := s.call("GET", p, nil, nil, false); code != 200 {
 				return false
 			}
@@ -438,8 +466,14 @@ func TestAdmissionPolicies(t *testing.T) {
 	notAdopting["spec"].(map[string]any)["owners"] = []any{"user:system:serviceaccount:not-adopting:ate-client"}
 	notAdopting["spec"].(map[string]any)["adopt"] = false
 	s.create(notAdopting)
-	appSpace := copyObject(findKind(t, appDefinitionChildren(t, rgd, "app-fixture"), "Atespace", "app-fixture"))
+	appSpace := copyObject(findKind(t, appDefinitionChildren(t, appDefinition, "app-fixture"), "Atespace", "app-fixture"))
 	s.create(appSpace)
+	// A Claim and a MachinesAPI of an App, as KRO made them.
+	seededNested := map[string]map[string]any{}
+	for _, kind := range []string{"Claim", "MachinesAPI"} {
+		seededNested[kind] = nestedInstance(kind, "seeded")
+		s.create(seededNested[kind])
+	}
 
 	// The policies, their bindings and the parameter object.
 	for _, o := range append(append([]map[string]any{}, appDefinition...), kro...) {
@@ -494,11 +528,8 @@ func TestAdmissionPolicies(t *testing.T) {
 	delete(meta(probeGrant), "annotations")
 	refusedBy("app-groupgrants", asPerson, probeGrant)
 	refusedBy("app-record", asMachinesAPI, app("kube-probe"))
-	probeChild := copyObject(findKind(t, appDefinitionChildren(t, rgd, "app-fixture"), "ConfigMap", "project"))
+	probeChild := copyObject(findKind(t, appInstanceChildren(t, appDefinition, "app-fixture"), "ConfigMap", "project"))
 	meta(probeChild)["name"] = "probe"
-	for k, v := range map[string]string{"applyset.kubernetes.io/part-of": "applyset-test-v1", "kro.run/instance-kind": "App", "kro.run/instance-group": "machines.holos.run", "kro.run/instance-name": "app-fixture"} {
-		setLabel(probeChild, k, v)
-	}
 	refusedBy("kro-app-guard", asKRO, probeChild)
 	refusedBy("app-argocd-guard", asArgoCD, probeChild)
 
@@ -572,6 +603,51 @@ func TestAdmissionPolicies(t *testing.T) {
 	check(write{name: "a person deletes an App", as: asPerson, method: "DELETE", obj: seeded, refuse: "Only the Machines service and the platform's owners may delete"})
 	check(write{name: "KRO deletes an App", as: asKRO, method: "DELETE", obj: seeded, refuse: "may delete"})
 
+	// app-writers: the Claim and the MachinesAPI an App nests, which KRO
+	// alone writes, as the App's children of its name. kro-app-guard holds
+	// KRO's write of one to the same, so a refusal of KRO's may be either's.
+	for _, kind := range []string{"Claim", "MachinesAPI"} {
+		n := nestedInstance(kind, "web-shop")
+		check(write{name: "KRO creates an App's " + kind, as: asKRO, method: "POST", obj: n})
+		check(write{name: "the Machines service creates a " + kind, as: asMachinesAPI, method: "POST", obj: n, refuse: "Only KRO may create " + kind + " web-shop"})
+		check(write{name: "the admin creates a " + kind, as: admin, method: "POST", obj: n, refuse: "Only KRO may create " + kind + " web-shop"})
+		unrooted := copyObject(n)
+		delete(meta(unrooted)["labels"].(map[string]any), "applyset.kubernetes.io/part-of")
+		check(write{name: "KRO creates a " + kind + " no App owns", as: asKRO, method: "POST", obj: unrooted, refuse: "KRO may"})
+		misnamed := copyObject(n)
+		setLabel(misnamed, "kro.run/instance-name", "other")
+		check(write{name: "KRO creates a " + kind + " for an App of another name", as: asKRO, method: "POST", obj: misnamed, refuse: "KRO may"})
+		other := copyObject(n)
+		setLabel(other, "kro.run/instance-kind", "Widget")
+		check(write{name: "KRO creates a " + kind + " for an instance of another kind", as: asKRO, method: "POST", obj: other, refuse: "KRO may"})
+
+		sd := seededNested[kind]
+		upd := current(sd)
+		upd["spec"].(map[string]any)["creator"].(map[string]any)["email"] = "jeff@example.com"
+		check(write{name: "KRO changes a " + kind + "'s spec", as: asKRO, method: "PUT", obj: upd})
+		upd = current(sd)
+		meta(upd)["finalizers"] = []any{"kro.run/finalizer"}
+		setLabel(upd, "kro.run/owned", "true")
+		setLabel(upd, "applyset.kubernetes.io/id", "applyset-y-v1")
+		check(write{name: "KRO stamps a " + kind + "'s finalizer and labels", as: asKRO, method: "PUT", obj: upd})
+		upd = current(sd)
+		setLabel(upd, "kro.run/instance-name", "other")
+		check(write{name: "KRO moves a " + kind + " to another App", as: asKRO, method: "PUT", obj: upd, refuse: "KRO may"})
+		check(write{name: "a person changes a " + kind, as: asPerson, method: "PUT", obj: current(sd), refuse: "Only KRO may change " + kind + " seeded"})
+		check(write{name: "the Machines service changes a " + kind, as: asMachinesAPI, method: "PUT", obj: current(sd), refuse: "Only KRO may change " + kind + " seeded"})
+		st := current(sd)
+		st["status"] = map[string]any{"state": "ACTIVE", "namespace": "seeded"}
+		check(write{name: "KRO writes a " + kind + "'s status", as: asKRO, method: "PUT", obj: st, path: statusPath(sd)})
+		check(write{name: "the Machines service writes a " + kind + "'s status", as: asMachinesAPI, method: "PUT", obj: st, path: statusPath(sd), refuse: "Only KRO may write the status of " + kind + " seeded"})
+		upd = current(sd)
+		meta(upd)["finalizers"] = []any{"foregroundDeletion"}
+		check(write{name: "the garbage collector changes a " + kind + "'s finalizers", as: asGC, method: "PUT", obj: upd})
+		check(write{name: "a person deletes a " + kind, as: asPerson, method: "DELETE", obj: sd, refuse: "Only KRO and the platform's owners may delete " + kind + " seeded"})
+		check(write{name: "the Machines service deletes a " + kind, as: asMachinesAPI, method: "DELETE", obj: sd, refuse: "Only KRO and the platform's owners may delete " + kind + " seeded"})
+		check(write{name: "a platform owner deletes a " + kind, as: asOwner, method: "DELETE", obj: sd})
+		check(write{name: "KRO deletes a " + kind, as: asKRO, method: "DELETE", obj: sd})
+	}
+
 	// app-record.
 	noSpec := app("no-spec")
 	delete(noSpec, "spec")
@@ -644,13 +720,9 @@ func TestAdmissionPolicies(t *testing.T) {
 	newSpace["spec"].(map[string]any)["owners"] = []any{"user:system:serviceaccount:web-shop:ate-client"}
 	newSpace["spec"].(map[string]any)["editors"] = []any{"user:system:serviceaccount:machines-api:machines-api"}
 	newSpace["spec"].(map[string]any)["adopt"] = false
+	// An Atespace and a GroupGrant are a Claim's children.
 	asAppChild := func(o map[string]any, app string) map[string]any {
-		o = copyObject(o)
-		setLabel(o, "applyset.kubernetes.io/part-of", "applyset-test-v1")
-		setLabel(o, "kro.run/instance-kind", "App")
-		setLabel(o, "kro.run/instance-group", "machines.holos.run")
-		setLabel(o, "kro.run/instance-name", app)
-		return o
+		return asChild(o, "Claim", "machines.holos.run", app)
 	}
 	check(write{name: "KRO creates an App's Atespace", as: asKRO, method: "POST", obj: asAppChild(newSpace, "web-shop")})
 	adopting := copyObject(newSpace)
@@ -748,18 +820,8 @@ func TestAdmissionPolicies(t *testing.T) {
 	imp["spec"].(map[string]any)["impersonation"] = map[string]any{"groups": []any{"/platform/owners"}}
 	check(write{name: "a Backend with delegated impersonation", as: asArgoCD, method: "POST", obj: imp, refuse: "may not set spec.impersonation"})
 
-	// kro-app-guard: a child Role's rules.
-	role := copyObject(findKind(t, appDefinitionChildren(t, rgd, "app-fixture"), "Role", "machines-api-token"))
-	setLabel(role, "applyset.kubernetes.io/part-of", "applyset-test-v1")
-	setLabel(role, "kro.run/instance-kind", "App")
-	setLabel(role, "kro.run/instance-group", "machines.holos.run")
-	setLabel(role, "kro.run/instance-name", "app-fixture")
-	check(write{name: "KRO writes an App's Role as the definition renders it", as: asKRO, method: "POST", obj: role})
-	wider := copyObject(role)
-	wider["rules"] = append(wider["rules"].([]any), map[string]any{"apiGroups": []any{""}, "resources": []any{"secrets"}, "verbs": []any{"get"}})
-	check(write{name: "KRO writes an App's Role with a rule more", as: asKRO, method: "POST", obj: wider, refuse: "its rules are not the ones the App definition renders"})
-
-	// kro-crd-guard: KRO generates the App's CRD and no other.
+	// kro-crd-guard: KRO generates the CRDs of the App's definitions and no
+	// other.
 	upd = current(appCRD)
 	meta(upd)["annotations"] = map[string]any{"kro.run/touched": "yes"}
 	check(write{name: "KRO updates the App's CRD", as: asKRO, method: "PUT", obj: upd})
@@ -767,15 +829,20 @@ func TestAdmissionPolicies(t *testing.T) {
 	meta(widget)["name"] = "widgets.example.com"
 	widget["spec"].(map[string]any)["group"] = "example.com"
 	widget["spec"].(map[string]any)["names"] = map[string]any{"kind": "Widget", "plural": "widgets", "singular": "widget", "listKind": "WidgetList"}
-	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRD of the App kind, apps.machines.holos.run, and no other"})
+	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRDs of the App kind and the compositions it nests, apps.machines.holos.run, claims.machines.holos.run, machinesapis.machines.holos.run, and no other"})
+	for _, o := range nestedCRDs {
+		upd = current(o)
+		meta(upd)["annotations"] = map[string]any{"kro.run/touched": "yes"}
+		check(write{name: "KRO updates the CRD " + fmt.Sprint(meta(o)["name"]), as: asKRO, method: "PUT", obj: upd})
+	}
 
 	// app-argocd-guard: a CUE claim on an App's name. The App web-app's
 	// Namespace, a ConfigMap in it and its impersonator ClusterRole exist,
 	// as KRO wrote them; the claim of the same name renders objects of the
 	// same names, which Argo CD writes.
-	appChildren := appDefinitionChildren(t, rgd, "web-app")
+	appChildren := appInstanceChildren(t, appDefinition, "web-app")
 	child := func(kind, name string) map[string]any {
-		return asAppChild(findKind(t, appChildren, kind, name), "web-app")
+		return copyObject(findKind(t, appChildren, kind, name))
 	}
 	appNS := child("Namespace", "web-app")
 	s.create(appNS)
@@ -784,6 +851,29 @@ func TestAdmissionPolicies(t *testing.T) {
 	impersonator := "seabank-authenticator-impersonator-project-web-app"
 	appRole := child("ClusterRole", impersonator)
 	s.create(appRole)
+
+	// kro-app-guard: a child of an App from before the split, which no
+	// definition renders now, in the App's Namespace: KRO deletes it, with
+	// the App or as a prune, and may not create it.
+	oldCM := asChild(findKind(t, appDefinitionChildren(t, appDefinition, "web-app"), "ConfigMap", "project"), "App", "machines.holos.run", "web-app")
+	meta(oldCM)["name"] = "project-before-the-split"
+	s.create(oldCM)
+	check(write{name: "KRO deletes an App's child from before the split", as: asKRO, method: "DELETE", obj: oldCM})
+	again := copyObject(oldCM)
+	meta(again)["name"] = "project-again"
+	check(write{name: "KRO creates an App's child from before the split", as: asKRO, method: "POST", obj: again, refuse: "the definition of App renders no such child"})
+
+	// kro-app-guard: a child Role's rules, in the namespace the App's Claim
+	// made.
+	role := child("Role", "machines-api-token")
+	check(write{name: "KRO writes the Role of an App's MachinesAPI as the definition renders it", as: asKRO, method: "POST", obj: role})
+	wider := copyObject(role)
+	wider["rules"] = append(wider["rules"].([]any), map[string]any{"apiGroups": []any{""}, "resources": []any{"secrets"}, "verbs": []any{"get"}})
+	check(write{name: "KRO writes the Role of an App's MachinesAPI with a rule more", as: asKRO, method: "POST", obj: wider, refuse: "its rules are not the ones the definition of MachinesAPI renders"})
+	elsewhere := copyObject(role)
+	meta(elsewhere)["namespace"] = "app-fixture"
+	setLabel(elsewhere, "kro.run/instance-name", "app-fixture")
+	check(write{name: "KRO writes the Role of an App's MachinesAPI in a namespace no Claim made", as: asKRO, method: "POST", obj: elsewhere, refuse: "is in the namespace the Claim of its App made"})
 	claim := committed(t, "project-choria")
 	asClaim := func(kind, name string) map[string]any {
 		o := copyObject(findKind(t, claim, kind, name))
@@ -850,9 +940,9 @@ func TestAdmissionPolicies(t *testing.T) {
 	b, _ = json.Marshal(goneOrg)
 	_ = json.Unmarshal([]byte(strings.ReplaceAll(string(b), "choria", "gone")), &goneOrg)
 	s.create(goneOrg)
-	goneChildren := appDefinitionChildren(t, rgd, "gone")
+	goneChildren := appInstanceChildren(t, appDefinition, "gone")
 	for _, kind := range []string{"Namespace", "Organization"} {
-		o := asAppChild(findKind(t, goneChildren, kind, "gone"), "gone")
+		o := copyObject(findKind(t, goneChildren, kind, "gone"))
 		meta(o)["resourceVersion"] = meta(s.get(o))["resourceVersion"]
 		check(write{name: "KRO applies an App's " + kind + " over a removed claim's", as: asKRO, method: "PUT", obj: o, refuse: "KRO may not adopt"})
 	}
@@ -905,18 +995,45 @@ func renderedComponents(t *testing.T) []string {
 	return dirs
 }
 
-// appDefinitionChildren are the definition's children for an App of name,
-// created by jeff.
-func appDefinitionChildren(t *testing.T, rgd map[string]any, name string) []map[string]any {
+// appDefinitionChildren are the children of the App's definitions, among
+// defs, for an App of name, created by jeff: the App's own Claim and
+// MachinesAPI, and theirs (evalApp).
+func appDefinitionChildren(t *testing.T, defs []map[string]any, name string) []map[string]any {
 	t.Helper()
-	_, _, byKey := evalChildren(t, rgd, map[string]string{
+	var out []map[string]any
+	for _, c := range appChildren(t, defs, name) {
+		out = append(out, c.object)
+	}
+	return out
+}
+
+// appInstanceChildren are appDefinitionChildren with the labels KRO puts on
+// each, of the instance that writes it: the App, its Claim or its
+// MachinesAPI, each of the App's name.
+func appInstanceChildren(t *testing.T, defs []map[string]any, name string) []map[string]any {
+	t.Helper()
+	var out []map[string]any
+	for _, c := range appChildren(t, defs, name) {
+		out = append(out, asChild(c.object, c.kind, "machines.holos.run", name))
+	}
+	return out
+}
+
+func appChildren(t *testing.T, defs []map[string]any, name string) []*child {
+	t.Helper()
+	_, _, byKey := evalApp(t, defs, map[string]string{
 		"schema.metadata.name":         name,
 		"schema.spec.creator.username": "jeff",
 		"schema.spec.creator.email":    "jeff@bank.internal",
 	})
-	var out []map[string]any
-	for _, c := range byKey {
-		out = append(out, c.object)
+	keys := make([]string, 0, len(byKey))
+	for k := range byKey {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]*child, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, byKey[k])
 	}
 	return out
 }

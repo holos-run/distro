@@ -1,5 +1,6 @@
-# The children of the App definition (app.cue) that a change removes or
-# renames on purpose, by their id in the definition on main.
+# The children of the App's definitions (app.cue), the App's and those of the
+# Claim and the MachinesAPI it nests, that a change removes, renames or moves
+# from one to another on purpose, by their id in the definitions on main.
 #
 # KRO prunes a child that leaves the definition from every App, on its next
 # reconcile, and a child whose id or object changes is one child removed and
@@ -17,4 +18,95 @@
 # removals:
 #   - id: configMapProject
 #     reason: The project ConfigMap moves to the machines-api namespace.
-removals: []
+removals:
+  # The App splits into the Claim and MachinesAPI compositions it nests
+  # (Preview_Environments, the item claim-and-machinesapi-compositions): each
+  # of its children moves into one of them, which may not adopt the App's, so
+  # the live Apps are deleted and created again on the new definitions
+  # (interview Q22a), and none keeps a child of the old one.
+  - id: atespaceApp
+    reason: &split The App's child moves into its Claim or its MachinesAPI; live Apps are deleted and created again (Preview_Environments, interview Q22a).
+  - id: authorizationPolicyAppApp
+    reason: *split
+  - id: authorizationPolicyProjectApp
+    reason: *split
+  - id: certificateAppWildcard
+    reason: *split
+  - id: certificateRequestPolicyProjectApp
+    reason: *split
+  - id: clientMachinesApiApp
+    reason: *split
+  - id: clusterRoleApproverPolicyProjectApp
+    reason: *split
+  - id: clusterRoleBindingApproverPolicyProjectApp
+    reason: *split
+  - id: clusterRoleBindingSeabankAuthenticatorImpersonatorProjectApp
+    reason: *split
+  - id: clusterRoleSeabankAuthenticatorImpersonatorProjectApp
+    reason: *split
+  - id: configMapProject
+    reason: *split
+  - id: deploymentSigninApp
+    reason: *split
+  - id: externalSecretSigninAppCookie
+    reason: *split
+  - id: groupAppRolesEditor
+    reason: *split
+  - id: groupAppRolesOwner
+    reason: *split
+  - id: groupAppRolesViewer
+    reason: *split
+  - id: groupGrantProjectApp
+    reason: *split
+  - id: groupMembershipAppRolesOwner
+    reason: *split
+  - id: httpRouteAteApp
+    reason: *split
+  - id: httpRouteSigninApp
+    reason: *split
+  - id: limitRangePlatformDefault
+    reason: *split
+  - id: listenerSetProjectApp
+    reason: *split
+  - id: namespaceApp
+    reason: *split
+  - id: organizationApp
+    reason: *split
+  - id: passwordSigninAppCookie
+    reason: *split
+  - id: referenceGrantProjectApp
+    reason: *split
+  - id: referenceGrantRobotApp
+    reason: *split
+  - id: repositoryApp
+    reason: *split
+  - id: requestAuthenticationAppApp
+    reason: *split
+  - id: resourceQuotaPlatformQuotaAskSiteOwners
+    reason: *split
+  - id: roleBindingAppEditors
+    reason: *split
+  - id: roleBindingAppOwners
+    reason: *split
+  - id: roleBindingMachinesApi
+    reason: *split
+  - id: roleBindingMachinesApiRobotsApp
+    reason: *split
+  - id: roleBindingMachinesApiToken
+    reason: *split
+  - id: roleMachinesApi
+    reason: *split
+  - id: roleMachinesApiRobotsApp
+    reason: *split
+  - id: roleMachinesApiToken
+    reason: *split
+  - id: secretMachinesApiSecrets
+    reason: *split
+  - id: serviceAccountAteClient
+    reason: *split
+  - id: serviceAccountMachinesApiApp
+    reason: *split
+  - id: serviceAccountSigninApp
+    reason: *split
+  - id: serviceSigninApp
+    reason: *split

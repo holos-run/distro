@@ -10,8 +10,8 @@ spec:
   - expression: request.userInfo.username == 'system:serviceaccount:kro:kro'
     name: kro
   - expression: '!((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
-      == ''App'' && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
-      == ''machines.holos.run'')'
+      in ["App","Claim","MachinesAPI"] && (request.operation == ''DELETE'' ? oldObject
+      : object).metadata.?labels[?''kro.run/instance-group''].orValue('''') == ''machines.holos.run'')'
     name: not-an-app-child
   matchConstraints:
     resourceRules:
@@ -77,13 +77,21 @@ spec:
       in variables.platform[variables.ns]) || (!(variables.ns in variables.platform)
       && variables.obj.metadata.?labels[?''kro.run/instance-namespace''].orValue('''')
       == variables.ns) || (!(variables.ns in variables.platform) && namespaceObject.metadata.?labels[?''applyset.kubernetes.io/part-of''].orValue('''')
-      == variables.owner)'
+      == variables.owner) || (!(variables.ns in variables.platform) && (namespaceObject.metadata.?labels[?''applyset.kubernetes.io/part-of''].orValue('''')
+      != '''' && namespaceObject.metadata.?labels[?''kro.run/instance-kind''].orValue('''')
+      == ''Claim'' && namespaceObject.metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''machines.holos.run'' && variables.ownerLabels[?''kro.run/instance-group''].orValue('''')
+      == ''machines.holos.run'' && variables.ownerLabels[?''kro.run/instance-namespace''].orValue('''')
+      == '''' && variables.ownerLabels[?''kro.run/instance-name''].orValue('''') !=
+      '''' && namespaceObject.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      == variables.ownerLabels[?''kro.run/instance-name''].orValue('''')))'
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
       ''/'' : '''') + request.name + '': '' + (variables.ns in variables.platform
       ? ''a child in the platform namespace '' + variables.ns + '' may only be one
       of '' + variables.platform[variables.ns].join('', '') : ''namespace '' + variables.ns
-      + '' is not the namespace of the instance nor a platform namespace'')'
+      + '' is not the namespace of the instance, nor one the Claim of its composition
+      made, nor a platform namespace'')'
     reason: Forbidden
   - expression: '!variables.obj.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].hasValue()'
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
@@ -125,6 +133,8 @@ spec:
     name: release
   - expression: 'variables.release ? variables.oldApplyset : variables.applyset'
     name: owner
+  - expression: 'variables.release ? oldObject.metadata.?labels.orValue({}) : variables.obj.metadata.?labels.orValue({})'
+    name: ownerLabels
   - expression: has(request.namespace) && request.namespace != '' && !(request.resource.group
       == '' && request.resource.resource == 'namespaces')
     name: namespaced

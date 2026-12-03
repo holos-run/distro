@@ -62,29 +62,60 @@ func treeAt(t *testing.T, rev, dir string) []map[string]any {
 
 // world is what a revision of the platform puts on marina for an App: the
 // CRDs of the children's kinds and KRO's, the kro and app-definition
-// components, and KRO's image.
+// components, the definitions among them in the order they are applied,
+// those an App nests first, and KRO's image.
 type world struct {
 	name  string
 	crds  []map[string]any
 	kro   []map[string]any
 	app   []map[string]any
 	rgd   map[string]any
+	defs  []map[string]any
 	image string
 }
 
-// childKinds are the group/kind pairs of a definition's children.
-func childKinds(rgd map[string]any) map[string]bool {
+// nested is whether the world's App nests a Claim and a MachinesAPI.
+func (w world) nested() bool { return len(w.defs) > 1 }
+
+// childKinds are the group/kind pairs of the definitions' children, but the
+// kinds of the definitions themselves, whose CRDs KRO generates.
+func childKinds(rgds ...map[string]any) map[string]bool {
+	own := map[string]bool{}
+	for _, rgd := range rgds {
+		schema := rgd["spec"].(map[string]any)["schema"].(map[string]any)
+		own[fmt.Sprint(schema["group"])+"/"+fmt.Sprint(schema["kind"])] = true
+	}
 	out := map[string]bool{}
-	for _, r := range rgd["spec"].(map[string]any)["resources"].([]any) {
-		tpl := r.(map[string]any)["template"].(map[string]any)
-		gv := fmt.Sprint(tpl["apiVersion"])
-		g := ""
-		if i := strings.LastIndex(gv, "/"); i >= 0 {
-			g = gv[:i]
+	for _, rgd := range rgds {
+		for _, r := range rgd["spec"].(map[string]any)["resources"].([]any) {
+			tpl := r.(map[string]any)["template"].(map[string]any)
+			gv := fmt.Sprint(tpl["apiVersion"])
+			g := ""
+			if i := strings.LastIndex(gv, "/"); i >= 0 {
+				g = gv[:i]
+			}
+			if k := g + "/" + fmt.Sprint(tpl["kind"]); !own[k] {
+				out[k] = true
+			}
 		}
-		out[g+"/"+fmt.Sprint(tpl["kind"])] = true
 	}
 	return out
+}
+
+// definitions are the ResourceGraphDefinitions of the app-definition
+// component's objects, those the App nests first and the App's last.
+func definitions(objects []map[string]any) []map[string]any {
+	var out []map[string]any
+	var app map[string]any
+	for _, o := range ofKind(objects, "ResourceGraphDefinition") {
+		if meta(o)["name"] == "app" {
+			app = o
+			continue
+		}
+		out = append(out, o)
+	}
+	sort.Slice(out, func(i, j int) bool { return fmt.Sprint(meta(out[i])["name"]) < fmt.Sprint(meta(out[j])["name"]) })
+	return append(out, app)
 }
 
 // loadWorld reads a revision's world, rev "" for the working tree. The CRDs
@@ -97,6 +128,7 @@ func loadWorld(t *testing.T, name, rev string, crdFiles []string) world {
 	w.kro = treeAt(t, rev, marinaComponent("kro"))
 	w.app = treeAt(t, rev, marinaComponent("app-definition"))
 	w.rgd = findKind(t, w.app, "ResourceGraphDefinition", "app")
+	w.defs = definitions(w.app)
 	for _, f := range crdFiles {
 		var objs []map[string]any
 		if rev != "" {
@@ -119,11 +151,11 @@ func loadWorld(t *testing.T, name, rev string, crdFiles []string) world {
 // childCRDFiles are the files of marina's render, relative to the
 // repository's root, that hold the CRDs of the kinds the definitions'
 // children are, of the API groups an API server does not serve itself.
-func childCRDFiles(t *testing.T, rgds ...map[string]any) []string {
+func childCRDFiles(t *testing.T, worlds ...[]map[string]any) []string {
 	t.Helper()
 	want := map[string]bool{}
-	for _, rgd := range rgds {
-		for k := range childKinds(rgd) {
+	for _, defs := range worlds {
+		for k := range childKinds(defs...) {
 			want[k] = true
 		}
 	}
@@ -596,14 +628,17 @@ func standIn(ctx context.Context, s *apiServer) {
 // finalizes a deleted Namespace. In order:
 //
 //  1. main's world: the CRDs of the children's kinds, the kro and
-//     app-definition components, and main's KRO; the definition applied as
-//     Argo CD, and an App created as the Machines service, which becomes
-//     ACTIVE with main's children.
+//     app-definition components, and main's KRO; the definitions applied as
+//     Argo CD, those the App nests first, and an App created as the
+//     Machines service, which becomes ACTIVE with main's children.
 //  2. this change's world, applied over it in the same order, with this
-//     change's KRO if its image differs: the definition becomes Ready at its
-//     new generation, and the App ACTIVE with every child of the new
-//     definition and none that it removed, and stays so through two of
-//     KRO's requeues.
+//     change's KRO if its image differs: the definitions become Ready at
+//     their new generations, and the App ACTIVE with every child of the new
+//     definitions and none that they removed, and stays so through two of
+//     KRO's requeues. A change that splits the App into the Claim and the
+//     MachinesAPI syncs over the App, deletes it, and sees every child of
+//     either definition gone, then creates it again, as the rollout of the
+//     split does with an App that lives across the sync.
 //  3. a further revision, a key added to the project ConfigMap's data, which
 //     reaches the App: the test's own check that a new revision is rolled
 //     out to an App that exists, so step 2 is not passed by a KRO that
@@ -632,8 +667,8 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 	start := time.Now()
 
 	next := loadWorld(t, "this change", "", nil)
-	baseRGD := findKind(t, treeAt(t, rev, marinaComponent("app-definition")), "ResourceGraphDefinition", "app")
-	crdFiles := childCRDFiles(t, baseRGD, next.rgd)
+	baseDefs := definitions(treeAt(t, rev, marinaComponent("app-definition")))
+	crdFiles := childCRDFiles(t, baseDefs, next.defs)
 	base := loadWorld(t, rev, rev, crdFiles)
 	next = loadWorld(t, "this change", "", crdFiles)
 
@@ -653,10 +688,12 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 	// The namespaces the children are in, but the App's own, and KRO's.
 	namespaces := map[string]bool{"kro": true}
 	for _, w := range []world{base, next} {
-		for _, r := range w.rgd["spec"].(map[string]any)["resources"].([]any) {
-			md, _ := r.(map[string]any)["template"].(map[string]any)["metadata"].(map[string]any)
-			if ns, ok := md["namespace"].(string); ok && !strings.Contains(ns, "${") {
-				namespaces[ns] = true
+		for _, rgd := range w.defs {
+			for _, r := range rgd["spec"].(map[string]any)["resources"].([]any) {
+				md, _ := r.(map[string]any)["template"].(map[string]any)["metadata"].(map[string]any)
+				if ns, ok := md["namespace"].(string); ok && !strings.Contains(ns, "${") {
+					namespaces[ns] = true
+				}
 			}
 		}
 	}
@@ -674,11 +711,12 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 		})
 	}
 
-	// install applies a world but its definition: the CRDs, then the
-	// components but the definition and KRO's Deployment, each ClusterRole
+	// install applies a world but its definitions: the CRDs, then the
+	// components but the definitions and KRO's Deployment, each ClusterRole
 	// that aggregates to KRO's bound to KRO directly (an API server alone
 	// does not aggregate). The caller starts KRO, if it is another, and
-	// applies the definition as Argo CD after it, as a sync does.
+	// applies the definitions as Argo CD after it, as a sync does
+	// (applyDefinitions).
 	install := func(w world) {
 		t.Helper()
 		for _, o := range w.crds {
@@ -736,8 +774,8 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 		_ = json.Unmarshal([]byte(body), &l)
 		return l.Items
 	}
-	rgdStatus := func() string {
-		o := s.get(map[string]any{"apiVersion": "kro.run/v1alpha1", "kind": "ResourceGraphDefinition", "metadata": map[string]any{"name": "app"}})
+	rgdStatus := func(name string) string {
+		o := s.get(map[string]any{"apiVersion": "kro.run/v1alpha1", "kind": "ResourceGraphDefinition", "metadata": map[string]any{"name": name}})
 		var revs []any
 		for _, r := range revisions() {
 			revs = append(revs, map[string]any{"name": meta(r)["name"], "snapshotGeneration": r["spec"].(map[string]any)["snapshot"].(map[string]any)["generation"], "status": r["status"]})
@@ -748,10 +786,10 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 	// revisionReady is whether a GraphRevision of the definition's
 	// generation is Ready: the revision KRO compiled from this generation,
 	// which the instance controller then serves.
-	revisionReady := func(gen any) bool {
+	revisionReady := func(name string, gen any) bool {
 		for _, r := range revisions() {
 			snap, _ := r["spec"].(map[string]any)["snapshot"].(map[string]any)
-			if snap["name"] != "app" || fmt.Sprint(snap["generation"]) != fmt.Sprint(gen) {
+			if snap["name"] != name || fmt.Sprint(snap["generation"]) != fmt.Sprint(gen) {
 				continue
 			}
 			st, _ := r["status"].(map[string]any)
@@ -768,10 +806,10 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 	// rgdReady is whether the definition's every condition is true for its
 	// generation, it is Active, and the GraphRevision of its generation is
 	// Ready.
-	rgdReady := func() bool {
-		o := s.get(map[string]any{"apiVersion": "kro.run/v1alpha1", "kind": "ResourceGraphDefinition", "metadata": map[string]any{"name": "app"}})
+	rgdReady := func(name string) bool {
+		o := s.get(map[string]any{"apiVersion": "kro.run/v1alpha1", "kind": "ResourceGraphDefinition", "metadata": map[string]any{"name": name}})
 		st, _ := o["status"].(map[string]any)
-		if st["state"] != "Active" || !revisionReady(meta(o)["generation"]) {
+		if st["state"] != "Active" || !revisionReady(name, meta(o)["generation"]) {
 			return false
 		}
 		conds, _ := st["conditions"].([]any)
@@ -786,6 +824,19 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 			}
 		}
 		return ready
+	}
+
+	// applyDefinitions applies definitions as Argo CD, each once the one
+	// before it is Ready: those an App nests first, since KRO builds the
+	// App's from the CRDs it generates for them.
+	applyDefinitions := func(step string, defs []map[string]any) {
+		t.Helper()
+		for _, rgd := range defs {
+			n := fmt.Sprint(meta(rgd)["name"])
+			s.apply(rgd, asArgoCD)
+			waitUntil(t, 2*time.Minute, step+": the definition "+n+" to be Ready", func() bool { return rgdReady(n) }, func() string { return rgdStatus(n) })
+		}
+		t.Logf("%s: %d definitions are Ready (%s)", step, len(defs), time.Since(start).Round(time.Millisecond))
 	}
 
 	const name = "upgrade-probe"
@@ -918,9 +969,9 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 	// holding what its template sets and Ready for its current generation,
 	// and none of gone, with KRO's verdict reached after those children were
 	// Ready (current), and then for it to stay so through two requeues.
-	settled := func(step string, rgd map[string]any, gone []map[string]any) {
+	settled := func(step string, defs []map[string]any, gone []map[string]any) {
 		t.Helper()
-		children := appDefinitionChildren(t, rgd, name)
+		children := appDefinitionChildren(t, defs, name)
 		check := func() bool {
 			if appState() != "ACTIVE" {
 				return false
@@ -974,84 +1025,122 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 	t.Cleanup(stopStandIn)
 	go standIn(ctx, s)
 	kro = startKRO(t, s, baseBin, kroArgs(t, base.kro), "kro-base")
-	s.apply(base.rgd, asArgoCD)
-	waitUntil(t, 2*time.Minute, "main's definition to be Ready", rgdReady, rgdStatus)
-	t.Logf("main's definition is Ready (%s)", time.Since(start).Round(time.Millisecond))
-	if code, msg := s.call("POST", objectPath(theApp, false), theApp, &asMachinesAPI, false); code != 201 {
-		t.Fatalf("the Machines service creates App %s: %d %s", name, code, msg)
+	applyDefinitions("main's definitions", base.defs)
+	create := func() {
+		t.Helper()
+		if code, msg := s.call("POST", objectPath(theApp, false), theApp, &asMachinesAPI, false); code != 201 {
+			t.Fatalf("the Machines service creates App %s: %d %s", name, code, msg)
+		}
 	}
-	settled("main's definition", base.rgd, nil)
+	create()
+	settled("main's definitions", base.defs, nil)
+
+	// gone waits for the App and every object of children to be gone, once
+	// the Machines service has deleted it.
+	gone := func(step string, children []map[string]any) {
+		t.Helper()
+		if code, msg := s.call("DELETE", objectPath(theApp, true), nil, &asMachinesAPI, false); code != 200 && code != 202 {
+			t.Fatalf("%s: the Machines service deletes App %s: %d %s", step, name, code, msg)
+		}
+		waitUntil(t, 3*time.Minute, step+": the App and its children to be gone", func() bool {
+			if exists(theApp) {
+				return false
+			}
+			for _, c := range children {
+				if exists(c) {
+					return false
+				}
+			}
+			return true
+		}, func() string {
+			var m []string
+			for _, c := range children {
+				if exists(c) {
+					m = append(m, "still there "+objectKey(c))
+				}
+			}
+			return strings.Join(m, "\n") + "\n" + appStatus()
+		})
+		t.Logf("%s: the App and its %d children are gone (%s)", step, len(children), time.Since(start).Round(time.Millisecond))
+	}
 
 	// 2. this change's world over it: its CRDs, KRO's among them, and the
-	// components first, then its KRO if the pin moved, then its definition.
+	// components first, then its KRO if the pin moved, then its definitions.
+	// A change that splits the App into the Claim and the MachinesAPI it
+	// nests deletes the App and creates it again on the new definitions, as
+	// the rollout does with every live App
+	// (Preview_Environments, interview Q22a): an App's children move into
+	// its Claim and MachinesAPI, which may not adopt them.
+	//
+	// The test does the worse of the two orders: the definitions sync over
+	// the App first, as they would over an App made between the deletes and
+	// the sync, and then the App is deleted. KRO must still delete every
+	// child of the old definition, which none of the new renders, and the
+	// Claim and MachinesAPI it may have begun, or the App's finalizer stays.
+	recreate := next.nested() && !base.nested()
 	install(next)
 	if next.image != base.image {
 		kro.stop()
 		kro = startKRO(t, s, nextBin, kroArgs(t, next.kro), "kro-next")
 		t.Logf("KRO is now %s", next.image)
 	}
-	s.apply(next.rgd, asArgoCD)
-	waitUntil(t, 2*time.Minute, "this change's definition to be Ready", rgdReady, rgdStatus)
-	t.Logf("this change's definition is Ready (%s)", time.Since(start).Round(time.Millisecond))
-	nextKeys := map[string]bool{}
-	for _, c := range appDefinitionChildren(t, next.rgd, name) {
-		nextKeys[objectKey(c)] = true
-	}
+	applyDefinitions("this change's definitions", next.defs)
 	var removed []map[string]any
-	for _, c := range appDefinitionChildren(t, base.rgd, name) {
-		if !nextKeys[objectKey(c)] {
-			removed = append(removed, c)
+	if recreate {
+		// Let KRO take up the App on the new definitions before it goes.
+		waitUntil(t, time.Minute, "KRO to make the App's Claim on the new definitions", func() bool {
+			return exists(map[string]any{"apiVersion": "machines.holos.run/v1alpha1", "kind": "Claim", "metadata": map[string]any{"name": name}})
+		}, appStatus)
+		children := appDefinitionChildren(t, base.defs, name)
+		for _, c := range appDefinitionChildren(t, next.defs, name) {
+			if c["kind"] == "Claim" || c["kind"] == "MachinesAPI" {
+				children = append(children, c)
+			}
+		}
+		gone("an App live across the split", children)
+		create()
+	} else {
+		nextKeys := map[string]bool{}
+		for _, c := range appDefinitionChildren(t, next.defs, name) {
+			nextKeys[objectKey(c)] = true
+		}
+		for _, c := range appDefinitionChildren(t, base.defs, name) {
+			if !nextKeys[objectKey(c)] {
+				removed = append(removed, c)
+			}
 		}
 	}
-	settled("this change's definition", next.rgd, removed)
+	settled("this change's definitions", next.defs, removed)
 
 	// 3. a further revision reaches the App.
-	further := copyObject(next.rgd)
-	for _, r := range further["spec"].(map[string]any)["resources"].([]any) {
-		if r.(map[string]any)["id"] == "configMapProject" {
-			tpl := r.(map[string]any)["template"].(map[string]any)
-			data, _ := tpl["data"].(map[string]any)
-			if data == nil {
-				data = map[string]any{}
-				tpl["data"] = data
+	var further []map[string]any
+	changed := 0
+	for _, rgd := range next.defs {
+		f := copyObject(rgd)
+		for _, r := range f["spec"].(map[string]any)["resources"].([]any) {
+			if r.(map[string]any)["id"] == "configMapProject" {
+				tpl := r.(map[string]any)["template"].(map[string]any)
+				data, _ := tpl["data"].(map[string]any)
+				if data == nil {
+					data = map[string]any{}
+					tpl["data"] = data
+				}
+				data["upgrade-probe"] = "a further revision"
+				changed++
 			}
-			data["upgrade-probe"] = "a further revision"
 		}
+		further = append(further, f)
 	}
-	if equalObjects(further, next.rgd) {
-		t.Fatal("the definition has no child configMapProject, which step 3 changes: change the test with it")
+	if changed != 1 {
+		t.Fatalf("the definitions have %d children configMapProject, which step 3 changes, want 1: change the test with them", changed)
 	}
-	s.apply(further, asArgoCD)
-	waitUntil(t, 2*time.Minute, "the further revision to be Ready", rgdReady, rgdStatus)
+	applyDefinitions("a further revision", further)
 	// settled compares each child with the further revision's template, so
 	// the project ConfigMap must hold the new key.
 	settled("a further revision", further, nil)
 
 	// 4. the App deleted.
-	if code, msg := s.call("DELETE", objectPath(theApp, true), nil, &asMachinesAPI, false); code != 200 && code != 202 {
-		t.Fatalf("the Machines service deletes App %s: %d %s", name, code, msg)
-	}
-	children := appDefinitionChildren(t, further, name)
-	waitUntil(t, 3*time.Minute, "the App and its children to be gone", func() bool {
-		if exists(theApp) {
-			return false
-		}
-		for _, c := range children {
-			if exists(c) {
-				return false
-			}
-		}
-		return true
-	}, func() string {
-		var m []string
-		for _, c := range children {
-			if exists(c) {
-				m = append(m, "still there "+objectKey(c))
-			}
-		}
-		return strings.Join(m, "\n") + "\n" + appStatus()
-	})
-	t.Logf("the App and its %d children are gone (%s)", len(children), time.Since(start).Round(time.Millisecond))
+	gone("the App deleted", appDefinitionChildren(t, further, name))
 }
 
 // TestNotHeld checks the comparison TestAppDefinitionUpgrade makes of a live

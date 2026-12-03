@@ -30,6 +30,36 @@ projects: "` + fixtureName + `": {
 }
 `
 
+// The plain fixture is the same claim but that it does not opt in to the
+// Machines API: what it renders is the Claim composition's, and the rest of
+// what the fixture renders the MachinesAPI's (AppCompositions, app.cue).
+const (
+	plainName = "app-plain"
+	plainFile = "app-plain.cue"
+)
+
+const plainClaim = `package projects
+
+projects: "` + plainName + `": {
+	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
+	owners: "` + fixtureOwner + `": _
+}
+`
+
+// appCompositions is AppCompositions (components/project/app.cue): the
+// objects the MachinesAPI composition renders, and of them those a claim
+// renders whether it opts in or not. %s stands for the name.
+type appCompositions struct {
+	MachinesAPI []struct {
+		Kind string `json:"kind"`
+		Name string `json:"name"`
+	} `json:"machinesAPI"`
+	Moved []struct {
+		Kind string `json:"kind"`
+		Name string `json:"name"`
+	} `json:"moved"`
+}
+
 // appDifferences is AppDifferences (components/project/app.cue), the
 // intended differences between an App's children and a CUE claim's objects.
 // %s stands for the name.
@@ -86,21 +116,155 @@ type appDifferences struct {
 }
 
 // expressionRE matches a KRO expression, and allowedExpressionRE the only
-// ones an App's children may hold: the schema's name and creator, and another
-// child's name.
+// ones the children of the Claim and the MachinesAPI may hold: the schema's
+// name and creator, the MachinesAPI's namespace, and another child's name.
 var (
 	expressionRE        = regexp.MustCompile(`\$\{([^}]*)\}`)
-	allowedExpressionRE = regexp.MustCompile(`^(schema\.metadata\.name|schema\.spec\.creator\.(username|email)|([a-z][a-zA-Z0-9]*)\.(metadata|spec)\.name)$`)
+	allowedExpressionRE = regexp.MustCompile(`^(schema\.metadata\.name|schema\.spec\.creator\.(username|email)|schema\.spec\.namespace|([a-z][a-zA-Z0-9]*)\.(metadata|spec)\.name)$`)
 )
 
-// child is one of the App's resources: its id, its template and its
-// readyWhen, and, once evaluated, the object and the ids it refers to.
+// child is one of the resources of the App's definitions: its id, its
+// template and its readyWhen, and, once evaluated, the object and the ids it
+// refers to. kind is the kind of the instance that writes it, App, Claim or
+// MachinesAPI, and definition the definition it is a child in.
 type child struct {
-	id        string
-	template  map[string]any
-	readyWhen []any
-	object    map[string]any
-	refs      map[string]bool
+	id         string
+	template   map[string]any
+	readyWhen  []any
+	object     map[string]any
+	refs       map[string]bool
+	kind       string
+	definition string
+}
+
+// compositions are the definitions an App nests (KRO.app, components/kro.cue):
+// the id of the App's child that is an instance of each, the definition's
+// name and its kind. An App's own children are one of each, of its name.
+var compositions = []struct{ id, definition, kind string }{
+	{"claim", "claim", "Claim"},
+	{"machinesAPI", "machinesapi", "MachinesAPI"},
+}
+
+// hasKind is whether objects hold one of kind and name.
+func hasKind(objects []map[string]any, kind, name string) bool {
+	for _, o := range objects {
+		if md, _ := o["metadata"].(map[string]any); o["kind"] == kind && md["name"] == name {
+			return true
+		}
+	}
+	return false
+}
+
+// evalApp evaluates the App's definition and the two it nests, among defs,
+// for an App whose schema's expressions have the values in schema, and
+// returns every child, the App's own and theirs, as evalChildren does. It
+// checks the App's own children: a Claim and a MachinesAPI of the App's name
+// and creator, the MachinesAPI's namespace read from the Claim's status, and
+// the Claim's status the name of its Namespace child, which the App's status
+// passes on. The MachinesAPI's children are evaluated with that namespace.
+//
+// defs from before the split, with no Claim definition, are evaluated as the
+// App's alone, each child written by the App.
+func evalApp(t *testing.T, defs []map[string]any, schema map[string]string) (map[string]*child, []string, map[string]*child) {
+	t.Helper()
+	appRGD := findKind(t, defs, "ResourceGraphDefinition", "app")
+	if !hasKind(defs, "ResourceGraphDefinition", "claim") {
+		children, ids, byKey := evalChildren(t, appRGD, schema)
+		for _, c := range children {
+			c.kind, c.definition = "App", "app"
+		}
+		return children, ids, byKey
+	}
+	name := schema["schema.metadata.name"]
+	creator := map[string]any{"username": "${schema.spec.creator.username}", "email": "${schema.spec.creator.email}"}
+
+	// The Claim's children, and the namespace its status names.
+	claimRGD := findKind(t, defs, "ResourceGraphDefinition", "claim")
+	children, ids, _ := evalChildren(t, claimRGD, schema)
+	for _, c := range children {
+		c.kind, c.definition = "Claim", "claim"
+	}
+	claimSchema, _ := claimRGD["spec"].(map[string]any)["schema"].(map[string]any)
+	claimStatus, _ := claimSchema["status"].(map[string]any)
+	nsExpr := fmt.Sprint(claimStatus["namespace"])
+	m := regexp.MustCompile(`^\$\{([a-z][a-zA-Z0-9]*)\.metadata\.name\}$`).FindStringSubmatch(nsExpr)
+	if m == nil || children[m[1]] == nil || children[m[1]].object["kind"] != "Namespace" {
+		t.Fatalf("the Claim's status.namespace is %s, not the name of its Namespace child", nsExpr)
+	}
+	namespace := fmt.Sprint(children[m[1]].object["metadata"].(map[string]any)["name"])
+
+	// The MachinesAPI's children, in that namespace.
+	mapiSchema := map[string]string{"schema.spec.namespace": namespace}
+	for k, v := range schema {
+		mapiSchema[k] = v
+	}
+	mapi, mapiIDs, _ := evalChildren(t, findKind(t, defs, "ResourceGraphDefinition", "machinesapi"), mapiSchema)
+	for _, id := range mapiIDs {
+		if children[id] != nil {
+			t.Errorf("the Claim and the MachinesAPI both have a child %s", id)
+		}
+		mapi[id].kind, mapi[id].definition = "MachinesAPI", "machinesapi"
+		children[id] = mapi[id]
+	}
+	ids = append(ids, mapiIDs...)
+
+	// The App's own children.
+	spec, _ := appRGD["spec"].(map[string]any)
+	appSchema, _ := spec["schema"].(map[string]any)
+	if st, _ := appSchema["status"].(map[string]any); fmt.Sprint(st["namespace"]) != "${claim.status.namespace}" {
+		t.Errorf("the App's status.namespace is %v, want the Claim's, ${claim.status.namespace}", st["namespace"])
+	}
+	resources, _ := spec["resources"].([]any)
+	if len(resources) != len(compositions) {
+		t.Errorf("the App has %d children, want one of each composition, %d", len(resources), len(compositions))
+	}
+	for i, r := range resources {
+		rm := r.(map[string]any)
+		if i >= len(compositions) {
+			break
+		}
+		comp := compositions[i]
+		c := &child{id: fmt.Sprint(rm["id"]), refs: map[string]bool{}, kind: "App", definition: "app"}
+		c.template, _ = rm["template"].(map[string]any)
+		c.readyWhen, _ = rm["readyWhen"].([]any)
+		if c.id != comp.id || c.template["kind"] != comp.kind || c.template["apiVersion"] != "machines.holos.run/v1alpha1" {
+			t.Errorf("the App's child %d is %s, a %v %v; want %s, a %s", i, c.id, c.template["apiVersion"], c.template["kind"], comp.id, comp.kind)
+		}
+		wantSpec := map[string]any{"creator": creator}
+		if comp.kind == "MachinesAPI" {
+			wantSpec["namespace"] = "${claim.status.namespace}"
+			c.refs["claim"] = true
+		}
+		if want := map[string]any{"apiVersion": "machines.holos.run/v1alpha1", "kind": comp.kind, "metadata": map[string]any{"name": "${schema.metadata.name}"}, "spec": wantSpec}; !reflect.DeepEqual(c.template, want) {
+			t.Errorf("the App's child %s is %v, want %v", c.id, c.template, want)
+		}
+		if len(c.readyWhen) == 0 {
+			t.Errorf("the App's child %s has no readyWhen: the App would be ACTIVE before it is", c.id)
+		}
+		o := map[string]any{"apiVersion": "machines.holos.run/v1alpha1", "kind": comp.kind, "metadata": map[string]any{"name": name}, "spec": map[string]any{
+			"creator": map[string]any{"username": schema["schema.spec.creator.username"], "email": schema["schema.spec.creator.email"]},
+		}}
+		if comp.kind == "MachinesAPI" {
+			o["spec"].(map[string]any)["namespace"] = namespace
+		}
+		c.object = o
+		if children[c.id] != nil {
+			t.Errorf("the App's child %s has the id of a child of a composition", c.id)
+		}
+		children[c.id] = c
+		ids = append(ids, c.id)
+	}
+
+	byKey := map[string]*child{}
+	for _, id := range ids {
+		c := children[id]
+		key := objectKey(c.object)
+		if byKey[key] != nil {
+			t.Errorf("%s and %s are both %s", byKey[key].id, c.id, key)
+		}
+		byKey[key] = c
+	}
+	return children, ids, byKey
 }
 
 func objectKey(o map[string]any) string {
@@ -135,11 +299,12 @@ func walkStrings(t *testing.T, v any, f func(string) string) any {
 	}
 }
 
-// TestAppDefinition renders the App's ResourceGraphDefinition on marina and a
-// fixture CUE claim of the same shape, evaluates the definition's
-// expressions for an App of the fixture's name and owner, and checks, object
-// by object, that the App's children are the claim's objects but for the
-// differences AppDifferences lists, and nothing else:
+// TestAppDefinition renders the ResourceGraphDefinitions of the App and of
+// the Claim and the MachinesAPI it nests on marina, and a fixture CUE claim
+// of the same shape, evaluates the definitions' expressions for an App of the
+// fixture's name and owner (evalApp), and checks, object by object, that the
+// children of the App's Claim and MachinesAPI are the claim's objects but
+// for the differences AppDifferences lists, and nothing else:
 //
 //   - the claim's objects AppDifferences omits are not children, and every
 //     other is;
@@ -147,10 +312,16 @@ func walkStrings(t *testing.T, v any, f func(string) string) any {
 //     it sets otherwise are set so, and were the claim's as it says;
 //   - no child holds a ${ but the schema's expressions and references to
 //     another child's name;
-//   - every child refers to the Namespace child, and each of the order's
-//     references is there, by a field or by an order annotation, which names
-//     the child it refers to and is then left out of the comparison;
-//   - the children with a readyWhen are exactly the kinds it lists.
+//   - every child of the Claim refers to its Namespace child, and each of
+//     the order's references is there, by a field or by an order
+//     annotation, which names the child it refers to and is then left out
+//     of the comparison; a reference from a MachinesAPI's child to a Claim's
+//     is the App's, whose MachinesAPI reads the Claim's status;
+//   - the children with a readyWhen are exactly the kinds it lists;
+//   - the MachinesAPI's children are the objects AppCompositions lists,
+//     which are what the claim renders only for its opt-in to the Machines
+//     API, as a plain fixture claim that does not opt in shows, and those it
+//     moves, and the Claim's are the rest.
 //
 // That proves the text, not that KRO evaluates it: TestAppDefinitionUpgrade
 // applies the definition to a real KRO that holds an App of main's.
@@ -161,25 +332,36 @@ func TestAppDefinition(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
 	}
 	requireTools(t)
-	dir := module(t, map[string]string{filepath.Join("projects", fixtureFile): fixtureClaim})
+	dir := module(t, map[string]string{
+		filepath.Join("projects", fixtureFile): fixtureClaim,
+		filepath.Join("projects", plainFile):   plainClaim,
+	})
 
-	// The definition, as the registry's entry app-definition renders it.
+	// The definitions, as the registry's entry app-definition renders them.
 	component := renderAppDefinition(t, dir)
-	rgd := findKind(t, component, "ResourceGraphDefinition", "app")
 
-	// The fixture claim.
-	args := []string{"holos", "render", "component", "./components/project",
-		"-t", "project=" + fixtureName, "-t", "clusterName=marina",
-		"-t", "holos_component_name=project-" + fixtureName, "--write-to", "rendered"}
-	if out, err := run(dir, args...); err != nil {
-		t.Fatalf("%s: %v:\n%s", strings.Join(args, " "), err, out)
-	}
-	base := filepath.Join(dir, "rendered", "clusters", "marina")
-	fixture := map[string]map[string]any{}
-	for _, tree := range []string{filepath.Join(base, "components", "project-"+fixtureName), filepath.Join(base, "projects", fixtureName)} {
-		for _, o := range decodeAll(t, tree) {
-			fixture[objectKey(o)] = o
+	// The fixture claims.
+	renderClaim := func(claim string) map[string]map[string]any {
+		t.Helper()
+		args := []string{"holos", "render", "component", "./components/project",
+			"-t", "project=" + claim, "-t", "clusterName=marina",
+			"-t", "holos_component_name=project-" + claim, "--write-to", "rendered"}
+		if out, err := run(dir, args...); err != nil {
+			t.Fatalf("%s: %v:\n%s", strings.Join(args, " "), err, out)
 		}
+		base := filepath.Join(dir, "rendered", "clusters", "marina")
+		out := map[string]map[string]any{}
+		for _, tree := range []string{filepath.Join(base, "components", "project-"+claim), filepath.Join(base, "projects", claim)} {
+			for _, o := range decodeAll(t, tree) {
+				out[objectKey(o)] = o
+			}
+		}
+		return out
+	}
+	fixture := renderClaim(fixtureName)
+	plainKeys := map[string]bool{}
+	for k := range renderClaim(plainName) {
+		plainKeys[strings.ReplaceAll(k, plainName, fixtureName)] = true
 	}
 
 	// The differences and the owner's username.
@@ -189,6 +371,14 @@ func TestAppDefinition(t *testing.T) {
 	}
 	var diff appDifferences
 	if err := json.Unmarshal([]byte(out), &diff); err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	out, err = run(dir, "cue", "export", "./components/project", "-t", "clusterName=marina", "-e", "AppCompositions", "--out", "json")
+	if err != nil {
+		t.Fatalf("cue export AppCompositions: %v:\n%s", err, out)
+	}
+	var comps appCompositions
+	if err := json.Unmarshal([]byte(out), &comps); err != nil {
 		t.Fatalf("%v:\n%s", err, out)
 	}
 	out, err = run(dir, "cue", "export", "./components/project", "-t", "clusterName=marina", "-e", `Projects.usernames["`+fixtureOwner+`"]`, "--out", "json")
@@ -206,9 +396,22 @@ func TestAppDefinition(t *testing.T) {
 		"schema.spec.creator.email":    fixtureOwner,
 	}
 
-	children, ids, byKey := evalChildren(t, rgd, schema)
+	all, allIDs, _ := evalApp(t, component, schema)
+	// The children of the App's Claim and MachinesAPI, which are compared
+	// with the claim's objects; the App's own are evalApp's to check.
+	children, byKey := map[string]*child{}, map[string]*child{}
+	var ids []string
+	for _, id := range allIDs {
+		if c := all[id]; c.kind != "App" {
+			children[id] = c
+			ids = append(ids, id)
+			byKey[objectKey(c.object)] = c
+		}
+	}
 
-	// The order: every child refers to the Namespace, and each of the refs.
+	// The order: every child of the Claim refers to its Namespace, and each
+	// of the refs is there, or is from a MachinesAPI's child to a Claim's,
+	// which the App orders: its MachinesAPI refers to its Claim.
 	idOf := func(kind, pattern string) string {
 		c := byKey[kind+"/"+name(pattern)]
 		if c == nil {
@@ -217,13 +420,23 @@ func TestAppDefinition(t *testing.T) {
 		return c.id
 	}
 	nsID := idOf(diff.KRO.Order.Namespace.Kind, diff.KRO.Order.Namespace.Name)
+	if children[nsID].kind != "Claim" {
+		t.Errorf("the Namespace child %s is the %s's, want the Claim's", nsID, children[nsID].kind)
+	}
 	for _, id := range ids {
-		if id != nsID && !children[id].refs[nsID] {
+		switch c := children[id]; {
+		case id == nsID:
+		case c.kind == "Claim" && !c.refs[nsID]:
 			t.Errorf("%s does not refer to the Namespace child %s", id, nsID)
+		case c.kind == "MachinesAPI" && c.refs[nsID]:
+			t.Errorf("%s, a child of the MachinesAPI, refers to the Claim's Namespace child %s; it reads the namespace from its spec", id, nsID)
 		}
 	}
 	if len(children[nsID].refs) > 0 {
 		t.Errorf("the Namespace child %s refers to %v; it must come first", nsID, children[nsID].refs)
+	}
+	if !all["machinesAPI"].refs["claim"] {
+		t.Errorf("the App's MachinesAPI does not refer to its Claim")
 	}
 	for _, ref := range diff.KRO.Order.Refs {
 		to := idOf(ref.To.Kind, ref.To.Name)
@@ -243,9 +456,35 @@ func TestAppDefinition(t *testing.T) {
 			t.Errorf("no child is the from of the order's reference to %s", to)
 		}
 		for _, id := range from {
-			if !children[id].refs[to] {
+			switch c := children[id]; {
+			case c.kind == children[to].kind && !c.refs[to]:
 				t.Errorf("%s does not refer to %s, which the order says it must", id, to)
+			case c.kind != children[to].kind && !(c.kind == "MachinesAPI" && children[to].kind == "Claim"):
+				t.Errorf("%s, the %s's, must come after %s, the %s's, which no composition orders", id, c.kind, to, children[to].kind)
 			}
+		}
+	}
+
+	// The compositions: the MachinesAPI's children are what AppCompositions
+	// lists, which are the objects the claim renders only for the opt-in and
+	// the ones it moves.
+	listed, moved := map[string]bool{}, map[string]bool{}
+	for _, x := range comps.MachinesAPI {
+		listed[x.Kind+"/"+name(x.Name)] = true
+	}
+	for _, x := range comps.Moved {
+		moved[x.Kind+"/"+name(x.Name)] = true
+		if !plainKeys[x.Kind+"/"+name(x.Name)] {
+			t.Errorf("AppCompositions moves %s %s, which a claim that does not opt in does not render", x.Kind, name(x.Name))
+		}
+	}
+	for key, c := range byKey {
+		wantMAPI := !plainKeys[key] || moved[key]
+		if listed[key] != wantMAPI {
+			t.Errorf("AppCompositions lists %s for the MachinesAPI: %v; the claim renders it only for the opt-in or it is moved: %v", key, listed[key], wantMAPI)
+		}
+		if want := map[bool]string{true: "MachinesAPI", false: "Claim"}[wantMAPI]; c.kind != want {
+			t.Errorf("%s (%s) is the %s's child, want the %s's", key, c.id, c.kind, want)
 		}
 	}
 
@@ -635,10 +874,12 @@ var usernameRE = regexp.MustCompile(`^[a-z0-9]+([-.][a-z0-9]+)*$`)
 
 // TestAppDefinitionRBACAndGuards renders the app-definition and kro
 // components on marina and checks that what KRO may write for an App is
-// exactly what the definition renders:
+// exactly what the definitions render:
 //
-//   - kro-app-guard's children variable is the definition's children, with
-//     their namespaces, names, roleRefs, subjects and rules;
+//   - kro-app-guard's children variable is each definition's children, by
+//     the kind of the instance that writes them, App, Claim and
+//     MachinesAPI, with their namespaces, names, roleRefs, subjects and
+//     rules;
 //   - kro:app:children grants on exactly the children's kinds, and
 //     kro-app-guard matches exactly those;
 //   - kro-child-guard's kinds and kro-app-kinds-guard's add up to them, with
@@ -655,40 +896,53 @@ func TestAppDefinitionRBACAndGuards(t *testing.T) {
 	requireTools(t)
 	dir := module(t, nil)
 	component := renderAppDefinition(t, dir)
-	rgd := findKind(t, component, "ResourceGraphDefinition", "app")
-	_, ids, byKey := evalChildren(t, rgd, map[string]string{
+	_, ids, byKey := evalApp(t, component, map[string]string{
 		"schema.metadata.name":         fixtureName,
 		"schema.spec.creator.username": "creator",
 		"schema.spec.creator.email":    "creator@example.com",
 	})
 
-	// The guard's children are the definition's.
+	// The guard's children are the definitions', by the kind that writes
+	// them.
 	guard := findKind(t, component, "ValidatingAdmissionPolicy", "kro-app-guard")
-	var entries []guardEntry
+	var entries map[string][]guardEntry
 	if err := json.Unmarshal([]byte(guardVariable(t, guard, "children")), &entries); err != nil {
 		t.Fatalf("the guard's children: %v", err)
 	}
-	var fromGuard, fromRGD []string
-	for _, e := range entries {
-		b, _ := json.Marshal(e)
-		fromGuard = append(fromGuard, string(b))
+	fromGuard, fromRGD := map[string][]string{}, map[string][]string{}
+	n := 0
+	for kind, es := range entries {
+		for _, e := range es {
+			b, _ := json.Marshal(e)
+			fromGuard[kind] = append(fromGuard[kind], string(b))
+			n++
+		}
+		sort.Strings(fromGuard[kind])
 	}
 	kinds := map[string]bool{}
 	for _, c := range byKey {
-		fromRGD = append(fromRGD, childEntry(c.object, fixtureName))
+		fromRGD[c.kind] = append(fromRGD[c.kind], childEntry(c.object, fixtureName))
 		group, _, found := strings.Cut(fmt.Sprint(c.object["apiVersion"]), "/")
 		if !found {
 			group = ""
 		}
 		kinds[group+"/"+plural(fmt.Sprint(c.object["kind"]))] = true
 	}
-	sort.Strings(fromGuard)
-	sort.Strings(fromRGD)
-	if !reflect.DeepEqual(fromGuard, fromRGD) {
-		t.Errorf("kro-app-guard's children are not the definition's:\n--- guard\n%s\n--- definition\n%s", strings.Join(fromGuard, "\n"), strings.Join(fromRGD, "\n"))
+	for kind := range fromRGD {
+		sort.Strings(fromRGD[kind])
 	}
-	if len(ids) != len(entries) {
-		t.Errorf("%d children, %d guard entries", len(ids), len(entries))
+	if !reflect.DeepEqual(fromGuard, fromRGD) {
+		for _, kind := range []string{"App", "Claim", "MachinesAPI"} {
+			if !reflect.DeepEqual(fromGuard[kind], fromRGD[kind]) {
+				t.Errorf("kro-app-guard's children of %s are not the definition's:\n--- guard\n%s\n--- definition\n%s", kind, strings.Join(fromGuard[kind], "\n"), strings.Join(fromRGD[kind], "\n"))
+			}
+		}
+		if len(fromGuard) != 3 || len(fromRGD) != 3 {
+			t.Errorf("kro-app-guard has children of %d kinds and the definitions of %d, want 3: App, Claim and MachinesAPI", len(fromGuard), len(fromRGD))
+		}
+	}
+	if len(ids) != n {
+		t.Errorf("%d children, %d guard entries", len(ids), n)
 	}
 
 	// The kinds.
