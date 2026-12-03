@@ -2,6 +2,7 @@
 package holos
 
 import (
+	"encoding/json"
 	"list"
 	"strings"
 )
@@ -33,7 +34,9 @@ import (
 //     Instance, and each claim its members' Users (components/project).
 //
 // It also writes the credential the platform controller calls the admin API
-// with, and the PostSync Job that gives the Instance the private root (Q52).
+// with, the PostSync Job that gives the Instance the private root (Q52), and
+// the PostSync Job that puts the realm's user profile on a running realm
+// (UserProfile), which locks each user's username and email.
 //
 // The secrets are generated here (#GeneratedSecret), in Keycloak's
 // namespace, once per cluster, so none is in git and a rebuilt cluster has new
@@ -121,6 +124,31 @@ let Owners = {
 // imported only if its migration says so, as 26.8.2's does for kc-admin-api.
 _builtinClientScopes: _ @embed(file="client-scopes.json")
 let BuiltinClientScopes = _builtinClientScopes
+
+// UserProfile is the realm's user profile, Keycloak 26.8.2's default as the
+// admin API returns it on every garage realm, with one change: a user may
+// not edit their own username or email, only an administrator may. Group
+// membership by email (GroupMembership, below, and every claim's) trusts the
+// email, so a user who could set their own to an email a membership lists,
+// such as a site owner's that no realm user holds yet, would be put in that
+// group: in /platform/owners, cluster admin, Argo CD admin and a Quay
+// superuser. Keycloak applies the permissions everywhere a user edits their
+// profile, the account console and its REST API and the update-profile form
+// alike. editUsernameAllowed, false by default, already makes the username
+// read-only; the profile says so as well. Attributes the profile does not
+// declare stay off (no unmanagedAttributePolicy), so a user cannot set one,
+// such as the controller's holos.run/owner-uid either.
+//
+// The import gives a new realm the profile, and the PostSync Job
+// realm-user-profile puts it on a running one at every sync, since the
+// import is one-shot. Edit the file to change the profile: a change made in
+// the admin console lasts until the next sync.
+_userProfile: _ @embed(file="user-profile.json")
+let UserProfile = json.Marshal(_userProfile)
+
+// UserProfileJob is the PostSync Job that puts UserProfile on the realm, its
+// ConfigMap the file it sends.
+let UserProfileJob = "realm-user-profile"
 
 // The realm's default client scopes, which every client in the realm,
 // including the ones the platform controller creates later, gets unless it names its
@@ -227,6 +255,14 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 					defaultDefaultClientScopes:  DefaultScopes
 					defaultOptionalClientScopes: OptionalScopes
 					attributes: allowedProtocolMapperTypesForClientAdministrators: ControllerMapperTypes
+
+					// The user profile, as a realm export holds it:
+					// its JSON in the declarative provider's config.
+					components: "org.keycloak.userprofile.UserProfileProvider": [{
+						providerId: "declarative-user-profile"
+						subComponents: {}
+						config: "kc.user.profile.config": [UserProfile]
+					}]
 
 					// Fine-grained admin permissions, version 2, which
 					// Keycloak 26.8.2 enables by default as a server
@@ -514,6 +550,70 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 		}
 
+		// realm-user-profile puts UserProfile, above, on the realm, which
+		// the import gave only a realm it created. It runs after every sync,
+		// as instance-cabundle does, so a profile changed by hand goes back
+		// at the next sync. It calls the admin API with the platform
+		// controller's login, svc-seabank-controller, whose manage-realm
+		// writes the profile, through the gateway that the Instance names,
+		// trusting the private root. A new realm may still be importing when
+		// the Job first runs, so it tries for four minutes before it fails.
+		// It needs nothing of the Kubernetes API, so it has no token.
+		ConfigMap: (UserProfileJob): {
+			metadata: namespace:       Namespace
+			data: "user-profile.json": UserProfile
+		}
+		Job: (UserProfileJob): {
+			metadata: {
+				namespace: Namespace
+				annotations: {
+					"argocd.argoproj.io/hook":               "PostSync"
+					"argocd.argoproj.io/hook-delete-policy": "BeforeHookCreation,HookSucceeded"
+				}
+			}
+			spec: {
+				backoffLimit:          2
+				activeDeadlineSeconds: 300
+				template: spec: {
+					restartPolicy:                "OnFailure"
+					automountServiceAccountToken: false
+					securityContext: {
+						runAsNonRoot: true
+						runAsUser:    65534
+						runAsGroup:   65534
+						seccompProfile: type: "RuntimeDefault"
+					}
+					containers: [{
+						name:  "put"
+						image: KubectlImage
+						command: ["/bin/sh", "-c", UserProfileScript]
+						env: [{name: "HOME", value: "/tmp"}]
+						volumeMounts: [
+							{name: "login", mountPath: "/login", readOnly: true},
+							{name: "profile", mountPath: "/profile", readOnly: true},
+							{name: "private-ca", mountPath: "/private-ca", readOnly: true},
+							{name: "tmp", mountPath: "/tmp"},
+						]
+						resources: {
+							requests: {cpu: "10m", memory: "32Mi"}
+							limits: memory: "128Mi"
+						}
+						securityContext: {
+							allowPrivilegeEscalation: false
+							readOnlyRootFilesystem:   true
+							capabilities: drop: ["ALL"]
+						}
+					}]
+					volumes: [
+						{name: "login", secret: secretName: ControllerSecret},
+						{name: "profile", configMap: name: UserProfileJob},
+						{name: "private-ca", configMap: name: PrivateCA.bundle},
+						{name: "tmp", emptyDir: {}},
+					]
+				}
+			}
+		}
+
 		// instance-cabundle writes the private root, from trust-manager's
 		// private-ca ConfigMap in this namespace, into the Instance's
 		// caBundle (Q52), base64 as the field's format: byte asks. It
@@ -638,4 +738,20 @@ let CABundleScript = strings.Join([
 	"set -eu",
 	"ca=$(base64 < /private-ca/\(PrivateCA.bundleKey) | tr -d '\\n')",
 	"kubectl -n \(HC.instance.namespace) patch instances.keycloak.holos.run \(HC.instance.name) --type=merge --field-manager=\(CABundle) -p \"{\\\"spec\\\":{\\\"caBundle\\\":\\\"$ca\\\"}}\"",
+], "\n")
+
+// UserProfileScript fetches a token for svc-seabank-controller by its client
+// credentials, from the files of its Secret, and puts the profile on the
+// realm with it. The token stays in a shell variable and is never printed.
+let UserProfileScript = strings.Join([
+	"set -eu",
+	"ca=/private-ca/\(PrivateCA.bundleKey)",
+	"realm=\(KC.url)/realms/\(KC.realm)",
+	"n=0",
+	"until tok=$(curl -sSf --cacert \"$ca\" --data-urlencode grant_type=client_credentials --data-urlencode client_id@/login/username --data-urlencode client_secret@/login/password \"$realm/protocol/openid-connect/token\" | sed -n 's/.*\"access_token\":\"\\([^\"]*\\)\".*/\\1/p') && [ -n \"$tok\" ]; do",
+	"  n=$((n+1)); [ \"$n\" -lt 24 ] || { echo 'no token for the realm after four minutes' >&2; exit 1; }",
+	"  sleep 10",
+	"done",
+	"curl -sSf --cacert \"$ca\" -X PUT -H \"Authorization: Bearer $tok\" -H 'Content-Type: application/json' --data-binary @/profile/user-profile.json -o /dev/null \"\(KC.url)/admin/realms/\(KC.realm)/users/profile\"",
+	"echo 'user profile put on realm \(KC.realm)'",
 ], "\n")

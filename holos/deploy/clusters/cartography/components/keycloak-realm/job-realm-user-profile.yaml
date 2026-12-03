@@ -1,0 +1,77 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+    annotations:
+        argocd.argoproj.io/hook: PostSync
+        argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    name: realm-user-profile
+    namespace: keycloak
+spec:
+    activeDeadlineSeconds: 300
+    backoffLimit: 2
+    template:
+        spec:
+            automountServiceAccountToken: false
+            containers:
+                - command:
+                    - /bin/sh
+                    - -c
+                    - |-
+                      set -eu
+                      ca=/private-ca/ca.crt
+                      realm=https://keycloak.cartography.bank.internal/realms/default
+                      n=0
+                      until tok=$(curl -sSf --cacert "$ca" --data-urlencode grant_type=client_credentials --data-urlencode client_id@/login/username --data-urlencode client_secret@/login/password "$realm/protocol/openid-connect/token" | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p') && [ -n "$tok" ]; do
+                        n=$((n+1)); [ "$n" -lt 24 ] || { echo 'no token for the realm after four minutes' >&2; exit 1; }
+                        sleep 10
+                      done
+                      curl -sSf --cacert "$ca" -X PUT -H "Authorization: Bearer $tok" -H 'Content-Type: application/json' --data-binary @/profile/user-profile.json -o /dev/null "https://keycloak.cartography.bank.internal/admin/realms/default/users/profile"
+                      echo 'user profile put on realm default'
+                  env:
+                    - name: HOME
+                      value: /tmp
+                  image: docker.io/alpine/kubectl:1.37.1@sha256:a5d0fbecab3f7b6c2ab7398f1daa73a3e0ed6ece18556d21698233e9e3759cc7
+                  name: put
+                  resources:
+                    limits:
+                        memory: 128Mi
+                    requests:
+                        cpu: 10m
+                        memory: 32Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /login
+                      name: login
+                      readOnly: true
+                    - mountPath: /profile
+                      name: profile
+                      readOnly: true
+                    - mountPath: /private-ca
+                      name: private-ca
+                      readOnly: true
+                    - mountPath: /tmp
+                      name: tmp
+            restartPolicy: OnFailure
+            securityContext:
+                runAsGroup: 65534
+                runAsNonRoot: true
+                runAsUser: 65534
+                seccompProfile:
+                    type: RuntimeDefault
+            volumes:
+                - name: login
+                  secret:
+                    secretName: svc-seabank-controller
+                - configMap:
+                    name: realm-user-profile
+                  name: profile
+                - configMap:
+                    name: private-ca
+                  name: private-ca
+                - emptyDir: {}
+                  name: tmp
