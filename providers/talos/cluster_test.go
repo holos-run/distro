@@ -296,6 +296,7 @@ func newLab(t *testing.T, cfg Config) *lab {
 	r.Factory.BaseURL = FactoryURL
 	state := filepath.Join(t.TempDir(), "state", "lab")
 	kc := &fakeTools{t: t, version: cfg.TalosVersion, kubeconfig: filepath.Join(state, "kubeconfig"), nodes: labNodes()}
+	r.Resolve = fakeResolver(map[string][]string{"": {"10.20.0.90"}, NodeNameserver: {"10.20.0.90"}})
 	l := &lab{t: t, r: r, out: out, f: f, kc: kc, o: ClusterOptions{
 		StateDir: state, ConfigPath: "clusters/lab/talosvm.json", Installer: "example.com/installer:v1", Talosctl: "talosctl", Tools: kc,
 		Sleep: func(context.Context, time.Duration) error { kc.sleeps++; return nil },

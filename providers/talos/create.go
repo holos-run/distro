@@ -25,6 +25,10 @@ type Runner struct {
 	// they ask compute anything, when this is set and compute's is not
 	// (checkDryRun).
 	DryRun bool
+	// Resolve answers a DNS name from one nameserver, or from the local
+	// resolver when server is empty. Gen's endpoint check uses it. Nil
+	// resolves for real, over the network.
+	Resolve Resolver
 }
 
 func (r *Runner) logf(format string, a ...any) {

@@ -110,7 +110,10 @@ type Config struct {
 	// endpoint, and so of its service account issuer, in place of the control
 	// plane's address. Gen uses it and KubernetesVersion. They are pointers
 	// so that an empty string is refused, not taken for a field left out: a
-	// cluster keeps the endpoint it is generated with.
+	// cluster keeps the endpoint it is generated with. Gen refuses a name
+	// that the nodes' nameserver (NodeNameserver) or the local resolver does
+	// not answer with the control plane's address, before it generates
+	// anything, and prints the dnsmasq line to add.
 	Endpoint *string `json:"endpoint,omitempty"`
 	// KubernetesVersion, when set, is the Kubernetes release the cluster is
 	// generated with, without a leading v, in place of
