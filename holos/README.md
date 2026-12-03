@@ -2828,6 +2828,46 @@ field for the device grant, so the realm comes in two halves (interview Q50):
   there is no `ReferenceGrant`. The controller creates the parent group
   `/platform`, which it does not own.
 
+**The user profile.** Group membership by email trusts the email: the
+controller puts in a group whatever realm user holds an email its
+`GroupMembership` lists, the site owners' in `/platform/owners` and every
+claim's members in its roles' groups alike. Keycloak's default user profile
+lets a user edit their own email, from the account console, its REST API
+(`POST /realms/default/account/`) or the update-profile form, so a user who
+set theirs to an email no realm user held, such as a site owner's before
+their `User` made them, was put in that group at the controller's next retry,
+within 30 seconds: on marina on 2026-12-03 a throwaway user did so with a
+`kubectl` token and joined a throwaway group. So the realm's profile,
+`components/keycloak-realm/user-profile.json`, is Keycloak 26.8.2's default
+with `username` and `email` editable by an administrator alone; Keycloak
+answers a user's edit of either with 400, `error-user-attribute-read-only`,
+and the form shows the field read-only. The controller sets both through the
+admin API, as before. Attributes the profile does not declare stay off, so a
+user sets none, `holos.run/owner-uid` among them. The import gives a new
+realm the profile, as a realm export holds it, and the `PostSync` Job
+`realm-user-profile` puts the same file, from its ConfigMap, on the realm
+after every sync of `keycloak-realm`, with `svc-seabank-controller`'s login,
+whose `manage-realm` writes it: the import is one-shot, so this is how a
+running realm gets it, and a profile changed in the admin console goes back
+at the next sync. Its curl reaches Keycloak through the gateway at the
+address `getent` gives for Keycloak's host, with `--resolve`, and verifies the
+certificate against the private root, since curl alone would send tidepool's
+`keycloak.tidepool.localhost` to the pod's own loopback (Names and trust on
+tidepool, above). A failure logs Keycloak's status and response body, with
+any token removed; the token reaches curl from a file in the Job's
+`emptyDir`, not its arguments. Change the file to change the profile; holos/rendertest's
+`TestRealmUserProfile` checks the lock. To see it on a cluster, with the
+master admin's `u` and `p` (Keycloak, above):
+
+```sh
+t=$(curl -s --cacert root.pem https://keycloak.$domain/realms/master/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=admin-cli --data-urlencode "username=$u" --data-urlencode "password=$p" | jq -r .access_token)
+curl -s --cacert root.pem -H "Authorization: Bearer $t" https://keycloak.$domain/admin/realms/default/users/profile |
+  jq -c '.attributes[] | select(.name == "username" or .name == "email") | {name, edit: .permissions.edit}'
+  # {"name":"username","edit":["admin"]}
+  # {"name":"email","edit":["admin"]}
+```
+
 Two components. `seabank-controller`, from `components/holos-controller`,
 is the manager, holos-controller from `holos-run/controller` at tag
 `v0.24.1`: all eight CRDs (`keycloak.holos.run`,

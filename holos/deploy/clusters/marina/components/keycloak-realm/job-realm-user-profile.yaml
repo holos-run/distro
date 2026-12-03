@@ -1,0 +1,96 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+    annotations:
+        argocd.argoproj.io/hook: PostSync
+        argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    name: realm-user-profile
+    namespace: keycloak
+spec:
+    activeDeadlineSeconds: 300
+    backoffLimit: 2
+    template:
+        spec:
+            automountServiceAccountToken: false
+            containers:
+                - command:
+                    - /bin/sh
+                    - -c
+                    - |-
+                      set -eu
+                      umask 077
+                      ca=/private-ca/ca.crt
+                      host=keycloak.marina.bank.internal
+                      base=https://$host
+                      n=0
+                      while :; do
+                        ip=$(getent hosts "$host" | awk '{print $1; exit}') || ip=
+                        if [ -n "$ip" ]; then
+                          case $ip in *:*) ip="[$ip]" ;; esac
+                          code=$(curl -sS --cacert "$ca" --resolve "$host:443:$ip" -o /tmp/token.json -w '%{http_code}' --data-urlencode grant_type=client_credentials --data-urlencode client_id@/login/username --data-urlencode client_secret@/login/password "$base/realms/default/protocol/openid-connect/token") || code=000
+                          [ "$code" = 200 ] && break
+                          echo "token: HTTP $code: $(head -c 1000 /tmp/token.json 2>/dev/null | sed 's/"[a-z_]*token" *: *"[^"]*"/"<token removed>"/g')" >&2
+                        else
+                          echo "token: cannot resolve $host" >&2
+                        fi
+                        n=$((n+1))
+                        [ "$n" -lt 24 ] || { echo 'no token for the realm after four minutes' >&2; exit 1; }
+                        sleep 10
+                      done
+                      sed -n 's/.*"access_token" *: *"\([^"]*\)".*/Authorization: Bearer \1/p' /tmp/token.json > /tmp/auth
+                      rm -f /tmp/token.json
+                      [ -s /tmp/auth ] || { echo 'token: no access_token in the response' >&2; exit 1; }
+                      code=$(curl -sS --cacert "$ca" --resolve "$host:443:$ip" -X PUT -H @/tmp/auth -H 'Content-Type: application/json' --data-binary @/profile/user-profile.json -o /tmp/out -w '%{http_code}' "$base/admin/realms/default/users/profile") || code=000
+                      rm -f /tmp/auth
+                      case $code in
+                      2??) echo 'user profile put on realm default' ;;
+                      *) echo "users/profile: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;;
+                      esac
+                  env:
+                    - name: HOME
+                      value: /tmp
+                  image: docker.io/alpine/kubectl:1.37.1@sha256:a5d0fbecab3f7b6c2ab7398f1daa73a3e0ed6ece18556d21698233e9e3759cc7
+                  name: put
+                  resources:
+                    limits:
+                        memory: 128Mi
+                    requests:
+                        cpu: 10m
+                        memory: 32Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /login
+                      name: login
+                      readOnly: true
+                    - mountPath: /profile
+                      name: profile
+                      readOnly: true
+                    - mountPath: /private-ca
+                      name: private-ca
+                      readOnly: true
+                    - mountPath: /tmp
+                      name: tmp
+            restartPolicy: OnFailure
+            securityContext:
+                runAsGroup: 65534
+                runAsNonRoot: true
+                runAsUser: 65534
+                seccompProfile:
+                    type: RuntimeDefault
+            volumes:
+                - name: login
+                  secret:
+                    secretName: svc-seabank-controller
+                - configMap:
+                    name: realm-user-profile
+                  name: profile
+                - configMap:
+                    name: private-ca
+                  name: private-ca
+                - emptyDir: {}
+                  name: tmp
