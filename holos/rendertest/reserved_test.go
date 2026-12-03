@@ -1,19 +1,20 @@
 package rendertest
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// reservedClaim is a claim named name on marina, which the test adds to a
+// reservedClaim is a claim named name on a cluster, which the test adds to a
 // copy of the collection, never to the tree.
-func reservedClaim(name string) string {
+func reservedClaim(name, cluster string) string {
 	return `package projects
 
 projects: "` + name + `": {
-	clusterSelector: matchLabels: "holos.run/cluster-name": "marina"
+	clusterSelector: matchLabels: "holos.run/cluster-name": "` + cluster + `"
 	owners: "reserved-owner@bank.internal": _
 }
 `
@@ -38,25 +39,30 @@ func TestClaimReservedNames(t *testing.T) {
 	}
 	requireTools(t)
 	for _, tc := range []struct {
-		name  string
-		fails bool
+		name    string
+		cluster string // marina when empty
+		fails   bool
 	}{
 		{name: "secrets", fails: true},
 		{name: "hello", fails: true},
 		{name: "machines-api", fails: true},
 		{name: "k8s", fails: true},
 		{name: "api", fails: true},
+		// api is reserved on every cluster, not only where the issuer is a
+		// name under the ingress domain.
+		{name: "api", cluster: "tidepool", fails: true},
 		{name: "keycloak", fails: true},
 		{name: "temporal-system", fails: true},
 		{name: "reserved-name-test"},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		cluster := cmp.Or(tc.cluster, "marina")
+		t.Run(tc.name+"@"+cluster, func(t *testing.T) {
 			dir := module(t, map[string]string{
-				filepath.Join("projects", "reserved-name-test.cue"): reservedClaim(tc.name),
+				filepath.Join("projects", "reserved-name-test.cue"): reservedClaim(tc.name, cluster),
 				testPeopleFile: testPerson("reserved-owner@bank.internal"),
 			})
 			args := []string{"holos", "render", "component", "./components/project",
-				"-t", "project=" + tc.name, "-t", "clusterName=marina",
+				"-t", "project=" + tc.name, "-t", "clusterName=" + cluster,
 				"--write-to", t.TempDir()}
 			out, err := run(dir, args...)
 			message := `invalid value "` + tc.name + `" (out of bound !="` + tc.name + `")`
