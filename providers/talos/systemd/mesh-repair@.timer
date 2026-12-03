@@ -1,0 +1,13 @@
+[Unit]
+Description=Repair of %i's ambient mesh, every ten minutes
+
+[Timer]
+# After this machine starts, as after the hosts' power comes back, and then
+# every ten minutes. A node judged too new, its ztunnel or istio-cni-node
+# Ready for less than the grace, is judged at a later run.
+OnBootSec=10min
+OnUnitActiveSec=10min
+RandomizedDelaySec=1min
+
+[Install]
+WantedBy=timers.target

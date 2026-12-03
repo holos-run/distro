@@ -1137,14 +1137,12 @@ entries have no hand step.
 13. **The workers' trust.** `talosvm trust`, `talosvm gen` and `talosvm
     restart` (Trusting the root on the workers, under Quay, below). A rebuild
     does this even when it restored the root, since the patch went with the
-    old nodes. One hand step meets you here and stays until tech debt in
-    Marina_Cluster_Tech_Debt removes it: a pod that outlives its worker's
-    reboot can come back outside the mesh, after this restart and after any
-    later reboot of a worker. Once the restart ends, and after every reboot,
-    run the mesh check under Trusting the root on the workers and delete the
-    pods it names, until
-    `security-a-pod-can-lose-its-mesh-enrolment-when-its-node` makes it
-    visible or repairs it.
+    old nodes. A pod that outlives its worker's reboot can come back outside
+    the mesh: `restart` finds such a pod on each worker and evicts it, so its
+    controller makes it again in the mesh, and names one it does not repair,
+    such as one no controller owns, which you delete and recreate by hand. For a reboot `restart` does
+    not drive, install the mesh repair timer for the cluster (Trusting the
+    root on the workers).
 14. *Only with `substrate`.* **The demo atespace and its actors** (Bringing
     Substrate up, under Substrate, below). Their image is copied into Quay, so
     this comes after step 12. *Only with the `microvm` class* in the
@@ -5139,11 +5137,12 @@ containerd reads the trust store once, when it starts, so the
 patch alone does not reach it: restart the workers with `talosvm restart`,
 after the first `trust` and after every rebuild's. It reboots them one at a
 time, each cordoned while it goes down, and moves to the next only once the
-last is back `Ready` with its Cilium and ztunnel pods and every Deployment
-and StatefulSet that ran on it, Keycloak and Quay among them, is available
-again; it deletes the Failed pods a reboot leaves behind, those the
-kubelet's node shutdown `Terminated` and those it refused with
-`NodeShutdown`. A
+last is back `Ready` with its Cilium and ztunnel pods, its ztunnel holds
+every pod of the mesh on it, and every Deployment and StatefulSet that ran on
+it, Keycloak and Quay among them, is available again; it deletes the Failed
+pods a reboot leaves behind, those the kubelet's node shutdown `Terminated`
+and those it refused with `NodeShutdown`, and it evicts the pods it finds
+outside the mesh whose controller makes them again. A
 reboot inside the guest is enough for the trust store, so the default
 `-mode reboot`
 ([Restarting nodes](../providers/talos/README.md#restarting-nodes) has the
@@ -5163,87 +5162,54 @@ A pod that outlives its worker's reboot can come back outside the mesh. Its
 sandbox can be made before `istio-cni-node` starts and chains itself into the
 node's CNI configuration, so the pod gets its network from Cilium alone and is
 never added to the mesh. Its traffic then carries no identity, and a workload
-with an `AuthorizationPolicy` refuses it. Quay meets this, since `quay-redis`
-admits only Quay: it crash-loops on `Could not connect to Redis`, and `talosvm
-restart` waits for it until its deadline and exits 1, with the worker it stopped
-on rebooted and uncordoned. On marina, on 2026-11-25, that was the last of the
-three. Delete the pod, and its Deployment replaces it, then restart only the
-workers after the one it stopped on, with `-nodes`.
-
-```sh
-export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
-kubectl -n istio-system logs -l app=ztunnel --tail=-1 | grep quay-redis | grep -m1 'policy rejection'
-pod=   # the crash-looping quay pod, from: kubectl -n quay get pods
-kubectl -n istio-system logs -l k8s-app=istio-cni-node --tail=-1 | grep 'adding pod to the mesh' | grep "${pod:?}"   # nothing since the reboot
-kubectl -n quay delete pod "${pod:?}"
-kubectl -n quay rollout status deploy/quay
-```
-
-istio-cni's `failed to reconcile inpod rules` does not tell the two apart: on
-marina it named `keycloak-db-1` too, which was added to the mesh 13 seconds
-later.
-
-On shipyard, on 2026-12-01, it was `keycloak-db-1`, after the reboot of
-shipyard-general-2. Keycloak could not reach its database and crash-looped,
-`talosvm restart` waited on it through the next worker, and Quay, which logs
-in to Keycloak at start, crash-looped too. Deleting the database's pod, which
-CloudNativePG replaced on the same volume within a minute, brought Keycloak
-back, and the restart ended with exit status 0. Quay then waited out its
-back-off; deleting its pod as well saved five minutes.
+with an `AuthorizationPolicy` refuses it. Quay met this on marina on
+2026-11-25: `quay-redis` admits only Quay, so Quay crash-looped on `Could not
+connect to Redis`. On shipyard on 2026-12-01 it was `keycloak-db-1`, after the
+reboot of shipyard-general-2: Keycloak could not reach its database and
+crash-looped, and Quay, which logs in to Keycloak at start, crash-looped too.
+In both, deleting the pod outside the mesh, which its controller made again
+within a minute, brought the rest back.
 
 Quay is only the pod that shows it. Any pod can be left out, and most stay
 `Running` and `Ready` with nothing reporting them: on treasury and
 cartography, after their nodes restarted together on 2026-11-11, six were,
 and an authenticator replica outside the mesh answered a request its
-`AuthorizationPolicy` should have refused. A pod the node's ztunnel holds is
-in the mesh, so compare each node's ztunnel with the pods that carry the
-annotation, once `talosvm restart` has ended, and after any reboot of a
-worker that it did not drive, such as the hosts' power coming back:
+`AuthorizationPolicy` should have refused.
+
+A pod the node's ztunnel holds is in the mesh. So `talosvm restart`, after
+each worker is back, compares the pods there that `istio-cni` enrols with the
+pods the worker's ztunnel holds. It evicts each pod outside the mesh whose
+controller makes it again, one at a time and at most three on a worker, and
+waits for its workload to be back where it was before the next; the
+controller makes it again in the mesh. While it waits it names the pods it
+waits on. A pod it does not repair is named, the restart goes on, and
+`restart` exits 1 at its end: one no controller owns, a Job's, one past the
+cap, one whose eviction failed or was refused for five minutes, or the pods
+of a worker whose ztunnel holds none, or not half of them, which is more
+likely the ztunnel's fault. Look at those by hand. `talosvm mesh` is the same check on every node, for
+a reboot `restart` did not drive, such as the hosts' power coming back
+([The mesh check](../providers/talos/README.md#the-mesh-check) says how it
+judges a pod):
 
 ```sh
-export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
-for node in $(kubectl get nodes -o jsonpath='{.items[*].metadata.name}'); do
-  zt=$(kubectl -n istio-system get pods -l app=ztunnel --field-selector spec.nodeName=$node \
-    -o jsonpath='{.items[*].metadata.name}')
-  [ -n "$zt" ] || continue   # no ztunnel, as on the control plane
-  kubectl -n istio-system port-forward pod/$zt 15999:15000 >/dev/null & pf=$!
-  dump=
-  for i in $(seq 1 20); do
-    dump=$(curl -sf localhost:15999/config_dump) && break
-    sleep 1
-  done
-  kill $pf; wait $pf 2>/dev/null
-  if ! printf '%s' "$dump" | jq -e '.workloadState' >/dev/null 2>&1; then
-    echo "$node: could not read $zt's config_dump; run the check again" >&2
-    continue
-  fi
-  held=$(printf '%s' "$dump" | jq -r '.workloadState | keys[]')
-  # Running and Ready only: a pod still starting may not be held yet.
-  kubectl get pods -A --field-selector spec.nodeName=$node,status.phase=Running -o json |
-    jq -r '.items[]
-      | select(.metadata.annotations["ambient.istio.io/redirection"] == "enabled")
-      | select(any(.status.conditions[]?; .type == "Ready" and .status == "True"))
-      | "\(.metadata.uid) \(.metadata.namespace) \(.metadata.name)"' |
-    while read uid ns pod; do
-      grep -qx "$uid" <<<"$held" || echo "$node: $ns/$pod is outside the mesh"
-    done
-done   # prints nothing when every pod is in the mesh and every ztunnel was read
+# From the repository's root. It reads ~/.config/holos/talos/$cluster/kubeconfig.
+go run ./providers/talos/cmd/talosvm mesh -cluster "${cluster:?set cluster first}"   # names each pod outside the mesh; exit 1 if any
+go run ./providers/talos/cmd/talosvm mesh -cluster "$cluster" -repair              # evicts each one its controller makes again, three at most
 ```
 
-A ztunnel whose port-forward did not answer within 20 seconds, or whose
-answer has no `workloadState`, is named on standard error and its node
-skipped, so a failed read never names every pod on the node: run the check
-again until no node is named. A ztunnel that answers with an empty
-`workloadState` is read as holding nothing, as on shipyard's microvm nodes,
-where no meshed pod runs. A pod outside the mesh that is not `Ready`, as Keycloak's was while
-its database was cut off, is not named either; it is found through the pod
-it cannot reach, as `keycloak-db-1` was.
+A run that cannot read a ztunnel, or finds a ztunnel or `istio-cni-node`
+pod that is not `Running`, or has been `Ready` for less than 30 seconds,
+names the node and exits 1: run it again. A pod outside the mesh that is not `Ready`, as Keycloak's was
+while its database was cut off, is named too.
 
-Delete each pod it names, one at a time, if a controller owns it, and run it
-again. This is by hand until the tech debt item
-`security-a-pod-can-lose-its-mesh-enrolment-when-its-node`
-(Marina_Cluster_Tech_Debt in the planning board) makes `talosvm restart`
-name such a pod or has it repaired.
+The mesh repair timer, `mesh-repair@$cluster.timer`, runs `mesh -repair` from
+the claude VM ten minutes after the VM starts and every ten minutes after. It
+is installed by hand for each cluster ([The mesh repair
+timer](../providers/talos/README.md#the-mesh-repair-timer)), and is the repair
+for a reboot that no one drives. Istio's own repair controller covers only
+pods with a sidecar. Istio 1.31.5 adds `AMBIENT_RECONCILE_ENROLLMENT_INTERVAL`,
+which reads as the fix in `istio-cni-node` itself, and is not tried here yet
+([The fix in Istio](../providers/talos/README.md#the-fix-in-istio)).
 
 #### Rotation
 

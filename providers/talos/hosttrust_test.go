@@ -19,10 +19,13 @@ import (
 
 // TestMain runs the test binary as fakeNSS when it is run as certutil, so
 // the printed shell commands can run against a certutil that keeps NSS's
-// rules without NSS.
+// rules without NSS, and as fakePortForward when it is run as kubectl.
 func TestMain(m *testing.M) {
-	if filepath.Base(os.Args[0]) == "certutil" {
+	switch filepath.Base(os.Args[0]) {
+	case "certutil":
 		os.Exit(fakeNSS(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	case "kubectl":
+		os.Exit(fakePortForward(os.Args[1:], os.Stdout, os.Stderr))
 	}
 	os.Exit(m.Run())
 }
