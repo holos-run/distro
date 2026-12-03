@@ -66,13 +66,13 @@ func readsKinds(t *testing.T, pins string) bool {
 // records: appsRole's rules, whether its binding names the server, and the
 // app caps in the rules ConfigMap, absent when it has none.
 type appRecordsRender struct {
-	rules   map[string][]string
-	bound   bool
+	rules map[string][]string
+	bound bool
 	// kindRules and kindsBound are appKindsRole's.
 	kindRules  map[string][]string
 	kindsBound bool
-	perUser *int
-	total   *int
+	perUser    *int
+	total      *int
 }
 
 func readAppRecords(t *testing.T, objects []renderedObject) appRecordsRender {
