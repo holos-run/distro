@@ -5882,7 +5882,9 @@ with, v0.5.19 (holos-run/machines-api, README).
 - `kubectl-machines` on your `PATH`, from a holos-run/machines-api release.
 - kubelogin, as `kubectl-oidc_login` on your `PATH` (int128/kubelogin), for
   the kubectl sign-in that the app's own token needs.
-- flyctl.
+- flyctl. A stock flyctl works. The holos-run fork's, built as
+  `docs/forks.md` says, also prints the app's real URL, since it reads
+  `FLY_APP_DOMAIN`, which `kubectl machines env` sets.
 - A Docker daemon on your machine. Every build is local.
 - marina's private root, trusted by the system and by Docker. See
   holos-run/machines-api, `docs/kubectl-machines.md`, Trusting the cluster's
@@ -5962,9 +5964,9 @@ flyctl sends the token to Fly.io's own hosts.
    empty `[build]` and a `[[vm]]` of `memory = '1gb'`. Keep the file it
    writes. It starts two Machines; add `--ha=false` for one.
 
-   Ignore the `fly.dev` hostname, the `fly.io` admin URL and the "Visit"
-   URL that flyctl prints. The app's URL is
-   `https://<name>.app.marina.bank.internal`.
+   A stock flyctl prints a `fly.dev` hostname and "Visit" URL; ignore them,
+   and the `fly.io` admin URL, which every flyctl prints. The fork's flyctl
+   prints the app's URL, `https://<name>.app.marina.bank.internal`, in both.
 
 4. Sign in to kubectl on marina, after the create. Run the block of Logging
    in with kubectl, above, with marina's values, then make the context

@@ -1,7 +1,9 @@
-# The Substrate and kagent forks
+# The Substrate, kagent and flyctl forks
 
 The distro builds Agent Substrate and kagent from forks in the holos-run
-organization, not from the upstream repositories directly. A fork gives the
+organization, not from the upstream repositories directly. The flyctl fork is
+the CLI a person runs against machines-api, and the platform builds nothing
+from it. A fork gives the
 distro a place to carry a change upstream has not taken yet, and a commit it controls
 for every pin.
 
@@ -9,8 +11,9 @@ for every pin.
 | --- | --- |
 | [holos-run/substrate](https://github.com/holos-run/substrate) | [agent-substrate/substrate](https://github.com/agent-substrate/substrate) |
 | [holos-run/kagent](https://github.com/holos-run/kagent) | [kagent-dev/kagent](https://github.com/kagent-dev/kagent) |
+| [holos-run/flyctl](https://github.com/holos-run/flyctl) | [superfly/flyctl](https://github.com/superfly/flyctl) |
 
-Both forks are public, since a fork of a public repository cannot be private.
+The forks are public, since a fork of a public repository cannot be private.
 
 ## Pins
 
@@ -18,6 +21,10 @@ Both forks are public, since a fork of a public repository cannot be private.
 | --- | --- | --- |
 | holos-run/substrate | `holos-2026-11-25` | `e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
+| holos-run/flyctl | `holos-2026-12-03` | `7504e111d3c2dd8389bcea6ce8a1202cc9fef8fd` |
+
+No cluster pins flyctl. Its row names the commit a person builds the demo's
+`fly` from, as What each fork carries says.
 
 The Substrate pin is upstream `main` as of 2026-11-24 with nothing added, 84
 commits past the last pin, `94e0a26a`. It is also the submodule commit the
@@ -72,6 +79,36 @@ The kagent fork carries one commit on top of upstream:
   its own, such as `--actor-workflow-deadline` on ate-api-server and an
   insecure mode for local clusters. kagent's code uses none of them, and the
   distro runs without them.
+
+The flyctl fork carries one commit on top of upstream's tag v0.5.19,
+`4a98c6abedda3906ae7c6c772e581a787028d260`, the release machines-api's tests
+pin:
+
+- **flyctl reads the app domain from `FLY_APP_DOMAIN`.** Upstream prints an
+  app's host as `<app>.fly.dev` wherever it names one: the `Hostname:` line
+  after `fly launch` creates an app, the Visit line of `fly launch` and
+  `fly deploy`, `fly apps open`, and the `APP_FQDN` and `APP_URL` the launch
+  scanners write. The commit reads the domain in one helper,
+  `appconfig.AppHostname`, with `fly.dev` when the variable is unset or
+  empty. `kubectl machines env` sets it to the cluster's app domain, such as
+  `app.shipyard.bank.internal`, so the fork's `fly launch` prints the app's
+  real URL. A stock flyctl ignores the variable and prints `fly.dev`, as
+  before. The same change is proposed upstream; the fork drops the commit once
+  upstream takes it.
+
+Unlike the other two forks, its `master` is kept as upstream's mirror, and the
+dated branch is cut from an upstream release tag. Build it as upstream's
+release does:
+
+```sh
+git clone -b holos-2026-12-03 https://github.com/holos-run/flyctl
+cd flyctl
+b=github.com/superfly/flyctl/internal/buildinfo
+CGO_ENABLED=0 go build -tags production -o ~/.local/bin/fly \
+  -ldflags "-X $b.buildVersion=0.5.19-holos.1 -X $b.commit=$(git rev-parse --short HEAD) -X $b.buildDate=$(git log -1 --format=%cI)" .
+```
+
+`fly version` then prints `v0.5.19-holos-1` and the fork's commit.
 
 The two trees' `api/` are no longer identical, as they were at the last pin.
 Compared with kagent-dev's v1.0.0, the pin's adds two optional fields,
