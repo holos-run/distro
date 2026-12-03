@@ -418,6 +418,31 @@ func TestGenNodePatch(t *testing.T) {
 	}
 }
 
+// A cluster with a named endpoint puts the name in every node's patch as a
+// StaticHostConfig for the control plane's address, so a node resolves the
+// endpoint with the router down. A cluster without one gets no such document.
+func TestGenNodePatchEndpoint(t *testing.T) {
+	const doc = "---\napiVersion: v1alpha1\nkind: StaticHostConfig\nname: \"10.20.0.90\"\nhostnames:\n  - \"api.lab.example.internal\"\n"
+	l := newLab(t, labConfig(Pool{}))
+	endpoint := "api.lab.example.internal"
+	l.r.Config.Endpoint = &endpoint
+	if err := l.r.Gen(context.Background(), l.o); err != nil {
+		t.Fatalf("%v\n%s", err, l.out)
+	}
+	for _, node := range []string{"lab-cp-1", "lab-general-1", "lab-microvm-1", "lab-microvm-2"} {
+		if got := l.read("nodes/" + node + ".patch.yaml"); !strings.HasSuffix(got, doc) {
+			t.Errorf("%s patch =\n%s\nwant it to end with\n%s", node, got, doc)
+		}
+	}
+	l = newLab(t, labConfig(Pool{}))
+	if err := l.r.Gen(context.Background(), l.o); err != nil {
+		t.Fatalf("%v\n%s", err, l.out)
+	}
+	if got := l.read("nodes/lab-cp-1.patch.yaml"); strings.Contains(got, "StaticHostConfig") {
+		t.Errorf("a cluster with no endpoint has a StaticHostConfig:\n%s", got)
+	}
+}
+
 // The workers' patch is local-path's volume directory and nothing else: a user
 // volume of type directory, which Talos mounts at /var/mnt/<name> and shows the
 // kubelet. The patches of every node and of the control plane have none, so

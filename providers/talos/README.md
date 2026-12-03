@@ -377,7 +377,13 @@ provider's node network and first node address.
   The name must resolve to the control plane's address for `kubectl`, for the
   nodes and in pods; what that costs is in [ADR
   0001](../../docs/adr/0001-talos-cluster-profile.md). `talosctl` stays on the
-  address.
+  address. Every node's patch also carries a `StaticHostConfig` that maps the
+  name to the control plane's address, so a node that boots while the router's
+  resolver is down can still reach the API server. It is a second place that
+  knows the control plane's address, which has to change with the router's line
+  if control plane nodes are ever added. A cluster generated before this has no
+  such document until its next `gen` and `apply`. Whether pods see the entry
+  through CoreDNS has not been checked.
 - `kubernetesVersion` is the Kubernetes release `gen` generates the cluster with,
   such as `1.37.2`, without a leading `v`. Its default is
   `DefaultKubernetesVersion` in [`cluster.go`](cluster.go).
