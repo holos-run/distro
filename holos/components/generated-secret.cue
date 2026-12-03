@@ -45,6 +45,17 @@ package holos
 //   - Both resources carry argocd.argoproj.io/sync-options
 //     Prune=false,Delete=false, so a prune, a rename or a deleted Application
 //     never deletes them in the first place.
+//   - With ignoreExtraneous, both also carry argocd.argoproj.io/compare-options
+//     IgnoreExtraneous, for a Secret the component stops rendering in the
+//     normal course, such as a person's login when they leave the cluster
+//     (components/keycloak-realm). Prune=false leaves the two behind, and
+//     without it the Application they were in stays OutOfSync on them for
+//     good, which holds a root sync waiting on its wave forever (the
+//     argoproj.io/Application health check, components/argocd). Argo CD
+//     (v3.5.7, controller/state.go, CompareAppState) leaves an object that
+//     needs pruning and carries the option out of the Application's sync
+//     status. Their health still counts: the ExternalSecret stays Healthy,
+//     having synced once, and Argo CD has no health check for a generator.
 //   - Argo CD's health check for ExternalSecret (components/argocd) reports
 //     Healthy for one refused only because its target is immutable, so such
 //     a refusal does not hold up a rebuild. ESO 2.14 refuses only one that
@@ -67,6 +78,10 @@ package holos
 	// username, if set, is the login's fixed username, and the Secret is
 	// kubernetes.io/basic-auth (above).
 	username?: string
+	// ignoreExtraneous leaves the ExternalSecret and the generator out of
+	// their Application's sync status once the component stops rendering
+	// them (above).
+	ignoreExtraneous: bool | *false
 
 	// generator is the generator resource the ExternalSecret reads, a
 	// namespaced kind from generators.external-secrets.io. spec is the
@@ -109,6 +124,9 @@ package holos
 		name:      Name
 		namespace: Namespace
 		annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
+		if ignoreExtraneous {
+			annotations: "argocd.argoproj.io/compare-options": "IgnoreExtraneous"
+		}
 	}
 
 	resources: #Resources & {
