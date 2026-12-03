@@ -425,7 +425,7 @@ func (c Config) nodeEviction(n node, hostMiB int) (int, error) {
 // credentials, which may not change the node's taints. evictMiB, when it is
 // not 0, is the node's memory.available hard eviction threshold, set with the
 // kubelet's other default signals.
-func (c Config) nodePatch(n node, evictMiB int) string {
+func (c Config) nodePatch(n node, evictMiB int, cp string) string {
 	var b strings.Builder
 	b.WriteString("apiVersion: v1alpha1\nkind: KubeNodeConfig\nlabels:\n")
 	fmt.Fprintf(&b, "  topology.kubernetes.io/region: %s\n", quote(n.Region))
@@ -454,6 +454,13 @@ func (c Config) nodePatch(n node, evictMiB int) string {
 			fmt.Fprintf(&b, "    %s: %s\n", d[0], quote(d[1]))
 		}
 		fmt.Fprintf(&b, "    memory.available: %s\n", quote(fmt.Sprintf("%dMi", evictMiB)))
+	}
+	// A cluster with a named endpoint resolves it on every node from the
+	// machine config, so a node that boots while the router's resolver is
+	// down can still find the API server. The name maps to the control
+	// plane's address.
+	if c.Endpoint != nil {
+		fmt.Fprintf(&b, "---\napiVersion: v1alpha1\nkind: StaticHostConfig\nname: %s\nhostnames:\n  - %s\n", quote(cp), quote(*c.Endpoint))
 	}
 	return b.String()
 }
@@ -657,7 +664,7 @@ func (r *Runner) gen(ctx context.Context, o ClusterOptions) error {
 				r.logf("%s: evicts when less than %d MiB of the host's %d MiB is available, at %d MiB used, its limit less its margin", n.Name, evict, host.MemoryMiB, host.MemoryMiB-evict)
 			}
 		}
-		if err := os.WriteFile(patch, []byte(c.nodePatch(n, evict)), 0o600); err != nil {
+		if err := os.WriteFile(patch, []byte(c.nodePatch(n, evict, cp)), 0o600); err != nil {
 			return err
 		}
 		if _, err := o.Tools.Talosctl(ctx, "machineconfig", "patch", filepath.Join(base, n.Role+".yaml"),
