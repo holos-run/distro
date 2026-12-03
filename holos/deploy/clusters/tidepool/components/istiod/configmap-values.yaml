@@ -15,8 +15,8 @@ metadata:
     app.kubernetes.io/managed-by: "Helm"
     app.kubernetes.io/instance: "istiod"
     app.kubernetes.io/part-of: "istio"
-    app.kubernetes.io/version: "1.31.4"
-    helm.sh/chart: istiod-1.31.4
+    app.kubernetes.io/version: "1.31.5"
+    helm.sh/chart: istiod-1.31.5
 data:
   original-values: |-
     {
@@ -29,10 +29,10 @@ data:
       },
       "global": {
         "proxy": {
-          "image": "docker.io/istio/proxyv2:1.31.4-distroless@sha256:553f3640686d588531426e4c6b6810390b230374b7f83aae65fe4c68efccf1cc"
+          "image": "docker.io/istio/proxyv2:1.31.5-distroless@sha256:5c753ad862d8f1f8a22951c88d7a1056f87c824086cfb19fb41f200c713e1eb1"
         }
       },
-      "image": "docker.io/istio/pilot:1.31.4-distroless@sha256:2bc9c4190eec5146c6dacb3e2b81fe2752ecd4f5f5198e51fb27ca67b5930312",
+      "image": "docker.io/istio/pilot:1.31.5-distroless@sha256:b3d290737ee7ef8544996c1a6ff4af9bc5820e65e261bfbaa3ef22cda1e4caa9",
       "meshConfig": {
         "extensionProviders": [
           {
@@ -160,7 +160,7 @@ data:
           "excludeIPRanges": "",
           "excludeInboundPorts": "",
           "excludeOutboundPorts": "",
-          "image": "docker.io/istio/proxyv2:1.31.4-distroless@sha256:553f3640686d588531426e4c6b6810390b230374b7f83aae65fe4c68efccf1cc",
+          "image": "docker.io/istio/proxyv2:1.31.5-distroless@sha256:5c753ad862d8f1f8a22951c88d7a1056f87c824086cfb19fb41f200c713e1eb1",
           "includeIPRanges": "*",
           "includeInboundPorts": "*",
           "includeOutboundPorts": "",
@@ -202,7 +202,8 @@ data:
         "sts": {
           "servicePort": 0
         },
-        "tag": "1.31.4",
+        "tag": "1.31.5",
+        "trustBundleName": "",
         "variant": "distroless",
         "waypoint": {
           "affinity": {},
@@ -222,7 +223,7 @@ data:
         }
       },
       "hub": "",
-      "image": "docker.io/istio/pilot:1.31.4-distroless@sha256:2bc9c4190eec5146c6dacb3e2b81fe2752ecd4f5f5198e51fb27ca67b5930312",
+      "image": "docker.io/istio/pilot:1.31.5-distroless@sha256:b3d290737ee7ef8544996c1a6ff4af9bc5820e65e261bfbaa3ef22cda1e4caa9",
       "initContainers": [],
       "ipFamilies": [],
       "ipFamilyPolicy": "",

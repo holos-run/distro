@@ -1197,7 +1197,7 @@ entries have no hand step.
 | `private-ca` | The self-signed bootstrap `Issuer`, the root `Certificate`, the `private-ca` `ClusterIssuer`, and the `CertificateRequestPolicy`s and RBAC that approve every certificate request but a claim's wildcard, which renders its own |
 | `trust-manager` | trust-manager v0.26.0 from Jetstack's OCI chart, in `cert-manager`, with its `Bundle` CRD and its webhook |
 | `private-ca-bundle` | The `private-ca` `Bundle`: the root as ConfigMap `private-ca`, key `ca.crt`, in every namespace |
-| `istio-base` | Istio's CRDs from its OCI `base` chart, of the release the cluster pins (1.31.5 on marina, 1.31.4 on the others), the `istio-system` namespace (privileged) and the default revision's validating webhook |
+| `istio-base` | Istio's CRDs from its OCI `base` chart, of the release the cluster pins (1.31.5), the `istio-system` namespace (privileged) and the default revision's validating webhook |
 | `istiod` | Istio's control plane in ambient mode, in `istio-system`, with its webhooks, the private root as its JWKS trust and the platform authenticator as an ext_authz provider |
 | `istio-cni` | Istio's CNI node agent, chained after Cilium on every worker, which from 1.31.5 checks every minute that each ambient pod is still enrolled |
 | `ztunnel` | Ambient's node proxy on every worker |
@@ -1943,8 +1943,7 @@ label. The images are pinned by digest.
 
 ### Istio
 
-Istio in ambient mode (interview Q16), 1.31.5 on marina and 1.31.4 on the
-other clusters, from the charts at
+Istio in ambient mode (interview Q16), 1.31.5 on every cluster, from the charts at
 `oci://ghcr.io/istio/release/charts`, in four components applied in this
 order: `istio-base` (the CRDs and the `istio-system` namespace), `istiod`,
 `istio-cni` and `ztunnel`. The release and the images, pinned by digest, are the
@@ -1972,7 +1971,8 @@ workload's mesh identity is
   interval, the agent also checks every enrolled pod once a minute, and
   re-enrols one whose network namespace is not the one it enrolled.
   `Istio.reconcilesEnrollment` (`components/istio.cue`) gates it on the
-  version, so a cluster on 1.31.4 renders without it. Marina runs it first
+  version, so a cluster pinned to an older release renders without it. Every
+  cluster runs it; marina showed it re-enrolling a pod after a worker reboot
   (Trusting the root on the workers, under Quay, below).
 - 1.31.5 also makes ztunnel enforce an `AuthorizationPolicy`'s trust domain
   fields. No policy here uses them: every principal is an exact identity in
@@ -5225,11 +5225,11 @@ is installed by hand for each cluster ([The mesh repair
 timer](../providers/talos/README.md#the-mesh-repair-timer)), and is the repair
 for a reboot that no one drives. Istio's own repair controller covers only
 pods with a sidecar. Istio 1.31.5 adds `AMBIENT_RECONCILE_ENROLLMENT_INTERVAL`,
-the fix in `istio-cni-node` itself. Marina runs 1.31.5 with it set to `1m`
-(Istio, above); the other clusters are still on 1.31.4 and follow once
-marina shows it works. It is not yet proven: no worker reboot has been
-watched with it. Until one is, keep the timer
-([The fix in Istio](../providers/talos/README.md#the-fix-in-istio)).
+the fix in `istio-cni-node` itself. Every cluster runs 1.31.5 with it set
+to `1m` (Istio, above). On marina, on 2026-12-03, it re-enrolled a pod that a
+worker's reboot had left outside the mesh, a second after the failure, with
+nothing done by hand. So the check and the timer are now a second line of
+defence ([The fix in Istio](../providers/talos/README.md#the-fix-in-istio)).
 
 #### Rotation
 

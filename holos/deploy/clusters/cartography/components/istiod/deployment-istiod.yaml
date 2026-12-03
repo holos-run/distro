@@ -16,8 +16,8 @@ metadata:
     app.kubernetes.io/managed-by: "Helm"
     app.kubernetes.io/instance: "istiod"
     app.kubernetes.io/part-of: "istio"
-    app.kubernetes.io/version: "1.31.4"
-    helm.sh/chart: istiod-1.31.4
+    app.kubernetes.io/version: "1.31.5"
+    helm.sh/chart: istiod-1.31.5
 spec:
   replicas: 1
   strategy:
@@ -41,8 +41,8 @@ spec:
         app.kubernetes.io/managed-by: "Helm"
         app.kubernetes.io/instance: "istiod"
         app.kubernetes.io/part-of: "istio"
-        app.kubernetes.io/version: "1.31.4"
-        helm.sh/chart: istiod-1.31.4
+        app.kubernetes.io/version: "1.31.5"
+        helm.sh/chart: istiod-1.31.5
       annotations:
         prometheus.io/port: "15014"
         prometheus.io/scrape: "true"
@@ -54,7 +54,7 @@ spec:
       serviceAccountName: istiod
       containers:
         - name: discovery
-          image: "docker.io/istio/pilot:1.31.4-distroless@sha256:2bc9c4190eec5146c6dacb3e2b81fe2752ecd4f5f5198e51fb27ca67b5930312"
+          image: "docker.io/istio/pilot:1.31.5-distroless@sha256:b3d290737ee7ef8544996c1a6ff4af9bc5820e65e261bfbaa3ef22cda1e4caa9"
           args:
           - "discovery"
           - --monitoringAddr=:15014

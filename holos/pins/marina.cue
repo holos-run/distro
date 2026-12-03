@@ -66,10 +66,6 @@ pins: marina: {
 		atespacesOnly: true
 	}
 
-	// 1.31.5 re-enrols a pod whose network namespace was replaced, such as
-	// one that outlives its node's reboot (components/istio-cni). Marina
-	// takes it first; the other clusters stay on 1.31.4 until it is proven
-	// here.
 	istio: {
 		version: "1.31.5"
 		digests: {
