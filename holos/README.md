@@ -1975,8 +1975,10 @@ workload's mesh identity is
   cluster runs it; marina showed it re-enrolling a pod after a worker reboot
   (Trusting the root on the workers, under Quay, below).
 - 1.31.5 also makes ztunnel enforce an `AuthorizationPolicy`'s trust domain
-  fields. No policy here uses them: every principal is an exact identity in
-  `cluster.local`.
+  fields. No policy here uses `trustDomains` or `notTrustDomains`, and every
+  `principals` and `notPrincipals` entry is an exact identity in
+  `cluster.local`. Marina ran its `notPrincipals` policies on 1.31.5 before
+  the other clusters moved.
 - istiod runs one replica without the chart's `HorizontalPodAutoscaler`:
   there is no metrics server, and Argo CD reports an autoscaler that cannot
   read metrics as `Degraded`.
