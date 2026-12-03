@@ -103,6 +103,13 @@ import (
 //	crd/keycloak.holos.run_clients.yaml               sha256:d47846f9155312fb9f40d4bde95bcb23f0b43fcb080d6eb691fa43ab3d6fa812
 //	crd/keycloak.holos.run_groups.yaml                sha256:d54d8ed349aea10b747482d72a89ebd7d0e2b511b1a035681a677857d966677e
 //
+// 0.31.0's are 0.30.1's but for one file: the User's passwordSecretRef says a
+// Secret labeled keycloak.holos.run/user-password=true applies a rotated
+// password at once, not at the next resync. There is no new kind and no RBAC
+// change:
+//
+//	crd/keycloak.holos.run_users.yaml                 sha256:87e220655b3ee0610d92b7a3c699b5b710fd75a42ac13fb97c3d6d230f0ea1d9
+//
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for
 // every kind it serves and needs each kind's CRD to start. From 0.25.0 the
 // ninth, Atespace's, on every cluster, though the manager starts its
