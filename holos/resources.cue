@@ -203,6 +203,11 @@ import (
 	// Cluster-scoped; metadata is opened for its labels.
 	ResourceGraphDefinition?: [_]: {apiVersion: "kro.run/v1alpha1", metadata: {...}, ...}
 
+	// machines-api's AppKind, v1alpha1, from 0.24.0, which registers a kind
+	// of app (AppKinds, components/app-kinds.cue). Cluster-scoped; metadata
+	// is opened for its sync option.
+	AppKind?: [_]: {apiVersion: "machines.holos.run/v1alpha1", metadata: {...}, ...}
+
 	// The Gateway API's ListenerSet has no generated CUE schema here; this
 	// entry pins the version the v1.6.3 CRD serves (components/gateway-api)
 	// and leaves the rest to the API server's validation. Namespaced, so

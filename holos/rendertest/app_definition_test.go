@@ -117,11 +117,40 @@ type appDifferences struct {
 
 // expressionRE matches a KRO expression, and allowedExpressionRE the only
 // ones the children of the Claim and the MachinesAPI may hold: the schema's
-// name and creator, the MachinesAPI's namespace, and another child's name.
+// name and creator, the MachinesAPI's namespace, the Claim's quota figures,
+// and another child's name.
 var (
 	expressionRE        = regexp.MustCompile(`\$\{([^}]*)\}`)
-	allowedExpressionRE = regexp.MustCompile(`^(schema\.metadata\.name|schema\.spec\.creator\.(username|email)|schema\.spec\.namespace|([a-z][a-zA-Z0-9]*)\.(metadata|spec)\.name)$`)
+	allowedExpressionRE = regexp.MustCompile(`^(schema\.metadata\.name|schema\.spec\.creator\.(username|email)|schema\.spec\.namespace|schema\.spec\.(?:quotaRequestsCPU|quotaRequestsMemory|quotaLimitsMemory)|([a-z][a-zA-Z0-9]*)\.(metadata|spec)\.name)$`)
 )
+
+// quotaFields are the fields of a Claim's spec that set its ResourceQuota,
+// the kind's quota.
+var quotaFields = []string{"quotaRequestsCPU", "quotaRequestsMemory", "quotaLimitsMemory"}
+
+// appClaimQuota is the quota the App's definition gives its Claim, the app
+// kind's (AppKinds, components/app-kinds.cue), by field of the Claim's spec,
+// and empty when it gives none, as before kinds.
+func appClaimQuota(t *testing.T, appRGD map[string]any) map[string]any {
+	t.Helper()
+	spec, _ := appRGD["spec"].(map[string]any)
+	resources, _ := spec["resources"].([]any)
+	q := map[string]any{}
+	for _, r := range resources {
+		rm, _ := r.(map[string]any)
+		if rm["id"] != "claim" {
+			continue
+		}
+		tmpl, _ := rm["template"].(map[string]any)
+		ts, _ := tmpl["spec"].(map[string]any)
+		for _, f := range quotaFields {
+			if v, ok := ts[f]; ok {
+				q[f] = v
+			}
+		}
+	}
+	return q
+}
 
 // child is one of the resources of the App's definitions: its id, its
 // template and its readyWhen, and, once evaluated, the object and the ids it
@@ -178,9 +207,30 @@ func evalApp(t *testing.T, defs []map[string]any, schema map[string]string) (map
 	name := schema["schema.metadata.name"]
 	creator := map[string]any{"username": "${schema.spec.creator.username}", "email": "${schema.spec.creator.email}"}
 
-	// The Claim's children, and the namespace its status names.
+	// The Claim's children, evaluated with the quota the App gives it, and
+	// the namespace its status names.
+	quota := appClaimQuota(t, appRGD)
+	claimValues := map[string]string{}
+	for k, v := range schema {
+		claimValues[k] = v
+	}
+	for _, f := range quotaFields {
+		if v, ok := quota[f].(string); ok {
+			claimValues["schema.spec."+f] = v
+		}
+	}
 	claimRGD := findKind(t, defs, "ResourceGraphDefinition", "claim")
-	children, ids, _ := evalChildren(t, claimRGD, schema)
+	// A figure the App leaves out is the Claim's default.
+	claimSpec, _ := claimRGD["spec"].(map[string]any)["schema"].(map[string]any)["spec"].(map[string]any)
+	for _, f := range quotaFields {
+		if _, ok := claimValues["schema.spec."+f]; ok {
+			continue
+		}
+		if m := regexp.MustCompile(`default="([^"]*)"`).FindStringSubmatch(fmt.Sprint(claimSpec[f])); m != nil {
+			claimValues["schema.spec."+f] = m[1]
+		}
+	}
+	children, ids, _ := evalChildren(t, claimRGD, claimValues)
 	for _, c := range children {
 		c.kind, c.definition = "Claim", "claim"
 	}
@@ -231,6 +281,14 @@ func evalApp(t *testing.T, defs []map[string]any, schema map[string]string) (map
 			t.Errorf("the App's child %d is %s, a %v %v; want %s, a %s", i, c.id, c.template["apiVersion"], c.template["kind"], comp.id, comp.kind)
 		}
 		wantSpec := map[string]any{"creator": creator}
+		if comp.kind == "Claim" && len(quota) > 0 {
+			for _, f := range quotaFields {
+				if v, ok := quota[f].(string); !ok || v == "" || strings.Contains(v, "${") {
+					t.Errorf("the App gives its Claim %s %v, want a figure fixed at render", f, quota[f])
+				}
+				wantSpec[f] = quota[f]
+			}
+		}
 		if comp.kind == "MachinesAPI" {
 			wantSpec["namespace"] = "${claim.status.namespace}"
 			c.refs["claim"] = true
@@ -244,6 +302,11 @@ func evalApp(t *testing.T, defs []map[string]any, schema map[string]string) (map
 		o := map[string]any{"apiVersion": "machines.holos.run/v1alpha1", "kind": comp.kind, "metadata": map[string]any{"name": name}, "spec": map[string]any{
 			"creator": map[string]any{"username": schema["schema.spec.creator.username"], "email": schema["schema.spec.creator.email"]},
 		}}
+		if comp.kind == "Claim" {
+			for f, v := range quota {
+				o["spec"].(map[string]any)[f] = v
+			}
+		}
 		if comp.kind == "MachinesAPI" {
 			o["spec"].(map[string]any)["namespace"] = namespace
 		}

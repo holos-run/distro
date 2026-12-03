@@ -444,10 +444,10 @@ spec:
                 namespace: ${namespaceApp.metadata.name}
             spec:
                 hard:
-                    limits.memory: 8Gi
+                    limits.memory: ${schema.spec.quotaLimitsMemory}
                     pods: "20"
-                    requests.cpu: "2"
-                    requests.memory: 4Gi
+                    requests.cpu: ${schema.spec.quotaRequestsCPU}
+                    requests.memory: ${schema.spec.quotaRequestsMemory}
         - id: roleBindingAppEditors
           template:
             apiVersion: rbac.authorization.k8s.io/v1
@@ -509,6 +509,9 @@ spec:
         scope: Cluster
         spec:
             creator: Creator | required=true immutable=true description="Who created the root this Claim is the namespace and the roles of."
+            quotaLimitsMemory: string | default="8Gi" pattern="^[1-9][0-9]*(Mi|Gi)$" description="The namespace ResourceQuota's limits.memory, the quota of the root's kind."
+            quotaRequestsCPU: string | default="2" pattern="^[1-9][0-9]*m?$" description="The namespace ResourceQuota's requests.cpu, the quota of the root's kind."
+            quotaRequestsMemory: string | default="4Gi" pattern="^[1-9][0-9]*(Mi|Gi)$" description="The namespace ResourceQuota's requests.memory, the quota of the root's kind."
         status:
             namespace: ${namespaceApp.metadata.name}
         types:

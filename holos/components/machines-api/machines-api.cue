@@ -40,6 +40,12 @@ import (
 // https://github.com/holos-run/machines-api/releases/download/v0.23.0/machines-api-crds-v0.23.0.yaml
 // sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
 //
+// From v0.24.0 the asset also holds the cluster-scoped AppKind's CRD
+// (MachinesAPI.appKinds): the release that reads the kinds of app. A
+// cluster's pin moves to it with the asset vendored in vendor/0.24.0/, and
+// this component then renders an AppKind for each kind (AppKinds,
+// components/app-kinds.cue), in the same sync as the CRD.
+//
 // They render in this component, beside the server, and Argo CD applies a
 // CustomResourceDefinition before the other kinds of the same sync, as it
 // does holos-controller's. The server needs them only when a call reads or
@@ -268,11 +274,57 @@ holos: spec: artifacts: [(#FileArtifact & {
 				resources: ["organizations"]
 				verbs: ["get"]
 			}]
+			// From the release that reads the kinds of app
+			// (MachinesAPI.appKinds), an AppKind for each kind (AppKinds,
+			// components/app-kinds.cue), which Argo CD applies after the
+			// CRD above, in the same sync.
+			if MA.appKinds.enabled {
+				for _, K in AppKinds {
+					AppKind: (K.name): K.object
+				}
+			}
 			ClusterRoleBinding: (A): {
 				roleRef: {
 					apiGroup: "rbac.authorization.k8s.io"
 					kind:     "ClusterRole"
 					name:     A
+				}
+				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
+			}
+		}
+
+		// The server's read of the kinds of app, from the release that
+		// reads them (MachinesAPI.appKinds), on every cluster that runs it,
+		// with App records or not: get, list and watch on the AppKinds, the
+		// write of their status alone, the Ready condition, get on the KRO
+		// definitions they name, and get and list on the records of every
+		// kind but App, whose grant is above. The server fails closed where
+		// it may not list the AppKinds, so the grant goes with the release.
+		if MA.appKinds.released {
+			let R = MA.appKinds.clusterRole
+			let Others = [for P in MA.appKinds.recordPlurals if P != KRO.app.plural {P}]
+			ClusterRole: (R): rules: list.Concat([[{
+				apiGroups: [MA.group]
+				resources: ["appkinds"]
+				verbs: ["get", "list", "watch"]
+			}, {
+				apiGroups: [MA.group]
+				resources: ["appkinds/status"]
+				verbs: ["get", "update", "patch"]
+			}, {
+				apiGroups: ["kro.run"]
+				resources: ["resourcegraphdefinitions"]
+				verbs: ["get"]
+			}], [if len(Others) > 0 {
+				apiGroups: [MA.group]
+				resources: Others
+				verbs: ["get", "list"]
+			}]])
+			ClusterRoleBinding: (R): {
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     R
 				}
 				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
 			}

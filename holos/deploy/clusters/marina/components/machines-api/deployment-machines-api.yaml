@@ -13,7 +13,7 @@ spec:
   template:
     metadata:
       annotations:
-        holos.run/rules-hash: ac03dcb9
+        holos.run/rules-hash: 2a94b7f9
       labels:
         app.kubernetes.io/name: machines-api
     spec:

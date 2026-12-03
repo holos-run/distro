@@ -357,7 +357,29 @@ func kindCRD(kind, plural string) map[string]any {
 var (
 	appCRD     = kindCRD("App", "apps")
 	nestedCRDs = []map[string]any{kindCRD("Claim", "claims"), kindCRD("MachinesAPI", "machinesapis")}
+	// appKindCRD stands for machines-api's AppKind CRD, which is the
+	// release's and not KRO's (components/machines-api/vendor).
+	appKindCRD = func() map[string]any {
+		c := kindCRD("AppKind", "appkinds")
+		delete(meta(c), "labels")
+		return c
+	}()
 )
+
+// appKind is an AppKind named name, as the machines-api component renders
+// one (AppKinds, components/app-kinds.cue).
+func appKind(name string) map[string]any {
+	return map[string]any{
+		"apiVersion": "machines.holos.run/v1alpha1",
+		"kind":       "AppKind",
+		"metadata":   map[string]any{"name": name},
+		"spec": map[string]any{
+			"definition": "app",
+			"record":     map[string]any{"apiVersion": "machines.holos.run/v1alpha1", "kind": "App", "plural": "apps"},
+			"machines":   map[string]any{"cpus": int64(2), "memoryMB": int64(2048), "count": int64(4)},
+		},
+	}
+}
 
 // nestedInstance is a Claim or a MachinesAPI, kind, as KRO writes it for
 // the App app: of the App's name, with the labels KRO puts on an App's
@@ -423,11 +445,12 @@ func TestAdmissionPolicies(t *testing.T) {
 		s.create(o)
 	}
 	s.create(appCRD)
+	s.create(appKindCRD)
 	for _, o := range nestedCRDs {
 		s.create(o)
 	}
 	waitFor(t, "the CRDs to be served", func() bool {
-		for _, p := range []string{"/apis/machines.holos.run/v1alpha1/apps", "/apis/machines.holos.run/v1alpha1/claims", "/apis/machines.holos.run/v1alpha1/machinesapis", "/apis/substrate.holos.run/v1alpha1/atespaces", "/apis/authenticator.holos.run/v1alpha1/groupgrants", "/apis/kro.run/v1alpha1/resourcegraphdefinitions"} {
+		for _, p := range []string{"/apis/machines.holos.run/v1alpha1/apps", "/apis/machines.holos.run/v1alpha1/claims", "/apis/machines.holos.run/v1alpha1/machinesapis", "/apis/machines.holos.run/v1alpha1/appkinds", "/apis/substrate.holos.run/v1alpha1/atespaces", "/apis/authenticator.holos.run/v1alpha1/groupgrants", "/apis/kro.run/v1alpha1/resourcegraphdefinitions"} {
 			if code, _ := s.call("GET", p, nil, nil, false); code != 200 {
 				return false
 			}
@@ -474,6 +497,10 @@ func TestAdmissionPolicies(t *testing.T) {
 		seededNested[kind] = nestedInstance(kind, "seeded")
 		s.create(seededNested[kind])
 	}
+
+	// An AppKind, as Argo CD applied it.
+	seededKind := appKind("app")
+	s.create(seededKind)
 
 	// The policies, their bindings and the parameter object.
 	for _, o := range append(append([]map[string]any{}, appDefinition...), kro...) {
@@ -532,6 +559,7 @@ func TestAdmissionPolicies(t *testing.T) {
 	meta(probeChild)["name"] = "probe"
 	refusedBy("kro-app-guard", asKRO, probeChild)
 	refusedBy("app-argocd-guard", asArgoCD, probeChild)
+	refusedBy("app-kind-writers", admin, appKind("probe"))
 
 	// The API server compiles each expression when a policy is created,
 	// which refuses one that does not compile. Its type check, which warns,
@@ -602,6 +630,32 @@ func TestAdmissionPolicies(t *testing.T) {
 	check(write{name: "the admin deletes an App", as: admin, method: "DELETE", obj: seeded})
 	check(write{name: "a person deletes an App", as: asPerson, method: "DELETE", obj: seeded, refuse: "Only the Machines service and the platform's owners may delete"})
 	check(write{name: "KRO deletes an App", as: asKRO, method: "DELETE", obj: seeded, refuse: "may delete"})
+
+	// app-kind-writers: only Argo CD writes an AppKind, the garbage
+	// collector its finalizers, and only the Machines service its status.
+	newKind := appKind("preview")
+	check(write{name: "the admin creates an AppKind", as: admin, method: "POST", obj: newKind, refuse: "Only Argo CD may write an AppKind"})
+	check(write{name: "the Machines service creates an AppKind", as: asMachinesAPI, method: "POST", obj: newKind, refuse: "Only Argo CD may write an AppKind"})
+	check(write{name: "Argo CD creates an AppKind", as: asArgoCD, method: "POST", obj: newKind})
+	kind := seededKind
+	upd = current(kind)
+	upd["spec"].(map[string]any)["machines"].(map[string]any)["cpus"] = int64(64)
+	check(write{name: "the Machines service raises a kind's caps", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "Only Argo CD may write an AppKind"})
+	check(write{name: "KRO raises a kind's caps", as: asKRO, method: "PUT", obj: upd, refuse: "Only Argo CD may write an AppKind"})
+	check(write{name: "Argo CD changes an AppKind", as: asArgoCD, method: "PUT", obj: upd})
+	st = current(kind)
+	st["status"] = map[string]any{"conditions": []any{map[string]any{"type": "Ready", "status": "True", "reason": "DefinitionActive", "message": "", "lastTransitionTime": "2026-12-03T00:00:00Z"}}}
+	check(write{name: "Argo CD writes an AppKind's status", as: asArgoCD, method: "PUT", obj: st, path: statusPath(kind), refuse: "Only the Machines service may write the status of AppKind app"})
+	check(write{name: "the admin writes an AppKind's status", as: admin, method: "PUT", obj: st, path: statusPath(kind), refuse: "Only the Machines service may write the status of AppKind app"})
+	check(write{name: "the Machines service writes an AppKind's status", as: asMachinesAPI, method: "PUT", obj: st, path: statusPath(kind)})
+	upd = current(kind)
+	meta(upd)["finalizers"] = []any{"foregroundDeletion"}
+	check(write{name: "the garbage collector changes an AppKind's finalizers", as: asGC, method: "PUT", obj: upd})
+	upd = current(kind)
+	upd["spec"].(map[string]any)["definition"] = "other"
+	check(write{name: "the garbage collector changes an AppKind's spec", as: asGC, method: "PUT", obj: upd, refuse: "Only Argo CD may write an AppKind"})
+	check(write{name: "the admin deletes an AppKind", as: admin, method: "DELETE", obj: kind, refuse: "Only Argo CD may write an AppKind"})
+	check(write{name: "Argo CD deletes an AppKind", as: asArgoCD, method: "DELETE", obj: kind})
 
 	// app-writers: the Claim and the MachinesAPI an App nests, which KRO
 	// alone writes, as the App's children of its name. kro-app-guard holds
