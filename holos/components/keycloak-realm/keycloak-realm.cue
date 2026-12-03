@@ -234,11 +234,14 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 					// makes the system client admin-permissions, whose
 					// authorization policies a Group's custodians are
 					// written as (holos-run/controller #54): members of
-					// a custodian group may find the groups that name
+					// a custodian group may open the groups that name
 					// them, add and remove users, and list users, and
-					// nothing else. It grants nobody anything by
-					// itself. A realm imported without it gets it by
-					// hand, once (README.md, "The realm").
+					// nothing else. A custodian reaches those groups
+					// by ID or path; search and list answer 403
+					// (README.md, "Custodians"). It grants nobody
+					// anything by itself. A realm imported without
+					// it gets it by hand, once (README.md, "The
+					// realm").
 					adminPermissionsEnabled: true
 
 					clients: [

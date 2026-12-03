@@ -2949,13 +2949,24 @@ permission `holos:membership:<path>` (`manage-membership` on that group), and,
 across all of them, the policy `holos:custodian-directory` with the
 permissions `holos:custodian-groups` (`view` on each delegated group) and
 `holos:custodian-users` (`view` and `manage-group-membership` on all users).
-A custodian can find the groups that name them, add and remove users, and
+A custodian can open the groups that name them, add and remove users, and
 read every user's full record in the realm (FGAP `view` on all users); never
 change or delete a user (`view-members` and `manage-members` are never
 granted). Without `adminPermissionsEnabled` such a `Group` is
 `Ready=False`, "the "admin-permissions" client is not present; FGAP v2 must be
 enabled to configure custodians", and without `manage-realm` its writes get
 403. No `Group` rendered here names a custodian yet.
+
+A custodian reaches a delegated group by ID, `GET /groups/{id}`, or by path,
+`GET /group-by-path/...`, and not by search: `GET /groups`,
+`GET /groups?search=...`, `/groups/count` and a parent's `/children` answer
+403. In Keycloak 26.8.2 with FGAP v2, listing and searching groups takes the
+`realm-management` client role `query-groups` as well, and with
+`adminPermissionsEnabled` only a realm admin (`realm-management`
+`realm-admin`, or the master realm's `admin`) may map any `realm-management`
+role (`RolePermissionsV2.canMapRealmAdminRole`). The controller is
+deliberately not given `realm-admin`, so its role mapping of `query-groups`
+onto a custodian group answers 403, and search is not offered.
 
 `manage-realm` amounts to `realm-admin` of the realm `default`, so what it
 adds is worth saying plainly. Before it, `manage-users` and `manage-clients` already let the
@@ -2970,9 +2981,10 @@ hand any user, the controller's own included, any admin scope, such as
 `impersonate` on every user. It also reaches every other role:
 `POST /admin/realms/default/partialImport` checks only `manage-realm`, and
 importing a user with `realm-management` `realm-admin` succeeds with the
-controller's exact roles. Keycloak refuses to map an admin role the caller
-does not hold through the role-mapping endpoints, but partialImport does not
-ask, so no role in `default` is out of its reach.
+controller's exact roles. The role-mapping endpoints refuse to map an admin
+role the caller does not hold, and with FGAP v2 on refuse to map any admin
+role unless the caller is a realm admin; partialImport does not ask, so no
+role in `default` is out of its reach.
 
 It is still the narrowest role that works: in 26.8.2 the `admin-permissions`
 client's authorization endpoints take only `manage-realm` to write, and
