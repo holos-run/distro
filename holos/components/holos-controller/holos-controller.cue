@@ -88,6 +88,14 @@ import (
 //	deploy/rbac/groupattribute_viewer_role.yaml       sha256:bd206530abf2efa18cae8e4a99ae424f44c176d34011682fcdb42e15f051d487
 //	deploy/rbac/role.yaml                             sha256:d54caefa79be2c5d2be3bb988dac19e1a05ea910652bc0684a3cb6f74ff36c33
 //
+// 0.30.0's are 0.29.0's but for two files, whose descriptions change: the
+// Group's custodians and clientRoles say what a custodian may reach and what
+// Keycloak may refuse, and the User's names say a user whose names Keycloak
+// refuses at create is created without them (NamesRejected):
+//
+//	crd/keycloak.holos.run_groups.yaml                sha256:04c83e14217abdaba9add9c8a52f13119bc7aca90d863a79df05d69bd1867e99
+//	crd/keycloak.holos.run_users.yaml                 sha256:d3bf91b843e16e87f70a4263e00484dc39118e29eaf57c084aac589f5b3f829e
+//
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for
 // every kind it serves and needs each kind's CRD to start. From 0.25.0 the
 // ninth, Atespace's, on every cluster, though the manager starts its
