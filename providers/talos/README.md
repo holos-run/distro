@@ -9,7 +9,7 @@ Docker, GCE or EC2, and its tests run against a fake compute.
 It owns the Talos side: the image of the kind compute's machines start from,
 which on Proxmox is an Image Factory ISO with its schematic, the cluster's
 shape (the control plane and pools, their sizes and addresses), the role and
-pool labels, `restart`, and the cluster steps, `gen`, `apply`, `bootstrap` and
+pool labels, `restart`, the mesh check, and the cluster steps, `gen`, `apply`, `bootstrap` and
 `labels`, with the machine configuration patches. It does not create machines,
 disks, buckets or provider credentials, does not say how a machine learns its
 address, and installs no CNI, storage class or platform component: the cluster
@@ -44,7 +44,7 @@ and the calls it sends.
 the Proxmox provider, or the Docker provider for a cluster whose config names
 `provider: "docker"`. The garage is rebuilt more than once, so the VMs come
 from a program rather than from hand-made VMs, and the program is small:
-`talosvm create`, `list`, `resize`, `restart` and `destroy`, plus `check` for
+`talosvm create`, `list`, `resize`, `restart`, `mesh` and `destroy`, plus `check` for
 the API token, or with `-cluster` for the cluster's provider, the cluster
 steps `gen`, `apply`, `bootstrap`, `labels` and `up`, and, once the platform
 has minted the cluster's private root, `trust` and `root`
@@ -255,10 +255,20 @@ For each node in turn it:
    ones, and those whose container status is `ContainerStatusUnknown`. A
    Failed pod with any other reason or message, such as a Job's pod that
    exited with `Error`, and every pod that is not Failed, stay;
-6. waits until every Deployment and StatefulSet that had a pod on it, and was
+6. checks that the node's ztunnel holds every pod of the mesh on it, as
+   `mesh` does (The mesh check, below). It deletes each pod outside the mesh
+   that a controller owns, one at a time, and waits for each to be gone; the
+   controller makes it again, in the mesh. A pod outside the mesh that no
+   controller owns is named once and not waited for, and the run fails at its
+   end, naming it. While it waits it names the pods it waits on: one outside
+   the mesh, or one too new to judge;
+7. waits until every Deployment and StatefulSet that had a pod on it, and was
    available before the restart, is available again. This, not the node
    alone, is what catches a dependency coming back late, as Keycloak did for
    Quay. One that was not available before is named and not waited for.
+   Step 6 comes first, so a workload whose pod was outside the mesh, and
+   refused by its peer, as Quay was by `quay-redis`, is waited for once its
+   pod is made again.
 
 Only then does it move to the next node.
 
@@ -267,7 +277,7 @@ kubelet's graceful node shutdown stops the node's pods, and their
 controllers recreate Deployment and StatefulSet pods on the other workers,
 which are not cordoned, so pods and their RBD volumes can move, and a
 StatefulSet's new pod can wait in `Multi-Attach` until the old node reports
-the volume unmounted. Step 6 is what waits for those moved and recreated
+the volume unmounted. Step 7 is what waits for those moved and recreated
 workloads. What a drain would add is evicting them first, through
 PodDisruptionBudgets, which the shutdown does not honor; whether to add
 `-drain` is left for later.
@@ -311,6 +321,133 @@ refuses a stopped VM, so the error says to start it in Proxmox.
 with the exact `kubectl` and `talosctl` commands, and changes nothing. In
 `-mode power-cycle` Proxmox prints the calls of each power cycle under its
 step, as it does before it sends them in a real run.
+
+### The mesh check
+
+A pod that outlives its node's reboot can come back outside Istio's ambient
+mesh. The kubelet makes the pod's sandbox again before `istio-cni-node` is
+chained into the node's CNI configuration, so the pod gets its network from
+Cilium alone. When `istio-cni-node` starts, it cannot find the pod's new
+network namespace, and logs `failed to reconcile inpod rules for pod ...
+can't find netns for pod`. The pod keeps its annotation
+`ambient.istio.io/redirection: enabled`, but the node's ztunnel does not hold
+it. Its traffic carries no identity, and the pod does not enforce its own
+`AuthorizationPolicy`. Istio's repair controller does not cover ambient pods
+([The fix in Istio](#the-fix-in-istio), below).
+
+`talosvm mesh` finds such pods. It needs `kubectl` and the cluster's
+kubeconfig alone, and no Proxmox credentials:
+
+```sh
+go run ./providers/talos/cmd/talosvm mesh -cluster treasury           # names each pod outside the mesh; changes nothing
+go run ./providers/talos/cmd/talosvm mesh -cluster treasury -repair   # deletes each one a controller owns
+```
+
+For each node that runs a ztunnel, it reads the ztunnel's `config_dump`
+through `kubectl port-forward` to port 15000. The API server's pod proxy
+cannot reach that port: ztunnel serves it on the pod's loopback alone, and
+the proxy's connection is refused. The keys of `workloadState` in the dump are
+the UIDs of the pods the ztunnel holds. A pod is in the mesh when the node's
+ztunnel holds it. The pods it must hold are the `Running` pods that
+`istio-cni` enrols:
+
+- a pod with the annotation `ambient.istio.io/redirection: enabled`;
+- else a pod labelled `istio.io/dataplane-mode: ambient`, or a pod in a
+  namespace with that label, unless the pod is labelled
+  `istio.io/dataplane-mode: none`, has a sidecar or the annotation set to
+  anything else.
+
+A pod on the host's network, or in `kube-system`, which the chart excludes,
+is never one. A pod is judged only when its sandbox
+(`PodReadyToStartContainers`) is older than `-grace` (30s): `istio-cni` adds a
+pod while it makes the sandbox, so a younger pod may not be held yet. A node
+is judged only when its ztunnel and `istio-cni-node` have been `Ready` for
+longer than `-grace`, so a ztunnel that has just started and holds nothing
+yet does not make every pod look outside the mesh. A dump without
+`workloadState` is a failed read, and never a ztunnel that holds nothing.
+
+Without `-repair` it changes nothing, names each pod outside the mesh, and
+exits 1 if there is one. With `-repair` it deletes each one a controller owns,
+one at a time, and waits up to `-timeout` (2m) for each to be gone before the
+next. Its controller makes it again, with a new sandbox, which `istio-cni`
+adds to the mesh. A pod that no controller owns is named and left, since
+deleting it would not make it again. A run exits 1 when it leaves a pod
+outside the mesh, when a node's ztunnel cannot be read, or when a node is too
+new to judge: run it again.
+
+On 2026-12-02 its first run, without `-repair`, found four pods outside the
+mesh, two on marina-general-2 (`hello-two/web`, `secrets-manager`) and two on
+treasury-general-2 (`seabank-controller-manager`, `secrets-manager`). Each
+had its sandbox made again at a reboot, and `istio-cni-node` had logged
+`can't find netns for pod` for the marina pods. A port-forward and `jq` by
+hand showed the same for marina-general-2. Shipyard and cartography had none.
+
+`restart` runs the same check on each node as its step 6 (Restarting nodes,
+above). A reboot that `restart` does not drive, such as the hosts' power
+coming back, needs the timer below.
+
+#### The mesh repair timer
+
+A systemd user timer on the operator's machine, the claude VM,
+`mesh-repair@<cluster>.timer`, runs `talosvm mesh -cluster <cluster> -repair`
+ten minutes after the machine starts and every ten minutes after. The units
+are in [`systemd/`](systemd/). A run that leaves a pod outside the mesh, or
+cannot judge a node, fails, and `systemctl --user --failed` lists the unit
+until a run passes. The claude VM runs on the garage too, so it starts again
+when the hosts' power comes back, and its first run comes ten minutes later.
+
+The service runs an installed `talosvm`, so it depends on no checkout. Build
+and install it again after a change to the program or the units. From the
+repository's root, with `cluster` set:
+
+```sh
+go build -o ~/.local/libexec/holos/talosvm ./providers/talos/cmd/talosvm
+install -D -m 0644 -t ~/.config/systemd/user providers/talos/systemd/mesh-repair@.service providers/talos/systemd/mesh-repair@.timer
+loginctl show-user "$USER" -p Linger   # yes, or: sudo loginctl enable-linger "$USER"
+systemctl --user daemon-reload
+~/.local/libexec/holos/talosvm mesh -cluster $cluster   # what the first run will delete
+systemctl --user enable --now mesh-repair@$cluster.timer
+
+systemctl --user start mesh-repair@$cluster.service     # one run now; returns when it is done
+journalctl --user -u mesh-repair@$cluster -n 20 -o cat
+systemctl --user list-timers
+```
+
+What this leaves open:
+
+- The timer uses the cluster's admin kubeconfig. It needs less: `get` and
+  `list` on pods and namespaces, `create` on `pods/portforward` in
+  `istio-system`, and `delete` on pods. RBAC cannot limit a delete to pods a
+  controller owns; a `ValidatingAdmissionPolicy` for its user could.
+- It deletes a pod up to ten minutes after the node is back. Until then the
+  pod is outside the mesh.
+- It is not installed on any cluster yet.
+
+#### The fix in Istio
+
+Checked on 2026-12-02 against Istio's source and release notes. The
+istio-cni repair controller (`repair.enabled`, `repairPods`, `deletePods`,
+`labelPods` in the chart's values) flags only pods with a sidecar whose
+`istio-validation` init container failed, so it does nothing for an ambient
+pod. The chart's `ambient.reconcileIptablesOnStartup`, already `true`, is the
+reconcile that fails with `can't find netns for pod`. Upstream the bug is
+istio/istio#60882 (open) and #55968 (closed by the stale bot, not fixed).
+
+Istio 1.31.5, released on 2026-12-02, carries istio/istio#61183 (the
+cherry-pick #62923), which adds re-enrolment for a pod whose network namespace
+was replaced, and the setting `AMBIENT_RECONCILE_ENROLLMENT_INTERVAL`,
+off by default. With it set, `istio-cni-node` checks every pod with the
+annotation at that interval, and adds again a pod whose network namespace it
+does not have. This reads as the fix for this bug, but it has not been tried
+here. It is set as the istio-cni chart's `env`. Two other settings do not
+help: `istioOwnedCNIConfig` (Istio 1.27 and later) stops Cilium from
+overwriting Istio's entry at boot, but the reporters of #60882 say a race
+remains. The node taint that istiod removes once `istio-cni` is ready
+(`pilot.taint.enabled`) is `NoSchedule`, which does not stop a pod already
+on the node from starting again after a reboot.
+
+Until a cluster runs 1.31.5 with the interval set, and a worker reboot shows
+that it re-enrols every pod, the timer above is the repair.
 
 ### Config
 

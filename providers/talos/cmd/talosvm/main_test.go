@@ -77,6 +77,12 @@ func TestRunRejects(t *testing.T) {
 		{"untrust no fingerprint", []string{"untrust", "-cluster", "tidepool"}, full, "-sha256 is required"},
 		{"untrust bad fingerprint", []string{"untrust", "-cluster", "tidepool", "-sha256", "AB:CD"}, full, "not a SHA-256 fingerprint"},
 		{"untrust no cluster", []string{"untrust", "-sha256", strings.Repeat("ab", 32)}, full, "name the cluster"},
+		{"mesh no cluster", []string{"mesh"}, nil, "name the cluster to check"},
+		{"mesh cluster path", []string{"mesh", "-cluster", "../treasury"}, nil, "name the cluster to check"},
+		{"mesh no kubeconfig", []string{"mesh", "-cluster", "treasury"}, map[string]string{"HOLOS_TALOS_DIR": "/nonexistent"}, "/nonexistent/treasury/kubeconfig"},
+		{"mesh no kubectl", []string{"mesh", "-cluster", "treasury", "-kubeconfig", "/dev/null", "-kubectl", "/nonexistent/kubectl"}, nil, "-kubectl"},
+		{"mesh grace", []string{"mesh", "-cluster", "treasury", "-grace", "0s"}, nil, "positive durations"},
+		{"mesh takes no -nodes", []string{"mesh", "-cluster", "treasury", "-nodes", "a"}, nil, "flag provided but not defined"},
 	} {
 		err := run(context.Background(), tc.args, io.Discard, io.Discard, env(tc.env))
 		if err == nil || !strings.Contains(err.Error(), tc.want) {

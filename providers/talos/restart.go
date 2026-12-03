@@ -165,10 +165,15 @@ type RestartOptions struct {
 	// have a Ready pod of before its restart and again before it is
 	// uncordoned.
 	RequireDaemonSets []string
-	Tools             Tools
+	// Tools runs kubectl and talosctl, and reads a ztunnel's config_dump
+	// for the mesh check (ZtunnelReader).
+	Tools Tools
 	// PollInterval is how often the waits look again. Zero means five
 	// seconds.
 	PollInterval time.Duration
+	// MeshGrace is the mesh check's grace (MeshOptions.Grace). Zero means
+	// DefaultMeshGrace.
+	MeshGrace time.Duration
 }
 
 // Validate checks the options that need no cluster to check.
@@ -224,6 +229,8 @@ type (
 		Type   string `json:"type"`
 		Status string `json:"status"`
 		Reason string `json:"reason,omitempty"`
+		// LastTransitionTime is RFC 3339, as the API writes it.
+		LastTransitionTime string `json:"lastTransitionTime,omitempty"`
 	}
 
 	kubeNode struct {
@@ -253,7 +260,8 @@ type (
 		Status   podStatus  `json:"status"`
 	}
 	podSpec struct {
-		NodeName string `json:"nodeName,omitempty"`
+		NodeName    string `json:"nodeName,omitempty"`
+		HostNetwork bool   `json:"hostNetwork,omitempty"`
 	}
 	podStatus struct {
 		Phase                 string            `json:"phase,omitempty"`
@@ -420,11 +428,15 @@ type restartNode struct {
 	// before the restart.
 	before map[string]podIdentity
 	// workloads are the Deployments and StatefulSets, "Kind ns/name", that
-	// had a pod on the node and were available; step 6 waits for them.
+	// had a pod on the node and were available; step 7 waits for them.
 	workloads []string
 	// unavailable had a pod on the node but were not available before
-	// the restart, so step 6 does not wait for them.
+	// the restart, so step 7 does not wait for them.
 	unavailable []string
+	// bare are pods step 6 found outside the mesh that no controller owns,
+	// so deleting them would not make them again. The run names them at
+	// its end and fails.
+	bare []kubePod
 }
 
 func (t *restartNode) name() string { return t.vm.Name }
@@ -732,7 +744,7 @@ func (x *restarter) poll(ctx context.Context, what string, check func(context.Co
 	}
 }
 
-// restartStep is one of the six steps of a node's restart. A dry run prints
+// restartStep is one of the seven steps of a node's restart. A dry run prints
 // what and cmds; a real run prints them, then calls do.
 type restartStep struct {
 	what string
@@ -836,7 +848,17 @@ func (x *restarter) steps(t *restartNode) []restartStep {
 		do:   func(ctx context.Context) error { return x.cleanup(ctx, name) },
 	})
 
-	// 6. Wait for what ran on the node to be available again. This, not
+	// 6. Check the mesh: a pod that outlived the reboot can come back
+	// outside it, which nothing else reports, and a workload whose pod
+	// is refused by a peer's AuthorizationPolicy is never available, as
+	// quay-redis refused Quay. Before step 7, so step 7 waits for the pods
+	// made again.
+	steps = append(steps, restartStep{
+		what: "check that ztunnel on " + name + " holds every pod of the mesh there, deleting one at a time each pod outside the mesh a controller owns",
+		do:   func(ctx context.Context) error { return x.meshStep(ctx, t) },
+	})
+
+	// 7. Wait for what ran on the node to be available again. This, not
 	// the node alone, is what catches a dependency coming back late, as
 	// Keycloak did for Quay.
 	what := "no Deployment or StatefulSet had a pod on " + name
@@ -962,12 +984,15 @@ func (x *restarter) waitWorkloads(ctx context.Context, want []string) error {
 }
 
 // Restart restarts the cluster's workers one at a time, or the nodes
-// RestartOptions.Nodes names in that order, each in six steps: cordon it,
+// RestartOptions.Nodes names in that order, each in seven steps: cordon it,
 // restart it in the chosen mode, wait until it has booted again, is Ready
 // and its node-local DaemonSet pods are Ready, uncordon it, delete the
-// Failed pods the restart left on it, and wait until every Deployment and
-// StatefulSet that had a pod on it is available again. Only then does it
-// move to the next node.
+// Failed pods the restart left on it, check that its ztunnel holds every pod
+// of the mesh on it, deleting one at a time each pod outside the mesh that a
+// controller owns, and wait until every Deployment and StatefulSet that had a
+// pod on it is available again. Only then does it move to the next node. A
+// pod outside the mesh that no controller owns is named, and the run fails
+// at its end.
 //
 // It does not drain. The kubelet's graceful node shutdown stops the node's
 // pods anyway, and their controllers recreate them on the other workers,
@@ -1001,6 +1026,11 @@ func (r *Runner) Restart(ctx context.Context, o RestartOptions) error {
 		return err
 	}
 	x := &restarter{r: r, o: o}
+	// Step 6 reads each node's ztunnel; refuse now rather than after the
+	// first node is down.
+	if _, err := x.zr(); err != nil {
+		return fmt.Errorf("restart: %w", err)
+	}
 	if _, shared := r.Compute.(infra.SharedKernel); shared && o.Mode == ModeReboot {
 		// Seen on Talos v1.14.7 in Docker: talosctl reboot fails with
 		// "method is not supported in container mode", and the kubelet
@@ -1098,6 +1128,15 @@ func (r *Runner) Restart(ctx context.Context, o RestartOptions) error {
 		return nil
 	}
 	r.logf("restarted %s", strings.Join(names, ", "))
+	var bare []string
+	for _, t := range targets {
+		for _, p := range t.bare {
+			bare = append(bare, key(p.Metadata)+" on "+t.name())
+		}
+	}
+	if len(bare) > 0 {
+		return fmt.Errorf("%w: %s, which no controller owns: delete and recreate each by hand, then run talosvm mesh", ErrOutsideMesh, strings.Join(bare, ", "))
+	}
 	return nil
 }
 

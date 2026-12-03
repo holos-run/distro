@@ -1,0 +1,14 @@
+# A user unit, installed to ~/.config/systemd/user: the mesh repair, in
+# providers/talos/README.md. It runs talosvm mesh -repair against the cluster
+# the instance names, with that cluster's admin kubeconfig. A run that leaves
+# a pod outside the mesh, or cannot judge a node, fails, and the unit stays
+# failed until the next run passes: systemctl --user --failed lists it.
+[Unit]
+Description=Repair of %i's ambient mesh: pods its ztunnels do not hold
+
+[Service]
+Type=oneshot
+# Each pod it deletes may take up to two minutes to be gone, one at a time.
+TimeoutStartSec=30min
+# A user unit's PATH has no ~/.local/bin, so kubectl is named by its path.
+ExecStart=%h/.local/libexec/holos/talosvm mesh -cluster %i -repair -kubectl /usr/bin/kubectl

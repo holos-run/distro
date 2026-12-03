@@ -14,6 +14,7 @@
 //	go run ./providers/talos/cmd/talosvm untrust   -cluster <name> -sha256 <fingerprint>[,<fingerprint>...]
 //	go run ./providers/talos/cmd/talosvm resize    -cluster <name> [-config file] [-workers n] [-nodes a,b] [-shrink] [-dry-run]
 //	go run ./providers/talos/cmd/talosvm restart   -cluster <name> [-config file] [-mode reboot|power-cycle] [-nodes a,b] [-timeout 15m] [-dry-run]
+//	go run ./providers/talos/cmd/talosvm mesh      -cluster <name> [-repair] [-kubeconfig file]
 //	go run ./providers/talos/cmd/talosvm destroy   -cluster <name> [-config file] [-yes]
 //	go run ./providers/talos/cmd/talosvm check     [-cluster <name>] [-config file]
 //
@@ -89,10 +90,21 @@
 // the VM down and starts it through Proxmox (-mode power-cycle, which a
 // changed VM config such as new memory needs), waits until the node is back
 // and Ready with its Cilium and ztunnel pods, uncordons it, deletes the
-// Failed pods the restart left on it, and waits until every Deployment and
-// StatefulSet that had a pod there is available again before the next node.
-// It drives kubectl and talosctl, which act with the kubeconfig and
-// talosconfig KUBECONFIG and TALOSCONFIG name.
+// Failed pods the restart left on it, checks that the node's ztunnel holds
+// every pod of the mesh there, deleting each pod outside the mesh that a
+// controller owns, and waits until every Deployment and StatefulSet that had
+// a pod there is available again before the next node. It drives kubectl and
+// talosctl, which act with the kubeconfig and talosconfig KUBECONFIG and
+// TALOSCONFIG name.
+//
+// mesh is that check on every node, for a reboot restart did not drive, such
+// as the hosts' power coming back: each pod Istio's ambient mesh enrols must
+// be held by its node's ztunnel, read through kubectl port-forward. It names
+// each pod outside the mesh and exits 1. With -repair it deletes, one at a
+// time, each one a controller owns, so the controller makes it again in the
+// mesh, and exits 1 only for a pod no controller owns or a node it could not
+// judge. It needs no Proxmox credentials: it reads the cluster's admin
+// kubeconfig, $HOLOS_TALOS_DIR/<cluster>/kubeconfig, or -kubeconfig.
 //
 // The Proxmox endpoint and API token come from the environment, never from
 // the config file or a flag, so the secret stays out of shell history and out
@@ -143,6 +155,7 @@ commands:
   untrust    print how to stop trusting a root of the cluster here, named by its fingerprint
   resize     set the cores and memory of this cluster's VMs to the config's sizes
   restart    restart the workers, or -nodes, one at a time, and wait for each to be back
+  mesh       name, or with -repair delete, the pods outside Istio's ambient mesh
   destroy    print, or with -yes send, the calls that delete this cluster's machines
   check      check the Proxmox API token, or with -cluster a Docker cluster's host
 
@@ -416,7 +429,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	var firstAddress *string
 	var workers *int
 	var mode, nodes, requireDS, kubectlPath, talosctlPath, out, sha *string
-	var timeout, shutdownTimeout *time.Duration
+	var timeout, shutdownTimeout, grace *time.Duration
+	var repair *bool
+	var kubeconfig *string
 	switch cmd {
 	case "create":
 		dryRun = fs.Bool("dry-run", false, "print the API calls create would send and send none")
@@ -443,6 +458,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		requireDS = fs.String("require-daemonsets", strings.Join(talos.DefaultRequiredDaemonSets, ","), "comma-separated namespace/name DaemonSets a worker must have a Ready pod of, before and after")
 		kubectlPath = fs.String("kubectl", "kubectl", "kubectl to run; it uses KUBECONFIG")
 		talosctlPath = fs.String("talosctl", "talosctl", "talosctl to run; it uses TALOSCONFIG")
+	case "mesh":
+		repair = fs.Bool("repair", false, "delete, one at a time, each pod outside the mesh that a controller owns")
+		kubeconfig = fs.String("kubeconfig", "", "kubeconfig to read the cluster with (default the cluster's, in $HOLOS_TALOS_DIR or ~/.config/holos/talos)")
+		kubectlPath = fs.String("kubectl", "kubectl", "kubectl to run")
+		grace = fs.Duration("grace", talos.DefaultMeshGrace, "how long a pod, and its node's ztunnel and istio-cni-node, must have been up to be judged")
+		timeout = fs.Duration("timeout", talos.DefaultMeshTimeout, "-repair: time a deleted pod may take to be gone")
 	case "destroy":
 		yes = fs.Bool("yes", false, "send the calls; without it destroy only prints them")
 	case "check":
@@ -462,6 +483,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 
 	if cmd == "untrust" {
 		return untrust(ctx, *cluster, *sha, getenv, stdout)
+	}
+	if cmd == "mesh" {
+		return mesh(ctx, *cluster, *kubeconfig, *kubectlPath, talos.MeshOptions{Repair: *repair, Grace: *grace, Timeout: *timeout}, getenv, stdout, stderr)
 	}
 
 	_, clusterStep := clusterSteps[cmd]
@@ -698,6 +722,39 @@ func untrust(ctx context.Context, cluster, list string, getenv func(string) stri
 	stores := hostStores(getenv)
 	copies, notes := stores.Find(ctx, cluster, func(c *x509.Certificate) bool { return true })
 	return talos.WriteHostUntrust(stdout, fps, copies, notes)
+}
+
+// mesh checks the cluster's mesh with kubectl alone: it needs no config and
+// no compute, so a timer can run it with the cluster's kubeconfig and
+// nothing else.
+func mesh(ctx context.Context, cluster, kubeconfig, kubectl string, o talos.MeshOptions, getenv func(string) string, stdout, stderr io.Writer) error {
+	if !talos.ValidClusterName(cluster) {
+		return fmt.Errorf("cluster %q: name the cluster to check with -cluster", cluster)
+	}
+	if o.Grace <= 0 || o.Timeout <= 0 {
+		return errors.New("-grace and -timeout: want positive durations")
+	}
+	if kubeconfig == "" {
+		dir := getenv("HOLOS_TALOS_DIR")
+		if dir == "" {
+			home := getenv("HOME")
+			if home == "" {
+				return errors.New("HOLOS_TALOS_DIR and HOME are both unset: name the kubeconfig with -kubeconfig")
+			}
+			dir = filepath.Join(home, ".config", "holos", "talos")
+		}
+		kubeconfig = filepath.Join(dir, cluster, "kubeconfig")
+	}
+	if _, err := os.Stat(kubeconfig); err != nil {
+		return fmt.Errorf("-kubeconfig: %w", err)
+	}
+	path, err := exec.LookPath(kubectl)
+	if err != nil {
+		return fmt.Errorf("-kubectl: %w", err)
+	}
+	o.Tools = talos.ExecTools{KubectlPath: path, Env: []string{"KUBECONFIG=" + kubeconfig}, Stderr: stderr}
+	r := &talos.Runner{Config: talos.Config{Cluster: cluster}, Out: stdout, Err: stderr}
+	return r.Mesh(ctx, o)
 }
 
 // hostListeners and hostRoutes, when set, are how the Docker provider reads

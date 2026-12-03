@@ -68,6 +68,15 @@ type fakeCluster struct {
 	// talosErr, when set, is what every talosctl call fails with.
 	talosErr error
 	log      []string
+	// ns are the namespaces' labels.
+	ns map[string]map[string]string
+	// notHeld are the UIDs of pods the ztunnels do not hold.
+	notHeld map[string]bool
+	// loseMesh, when set, is the pods of a node that outlive its boot
+	// outside the mesh: when the node boots, ztunnel stops holding them.
+	loseMesh func(p kubePod) bool
+	// dumpErr is how many more config_dump reads fail.
+	dumpErr int
 }
 
 func owned(kind, name string) []ownerReference {
@@ -78,8 +87,19 @@ func runningPod(ns, name, node string, owner []ownerReference) kubePod {
 	return kubePod{
 		Metadata: objectMeta{Namespace: ns, Name: name, UID: "uid-" + ns + "-" + name, OwnerReferences: owner},
 		Spec:     podSpec{NodeName: node},
-		Status:   podStatus{Phase: "Running", Conditions: []condition{{Type: "Ready", Status: "True"}}},
+		Status: podStatus{Phase: "Running", Conditions: []condition{
+			{Type: "PodReadyToStartContainers", Status: "True", LastTransitionTime: longAgo},
+			{Type: "Ready", Status: "True", LastTransitionTime: longAgo}}},
 	}
+}
+
+// longAgo is a time older than any grace.
+const longAgo = "2026-01-01T00:00:00Z"
+
+// meshed is a pod istio-cni has added to the mesh.
+func meshed(p kubePod) kubePod {
+	p.Metadata.Annotations = map[string]string{redirectionAnnotation: "enabled"}
+	return p
 }
 
 func failedPod(ns, name, node, reason string) kubePod {
@@ -116,7 +136,12 @@ func workload(kind, ns, name string, replicas int32) kubeWorkload {
 var treasuryWorkers = []string{"treasury-general-1", "treasury-general-2", "treasury-general-3"}
 
 func newFakeCluster(t *testing.T) *fakeCluster {
-	c := &fakeCluster{t: t, nodes: map[string]*fakeNode{}, unavailable: map[string]int{}}
+	c := &fakeCluster{t: t, nodes: map[string]*fakeNode{}, unavailable: map[string]int{}, notHeld: map[string]bool{},
+		ns: map[string]map[string]string{
+			"keycloak":    {dataplaneModeLabel: "ambient"},
+			"quay":        {dataplaneModeLabel: "ambient"},
+			"kube-system": nil, "istio-system": nil, "default": nil,
+		}}
 	c.nodes["treasury-cp-1"] = &fakeNode{name: "treasury-cp-1", addr: "10.20.0.50", cp: true}
 	c.pods = append(c.pods,
 		runningPod("kube-system", "cilium-treasury-cp-1", "treasury-cp-1", owned("DaemonSet", "cilium")),
@@ -214,6 +239,13 @@ func (c *fakeCluster) shutDown(n *fakeNode) {
 
 func (c *fakeCluster) bootUp(n *fakeNode) {
 	n.down, n.pendingBoot = false, false
+	if c.loseMesh != nil {
+		for _, p := range c.pods {
+			if p.Spec.NodeName == n.name && !terminal(p) && c.loseMesh(p) {
+				c.notHeld[p.Metadata.UID] = true
+			}
+		}
+	}
 	n.boot++
 	n.notReady, n.dsStale, n.dsUnready = 2, c.staleDS, 2
 	if n.neverReady {
@@ -320,6 +352,22 @@ func (c *fakeCluster) Kubectl(ctx context.Context, args ...string) ([]byte, erro
 			l.Items = append(l.Items, p)
 		}
 		return c.out(l)
+	case cmd == "kubectl get pods -A -o json":
+		return c.out(kubeList[kubePod]{Items: c.pods})
+	case len(args) == 6 && strings.Join(args[:3], " ") == "get pods -n" && strings.Join(args[4:], " ") == "-o json":
+		var l kubeList[kubePod]
+		for _, p := range c.pods {
+			if p.Metadata.Namespace == args[3] {
+				l.Items = append(l.Items, p)
+			}
+		}
+		return c.out(l)
+	case cmd == "kubectl get namespaces -o json":
+		var l kubeList[kubeObject]
+		for _, name := range slices.Sorted(maps.Keys(c.ns)) {
+			l.Items = append(l.Items, kubeObject{Metadata: objectMeta{Name: name, Labels: c.ns[name]}})
+		}
+		return c.out(l)
 	case cmd == "kubectl get replicasets -A -o json":
 		return c.out(kubeList[kubeObject]{Items: c.rs})
 	case cmd == "kubectl get deployments,statefulsets -A -o json":
@@ -372,6 +420,29 @@ func (c *fakeCluster) Kubectl(ctx context.Context, args ...string) ([]byte, erro
 	}
 	c.t.Errorf("fake kubectl: unexpected %s", cmd)
 	return nil, errors.New("not faked: " + cmd)
+}
+
+// ZtunnelConfigDump is the config_dump of the ztunnel named for its node:
+// it holds every Running pod there but notHeld.
+func (c *fakeCluster) ZtunnelConfigDump(ctx context.Context, namespace, pod string) ([]byte, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.record("config_dump " + namespace + "/" + pod)
+	if c.dumpErr > 0 {
+		c.dumpErr--
+		return nil, errors.New("port-forward: connection refused")
+	}
+	node, ok := strings.CutPrefix(pod, "ztunnel-")
+	if namespace != meshNamespace || !ok || c.nodes[node] == nil {
+		c.t.Errorf("config_dump of %s/%s", namespace, pod)
+	}
+	state := map[string]any{}
+	for _, p := range c.pods {
+		if p.Spec.NodeName == node && p.Status.Phase == "Running" && !c.notHeld[p.Metadata.UID] {
+			state[p.Metadata.UID] = map[string]any{"state": "Up"}
+		}
+	}
+	return c.out(map[string]any{"workloadState": state})
 }
 
 func (c *fakeCluster) Talosctl(ctx context.Context, args ...string) ([]byte, error) {
@@ -467,9 +538,9 @@ func snapshotLog(node string, rs, works bool) []string {
 	return out
 }
 
-// nodeLog is the six steps of one node: mark and cordon, restart, wait for
+// nodeLog is the seven steps of one node: mark and cordon, restart, wait for
 // the node and then its DaemonSet pods, uncordon and unmark, the cleanup's
-// read and deletes, and the wait for its workloads.
+// read and deletes, the mesh check's reads, and the wait for its workloads.
 func nodeLog(node string, restart []string, deletes []string, works bool) []string {
 	pods := "kubectl get pods -A -o json --field-selector spec.nodeName=" + node
 	out := []string{"kubectl annotate node " + node + " " + cordonAnnotation + "=true --overwrite", "kubectl cordon " + node}
@@ -477,10 +548,18 @@ func nodeLog(node string, restart []string, deletes []string, works bool) []stri
 	out = append(out, "kubectl get node "+node+" -o json", pods,
 		"kubectl uncordon "+node, "kubectl annotate node "+node+" "+cordonAnnotation+"-", pods)
 	out = append(out, deletes...)
+	out = append(out, meshLog(node)...)
 	if works {
 		out = append(out, "kubectl get deployments,statefulsets -A -o json")
 	}
 	return out
+}
+
+// meshLog is one read of the mesh check on a worker that has every pod in
+// the mesh.
+func meshLog(node string) []string {
+	return []string{"kubectl get pods -A -o json --field-selector spec.nodeName=" + node, "kubectl get namespaces -o json",
+		"config_dump istio-system/ztunnel-" + node}
 }
 
 func del(ns string, names ...string) string {
@@ -631,9 +710,9 @@ func TestRestartDryRun(t *testing.T) {
 			}
 		}
 		var wantLog []string
-		restart := "  2/6 reboot Talos on treasury-general-1\n      talosctl -n 10.20.0.51 reboot --wait=false\n"
+		restart := "  2/7 reboot Talos on treasury-general-1\n      talosctl -n 10.20.0.51 reboot --wait=false\n"
 		if mode == ModePowerCycle {
-			restart = "  2/6 power-cycle VM treasury-general-1 (id 105 on r620b) through the fake\n"
+			restart = "  2/7 power-cycle VM treasury-general-1 (id 105 on r620b) through the fake\n"
 			for _, n := range treasuryWorkers {
 				wantLog = append(wantLog, "would power-cycle "+n+" within 1s")
 			}
@@ -644,16 +723,16 @@ func TestRestartDryRun(t *testing.T) {
 		want := []string{
 			"restart treasury in mode " + mode + ", one at a time: treasury-general-1, treasury-general-2, treasury-general-3",
 			"== treasury-general-1 (1/3): worker, id 105 on r620b, Talos at 10.20.0.51",
-			"  1/6 cordon treasury-general-1\n      kubectl annotate node treasury-general-1 talosvm.holos.run/cordoned=true --overwrite\n      kubectl cordon treasury-general-1\n",
+			"  1/7 cordon treasury-general-1\n      kubectl annotate node treasury-general-1 talosvm.holos.run/cordoned=true --overwrite\n      kubectl cordon treasury-general-1\n",
 			restart,
-			"  3/6 wait for treasury-general-1 to boot again",
-			"  4/6 uncordon treasury-general-1\n      kubectl uncordon treasury-general-1\n      kubectl annotate node treasury-general-1 talosvm.holos.run/cordoned-\n",
-			"  5/6 delete the Failed pods the restart left on treasury-general-1: Terminated by its shutdown, NodeShutdown, Evicted, ContainerStatusUnknown",
-			"  6/6 wait for Deployment kube-system/cilium-operator, StatefulSet keycloak/keycloak to be available",
+			"  3/7 wait for treasury-general-1 to boot again",
+			"  4/7 uncordon treasury-general-1\n      kubectl uncordon treasury-general-1\n      kubectl annotate node treasury-general-1 talosvm.holos.run/cordoned-\n",
+			"  5/7 delete the Failed pods the restart left on treasury-general-1: Terminated by its shutdown, NodeShutdown, Evicted, ContainerStatusUnknown",
+			"  7/7 wait for Deployment kube-system/cilium-operator, StatefulSet keycloak/keycloak to be available",
 			"== treasury-general-2 (2/3)",
-			"  6/6 wait for Deployment quay/quay to be available",
+			"  7/7 wait for Deployment quay/quay to be available",
 			"== treasury-general-3 (3/3): worker, id 107 on r620a, Talos at 10.20.0.53",
-			"  6/6 no Deployment or StatefulSet had a pod on treasury-general-3",
+			"  7/7 no Deployment or StatefulSet had a pod on treasury-general-3",
 			"dry run: restarted none of these 3 nodes",
 		}
 		last := -1
@@ -681,7 +760,7 @@ func TestRestartStopsAtFailure(t *testing.T) {
 	o.Timeout = 300 * time.Millisecond
 	err := r.Restart(context.Background(), o)
 	for _, w := range []string{
-		"treasury-general-2, step 3/6 (wait for treasury-general-2 to boot again",
+		"treasury-general-2, step 3/7 (wait for treasury-general-2 to boot again",
 		"context deadline exceeded",
 		"has rebooted, not Ready yet",
 		"treasury-general-2 is left cordoned: once it is healthy, kubectl uncordon treasury-general-2, or rerun restart on it",
@@ -711,7 +790,7 @@ func TestRestartFailedRebootIsRerun(t *testing.T) {
 	kc.talosErr = errors.New("rpc error: code = Unavailable")
 	err := r.Restart(context.Background(), restartOpts(kc, ModeReboot))
 	for _, w := range []string{
-		"treasury-general-1, step 2/6 (reboot Talos on treasury-general-1): rpc error",
+		"treasury-general-1, step 2/7 (reboot Talos on treasury-general-1): rpc error",
 		"treasury-general-1 is left cordoned",
 		"not restarted: treasury-general-1, treasury-general-2, treasury-general-3 (rerun with -nodes treasury-general-1,treasury-general-2,treasury-general-3)",
 	} {
@@ -732,7 +811,7 @@ func TestRestartPowerCycleFailure(t *testing.T) {
 		f.failHalf = half
 		err := r.Restart(context.Background(), restartOpts(kc, ModePowerCycle))
 		for _, w := range []string{
-			"treasury-general-1, step 2/6 (power-cycle VM treasury-general-1",
+			"treasury-general-1, step 2/7 (power-cycle VM treasury-general-1",
 			"the fake's " + half + " failed",
 			"treasury-general-1 is left cordoned",
 			"not restarted: treasury-general-1, treasury-general-2, treasury-general-3",
@@ -966,6 +1045,8 @@ func TestWorkloadAvailable(t *testing.T) {
 }
 
 var (
-	_ Tools = (*fakeCluster)(nil)
-	_ Tools = ExecTools{}
+	_ Tools         = (*fakeCluster)(nil)
+	_ Tools         = ExecTools{}
+	_ ZtunnelReader = (*fakeCluster)(nil)
+	_ ZtunnelReader = ExecTools{}
 )
