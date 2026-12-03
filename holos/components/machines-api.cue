@@ -37,10 +37,31 @@ MachinesAPI: {
 	host: IngressGateway.hosts."machines-api"
 	url:  "https://\(host)"
 
-	// appDomain is the domain each app answers in, <app>.<ingressDomain>,
-	// on the same wildcard listener (interview Q15). The server reports
+	// domain is the apps' zone under the cluster's ingress domain,
+	// app.<ingressDomain>, as the Substrate shim's is ate.<ingressDomain>
+	// (AteGateway): each app answers at <app>.app.<ingressDomain>, on a
+	// listener of the ingress Gateway's own, apps (IngressGateway.listeners),
+	// with a wildcard certificate of its own, never beside the platform's
+	// services on the shared HTTPS listener. label is reserved
+	// (Projects.reserved), since a claim named app would have the same zone.
+	label:    "app"
+	domain:   "\(label).\(IngressGateway.domain)"
+	wildcard: "*.\(domain)"
+
+	// appDomain is the domain each app answers in, the apps' zone (interview
+	// Q15, amended for a zone of the apps' own). The server reports
 	// <app>.<appDomain> as the app's hostname, which fly status prints.
-	appDomain: IngressGateway.domain
+	appDomain: domain
+
+	// parentRef attaches an HTTPRoute in the server's namespace to the apps'
+	// listener, the only namespace whose routes it admits.
+	parentRef: {
+		group:       "gateway.networking.k8s.io"
+		kind:        "Gateway"
+		namespace:   IngressGateway.namespace
+		name:        IngressGateway.name
+		sectionName: IngressGateway.listeners.apps
+	}
 
 	// issuer is the iss of the tokens the server accepts: the cluster's
 	// ServiceAccount issuer, which on marina is the control plane endpoint,
@@ -132,7 +153,7 @@ MachinesAPI: {
 
 	// requestPath is whether the server is on each app's request path
 	// (the-request-path-wake-and-idle-suspend, interview Q9, Q15, Q21): it
-	// answers <app>.<appDomain> on the wildcard listener, checks the app's
+	// answers <app>.<appDomain> on the apps' listener, checks the app's
 	// token, picks or wakes a Machine and forwards the request to
 	// Substrate's router under its own identity, and suspends a Machine
 	// left idle. Only with the Substrate wiring (initImage) and on a cluster

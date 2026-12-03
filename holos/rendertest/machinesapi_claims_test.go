@@ -169,7 +169,7 @@ func TestMachinesAPIClaimObjects(t *testing.T) {
 	shared := readYAMLMap(t, filepath.Join(afterMA, "authorizationpolicy-machines-api-waypoint.yaml"))["spec"].(map[string]any)
 	var mine []any
 	for _, r := range shared["rules"].([]any) {
-		if strings.Contains(fmt.Sprint(r), "hosts:["+app+".marina.bank.internal ") {
+		if strings.Contains(fmt.Sprint(r), "hosts:["+app+".app.marina.bank.internal ") {
 			mine = append(mine, r)
 		}
 	}

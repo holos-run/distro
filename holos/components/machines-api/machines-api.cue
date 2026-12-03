@@ -85,10 +85,12 @@ holos: spec: artifacts: [(#FileArtifact & {
 	}], OnRequestPath.patches])
 
 	resources: {
-		// Its routes, the API's and every app's, are on the ingress
-		// Gateway's shared listener, which admits the platform's
-		// namespaces alone (IngressGateway.routes): without the label no
-		// app's name would answer.
+		// The API's route is on the ingress Gateway's shared listener,
+		// which admits the platform's namespaces alone
+		// (IngressGateway.routes): without the label machines-api's own
+		// host would not answer. Every app's route is on the apps
+		// listener (MachinesAPI.parentRef), which admits this namespace by
+		// its name, kubernetes.io/metadata.name, and not by the label.
 		Namespace: (NS): metadata: labels: Istio.ambient & Substrate.api.access & IngressGateway.routes
 
 		// The server's own identity: its mesh identity, and the account
@@ -324,18 +326,14 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 		}
 
-		// Each app's own name, <app>.<ingressDomain>, on the request path
-		// (MachinesAPI.requestPath): every host of the HTTPS listener's
-		// wildcard that no platform service's route names. Gateway API
-		// prefers a route's exact hostname to a wildcard, so the platform's
-		// names, machines-api's own among them, keep their routes, and a
-		// claim's zone and the ate and k8s listeners are listeners of their
-		// own with more specific hostnames. The wildcard also matches names
-		// of more than one label, which the server refuses with a 404, and
-		// a platform label with no route on this cluster, which no claim
-		// can take (Projects.reserved), so the server finds no app for it.
-		// The server checks the app's token itself; the same retry policy
-		// holds as for the route above.
+		// Each app's own name, <app>.app.<ingressDomain>, on the request
+		// path (MachinesAPI.requestPath): every host of the apps' zone, on
+		// the ingress Gateway's apps listener (MachinesAPI.parentRef), a
+		// listener of its own, so no platform service's name is behind this
+		// route. A Gateway API wildcard also matches names of more than one
+		// label under the zone, which the server finds no app for. The
+		// server checks the app's token itself; the same retry policy holds
+		// as for the route above.
 		//
 		// With appRoles each opted-in claim's app has a route of its own to
 		// its sign-in proxy instead (AppRoles, below), and the wildcard is
@@ -344,8 +342,8 @@ holos: spec: artifacts: [(#FileArtifact & {
 			HTTPRoute: "\(Name)-apps": {
 				metadata: namespace: NS
 				spec: {
-					parentRefs: [IngressGateway.parentRef]
-					hostnames: [IngressGateway.wildcard]
+					parentRefs: [MA.parentRef]
+					hostnames: [MA.wildcard]
 					rules: [{backendRefs: [{name: Name, port: MA.port}]}]
 				}
 			}

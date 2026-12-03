@@ -48,8 +48,8 @@ spec:
                       to:
                         - operation:
                             hosts:
-                                - ${schema.metadata.name}.marina.bank.internal
-                                - ${schema.metadata.name}.marina.bank.internal:443
+                                - ${schema.metadata.name}.app.marina.bank.internal
+                                - ${schema.metadata.name}.app.marina.bank.internal:443
                             methods:
                                 - GET
                                 - HEAD
@@ -73,8 +73,8 @@ spec:
                       to:
                         - operation:
                             hosts:
-                                - ${schema.metadata.name}.marina.bank.internal
-                                - ${schema.metadata.name}.marina.bank.internal:443
+                                - ${schema.metadata.name}.app.marina.bank.internal
+                                - ${schema.metadata.name}.app.marina.bank.internal:443
                             notMethods:
                                 - GET
                                 - HEAD
@@ -199,7 +199,7 @@ spec:
                     name: default
                     namespace: keycloak
                 redirectUris:
-                    - https://${schema.metadata.name}.marina.bank.internal/oauth2/callback
+                    - https://${schema.metadata.name}.app.marina.bank.internal/oauth2/callback
                 type: public
         - id: clusterRoleApproverPolicyProjectApp
           template:
@@ -288,7 +288,7 @@ spec:
           template:
             apiVersion: v1
             data:
-                machinesAPIAppDomain: marina.bank.internal
+                machinesAPIAppDomain: app.marina.bank.internal
                 machinesAPIAudience: machines-api
                 machinesAPIOrganization: marina
                 machinesAPIServiceAccount: machines-api-app
@@ -336,7 +336,7 @@ spec:
                                 - --client-secret-file=/dev/null
                                 - --code-challenge-method=S256
                                 - --scope=openid profile email groups
-                                - --redirect-url=https://${schema.metadata.name}.marina.bank.internal/oauth2/callback
+                                - --redirect-url=https://${schema.metadata.name}.app.marina.bank.internal/oauth2/callback
                                 - --upstream=http://machines-api-apps.machines-api.svc.cluster.local:8082
                                 - --pass-host-header=true
                                 - --pass-authorization-header=true
@@ -551,13 +551,13 @@ spec:
                 namespace: machines-api
             spec:
                 hostnames:
-                    - ${schema.metadata.name}.marina.bank.internal
+                    - ${schema.metadata.name}.app.marina.bank.internal
                 parentRefs:
                     - group: gateway.networking.k8s.io
                       kind: Gateway
                       name: ingress
                       namespace: istio-ingress
-                      sectionName: https
+                      sectionName: apps
                 rules:
                     - backendRefs:
                         - name: signin-${schema.metadata.name}

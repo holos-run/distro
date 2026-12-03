@@ -1,7 +1,7 @@
 apiVersion: v1
 data:
     editors: ri.pienaar@bank.internal
-    machinesAPIAppDomain: marina.bank.internal
+    machinesAPIAppDomain: app.marina.bank.internal
     machinesAPIAudience: machines-api
     machinesAPIOrganization: marina
     machinesAPIServiceAccount: machines-api-app

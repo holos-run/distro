@@ -35,7 +35,7 @@ spec:
         - name: MACHINES_API_ORGANIZATION
           value: shipyard
         - name: MACHINES_API_APP_DOMAIN
-          value: shipyard.bank.internal
+          value: app.shipyard.bank.internal
         - name: MACHINES_API_RULES_FILE
           value: /etc/machines-api/rules.json
         - name: MACHINES_API_REGION

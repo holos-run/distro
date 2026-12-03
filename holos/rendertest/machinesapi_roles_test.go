@@ -212,19 +212,25 @@ func checkRolesRender(t *testing.T, on bool) {
 	}
 	if !on {
 		route := readYAMLMap(t, filepath.Join(rendered, "httproute-machines-api-apps.yaml"))
-		backend := route["spec"].(map[string]any)["rules"].([]any)[0].(map[string]any)["backendRefs"].([]any)[0]
+		spec := route["spec"].(map[string]any)
+		backend := spec["rules"].([]any)[0].(map[string]any)["backendRefs"].([]any)[0]
 		if !reflect.DeepEqual(backend, map[string]any{"name": "machines-api", "port": 8080}) {
 			t.Errorf("the apps' route goes to %v", backend)
 		}
+		if !reflect.DeepEqual(spec["hostnames"], []any{"*.app.marina.bank.internal"}) {
+			t.Errorf("the apps' route names %v, want the apps' zone alone", spec["hostnames"])
+		}
+		checkAppsListener(t, "the apps' route", spec)
 		return
 	}
 
 	for _, app := range rolesApps {
 		route := readYAMLMap(t, filepath.Join(rendered, "httproute-signin-"+app+".yaml"))
 		spec := route["spec"].(map[string]any)
-		if !reflect.DeepEqual(spec["hostnames"], []any{app + ".marina.bank.internal"}) {
+		if !reflect.DeepEqual(spec["hostnames"], []any{app + ".app.marina.bank.internal"}) {
 			t.Errorf("%s's route names %v", app, spec["hostnames"])
 		}
+		checkAppsListener(t, app+"'s route", spec)
 		rule := spec["rules"].([]any)[0].(map[string]any)
 		if b := rule["backendRefs"].([]any)[0]; !reflect.DeepEqual(b, map[string]any{"name": "signin-" + app, "port": 4180}) {
 			t.Errorf("%s's route goes to %v", app, b)
@@ -239,7 +245,7 @@ func checkRolesRender(t *testing.T, on bool) {
 		client := readYAMLMap(t, filepath.Join(rendered, "client-machines-api-"+app+".yaml"))
 		cs := client["spec"].(map[string]any)
 		if cs["type"] != "public" || cs["clientId"] != "machines-api-"+app ||
-			!reflect.DeepEqual(cs["redirectUris"], []any{"https://" + app + ".marina.bank.internal/oauth2/callback"}) {
+			!reflect.DeepEqual(cs["redirectUris"], []any{"https://" + app + ".app.marina.bank.internal/oauth2/callback"}) {
 			t.Errorf("%s's client %v, want public with its own callback alone", app, cs)
 		}
 
@@ -249,7 +255,7 @@ func checkRolesRender(t *testing.T, on bool) {
 		for _, want := range []string{
 			"--upstream=http://machines-api-apps.machines-api.svc.cluster.local:8082",
 			"--client-id=machines-api-" + app,
-			"--redirect-url=https://" + app + ".marina.bank.internal/oauth2/callback",
+			"--redirect-url=https://" + app + ".app.marina.bank.internal/oauth2/callback",
 			"--pass-host-header=true",
 			"--pass-user-headers=true",
 			"--pass-access-token=false",
@@ -327,7 +333,7 @@ func checkRolesRender(t *testing.T, on bool) {
 		t.Errorf("the waypoint's rules name hosts %v", byHost)
 	}
 	for _, app := range rolesApps {
-		host := app + ".marina.bank.internal"
+		host := app + ".app.marina.bank.internal"
 		role := func(r string) string { return "/projects/" + app + "/roles/" + r }
 		proxy := []string{"cluster.local/ns/machines-api/sa/signin-" + app}
 		auds := []string{"machines-api-" + app, "kubectl"}
@@ -383,4 +389,21 @@ func strs(v any) []string {
 		out = append(out, fmt.Sprint(x))
 	}
 	return out
+}
+
+// checkAppsListener fails unless the route's one parent is the ingress
+// Gateway's apps listener, the apps' zone's (MachinesAPI.parentRef), and not
+// the shared HTTPS listener.
+func checkAppsListener(t *testing.T, what string, spec map[string]any) {
+	t.Helper()
+	want := []any{map[string]any{
+		"group":       "gateway.networking.k8s.io",
+		"kind":        "Gateway",
+		"namespace":   "istio-ingress",
+		"name":        "ingress",
+		"sectionName": "apps",
+	}}
+	if !reflect.DeepEqual(spec["parentRefs"], want) {
+		t.Errorf("%s attaches to %v, want the apps listener", what, spec["parentRefs"])
+	}
 }

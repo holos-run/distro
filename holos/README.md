@@ -1035,6 +1035,7 @@ through `Takes` (`components/component.cue`):
 | --- | --- |
 | `private-ca-ate-system`, RustFS's `substrate` consumer, Quay's `demo` `Organization` and `demo-echo` `Repository` | `substrate` |
 | `private-ca-substrate-shim`, the ingress `Gateway`'s `ate` listener | `substrate-shim` |
+| The ingress `Gateway`'s `apps` listener, its `apps-wildcard` `Certificate` and that wildcard in `private-ca-istio-ingress` | `machines-api` |
 | The `kagent` atespace's wildcard in `private-ca-substrate-shim` | `substrate-shim` and `kagent` |
 | Argo CD's `MCPServer` health check | `toolhive` |
 | A claim's atespace objects | `substrate` and `substrate-shim` |
@@ -1204,7 +1205,7 @@ entries have no hand step.
 | `cloudnative-pg` | The CloudNativePG operator 1.30.1 from its `cloudnative-pg` chart 0.29.1, in `cnpg-system`, with its CRDs and its webhooks; no `Cluster` |
 | `external-secrets` | The External Secrets operator v2.14.0 from its `external-secrets` chart 2.14.0, in `external-secrets`, with its CRDs and its webhook; no store, no `ExternalSecret` |
 | `management-namespaces` | The Secrets Manager's management organization `seabank-org-platform` and project `seabank-prj-platform`, and the `RoleBinding` granting the server its `secrets` verbs in the project |
-| `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim`, and the `k8s` passthrough listener for `k8s.treasury.bank.internal` |
+| `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim`, the `k8s` passthrough listener for `k8s.treasury.bank.internal`, and the `apps` listener for the fly apps' zone, `*.app.<cluster>.bank.internal`, with its own certificate, on a cluster that names `machines-api` |
 | `hello` | An echo service in the ambient namespace `hello`, at `hello.treasury.bank.internal` |
 | `ceph-csi-rbd` | ceph-csi 3.17.2's RBD driver from its `ceph-csi-rbd` chart, in `ceph-csi-rbd` (privileged), against the hosts' Ceph, and the default StorageClass `ceph-rbd` |
 | `local-path` | local-path-provisioner v0.0.37 from its release manifest, in `local-path-storage` (privileged), and the `local-path` StorageClass, not the default |
@@ -2078,7 +2079,7 @@ is `hostPort` (Variants, above).
   says `Accepted=False` with the reason `NotAllowedByListeners`, and its host
   does not answer. The label is on each `Namespace` whose component renders a
   route there: `argocd`, `hello`, `kagent`, `keycloak`, `machines-api` (its
-  API's route and every app's, `signin-<app>`), `quay`, `secrets-manager`,
+  API's route; every app's, `signin-<app>`, is on `apps`), `quay`, `secrets-manager`,
   `temporal` and `toolhive`, where the cluster takes them. A component that adds a route on
   `https` labels its namespace with `IngressGateway.routes`, and
   holos/rendertest's `TestSharedListenerNamespaces` fails the render of a
@@ -2100,6 +2101,14 @@ is `hostPort` (Variants, above).
   route forwards the connection to the platform authenticator's own Gateway
   (holos-authenticator, below). The impersonator's token and the Lua that
   writes `Impersonate-Group` never run on `ingress`.
+- **Apps listener.** On a cluster that names `machines-api`, `apps` on 443
+  for `*.app.<ingressDomain>` (`MachinesAPI.wildcard`), protocol `HTTPS`,
+  terminating TLS with a certificate of its own, `apps-wildcard`: the fly
+  apps' zone, so an app answers at `<app>.app.<ingressDomain>` and never
+  beside a platform service. It accepts only `HTTPRoute`s from
+  `machines-api`, where every route to an app's name is, each claim's
+  `signin-<app>` among them, though the claim's own `Application` renders
+  it. `app` is a name no claim may take, as `ate` is.
 - **Claims' zones.** On a cluster with a claim, the Gateway sets
   `allowedListeners` to its own namespace, and each claim adds an HTTPS
   listener for `*.<claim>.<ingressDomain>` with a certificate of its own, as
@@ -5390,7 +5399,7 @@ the rest, in the Secrets Manager's shape.
 - **People reach an app by their project role.** From the release that
   serves each app's name on an app plane of its own (0.11.0), with
   `machinesAPI.appRoles` beside `requestPath` in the cluster's pins, a
-  person signs in to reach `<app>.<ingress domain>`, and their role in the
+  person signs in to reach `<app>.app.<ingress domain>`, and their role in the
   app's claim decides: viewers `GET`, `HEAD` and `OPTIONS`, editors and
   owners every method, anyone else 403 `RBAC: access denied` with a request
   ID; `/platform/owners` opens no app by itself. The wildcard route
@@ -5483,8 +5492,10 @@ the rest, in the Secrets Manager's shape.
 
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
-`api` on marina, is a name no claim may take (Adding a project, below), since an app answers
-on a name beside the platform's services.
+`api` on marina, is a name no claim may take (Adding a project, below). An
+app answers in a zone of its own, `<app>.app.<ingress domain>`
+(`MachinesAPI.domain`), on the ingress Gateway's `apps` listener, so `app`
+is reserved too.
 
 #### A person's sign-in
 
@@ -5882,7 +5893,7 @@ flyctl sends the token to Fly.io's own hosts.
 
    Ignore the `fly.dev` hostname, the `fly.io` admin URL and the "Visit"
    URL that flyctl prints. The app's URL is
-   `https://<name>.marina.bank.internal`.
+   `https://<name>.app.marina.bank.internal`.
 
 4. Sign in to kubectl on marina, after the create. Run the block of Logging
    in with kubectl, above, with marina's values, then make the context
@@ -5921,7 +5932,7 @@ flyctl sends the token to Fly.io's own hosts.
 
 **What you have after the create.**
 
-- **The app's URL**, `https://<name>.marina.bank.internal`, behind sign-in.
+- **The app's URL**, `https://<name>.app.marina.bank.internal`, behind sign-in.
   You are its owner. Anyone else who signs in gets 403.
 - **The registry.** flyctl pushes to `machines-api.marina.bank.internal/<name>`.
   The service passes the push to the app's repository in Quay,
@@ -7105,8 +7116,8 @@ projects: "sample": {
 The hostname is `<host>.<claim>.<ingressDomain>`, one label under the claim's
 zone, here `https://web.sample.tidepool.localhost`. The claim's own name,
 `<claim>.<ingressDomain>`, is not offered: the zone's listener is a one-label
-wildcard, and that name is on the shared listener beside the platform's hosts,
-where machines-api answers an app's name. Nor is a product's name, such as
+wildcard, and that name is on the shared listener beside the platform's hosts.
+Nor is a product's name, such as
 `planboard`, which a binding takes in the zone.
 
 The platform renders the rest in the claim's platform `Application`,
@@ -8663,7 +8674,8 @@ The names are not the atespace's `project-<claim>`: the project component
 renders both sets in one map, where a name in two namespaces is one object, and
 the policy is cluster-scoped, where `project-<claim>-ingress` would be the
 atespace's policy of a claim named `<claim>-ingress`. A claim may not be named
-`ate`, whose zone would be the `ate` listener's hostname (`Projects.reserved`).
+`ate` or `app`, whose zone would be the `ate` or the `apps` listener's hostname
+(`Projects.reserved`).
 
 The route and the login are the product's, in `product-planboard-<claim>`.
 
