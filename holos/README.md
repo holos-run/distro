@@ -5131,7 +5131,7 @@ every garage cluster's state directory has `trusted-roots.yaml`, and every
 node's saved config has the root. On 2026-12-02 the root in each
 `trusted-roots.yaml` had the same SHA-256 fingerprint as the cluster's
 `private-ca`. An `apply` keeps the workers' trust of the root on all four
-clusters. On shipyard `trust` found every worker already
+clusters. On shipyard, when it was run, `trust` found every worker already
 trusting the root and patched only the control plane, without a reboot, and
 `apply-config --dry-run` of the new saved configs showed no change on any
 node but the order of its documents.
