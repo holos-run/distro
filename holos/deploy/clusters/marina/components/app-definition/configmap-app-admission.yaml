@@ -3,6 +3,7 @@ data:
     alex: it is a person's username
     alice: it is a person's username
     api: the platform uses it for a namespace or another name of its own
+    app: the platform serves a host of that name
     app-definition: a component of the platform has it
     approver-policy: a component of the platform has it
     argocd: a component of the platform has it

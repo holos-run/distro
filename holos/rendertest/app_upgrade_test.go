@@ -823,9 +823,101 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 		}
 		return ""
 	}
+	// readySince is when live's Ready condition last became True, if it is
+	// True for live's current generation, and false otherwise: the zero time
+	// with true for an object with no generation to compare.
+	readySince := func(live map[string]any) (time.Time, bool) {
+		st, _ := live["status"].(map[string]any)
+		conds, _ := st["conditions"].([]any)
+		for _, x := range conds {
+			m, _ := x.(map[string]any)
+			if m["type"] != "Ready" || m["status"] != "True" {
+				continue
+			}
+			if g := meta(live)["generation"]; g != nil && fmt.Sprint(m["observedGeneration"]) != fmt.Sprint(g) {
+				return time.Time{}, false
+			}
+			at, err := time.Parse(time.RFC3339, fmt.Sprint(m["lastTransitionTime"]))
+			return at, err == nil
+		}
+		return time.Time{}, false
+	}
+	// unready is why child c, of a kind whose controller reports Ready
+	// (readyKinds), is not Ready for its current generation, or "" if it is
+	// or its kind reports none, with when it became Ready. The definition's
+	// readyWhen tests exactly this.
+	unready := func(c map[string]any) (string, time.Time) {
+		p := "/apis/" + fmt.Sprint(c["apiVersion"]) + "/" + plural(fmt.Sprint(c["kind"]))
+		reports := false
+		for _, k := range readyKinds {
+			reports = reports || k.path == p
+		}
+		if !reports {
+			return "", time.Time{}
+		}
+		code, body := s.call("GET", objectPath(c, true), nil, nil, false)
+		if code != 200 {
+			return "missing " + objectKey(c), time.Time{}
+		}
+		var live map[string]any
+		_ = json.Unmarshal([]byte(body), &live)
+		at, ok := readySince(live)
+		if !ok {
+			return objectKey(c) + ": not Ready for generation " + fmt.Sprint(meta(live)["generation"]), time.Time{}
+		}
+		return "", at
+	}
+	// appReadySince is when the App's Ready condition last became True: KRO's
+	// latest verdict that every child is ready. The App's own generation
+	// does not change with the definition, so it is the one mark of when
+	// KRO reached that verdict.
+	appReadySince := func() (time.Time, bool) {
+		_, body := s.call("GET", objectPath(theApp, true), nil, nil, false)
+		var o map[string]any
+		_ = json.Unmarshal([]byte(body), &o)
+		st, _ := o["status"].(map[string]any)
+		conds, _ := st["conditions"].([]any)
+		for _, x := range conds {
+			m, _ := x.(map[string]any)
+			if m["type"] == "Ready" && m["status"] == "True" {
+				at, err := time.Parse(time.RFC3339, fmt.Sprint(m["lastTransitionTime"]))
+				return at, err == nil
+			}
+		}
+		return time.Time{}, false
+	}
+	// current is "" if the App's ACTIVE is KRO's verdict on its children as
+	// they now are: its Ready became True no earlier than the latest of its
+	// children's did for their current generations. A definition that
+	// changes a child of a readyKinds kind, such as a Client's redirect URI,
+	// raises its generation, and the App reads ACTIVE from the earlier
+	// verdict until KRO, having applied it, reports IN_PROGRESS until the
+	// stand-in marks the new generation Ready, as holos-controller would,
+	// and then ACTIVE again.
+	current := func(children []map[string]any) string {
+		var latest time.Time
+		for _, c := range children {
+			u, at := unready(c)
+			if u != "" {
+				return u
+			}
+			if at.After(latest) {
+				latest = at
+			}
+		}
+		app, ok := appReadySince()
+		if !ok {
+			return "the App is not Ready"
+		}
+		if app.Before(latest) {
+			return fmt.Sprintf("the App's Ready (%s) predates its children's (%s)", app.Format(time.RFC3339), latest.Format(time.RFC3339))
+		}
+		return ""
+	}
 	// settled waits for the App to be ACTIVE with every child of rgd, each
-	// holding what its template sets, and none of gone, and then for it to
-	// stay so through two requeues.
+	// holding what its template sets and Ready for its current generation,
+	// and none of gone, with KRO's verdict reached after those children were
+	// Ready (current), and then for it to stay so through two requeues.
 	settled := func(step string, rgd map[string]any, gone []map[string]any) {
 		t.Helper()
 		children := appDefinitionChildren(t, rgd, name)
@@ -837,6 +929,9 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 				if differs(c) != "" {
 					return false
 				}
+			}
+			if current(children) != "" {
+				return false
 			}
 			for _, c := range gone {
 				if exists(c) {
@@ -851,6 +946,9 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 				if d := differs(c); d != "" {
 					m = append(m, d)
 				}
+			}
+			if u := current(children); u != "" {
+				m = append(m, u)
 			}
 			for _, c := range gone {
 				if exists(c) {

@@ -27,7 +27,7 @@ spec:
                     - --client-secret-file=/dev/null
                     - --code-challenge-method=S256
                     - --scope=openid profile email groups
-                    - --redirect-url=https://hello-two.marina.bank.internal/oauth2/callback
+                    - --redirect-url=https://hello-two.app.marina.bank.internal/oauth2/callback
                     - --upstream=http://machines-api-apps.machines-api.svc.cluster.local:8082
                     - --pass-host-header=true
                     - --pass-authorization-header=true

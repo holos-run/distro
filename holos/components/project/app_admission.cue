@@ -122,7 +122,8 @@ AppAdmission: {
 	// reads in the refusal: every name no claim may take (Projects.reserved:
 	// the components, the platform's namespaces, Quay's organizations and
 	// superusers, this cluster's people, the atespaces the platform knows,
-	// the hosts the ingress Gateway and the authenticator answer on and the
+	// the hosts the ingress Gateway and the authenticator answer on, the apps'
+	// zone's label (MachinesAPI.label) and the
 	// API endpoint's label), every claim of the collection, whichever cluster
 	// it selects, every person of the collection, and every product, whose
 	// name is a host label in a claim's zone. Not the placeholder claim's
@@ -153,7 +154,7 @@ AppAdmission: {
 			},
 			{
 				why: "the platform serves a host of that name"
-				names: list.Concat([[for H, _ in IngressGateway.hosts {H}], [AteGateway.label, strings.TrimSuffix(PlatformAuthenticator.host, ".\(IngressGateway.domain)")]])
+				names: list.Concat([[for H, _ in IngressGateway.hosts {H}], [AteGateway.label, MachinesAPI.label, strings.TrimSuffix(PlatformAuthenticator.host, ".\(IngressGateway.domain)")]])
 			},
 			{
 				why: "the platform uses it for a namespace or another name of its own"

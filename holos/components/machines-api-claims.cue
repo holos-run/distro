@@ -61,15 +61,15 @@ MachinesAPIClaims: {
 	}]
 
 	signin: #Resources & {
-		// The app's own route: its host alone, to its sign-in proxy,
-		// which removes a client's identity headers first. Gateway
-		// API prefers an exact hostname to the shared listener's
-		// wildcard, and no claim may take a platform service's label
-		// (Projects.reserved).
+		// The app's own route: its host alone, in the apps' zone, to its
+		// sign-in proxy, which removes a client's identity headers first.
+		// On the ingress Gateway's apps listener (MachinesAPI.parentRef),
+		// which admits routes from the server's namespace alone, where
+		// this one is, though the claim's own Application renders it.
 		HTTPRoute: (C.proxy.name): {
 			metadata: namespace: NS
 			spec: {
-				parentRefs: [IngressGateway.parentRef]
+				parentRefs: [MA.parentRef]
 				hostnames: [C.host]
 				rules: [{
 					filters: [{

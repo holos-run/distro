@@ -17,8 +17,8 @@ spec:
           to:
             - operation:
                 hosts:
-                    - hello-two.marina.bank.internal
-                    - hello-two.marina.bank.internal:443
+                    - hello-two.app.marina.bank.internal
+                    - hello-two.app.marina.bank.internal:443
                 methods:
                     - GET
                     - HEAD
@@ -42,8 +42,8 @@ spec:
           to:
             - operation:
                 hosts:
-                    - hello-two.marina.bank.internal
-                    - hello-two.marina.bank.internal:443
+                    - hello-two.app.marina.bank.internal
+                    - hello-two.app.marina.bank.internal:443
                 notMethods:
                     - GET
                     - HEAD

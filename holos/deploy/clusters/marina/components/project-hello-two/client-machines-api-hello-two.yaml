@@ -10,5 +10,5 @@ spec:
         name: default
         namespace: keycloak
     redirectUris:
-        - https://hello-two.marina.bank.internal/oauth2/callback
+        - https://hello-two.app.marina.bank.internal/oauth2/callback
     type: public

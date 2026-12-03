@@ -254,13 +254,21 @@ Projects: {
 		// no host.
 		(AteGateway.label): true
 
+		// The fly apps' zone's label, for the same reason: a claim named app
+		// would have the apps listener's hostname, *.app.<ingressDomain>
+		// (MachinesAPI.wildcard), on the same port.
+		(MachinesAPI.label): true
+
 		// The ingress Gateway's host labels, and the platform
 		// authenticator's, which has a listener of its own and so is not
-		// among them. A claim's app answers on a name beside the platform's
-		// services, <claim>.<ingressDomain>
+		// among them. They were reserved while a claim's app answered on a
+		// name beside the platform's services, <claim>.<ingressDomain>
 		// (the-request-path-wake-and-idle-suspend, Machines_Service_On_Marina),
-		// so a claim named secrets or k8s would take the Secrets Manager's
-		// host or the Kubernetes API's.
+		// where a claim named secrets or k8s would have taken the Secrets
+		// Manager's host or the Kubernetes API's. An app now answers in its
+		// own zone, <claim>.app.<ingressDomain> (MachinesAPI.domain), so that
+		// collision is gone; they stay reserved, so that no project's name
+		// reads as a platform service's.
 		for H, _ in IngressGateway.hosts {(H): true}
 		(strings.TrimSuffix(PlatformAuthenticator.host, ".\(IngressGateway.domain)")): true
 

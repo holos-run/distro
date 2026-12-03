@@ -80,21 +80,25 @@ IngressGateway: {
 	// every host; http answers every request with a redirect to https; ate
 	// passes TLS through to the Substrate shim's Gateway (AteGateway), and the
 	// Gateway has it only on a cluster that names substrate-shim; k8s passes
-	// TLS through to holos-authenticator's Gateway (PlatformAuthenticator).
+	// TLS through to holos-authenticator's Gateway (PlatformAuthenticator);
+	// apps terminates TLS for the fly apps' zone (MachinesAPI.domain), and the
+	// Gateway has it only on a cluster that names machines-api.
 	listeners: {
 		https: "https"
 		http:  "http"
 		ate:   "ate"
 		k8s:   "k8s"
+		apps:  "apps"
 	}
 
 	// routes is the label of the namespaces whose routes the https
 	// listener admits: the platform's, each of which carries it on its
 	// Namespace, in the component that renders the namespace. A claim's
 	// namespace never does, so a route of a claim's on the shared listener,
-	// which could take a path on Keycloak's or Argo CD's host, or another
-	// claim's app's (MachinesAPI.requestPath), is not accepted: a claim's
-	// route is on its own zone (#Claim). Only the platform writes a
+	// which could take a path on Keycloak's or Argo CD's host, is not
+	// accepted: a claim's route is on its own zone (#Claim). The apps' names
+	// are on a listener of their own, which admits machines-api's namespace
+	// alone (MachinesAPI.parentRef). Only the platform writes a
 	// Namespace: a claim's owner, admin in the namespace, may not change
 	// it, and a claim's AppProject syncs no cluster-scoped kind.
 	// holos/rendertest's TestSharedListenerNamespaces fails a render in
