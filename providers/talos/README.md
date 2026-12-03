@@ -377,7 +377,13 @@ provider's node network and first node address.
   The name must resolve to the control plane's address for `kubectl`, for the
   nodes and in pods; what that costs is in [ADR
   0001](../../docs/adr/0001-talos-cluster-profile.md). `talosctl` stays on the
-  address.
+  address. `gen` resolves the name against the nodes' nameserver, 192.168.2.1,
+  and the local resolver before it generates anything, and stops unless both
+  answer the control plane's address, naming the `address=/<endpoint>/<address>`
+  dnsmasq line to add (the DNS section of
+  [`providers/proxmox/README.md`](../proxmox/README.md)): a name with no line
+  of its own would answer with the cluster's wildcard, the Gateway address,
+  where nothing listens on 6443.
 - `kubernetesVersion` is the Kubernetes release `gen` generates the cluster with,
   such as `1.37.2`, without a leading `v`. Its default is
   `DefaultKubernetesVersion` in [`cluster.go`](cluster.go).

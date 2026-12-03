@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -531,6 +532,11 @@ func (r *Runner) gen(ctx context.Context, o ClusterOptions) error {
 	if err := r.pooled(o, nodes); err != nil {
 		return err
 	}
+	// Refuse an endpoint name that does not resolve to the control plane
+	// before anything is written or generated.
+	if err := r.checkEndpoint(ctx, nodes); err != nil {
+		return err
+	}
 	data, err := json.MarshalIndent(nodes, "", "  ")
 	if err != nil {
 		return err
@@ -1046,4 +1052,87 @@ func (r *Runner) Up(ctx context.Context, o ClusterOptions) error {
 		}
 	}
 	return nil
+}
+
+// NodeNameserver is the LAN resolver the nodes use, the router's dnsmasq
+// (providers/proxmox/README.md, DNS). It is the nameserver default of the
+// Proxmox provider's config. The check uses it for every provider, so a
+// cluster whose nodes use another nameserver, and a run off the LAN, are
+// refused.
+const NodeNameserver = "192.168.2.1"
+
+// Resolver answers a DNS name as a list of addresses from one nameserver, as
+// host:port or an address alone, or from the local resolver when server is
+// empty. A name with no answer is an error or an empty list.
+type Resolver func(ctx context.Context, server, name string) ([]netip.Addr, error)
+
+func netResolve(ctx context.Context, server, name string) ([]netip.Addr, error) {
+	res := net.DefaultResolver
+	if server != "" {
+		if _, _, err := net.SplitHostPort(server); err != nil {
+			server = net.JoinHostPort(server, "53")
+		}
+		res = &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, network, server)
+		}}
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	return res.LookupNetIP(ctx, "ip4", name)
+}
+
+// checkEndpoint refuses an endpoint name that the nodes' nameserver or the
+// local resolver does not answer with the control plane's address. A router
+// without a line for the name answers it from the cluster's wildcard line
+// with the Gateway address, where nothing listens on 6443, and bring-up then
+// waits on /readyz and blames the control plane. It does nothing when the
+// config sets no endpoint.
+func (r *Runner) checkEndpoint(ctx context.Context, nodes []node) error {
+	if r.Config.Endpoint == nil {
+		return nil
+	}
+	name := *r.Config.Endpoint
+	cp, err := controlPlaneAddress(nodes)
+	if err != nil {
+		return err
+	}
+	want, err := netip.ParseAddr(cp)
+	if err != nil {
+		return fmt.Errorf("the control plane address %q: %w", cp, err)
+	}
+	resolve := r.Resolve
+	if resolve == nil {
+		resolve = netResolve
+	}
+	var bad []string
+	for _, who := range []struct{ label, server string }{
+		{"the nodes' nameserver " + NodeNameserver, NodeNameserver},
+		{"the local resolver", ""},
+	} {
+		got, err := resolve(ctx, who.server, name)
+		var as []string
+		found := false
+		for _, a := range got {
+			// The Go resolver gives an /etc/hosts answer as an IPv4-mapped
+			// IPv6 address, which is not equal to the plain IPv4 one.
+			a = a.Unmap()
+			as = append(as, a.String())
+			found = found || a == want
+		}
+		switch {
+		case err != nil:
+			bad = append(bad, fmt.Sprintf("%s gives no answer: %v", who.label, err))
+		case len(got) == 0:
+			bad = append(bad, who.label+" gives no answer")
+		case !found:
+			bad = append(bad, fmt.Sprintf("%s answers %s", who.label, strings.Join(as, ", ")))
+		}
+	}
+	if len(bad) == 0 {
+		return nil
+	}
+	return fmt.Errorf("endpoint %s must resolve to the control plane address %s, and does not: %s. "+
+		"Add this line to the router's dnsmasq (the DNS section of providers/proxmox/README.md): address=/%s/%s",
+		name, cp, strings.Join(bad, "; "), name, cp)
 }
