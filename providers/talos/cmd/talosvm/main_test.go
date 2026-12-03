@@ -82,6 +82,7 @@ func TestRunRejects(t *testing.T) {
 		{"mesh no kubeconfig", []string{"mesh", "-cluster", "treasury"}, map[string]string{"HOLOS_TALOS_DIR": "/nonexistent"}, "/nonexistent/treasury/kubeconfig"},
 		{"mesh no kubectl", []string{"mesh", "-cluster", "treasury", "-kubeconfig", "/dev/null", "-kubectl", "/nonexistent/kubectl"}, nil, "-kubectl"},
 		{"mesh grace", []string{"mesh", "-cluster", "treasury", "-grace", "0s"}, nil, "positive durations"},
+		{"mesh max repairs", []string{"mesh", "-cluster", "treasury", "-max-repairs", "0"}, nil, "-max-repairs: want at least 1"},
 		{"mesh takes no -nodes", []string{"mesh", "-cluster", "treasury", "-nodes", "a"}, nil, "flag provided but not defined"},
 	} {
 		err := run(context.Background(), tc.args, io.Discard, io.Discard, env(tc.env))

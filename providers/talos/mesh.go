@@ -8,13 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"os"
 	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -32,7 +32,8 @@ import (
 // The check compares, node by node, the pods istio-cni enrols with the pods
 // the node's ztunnel holds, the keys of workloadState in its config_dump,
 // which are pod UIDs. A pod that is enrolled and not held is outside the
-// mesh.
+// mesh. The repair evicts such a pod, so its controller makes it again, and
+// istio-cni adds the new pod to the mesh while it makes its sandbox.
 
 const (
 	// meshNamespace holds ztunnel and istio-cni-node.
@@ -61,8 +62,20 @@ const (
 	// lagging the node's, and clock skew between this machine and the
 	// cluster.
 	DefaultMeshGrace = 30 * time.Second
-	// DefaultMeshTimeout bounds the wait for one deleted pod to be gone.
-	DefaultMeshTimeout = 2 * time.Minute
+	// DefaultMeshTimeout bounds the repair of one pod: its eviction, the
+	// wait for it to be gone, and the wait for its workload to be
+	// available again.
+	DefaultMeshTimeout = 5 * time.Minute
+	// DefaultMeshMaxRepairs is how many pods one run of mesh -repair, or
+	// restart on one node, evicts at most. More pods outside the mesh than
+	// this is more likely a fault of the mesh than of the pods, and is
+	// for a person to look at.
+	DefaultMeshMaxRepairs = 3
+	// meshMaxOutsideShare is the share of a node's pods of the mesh that
+	// may be outside it for the repair to evict them. When more are
+	// outside, the ztunnel's view is more likely wrong than the pods: it is
+	// reported and nothing is evicted.
+	meshMaxOutsideShare = 0.5
 
 	// portForwardTimeout bounds one read of a ztunnel's config_dump.
 	portForwardTimeout = 30 * time.Second
@@ -102,10 +115,16 @@ func (t ExecTools) ZtunnelConfigDump(ctx context.Context, namespace, pod string)
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("%s: %w", what, err)
 	}
-	defer func() {
-		cancel()
-		cmd.Wait()
-	}()
+	// stop ends kubectl and waits for it, and so for exec's copy of its
+	// stderr: stderr is read only after stop.
+	var once sync.Once
+	stop := func() {
+		once.Do(func() {
+			cancel()
+			cmd.Wait()
+		})
+	}
+	defer stop()
 	port := make(chan string, 1)
 	go func() {
 		sc := bufio.NewScanner(stdout)
@@ -124,11 +143,14 @@ func (t ExecTools) ZtunnelConfigDump(ctx context.Context, namespace, pod string)
 	select {
 	case got, ok := <-port:
 		if !ok {
+			stop()
 			return nil, &toolError{cmd: what, err: errors.New("exited before it listened"), stderr: stderr.String()}
 		}
 		p = got
 	case <-ctx.Done():
-		return nil, &toolError{cmd: what, err: ctx.Err(), stderr: stderr.String()}
+		err := ctx.Err()
+		stop()
+		return nil, &toolError{cmd: what, err: err, stderr: stderr.String()}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+p+"/config_dump", nil)
 	if err != nil {
@@ -149,13 +171,16 @@ func (t ExecTools) ZtunnelConfigDump(ctx context.Context, namespace, pod string)
 	return body, nil
 }
 
-// heldPods returns the pod UIDs a ztunnel's config_dump holds. A dump
+// heldPods returns the UIDs of the pods a ztunnel's config_dump holds in
+// state Up; a pod in any other state, such as Pending, is not held. A dump
 // without workloadState is an error, so a failed read never reads as a
 // ztunnel holding nothing; an empty one holds nothing, as on a node where no
 // pod of the mesh runs.
 func heldPods(dump []byte) (map[string]bool, error) {
 	var d struct {
-		WorkloadState map[string]json.RawMessage `json:"workloadState"`
+		WorkloadState map[string]struct {
+			State string `json:"state"`
+		} `json:"workloadState"`
 	}
 	if err := json.Unmarshal(dump, &d); err != nil {
 		return nil, fmt.Errorf("decoding config_dump: %w", err)
@@ -164,8 +189,10 @@ func heldPods(dump []byte) (map[string]bool, error) {
 		return nil, errors.New("config_dump has no workloadState")
 	}
 	held := map[string]bool{}
-	for uid := range d.WorkloadState {
-		held[uid] = true
+	for uid, w := range d.WorkloadState {
+		if w.State == "Up" {
+			held[uid] = true
+		}
 	}
 	return held, nil
 }
@@ -221,6 +248,9 @@ type meshNode struct {
 	// wait, when set, says why the node cannot be judged yet, such as its
 	// ztunnel having just started; the rest is empty.
 	wait string
+	// held is how many pods the ztunnel holds, and heldEnrolled how many
+	// of the pods on the node istio-cni enrols it holds.
+	held, heldEnrolled int
 	// outside are enrolled pods the ztunnel does not hold, up for longer
 	// than the grace.
 	outside []kubePod
@@ -228,22 +258,58 @@ type meshNode struct {
 	young []kubePod
 }
 
-// meshPod finds the ready pod of an istio-system DaemonSet on the node.
-func meshPod(pods []kubePod, ds string) (kubePod, bool) {
+// refusal says why the pods outside the mesh on the node are not to be
+// evicted, or is "": a ztunnel that holds no pod, or that does not hold
+// more than meshMaxOutsideShare of the node's pods of the mesh, is more
+// likely wrong itself, and evicting every pod it does not hold would take
+// the node's workloads down to no gain.
+func (m meshNode) refusal() string {
+	n := len(m.outside)
+	switch {
+	case n == 0:
+		return ""
+	case m.held == 0:
+		return fmt.Sprintf("%s/%s on %s holds no pod, so all %d pods of the mesh there look outside it; not repairing them: look at the ztunnel and istio-cni-node on %s", meshNamespace, m.ztunnel, m.node, n, m.node)
+	case float64(n) > meshMaxOutsideShare*float64(n+m.heldEnrolled):
+		return fmt.Sprintf("%d of the %d pods of the mesh on %s look outside it, more than %.0f%%; not repairing them: look at %s/%s and istio-cni-node on %s", n, n+m.heldEnrolled, m.node, meshMaxOutsideShare*100, meshNamespace, m.ztunnel, m.node)
+	}
+	return ""
+}
+
+// meshDSPod finds the pod of an istio-system DaemonSet on the node, in any
+// phase, preferring one that is Running and not being deleted, as there can
+// be two while the DaemonSet rolls.
+func meshDSPod(pods []kubePod, ds string) (kubePod, bool) {
+	var found []kubePod
 	for _, p := range pods {
-		if c, ok := controller(p.Metadata); ok && c.Kind == "DaemonSet" && c.Name == ds && p.Metadata.Namespace == meshNamespace && p.Metadata.DeletionTimestamp == "" && p.Status.Phase == "Running" {
+		if c, ok := controller(p.Metadata); ok && c.Kind == "DaemonSet" && c.Name == ds && p.Metadata.Namespace == meshNamespace {
+			found = append(found, p)
+		}
+	}
+	for _, p := range found {
+		if running(p) {
 			return p, true
 		}
+	}
+	if len(found) > 0 {
+		return found[0], true
 	}
 	return kubePod{}, false
 }
 
+// running reports whether a pod runs and is not being deleted.
+func running(p kubePod) bool {
+	return p.Status.Phase == "Running" && p.Metadata.DeletionTimestamp == ""
+}
+
 // readMesh reads node's ztunnel and judges the pods on the node, which are
-// pods, against it. It returns ok false when the node runs no ztunnel, as a
-// control plane does not.
+// pods, against it. It returns ok false when the node has no ztunnel pod in
+// any phase, as a control plane has not. A ztunnel or istio-cni-node pod
+// that is not Running, is being deleted, or has been Ready for less than the
+// grace makes the node wait.
 func readMesh(ctx context.Context, zr ZtunnelReader, node string, pods []kubePod, nsLabels map[string]map[string]string, grace time.Duration) (meshNode, bool, error) {
 	m := meshNode{node: node}
-	zt, ok := meshPod(pods, ztunnelDS)
+	zt, ok := meshDSPod(pods, ztunnelDS)
 	if !ok {
 		return m, false, nil
 	}
@@ -252,17 +318,23 @@ func readMesh(ctx context.Context, zr ZtunnelReader, node string, pods []kubePod
 	// A ztunnel or istio-cni-node just started may not hold every pod
 	// yet, so neither is judged until both have been Ready for the grace.
 	for _, ds := range []string{ztunnelDS, istioCNIDS} {
-		p, ok := meshPod(pods, ds)
+		p, ok := meshDSPod(pods, ds)
 		if !ok {
 			continue
 		}
+		name := meshNamespace + "/" + p.Metadata.Name + " on " + node
 		since, ready := conditionSince(p.Status.Conditions, "Ready")
 		switch {
+		case p.Metadata.DeletionTimestamp != "":
+			m.wait = name + " is being deleted"
+		case p.Status.Phase != "Running":
+			m.wait = name + " is " + cmp(p.Status.Phase, "in no phase")
 		case !ready:
-			m.wait = fmt.Sprintf("%s/%s on %s is not Ready", meshNamespace, p.Metadata.Name, node)
-			return m, true, nil
+			m.wait = name + " is not Ready"
 		case now.Sub(since) < grace:
-			m.wait = fmt.Sprintf("%s/%s on %s has been Ready for less than %s", meshNamespace, p.Metadata.Name, node, grace)
+			m.wait = fmt.Sprintf("%s has been Ready for less than %s", name, grace)
+		}
+		if m.wait != "" {
 			return m, true, nil
 		}
 	}
@@ -274,9 +346,13 @@ func readMesh(ctx context.Context, zr ZtunnelReader, node string, pods []kubePod
 	if err != nil {
 		return m, true, fmt.Errorf("%s/%s on %s: %w", meshNamespace, m.ztunnel, node, err)
 	}
+	m.held = len(held)
 	for _, p := range pods {
-		if p.Spec.NodeName != node || p.Status.Phase != "Running" || p.Metadata.DeletionTimestamp != "" ||
-			!enrolled(p, nsLabels[p.Metadata.Namespace]) || held[p.Metadata.UID] {
+		if p.Spec.NodeName != node || !running(p) || !enrolled(p, nsLabels[p.Metadata.Namespace]) {
+			continue
+		}
+		if held[p.Metadata.UID] {
+			m.heldEnrolled++
 			continue
 		}
 		if since, ok := sandboxSince(p); ok && now.Sub(since) >= grace {
@@ -286,6 +362,14 @@ func readMesh(ctx context.Context, zr ZtunnelReader, node string, pods []kubePod
 		}
 	}
 	return m, true, nil
+}
+
+// cmp is s, or else if s is empty.
+func cmp(s, orElse string) string {
+	if s == "" {
+		return orElse
+	}
+	return s
 }
 
 // namespaceLabels reads every namespace's labels.
@@ -320,16 +404,144 @@ func podNames(pods []kubePod) string {
 	return strings.Join(out, ", ")
 }
 
-// deleteOutside deletes one pod outside the mesh, which a controller makes
-// again: through its new sandbox, made while istio-cni-node runs, the new
-// pod is added to the mesh.
-func (x *restarter) deleteOutside(ctx context.Context, p kubePod) error {
-	c, _ := controller(p.Metadata)
-	if _, err := x.kubectl(ctx, "delete", "pod", "-n", p.Metadata.Namespace, "--ignore-not-found", "--wait=false", p.Metadata.Name); err != nil {
+// cnpgGroup is CloudNativePG's API group, whose Cluster owns its database
+// pods, as keycloak-db-1.
+const cnpgGroup = "postgresql.cnpg.io"
+
+// remakes reports whether the controller c makes a pod again once it is
+// evicted, and is one whose availability the repair can wait for: a
+// ReplicaSet, a StatefulSet, a DaemonSet, a Job, or CloudNativePG's
+// Cluster. Another owner may not, and its pod is named, not evicted.
+func remakes(c ownerReference) bool {
+	group, _, _ := strings.Cut(c.APIVersion, "/")
+	if !strings.Contains(c.APIVersion, "/") {
+		group = "" // the core group, as v1
+	}
+	switch c.Kind {
+	case "ReplicaSet", "StatefulSet", "DaemonSet":
+		return group == "apps"
+	case "Job":
+		return group == "batch"
+	case "Cluster":
+		return group == cnpgGroup
+	}
+	return false
+}
+
+// whyNotRepaired says why the repair leaves p, outside the mesh, as it is,
+// or is "" when it can evict it.
+func whyNotRepaired(p kubePod) string {
+	c, ok := controller(p.Metadata)
+	switch {
+	case !ok:
+		return "no controller owns it to make it again: delete and recreate it by hand"
+	case !remakes(c):
+		return fmt.Sprintf("its owner, %s %s (%s), is not one the repair knows to make it again: delete it by hand if it does", c.Kind, c.Name, c.APIVersion)
+	}
+	return ""
+}
+
+// errEvictionRefused is an eviction the API refused, such as for a
+// PodDisruptionBudget, which a later try may pass.
+var errEvictionRefused = errors.New("eviction refused")
+
+// evict evicts p through the Eviction API, so its PodDisruptionBudgets are
+// honored, with the pod's UID as a precondition, so a pod made since under
+// the same name is never evicted in its place. A pod that is gone, or has
+// another UID, is gone already: that is no error.
+func (x *restarter) evict(ctx context.Context, p kubePod) error {
+	body, err := json.Marshal(map[string]any{
+		"apiVersion": "policy/v1",
+		"kind":       "Eviction",
+		"metadata":   map[string]string{"name": p.Metadata.Name, "namespace": p.Metadata.Namespace},
+		"deleteOptions": map[string]any{
+			"preconditions": map[string]string{"uid": p.Metadata.UID},
+		},
+	})
+	if err != nil {
 		return err
 	}
-	x.r.logf("      deleted %s on %s, outside the mesh; its %s %s makes it again", key(p.Metadata), p.Spec.NodeName, c.Kind, c.Name)
-	return nil
+	f, err := os.CreateTemp("", "talosvm-eviction-*.json")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	if _, err := f.Write(body); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	path := "/api/v1/namespaces/" + p.Metadata.Namespace + "/pods/" + p.Metadata.Name + "/eviction"
+	_, err = x.kubectl(ctx, "create", "--raw", path, "-f", f.Name())
+	var te *toolError
+	switch {
+	case err == nil:
+		return nil
+	case errors.As(err, &te) && (strings.Contains(te.stderr, "(NotFound)") || strings.Contains(te.stderr, "(Conflict)")):
+		// Gone, or replaced by a pod of another UID.
+		return nil
+	case errors.As(err, &te) && strings.Contains(te.stderr, "(TooManyRequests)"):
+		return fmt.Errorf("%w: %s", errEvictionRefused, shortError(err))
+	}
+	return err
+}
+
+// ownerAvailable reports whether the workload that owns a pod through c, in
+// namespace ns, is available: a ReplicaSet's Deployment, or the ReplicaSet
+// itself without one, a StatefulSet, a DaemonSet or a CloudNativePG Cluster
+// with all the pods it asks for, ready. A Job has nothing to wait for.
+func (x *restarter) ownerAvailable(ctx context.Context, ns string, c ownerReference) (bool, string, error) {
+	switch c.Kind {
+	case "ReplicaSet":
+		rs, err := kubeGet[kubeWorkload](ctx, x, "replicaset", c.Name, "-n", ns, "-o", "json")
+		if err != nil {
+			return false, "", err
+		}
+		if d, ok := controller(rs.Metadata); ok && d.Kind == "Deployment" {
+			return x.ownerAvailable(ctx, ns, d)
+		}
+		rs.Kind = "ReplicaSet"
+		ok, how := workloadAvailable(rs)
+		return ok, "ReplicaSet " + ns + "/" + c.Name + " " + how, nil
+	case "Deployment", "StatefulSet":
+		w, err := kubeGet[kubeWorkload](ctx, x, strings.ToLower(c.Kind), c.Name, "-n", ns, "-o", "json")
+		if err != nil {
+			return false, "", err
+		}
+		w.Kind = c.Kind
+		ok, how := workloadAvailable(w)
+		return ok, c.Kind + " " + ns + "/" + c.Name + " " + how, nil
+	case "DaemonSet":
+		d, err := kubeGet[struct {
+			Metadata objectMeta `json:"metadata"`
+			Status   struct {
+				ObservedGeneration     int64 `json:"observedGeneration"`
+				DesiredNumberScheduled int32 `json:"desiredNumberScheduled"`
+				NumberAvailable        int32 `json:"numberAvailable"`
+			} `json:"status"`
+		}](ctx, x, "daemonset", c.Name, "-n", ns, "-o", "json")
+		if err != nil {
+			return false, "", err
+		}
+		ok := d.Status.ObservedGeneration >= d.Metadata.Generation && d.Status.NumberAvailable >= d.Status.DesiredNumberScheduled
+		return ok, fmt.Sprintf("DaemonSet %s/%s %d/%d available", ns, c.Name, d.Status.NumberAvailable, d.Status.DesiredNumberScheduled), nil
+	case "Cluster":
+		cl, err := kubeGet[struct {
+			Spec struct {
+				Instances int32 `json:"instances"`
+			} `json:"spec"`
+			Status struct {
+				ReadyInstances int32 `json:"readyInstances"`
+			} `json:"status"`
+		}](ctx, x, "clusters."+cnpgGroup, c.Name, "-n", ns, "-o", "json")
+		if err != nil {
+			return false, "", err
+		}
+		return cl.Status.ReadyInstances >= cl.Spec.Instances, fmt.Sprintf("Cluster %s/%s %d/%d instances ready", ns, c.Name, cl.Status.ReadyInstances, cl.Spec.Instances), nil
+	}
+	return true, "", nil
 }
 
 // gone reports whether the pod with uid is no longer in pods.
@@ -337,36 +549,72 @@ func gone(pods []kubePod, uid string) bool {
 	return !slices.ContainsFunc(pods, func(p kubePod) bool { return p.Metadata.UID == uid })
 }
 
+// repair evicts one pod outside the mesh, then waits until it is gone and
+// its workload is available again, so that the next repair never takes a
+// second replica of the same workload down while the first is still coming
+// back. Its controller makes it again, through a new sandbox made while
+// istio-cni-node runs, so in the mesh. It returns errEvictionRefused, with
+// nothing changed, when the API refused the eviction.
+func (x *restarter) repair(ctx context.Context, p kubePod) error {
+	c, _ := controller(p.Metadata)
+	if err := x.evict(ctx, p); err != nil {
+		return err
+	}
+	x.r.logf("      evicted %s on %s, outside the mesh; its %s %s makes it again", key(p.Metadata), p.Spec.NodeName, c.Kind, c.Name)
+	err := x.poll(ctx, key(p.Metadata)+" to be gone", func(ctx context.Context) (bool, string, error) {
+		pods, err := kubeGet[kubeList[kubePod]](ctx, x, "pods", "-n", p.Metadata.Namespace, "-o", "json")
+		if err != nil {
+			return false, "", err
+		}
+		return gone(pods.Items, p.Metadata.UID), "waiting for " + key(p.Metadata) + ", evicted, to be gone", nil
+	})
+	if err != nil {
+		return err
+	}
+	return x.poll(ctx, "the "+c.Kind+" of "+key(p.Metadata), func(ctx context.Context) (bool, string, error) {
+		ok, how, err := x.ownerAvailable(ctx, p.Metadata.Namespace, c)
+		return ok, "waiting for " + how, err
+	})
+}
+
 // meshStep is a restart's step after the cleanup: it waits until node's
-// ztunnel holds every pod of the mesh on the node, and deletes, one at a
-// time, each pod outside the mesh a controller owns. A pod outside the mesh
-// that no controller owns cannot be made again by deleting it; it is named,
-// kept in t.bare and not waited for. While it waits, it names the pods it
-// waits on.
+// ztunnel holds every pod of the mesh on the node, and evicts, one at a
+// time, each pod outside the mesh whose controller makes it again, waiting
+// for the pod to be gone and its workload available before the next. A pod
+// it does not repair, which no known controller owns, which is past the cap
+// of repairs, or which a ztunnel that looks wrong does not hold
+// (meshNode.refusal), is named once, kept in t.left and not waited for.
+// While it waits, it names the pods it waits on.
 func (x *restarter) meshStep(ctx context.Context, t *restartNode) error {
 	zr, err := x.zr()
 	if err != nil {
 		return err
 	}
 	name := t.name()
-	grace := x.o.MeshGrace
+	grace, max := x.o.MeshGrace, x.o.MeshMaxRepairs
 	if grace == 0 {
 		grace = DefaultMeshGrace
 	}
-	var deleting kubePod // the pod deleted last, until it is gone
+	if max == 0 {
+		max = DefaultMeshMaxRepairs
+	}
+	repaired := 0
+	named := map[string]bool{}
+	leave := func(p kubePod, why string) {
+		if named[p.Metadata.UID] {
+			return
+		}
+		named[p.Metadata.UID] = true
+		t.left = append(t.left, fmt.Sprintf("%s on %s: %s", key(p.Metadata), name, why))
+		x.r.logf("      %s on %s is outside the mesh, not repaired: %s", key(p.Metadata), name, why)
+	}
 	return x.poll(ctx, "the mesh on "+name, func(ctx context.Context) (bool, string, error) {
 		pods, err := x.podsOn(ctx, name)
 		if err != nil {
 			return false, "", err
 		}
-		if deleting.Metadata.UID != "" {
-			if !gone(pods, deleting.Metadata.UID) {
-				return false, "waiting for " + key(deleting.Metadata) + ", outside the mesh, to be gone", nil
-			}
-			deleting = kubePod{}
-		}
-		if _, ok := meshPod(pods, ztunnelDS); !ok {
-			x.r.logf("      no ztunnel on %s", name)
+		if _, ok := meshDSPod(pods, ztunnelDS); !ok {
+			x.r.logf("      no ztunnel pod on %s", name)
 			return true, "", nil
 		}
 		ns, err := x.namespaceLabels(ctx)
@@ -380,27 +628,40 @@ func (x *restarter) meshStep(ctx context.Context, t *restartNode) error {
 		case m.wait != "":
 			return false, m.wait, nil
 		}
-		var owned []kubePod
-		for _, p := range m.outside {
-			if _, ok := controller(p.Metadata); ok {
-				owned = append(owned, p)
-			} else if !slices.ContainsFunc(t.bare, func(b kubePod) bool { return b.Metadata.UID == p.Metadata.UID }) {
-				t.bare = append(t.bare, p)
-				x.r.logf("      %s on %s is outside the mesh, and no controller owns it to make it again: delete and recreate it by hand", key(p.Metadata), name)
+		var todo []kubePod
+		if why := m.refusal(); why != "" {
+			for _, p := range m.outside {
+				leave(p, why)
+			}
+		} else {
+			for _, p := range m.outside {
+				switch why := whyNotRepaired(p); {
+				case named[p.Metadata.UID]:
+				case why != "":
+					leave(p, why)
+				case repaired >= max:
+					leave(p, fmt.Sprintf("restart evicts at most %d pods on one node: run talosvm mesh, and look at why so many are outside", max))
+				default:
+					todo = append(todo, p)
+				}
 			}
 		}
-		if len(owned) > 0 {
-			if err := x.deleteOutside(ctx, owned[0]); err != nil {
+		if len(todo) > 0 {
+			err := x.repair(ctx, todo[0])
+			switch {
+			case errors.Is(err, errEvictionRefused):
+				return false, "outside the mesh on " + name + ": " + podNames(todo) + "; " + err.Error(), nil
+			case err != nil:
 				return false, "", err
 			}
-			deleting = owned[0]
-			return false, "outside the mesh on " + name + ": " + podNames(owned), nil
+			repaired++
+			return false, key(todo[0].Metadata) + " is back; reading ztunnel " + m.ztunnel + " again", nil
 		}
 		if len(m.young) > 0 {
 			return false, "not held by ztunnel " + m.ztunnel + " yet, too new to judge: " + podNames(m.young), nil
 		}
-		if len(t.bare) > 0 {
-			x.r.logf("      %s holds every pod of the mesh on %s but %s", m.ztunnel, name, podNames(t.bare))
+		if len(named) > 0 {
+			x.r.logf("      %s holds every pod of the mesh on %s but the %d named", m.ztunnel, name, len(named))
 		} else {
 			x.r.logf("      %s holds every pod of the mesh on %s", m.ztunnel, name)
 		}
@@ -410,17 +671,20 @@ func (x *restarter) meshStep(ctx context.Context, t *restartNode) error {
 
 // MeshOptions are the mesh check's settings.
 type MeshOptions struct {
-	// Repair deletes, one at a time, each pod outside the mesh that a
-	// controller owns, and waits for it to be gone before the next.
-	// Without it the check changes nothing.
+	// Repair evicts, one at a time, each pod outside the mesh whose
+	// controller makes it again, and waits for it to be gone and its
+	// workload available before the next. Without it the check changes
+	// nothing.
 	Repair bool
 	// Grace is how long a pod, and the node's ztunnel and istio-cni-node,
 	// must have been up before the pod is judged. Zero means
 	// DefaultMeshGrace.
 	Grace time.Duration
-	// Timeout bounds the wait for one deleted pod to be gone. Zero means
-	// DefaultMeshTimeout.
+	// Timeout bounds the repair of one pod. Zero means DefaultMeshTimeout.
 	Timeout time.Duration
+	// MaxRepairs is how many pods a run evicts at most. Zero means
+	// DefaultMeshMaxRepairs.
+	MaxRepairs int
 	// Tools runs kubectl, and must read a ztunnel's config_dump too.
 	Tools Tools
 	// PollInterval is how often a wait looks again. Zero means five
@@ -428,17 +692,21 @@ type MeshOptions struct {
 	PollInterval time.Duration
 }
 
-// ErrOutsideMesh is what Mesh fails with when a pod is left outside the
-// mesh, or a node could not be judged.
+// ErrOutsideMesh is what Mesh and Restart fail with when a pod is left
+// outside the mesh, or a node could not be judged.
 var ErrOutsideMesh = errors.New("not every pod of the mesh is in it")
 
-// Mesh checks every node that runs a ztunnel: each pod istio-cni enrols,
+// Mesh checks every node with a ztunnel pod: each pod istio-cni enrols,
 // running there for longer than the grace, must be held by that node's
-// ztunnel. It prints each pod outside the mesh. With Repair it deletes each
-// one a controller owns, one at a time, waiting for each to be gone; a pod
-// no controller owns is named for the operator. It fails with ErrOutsideMesh
-// when it leaves a pod outside the mesh, a node's ztunnel or istio-cni-node
-// is too new to judge, or a ztunnel cannot be read; run it again then.
+// ztunnel. It reads each node's pods again just before its ztunnel, and
+// prints each pod outside the mesh. With Repair it evicts each one whose
+// controller makes it again, one at a time, at most MaxRepairs, waiting for
+// each to be gone and its workload available before the next; it evicts none
+// on a node whose ztunnel looks wrong (meshNode.refusal), and names the rest
+// for the operator. It fails with ErrOutsideMesh when it leaves a pod outside
+// the mesh, or a node cannot be judged, as when its ztunnel or
+// istio-cni-node is not Running or too new, or its ztunnel cannot be read;
+// run it again then.
 func (r *Runner) Mesh(ctx context.Context, o MeshOptions) error {
 	if o.Tools == nil {
 		return errors.New("mesh: no kubectl to run")
@@ -448,34 +716,45 @@ func (r *Runner) Mesh(ctx context.Context, o MeshOptions) error {
 	if err != nil {
 		return err
 	}
-	grace, timeout := o.Grace, o.Timeout
+	grace, timeout, max := o.Grace, o.Timeout, o.MaxRepairs
 	if grace == 0 {
 		grace = DefaultMeshGrace
 	}
 	if timeout == 0 {
 		timeout = DefaultMeshTimeout
 	}
-	all, err := kubeGet[kubeList[kubePod]](ctx, x, "pods", "-A", "-o", "json")
+	if max == 0 {
+		max = DefaultMeshMaxRepairs
+	}
+	// The nodes to check are those with a ztunnel pod, in any phase.
+	mesh, err := kubeGet[kubeList[kubePod]](ctx, x, "pods", "-n", meshNamespace, "-o", "json")
 	if err != nil {
 		return err
 	}
+	var nodes []string
+	for _, p := range mesh.Items {
+		if c, ok := controller(p.Metadata); ok && c.Kind == "DaemonSet" && c.Name == ztunnelDS && p.Spec.NodeName != "" && !slices.Contains(nodes, p.Spec.NodeName) {
+			nodes = append(nodes, p.Spec.NodeName)
+		}
+	}
+	slices.Sort(nodes)
 	ns, err := x.namespaceLabels(ctx)
 	if err != nil {
 		return err
 	}
-	byNode := map[string][]kubePod{}
-	for _, p := range all.Items {
-		if p.Spec.NodeName != "" {
-			byNode[p.Spec.NodeName] = append(byNode[p.Spec.NodeName], p)
-		}
-	}
 	var problems []string
-	var outside []kubePod
-	checked := 0
-	for _, node := range slices.Sorted(maps.Keys(byNode)) {
-		m, ok, err := readMesh(ctx, zr, node, byNode[node], ns, grace)
+	repaired, checked := 0, 0
+	stopped := "" // why the repairs stopped, once they have
+	for _, node := range nodes {
+		pods, err := x.podsOn(ctx, node)
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("%s: %s", node, shortError(err)))
+			continue
+		}
+		m, ok, err := readMesh(ctx, zr, node, pods, ns, grace)
 		switch {
 		case !ok:
+			problems = append(problems, node+": its ztunnel pod is gone; run it again")
 			continue
 		case err != nil:
 			problems = append(problems, fmt.Sprintf("%s: %s", node, shortError(err)))
@@ -485,51 +764,49 @@ func (r *Runner) Mesh(ctx context.Context, o MeshOptions) error {
 			continue
 		}
 		checked++
-		for _, p := range m.outside {
-			r.logf("%s: %s is outside the mesh", node, key(p.Metadata))
-			outside = append(outside, p)
-		}
 		if len(m.young) > 0 {
 			r.logf("%s: too new to judge: %s", node, podNames(m.young))
 		}
-	}
-	var left []string
-	for _, p := range outside {
-		if _, owned := controller(p.Metadata); !o.Repair || !owned {
-			if !owned {
-				left = append(left, key(p.Metadata)+" on "+p.Spec.NodeName+", which no controller owns: delete and recreate it by hand")
-			} else {
-				left = append(left, key(p.Metadata)+" on "+p.Spec.NodeName)
-			}
-			continue
+		refusal := m.refusal()
+		if refusal != "" {
+			problems = append(problems, refusal)
 		}
-		if err := x.deleteOutside(ctx, p); err != nil {
-			left = append(left, fmt.Sprintf("%s on %s: %v", key(p.Metadata), p.Spec.NodeName, err))
-			continue
-		}
-		wctx, cancel := context.WithTimeout(ctx, timeout)
-		err := x.poll(wctx, key(p.Metadata)+" to be gone", func(ctx context.Context) (bool, string, error) {
-			pods, err := kubeGet[kubeList[kubePod]](ctx, x, "pods", "-n", p.Metadata.Namespace, "-o", "json")
-			if err != nil {
-				return false, "", err
+		for _, p := range m.outside {
+			r.logf("%s: %s is outside the mesh", node, key(p.Metadata))
+			at := key(p.Metadata) + " on " + node
+			why := whyNotRepaired(p)
+			switch {
+			case why != "":
+				problems = append(problems, at+": "+why)
+			case !o.Repair, refusal != "":
+				problems = append(problems, at)
+			case stopped != "":
+				problems = append(problems, at+": not repaired, "+stopped)
+			case repaired >= max:
+				stopped = fmt.Sprintf("past the cap of %d evictions in one run; run it again once those are back, and look at why so many are outside", max)
+				problems = append(problems, at+": not repaired, "+stopped)
+			default:
+				rctx, cancel := context.WithTimeout(ctx, timeout)
+				err := x.repair(rctx, p)
+				cancel()
+				if err != nil {
+					problems = append(problems, fmt.Sprintf("%s: %v", at, err))
+					if !errors.Is(err, errEvictionRefused) {
+						// Evict nothing more while this one may still be
+						// coming back.
+						stopped = "the repair of " + key(p.Metadata) + " did not finish"
+					}
+					continue
+				}
+				repaired++
 			}
-			return gone(pods.Items, p.Metadata.UID), "waiting for " + key(p.Metadata) + " to be gone", nil
-		})
-		cancel()
-		if err != nil {
-			// Stop here rather than delete the next pod while this one
-			// is still going.
-			return fmt.Errorf("%w: %v", ErrOutsideMesh, err)
 		}
 	}
 	if len(problems) > 0 {
-		left = append(left, "not judged, run it again: "+strings.Join(problems, "; "))
+		return fmt.Errorf("%w: %s", ErrOutsideMesh, strings.Join(problems, "; "))
 	}
-	if len(left) > 0 {
-		return fmt.Errorf("%w: %s", ErrOutsideMesh, strings.Join(left, "; "))
-	}
-	if len(outside) > 0 {
-		r.logf("deleted %d pods outside the mesh; their controllers make them again, in the mesh", len(outside))
+	if repaired > 0 {
+		r.logf("evicted %d pods outside the mesh; their controllers made them again, in the mesh", repaired)
 		return nil
 	}
 	r.logf("every pod of the mesh is held by its node's ztunnel, on %d nodes", checked)

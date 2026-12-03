@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -77,10 +78,24 @@ type fakeCluster struct {
 	loseMesh func(p kubePod) bool
 	// dumpErr is how many more config_dump reads fail.
 	dumpErr int
+	// objects are what kubectl get RESOURCE NAME -n NS -o json reads, by
+	// "resource ns/name", and unready how many more reads of each find
+	// it not available.
+	objects map[string]any
+	unready map[string]int
+	// evictRefused is how many more evictions of each pod, by UID, the
+	// API refuses, as for a PodDisruptionBudget.
+	evictRefused map[string]int
+	// evicted are the evictions, in order, as ns/name.
+	evicted []string
+	// onEvict, when set, sees each eviction before the pod is gone.
+	onEvict func(p kubePod)
 }
 
 func owned(kind, name string) []ownerReference {
-	return []ownerReference{{Kind: kind, Name: name, Controller: true}}
+	api := map[string]string{"ReplicaSet": "apps/v1", "StatefulSet": "apps/v1", "DaemonSet": "apps/v1", "Deployment": "apps/v1",
+		"Job": "batch/v1", "Cluster": cnpgGroup + "/v1"}[kind]
+	return []ownerReference{{APIVersion: api, Kind: kind, Name: name, Controller: true}}
 }
 
 func runningPod(ns, name, node string, owner []ownerReference) kubePod {
@@ -137,6 +152,7 @@ var treasuryWorkers = []string{"treasury-general-1", "treasury-general-2", "trea
 
 func newFakeCluster(t *testing.T) *fakeCluster {
 	c := &fakeCluster{t: t, nodes: map[string]*fakeNode{}, unavailable: map[string]int{}, notHeld: map[string]bool{},
+		objects: map[string]any{}, unready: map[string]int{}, evictRefused: map[string]int{},
 		ns: map[string]map[string]string{
 			"keycloak":    {dataplaneModeLabel: "ambient"},
 			"quay":        {dataplaneModeLabel: "ambient"},
@@ -282,6 +298,9 @@ func (c *fakeCluster) Kubectl(ctx context.Context, args ...string) ([]byte, erro
 		args = args[1:]
 	}
 	cmd := "kubectl " + strings.Join(args, " ")
+	if len(args) == 5 && args[0] == "create" && args[1] == "--raw" && args[3] == "-f" {
+		return c.evict(args[2], args[4])
+	}
 	c.record(cmd)
 	if cp := c.nodes["treasury-cp-1"]; cp.down || c.apiDown > 0 {
 		if c.apiDown > 0 {
@@ -362,6 +381,17 @@ func (c *fakeCluster) Kubectl(ctx context.Context, args ...string) ([]byte, erro
 			}
 		}
 		return c.out(l)
+	case len(args) == 7 && args[0] == "get" && strings.Join(args[3:], " ") == "-n "+args[4]+" -o json" && args[1] != "pods":
+		k := args[1] + " " + args[4] + "/" + args[2]
+		o, ok := c.objects[k]
+		if !ok {
+			return nil, &toolError{cmd: cmd, err: errors.New("exit status 1"), stderr: "Error from server (NotFound): " + k + " not found"}
+		}
+		if c.unready[k] > 0 {
+			c.unready[k]--
+			o = notAvailable(o)
+		}
+		return c.out(o)
 	case cmd == "kubectl get namespaces -o json":
 		var l kubeList[kubeObject]
 		for _, name := range slices.Sorted(maps.Keys(c.ns)) {
@@ -420,6 +450,63 @@ func (c *fakeCluster) Kubectl(ctx context.Context, args ...string) ([]byte, erro
 	}
 	c.t.Errorf("fake kubectl: unexpected %s", cmd)
 	return nil, errors.New("not faked: " + cmd)
+}
+
+// evict is the Eviction API: it reads the Eviction from file, checks it
+// names the pod at path and carries its UID as a precondition, and removes
+// the pod, unless evictRefused refuses it.
+func (c *fakeCluster) evict(path, file string) ([]byte, error) {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		c.t.Fatalf("eviction file: %v", err)
+	}
+	var e struct {
+		APIVersion, Kind string
+		Metadata         objectMeta
+		DeleteOptions    struct {
+			Preconditions struct{ UID string }
+		}
+	}
+	if err := json.Unmarshal(b, &e); err != nil {
+		c.t.Fatal(err)
+	}
+	want := "/api/v1/namespaces/" + e.Metadata.Namespace + "/pods/" + e.Metadata.Name + "/eviction"
+	if e.APIVersion != "policy/v1" || e.Kind != "Eviction" || path != want {
+		c.t.Errorf("eviction %s of %s", b, path)
+	}
+	uid := e.DeleteOptions.Preconditions.UID
+	c.record("kubectl evict " + e.Metadata.Namespace + "/" + e.Metadata.Name + " uid " + uid)
+	fail := func(stderr string) ([]byte, error) {
+		return nil, &toolError{cmd: "kubectl create --raw " + path, err: errors.New("exit status 1"), stderr: stderr}
+	}
+	if c.evictRefused[uid] > 0 {
+		c.evictRefused[uid]--
+		return fail("Error from server (TooManyRequests): Cannot evict pod as it would violate the pod's disruption budget.")
+	}
+	i := slices.IndexFunc(c.pods, func(p kubePod) bool {
+		return p.Metadata.Namespace == e.Metadata.Namespace && p.Metadata.Name == e.Metadata.Name
+	})
+	switch {
+	case i < 0:
+		return fail("Error from server (NotFound): pods " + e.Metadata.Name + " not found")
+	case c.pods[i].Metadata.UID != uid:
+		return fail("Error from server (Conflict): Operation cannot be fulfilled: Precondition failed: UID in precondition: " + uid)
+	}
+	c.evicted = append(c.evicted, e.Metadata.Namespace+"/"+e.Metadata.Name)
+	if c.onEvict != nil {
+		c.onEvict(c.pods[i])
+	}
+	c.pods = slices.Delete(c.pods, i, i+1)
+	return nil, nil
+}
+
+// notAvailable is an owner as it reads while its pod comes back.
+func notAvailable(o any) any {
+	b, _ := json.Marshal(o)
+	var m map[string]any
+	json.Unmarshal(b, &m)
+	m["status"] = map[string]any{"observedGeneration": 1}
+	return m
 }
 
 // ZtunnelConfigDump is the config_dump of the ztunnel named for its node:

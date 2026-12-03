@@ -255,13 +255,13 @@ For each node in turn it:
    ones, and those whose container status is `ContainerStatusUnknown`. A
    Failed pod with any other reason or message, such as a Job's pod that
    exited with `Error`, and every pod that is not Failed, stay;
-6. checks that the node's ztunnel holds every pod of the mesh on it, as
-   `mesh` does (The mesh check, below). It deletes each pod outside the mesh
-   that a controller owns, one at a time, and waits for each to be gone; the
-   controller makes it again, in the mesh. A pod outside the mesh that no
-   controller owns is named once and not waited for, and the run fails at its
-   end, naming it. While it waits it names the pods it waits on: one outside
-   the mesh, or one too new to judge;
+6. checks that the node's ztunnel holds every pod of the mesh on it, and
+   repairs the pods outside it, as `mesh -repair` does (The mesh check,
+   below): it evicts them one at a time, at most three on one node, and
+   waits for each to be gone and its workload to be available again. A pod
+   it does not repair is named once and not waited for, and the run fails at
+   its end, naming it. While it waits it names the pods it waits on: one
+   outside the mesh, or one too new to judge;
 7. waits until every Deployment and StatefulSet that had a pod on it, and was
    available before the restart, is available again. This, not the node
    alone, is what catches a dependency coming back late, as Keycloak did for
@@ -340,7 +340,7 @@ kubeconfig alone, and no Proxmox credentials:
 
 ```sh
 go run ./providers/talos/cmd/talosvm mesh -cluster treasury           # names each pod outside the mesh; changes nothing
-go run ./providers/talos/cmd/talosvm mesh -cluster treasury -repair   # deletes each one a controller owns
+go run ./providers/talos/cmd/talosvm mesh -cluster treasury -repair   # evicts each one its controller makes again
 ```
 
 For each node that runs a ztunnel, it reads the ztunnel's `config_dump`
@@ -358,22 +358,48 @@ ztunnel holds it. The pods it must hold are the `Running` pods that
   anything else.
 
 A pod on the host's network, or in `kube-system`, which the chart excludes,
-is never one. A pod is judged only when its sandbox
-(`PodReadyToStartContainers`) is older than `-grace` (30s): `istio-cni` adds a
-pod while it makes the sandbox, so a younger pod may not be held yet. A node
-is judged only when its ztunnel and `istio-cni-node` have been `Ready` for
-longer than `-grace`, so a ztunnel that has just started and holds nothing
-yet does not make every pod look outside the mesh. A dump without
+is never one. Only an entry of `workloadState` in state `Up` counts as held;
+one in another state, such as `Pending`, does not. A pod is judged only when
+its sandbox (`PodReadyToStartContainers`) is older than `-grace` (30s):
+`istio-cni` adds a pod while it makes the sandbox, so a younger pod may not
+be held yet. A node is judged only when its ztunnel and `istio-cni-node` pods
+are `Running`, not being deleted, and have been `Ready` for longer than
+`-grace`, so a ztunnel that has just started and holds nothing yet does not
+make every pod look outside the mesh. A node with no ztunnel pod in any
+phase, as the control plane, is not a node of the mesh. A dump without
 `workloadState` is a failed read, and never a ztunnel that holds nothing.
+Each node's pods are read again just before its ztunnel.
 
 Without `-repair` it changes nothing, names each pod outside the mesh, and
-exits 1 if there is one. With `-repair` it deletes each one a controller owns,
-one at a time, and waits up to `-timeout` (2m) for each to be gone before the
-next. Its controller makes it again, with a new sandbox, which `istio-cni`
-adds to the mesh. A pod that no controller owns is named and left, since
-deleting it would not make it again. A run exits 1 when it leaves a pod
-outside the mesh, when a node's ztunnel cannot be read, or when a node is too
-new to judge: run it again.
+exits 1 if there is one. With `-repair` it repairs them, one at a time:
+
+1. It evicts the pod through the Eviction API, so its
+   PodDisruptionBudgets hold, with the pod's UID as a precondition, so a pod
+   made since under the same name is never evicted in its place. An
+   eviction a budget refuses is named, and the repair goes on to the next
+   pod.
+2. It waits for the pod to be gone, then for its workload to be available
+   again: the Deployment of its ReplicaSet, or its StatefulSet, DaemonSet or
+   CloudNativePG Cluster, with every replica ready. Only then does it evict
+   the next, so two replicas of one workload are never down together.
+   `-timeout` (5m) bounds the repair of one pod. A repair that does not
+   finish stops the evictions for the rest of the run.
+
+Its controller makes the pod again, with a new sandbox, which `istio-cni`
+adds to the mesh. It evicts only a pod whose controller is a ReplicaSet,
+StatefulSet, DaemonSet, Job or CloudNativePG Cluster
+(`postgresql.cnpg.io`), the owners it knows make a pod again. It names
+every other pod outside the mesh, one with no controller among them, for
+you to delete and recreate by hand.
+
+Two limits keep a fault of the mesh from becoming an outage. On a node whose
+ztunnel holds no pod, or where more than half of the node's pods of the mesh
+look outside it, the ztunnel is more likely wrong than the pods, so it evicts
+nothing there and names the node and its pods. A run evicts at most
+`-max-repairs` (3) pods, and names the rest: more than that is for a person
+to look at. A run exits 1 when it leaves a pod outside the mesh, when a
+node's ztunnel cannot be read, or when a node cannot be judged yet: run it
+again.
 
 On 2026-12-02 its first run, without `-repair`, found four pods outside the
 mesh, two on marina-general-2 (`hello-two/web`, `secrets-manager`) and two on
@@ -382,8 +408,8 @@ had its sandbox made again at a reboot, and `istio-cni-node` had logged
 `can't find netns for pod` for the marina pods. A port-forward and `jq` by
 hand showed the same for marina-general-2. Shipyard and cartography had none.
 
-`restart` runs the same check on each node as its step 6 (Restarting nodes,
-above). A reboot that `restart` does not drive, such as the hosts' power
+`restart` runs the same check and repair on each node as its step 6
+(Restarting nodes, above), with a cap of three evictions on each node. A reboot that `restart` does not drive, such as the hosts' power
 coming back, needs the timer below.
 
 #### The mesh repair timer
@@ -405,7 +431,7 @@ go build -o ~/.local/libexec/holos/talosvm ./providers/talos/cmd/talosvm
 install -D -m 0644 -t ~/.config/systemd/user providers/talos/systemd/mesh-repair@.service providers/talos/systemd/mesh-repair@.timer
 loginctl show-user "$USER" -p Linger   # yes, or: sudo loginctl enable-linger "$USER"
 systemctl --user daemon-reload
-~/.local/libexec/holos/talosvm mesh -cluster $cluster   # what the first run will delete
+~/.local/libexec/holos/talosvm mesh -cluster $cluster   # what the first run will evict
 systemctl --user enable --now mesh-repair@$cluster.timer
 
 systemctl --user start mesh-repair@$cluster.service     # one run now; returns when it is done
@@ -417,9 +443,10 @@ What this leaves open:
 
 - The timer uses the cluster's admin kubeconfig. It needs less: `get` and
   `list` on pods and namespaces, `create` on `pods/portforward` in
-  `istio-system`, and `delete` on pods. RBAC cannot limit a delete to pods a
-  controller owns; a `ValidatingAdmissionPolicy` for its user could.
-- It deletes a pod up to ten minutes after the node is back. Until then the
+  `istio-system`, `create` on `pods/eviction`, and `get` on ReplicaSets,
+  Deployments, StatefulSets, DaemonSets and CloudNativePG Clusters. RBAC
+  cannot limit an eviction to pods outside the mesh.
+- It evicts a pod up to ten minutes after the node is back. Until then the
   pod is outside the mesh.
 - It is not installed on any cluster yet.
 

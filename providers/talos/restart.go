@@ -174,6 +174,9 @@ type RestartOptions struct {
 	// MeshGrace is the mesh check's grace (MeshOptions.Grace). Zero means
 	// DefaultMeshGrace.
 	MeshGrace time.Duration
+	// MeshMaxRepairs is how many pods outside the mesh the mesh check
+	// evicts at most on one node. Zero means DefaultMeshMaxRepairs.
+	MeshMaxRepairs int
 }
 
 // Validate checks the options that need no cluster to check.
@@ -221,6 +224,7 @@ type (
 		OwnerReferences   []ownerReference  `json:"ownerReferences,omitempty"`
 	}
 	ownerReference struct {
+		APIVersion string `json:"apiVersion,omitempty"`
 		Kind       string `json:"kind"`
 		Name       string `json:"name"`
 		Controller bool   `json:"controller,omitempty"`
@@ -433,10 +437,9 @@ type restartNode struct {
 	// unavailable had a pod on the node but were not available before
 	// the restart, so step 7 does not wait for them.
 	unavailable []string
-	// bare are pods step 6 found outside the mesh that no controller owns,
-	// so deleting them would not make them again. The run names them at
-	// its end and fails.
-	bare []kubePod
+	// left are the pods step 6 found outside the mesh and did not repair,
+	// each with why. The run names them at its end and fails.
+	left []string
 }
 
 func (t *restartNode) name() string { return t.vm.Name }
@@ -854,7 +857,7 @@ func (x *restarter) steps(t *restartNode) []restartStep {
 	// quay-redis refused Quay. Before step 7, so step 7 waits for the pods
 	// made again.
 	steps = append(steps, restartStep{
-		what: "check that ztunnel on " + name + " holds every pod of the mesh there, deleting one at a time each pod outside the mesh a controller owns",
+		what: "check that ztunnel on " + name + " holds every pod of the mesh there, evicting one at a time each pod outside the mesh that its controller makes again",
 		do:   func(ctx context.Context) error { return x.meshStep(ctx, t) },
 	})
 
@@ -988,11 +991,11 @@ func (x *restarter) waitWorkloads(ctx context.Context, want []string) error {
 // restart it in the chosen mode, wait until it has booted again, is Ready
 // and its node-local DaemonSet pods are Ready, uncordon it, delete the
 // Failed pods the restart left on it, check that its ztunnel holds every pod
-// of the mesh on it, deleting one at a time each pod outside the mesh that a
-// controller owns, and wait until every Deployment and StatefulSet that had a
-// pod on it is available again. Only then does it move to the next node. A
-// pod outside the mesh that no controller owns is named, and the run fails
-// at its end.
+// of the mesh on it, evicting one at a time each pod outside the mesh that
+// its controller makes again (meshStep), and wait until every Deployment and
+// StatefulSet that had a pod on it is available again. Only then does it
+// move to the next node. A pod outside the mesh that the mesh check does not
+// repair is named, and the run fails at its end.
 //
 // It does not drain. The kubelet's graceful node shutdown stops the node's
 // pods anyway, and their controllers recreate them on the other workers,
@@ -1128,14 +1131,12 @@ func (r *Runner) Restart(ctx context.Context, o RestartOptions) error {
 		return nil
 	}
 	r.logf("restarted %s", strings.Join(names, ", "))
-	var bare []string
+	var left []string
 	for _, t := range targets {
-		for _, p := range t.bare {
-			bare = append(bare, key(p.Metadata)+" on "+t.name())
-		}
+		left = append(left, t.left...)
 	}
-	if len(bare) > 0 {
-		return fmt.Errorf("%w: %s, which no controller owns: delete and recreate each by hand, then run talosvm mesh", ErrOutsideMesh, strings.Join(bare, ", "))
+	if len(left) > 0 {
+		return fmt.Errorf("%w: not repaired: %s", ErrOutsideMesh, strings.Join(left, "; "))
 	}
 	return nil
 }

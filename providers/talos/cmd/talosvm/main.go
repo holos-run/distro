@@ -91,8 +91,8 @@
 // changed VM config such as new memory needs), waits until the node is back
 // and Ready with its Cilium and ztunnel pods, uncordons it, deletes the
 // Failed pods the restart left on it, checks that the node's ztunnel holds
-// every pod of the mesh there, deleting each pod outside the mesh that a
-// controller owns, and waits until every Deployment and StatefulSet that had
+// every pod of the mesh there, evicting each pod outside the mesh that its
+// controller makes again, and waits until every Deployment and StatefulSet that had
 // a pod there is available again before the next node. It drives kubectl and
 // talosctl, which act with the kubeconfig and talosconfig KUBECONFIG and
 // TALOSCONFIG name.
@@ -100,10 +100,11 @@
 // mesh is that check on every node, for a reboot restart did not drive, such
 // as the hosts' power coming back: each pod Istio's ambient mesh enrols must
 // be held by its node's ztunnel, read through kubectl port-forward. It names
-// each pod outside the mesh and exits 1. With -repair it deletes, one at a
-// time, each one a controller owns, so the controller makes it again in the
-// mesh, and exits 1 only for a pod no controller owns or a node it could not
-// judge. It needs no Proxmox credentials: it reads the cluster's admin
+// each pod outside the mesh and exits 1. With -repair it evicts, one at a
+// time and at most -max-repairs, each one whose controller makes it again,
+// waiting for its workload to be available before the next, and exits 1 for
+// a pod it left or a node it could not judge. It evicts nothing on a node
+// whose ztunnel holds no pod or not half the node's pods of the mesh. It needs no Proxmox credentials: it reads the cluster's admin
 // kubeconfig, $HOLOS_TALOS_DIR/<cluster>/kubeconfig, or -kubeconfig.
 //
 // The Proxmox endpoint and API token come from the environment, never from
@@ -155,7 +156,7 @@ commands:
   untrust    print how to stop trusting a root of the cluster here, named by its fingerprint
   resize     set the cores and memory of this cluster's VMs to the config's sizes
   restart    restart the workers, or -nodes, one at a time, and wait for each to be back
-  mesh       name, or with -repair delete, the pods outside Istio's ambient mesh
+  mesh       name, or with -repair evict, the pods outside Istio's ambient mesh
   destroy    print, or with -yes send, the calls that delete this cluster's machines
   check      check the Proxmox API token, or with -cluster a Docker cluster's host
 
@@ -431,6 +432,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	var mode, nodes, requireDS, kubectlPath, talosctlPath, out, sha *string
 	var timeout, shutdownTimeout, grace *time.Duration
 	var repair *bool
+	var maxRepairs *int
 	var kubeconfig *string
 	switch cmd {
 	case "create":
@@ -459,11 +461,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		kubectlPath = fs.String("kubectl", "kubectl", "kubectl to run; it uses KUBECONFIG")
 		talosctlPath = fs.String("talosctl", "talosctl", "talosctl to run; it uses TALOSCONFIG")
 	case "mesh":
-		repair = fs.Bool("repair", false, "delete, one at a time, each pod outside the mesh that a controller owns")
+		repair = fs.Bool("repair", false, "evict, one at a time, each pod outside the mesh that its controller makes again, waiting for its workload before the next")
+		maxRepairs = fs.Int("max-repairs", talos.DefaultMeshMaxRepairs, "-repair: pods one run evicts at most")
 		kubeconfig = fs.String("kubeconfig", "", "kubeconfig to read the cluster with (default the cluster's, in $HOLOS_TALOS_DIR or ~/.config/holos/talos)")
 		kubectlPath = fs.String("kubectl", "kubectl", "kubectl to run")
 		grace = fs.Duration("grace", talos.DefaultMeshGrace, "how long a pod, and its node's ztunnel and istio-cni-node, must have been up to be judged")
-		timeout = fs.Duration("timeout", talos.DefaultMeshTimeout, "-repair: time a deleted pod may take to be gone")
+		timeout = fs.Duration("timeout", talos.DefaultMeshTimeout, "-repair: time one pod's repair may take, from its eviction to its workload being available")
 	case "destroy":
 		yes = fs.Bool("yes", false, "send the calls; without it destroy only prints them")
 	case "check":
@@ -485,7 +488,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return untrust(ctx, *cluster, *sha, getenv, stdout)
 	}
 	if cmd == "mesh" {
-		return mesh(ctx, *cluster, *kubeconfig, *kubectlPath, talos.MeshOptions{Repair: *repair, Grace: *grace, Timeout: *timeout}, getenv, stdout, stderr)
+		return mesh(ctx, *cluster, *kubeconfig, *kubectlPath, talos.MeshOptions{Repair: *repair, Grace: *grace, Timeout: *timeout, MaxRepairs: *maxRepairs}, getenv, stdout, stderr)
 	}
 
 	_, clusterStep := clusterSteps[cmd]
@@ -733,6 +736,9 @@ func mesh(ctx context.Context, cluster, kubeconfig, kubectl string, o talos.Mesh
 	}
 	if o.Grace <= 0 || o.Timeout <= 0 {
 		return errors.New("-grace and -timeout: want positive durations")
+	}
+	if o.MaxRepairs <= 0 {
+		return errors.New("-max-repairs: want at least 1")
 	}
 	if kubeconfig == "" {
 		dir := getenv("HOLOS_TALOS_DIR")

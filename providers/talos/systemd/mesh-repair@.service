@@ -8,7 +8,8 @@ Description=Repair of %i's ambient mesh: pods its ztunnels do not hold
 
 [Service]
 Type=oneshot
-# Each pod it deletes may take up to two minutes to be gone, one at a time.
+# It evicts at most three pods a run, one at a time, and each may take up to
+# five minutes to be gone and its workload available again.
 TimeoutStartSec=30min
 # A user unit's PATH has no ~/.local/bin, so kubectl is named by its path.
 ExecStart=%h/.local/libexec/holos/talosvm mesh -cluster %i -repair -kubectl /usr/bin/kubectl

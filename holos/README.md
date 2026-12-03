@@ -1138,9 +1138,9 @@ entries have no hand step.
     restart` (Trusting the root on the workers, under Quay, below). A rebuild
     does this even when it restored the root, since the patch went with the
     old nodes. A pod that outlives its worker's reboot can come back outside
-    the mesh: `restart` finds such a pod on each worker and deletes it, so its
-    controller makes it again in the mesh, and names one that no controller
-    owns, which you delete and recreate by hand. For a reboot `restart` does
+    the mesh: `restart` finds such a pod on each worker and evicts it, so its
+    controller makes it again in the mesh, and names one it does not repair,
+    such as one no controller owns, which you delete and recreate by hand. For a reboot `restart` does
     not drive, install the mesh repair timer for the cluster (Trusting the
     root on the workers).
 14. *Only with `substrate`.* **The demo atespace and its actors** (Bringing
@@ -5141,8 +5141,8 @@ last is back `Ready` with its Cilium and ztunnel pods, its ztunnel holds
 every pod of the mesh on it, and every Deployment and StatefulSet that ran on
 it, Keycloak and Quay among them, is available again; it deletes the Failed
 pods a reboot leaves behind, those the kubelet's node shutdown `Terminated`
-and those it refused with `NodeShutdown`, and the pods it finds outside the
-mesh that a controller owns. A
+and those it refused with `NodeShutdown`, and it evicts the pods it finds
+outside the mesh whose controller makes them again. A
 reboot inside the guest is enough for the trust store, so the default
 `-mode reboot`
 ([Restarting nodes](../providers/talos/README.md#restarting-nodes) has the
@@ -5178,11 +5178,14 @@ and an authenticator replica outside the mesh answered a request its
 
 A pod the node's ztunnel holds is in the mesh. So `talosvm restart`, after
 each worker is back, compares the pods there that `istio-cni` enrols with the
-pods the worker's ztunnel holds. It deletes, one at a time, each pod outside
-the mesh that a controller owns, and the controller makes it again in the
-mesh. While it waits it names the pods it waits on. A pod outside the mesh
-that no controller owns is named, and `restart` exits 1 at its end: delete
-and recreate it by hand. `talosvm mesh` is the same check on every node, for
+pods the worker's ztunnel holds. It evicts each pod outside the mesh whose
+controller makes it again, one at a time and at most three on a worker, and
+waits for its workload to be available before the next; the controller makes
+it again in the mesh. While it waits it names the pods it waits on. A pod it
+does not repair is named, and `restart` exits 1 at its end: one no controller
+owns, one past the cap, or the pods of a worker whose ztunnel holds none, or
+not half of them, which is more likely the ztunnel's fault. Look at those by
+hand. `talosvm mesh` is the same check on every node, for
 a reboot `restart` did not drive, such as the hosts' power coming back
 ([The mesh check](../providers/talos/README.md#the-mesh-check) says how it
 judges a pod):
@@ -5190,12 +5193,12 @@ judges a pod):
 ```sh
 # From the repository's root. It reads ~/.config/holos/talos/$cluster/kubeconfig.
 go run ./providers/talos/cmd/talosvm mesh -cluster "${cluster:?set cluster first}"   # names each pod outside the mesh; exit 1 if any
-go run ./providers/talos/cmd/talosvm mesh -cluster "$cluster" -repair              # deletes each one a controller owns
+go run ./providers/talos/cmd/talosvm mesh -cluster "$cluster" -repair              # evicts each one its controller makes again, three at most
 ```
 
 A run that cannot read a ztunnel, or finds a ztunnel or `istio-cni-node`
-that has been `Ready` for less than 30 seconds, names the node and exits 1:
-run it again. A pod outside the mesh that is not `Ready`, as Keycloak's was
+pod that is not `Running`, or has been `Ready` for less than 30 seconds,
+names the node and exits 1: run it again. A pod outside the mesh that is not `Ready`, as Keycloak's was
 while its database was cut off, is named too.
 
 The mesh repair timer, `mesh-repair@$cluster.timer`, runs `mesh -repair` from
