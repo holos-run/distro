@@ -155,6 +155,27 @@ import (
 	// people collection the cluster has. None unless a cluster names them.
 	organizationMembers: [EMAIL=string]: {}
 
+	// machinesAPIApps caps the apps of machines-api's organization on the
+	// cluster (MachinesAPI.appRecords): perMember the apps one member may
+	// have created, and total the organization's, each counting until it is
+	// gone. From the release that reads the kinds of app (AppKinds,
+	// components/app-kinds.cue), the records of every kind count toward
+	// total, and those of a kind that says so toward perMember.
+	// machines are the Machine caps of the default kind of app, app
+	// (AppKinds, components/app-kinds.cue), which machines-api's rules
+	// carry for every app not made from a kind: 2 CPUs and 2048 MB a
+	// Machine, and 4 Machines an app, unless the cluster's claims are too
+	// small for one (the kind's quota must admit one of its Machines).
+	machinesAPIApps: {
+		perMember: int & >=0 | *3
+		total:     int & >=0 | *25
+		machines: {
+			cpus:     int & >=1 | *2
+			memoryMB: int & >=256 | *2048
+			count:    int & >=2 | *4
+		}
+	}
+
 	// sandboxClasses are the Substrate sandbox classes the cluster runs, ate-setup's
 	// --sandbox-classes, on a cluster that names substrate. gvisor is always one:
 	// the platform's pool is gVisor (Substrate.workerPool), and so is every
@@ -943,6 +964,14 @@ clusters: marina: {
 		"jeff@bank.internal": {}
 		"ri.pienaar@bank.internal": {}
 	}
+	// The Preview_Environments run makes, for one member, a plain app and
+	// a standalone preview (milestone 1), then a persistence layer and two
+	// previews of it (milestone 2), and, until the layer's own kind counts
+	// them toward no member, the layer's three apps as App records too:
+	// eight. Two more leave room for a new layer of the next schema while
+	// the old one is retired: perMember is 10. Two members at 10 stay under
+	// total, 25.
+	machinesAPIApps: perMember: 10
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}
@@ -1176,6 +1205,14 @@ clusters: tidepool: {
 	// worker has spare, and rests the platform on the kubelet evicting the
 	// claim's pods first, which use more than they request; or a lower
 	// waypoint limit in istiod's values.
+	// Its claims' default quota, 1 CPU and 1 GiB of memory limits, admits
+	// no Machine of 2 CPUs and 2048 MB, so the default kind's Machines are
+	// one CPU and 1024 MB here (AppKinds, components/app-kinds.cue).
+	// tidepool runs no machines-api, so nothing deploys one.
+	machinesAPIApps: machines: {
+		cpus:     1
+		memoryMB: 1024
+	}
 	claimQuota: {
 		default: {
 			"requests.cpu":    "1"

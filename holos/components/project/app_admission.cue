@@ -34,6 +34,9 @@ import (
 //   - The ResourceGraphDefinitions of the App, the Claim and the
 //     MachinesAPI: only Argo CD, by the kro component's
 //     kro-definition-guard, on every cluster with KRO.
+//   - An AppKind, which registers a kind of app and its caps: only Argo CD
+//     (app-kind-writers); the garbage collector may change its finalizers,
+//     and only the Machines service writes its status.
 //   - An Atespace or a GroupGrant: only Argo CD, for a CUE claim, and KRO, for
 //     an App. The reconciler of each, holos-controller and holos-authenticator,
 //     and the garbage collector may change finalizers and status alone; a
@@ -587,7 +590,43 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			}]
 		}
 
-		for P in ["app-writers", "app-record", "app-atespaces", "app-groupgrants", "app-backend-impersonation", A.argoCDGuard, A.argoCDNamespaceGuard] {
+		// app-kind-writers holds who writes an AppKind, which registers a
+		// kind of app and its caps (AppKinds, components/app-kinds.cue):
+		// only Argo CD, whose writes are the render, creates, changes or
+		// deletes one, and the garbage collector may change its finalizers;
+		// only the Machines service writes its status, the Ready condition.
+		// A kind's definition is the kro component's kro-definition-guard's,
+		// which only Argo CD passes too. It matches no object until the
+		// release that serves the AppKind kind is synced.
+		ValidatingAdmissionPolicy: "app-kind-writers": spec: {
+			failurePolicy: "Fail"
+			matchConstraints: resourceRules: [{
+				apiGroups: [AppGroup]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE", "DELETE"]
+				resources: ["appkinds", "appkinds/status"]
+			}]
+			variables: list.Concat([[
+				{name: "user", expression: "request.userInfo.username"},
+				{name: "status", expression: "has(request.subResource) && request.subResource == 'status'"},
+			], #FinalizersOnly.variables])
+			validations: [
+				{
+					expression:        "variables.status || variables.user == '\(U.argoCD)' || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
+					message:           "Only Argo CD may write an AppKind."
+					messageExpression: "'Only Argo CD may write an AppKind, and ' + variables.user + ' may not ' + request.operation.lowerAscii() + ' ' + request.name + ': a kind sets the caps of every app made from it, so it is the platform\\'s render alone.'"
+					reason:            "Forbidden"
+				},
+				{
+					expression:        "!variables.status || variables.user == '\(U.machinesAPI)'"
+					message:           "Only the Machines service may write the status of an AppKind."
+					messageExpression: "'Only the Machines service may write the status of AppKind ' + request.name + ', and ' + variables.user + ' is not it.'"
+					reason:            "Forbidden"
+				},
+			]
+		}
+
+		for P in ["app-writers", "app-record", "app-atespaces", "app-groupgrants", "app-backend-impersonation", "app-kind-writers", A.argoCDGuard, A.argoCDNamespaceGuard] {
 			ValidatingAdmissionPolicy: (P): metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 			ValidatingAdmissionPolicyBinding: (P): {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"

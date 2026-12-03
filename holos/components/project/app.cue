@@ -337,9 +337,19 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			namespace: "${schema.spec.namespace}"
 		}
 
+		// QuotaFields are the ResourceQuota's figures the Claim takes from
+		// its spec, the kind's quota (AppKinds, components/app-kinds.cue), by
+		// the field of the Claim's spec that sets each. Fields of the spec
+		// itself, each with the cluster's default, so that adding them is
+		// no breaking change to the Claim kind's schema, which KRO refuses.
+		let QuotaFields = {
+			"requests.cpu":    "quotaRequestsCPU"
+			"requests.memory": "quotaRequestsMemory"
+			"limits.memory":   "quotaLimitsMemory"
+		}
 		// Expressions are the only ${...} a child may hold: the schema's four,
-		// and a reference to another child's name.
-		let Expression = #"^\$\{(schema\.metadata\.name|schema\.spec\.creator\.(username|email)|schema\.spec\.namespace|[a-z][a-zA-Z0-9]*\.(metadata|spec)\.name)\}$"#
+		// the Claim's quota figures, and a reference to another child's name.
+		let Expression = #"^\$\{(schema\.metadata\.name|schema\.spec\.creator\.(username|email)|schema\.spec\.namespace|schema\.spec\.(quotaRequestsCPU|quotaRequestsMemory|quotaLimitsMemory)|[a-z][a-zA-Z0-9]*\.(metadata|spec)\.name)\}$"#
 
 		// Group is each child's API group.
 		let GroupOf = {
@@ -420,10 +430,22 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					}
 				}
 				_refComposition: [if Ref.target != _|_ {CompOf[Ref.target] & C}]
-				let P2 = [
+				let P1 = [
 					if Ref.path != _|_ if len(Ref.path) == 2 {(#AppSet2 & {in: P, path: Ref.path, value: "${\(ID[Ref.target]).\(Ref.field)}"}).out},
 					if Ref.path != _|_ if len(Ref.path) == 3 {(#AppSet3 & {in: P, path: Ref.path, value: "${\(ID[Ref.target]).\(Ref.field)}"}).out},
 					P,
+				][0]
+				// The ResourceQuota's figures are the kind's, from the
+				// Claim's spec, in place of the placeholder claim's, which are
+				// the cluster's default (QuotaFields). It is the Claim's.
+				_quotaComposition: [if O.kind == "ResourceQuota" {C & "claim"}]
+				let P2 = [
+					if O.kind == "ResourceQuota" {
+						let Q1 = (#AppSet3 & {in: P1, path: ["spec", "hard", "requests.cpu"], value: "${schema.spec.\(QuotaFields["requests.cpu"])}"}).out
+						let Q2 = (#AppSet3 & {in: Q1, path: ["spec", "hard", "requests.memory"], value: "${schema.spec.\(QuotaFields["requests.memory"])}"}).out
+						(#AppSet3 & {in: Q2, path: ["spec", "hard", "limits.memory"], value: "${schema.spec.\(QuotaFields["limits.memory"])}"}).out
+					},
+					P1,
 				][0]
 				let J4 = json.Marshal(P2)
 
@@ -540,7 +562,17 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				kind: KA.claim
 				children: [for X in Sorted if X.composition == "claim" {X}]
 				schema: {
-					spec: creator: #"Creator | required=true immutable=true description="Who created the root this Claim is the namespace and the roles of.""#
+					spec: {
+						creator: #"Creator | required=true immutable=true description="Who created the root this Claim is the namespace and the roles of.""#
+						// The ResourceQuota's figures, the quota of the root's
+						// kind (AppKind spec.quota), each with the cluster's
+						// default for a claim.
+						let D = Cluster.claimQuota.default
+						for FIGURE, FIELD in QuotaFields {
+							let PATTERN = [if FIGURE == "requests.cpu" {"^[1-9][0-9]*m?$"}, "^[1-9][0-9]*(Mi|Gi)$"][0]
+							(FIELD): #"string | default="\#((#QuotaQuantity & {figure: FIGURE, in: D[FIGURE]}).canonical)" pattern="\#(PATTERN)" description="The namespace ResourceQuota's \#(FIGURE), the quota of the root's kind.""#
+						}
+					}
 					status: namespace: "${\(NSID).metadata.name}"
 				}
 			}
@@ -571,7 +603,26 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					apiVersion: "\(KA.group)/\(KA.version)"
 					kind:       KA.claim.kind
 					metadata: name: E.name
-					spec: creator: NestedCreatorExpr
+					spec: {
+						creator: NestedCreatorExpr
+						// The quota of the App's kind (AppKinds, which names
+						// this definition), fixed at render: each figure
+						// that is not the Claim's default, which the Claim
+						// takes for one left out. So the App's definition
+						// names a field of the Claim's only when the kind
+						// asks for other figures: KRO builds the App's
+						// definition against the Claim's CRD as it is, and
+						// fails for good on a field that CRD does not have
+						// yet, as when both definitions change in one sync.
+						let Q = AppKinds[AppKindOf[KA.definition]].claimQuota
+						let D = Cluster.claimQuota.default
+						for FIGURE, FIELD in QuotaFields {
+							let F = {requestsCPU: "requests.cpu", requestsMemory: "requests.memory", limitsMemory: "limits.memory"}
+							for QF, QV in Q if F[QF] == FIGURE if QV != (#QuotaQuantity & {figure: FIGURE, in: D[FIGURE]}).canonical {
+								(FIELD): QV
+							}
+						}
+					}
 				}
 			}
 			machinesAPI: {
@@ -660,7 +711,10 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 
 			ResourceGraphDefinition: (KA.definition): {
 				metadata: {
-					labels: "holos.run/component": "app-definition"
+					// The label folds in the kinds' checks (AppKindsOK,
+					// components/app-kinds.cue): a kind that fails one fails
+					// the render.
+					labels: "holos.run/component": [if AppKindsOK {"app-definition"}][0]
 					// After the two it nests, whose CRDs KRO needs to build
 					// it; KRO retries one it cannot build yet all the same.
 					annotations: "argocd.argoproj.io/sync-wave": "1"

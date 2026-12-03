@@ -563,10 +563,15 @@ MachinesAPI: {
 		production: Cluster.production
 		// maxCPUs and maxMemoryMB cap one Machine's guest, and maxMachines an
 		// app's Machine count, at least two, since a first deploy launches
-		// two Machines.
-		maxCPUs:     int & >=1 | *2
-		maxMemoryMB: int & >=256 | *2048
-		maxMachines: int & >=2 | *4
+		// two Machines: the default kind's caps (AppKinds,
+		// components/app-kinds.cue). A release that reads the kinds
+		// (appKinds) holds an app made from a kind to that kind's caps in
+		// their place; these hold for a CUE claim's app, and for every app
+		// under an older release.
+		let K = AppKinds[AppKindDefault].machines
+		maxCPUs:     int & >=1 & K.cpus
+		maxMemoryMB: int & >=256 & K.memoryMB
+		maxMachines: int & >=2 & K.count
 		// appRepositories are the repositories an app's image may come from:
 		// the public repository a claim that opts in renders in the cluster's
 		// Quay, <registry>/<app>/<app> (components/project), {app} the app's
@@ -580,7 +585,10 @@ MachinesAPI: {
 		admit: [...#MachinesAPIRule] | *[if !production for R in ["machine-size", "machine-count"] {R}]
 		// maxAppsPerMember and maxApps cap the apps a person may have
 		// created with fly apps create or fly launch, and the apps of the
-		// organization (appRecords), each App counting until it is gone.
+		// organization (appRecords), each App counting until it is gone;
+		// from the release that reads the kinds (appKinds), the records of
+		// every kind count, toward a member's cap those of a kind that says
+		// so.
 		// Only a release that reads them, since an older one refuses a field
 		// it does not know and does not start.
 		if appRecords.released {
@@ -588,7 +596,9 @@ MachinesAPI: {
 			maxApps:          appRecords.maxApps
 		}
 	}
-	rulesConfigMap: "\(name)-rules"
+	// The ConfigMap's name folds in the kinds' checks (AppKindsOK,
+	// components/app-kinds.cue): a kind that fails one fails the render.
+	rulesConfigMap: [if AppKindsOK {"\(name)-rules"}][0]
 
 	// appRecords are the apps a person creates through the service, each an
 	// App record that KRO expands (components/project/app.cue), from the
@@ -623,8 +633,38 @@ MachinesAPI: {
 		enabled:     released && list.Contains(Cluster.components, "app-definition")
 		clusterRole: "\(name)-apps"
 
-		maxAppsPerMember: int & >=0 | *3
-		maxApps:          int & >=0 | *25
+		maxAppsPerMember: int & >=0 & Cluster.machinesAPIApps.perMember
+		maxApps:          int & >=0 & Cluster.machinesAPIApps.total
+	}
+
+	// appKinds are the kinds of app the platform registers (AppKinds,
+	// components/app-kinds.cue), from the release that reads them, 0.24.0:
+	// the AppKind CRD among the release's CRDs, which the server lists, holds
+	// an app made from a kind to its Machine caps, counts the records of
+	// every kind toward the app caps, and writes each kind's Ready condition
+	// from the KRO definition it names (holos-run/machines-api,
+	// internal/server/appkinds.go).
+	//
+	// released is whether the pinned release reads them: this component
+	// then renders the ClusterRole clusterRole, bound to the server, with
+	// get, list and watch on the AppKinds, the write of their status alone,
+	// get on the KRO definitions they name, and get and list on the records
+	// of every kind but App. The server fails closed where it may not list
+	// the AppKinds, so the grant goes with the release, App records or not.
+	// enabled is released with the App records (appRecords.enabled): this
+	// component then renders an AppKind for each kind, beside the CRD,
+	// which Argo CD applies first in the same sync. Only Argo CD writes an
+	// AppKind, and only the server its status (app-kind-writers,
+	// components/project/app_admission.cue, which renders whatever the
+	// release, since it matches no object until the CRD exists).
+	appKinds: {
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
+		released:    strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 24
+		enabled:     released && appRecords.enabled
+		clusterRole: "\(name)-app-kinds"
+		// recordPlurals are the resources of every kind's records, which
+		// the server counts.
+		recordPlurals: list.SortStrings([for P, _ in {for _, K in AppKinds {(K.record.plural): true}} {P}])
 	}
 	rulesDir:       "/etc/machines-api"
 	rulesKey:       "rules.json"
