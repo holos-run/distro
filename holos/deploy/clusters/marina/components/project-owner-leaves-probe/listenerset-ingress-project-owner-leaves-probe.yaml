@@ -1,0 +1,34 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+    labels:
+        holos.run/project: owner-leaves-probe
+    name: ingress-project-owner-leaves-probe
+    namespace: istio-ingress
+spec:
+    listeners:
+        - allowedRoutes:
+            kinds:
+                - group: gateway.networking.k8s.io
+                  kind: HTTPRoute
+            namespaces:
+                from: Selector
+                selector:
+                    matchExpressions:
+                        - key: kubernetes.io/metadata.name
+                          operator: In
+                          values:
+                            - owner-leaves-probe
+          hostname: '*.owner-leaves-probe.marina.bank.internal'
+          name: owner-leaves-probe
+          port: 443
+          protocol: HTTPS
+          tls:
+            certificateRefs:
+                - kind: Secret
+                  name: ingress-project-owner-leaves-probe-tls
+            mode: Terminate
+    parentRef:
+        group: gateway.networking.k8s.io
+        kind: Gateway
+        name: ingress

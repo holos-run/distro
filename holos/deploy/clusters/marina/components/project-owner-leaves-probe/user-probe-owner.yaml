@@ -1,0 +1,20 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: User
+metadata:
+    labels:
+        holos.run/project: owner-leaves-probe
+    name: probe-owner
+    namespace: owner-leaves-probe
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    email: probe-owner@example.com
+    firstName: Probe
+    instanceRef:
+        name: default
+        namespace: keycloak
+    lastName: Owner
+    passwordSecretRef:
+        name: seabank-user-probe-owner
+        namespace: keycloak
+    username: probe-owner

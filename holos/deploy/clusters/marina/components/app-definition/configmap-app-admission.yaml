@@ -53,12 +53,14 @@ data:
     management-namespaces: a component of the platform has it
     microvm-test: an atespace in Substrate has it
     morgan: it is a person's username
+    owner-leaves-probe: a project claim of the platform has it
     payments: a project claim of the platform has it
     planboard: a product of the platform has it, which answers on a host of that name
     platform: the platform uses it for a namespace or another name of its own
     podcertificate-controller-system: the platform uses it for a namespace or another name of its own
     private-ca: a component of the platform has it
     private-ca-bundle: a component of the platform has it
+    probe-owner: it is a person's username
     product-buildkit-holos-run: a component of the platform has it
     product-planboard-choria: a component of the platform has it
     product-planboard-splunk: a component of the platform has it
@@ -68,6 +70,7 @@ data:
     project-hello-two: a component of the platform has it
     project-holos-run: a component of the platform has it
     project-ledger: a component of the platform has it
+    project-owner-leaves-probe: a component of the platform has it
     project-payments: a component of the platform has it
     project-sample: a component of the platform has it
     project-splunk: a component of the platform has it
