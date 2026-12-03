@@ -272,6 +272,17 @@ Projects: {
 		// in.
 		(Temporal.authorization.systemNamespace): true
 
+		// api, on every cluster. A cluster's named API endpoint is api.<cluster>.
+		// <domain> (marina's is api.marina.bank.internal), and its router line
+		// answers that name and every name under it with the control plane, so
+		// a claim named api with a binding would get the zone
+		// *.api.<ingressDomain> and its hostnames would resolve to the control
+		// plane and not to the Gateway. The derived check below reserves the
+		// label where the issuer is a name under the ingress domain; this one
+		// reserves the spelling the README shows for the next cluster that
+		// takes a named endpoint, so one list serves them all.
+		api: true
+
 		// The label of the cluster's API endpoint, where its issuer is a name
 		// under the ingress domain, as marina's api.marina.bank.internal is: a
 		// claim named api would answer on the API server's name. The label

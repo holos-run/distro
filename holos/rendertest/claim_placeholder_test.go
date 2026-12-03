@@ -329,7 +329,7 @@ func TestClaimPlaceholderReserved(t *testing.T) {
 
 	t.Run("name", func(t *testing.T) {
 		dir := module(t, map[string]string{
-			filepath.Join("projects", "reserved-name-test.cue"): reservedClaim(placeholderName),
+			filepath.Join("projects", "reserved-name-test.cue"): reservedClaim(placeholderName, "marina"),
 			testPeopleFile: testPerson("reserved-owner@bank.internal"),
 		})
 		out, err := run(dir, "holos", "render", "component", "./components/project",
