@@ -14,10 +14,10 @@ metadata:
     app.kubernetes.io/managed-by: "Helm"
     app.kubernetes.io/instance: "istio-cni"
     app.kubernetes.io/part-of: "istio"
-    app.kubernetes.io/version: "1.31.4"
-    helm.sh/chart: cni-1.31.4
+    app.kubernetes.io/version: "1.31.5"
+    helm.sh/chart: cni-1.31.5
 data:
-  CURRENT_AGENT_VERSION: "1.31.4"
+  CURRENT_AGENT_VERSION: "1.31.5"
   AMBIENT_ENABLED: "true"
   AMBIENT_ENABLEMENT_SELECTOR: "- podSelector:\n    matchLabels:\n      istio.io/dataplane-mode: ambient\n- namespaceSelector:\n    matchLabels:\n      istio.io/dataplane-mode: ambient\n  podSelector:\n    matchExpressions:\n    - key: istio.io/dataplane-mode\n      operator: NotIn\n      values:\n      - none"
   AMBIENT_DNS_CAPTURE: "false"
@@ -35,3 +35,4 @@ data:
   REPAIR_BROKEN_POD_LABEL_KEY: "cni.istio.io/uninitialized"
   REPAIR_BROKEN_POD_LABEL_VALUE: "true"
   NATIVE_NFTABLES: "false"
+  AMBIENT_RECONCILE_ENROLLMENT_INTERVAL: "1m"

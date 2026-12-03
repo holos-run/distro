@@ -477,10 +477,15 @@ does not have. The variable is a Go duration, read by the node agent in
 also re-enrols such a pod, with no setting, when its IPs change. This reads
 as the fix for this bug.
 
-Marina runs 1.31.5 with the interval at `1m`, set as the istio-cni chart's
-`env` (`holos/components/istio-cni`); the other clusters stay on 1.31.4 and
-follow in a later change. It is not yet proven on marina: no worker reboot
-has been watched with it.
+Every cluster runs 1.31.5 with the interval at `1m`, set as the istio-cni
+chart's `env` (`holos/components/istio-cni`). Marina took it first. On
+2026-12-03 three of its workers were rebooted with `talosctl reboot`, with no
+cordon and no `talosvm restart`. After marina-general-1's reboot, istio-cni's
+startup reconcile failed for `ate-system/atenet-egress` with `can't find
+netns for pod`. A second later it logged `pod is no longer in the network
+namespace it was enrolled in, re-enrolling it` and added the pod to the mesh
+again. `talosvm mesh` found every pod held after each reboot, and nothing was
+deleted by hand.
 
 Two other settings do not help: `istioOwnedCNIConfig` (Istio 1.27 and later) stops Cilium from
 overwriting Istio's entry at boot, but the reporters of #60882 say a race
@@ -488,8 +493,9 @@ remains. The node taint that istiod removes once `istio-cni` is ready
 (`pilot.taint.enabled`) is `NoSchedule`, which does not stop a pod already
 on the node from starting again after a reboot.
 
-Until a worker reboot on marina shows that it re-enrols every pod, the timer
-above is the repair, there and on the other clusters.
+So istio-cni now repairs this itself. `talosvm restart` keeps its mesh step,
+and `talosvm mesh` and the timer stay as a second check, for a case the fix
+does not cover.
 
 ### Config
 

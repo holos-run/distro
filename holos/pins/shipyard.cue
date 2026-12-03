@@ -74,12 +74,12 @@ pins: shipyard: {
 	}
 
 	istio: {
-		version: "1.31.4"
+		version: "1.31.5"
 		digests: {
-			pilot:         "sha256:2bc9c4190eec5146c6dacb3e2b81fe2752ecd4f5f5198e51fb27ca67b5930312"
-			proxyv2:       "sha256:553f3640686d588531426e4c6b6810390b230374b7f83aae65fe4c68efccf1cc"
-			"install-cni": "sha256:f80f8bd86001494329d62544da21d75570eef4582f6e95f431296f3bc13b9629"
-			ztunnel:       "sha256:7e62e32aebed2cc220aa7a03818b3a0ab6056af462bf3b6a287ea7c6bd3aeec6"
+			pilot:         "sha256:b3d290737ee7ef8544996c1a6ff4af9bc5820e65e261bfbaa3ef22cda1e4caa9"
+			proxyv2:       "sha256:5c753ad862d8f1f8a22951c88d7a1056f87c824086cfb19fb41f200c713e1eb1"
+			"install-cni": "sha256:07d2acdc8551e1e56b68c77fea32793096f85f2793894d11ca7809687712bef5"
+			ztunnel:       "sha256:d2275a43de4c945af5fb0358e217d10cbe63c4b521224f487fa34fd9337e7b29"
 		}
 	}
 

@@ -13,8 +13,8 @@ metadata:
     app.kubernetes.io/managed-by: "Helm"
     app.kubernetes.io/instance: "istiod"
     app.kubernetes.io/part-of: "istio"
-    app.kubernetes.io/version: "1.31.4"
-    helm.sh/chart: istiod-1.31.4
+    app.kubernetes.io/version: "1.31.5"
+    helm.sh/chart: istiod-1.31.5
 data:
 
   values: |-
@@ -71,7 +71,7 @@ data:
           "excludeIPRanges": "",
           "excludeInboundPorts": "",
           "excludeOutboundPorts": "",
-          "image": "docker.io/istio/proxyv2:1.31.4-distroless@sha256:553f3640686d588531426e4c6b6810390b230374b7f83aae65fe4c68efccf1cc",
+          "image": "docker.io/istio/proxyv2:1.31.5-distroless@sha256:5c753ad862d8f1f8a22951c88d7a1056f87c824086cfb19fb41f200c713e1eb1",
           "includeIPRanges": "*",
           "includeInboundPorts": "*",
           "includeOutboundPorts": "",
@@ -113,7 +113,8 @@ data:
         "sts": {
           "servicePort": 0
         },
-        "tag": "1.31.4",
+        "tag": "1.31.5",
+        "trustBundleName": "",
         "variant": "distroless",
         "waypoint": {
           "affinity": {},
@@ -928,6 +929,8 @@ data:
             {{- if eq .Values.global.pilotCertProvider "istiod" }}
             - mountPath: /var/run/secrets/istio
               name: istiod-ca-cert
+            - mountPath: /var/run/secrets/istio/crl
+              name: istio-ca-crl
             {{- end }}
             - mountPath: /var/lib/istio/data
               name: istio-data
@@ -1001,6 +1004,10 @@ data:
               name: {{ .Values.global.trustBundleName | default "istio-ca-root-cert" }}
           {{- end }}
           {{- end }}
+          - name: istio-ca-crl
+            configMap:
+              name: {{ .Values.pilot.crlConfigMapName | default "istio-ca-crl" }}
+              optional: true
           {{- if .Values.global.mountMtlsCerts }}
           # Use the key and cert mounted to /etc/certs/ for the in-cluster mTLS communications.
           - name: istio-certs
@@ -1665,6 +1672,8 @@ data:
                   name: workload-socket
                 - mountPath: /var/run/secrets/istio
                   name: istiod-ca-cert
+                - mountPath: /var/run/secrets/istio/crl
+                  name: istio-ca-crl
                 - mountPath: /var/lib/istio/data
                   name: istio-data
                 - mountPath: /etc/istio/proxy
@@ -1713,6 +1722,10 @@ data:
                 configMap:
                   name: {{ .Values.global.trustBundleName | default "istio-ca-root-cert" }}
               {{- end }}
+              - name: istio-ca-crl
+                configMap:
+                  name: {{ (.Values.pilot).crlConfigMapName | default "istio-ca-crl" }}
+                  optional: true
               {{- if .Values.global.imagePullSecrets }}
               imagePullSecrets:
                 {{- range .Values.global.imagePullSecrets }}
@@ -2072,6 +2085,8 @@ data:
                 {{- if eq .Values.global.pilotCertProvider "istiod" }}
                 - mountPath: /var/run/secrets/istio
                   name: istiod-ca-cert
+                - mountPath: /var/run/secrets/istio/crl
+                  name: istio-ca-crl
                 {{- end }}
                 - mountPath: /var/lib/istio/data
                   name: istio-data
@@ -2130,6 +2145,10 @@ data:
                   name: {{ .Values.global.trustBundleName | default "istio-ca-root-cert" }}
               {{- end }}
               {{- end }}
+              - name: istio-ca-crl
+                configMap:
+                  name: {{ (.Values.pilot).crlConfigMapName | default "istio-ca-crl" }}
+                  optional: true
               {{- if .Values.global.imagePullSecrets }}
               imagePullSecrets:
                 {{- range .Values.global.imagePullSecrets }}
