@@ -1,5 +1,10 @@
 package holos
 
+import (
+	"strconv"
+	"strings"
+)
+
 // Istio's release on this cluster, from its pins (pins/<cluster>.cue). The
 // names are in istio.cue at the platform root.
 Istio: {
@@ -16,4 +21,12 @@ Istio: {
 	// gateway and waypoint istiod deploys, so it is pinned in istiod's values,
 	// from which istiod renders their Deployments.
 	images: {for NAME, DIGEST in Pins.digests {(NAME): "docker.io/istio/\(NAME):\(version)-distroless@\(DIGEST)"}}
+
+	// reconcilesEnrollment is whether istio-cni can re-enrol a pod whose
+	// network namespace was replaced, as when a pod outlives its node's
+	// reboot (istio/istio#61183). 1.31.5 is the first 1.31 release with it,
+	// and 1.32.1 the first 1.32; 1.32.0 lacks it.
+	let V = [for N in strings.Split(version, ".") {strconv.Atoi(N)}]
+	reconcilesEnrollment: V[0] > 1 || V[1] > 32 ||
+		(V[1] == 32 && V[2] >= 1) || (V[1] == 31 && V[2] >= 5)
 }

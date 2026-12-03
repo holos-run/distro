@@ -1197,9 +1197,9 @@ entries have no hand step.
 | `private-ca` | The self-signed bootstrap `Issuer`, the root `Certificate`, the `private-ca` `ClusterIssuer`, and the `CertificateRequestPolicy`s and RBAC that approve every certificate request but a claim's wildcard, which renders its own |
 | `trust-manager` | trust-manager v0.26.0 from Jetstack's OCI chart, in `cert-manager`, with its `Bundle` CRD and its webhook |
 | `private-ca-bundle` | The `private-ca` `Bundle`: the root as ConfigMap `private-ca`, key `ca.crt`, in every namespace |
-| `istio-base` | Istio 1.31.4's CRDs from its OCI `base` chart, the `istio-system` namespace (privileged) and the default revision's validating webhook |
+| `istio-base` | Istio's CRDs from its OCI `base` chart, of the release the cluster pins (1.31.5 on marina, 1.31.4 on the others), the `istio-system` namespace (privileged) and the default revision's validating webhook |
 | `istiod` | Istio's control plane in ambient mode, in `istio-system`, with its webhooks, the private root as its JWKS trust and the platform authenticator as an ext_authz provider |
-| `istio-cni` | Istio's CNI node agent, chained after Cilium on every worker |
+| `istio-cni` | Istio's CNI node agent, chained after Cilium on every worker, which from 1.31.5 checks every minute that each ambient pod is still enrolled |
 | `ztunnel` | Ambient's node proxy on every worker |
 | `cloudnative-pg` | The CloudNativePG operator 1.30.1 from its `cloudnative-pg` chart 0.29.1, in `cnpg-system`, with its CRDs and its webhooks; no `Cluster` |
 | `external-secrets` | The External Secrets operator v2.14.0 from its `external-secrets` chart 2.14.0, in `external-secrets`, with its CRDs and its webhook; no store, no `ExternalSecret` |
@@ -1943,7 +1943,8 @@ label. The images are pinned by digest.
 
 ### Istio
 
-Istio 1.31.4 in ambient mode (interview Q16), from the charts at
+Istio in ambient mode (interview Q16), 1.31.5 on marina and 1.31.4 on the
+other clusters, from the charts at
 `oci://ghcr.io/istio/release/charts`, in four components applied in this
 order: `istio-base` (the CRDs and the `istio-system` namespace), `istiod`,
 `istio-cni` and `ztunnel`. The release and the images, pinned by digest, are the
@@ -1963,6 +1964,19 @@ workload's mesh identity is
   values carry what Istio needs (see Cilium above) and
   `cilium-resources` admits the kubelet probes ambient SNATs to
   169.254.7.127.
+- On 1.31.5 or later, istio-cni-node runs with
+  `AMBIENT_RECONCILE_ENROLLMENT_INTERVAL=1m`, set through the chart's `env`.
+  A pod that outlives its node's reboot gets a new network namespace, and
+  istio-cni's startup reconcile fails with `can't find netns for pod`. 1.31.5
+  re-enrols such a pod when its IPs change (istio/istio#61183). With the
+  interval, the agent also checks every enrolled pod once a minute, and
+  re-enrols one whose network namespace is not the one it enrolled.
+  `Istio.reconcilesEnrollment` (`components/istio.cue`) gates it on the
+  version, so a cluster on 1.31.4 renders without it. Marina runs it first
+  (Trusting the root on the workers, under Quay, below).
+- 1.31.5 also makes ztunnel enforce an `AuthorizationPolicy`'s trust domain
+  fields. No policy here uses them: every principal is an exact identity in
+  `cluster.local`.
 - istiod runs one replica without the chart's `HorizontalPodAutoscaler`:
   there is no metrics server, and Argo CD reports an autoscaler that cannot
   read metrics as `Degraded`.
@@ -5211,7 +5225,10 @@ is installed by hand for each cluster ([The mesh repair
 timer](../providers/talos/README.md#the-mesh-repair-timer)), and is the repair
 for a reboot that no one drives. Istio's own repair controller covers only
 pods with a sidecar. Istio 1.31.5 adds `AMBIENT_RECONCILE_ENROLLMENT_INTERVAL`,
-which reads as the fix in `istio-cni-node` itself, and is not tried here yet
+the fix in `istio-cni-node` itself. Marina runs 1.31.5 with it set to `1m`
+(Istio, above); the other clusters are still on 1.31.4 and follow once
+marina shows it works. It is not yet proven: no worker reboot has been
+watched with it. Until one is, keep the timer
 ([The fix in Istio](../providers/talos/README.md#the-fix-in-istio)).
 
 #### Rotation

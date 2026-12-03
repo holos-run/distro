@@ -22,6 +22,18 @@ holos: spec: artifacts: [(#HelmArtifact & {
 		profile:  "ambient"
 		image:    Istio.images["install-cni"]
 		affinity: Istio.offControlPlane
+		// A pod that outlives its node's reboot gets a new network
+		// namespace under the same UID. istio-cni's startup reconcile then
+		// fails with "can't find netns for pod", and the pod runs outside
+		// the mesh until it is deleted. From 1.31.5 the agent re-enrols such
+		// a pod when its IPs change, and with this interval it also checks
+		// every enrolled pod once a minute, which catches a namespace
+		// replaced with the same IPs. The variable is a Go duration and is
+		// off by default (istio/istio#61183, cni/pkg/nodeagent/options.go).
+		if Istio.reconcilesEnrollment {
+			env: AMBIENT_RECONCILE_ENROLLMENT_INTERVAL: "1m"
+		}
+
 		// A cluster whose names are localhost or under it, as tidepool's
 		// are, keeps its ambient pods' DNS off ztunnel. ztunnel's DNS proxy
 		// answers every name under .localhost with the loopback itself, as
