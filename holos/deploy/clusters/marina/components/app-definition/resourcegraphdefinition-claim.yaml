@@ -1,0 +1,517 @@
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+    labels:
+        holos.run/component: app-definition
+    name: claim
+spec:
+    resources:
+        - id: atespaceApp
+          readyWhen:
+            - ${atespaceApp.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == atespaceApp.metadata.generation)}
+          template:
+            apiVersion: substrate.holos.run/v1alpha1
+            kind: Atespace
+            metadata:
+                annotations:
+                    machines.holos.run/after-namespaceApp: ${namespaceApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: ${schema.metadata.name}
+                namespace: ate-system
+            spec:
+                deletionPolicy: Delete
+                editors:
+                    - user:system:serviceaccount:machines-api:machines-api
+                owners:
+                    - user:system:serviceaccount:${schema.metadata.name}:ate-client
+        - id: authorizationPolicyProjectApp
+          template:
+            apiVersion: security.istio.io/v1
+            kind: AuthorizationPolicy
+            metadata:
+                annotations:
+                    machines.holos.run/after-namespaceApp: ${namespaceApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: project-${schema.metadata.name}
+                namespace: substrate-shim
+            spec:
+                action: ALLOW
+                rules:
+                    - from:
+                        - source:
+                            requestPrincipals:
+                                - https://keycloak.marina.bank.internal/realms/default/*
+                      to:
+                        - operation:
+                            hosts:
+                                - '*.${schema.metadata.name}.ate.marina.bank.internal'
+                                - '*.${schema.metadata.name}.ate.marina.bank.internal:443'
+                      when:
+                        - key: request.auth.claims[groups]
+                          values:
+                            - /platform/owners
+                            - /projects/${schema.metadata.name}/roles/editor
+                            - /projects/${schema.metadata.name}/roles/owner
+                        - key: request.auth.audiences
+                          values:
+                            - kubectl
+                targetRefs:
+                    - group: gateway.networking.k8s.io
+                      kind: Gateway
+                      name: ate
+        - id: certificateAppWildcard
+          template:
+            apiVersion: cert-manager.io/v1
+            kind: Certificate
+            metadata:
+                annotations:
+                    machines.holos.run/after-certificateRequestPolicyProjectApp: ${certificateRequestPolicyProjectApp.metadata.name}
+                    machines.holos.run/after-clusterRoleBindingApproverPolicyProjectApp: ${clusterRoleBindingApproverPolicyProjectApp.metadata.name}
+                    machines.holos.run/after-namespaceApp: ${namespaceApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: ${schema.metadata.name}-wildcard
+                namespace: substrate-shim
+            spec:
+                dnsNames:
+                    - '*.${schema.metadata.name}.ate.marina.bank.internal'
+                issuerRef:
+                    group: cert-manager.io
+                    kind: ClusterIssuer
+                    name: private-ca
+                privateKey:
+                    algorithm: ECDSA
+                    size: 256
+                secretName: ${schema.metadata.name}-wildcard-tls
+        - id: certificateRequestPolicyProjectApp
+          template:
+            apiVersion: policy.cert-manager.io/v1alpha1
+            kind: CertificateRequestPolicy
+            metadata:
+                annotations:
+                    machines.holos.run/after-namespaceApp: ${namespaceApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: project-${schema.metadata.name}
+            spec:
+                allowed:
+                    dnsNames:
+                        required: true
+                        validations:
+                            - message: 'must be one of these exactly, * included: *.${schema.metadata.name}.ate.marina.bank.internal'
+                              rule: self in ["*.${schema.metadata.name}.ate.marina.bank.internal"]
+                        values:
+                            - '*.${schema.metadata.name}.ate.marina.bank.internal'
+                    isCA: false
+                selector:
+                    issuerRef:
+                        group: cert-manager.io
+                        kind: ClusterIssuer
+                        name: private-ca
+                    namespace:
+                        matchNames:
+                            - substrate-shim
+        - id: clusterRoleApproverPolicyProjectApp
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: ClusterRole
+            metadata:
+                annotations:
+                    machines.holos.run/after-namespaceApp: ${namespaceApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: approver-policy:project-${schema.metadata.name}
+            rules:
+                - apiGroups:
+                    - policy.cert-manager.io
+                  resourceNames:
+                    - project-${schema.metadata.name}
+                  resources:
+                    - certificaterequestpolicies
+                  verbs:
+                    - use
+        - id: clusterRoleBindingApproverPolicyProjectApp
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: ClusterRoleBinding
+            metadata:
+                annotations:
+                    machines.holos.run/after-namespaceApp: ${namespaceApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: approver-policy:project-${schema.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: ${clusterRoleApproverPolicyProjectApp.metadata.name}
+            subjects:
+                - kind: ServiceAccount
+                  name: cert-manager
+                  namespace: cert-manager
+        - id: clusterRoleBindingSeabankAuthenticatorImpersonatorProjectApp
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: ClusterRoleBinding
+            metadata:
+                annotations:
+                    machines.holos.run/after-namespaceApp: ${namespaceApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: seabank-authenticator-impersonator-project-${schema.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: ${clusterRoleSeabankAuthenticatorImpersonatorProjectApp.metadata.name}
+            subjects:
+                - kind: ServiceAccount
+                  name: seabank-authenticator-impersonator
+                  namespace: seabank-authenticator
+        - id: clusterRoleSeabankAuthenticatorImpersonatorProjectApp
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: ClusterRole
+            metadata:
+                annotations:
+                    machines.holos.run/after-namespaceApp: ${namespaceApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: seabank-authenticator-impersonator-project-${schema.metadata.name}
+            rules:
+                - apiGroups:
+                    - ""
+                  resourceNames:
+                    - oidc:${schema.spec.creator.username}
+                  resources:
+                    - users
+                  verbs:
+                    - impersonate
+                - apiGroups:
+                    - ""
+                  resourceNames:
+                    - /projects/${schema.metadata.name}/roles/editor
+                    - /projects/${schema.metadata.name}/roles/owner
+                  resources:
+                    - groups
+                  verbs:
+                    - impersonate
+        - id: configMapProject
+          template:
+            apiVersion: v1
+            data:
+                machinesAPIAppDomain: app.marina.bank.internal
+                machinesAPIAudience: machines-api
+                machinesAPIOrganization: marina
+                machinesAPIServiceAccount: machines-api-app
+                machinesAPIURL: https://machines-api.marina.bank.internal
+                name: ${schema.metadata.name}
+                ownerAccess: admin
+                ownerGroup: /projects/${schema.metadata.name}/roles/owner
+                owners: ${schema.spec.creator.email}
+            kind: ConfigMap
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: project
+                namespace: ${namespaceApp.metadata.name}
+        - id: groupAppRolesEditor
+          readyWhen:
+            - ${groupAppRolesEditor.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == groupAppRolesEditor.metadata.generation)}
+          template:
+            apiVersion: keycloak.holos.run/v1alpha1
+            kind: Group
+            metadata:
+                annotations:
+                    machines.holos.run/after-referenceGrantProjectApp: ${referenceGrantProjectApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: ${schema.metadata.name}-roles-editor
+                namespace: ${namespaceApp.metadata.name}
+            spec:
+                instanceRef:
+                    name: default
+                    namespace: keycloak
+                path: projects/${schema.metadata.name}/roles/editor
+        - id: groupAppRolesOwner
+          readyWhen:
+            - ${groupAppRolesOwner.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == groupAppRolesOwner.metadata.generation)}
+          template:
+            apiVersion: keycloak.holos.run/v1alpha1
+            kind: Group
+            metadata:
+                annotations:
+                    machines.holos.run/after-referenceGrantProjectApp: ${referenceGrantProjectApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: ${schema.metadata.name}-roles-owner
+                namespace: ${namespaceApp.metadata.name}
+            spec:
+                instanceRef:
+                    name: default
+                    namespace: keycloak
+                path: projects/${schema.metadata.name}/roles/owner
+        - id: groupAppRolesViewer
+          readyWhen:
+            - ${groupAppRolesViewer.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == groupAppRolesViewer.metadata.generation)}
+          template:
+            apiVersion: keycloak.holos.run/v1alpha1
+            kind: Group
+            metadata:
+                annotations:
+                    machines.holos.run/after-referenceGrantProjectApp: ${referenceGrantProjectApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: ${schema.metadata.name}-roles-viewer
+                namespace: ${namespaceApp.metadata.name}
+            spec:
+                instanceRef:
+                    name: default
+                    namespace: keycloak
+                path: projects/${schema.metadata.name}/roles/viewer
+        - id: groupGrantProjectApp
+          readyWhen:
+            - ${groupGrantProjectApp.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == groupGrantProjectApp.metadata.generation)}
+          template:
+            apiVersion: authenticator.holos.run/v1alpha1
+            kind: GroupGrant
+            metadata:
+                annotations:
+                    machines.holos.run/after-namespaceApp: ${namespaceApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: project-${schema.metadata.name}
+                namespace: seabank-authenticator
+            spec:
+                backendRef:
+                    name: kubernetes
+                groups:
+                    - /projects/${schema.metadata.name}/roles/editor
+                    - /projects/${schema.metadata.name}/roles/owner
+        - id: groupMembershipAppRolesOwner
+          readyWhen:
+            - ${groupMembershipAppRolesOwner.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == groupMembershipAppRolesOwner.metadata.generation)}
+          template:
+            apiVersion: keycloak.holos.run/v1alpha1
+            kind: GroupMembership
+            metadata:
+                annotations:
+                    machines.holos.run/after-referenceGrantProjectApp: ${referenceGrantProjectApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: ${schema.metadata.name}-roles-owner
+                namespace: ${namespaceApp.metadata.name}
+            spec:
+                groupRef:
+                    name: ${groupAppRolesOwner.metadata.name}
+                instanceRef:
+                    name: default
+                    namespace: keycloak
+                members:
+                    - email: ${schema.spec.creator.email}
+        - id: httpRouteAteApp
+          template:
+            apiVersion: gateway.networking.k8s.io/v1
+            kind: HTTPRoute
+            metadata:
+                annotations:
+                    machines.holos.run/after-namespaceApp: ${namespaceApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: ate-${schema.metadata.name}
+                namespace: ate-system
+            spec:
+                parentRefs:
+                    - group: gateway.networking.k8s.io
+                      kind: ListenerSet
+                      name: project-${schema.metadata.name}
+                      namespace: substrate-shim
+                      sectionName: ${schema.metadata.name}
+                rules:
+                    - backendRefs:
+                        - name: atenet-router
+                          port: 443
+        - id: limitRangePlatformDefault
+          template:
+            apiVersion: v1
+            kind: LimitRange
+            metadata:
+                annotations:
+                    holos.run/description: The platform's defaults for a container in claim ${schema.metadata.name} that states no requests or no memory limit (claimQuota.containerDefaults, clusters.cue).
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: platform-default
+                namespace: ${namespaceApp.metadata.name}
+            spec:
+                limits:
+                    - default:
+                        memory: 512Mi
+                      defaultRequest:
+                        cpu: 100m
+                        memory: 128Mi
+                      type: Container
+        - id: listenerSetProjectApp
+          template:
+            apiVersion: gateway.networking.k8s.io/v1
+            kind: ListenerSet
+            metadata:
+                annotations:
+                    machines.holos.run/after-namespaceApp: ${namespaceApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: project-${schema.metadata.name}
+                namespace: substrate-shim
+            spec:
+                listeners:
+                    - allowedRoutes:
+                        kinds:
+                            - group: gateway.networking.k8s.io
+                              kind: HTTPRoute
+                        namespaces:
+                            from: Selector
+                            selector:
+                                matchExpressions:
+                                    - key: kubernetes.io/metadata.name
+                                      operator: In
+                                      values:
+                                        - ate-system
+                      hostname: '*.${schema.metadata.name}.ate.marina.bank.internal'
+                      name: ${schema.metadata.name}
+                      port: 443
+                      protocol: HTTPS
+                      tls:
+                        certificateRefs:
+                            - kind: Secret
+                              name: ${schema.metadata.name}-wildcard-tls
+                        mode: Terminate
+                parentRef:
+                    group: gateway.networking.k8s.io
+                    kind: Gateway
+                    name: ate
+        - id: namespaceApp
+          template:
+            apiVersion: v1
+            kind: Namespace
+            metadata:
+                labels:
+                    ate.dev/api-access: "true"
+                    holos.run/project: ${schema.metadata.name}
+                    istio.io/dataplane-mode: ambient
+                    kubernetes.io/metadata.name: ${schema.metadata.name}
+                    machines.holos.run/app: "true"
+                name: ${schema.metadata.name}
+        - id: referenceGrantProjectApp
+          template:
+            apiVersion: security.holos.run/v1alpha1
+            kind: ReferenceGrant
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: project-${schema.metadata.name}
+                namespace: keycloak
+            spec:
+                from:
+                    - group: keycloak.holos.run
+                      kind: Group
+                      namespace: ${namespaceApp.metadata.name}
+                    - group: keycloak.holos.run
+                      kind: User
+                      namespace: ${namespaceApp.metadata.name}
+                    - group: keycloak.holos.run
+                      kind: GroupMembership
+                      namespace: ${namespaceApp.metadata.name}
+                    - group: keycloak.holos.run
+                      kind: Client
+                      namespace: ${namespaceApp.metadata.name}
+                    - group: keycloak.holos.run
+                      kind: GroupAttribute
+                      namespace: ${namespaceApp.metadata.name}
+                to:
+                    - group: keycloak.holos.run
+                      kind: Instance
+                      name: default
+        - id: resourceQuotaPlatformQuotaAskSiteOwners
+          template:
+            apiVersion: v1
+            kind: ResourceQuota
+            metadata:
+                annotations:
+                    holos.run/ask: 'A claim''s owner may ask for other figures with quota in projects/${schema.metadata.name}.cue, up to requests.cpu 4, requests.memory 8Gi, limits.memory 16Gi, pods 50 on cluster marina (claimQuota.max, clusters.cue); for more, ask the owners of site garage: jeff@bank.internal.'
+                    holos.run/description: The platform's default quota for claim ${schema.metadata.name} on cluster marina (claimQuota.default, clusters.cue).
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: platform-quota-ask-site-owners
+                namespace: ${namespaceApp.metadata.name}
+            spec:
+                hard:
+                    limits.memory: 8Gi
+                    pods: "20"
+                    requests.cpu: "2"
+                    requests.memory: 4Gi
+        - id: roleBindingAppEditors
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: ${schema.metadata.name}-editors
+                namespace: ${namespaceApp.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: edit
+            subjects:
+                - apiGroup: rbac.authorization.k8s.io
+                  kind: Group
+                  name: /projects/${schema.metadata.name}/roles/editor
+        - id: roleBindingAppOwners
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: ${schema.metadata.name}-owners
+                namespace: ${namespaceApp.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: admin
+            subjects:
+                - apiGroup: rbac.authorization.k8s.io
+                  kind: Group
+                  name: /projects/${schema.metadata.name}/roles/owner
+        - id: serviceAccountAteClient
+          template:
+            apiVersion: v1
+            kind: ServiceAccount
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: ate-client
+                namespace: ${namespaceApp.metadata.name}
+    schema:
+        additionalPrinterColumns:
+            - jsonPath: .spec.creator.username
+              name: Creator
+              type: string
+            - jsonPath: .status.state
+              name: State
+              type: string
+            - jsonPath: .metadata.creationTimestamp
+              name: Age
+              type: date
+        apiVersion: v1alpha1
+        group: machines.holos.run
+        kind: Claim
+        plural: claims
+        scope: Cluster
+        spec:
+            creator: Creator | required=true immutable=true description="Who created the root this Claim is the namespace and the roles of."
+        status:
+            namespace: ${namespaceApp.metadata.name}
+        types:
+            Creator:
+                email: string | required=true immutable=true pattern="^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$" description="The creator's email, by which holos-controller finds them in the realm."
+                username: string | required=true immutable=true maxLength=253 pattern="^[a-z0-9]+([-.][a-z0-9]+)*$" description="The creator's Keycloak username, the owner."

@@ -5643,7 +5643,14 @@ names, the kinds of the children and the namespaces they may be in; the
     platform namespace, and in a platform namespace, of any resource but
     the one it takes: ConfigMaps in `machines-api`, ReferenceGrants in
     `keycloak` (`KRO.platformNamespaces`), so never a Role, RoleBinding or
-    Secret there;
+    Secret there. The instance's own is the one a namespaced instance is
+    in, one it made, and, with the app-definition component, the one its
+    ancestors made: the Namespace that the `Claim` of its own name made, for
+    a cluster-scoped instance of a kind in `machines.holos.run` (`#ClaimMade`,
+    `components/kro.cue`), so that a kind's own resources live in the
+    namespace its Claim made. Each is decided by who made the namespace,
+    from labels only KRO writes, never by a namespace a field names (the
+    Preview_Environments planning project, interview Q24);
   - a write of an object Argo CD tracks;
   - a ClusterRole that aggregates or is aggregated;
   - a Namespace that carries a `pod-security.kubernetes.io/` label or
@@ -5667,8 +5674,31 @@ names, the kinds of the children and the namespaces they may be in; the
 
 The `app-definition` component, on a cluster that names it with `kro`,
 `machines-api` and holos-controller 0.28.0 or later (cue vet refuses it
-otherwise; marina names it once it pins that release), renders the `ResourceGraphDefinition` `app` from the
-claim's own CUE (`components/project/app.cue`). Its kind is `App` in
+otherwise; marina names it once it pins that release), renders three
+`ResourceGraphDefinition`s from the claim's own CUE
+(`components/project/app.cue`), compositions rather than one record (the
+Preview_Environments planning project, interview Q10 and Q14):
+
+- `claim`, the kind `Claim`: the Namespace, its ResourceQuota and
+  LimitRange, the Keycloak groups and the owner's membership, the bindings,
+  the atespace with its route and certificate, the impersonator role and
+  the Istio AuthorizationPolicy of the atespace's hosts. Its status is the
+  `namespace` it made.
+- `machinesapi`, the kind `MachinesAPI`: the sign-in `signin-<name>` and
+  its Keycloak client, its route, the waypoint's RequestAuthentication and
+  AuthorizationPolicy, the Machines service's roles in the namespace and
+  the Quay organization with its repository and robot. Its spec names the
+  namespace, which the App reads from its Claim's status.
+- `app`, the kind `App`, whose children are one Claim and one MachinesAPI,
+  each of the App's name: KRO makes the MachinesAPI once the Claim is Ready
+  and deletes it, with what it made, before the Claim. The App's status
+  `namespace` is the Claim's.
+
+`AppCompositions` lists the MachinesAPI's objects: those a claim renders
+only when it opts in to the Machines API, and the Organization, which it
+moves; `TestAppDefinition` renders a claim both ways and checks the list. A
+Claim or a MachinesAPI is written by KRO alone, as the child of an App of
+its own name (`app-writers`, below). The App's kind is `App` in
 `machines.holos.run/v1alpha1`, cluster-scoped and named for the app, 2 to 54
 characters in a claim's shape. The `app-record` policy alone checks the
 name, not the kind's schema: the API server checks a schema before admission
@@ -5681,7 +5711,7 @@ aggregates it to admin or edit, so an owner cannot write one, and only the
 Machines service's ServiceAccount may create or change one (The App's
 admission policies, below).
 
-Its 42 children are the placeholder claim's objects
+The children of the App's Claim and MachinesAPI, 43 in all, are the placeholder claim's objects
 (`#ClaimPlaceholderRender`, with `machinesAPI` and marina's pins, and the
 creator as a person the platform knows), with the placeholder's name as
 `${schema.metadata.name}` and its owner as the creator, less and changed by
@@ -5703,34 +5733,48 @@ Organization, the Organization to the robot's grant and the atespace's
 Certificate to its approval; bindings, the GroupMembership and the
 Repository name the child they refer to by an expression; and the
 controllers' kinds are ready when their `Ready` condition is true for their
-generation.
+generation. The Claim's children refer to its Namespace child; the
+MachinesAPI's are in the namespace its spec names, and a reference of one
+of them to a Claim's child, such as a Keycloak Client's to the `keycloak`
+ReferenceGrant, is kept by the App, which orders the MachinesAPI after the
+Claim.
 
-KRO's access: `kro:app` (the `App` and its status), `kro:app:children` (the
-verbs a child needs on exactly the children's kinds, cluster-wide) and
-`kro:app:bind` (`bind` on every Role and ClusterRole, since the roles an App
-binds are named for it). Two more policies hold what that allows:
+KRO's access: `kro:app` (the `App`, the `Claim` and the `MachinesAPI` and
+their status), `kro:app:children` (the verbs a child needs on exactly the
+children's kinds, the Claim and the MachinesAPI among them, cluster-wide)
+and `kro:app:bind` (`bind` on every Role and ClusterRole, since the roles a
+Claim or a MachinesAPI binds are named for it). Two more policies hold what
+that allows:
 
-- `kro-app-guard` matches KRO's writes of a child of an App, by the
-  `kro.run/instance-kind` and `kro.run/instance-group` labels KRO sets and a
-  definition cannot, and refuses one that carries no applyset label, an
-  adoption, any object whose group, resource, namespace and name, with the
-  App's name for `%s`, is not one the definition renders, a binding whose
-  `roleRef` or subjects are not the rendered ones, an object Argo CD tracks,
-  a ClusterRole that aggregates, and a Namespace with a Pod Security label.
-  An App's Namespace may carry `ate.dev/api-access` and
-  `machines.holos.run/app`, as a claim's does. `kro-child-guard` leaves an
-  App's children to it, and with this component holds a child RoleBinding of
-  any other instance to `KRO.bindable`.
+- `kro-app-guard` matches KRO's writes of a child of an App, a Claim or a
+  MachinesAPI, by the `kro.run/instance-kind` and `kro.run/instance-group`
+  labels KRO sets and a definition cannot, and refuses one that carries no
+  applyset label, an adoption, any object whose group, resource, namespace
+  and name, with the App's name for `%s`, is not one the definition of the
+  kind that writes it renders, a binding whose `roleRef` or subjects are not
+  the rendered ones, an object Argo CD tracks, a ClusterRole that
+  aggregates, and a Namespace with a Pod Security label. A delete is held to
+  the applyset label alone, not to what a definition renders or where, so
+  KRO can always remove what an instance made, such as an App's children
+  from before the split. A Claim's Namespace
+  may carry `ate.dev/api-access` and `machines.holos.run/app`, as a claim's
+  does. `kro-child-guard` leaves these children to it, and with this
+  component holds a child RoleBinding of any other instance to
+  `KRO.bindable`.
 - `kro-app-kinds-guard` refuses a child of any other instance of a kind only
-  an App's children may be, such as a Deployment.
+  their children may be, such as a Deployment or a Claim.
 
 `kro-app-guard` also compares each Role's and ClusterRole's rules with the
 rendered ones, the App's name for `%s` in their `resourceNames` and, in the
 impersonator role, `oidc:` and a username of a creator's shape, and holds a
-namespaced child to the App's own namespace or, by an anchored pattern, one of
-`ate-system`, `keycloak`, `machines-api`, the authenticator's and
-`substrate-shim`. With this component `kro-crd-guard` lets KRO write the CRD
-`apps.machines.holos.run` and no other.
+namespaced child to, by an anchored pattern, one of `ate-system`,
+`keycloak`, `machines-api`, the authenticator's and `substrate-shim`, or to
+the App's own namespace, and that only if the Namespace was made by the
+App's Claim (`#ClaimMade`): the MachinesAPI's namespace is a field of its
+spec, and is admitted for who made it alone, and only for a cluster-scoped
+writer. With this component
+`kro-crd-guard` lets KRO write the CRDs `apps`, `claims` and `machinesapis`
+of `machines.holos.run` and no other.
 
 ##### The App's admission policies
 
@@ -5741,11 +5785,11 @@ Machines service passes on:
 
 | Policy | Matches | Refuses |
 | --- | --- | --- |
-| `app-writers` | `apps`, `apps/status` | a create or change of an App by anyone but the Machines service's ServiceAccount; KRO changing more than its finalizers, its status and the `kro.run/`, `internal.kro.run/`, `applyset.kubernetes.io/` and `app.kubernetes.io/managed-by` keys it stamps; the garbage collector changing more than finalizers; a status write by anyone but KRO; a delete by anyone but the service, `/platform/owners` and `system:masters` |
+| `app-writers` | `apps`, `claims`, `machinesapis`, and their status | a create or change of an App by anyone but the Machines service's ServiceAccount; KRO changing more than its finalizers, its status and the `kro.run/`, `internal.kro.run/`, `applyset.kubernetes.io/` and `app.kubernetes.io/managed-by` keys it stamps; the garbage collector changing more than finalizers; a status write by anyone but KRO; a delete by anyone but the service, `/platform/owners` and `system:masters`. A create or change of a Claim or a MachinesAPI by anyone but KRO, and by KRO of one that is not an App's child of its own name, by the applyset and instance labels; the garbage collector changing more than its finalizers; a delete by anyone but KRO, `/platform/owners` and `system:masters` |
 | `app-record` | `apps` | an App with no spec; on create, a name not of `#Name`'s shape, outside 2 to 54 characters, beginning `kube-`, `seabank-` or `project-`, or a key of the ConfigMap `app-admission` in `kro`, its parameter object, which holds every name `Projects.reserved` holds, every claim and person of the collections and every product, each with the reason the refusal gives; a creator's username or email of the wrong shape, or an issuer other than the cluster's realm; another organization |
 | `app-atespaces`, `app-groupgrants` | `atespaces`, `groupgrants`, and their status | a write by anyone but Argo CD and KRO, but for the reconciler (holos-controller, holos-authenticator) and the garbage collector changing finalizers alone (an Atespace's `adopt: false` or `editors: []` that holos-controller's typed client drops counts as unchanged), and the reconciler's status; an Atespace whose owners are not ServiceAccounts of the namespace of its name, or whose editors are neither those nor the Machines service; one KRO writes with `spec.adopt`; a GroupGrant not named `project-<name>`, naming a Backend other than `kubernetes`, or granting a group outside `/projects/<name>/` |
 | `app-backend-impersonation` | `backends` | a Backend with `spec.impersonation`, as each App's impersonator role names its creator |
-| `app-argocd-guard` | the kinds of the App's children, as `kro-app-guard` matches them, written by Argo CD's application controller | a create, change or delete of an object that carries the `kro.run/instance-kind: App` and `kro.run/instance-group: machines.holos.run` labels, before or after the write, with a message that names the App; and of one that carries another KRO instance's `kro.run/instance-kind` with `applyset.kubernetes.io/part-of`. An ApplySet of another tool, such as kubectl's, has no `kro.run/` label and is admitted |
+| `app-argocd-guard` | the kinds of the App's children, as `kro-app-guard` matches them, written by Argo CD's application controller | a create, change or delete of an object that carries the `kro.run/instance-kind` label of an App, a Claim or a MachinesAPI and `kro.run/instance-group: machines.holos.run`, before or after the write, with a message that names the App; and of one that carries another KRO instance's `kro.run/instance-kind` with `applyset.kubernetes.io/part-of`. An ApplySet of another tool, such as kubectl's, has no `kro.run/` label and is admitted |
 | `app-argocd-namespace-guard` | every namespaced resource, written by Argo CD's application controller | a create, change or delete of any object in a Namespace that carries an App's instance labels, with a message that names the App. It reads only the Namespace's labels, so it refuses nothing outside an App's Namespace. With `app-argocd-guard`, a CUE claim of an App's name never syncs (A claim's name and an App's, under Projects) |
 
 On every cluster that runs KRO, the kro component renders two more:
@@ -5796,6 +5840,18 @@ App.
 
 ##### Changing the App definition
 
+What follows holds for the three definitions alike, the App's and those of
+the Claim and the MachinesAPI it nests: the gate compares each with main's
+of its name, and a child that moves from one to another counts as removed.
+The split into the three (Preview_Environments, the item
+claim-and-machinesapi-compositions) moved every child, so live Apps are
+deleted before it syncs and created again after (interview Q22a): an App
+whose definition changes under it this way never becomes Ready again, as
+its Claim may not adopt the App's own Namespace, but deleting it still
+removes every child of either definition (`kro-app-guard` admits KRO's
+delete of any object that carries an applyset label), and it may then be
+created again.
+
 Argo CD syncs a change to the definition to every App that exists: KRO
 issues a new revision, updates the kind's CRD, applies the new children to
 each App and prunes the children that left. Two tests in `holos/rendertest`
@@ -5831,7 +5887,11 @@ App definition gate and upgrade), against the definition in force, main's
   for the definition and its GraphRevision to be Ready at its generation and
   the App `ACTIVE` with exactly the new children, each holding what the new
   definition's template sets; rolls out a further revision of its own, to see a revision reach
-  an App that exists; and deletes the App. A stand-in sets the `Ready`
+  an App that exists; and deletes the App. It applies the Claim's and the
+  MachinesAPI's definitions before the App's, each once the one before is
+  Ready, and, against a main from before the split, deletes the App before
+  the change's world and creates it again after, as the rollout of the
+  split does. A stand-in sets the `Ready`
   condition of the controllers' kinds that `readyWhen` reads and finalizes a
   deleted Namespace. It takes about a minute; `APP_UPGRADE_ENVTEST=1` makes
   a missing API server, revision or image a failure rather than a skip. The
@@ -8278,14 +8338,16 @@ component, marina, neither takes the other's.
 #### A name held by a removed claim
 
 An App whose name a removed claim held is admitted, and stays short of
-`ACTIVE`: KRO's apply of its Namespace, or of another child whose name the
-claim's object holds, is refused as an adoption, and the App reports it:
+`ACTIVE`: KRO's apply of its Claim's Namespace, or of another child whose
+name the claim's object holds, is refused as an adoption, and the Claim, or
+the MachinesAPI, reports it, while the App waits on it:
 
 ```sh
 kubectl get apps.machines.holos.run <name>       # State is not ACTIVE
-kubectl get apps.machines.holos.run <name> -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.message}{"\n"}{end}'
+kubectl get claims.machines.holos.run,machinesapis.machines.holos.run <name>
+kubectl get claims.machines.holos.run <name> -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.message}{"\n"}{end}'
 # ... KRO may not adopt namespaces <name>: it exists and does not carry the
-# applyset.kubernetes.io/part-of label of the App that applies it ...
+# applyset.kubernetes.io/part-of label of the instance that applies it ...
 ```
 
 To free the name, a platform owner removes what the claim left, as Removing

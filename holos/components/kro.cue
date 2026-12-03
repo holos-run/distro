@@ -139,12 +139,24 @@ KRO: {
 		managedBy: "app.kubernetes.io/managed-by"
 	}
 
-	// app is the App kind, an app of the Machines service as a record, whose
-	// ResourceGraphDefinition the app-definition component renders from the
-	// claim's own CUE (components/project/app.cue), on a cluster that names
-	// it. An App's children are not this component's: the app-definition
+	// app is the App kind, an app of the Machines service as a record, and
+	// the two compositions it nests (the Preview_Environments planning
+	// project, interview Q10 and Q14), whose ResourceGraphDefinitions the
+	// app-definition component renders from the claim's own CUE
+	// (components/project/app.cue), on a cluster that names it:
+	//
+	//   - claim, the Claim kind: the namespace, its quota and LimitRange,
+	//     the Keycloak groups, the bindings, the atespace and the Istio
+	//     AuthorizationPolicy every claim gets;
+	//   - machinesAPI, the MachinesAPI kind, which depends on a Claim's
+	//     status, the namespace it made: the sign-in, its Keycloak client,
+	//     the route, the waypoint's policies and the Quay organization;
+	//   - the App itself, whose children are one Claim and one MachinesAPI
+	//     of the App's name, wired by the Claim's status.
+	//
+	// The children of all three are not this component's: the app-definition
 	// component renders the aggregated roles for their kinds and the write
-	// guard that holds them to exactly what the definition renders, and the
+	// guard that holds them to exactly what each definition renders, and the
 	// child guard leaves them to it (#AppChild, below). Everything else KRO
 	// writes stays under the child guard as before.
 	app: {
@@ -154,21 +166,90 @@ KRO: {
 		group:      MachinesAPI.group
 		version:    "v1alpha1"
 		definition: "app"
-		// guard is the app-definition component's write guard of an App's
-		// children, and kindsGuard the one that refuses a child of any other
-		// instance of the kinds only an App's children may be.
+		// guard is the app-definition component's write guard of the
+		// compositions' children, and kindsGuard the one that refuses a child
+		// of any other instance of the kinds only their children may be.
 		guard:      "\(release)-app-guard"
 		kindsGuard: "\(release)-app-kinds-guard"
+
+		// claim and machinesAPI are the nested compositions. KRO writes an
+		// instance of each as a child of a root, an App, named for the root,
+		// and nothing else writes one (app-writers,
+		// components/project/app_admission.cue).
+		claim: {
+			kind:       "Claim"
+			plural:     "claims"
+			definition: "claim"
+		}
+		machinesAPI: {
+			kind:       "MachinesAPI"
+			plural:     "machinesapis"
+			definition: "machinesapi"
+		}
+		// roots are the kinds of a top-level record, which the Machines
+		// service writes and which nest a Claim and a MachinesAPI of their own
+		// name. A name is one root's alone: two roots of one name would nest
+		// the same Claim, so a second root kind must take its names from the
+		// same space as App's, nest only instances named for it, and add its
+		// CRD to crds, as the namespace guard relies on all three
+		// (#ClaimMade).
+		roots: [kind]
+		// kinds are every composition's kind, and nested the ones KRO writes
+		// as a root's children.
+		nested: [claim.kind, machinesAPI.kind]
+		kinds: list.Concat([roots, nested])
+		// rootPlurals are the resources of the roots.
+		rootPlurals: [plural]
+		// crds are the CRDs KRO generates for the three. app-writers holds
+		// every one of them: the roots' to the Machines service, and any
+		// other to KRO's writes of a root's child of its own name, so a kind
+		// added here is never one anyone else may write.
+		crds: [for P in [plural, claim.plural, machinesAPI.plural] {"\(P).\(group)"}]
 	}
 }
 
-// #AppChild is CEL that is true of a write to a child of an App: the object,
-// or before a delete the object deleted, carries the instance labels of the
-// App kind (KRO.app).
+// #AppChild is CEL that is true of a write to a child of an App or of one of
+// the compositions it nests: the object, or before a delete the object
+// deleted, carries the instance labels of one of their kinds (KRO.app.kinds).
 #AppChild: strings.Join([
-	"(request.operation == 'DELETE' ? oldObject : object).metadata.?labels[?'\(KRO.instanceKindLabel)'].orValue('') == '\(KRO.app.kind)'",
+	"(request.operation == 'DELETE' ? oldObject : object).metadata.?labels[?'\(KRO.instanceKindLabel)'].orValue('') in \(json.Marshal(KRO.app.kinds))",
 	"(request.operation == 'DELETE' ? oldObject : object).metadata.?labels[?'\(KRO.instanceGroupLabel)'].orValue('') == '\(KRO.app.group)'",
 ], " && ")
+
+// #ClaimMade is CEL that is true of a write in a namespace that the Claim of
+// the writer's own composition made: the Namespace carries KRO's applyset
+// label and the instance labels of a Claim, which KRO stamps after the
+// template and no definition can set, and the Claim's name is the name of
+// the instance that writes, a cluster-scoped instance of a kind in the
+// compositions' group: a namespaced one, whose names are not unique across
+// namespaces, never passes. labels is CEL of the writer's labels: the object's, or for a
+// release the old object's.
+//
+// Why that is the namespace of the writer's ancestors and no other: a Claim
+// is only ever the child of a root, a top-level record such as an App, of
+// its own name (app-writers, components/project/app_admission.cue); every
+// instance a root nests is named for the root, a MachinesAPI by the same
+// rule; and the kinds of the group are only the ones the platform's
+// definitions make (KRO.app.crds, which kro-crd-guard holds, and every one of
+// which app-writers holds to KRO's writes of a root's child of its own name,
+// but the roots'). So the Claim of
+// the writer's name is the one its own root nests, or the writer's own
+// child if the writer is the root. The name a person chose picks the root,
+// never the namespace: the namespace is admitted for who made it, and no
+// field can name another root's.
+#ClaimMade: {
+	labels: string
+	let NS = "namespaceObject.metadata.?labels"
+	out: "(" + strings.Join([
+		"\(NS)[?'\(KRO.applysetLabel)'].orValue('') != ''",
+		"\(NS)[?'\(KRO.instanceKindLabel)'].orValue('') == '\(KRO.app.claim.kind)'",
+		"\(NS)[?'\(KRO.instanceGroupLabel)'].orValue('') == '\(KRO.app.group)'",
+		"\(labels)[?'\(KRO.instanceGroupLabel)'].orValue('') == '\(KRO.app.group)'",
+		"\(labels)[?'\(KRO.instanceNamespaceLabel)'].orValue('') == ''",
+		"\(labels)[?'\(KRO.instanceNameLabel)'].orValue('') != ''",
+		"\(NS)[?'\(KRO.instanceNameLabel)'].orValue('') == \(labels)[?'\(KRO.instanceNameLabel)'].orValue('')",
+	], " && ") + ")"
+}
 
 // #InstanceMetadataOnly are CEL variables, the last named name, that are true
 // of an update that changes no spec, no owner reference and no label or

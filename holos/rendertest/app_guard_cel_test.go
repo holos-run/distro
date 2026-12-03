@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -19,6 +20,9 @@ import (
 type policyEval struct {
 	env    *cel.Env
 	policy map[string]any
+	// namespaceObject is the Namespace of the request, which the API server
+	// reads for a namespaced object, or nil.
+	namespaceObject map[string]any
 }
 
 func newPolicyEval(t *testing.T, policy map[string]any) *policyEval {
@@ -28,6 +32,7 @@ func newPolicyEval(t *testing.T, policy map[string]any) *policyEval {
 		cel.Variable("object", cel.DynType),
 		cel.Variable("oldObject", cel.DynType),
 		cel.Variable("variables", cel.DynType),
+		cel.Variable("namespaceObject", cel.DynType),
 		cel.OptionalTypes(),
 		ext.Strings(),
 		ext.Lists(),
@@ -61,7 +66,10 @@ func (p *policyEval) admit(t *testing.T, request, object, oldObject map[string]a
 	t.Helper()
 	spec := p.policy["spec"].(map[string]any)
 	variables := map[string]any{}
-	vars := map[string]any{"request": request, "object": object, "oldObject": oldObject, "variables": variables}
+	vars := map[string]any{"request": request, "object": object, "oldObject": oldObject, "variables": variables, "namespaceObject": p.namespaceObject}
+	if p.namespaceObject == nil {
+		vars["namespaceObject"] = nil
+	}
 	if object == nil {
 		vars["object"] = nil
 	}
@@ -110,7 +118,7 @@ func kroRequest(op string, o map[string]any) map[string]any {
 	return r
 }
 
-// asChild is a copy of o as KRO writes it for the App app of the given
+// asChild is a copy of o as KRO writes it for the instance app of the given
 // instance kind and group, with the labels KRO sets.
 func asChild(o map[string]any, kind, group, app string) map[string]any {
 	var out map[string]any
@@ -121,7 +129,7 @@ func asChild(o map[string]any, kind, group, app string) map[string]any {
 	if labels == nil {
 		labels = map[string]any{}
 	}
-	labels["applyset.kubernetes.io/part-of"] = "applyset-test-v1"
+	labels["applyset.kubernetes.io/part-of"] = "applyset-" + strings.ToLower(kind) + "-" + app + "-v1"
 	labels["kro.run/instance-kind"] = kind
 	labels["kro.run/instance-group"] = group
 	labels["kro.run/instance-name"] = app
@@ -129,11 +137,15 @@ func asChild(o map[string]any, kind, group, app string) map[string]any {
 	return out
 }
 
-// TestAppGuardCEL evaluates the App's write guards against requests KRO
-// could make: every child of an App as the definition renders it is admitted
-// by kro-app-guard, and a child of another name, a binding to other
-// subjects or role, an adoption, a Pod Security label on the Namespace and
-// a Deployment of another instance are refused.
+// TestAppGuardCEL evaluates the write guards of an App and the compositions
+// it nests against requests KRO could make: every child of the App, its
+// Claim and its MachinesAPI as the definitions render them is admitted by
+// kro-app-guard, in the namespace the App's Claim made, and a child of
+// another name, of another composition, a binding to other subjects or
+// role, an adoption, a Pod Security label on the Namespace, a child in a
+// namespace another Claim made or no Claim made, and a Deployment of
+// another instance are refused. kro-child-guard admits a child of a kind in
+// the compositions' group in the namespace its own Claim made, and no other.
 //
 // It runs only with RENDERTEST_TOOLS=1.
 func TestAppGuardCEL(t *testing.T) {
@@ -143,24 +155,36 @@ func TestAppGuardCEL(t *testing.T) {
 	requireTools(t)
 	dir := module(t, nil)
 	component := renderAppDefinition(t, dir)
-	_, _, byKey := evalChildren(t, findKind(t, component, "ResourceGraphDefinition", "app"), map[string]string{
+	_, _, byKey := evalApp(t, component, map[string]string{
 		"schema.metadata.name":         fixtureName,
 		"schema.spec.creator.username": "creator",
 		"schema.spec.creator.email":    "creator@example.com",
 	})
+	const group = "machines.holos.run"
 	guard := newPolicyEval(t, findKind(t, component, "ValidatingAdmissionPolicy", "kro-app-guard"))
 	kinds := newPolicyEval(t, findKind(t, component, "ValidatingAdmissionPolicy", "kro-app-kinds-guard"))
-	child := func(key string) map[string]any {
+	of := func(key string) *child {
 		c := byKey[key]
 		if c == nil {
 			t.Fatalf("no child %s", key)
 		}
-		return asChild(c.object, "App", "machines.holos.run", fixtureName)
+		return c
+	}
+	child := func(key string) map[string]any {
+		c := of(key)
+		return asChild(c.object, c.kind, group, fixtureName)
+	}
+	// The App's Namespace, as its Claim made it, is the namespace of every
+	// request in it.
+	claimNS := child("Namespace/" + fixtureName)
+	guard.namespaceObject = claimNS
+	if of("Namespace/"+fixtureName).kind != "Claim" {
+		t.Fatalf("the App's Namespace is the %s's, want the Claim's", of("Namespace/"+fixtureName).kind)
 	}
 
 	// Every child, created and deleted.
 	for key, c := range byKey {
-		o := asChild(c.object, "App", "machines.holos.run", fixtureName)
+		o := asChild(c.object, c.kind, group, fixtureName)
 		for _, op := range []string{"CREATE", "DELETE"} {
 			obj, old := o, map[string]any(nil)
 			if op == "DELETE" {
@@ -168,10 +192,10 @@ func TestAppGuardCEL(t *testing.T) {
 			}
 			matched, failed := guard.admit(t, kroRequest(op, o), obj, old)
 			if !matched || len(failed) > 0 {
-				t.Errorf("%s %s: matched %v, refused %v; want admitted", op, key, matched, failed)
+				t.Errorf("%s %s (%s's): matched %v, refused %v; want admitted", op, key, c.kind, matched, failed)
 			}
 			if matched, _ := kinds.admit(t, kroRequest(op, o), obj, old); matched {
-				t.Errorf("%s %s: kro-app-kinds-guard matched an App's child", op, key)
+				t.Errorf("%s %s: kro-app-kinds-guard matched a composition's child", op, key)
 			}
 		}
 	}
@@ -199,6 +223,23 @@ func TestAppGuardCEL(t *testing.T) {
 	other := child("ConfigMap/project")
 	other["metadata"].(map[string]any)["namespace"] = "machines-api"
 	refused("a ConfigMap in another namespace", guard, "CREATE", other, nil, "renders no such child")
+
+	// A child the Claim renders, written by the MachinesAPI, and the
+	// reverse: each definition holds its own children.
+	swapped := asChild(of("ConfigMap/project").object, "MachinesAPI", group, fixtureName)
+	refused("the Claim's ConfigMap written by the MachinesAPI", guard, "CREATE", swapped, nil, "the definition of MachinesAPI renders no such child")
+	swapped = asChild(of("Deployment/signin-"+fixtureName).object, "Claim", group, fixtureName)
+	refused("the MachinesAPI's Deployment written by the Claim", guard, "CREATE", swapped, nil, "the definition of Claim renders no such child")
+	swapped = asChild(of("Deployment/signin-"+fixtureName).object, "App", group, fixtureName)
+	refused("the MachinesAPI's Deployment written by the App", guard, "CREATE", swapped, nil, "the definition of App renders no such child")
+
+	// The App's own children: a Claim and a MachinesAPI of its name.
+	nested := child("Claim/" + fixtureName)
+	if of("Claim/"+fixtureName).kind != "App" {
+		t.Errorf("the Claim %s is the %s's child, want the App's", fixtureName, of("Claim/"+fixtureName).kind)
+	}
+	nested["metadata"].(map[string]any)["name"] = "someone-else"
+	refused("a Claim of another name", guard, "CREATE", nested, nil, "the definition of App renders no such child")
 
 	rb := child("RoleBinding/" + fixtureName + "-owners")
 	rb["subjects"] = []any{map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "system:authenticated"}}
@@ -237,11 +278,85 @@ func TestAppGuardCEL(t *testing.T) {
 
 	inKube := child("ConfigMap/project")
 	inKube["metadata"].(map[string]any)["namespace"] = "kube-system"
-	refused("a ConfigMap in kube-system", guard, "CREATE", inKube, nil, "is in the App's own namespace or in one of")
+	refused("a ConfigMap in kube-system", guard, "CREATE", inKube, nil, "is in the namespace the Claim of its App made or in one of")
 
-	deploy := asChild(byKey["Deployment/signin-"+fixtureName].object, "Probe", "kro-probe.holos.run", "p")
+	// The namespace of the MachinesAPI's children is its spec's, admitted
+	// only for who made it: the Claim of the App's name.
+	secret := child("Secret/machines-api-secrets")
+	for _, c := range []struct {
+		name string
+		ns   map[string]any
+	}{
+		{"a namespace another App's Claim made", asChild(of("Namespace/"+fixtureName).object, "Claim", group, "someone-else")},
+		{"a namespace a Claim of another group made", asChild(of("Namespace/"+fixtureName).object, "Claim", "example.com", fixtureName)},
+		{"a namespace the App made, not its Claim", asChild(of("Namespace/"+fixtureName).object, "App", group, fixtureName)},
+		{"a namespace no instance of KRO made", of("Namespace/" + fixtureName).object},
+	} {
+		guard.namespaceObject = c.ns
+		refused("the MachinesAPI's Secret in "+c.name, guard, "CREATE", secret, nil, "is in the namespace the Claim of its App made")
+	}
+	unlabelled := asChild(of("Namespace/"+fixtureName).object, "Claim", group, fixtureName)
+	delete(unlabelled["metadata"].(map[string]any)["labels"].(map[string]any), "applyset.kubernetes.io/part-of")
+	guard.namespaceObject = unlabelled
+	refused("the MachinesAPI's Secret in a namespace with a Claim's labels but no applyset", guard, "CREATE", secret, nil, "is in the namespace the Claim of its App made")
+	guard.namespaceObject = claimNS
+
+	// An App's children from before the split, which no definition renders
+	// now: KRO deletes them, with the App or as a prune, from a Namespace the
+	// App made, and may not create them.
+	oldNS := asChild(of("Namespace/"+fixtureName).object, "App", group, fixtureName)
+	oldCM := asChild(of("ConfigMap/project").object, "App", group, fixtureName)
+	oldOrg := asChild(of("Organization/"+fixtureName).object, "App", group, fixtureName)
+	guard.namespaceObject = oldNS
+	for _, o := range []map[string]any{oldNS, oldCM, oldOrg} {
+		if matched, failed := guard.admit(t, kroRequest("DELETE", o), nil, o); !matched || len(failed) > 0 {
+			t.Errorf("KRO deletes %s, an App's child from before the split: matched %v, refused %v; want admitted", objectKey(o), matched, failed)
+		}
+		refused("KRO creates "+objectKey(o)+", an App's child from before the split", guard, "CREATE", o, nil, "the definition of App renders no such child")
+	}
+	unowned = copyObject(oldCM)
+	delete(unowned["metadata"].(map[string]any)["labels"].(map[string]any), "applyset.kubernetes.io/part-of")
+	refused("KRO deletes a ConfigMap no instance owns", guard, "DELETE", nil, unowned, "so no instance owns it")
+	guard.namespaceObject = claimNS
+
+	deploy := asChild(of("Deployment/signin-"+fixtureName).object, "Probe", "kro-probe.holos.run", "p")
 	if matched, _ := guard.admit(t, kroRequest("CREATE", deploy), deploy, nil); matched {
 		t.Error("kro-app-guard matched a child of another kind of instance")
 	}
-	refused("a Deployment of another instance", kinds, "CREATE", deploy, nil, "only the children of an App")
+	refused("a Deployment of another instance", kinds, "CREATE", deploy, nil, "only the children of an App, a Claim or a MachinesAPI")
+
+	// kro-child-guard: a child of a kind of the compositions' group that is
+	// none of the three, such as a kind's own database, in the namespace
+	// the Claim of its own name made, and in no other (Preview_Environments,
+	// interview Q24).
+	args := []string{"holos", "render", "component", "./components/kro", "-t", "clusterName=marina",
+		"-t", "holos_component_name=kro", "--write-to", "rendered"}
+	if out, err := run(dir, args...); err != nil {
+		t.Fatalf("%s: %v:\n%s", strings.Join(args, " "), err, out)
+	}
+	childGuard := newPolicyEval(t, findKind(t, decodeAll(t, filepath.Join(dir, "rendered", "clusters", "marina", "components", "kro")), "ValidatingAdmissionPolicy", "kro-child-guard"))
+	// namespaced is o as the child of a namespaced instance in ns.
+	namespaced := func(o map[string]any, ns string) map[string]any {
+		o["metadata"].(map[string]any)["labels"].(map[string]any)["kro.run/instance-namespace"] = ns
+		return o
+	}
+	db := map[string]any{"apiVersion": "v1", "kind": "ConfigMap", "metadata": map[string]any{"name": "db", "namespace": fixtureName}}
+	layer := asChild(db, "PersistenceLayer", group, fixtureName)
+	childGuard.namespaceObject = claimNS
+	if matched, failed := childGuard.admit(t, kroRequest("CREATE", layer), layer, nil); !matched || len(failed) > 0 {
+		t.Errorf("a kind's ConfigMap in the namespace its Claim made: matched %v, refused %v; want admitted", matched, failed)
+	}
+	for _, c := range []struct {
+		name string
+		obj  map[string]any
+		ns   map[string]any
+	}{
+		{"another root's Claim's namespace", layer, asChild(of("Namespace/"+fixtureName).object, "Claim", group, "someone-else")},
+		{"a namespace no instance of KRO made", layer, of("Namespace/" + fixtureName).object},
+		{"its Claim's namespace, as a kind of another group", asChild(db, "PersistenceLayer", "example.com", fixtureName), claimNS},
+		{"its Claim's namespace, as a namespaced instance of its name", namespaced(asChild(db, "PersistenceLayer", group, fixtureName), "elsewhere"), claimNS},
+	} {
+		childGuard.namespaceObject = c.ns
+		refused("a kind's ConfigMap in "+c.name, childGuard, "CREATE", c.obj, nil, "is not the namespace of the instance, nor one the Claim of its composition made")
+	}
 }

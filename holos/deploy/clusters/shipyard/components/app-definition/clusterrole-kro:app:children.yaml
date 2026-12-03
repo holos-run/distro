@@ -111,6 +111,19 @@ rules:
         - patch
         - delete
     - apiGroups:
+        - machines.holos.run
+      resources:
+        - claims
+        - machinesapis
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
         - policy.cert-manager.io
       resources:
         - certificaterequestpolicies

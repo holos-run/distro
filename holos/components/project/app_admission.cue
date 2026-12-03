@@ -25,8 +25,15 @@ import (
 //     collector its finalizers, after a delete in the foreground. A platform owner
 //     who tests by hand acts as the service:
 //     kubectl --as=system:serviceaccount:machines-api:machines-api.
-//   - The App's ResourceGraphDefinition: only Argo CD, by the kro
-//     component's kro-definition-guard, on every cluster with KRO.
+//   - A Claim or a MachinesAPI, the compositions an App nests: only KRO
+//     creates or changes one, as the child of a root, an App, of its own
+//     name, whose applyset and instance labels it carries, so a Claim of a
+//     name is only ever its root's (KRO's write guards rely on that). The
+//     site's owners and system:masters may delete one, beside KRO; only KRO
+//     writes its status, and the garbage collector its finalizers.
+//   - The ResourceGraphDefinitions of the App, the Claim and the
+//     MachinesAPI: only Argo CD, by the kro component's
+//     kro-definition-guard, on every cluster with KRO.
 //   - An Atespace or a GroupGrant: only Argo CD, for a CUE claim, and KRO, for
 //     an App. The reconciler of each, holos-controller and holos-authenticator,
 //     and the garbage collector may change finalizers and status alone; a
@@ -184,46 +191,90 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			data: A.reserved
 		}
 
-		// app-writers holds who writes an App.
+		// app-writers holds who writes an App, a top-level record the
+		// Machines service writes, and the Claim and the MachinesAPI it
+		// nests, which KRO writes as its children.
+		// The resources of every CRD KRO generates on this cluster
+		// (KRO.app.crds): the roots', which the Machines service writes, and
+		// the rest, which only KRO writes, as a root's children.
+		let Plurals = [for C in K.app.crds {strings.Split(C, ".")[0]}]
+		let Nested = [for P in Plurals if !list.Contains(K.app.rootPlurals, P) {P}]
+		_appWritersRoots: K.app.rootPlurals & [Apps]
 		ValidatingAdmissionPolicy: "app-writers": spec: {
 			failurePolicy: "Fail"
 			matchConstraints: resourceRules: [{
 				apiGroups: [AppGroup]
 				apiVersions: ["*"]
 				operations: ["CREATE", "UPDATE", "DELETE"]
-				resources: [Apps, "\(Apps)/status"]
+				resources: list.Concat([for P in Plurals {[P, "\(P)/status"]}])
 			}]
 			variables: list.Concat([[
 				{name: "user", expression: "request.userInfo.username"},
 				{name: "writer", expression: "request.userInfo.username in \(json.Marshal(A.writers))"},
 				{name: "status", expression: "has(request.subResource) && request.subResource == 'status'"},
+				// nested is whether the object is a Claim or a MachinesAPI, and
+				// what its kind, as a person reads it.
+				{name: "nested", expression: "request.resource.resource in \(json.Marshal(Nested))"},
+				{name: "what", expression: "request.kind.kind + ' ' + request.name"},
+				// rooted is whether a nested instance is a root's child of
+				// its own name: it carries KRO's applyset label and the
+				// instance labels of a root kind (KRO.app.roots), whose name
+				// is its own. KRO stamps those after the template, and no
+				// definition can set them.
+				{name: "rooted", expression: strings.Join([
+					"object.metadata.?labels[?'\(K.applysetLabel)'].orValue('') != ''",
+					"object.metadata.?labels[?'\(K.instanceKindLabel)'].orValue('') in \(json.Marshal(K.app.roots))",
+					"object.metadata.?labels[?'\(K.instanceGroupLabel)'].orValue('') == '\(AppGroup)'",
+					"object.metadata.?labels[?'\(K.instanceNameLabel)'].orValue('') == object.metadata.name",
+				], " && ")},
 			], (#InstanceMetadataOnly & {keys: A.instanceKeys, exact: [A.managedBy]}).variables, #FinalizersOnly.variables])
 			validations: [
 				{
-					expression:        "request.operation != 'CREATE' || variables.writer"
+					expression:        "request.operation != 'CREATE' || variables.nested || variables.writer"
 					message:           "Only the Machines service may create an App."
 					messageExpression: "'Only the Machines service may create an App, and ' + variables.user + ' is not it: create the app through the Machines service.'"
 					reason:            "Forbidden"
 				},
 				{
+					expression:        "request.operation != 'CREATE' || !variables.nested || (variables.user == '\(U.kro)' && variables.rooted)"
+					message:           "Only KRO may create a Claim or a MachinesAPI, as the child of an App of the same name."
+					messageExpression: "variables.user == '\(U.kro)' ? 'KRO may create ' + variables.what + ' only as the child of an App named ' + request.name + ', whose applyset and instance labels it carries.' : 'Only KRO may create ' + variables.what + ', as the child of an App of the same name, and ' + variables.user + ' is not KRO.'"
+					reason:            "Forbidden"
+				},
+				{
 					expression:        "request.operation != 'UPDATE' || !variables.status || variables.user == '\(U.kro)'"
-					message:           "Only KRO may write an App's status."
-					messageExpression: "'Only KRO may write the status of App ' + request.name + ', and ' + variables.user + ' is not KRO.'"
+					message:           "Only KRO may write the status of an App, a Claim or a MachinesAPI."
+					messageExpression: "'Only KRO may write the status of ' + variables.what + ', and ' + variables.user + ' is not KRO.'"
 					reason:            "Forbidden"
 				},
 				{
 					// The garbage collector takes its finalizer off an App
 					// deleted in the foreground, as Argo CD's prune and
 					// --cascade=foreground delete.
-					expression:        "request.operation != 'UPDATE' || variables.status || variables.writer || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
+					expression:        "request.operation != 'UPDATE' || variables.status || variables.nested || variables.writer || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
 					message:           "Only the Machines service may change an App."
 					messageExpression: "variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of App ' + request.name + ', not its spec or other metadata.' : 'Only the Machines service may change App ' + request.name + ', and ' + variables.user + ' is not it.'"
 					reason:            "Forbidden"
 				},
 				{
-					expression:        "request.operation != 'DELETE' || variables.writer || request.userInfo.?groups.orValue([]).exists(g, g in \(json.Marshal(A.deleters)))"
+					// KRO applies a nested instance's spec from its root's
+					// definition, and stamps its own labels on it as an
+					// instance; it stays its root's child.
+					expression:        "request.operation != 'UPDATE' || variables.status || !variables.nested || (variables.user == '\(U.kro)' && variables.rooted) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
+					message:           "Only KRO may change a Claim or a MachinesAPI, which stays the child of the App of its name."
+					messageExpression: "variables.user == '\(U.kro)' ? 'KRO may change ' + variables.what + ' only as the child of the App named ' + request.name + ', whose applyset and instance labels it keeps.' : 'Only KRO may change ' + variables.what + ', and ' + variables.user + ' is not KRO.'"
+					reason:            "Forbidden"
+				},
+				{
+					expression:        "request.operation != 'DELETE' || variables.nested || variables.writer || request.userInfo.?groups.orValue([]).exists(g, g in \(json.Marshal(A.deleters)))"
 					message:           "Only the Machines service and the platform's owners may delete an App."
 					messageExpression: "'Only the Machines service and the platform\\'s owners may delete App ' + request.name + ', and ' + variables.user + ' is neither.'"
+					reason:            "Forbidden"
+				},
+				{
+					expression:        "request.operation != 'DELETE' || !variables.nested || variables.user == '\(U.kro)' || request.userInfo.?groups.orValue([]).exists(g, g in \(json.Marshal(A.deleters)))"
+					message:           "Only KRO and the platform's owners may delete a Claim or a MachinesAPI: delete the App that nests it. Deleting either deletes what it made, the app's namespace or its Quay organization and images."
+					messageExpression: "'Only KRO and the platform\\'s owners may delete ' + variables.what + ', and ' + variables.user + ' is neither: delete the App ' + request.name + ', which nests it. Deleting either deletes what it made, the app\\'s namespace or its Quay organization and images.'"
 					reason:            "Forbidden"
 				},
 			]
@@ -451,10 +502,12 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			applyset: K.applysetLabel
 		}
 
-		// AppOf is CEL true of a map of labels that are an App's child's.
+		// AppOf is CEL true of a map of labels that are the child of an App
+		// or of a composition it nests (KRO.app.kinds): the Namespace is the
+		// Claim's.
 		let AppOf = {
 			in:  string
-			out: "(\(in)[?'\(L.kind)'].orValue('') == '\(K.app.kind)' && \(in)[?'\(L.group)'].orValue('') == '\(K.app.group)')"
+			out: "(\(in)[?'\(L.kind)'].orValue('') in \(json.Marshal(K.app.kinds)) && \(in)[?'\(L.group)'].orValue('') == '\(K.app.group)')"
 		}
 		// KROOf is CEL true of a map of labels that are any KRO instance's
 		// child's: KRO's applyset label with its instance labels.
