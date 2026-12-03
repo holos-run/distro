@@ -5125,10 +5125,13 @@ A second `trust` patches nothing. After a rebuild run it again, even with a
 restored root, since the new nodes do not have it; where the rebuild makes a
 new root, remove `trusted-roots.yaml` before `talosvm up` (Rebuilding a
 cluster, below). Treasury, cartography and marina were given the root by a
-hand `talosctl patch` loop before `trust` was used on the garage, so their
-state directories have no `trusted-roots.yaml`, and an `apply` there would
-take the root off their workers: run `trust` and `gen` once for each, as
-shipyard's were on 2026-12-01. On shipyard `trust` found every worker already
+hand `talosctl patch` loop before `trust` was used on the garage, and `trust`
+and `gen` were run once for each of them, as for shipyard, on 2026-12-01. So
+every garage cluster's state directory has `trusted-roots.yaml`, and every
+node's saved config has the root. On 2026-12-02 the root in each
+`trusted-roots.yaml` had the same SHA-256 fingerprint as the cluster's
+`private-ca`. An `apply` keeps the workers' trust of the root on all four
+clusters. On shipyard `trust` found every worker already
 trusting the root and patched only the control plane, without a reboot, and
 `apply-config --dry-run` of the new saved configs showed no change on any
 node but the order of its documents.
