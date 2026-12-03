@@ -40,7 +40,7 @@ func survivors(kc *fakeCluster) {
 	kc.loseMesh = func(p kubePod) bool { return p.Metadata.Labels["test/lose"] == "true" }
 	kc.objects["clusters.postgresql.cnpg.io keycloak/keycloak-db"] = map[string]any{
 		"metadata": map[string]any{"generation": 1}, "spec": map[string]any{"instances": 1}, "status": map[string]any{"readyInstances": 1}}
-	kc.unready["clusters.postgresql.cnpg.io keycloak/keycloak-db"] = 2
+	kc.afterEvict["keycloak/keycloak-db-1"] = map[string]int{"clusters.postgresql.cnpg.io keycloak/keycloak-db": 2}
 }
 
 // A pod that outlives its node's reboot outside the mesh is found after the
@@ -209,7 +209,8 @@ func TestRemakes(t *testing.T) {
 		{owned("ReplicaSet", "x")[0], true},
 		{owned("StatefulSet", "x")[0], true},
 		{owned("DaemonSet", "x")[0], true},
-		{owned("Job", "x")[0], true},
+		// An evicted pod counts against a Job's backoffLimit.
+		{owned("Job", "x")[0], false},
 		{owned("Cluster", "x")[0], true},
 		{ownerReference{APIVersion: "cluster.x-k8s.io/v1beta1", Kind: "Cluster", Name: "x"}, false},
 		{ownerReference{APIVersion: "apps/v1", Kind: "Deployment", Name: "x"}, false},
@@ -438,10 +439,8 @@ func TestMeshRepairWaitsForTheWorkload(t *testing.T) {
 	dep := kubeWorkload{Kind: "Deployment", Metadata: objectMeta{Name: "web", Namespace: "quay", Generation: 1}, Spec: workloadSpec{Replicas: &two},
 		Status: workloadStatus{ObservedGeneration: 1, ReadyReplicas: 2, AvailableReplicas: 2}}
 	kc.objects["deployment quay/web"] = dep
+	kc.afterEvict["quay/web-1"] = map[string]int{"deployment quay/web": 3}
 	kc.onEvict = func(p kubePod) {
-		if p.Metadata.Name == "web-1" {
-			kc.unready["deployment quay/web"] = 3
-		}
 		if p.Metadata.Name == "web-2" && kc.unready["deployment quay/web"] > 0 {
 			t.Errorf("evicted web-2 while the Deployment was not available")
 		}
@@ -522,8 +521,8 @@ func TestMeshEvictionPrecondition(t *testing.T) {
 	i := slices.IndexFunc(kc.pods, func(p kubePod) bool { return p.Metadata.Name == "keycloak-db-1" })
 	old := kc.pods[i]
 	kc.pods[i].Metadata.UID = "uid-new"
-	if err := x.evict(context.Background(), old); err != nil {
-		t.Errorf("evict of a replaced pod: %v", err)
+	if gone, err := x.evict(context.Background(), old); err != nil || !gone {
+		t.Errorf("evict of a replaced pod: gone %v, %v", gone, err)
 	}
 	if len(kc.evicted) != 0 || !slices.ContainsFunc(kc.pods, func(p kubePod) bool { return p.Metadata.UID == "uid-new" }) {
 		t.Errorf("evicted the new pod: %v", kc.evicted)
@@ -534,7 +533,7 @@ func TestMeshEvictionPrecondition(t *testing.T) {
 // every problem it found.
 func TestMeshWaitFailureKeepsProblems(t *testing.T) {
 	r, kc := meshFixture(t)
-	kc.unready["clusters.postgresql.cnpg.io keycloak/keycloak-db"] = 1 << 30
+	kc.afterEvict["keycloak/keycloak-db-1"] = map[string]int{"clusters.postgresql.cnpg.io keycloak/keycloak-db": 1 << 30}
 	p := losing(runningPod("keycloak", "more-db-1", g2, owned("Cluster", "keycloak-db")))
 	kc.pods = append(kc.pods, p)
 	kc.notHeld[p.Metadata.UID] = true
@@ -626,5 +625,100 @@ func TestExecToolsZtunnelConfigDump(t *testing.T) {
 	tools.Env = append(tools.Env, "FAKE_PORT_FORWARD_FAIL=1")
 	if _, err := tools.ZtunnelConfigDump(context.Background(), meshNamespace, "ztunnel-x"); err == nil || !strings.Contains(err.Error(), "pod is not running") {
 		t.Errorf("failed port-forward: err = %v", err)
+	}
+}
+
+// A Job's pod outside the mesh is named, not evicted: an eviction counts
+// against the Job's backoffLimit.
+func TestWhyNotRepairedJob(t *testing.T) {
+	p := runningPod("a", "report-1", g2, owned("Job", "report"))
+	if why := whyNotRepaired(p); !strings.Contains(why, "its Job report would count an eviction against its backoffLimit") {
+		t.Errorf("whyNotRepaired = %q", why)
+	}
+}
+
+// restartMeshFixture is restart on treasury-general-2 alone, with the
+// survivors, and a short mesh timeout.
+func restartMeshFixture(t *testing.T) (*Runner, *fakeCluster, RestartOptions) {
+	r, _, _, kc := restartFixture(t)
+	survivors(kc)
+	o := restartOpts(kc, ModeReboot)
+	o.Nodes = []string{g2, "treasury-general-3"}
+	o.MeshTimeout = 50 * time.Millisecond
+	return r, kc, o
+}
+
+// An eviction a PodDisruptionBudget keeps refusing is tried for the mesh
+// timeout, then the pod is named and left, and the restart goes on to the
+// next node rather than spend the node's timeout on it.
+func TestRestartMeshEvictionRefusedTooLong(t *testing.T) {
+	r, kc, o := restartMeshFixture(t)
+	kc.evictRefused["uid-keycloak-keycloak-db-1"] = 1 << 30
+	err := r.Restart(context.Background(), o)
+	if err == nil || !errors.Is(err, ErrOutsideMesh) ||
+		!strings.Contains(err.Error(), "keycloak/keycloak-db-1 on treasury-general-2: eviction refused: Error from server (TooManyRequests)") ||
+		!strings.Contains(err.Error(), ", for 50ms") {
+		t.Errorf("Restart err = %v\n%s", err, output(r))
+	}
+	if len(kc.evicted) != 0 || !strings.Contains(output(r), "restarted treasury-general-2, treasury-general-3") {
+		t.Errorf("evicted %v\n%s", kc.evicted, output(r))
+	}
+}
+
+// An eviction that fails other than by a refusal, such as a webhook's
+// denial, is named and left at once.
+func TestRestartMeshEvictionFails(t *testing.T) {
+	r, kc, o := restartMeshFixture(t)
+	kc.evictFail["uid-keycloak-keycloak-db-1"] = "Error from server (Forbidden): admission webhook denied the request"
+	err := r.Restart(context.Background(), o)
+	if err == nil || !strings.Contains(err.Error(), "keycloak/keycloak-db-1 on treasury-general-2: eviction failed: Error from server (Forbidden)") {
+		t.Errorf("Restart err = %v\n%s", err, output(r))
+	}
+	if n := strings.Count(strings.Join(kc.log, "\n"), "kubectl evict keycloak/keycloak-db-1"); n != 1 {
+		t.Errorf("tried the eviction %d times, want once", n)
+	}
+	if !strings.Contains(output(r), "restarted treasury-general-2, treasury-general-3") {
+		t.Errorf("did not go on:\n%s", output(r))
+	}
+}
+
+// A workload short of its replicas before the eviction is waited for only
+// until it is back where it was, not to its full spec.
+func TestMeshRepairWaitsOnlyToWhereItWas(t *testing.T) {
+	r, kc := meshFixture(t)
+	kc.pods = slices.DeleteFunc(kc.pods, func(p kubePod) bool { return p.Metadata.Name == "debug" || p.Metadata.Name == "thing-1" })
+	p := losing(runningPod("quay", "web-1", g2, owned("ReplicaSet", "web-abc")))
+	kc.pods = append(kc.pods, p)
+	kc.notHeld[p.Metadata.UID] = true
+	for i := range 2 {
+		kc.pods = append(kc.pods, meshed(runningPod("keycloak", fmt.Sprintf("held-more-%d", i), g2, owned("Cluster", "held-db"))))
+	}
+	kc.objects["replicaset quay/web-abc"] = kubeObject{Metadata: objectMeta{Name: "web-abc", Namespace: "quay", OwnerReferences: owned("Deployment", "web")}}
+	// Two asked for, one available: the other replica is Pending.
+	two := int32(2)
+	kc.objects["deployment quay/web"] = kubeWorkload{Kind: "Deployment", Metadata: objectMeta{Name: "web", Namespace: "quay", Generation: 1}, Spec: workloadSpec{Replicas: &two},
+		Status: workloadStatus{ObservedGeneration: 1, ReadyReplicas: 1, AvailableReplicas: 1}}
+	kc.afterEvict["quay/web-1"] = map[string]int{"deployment quay/web": 2}
+	if err := r.Mesh(context.Background(), meshOpts(kc, true)); err != nil {
+		t.Fatalf("Mesh: %v\n%s", err, output(r))
+	}
+	if !slices.Contains(kc.evicted, "quay/web-1") || !strings.Contains(output(r), "evicted 2 pods") {
+		t.Errorf("evicted %v\n%s", kc.evicted, output(r))
+	}
+}
+
+// A pod gone, or replaced, before its eviction is said to be already gone,
+// not evicted.
+func TestRepairAlreadyGone(t *testing.T) {
+	r, kc := meshFixture(t)
+	x := &restarter{r: r, o: RestartOptions{Tools: kc, PollInterval: time.Millisecond}}
+	i := slices.IndexFunc(kc.pods, func(p kubePod) bool { return p.Metadata.Name == "keycloak-db-1" })
+	old := kc.pods[i]
+	kc.pods[i].Metadata.UID = "uid-new"
+	if err := x.repair(context.Background(), old); err != nil {
+		t.Fatal(err)
+	}
+	if out := output(r); !strings.Contains(out, "keycloak/keycloak-db-1 on treasury-general-2, outside the mesh, is already gone") || strings.Contains(out, "evicted") {
+		t.Errorf("output:\n%s", out)
 	}
 }

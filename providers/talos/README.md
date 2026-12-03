@@ -258,9 +258,11 @@ For each node in turn it:
 6. checks that the node's ztunnel holds every pod of the mesh on it, and
    repairs the pods outside it, as `mesh -repair` does (The mesh check,
    below): it evicts them one at a time, at most three on one node, and
-   waits for each to be gone and its workload to be available again. A pod
-   it does not repair is named once and not waited for, and the run fails at
-   its end, naming it. While it waits it names the pods it waits on: one
+   waits for each to be gone and its workload to be back where it was. An
+   eviction a PodDisruptionBudget refuses is tried again for up to five
+   minutes; an eviction that fails otherwise is not tried again. A pod it
+   does not repair is named once and not waited for, the restart goes on,
+   and the run fails at its end, naming it. While it waits it names the pods it waits on: one
    outside the mesh, or one too new to judge;
 7. waits until every Deployment and StatefulSet that had a pod on it, and was
    available before the restart, is available again. This, not the node
@@ -375,31 +377,36 @@ exits 1 if there is one. With `-repair` it repairs them, one at a time:
 
 1. It evicts the pod through the Eviction API, so its
    PodDisruptionBudgets hold, with the pod's UID as a precondition, so a pod
-   made since under the same name is never evicted in its place. An
-   eviction a budget refuses is named, and the repair goes on to the next
-   pod.
-2. It waits for the pod to be gone, then for its workload to be available
-   again: the Deployment of its ReplicaSet, or its StatefulSet, DaemonSet or
-   CloudNativePG Cluster, with every replica ready. Only then does it evict
-   the next, so two replicas of one workload are never down together.
-   `-timeout` (5m) bounds the repair of one pod. A repair that does not
-   finish stops the evictions for the rest of the run.
+   made since under the same name is never evicted in its place. A pod that
+   is gone, or was made again, already is said to be already gone. An
+   eviction that is refused or fails is named, and the repair goes on to the
+   next pod.
+2. It waits for the pod to be gone, then for its workload to be back where
+   it was: the Deployment of its ReplicaSet, or its StatefulSet, DaemonSet or
+   CloudNativePG Cluster, with as many replicas available as before the
+   eviction. A workload that was short of its replicas before is not waited
+   for past that. Only then does it evict the next, so two replicas of one
+   workload are never down together. `-timeout` (5m) bounds the repair of
+   one pod. A repair that does not finish stops the evictions for the rest
+   of the run.
 
 Its controller makes the pod again, with a new sandbox, which `istio-cni`
 adds to the mesh. It evicts only a pod whose controller is a ReplicaSet,
-StatefulSet, DaemonSet, Job or CloudNativePG Cluster
-(`postgresql.cnpg.io`), the owners it knows make a pod again. It names
-every other pod outside the mesh, one with no controller among them, for
-you to delete and recreate by hand.
+StatefulSet, DaemonSet or CloudNativePG Cluster (`postgresql.cnpg.io`), the
+owners it knows make a pod again. It names every other pod outside the
+mesh, one with no controller among them, for you to delete and recreate by
+hand. A Job's pod is named too: an eviction counts against the Job's
+`backoffLimit` and can fail it.
 
 Two limits keep a fault of the mesh from becoming an outage. On a node whose
 ztunnel holds no pod, or where more than half of the node's pods of the mesh
 look outside it, the ztunnel is more likely wrong than the pods, so it evicts
-nothing there and names the node and its pods. A run evicts at most
-`-max-repairs` (3) pods, and names the rest: more than that is for a person
-to look at. A run exits 1 when it leaves a pod outside the mesh, when a
-node's ztunnel cannot be read, or when a node cannot be judged yet: run it
-again.
+nothing there and names the node and its pods. So a node where most of its
+pods of the mesh, or its only pod of the mesh, look outside it is named, not
+repaired. A run evicts at most `-max-repairs` (3) pods, and names the rest:
+more than that is for a person to look at. A run exits 1 when it leaves a
+pod outside the mesh, when a node's ztunnel cannot be read, or when a node
+cannot be judged yet: run it again.
 
 On 2026-12-02 its first run, without `-repair`, found four pods outside the
 mesh, two on marina-general-2 (`hello-two/web`, `secrets-manager`) and two on

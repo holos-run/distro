@@ -90,6 +90,12 @@ type fakeCluster struct {
 	evicted []string
 	// onEvict, when set, sees each eviction before the pod is gone.
 	onEvict func(p kubePod)
+	// afterEvict is, by evicted pod ns/name, how many reads of each owner,
+	// by "resource ns/name", find it not available after the eviction.
+	afterEvict map[string]map[string]int
+	// evictFail is what the eviction of each pod, by UID, fails with
+	// other than a refusal, such as a webhook's denial.
+	evictFail map[string]string
 }
 
 func owned(kind, name string) []ownerReference {
@@ -153,6 +159,7 @@ var treasuryWorkers = []string{"treasury-general-1", "treasury-general-2", "trea
 func newFakeCluster(t *testing.T) *fakeCluster {
 	c := &fakeCluster{t: t, nodes: map[string]*fakeNode{}, unavailable: map[string]int{}, notHeld: map[string]bool{},
 		objects: map[string]any{}, unready: map[string]int{}, evictRefused: map[string]int{},
+		afterEvict: map[string]map[string]int{}, evictFail: map[string]string{},
 		ns: map[string]map[string]string{
 			"keycloak":    {dataplaneModeLabel: "ambient"},
 			"quay":        {dataplaneModeLabel: "ambient"},
@@ -483,6 +490,9 @@ func (c *fakeCluster) evict(path, file string) ([]byte, error) {
 		c.evictRefused[uid]--
 		return fail("Error from server (TooManyRequests): Cannot evict pod as it would violate the pod's disruption budget.")
 	}
+	if msg, ok := c.evictFail[uid]; ok {
+		return fail(msg)
+	}
 	i := slices.IndexFunc(c.pods, func(p kubePod) bool {
 		return p.Metadata.Namespace == e.Metadata.Namespace && p.Metadata.Name == e.Metadata.Name
 	})
@@ -493,6 +503,9 @@ func (c *fakeCluster) evict(path, file string) ([]byte, error) {
 		return fail("Error from server (Conflict): Operation cannot be fulfilled: Precondition failed: UID in precondition: " + uid)
 	}
 	c.evicted = append(c.evicted, e.Metadata.Namespace+"/"+e.Metadata.Name)
+	for k, n := range c.afterEvict[e.Metadata.Namespace+"/"+e.Metadata.Name] {
+		c.unready[k] = n
+	}
 	if c.onEvict != nil {
 		c.onEvict(c.pods[i])
 	}

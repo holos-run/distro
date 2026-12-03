@@ -5180,12 +5180,13 @@ A pod the node's ztunnel holds is in the mesh. So `talosvm restart`, after
 each worker is back, compares the pods there that `istio-cni` enrols with the
 pods the worker's ztunnel holds. It evicts each pod outside the mesh whose
 controller makes it again, one at a time and at most three on a worker, and
-waits for its workload to be available before the next; the controller makes
-it again in the mesh. While it waits it names the pods it waits on. A pod it
-does not repair is named, and `restart` exits 1 at its end: one no controller
-owns, one past the cap, or the pods of a worker whose ztunnel holds none, or
-not half of them, which is more likely the ztunnel's fault. Look at those by
-hand. `talosvm mesh` is the same check on every node, for
+waits for its workload to be back where it was before the next; the
+controller makes it again in the mesh. While it waits it names the pods it
+waits on. A pod it does not repair is named, the restart goes on, and
+`restart` exits 1 at its end: one no controller owns, a Job's, one past the
+cap, one whose eviction failed or was refused for five minutes, or the pods
+of a worker whose ztunnel holds none, or not half of them, which is more
+likely the ztunnel's fault. Look at those by hand. `talosvm mesh` is the same check on every node, for
 a reboot `restart` did not drive, such as the hosts' power coming back
 ([The mesh check](../providers/talos/README.md#the-mesh-check) says how it
 judges a pod):

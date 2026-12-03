@@ -177,6 +177,10 @@ type RestartOptions struct {
 	// MeshMaxRepairs is how many pods outside the mesh the mesh check
 	// evicts at most on one node. Zero means DefaultMeshMaxRepairs.
 	MeshMaxRepairs int
+	// MeshTimeout bounds the repair of one pod in the mesh check, and how
+	// long its eviction may be refused before the pod is named and left.
+	// Zero means DefaultMeshTimeout.
+	MeshTimeout time.Duration
 }
 
 // Validate checks the options that need no cluster to check.
