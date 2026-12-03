@@ -8136,8 +8136,11 @@ order, after the merge, on each cluster it left. Everything down to
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 # Where the claim had an Atespace (The Atespace beside the hook Job, above),
 # delete it first, or the controller makes the atespace again. Its
-# deletionPolicy is Orphan, so this deletes nothing in Substrate.
-kubectl -n ate-system delete atespace <name> --ignore-not-found
+# deletionPolicy is Orphan, so this deletes nothing in Substrate. Admission
+# policy app-atespaces lets only Argo CD and KRO delete it, cluster admin
+# included, so delete it as Argo CD's controller.
+kubectl -n ate-system delete atespace <name> --ignore-not-found \
+  --as=system:serviceaccount:argocd:argocd-application-controller
 # The actors, templates and tags first: Substrate refuses to delete an atespace
 # that holds any. A tag blocks it like the rest (tags_atespace_fk, RESTRICT).
 kubectl ate get actors -a <name>
@@ -8153,12 +8156,28 @@ kubectl -n ate-system delete job atespace-<name>
 kubectl -n substrate-shim delete listenerset,authorizationpolicy project-<name>
 kubectl -n substrate-shim delete certificate <name>-wildcard
 kubectl -n substrate-shim delete secret <name>-wildcard-tls
-kubectl delete certificaterequestpolicy project-<name>
-kubectl delete clusterrolebinding,clusterrole approver-policy:project-<name>
+kubectl delete certificaterequestpolicy project-<name> ingress-project-<name> --ignore-not-found
+kubectl delete clusterrolebinding,clusterrole --ignore-not-found \
+  approver-policy:project-<name> approver-policy:ingress-project-<name> \
+  seabank-authenticator-impersonator-project-<name>
 kubectl -n argocd delete application <name>
 kubectl -n argocd delete appproject <name>
 kubectl delete namespace <name>        # wait: the controller's finalizers delete the groups and the memberships
 kubectl -n keycloak delete referencegrant.security.holos.run project-<name>
+```
+
+A member who left the cluster with the claim keeps their Keycloak user: the
+namespace's `User` does not delete it. Their password stays
+too (Generated secrets, above). Delete both when the person should go,
+`<user>` being the person's name and `<email>` their email, with the master
+admin's token `t` (The realm, above):
+
+```sh
+kubectl -n keycloak delete externalsecret,password.generators.external-secrets.io,secret seabank-user-<user>
+id=$(curl -s --cacert root.pem -H "Authorization: Bearer $t" --get --data-urlencode "email=<email>" \
+  --data exact=true https://keycloak.$domain/admin/realms/default/users | jq -r '.[0].id')
+curl -s --cacert root.pem -X DELETE -H "Authorization: Bearer $t" \
+  https://keycloak.$domain/admin/realms/default/users/$id -w '%{http_code}\n'   # 204
 ```
 
 A claim that opted in to the Machines API, on a cluster whose machines-api
