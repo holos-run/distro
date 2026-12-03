@@ -2417,6 +2417,19 @@ the key `password`, and an `ExternalSecret` of the same name with
 `target.immutable: true`, which writes Secret `<name>` once. Both carry
 `argocd.argoproj.io/sync-options: Prune=false,Delete=false`.
 
+With `ignoreExtraneous: true`, both also carry
+`argocd.argoproj.io/compare-options: IgnoreExtraneous`. It is for a secret
+the component stops rendering in the normal course: a person's login in
+keycloak-realm, which goes when they leave the cluster (Adding a person, and
+Removing a project). `Prune=false` leaves the two behind on purpose, and without the
+option the `Application` stays `OutOfSync` on them for good, which holds the
+root's sync on that `Application`'s wave forever. With it, Argo CD (v3.5.7,
+`controller/state.go`, `CompareAppState`) leaves an object that needs
+pruning out of the `Application`'s sync status. Their health still counts,
+and stays `Healthy`: the `ExternalSecret` has synced once, and Argo CD has
+no health check for a generator. The Secret they wrote has neither Argo CD's
+tracking annotation nor an owner, so it is in no `Application`.
+
 With `username` set, the Secret is a login for a consumer that reads a
 `kubernetes.io/basic-auth` Secret, such as CloudNativePG's `initdb` or the
 Keycloak Operator's bootstrap admin: the `ExternalSecret`'s
@@ -8185,11 +8198,17 @@ admin console or Quay's API once nobody needs them:
   the platform controller made and does not own, and `/projects` once no project
   is left;
 - each member's user, `Orphan`, since a person may be in another project,
-  and their password Secret in `keycloak`, which keycloak-realm stops
-  rendering once no claim on the cluster names them, but never deletes
-  (`Prune=false,Delete=false`, Generated secrets, above). Delete both if they
-  should go: the user in the admin console, and the Secret with
-  `kubectl -n keycloak delete secret,externalsecret,password.generators.external-secrets.io seabank-user-<user>`;
+  and their password in `keycloak`: the `Password` generator, the
+  `ExternalSecret` and the Secret `seabank-user-<user>`. keycloak-realm stops
+  rendering the generator and the `ExternalSecret` once no claim on the
+  cluster names the person, and leaves all three behind on purpose
+  (`Prune=false,Delete=false`, Generated secrets, above), so a person who
+  comes back keeps their password. They do not stall the sync:
+  `IgnoreExtraneous` keeps keycloak-realm `Synced` without them, so the root
+  goes on to prune `project-<name>`. Deleting them is optional. Delete them
+  if the person should go: the user in the admin console, and the password
+  with
+  `kubectl -n keycloak delete externalsecret,password.generators.external-secrets.io,secret seabank-user-<user>`;
 - the Quay organization and its images, `Orphan`, as `demo` is. Delete it
   before a claim of the same name is added again: the new `Organization`
   does not adopt, so the controller reports a `Conflict` on an
@@ -8490,9 +8509,13 @@ kubectl -n keycloak delete secret,externalsecret,password.generators.external-se
 
 Taking them out of every claim on a cluster, and out of their selector, removes
 their `User` resource there and stops rendering their generator and
-`ExternalSecret`, and that is all: `Orphan` leaves the realm's user and their password, and
-`Prune=false,Delete=false` leaves the Secret and the generator, for the admin
-console and `kubectl delete` to take if they should go. A person a claim still
+`ExternalSecret`, and that is all: `Orphan` leaves the realm's user and their
+password, and `Prune=false,Delete=false` leaves the Secret, the
+`ExternalSecret` and the generator, on purpose. They do not hold up a sync:
+both rendered objects carry `IgnoreExtraneous` (Generated secrets, above), so
+keycloak-realm stays `Synced` without them. Delete them if they should go,
+the user in the admin console and the password with
+`kubectl -n keycloak delete externalsecret,password.generators.external-secrets.io,secret seabank-user-<user>`. A person a claim still
 names cannot be removed from `people/`: `cue vet` refuses the claim. A person
 on no cluster any more, named by no claim and with no selector, must leave
 `people/` in the same change, or `cue vet` refuses them (`personClusters`,

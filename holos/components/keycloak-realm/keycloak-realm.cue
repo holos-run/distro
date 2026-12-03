@@ -718,11 +718,16 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 
 	// One login per person who signs in with a password, on this cluster,
 	// whichever User reads it: theirs here, or a claim's (Projects.accounts).
+	// A person leaves the cluster with their last claim, and Prune=false
+	// leaves their login behind on purpose, so ignoreExtraneous keeps
+	// keycloak-realm Synced without it, and the root's sync, which waits on
+	// keycloak-realm's wave, goes on to prune the claim's Application.
 	for A in Projects.accounts if A.secret != _|_ {
 		resources: (#GeneratedSecret & {
-			name:      A.secret
-			namespace: Namespace
-			username:  A.username
+			name:             A.secret
+			namespace:        Namespace
+			username:         A.username
+			ignoreExtraneous: true
 		}).resources
 	}
 
