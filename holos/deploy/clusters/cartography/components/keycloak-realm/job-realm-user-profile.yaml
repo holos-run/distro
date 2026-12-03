@@ -18,15 +18,34 @@ spec:
                     - -c
                     - |-
                       set -eu
+                      umask 077
                       ca=/private-ca/ca.crt
-                      realm=https://keycloak.cartography.bank.internal/realms/default
+                      host=keycloak.cartography.bank.internal
+                      base=https://$host
                       n=0
-                      until tok=$(curl -sSf --cacert "$ca" --data-urlencode grant_type=client_credentials --data-urlencode client_id@/login/username --data-urlencode client_secret@/login/password "$realm/protocol/openid-connect/token" | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p') && [ -n "$tok" ]; do
-                        n=$((n+1)); [ "$n" -lt 24 ] || { echo 'no token for the realm after four minutes' >&2; exit 1; }
+                      while :; do
+                        ip=$(getent hosts "$host" | awk '{print $1; exit}') || ip=
+                        if [ -n "$ip" ]; then
+                          case $ip in *:*) ip="[$ip]" ;; esac
+                          code=$(curl -sS --cacert "$ca" --resolve "$host:443:$ip" -o /tmp/token.json -w '%{http_code}' --data-urlencode grant_type=client_credentials --data-urlencode client_id@/login/username --data-urlencode client_secret@/login/password "$base/realms/default/protocol/openid-connect/token") || code=000
+                          [ "$code" = 200 ] && break
+                          echo "token: HTTP $code: $(head -c 1000 /tmp/token.json 2>/dev/null | sed 's/"[a-z_]*token" *: *"[^"]*"/"<token removed>"/g')" >&2
+                        else
+                          echo "token: cannot resolve $host" >&2
+                        fi
+                        n=$((n+1))
+                        [ "$n" -lt 24 ] || { echo 'no token for the realm after four minutes' >&2; exit 1; }
                         sleep 10
                       done
-                      curl -sSf --cacert "$ca" -X PUT -H "Authorization: Bearer $tok" -H 'Content-Type: application/json' --data-binary @/profile/user-profile.json -o /dev/null "https://keycloak.cartography.bank.internal/admin/realms/default/users/profile"
-                      echo 'user profile put on realm default'
+                      sed -n 's/.*"access_token" *: *"\([^"]*\)".*/Authorization: Bearer \1/p' /tmp/token.json > /tmp/auth
+                      rm -f /tmp/token.json
+                      [ -s /tmp/auth ] || { echo 'token: no access_token in the response' >&2; exit 1; }
+                      code=$(curl -sS --cacert "$ca" --resolve "$host:443:$ip" -X PUT -H @/tmp/auth -H 'Content-Type: application/json' --data-binary @/profile/user-profile.json -o /tmp/out -w '%{http_code}' "$base/admin/realms/default/users/profile") || code=000
+                      rm -f /tmp/auth
+                      case $code in
+                      2??) echo 'user profile put on realm default' ;;
+                      *) echo "users/profile: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;;
+                      esac
                   env:
                     - name: HOME
                       value: /tmp

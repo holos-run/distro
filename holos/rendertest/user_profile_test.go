@@ -124,10 +124,44 @@ func checkProfileJob(t *testing.T, cluster string, job map[string]any) {
 		t.Fatalf("Job realm-user-profile: %d containers, want 1", len(containers))
 	}
 	command, _ := dig(containers[0], "command").([]any)
+	if len(command) == 0 {
+		t.Fatal("Job realm-user-profile: its container has no command")
+	}
 	script, _ := command[len(command)-1].(string)
+	checkProfileScript(t, cluster, script)
+}
+
+// checkProfileScript checks that the script PUTs the profile on its own
+// cluster's realm, and that every curl in it pins Keycloak's host to the
+// address the resolver gives. curl sends any name under .localhost, such as
+// tidepool's keycloak.tidepool.localhost, to the loopback without asking DNS,
+// so a curl without --resolve fails there. The token must reach curl from a
+// file, not from its arguments.
+func checkProfileScript(t *testing.T, cluster, script string) {
+	t.Helper()
+	host := "host=keycloak." + cluster + "."
 	want := "/admin/realms/default/users/profile"
-	if !strings.Contains(script, "-X PUT") || !strings.Contains(script, "keycloak."+cluster) || !strings.Contains(script, want) {
+	if !strings.Contains(script, "\n"+host) || !strings.Contains(script, "-X PUT") || !strings.Contains(script, want) {
 		t.Errorf("Job realm-user-profile: the script does not PUT %s on %s's Keycloak:\n%s", want, cluster, script)
+	}
+	curls := 0
+	for _, line := range strings.Split(script, "\n") {
+		if !strings.Contains(line, "curl ") {
+			continue
+		}
+		curls++
+		if !strings.Contains(line, `--resolve "$host:443:$ip"`) {
+			t.Errorf("Job realm-user-profile: a curl does not pin $host with --resolve, so on a .localhost name it reaches the loopback:\n%s", line)
+		}
+		if strings.Contains(line, "-k ") || strings.Contains(line, "--insecure") || !strings.Contains(line, `--cacert "$ca"`) {
+			t.Errorf("Job realm-user-profile: a curl does not verify Keycloak's certificate against the private root:\n%s", line)
+		}
+		if strings.Contains(line, "Bearer") {
+			t.Errorf("Job realm-user-profile: a curl takes the token in its arguments:\n%s", line)
+		}
+	}
+	if curls != 2 {
+		t.Errorf("Job realm-user-profile: %d curls, want 2, the token and the PUT", curls)
 	}
 }
 

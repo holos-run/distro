@@ -742,16 +742,50 @@ let CABundleScript = strings.Join([
 
 // UserProfileScript fetches a token for svc-seabank-controller by its client
 // credentials, from the files of its Secret, and puts the profile on the
-// realm with it. The token stays in a shell variable and is never printed.
-let UserProfileScript = strings.Join([
-	"set -eu",
-	"ca=/private-ca/\(PrivateCA.bundleKey)",
-	"realm=\(KC.url)/realms/\(KC.realm)",
-	"n=0",
-	"until tok=$(curl -sSf --cacert \"$ca\" --data-urlencode grant_type=client_credentials --data-urlencode client_id@/login/username --data-urlencode client_secret@/login/password \"$realm/protocol/openid-connect/token\" | sed -n 's/.*\"access_token\":\"\\([^\"]*\\)\".*/\\1/p') && [ -n \"$tok\" ]; do",
-	"  n=$((n+1)); [ \"$n\" -lt 24 ] || { echo 'no token for the realm after four minutes' >&2; exit 1; }",
-	"  sleep 10",
-	"done",
-	"curl -sSf --cacert \"$ca\" -X PUT -H \"Authorization: Bearer $tok\" -H 'Content-Type: application/json' --data-binary @/profile/user-profile.json -o /dev/null \"\(KC.url)/admin/realms/\(KC.realm)/users/profile\"",
-	"echo 'user profile put on realm \(KC.realm)'",
-], "\n")
+// realm with it.
+//
+// Every curl pins Keycloak's host to the address the pod's resolver gives,
+// with --resolve, and still verifies the certificate for the name. curl sends
+// any name under .localhost to the loopback without asking DNS, so on
+// tidepool, whose names are under tidepool.localhost, a plain curl would
+// reach the pod itself (README.md, Names and trust on tidepool); getent asks
+// CoreDNS, as the controller's Go client does.
+//
+// The token goes from the response to a header file in the Job's own
+// emptyDir, never to argv or the log, and both files are removed once used.
+// A failed call logs Keycloak's status and response body, with any token in
+// it removed, since curl can fail after a body that carries one.
+let UserProfileScript = #"""
+	set -eu
+	umask 077
+	ca=/private-ca/\#(PrivateCA.bundleKey)
+	host=\#(KeycloakHost)
+	base=https://$host
+	n=0
+	while :; do
+	  ip=$(getent hosts "$host" | awk '{print $1; exit}') || ip=
+	  if [ -n "$ip" ]; then
+	    case $ip in *:*) ip="[$ip]" ;; esac
+	    code=$(curl -sS --cacert "$ca" --resolve "$host:443:$ip" -o /tmp/token.json -w '%{http_code}' --data-urlencode grant_type=client_credentials --data-urlencode client_id@/login/username --data-urlencode client_secret@/login/password "$base/realms/\#(KC.realm)/protocol/openid-connect/token") || code=000
+	    [ "$code" = 200 ] && break
+	    echo "token: HTTP $code: $(head -c 1000 /tmp/token.json 2>/dev/null | sed 's/"[a-z_]*token" *: *"[^"]*"/"<token removed>"/g')" >&2
+	  else
+	    echo "token: cannot resolve $host" >&2
+	  fi
+	  n=$((n+1))
+	  [ "$n" -lt 24 ] || { echo 'no token for the realm after four minutes' >&2; exit 1; }
+	  sleep 10
+	done
+	sed -n 's/.*"access_token" *: *"\([^"]*\)".*/Authorization: Bearer \1/p' /tmp/token.json > /tmp/auth
+	rm -f /tmp/token.json
+	[ -s /tmp/auth ] || { echo 'token: no access_token in the response' >&2; exit 1; }
+	code=$(curl -sS --cacert "$ca" --resolve "$host:443:$ip" -X PUT -H @/tmp/auth -H 'Content-Type: application/json' --data-binary @/profile/user-profile.json -o /tmp/out -w '%{http_code}' "$base/admin/realms/\#(KC.realm)/users/profile") || code=000
+	rm -f /tmp/auth
+	case $code in
+	2??) echo 'user profile put on realm \#(KC.realm)' ;;
+	*) echo "users/profile: HTTP $code: $(head -c 1000 /tmp/out 2>/dev/null)" >&2; exit 1 ;;
+	esac
+	"""#
+
+// KeycloakHost is Keycloak's host name, the Instance's URL without its scheme.
+let KeycloakHost = strings.TrimPrefix(KC.url, "https://")

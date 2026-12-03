@@ -2833,7 +2833,13 @@ realm the profile, as a realm export holds it, and the `PostSync` Job
 after every sync of `keycloak-realm`, with `svc-seabank-controller`'s login,
 whose `manage-realm` writes it: the import is one-shot, so this is how a
 running realm gets it, and a profile changed in the admin console goes back
-at the next sync. Change the file to change the profile; holos/rendertest's
+at the next sync. Its curl reaches Keycloak through the gateway at the
+address `getent` gives for Keycloak's host, with `--resolve`, and verifies the
+certificate against the private root, since curl alone would send tidepool's
+`keycloak.tidepool.localhost` to the pod's own loopback (Names and trust on
+tidepool, above). A failure logs Keycloak's status and response body, with
+any token removed; the token reaches curl from a file in the Job's
+`emptyDir`, not its arguments. Change the file to change the profile; holos/rendertest's
 `TestRealmUserProfile` checks the lock. To see it on a cluster, with the
 master admin's `u` and `p` (Keycloak, above):
 
