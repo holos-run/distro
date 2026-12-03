@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-3"
+    labels:
+        ate.dev/api-access: "true"
+        holos.run/project: owner-leaves-probe
+        istio.io/dataplane-mode: ambient
+        kubernetes.io/metadata.name: owner-leaves-probe
+    name: owner-leaves-probe

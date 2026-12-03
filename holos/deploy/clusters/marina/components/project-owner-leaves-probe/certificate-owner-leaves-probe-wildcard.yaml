@@ -1,0 +1,18 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+    labels:
+        holos.run/project: owner-leaves-probe
+    name: owner-leaves-probe-wildcard
+    namespace: substrate-shim
+spec:
+    dnsNames:
+        - '*.owner-leaves-probe.ate.marina.bank.internal'
+    issuerRef:
+        group: cert-manager.io
+        kind: ClusterIssuer
+        name: private-ca
+    privateKey:
+        algorithm: ECDSA
+        size: 256
+    secretName: owner-leaves-probe-wildcard-tls

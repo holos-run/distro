@@ -1,0 +1,15 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+    labels:
+        holos.run/project: owner-leaves-probe
+    name: owner-leaves-probe-editors
+    namespace: owner-leaves-probe
+roleRef:
+    apiGroup: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: edit
+subjects:
+    - apiGroup: rbac.authorization.k8s.io
+      kind: Group
+      name: /projects/owner-leaves-probe/roles/editor
