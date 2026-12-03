@@ -96,6 +96,13 @@ import (
 //	crd/keycloak.holos.run_groups.yaml                sha256:04c83e14217abdaba9add9c8a52f13119bc7aca90d863a79df05d69bd1867e99
 //	crd/keycloak.holos.run_users.yaml                 sha256:d3bf91b843e16e87f70a4263e00484dc39118e29eaf57c084aac589f5b3f829e
 //
+// 0.30.1's are 0.30.0's but for two files, whose descriptions change: the
+// Client's clientId and clientRoles and the Group's clientRoles name their
+// example client https://quay.example.com:
+//
+//	crd/keycloak.holos.run_clients.yaml               sha256:d47846f9155312fb9f40d4bde95bcb23f0b43fcb080d6eb691fa43ab3d6fa812
+//	crd/keycloak.holos.run_groups.yaml                sha256:d54d8ed349aea10b747482d72a89ebd7d0e2b511b1a035681a677857d966677e
+//
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for
 // every kind it serves and needs each kind's CRD to start. From 0.25.0 the
 // ninth, Atespace's, on every cluster, though the manager starts its
