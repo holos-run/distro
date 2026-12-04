@@ -714,6 +714,59 @@ MachinesAPI: {
 		policy: "\(name)-copied-repositories"
 		label:  "machines.holos.run/copied-image"
 	}
+	// dataServices are an app's own PostgreSQL and Valkey, which its
+	// Machines reach through Substrate's egress gateway, from the release
+	// that writes the rules, 0.28.0 (the Preview_Environments planning
+	// project, actors-reach-postgresql-and-valkey-through-tls-passthrough).
+	// The gateway carries no plain TCP, but it relays TLS whose SNI matches
+	// a tls_passthrough rule, unread, to that name resolved in the cluster,
+	// on the port the actor dialed. At each deploy the server writes one
+	// such rule into the app's actors' egress policies for each Service in
+	// the app's namespace labelled label "true": its full name,
+	// <service>.<app>.svc.cluster.local, and the Service ports whose target
+	// port is one of ports, the data ports, which it gets as
+	// MACHINES_API_DATA_SERVICE_PORTS. It passes over an ExternalName
+	// Service, one with externalIPs, one with no selector, and one with an
+	// EndpointSlice the endpointslice controller did not write.
+	//
+	// A data service therefore serves TLS from its first byte, with a
+	// certificate for that name, on a data port: PostgreSQL 17 or later
+	// behind a CNPG Cluster, whose server certificate names its -rw, -ro and
+	// -r Services' full names already, with the client's
+	// sslnegotiation=direct and the ALPN protocol postgresql; PgBouncer on
+	// 6432; and Valkey with TLS on and plaintext off (--tls-port, --port 0),
+	// its certificate from the kind.
+	//
+	// With secrets on the gateway is in the mesh (secrets.egressInMesh), so
+	// its leg to a data service in an app's namespace, which is ambient,
+	// arrives over HBONE as egressPrincipal. policy is a DENY in each
+	// opted-in claim's namespace (components/project) on the data ports of
+	// every caller that is neither that identity nor a workload of the
+	// namespace itself, a plaintext one among them. It stops the pods of
+	// other namespaces. It cannot stop actors: egressPrincipal carries the
+	// egress of every actor of every atespace on the cluster, and an
+	// atespace's owner writes its own actors' egress policies through
+	// Substrate's API (ate-client; product-buildkit and product-planboard
+	// make policies so), so an actor of any atespace whose policy names an
+	// app's data service passes the gateway and this DENY, and only the
+	// data service's own TLS and credentials stand in its way. Confining a
+	// data service to its app's actors needs Substrate to give each
+	// atespace an identity of its own toward the mesh.
+	//
+	// released is whether the pinned release writes the rules. enabled is
+	// that, with the gateway in the mesh: the server then gets
+	// MACHINES_API_DATA_SERVICES and the ports, and each opted-in claim's
+	// Role grants it get and list of Services and list of EndpointSlices in
+	// its namespace.
+	dataServices: {
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
+		released:        strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 28
+		enabled:         released && secrets.egressInMesh
+		label:           "machines.holos.run/tls-passthrough"
+		ports:           [...int & >=1 & <=65535] | *[5432, 6379, 6432]
+		policy:          "data-services"
+		egressPrincipal: secrets.egressPrincipal
+	}
 	rulesDir:       "/etc/machines-api"
 	rulesKey:       "rules.json"
 	rulesFile:      "\(rulesDir)/\(rulesKey)"

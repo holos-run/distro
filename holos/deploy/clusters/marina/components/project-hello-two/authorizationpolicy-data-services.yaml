@@ -1,0 +1,22 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    labels:
+        holos.run/project: hello-two
+    name: data-services
+    namespace: hello-two
+spec:
+    action: DENY
+    rules:
+        - from:
+            - source:
+                notNamespaces:
+                    - hello-two
+                notPrincipals:
+                    - cluster.local/ns/ate-system/sa/atenet-egress
+          to:
+            - operation:
+                ports:
+                    - "5432"
+                    - "6379"
+                    - "6432"

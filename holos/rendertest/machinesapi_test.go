@@ -204,8 +204,9 @@ func findMachinesPieces(t *testing.T, claim string, objects []renderedObject) ma
 // checkServiceRole checks machines-api's Role in a claim's namespace: the
 // Release and Machine kinds and their status, get, update and patch of the
 // app's one Secret by name, get of the app's ServiceAccount by name, whose
-// UID the server checks a token's against, and, from the release that copies
-// images, get and create of Quay Repositories, and nothing else. No create of Secrets above all:
+// UID the server checks a token's against, and, from the releases that copy
+// images and reach data services, get and create of Quay Repositories and reads
+// of Services and EndpointSlices, and nothing else. No create of Secrets above all:
 // a create cannot be confined to a name or a type, so it would let the server
 // make the app's Secret a ServiceAccount token Secret and read back a token.
 func checkServiceRole(t *testing.T, claim string, o renderedObject) bool {
@@ -235,6 +236,14 @@ func checkServiceRole(t *testing.T, claim string, o renderedObject) bool {
 			// the admission policy machines-api-copied-repositories holds it
 			// to a public, labelled copy repository
 			// (TestMachinesAPIImageCopy*).
+		case slices.Equal(r.APIGroups, []string{""}) && slices.Equal(r.Resources, []string{"services"}) &&
+			len(r.ResourceNames) == 0 && slices.Equal(r.Verbs, []string{"get", "list"}):
+			// From machines-api 0.28.0, which writes a TLS passthrough rule for
+			// each data Service of the app (TestMachinesAPIDataServices*).
+		case slices.Equal(r.APIGroups, []string{"discovery.k8s.io"}) && slices.Equal(r.Resources, []string{"endpointslices"}) &&
+			len(r.ResourceNames) == 0 && slices.Equal(r.Verbs, []string{"list"}):
+			// From the same release: a data Service's EndpointSlices must all be
+			// the controller's (TestMachinesAPIDataServices*).
 		default:
 			t.Errorf("%s: Role machines-api grants %v on %v %v in %v", claim, r.Verbs, r.Resources, r.ResourceNames, r.APIGroups)
 			ok = false

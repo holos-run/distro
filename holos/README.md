@@ -5601,6 +5601,47 @@ the rest, in the Secrets Manager's shape.
   `TestMachinesAPIImageCopyEnabled` renders this path with the gate open,
   with `RENDERTEST_TOOLS=1`.
 
+- **An app's data services** (`MachinesAPI.dataServices`). Substrate's
+  egress gateway carries no plain TCP, so a Machine reaches its app's
+  PostgreSQL and Valkey over TLS that the gateway passes through unread:
+  from machines-api 0.28.0, with secrets on, the server gets
+  `MACHINES_API_DATA_SERVICES` and `MACHINES_API_DATA_SERVICE_PORTS`, and at
+  each deploy writes a `tls_passthrough` rule into the app's actors' egress
+  policies for each Service in the app's namespace labelled
+  `machines.holos.run/tls-passthrough: "true"`: its full name,
+  `<service>.<app>.svc.cluster.local`, and the Service ports whose target
+  port is a data port, `MachinesAPI.dataServices.ports`, by default 5432,
+  6379 and 6432. Only those ports are reachable through the passthrough,
+  and they are the ports the namespace fences, below. The server passes
+  over an ExternalName Service, one with `externalIPs`, one with no
+  selector, and one with an EndpointSlice the endpointslice controller did
+  not write. Marking, unmarking or deleting a Service reaches a Machine at
+  its next deploy. Each opted-in claim's Role `machines-api` gains `get`
+  and `list` on `services` and `list` on `endpointslices` in its namespace.
+  A data service serves TLS from its first byte, with a certificate for
+  that name: PostgreSQL 17 or later from CNPG, whose server certificate
+  names its `-rw`, `-ro` and `-r` Services' full names already, dialed with
+  `sslnegotiation=direct` and the ALPN protocol `postgresql`; Valkey with
+  `--tls-port` and `--port 0`. The gateway, in the mesh with secrets on,
+  reaches them over HBONE as `cluster.local/ns/ate-system/sa/atenet-egress`,
+  and each opted-in claim's namespace, an App record's among them through
+  the Claim definition, gets the AuthorizationPolicy `data-services`: a
+  DENY on the data ports of every caller that is neither that identity nor
+  a workload of the namespace itself. It stops the pods of other
+  namespaces and plaintext callers. It does not stop actors: that one
+  identity carries the egress of every actor of every atespace on the
+  cluster, and an atespace's owner writes its own actors' egress policies
+  through Substrate's API (with the `ate-client` token, as
+  product-buildkit and product-planboard make theirs). So an actor of any
+  atespace whose policy names `pg-rw.<app>.svc.cluster.local` passes the
+  gateway and this DENY, and only the data service's own TLS and
+  credentials stand in its way. Confining a data service to its own app's
+  actors needs Substrate to give each atespace an identity of its own
+  toward the mesh. The proof on marina is the Preview_Environments item
+  actors-reach-postgresql-and-valkey-through-tls-passthrough.
+  `TestMachinesAPIDataServicesEnabled` renders this path with the gate
+  open, with `RENDERTEST_TOOLS=1`.
+
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
 `api` on marina, is a name no claim may take (Adding a project, below). An
