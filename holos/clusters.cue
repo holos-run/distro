@@ -166,6 +166,13 @@ import (
 	// carry for every app not made from a kind: 2 CPUs and 2048 MB a
 	// Machine, and 4 Machines an app, unless the cluster's claims are too
 	// small for one (the kind's quota must admit one of its Machines).
+	// imageCopy is machines-api's copy of a compose container's image into
+	// the app's own Quay organization (MachinesAPI.imageCopy): from, the
+	// registries it copies from, each a host and an optional path matched
+	// on a path boundary, Docker Hub as docker.io; maxMB, the largest image
+	// it copies; and timeoutSeconds, the longest one image's copy may take.
+	// An AppKind's registries add to from for its apps (AppKinds,
+	// components/app-kinds.cue).
 	machinesAPIApps: {
 		perMember: int & >=0 | *3
 		total:     int & >=0 | *25
@@ -173,6 +180,11 @@ import (
 			cpus:     int & >=1 | *2
 			memoryMB: int & >=256 | *2048
 			count:    int & >=2 | *4
+		}
+		imageCopy: {
+			from: [...#CopySource] | *["ghcr.io/holos-run", "docker.io/onyxdotapp"]
+			maxMB:          int & >=1 | *4096
+			timeoutSeconds: int & >=30 | *600
 		}
 	}
 
@@ -1232,3 +1244,11 @@ clusters: tidepool: {
 		}
 	}
 }
+
+// #CopySource is a registry machines-api may copy an image from
+// (MachinesAPI.imageCopy, and an AppKind's registries): a dotted DNS host,
+// whose last label starts with a letter, so no IP address, with an optional
+// port and path, and never localhost or a name under .svc, .cluster.local or
+// .internal, which name the cluster's own services. machines-api checks the
+// same (holos-run/machines-api, server.CopySourceProblem).
+#CopySource: string & =~"^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)+[a-z]([-a-z0-9]*[a-z0-9])?(:[0-9]{1,5})?(/[a-z0-9]([-a-z0-9._/]*[a-z0-9])?)?$" & !~"^[^/:]*\\.(svc|cluster\\.local|internal)(:[0-9]+)?(/|$)"

@@ -138,7 +138,7 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 		joins: [...string]
 		_rootOrMember: !(root && len(joins) > 0) & true
 	}
-	registries: [...string]
+	registries: [...#CopySource]
 
 	// checks holds the namespace's quota to admit one Machine of the kind's
 	// size, and under the cluster's cap of a claim's, the record's plural to

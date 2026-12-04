@@ -203,8 +203,9 @@ func findMachinesPieces(t *testing.T, claim string, objects []renderedObject) ma
 
 // checkServiceRole checks machines-api's Role in a claim's namespace: the
 // Release and Machine kinds and their status, get, update and patch of the
-// app's one Secret by name, and get of the app's ServiceAccount by name, whose
-// UID the server checks a token's against, and nothing else. No create of Secrets above all:
+// app's one Secret by name, get of the app's ServiceAccount by name, whose
+// UID the server checks a token's against, and, from the release that copies
+// images, get and create of Quay Repositories, and nothing else. No create of Secrets above all:
 // a create cannot be confined to a name or a type, so it would let the server
 // make the app's Secret a ServiceAccount token Secret and read back a token.
 func checkServiceRole(t *testing.T, claim string, o renderedObject) bool {
@@ -227,6 +228,13 @@ func checkServiceRole(t *testing.T, claim string, o renderedObject) bool {
 		case slices.Equal(r.APIGroups, []string{""}) && slices.Equal(r.Resources, []string{"serviceaccounts"}) &&
 			slices.Equal(r.ResourceNames, []string{machinesAppAccount}) && slices.Equal(r.Verbs, []string{"get"}):
 			accountNamed = true
+		case slices.Equal(r.APIGroups, []string{"quay.holos.run"}) && slices.Equal(r.Resources, []string{"repositories"}) &&
+			len(r.ResourceNames) == 0 && slices.Equal(r.Verbs, []string{"get", "create"}):
+			// From machines-api 0.27.0, which copies a compose image into the
+			// app's organization: a create cannot be confined to a name, so
+			// the admission policy machines-api-copied-repositories holds it
+			// to a public, labelled copy repository
+			// (TestMachinesAPIImageCopy*).
 		default:
 			t.Errorf("%s: Role machines-api grants %v on %v %v in %v", claim, r.Verbs, r.Resources, r.ResourceNames, r.APIGroups)
 			ok = false

@@ -36,12 +36,16 @@ import (
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
 // nothing to check. Each is vendored with the sha256 the release's
 // `checksums` lists for it, which the Holos project co-signing key signs in
-// `checksums.asc` (holos-run/machines-api-release, README, Verify). Every
-// cluster pins v0.26.0, so only it is vendored; it is v0.24.0's, byte for
-// byte. holos-run/machines-api is private, and its releases from v0.24.0 are
-// published in holos-run/machines-api-release:
+// `checksums.asc` (holos-run/machines-api-release, README, Verify). marina
+// pins v0.27.0 and the other clusters v0.26.0, so both are vendored.
+// v0.26.0's is v0.24.0's, byte for byte; v0.27.0's differs only in the
+// AppKind's registries, which must be dotted public DNS names and add to the
+// cluster's copy list. holos-run/machines-api is private, and its releases
+// from v0.24.0 are published in holos-run/machines-api-release:
 // https://github.com/holos-run/machines-api-release/releases/download/v0.26.0/machines-api-crds-v0.26.0.yaml
 // sha256:996502916d0cb9b1fdfddef1b575213435444b4ecdb3017aa5362250596b0972
+// https://github.com/holos-run/machines-api-release/releases/download/v0.27.0/machines-api-crds-v0.27.0.yaml
+// sha256:214297078860191e9df15e7d93189061392ff9f187c3106a4d1510f601e77224
 //
 // From v0.24.0 the asset also holds the cluster-scoped AppKind's CRD
 // (MachinesAPI.appKinds): the release that reads the kinds of app. Its
@@ -359,6 +363,69 @@ holos: spec: artifacts: [(#FileArtifact & {
 					name:     MA.registryFront.rbac
 				}
 				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
+			}
+		}
+
+		// The image copy's repositories (MachinesAPI.imageCopy): each
+		// opted-in claim's Role lets the server create a quay.holos.run
+		// Repository in the claim's namespace, and this policy holds what
+		// it may create to the copy's own shape, so the grant reaches no
+		// other Quay repository, Secret or URL: only a create; never an
+		// adoption, a webhook or a CA bundle; the platform's Quay
+		// credentials, as the claim's own Repository names them; public; in
+		// the claim's own organization; marked as a copy; never the claim's
+		// own repository's name; and named for its Quay repository, with
+		// each _ and . a -. failurePolicy Fail, and no webhook.
+		if MA.imageCopy.enabled && Quay.enabled {
+			ValidatingAdmissionPolicy: (MA.imageCopy.policy): spec: {
+				failurePolicy: "Fail"
+				matchConditions: [{
+					name:       "machines-api"
+					expression: "request.userInfo.username == 'system:serviceaccount:\(NS):\(Name)'"
+				}]
+				matchConstraints: resourceRules: [{
+					apiGroups: ["quay.holos.run"]
+					apiVersions: ["*"]
+					operations: ["CREATE", "UPDATE", "DELETE"]
+					resources: ["repositories", "repositories/status"]
+				}]
+				let Copy = "'The Machines service may create only a public Repository for a copied image in the app\\'s own organization, and '"
+				validations: [
+					{
+						expression:        "request.operation == 'CREATE' && !has(request.subResource)"
+						message:           "The Machines service only creates a Repository for a copied image."
+						messageExpression: "'The Machines service only creates a Repository for a copied image, and may not ' + request.operation.lowerAscii() + ' ' + request.namespace + '/' + request.name + '.'"
+						reason:            "Forbidden"
+					},
+					{
+						expression:        "request.operation != 'CREATE' || ((!has(object.spec.adopt) || object.spec.adopt == false) && !has(object.spec.webhook) && (!has(object.spec.caBundle) || size(object.spec.caBundle) == 0))"
+						message:           "The Machines service may not create a Repository that adopts one, has a webhook or carries a CA bundle."
+						messageExpression: "\(Copy) + request.namespace + '/' + request.name + ' adopts a repository, has a webhook or carries a CA bundle.'"
+						reason:            "Forbidden"
+					},
+					{
+						expression:        "request.operation != 'CREATE' || (has(object.spec.credentialsSecretRef) && object.spec.credentialsSecretRef.name == '\(Quay.credentials.controller)' && !has(object.spec.credentialsSecretRef.key))"
+						message:           "The Machines service may create a Repository only with the platform's Quay credentials."
+						messageExpression: "\(Copy) + request.namespace + '/' + request.name + ' names other Quay credentials.'"
+						reason:            "Forbidden"
+					},
+					{
+						expression:        "request.operation != 'CREATE' || (object.spec.visibility == 'public' && object.spec.organizationRef == request.namespace && object.metadata.?labels[?'\(MA.imageCopy.label)'].orValue('') == 'true')"
+						message:           "The Machines service may create only a public Repository, marked as a copy, in the app's own organization."
+						messageExpression: "\(Copy) + request.namespace + '/' + request.name + ' is not public, not in organization ' + request.namespace + ', or not marked \(MA.imageCopy.label).'"
+						reason:            "Forbidden"
+					},
+					{
+						expression:        "request.operation != 'CREATE' || (object.spec.name != request.namespace && object.metadata.name == object.spec.name.replace('_', '-').replace('.', '-'))"
+						message:           "The Machines service may create a Repository only named for its Quay repository, and never the app's own."
+						messageExpression: "\(Copy) + request.namespace + '/' + request.name + ' is not named for its Quay repository, or is the app\\'s own.'"
+						reason:            "Forbidden"
+					},
+				]
+			}
+			ValidatingAdmissionPolicyBinding: (MA.imageCopy.policy): spec: {
+				policyName: MA.imageCopy.policy
+				validationActions: ["Deny"]
 			}
 		}
 

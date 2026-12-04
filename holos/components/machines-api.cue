@@ -596,6 +596,13 @@ MachinesAPI: {
 			maxAppsPerMember: appRecords.maxAppsPerMember
 			maxApps:          appRecords.maxApps
 		}
+		// copyFrom, copyMaxMB and copyTimeoutSeconds are the image copy's
+		// (imageCopy), only where the release reads them.
+		if imageCopy.enabled {
+			copyFrom:           imageCopy.from
+			copyMaxMB:          imageCopy.maxMB
+			copyTimeoutSeconds: imageCopy.timeoutSeconds
+		}
 	}
 	// The ConfigMap's name folds in the kinds' checks (AppKindsOK,
 	// components/app-kinds.cue): a kind that fails one fails the render.
@@ -672,6 +679,40 @@ MachinesAPI: {
 		// recordPlurals are the resources of every kind's records, which
 		// the server counts, and, from writesRecords, creates and deletes.
 		recordPlurals: list.SortStrings([for P, _ in {for _, K in AppKinds {(K.record.plural): true}} {P}])
+	}
+	// imageCopy is the copy of a compose container's image into the app's
+	// own Quay organization, from the release that copies, 0.27.0 (the
+	// Preview_Environments planning project,
+	// images-from-the-apps-quay-org-and-allowed-registries; interview Q5,
+	// Q12 and Q26). At Launch and Update the server takes any repository in
+	// the app's organization, <quay>/<app>/<anything>, as the app's own,
+	// and copies an image a container names from a registry on from, or the
+	// app's AppKind's registries, into <quay>/<app>/<name>, pinned by
+	// digest, with the robot the registry front pushes with. It makes the
+	// repository first, public, as a quay.holos.run Repository in the app's
+	// namespace like the claim's own (components/project), since Quay makes
+	// a repository a push creates private.
+	//
+	// released is whether the pinned release copies. enabled is that, with
+	// the registry front, whose robot the copy pushes with: the rules then
+	// carry from and the caps, and each opted-in claim's Role grants the
+	// server get and create on Repositories in its namespace
+	// (components/project). The server reads the sources anonymously over
+	// the pod's network, which no policy here restricts: ghcr.io and its
+	// blob host pkg-containers.githubusercontent.com, and for Docker Hub
+	// registry-1.docker.io, auth.docker.io and its blob CDN.
+	imageCopy: {
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
+		released:       strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 27
+		enabled:        released && registryFront.enabled
+		from:           Cluster.machinesAPIApps.imageCopy.from
+		maxMB:          Cluster.machinesAPIApps.imageCopy.maxMB
+		timeoutSeconds: Cluster.machinesAPIApps.imageCopy.timeoutSeconds
+		// policy is the admission policy that holds the server's creates
+		// of Repositories to a copy's (components/machines-api), and label
+		// the label the server marks each with.
+		policy: "\(name)-copied-repositories"
+		label:  "machines.holos.run/copied-image"
 	}
 	rulesDir:       "/etc/machines-api"
 	rulesKey:       "rules.json"
