@@ -43,8 +43,10 @@ import (
 // be copied from. fly's --kind (fly-chooses-a-kind) and sets
 // (sets-of-related-claims) read these; no kind sets them yet.
 //
-// app is the one kind today: the App definition (KRO.app), with the caps
-// every app had before kinds, and the default.
+// app is the default kind: the App definition (KRO.app), with the caps
+// every app had before kinds. onyx-standalone, where a cluster can run it,
+// is the first kind of a definition of its own (OnyxStandalone,
+// components/onyx-standalone.cue), and the first that lists a credential.
 AppKinds: [NAME=string]: #AppKind & {name: NAME}
 
 AppKinds: app: {
@@ -67,6 +69,66 @@ AppKinds: app: {
 		requestsCPU:    Cluster.claimQuota.default["requests.cpu"]
 		requestsMemory: Cluster.claimQuota.default["requests.memory"]
 		limitsMemory:   Cluster.claimQuota.default["limits.memory"]
+	}
+}
+
+// onyx-standalone is an Onyx preview that holds its own data (OnyxStandalone,
+// components/onyx-standalone.cue), where a cluster can run it: the
+// OnyxStandalone definition, which nests the Claim and the MachinesAPI and
+// adds the database and the fly secrets.
+if OnyxStandalone.enabled {
+	AppKinds: "onyx-standalone": {
+		description: "An Onyx preview on its own PostgreSQL, from the holos-run/onyx-foss fork's fly.standalone.toml. It runs one Machine: deploy with --ha=false, since two would race alembic on the one database."
+		definition:  OnyxStandalone.definition
+		record: {
+			apiVersion: "\(KRO.app.group)/\(KRO.app.version)"
+			kind:       OnyxStandalone.kind
+			plural:     OnyxStandalone.plural
+		}
+		// One Machine runs Onyx's containers, app (nginx), api, mcp and web,
+		// which share its size (machines-api-runs-compose-containers). 3
+		// CPUs, not the plan's 4: a Machine runs on the platform's gVisor
+		// pool, whose workers are the general nodes, each with 3950m
+		// allocatable on marina, and Substrate refuses an actor larger than
+		// every eligible worker ("the actor is larger than every eligible
+		// worker", a 4-CPU Machine on marina, appkind-records-register-kinds).
+		// 6144 MB, as the fork's fly.standalone.toml asks. The count cap is
+		// two, the least a kind may have, but a standalone preview runs one
+		// Machine, deployed with --ha=false: two would both run alembic
+		// upgrade head on the app's one database. The description says so.
+		machines: {
+			cpus:     3
+			memoryMB: 6144
+			count:    2
+		}
+		// One on the cluster at once: a Machine of three CPUs fits on one
+		// of marina's general workers alone, and two of the three are
+		// already heavily requested. It counts toward its creator's cap.
+		records: {
+			max:                1
+			countsTowardMember: true
+		}
+		// The namespace runs the database, not the Machine, which runs in
+		// a worker pool's namespace, nor the sign-in proxy, which runs in
+		// machines-api's; the quota still admits one Machine of the kind's
+		// size, as every kind's does (checks). requests.cpu is the
+		// Machine's 3 CPUs, which holds the database's 250m with room, and
+		// leaves the owner, admin of the namespace, about 2.75 CPUs of
+		// their own pods; the memory figures are the claim's default,
+		// whose limits.memory, 8Gi, holds the Machine's 6144 MB.
+		quota: {
+			requestsCPU:    "3"
+			requestsMemory: Cluster.claimQuota.default["requests.memory"]
+			limitsMemory:   Cluster.claimQuota.default["limits.memory"]
+		}
+		// The fork's compose copies its images from these (holos-run's
+		// nginx and model server, DanswerAI's web image), which the
+		// cluster's imageCopy.from may also list.
+		registries: ["ghcr.io/holos-run", "docker.io/onyxdotapp"]
+		credentials: [{
+			OnyxStandalone.credential
+			key: MachinesAPI.credentials.platformSecrets[OnyxStandalone.credential.secret].key
+		}]
 	}
 }
 

@@ -305,6 +305,12 @@ import (
 		// server's -oidc- flags (MachinesAPI.login). It needs initDigest,
 		// whose private root the server trusts the realm with.
 		login?: bool
+		// postgresql is the tag of ghcr.io/cloudnative-pg/postgresql that
+		// the database of a kind of app that holds its own data runs, such
+		// as onyx-standalone's (OnyxStandalone, components/onyx-standalone.cue),
+		// pinned so an operator upgrade does not move it to a new major
+		// version by itself. A cluster that sets none registers no such kind.
+		postgresql?: string
 
 		if MA.kro != _|_ {
 			_kro: "agrees with the write guard"

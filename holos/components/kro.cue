@@ -180,6 +180,16 @@ KRO: {
 			kind:       "Claim"
 			plural:     "claims"
 			definition: "claim"
+			// rootKindLabel is the label of the Namespace a Claim makes that
+			// names the kind of the root that nests the Claim, from the
+			// instance kind label KRO stamps on the Claim
+			// (rootKindExpression), which no definition can set, so that
+			// kro-app-guard admits a root's own child in a namespace only a
+			// Claim of a root of the same kind made: an App and an
+			// OnyxStandalone of one name never write into each other's
+			// namespace.
+			rootKindLabel:      "machines.holos.run/root-kind"
+			rootKindExpression: "${schema.metadata.labels['\(instanceKindLabel)']}"
 		}
 		machinesAPI: {
 			kind:       "MachinesAPI"
@@ -193,18 +203,32 @@ KRO: {
 		// same space as App's, nest only instances named for it, and add its
 		// CRD to crds, as the namespace guard relies on all three
 		// (#ClaimMade).
-		roots: [kind]
+		roots: [kind, for R in others {R.kind}]
+		// others are the root kinds beside App, each a kind of app with a
+		// definition of its own that nests a Claim and a MachinesAPI of the
+		// record's name beside resources of its own (AppKinds,
+		// components/app-kinds.cue): onyx-standalone, where a cluster can
+		// run it (OnyxStandalone, components/onyx-standalone.cue). Each
+		// takes its names from App's space: app-record holds every root to
+		// the same name rules, and machines-api makes one record a name.
+		others: [...{kind: string, plural: string, definition: string}]
+		others: [if OnyxStandalone.enabled {
+			kind:       OnyxStandalone.kind
+			plural:     OnyxStandalone.plural
+			definition: OnyxStandalone.definition
+		}]
 		// kinds are every composition's kind, and nested the ones KRO writes
 		// as a root's children.
 		nested: [claim.kind, machinesAPI.kind]
 		kinds: list.Concat([roots, nested])
 		// rootPlurals are the resources of the roots.
-		rootPlurals: [plural]
-		// crds are the CRDs KRO generates for the three. app-writers holds
-		// every one of them: the roots' to the Machines service, and any
-		// other to KRO's writes of a root's child of its own name, so a kind
-		// added here is never one anyone else may write.
-		crds: [for P in [plural, claim.plural, machinesAPI.plural] {"\(P).\(group)"}]
+		rootPlurals: [plural, for R in others {R.plural}]
+		// crds are the CRDs KRO generates for the definitions: App's and the
+		// two it nests, then the other roots'. app-writers holds every one
+		// of them: the roots', to the Machines service, and any other to
+		// KRO's writes of a root's child of its own name, so a kind added
+		// here is never one anyone else may write.
+		crds: [for P in list.Concat([[plural, claim.plural, machinesAPI.plural], [for R in others {R.plural}]]) {"\(P).\(group)"}]
 	}
 }
 

@@ -278,7 +278,7 @@ func TestAppGuardCEL(t *testing.T) {
 
 	inKube := child("ConfigMap/project")
 	inKube["metadata"].(map[string]any)["namespace"] = "kube-system"
-	refused("a ConfigMap in kube-system", guard, "CREATE", inKube, nil, "is in the namespace the Claim of its App made or in one of")
+	refused("a ConfigMap in kube-system", guard, "CREATE", inKube, nil, "is in the namespace the Claim of its own record made, the own child of a root only where that Claim is of a root of the same kind, or in one of")
 
 	// The namespace of the MachinesAPI's children is its spec's, admitted
 	// only for who made it: the Claim of the App's name.
@@ -293,12 +293,12 @@ func TestAppGuardCEL(t *testing.T) {
 		{"a namespace no instance of KRO made", of("Namespace/" + fixtureName).object},
 	} {
 		guard.namespaceObject = c.ns
-		refused("the MachinesAPI's Secret in "+c.name, guard, "CREATE", secret, nil, "is in the namespace the Claim of its App made")
+		refused("the MachinesAPI's Secret in "+c.name, guard, "CREATE", secret, nil, "is in the namespace the Claim of its own record made")
 	}
 	unlabelled := asChild(of("Namespace/"+fixtureName).object, "Claim", group, fixtureName)
 	delete(unlabelled["metadata"].(map[string]any)["labels"].(map[string]any), "applyset.kubernetes.io/part-of")
 	guard.namespaceObject = unlabelled
-	refused("the MachinesAPI's Secret in a namespace with a Claim's labels but no applyset", guard, "CREATE", secret, nil, "is in the namespace the Claim of its App made")
+	refused("the MachinesAPI's Secret in a namespace with a Claim's labels but no applyset", guard, "CREATE", secret, nil, "is in the namespace the Claim of its own record made")
 	guard.namespaceObject = claimNS
 
 	// An App's children from before the split, which no definition renders

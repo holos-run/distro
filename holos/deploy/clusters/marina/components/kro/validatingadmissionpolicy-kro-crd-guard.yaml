@@ -28,9 +28,10 @@ spec:
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' CustomResourceDefinition
       '' + request.name + '': KRO writes only the CRDs it generates, labelled kro.run/owned'''
     reason: Forbidden
-  - expression: request.name in ["apps.machines.holos.run","claims.machines.holos.run","machinesapis.machines.holos.run"]
+  - expression: request.name in ["apps.machines.holos.run","claims.machines.holos.run","machinesapis.machines.holos.run","onyxstandalones.machines.holos.run"]
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' CustomResourceDefinition
-      '' + request.name + '': on this cluster KRO generates the CRDs of the App kind
-      and the compositions it nests, apps.machines.holos.run, claims.machines.holos.run,
-      machinesapis.machines.holos.run, and no other'''
+      '' + request.name + '': on this cluster KRO generates the CRDs of the kinds
+      of app and the compositions they nest, apps.machines.holos.run, claims.machines.holos.run,
+      machinesapis.machines.holos.run, onyxstandalones.machines.holos.run, and no
+      other'''
     reason: Forbidden

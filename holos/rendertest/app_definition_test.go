@@ -121,8 +121,12 @@ type appDifferences struct {
 // and another child's name.
 var (
 	expressionRE        = regexp.MustCompile(`\$\{([^}]*)\}`)
-	allowedExpressionRE = regexp.MustCompile(`^(schema\.metadata\.name|schema\.spec\.creator\.(username|email)|schema\.spec\.namespace|schema\.spec\.(?:quotaRequestsCPU|quotaRequestsMemory|quotaLimitsMemory)|([a-z][a-zA-Z0-9]*)\.(metadata|spec)\.name)$`)
+	allowedExpressionRE = regexp.MustCompile(`^(schema\.metadata\.name|schema\.spec\.creator\.(username|email)|schema\.spec\.namespace|schema\.spec\.(?:quotaRequestsCPU|quotaRequestsMemory|quotaLimitsMemory)|schema\.metadata\.labels\['kro\.run/instance-kind'\]|([a-z][a-zA-Z0-9]*)\.(metadata|spec)\.name)$`)
 )
+
+// rootKindExpr is the expression of the Claim's Namespace's root-kind label:
+// the instance kind label KRO stamps on the Claim, its root's kind.
+const rootKindExpr = "schema.metadata.labels['kro.run/instance-kind']"
 
 // quotaFields are the fields of a Claim's spec that set its ResourceQuota,
 // the kind's quota.
@@ -220,7 +224,9 @@ func evalApp(t *testing.T, defs []map[string]any, schema map[string]string) (map
 		}
 	}
 	claimRGD := findKind(t, defs, "ResourceGraphDefinition", "claim")
-	// A figure the App leaves out is the Claim's default.
+	// A figure the App leaves out is the Claim's default. The Claim's
+	// instance kind label, which KRO stamps, is its root's kind, App.
+	claimValues[rootKindExpr] = "App"
 	claimSpec, _ := claimRGD["spec"].(map[string]any)["schema"].(map[string]any)["spec"].(map[string]any)
 	for _, f := range quotaFields {
 		if _, ok := claimValues["schema.spec."+f]; ok {
@@ -690,7 +696,11 @@ func TestAppDefinition(t *testing.T) {
 				t.Errorf("%s: AppDifferences adds %s, which the claim already has or cannot hold", objectKey(o), strings.Join(a.Path, "."))
 				continue
 			}
-			m[last] = a.Value
+			// An added value may be the Claim's instance kind label,
+			// which for an App's Claim is App.
+			m[last] = walkStrings(t, a.Value, func(s string) string {
+				return strings.ReplaceAll(s, "${"+rootKindExpr+"}", "App")
+			})
 		}
 	}
 
@@ -991,21 +1001,43 @@ func TestAppDefinitionRBACAndGuards(t *testing.T) {
 		}
 		kinds[group+"/"+plural(fmt.Sprint(c.object["kind"]))] = true
 	}
+	// The other roots (KRO.app.others), each a definition of its own whose
+	// children are a Claim and a MachinesAPI and resources of its own.
+	rootKinds := []string{"App"}
+	others := 0
+	for _, rgd := range ofKind(component, "ResourceGraphDefinition") {
+		name := fmt.Sprint(meta(rgd)["name"])
+		if name == "app" || name == "claim" || name == "machinesapi" {
+			continue
+		}
+		kind := fmt.Sprint(rgd["spec"].(map[string]any)["schema"].(map[string]any)["kind"])
+		rootKinds = append(rootKinds, kind)
+		fromRGD[kind] = rootEntries(t, rgd, fixtureName)
+		others += len(fromRGD[kind])
+		for _, r := range rgd["spec"].(map[string]any)["resources"].([]any) {
+			tpl := r.(map[string]any)["template"].(map[string]any)
+			group, _, found := strings.Cut(fmt.Sprint(tpl["apiVersion"]), "/")
+			if !found {
+				group = ""
+			}
+			kinds[group+"/"+plural(fmt.Sprint(tpl["kind"]))] = true
+		}
+	}
 	for kind := range fromRGD {
 		sort.Strings(fromRGD[kind])
 	}
 	if !reflect.DeepEqual(fromGuard, fromRGD) {
-		for _, kind := range []string{"App", "Claim", "MachinesAPI"} {
+		for _, kind := range append(rootKinds, "Claim", "MachinesAPI") {
 			if !reflect.DeepEqual(fromGuard[kind], fromRGD[kind]) {
 				t.Errorf("kro-app-guard's children of %s are not the definition's:\n--- guard\n%s\n--- definition\n%s", kind, strings.Join(fromGuard[kind], "\n"), strings.Join(fromRGD[kind], "\n"))
 			}
 		}
-		if len(fromGuard) != 3 || len(fromRGD) != 3 {
-			t.Errorf("kro-app-guard has children of %d kinds and the definitions of %d, want 3: App, Claim and MachinesAPI", len(fromGuard), len(fromRGD))
+		if want := len(rootKinds) + 2; len(fromGuard) != want || len(fromRGD) != want {
+			t.Errorf("kro-app-guard has children of %d kinds and the definitions of %d, want %d: %v, Claim and MachinesAPI", len(fromGuard), len(fromRGD), want, rootKinds)
 		}
 	}
-	if len(ids) != n {
-		t.Errorf("%d children, %d guard entries", len(ids), n)
+	if len(ids)+others != n {
+		t.Errorf("%d children, %d guard entries", len(ids)+others, n)
 	}
 
 	// The kinds.

@@ -133,12 +133,14 @@ func childObject(template map[string]any) string {
 	return kind + " " + name
 }
 
-// definitionChildren are the children of the App's definitions, the App's
-// and those it nests, by name, their objects by id, each with the name of the
-// definition it is a child in: a child that moves from one definition to
-// another is removed from the instance of one, which KRO prunes it from, and
-// added to the other's, which may not adopt it. The ids are unique across
-// the definitions (app.cue).
+// definitionChildren are the children of the App's definitions, the App's,
+// those it nests and the other kinds of app's, by name, their objects by
+// <definition>/<id>, each with the name of the definition it is a child in:
+// a child that moves from one definition to another is removed from the
+// instance of one, which KRO prunes it from, and added to the other's,
+// which may not adopt it. The ids of the compositions' children are unique
+// across the definitions (app.cue), but every root names its own two
+// children claim and machinesAPI, so the key holds the definition.
 func definitionChildren(defs map[string]map[string]any) map[string]string {
 	out := map[string]string{}
 	for name, rgd := range defs {
@@ -148,10 +150,17 @@ func definitionChildren(defs map[string]map[string]any) map[string]string {
 			m, _ := r.(map[string]any)
 			id, _ := m["id"].(string)
 			template, _ := m["template"].(map[string]any)
-			out[id] = name + ": " + childObject(template)
+			out[name+"/"+id] = name + ": " + childObject(template)
 		}
 	}
 	return out
+}
+
+// childID is the id of a key of definitionChildren, which app_removals.yaml
+// names a child by.
+func childID(key string) string {
+	_, id, _ := strings.Cut(key, "/")
+	return id
 }
 
 // definitionsByName are the ResourceGraphDefinitions of objects by name.
@@ -275,15 +284,26 @@ func definitionGate(base, next map[string]map[string]any, removals, baseRemovals
 	}
 
 	before, after := definitionChildren(base), definitionChildren(next)
-	used := map[string]bool{}
-	var ids []string
-	for id := range before {
-		ids = append(ids, id)
+	// A child of the compositions keeps its id when it moves to another
+	// definition: find it by its id alone, as before roots had children of
+	// one id.
+	afterByID := map[string][]string{}
+	for key := range after {
+		afterByID[childID(key)] = append(afterByID[childID(key)], key)
 	}
-	sort.Strings(ids)
-	for _, id := range ids {
-		object := before[id]
-		now, ok := after[id]
+	used := map[string]bool{}
+	var keys []string
+	for key := range before {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		id := childID(key)
+		object := before[key]
+		now, ok := after[key]
+		if !ok && len(afterByID[id]) == 1 {
+			now, ok = after[afterByID[id][0]]
+		}
 		var change string
 		switch {
 		case !ok:
