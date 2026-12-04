@@ -543,7 +543,11 @@ let Patches = [
 	// on ext-proc, which ate-setup splices over a YAML comment that
 	// kustomize drops (patchAtenetEgressInject), in emitEgressInjectFlags's
 	// order: each provider's name, address and server name, then the CA and
-	// client certificate every provider shares. One provider here.
+	// client certificate every provider shares. The bundled one, and, where
+	// machines-api resolves the kinds' credentials
+	// (MachinesAPI.credentials), machines-api, which serves the URIs of its
+	// own host, machines.holos.run, with a servicedns certificate as the
+	// bundled one does.
 	(#ContainerPatch & {
 		kind:      "Deployment"
 		name:      "atenet-egress"
@@ -556,13 +560,18 @@ let Patches = [
 		name:      "atenet-egress"
 		index:     1
 		container: "ext-proc"
-		args: [
+		args: list.Concat([[
 			"--credential-provider-name=\(CredentialProvider.name)",
 			"--credential-provider-address=\(CredentialProvider.address)",
 			"--credential-provider-server-name=\(CredentialProvider.serverName)",
+		], [if MachinesAPI.credentials.enabled for A in [
+			"--credential-provider-name=\(MachinesAPI.credentials.provider)",
+			"--credential-provider-address=\(MachinesAPI.credentials.address)",
+			"--credential-provider-server-name=\(MachinesAPI.credentials.host)",
+		] {A}], [
 			"--credential-provider-ca-file=/run/servicedns.podcert.ate.dev/trust-bundle.pem",
 			"--credential-provider-client-cert=/run/podidentity.podcert.ate.dev/credential-bundle.pem",
-		]
+		]])
 	}).out,
 
 	// atelet: no GKE image credential provider, as the kind overlay. Its

@@ -36,13 +36,16 @@ import (
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
 // nothing to check. Each is vendored with the sha256 the release's
 // `checksums` lists for it, which the Holos project co-signing key signs in
-// `checksums.asc` (holos-run/machines-api-release, README, Verify). Every
-// cluster pins v0.28.0, so only it is vendored; it differs from v0.24.0's
-// only in the AppKind's registries, which must be dotted public DNS names and
-// add to the cluster's copy list. holos-run/machines-api is private, and its
+// `checksums.asc` (holos-run/machines-api-release, README, Verify). marina
+// pins v0.29.0 and the other clusters v0.28.0, so both are vendored. v0.28.0's
+// differs from v0.24.0's only in the AppKind's registries, which must be
+// dotted public DNS names and add to the cluster's copy list; v0.29.0's adds
+// the AppKind's credentials. holos-run/machines-api is private, and its
 // releases from v0.24.0 are published in holos-run/machines-api-release:
 // https://github.com/holos-run/machines-api-release/releases/download/v0.28.0/machines-api-crds-v0.28.0.yaml
 // sha256:214297078860191e9df15e7d93189061392ff9f187c3106a4d1510f601e77224
+// https://github.com/holos-run/machines-api-release/releases/download/v0.29.0/machines-api-crds-v0.29.0.yaml
+// sha256:79d8a810316f66d92a2c937082bb23434324ea09057df9f5c5449a6610208a0e
 //
 // From v0.24.0 the asset also holds the cluster-scoped AppKind's CRD
 // (MachinesAPI.appKinds): the release that reads the kinds of app. Its
@@ -92,7 +95,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 				annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
 			}
 		})
-	}], OnRequestPath.patches])
+	}], OnRequestPath.patches, OnCredentials.patches])
 
 	resources: {
 		// The API's route is on the ingress Gateway's shared listener,
@@ -148,11 +151,11 @@ holos: spec: artifacts: [(#FileArtifact & {
 							name:  Name
 							image: MA.image
 							env:   Env
-							ports: list.Concat([[{name: "http", containerPort: MA.port}], OnSecrets.containerPorts, OnAppRoles.containerPorts])
+							ports: list.Concat([[{name: "http", containerPort: MA.port}], OnSecrets.containerPorts, OnAppRoles.containerPorts, OnCredentials.containerPorts])
 							// The kubelet's probes reach an ambient pod from
 							// 169.254.7.127, which cilium-resources' policy
 							// admits.
-							volumeMounts: list.Concat([RulesMounts, OnSubstrate.mounts, OnRequestPath.mounts])
+							volumeMounts: list.Concat([RulesMounts, OnSubstrate.mounts, OnRequestPath.mounts, OnCredentials.mounts])
 							livenessProbe: httpGet: {
 								path: "/healthz"
 								port: "http"
@@ -443,6 +446,82 @@ holos: spec: artifacts: [(#FileArtifact & {
 						to: [{operation: ports: ["\(MA.secrets.port)"]}]
 					}]
 				}
+			}
+		}
+
+		// The credential provider (MachinesAPI.credentials): its Service,
+		// whose name the gateway dials and the server's servicedns
+		// certificate carries (the servicedns signer names the Services
+		// that select the pod when the pod asks for its certificate, so the
+		// Service must exist first: Argo CD applies a Service before a
+		// Deployment of the same sync, and the pod's rollout follows); a
+		// DENY like the secrets listener's, so ztunnel refuses its port to
+		// every mesh identity but the gateway's, which keeps out the pods of
+		// other namespaces but not actors, who reach the port through the
+		// gateway as its identity, so the server's check of the caller's
+		// pod certificate for gatewayID is the only gate against an actor;
+		// and the platform secrets the kinds' credentials
+		// name, copied here from the Secrets Manager's namespace through a
+		// store that may read those alone, which the server may get by name
+		// and no other Secret here.
+		if MA.credentials.enabled {
+			let C = MA.credentials
+			let Names = [for N, _ in C.platformSecrets {N}]
+			Service: (C.service): {
+				metadata: namespace: NS
+				spec: {
+					selector: Labels
+					ports: [{name: "credentials", port: C.port, targetPort: "credentials", appProtocol: "grpc"}]
+				}
+			}
+			AuthorizationPolicy: (C.policy): {
+				metadata: namespace: NS
+				spec: {
+					selector: matchLabels: Labels
+					action: "DENY"
+					rules: [{
+						from: [{source: notPrincipals: [C.egressPrincipal]}]
+						to: [{operation: ports: ["\(C.port)"]}]
+					}]
+				}
+			}
+			(#ScopedSecretStore & {
+				name:      C.store
+				namespace: NS
+				secrets:   list.SortStrings(Names)
+			}).resources
+			for N, V in C.platformSecrets {
+				// Owner, as kagent's copy of the same platform secret: the
+				// platform secret is the truth. Until it is written by hand
+				// through the Secrets Manager this reports an error, and the
+				// gateway refuses the kind's requests to the host with 403.
+				ExternalSecret: (N): {
+					metadata: namespace: NS
+					spec: {
+						refreshInterval: "1h"
+						secretStoreRef: {kind: "SecretStore", name: C.store}
+						target: creationPolicy: "Owner"
+						data: [{secretKey: V.key, remoteRef: {key: N, property: V.key}}]
+					}
+				}
+			}
+			Role: (C.role): {
+				metadata: namespace: NS
+				rules: [{
+					apiGroups: [""]
+					resources: ["secrets"]
+					resourceNames: list.SortStrings(Names)
+					verbs: ["get"]
+				}]
+			}
+			RoleBinding: (C.role): {
+				metadata: namespace: NS
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "Role"
+					name:     C.role
+				}
+				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
 			}
 		}
 
@@ -835,7 +914,7 @@ let OnAppRoles = {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, OnRegion.env, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnDataServices.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env])
+let Env = list.Concat([Base, OnRegion.env, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnDataServices.env, OnCredentials.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env])
 
 // OnRegion is the cluster's one region (MachinesAPI.region), when it has
 // one; empty otherwise: MACHINES_API_REGION, the code, which every release
@@ -1008,6 +1087,76 @@ let OnDataServices = {
 		]
 	}
 	env: [if MA.dataServices.enabled for X in Set.env {X}]
+}
+
+// OnCredentials is the server's credential provider (MachinesAPI.credentials),
+// when enabled; empty otherwise.
+//
+//   - MACHINES_API_CREDENTIALS_NAMESPACE, this namespace, where the kinds'
+//     credentials' Secrets are, and MACHINES_API_CREDENTIALS_LISTEN, the
+//     provider's port, credentials on the container.
+//   - MACHINES_API_CREDENTIALS_CREDENTIAL_FILE, the server's serving
+//     certificate from Substrate's servicedns signer, for the names of the
+//     Services that select the pod, the provider's among them, which the
+//     gateway trusts for every provider; and _CLIENT_CA_FILE, the pod
+//     identity signer's live bundle, which the gateway's certificate
+//     chains to. Both in the volume credentials, a JSON patch of the
+//     Deployment, since the Kubernetes schema the CUE is checked against has
+//     no podCertificate projection. The kubelet rotates the certificate in
+//     place and the server reads both again.
+//   - MACHINES_API_CREDENTIALS_GATEWAY_ID, the gateway's pod identity, the
+//     provider's one caller. The server's check of it is the only gate
+//     against an actor: the port's DENY admits the gateway's mesh identity,
+//     which an actor's request to the port through the gateway carries.
+//   - MACHINES_API_CREDENTIAL_SETTLE, how long a policy holds one version
+//     before a credential is given for it, longer than the gateway may act
+//     on a policy it read (MachinesAPI.credentials.settleSeconds).
+let OnCredentials = {
+	let C = MA.credentials
+	let Set = {
+		env: [
+			{name: "MACHINES_API_CREDENTIALS_NAMESPACE", value: NS},
+			{name: "MACHINES_API_CREDENTIALS_LISTEN", value: ":\(C.port)"},
+			{name: "MACHINES_API_CREDENTIALS_CREDENTIAL_FILE", value: "\(C.dir)/\(C.credentialFile)"},
+			{name: "MACHINES_API_CREDENTIALS_CLIENT_CA_FILE", value: "\(C.dir)/\(C.clientCAFile)"},
+			{name: "MACHINES_API_CREDENTIALS_GATEWAY_ID", value: C.gatewayID},
+			{name: "MACHINES_API_CREDENTIAL_SETTLE", value: "\(C.settleSeconds)s"},
+		]
+		containerPorts: [{name: "credentials", containerPort: C.port}]
+		mounts: [{name: "credentials", mountPath: C.dir, readOnly: true}]
+		patches: [{
+			target: {
+				group:     "apps"
+				kind:      "Deployment"
+				name:      Name
+				namespace: NS
+			}
+			patch: yaml.Marshal([{
+				op:   "add"
+				path: "/spec/template/spec/volumes/-"
+				value: {
+					name: "credentials"
+					projected: sources: [
+						{podCertificate: {
+							signerName:           Substrate.signers.serviceDNS
+							keyType:              "ECDSAP256"
+							credentialBundlePath: C.credentialFile
+						}},
+						{clusterTrustBundle: {
+							signerName: Substrate.signers.podIdentity
+							labelSelector: matchLabels: "podcert.ate.dev/canarying": "live"
+							path: C.clientCAFile
+						}},
+					]
+				}
+			}])
+		}]
+	}
+	let On = C.enabled
+	env: [if On for X in Set.env {X}]
+	containerPorts: [if On for X in Set.containerPorts {X}]
+	mounts: [if On for X in Set.mounts {X}]
+	patches: [if On for X in Set.patches {X}]
 }
 
 // OnRegistryFront is the server's pointer at the claims' robot Secrets

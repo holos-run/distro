@@ -5642,6 +5642,38 @@ the rest, in the Secrets Manager's shape.
   `TestMachinesAPIDataServicesEnabled` renders this path with the gate
   open, with `RENDERTEST_TOOLS=1`.
 
+- **The kinds' credentials** (`MachinesAPI.credentials`). From
+  machines-api 0.29.0, with secrets on, an AppKind may list credentials,
+  such as the Anthropic key, which the egress gateway puts into its
+  Machines' requests to one host in place of a placeholder header, so no
+  Machine and no app database holds them. The server writes the https rule
+  and is the gateway's second credential provider, `machines.holos.run`,
+  on `machines-api-credentials.machines-api.svc:8083`, gRPC over mutual
+  TLS; atenet-egress gets its flags beside the bundled `k8s.io` provider.
+  Its values are `MachinesAPI.credentials.platformSecrets`, copied into
+  this namespace from the platform secrets of the same names in
+  `seabank-prj-platform` (today `anthropic-api-key`, key
+  `ANTHROPIC_API_KEY`), which the server may `get` by name and nothing
+  else. It gives a value only to an actor of an app of the kind whose
+  policy uses the provider's URIs in exactly its own rules, and only after
+  that policy has held one version for
+  `MachinesAPI.credentials.settleSeconds` (`MACHINES_API_CREDENTIAL_SETTLE`,
+  30s). That must exceed the gateway's policy cache TTL (10s, never set
+  here) and its 4s policy fetch timeout. The render fails otherwise, and
+  `TestMachinesAPICredentials` fails if atenet-egress ever sets
+  `--egress-policy-cache-ttl`. Each deploy therefore gives up to 30s of
+  retryable 503s to a Machine's requests that carry the credential's
+  header. The port's DENY admits only the gateway's mesh identity, which
+  keeps the pods of other namespaces out but not actors, who reach it
+  through the gateway. The server's check of the caller's pod certificate
+  for the gateway's SPIFFE ID is the only gate against an actor. Rollout:
+  the server's serving certificate names the Services that select its pod
+  when the pod asks for it, so the Service `machines-api-credentials` must
+  exist before the pod; Argo CD applies a Service before the Deployment of
+  the same sync, and a pod made before it needs a restart.
+  `TestMachinesAPICredentialsEnabled` renders this path with the gate open,
+  with `RENDERTEST_TOOLS=1`.
+
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
 `api` on marina, is a name no claim may take (Adding a project, below). An

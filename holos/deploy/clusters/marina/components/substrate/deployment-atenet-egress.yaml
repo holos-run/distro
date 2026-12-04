@@ -92,6 +92,9 @@ spec:
         - --credential-provider-name=k8s.io
         - --credential-provider-address=k8s-credential-provider.ate-system.svc:50051
         - --credential-provider-server-name=k8s-credential-provider.ate-system.svc
+        - --credential-provider-name=machines.holos.run
+        - --credential-provider-address=machines-api-credentials.machines-api.svc:8083
+        - --credential-provider-server-name=machines-api-credentials.machines-api.svc
         - --credential-provider-ca-file=/run/servicedns.podcert.ate.dev/trust-bundle.pem
         - --credential-provider-client-cert=/run/podidentity.podcert.ate.dev/credential-bundle.pem
         env:
