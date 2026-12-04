@@ -27,14 +27,29 @@ var appsRoleRules = map[string][]string{
 // appKindsRole is the ClusterRole machines-api gets for the kinds of app
 // (MachinesAPI.appKinds), from the release that reads them, whatever the
 // cluster's components, and appKindsRoleRules its rules: the AppKinds,
-// their status alone, and the KRO definitions they name. App is the one
-// record kind today, whose grant is appsRole's.
+// their status alone, and the KRO definitions they name. App's records'
+// grant is appsRole's; a cluster that registers another kind adds get,
+// list, create and delete on its records (wantKindRules).
 const appKindsRole = "machines-api-app-kinds"
 
 var appKindsRoleRules = map[string][]string{
 	"machines.holos.run/appkinds":        {"get", "list", "watch"},
 	"machines.holos.run/appkinds/status": {"get", "update", "patch"},
 	"kro.run/resourcegraphdefinitions":   {"get"},
+}
+
+// wantKindRules is appKindsRoleRules with the records of the other kinds a
+// cluster registers, by their plurals, which the release that writes them
+// creates and deletes.
+func wantKindRules(plurals ...string) map[string][]string {
+	want := map[string][]string{}
+	for k, v := range appKindsRoleRules {
+		want[k] = slices.Clone(v)
+	}
+	for _, p := range plurals {
+		want["machines.holos.run/"+p] = []string{"get", "list", "create", "delete"}
+	}
+	return want
 }
 
 // wantAppsRoleRules is appsRoleRules for a release that destroys Apps or
@@ -154,11 +169,12 @@ func pinnedAtLeast(t *testing.T, pins string, minor int) bool {
 // ClusterRole, bound to the server, from 0.18.0 on a cluster that names
 // app-definition, with delete on Apps from 0.20.0; and appKindsRole from
 // 0.24.0, on every cluster.
-func checkAppRecords(t *testing.T, cluster string, got appRecordsRender, release, destroys, kinds, definition bool) {
+func checkAppRecords(t *testing.T, cluster string, got appRecordsRender, release, destroys, kinds, definition bool, otherRecords ...string) {
 	t.Helper()
+	wantKinds := wantKindRules(otherRecords...)
 	switch {
-	case kinds && (!got.kindsBound || !reflect.DeepEqual(got.kindRules, appKindsRoleRules)):
-		t.Errorf("%s: %s = %v, bound %v; want %v, bound to machines-api alone", cluster, appKindsRole, got.kindRules, got.kindsBound, appKindsRoleRules)
+	case kinds && (!got.kindsBound || !reflect.DeepEqual(got.kindRules, wantKinds)):
+		t.Errorf("%s: %s = %v, bound %v; want %v, bound to machines-api alone", cluster, appKindsRole, got.kindRules, got.kindsBound, wantKinds)
 	case !kinds && (got.kindRules != nil || got.kindsBound):
 		t.Errorf("%s: machines-api before 0.24.0 has %s", cluster, appKindsRole)
 	}
@@ -221,7 +237,13 @@ func TestMachinesAPIAppRecords(t *testing.T) {
 		_, err = os.Stat(filepath.Join(filepath.Dir(dir), "app-definition"))
 		release, definition := writesAppRecords(t, string(pins)), err == nil
 		seen[cluster] = release && definition
-		checkAppRecords(t, cluster, readAppRecords(t, readRenderedObjects(t, dir)), release, destroysApps(t, string(pins)), readsKinds(t, string(pins)), definition)
+		// The onyx-standalone kind, where the cluster registers it
+		// (TestOnyxStandaloneRendered).
+		var others []string
+		if _, err := os.Stat(filepath.Join(dir, "appkind-"+onyxKind+".yaml")); err == nil {
+			others = append(others, onyxPlural)
+		}
+		checkAppRecords(t, cluster, readAppRecords(t, readRenderedObjects(t, dir)), release, destroysApps(t, string(pins)), readsKinds(t, string(pins)), definition, others...)
 	}
 	if !seen["marina"] {
 		t.Errorf("marina does not both pin machines-api 0.18.0 or later and name app-definition")

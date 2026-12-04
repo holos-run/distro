@@ -25,3 +25,12 @@ rules:
   - resourcegraphdefinitions
   verbs:
   - get
+- apiGroups:
+  - machines.holos.run
+  resources:
+  - onyxstandalones
+  verbs:
+  - get
+  - list
+  - create
+  - delete

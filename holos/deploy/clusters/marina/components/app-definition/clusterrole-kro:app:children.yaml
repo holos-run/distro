@@ -63,6 +63,7 @@ rules:
         - external-secrets.io
       resources:
         - externalsecrets
+        - secretstores
       verbs:
         - get
         - list
@@ -127,6 +128,18 @@ rules:
         - policy.cert-manager.io
       resources:
         - certificaterequestpolicies
+      verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+    - apiGroups:
+        - postgresql.cnpg.io
+      resources:
+        - clusters
       verbs:
         - get
         - list

@@ -233,6 +233,15 @@ cd onyx-foss/backend
 fly deploy -a <app> --config ../deployment/fly/fly.standalone.toml
 ```
 
+On a cluster with the `onyx-standalone` kind (marina), create the app with
+`fly apps create <app> --kind onyx-standalone` first. The kind's definition
+makes the app's PostgreSQL and writes the fly secrets the README lists, so
+none is set by hand. A preview runs one Machine of 3 CPUs, the kind's cap
+and what the toml asks for, so deploy with `--ha=false`: two Machines would
+both migrate the app's one database. gutenberg-mcp and its egress to
+`gutendex.com` and `www.gutenberg.org` are deferred: no image of it is in an
+allowed registry, and an AppKind has no field for plain egress.
+
 ## Branches
 
 Each fork has dated branches named `holos-<date>`, such as

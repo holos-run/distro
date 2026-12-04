@@ -23,8 +23,10 @@ import (
 // one MachinesAPI of its name, each a KRO instance of a definition of its
 // own, and the MachinesAPI reads the namespace the Claim made from the
 // Claim's status. AppCompositions says which objects are the MachinesAPI's.
-// A kind of app a later change adds nests the same two beside resources of
-// its own.
+// Every other root kind (KRO.app.others) nests the same two beside resources
+// of its own (AppRootExtras, onyx_standalone.cue), in a definition of its
+// own that this component renders too, and the guard and KRO's grants cover
+// those resources by the root's kind.
 //
 // The children of the Claim and the MachinesAPI are the placeholder claim's
 // objects (#ClaimPlaceholderRender, claim.cue), with machinesAPI and every
@@ -128,6 +130,11 @@ AppDifferences: {
 	// added are the fields an App's children set that the claim's do not,
 	// by kind and path, three deep.
 	added: [{
+		kind: "Namespace"
+		path: ["metadata", "labels", KRO.app.claim.rootKindLabel]
+		value: KRO.app.claim.rootKindExpression
+		why:   "The Namespace names the kind of the root whose Claim made it, from the instance kind label KRO stamps on the Claim, which no definition can set, so kro-app-guard admits a root's own child only in a namespace a Claim of a root of its kind made."
+	}, {
 		kind: "ExternalSecret"
 		path: ["spec", "target", "template"]
 		// A template, with no data of its own, so the generator's key is
@@ -354,7 +361,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		}
 		// Expressions are the only ${...} a child may hold: the schema's four,
 		// the Claim's quota figures, and a reference to another child's name.
-		let Expression = #"^\$\{(schema\.metadata\.name|schema\.spec\.creator\.(username|email)|schema\.spec\.namespace|schema\.spec\.(quotaRequestsCPU|quotaRequestsMemory|quotaLimitsMemory)|[a-z][a-zA-Z0-9]*\.(metadata|spec)\.name)\}$"#
+		let Expression = #"^\$\{(schema\.metadata\.name|schema\.spec\.creator\.(username|email)|schema\.spec\.namespace|schema\.spec\.(quotaRequestsCPU|quotaRequestsMemory|quotaLimitsMemory)|schema\.metadata\.labels\['kro\.run/instance-kind'\]|[a-z][a-zA-Z0-9]*\.(metadata|spec)\.name)\}$"#
 
 		// Group is each child's API group.
 		let GroupOf = {
@@ -599,65 +606,137 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			username: E.username
 			email:    E.email
 		}
-		let AppChildren = {
-			claim: {
-				id:       "claim"
-				group:    KA.group
-				resource: KA.claim.plural
-				template: {
-					apiVersion: "\(KA.group)/\(KA.version)"
-					kind:       KA.claim.kind
-					metadata: name: E.name
-					spec: {
-						creator: NestedCreatorExpr
-						// The quota of the App's kind (AppKinds, which names
-						// this definition), fixed at render: each figure
-						// that is not the Claim's default, which the Claim
-						// takes for one left out. So the App's definition
-						// names a field of the Claim's only when the kind
-						// asks for other figures: KRO builds the App's
-						// definition against the Claim's CRD as it is, and
-						// fails for good on a field that CRD does not have
-						// yet, as when both definitions change in one sync.
-						let Q = AppKinds[AppKindOf[KA.definition]].claimQuota
-						let D = Cluster.claimQuota.default
-						for FIGURE, FIELD in QuotaFields {
-							let F = {requestsCPU: "requests.cpu", requestsMemory: "requests.memory", limitsMemory: "limits.memory"}
-							for QF, QV in Q if F[QF] == FIGURE if QV != (#QuotaQuantity & {figure: FIGURE, in: D[FIGURE]}).canonical {
-								(FIELD): QV
+
+		// Roots are the root kinds, each a record the Machines service
+		// writes: App, then the others (KRO.app.others), each with a
+		// definition of its own that nests a Claim and a MachinesAPI of its
+		// name, and the resources of its own (AppRootExtras,
+		// onyx_standalone.cue).
+		let Roots = [
+			{kind: KA.kind, plural: KA.plural, definition: KA.definition},
+			for R in K.app.others {R},
+		]
+		let Extras = {
+			for R in Roots {
+				(R.kind): [if AppRootExtras[R.kind] != _|_ for X in AppRootExtras[R.kind] {X}]
+			}
+		}
+
+		// RootChildrenOf are a root's children of the two compositions, a
+		// Claim and a MachinesAPI of its name, by composition: the
+		// MachinesAPI reads its namespace from the Claim's status, so KRO
+		// makes it once the Claim is Ready, and deletes it, and what it
+		// made, before the Claim.
+		let RootChildrenOf = {
+			definition: string
+			out: {
+				claim: {
+					id:       "claim"
+					group:    KA.group
+					resource: KA.claim.plural
+					template: {
+						apiVersion: "\(KA.group)/\(KA.version)"
+						kind:       KA.claim.kind
+						metadata: name: E.name
+						spec: {
+							creator: NestedCreatorExpr
+							// The quota of the root's kind (AppKinds, which
+							// names this definition), fixed at render: each
+							// figure that is not the Claim's default, which
+							// the Claim takes for one left out. So the root's
+							// definition names a field of the Claim's only
+							// when the kind asks for other figures: KRO
+							// builds the root's definition against the
+							// Claim's CRD as it is, and fails for good on a
+							// field that CRD does not have yet, as when both
+							// definitions change in one sync.
+							let Q = AppKinds[AppKindOf[definition]].claimQuota
+							let D = Cluster.claimQuota.default
+							for FIGURE, FIELD in QuotaFields {
+								let F = {requestsCPU: "requests.cpu", requestsMemory: "requests.memory", limitsMemory: "limits.memory"}
+								for QF, QV in Q if F[QF] == FIGURE if QV != (#QuotaQuantity & {figure: FIGURE, in: D[FIGURE]}).canonical {
+									(FIELD): QV
+								}
 							}
 						}
 					}
 				}
-			}
-			machinesAPI: {
-				id:       "machinesAPI"
-				group:    KA.group
-				resource: KA.machinesAPI.plural
-				template: {
-					apiVersion: "\(KA.group)/\(KA.version)"
-					kind:       KA.machinesAPI.kind
-					metadata: name: E.name
-					spec: {
-						creator:   NestedCreatorExpr
-						namespace: "${claim.status.namespace}"
+				machinesAPI: {
+					id:       "machinesAPI"
+					group:    KA.group
+					resource: KA.machinesAPI.plural
+					template: {
+						apiVersion: "\(KA.group)/\(KA.version)"
+						kind:       KA.machinesAPI.kind
+						metadata: name: E.name
+						spec: {
+							creator:   NestedCreatorExpr
+							namespace: "${claim.status.namespace}"
+						}
 					}
 				}
 			}
 		}
+		// AppChildren are the App's own children.
+		let AppChildren = (RootChildrenOf & {definition: KA.definition}).out
+
+		// ExtraGuard is a root's own resource as the guard matches it, as a
+		// composition's child's guard is: its namespace, the one the root's
+		// Claim made, as %s, and a field that refers to another of the
+		// root's resources by name as that name.
+		let ExtraGuard = {
+			kind: string
+			in: {...}
+			let T = in.template
+			let ById = {for X in Extras[kind] {(X.id): X}}
+			let Resolve = {
+				in: string
+				out: [
+					if in == "${claim.status.namespace}" {"%s"},
+					if in =~ #"^\$\{[a-z][a-zA-Z0-9]*\.metadata\.name\}$"# {ById[strings.TrimSuffix(strings.TrimPrefix(in, "${"), ".metadata.name}")].template.metadata.name},
+					in,
+				][0] & !~#"\$\{"#
+			}
+			out: {
+				group:     (GroupOf & {apiVersion: T.apiVersion}).group
+				resource:  #AppResources[T.kind]
+				namespace: (Resolve & {in: T.metadata.namespace}).out
+				name:      T.metadata.name
+				roleRef: [
+					if T.roleRef != _|_ {"\(T.roleRef.kind)/\((Resolve & {in: T.roleRef.name}).out)"},
+					"",
+				][0]
+				subjects: [
+					if T.subjects != _|_ {strings.Join([for S in T.subjects {
+						"\(S.kind)/\([if S.namespace != _|_ {(Resolve & {in: S.namespace}).out}, ""][0])/\((Resolve & {in: S.name}).out)"
+					}], ",")},
+					"",
+				][0]
+				rules: [if T.rules != _|_ {(#AppRules & {in: T.rules}).out}, ""][0]
+			}
+		}
+		// A root's own resources hold no ${ but the root's name, the
+		// namespace its Claim made and another child's name.
+		_extraExpressions: [
+			for _, XS in Extras for X in XS
+			for EX in regexp.FindAll(#"\$\{[^}]*\}"#, json.Marshal(X.template), -1)
+			if EX !~ #"^\$\{(schema\.metadata\.name|claim\.status\.namespace|[a-z][a-zA-Z0-9]*\.metadata\.name)\}$"# {"\(X.id) holds \(EX)"},
+		] & []
 
 		// GuardChildren are each composition's children as the guard matches
 		// them, by the kind of the instance that writes them.
 		let GuardChildren = {
-			(KA.kind): [for N in ["claim", "machinesAPI"] {
-				group:     KA.group
-				resource:  AppChildren[N].resource
-				namespace: ""
-				name:      "%s"
-				roleRef:   ""
-				subjects:  ""
-				rules:     ""
-			}]
+			for R in Roots {
+				(R.kind): list.Concat([[for N in ["claim", "machinesAPI"] {
+					group:     KA.group
+					resource:  AppChildren[N].resource
+					namespace: ""
+					name:      "%s"
+					roleRef:   ""
+					subjects:  ""
+					rules:     ""
+				}], [for X in Extras[R.kind] {(ExtraGuard & {kind: R.kind, in: X}).out}]])
+			}
 			for N, X in Nested {(X.kind.kind): [for C in X.children {C.guard}]}
 		}
 
@@ -666,6 +745,9 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		let ByGroup = {
 			for C in Children {(C.group): (C.resource): true}
 			for _, C in AppChildren {(C.group): (C.resource): true}
+			for _, XS in Extras for X in XS {
+				((GroupOf & {apiVersion: X.template.apiVersion}).group): (#AppResources[X.template.kind]): true
+			}
 		}
 
 		// AppOnly are the resources of ByGroup that are not the kro
@@ -769,6 +851,58 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				}
 			}
 
+			// The other roots (KRO.app.others), each a kind of app whose
+			// definition nests the same Claim and MachinesAPI as an App's,
+			// with its kind's quota, and adds its own resources
+			// (AppRootExtras). Its schema is App's: the Machines service
+			// writes every root with the same spec, and app-record holds
+			// each the same.
+			for R in K.app.others {
+				let Own = Extras[R.kind]
+				let Children = RootChildrenOf & {definition: R.definition}
+				ResourceGraphDefinition: (R.definition): {
+					metadata: {
+						labels: "holos.run/component": [if AppKindsOK {"app-definition"}][0]
+						annotations: "argocd.argoproj.io/sync-wave": "1"
+					}
+					spec: {
+						schema: {
+							apiVersion: KA.version
+							kind:       R.kind
+							group:      KA.group
+							plural:     R.plural
+							scope:      "Cluster"
+							categories: [MachinesAPI.name]
+							types: Creator: {
+								issuer:   #"string | required=true immutable=true description="The issuer of the creator's OIDC token.""#
+								subject:  #"string | required=true immutable=true description="The subject of the creator's OIDC token.""#
+								username: #"string | required=true immutable=true maxLength=253 pattern="\#(#AppUsernamePattern)" description="The creator's Keycloak username, the app's owner.""#
+								email:    #"string | required=true immutable=true pattern="^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$" description="The creator's email, by which holos-controller finds them in the realm.""#
+							}
+							spec: {
+								creator: #"Creator | required=true immutable=true description="Who created the app.""#
+								org:     #"string | required=true immutable=true enum="\#(MachinesAPI.organization)" description="The Machines service's organization the app is in.""#
+							}
+							status: namespace: "${claim.status.namespace}"
+							additionalPrinterColumns: [
+								{name: "Creator", type: "string", jsonPath: ".spec.creator.username"},
+								{name: "State", type: "string", jsonPath: ".status.state"},
+								{name: "Age", type: "date", jsonPath: ".metadata.creationTimestamp"},
+							]
+						}
+						resources: list.Concat([[for N in ["claim", "machinesAPI"] {
+							id:       Children.out[N].id
+							template: Children.out[N].template
+							readyWhen: [(Ready & {id: Children.out[N].id}).out]
+						}], [for X in Own {
+							id:       X.id
+							template: X.template
+							if X.readyWhen != _|_ {readyWhen: X.readyWhen}
+						}]])
+					}
+				}
+			}
+
 			// KRO's own access to the three kinds and their status, which it
 			// does not hold in the chart's aggregation mode. No
 			// aggregate-to-admin or aggregate-to-edit label, as Release and
@@ -777,7 +911,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				metadata: labels: (K.aggregateLabel): "true"
 				rules: [{
 					apiGroups: [KA.group]
-					resources: list.Concat([for P in [KA.plural, KA.claim.plural, KA.machinesAPI.plural] {[P, "\(P)/status"]}])
+					resources: list.Concat([for P in list.Concat([[KA.plural, KA.claim.plural, KA.machinesAPI.plural], [for R in K.app.others {R.plural}]]) {[P, "\(P)/status"]}])
 					verbs: ["get", "list", "watch", "update", "patch"]
 				}]
 			}
@@ -939,8 +1073,8 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						// namespace is a field of its spec but is admitted here
 						// for who made it alone.
 						{
-							expression:        "request.operation == 'DELETE' || variables.ns == '' || variables.ns.matches('^(\(strings.Join(Namespaces, "|")))$') || (variables.app != '' && variables.ns == variables.app && \((#ClaimMade & {labels: "variables.obj.metadata.?labels.orValue({})"}).out))"
-							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': a child of an App, a Claim or a MachinesAPI is in the namespace the Claim of its App made or in one of \#(strings.Join(Namespaces, ", ")) alone'"#
+							expression:        "request.operation == 'DELETE' || variables.ns == '' || variables.ns.matches('^(\(strings.Join(Namespaces, "|")))$') || (variables.app != '' && variables.ns == variables.app && \((#ClaimMade & {labels: "variables.obj.metadata.?labels.orValue({})"}).out) && (!(variables.kind in \(json.Marshal(K.app.roots))) || namespaceObject.metadata.?labels[?'\(KA.claim.rootKindLabel)'].orValue('') == variables.kind))"
+							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': a child of an app record, a Claim or a MachinesAPI is in the namespace the Claim of its own record made, the own child of a root only where that Claim is of a root of the same kind, or in one of \#(strings.Join(Namespaces, ", ")) alone'"#
 							reason:            "Forbidden"
 						},
 						{
@@ -1053,6 +1187,9 @@ let What = #"request.resource.resource + ' ' + (variables.ns != '' ? variables.n
 	RequestAuthentication:    "requestauthentications"
 	ExternalSecret:           "externalsecrets"
 	Password:                 "passwords"
+	// A root's own resources (AppRootExtras, onyx_standalone.cue).
+	Cluster:     "clusters"
+	SecretStore: "secretstores"
 }
 
 // #AppRules are RBAC rules as one string, as the guard compares them: each

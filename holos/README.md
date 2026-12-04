@@ -5674,6 +5674,59 @@ the rest, in the Secrets Manager's shape.
   `TestMachinesAPICredentialsEnabled` renders this path with the gate open,
   with `RENDERTEST_TOOLS=1`.
 
+- **The onyx-standalone kind** (`OnyxStandalone`,
+  `components/onyx-standalone.cue`). An Onyx preview that holds its own
+  data, from the holos-run/onyx-foss fork's `compose.standalone.yaml`
+  (`docs/forks.md`). Its record, an `OnyxStandalone`, is a root beside
+  `App` (`KRO.app.others`): its definition, `onyx-standalone`, nests the
+  same Claim and MachinesAPI as an App's, with the kind's quota, and adds
+  resources of its own (`AppRootExtras`,
+  `components/project/onyx_standalone.cue`) in the namespace the Claim
+  made. A CloudNativePG `Cluster` `db` of one instance, PostgreSQL at
+  `pins.machinesAPI.postgresql`, whose `inheritedMetadata` labels `db-rw`
+  `machines.holos.run/tls-passthrough: "true"`, and with the `-r` and
+  `-ro` Services off, so `db-rw` is the app's one data service. And the
+  fly secrets the compose reads, merged by an `ExternalSecret` into the
+  app's one Secret, `machines-api-secrets`: `POSTGRES_HOST`
+  (`db-rw.<app>.svc.cluster.local`), `POSTGRES_USER`,
+  `POSTGRES_PASSWORD` and `POSTGRES_DB` from CNPG's `db-app`,
+  `POSTGRES_CA_PEM` from `db-ca`, `USER_AUTH_SECRET` from a Password
+  generator's Secret `onyx-user-auth`, and `WEB_DOMAIN`, the app's URL,
+  read through a SecretStore whose ServiceAccount may get those three
+  Secrets in the app's namespace and no other. A person's own
+  `fly secrets set` keys stay. External Secrets adds its managed label and
+  data-hash annotation to the Secret and watches it, so one of these seven
+  that a person changes or removes is put back at once. kro-app-guard holds
+  KRO's writes of these to exactly the definition's, by the
+  `OnyxStandalone` kind, and admits a root's own child only in a namespace
+  whose Claim is of a root of the same kind: a Claim's Namespace carries
+  `machines.holos.run/root-kind` from the instance kind label KRO stamps on
+  the Claim, its root's kind, which no definition can set. So an `App` and
+  an `OnyxStandalone` of one
+  name never write into each other's namespace. app-writers and app-record
+  hold an `OnyxStandalone` as they hold an App, and name the record's kind
+  in their refusals. The AppKind caps a Machine at 3 CPUs and 6144 MB
+  (marina's gVisor workers have 3950m each, and Substrate refuses an actor
+  larger than every worker), one record on the cluster (one 3-CPU actor
+  fits on marina's general workers today), the registries
+  `ghcr.io/holos-run` and `docker.io/onyxdotapp`, and the Anthropic
+  credential. Its Machine count cap is two, the least a kind may have, but
+  a preview runs one Machine, deployed with `--ha=false`: two would both
+  run `alembic upgrade head` on the one database. The namespace's quota,
+  `requests.cpu` 3 for the kind's Machine, holds only the database, 250m,
+  so the app's owner, admin of the namespace, may run about 2.75 CPUs of
+  pods of their own there. The database has no backup: a preview's data is
+  disposable, and goes with the app. gutenberg-mcp, which the plan named,
+  and its egress to `gutendex.com` and `www.gutenberg.org` are deferred:
+  no image of it is in an allowed registry, and an AppKind has no field for
+  plain egress, only for credentials. It renders only where all of that
+  can run: machines-api 0.29.0 with App records, image copy, data services
+  and credentials, the cluster holding `anthropic-api-key`, and
+  `pins.machinesAPI.postgresql` set; today that is marina alone.
+  `TestOnyxStandaloneRendered`, `TestOnyxStandaloneKind`,
+  `TestOnyxStandaloneDefinition`, `TestOnyxStandaloneGuards` and
+  `TestOnyxStandaloneGuardCEL` check it.
+
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
 `api` on marina, is a name no claim may take (Adding a project, below). An

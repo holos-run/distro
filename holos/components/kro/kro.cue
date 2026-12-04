@@ -319,13 +319,14 @@ _Resources: #Resources & {
 				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': KRO writes only the CRDs it generates, labelled \#(K.ownedLabel)'"#
 				reason:            "Forbidden"
 			},
-			// With the app-definition component, the definitions of the App
-			// and of the two compositions it nests are the only ones
-			// (app_admission.cue holds who writes one), and so theirs are the
-			// only CRDs KRO generates.
+			// With the app-definition component, the definitions of the App,
+			// of the two compositions it nests and of the other kinds of app
+			// (KRO.app.others) are the only ones (app_admission.cue holds who
+			// writes one), and so theirs are the only CRDs KRO generates.
 			if K.app.enabled {
+				let What = [if len(K.app.others) == 0 {"the App kind and the compositions it nests"}, "the kinds of app and the compositions they nest"][0]
 				expression:        "request.name in \(json.Marshal(K.app.crds))"
-				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': on this cluster KRO generates the CRDs of the App kind and the compositions it nests, \#(strings.Join(K.app.crds, ", ")), and no other'"#
+				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': on this cluster KRO generates the CRDs of \#(What), \#(strings.Join(K.app.crds, ", ")), and no other'"#
 				reason:            "Forbidden"
 			},
 		]

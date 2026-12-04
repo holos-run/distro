@@ -9,7 +9,7 @@ spec:
     matchConditions:
         - expression: request.userInfo.username == 'system:serviceaccount:kro:kro'
           name: kro
-        - expression: '!((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') in ["App","Claim","MachinesAPI"] && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''') == ''machines.holos.run'')'
+        - expression: '!((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') in ["App","OnyxStandalone","Claim","MachinesAPI"] && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''') == ''machines.holos.run'')'
           name: not-an-app-child
     matchConstraints:
         resourceRules:
@@ -66,6 +66,7 @@ spec:
                 - DELETE
               resources:
                 - externalsecrets
+                - secretstores
             - apiGroups:
                 - gateway.networking.k8s.io
               apiVersions:
@@ -119,6 +120,16 @@ spec:
                 - DELETE
               resources:
                 - certificaterequestpolicies
+            - apiGroups:
+                - postgresql.cnpg.io
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - clusters
             - apiGroups:
                 - quay.holos.run
               apiVersions:

@@ -22,7 +22,8 @@ spec:
         kind: ConfigMap
     validations:
         - expression: has(object.spec)
-          message: An App needs a spec that names its creator and its organization, and this one has none.
+          message: An app record needs a spec that names its creator and its organization, and this one has none.
+          messageExpression: request.kind.kind + ' ' + request.name + ' needs a spec that names its creator and its organization, and has none.'
           reason: Invalid
         - expression: '!variables.create || variables.name.matches(''^[a-z0-9]+(-[a-z0-9]+)*$'')'
           message: An app's name is lower-case letters and digits, with single dashes between them.
@@ -49,11 +50,12 @@ spec:
           messageExpression: '''The creator\''s email '' + variables.email + '' is not an email address in lower case.'''
           reason: Invalid
         - expression: '!has(object.spec) || object.spec.?creator.?issuer.orValue('''') == ''https://keycloak.shipyard.bank.internal/realms/default'''
-          message: An App's creator signed in to https://keycloak.shipyard.bank.internal/realms/default, the realm of this cluster.
+          message: An app record's creator signed in to https://keycloak.shipyard.bank.internal/realms/default, the realm of this cluster.
           messageExpression: '''The creator\''s issuer '' + (has(object.spec) ? object.spec.?creator.?issuer.orValue('''') : '''') + '' is not https://keycloak.shipyard.bank.internal/realms/default, the realm of this cluster.'''
           reason: Invalid
         - expression: '!has(object.spec) || object.spec.?org.orValue('''') == ''shipyard'''
-          message: An App is in the organization shipyard, the Machines service's on this cluster.
+          message: An app record is in the organization shipyard, the Machines service's on this cluster.
+          messageExpression: request.kind.kind + ' ' + request.name + ' is not in the organization shipyard, the Machines service\'s on this cluster.'
           reason: Invalid
     variables:
         - expression: object.metadata.name

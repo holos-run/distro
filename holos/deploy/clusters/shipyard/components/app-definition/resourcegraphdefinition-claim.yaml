@@ -399,6 +399,7 @@ spec:
                     istio.io/dataplane-mode: ambient
                     kubernetes.io/metadata.name: ${schema.metadata.name}
                     machines.holos.run/app: "true"
+                    machines.holos.run/root-kind: ${schema.metadata.labels['kro.run/instance-kind']}
                 name: ${schema.metadata.name}
         - id: referenceGrantProjectApp
           template:

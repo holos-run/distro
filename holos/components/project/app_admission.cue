@@ -202,7 +202,8 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		// the rest, which only KRO writes, as a root's children.
 		let Plurals = [for C in K.app.crds {strings.Split(C, ".")[0]}]
 		let Nested = [for P in Plurals if !list.Contains(K.app.rootPlurals, P) {P}]
-		_appWritersRoots: K.app.rootPlurals & [Apps]
+		// App's own first, then the other roots' (KRO.app.others).
+		_appWritersRoots: K.app.rootPlurals[0] & Apps
 		ValidatingAdmissionPolicy: "app-writers": spec: {
 			failurePolicy: "Fail"
 			matchConstraints: resourceRules: [{
@@ -234,19 +235,19 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			validations: [
 				{
 					expression:        "request.operation != 'CREATE' || variables.nested || variables.writer"
-					message:           "Only the Machines service may create an App."
-					messageExpression: "'Only the Machines service may create an App, and ' + variables.user + ' is not it: create the app through the Machines service.'"
+					message:           "Only the Machines service may create an app record."
+					messageExpression: "'Only the Machines service may create ' + variables.what + ', and ' + variables.user + ' is not it: create the app through the Machines service.'"
 					reason:            "Forbidden"
 				},
 				{
 					expression:        "request.operation != 'CREATE' || !variables.nested || (variables.user == '\(U.kro)' && variables.rooted)"
-					message:           "Only KRO may create a Claim or a MachinesAPI, as the child of an App of the same name."
-					messageExpression: "variables.user == '\(U.kro)' ? 'KRO may create ' + variables.what + ' only as the child of an App named ' + request.name + ', whose applyset and instance labels it carries.' : 'Only KRO may create ' + variables.what + ', as the child of an App of the same name, and ' + variables.user + ' is not KRO.'"
+					message:           "Only KRO may create a Claim or a MachinesAPI, as the child of an app record of the same name."
+					messageExpression: "variables.user == '\(U.kro)' ? 'KRO may create ' + variables.what + ' only as the child of an app record named ' + request.name + ', whose applyset and instance labels it carries.' : 'Only KRO may create ' + variables.what + ', as the child of an app record of the same name, and ' + variables.user + ' is not KRO.'"
 					reason:            "Forbidden"
 				},
 				{
 					expression:        "request.operation != 'UPDATE' || !variables.status || variables.user == '\(U.kro)'"
-					message:           "Only KRO may write the status of an App, a Claim or a MachinesAPI."
+					message:           "Only KRO may write the status of an app record, a Claim or a MachinesAPI."
 					messageExpression: "'Only KRO may write the status of ' + variables.what + ', and ' + variables.user + ' is not KRO.'"
 					reason:            "Forbidden"
 				},
@@ -255,8 +256,8 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					// deleted in the foreground, as Argo CD's prune and
 					// --cascade=foreground delete.
 					expression:        "request.operation != 'UPDATE' || variables.status || variables.nested || variables.writer || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
-					message:           "Only the Machines service may change an App."
-					messageExpression: "variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of App ' + request.name + ', not its spec or other metadata.' : 'Only the Machines service may change App ' + request.name + ', and ' + variables.user + ' is not it.'"
+					message:           "Only the Machines service may change an app record."
+					messageExpression: "variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the Machines service may change ' + variables.what + ', and ' + variables.user + ' is not it.'"
 					reason:            "Forbidden"
 				},
 				{
@@ -264,20 +265,20 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					// definition, and stamps its own labels on it as an
 					// instance; it stays its root's child.
 					expression:        "request.operation != 'UPDATE' || variables.status || !variables.nested || (variables.user == '\(U.kro)' && variables.rooted) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
-					message:           "Only KRO may change a Claim or a MachinesAPI, which stays the child of the App of its name."
-					messageExpression: "variables.user == '\(U.kro)' ? 'KRO may change ' + variables.what + ' only as the child of the App named ' + request.name + ', whose applyset and instance labels it keeps.' : 'Only KRO may change ' + variables.what + ', and ' + variables.user + ' is not KRO.'"
+					message:           "Only KRO may change a Claim or a MachinesAPI, which stays the child of the app record of its name."
+					messageExpression: "variables.user == '\(U.kro)' ? 'KRO may change ' + variables.what + ' only as the child of the app record named ' + request.name + ', whose applyset and instance labels it keeps.' : 'Only KRO may change ' + variables.what + ', and ' + variables.user + ' is not KRO.'"
 					reason:            "Forbidden"
 				},
 				{
 					expression:        "request.operation != 'DELETE' || variables.nested || variables.writer || request.userInfo.?groups.orValue([]).exists(g, g in \(json.Marshal(A.deleters)))"
-					message:           "Only the Machines service and the platform's owners may delete an App."
-					messageExpression: "'Only the Machines service and the platform\\'s owners may delete App ' + request.name + ', and ' + variables.user + ' is neither.'"
+					message:           "Only the Machines service and the platform's owners may delete an app record."
+					messageExpression: "'Only the Machines service and the platform\\'s owners may delete ' + variables.what + ', and ' + variables.user + ' is neither.'"
 					reason:            "Forbidden"
 				},
 				{
 					expression:        "request.operation != 'DELETE' || !variables.nested || variables.user == '\(U.kro)' || request.userInfo.?groups.orValue([]).exists(g, g in \(json.Marshal(A.deleters)))"
-					message:           "Only KRO and the platform's owners may delete a Claim or a MachinesAPI: delete the App that nests it. Deleting either deletes what it made, the app's namespace or its Quay organization and images."
-					messageExpression: "'Only KRO and the platform\\'s owners may delete ' + variables.what + ', and ' + variables.user + ' is neither: delete the App ' + request.name + ', which nests it. Deleting either deletes what it made, the app\\'s namespace or its Quay organization and images.'"
+					message:           "Only KRO and the platform's owners may delete a Claim or a MachinesAPI: delete the app record that nests it. Deleting either deletes what it made, the app's namespace or its Quay organization and images."
+					messageExpression: "'Only KRO and the platform\\'s owners may delete ' + variables.what + ', and ' + variables.user + ' is neither: delete the app record ' + request.name + ', which nests it. Deleting either deletes what it made, the app\\'s namespace or its Quay organization and images.'"
 					reason:            "Forbidden"
 				},
 			]
@@ -286,7 +287,10 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		// app-record holds what an App says: its spec, its name and its
 		// creator. The name is checked when the App is created, as it cannot
 		// change, so a name reserved later leaves an existing App to its
-		// reconcilers.
+		// reconcilers. It holds every root kind's record the same
+		// (KRO.app.rootPlurals): each is a record the Machines service writes
+		// with the same spec, whose name is an app's, and machines-api passes
+		// this policy's refusals on to fly (fly-chooses-a-kind).
 		ValidatingAdmissionPolicy: "app-record": spec: {
 			failurePolicy: "Fail"
 			paramKind: {
@@ -297,7 +301,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				apiGroups: [AppGroup]
 				apiVersions: ["*"]
 				operations: ["CREATE", "UPDATE"]
-				resources: [Apps]
+				resources: K.app.rootPlurals
 			}]
 			variables: [
 				{name: "name", expression: "object.metadata.name"},
@@ -309,8 +313,9 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			]
 			validations: [
 				{
-					expression: "has(object.spec)"
-					message:    "An App needs a spec that names its creator and its organization, and this one has none."
+					expression:        "has(object.spec)"
+					message:           "An app record needs a spec that names its creator and its organization, and this one has none."
+					messageExpression: "request.kind.kind + ' ' + request.name + ' needs a spec that names its creator and its organization, and has none.'"
 					reason:     "Invalid"
 				},
 				{
@@ -353,13 +358,14 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				// records the issuer of the token it verified.
 				{
 					expression:        "!has(object.spec) || object.spec.?creator.?issuer.orValue('') == '\(Keycloak.issuer)'"
-					message:           "An App's creator signed in to \(Keycloak.issuer), the realm of this cluster."
+					message:           "An app record's creator signed in to \(Keycloak.issuer), the realm of this cluster."
 					messageExpression: "'The creator\\'s issuer ' + (has(object.spec) ? object.spec.?creator.?issuer.orValue('') : '') + ' is not \(Keycloak.issuer), the realm of this cluster.'"
 					reason:            "Invalid"
 				},
 				{
 					expression:        "!has(object.spec) || object.spec.?org.orValue('') == '\(MachinesAPI.organization)'"
-					message:           "An App is in the organization \(MachinesAPI.organization), the Machines service's on this cluster."
+					message:           "An app record is in the organization \(MachinesAPI.organization), the Machines service's on this cluster."
+					messageExpression: "request.kind.kind + ' ' + request.name + ' is not in the organization \(MachinesAPI.organization), the Machines service\\'s on this cluster.'"
 					reason:            "Invalid"
 				},
 			]

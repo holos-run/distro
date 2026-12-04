@@ -599,8 +599,8 @@ func TestAdmissionPolicies(t *testing.T) {
 
 	// app-writers.
 	check(write{name: "the Machines service creates an App", as: asMachinesAPI, method: "POST", obj: app("web-shop")})
-	check(write{name: "the admin creates an App", as: admin, method: "POST", obj: app("web-shop"), refuse: "Only the Machines service may create an App"})
-	check(write{name: "a platform owner creates an App", as: asOwner, method: "POST", obj: app("web-shop"), refuse: "Only the Machines service may create an App"})
+	check(write{name: "the admin creates an App", as: admin, method: "POST", obj: app("web-shop"), refuse: "Only the Machines service may create App web-shop"})
+	check(write{name: "a platform owner creates an App", as: asOwner, method: "POST", obj: app("web-shop"), refuse: "Only the Machines service may create App web-shop"})
 	upd := current(seeded)
 	meta(upd)["finalizers"] = []any{"kro.run/finalizer"}
 	setLabel(upd, "kro.run/owned", "true")
@@ -705,7 +705,7 @@ func TestAdmissionPolicies(t *testing.T) {
 	// app-record.
 	noSpec := app("no-spec")
 	delete(noSpec, "spec")
-	check(write{name: "an App with no spec", as: asMachinesAPI, method: "POST", obj: noSpec, refuse: "An App needs a spec"})
+	check(write{name: "an App with no spec", as: asMachinesAPI, method: "POST", obj: noSpec, refuse: "needs a spec that names its creator and its organization"})
 	for _, c := range []struct{ name, refuse string }{
 		{"demo", "The name demo is taken: an atespace in Substrate has it."},
 		{"microvm-test", "an atespace in Substrate has it"},
@@ -883,7 +883,7 @@ func TestAdmissionPolicies(t *testing.T) {
 	meta(widget)["name"] = "widgets.example.com"
 	widget["spec"].(map[string]any)["group"] = "example.com"
 	widget["spec"].(map[string]any)["names"] = map[string]any{"kind": "Widget", "plural": "widgets", "singular": "widget", "listKind": "WidgetList"}
-	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRDs of the App kind and the compositions it nests, apps.machines.holos.run, claims.machines.holos.run, machinesapis.machines.holos.run, and no other"})
+	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRDs of the kinds of app and the compositions they nest, apps.machines.holos.run, claims.machines.holos.run, machinesapis.machines.holos.run, onyxstandalones.machines.holos.run, and no other"})
 	for _, o := range nestedCRDs {
 		upd = current(o)
 		meta(upd)["annotations"] = map[string]any{"kro.run/touched": "yes"}
@@ -927,7 +927,7 @@ func TestAdmissionPolicies(t *testing.T) {
 	elsewhere := copyObject(role)
 	meta(elsewhere)["namespace"] = "app-fixture"
 	setLabel(elsewhere, "kro.run/instance-name", "app-fixture")
-	check(write{name: "KRO writes the Role of an App's MachinesAPI in a namespace no Claim made", as: asKRO, method: "POST", obj: elsewhere, refuse: "is in the namespace the Claim of its App made"})
+	check(write{name: "KRO writes the Role of an App's MachinesAPI in a namespace no Claim made", as: asKRO, method: "POST", obj: elsewhere, refuse: "is in the namespace the Claim of its own record made"})
 	claim := committed(t, "project-choria")
 	asClaim := func(kind, name string) map[string]any {
 		o := copyObject(findKind(t, claim, kind, name))

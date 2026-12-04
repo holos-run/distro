@@ -146,6 +146,11 @@ pins: marina: {
 		// The claims' own objects were verified here on 2026-11-30, so the
 		// shared entries and MACHINES_API_APPS go (pins.cue).
 		claimObjectsOnly: true
+		// The database of onyx-standalone (components/onyx-standalone.cue):
+		// CloudNativePG 1.30.1's default, PostgreSQL 18.6, as keycloak's,
+		// quay's and substrate's here, which the onyx-foss fork's drivers
+		// reach with direct TLS (Preview_Environments, the-onyx-standalone-kind).
+		postgresql: "18.6-system-trixie"
 		// KRO v0.10.0, registry.k8s.io/kro/kro, which the kro component runs
 		// with aggregated roles for its children's kinds alone (pins.cue).
 		kro: {
