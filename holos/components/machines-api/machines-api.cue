@@ -36,14 +36,11 @@ import (
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
 // nothing to check. Each is vendored with the sha256 the release's
 // `checksums` lists for it, which the Holos project co-signing key signs in
-// `checksums.asc` (holos-run/machines-api-release, README, Verify). marina
-// pins v0.27.0 and the other clusters v0.26.0, so both are vendored.
-// v0.26.0's is v0.24.0's, byte for byte; v0.27.0's differs only in the
-// AppKind's registries, which must be dotted public DNS names and add to the
-// cluster's copy list. holos-run/machines-api is private, and its releases
-// from v0.24.0 are published in holos-run/machines-api-release:
-// https://github.com/holos-run/machines-api-release/releases/download/v0.26.0/machines-api-crds-v0.26.0.yaml
-// sha256:996502916d0cb9b1fdfddef1b575213435444b4ecdb3017aa5362250596b0972
+// `checksums.asc` (holos-run/machines-api-release, README, Verify). Every
+// cluster pins v0.27.0, so only it is vendored; it differs from v0.24.0's
+// only in the AppKind's registries, which must be dotted public DNS names and
+// add to the cluster's copy list. holos-run/machines-api is private, and its
+// releases from v0.24.0 are published in holos-run/machines-api-release:
 // https://github.com/holos-run/machines-api-release/releases/download/v0.27.0/machines-api-crds-v0.27.0.yaml
 // sha256:214297078860191e9df15e7d93189061392ff9f187c3106a4d1510f601e77224
 //

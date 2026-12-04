@@ -282,15 +282,22 @@ spec:
                 description: |-
                   Registries are the registries, each a host and an optional path, such
                   as ghcr.io/holos-run, that the service may copy a record's images
-                  from, when they differ from the cluster's list. Empty, the cluster's
-                  list holds.
+                  from, in addition to the cluster's list. A path matches on a path
+                  boundary, and Docker Hub is docker.io. The host is a dotted DNS name,
+                  never an IP address, localhost or a name of the cluster's own
+                  network. A registry an app's own repositories are in is never copied
+                  from.
                 items:
                   maxLength: 253
-                  pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?(:[0-9]{1,5})?(/[a-z0-9]([-a-z0-9._/]*[a-z0-9])?)?$
+                  pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?\.)+[a-z]([-a-z0-9]*[a-z0-9])?(:[0-9]{1,5})?(/[a-z0-9]([-a-z0-9._/]*[a-z0-9])?)?$
                   type: string
                 maxItems: 16
                 type: array
                 x-kubernetes-list-type: set
+                x-kubernetes-validations:
+                - message: a registry is never a name of the cluster's own network,
+                    under .svc, .cluster.local, .internal or .local
+                  rule: self.all(r, !r.matches('^[^/:]*[.](svc|cluster[.]local|internal|local)([:/].*)?$'))
               sets:
                 description: |-
                   Sets says whether a record of the kind can be a set's root, and which
