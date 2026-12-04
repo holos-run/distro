@@ -233,6 +233,11 @@ AppCompositions: {
 			{kind: "ServiceAccount", name: "machines-api-app"},
 			{kind: "ServiceAccount", name: "signin-%s"},
 		] {X},
+		// The data services' DENY, from the release that reaches them
+		// (MachinesAPI.dataServices), which only a claim that opts in renders.
+		if MachinesAPI.dataServices.enabled {
+			{kind: "AuthorizationPolicy", name: MachinesAPI.dataServices.policy}
+		},
 		for X in moved {X},
 	]
 

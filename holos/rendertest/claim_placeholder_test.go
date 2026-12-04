@@ -286,8 +286,8 @@ func TestClaimPlaceholder(t *testing.T) {
 		compared = append(compared, name)
 	}
 	sort.Strings(compared)
-	if len(compared) != 46 {
-		t.Errorf("compared %d objects with hello-app's, want 46: %v", len(compared), compared)
+	if len(compared) != 47 {
+		t.Errorf("compared %d objects with hello-app's, want 47: %v", len(compared), compared)
 	}
 
 	// The claim's own directory, but for its members.

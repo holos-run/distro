@@ -123,21 +123,21 @@ func checkDataServicesRender(t *testing.T, cluster, components string, on bool) 
 	}
 	// The App records' namespaces get the same policy from the Claim
 	// definition, its namespace the record's own.
-	if rgd := filepath.Join(components, "app-definition", "resourcegraphdefinition-claim.yaml"); fileExists(rgd) {
+	if rgd := filepath.Join(components, "app-definition", "resourcegraphdefinition-machinesapi.yaml"); fileExists(rgd) {
 		data, err := os.ReadFile(rgd)
 		if err != nil {
 			t.Fatal(err)
 		}
 		has := strings.Contains(string(data), "name: "+dataServicesPolicy+"\n")
 		if has != on {
-			t.Errorf("%s: the Claim definition has %s = %v, want %v", cluster, dataServicesPolicy, has, on)
+			t.Errorf("%s: the MachinesAPI definition has %s = %v, want %v", cluster, dataServicesPolicy, has, on)
 		}
 		checkKROGuardChildren(t, cluster, filepath.Join(components, "app-definition"), on)
 	}
 }
 
 // checkKROGuardChildren checks the children list of kro-app-guard, which
-// admits only what the App definitions expand to: the Claim's
+// admits only what the App definitions expand to: the MachinesAPI's
 // data-services AuthorizationPolicy in the record's namespace, and the
 // machines-api Role's Services and EndpointSlices rules, with it on, and
 // none of them with it off.
@@ -164,7 +164,7 @@ func checkKROGuardChildren(t *testing.T, cluster, dir string, on bool) {
 		t.Fatalf("%s: kro-app-guard has no children variable", cluster)
 	}
 	policy, rules := false, ""
-	for _, c := range children["Claim"] {
+	for _, c := range children["MachinesAPI"] {
 		if c["resource"] == "authorizationpolicies" && c["name"] == dataServicesPolicy && c["namespace"] == "%s" {
 			policy = true
 		}
@@ -226,7 +226,7 @@ func fileExists(path string) bool {
 // pins, so the enabled path is rendered before any cluster pins 0.28.0: cue
 // vet passes; the server gets MACHINES_API_DATA_SERVICES; an opted-in
 // claim's Role grants get and list of Services and its namespace has the
-// data ports' DENY; and the Claim definition gives every App record's
+// data ports' DENY; and the MachinesAPI definition gives every App record's
 // namespace the same DENY. The committed render has none of them
 // (TestMachinesAPIDataServices).
 func TestMachinesAPIDataServicesEnabled(t *testing.T) {
@@ -268,7 +268,7 @@ func TestMachinesAPIDataServicesEnabled(t *testing.T) {
 		}
 	}
 	components := filepath.Join(dir, out, "clusters", "marina", "components")
-	if rgd := filepath.Join(components, "app-definition", "resourcegraphdefinition-claim.yaml"); !fileExists(rgd) {
+	if rgd := filepath.Join(components, "app-definition", "resourcegraphdefinition-machinesapi.yaml"); !fileExists(rgd) {
 		t.Fatalf("the enabled render has no %s", rgd)
 	}
 	checkDataServicesRender(t, "marina (enabled)", components, true)
