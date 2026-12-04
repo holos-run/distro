@@ -311,7 +311,10 @@ AppKinds: chat: {
 	// With the gate closed, the same kind fails the kinds' checks with a
 	// sentence, and a
 	// kind naming a secret the platform does not list fails cue vet.
-	closed := module(t, map[string]string{kinds: kind})
+	// The gate is closed in the module itself, whatever release the
+	// clusters pin today.
+	shut := strings.Replace(string(data), credentialsGate, "released: strconv.Atoi(V[1]) < 0", 1)
+	closed := module(t, map[string]string{name: shut, kinds: kind})
 	if got, err := run(closed, "cue", "eval", "-t", "clusterName=marina", "-e", "AppKindsOK", "./components"); err == nil || !strings.Contains(got, "which need machines-api 0.29.0 or later") {
 		t.Errorf("AppKindsOK with a kind's credentials before 0.29.0 = %q, %v; want the check's sentence", got, err)
 	}
