@@ -34,14 +34,16 @@ import (
 // CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
 // unmodified in vendor/<version>/ for each version a cluster pins. They are
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
-// nothing to check. v0.24.0's, with the sha256 the release's `checksums`
-// lists for it, which the Holos project co-signing key signs in
-// `checksums.asc` (holos-run/machines-api-release, README, Verify); every
-// cluster pins v0.24.0, so only it is vendored. holos-run/machines-api is
+// nothing to check. Each is vendored with the sha256 the release's
+// `checksums` lists for it, which the Holos project co-signing key signs in
+// `checksums.asc` (holos-run/machines-api-release, README, Verify). marina
+// pins v0.25.0 and the other clusters v0.24.0, so both are vendored; the two
+// files are the same, byte for byte. holos-run/machines-api is
 // private, and its releases from v0.24.0 are published in
 // holos-run/machines-api-release:
 // https://github.com/holos-run/machines-api-release/releases/download/v0.24.0/machines-api-crds-v0.24.0.yaml
-// sha256:996502916d0cb9b1fdfddef1b575213435444b4ecdb3017aa5362250596b0972
+// https://github.com/holos-run/machines-api-release/releases/download/v0.25.0/machines-api-crds-v0.25.0.yaml
+// sha256:996502916d0cb9b1fdfddef1b575213435444b4ecdb3017aa5362250596b0972 (both)
 //
 // From v0.24.0 the asset also holds the cluster-scoped AppKind's CRD
 // (MachinesAPI.appKinds): the release that reads the kinds of app. Its
@@ -301,7 +303,8 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// with App records or not: get, list and watch on the AppKinds, the
 		// write of their status alone, the Ready condition, get on the KRO
 		// definitions they name, and get and list on the records of every
-		// kind but App, whose grant is above. The server fails closed where
+		// kind but App, whose grant is above, with create and delete from
+		// the release that writes them (appKinds.writesRecords). The server fails closed where
 		// it may not list the AppKinds, so the grant goes with the release.
 		if MA.appKinds.released {
 			let R = MA.appKinds.clusterRole
@@ -321,7 +324,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}], [if len(Others) > 0 {
 				apiGroups: [MA.group]
 				resources: Others
-				verbs: ["get", "list"]
+				verbs: ["get", "list", if MA.appKinds.writesRecords for V in ["create", "delete"] {V}]
 			}]])
 			ClusterRoleBinding: (R): {
 				roleRef: {
