@@ -1277,6 +1277,15 @@ import (
 						resourceNames: [MA.appServiceAccount]
 						verbs: ["get"]
 					},
+					// The repositories the image copy makes in the claim's
+					// organization, public, beside the claim's own
+					// (MachinesAPI.imageCopy): get and create, never update
+					// or delete.
+					if MA.imageCopy.enabled && Quay.enabled {
+						apiGroups: ["quay.holos.run"]
+						resources: ["repositories"]
+						verbs: ["get", "create"]
+					},
 				]
 			}
 			RoleBinding: (MA.name): {

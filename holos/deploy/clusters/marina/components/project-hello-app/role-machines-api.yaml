@@ -46,3 +46,10 @@ rules:
         - serviceaccounts
       verbs:
         - get
+    - apiGroups:
+        - quay.holos.run
+      resources:
+        - repositories
+      verbs:
+        - get
+        - create

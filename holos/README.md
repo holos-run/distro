@@ -5574,6 +5574,33 @@ the rest, in the Secrets Manager's shape.
   removes all it expanded, the Quay organization and its images among
   them, and frees the name.
 
+- **Images copied into the app's organization** (`MachinesAPI.imageCopy`).
+  From machines-api 0.27.0, with the registry front, an app's image may be
+  any repository in its own Quay organization, `<quay>/<app>/<anything>`,
+  and a compose container's image from a registry on
+  `machinesAPIApps.imageCopy.from` in `clusters.cue`, by default
+  `ghcr.io/holos-run` and `docker.io/onyxdotapp`, or on the app's AppKind's
+  `registries`, is copied at `Launch` and `Update` into
+  `<quay>/<app>/<name>`, pinned by digest, with the organization's robot;
+  any other is refused with a sentence. The rules gain `copyFrom`,
+  `copyMaxMB` (4096) and `copyTimeoutSeconds` (600), which an older release
+  would refuse, so they render only from 0.27.0, and each opted-in claim's
+  Role `machines-api` gains `get` and `create` on `repositories` of
+  `quay.holos.run` in its namespace, where the server makes the copy's
+  repository public before it pushes, as a `Repository` like the claim's
+  own. The admission policy `machines-api-copied-repositories`, with its
+  binding, holds what the server may write there to a copy's shape: a
+  create alone, with no adoption, webhook or CA bundle, the platform's Quay
+  credentials as the claim's own Repository names them, public, in the
+  claim's own organization, labelled `machines.holos.run/copied-image`,
+  never the claim's own repository's name, and named for its Quay
+  repository with each `_` and `.` a `-`. A copy source is a dotted DNS
+  host (`#CopySource`), never an IP address or a name of the cluster's own
+  network. The server reads the sources anonymously over the pod network,
+  at public addresses alone; no policy here restricts its egress.
+  `TestMachinesAPIImageCopyEnabled` renders this path with the gate open,
+  with `RENDERTEST_TOOLS=1`.
+
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
 `api` on marina, is a name no claim may take (Adding a project, below). An

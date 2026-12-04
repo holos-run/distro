@@ -459,6 +459,13 @@ spec:
                     - serviceaccounts
                   verbs:
                     - get
+                - apiGroups:
+                    - quay.holos.run
+                  resources:
+                    - repositories
+                  verbs:
+                    - get
+                    - create
         - id: roleMachinesApiRobotsApp
           template:
             apiVersion: rbac.authorization.k8s.io/v1

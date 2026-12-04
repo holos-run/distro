@@ -1,0 +1,67 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: machines-api-copied-repositories
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: request.userInfo.username == 'system:serviceaccount:machines-api:machines-api'
+    name: machines-api
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - quay.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - repositories
+      - repositories/status
+  validations:
+  - expression: request.operation == 'CREATE' && !has(request.subResource)
+    message: The Machines service only creates a Repository for a copied image.
+    messageExpression: '''The Machines service only creates a Repository for a copied
+      image, and may not '' + request.operation.lowerAscii() + '' '' + request.namespace
+      + ''/'' + request.name + ''.'''
+    reason: Forbidden
+  - expression: request.operation != 'CREATE' || ((!has(object.spec.adopt) || object.spec.adopt
+      == false) && !has(object.spec.webhook) && (!has(object.spec.caBundle) || size(object.spec.caBundle)
+      == 0))
+    message: The Machines service may not create a Repository that adopts one, has
+      a webhook or carries a CA bundle.
+    messageExpression: '''The Machines service may create only a public Repository
+      for a copied image in the app\''s own organization, and '' + request.namespace
+      + ''/'' + request.name + '' adopts a repository, has a webhook or carries a
+      CA bundle.'''
+    reason: Forbidden
+  - expression: request.operation != 'CREATE' || (has(object.spec.credentialsSecretRef)
+      && object.spec.credentialsSecretRef.name == 'seabank-controller-quay-creds'
+      && !has(object.spec.credentialsSecretRef.key))
+    message: The Machines service may create a Repository only with the platform's
+      Quay credentials.
+    messageExpression: '''The Machines service may create only a public Repository
+      for a copied image in the app\''s own organization, and '' + request.namespace
+      + ''/'' + request.name + '' names other Quay credentials.'''
+    reason: Forbidden
+  - expression: request.operation != 'CREATE' || (object.spec.visibility == 'public'
+      && object.spec.organizationRef == request.namespace && object.metadata.?labels[?'machines.holos.run/copied-image'].orValue('')
+      == 'true')
+    message: The Machines service may create only a public Repository, marked as a
+      copy, in the app's own organization.
+    messageExpression: '''The Machines service may create only a public Repository
+      for a copied image in the app\''s own organization, and '' + request.namespace
+      + ''/'' + request.name + '' is not public, not in organization '' + request.namespace
+      + '', or not marked machines.holos.run/copied-image.'''
+    reason: Forbidden
+  - expression: request.operation != 'CREATE' || (object.spec.name != request.namespace
+      && object.metadata.name == object.spec.name.replace('_', '-').replace('.', '-'))
+    message: The Machines service may create a Repository only named for its Quay
+      repository, and never the app's own.
+    messageExpression: '''The Machines service may create only a public Repository
+      for a copied image in the app\''s own organization, and '' + request.namespace
+      + ''/'' + request.name + '' is not named for its Quay repository, or is the
+      app\''s own.'''
+    reason: Forbidden
