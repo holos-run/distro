@@ -140,9 +140,9 @@ pins: shipyard: {
 	// secrets: true with its version and initDigest, which opens the server's secrets listener
 	// and points it at Substrate's actor JWT issuer; cue vet refuses it on an older release.
 	machinesAPI: {
-		version:       "0.27.0"
-		digest:        "sha256:41aec8881f100d6b805e224563f498202d3e875cb7edcab1f0281798eb0d56e6"
-		initDigest:    "sha256:20ec949a7441febb68ae745aa165a6e035b7f3cdef05da6455121e21c83863d2"
+		version:       "0.28.0"
+		digest:        "sha256:3fad1d6c1890fde572ec9b984eea23fcb0bf0a50ae299d997cd9fd130161ec87"
+		initDigest:    "sha256:510f490fae78d6cfa49a06945d5a3e9b4f5fa5720d30ae03a275a467e9c33e75"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true

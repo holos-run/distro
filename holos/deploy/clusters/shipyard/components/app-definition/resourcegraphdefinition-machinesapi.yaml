@@ -71,6 +71,30 @@ spec:
                     - group: gateway.networking.k8s.io
                       kind: Gateway
                       name: machines-api-waypoint
+        - id: authorizationPolicyDataServices
+          template:
+            apiVersion: security.istio.io/v1
+            kind: AuthorizationPolicy
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: data-services
+                namespace: ${schema.spec.namespace}
+            spec:
+                action: DENY
+                rules:
+                    - from:
+                        - source:
+                            notNamespaces:
+                                - ${schema.metadata.name}
+                            notPrincipals:
+                                - cluster.local/ns/ate-system/sa/atenet-egress
+                      to:
+                        - operation:
+                            ports:
+                                - "5432"
+                                - "6379"
+                                - "6432"
         - id: clientMachinesApiApp
           readyWhen:
             - ${clientMachinesApiApp.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == clientMachinesApiApp.metadata.generation)}
@@ -466,6 +490,19 @@ spec:
                   verbs:
                     - get
                     - create
+                - apiGroups:
+                    - ""
+                  resources:
+                    - services
+                  verbs:
+                    - get
+                    - list
+                - apiGroups:
+                    - discovery.k8s.io
+                  resources:
+                    - endpointslices
+                  verbs:
+                    - list
         - id: roleMachinesApiRobotsApp
           template:
             apiVersion: rbac.authorization.k8s.io/v1
