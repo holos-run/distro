@@ -1,9 +1,10 @@
-# The Substrate, kagent and flyctl forks
+# The Substrate, kagent, flyctl and onyx-foss forks
 
 The distro builds Agent Substrate and kagent from forks in the holos-run
 organization, not from the upstream repositories directly. The flyctl fork is
 the CLI a person runs against machines-api, and the platform builds nothing
-from it. A fork gives the
+from it. The onyx-foss fork is the demo stack that fly deploys onto
+machines-api, and the platform builds nothing from it either. A fork gives the
 distro a place to carry a change upstream has not taken yet, and a commit it controls
 for every pin.
 
@@ -12,6 +13,7 @@ for every pin.
 | [holos-run/substrate](https://github.com/holos-run/substrate) | [agent-substrate/substrate](https://github.com/agent-substrate/substrate) |
 | [holos-run/kagent](https://github.com/holos-run/kagent) | [kagent-dev/kagent](https://github.com/kagent-dev/kagent) |
 | [holos-run/flyctl](https://github.com/holos-run/flyctl) | [superfly/flyctl](https://github.com/superfly/flyctl) |
+| [holos-run/onyx-foss](https://github.com/holos-run/onyx-foss) | [onyx-dot-app/onyx-foss](https://github.com/onyx-dot-app/onyx-foss) |
 
 The forks are public, since a fork of a public repository cannot be private.
 
@@ -22,9 +24,11 @@ The forks are public, since a fork of a public repository cannot be private.
 | holos-run/substrate | `holos-2026-11-25` | `e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/flyctl | `holos-2026-12-03` | `00a4061f04d28a375812e3b517ce1d13037756a1` |
+| holos-run/onyx-foss | `holos-2026-12-04` | `8f58b08a7d6d56bf30aa0225e977d430561f7f6b` |
 
-No cluster pins flyctl. Its row names the commit a person builds the demo's
-`fly` from, as What each fork carries says.
+No cluster pins flyctl or onyx-foss. The flyctl row names the commit a person
+builds the demo's `fly` from, and the onyx-foss row the branch a person deploys
+the demo's Onyx from, as What each fork carries says.
 
 The Substrate pin is upstream `main` as of 2026-11-24 with nothing added, 84
 commits past the last pin, `94e0a26a`. It is also the submodule commit the
@@ -110,7 +114,7 @@ pin:
   `FLY_APP_DOMAIN` is present. Upstream has no use for it, so it stays in
   the fork.
 
-Unlike the other two forks, its `master` is kept as upstream's mirror, and the
+Unlike the Substrate and kagent forks, its `master` is kept as upstream's mirror, and the
 dated branch is cut from an upstream release tag. Build it as upstream's
 release does:
 
@@ -147,6 +151,87 @@ reads it, as the default Substrate chart and worker image version for
 `kagent install`, so a CLI built that way installs broken defaults. The
 controller and UI images do not use it, and the distro deploys Substrate itself
 rather than through `kagent install`.
+
+### onyx-foss
+
+The onyx-foss fork is the demo's stand-in for a customer's stack: Onyx, an AI
+assistant on FastAPI, PostgreSQL, Valkey and OpenSearch, from the
+`onyx-dot-app/onyx-foss` mirror, whose top-level `LICENSE` is MIT only. Its
+`main` is upstream's mirror. `holos-2026-12-04` was cut from upstream `main` at
+`8ccd034b9413ee95d2769b7b0e3ecc86cbc4e13e` and carries the fork's commits on
+top. It carries:
+
+- **A compose and a fly.toml for fly**, in `deployment/fly/`: one for a
+  preview that holds its own data (kind `onyx-standalone`, Onyx Lite) and one
+  for a preview that joins a persistence layer (kind `onyx-preview`). They keep
+  the limits flyctl and machines-api set: one service with `build`, nginx named
+  `app` on port 80, upstreams on `127.0.0.1`, no files, healthchecks,
+  `depends_on`, `user` or interpolation, and at most 32 env entries a
+  container. `deployment/fly/README.md` counts the entries and lists the fly
+  secrets each preview needs.
+- **A workflow that builds two images**, `.github/workflows/holos-images.yml`,
+  on a push to a `holos-*` branch: `ghcr.io/holos-run/onyx-nginx`, nginx with
+  Onyx's config rendered for `127.0.0.1`, and
+  `ghcr.io/holos-run/onyx-model-server`, the model server with CPU torch and
+  the default embedding model baked in. Each is tagged with the branch name and
+  `sha-<long sha>`. machines-api copies both into the app's Quay organization.
+- **`SKIP_SETUP_ONYX_ON_STARTUP`**, which stops the api server from running
+  `setup_onyx` at start, so previews that share a persistence layer do not
+  race on its writes. The default is unchanged.
+- **PostgreSQL over direct TLS**, the only way an actor reaches it:
+  psycopg2-binary 2.9.11, whose libpq 17 reads `PGSSLNEGOTIATION=direct`, and
+  ALPN `postgresql` on the SSLContext asyncpg gets.
+
+**The web image.** Holos does not build or publish the web image. A deploy names
+DanswerAI's `onyxdotapp/onyx-web-server` by digest, and machines-api copies it
+into the customer's own Quay organization. That image is built from
+`onyx-dot-app/onyx`, not from the mirror, and is labelled
+`org.opencontainers.image.licenses=NOASSERTION`. It holds Enterprise Edition
+code, whose features may not be used outside personal development or testing
+without a contract with DanswerAI. The fork's files set no Enterprise switch
+(`NEXT_PUBLIC_ENABLE_PAID_EE_FEATURES` or a license), and the backend built from
+the fork has no Enterprise code. The pinned web image comes from the same
+upstream commit as the branch's base. They still differ in what the mirror
+strips and what the fork adds, and each rebase brings a new skew to check. If
+DanswerAI asks, the fork strips the remaining Enterprise pieces from what it
+ships.
+
+**The workflow.** It runs on a push to a `holos-*` branch. It also takes a
+manual run, but its job runs only when the ref is a `holos-*` branch, so a
+manual run from another branch builds nothing. The images have no attestations,
+unlike the [Images](#images) of the other forks.
+
+**Package visibility, once.** machines-api pulls `ghcr.io/holos-run/*`
+anonymously. After the workflow first publishes `onyx-nginx` and
+`onyx-model-server`, make each package public, as
+[Package visibility, once](#package-visibility-once) describes.
+
+**Upstream's workflows.** The fork keeps upstream's workflows unedited, so a
+rebase stays clean, and disables every one except Holos images:
+
+```sh
+gh workflow list -R holos-run/onyx-foss --all --json name,state \
+  -q '.[] | select(.name != "Holos images" and .state == "active") | .name' |
+  while read -r name; do gh workflow disable -R holos-run/onyx-foss "$name"; done
+```
+
+A workflow that upstream adds arrives enabled. Run the same commands after each
+new dated branch is pushed, and check that `gh workflow list` shows only Holos
+images active.
+
+**Rebasing.** `holos-2026-12-04` was pushed before the fork's ruleset existed.
+Upstream's commits are unsigned, so a later dated branch brings unsigned
+commits, which the ruleset's signed-commit rule refuses. Pushing it needs an
+organization owner's bypass of the ruleset, or the rule revisited for this
+fork.
+
+A person deploys it with the fork's `fly`, from `backend/`, the build context:
+
+```sh
+git clone -b holos-2026-12-04 https://github.com/holos-run/onyx-foss
+cd onyx-foss/backend
+fly deploy -a <app> --config ../deployment/fly/fly.standalone.toml
+```
 
 ## Branches
 
