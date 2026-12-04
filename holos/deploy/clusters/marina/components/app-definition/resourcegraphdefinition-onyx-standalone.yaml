@@ -59,6 +59,10 @@ spec:
                         machines.holos.run/tls-passthrough: "true"
                 instances: 1
                 managed:
+                    roles:
+                        - ensure: present
+                          login: false
+                          name: db_readonly_user
                     services:
                         disabledDefaultServices:
                             - r
