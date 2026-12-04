@@ -767,6 +767,94 @@ MachinesAPI: {
 		policy:          "data-services"
 		egressPrincipal: secrets.egressPrincipal
 	}
+	// credentials are what Substrate's egress gateway puts into the
+	// requests of an app's Machines for the app's kind, such as the
+	// Anthropic key of a kind whose app talks to Claude, so that neither a
+	// Machine nor the app's database holds it (the Preview_Environments
+	// planning project, egress-injects-the-anthropic-key), from the
+	// release that writes and resolves them, 0.29.0. An AppKind lists its
+	// credentials (spec.credentials: a name, the one host, the header, the
+	// Secret and its key); the server writes an https rule for each host
+	// into the app's actors' egress policies, naming each credential by
+	// ate-secret://<provider>/<kind>/<name>, and is itself the credential
+	// provider those URIs name: the gateway calls it on address, gRPC over
+	// mutual TLS, presenting its pod identity certificate (gatewayID), and
+	// trusting the server's certificate from the servicedns signer, the
+	// bundle it trusts for every provider (components/substrate).
+	//
+	// Substrate's own Kubernetes Secrets provider cannot serve this: it
+	// grants an atespace the Secrets of a namespace from a list it reads
+	// once at its start (the substrate component's namespace policy), and
+	// an app's atespace is made when a person creates the app. Nor does a
+	// credential URI say where its value may go, and the owner of an app's
+	// atespace, a ServiceAccount its creator may mint a token for, writes
+	// the atespace's egress policies. So the server gives a value only for
+	// an actor of an app of the URI's kind whose policy names the
+	// provider's URIs in exactly the server's rules, once that policy has
+	// held one version for settleSeconds, measured from its update_time
+	// (machines-api's README, Credentials an app's kind is given).
+	//
+	// settleSeconds must exceed the longest the gateway may act on a
+	// policy it has read: its policy cache's TTL, gatewayPolicyCacheTTL,
+	// upstream's default, which the substrate component never overrides
+	// with --egress-policy-cache-ttl, and the timeout of its fetch of a
+	// policy, gatewayPolicyFetchTimeout, with margin to spare. The render
+	// fails otherwise, and the render test fails if the gateway ever sets
+	// the TTL. Each deploy writes a new version of each Machine's policy,
+	// so it gives up to settleSeconds of retryable 503s to that Machine's
+	// requests that carry a credential's header.
+	//
+	// The values are Secrets of this namespace, which no claim's owner can
+	// read: each of platformSecrets is copied from the platform secret of the same
+	// name in the Secrets Manager's namespace, written by hand there, by
+	// an ExternalSecret through a store that may read those Secrets alone,
+	// and the server may get those Secrets by name and no other (role).
+	// Nothing here holds a value; until the platform secret is written,
+	// the ExternalSecret reports an error and the gateway answers a
+	// Machine's request to the host with 403.
+	//
+	// released is whether the pinned release has them. enabled is that,
+	// with secrets on, since the gateway is then in the mesh, and its leg
+	// to the provider's port is admitted by its mesh identity alone
+	// (policy), as the secrets listener's is. That DENY keeps the pods of
+	// other namespaces out, not actors: an actor whose egress policy names
+	// the provider's Service reaches its port through the gateway, as the
+	// gateway's mesh identity. The server's check of the caller's pod
+	// certificate, chained to the pod identity signer and carrying
+	// gatewayID, is the only gate against an actor.
+	credentials: {
+		enabled: bool | *false
+		if Cluster.pins.machinesAPI.version != _|_ {
+			let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
+			released: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 29
+			enabled:  released && secrets.enabled
+		}
+		provider:                  "machines.holos.run"
+		settleSeconds:             int | *30
+		_settleBound:              (settleSeconds > gatewayPolicyCacheTTL+gatewayPolicyFetchTimeout+settleMargin) & true
+		gatewayPolicyCacheTTL:     10
+		gatewayPolicyFetchTimeout: 4
+		settleMargin:              5
+		port:                      8083
+		service:                   "\(name)-credentials"
+		host:                      "\(service).\(namespace).svc"
+		address:                   "\(host):\(port)"
+		gatewayID:                 "spiffe://\(Substrate.trustDomain)/ns/\(Substrate.namespace)/sa/atenet-egress"
+		egressPrincipal:           secrets.egressPrincipal
+		policy:                    "\(name)-credentials"
+		role:                      "\(name)-credentials"
+		store:                     "platform"
+		// dir holds the server's serving certificate and the pod identity
+		// signer's bundle, which the gateway's certificate chains to.
+		dir:            "/var/run/ate/credentials"
+		credentialFile: "credential-bundle.pem"
+		clientCAFile:   "client-ca.pem"
+		// platformSecrets are the platform secrets the kinds' credentials
+		// name, by name, each with the key of its value. An AppKind names a
+		// Secret listed here (components/app-kinds.cue).
+		platformSecrets: [string]: key:            string
+		platformSecrets: "anthropic-api-key": key: "ANTHROPIC_API_KEY"
+	}
 	rulesDir:       "/etc/machines-api"
 	rulesKey:       "rules.json"
 	rulesFile:      "\(rulesDir)/\(rulesKey)"

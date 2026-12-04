@@ -38,7 +38,8 @@ spec:
           makes its records, the kind of those records, how large its Machines may
           be and how many of them and of its records there may be, the parameters
           fly may set on a record, whether a record of it can be the root of a set
-          and which roots it may join, and the registries its images may come from.
+          and which roots it may join, the registries its images may come from, and
+          the credentials the egress gateway puts into its Machines' requests.
 
           An AppKind is cluster-scoped and named for the kind, such as app, the
           name fly's --kind takes. The platform writes it in CUE and Argo CD applies
@@ -67,6 +68,93 @@ spec:
           spec:
             description: AppKindSpec is what the platform says of a kind.
             properties:
+              credentials:
+                description: |-
+                  Credentials are the credentials Substrate's egress gateway puts into
+                  a record's Machines' requests, each to one host and in one header,
+                  so that a Machine never holds them. A Machine sends the header with
+                  a placeholder value, and the gateway replaces it on a request to
+                  the credential's host alone; to any other host the placeholder goes
+                  as it was sent. The value is a Secret in the platform's namespace
+                  that the service reads (its -credentials-namespace), never one an
+                  app names, so only the platform chooses what a kind's Machines are
+                  given.
+                items:
+                  description: |-
+                    AppKindCredential is a credential the egress gateway puts into the
+                    requests a kind's Machines make to one host: the value of key in the
+                    platform's Secret secret, with prefix before it, in place of the header
+                    the Machine sent.
+                  properties:
+                    header:
+                      description: |-
+                        Header is the request header the gateway replaces, such as
+                        x-api-key. It replaces the header only when the request carries it.
+                      maxLength: 128
+                      pattern: ^[A-Za-z0-9!#$%&'*+.^_|~-]+$
+                      type: string
+                      x-kubernetes-validations:
+                      - message: a credential's header is never one that frames or
+                          routes the request
+                        rule: '!(self.lowerAscii() in [''host'', ''content-length'',
+                          ''transfer-encoding'', ''connection'', ''te'', ''upgrade'',
+                          ''proxy-authorization''])'
+                    host:
+                      description: |-
+                        Host is the one host the credential goes to, over HTTPS on port 443,
+                        such as api.anthropic.com: a dotted DNS name, never a wildcard, an IP
+                        address or a name of the cluster's own network.
+                      maxLength: 253
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?\.)+[a-z]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                      x-kubernetes-validations:
+                      - message: a credential's host is never a name of the cluster's
+                          own network, under .svc, .cluster.local, .internal or .local
+                        rule: '!self.matches(''^.*[.](svc|cluster[.]local|internal|local)$'')'
+                    key:
+                      description: Key is the key of the value in the Secret's data.
+                      maxLength: 253
+                      pattern: ^[-._a-zA-Z0-9]+$
+                      type: string
+                    name:
+                      description: |-
+                        Name names the credential within the kind, such as anthropic. The
+                        rule the service writes names it, with the kind, as
+                        ate-secret://machines.holos.run/<kind>/<name>.
+                      maxLength: 63
+                      pattern: ^[a-z]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    prefix:
+                      description: |-
+                        Prefix is written before the value, such as "Bearer " for an
+                        Authorization header.
+                      maxLength: 64
+                      pattern: ^[ -~]*$
+                      type: string
+                    secret:
+                      description: |-
+                        Secret is the name of the Secret in the service's credentials
+                        namespace that holds the value.
+                      maxLength: 253
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                      type: string
+                  required:
+                  - header
+                  - host
+                  - key
+                  - name
+                  - secret
+                  type: object
+                maxItems: 8
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+                x-kubernetes-validations:
+                - message: two credentials of a kind never put the same header on
+                    the same host
+                  rule: self.all(a, self.exists_one(b, b.host == a.host && b.header.lowerAscii()
+                    == a.header.lowerAscii()))
               default:
                 description: |-
                   Default marks the kind fly makes when it names none. The platform

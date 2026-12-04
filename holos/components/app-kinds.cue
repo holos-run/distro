@@ -139,6 +139,22 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 		_rootOrMember: !(root && len(joins) > 0) & true
 	}
 	registries: [...#CopySource]
+	// credentials are what the egress gateway puts into the kind's
+	// Machines' requests (MachinesAPI.credentials): each to one host, over
+	// HTTPS, in one header, from a platform secret listed in
+	// MachinesAPI.credentials.platformSecrets, at that secret's key. An app never
+	// names the Secret: the server reads the one the kind names, in its own
+	// namespace.
+	credentials: [...{
+		name:   =~"^[a-z]([-a-z0-9]*[a-z0-9])?$" & strings.MaxRunes(63)
+		host:   =~"^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)+[a-z]([-a-z0-9]*[a-z0-9])?$" & !~"[.](svc|cluster[.]local|internal|local)$"
+		header: =~"^[A-Za-z0-9!#$%&'*+.^_|~-]+$"
+		prefix: =~"^[ -~]*$" | *""
+		secret: string
+		key:    MachinesAPI.credentials.platformSecrets[secret].key
+	}]
+
+	let Credentials = credentials
 
 	// checks holds the namespace's quota to admit one Machine of the kind's
 	// size, and under the cluster's cap of a claim's, the record's plural to
@@ -171,6 +187,12 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 		if record.plural != strings.ToLower(record.kind)+"s" {
 			plural: "kind \(name)'s record plural \(record.plural) is not its kind \(record.kind) in lower case with an s, \(strings.ToLower(record.kind))s (AppKinds, components/app-kinds.cue)"
 		}
+		// A kind with credentials needs the release that writes and
+		// resolves them, with the store that copies their secrets.
+		credentialsReleased: true
+		if len(Credentials) > 0 && !MachinesAPI.credentials.enabled {
+			credentialsReleased: "kind \(name) has credentials, which need machines-api 0.29.0 or later with secrets on (MachinesAPI.credentials, components/machines-api.cue)"
+		}
 		joins: true
 		for J in sets.joins if AppKinds[J] == _|_ || !AppKinds[J].sets.root {
 			joins: "kind \(name) joins \(J), which is no kind that can be a set's root (AppKinds, components/app-kinds.cue)"
@@ -199,6 +221,7 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 		p:  parameters
 		st: sets
 		rg: registries
+		cr: credentials
 	}
 	object: {
 		apiVersion: "\(MachinesAPI.group)/v1alpha1"
@@ -238,6 +261,16 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 				}
 			}
 			if len(K.rg) > 0 {registries: K.rg}
+			if len(K.cr) > 0 {
+				credentials: [for C in K.cr {
+					name:   C.name
+					host:   C.host
+					header: C.header
+					if C.prefix != "" {prefix: C.prefix}
+					secret: C.secret
+					key:    C.key
+				}]
+			}
 		}
 	}
 }

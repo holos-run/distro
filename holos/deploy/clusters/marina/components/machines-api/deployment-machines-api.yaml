@@ -49,7 +49,7 @@ spec:
         - name: MACHINES_API_SUBSTRATE_TOKEN_FILE
           value: /var/run/ate/api/token
         - name: MACHINES_API_INIT_IMAGE
-          value: ghcr.io/holos-run/machines-init:v0.28.0@sha256:510f490fae78d6cfa49a06945d5a3e9b4f5fa5720d30ae03a275a467e9c33e75
+          value: ghcr.io/holos-run/machines-init:v0.29.0@sha256:45e7e86642dd60b729f54e2cc399ff6c3f21919f1d0f48e82cc096a392499e2e
         - name: MACHINES_API_REGISTRIES
           value: quay.marina.bank.internal
         - name: MACHINES_API_REGISTRY_CA_FILE
@@ -82,6 +82,18 @@ spec:
           value: "true"
         - name: MACHINES_API_DATA_SERVICE_PORTS
           value: 5432,6379,6432
+        - name: MACHINES_API_CREDENTIALS_NAMESPACE
+          value: machines-api
+        - name: MACHINES_API_CREDENTIALS_LISTEN
+          value: :8083
+        - name: MACHINES_API_CREDENTIALS_CREDENTIAL_FILE
+          value: /var/run/ate/credentials/credential-bundle.pem
+        - name: MACHINES_API_CREDENTIALS_CLIENT_CA_FILE
+          value: /var/run/ate/credentials/client-ca.pem
+        - name: MACHINES_API_CREDENTIALS_GATEWAY_ID
+          value: spiffe://cluster.local/ns/ate-system/sa/atenet-egress
+        - name: MACHINES_API_CREDENTIAL_SETTLE
+          value: 30s
         - name: MACHINES_API_ROBOT_NAMESPACE
           value: machines-api
         - name: MACHINES_API_ROBOT_SECRET
@@ -98,7 +110,7 @@ spec:
           value: machines-api
         - name: MACHINES_API_OIDC_MEMBER
           value: has(claims.groups) && "/platform/members" in claims.groups
-        image: ghcr.io/holos-run/machines-api:v0.28.0@sha256:3fad1d6c1890fde572ec9b984eea23fcb0bf0a50ae299d997cd9fd130161ec87
+        image: ghcr.io/holos-run/machines-api:v0.29.0@sha256:11fbeafd29149bd586a0e0b9c00968e625350338490939fdef32ba27ffe03a2d
         livenessProbe:
           httpGet:
             path: /healthz
@@ -111,6 +123,8 @@ spec:
           name: secrets
         - containerPort: 8082
           name: apps
+        - containerPort: 8083
+          name: credentials
         readinessProbe:
           httpGet:
             path: /healthz
@@ -139,6 +153,9 @@ spec:
           readOnly: true
         - mountPath: /var/run/ate/router
           name: router
+          readOnly: true
+        - mountPath: /var/run/ate/credentials
+          name: credentials
           readOnly: true
       securityContext:
         runAsGroup: 65532
@@ -180,3 +197,16 @@ spec:
                   podcert.ate.dev/canarying: live
               path: router-ca.pem
               signerName: servicedns.podcert.ate.dev/identity
+      - name: credentials
+        projected:
+          sources:
+          - podCertificate:
+              credentialBundlePath: credential-bundle.pem
+              keyType: ECDSAP256
+              signerName: servicedns.podcert.ate.dev/identity
+          - clusterTrustBundle:
+              labelSelector:
+                matchLabels:
+                  podcert.ate.dev/canarying: live
+              path: client-ca.pem
+              signerName: podidentity.podcert.ate.dev/identity
