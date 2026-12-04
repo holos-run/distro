@@ -66,7 +66,15 @@ if OnyxStandalone.enabled {
 					instances: 1
 					imageName: DB.image
 					inheritedMetadata: labels: (MachinesAPI.dataServices.label): "true"
-					managed: services: disabledDefaultServices: ["r", "ro"]
+					managed: {
+						services: disabledDefaultServices: ["r", "ro"]
+						// Onyx's migration 495cb26ce93e creates this role
+						// for its knowledge-graph reads when it does not
+						// exist, and the app's owner may not create roles.
+						// CNPG makes it, with no login, so the migration
+						// finds it and goes on.
+						roles: [{name: "db_readonly_user", ensure: "present", login: false}]
+					}
 					enableSuperuserAccess: false
 					// One instance: a PodDisruptionBudget would block a
 					// node's drain for good.
