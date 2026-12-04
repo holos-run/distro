@@ -466,6 +466,19 @@ spec:
                   verbs:
                     - get
                     - create
+                - apiGroups:
+                    - ""
+                  resources:
+                    - services
+                  verbs:
+                    - get
+                    - list
+                - apiGroups:
+                    - discovery.k8s.io
+                  resources:
+                    - endpointslices
+                  verbs:
+                    - list
         - id: roleMachinesApiRobotsApp
           template:
             apiVersion: rbac.authorization.k8s.io/v1

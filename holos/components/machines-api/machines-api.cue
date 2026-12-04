@@ -36,13 +36,15 @@ import (
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
 // nothing to check. Each is vendored with the sha256 the release's
 // `checksums` lists for it, which the Holos project co-signing key signs in
-// `checksums.asc` (holos-run/machines-api-release, README, Verify). Every
-// cluster pins v0.27.0, so only it is vendored; it differs from v0.24.0's
-// only in the AppKind's registries, which must be dotted public DNS names and
-// add to the cluster's copy list. holos-run/machines-api is private, and its
-// releases from v0.24.0 are published in holos-run/machines-api-release:
+// `checksums.asc` (holos-run/machines-api-release, README, Verify). marina
+// pins v0.28.0 and the other clusters v0.27.0, so both are vendored; they are
+// the same, byte for byte, and differ from v0.24.0's only in the AppKind's
+// registries, which must be dotted public DNS names and add to the cluster's
+// copy list. holos-run/machines-api is private, and its releases from v0.24.0
+// are published in holos-run/machines-api-release:
 // https://github.com/holos-run/machines-api-release/releases/download/v0.27.0/machines-api-crds-v0.27.0.yaml
-// sha256:214297078860191e9df15e7d93189061392ff9f187c3106a4d1510f601e77224
+// https://github.com/holos-run/machines-api-release/releases/download/v0.28.0/machines-api-crds-v0.28.0.yaml
+// sha256:214297078860191e9df15e7d93189061392ff9f187c3106a4d1510f601e77224 (both)
 //
 // From v0.24.0 the asset also holds the cluster-scoped AppKind's CRD
 // (MachinesAPI.appKinds): the release that reads the kinds of app. Its
@@ -835,7 +837,7 @@ let OnAppRoles = {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, OnRegion.env, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env])
+let Env = list.Concat([Base, OnRegion.env, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnDataServices.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env])
 
 // OnRegion is the cluster's one region (MachinesAPI.region), when it has
 // one; empty otherwise: MACHINES_API_REGION, the code, which every release
@@ -995,6 +997,19 @@ let OnSecrets = {
 	env: [if S.enabled for X in Set.env {X}]
 	containerPorts: [if S.enabled for X in Set.containerPorts {X}]
 	servicePorts: [if S.enabled for X in Set.servicePorts {X}]
+}
+
+// OnDataServices turns on the server's tls_passthrough rules for each app's
+// data services (MachinesAPI.dataServices), when enabled, with the data
+// ports, the same list each claim's namespace fences; empty otherwise.
+let OnDataServices = {
+	let Set = {
+		env: [
+			{name: "MACHINES_API_DATA_SERVICES", value: "true"},
+			{name: "MACHINES_API_DATA_SERVICE_PORTS", value: strings.Join([for P in MA.dataServices.ports {"\(P)"}], ",")},
+		]
+	}
+	env: [if MA.dataServices.enabled for X in Set.env {X}]
 }
 
 // OnRegistryFront is the server's pointer at the claims' robot Secrets

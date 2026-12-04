@@ -25,6 +25,30 @@ spec:
                     - user:system:serviceaccount:machines-api:machines-api
                 owners:
                     - user:system:serviceaccount:${schema.metadata.name}:ate-client
+        - id: authorizationPolicyDataServices
+          template:
+            apiVersion: security.istio.io/v1
+            kind: AuthorizationPolicy
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: data-services
+                namespace: ${namespaceApp.metadata.name}
+            spec:
+                action: DENY
+                rules:
+                    - from:
+                        - source:
+                            notNamespaces:
+                                - ${schema.metadata.name}
+                            notPrincipals:
+                                - cluster.local/ns/ate-system/sa/atenet-egress
+                      to:
+                        - operation:
+                            ports:
+                                - "5432"
+                                - "6379"
+                                - "6432"
         - id: authorizationPolicyProjectApp
           template:
             apiVersion: security.istio.io/v1

@@ -1286,7 +1286,53 @@ import (
 						resources: ["repositories"]
 						verbs: ["get", "create"]
 					},
+					// The app's data services, the Services the server
+					// writes tls_passthrough rules for, and their
+					// EndpointSlices, whose writer it checks
+					// (MachinesAPI.dataServices): get and list, never a
+					// write. A list cannot be confined to names.
+					if MA.dataServices.enabled {
+						apiGroups: [""]
+						resources: ["services"]
+						verbs: ["get", "list"]
+					},
+					if MA.dataServices.enabled {
+						apiGroups: ["discovery.k8s.io"]
+						resources: ["endpointslices"]
+						verbs: ["list"]
+					},
 				]
+			}
+
+			// The data ports of the namespace answer Substrate's egress
+			// gateway, which relays Machines' TLS to data services, and
+			// the namespace's own workloads, such as a CNPG Cluster's
+			// replicas (MachinesAPI.dataServices): ztunnel refuses them to
+			// the pods of every other namespace, and to every plaintext
+			// caller. It cannot tell one actor from another: the gateway's
+			// identity carries every atespace's actors, so an actor of any
+			// atespace whose egress policy names a data service of this
+			// namespace passes it, and only the data service's own TLS and
+			// credentials stand in its way. A deny on the data ports alone,
+			// so the CNPG operator's plaintext calls to an instance's
+			// status port, and every other port, are as before.
+			if MA.dataServices.enabled {
+				AuthorizationPolicy: (MA.dataServices.policy): {
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+					}
+					spec: {
+						action: "DENY"
+						rules: [{
+							from: [{source: {
+								notPrincipals: [MA.dataServices.egressPrincipal]
+								notNamespaces: [NAME]
+							}}]
+							to: [{operation: ports: [for DP in MA.dataServices.ports {"\(DP)"}]}]
+						}]
+					}
+				}
 			}
 			RoleBinding: (MA.name): {
 				metadata: {
