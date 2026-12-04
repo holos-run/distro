@@ -21,7 +21,7 @@ The forks are public, since a fork of a public repository cannot be private.
 | --- | --- | --- |
 | holos-run/substrate | `holos-2026-11-25` | `e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
-| holos-run/flyctl | `holos-2026-12-03` | `7504e111d3c2dd8389bcea6ce8a1202cc9fef8fd` |
+| holos-run/flyctl | `holos-2026-12-03` | `00a4061f04d28a375812e3b517ce1d13037756a1` |
 
 No cluster pins flyctl. Its row names the commit a person builds the demo's
 `fly` from, as What each fork carries says.
@@ -80,7 +80,7 @@ The kagent fork carries one commit on top of upstream:
   insecure mode for local clusters. kagent's code uses none of them, and the
   distro runs without them.
 
-The flyctl fork carries one commit on top of upstream's tag v0.5.19,
+The flyctl fork carries two commits on top of upstream's tag v0.5.19,
 `4a98c6abedda3906ae7c6c772e581a787028d260`, the release machines-api's tests
 pin:
 
@@ -95,6 +95,20 @@ pin:
   real URL. A stock flyctl ignores the variable and prints `fly.dev`, as
   before. The same change is proposed upstream; the fork drops the commit once
   upstream takes it.
+- **fly chooses the kind of app on a Holos platform.** `fly apps create` and
+  `fly launch` take `--kind`, `--param k=v` and `--root <app>`, sent as an
+  optional `holos` object on `POST /apps`, which machines-api 0.25.0 reads
+  against its AppKind records. fly.toml keeps them in a `[holos]` section,
+  with a comment saying only the holos-run fly reads it, and `fly deploy`
+  creates a missing app from it. `fly kinds list` and `fly kinds show <kind>`
+  read the platform's kinds from `/v1/kinds`. The new code is in
+  `internal/holos/`, `internal/command/kinds/`, `internal/appconfig/holos.go`
+  and `internal/command/launch/holos.go`, with one-line hooks in upstream's
+  files, so a rebase carries it easily. Nothing changes against Fly.io: the
+  `holos` object is left out when unset, and `fly launch` asks for kinds only
+  when a flag, a `[holos]` section, `FLY_FLAPS_BASE_URL` or
+  `FLY_APP_DOMAIN` is present. Upstream has no use for it, so it stays in
+  the fork.
 
 Unlike the other two forks, its `master` is kept as upstream's mirror, and the
 dated branch is cut from an upstream release tag. Build it as upstream's
@@ -105,10 +119,10 @@ git clone -b holos-2026-12-03 https://github.com/holos-run/flyctl
 cd flyctl
 b=github.com/superfly/flyctl/internal/buildinfo
 CGO_ENABLED=0 go build -tags production -o ~/.local/bin/fly \
-  -ldflags "-X $b.buildVersion=0.5.19-holos.1 -X $b.commit=$(git rev-parse --short HEAD) -X $b.buildDate=$(git log -1 --format=%cI)" .
+  -ldflags "-X $b.buildVersion=0.5.19-holos.2 -X $b.commit=$(git rev-parse --short HEAD) -X $b.buildDate=$(git log -1 --format=%cI)" .
 ```
 
-`fly version` then prints `v0.5.19-holos-1` and the fork's commit.
+`fly version` then prints `v0.5.19-holos-2` and the fork's commit.
 
 The two trees' `api/` are no longer identical, as they were at the last pin.
 Compared with kagent-dev's v1.0.0, the pin's adds two optional fields,
