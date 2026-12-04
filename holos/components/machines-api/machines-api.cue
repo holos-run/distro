@@ -36,14 +36,12 @@ import (
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
 // nothing to check. Each is vendored with the sha256 the release's
 // `checksums` lists for it, which the Holos project co-signing key signs in
-// `checksums.asc` (holos-run/machines-api-release, README, Verify). marina
-// pins v0.29.0 and the other clusters v0.28.0, so both are vendored. v0.28.0's
-// differs from v0.24.0's only in the AppKind's registries, which must be
-// dotted public DNS names and add to the cluster's copy list; v0.29.0's adds
-// the AppKind's credentials. holos-run/machines-api is private, and its
-// releases from v0.24.0 are published in holos-run/machines-api-release:
-// https://github.com/holos-run/machines-api-release/releases/download/v0.28.0/machines-api-crds-v0.28.0.yaml
-// sha256:214297078860191e9df15e7d93189061392ff9f187c3106a4d1510f601e77224
+// `checksums.asc` (holos-run/machines-api-release, README, Verify). Every
+// cluster pins v0.29.0, so only it is vendored; it differs from v0.24.0's in
+// the AppKind's registries, which must be dotted public DNS names and add to
+// the cluster's copy list, and its credentials. holos-run/machines-api is
+// private, and its releases from v0.24.0 are published in
+// holos-run/machines-api-release:
 // https://github.com/holos-run/machines-api-release/releases/download/v0.29.0/machines-api-crds-v0.29.0.yaml
 // sha256:79d8a810316f66d92a2c937082bb23434324ea09057df9f5c5449a6610208a0e
 //
@@ -466,7 +464,8 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// and no other Secret here.
 		if MA.credentials.enabled {
 			let C = MA.credentials
-			let Names = [for N, _ in C.platformSecrets {N}]
+			let Held = Cluster.machinesAPIApps.platformSecrets
+			let Names = [for N, _ in C.platformSecrets if list.Contains(Held, N) {N}]
 			Service: (C.service): {
 				metadata: namespace: NS
 				spec: {
@@ -485,12 +484,14 @@ holos: spec: artifacts: [(#FileArtifact & {
 					}]
 				}
 			}
-			(#ScopedSecretStore & {
-				name:      C.store
-				namespace: NS
-				secrets:   list.SortStrings(Names)
-			}).resources
-			for N, V in C.platformSecrets {
+			if len(Names) > 0 {
+				(#ScopedSecretStore & {
+					name:      C.store
+					namespace: NS
+					secrets:   list.SortStrings(Names)
+				}).resources
+			}
+			for N, V in C.platformSecrets if list.Contains(Held, N) {
 				// Owner, as kagent's copy of the same platform secret: the
 				// platform secret is the truth. Until it is written by hand
 				// through the Secrets Manager this reports an error, and the
@@ -505,23 +506,27 @@ holos: spec: artifacts: [(#FileArtifact & {
 					}
 				}
 			}
-			Role: (C.role): {
-				metadata: namespace: NS
-				rules: [{
-					apiGroups: [""]
-					resources: ["secrets"]
-					resourceNames: list.SortStrings(Names)
-					verbs: ["get"]
-				}]
-			}
-			RoleBinding: (C.role): {
-				metadata: namespace: NS
-				roleRef: {
-					apiGroup: "rbac.authorization.k8s.io"
-					kind:     "Role"
-					name:     C.role
+			// An empty resourceNames would grant every Secret here, so the Role
+			// renders only for a cluster that holds a platform secret.
+			if len(Names) > 0 {
+				Role: (C.role): {
+					metadata: namespace: NS
+					rules: [{
+						apiGroups: [""]
+						resources: ["secrets"]
+						resourceNames: list.SortStrings(Names)
+						verbs: ["get"]
+					}]
 				}
-				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
+				RoleBinding: (C.role): {
+					metadata: namespace: NS
+					roleRef: {
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "Role"
+						name:     C.role
+					}
+					subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
+				}
 			}
 		}
 

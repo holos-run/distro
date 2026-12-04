@@ -90,6 +90,11 @@ func egressProviderArgs(t *testing.T, substrate string) []string {
 	return names
 }
 
+// heldSecrets are the clusters whose machinesAPIApps.platformSecrets
+// (clusters.cue) lists the Anthropic key, as the platform project holds it
+// there.
+var heldSecrets = map[string]bool{"marina": true}
+
 // TestMachinesAPICredentials checks the committed render: the credentials
 // follow the pinned release, so a cluster before 0.29.0 has no provider
 // beside the bundled one, no Secret store and no grant.
@@ -105,13 +110,13 @@ func TestMachinesAPICredentials(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		checkCredentialsRender(t, cluster, components, writesCredentials(t, string(pins)))
+		checkCredentialsRender(t, cluster, components, writesCredentials(t, string(pins)), heldSecrets[cluster])
 	}
 }
 
 // checkCredentialsRender checks a cluster's rendered machines-api and
 // substrate components for the credentials, on or off.
-func checkCredentialsRender(t *testing.T, cluster, components string, on bool) {
+func checkCredentialsRender(t *testing.T, cluster, components string, on, held bool) {
 	t.Helper()
 	objects := decodeAll(t, filepath.Join(components, "machines-api"))
 	env := map[string]string{}
@@ -195,6 +200,15 @@ func checkCredentialsRender(t *testing.T, cluster, components string, on bool) {
 	if policy == nil || dig(policy, "spec", "action") != "DENY" ||
 		!strings.Contains(string(pb), `"notPrincipals":["cluster.local/ns/ate-system/sa/atenet-egress"]`) || !strings.Contains(string(pb), `"ports":["8083"]`) {
 		t.Errorf("%s: AuthorizationPolicy %s = %s", cluster, credentialsService, pb)
+	}
+	// A cluster that holds no platform secret (machinesAPIApps.platformSecrets
+	// in clusters.cue) renders no copy, no store and no Role, above all no
+	// Role with no names, which would grant every Secret.
+	if !held {
+		if role != nil || external != nil || store != nil {
+			t.Errorf("%s: holds no platform secret but renders Role %v, ExternalSecret %v, store %v", cluster, role != nil, external != nil, store != nil)
+		}
+		return
 	}
 	// The server gets the platform secrets by name, and nothing else.
 	rb, _ := json.Marshal(dig(role, "rules"))
@@ -300,7 +314,7 @@ AppKinds: chat: {
 		}
 	}
 	components := filepath.Join(dir, out, "clusters", "marina", "components")
-	checkCredentialsRender(t, "marina (enabled)", components, true)
+	checkCredentialsRender(t, "marina (enabled)", components, true, true)
 
 	k := findObject(decodeAll(t, filepath.Join(components, "machines-api")), "AppKind", "chat")
 	kb, _ := json.Marshal(dig(k, "spec", "credentials"))
