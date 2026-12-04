@@ -1224,7 +1224,7 @@ entries have no hand step.
 | `kagent-crds` | kagent's eight `api.kagent.dev` CRDs from the holos-run fork's `kagent-crds` OCI chart, which Argo CD neither prunes nor deletes |
 | `kagent` | kagent from the holos-run fork's `kagent` OCI chart, images by digest, in `kagent` (not in the mesh), at `kagent.treasury.bank.internal` behind oauth2-proxy and Keycloak: the controller, the UI, the read-only tool server and oauth2-proxy; its schema and roles in `substrate-db`, with their role Job and passwords in `ate-system`; its Keycloak `Client` `kagent`, the copy of the platform secret `anthropic-api-key`, a zero-replica placeholder `WorkerPool` `gvisor` naming the platform pool, and the NetworkPolicies that admit only the hop before each pod; on a cluster where a binding runs an agent, the controller's `Role`s in each such claim's namespace too, a login limited to `/platform/owners` and those claims' owner and editor groups, and `kagent` closed to those users: no default `ModelConfig`, tool server, `kagent-api` `RemoteMCPServer`, Anthropic key or management `Role` there (The agent, below) |
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
-| `machines-api` | machines-api from holos-run/machines-api, the release each cluster's pins name, on marina and shipyard, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.<cluster>.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
+| `machines-api` | machines-api from holos-run/machines-api-release, the release each cluster's pins name, on marina and shipyard, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.<cluster>.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
 | `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
 | `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard, in the ambient namespace `temporal` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
 | `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard, which Argo CD neither prunes nor deletes |
@@ -5948,11 +5948,20 @@ Upgrades of what an App rests on:
 
 This page is for a member of the Machines service's organization on marina,
 a person in `organizationMembers` (A person's sign-in, above), who has no app yet. It uses the pinned flyctl the service is tested
-with, v0.5.19 (holos-run/machines-api, README).
+with, v0.5.19 (holos-run/machines-api, README; that repository is private).
 
 **What you need.**
 
-- `kubectl-machines` on your `PATH`, from a holos-run/machines-api release.
+- `kubectl-machines` on your `PATH`, from the holos-run/machines-api-release
+  release that marina's pins name (`pins/marina.cue`, `machinesAPI`). Its
+  source, holos-run/machines-api, is private; its releases are published in
+  holos-run/machines-api-release. Download your platform's archive with
+  `checksums` and `checksums.asc`, and check them before you install it, as
+  that repository's README says (Install kubectl-machines, and Verify):
+  `gpg --verify checksums.asc checksums` must report a good signature from
+  the Holos project co-signing key, fingerprint
+  `5C235A1955F5A79138F0AE634D7888A3F2FEFFD2`, and
+  `sha256sum -c checksums --ignore-missing` must report the archive `OK`.
 - kubelogin, as `kubectl-oidc_login` on your `PATH` (int128/kubelogin), for
   the kubectl sign-in that the app's own token needs.
 - flyctl. A stock flyctl works. The holos-run fork's, built as
@@ -5961,7 +5970,8 @@ with, v0.5.19 (holos-run/machines-api, README).
 - A Docker daemon on your machine. Every build is local.
 - marina's private root, trusted by the system and by Docker. See
   holos-run/machines-api, `docs/kubectl-machines.md`, Trusting the cluster's
-  private root, which also covers Docker's `certs.d`.
+  private root, which also covers Docker's `certs.d`. That repository is
+  private: ask a site's owner for the steps if you cannot read it.
 - The laptop's network set to refuse LaunchDarkly and Sentry with a reset,
   not a drop. See the same document, The laptop's network.
 
@@ -6073,7 +6083,7 @@ flyctl sends the token to Fly.io's own hosts.
    Without a current context, give `--context marina-oidc` to
    `kubectl machines env`. Without either, it fails with `no configuration
    has been provided`. `kubectl machines token <name> --print` prints the
-   token alone, for CI. See holos-run/machines-api,
+   token alone, for CI. See holos-run/machines-api (private),
    `docs/kubectl-machines.md`, Deploying.
 
 **What you have after the create.**

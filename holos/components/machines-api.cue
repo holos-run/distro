@@ -13,10 +13,11 @@ import (
 // the ServiceAccount an app's token must be for. Only marina and shipyard
 // take the component (clusters.cue).
 MachinesAPI: {
-	// version is the holos-run/machines-api release, and image its distroless
-	// nonroot image, the tag kept for the reader and the index digest the tag
-	// pointed to. The release workflow pushes it; a person commits the digest
-	// to the cluster's pins (pins/<cluster>.cue, machinesAPI).
+	// version is the machines-api release, and image its distroless nonroot
+	// image, the tag kept for the reader and the index digest the tag pointed
+	// to. From v0.24.0 holos-run/machines-api-release publishes it, with the
+	// digest in its GPG-signed `digests`; a person commits the digest to the
+	// cluster's pins (pins/<cluster>.cue, machinesAPI).
 	version: Cluster.pins.machinesAPI.version
 	image:   "ghcr.io/holos-run/machines-api:v\(version)@\(Cluster.pins.machinesAPI.digest)"
 

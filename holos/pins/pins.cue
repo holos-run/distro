@@ -209,8 +209,9 @@ import (
 	// localPath is the release whose manifest components/local-path vendors.
 	localPath: version: #Version
 
-	// machinesAPI is the holos-run/machines-api release, its server's image,
-	// which the machines-api component runs (components/machines-api.cue),
+	// machinesAPI is the machines-api release (holos-run/machines-api-release
+	// from v0.24.0), its server's image, which the machines-api component
+	// runs (components/machines-api.cue),
 	// and, from the release whose init helper execs an entrypoint, initDigest,
 	// the index digest of that release's machines-init image, which every
 	// actor mounts. With it the server answers the Machine calls on

@@ -34,16 +34,19 @@ import (
 // CRDs are the release asset machines-api-crds-v<version>.yaml, vendored
 // unmodified in vendor/<version>/ for each version a cluster pins. They are
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
-// nothing to check. v0.23.0's, with the sha256 the release's
-// kubectl-machines_v0.23.0_checksums.txt lists for it, which is v0.16.0's,
-// byte for byte; every cluster pins v0.23.0, so only it is vendored:
-// https://github.com/holos-run/machines-api/releases/download/v0.23.0/machines-api-crds-v0.23.0.yaml
-// sha256:619c4cd151d1e6d9c0d5029573f839c41251b4fdadeffb207604c829836d12b8
+// nothing to check. v0.24.0's, with the sha256 the release's `checksums`
+// lists for it, which the Holos project co-signing key signs in
+// `checksums.asc` (holos-run/machines-api-release, README, Verify); every
+// cluster pins v0.24.0, so only it is vendored. holos-run/machines-api is
+// private, and its releases from v0.24.0 are published in
+// holos-run/machines-api-release:
+// https://github.com/holos-run/machines-api-release/releases/download/v0.24.0/machines-api-crds-v0.24.0.yaml
+// sha256:996502916d0cb9b1fdfddef1b575213435444b4ecdb3017aa5362250596b0972
 //
 // From v0.24.0 the asset also holds the cluster-scoped AppKind's CRD
-// (MachinesAPI.appKinds): the release that reads the kinds of app. A
-// cluster's pin moves to it with the asset vendored in vendor/0.24.0/, and
-// this component then renders an AppKind for each kind (AppKinds,
+// (MachinesAPI.appKinds): the release that reads the kinds of app. Its
+// Machine and Release CRDs are v0.23.0's, byte for byte. A cluster whose
+// pin names it renders an AppKind for each kind (AppKinds,
 // components/app-kinds.cue), in the same sync as the CRD.
 //
 // They render in this component, beside the server, and Argo CD applies a
