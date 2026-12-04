@@ -186,6 +186,12 @@ import (
 			maxMB:          int & >=1 | *4096
 			timeoutSeconds: int & >=30 | *600
 		}
+		// platformSecrets are the platform secrets this cluster holds of
+		// those the kinds' credentials may name
+		// (MachinesAPI.credentials.platformSecrets): machines-api copies only
+		// these, so a cluster without one renders no copy that could never
+		// be ready.
+		platformSecrets: [...string] | *[]
 	}
 
 	// sandboxClasses are the Substrate sandbox classes the cluster runs, ate-setup's
@@ -984,6 +990,9 @@ clusters: marina: {
 	// the old one is retired: perMember is 10. Two members at 10 stay under
 	// total, 25.
 	machinesAPIApps: perMember: 10
+	// The platform project holds the Anthropic key, which the preview kinds'
+	// credential names (Preview_Environments, egress-injects-the-anthropic-key).
+	machinesAPIApps: platformSecrets: ["anthropic-api-key"]
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}
