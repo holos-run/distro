@@ -663,8 +663,14 @@ MachinesAPI: {
 		released:    strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 24
 		enabled:     released && appRecords.enabled
 		clusterRole: "\(name)-app-kinds"
+		// writesRecords is whether the pinned release creates a record of
+		// the kind fly names with --kind, and destroys it, 0.25.0 (the
+		// Preview_Environments planning project, fly-chooses-a-kind): it then
+		// also needs create and delete on the records of every kind but App,
+		// whose grant is appRecords'.
+		writesRecords: released && (strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 25)
 		// recordPlurals are the resources of every kind's records, which
-		// the server counts.
+		// the server counts, and, from writesRecords, creates and deletes.
 		recordPlurals: list.SortStrings([for P, _ in {for _, K in AppKinds {(K.record.plural): true}} {P}])
 	}
 	rulesDir:       "/etc/machines-api"
