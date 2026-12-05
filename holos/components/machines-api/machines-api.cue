@@ -36,17 +36,14 @@ import (
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
 // nothing to check. Each is vendored with the sha256 the release's
 // `checksums` lists for it, which the Holos project co-signing key signs in
-// `checksums.asc` (holos-run/machines-api-release, README, Verify). marina
-// pins v0.33.0 and the other clusters v0.32.0, so both are vendored. v0.32.0's
-// CRDs are v0.29.0's byte for byte, and differ from v0.24.0's in the
+// `checksums.asc` (holos-run/machines-api-release, README, Verify). Every
+// cluster pins v0.33.0, whose CRDs differ from v0.32.0's and v0.29.0's in one
+// rule of the AppKind's, which no longer refuses a kind that joins a set's
+// root and sets no root, a member kind; from v0.24.0 they differ in the
 // AppKind's registries, which must be dotted public DNS names and add to the
-// cluster's copy list, and its credentials. v0.33.0's differ from v0.32.0's
-// in one rule of the AppKind's, which no longer refuses a kind that joins a
-// set's root and sets no root, a member kind. holos-run/machines-api is
+// cluster's copy list, and its credentials. holos-run/machines-api is
 // private, and its releases from v0.24.0 are published in
 // holos-run/machines-api-release:
-// https://github.com/holos-run/machines-api-release/releases/download/v0.32.0/machines-api-crds-v0.32.0.yaml
-// sha256:79d8a810316f66d92a2c937082bb23434324ea09057df9f5c5449a6610208a0e
 // https://github.com/holos-run/machines-api-release/releases/download/v0.33.0/machines-api-crds-v0.33.0.yaml
 // sha256:d238bb93981cbcd831ff6d92a15d6690608861deede244435e12b390860b4972
 //

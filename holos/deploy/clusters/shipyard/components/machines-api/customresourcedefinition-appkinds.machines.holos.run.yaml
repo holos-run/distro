@@ -414,8 +414,8 @@ spec:
             type: object
             x-kubernetes-validations:
             - message: a kind is either a set's root or joins one, not both
-              rule: '!has(self.sets) || !has(self.sets.joins) || !(self.sets.root
-                && size(self.sets.joins) > 0)'
+              rule: '!has(self.sets) || !has(self.sets.joins) || !has(self.sets.root)
+                || !(self.sets.root && size(self.sets.joins) > 0)'
           status:
             description: AppKindStatus is what the service found of the kind.
             properties:
