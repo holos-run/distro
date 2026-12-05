@@ -11,7 +11,7 @@ let Pins = Cluster.pins.certManager
 
 CertManagerNamespace: "cert-manager"
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: CertManagerNamespace
 	chart: {
 		name:    "oci://quay.io/jetstack/charts/cert-manager"
@@ -53,4 +53,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 	}
 
 	resources: Namespace: (CertManagerNamespace): _
-}).artifact]
+}).tasks

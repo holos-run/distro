@@ -24,7 +24,7 @@ let Webhook = {name: "external-secrets-webhook", namespace: "external-secrets"}
 // names: the release name, then -webhook.
 let WebhookCertificate = "external-secrets-webhook"
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: Webhook.namespace
 	chart: {
 		name:    "external-secrets"
@@ -109,4 +109,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			}
 		}
 	}
-}).artifact]
+}).tasks
