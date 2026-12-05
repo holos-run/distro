@@ -86,9 +86,14 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		// service key into the Service, a NodePort by the Gateway's
 		// annotation below: each listener's port gets its pinned node port,
 		// matched by port. The status port's is left to the API server.
+		//
+		// These tests read the cluster's ingress arm, as IngressGateway does,
+		// not whether IG.nodePorts or IG.address is set: CUE v0.18.0 reports
+		// a cyclic reference to the one that is absent (cue-lang/cue
+		// d0182fcb6631, fixed on master by caad3a557b96).
 		ConfigMap: (IG.parameters): {
 			metadata: namespace: IG.namespace
-			if IG.nodePorts != _|_ {
+			if Cluster.ingress.hostPort != _|_ {
 				data: service: yaml.Marshal({
 					spec: ports: [
 						{port: 443, nodePort: IG.nodePorts.https},
@@ -119,7 +124,7 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 				// A NodePort, not istiod's default LoadBalancer, where the
 				// cluster's ingress is hostPort: there is no pool to draw
 				// an address from.
-				if IG.nodePorts != _|_ {
+				if Cluster.ingress.hostPort != _|_ {
 					annotations: "networking.istio.io/service-type": "NodePort"
 				}
 			}
@@ -128,7 +133,7 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 				// istiod sets it as the Service's loadBalancerIP, which
 				// Cilium's LB IPAM honors from the cluster's pool. None where
 				// the cluster's ingress is hostPort.
-				if IG.address != _|_ {
+				if Cluster.ingress.loadBalancer != _|_ {
 					addresses: [{type: "IPAddress", value: IG.address}]
 				}
 				infrastructure: parametersRef: {

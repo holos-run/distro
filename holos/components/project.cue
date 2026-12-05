@@ -268,8 +268,12 @@ Projects: {
 		// Manager's host or the Kubernetes API's. An app now answers in its
 		// own zone, <claim>.app.<ingressDomain> (MachinesAPI.domain), so that
 		// collision is gone; they stay reserved, so that no project's name
-		// reads as a platform service's.
-		for H, _ in IngressGateway.hosts {(H): true}
+		// reads as a platform service's. The label is read from each
+		// hostname, <label>.<ingressDomain>, not taken as the key: under CUE
+		// v0.18.0 a loop over the keys alone, the first to evaluate hosts,
+		// leaves a host its comprehension adds, such as temporal, as _ for
+		// every later reader (cue-lang/cue#4595, fixed on master by 5828251231).
+		for _, HOST in IngressGateway.hosts {(strings.TrimSuffix(HOST, ".\(IngressGateway.domain)")): true}
 		(strings.TrimSuffix(PlatformAuthenticator.host, ".\(IngressGateway.domain)")): true
 
 		// Temporal's system namespace. A claim that opts in to Temporal
