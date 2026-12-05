@@ -515,3 +515,130 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
     animation: none !important;
   }
 }
+
+// The compact capability list (_partials/capabilities/compact.html): a row a
+// verb, the capabilities and their short badges inline.
+.hr-capabilities-compact {
+  width: 100%;
+  margin-bottom: 1rem;
+  color: $sol-base1;
+
+  th,
+  td {
+    vertical-align: top;
+    padding: 0.3rem 0.75rem 0.3rem 0;
+    border-bottom: 1px solid $border-color;
+  }
+
+  th {
+    color: $sol-base2;
+    font-family: $hr-font-mono;
+    white-space: nowrap;
+    width: 1%;
+  }
+
+  ul {
+    list-style: none;
+    padding-left: 0;
+    margin: 0;
+  }
+
+  li {
+    display: inline-block;
+    margin-right: 1.25rem;
+  }
+
+  .hr-status {
+    font-size: 0.75rem;
+  }
+}
+
+// The one-page briefing (pages/executives/briefing.md): on paper it is held
+// to one US Letter or A4 page, so the type and spacing shrink in print.
+// Margins for every printed page: a page name scoped to the briefing alone
+// would break the page before it.
+@page {
+  margin: 0.45in 0.55in;
+  background: $hr-print-bg;
+}
+
+@media print {
+  .hr-briefing.td-content {
+    max-width: none;
+    padding: 0 !important;
+    margin: 0;
+    font-size: 10pt;
+    line-height: 1.35;
+
+    > h1 {
+      font-size: 16pt;
+      margin: 0 0 2pt;
+    }
+
+    > .lead {
+      font-size: 10.5pt;
+      margin-bottom: 4pt;
+    }
+
+    > h2,
+    > h2:not(:first-child) {
+      font-size: 11.5pt;
+      margin: 7pt 0 2pt;
+      padding-top: 4pt;
+      border-top: 1px solid $sol-base1;
+    }
+
+    > p,
+    > ol,
+    > ul {
+      margin-bottom: 3pt;
+      max-width: none;
+    }
+
+    > ol {
+      padding-left: 14pt;
+    }
+
+    ol li {
+      margin-bottom: 1pt;
+    }
+
+    // A link in running text, the booking URL, keeps its underline; the
+    // capability names stand alone in their table and need none.
+    .hr-capabilities-compact a {
+      text-decoration: none;
+    }
+
+    .hr-capabilities-compact {
+      margin-bottom: 3pt;
+      max-width: none;
+      color: $hr-print-text !important;
+
+      tr,
+      th,
+      td {
+        background: transparent !important;
+        box-shadow: none !important;
+      }
+
+      th,
+      td {
+        padding: 1pt 8pt 1pt 0;
+        border-color: $sol-base1;
+      }
+
+      th {
+        color: $hr-print-heading !important;
+      }
+
+      li {
+        margin: 0 10pt 0 0;
+      }
+
+      .hr-status {
+        font-size: 8pt;
+        padding: 0 3pt;
+      }
+    }
+  }
+}
