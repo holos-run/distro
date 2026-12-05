@@ -1,3 +1,12 @@
 {{/* Self-hosted Source Code Pro, for code and headings. */ -}}
 <link rel="preload" href="{{ "fonts/source-code-pro/SourceCodePro-latin.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
+{{/* The blog's RSS feed, for a reader pointed at a post or a tag page. The
+     blog's own list already links it, as its own output format. */ -}}
+{{ if or (and (eq .Section "blog") .IsPage) (eq .Type "tags") -}}
+{{ with site.GetPage "/blog" -}}
+{{ with .OutputFormats.Get "rss" -}}
+<link rel="alternate" type="application/rss+xml" title="Holos blog" href="{{ .Permalink }}">
+{{ end -}}
+{{ end -}}
+{{ end -}}
 {{ partial "analytics/cloudflare.html" . -}}

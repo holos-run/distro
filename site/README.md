@@ -132,7 +132,9 @@ matter, and ends its summary with `<!--more-->`. `hugo.yaml` serves a post at
 `/blog/<slug>/` and its tags at `/blog/tags/<tag>/`, the URLs the Docusaurus
 blog of holos-run/holos gave them; an image named `featured-*` is the post's
 social card and its picture in the list. The blog's RSS is `/blog/index.xml`,
-and `static/_redirects` sends the old feeds there. `testdata/urls-blog.txt`
+and `static/_redirects` sends the old feeds there. `/blog/` links it, and
+`layouts/_partials/hooks/head-end.html` names it in the head of each post and
+tag page, for a feed reader given one of those. `testdata/urls-blog.txt`
 lists the old blog URLs, which the URL check proves served or redirected. `llms.txt` lists the
 posts under the blog, and `llms-full.txt` leaves them out.
 
@@ -193,6 +195,31 @@ there); body text uses the system sans-serif.
 button beside the brand on a narrow screen, where the menu becomes a
 scrolling row. Discord is in the footer, from `params.links` in `hugo.yaml`.
 
+## Social cards and the 404 page
+
+Docsy's head includes Hugo's own Open Graph and Twitter card templates, so
+every page carries `og:` and `twitter:` tags with absolute URLs. A page's
+image is its own `images` front matter or `featured-*` resource, such as a
+blog post's `featured-card.png`, and otherwise `params.images` in `hugo.yaml`,
+`static/images/social-card.png`: 1200 by 630, Solarized Dark, "Holos" in
+Source Code Pro and the start of `params.description`. Its source is
+`assets/images/social-card.svg`, which loads the font from `static/fonts/`.
+After editing the SVG, render the PNG again from `tests/a11y`, once `npm ci`
+has run there:
+
+```sh
+npx playwright screenshot --viewport-size=1200,630 \
+  "file://$PWD/../../assets/images/social-card.svg" ../../static/images/social-card.png
+```
+
+`layouts/_partials/head.html` is Docsy's with a title on each RSS link, so a
+tag page's own feed and the blog's, which `hooks/head-end.html` adds, read
+apart in a feed reader.
+
+`layouts/404.html` is the page Cloudflare Pages serves, with status 404, for a
+path the site does not have: the search box and links to Capabilities, Docs,
+the Blog and the home page.
+
 ## Search and analytics
 
 Search is Docsy's offline Lunr search: an index built with the site, and no
@@ -203,6 +230,13 @@ unless `params.cloudflare_analytics_token` is set, for instance with
 `HUGOxPARAMSxCLOUDFLARE_ANALYTICS_TOKEN` in the deploy (`x` as the
 delimiter, since the key holds underscores), and only production builds
 include it. There is no Google script.
+
+`/privacy/` (`pages/privacy/_index.md`) says so for visitors: the analytics,
+Cloudflare Pages as the host, the scripts pages load from `code.jquery.com`,
+`unpkg.com` and `static.cloudflareinsights.com`, the youtube-nocookie.com
+embeds and Cal.com, with links to Cloudflare's and
+Cal.com's own pages. Keep it true when a third party is added or goes. The
+footer link to it lands with the footer changes in draft pull request #284.
 
 ## URL check
 
@@ -260,7 +294,7 @@ resolve fails the check until it is taken off, so the list only shrinks.
 [axe](https://github.com/dequelabs/axe-core) in Chromium against the home
 page, `/docs/`, `/docs/getting-started/`, `/docs/agents/`, `/docs/glossary/`,
 `/post-quantum/`, `/capabilities/`, `/capabilities/signed-and-governed-delivery/`,
-`/lab/` and six Holos CLI pages, with tabs, alerts, line numbers, Mermaid, the
+`/lab/`, `/privacy/`, `/404.html` and six Holos CLI pages, with tabs, alerts, line numbers, Mermaid, the
 version menu and the API reference, on screen and in print, and fails on any
 WCAG 2.0 or 2.1 A or AA violation. An embedded YouTube player is YouTube's
 page, so it is left out. It has its own `package.json`, so the site's PostCSS

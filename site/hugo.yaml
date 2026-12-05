@@ -147,6 +147,12 @@ params:
       label: "v1alpha5"
 
   description: "Holos is a distribution of the CNCF ecosystem for regulated companies: the capabilities projects and vendors build, integrated into one governed platform."
+  # The social card of every page without an image of its own, in Hugo's
+  # Open Graph and Twitter card tags, which Docsy's head includes. A blog
+  # post's featured-card.png comes first. Made from
+  # assets/images/social-card.svg (README.md, Social cards).
+  images:
+    - images/social-card.png
   github_repo: "https://github.com/holos-run/distro"
   github_branch: "main"
 

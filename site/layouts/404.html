@@ -1,0 +1,22 @@
+{{/* The page Cloudflare Pages serves, with status 404, for a path the site
+     does not have. Docsy's says only "Not found"; this one offers the
+     offline search, which the navbar hides on a narrow screen, and the
+     main ways into the site. Its links are root-relative, since it is
+     served at every missing path, not at /404.html alone. */ -}}
+{{ define "main" -}}
+<div class="td-content hr-not-found container py-5">
+  <h1>Page not found</h1>
+  <p class="lead">There is no page at this address. It may have moved, or the link may be mistyped.</p>
+  <p>Search the site:</p>
+  <div class="hr-not-found__search mb-4">
+    {{ partial "search-input.html" . }}
+  </div>
+  <p>Or start from one of these:</p>
+  <ul>
+    <li><a href="{{ "capabilities/" | relURL }}">Capabilities</a>: what the platform does, and what is in the lab today.</li>
+    <li><a href="{{ "docs/" | relURL }}">Docs</a>: getting started, the guides and the Holos CLI.</li>
+    <li><a href="{{ "blog/" | relURL }}">Blog</a>: news and posts about Holos.</li>
+    <li><a href="{{ "" | relURL }}">The home page</a>.</li>
+  </ul>
+</div>
+{{- end }}
