@@ -28,10 +28,11 @@ The Istio release and its images are pinned by digest for each cluster. A
 change to a policy, or a new release, is one commit that Argo CD syncs to the
 lab clusters only when a trusted key signed it.
 
-Post-quantum: Holos turns on no post-quantum feature today. When a release of
-Istio, or of Solo.io's enterprise build of it, brings post-quantum key
-exchange for the mesh, it reaches a cluster as a version change in that
-cluster's pins, rendered and synced as one signed commit. See
+Post-quantum: Holos sets no post-quantum option for the mesh today. The
+Istio version the lab clusters pin already offers a post-quantum key
+exchange as a setting you opt in to. Turning it on is one reviewed change,
+rendered and synced as one signed commit, and a later release of Istio, or
+of Solo.io's enterprise build of it, arrives the same way. See
 [Post-quantum](/post-quantum/).
 
 ## Evidence

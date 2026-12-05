@@ -28,7 +28,7 @@ A change to any of this, a new person, a new group or a new Keycloak
 release, is one commit: the CUE and the manifests it renders. Argo CD syncs
 that commit to the lab clusters only when a trusted key signed it.
 
-Post-quantum: Holos turns on no post-quantum feature today. When a Keycloak
+Post-quantum: Holos sets no post-quantum option today. When a Keycloak
 release brings post-quantum support for its tokens, it reaches a cluster as
 a version change in that cluster's pins, rendered and synced as one signed
 commit. See [Post-quantum](/post-quantum/).
