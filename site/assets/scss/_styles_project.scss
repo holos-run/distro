@@ -456,3 +456,36 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
     font-weight: 600;
   }
 }
+
+// The blog. Docsy's tag cloud heading is near black; here it is base2, as
+// headings are (12.25:1 on base03).
+.taxonomy-terms-cloud .taxonomy-title,
+.taxonomy-terms-article .taxonomy-title {
+  color: $sol-base2;
+}
+
+@media print {
+  // Dates and bylines are base1, made for the dark page, and the summaries'
+  // code and the tag pages' cards keep their screen backgrounds otherwise.
+  .text-body-secondary,
+  .td-blog-posts-list small,
+  .td-byline {
+    color: $hr-print-text !important;
+  }
+
+  .td-blog-posts code {
+    background-color: $sol-base2 !important;
+    color: $sol-base02 !important;
+  }
+
+  .td-content .card,
+  .article-teaser {
+    background-color: $hr-print-bg !important;
+    color: $hr-print-text !important;
+  }
+
+  .taxonomy-terms-cloud .taxonomy-title,
+  .taxonomy-terms-article .taxonomy-title {
+    color: $hr-print-heading !important;
+  }
+}

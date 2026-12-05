@@ -33,6 +33,11 @@ const PAGES = [
   "/docs/v1alpha6/tutorial/overview/",
   "/docs/v1alpha6/api/core/",
   "/docs/v1alpha5/tutorial/hello-holos/",
+  // The blog: the post list with its summaries, a post with a Mermaid
+  // diagram and tags, and a tag page.
+  "/blog/",
+  "/blog/announcing-holos/",
+  "/blog/tags/holos/",
 ];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const MEDIA = ["screen", "print"];

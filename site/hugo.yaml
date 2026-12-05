@@ -11,9 +11,10 @@ enableRobotsTXT: true
 # the docs they are made from, so they are left off.
 enableGitInfo: false
 
-disableKinds:
-  - taxonomy
-  - term
+# Tags alone, for the blog: served at /blog/tags/ and /blog/tags/<tag>/,
+# the URLs the Docusaurus blog gave them (permalinks below).
+taxonomies:
+  tag: tags
 
 security:
   allowContent:
@@ -103,11 +104,19 @@ outputs:
 # groups them in the Holos CLI section, and are served at /docs/<version>/,
 # the URLs the Docusaurus site gave them. The section page itself keeps
 # /docs/cli/ by its url front matter (pages/docs/cli/_index.md).
+#
+# A blog post keeps /blog/<slug>/, the slug in its front matter, as on
+# Docusaurus, and so do the tag pages.
 permalinks:
   page:
     docs/cli: /docs/:sections[2:]/:contentbasename/
+    blog: /blog/:slug/
   section:
     docs/cli: /docs/:sections[2:]/
+  taxonomy:
+    tags: /blog/tags/
+  term:
+    tags: /blog/tags/:slug/
 
 cascade:
   # The tutorial pages read the files the holos tests write with readfile;
