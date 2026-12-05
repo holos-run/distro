@@ -139,12 +139,13 @@ pins: shipyard: {
 	// other (pins.cue). The release that stores and delivers secrets (0.9.0) takes
 	// secrets: true with its version and initDigest, which opens the server's secrets listener
 	// and points it at Substrate's actor JWT issuer; cue vet refuses it on an older release.
-	// 0.31.0 sizes each [mounts] DurableDir, which only substrate.commit 5768593 applies, so
-	// a cluster takes the two together (docs/forks.md).
+	// 0.31.0 sizes each [mounts] DurableDir, which only substrate.commit 5768593 and later
+	// apply, and 0.32.0 copies the API of daccfce3, which adds set_headers, so a cluster
+	// takes each together with its commit (docs/forks.md).
 	machinesAPI: {
-		version:       "0.31.0"
-		digest:        "sha256:edbe896cff314a6a84d71d8d65b72ed6e07a0eb517fb938f3e86796600711730"
-		initDigest:    "sha256:209c8e83d09d939f9bef1024c0fd8d521ecead51787d64b1011119cddcdea380"
+		version:       "0.32.0"
+		digest:        "sha256:2b92e082436dc0942cf03d9469ca38c6c25733d3aa8ecab6b8224e814165dcbd"
+		initDigest:    "sha256:bbba0d93234afc78a43ff45c9983a152f060cb5f464820458c3d56c8054f3f38"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true
@@ -205,23 +206,24 @@ pins: shipyard: {
 	}
 
 	// The fork's holos-2026-11-25 branch: upstream main at e54c359a, the newest
-	// commit kagent builds against, and the one commit that sizes a DurableDir
-	// (docs/forks.md). kagent's replace stays on e54c359a.
+	// commit kagent builds against, the commit that sizes a DurableDir and the
+	// one that lets an egress rule set a header (docs/forks.md). kagent's
+	// replace stays on e54c359a.
 	substrate: {
-		commit:  "5768593458a973782b06a246b7c0c5e0236bcbf4"
-		version: "v0.0.0-holos.20261205.5768593"
+		commit:  "daccfce39ca75573b9433a405de6f81204ac1f3f"
+		version: "v0.0.0-holos.20261205.daccfce"
 		digests: {
-			"ate-idp-server":     "sha256:8f780abba191d5d223220a376ef5daaad6ce0669f3a1aacad20dd147aeac8da6"
-			ateapi:               "sha256:c571584844d655055deabb44ea438de68b1441d153c815826b5481917a204e3a"
-			atecontroller:        "sha256:d4f8e0cb799d27bd9d99f5a3c724bfaf3ace86ec071e58f7c911e30a5bd40201"
-			atelet:               "sha256:b4fdcb6a97f89a730e22deb5180c0ea5bf87e454fa31cecc9822c334fdd76f46"
-			atenet:               "sha256:2cbbaa262233f2369eefcbf38fb07be8687a4fc11d3884b7c9f87e0d42c15a5e"
-			"ateworker-gvisor":   "sha256:c9ce24c5d7c77b696477841a483f6df62e1df72b7b8506fc59ab3eda873023b1"
-			"ateworker-microvm":  "sha256:7ecc9f94381c5cc7548d487cdbeeb2dc62c2b57a1c2910d7f3f51ef673d09fe3"
-			"envoy-dataplane":    "sha256:2f03170aace8dfd5193782793063b4dca23e2d2a254442dce694845da0b35d43"
-			"kubernetes-secrets": "sha256:d3e24d3b1fa9b1ca4f682e43d3127137d255aaf98e4cb3c62690dbe4a5be8faf"
-			"objectstore-plugin": "sha256:9f8ae930d9cfa5d7a18728dacf5ab723d5593027bacfba16946866f86049b8c5"
-			podcertcontroller:    "sha256:a57c229da873ef6479e9de945e7cc708ab17ea7af85c71e803b58144a8b689af"
+			"ate-idp-server":     "sha256:c0cd4bfc32c3f8543274cf3522e9f9e832857926c9371f05f0c1f9939bc69368"
+			ateapi:               "sha256:0869eb9326fe8cd85973007a248635cf547c84dcec0d3d4b2a1ab08ed4cc302f"
+			atecontroller:        "sha256:34d6d56de978b3065da21e0f51cb458c74cc61f595856d074d566b919c5d08cb"
+			atelet:               "sha256:555599f2b9264ffe62e3597a6a1cdfdf4e82575bae623f17f025ddfe3b262a09"
+			atenet:               "sha256:7664ae382a3b52c4ab6a89f7c4eefcbc7d40be119f194739544981e27f71818c"
+			"ateworker-gvisor":   "sha256:f800ccf52a430f721d05b79b8c772b34dcd3d976963a8b0f1bc89830e421d85b"
+			"ateworker-microvm":  "sha256:31a92b14f31bc56840eb748942ab20ebb2f7811ce7fbec6a1ea7882b92377e76"
+			"envoy-dataplane":    "sha256:d3d384b70e71e929fef913ac58db28046e60940cd3bf75dc3ce691dc8da5c2e5"
+			"kubernetes-secrets": "sha256:6e01b299fa26a5e6001002891f1479df5bc6391de6d765a4dad45605faaee2de"
+			"objectstore-plugin": "sha256:7fbd447f2a495bd12e4b38592e90e0a03040c706d12975c5a507082473078bce"
+			podcertcontroller:    "sha256:101e81586571c9851ce7283a53c1defafda6e6b10997d2d652c272e26cb4fc2d"
 		}
 		grpcurl: {
 			version: "v1.9.3-alpine"
