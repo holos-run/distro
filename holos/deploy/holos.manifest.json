@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "dc220c3284338c4f80255050bf034550355924f1a032b5037c1b5117bb658baa",
+  "tree": "187555648c6c8b9f68b8e88e42c522d61d49cef890c643c4092a67c8e57e102d",
   "entries": [
     {
       "path": "clusters/cartography/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -9580,7 +9580,7 @@
     {
       "path": "clusters/marina/components/machines-api/groupmembership-platform-members.yaml",
       "digest": {
-        "sha256": "89ad9da079600e2af886458ccea9b46091a41266b377d7a8b31f0f7f8f99a3c1"
+        "sha256": "17ea0a0e5ba36cea920e97470cd5a2c2ad1ff3c9993b8ccd76813fc416efadea"
       },
       "component": "marina:machines-api"
     },
@@ -11211,7 +11211,7 @@
     {
       "path": "clusters/marina/components/project-previews-team/clusterrole-seabank-authenticator-impersonator-project-previews-team.yaml",
       "digest": {
-        "sha256": "f446d74e6aab964f727a8829ffe5b1becbe6619b4974bf82e5ec691e36f9032d"
+        "sha256": "23c2d34eaeae433446d8061d2164de48348ff18088ee20cf11da0a541df54ed6"
       },
       "component": "marina:project-previews-team"
     },
@@ -11261,6 +11261,13 @@
       "path": "clusters/marina/components/project-previews-team/groupgrant-project-previews-team.yaml",
       "digest": {
         "sha256": "378106168b63c0ce211c01d63b299b3839ae13046805a5685a598b84b72b0a43"
+      },
+      "component": "marina:project-previews-team"
+    },
+    {
+      "path": "clusters/marina/components/project-previews-team/groupmembership-previews-team-roles-editor.yaml",
+      "digest": {
+        "sha256": "97b9c1e264e9f1b582be154eef2a49d31a1186d7a8fca049204c20818c1fb3eb"
       },
       "component": "marina:project-previews-team"
     },
@@ -11323,7 +11330,7 @@
     {
       "path": "clusters/marina/components/project-previews-team/referencegrant-project-previews-team.yaml",
       "digest": {
-        "sha256": "dce0ba42844acd515c720f05a572ac4f34b48a62d03d3bb65b95c43746d78e2b"
+        "sha256": "71d9b854bb3e1a963760c3c72e24be61b305609f8f9bd07ce2dfd0da10b5f648"
       },
       "component": "marina:project-previews-team"
     },
@@ -11359,6 +11366,13 @@
       "path": "clusters/marina/components/project-previews-team/user-ri-pienaar.yaml",
       "digest": {
         "sha256": "483d557f33db9dc213d8dff5af34196e4ed7c03d7041b499928d654fa2679924"
+      },
+      "component": "marina:project-previews-team"
+    },
+    {
+      "path": "clusters/marina/components/project-previews-team/user-sam-okafor.yaml",
+      "digest": {
+        "sha256": "90d12376f49cc3375ea9a8c485f6665d5a3a601c3a1c08287accbf0f44649083"
       },
       "component": "marina:project-previews-team"
     },
@@ -13186,7 +13200,7 @@
     {
       "path": "clusters/marina/projects/previews-team/configmap-project.yaml",
       "digest": {
-        "sha256": "0dbc4f04d99c42e2a423f34fb5bd3c59045c54c14d14f9cfc1743d40f67512cd"
+        "sha256": "7acd055c76f108a6f8faebeb2bf4f1ae90407e2a7f7927f29d12edca9730ff5a"
       },
       "component": "marina:project-previews-team"
     },
