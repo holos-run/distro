@@ -46,6 +46,12 @@ const PAGES = [
   "/blog/",
   "/blog/announcing-holos/",
   "/blog/tags/holos/",
+  // What a bank's risk and procurement staff look for, linked from the
+  // footer. "/executives/", with its For risk and procurement section, is
+  // added with the executive path.
+  "/about/",
+  "/security/",
+  "/license/",
 ];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const MEDIA = ["screen", "print"];

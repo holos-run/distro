@@ -207,6 +207,9 @@ there); body text uses the system sans-serif.
 `layouts/_partials/navbar.html` replaces Docsy's to keep the Book a briefing
 button beside the brand on a narrow screen, where the menu becomes a
 scrolling row. Discord is in the footer, from `params.links` in `hugo.yaml`.
+`layouts/_partials/footer/center.html` replaces Docsy's to add links to the
+About, Security and License pages under the copyright, since the top nav is
+fixed.
 
 ## Social cards and the 404 page
 
