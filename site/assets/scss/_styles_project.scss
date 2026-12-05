@@ -440,4 +440,19 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
   .hr-cli-versions {
     display: none !important;
   }
+
+  // Tab headers keep their screen colours otherwise, and a transition can
+  // leave them blended mid-change when the page is printed: on paper the
+  // active tab is base01 on base3 and the others the print link colour.
+  .td-content .nav-tabs .nav-link {
+    transition: none !important;
+    background-color: $hr-print-bg !important;
+    color: $hr-print-link !important;
+    border-color: $hr-print-text !important;
+  }
+
+  .td-content .nav-tabs .nav-link.active {
+    color: $hr-print-text !important;
+    font-weight: 600;
+  }
 }
