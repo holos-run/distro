@@ -985,12 +985,14 @@ clusters: marina: {
 		code: "mar"
 		name: "Marina, garage"
 	}
-	// The members of machines-api's organization: the site's owner and the
-	// owner of choria, the two who own a claim here. sam.okafor, a viewer
-	// with no claim of their own, is not one.
+	// The members of machines-api's organization: the site's owner, the
+	// owner of choria, and sam.okafor, an editor of previews-team, who makes
+	// the second developer's preview (Preview_Environments,
+	// milestone-two-previews-share-a-persistence-layer).
 	organizationMembers: {
 		"jeff@bank.internal": {}
 		"ri.pienaar@bank.internal": {}
+		"sam.okafor@bank.internal": {}
 	}
 	// The Preview_Environments run makes, for one member, a plain app and
 	// a standalone preview (milestone 1), then a persistence layer and two

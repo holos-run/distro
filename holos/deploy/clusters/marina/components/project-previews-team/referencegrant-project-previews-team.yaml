@@ -30,4 +30,7 @@ spec:
           name: default
         - group: ""
           kind: Secret
+          name: seabank-user-sam-okafor
+        - group: ""
+          kind: Secret
           name: seabank-user-ri-pienaar

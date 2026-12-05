@@ -9,6 +9,7 @@ rules:
         - ""
       resourceNames:
         - oidc:jeff
+        - oidc:sam-okafor
       resources:
         - users
       verbs:

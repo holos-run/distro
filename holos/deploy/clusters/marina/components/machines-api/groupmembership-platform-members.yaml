@@ -11,3 +11,4 @@ spec:
   members:
   - email: jeff@bank.internal
   - email: ri.pienaar@bank.internal
+  - email: sam.okafor@bank.internal
