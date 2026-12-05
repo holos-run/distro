@@ -211,6 +211,11 @@ module:
     # Pages that exist only for the site, such as the landing page.
     - source: pages
       target: content
+    # The prose of each capability page, docs/capabilities/<slug>.md, which
+    # pages/capabilities/_content.gotmpl reads beside the data below.
+    - source: ../docs/capabilities
+      target: assets/capabilities
+      files: ["! README.md"]
     # Written from holos/capabilities by hack/site.sh: capabilities.json.
     - source: data
       target: data
