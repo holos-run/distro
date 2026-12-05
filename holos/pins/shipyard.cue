@@ -143,9 +143,9 @@ pins: shipyard: {
 	// apply, and 0.32.0 copies the API of daccfce3, which adds set_headers, so a cluster
 	// takes each together with its commit (docs/forks.md).
 	machinesAPI: {
-		version:       "0.33.0"
-		digest:        "sha256:811b9ef5083a2de49101eae7005451fbe6c10ec5e18b5ffae7ac047889329b80"
-		initDigest:    "sha256:9302d4d1866352aecb0644b942722b201740a73e67de55e43e194339015c7bc0"
+		version:       "0.34.0"
+		digest:        "sha256:2ef662118c1a99c42713c6b7a469caa21dcf0dc860fc74c7a08d94d6856d9b14"
+		initDigest:    "sha256:6c1344c787e8516b2d7044a8772a40d003bb1a3d9305dea78290cb0f2d90fb1e"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true

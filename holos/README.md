@@ -5791,6 +5791,90 @@ The server gets `MACHINES_API_OIDC_ISSUER` (the realm),
 claim for `/platform/members`. On marina the members are
 `jeff@bank.internal` and `ri.pienaar@bank.internal`.
 
+#### The creator client previews-worker
+
+This is `MachinesAPI.creatorClient`, an adapted exception to ADR 0002
+(Amendment, 2026-12-05), beside Temporal's, and to app-writers' create by a
+person alone (Preview_Environments, the-previews-worker-creator). With
+`machinesAPI.creatorClient: true` in the cluster's pins, from machines-api
+0.34.0 with `login`, the server also takes the access token of one named
+platform client, `previews-worker`, from the client credentials grant, as
+a creator: `MACHINES_API_CREATOR_CLIENT` (`previews-worker`),
+`MACHINES_API_CREATOR_CLIENT_ISSUER` (shipyard's realm, by
+`Keycloak.#IssuerOf`, the formula of every cluster's issuer),
+`MACHINES_API_CREATOR_CLIENT_ISSUER_CA_FILE`,
+`MACHINES_API_CREATOR_CLIENT_AUDIENCE` (`machines-api`),
+`MACHINES_API_CREATOR_CLIENT_PROJECT` (`previews-team`) and
+`MACHINES_API_CREATOR_CLIENT_TITLE` (`the layer workflow`).
+
+- **The token.** An access token, `typ` Bearer, whose `aud` is
+  `machines-api` alone and whose `azp` is `previews-worker`; a person's has
+  `azp` `machines-api`, the login client, so the server tells them apart by
+  `azp`, and refuses an ID token issued to the client.
+- **What it creates.** Only the records of a kind whose `AppKind` names it
+  in `creators` (`AppKinds`, `components/app-kinds.cue`), and a person none
+  of those. No kind names it yet: `persistence-layer` is the first. A kind
+  with creators is never the default, sets `records.max`, and names only
+  the cluster's creator client; the render fails otherwise. Its records
+  carry the label `machines.holos.run/creator-client`, name its service
+  account user, `service-account-previews-worker`, with the email
+  `service-account-previews-worker@clients.invalid`, and count toward no
+  member's cap, only toward their kind's `records.max` and the
+  organization's. They are its own by issuer and label, not by subject, so
+  a client made again in the realm keeps them.
+- **What it owns.** It deploys to its apps, sets their secrets and destroys
+  them; a person is refused each, `<app> is deployed by the layer
+  workflow.`, but for the view a role on `previews-team` gives of a member
+  of its root. The owners and editors of `previews-team` join the roots it
+  makes, and every role there sees their members.
+- **What a client-made record's Claim makes.** The Claim composition names
+  the creator in three children: the owner group's `GroupMembership`, by
+  email; the impersonator `ClusterRole`, `oidc:<username>`; and the
+  `project` ConfigMap's `owners`. For a record of the client the
+  `GroupMembership` is left out (`includeWhen` on the creator's username,
+  `CreatorClientOwners`, `components/project/app.cue`), since no user of
+  the realm has the client's email and holos-controller would never make it
+  Ready; the owner group of the record's project has no member, and the
+  client's people reach it through `previews-team`. The `ClusterRole` names
+  a user no person signs in as, and the ConfigMap is information. The
+  MachinesAPI composition reads no creator. So a kind the client creates,
+  `persistence-layer` first, gets every child Ready, an empty owner group,
+  and no person with a role in its namespace through the record.
+- **Where it is.** The project component renders the confidential `Client`
+  `previews-worker` in the namespace of the workflows' static claim
+  `previews` on shipyard, the one cluster that runs Temporal
+  (`components/project/claim.cue`): a service account, no standard flow,
+  full scope off, the audience `machines-api` and a 15 minute access
+  token. holos-controller's `Client` has no fields for the direct access
+  grant, the implicit flow or token exchange, so Keycloak's defaults for a
+  client made through its admin API apply; none of them gives anyone a
+  token without the client's secret: the direct access grant also needs a
+  user's password, the implicit flow a redirect URI, which the client has
+  none of, and token exchange is off unless a client enables it. The
+  controller delivers the secret to `previews-worker-oidc`, key
+  `client-secret`, beside it. The claim `previews` must give `ownerAccess:
+  view`, which the render checks, so its owners and editors read no Secret
+  of its namespace, this one and every other of the workers', and run no
+  command in a worker: only the platform's controllers and the claim's own
+  workloads, which Argo CD syncs from its manifests, read the secret. No
+  claim `previews` exists yet, so nothing is rendered until the workflows'
+  item adds it.
+- **Two claims.** `previews` opts in to Temporal, which runs on shipyard
+  alone, so it cannot also land on marina, where machines-api reads a
+  person's groups from marina's realm. The people who join and see layers
+  are the claim `previews-team` on marina (`projects/previews-team.cue`),
+  `ownerAccess: view`, since it runs nothing. Both names are kept from
+  App records (`AppAdmission.reserved`); they are not in `Projects.reserved`,
+  which would refuse the two claims themselves.
+- **Trust across clusters.** The layers are on marina, so marina's
+  machines-api trusts shipyard's realm for this client alone, with
+  shipyard's private root, `ClusterRoots.shipyard` (`cluster-roots.cue`), in
+  the ConfigMap `machines-api-creator-client-ca`, and marina's `app-record`
+  admission takes a record whose creator is of shipyard's realm only for a
+  kind whose creators name the client, with the client's service account
+  user and label. A rebuild of shipyard makes a new root: copy it into
+  `cluster-roots.cue`.
+
 ### KRO
 
 KRO (registry.k8s.io/kro/kro) expands a `ResourceGraphDefinition`'s kind

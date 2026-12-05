@@ -289,6 +289,8 @@ spec:
                     - /projects/${schema.metadata.name}/roles/editor
                     - /projects/${schema.metadata.name}/roles/owner
         - id: groupMembershipAppRolesOwner
+          includeWhen:
+            - ${schema.spec.creator.username != 'service-account-previews-worker'}
           readyWhen:
             - ${groupMembershipAppRolesOwner.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == groupMembershipAppRolesOwner.metadata.generation)}
           template:

@@ -173,6 +173,14 @@ AppAdmission: {
 				why: "the platform uses it for a namespace or another name of its own"
 				names: [for N, _ in Projects.reserved {N}]
 			},
+			// The creator client's claims, whether or not they exist yet
+			// (MachinesAPI.creatorClient): an App of either name would take
+			// the namespace and the role groups the client's workers or its
+			// people are given.
+			{
+				why: "the platform keeps it for the projects of the layer workflow"
+				names: [MachinesAPI.creatorClient.claim, MachinesAPI.creatorClient.project]
+			},
 		]
 		for N, _ in {for S in Sources for X in S.names {(X): true}} {
 			(N): [for S in Sources if list.Contains(S.names, N) {S.why}][0]
@@ -205,6 +213,16 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		// the rest, which only KRO writes, as a root's children.
 		let Plurals = [for C in K.app.crds {strings.Split(C, ".")[0]}]
 		let Nested = [for P in Plurals if !list.Contains(K.app.rootPlurals, P) {P}]
+		// CreatorIssuer widens app-record's issuer check, where the
+		// creator client is on, to a record of the client's: a record of a
+		// kind whose creators name the client, its issuer the client's
+		// realm, its creator the client's service account user, and the
+		// label machines-api sets on the client's records.
+		let CC = MachinesAPI.creatorClient
+		let CreatorIssuer = [
+			if CC.enabled {" || (request.resource.resource in \(json.Marshal(CC.kinds)) && object.spec.?creator.?issuer.orValue('') == '\(CC.issuer)' && object.spec.?creator.?username.orValue('') == '\(CC.username)' && object.metadata.?labels[?'machines.holos.run/creator-client'].orValue('') == '\(CC.name)')"},
+			"",
+		][0]
 
 		// App's own first, then the other roots' (KRO.app.others).
 		_appWritersRoots: K.app.rootPlurals[0] & Apps
@@ -359,9 +377,13 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					reason:            "Invalid"
 				},
 				// The creator signed in to this cluster's realm: the service
-				// records the issuer of the token it verified.
+				// records the issuer of the token it verified. The creator
+				// client's records (MachinesAPI.creatorClient) name its
+				// service account user, of its own realm, which may be
+				// another cluster's, and its label, which the service alone
+				// writes, at the create.
 				{
-					expression:        "!has(object.spec) || object.spec.?creator.?issuer.orValue('') == '\(Keycloak.issuer)'"
+					expression:        "!has(object.spec) || object.spec.?creator.?issuer.orValue('') == '\(Keycloak.issuer)'\(CreatorIssuer)"
 					message:           "An app record's creator signed in to \(Keycloak.issuer), the realm of this cluster."
 					messageExpression: "'The creator\\'s issuer ' + (has(object.spec) ? object.spec.?creator.?issuer.orValue('') : '') + ' is not \(Keycloak.issuer), the realm of this cluster.'"
 					reason:            "Invalid"

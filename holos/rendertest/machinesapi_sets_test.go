@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -492,20 +493,18 @@ func renderSetsEnabled(t *testing.T) []map[string]any {
 		t.Fatal(err)
 	}
 	pins := reMachinesAPIVersion.ReplaceAllString(string(data), `${1}"0.33.0"`)
+	// 0.33.0 has no creator client, which marina may pin from 0.34.0.
+	pins = regexp.MustCompile(`\n\t\tcreatorClient: +true\n`).ReplaceAllString(pins, "\n")
 	const roles = "\t\tappRoles:      true\n"
 	if !strings.Contains(pins, roles) {
 		t.Fatalf("%s sets no appRoles", name)
 	}
 	pins = strings.Replace(pins, roles, roles+"\t\tsets:          true\n", 1)
-	// The release's CRDs, which the component reads by version: 0.32.0's,
-	// since 0.33.0 is not vendored until a cluster pins it.
-	crds, err := os.ReadFile(filepath.Join("..", "components", "machines-api", "vendor", "0.33.0", "machines-api-crds-v0.33.0.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	// The release's CRDs, which the component reads by version: the one
+	// vendored release's, under 0.33.0's name.
 	dir := module(t, map[string]string{
 		name: pins,
-		filepath.Join("components", "machines-api", "vendor", "0.33.0", "machines-api-crds-v0.33.0.yaml"): string(crds),
+		filepath.Join("components", "machines-api", "vendor", "0.33.0", "machines-api-crds-v0.33.0.yaml"): vendoredCRDs(t),
 	})
 	out := "rendered"
 	for _, args := range [][]string{

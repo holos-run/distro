@@ -320,6 +320,13 @@ import (
 		// mesh, appRoles with requestPath, the waypoint the policies are on,
 		// and login, whose token carries the person's groups.
 		sets?: bool
+		// creatorClient, from the release that takes a named platform
+		// client as a creator (Preview_Environments, the-previews-worker-creator,
+		// 0.34.0), lets the server take the token of the client
+		// previews-worker for the kinds whose AppKind names it in creators
+		// (MachinesAPI.creatorClient). It needs login, whose client tells a
+		// person's token from the client's by azp.
+		creatorClient?: bool
 
 		if MA.kro != _|_ {
 			_kro: "agrees with the write guard"
@@ -396,6 +403,14 @@ import (
 		}
 		if Sets && !(Secrets && Roles && Path && Login) {
 			_sets: "machinesAPI.sets needs secrets, appRoles, requestPath and login: a member reaches its root through the egress gateway in the mesh and the app plane's waypoint, and a person's groups come from the login token (pins.cue)"
+		}
+		let Creator = [if MA.creatorClient != _|_ {MA.creatorClient}, false][0]
+		_creatorClient: "agrees with the version"
+		if Creator && !(strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 34) {
+			_creatorClient: "machinesAPI.creatorClient is set, but machines-api \(MA.version) is before 0.34.0, which takes a named client as a creator: unset it, or set it with version 0.34.0 or later (pins.cue)"
+		}
+		if Creator && !Login {
+			_creatorClient: "machinesAPI.creatorClient needs login: the server tells a person's token from the client's by the login client's azp (pins.cue)"
 		}
 		let Only = [if MA.claimObjectsOnly != _|_ {MA.claimObjectsOnly}, false][0]
 		_claimObjectsOnly: "agrees with the version"

@@ -92,8 +92,9 @@ spec:
       > 0 && t.operation.hosts.all(h, h in variables.memberHosts)) && r.?when.orValue([]).all(w,
       w.all(k, k in [''key'', ''values''])) && r.?when.orValue([]).exists(w, w.key
       == ''request.auth.claims[groups]'' && size(w.?values.orValue([])) > 0 && w.values.all(v,
-      v.startsWith(variables.rootGroups))) && r.when.all(w, w.key != ''request.auth.claims[groups]''
-      || w.?values.orValue([]).all(v, v.startsWith(variables.rootGroups))))))'
+      v.startsWith(variables.rootGroups) || v.startsWith(variables.creatorGroups)))
+      && r.when.all(w, w.key != ''request.auth.claims[groups]'' || w.?values.orValue([]).all(v,
+      v.startsWith(variables.rootGroups) || v.startsWith(variables.creatorGroups))))))'
     message: A member's policy may hold only the actor rule, the egress gateway to
       its root's Service with the actor header, and the member's own sign-in rules
       to its own host for the root's role groups alone.
@@ -138,6 +139,8 @@ spec:
     name: signin
   - expression: '"/projects/" + variables.setRoot + "/roles/"'
     name: rootGroups
+  - expression: '"/projects/previews-team/roles/"'
+    name: creatorGroups
   - expression: request.operation.lowerAscii() + ' ' + request.resource.resource +
       ' ' + request.namespace + '/' + variables.name
     name: what

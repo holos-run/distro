@@ -1,0 +1,28 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    labels:
+        holos.run/project: previews-team
+    name: previews-team
+    namespace: previews-team
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+previews-team@bank.internal
+    name: previews-team
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin
+        - name: projectowners
+          oidcGroup: /projects/previews-team/roles/owner
+          role: admin
+        - name: projecteditors
+          oidcGroup: /projects/previews-team/roles/editor
+          repositoryPermission: write
+          role: creator
+        - name: projectviewers
+          oidcGroup: /projects/previews-team/roles/viewer
+          repositoryPermission: read
+          role: member
