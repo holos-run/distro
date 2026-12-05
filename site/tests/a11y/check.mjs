@@ -24,6 +24,9 @@ const PAGES = [
   "/capabilities/",
   "/capabilities/signed-and-governed-delivery/",
   "/lab/",
+  "/privacy/",
+  // The page Pages serves, with status 404, for a missing path.
+  "/404.html",
   // The Holos CLI docs, mounted from holos-run/holos: tabs, alerts, the
   // version menu, code with line numbers (kustomize), Mermaid (overview), the
   // older-version note (v1alpha5) and the generated API reference.

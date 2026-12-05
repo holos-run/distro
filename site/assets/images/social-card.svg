@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <!-- The site-wide social card, the og:image and twitter:image of every
+       page without one of its own. Rendered to static/images/social-card.png
+       by the command in site/README.md, Social cards. Solarized Dark, with
+       Source Code Pro from static/fonts, as the site uses; the tagline is
+       params.description in hugo.yaml. -->
+  <style>
+    @font-face {
+      font-family: "Source Code Pro";
+      font-weight: 400 700;
+      src: url("../../static/fonts/source-code-pro/SourceCodePro-latin.woff2") format("woff2");
+    }
+    text { font-family: "Source Code Pro", monospace; }
+    .name { font-size: 168px; font-weight: 700; fill: #eee8d5; }
+    .tagline { font-size: 46px; font-weight: 500; fill: #93a1a1; }
+    .url { font-size: 34px; font-weight: 500; fill: #5fafe8; }
+  </style>
+  <rect width="1200" height="630" fill="#002b36"/>
+  <rect x="0" y="0" width="1200" height="16" fill="#073642"/>
+  <rect x="80" y="96" width="12" height="190" fill="#38b2a8"/>
+  <text class="name" x="124" y="250">Holos</text>
+  <text class="tagline" x="84" y="390">A distribution of the CNCF</text>
+  <text class="tagline" x="84" y="452">ecosystem for regulated companies.</text>
+  <rect x="84" y="508" width="1032" height="2" fill="#073642"/>
+  <text class="url" x="84" y="566">holos.run</text>
+</svg>

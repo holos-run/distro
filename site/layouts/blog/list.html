@@ -1,14 +1,18 @@
-{{/* The blog's post list, Docsy's blog/list.html with two changes: each post
-     shows its summary, the content above its <!--more--> divider, as the
-     Docusaurus blog did, in place of the first 250 characters of plain text;
-     and its author. Newest first, grouped by year. A summary may hold a
-     Mermaid diagram, so the page loads Mermaid when one does. */ -}}
+{{/* The blog's post list, Docsy's blog/list.html with three changes: each
+     post shows its summary, the content above its <!--more--> divider, as
+     the Docusaurus blog did, in place of the first 250 characters of plain
+     text; each shows its author; and the page links its RSS feed. Newest
+     first, grouped by year. A summary may hold a Mermaid diagram, so the
+     page loads Mermaid when one does. */ -}}
 {{ define "main" -}}
 
 <div class="td-content">
 <h1>{{ .Title }}</h1>
 {{ with .Params.description }}<p class="lead">{{ . | markdownify }}</p>{{ end }}
 {{ with .Content }}{{ . }}{{ end -}}
+{{ with .OutputFormats.Get "rss" -}}
+<p class="hr-feed-link"><a href="{{ .RelPermalink }}"><i class="fas fa-rss pe-1" aria-hidden="true"></i>Follow the blog by RSS</a></p>
+{{ end -}}
 </div>
 {{ $pages := .Pages -}}
 {{ if (and .Parent .Parent.IsHome) -}}
