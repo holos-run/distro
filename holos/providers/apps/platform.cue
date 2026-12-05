@@ -4,11 +4,13 @@ import "strings"
 
 // #Platform is what the distro gives a provider on a cluster (interview Q3,
 // Q8). Every field is optional, since a provider outside the cluster, such
-// as Heroku, uses none of it. The root package reads each enabled
-// provider's platform to reserve its zone, guard its namespaces in KRO,
-// keep its login audience its own, grant its Substrate principal and add
-// its identity to the Substrate router's allowed list. #Check refuses two
-// providers that share any of them.
+// as Heroku, uses almost none of it. It still takes login where it takes
+// requests with a verified token: a token of its own audience is how it
+// tells its requests from another provider's. The root package reads each
+// enabled provider's platform to reserve its zone, guard its namespaces in
+// KRO, keep its login audience its own, grant its Substrate principal and
+// add its identity to the Substrate router's allowed list. #Check refuses
+// two providers that share any of them.
 #Platform: {
 	// gateway is the provider's own listener on the ingress Gateway, and
 	// its zone, <zone>.<ingress domain>, such as app for machines-api. The

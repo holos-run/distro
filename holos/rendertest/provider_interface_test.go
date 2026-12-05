@@ -16,12 +16,18 @@ import (
 // a zone, a namespace, app namespaces with a prefix, a Substrate principal
 // and identity and an app kind type of its own; other, whose app
 // namespaces have no prefix, as machines-api's do; and heroku, which uses
-// nothing of the platform. selects is what apps.#Select names. The test
+// nothing of the platform but a login audience, narrows its apps' names
+// with #AppName, and has a kind with no definition and no record, whose
+// apps run outside the cluster. selects is what apps.#Select names. The test
 // adds it to a copy of the module, never to the tree, and each case adds a
 // file to the same package.
 const toyProviders = `package toy
 
-import "go.holos.run/distro/holos/providers/apps"
+import (
+	"strings"
+
+	"go.holos.run/distro/holos/providers/apps"
+)
 
 #Toy: {
 	apps.#Provider
@@ -31,6 +37,12 @@ import "go.holos.run/distro/holos/providers/apps"
 
 #Other: {
 	apps.#Provider
+}
+
+#Heroku: {
+	apps.#Provider
+	#AppName: strings.MaxRunes(25)
+	platform: login: audience: "heroku"
 }
 
 cluster: apps.#Check & {
@@ -51,7 +63,7 @@ cluster: apps.#Check & {
 		other: #Other & {
 			platform: appNamespaces: {label: "other.holos.run/app", prefix: ""}
 		}
-		heroku: #Other
+		heroku: #Heroku
 	}
 	kinds: {
 		web: {
@@ -85,8 +97,7 @@ cluster: apps.#Check & {
 		dyno: {
 			provider:    "heroku"
 			description: "A dyno."
-			definition:  "heroku-dyno"
-			record: {apiVersion: "heroku.holos.run/v1", kind: "Dyno", plural: "dynos"}
+			creators: ["heroku-ci"]
 		}
 	}
 }
@@ -97,6 +108,14 @@ hello: cluster.#App & {
 	creator: {username: "jeff", issuer: "https://keycloak.example/realms/bank"}
 	kind:     "web"
 	provider: "toy"
+}
+
+hi: cluster.#App & {
+	name: "hi"
+	org:  "bank"
+	creator: username: "jeff"
+	kind:     "dyno"
+	provider: "heroku"
 }
 
 selects: {
@@ -133,7 +152,9 @@ const toyKind = `description: "A bad kind.", definition: "bad", record: {apiVers
 // name holds image, since an image never comes from a parameter; a label
 // key with no domain prefix; an app whose provider is not its kind's; and
 // an app whose name leaves no room for its provider's prefix in a
-// namespace's 63 characters. #Check.reserved, every provider's own
+// namespace's 63 characters; an app whose name its provider's #AppName
+// refuses; a kind with a definition and no record; and a kind that names
+// creators where its provider has no login audience. #Check.reserved, every provider's own
 // namespace, is what the root package must reserve as a name.
 //
 // It needs only cue. Without cue on PATH it is skipped, as in CI's Go job,
@@ -312,6 +333,21 @@ func TestProviderInterface(t *testing.T) {
 			name:     "kind label key without a domain prefix",
 			cue:      `cluster: kinds: web: labels: sets: "true"`,
 			messages: []string{`cluster.kinds.web.labels.sets: field not allowed`},
+		},
+		{
+			name:     "app name its provider's #AppName refuses",
+			cue:      `bad: cluster.#App & {name: "a23456789-123456789-123456", org: "bank", creator: username: "jeff", kind: "dyno", provider: "heroku"}`,
+			messages: []string{`bad.name: invalid value "a23456789-123456789-123456" (does not satisfy strings.MaxRunes(25))`},
+		},
+		{
+			name:     "kind with a definition and no record",
+			cue:      `cluster: kinds: bad: {provider: "heroku", description: "A bad kind.", definition: "bad"}`,
+			messages: []string{`cluster.kinds.bad.record: field is required but not present`},
+		},
+		{
+			name:     "creators on a kind of a provider with no login audience",
+			cue:      `cluster: kinds: bad: {provider: "other", description: "A bad kind.", creators: ["ci"]}`,
+			messages: []string{`kind bad names creators, but its provider other has no login audience`},
 		},
 		{
 			name:     "app whose provider is not its kind's",

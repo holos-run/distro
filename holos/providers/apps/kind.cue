@@ -17,10 +17,17 @@ import "strings"
 	// names none. A provider has at most one (interview Q16, #Check).
 	default: bool | *false
 	// definition is what makes the kind's records, such as a KRO
-	// ResourceGraphDefinition, by name.
-	definition!: string & !=""
-	// record is the kind's record type.
-	record!: {
+	// ResourceGraphDefinition, by name, where something in the cluster makes
+	// them. A kind whose apps run outside the cluster, such as a Heroku
+	// app, has none, and KRO's guard has no entry for it. A kind with a
+	// definition has a record, the type the definition makes.
+	definition?: string & !=""
+	if definition != _|_ {record!: _}
+
+	// record is the kind's record type, where the provider keeps a record
+	// of each app in the cluster. A provider that keeps its apps outside
+	// the cluster has none, and #Check sees no API group for the kind.
+	record?: {
 		apiVersion!: =~"^([a-z0-9]([-a-z0-9]*[a-z0-9])?[.])+[a-z]+/v[1-9][0-9]*((alpha|beta)[1-9][0-9]*)?$"
 		kind!:       =~"^[A-Z][A-Za-z0-9]*$"
 		plural!:     =~"^[a-z][a-z0-9]*$"
@@ -29,10 +36,13 @@ import "strings"
 	// each goes in the record is the provider's.
 	parameters: [...#Parameter]
 	// creators are the named platform clients that create the kind's
-	// records in place of people. Empty, people create them.
+	// records in place of people. Empty, people create them. A creator
+	// client's token carries its provider's login audience, so #Check
+	// refuses creators on a kind of a provider with no login.
 	creators: [...string & !=""]
 	// labels are the kind's capability labels and its provider label, which
-	// the provider renders on the kind's object (interview Q10c).
+	// the provider renders on the kind's object where it has an app kind
+	// type (interview Q10c). Without one, they are read in CUE alone.
 	labels: #Labels & {(#ProviderLabel): provider}
 
 	// providers holds the provider's part, closed by its #Kind (#Check). A
