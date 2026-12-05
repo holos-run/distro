@@ -855,6 +855,71 @@ MachinesAPI: {
 		platformSecrets: [string]: key:            string
 		platformSecrets: "anthropic-api-key": key: "ANTHROPIC_API_KEY"
 	}
+	// sets are the sets of related claims (the Preview_Environments planning
+	// project, sets-of-related-claims), from the release that admits a
+	// member, 0.33.0, on a cluster whose pins set machinesAPI.sets. A member
+	// is a record whose spec.root names its root, another app's record; the
+	// set is that relation, with no record of its own, so it cannot outlive
+	// its root (app-record-root keeps spec.root as it was created). When
+	// the server admits a member it writes, in its own namespace and only
+	// there:
+	//
+	//   - the root's Service, servicePrefix<root>, once for each root with a
+	//     member: the app plane's Service again under the root's own name,
+	//     with the waypoint, owned by the root's record, so it goes with it;
+	//   - the member's AuthorizationPolicy, policyPrefix<member>, on the
+	//     waypoint, owned by the member's record, so it goes with it, which
+	//     the server also deletes at the member's destroy: one rule admits
+	//     the egress gateway's identity to the root's Service's host with an
+	//     actor JWT in X-Holos-Actor, and the others are the member's own
+	//     rules of app-<member> with the root's project groups in place of
+	//     the member's, so a person with a role on the root opens every
+	//     member of its set.
+	//
+	// A member's actor reaches its root through its egress policy: an http
+	// rule for <servicePrefix><root>.<namespace>.svc.<cluster domain> on the
+	// app plane's port, whose effect has the egress gateway set the actor's
+	// JWT in X-Holos-Actor for the audience https://<that host>. The gateway
+	// is in the mesh (secrets.egressInMesh), so it arrives at the waypoint
+	// over HBONE as egressPrincipal, which carries every actor's egress:
+	// the policy cannot tell one actor from another, and the server's app
+	// plane checks the JWT itself, its issuer, signature, audience, short
+	// lifetime and an actor/<member>/... subject of a current member of
+	// that root, never a worker-for-actor token, and takes the header off
+	// before the root's Machine sees the request, whose own Authorization
+	// passes as it came. No RequestAuthentication takes Substrate's issuer
+	// on the waypoint: istiod fetches a JWKS trusting the system roots and
+	// /cacerts/extra.pem, which holds the private root alone, and Substrate's
+	// IdP serves with a certificate of its servicedns signer.
+	//
+	// A person sees a member of a root on whose project they hold a role,
+	// by groups, the login token's groups claim, each roleGroup with the
+	// root's name for {app} and the role after it. It never reaches the
+	// member's secrets, logs, console or deploys.
+	//
+	// role grants the server Services and AuthorizationPolicies in its own
+	// namespace, and policy, an admission policy, holds what it writes there
+	// to exactly the two shapes above.
+	sets: {
+		enabled: bool | *false
+		if Cluster.pins.machinesAPI.sets != _|_ {
+			enabled: Cluster.pins.machinesAPI.sets
+		}
+		servicePrefix: "set-"
+		policyPrefix:  "member-"
+		rootLabel:     "machines.holos.run/set-root"
+		memberLabel:   "machines.holos.run/set-member"
+		header:        "x-holos-actor"
+		// rootUIDAnnotation holds, on a member's record, the UID of the
+		// root it joined, which machines-api writes at the create and
+		// app-record-root keeps (components/project/app_admission.cue).
+		rootUIDAnnotation: "machines.holos.run/root-uid"
+		egressPrincipal:   secrets.egressPrincipal
+		groups:            "has(claims.groups) ? claims.groups : []"
+		roleGroup: (#ProjectRoleGroupPath & {project: "{app}", role: ""}).claim
+		role:   "\(name)-sets"
+		policy: "\(name)-sets"
+	}
 	rulesDir:       "/etc/machines-api"
 	rulesKey:       "rules.json"
 	rulesFile:      "\(rulesDir)/\(rulesKey)"

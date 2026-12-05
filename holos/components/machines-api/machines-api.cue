@@ -36,14 +36,19 @@ import (
 // validated by CEL in the API server, with no webhook, so ADR 0003 has
 // nothing to check. Each is vendored with the sha256 the release's
 // `checksums` lists for it, which the Holos project co-signing key signs in
-// `checksums.asc` (holos-run/machines-api-release, README, Verify). Every
-// cluster pins v0.32.0, whose CRDs are v0.29.0's byte for byte, and differ
-// from v0.24.0's in the AppKind's
-// registries, which must be dotted public DNS names and add to the cluster's
-// copy list, and its credentials. holos-run/machines-api is private, and its
-// releases from v0.24.0 are published in holos-run/machines-api-release:
+// `checksums.asc` (holos-run/machines-api-release, README, Verify). marina
+// pins v0.33.0 and the other clusters v0.32.0, so both are vendored. v0.32.0's
+// CRDs are v0.29.0's byte for byte, and differ from v0.24.0's in the
+// AppKind's registries, which must be dotted public DNS names and add to the
+// cluster's copy list, and its credentials. v0.33.0's differ from v0.32.0's
+// in one rule of the AppKind's, which no longer refuses a kind that joins a
+// set's root and sets no root, a member kind. holos-run/machines-api is
+// private, and its releases from v0.24.0 are published in
+// holos-run/machines-api-release:
 // https://github.com/holos-run/machines-api-release/releases/download/v0.32.0/machines-api-crds-v0.32.0.yaml
 // sha256:79d8a810316f66d92a2c937082bb23434324ea09057df9f5c5449a6610208a0e
+// https://github.com/holos-run/machines-api-release/releases/download/v0.33.0/machines-api-crds-v0.33.0.yaml
+// sha256:d238bb93981cbcd831ff6d92a15d6690608861deede244435e12b390860b4972
 //
 // From v0.24.0 the asset also holds the cluster-scoped AppKind's CRD
 // (MachinesAPI.appKinds): the release that reads the kinds of app. Its
@@ -427,6 +432,63 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 		}
 
+		// The sets of related claims (MachinesAPI.sets): the server's grant
+		// of Services and AuthorizationPolicies in its own namespace, where
+		// it writes a root's Service and a member's policy on the waypoint,
+		// and reads a member's own app-<member> policy, whose rules it copies
+		// with the root's groups; and the admission policy that holds every
+		// write it makes of either kind to exactly those two shapes, so the
+		// grant reaches nothing else here: no other name, no Service with
+		// another selector, port or type, no policy off the waypoint, and no
+		// rule that admits another identity or another host. failurePolicy
+		// Fail, and no webhook.
+		if MA.sets.enabled {
+			let S = MA.sets
+			Role: (S.role): {
+				metadata: namespace: NS
+				rules: [
+					{
+						apiGroups: [""]
+						resources: ["services"]
+						verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+					},
+					{
+						apiGroups: ["security.istio.io"]
+						resources: ["authorizationpolicies"]
+						verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+					},
+				]
+			}
+			RoleBinding: (S.role): {
+				metadata: namespace: NS
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "Role"
+					name:     S.role
+				}
+				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
+			}
+			ValidatingAdmissionPolicy: (S.policy): spec: (#MachinesAPISetsPolicy & {
+				namespace:       NS
+				server:          Name
+				waypoint:        AR.waypoint.ref
+				appsPort:        AR.port
+				selector:        Labels
+				egressPrincipal: S.egressPrincipal
+				signinPrincipal: "\(Istio.trustDomain)/ns/\(NS)/sa/signin-"
+				issuer:          Keycloak.issuer
+				appDomain:       MA.appDomain
+				dnsDomain:       Cluster.network.dnsDomain
+				group:           MA.group
+				groupsClaim:     Keycloak.groupsClaim
+				sets:            S
+			}).spec
+			ValidatingAdmissionPolicyBinding: (S.policy): spec: {
+				policyName: S.policy
+				validationActions: ["Deny"]
+			}
+		}
+
 		// The secrets listener answers the egress gateway alone
 		// (MachinesAPI.secrets): ztunnel refuses port 8081 to every
 		// connection whose mesh identity is not the gateway's, a plaintext
@@ -506,6 +568,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 					}
 				}
 			}
+
 			// An empty resourceNames would grant every Secret here, so the Role
 			// renders only for a cluster that holds a platform secret.
 			if len(Names) > 0 {
@@ -643,6 +706,24 @@ let OnLogin = {
 }
 
 let AR = MA.appRoles
+
+// OnSets is the server's sets of related claims (MachinesAPI.sets), when
+// enabled; empty otherwise: its own namespace, where it writes a root's
+// Service and a member's policy, the waypoint and the app plane's Service
+// they are of, the egress gateway's mesh identity, the person's groups and
+// the prefix of a project's role groups.
+let OnSets = {
+	let S = MA.sets
+	let Set = [
+		{name: "MACHINES_API_SETS_NAMESPACE", value: NS},
+		{name: "MACHINES_API_SETS_WAYPOINT", value: AR.waypoint.name},
+		{name: "MACHINES_API_SETS_APPS_SERVICE", value: AR.service},
+		{name: "MACHINES_API_SETS_EGRESS_PRINCIPAL", value: S.egressPrincipal},
+		{name: "MACHINES_API_OIDC_GROUPS", value: S.groups},
+		{name: "MACHINES_API_PROJECT_ROLE_GROUP", value: S.roleGroup},
+	]
+	env: [if S.enabled for X in Set {X}]
+}
 
 // RoleRules are the waypoint's rules, two for each opted-in claim
 // (MachinesAPI.appRoles.claims, MachinesAPIClaims): its app's host, from its
@@ -919,7 +1000,7 @@ let OnAppRoles = {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, OnRegion.env, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnDataServices.env, OnCredentials.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env])
+let Env = list.Concat([Base, OnRegion.env, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnDataServices.env, OnCredentials.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env, OnSets.env])
 
 // OnRegion is the cluster's one region (MachinesAPI.region), when it has
 // one; empty otherwise: MACHINES_API_REGION, the code, which every release
@@ -1258,4 +1339,150 @@ let OnRequestPath = {
 	env: [if On for X in Set.env {X}]
 	mounts: [if On for X in Set.mounts {X}]
 	patches: [if On for X in Set.patches {X}]
+}
+
+// #MachinesAPISetsPolicy is the admission policy over the server's writes of
+// Services and AuthorizationPolicies (MachinesAPI.sets), the only kinds its
+// sets grant reaches. Each write the server makes must be one of two shapes,
+// in its own namespace:
+//
+//   - a Service <servicePrefix><root>: the app plane's Service again, type
+//     ClusterIP, the server's pods' selector, the one app plane port to the
+//     port named apps, the waypoint's label and the root's, and owned by one
+//     record, the root's, with no blockOwnerDeletion;
+//   - an AuthorizationPolicy <policyPrefix><member> on the waypoint alone,
+//     ALLOW, labelled with the member and a root, owned by one record, the
+//     member's, whose every rule has one source and is either the actor
+//     rule, the egress gateway's identity alone to the hosts of the root's
+//     Service with the actor header required, or a member's rule, the
+//     member's own sign-in proxy with a realm token to the member's own
+//     host, for the root's role groups alone: a when on the groups claim
+//     with values only, each a role group of the root's project, and no
+//     notValues anywhere.
+//
+// The actor rule's hosts, setHosts, come from the policy's own root label,
+// which the server writes and nothing here checks against a record: an
+// admission policy cannot read one. So this policy bounds the shape of the
+// waypoint's admission, the egress gateway's identity to some set's name
+// with the actor header, and no more; the real check of who may reach a
+// root is the server's own, of the actor JWT against the live set, on the
+// app plane (sets.go in machines-api, serveSet).
+//
+// A delete reaches those names alone. The objects are read as the API server
+// gives them, after defaulting.
+#MachinesAPISetsPolicy: {
+	namespace: string
+	server:    string
+	waypoint: {group: string, kind: string, name: string}
+	appsPort: int
+	selector: [string]: string
+	egressPrincipal: string
+	signinPrincipal: string
+	issuer:          string
+	appDomain:       string
+	dnsDomain:       string
+	group:           string
+	groupsClaim:     string
+	sets: {
+		servicePrefix: string
+		policyPrefix:  string
+		rootLabel:     string
+		memberLabel:   string
+		header:        string
+		roleGroup:     string
+		...
+	}
+
+	let S = sets
+	let SP = S.servicePrefix
+	let PP = S.policyPrefix
+	let Q = json.Marshal
+	let Sentence = "'The Machines service may write in \(namespace) only a Service \(SP)<root> for a set\\'s root and an AuthorizationPolicy \(PP)<member> for a member, each in its one shape, and '"
+
+	spec: {
+		failurePolicy: "Fail"
+		matchConditions: [{
+			name:       "machines-api"
+			expression: "request.userInfo.username == 'system:serviceaccount:\(namespace):\(server)'"
+		}]
+		matchConstraints: resourceRules: [
+			{
+				apiGroups: [""]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE", "DELETE"]
+				resources: ["services"]
+			},
+			{
+				apiGroups: ["security.istio.io"]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE", "DELETE"]
+				resources: ["authorizationpolicies"]
+			},
+		]
+		variables: [
+			{name: "svc", expression: "request.resource.resource == 'services'"},
+			{name: "write", expression: "request.operation != 'DELETE'"},
+			{name: "obj", expression: "request.operation == 'DELETE' ? oldObject : object"},
+			{name: "name", expression: "variables.obj.metadata.name"},
+			{name: "labels", expression: "variables.obj.metadata.?labels.orValue({})"},
+			{name: "owners", expression: "variables.obj.metadata.?ownerReferences.orValue([])"},
+			// root is a Service's root and member a policy's member, from the
+			// name, empty when the name is not of that shape.
+			{name: "root", expression: "variables.svc && variables.name.startsWith('\(SP)') ? variables.name.substring(\(len(SP))) : ''"},
+			{name: "member", expression: "!variables.svc && variables.name.startsWith('\(PP)') ? variables.name.substring(\(len(PP))) : ''"},
+			{name: "setRoot", expression: "variables.labels[?'\(S.rootLabel)'].orValue('')"},
+			{name: "owner", expression: "variables.svc ? variables.root : variables.member"},
+			{name: "setHosts", expression: "['\(SP)' + variables.setRoot + '.\(namespace).svc.\(dnsDomain)', '\(SP)' + variables.setRoot + '.\(namespace).svc.\(dnsDomain):\(appsPort)']"},
+			{name: "memberHosts", expression: "[variables.member + '.\(appDomain)', variables.member + '.\(appDomain):443']"},
+			{name: "signin", expression: "'\(signinPrincipal)' + variables.member"},
+			// rootGroups is the prefix of the root's project's role groups,
+			// the one kind of group a member's sign-in rule may name.
+			{name: "rootGroups", expression: "\(Q(strings.Split(S.roleGroup, "{app}")[0])) + variables.setRoot + \(Q(strings.Split(S.roleGroup, "{app}")[1]))"},
+			{name: "what", expression: "request.operation.lowerAscii() + ' ' + request.resource.resource + ' ' + request.namespace + '/' + variables.name"},
+		]
+		validations: [
+			{
+				expression:        "request.namespace == '\(namespace)' && (variables.svc ? variables.root != '' : variables.member != '')"
+				message:           "The Machines service may write only a Service \(SP)<root> and an AuthorizationPolicy \(PP)<member> in \(namespace)."
+				messageExpression: "\(Sentence) + 'may not ' + variables.what + '.'"
+				reason:            "Forbidden"
+			},
+			{
+				expression:        "!variables.write || (size(variables.owners) == 1 && variables.owners[0].apiVersion.startsWith('\(group)/') && variables.owners[0].name == variables.owner && !variables.owners[0].?blockOwnerDeletion.orValue(false) && !variables.owners[0].?controller.orValue(false))"
+				message:           "The Machines service may write a set's Service or policy only owned by the one record it is for, with no blockOwnerDeletion."
+				messageExpression: "\(Sentence) + variables.name + ' is not owned by the record ' + variables.owner + ' alone, or blocks its deletion.'"
+				reason:            "Forbidden"
+			},
+			{
+				expression:        "!variables.write || !variables.svc || (variables.setRoot == variables.root && variables.labels[?'istio.io/use-waypoint'].orValue('') == '\(waypoint.name)' && variables.obj.spec.?type.orValue('ClusterIP') == 'ClusterIP' && variables.obj.spec.?selector.orValue({}) == \(Q(selector)) && !has(variables.obj.spec.externalIPs) && !has(variables.obj.spec.externalName) && !has(variables.obj.spec.loadBalancerIP) && !has(variables.obj.spec.loadBalancerSourceRanges) && size(variables.obj.spec.?ports.orValue([])) == 1 && variables.obj.spec.ports[0].port == \(appsPort) && variables.obj.spec.ports[0].?targetPort.orValue('') == 'apps' && variables.obj.spec.ports[0].?protocol.orValue('TCP') == 'TCP' && !has(variables.obj.spec.ports[0].nodePort))"
+				message:           "A set's Service must be the app plane's Service again: ClusterIP, the server's pods, port \(appsPort) to apps, on the waypoint and labelled with its root."
+				messageExpression: "\(Sentence) + 'the Service ' + variables.name + ' is not the app plane\\'s Service again: ClusterIP, the server\\'s pods, port \(appsPort) to apps, on the waypoint \(waypoint.name) and labelled \(S.rootLabel)=' + variables.root + '.'"
+				reason:            "Forbidden"
+			},
+			{
+				expression:        "!variables.write || variables.svc || (variables.labels[?'\(S.memberLabel)'].orValue('') == variables.member && variables.setRoot != '' && variables.obj.spec.all(k, k in ['targetRefs', 'action', 'rules']) && variables.obj.spec.?action.orValue('ALLOW') == 'ALLOW' && variables.obj.spec.?targetRefs.orValue([]) == [\(Q(waypoint))])"
+				message:           "A member's policy must be an ALLOW on the waypoint alone, labelled with its member and its root."
+				messageExpression: "\(Sentence) + 'the AuthorizationPolicy ' + variables.name + ' is not an ALLOW on the waypoint \(waypoint.name) alone, labelled \(S.memberLabel)=' + variables.member + ' and with a root.'"
+				reason:            "Forbidden"
+			},
+			{
+				expression: strings.Join([
+					"!variables.write || variables.svc || variables.obj.spec.?rules.orValue([]).all(r,",
+					"r.all(k, k in ['from', 'to', 'when']) && size(r.?from.orValue([])) == 1 && size(r.?to.orValue([])) > 0",
+					"&& r.from[0].all(k, k == 'source') && r.to.all(t, t.all(k, k == 'operation'))",
+					"&& ((r.from[0].source == {'principals': ['\(egressPrincipal)']}",
+					"&& r.to.all(t, t.operation.all(k, k == 'hosts') && size(t.operation.?hosts.orValue([])) > 0 && t.operation.hosts.all(h, h in variables.setHosts))",
+					"&& r.?when.orValue([]).exists(w, w.key == 'request.headers[\(S.header)]' && size(w.?values.orValue([])) > 0))",
+					"|| (r.from[0].source == {'principals': [variables.signin], 'requestPrincipals': ['\(issuer)/*']}",
+					"&& r.to.all(t, t.operation.all(k, k in ['hosts', 'methods', 'notMethods']) && size(t.operation.?hosts.orValue([])) > 0 && t.operation.hosts.all(h, h in variables.memberHosts))",
+					"&& r.?when.orValue([]).all(w, w.all(k, k in ['key', 'values']))",
+					"&& r.?when.orValue([]).exists(w, w.key == 'request.auth.claims[\(groupsClaim)]' && size(w.?values.orValue([])) > 0 && w.values.all(v, v.startsWith(variables.rootGroups)))",
+					"&& r.when.all(w, w.key != 'request.auth.claims[\(groupsClaim)]' || w.?values.orValue([]).all(v, v.startsWith(variables.rootGroups))))))",
+				], " ")
+				message:           "A member's policy may hold only the actor rule, the egress gateway to its root's Service with the actor header, and the member's own sign-in rules to its own host for the root's role groups alone."
+				messageExpression: "\(Sentence) + 'a rule of the AuthorizationPolicy ' + variables.name + ' is neither the egress gateway to the hosts of \(SP)' + variables.setRoot + ' with the \(S.header) header, nor the sign-in proxy of ' + variables.member + ' with a realm token to its own host for the role groups of ' + variables.setRoot + ' alone.'"
+				reason:            "Forbidden"
+			},
+		]
+	}
 }

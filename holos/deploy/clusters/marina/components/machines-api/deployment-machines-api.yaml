@@ -49,7 +49,7 @@ spec:
         - name: MACHINES_API_SUBSTRATE_TOKEN_FILE
           value: /var/run/ate/api/token
         - name: MACHINES_API_INIT_IMAGE
-          value: ghcr.io/holos-run/machines-init:v0.32.0@sha256:bbba0d93234afc78a43ff45c9983a152f060cb5f464820458c3d56c8054f3f38
+          value: ghcr.io/holos-run/machines-init:v0.33.0@sha256:9302d4d1866352aecb0644b942722b201740a73e67de55e43e194339015c7bc0
         - name: MACHINES_API_REGISTRIES
           value: quay.marina.bank.internal
         - name: MACHINES_API_REGISTRY_CA_FILE
@@ -110,7 +110,19 @@ spec:
           value: machines-api
         - name: MACHINES_API_OIDC_MEMBER
           value: has(claims.groups) && "/platform/members" in claims.groups
-        image: ghcr.io/holos-run/machines-api:v0.32.0@sha256:2b92e082436dc0942cf03d9469ca38c6c25733d3aa8ecab6b8224e814165dcbd
+        - name: MACHINES_API_SETS_NAMESPACE
+          value: machines-api
+        - name: MACHINES_API_SETS_WAYPOINT
+          value: machines-api-waypoint
+        - name: MACHINES_API_SETS_APPS_SERVICE
+          value: machines-api-apps
+        - name: MACHINES_API_SETS_EGRESS_PRINCIPAL
+          value: cluster.local/ns/ate-system/sa/atenet-egress
+        - name: MACHINES_API_OIDC_GROUPS
+          value: 'has(claims.groups) ? claims.groups : []'
+        - name: MACHINES_API_PROJECT_ROLE_GROUP
+          value: /projects/{app}/roles/
+        image: ghcr.io/holos-run/machines-api:v0.33.0@sha256:811b9ef5083a2de49101eae7005451fbe6c10ec5e18b5ffae7ac047889329b80
         livenessProbe:
           httpGet:
             path: /healthz
