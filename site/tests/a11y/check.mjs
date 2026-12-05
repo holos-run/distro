@@ -21,6 +21,9 @@ const PAGES = [
   "/docs/agents/",
   "/docs/glossary/",
   "/post-quantum/",
+  "/capabilities/",
+  "/capabilities/signed-and-governed-delivery/",
+  "/lab/",
 ];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const MEDIA = ["screen", "print"];

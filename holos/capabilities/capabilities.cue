@@ -1,0 +1,234 @@
+package capabilities
+
+// The launch set (Holos_Run_Website, capabilities-in-cue): six capabilities
+// under the verbs, a planned one under each verb nothing serves yet, and the
+// platform group for the two that fit no verb. The components are directories
+// under components/, as the registry knows them. A vendor is named only where
+// it publicly sells a commercial layer on one of the projects, with the page
+// of that offer; the outcomes are one line each until the capability pages
+// are drafted.
+order: [
+	"identity",
+	"certificates-and-trust",
+	"secrets",
+	"zero-trust-network",
+	"agent-and-mcp-control",
+	"signed-and-governed-delivery",
+	"monitoring",
+	"controls-and-evidence",
+	"developer-delivery",
+	"durable-workflows",
+]
+
+capability: identity: {
+	name:    "Identity for people and agents"
+	group:   "secure"
+	outcome: "One sign-in for every person and agent, with groups and roles reviewed in git and enforced at the Kubernetes API."
+	components: [
+		"keycloak-operator",
+		"keycloak",
+		"keycloak-realm",
+		"holos-controller",
+		"holos-authenticator",
+	]
+	projects: [
+		{name: "Keycloak", url: "https://www.keycloak.org/"},
+		{name: "holos-controller", url: "https://github.com/holos-run/controller"},
+		{name: "holos-authenticator", url: "https://github.com/holos-run/authenticator"},
+		{
+			name: "OAuth2 Proxy"
+			url:  "https://oauth2-proxy.github.io/oauth2-proxy/"
+			note: "A helper the components that need a login in front of them render, not a component of its own."
+		},
+	]
+	vendors: [{
+		name:    "Red Hat"
+		offer:   "Red Hat build of Keycloak"
+		project: "Keycloak"
+		url:     "https://access.redhat.com/products/red-hat-build-keycloak/"
+	}]
+}
+
+capability: "certificates-and-trust": {
+	name:    "Certificates and trust"
+	group:   "secure"
+	outcome: "Every workload gets certificates from a private authority, issued under policy, with the trust bundle in every namespace."
+	components: [
+		"cert-manager",
+		"approver-policy",
+		"private-ca",
+		"trust-manager",
+		"private-ca-bundle",
+	]
+	projects: [
+		{name: "cert-manager", url: "https://cert-manager.io/"},
+		{name: "approver-policy", url: "https://cert-manager.io/docs/policy/approval/approver-policy/"},
+		{name: "trust-manager", url: "https://cert-manager.io/docs/trust/trust-manager/"},
+	]
+}
+
+capability: secrets: {
+	name:    "Secrets"
+	group:   "secure"
+	outcome: "Platform secrets are made in one place and copied to the workloads that need them, never written to git."
+	components: [
+		"external-secrets",
+		"management-namespaces",
+		"secrets-manager",
+	]
+	projects: [
+		{name: "External Secrets Operator", url: "https://external-secrets.io/"},
+		{name: "Holos Secrets Manager", url: "https://github.com/holos-run/secrets-manager"},
+	]
+}
+
+capability: "zero-trust-network": {
+	name:    "Zero-trust network"
+	group:   "contain"
+	outcome: "Workloads enrolled in the ambient mesh get a mesh identity and mutual TLS between them, with policy enforced at waypoints and gateways."
+	components: [
+		"cilium",
+		"cilium-resources",
+		"gateway-api",
+		"istio-base",
+		"istiod",
+		"istio-cni",
+		"ztunnel",
+		"ingress-gateway",
+	]
+	projects: [
+		{name: "Istio", url: "https://istio.io/"},
+		{name: "Cilium", url: "https://cilium.io/"},
+		{name: "Gateway API", url: "https://gateway-api.sigs.k8s.io/"},
+	]
+	vendors: [{
+		name:    "Solo.io"
+		offer:   "Solo Enterprise for Istio"
+		project: "Istio"
+		url:     "https://www.solo.io/products/istio-enterprise"
+	}]
+}
+
+capability: "agent-and-mcp-control": {
+	name:    "Agent and MCP control"
+	group:   "control"
+	outcome: "Agents run in sandboxes and reach tools through MCP servers that check who is calling and what they may do."
+	components: [
+		"toolhive-crds",
+		"toolhive-operator",
+		"toolhive",
+		"kagent-crds",
+		"kagent",
+		"substrate",
+		"substrate-shim",
+	]
+	projects: [
+		{name: "ToolHive", url: "https://github.com/stacklok/toolhive"},
+		{name: "kagent", url: "https://kagent.dev/"},
+		{name: "Agent Substrate", url: "https://ate.dev/"},
+		{
+			name: "agentgateway"
+			url:  "https://agentgateway.dev/"
+			note: "Bundled with istiod, not deployed: istiod ships its templates, and no Gateway uses them yet."
+		},
+	]
+	vendors: [
+		{
+			name:    "Stacklok"
+			offer:   "Stacklok platform"
+			project: "ToolHive"
+			url:     "https://stacklok.com/platform/"
+		},
+		{
+			name:    "Solo.io"
+			offer:   "Solo Enterprise for Agent Substrate and kagent"
+			project: "kagent"
+			url:     "https://www.solo.io/products/kagent-enterprise"
+		},
+
+	]
+}
+
+capability: "signed-and-governed-delivery": {
+	name:    "Signed and governed delivery"
+	group:   "control"
+	outcome: "Argo CD syncs a cluster only from commits signed by a trusted key, and images are built and stored inside the platform."
+	components: [
+		"argocd",
+		"argocd-apps",
+		"kro",
+		"quay",
+		"product-buildkit",
+	]
+	projects: [
+		{name: "Argo CD", url: "https://argo-cd.readthedocs.io/"},
+		{name: "KRO", url: "https://kro.run/"},
+		{name: "Quay", url: "https://www.projectquay.io/"},
+		{name: "BuildKit", url: "https://github.com/moby/buildkit"},
+	]
+	vendors: [
+		{
+			name:    "Akuity"
+			offer:   "Akuity Platform"
+			project: "Argo CD"
+			url:     "https://akuity.io/akuity-platform"
+		},
+		{
+			name:    "Red Hat"
+			offer:   "Red Hat Quay"
+			project: "Quay"
+			url:     "https://www.redhat.com/en/technologies/cloud-computing/quay"
+		},
+	]
+}
+
+capability: monitoring: {
+	name:    "Monitoring"
+	group:   "monitor"
+	outcome: "Planned: one place where an operator and an auditor can see what agents and the platform do."
+	planned: true
+}
+
+capability: "controls-and-evidence": {
+	name:    "Controls contract and evidence"
+	group:   "evaluate"
+	outcome: "Planned: a contract stating each control the platform claims, and one schema for the evidence that it holds."
+	planned: true
+}
+
+capability: "developer-delivery": {
+	name:    "Developer delivery"
+	group:   "platform"
+	outcome: "A developer deploys an app and its previews with a stock command-line tool, inside the platform's guard rails."
+	components: [
+		"machines-api",
+	]
+	projects: [
+		{
+			name: "flyctl"
+			url:  "https://github.com/holos-run/flyctl"
+			note: "The holos-run fork of the command-line tool, which talks to the platform's machines-api."
+		},
+	]
+}
+
+capability: "durable-workflows": {
+	name:    "Durable workflows"
+	group:   "platform"
+	outcome: "Teams run long-lived workflows that survive restarts, with each team's namespace and workers kept apart."
+	components: [
+		"temporal",
+		"temporal-worker-controller-crds",
+		"temporal-worker-controller",
+	]
+	projects: [
+		{name: "Temporal", url: "https://temporal.io/"},
+		{name: "Temporal Worker Controller", url: "https://github.com/temporalio/temporal-worker-controller"},
+	]
+	vendors: [{
+		name:    "Temporal Technologies"
+		offer:   "Temporal Cloud"
+		project: "Temporal"
+		url:     "https://temporal.io/cloud"
+	}]
+}

@@ -21,6 +21,17 @@ on:
       - 'tools/site-content/**'
       - 'hack/site.sh'
       - 'holos/capabilities/**'
+      # The capabilities' status is worked out from the root package's
+      # cluster registry and the packages it imports.
+      - 'holos/*.cue'
+      - 'holos/bindings/**'
+      - 'holos/cue.mod/**'
+      - 'holos/people/**'
+      - 'holos/pins/**'
+      - 'holos/products/**'
+      - 'holos/projects/**'
+      - 'holos/signing-keys/**'
+      - '.gitmodules'
       - 'holos/tools.sh'
       - 'go.mod'
       - 'go.sum'
@@ -35,6 +46,17 @@ on:
       - 'tools/site-content/**'
       - 'hack/site.sh'
       - 'holos/capabilities/**'
+      # The capabilities' status is worked out from the root package's
+      # cluster registry and the packages it imports.
+      - 'holos/*.cue'
+      - 'holos/bindings/**'
+      - 'holos/cue.mod/**'
+      - 'holos/people/**'
+      - 'holos/pins/**'
+      - 'holos/products/**'
+      - 'holos/projects/**'
+      - 'holos/signing-keys/**'
+      - '.gitmodules'
       - 'holos/tools.sh'
       - 'go.mod'
       - 'go.sum'
@@ -93,7 +115,9 @@ jobs:
           echo "${RUNNER_TEMP}/hugo" >> "${GITHUB_PATH}"
 
       # cue at the version holos/tools.sh pins, checked against its SHA-256,
-      # for the capability pages generated from holos/capabilities.
+      # for the capability pages generated from holos/capabilities. The
+      # build fetches the Substrate submodules the root package embeds from
+      # (hack/site.sh, generate_capabilities).
       - name: install cue
         run: |
           holos/tools.sh cue

@@ -1,0 +1,18 @@
+{{/* One page per capability, at /capabilities/<slug>/, from the data
+     holos/capabilities exports. The layout, layouts/capabilities/page.html,
+     reads the rest of the capability from the data by its slug. */ -}}
+{{ $data := partial "capabilities/data.html" . -}}
+{{ range $slug, $c := $data.capabilities -}}
+  {{ $content := dict
+    "mediaType" "text/markdown"
+    "value" "Placeholder: what this capability lets a customer do is drafted in a later item."
+  -}}
+  {{ $.AddPage (dict
+    "path" $slug
+    "kind" "page"
+    "title" $c.name
+    "summary" $c.outcome
+    "params" (dict "capability" $slug "description" $c.outcome)
+    "content" $content
+  ) -}}
+{{ end -}}

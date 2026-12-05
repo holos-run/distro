@@ -1,0 +1,15 @@
+{{/* A capability's status badge: "In the lab", linking to the page that
+     defines the lab, with the lab clusters that render it, or "Planned".
+     The status is worked out in holos/capabilities, never written here.
+     Takes the capability and the data's lab. */ -}}
+{{ $c := .capability -}}
+{{ $lab := .lab -}}
+{{ if eq $c.status "in-the-lab" -}}
+<span class="hr-status hr-status--lab"><a href="{{ $lab.page | relURL }}">In the lab</a>
+  {{- if $c.whole }} on {{ else }} across {{ end -}}
+  {{ delimit $c.clusters ", " " and " }}</span>
+{{- else if eq $c.status "planned" -}}
+<span class="hr-status hr-status--planned">Planned</span>
+{{- else -}}
+  {{ errorf "capability %s has an unknown status %q" $c.slug $c.status -}}
+{{ end -}}

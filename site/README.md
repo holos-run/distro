@@ -15,6 +15,9 @@ You need:
 - Go, which Hugo uses to fetch Docsy, and which runs `tools/site-content`.
 - Node.js 22 or later and npm, for PostCSS in production builds. Hugo runs
   PostCSS under Node's permission model, which older Node refuses.
+- cue at the version `holos/tools.sh` pins, for the capability data:
+  `holos/tools.sh cue` installs it in the directory `holos/tools.sh bin`
+  prints.
 
 From the repository root:
 
@@ -23,7 +26,7 @@ hack/site.sh serve   # live-reloading dev server at http://localhost:1313/
 hack/site.sh build   # production build into site/public/
 ```
 
-Set `HUGO` to use a hugo that is not on `PATH`. Hugo flags after the command
+Set `HUGO` to use a hugo that is not on `PATH`, and `CUE` a cue. Hugo flags after the command
 are passed on, such as `hack/site.sh build --baseURL https://example.pages.dev/`.
 
 ## How docs get onto the site
@@ -61,6 +64,24 @@ Pages that exist only for the site, such as the landing page and the
 Post-quantum, For executives, Developers and Blog pages, live in `pages/`,
 which `hugo.yaml` mounts beside the generated content. Their copy is
 placeholder until the drafting items replace it.
+
+## Capabilities
+
+The capabilities are CUE in `holos/capabilities/` (`docs/capabilities/README.md`).
+Before Hugo runs, `hack/site.sh` exports them with
+`cue export ./capabilities -e site` in `holos/` to `data/capabilities.json`,
+which git ignores, so each capability's status, "In the lab" or "Planned", is
+worked out from the cluster registry at every build. The export imports the
+root package, which embeds files from the Substrate submodules, so the script
+checks out any that are missing, at depth 1.
+
+- `pages/capabilities/_content.gotmpl` makes a page per capability at
+  `/capabilities/<slug>/`, which `layouts/capabilities/page.html` renders.
+- `layouts/_partials/capabilities/list.html` groups them by verb, then the
+  platform group; the `capabilities` shortcode puts it on the landing page and
+  `/capabilities/`.
+- `layouts/_partials/capabilities/status.html` is the badge, which links
+  "In the lab" to `/lab/`, the page that defines the lab.
 
 ## Machine-readable docs
 
@@ -107,8 +128,9 @@ include it. There is no Google script.
 
 `tests/a11y/check.mjs` serves `public/` on a localhost port and runs
 [axe](https://github.com/dequelabs/axe-core) in Chromium against the home
-page, `/docs/`, `/docs/getting-started/`, `/docs/agents/`, `/docs/glossary/`
-and `/post-quantum/`, on screen and in print, and fails on any WCAG 2.0 or
+page, `/docs/`, `/docs/getting-started/`, `/docs/agents/`, `/docs/glossary/`,
+`/post-quantum/`, `/capabilities/`, `/capabilities/signed-and-governed-delivery/`
+and `/lab/`, on screen and in print, and fails on any WCAG 2.0 or
 2.1 A or AA violation. It has its own `package.json`, so the site's PostCSS
 dependencies stay as they are. After `hack/site.sh build`:
 

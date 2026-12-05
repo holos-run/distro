@@ -28,7 +28,7 @@ menu:
   main:
     - name: "Capabilities"
       weight: 10
-      pageRef: "/docs/capabilities"
+      pageRef: "/capabilities"
     - name: "Post-quantum"
       weight: 20
       pageRef: "/post-quantum"
@@ -149,6 +149,9 @@ module:
     # Pages that exist only for the site, such as the landing page.
     - source: pages
       target: content
+    # Written from holos/capabilities by hack/site.sh: capabilities.json.
+    - source: data
+      target: data
     - source: layouts
       target: layouts
     - source: static
