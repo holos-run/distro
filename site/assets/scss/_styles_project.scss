@@ -68,6 +68,16 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
   font-family: $hr-font-mono;
 }
 
+// The landing page's headline is a sentence, not a name, so it is set
+// smaller than Docsy's display-1 and keeps the buttons above the fold.
+.td-cover-block h1.display-1 {
+  font-size: #{"clamp(1.75rem, 1rem + 3vw, 3.25rem)"};
+  line-height: 1.25;
+  max-width: 22em;
+  margin-left: auto;
+  margin-right: auto;
+}
+
 .td-content {
   code {
     color: $sol-base2;
