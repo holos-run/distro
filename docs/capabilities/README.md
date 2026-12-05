@@ -22,6 +22,18 @@ tidepool, a newcomer's laptop cluster, is not in the lab. A rendered component
 is not proof that it works, so the site claims no more than "In the lab" until
 a smoke test is added.
 
+The prose of each capability's page is in this directory, one file per
+capability named by its slug, such as [`identity.md`](identity.md). Each has
+three sections, `## What it does`, `## How Holos delivers it` and
+`## Evidence`, which the page places around what it renders from the CUE:
+the projects and vendors after the first, the components and their lab
+clusters after the second. The files carry `docsite: false`, so the docs do
+not publish them a second time; the site mounts them for the capability
+pages (`site/pages/capabilities/_content.gotmpl`), and a build fails when a
+capability has no file or a file lacks a section. The status, the lists of
+projects and vendors and the table of components come from the CUE alone,
+and the prose does not list them again.
+
 To change a capability, edit `holos/capabilities/capabilities.cue` and run
 `cue vet -c ./capabilities` in `holos/`. It fails when a vendor has no offer URL,
 when a component is not one the registry knows, or when a capability that is
