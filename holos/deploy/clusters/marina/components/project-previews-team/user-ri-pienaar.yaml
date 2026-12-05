@@ -3,18 +3,18 @@ kind: User
 metadata:
     labels:
         holos.run/project: previews-team
-    name: sam-okafor
+    name: ri-pienaar
     namespace: previews-team
 spec:
     adopt: true
     deletionPolicy: Orphan
-    email: sam.okafor@bank.internal
-    firstName: Sam
+    email: ri.pienaar@bank.internal
+    firstName: R.I.
     instanceRef:
         name: default
         namespace: keycloak
-    lastName: Okafor
+    lastName: Pienaar
     passwordSecretRef:
-        name: seabank-user-sam-okafor
+        name: seabank-user-ri-pienaar
         namespace: keycloak
-    username: sam-okafor
+    username: ri-pienaar
