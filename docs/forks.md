@@ -21,7 +21,8 @@ The forks are public, since a fork of a public repository cannot be private.
 
 | Fork | Branch | Commit |
 | --- | --- | --- |
-| holos-run/substrate | `holos-2026-11-25` | `5768593458a973782b06a246b7c0c5e0236bcbf4`, marina and shipyard |
+| holos-run/substrate | `holos-2026-11-25` | `daccfce39ca75573b9433a405de6f81204ac1f3f`, marina |
+| holos-run/substrate | `holos-2026-11-25` | `5768593458a973782b06a246b7c0c5e0236bcbf4`, shipyard |
 | holos-run/substrate | `holos-2026-11-25` | `e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8`, cartography, tidepool and treasury |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/flyctl | `holos-2026-12-03` | `00a4061f04d28a375812e3b517ce1d13037756a1` |
@@ -38,10 +39,12 @@ platform vendors Substrate from (`holos/vendor/substrate-<commit>`).
 Each cluster pins its own commits, in `pins.substrate` and `pins.kagent` of
 `holos/pins/<cluster>.cue`, and there is a submodule per Substrate commit a
 cluster pins. When they differ, the table gets a row for each commit in use,
-and says which clusters are on it. Marina and shipyard, the clusters that run
-machines-api, are on `57685934`, `e54c359a` with the one commit below.
+and says which clusters are on it. Marina and shipyard run machines-api.
+Marina is on `daccfce3`, `e54c359a` with the two commits below. Shipyard is
+on `57685934`, `e54c359a` with the first of them, until it takes the second.
 Cartography, tidepool and treasury run Substrate without machines-api, so no
-Machine of theirs has `[mounts]`, and they stay on `e54c359a`. kagent stays on
+Machine of theirs has `[mounts]` or a member's rules, and they stay on
+`e54c359a`. kagent stays on
 its pin everywhere: its replace names `e54c359a`, and the commit only adds a
 field kagent does not use.
 
@@ -72,7 +75,7 @@ branch moves and a tag can be moved, so neither says what was built.
 
 ## What each fork carries
 
-The Substrate fork carries one commit on top of upstream's `e54c359a`, on
+The Substrate fork carries two commits on top of upstream's `e54c359a`, on
 `holos-2026-11-25`. It is the place for a patch Substrate needs, such as a
 `certificates.k8s.io/v1beta1` fallback or an optional credential provider
 mount, and the branch a pull request to upstream starts from.
@@ -117,6 +120,43 @@ mount, and the branch a pull request to upstream starts from.
     to that much again. A limit equal to the capacity would be overrun by
     design, so it needs headroom of twice the booked memory, and then it
     bounds nothing tighter than the per-actor sizes already do.
+
+- **Egress sets a header.** `daccfce3`, on top of `57685934`.
+  `HttpRuleEffects` gets `set_headers`, beside `replace_headers`, with the
+  same `CredentialHeader` entries: an `actor_jwt` or a `credential_uri`. The
+  egress gateway sets each one on every request its rule decides, whether or
+  not the actor sent the header, and discards every value the actor sent for
+  it, whatever its case. The request legs also drop headers spelled with
+  underscores. `replace_headers` still only replaces a header the actor
+  sends, and Onyx sends its own SigV4 and basic auth in `Authorization`, so
+  the member's actor JWT needs a header of its own, `X-Holos-Actor`.
+
+  ateapi refuses a header in both lists, `x-envoy-` headers, and headers that
+  frame or route the request: `Host`, `Content-Length`, `Transfer-Encoding`,
+  `Connection` and the other hop-by-hop headers. An `actor_jwt` in
+  `set_headers` must name one of the rule's hostnames as its audience, bare
+  or as an `https://` or `http://` URL, on a rule with no wildcard. It works
+  on `http` and `https` rules, and only in the Envoy dataplane, which the
+  distro runs; agentgateway ignores the field. A `tls_passthrough` rule has
+  no effects.
+
+  The JWT says a request came through the gateway under the member's policy.
+  It does not say which process in the Machine sent it. An actor can still
+  send `X-Holos-Actor` to a host whose rule does not set it, and the gateway
+  forwards request trailers unchanged. So the app plane verifies the JWT's
+  signature, audience and subject against the set, never trusts the
+  header's presence, and never merges trailers into headers. The same
+  change is proposed upstream; the fork drops the commit once upstream takes
+  it, and carries it through each rebase until then.
+
+  machines-api copies the proto from this commit from `v0.32.0`
+  on. A cluster takes the two together. An older ateapi refuses a rule
+  whose only effect is `set_headers`, and an older gateway ignores the field,
+  so a member's requests would go out with whatever value the actor sent. An
+  older machines-api's copy of the API reads the field as unknown and fails
+  its credential check closed on any policy that has it. Rolling Substrate
+  back while policies hold `set_headers` has the same effects, so remove
+  those rules first.
 
 The kagent fork carries one commit on top of upstream:
 
@@ -484,8 +524,8 @@ Each fork's images and charts are tagged
 `0.0.0-holos.<YYYYMMDD>.<7-character SHA>`, with a `v` in front for
 Substrate, whose publish command accepts only a `vMAJOR.MINOR.PATCH[-PRERELEASE]`
 tag. Helm wants a chart version without the `v`. At the pins above they are
-`v0.0.0-holos.20261124.e54c359` (`v0.0.0-holos.20261205.5768593` for marina's
-and shipyard's Substrate) and `0.0.0-holos.20261125.c1dbae1`.
+`v0.0.0-holos.20261124.e54c359` (`v0.0.0-holos.20261205.daccfce` for
+marina's Substrate and `v0.0.0-holos.20261205.5768593` for shipyard's) and `0.0.0-holos.20261125.c1dbae1`.
 
 The Temporal server image is tagged `<upstream>-holos.<n>`, such as
 `1.32.2-holos.1`: upstream's release, which upstream tags its own image with,
