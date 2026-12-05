@@ -753,6 +753,14 @@ bindingGaps: {
 // its clusters instead, and this list is every claim, whichever clusters it
 // selects (#OptionalComponents, registry.cue). It reads projects, not
 // clusterProjects, since #Cluster.components reads it.
+//
+// Each entry is a #Registration here, not only in registry: an entry of a
+// list in a definition is closed to the fields it declares, so registry's
+// #Registration could not add requires and the rest to it. CUE before
+// v0.18.0 left the entry open where registry embeds it in a for body
+// (cue-lang/cue d39753ad0f61); v0.18.0 closes it, as it always did for a
+// direct reference.
+#ProjectRegistrations: [...#Registration]
 #ProjectRegistrations: [
 	for NAME in list.SortStrings([for NAME, _ in projects {NAME}]) {
 		name:      "project-\(NAME)"
@@ -793,7 +801,9 @@ bindingGaps: {
 // every binding, whichever clusters take it (#OptionalComponents,
 // registry.cue). Like that list it reads neither clusters nor anything that
 // does, clusterProjects and clusterBindings among them, since
-// #Cluster.components reads it.
+// #Cluster.components reads it. Each entry is a #Registration, as in
+// #ProjectRegistrations and for the same reason.
+#BindingRegistrations: [...#Registration]
 #BindingRegistrations: [
 	for NAME in list.SortStrings([for NAME, _ in productBindings {NAME}]) {
 		name:      NAME
