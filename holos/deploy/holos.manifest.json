@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "8165cc475bd1b6ee23f62d66840afc4b61736dfe836113a21129eaa87091b38c",
+  "tree": "8ec25e3b26789ddf8ef8a57f0823333ff93f90cefcddfe28ab17fc9e1e0f3f1b",
   "entries": [
     {
       "path": "clusters/cartography/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -9384,7 +9384,7 @@
     {
       "path": "clusters/marina/components/machines-api/appkind-layer-app.yaml",
       "digest": {
-        "sha256": "3099371ea7839256cf349899497e5113d86dfaa03b005338ca6f3120f8831f91"
+        "sha256": "58e242970abdc471e1452201eff87347821860a5a29d1b91f96fad6e0ce760ed"
       },
       "component": "marina:machines-api"
     },
@@ -9510,7 +9510,7 @@
     {
       "path": "clusters/marina/components/machines-api/customresourcedefinition-appkinds.machines.holos.run.yaml",
       "digest": {
-        "sha256": "d37a59b4f7ab3ea72153c1da5456008cbb89fac9caef27ed0b97f6cb08202ded"
+        "sha256": "30c128624652cff13d0ae33cda4794b9470b2f90c1607d4a55703dba94a4a649"
       },
       "component": "marina:machines-api"
     },
@@ -9531,7 +9531,7 @@
     {
       "path": "clusters/marina/components/machines-api/deployment-machines-api.yaml",
       "digest": {
-        "sha256": "40fb5bf89a68a1f4b9645503a53155a81b1a4961442f03fab11e9c411c113fe5"
+        "sha256": "8c277b8f198604e5381eb5a116fe7c1825608a0f8fce8d809267f336345cefb5"
       },
       "component": "marina:machines-api"
     },
@@ -16604,7 +16604,7 @@
     {
       "path": "clusters/shipyard/components/machines-api/customresourcedefinition-appkinds.machines.holos.run.yaml",
       "digest": {
-        "sha256": "bfcfa6f4dd02805ad4935f57d4a2bc11368d38bbd53448cd2ea74fe2deb01762"
+        "sha256": "30c128624652cff13d0ae33cda4794b9470b2f90c1607d4a55703dba94a4a649"
       },
       "component": "shipyard:machines-api"
     },
@@ -16625,7 +16625,7 @@
     {
       "path": "clusters/shipyard/components/machines-api/deployment-machines-api.yaml",
       "digest": {
-        "sha256": "e952bb619c0a2dba4638f6debdbb77d0a3c07d1af5fad235de30e2c094e2b46f"
+        "sha256": "65b9697c21c9669b4010a2e7103f77a50b3fa5e7d05eb2c48f3ed9d6298d2cad"
       },
       "component": "shipyard:machines-api"
     },

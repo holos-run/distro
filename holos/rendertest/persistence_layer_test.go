@@ -120,8 +120,20 @@ func TestPersistenceLayerKinds(t *testing.T) {
 	if !reflect.DeepEqual(layer["sets"], map[string]any{"root": true}) {
 		t.Errorf("%s: sets %v, want a root", layerKind, layer["sets"])
 	}
-	if !reflect.DeepEqual(app["sets"], map[string]any{"joins": []any{layerKind}, "serves": true}) {
-		t.Errorf("%s: sets %v, want a member of %s that serves", layerAppKind, app["sets"], layerKind)
+	// The layer's background runs with the layer's previews once the
+	// pinned machines-api runs a set's workers (MachinesAPI.memberWorkers),
+	// which is the release whose AppKind CRD has sets.runsWithMembers: the
+	// AppKind names it exactly when the CRD rendered beside it takes it.
+	wantApp := map[string]any{"joins": []any{layerKind}, "serves": true}
+	crd, err := os.ReadFile(filepath.Join(repoRoot(t), marinaComponent("machines-api"), "customresourcedefinition-appkinds.machines.holos.run.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(crd), "runsWithMembers:") {
+		wantApp["runsWithMembers"] = []any{"background"}
+	}
+	if !reflect.DeepEqual(app["sets"], wantApp) {
+		t.Errorf("%s: sets %v, want %v", layerAppKind, app["sets"], wantApp)
 	}
 	if !reflect.DeepEqual(preview["sets"], map[string]any{"joins": []any{layerKind}}) {
 		t.Errorf("%s: sets %v, want a member of %s that does not serve", previewKind, preview["sets"], layerKind)

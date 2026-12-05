@@ -341,7 +341,11 @@ three apps, `<layer>-rustfs`, `<layer>-opensearch` and
 deploy from `deployment/fly/layer-rustfs/`, `deployment/fly/layer-opensearch/`
 and `fly.layer-background.toml`, before any preview. Every member gets the
 layer's connection settings at boot from its `machines-api-set-secrets`,
-so none is set by hand.
+so none is set by hand. machines-api runs `<layer>-background` exactly while the layer has
+previews (`sets.runsWithMembers` on `layer-app`, machines-api 0.36.0): it is
+suspended once the last preview has been gone for the idle window, five
+minutes, and resumed when a preview is created. `fly machine stop` holds it
+down for 30 minutes or until its next deploy.
 
 ## Branches
 

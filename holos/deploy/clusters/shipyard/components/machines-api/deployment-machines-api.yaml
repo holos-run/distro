@@ -49,7 +49,7 @@ spec:
         - name: MACHINES_API_SUBSTRATE_TOKEN_FILE
           value: /var/run/ate/api/token
         - name: MACHINES_API_INIT_IMAGE
-          value: ghcr.io/holos-run/machines-init:v0.34.0@sha256:6c1344c787e8516b2d7044a8772a40d003bb1a3d9305dea78290cb0f2d90fb1e
+          value: ghcr.io/holos-run/machines-init:v0.36.0@sha256:d5ad2f6cf7a732ce766acef94eb2ee3a1e01eedccac39d1068a789dc5436f971
         - name: MACHINES_API_REGISTRIES
           value: quay.shipyard.bank.internal
         - name: MACHINES_API_REGISTRY_CA_FILE
@@ -122,7 +122,7 @@ spec:
           value: 'has(claims.groups) ? claims.groups : []'
         - name: MACHINES_API_PROJECT_ROLE_GROUP
           value: /projects/{app}/roles/
-        image: ghcr.io/holos-run/machines-api:v0.34.0@sha256:2ef662118c1a99c42713c6b7a469caa21dcf0dc860fc74c7a08d94d6856d9b14
+        image: ghcr.io/holos-run/machines-api:v0.36.0@sha256:3f4b7fff76825722a3682cbf9321ce479ffcadd79faecfc11b554c6609331b7d
         livenessProbe:
           httpGet:
             path: /healthz

@@ -280,6 +280,15 @@ if PersistenceLayer.enabled {
 		sets: {
 			joins: [PersistenceLayer.layer.name]
 			serves: true
+			// The background does the indexing and scheduled work of
+			// every preview of the layer and answers no request, so
+			// machines-api runs it exactly while the layer has previews
+			// (MachinesAPI.memberWorkers): it frees a worker's 3 CPUs
+			// while there are none. RustFS and OpenSearch wake on their
+			// requests.
+			if MachinesAPI.memberWorkers.enabled {
+				runsWithMembers: [PersistenceLayer.apps.background]
+			}
 		}
 		creators: [MachinesAPI.creatorClient.name]
 		// The images the fork's layer composes copy: holos-run's model
