@@ -13,4 +13,9 @@ spec:
   template:
     nodeSelector:
       holos.run/nodepool: general
+    resources:
+      limits:
+        cpu: "4"
+      requests:
+        cpu: 100m
   workerImage: ghcr.io/holos-run/substrate/ateworker-gvisor:v0.0.0-holos.20261205.daccfce@sha256:f800ccf52a430f721d05b79b8c772b34dcd3d976963a8b0f1bc89830e421d85b

@@ -74,6 +74,12 @@ Substrate: {
 	workerPool: spec: {
 		replicas:    Cluster.sizing.replicas.gvisorWorkers
 		workerImage: images["ateworker-gvisor"]
+		if Cluster.sizing.gvisorWorkerCPU != _|_ {
+			template: resources: {
+				requests: cpu: "100m"
+				limits: cpu:   Cluster.sizing.gvisorWorkerCPU
+			}
+		}
 	}
 
 	// The microVM class, on a cluster that takes substrate and names the class

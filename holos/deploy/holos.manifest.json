@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "2ae9118fba0d70113ada3878aa00fd6f3fd5b36ab66701c1201672c3c904c9ca",
+  "tree": "dc220c3284338c4f80255050bf034550355924f1a032b5037c1b5117bb658baa",
   "entries": [
     {
       "path": "clusters/cartography/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -12793,7 +12793,7 @@
     {
       "path": "clusters/marina/components/substrate/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "18a341ed67cade20252c643d61555a30d3a8386f9bd91336757483ec01a1dc2d"
+        "sha256": "db6967149d6d02c6db5d48281d844e3dcec64dcdbe3cfd65f85e417d3099ae3b"
       },
       "component": "marina:substrate"
     },
