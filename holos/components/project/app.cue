@@ -904,9 +904,23 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 								username: #"string | required=true immutable=true maxLength=253 pattern="\#(#AppUsernamePattern)" description="The creator's Keycloak username, the app's owner.""#
 								email:    #"string | required=true immutable=true pattern="^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$" description="The creator's email, by which holos-controller finds them in the realm.""#
 							}
+							// The kind's AppKind (AppKinds, which names this
+							// definition): a member kind's record names the
+							// root it joined, and each parameter is a field of
+							// the record's spec, both written by the Machines
+							// service at the create and never after.
+							let AK = AppKinds[AppKindOf[R.definition]]
 							spec: {
 								creator: #"Creator | required=true immutable=true description="Who created the app.""#
 								org:     #"string | required=true immutable=true enum="\#(MachinesAPI.organization)" description="The Machines service's organization the app is in.""#
+								if len(AK.sets.joins) > 0 {
+									root: #"string | required=true immutable=true description="The root of the set the app joined, a record of a kind it joins.""#
+								}
+								for PA in AK.parameters {
+									let F = strings.TrimPrefix(PA.field, "spec.")
+									let T = {string: "string", integer: "integer", boolean: "boolean"}[PA.type]
+									(F): "\(T) | \([if PA.required {"required=true "}, ""][0])immutable=true\([if PA.default != _|_ {" default=\"\(PA.default)\""}, ""][0]) description=\"\(PA.description)\""
+								}
 							}
 							status: namespace: "${claim.status.namespace}"
 							additionalPrinterColumns: [
@@ -1212,9 +1226,12 @@ let What = #"request.resource.resource + ' ' + (variables.ns != '' ? variables.n
 	RequestAuthentication:    "requestauthentications"
 	ExternalSecret:           "externalsecrets"
 	Password:                 "passwords"
-	// A root's own resources (AppRootExtras, onyx_standalone.cue).
+	// A root's own resources (AppRootExtras, onyx_standalone.cue,
+	// persistence_layer.cue).
 	Cluster:     "clusters"
 	SecretStore: "secretstores"
+	Issuer:      "issuers"
+	StatefulSet: "statefulsets"
 }
 
 // #AppRules are RBAC rules as one string, as the guard compares them: each

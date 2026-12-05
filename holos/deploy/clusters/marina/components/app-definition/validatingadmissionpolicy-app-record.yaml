@@ -18,6 +18,9 @@ spec:
               resources:
                 - apps
                 - onyxstandalones
+                - persistencelayers
+                - layerapps
+                - onyxpreviews
     paramKind:
         apiVersion: v1
         kind: ConfigMap
@@ -50,7 +53,7 @@ spec:
           message: The creator's email is not an email address.
           messageExpression: '''The creator\''s email '' + variables.email + '' is not an email address in lower case.'''
           reason: Invalid
-        - expression: '!has(object.spec) || object.spec.?creator.?issuer.orValue('''') == ''https://keycloak.marina.bank.internal/realms/default'' || (request.resource.resource in [] && object.spec.?creator.?issuer.orValue('''') == ''https://keycloak.shipyard.bank.internal/realms/default'' && object.spec.?creator.?username.orValue('''') == ''service-account-previews-worker'' && object.metadata.?labels[?''machines.holos.run/creator-client''].orValue('''') == ''previews-worker'')'
+        - expression: '!has(object.spec) || object.spec.?creator.?issuer.orValue('''') == ''https://keycloak.marina.bank.internal/realms/default'' || (request.resource.resource in ["persistencelayers","layerapps"] && object.spec.?creator.?issuer.orValue('''') == ''https://keycloak.shipyard.bank.internal/realms/default'' && object.spec.?creator.?username.orValue('''') == ''service-account-previews-worker'' && object.metadata.?labels[?''machines.holos.run/creator-client''].orValue('''') == ''previews-worker'')'
           message: An app record's creator signed in to https://keycloak.marina.bank.internal/realms/default, the realm of this cluster.
           messageExpression: '''The creator\''s issuer '' + (has(object.spec) ? object.spec.?creator.?issuer.orValue('''') : '''') + '' is not https://keycloak.marina.bank.internal/realms/default, the realm of this cluster.'''
           reason: Invalid

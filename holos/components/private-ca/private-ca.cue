@@ -199,6 +199,63 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 		}
 
+		// A persistence layer's Valkey (PersistenceLayer.valkey,
+		// components/persistence-layer.cue): its CA, from the self-signed
+		// Issuer of its own namespace, and its server certificate, from the
+		// CA Issuer of the same namespace, for the valkey Service's full name
+		// in that namespace alone. Only in a namespace of a persistence
+		// layer, which the platform alone labels with its root kind
+		// (KRO.app.claim.rootKindLabel), and only from those two Issuers,
+		// which are namespaced: a CA of the layer's own, which nothing but
+		// the layer's members trust, through REDIS_CA_PEM.
+		if PersistenceLayer.enabled {
+			let V = PersistenceLayer.valkey
+			let Selector = {
+				group:     "cert-manager.io"
+				kind:      "Issuer"
+				namespace: matchLabels: (KRO.app.claim.rootKindLabel): PersistenceLayer.layer.kind
+			}
+			CertificateRequestPolicy: (V.policies.ca): spec: {
+				allowed: {
+					commonName: {
+						required: true
+						value:    V.ca.commonName
+					}
+					isCA: true
+				}
+				selector: {
+					issuerRef: {
+						group: Selector.group
+						kind:  Selector.kind
+						name:  V.selfSigned
+					}
+					namespace: Selector.namespace
+				}
+			}
+			CertificateRequestPolicy: (V.policies.server): spec: {
+				allowed: {
+					dnsNames: {
+						required: true
+						values: ["\(V.name).*.svc.\(Cluster.network.dnsDomain)"]
+						validations: [{
+							rule:    "self == '\(V.name).' + cr.namespace + '.svc.\(Cluster.network.dnsDomain)'"
+							message: "must be the \(V.name) Service's full name in the request's own namespace"
+						}]
+					}
+					usages: ["digital signature", "key encipherment", "server auth"]
+					isCA: false
+				}
+				selector: {
+					issuerRef: {
+						group: Selector.group
+						kind:  Selector.kind
+						name:  V.ca.issuer
+					}
+					namespace: Selector.namespace
+				}
+			}
+		}
+
 		// One policy per namespace in PrivateCA.requesters with an entry this
 		// cluster renders, from the ClusterIssuer: every name, usage and
 		// common name those entries list, and no CA. A field the policy leaves

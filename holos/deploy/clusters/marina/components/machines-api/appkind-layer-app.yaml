@@ -1,0 +1,44 @@
+apiVersion: machines.holos.run/v1alpha1
+kind: AppKind
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  name: layer-app
+spec:
+  creators:
+  - previews-worker
+  credentials:
+  - header: x-api-key
+    host: api.anthropic.com
+    key: ANTHROPIC_API_KEY
+    name: anthropic
+    secret: anthropic-api-key
+  definition: layer-app
+  description: An app of a persistence layer, <layer>-rustfs, <layer>-opensearch or
+    <layer>-background, made and deployed by the layer workflow from the holos-run/onyx-foss
+    fork's fly.layer-*.toml.
+  egress:
+  - holos.run
+  machines:
+    count: 2
+    cpus: 3
+    memoryMB: 6144
+  quota:
+    limitsMemory: 8Gi
+    requestsCPU: "3"
+    requestsMemory: 4Gi
+  record:
+    apiVersion: machines.holos.run/v1alpha1
+    kind: LayerApp
+    plural: layerapps
+  records:
+    countsTowardMember: false
+    max: 6
+  registries:
+  - ghcr.io/holos-run
+  - docker.io/rustfs
+  - docker.io/opensearchproject
+  sets:
+    joins:
+    - persistence-layer
+    serves: true

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -100,6 +101,11 @@ func creatorClientModule(t *testing.T, version, claim, kinds string) string {
 		t.Fatalf("%s sets no appRoles", name)
 	}
 	pins = strings.Replace(pins, roles, roles+"\t\tcreatorClient: true\n", 1)
+	// The serving members and set secrets of 0.35.0 (setApps) go with a
+	// release before it, and the persistence layer's kinds with them.
+	if v := reMachinesAPIVersion.FindStringSubmatch(pins); v != nil && v[2] == "0" && v[3] < "35" && len(v[3]) == 2 {
+		pins = regexp.MustCompile(`\n\t\tsetApps: true\n`).ReplaceAllString(pins, "\n")
+	}
 	// The release's CRDs, which the component reads by version: the one
 	// vendored release's, under version's name.
 	crds := vendoredCRDs(t)
@@ -112,6 +118,8 @@ AppKinds: "onyx-standalone": creators: ["` + creatorClient + `"]
 	return module(t, map[string]string{
 		name: pins,
 		filepath.Join("components", "machines-api", "vendor", version, "machines-api-crds-v"+version+".yaml"): crds,
+		// The claim previews itself, which this test writes in its place.
+		filepath.Join("projects", creatorClaim+".cue"): "package projects\n",
 		filepath.Join("projects", "previews-claim-test.cue"): `package projects
 
 projects: "` + creatorClaim + `": {

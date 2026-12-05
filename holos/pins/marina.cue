@@ -136,9 +136,9 @@ pins: marina: {
 	// apply, and 0.32.0 copies the API of daccfce3, which adds set_headers, so a cluster
 	// takes each together with its commit (docs/forks.md).
 	machinesAPI: {
-		version:       "0.34.0"
-		digest:        "sha256:2ef662118c1a99c42713c6b7a469caa21dcf0dc860fc74c7a08d94d6856d9b14"
-		initDigest:    "sha256:6c1344c787e8516b2d7044a8772a40d003bb1a3d9305dea78290cb0f2d90fb1e"
+		version:       "0.35.0"
+		digest:        "sha256:17641a223ac36a5ecc85dbd4a070ddf0699706b9993fff2366cec4b86df480a4"
+		initDigest:    "sha256:f7426fb344a9ce3a211004e482ca7cd7caf448a6b3e5d611dade26b6e51eeb90"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true
@@ -152,6 +152,10 @@ pins: marina: {
 		// The creator client previews-worker of shipyard's realm, the layer
 		// workflow's identity (MachinesAPI.creatorClient), from 0.34.0.
 		creatorClient: true
+		// Members that serve their root's other members, the root's set
+		// secrets at boot and the kinds' egress (MachinesAPI.setApps), from
+		// 0.35.0: the persistence-layer, layer-app and onyx-preview kinds.
+		setApps: true
 		// The claims' own objects were verified here on 2026-11-30, so the
 		// shared entries and MACHINES_API_APPS go (pins.cue).
 		claimObjectsOnly: true
@@ -160,6 +164,13 @@ pins: marina: {
 		// quay's and substrate's here, which the onyx-foss fork's drivers
 		// reach with direct TLS (Preview_Environments, the-onyx-standalone-kind).
 		postgresql: "18.6-system-trixie"
+		// The persistence layer's Valkey (components/persistence-layer.cue):
+		// 8.1, which the TLS passthrough proof ran (Preview_Environments,
+		// actors-reach-postgresql-and-valkey-through-tls-passthrough).
+		valkey: {
+			version: "8.1.12-alpine"
+			digest:  "sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7"
+		}
 		// KRO v0.10.0, registry.k8s.io/kro/kro, which the kro component runs
 		// with aggregated roles for its children's kinds alone (pins.cue).
 		kro: {

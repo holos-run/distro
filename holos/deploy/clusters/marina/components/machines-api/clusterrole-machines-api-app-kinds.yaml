@@ -28,7 +28,10 @@ rules:
 - apiGroups:
   - machines.holos.run
   resources:
+  - layerapps
+  - onyxpreviews
   - onyxstandalones
+  - persistencelayers
   verbs:
   - get
   - list

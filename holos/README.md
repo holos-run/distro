@@ -5752,14 +5752,77 @@ the rest, in the Secrets Manager's shape.
   pods of their own there. The database has no backup: a preview's data is
   disposable, and goes with the app. gutenberg-mcp, which the plan named,
   and its egress to `gutendex.com` and `www.gutenberg.org` are deferred:
-  no image of it is in an allowed registry, and an AppKind has no field for
-  plain egress, only for credentials. It renders only where all of that
+  no image of it is in an allowed registry (an AppKind lists plain egress
+  from machines-api 0.35.0, `egress`, so the hosts can follow it). It renders only where all of that
   can run: machines-api 0.29.0 with App records, image copy, data services
   and credentials, the cluster holding `anthropic-api-key`, and
   `pins.machinesAPI.postgresql` set; today that is marina alone.
   `TestOnyxStandaloneRendered`, `TestOnyxStandaloneKind`,
   `TestOnyxStandaloneDefinition`, `TestOnyxStandaloneGuards` and
   `TestOnyxStandaloneGuardCEL` check it.
+
+- **The persistence-layer, layer-app and onyx-preview kinds**
+  (`PersistenceLayer`, `components/persistence-layer.cue`). The shared
+  model of Onyx previews: a set of related claims whose root is a
+  persistence layer, one for each alembic revision, its `schema`
+  parameter. `persistence-layer` and `layer-app` are made by the creator
+  client `previews-worker` alone and count toward no person's cap;
+  `onyx-preview` is made by people with
+  `fly launch --kind onyx-preview --root <layer>`. The layer's definition
+  (`components/project/persistence_layer.cue`) adds, in its namespace:
+  a CloudNativePG `Cluster` `db` as onyx-standalone's, with `db-rw` the
+  data service; a Valkey `StatefulSet` with TLS alone on 6379, its
+  password from a Password generator, read from a file the command writes,
+  never an argument, and its `valkey` Service labelled for passthrough;
+  Valkey's server certificate from a CA of the layer's own, a self-signed
+  cert-manager `Issuer` and a CA `Issuer` in the namespace, which the
+  platform CertificateRequestPolicies `persistence-layer-valkey-ca` and
+  `persistence-layer-valkey-server` approve only from those two Issuers,
+  only in a namespace labelled `machines.holos.run/root-kind:
+  PersistenceLayer`, and for the server only `valkey.<namespace>.svc.<cluster
+  domain>`; the generated S3, OpenSearch and `USER_AUTH_SECRET`
+  credentials; and the set's secrets, `machines-api-set-secrets`, written by
+  an `ExternalSecret` through a store that reads exactly the Secrets they
+  come from. machines-api, granted `get` on that one Secret in the layer's
+  namespace by a Role the definition writes, gives its keys to every live
+  member's Machines at boot beside the member's own
+  (`MachinesAPI.setApps`, machines-api 0.35.0): the database, Valkey, the
+  layer apps' set names (`S3_ENDPOINT_URL`, `OPENSEARCH_HOST`) and their
+  credentials. A member never reads the layer's other Secrets. A known
+  limit: those are the layer's owner-level credentials, the database's
+  owner, Valkey's password, RustFS's root keys and OpenSearch's `admin`, the
+  same for every member, so every preview can read and change all of the
+  layer's data, other previews' among it. That is accepted for the preview
+  demo, whose previews share the layer's data by design and run the
+  customer's own engineers' branches; credentials scoped to each preview are
+  not built. `layer-app`
+  is the layer's apps, `<layer>-rustfs`, `<layer>-opensearch` and
+  `<layer>-background`, deployed from the fork's
+  `deployment/fly/layer-*` files; its AppKind sets `sets.serves`, so each
+  answers the layer's other members on its own set name,
+  `set-<layer>-<app>.machines-api.svc.cluster.local:8082`, where
+  machines-api checks the member's actor JWT, and `egress: [holos.run]`, a
+  TLS passthrough rule on 443 for the docs the background indexes. Only the
+  platform writes an AppKind, so only it sets `egress`; the refusal of the
+  cluster's own names (`.svc`, `.cluster.local`, `.internal`, `.local`) is a
+  guard against a mistaken name, not a network check, and a public name that
+  resolves to a private address is not refused.
+  `machines-api-sets` admits a serving member's Service, labelled
+  `machines.holos.run/set-app` with its own name `<root>-<suffix>`, and a
+  member's actor rule to the hosts of its root's serving members. An
+  `onyx-preview` writes its own `WEB_DOMAIN`. gutenberg-mcp and its egress
+  to `gutendex.com` and `www.gutenberg.org` are deferred for `onyx-preview`
+  as for onyx-standalone: no image of it is in an allowed registry. The
+  caps: 3 CPUs on each Machine, not the plan's 4 for a preview, since a
+  Machine runs on one of marina's general workers, which have 3950m each;
+  6144 MB for a layer app and 8192 MB for a preview; two layers, six layer
+  apps and four previews on the cluster. It renders only where
+  onyx-standalone can, with sets, the creator client, `setApps` and
+  `pins.machinesAPI.valkey`; today that is marina alone.
+  `TestPersistenceLayerRendered`, `TestPersistenceLayerKinds`,
+  `TestPersistenceLayerDefinition`, `TestPersistenceLayerGuardCEL`,
+  `TestValkeyCertificatePolicies` and `TestSetsPolicyServingMembers` check
+  it.
 
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,

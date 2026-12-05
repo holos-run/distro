@@ -212,11 +212,15 @@ KRO: {
 		// takes its names from App's space: app-record holds every root to
 		// the same name rules, and machines-api makes one record a name.
 		others: [...{kind: string, plural: string, definition: string}]
-		others: [if OnyxStandalone.enabled {
+		others: list.Concat([[if OnyxStandalone.enabled {
 			kind:       OnyxStandalone.kind
 			plural:     OnyxStandalone.plural
 			definition: OnyxStandalone.definition
-		}]
+		}], [if PersistenceLayer.enabled for K in [PersistenceLayer.layer, PersistenceLayer.layerApp, PersistenceLayer.preview] {
+			kind:       K.kind
+			plural:     K.plural
+			definition: K.definition
+		}]])
 		// kinds are every composition's kind, and nested the ones KRO writes
 		// as a root's children.
 		nested: [claim.kind, machinesAPI.kind]

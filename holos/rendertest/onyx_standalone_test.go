@@ -332,7 +332,7 @@ func TestOnyxStandaloneGuards(t *testing.T) {
 	_, ids := onyxResources(t, rgd)
 
 	writers := readYAMLMap(t, filepath.Join(dir, "validatingadmissionpolicy-app-writers.yaml"))
-	if !strings.Contains(guardVariable(t, writers, "rooted"), `["App","`+onyxRecordKind+`"]`) {
+	if !strings.Contains(guardVariable(t, writers, "rooted"), `["App","`+onyxRecordKind+`"`) {
 		t.Errorf("app-writers' rooted does not take an %s as a root", onyxRecordKind)
 	}
 	if rules := resourceRules(t, writers["spec"].(map[string]any)["matchConstraints"].(map[string]any)["resourceRules"]); !rules["machines.holos.run/"+onyxPlural] {

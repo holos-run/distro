@@ -495,6 +495,8 @@ func renderSetsEnabled(t *testing.T) []map[string]any {
 	pins := reMachinesAPIVersion.ReplaceAllString(string(data), `${1}"0.33.0"`)
 	// 0.33.0 has no creator client, which marina may pin from 0.34.0.
 	pins = regexp.MustCompile(`\n\t\tcreatorClient: +true\n`).ReplaceAllString(pins, "\n")
+	// Nor setApps, from 0.35.0.
+	pins = regexp.MustCompile(`\n\t\tsetApps: +true\n`).ReplaceAllString(pins, "\n")
 	const roles = "\t\tappRoles:      true\n"
 	if !strings.Contains(pins, roles) {
 		t.Fatalf("%s sets no appRoles", name)

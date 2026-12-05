@@ -243,6 +243,11 @@ func TestMachinesAPIAppRecords(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, "appkind-"+onyxKind+".yaml")); err == nil {
 			others = append(others, onyxPlural)
 		}
+		// The persistence layer's kinds, where the cluster registers them
+		// (TestPersistenceLayerRendered).
+		if _, err := os.Stat(filepath.Join(dir, "appkind-"+layerKind+".yaml")); err == nil {
+			others = append(others, "persistencelayers", "layerapps", "onyxpreviews")
+		}
 		checkAppRecords(t, cluster, readAppRecords(t, readRenderedObjects(t, dir)), release, destroysApps(t, string(pins)), readsKinds(t, string(pins)), definition, others...)
 	}
 	if !seen["marina"] {

@@ -1,0 +1,44 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    labels:
+        holos.run/project: previews
+    name: previews
+    namespace: argocd
+spec:
+    description: The project previews, synced from https://github.com/holos-run/distro.git
+    destinations:
+        - namespace: previews
+          server: https://kubernetes.default.svc
+    namespaceResourceWhitelist:
+        - group: apps
+          kind: Deployment
+        - group: apps
+          kind: StatefulSet
+        - group: batch
+          kind: Job
+        - group: batch
+          kind: CronJob
+        - group: ""
+          kind: Service
+        - group: ""
+          kind: ConfigMap
+        - group: ""
+          kind: ServiceAccount
+        - group: ""
+          kind: PersistentVolumeClaim
+        - group: autoscaling
+          kind: HorizontalPodAutoscaler
+        - group: networking.k8s.io
+          kind: NetworkPolicy
+        - group: apps
+          kind: ReplicaSet
+        - group: ""
+          kind: Pod
+    signatureKeys:
+        - keyID: 7716CCA9F8F7BE25
+        - keyID: B5690EEEBB952194
+    sourceRepos:
+        - https://github.com/holos-run/distro.git

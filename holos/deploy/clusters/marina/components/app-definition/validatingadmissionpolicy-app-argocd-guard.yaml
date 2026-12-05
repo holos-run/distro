@@ -37,6 +37,7 @@ spec:
                 - DELETE
               resources:
                 - deployments
+                - statefulsets
             - apiGroups:
                 - authenticator.holos.run
               apiVersions:
@@ -57,6 +58,7 @@ spec:
                 - DELETE
               resources:
                 - certificates
+                - issuers
             - apiGroups:
                 - external-secrets.io
               apiVersions:
@@ -201,11 +203,11 @@ spec:
           name: oldLabels
         - expression: 'request.operation == ''DELETE'' || object == null ? {} : object.metadata.?labels.orValue({})'
           name: newLabels
-        - expression: (variables.oldLabels[?'kro.run/instance-kind'].orValue('') in ["App","OnyxStandalone","Claim","MachinesAPI"] && variables.oldLabels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run') || (variables.newLabels[?'kro.run/instance-kind'].orValue('') in ["App","OnyxStandalone","Claim","MachinesAPI"] && variables.newLabels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run')
+        - expression: (variables.oldLabels[?'kro.run/instance-kind'].orValue('') in ["App","OnyxStandalone","PersistenceLayer","LayerApp","OnyxPreview","Claim","MachinesAPI"] && variables.oldLabels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run') || (variables.newLabels[?'kro.run/instance-kind'].orValue('') in ["App","OnyxStandalone","PersistenceLayer","LayerApp","OnyxPreview","Claim","MachinesAPI"] && variables.newLabels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run')
           name: held
         - expression: request.operation.lowerAscii()
           name: op
-        - expression: '(variables.oldLabels[?''kro.run/instance-kind''].orValue('''') in ["App","OnyxStandalone","Claim","MachinesAPI"] && variables.oldLabels[?''kro.run/instance-group''].orValue('''') == ''machines.holos.run'') ? variables.oldLabels[?''kro.run/instance-name''].orValue('''') : variables.newLabels[?''kro.run/instance-name''].orValue('''')'
+        - expression: '(variables.oldLabels[?''kro.run/instance-kind''].orValue('''') in ["App","OnyxStandalone","PersistenceLayer","LayerApp","OnyxPreview","Claim","MachinesAPI"] && variables.oldLabels[?''kro.run/instance-group''].orValue('''') == ''machines.holos.run'') ? variables.oldLabels[?''kro.run/instance-name''].orValue('''') : variables.newLabels[?''kro.run/instance-name''].orValue('''')'
           name: app
         - expression: '(variables.oldLabels[?''applyset.kubernetes.io/part-of''].orValue('''') != '''' && variables.oldLabels[?''kro.run/instance-kind''].orValue('''') != '''') ? variables.oldLabels : (variables.newLabels[?''applyset.kubernetes.io/part-of''].orValue('''') != '''' && variables.newLabels[?''kro.run/instance-kind''].orValue('''') != '''') ? variables.newLabels : {}'
           name: kro

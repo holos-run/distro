@@ -342,7 +342,7 @@ func TestAppGuardCEL(t *testing.T) {
 		return o
 	}
 	db := map[string]any{"apiVersion": "v1", "kind": "ConfigMap", "metadata": map[string]any{"name": "db", "namespace": fixtureName}}
-	layer := asChild(db, "PersistenceLayer", group, fixtureName)
+	layer := asChild(db, "FutureKind", group, fixtureName)
 	childGuard.namespaceObject = claimNS
 	if matched, failed := childGuard.admit(t, kroRequest("CREATE", layer), layer, nil); !matched || len(failed) > 0 {
 		t.Errorf("a kind's ConfigMap in the namespace its Claim made: matched %v, refused %v; want admitted", matched, failed)
@@ -354,8 +354,8 @@ func TestAppGuardCEL(t *testing.T) {
 	}{
 		{"another root's Claim's namespace", layer, asChild(of("Namespace/"+fixtureName).object, "Claim", group, "someone-else")},
 		{"a namespace no instance of KRO made", layer, of("Namespace/" + fixtureName).object},
-		{"its Claim's namespace, as a kind of another group", asChild(db, "PersistenceLayer", "example.com", fixtureName), claimNS},
-		{"its Claim's namespace, as a namespaced instance of its name", namespaced(asChild(db, "PersistenceLayer", group, fixtureName), "elsewhere"), claimNS},
+		{"its Claim's namespace, as a kind of another group", asChild(db, "FutureKind", "example.com", fixtureName), claimNS},
+		{"its Claim's namespace, as a namespaced instance of its name", namespaced(asChild(db, "FutureKind", group, fixtureName), "elsewhere"), claimNS},
 	} {
 		childGuard.namespaceObject = c.ns
 		refused("a kind's ConfigMap in "+c.name, childGuard, "CREATE", c.obj, nil, "is not the namespace of the instance, nor one the Claim of its composition made")

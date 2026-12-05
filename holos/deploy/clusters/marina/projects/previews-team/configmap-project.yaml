@@ -4,6 +4,7 @@ data:
     ownerAccess: view
     ownerGroup: /projects/previews-team/roles/owner
     owners: jeff@bank.internal
+    viewers: sam.okafor@bank.internal
 kind: ConfigMap
 metadata:
     labels:

@@ -1,0 +1,23 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+    labels:
+        holos.run/project: previews
+    name: previews-worker
+    namespace: previews
+spec:
+    accessTokenLifespan: 15m
+    audiences:
+        - machines-api
+    clientId: previews-worker
+    description: The layer workflows' identity at machines-api, from the project previews
+    fullScopeAllowed: false
+    instanceRef:
+        name: default
+        namespace: keycloak
+    secretRef:
+        key: client-secret
+        name: previews-worker-oidc
+    serviceAccounts: true
+    standardFlow: false
+    type: confidential

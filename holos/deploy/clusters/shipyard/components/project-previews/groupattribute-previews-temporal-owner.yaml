@@ -1,0 +1,15 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: GroupAttribute
+metadata:
+    labels:
+        holos.run/project: previews
+    name: previews-temporal-owner
+    namespace: previews
+spec:
+    groupRef:
+        name: previews-roles-owner
+    instanceRef:
+        name: default
+        namespace: keycloak
+    key: temporal-permissions
+    value: previews:admin

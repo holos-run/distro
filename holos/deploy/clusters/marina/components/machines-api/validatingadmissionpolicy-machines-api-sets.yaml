@@ -48,15 +48,14 @@ spec:
       a member, each in its one shape, and '' + variables.name + '' is not owned by
       the record '' + variables.owner + '' alone, or blocks its deletion.'''
     reason: Forbidden
-  - expression: '!variables.write || !variables.svc || (variables.setRoot == variables.root
-      && variables.labels[?''istio.io/use-waypoint''].orValue('''') == ''machines-api-waypoint''
-      && variables.obj.spec.?type.orValue(''ClusterIP'') == ''ClusterIP'' && variables.obj.spec.?selector.orValue({})
-      == {"app.kubernetes.io/name":"machines-api"} && !has(variables.obj.spec.externalIPs)
-      && !has(variables.obj.spec.externalName) && !has(variables.obj.spec.loadBalancerIP)
-      && !has(variables.obj.spec.loadBalancerSourceRanges) && size(variables.obj.spec.?ports.orValue([]))
-      == 1 && variables.obj.spec.ports[0].port == 8082 && variables.obj.spec.ports[0].?targetPort.orValue('''')
-      == ''apps'' && variables.obj.spec.ports[0].?protocol.orValue(''TCP'') == ''TCP''
-      && !has(variables.obj.spec.ports[0].nodePort))'
+  - expression: '!variables.write || !variables.svc || (variables.served && variables.labels[?''istio.io/use-waypoint''].orValue('''')
+      == ''machines-api-waypoint'' && variables.obj.spec.?type.orValue(''ClusterIP'')
+      == ''ClusterIP'' && variables.obj.spec.?selector.orValue({}) == {"app.kubernetes.io/name":"machines-api"}
+      && !has(variables.obj.spec.externalIPs) && !has(variables.obj.spec.externalName)
+      && !has(variables.obj.spec.loadBalancerIP) && !has(variables.obj.spec.loadBalancerSourceRanges)
+      && size(variables.obj.spec.?ports.orValue([])) == 1 && variables.obj.spec.ports[0].port
+      == 8082 && variables.obj.spec.ports[0].?targetPort.orValue('''') == ''apps''
+      && variables.obj.spec.ports[0].?protocol.orValue(''TCP'') == ''TCP'' && !has(variables.obj.spec.ports[0].nodePort))'
     message: 'A set''s Service must be the app plane''s Service again: ClusterIP,
       the server''s pods, port 8082 to apps, on the waypoint and labelled with its
       root.'
@@ -84,7 +83,9 @@ spec:
       1 && size(r.?to.orValue([])) > 0 && r.from[0].all(k, k == ''source'') && r.to.all(t,
       t.all(k, k == ''operation'')) && ((r.from[0].source == {''principals'': [''cluster.local/ns/ate-system/sa/atenet-egress'']}
       && r.to.all(t, t.operation.all(k, k == ''hosts'') && size(t.operation.?hosts.orValue([]))
-      > 0 && t.operation.hosts.all(h, h in variables.setHosts)) && r.?when.orValue([]).exists(w,
+      > 0 && t.operation.hosts.all(h, h in variables.setHosts || (variables.setRoot
+      != '''' && h.startsWith(''set-'' + variables.setRoot) && h.substring(size(''set-''
+      + variables.setRoot)).matches(variables.setHostTail)))) && r.?when.orValue([]).exists(w,
       w.key == ''request.headers[x-holos-actor]'' && size(w.?values.orValue([])) >
       0)) || (r.from[0].source == {''principals'': [variables.signin], ''requestPrincipals'':
       [''https://keycloak.marina.bank.internal/realms/default/*'']} && r.to.all(t,
@@ -132,6 +133,14 @@ spec:
   - expression: '[''set-'' + variables.setRoot + ''.machines-api.svc.cluster.local'',
       ''set-'' + variables.setRoot + ''.machines-api.svc.cluster.local:8082'']'
     name: setHosts
+  - expression: variables.labels[?'machines.holos.run/set-app'].orValue('')
+    name: setApp
+  - expression: (variables.setApp == '' && variables.setRoot == variables.root) ||
+      (variables.setApp == variables.root && variables.setRoot != '' && variables.root.startsWith(variables.setRoot
+      + '-') && size(variables.root) > size(variables.setRoot) + 1)
+    name: served
+  - expression: '''^(-[a-z0-9]([-a-z0-9]*[a-z0-9])?)?[.]machines-api[.]svc[.]cluster[.]local(:8082)?$'''
+    name: setHostTail
   - expression: '[variables.member + ''.app.marina.bank.internal'', variables.member
       + ''.app.marina.bank.internal:443'']'
     name: memberHosts

@@ -46,6 +46,9 @@ import (
 // holos-run/machines-api-release:
 // https://github.com/holos-run/machines-api-release/releases/download/v0.33.0/machines-api-crds-v0.33.0.yaml
 // sha256:d238bb93981cbcd831ff6d92a15d6690608861deede244435e12b390860b4972
+// Marina pins v0.35.0, whose AppKind adds sets.serves and egress:
+// https://github.com/holos-run/machines-api-release/releases/download/v0.35.0/machines-api-crds-v0.35.0.yaml
+// sha256:7e2f42b9dc99d01bc3d2155a3be5a95776171556c6434d6546bacddeec7a995d
 //
 // From v0.24.0 the asset also holds the cluster-scoped AppKind's CRD
 // (MachinesAPI.appKinds): the release that reads the kinds of app. Its
@@ -484,6 +487,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 				groupsClaim:     Keycloak.groupsClaim
 				sets:            S
 				if MA.creatorClient.enabled {creatorProject: MA.creatorClient.project}
+				servingMembers: MA.setApps.enabled
 			}).spec
 			ValidatingAdmissionPolicyBinding: (S.policy): spec: {
 				policyName: S.policy
@@ -1406,6 +1410,17 @@ let OnRequestPath = {
 // root is the server's own, of the actor JWT against the live set, on the
 // app plane (sets.go in machines-api, serveSet).
 //
+// With servingMembers, the release whose members of a kind with sets.serves
+// answer their root's other members (MachinesAPI.setApps, 0.35.0), a
+// Service may also be <servicePrefix><member> for such a member, named
+// <root>-<suffix>: labelled appLabel with its own name and rootLabel with
+// its root's, and owned by the member's record alone. A member's actor rule
+// may then name the hosts of its root's Service and of every serving
+// member's, each <servicePrefix><root>-<suffix>. The policy cannot read a
+// record either, so it admits any such name under the policy's root; the
+// server checks that the name is a live serving member of that root, and
+// never the sender itself, at each request (setTarget, serveSet).
+//
 // A delete reaches those names alone. The objects are read as the API server
 // gives them, after defaulting.
 #MachinesAPISetsPolicy: {
@@ -1428,10 +1443,12 @@ let OnRequestPath = {
 	// record, so it admits that one project's groups for any member, and no
 	// other project's; the server writes them only for a client's root.
 	creatorProject: string | *""
+	servingMembers: bool | *false
 	sets: {
 		servicePrefix: string
 		policyPrefix:  string
 		rootLabel:     string
+		appLabel:      string
 		memberLabel:   string
 		header:        string
 		roleGroup:     string
@@ -1478,6 +1495,31 @@ let OnRequestPath = {
 			{name: "setRoot", expression: "variables.labels[?'\(S.rootLabel)'].orValue('')"},
 			{name: "owner", expression: "variables.svc ? variables.root : variables.member"},
 			{name: "setHosts", expression: "['\(SP)' + variables.setRoot + '.\(namespace).svc.\(dnsDomain)', '\(SP)' + variables.setRoot + '.\(namespace).svc.\(dnsDomain):\(appsPort)']"},
+			// With servingMembers: setApp is a serving member's Service's
+			// own name, from its label; served is whether a Service is a
+			// set's, the root's, labelled with the root alone, or a serving
+			// member's, labelled with its own name, <root>-<suffix>; and
+			// setHostTail matches what follows <servicePrefix><root> in a
+			// host the actor rule may name beside setHosts, a serving
+			// member's Service's under the root, on its own or with the app
+			// plane's port: an optional -<suffix> of a DNS label's
+			// characters, and the Service's domain. The root is compared as
+			// a prefix, never put into a pattern, so no character of it is
+			// read as a regular expression. This bounds the shape alone. The
+			// server's own check is the gate against another root's host, or
+			// a member that does not serve: at each request it resolves the
+			// name to a live serving member of a live root, and the sender to
+			// a live member of that same root (setTarget, currentMember,
+			// sets.go in machines-api).
+			if servingMembers {
+				{name: "setApp", expression: "variables.labels[?'\(S.appLabel)'].orValue('')"}
+			},
+			if servingMembers {
+				{name: "served", expression: "(variables.setApp == '' && variables.setRoot == variables.root) || (variables.setApp == variables.root && variables.setRoot != '' && variables.root.startsWith(variables.setRoot + '-') && size(variables.root) > size(variables.setRoot) + 1)"}
+			},
+			if servingMembers {
+				{name: "setHostTail", expression: "'^(-[a-z0-9]([-a-z0-9]*[a-z0-9])?)?[.]\(strings.Replace(namespace, ".", "[.]", -1))[.]svc[.]\(strings.Replace(dnsDomain, ".", "[.]", -1))(:\(appsPort))?$'"}
+			},
 			{name: "memberHosts", expression: "[variables.member + '.\(appDomain)', variables.member + '.\(appDomain):443']"},
 			{name: "signin", expression: "'\(signinPrincipal)' + variables.member"},
 			// rootGroups is the prefix of the root's project's role groups,
@@ -1505,7 +1547,7 @@ let OnRequestPath = {
 				reason:            "Forbidden"
 			},
 			{
-				expression:        "!variables.write || !variables.svc || (variables.setRoot == variables.root && variables.labels[?'istio.io/use-waypoint'].orValue('') == '\(waypoint.name)' && variables.obj.spec.?type.orValue('ClusterIP') == 'ClusterIP' && variables.obj.spec.?selector.orValue({}) == \(Q(selector)) && !has(variables.obj.spec.externalIPs) && !has(variables.obj.spec.externalName) && !has(variables.obj.spec.loadBalancerIP) && !has(variables.obj.spec.loadBalancerSourceRanges) && size(variables.obj.spec.?ports.orValue([])) == 1 && variables.obj.spec.ports[0].port == \(appsPort) && variables.obj.spec.ports[0].?targetPort.orValue('') == 'apps' && variables.obj.spec.ports[0].?protocol.orValue('TCP') == 'TCP' && !has(variables.obj.spec.ports[0].nodePort))"
+				expression:        "!variables.write || !variables.svc || (\([if servingMembers {"variables.served"}, "variables.setRoot == variables.root"][0]) && variables.labels[?'istio.io/use-waypoint'].orValue('') == '\(waypoint.name)' && variables.obj.spec.?type.orValue('ClusterIP') == 'ClusterIP' && variables.obj.spec.?selector.orValue({}) == \(Q(selector)) && !has(variables.obj.spec.externalIPs) && !has(variables.obj.spec.externalName) && !has(variables.obj.spec.loadBalancerIP) && !has(variables.obj.spec.loadBalancerSourceRanges) && size(variables.obj.spec.?ports.orValue([])) == 1 && variables.obj.spec.ports[0].port == \(appsPort) && variables.obj.spec.ports[0].?targetPort.orValue('') == 'apps' && variables.obj.spec.ports[0].?protocol.orValue('TCP') == 'TCP' && !has(variables.obj.spec.ports[0].nodePort))"
 				message:           "A set's Service must be the app plane's Service again: ClusterIP, the server's pods, port \(appsPort) to apps, on the waypoint and labelled with its root."
 				messageExpression: "\(Sentence) + 'the Service ' + variables.name + ' is not the app plane\\'s Service again: ClusterIP, the server\\'s pods, port \(appsPort) to apps, on the waypoint \(waypoint.name) and labelled \(S.rootLabel)=' + variables.root + '.'"
 				reason:            "Forbidden"
@@ -1522,7 +1564,7 @@ let OnRequestPath = {
 					"r.all(k, k in ['from', 'to', 'when']) && size(r.?from.orValue([])) == 1 && size(r.?to.orValue([])) > 0",
 					"&& r.from[0].all(k, k == 'source') && r.to.all(t, t.all(k, k == 'operation'))",
 					"&& ((r.from[0].source == {'principals': ['\(egressPrincipal)']}",
-					"&& r.to.all(t, t.operation.all(k, k == 'hosts') && size(t.operation.?hosts.orValue([])) > 0 && t.operation.hosts.all(h, h in variables.setHosts))",
+					"&& r.to.all(t, t.operation.all(k, k == 'hosts') && size(t.operation.?hosts.orValue([])) > 0 && t.operation.hosts.all(h, h in variables.setHosts\([if servingMembers {" || (variables.setRoot != '' && h.startsWith('\(SP)' + variables.setRoot) && h.substring(size('\(SP)' + variables.setRoot)).matches(variables.setHostTail))"}, ""][0])))",
 					"&& r.?when.orValue([]).exists(w, w.key == 'request.headers[\(S.header)]' && size(w.?values.orValue([])) > 0))",
 					"|| (r.from[0].source == {'principals': [variables.signin], 'requestPrincipals': ['\(issuer)/*']}",
 					"&& r.to.all(t, t.operation.all(k, k in ['hosts', 'methods', 'notMethods']) && size(t.operation.?hosts.orValue([])) > 0 && t.operation.hosts.all(h, h in variables.memberHosts))",

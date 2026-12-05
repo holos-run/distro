@@ -1,0 +1,32 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    labels:
+        holos.run/project: previews
+    name: project-previews
+    namespace: substrate-shim
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                requestPrincipals:
+                    - https://keycloak.shipyard.bank.internal/realms/default/*
+          to:
+            - operation:
+                hosts:
+                    - '*.previews.ate.shipyard.bank.internal'
+                    - '*.previews.ate.shipyard.bank.internal:443'
+          when:
+            - key: request.auth.claims[groups]
+              values:
+                - /platform/owners
+                - /projects/previews/roles/editor
+                - /projects/previews/roles/owner
+            - key: request.auth.audiences
+              values:
+                - kubectl
+    targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: ate

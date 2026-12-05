@@ -330,7 +330,18 @@ none is set by hand. A preview runs one Machine of 3 CPUs, the kind's cap
 and what the toml asks for, so deploy with `--ha=false`: two Machines would
 both migrate the app's one database. gutenberg-mcp and its egress to
 `gutendex.com` and `www.gutenberg.org` are deferred: no image of it is in an
-allowed registry, and an AppKind has no field for plain egress.
+allowed registry. An AppKind lists plain egress from machines-api 0.35.0
+(`egress`), so the hosts can follow the image.
+
+A preview that joins a persistence layer deploys from the same directory
+with `--config ../deployment/fly/fly.preview.toml`, after
+`fly apps create <app> --kind onyx-preview --root <layer>`. The layer's
+three apps, `<layer>-rustfs`, `<layer>-opensearch` and
+`<layer>-background`, are the layer workflow's, of kind `layer-app`, and
+deploy from `deployment/fly/layer-rustfs/`, `deployment/fly/layer-opensearch/`
+and `fly.layer-background.toml`, before any preview. Every member gets the
+layer's connection settings at boot from its `machines-api-set-secrets`,
+so none is set by hand.
 
 ## Branches
 
