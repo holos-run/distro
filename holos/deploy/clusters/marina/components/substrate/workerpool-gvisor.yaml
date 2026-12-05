@@ -13,4 +13,4 @@ spec:
   template:
     nodeSelector:
       holos.run/nodepool: general
-  workerImage: ghcr.io/holos-run/substrate/ateworker-gvisor:v0.0.0-holos.20261205.5768593@sha256:c9ce24c5d7c77b696477841a483f6df62e1df72b7b8506fc59ab3eda873023b1
+  workerImage: ghcr.io/holos-run/substrate/ateworker-gvisor:v0.0.0-holos.20261205.daccfce@sha256:f800ccf52a430f721d05b79b8c772b34dcd3d976963a8b0f1bc89830e421d85b
