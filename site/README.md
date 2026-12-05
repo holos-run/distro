@@ -159,6 +159,9 @@ the repository.
   `/capabilities/`.
 - `layouts/_partials/capabilities/status.html` is the badge, which links
   "In the lab" to `/lab/`, the page that defines the lab.
+- `{{< capabilities compact="true" >}}` is the short form,
+  `layouts/_partials/capabilities/compact.html`: a row a verb, each
+  capability with its badge and no clusters, for the one-page briefing.
 
 ## Machine-readable docs
 
@@ -190,6 +193,12 @@ accents lightened the same way. `assets/scss/_styles_project.scss` holds the
 rest: Docsy's alerts as base02 boxes with base1 text and the accent in the
 border alone, and a print stylesheet in Solarized Light colours with the
 navigation hidden, so a page saves as a readable PDF.
+
+The one-page briefing, `pages/executives/briefing.md`, sets
+`page_class: hr-briefing`, which `layouts/page.html` adds to the page, and
+the print rules for `.hr-briefing` shrink its type so it prints on one US
+Letter or A4 page. Check that after changing its words or the capability
+data: print it to PDF from Chromium in both sizes and count the pages.
 
 Headings and code are in Source Code Pro, self-hosted from
 `static/fonts/source-code-pro/` under the SIL Open Font License (`LICENSE.md`
@@ -298,11 +307,12 @@ resolve fails the check until it is taken off, so the list only shrinks.
 [axe](https://github.com/dequelabs/axe-core) in Chromium against the home
 page, `/docs/`, `/docs/getting-started/`, `/docs/agents/`, `/docs/glossary/`,
 `/post-quantum/`, `/capabilities/`, `/capabilities/signed-and-governed-delivery/`,
-`/lab/`, `/privacy/`, `/404.html` and six Holos CLI pages, with tabs, alerts, line numbers, Mermaid, the
-version menu and the API reference, on screen and in print, and fails on any
-WCAG 2.0 or 2.1 A or AA violation. An embedded YouTube player is YouTube's
-page, so it is left out. It has its own `package.json`, so the site's PostCSS
-dependencies stay as they are. After `hack/site.sh build`:
+`/lab/`, `/executives/`, `/executives/briefing/`, `/privacy/`, `/404.html`  and
+six Holos CLI pages, with tabs, alerts, line numbers, Mermaid, the version menu
+and the API reference, on screen and in print, and fails on any WCAG 2.0 or 2.1
+A or AA violation. An embedded YouTube player is YouTube's page, so it is left
+out. It has its own `package.json`, so the site's PostCSS dependencies stay as
+they are. After `hack/site.sh build`:
 
 ```sh
 cd site/tests/a11y

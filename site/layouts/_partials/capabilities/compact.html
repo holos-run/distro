@@ -1,0 +1,24 @@
+{{/* The capabilities in a table of one row a group, verb first, each
+     capability with its name and its short status badge, for a page that
+     must fit on one printed sheet. The outcomes and clusters are on the
+     capability pages. */ -}}
+{{ $data := partial "capabilities/data.html" . -}}
+<table class="hr-capabilities-compact">
+  <caption class="visually-hidden">Capabilities by verb, with their status</caption>
+  <tbody>
+  {{ range $data.groups -}}
+    <tr>
+      <th scope="row">{{ .title }}</th>
+      <td>
+        <ul>
+        {{ range .capabilities -}}
+          {{ $c := index $data.capabilities . -}}
+          <li><a href="{{ printf "/capabilities/%s/" $c.slug | relURL }}">{{ $c.name }}</a>
+            {{ partial "capabilities/status.html" (dict "capability" $c "lab" $data.lab "short" true) }}</li>
+        {{ end -}}
+        </ul>
+      </td>
+    </tr>
+  {{ end -}}
+  </tbody>
+</table>
