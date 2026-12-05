@@ -1,3 +1,8 @@
+---
+# A maintainer page: kept off holos.run (tools/site-content).
+docsite: false
+---
+
 # The Substrate, kagent, flyctl and onyx-foss forks
 
 The distro builds Agent Substrate and kagent from forks in the holos-run

@@ -1,3 +1,8 @@
+---
+# A maintainer page: kept off holos.run (tools/site-content).
+docsite: false
+---
+
 # Temporal for a claim
 
 This guide is for a claim's owner or editor who wants to run Temporal
