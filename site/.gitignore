@@ -4,3 +4,5 @@
 /resources/
 node_modules/
 /.hugo_build.lock
+# Written by hack/site.sh from holos/capabilities before every build.
+/data/

@@ -1,0 +1,4 @@
+{{/* {{< lab-clusters >}}: the lab clusters, from holos/capabilities, as
+     "a, b, c and d". */ -}}
+{{ $data := partial "capabilities/data.html" . -}}
+{{ delimit $data.lab.clusters ", " " and " -}}

@@ -315,3 +315,61 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
     }
   }
 }
+
+// Capabilities: the grouped list (_partials/capabilities/list.html) and the
+// status badge (_partials/capabilities/status.html). The badge is text on the
+// page's own background with a coloured border, so its contrast is the body
+// text's, on screen and in print.
+// Docsy pads every section for the landing page's blocks; a group is a
+// section inside one, so it takes only a margin.
+.hr-capabilities .hr-capabilities__group {
+  padding: 0;
+  margin-bottom: 1.5rem;
+}
+
+.hr-capabilities__list {
+  list-style: none;
+  padding-left: 0;
+  margin-bottom: 0;
+}
+
+.hr-capabilities__item {
+  margin-bottom: 1.25rem;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.hr-capabilities__name {
+  font-weight: 600;
+  margin-right: 0.5rem;
+}
+
+.hr-capabilities__outcome {
+  margin: 0.25rem 0 0;
+}
+
+.hr-status {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid $sol-base1;
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+  color: $sol-base2;
+}
+
+.hr-status--lab {
+  border-color: $sol-green;
+}
+
+.hr-status--planned {
+  border-style: dashed;
+}
+
+@media print {
+  .hr-status {
+    color: $hr-print-text !important;
+    border-color: $hr-print-text !important;
+  }
+}

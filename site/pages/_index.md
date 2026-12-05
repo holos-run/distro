@@ -25,11 +25,16 @@ Placeholder: this section opens with "A package cannot configure itself" and
 is drafted in a later item.
 {{% /blocks/section %}}
 
-{{% blocks/section color="dark" type="row" %}}
-{{% blocks/feature icon="fa-solid fa-shield-halved" title="Capabilities" url="/docs/capabilities/" %}}
-Placeholder: what Holos integrates, grouped by secure, contain, control,
-monitor and evaluate.
-{{% /blocks/feature %}}
+{{% blocks/section color="dark" %}}
+## Capabilities
+
+What Holos integrates, with each status worked out from the platform's cluster
+registry: [In the lab](/lab/) or Planned.
+
+{{< capabilities level="3" >}}
+{{% /blocks/section %}}
+
+{{% blocks/section color="secondary" type="row" %}}
 {{% blocks/feature icon="fa-solid fa-briefcase" title="For executives" url="/executives/" %}}
 Placeholder: the one-page briefing, the deck and a briefing.
 {{% /blocks/feature %}}
