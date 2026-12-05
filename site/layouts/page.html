@@ -1,7 +1,8 @@
 {{/* A site page outside docs/ and blog/, such as /post-quantum/: the title,
-     the description as a lead and the content, without a sidebar. */ -}}
+     the description as a lead and the content, without a sidebar.
+     page_class in front matter adds a class, such as hr-briefing. */ -}}
 {{ define "main" -}}
-<div class="container hr-page td-content">
+<div class="container hr-page td-content{{ with .Params.page_class }} {{ . }}{{ end }}">
   <h1>{{ .Title }}</h1>
   {{ with .Params.description }}<p class="lead">{{ . | markdownify }}</p>{{ end }}
   {{ .Content }}
