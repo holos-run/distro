@@ -2,6 +2,10 @@
 
 ## Reporting a vulnerability
 
+<!-- Private vulnerability reporting must be enabled on holos-run/distro
+(Settings, Code security) before this merges; the distro link below fails
+until it is. It is already enabled on holos-run/holos. -->
+
 Report a vulnerability privately with GitHub's private vulnerability
 reporting. Do not open a public issue.
 
@@ -16,8 +20,8 @@ published.
 ## What happens after a report
 
 There is no written response process yet: no response time, no advisory feed
-and no list of affected releases. The distro has one maintainer
-([`AGENTS.md`](AGENTS.md)). A fix lands as a pull request, like any other
+and no list of affected releases. The distro has one maintainer: every commit has the same author
+(`git log --format='%an' | sort -u`; [`AGENTS.md`](AGENTS.md)). A fix lands as a pull request, like any other
 change.
 
 ## Supported versions

@@ -38,8 +38,6 @@ The lab trusts two keys. Their public keys are in
 | `6BEC F977 6F93 E9F8 7BE9 A2B8 7716 CCA9 F8F7 BE25` | Jeff McCune | commits pushed to `main` |
 | `9684 79A1 AFF9 27E3 7D1A 566B B569 0EEE BB95 2194` | GitHub's web-flow key | the merge commit of a pull request merged in GitHub |
 
-So a push to `main` needs a trusted key as well as write access to the
-repository. A stolen GitHub token alone does not reach the lab's clusters.
 The details, and how a cluster sets its own keys, are in
 [`holos/README.md`, Signed commits](https://github.com/holos-run/distro/blob/main/holos/README.md#signed-commits).
 
@@ -50,7 +48,8 @@ newcomer runs on their own machine, has none once it syncs their own fork.
 
 Every commit in a pull request needs a Developer Certificate of Origin
 sign-off, a `Signed-off-by` line. A check on each pull request enforces it,
-and `main` requires the check to pass. How to sign off is in the
+and `main` requires the check to pass, though the maintainer can bypass
+it. How to sign off is in the
 [contributing guide](https://github.com/holos-run/.github/blob/main/CONTRIBUTING.md).
 
 ## Releases and pins
@@ -62,6 +61,6 @@ and `main` requires the check to pass. How to sign off is in the
   [`docs/releases/`](https://github.com/holos-run/distro/tree/main/docs/releases).
 - The `holos` CLI a render installs is pinned to a release and checked against
   its SHA-256, in `holos/tools.sh`.
-- The forks the distribution builds from are pinned to full commit SHAs, never
-  to a tag or a branch
+- The Substrate and kagent forks the platform builds from are pinned to full
+  commit SHAs, never to a tag or a branch
   ([`docs/forks.md`](https://github.com/holos-run/distro/blob/main/docs/forks.md#pins)).

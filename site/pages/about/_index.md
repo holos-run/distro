@@ -16,10 +16,7 @@ on configuration management since Puppet's early days.
   Macs.
 - He co-wrote *Pro Puppet* with James Turnbull, published in 2011.
 
-Open Infrastructure Services, Jeff's company, stewards Holos. The copyright
-holder named in the distribution's
-[`NOTICE`](https://github.com/holos-run/distro/blob/main/NOTICE) is Open
-Infrastructure Operations LLC.
+Open Infrastructure Services, Jeff's company, stewards Holos.
 
 ## Use in production
 
