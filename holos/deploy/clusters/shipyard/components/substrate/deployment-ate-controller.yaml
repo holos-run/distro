@@ -38,7 +38,7 @@ spec:
         envFrom:
         - configMapRef:
             name: ate-otel-config
-        image: ghcr.io/holos-run/substrate/atecontroller@sha256:d4f8e0cb799d27bd9d99f5a3c724bfaf3ace86ec071e58f7c911e30a5bd40201
+        image: ghcr.io/holos-run/substrate/atecontroller@sha256:34d6d56de978b3065da21e0f51cb458c74cc61f595856d074d566b919c5d08cb
         name: ate-controller
         ports:
         - containerPort: 8080
