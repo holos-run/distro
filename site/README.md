@@ -321,6 +321,49 @@ npx playwright install chromium   # once; or set CHROMIUM_PATH to a Chromium
 node check.mjs
 ```
 
+## The executive deck
+
+`static/briefing/` is the executive deck, served as-is at `/briefing/`:
+`index.html`, one self-contained file with its images inlined, and
+`holos-executive-briefing.pdf`, the same deck one page per slide, for phones
+and forwarding. The site's build runs Hugo only, so the deck is rendered in
+the library repository, the hub that holds the decks, and its output is
+committed here. Do not edit these files by hand.
+
+The source is `decks/holos-for-regulated-executives/presentation.md` in the
+library, with the theme in `decks/themes/default`, written with
+[presentmd](https://github.com/choria-io/presentmd). To update it, set `LIB`
+to the library root and `DISTRO` to this repository, then:
+
+```sh
+cd "$LIB" && make deck DECK=holos-for-regulated-executives
+cp "$LIB/decks/holos-for-regulated-executives/index.html" "$DISTRO/site/static/briefing/index.html"
+
+# The PDF prints reveal's print view with the accessibility check's Playwright.
+cd "$DISTRO/site/tests/a11y" && npm ci
+LIB="$LIB" OUT="$DISTRO/site/static/briefing/holos-executive-briefing.pdf" node --input-type=module -e '
+import { chromium } from "playwright";
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1280, height: 720 }, colorScheme: "light" });
+await p.goto(`file://${process.env.LIB}/decks/holos-for-regulated-executives/index.html?print-pdf`);
+await p.waitForSelector(".pdf-page");
+await p.waitForTimeout(1000);
+await p.pdf({ path: process.env.OUT, width: "1280px", height: "720px", printBackground: true });
+await b.close();'
+pdfinfo "$DISTRO/site/static/briefing/holos-executive-briefing.pdf" | grep Pages   # one per slide
+```
+
+Chromium's own `--print-to-pdf` is not used: it often prints a single blank
+page before the deck has laid out its print view.
+
+The accessibility check leaves `/briefing/` out. Axe reports two failures
+that come from the deck tool, not the site: reveal.js marks the slides not on
+screen `aria-hidden` while their links stay focusable (`aria-hidden-focus`),
+and the deck theme's small grey and blue type, the subtitle, captions and
+footer, measures 3.7 to 4.45:1 in light mode, below the 4.5:1 AA needs
+(`color-contrast`). Fixing either is a change to the deck tool or its theme
+in the library.
+
 ## CI and deploys
 
 `.github/workflows/site.yaml` runs on pull requests and pushes to `main` that
