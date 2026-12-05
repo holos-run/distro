@@ -103,18 +103,72 @@ func childKinds(rgds ...map[string]any) map[string]bool {
 }
 
 // definitions are the ResourceGraphDefinitions of the app-definition
-// component's objects, those the App nests first and the App's last.
-func definitions(objects []map[string]any) []map[string]any {
-	var out []map[string]any
+// component's objects in the order they are applied, each after those whose
+// kinds it nests, since KRO builds a definition from the CRDs it generates
+// for them, and the App's last: by name among those whose nested kinds are
+// all ahead of them. A definition that nests a kind of one behind it, as
+// layer-app nests machinesapi's MachinesAPI, would otherwise wait on a CRD
+// that is not there.
+func definitions(t *testing.T, objects []map[string]any) []map[string]any {
+	t.Helper()
+	var rest []map[string]any
 	var app map[string]any
 	for _, o := range ofKind(objects, "ResourceGraphDefinition") {
 		if meta(o)["name"] == "app" {
 			app = o
 			continue
 		}
-		out = append(out, o)
+		rest = append(rest, o)
 	}
-	sort.Slice(out, func(i, j int) bool { return fmt.Sprint(meta(out[i])["name"]) < fmt.Sprint(meta(out[j])["name"]) })
+	sort.Slice(rest, func(i, j int) bool { return fmt.Sprint(meta(rest[i])["name"]) < fmt.Sprint(meta(rest[j])["name"]) })
+	// own is each definition's kind, by group/kind.
+	own := map[string]bool{}
+	for _, rgd := range rest {
+		schema := rgd["spec"].(map[string]any)["schema"].(map[string]any)
+		own[fmt.Sprint(schema["group"])+"/"+fmt.Sprint(schema["kind"])] = true
+	}
+	// needs are the kinds of other definitions rgd nests.
+	needs := func(rgd map[string]any) []string {
+		var out []string
+		for _, r := range rgd["spec"].(map[string]any)["resources"].([]any) {
+			tpl := r.(map[string]any)["template"].(map[string]any)
+			gv := fmt.Sprint(tpl["apiVersion"])
+			g := ""
+			if i := strings.LastIndex(gv, "/"); i >= 0 {
+				g = gv[:i]
+			}
+			if k := g + "/" + fmt.Sprint(tpl["kind"]); own[k] {
+				out = append(out, k)
+			}
+		}
+		return out
+	}
+	var out []map[string]any
+	placed := map[string]bool{}
+	for len(rest) > 0 {
+		i := -1
+		for j, rgd := range rest {
+			ok := true
+			for _, k := range needs(rgd) {
+				ok = ok && placed[k]
+			}
+			if ok {
+				i = j
+				break
+			}
+		}
+		if i < 0 {
+			var names []string
+			for _, rgd := range rest {
+				names = append(names, fmt.Sprint(meta(rgd)["name"]))
+			}
+			t.Fatalf("the definitions %s nest each other's kinds in a cycle", strings.Join(names, ", "))
+		}
+		schema := rest[i]["spec"].(map[string]any)["schema"].(map[string]any)
+		placed[fmt.Sprint(schema["group"])+"/"+fmt.Sprint(schema["kind"])] = true
+		out = append(out, rest[i])
+		rest = append(rest[:i:i], rest[i+1:]...)
+	}
 	return append(out, app)
 }
 
@@ -128,7 +182,7 @@ func loadWorld(t *testing.T, name, rev string, crdFiles []string) world {
 	w.kro = treeAt(t, rev, marinaComponent("kro"))
 	w.app = treeAt(t, rev, marinaComponent("app-definition"))
 	w.rgd = findKind(t, w.app, "ResourceGraphDefinition", "app")
-	w.defs = definitions(w.app)
+	w.defs = definitions(t, w.app)
 	for _, f := range crdFiles {
 		var objs []map[string]any
 		if rev != "" {
@@ -667,7 +721,7 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 	start := time.Now()
 
 	next := loadWorld(t, "this change", "", nil)
-	baseDefs := definitions(treeAt(t, rev, marinaComponent("app-definition")))
+	baseDefs := definitions(t, treeAt(t, rev, marinaComponent("app-definition")))
 	crdFiles := childCRDFiles(t, baseDefs, next.defs)
 	base := loadWorld(t, rev, rev, crdFiles)
 	next = loadWorld(t, "this change", "", crdFiles)
@@ -1141,6 +1195,31 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 
 	// 4. the App deleted.
 	gone("the App deleted", appDefinitionChildren(t, further, name))
+}
+
+// TestDefinitionsOrder checks the order TestAppDefinitionUpgrade applies
+// marina's definitions in: each after every definition whose kind it nests,
+// as layer-app nests machinesapi's MachinesAPI, and the App's last.
+func TestDefinitionsOrder(t *testing.T) {
+	defs := definitions(t, decodeAll(t, filepath.Join(repoRoot(t), marinaComponent("app-definition"))))
+	if n := meta(defs[len(defs)-1])["name"]; n != "app" {
+		t.Errorf("the last definition is %v, want app", n)
+	}
+	ahead := map[string]bool{}
+	for _, rgd := range defs {
+		schema := rgd["spec"].(map[string]any)["schema"].(map[string]any)
+		for _, r := range rgd["spec"].(map[string]any)["resources"].([]any) {
+			tpl := r.(map[string]any)["template"].(map[string]any)
+			k := fmt.Sprint(tpl["apiVersion"]) + "/" + fmt.Sprint(tpl["kind"])
+			for _, other := range defs {
+				sch := other["spec"].(map[string]any)["schema"].(map[string]any)
+				if k == fmt.Sprint(sch["group"])+"/"+fmt.Sprint(sch["apiVersion"])+"/"+fmt.Sprint(sch["kind"]) && !ahead[k] {
+					t.Errorf("the definition %v nests %s, whose definition %v is not ahead of it", meta(rgd)["name"], k, meta(other)["name"])
+				}
+			}
+		}
+		ahead[fmt.Sprint(schema["group"])+"/"+fmt.Sprint(schema["apiVersion"])+"/"+fmt.Sprint(schema["kind"])] = true
+	}
 }
 
 // TestNotHeld checks the comparison TestAppDefinitionUpgrade makes of a live
