@@ -362,6 +362,45 @@ jobs:
             exit 1
           fi
 
+      # The steps above compare holos/deploy with git, and git with a
+      # render; none reads the manifest's digests. This step checks that the
+      # manifest describes the files committed with it: its bytes against
+      # holos.manifest.json.sha256, each file it lists against the sha256 it
+      # records, and its tree against the tree of those files on disk. The
+      # tree is the sha256 of the lines "<sha256>  <path>\n" of every entry,
+      # in the raw byte order of the paths (holos, doc/design/v1beta1/
+      # manifest.md, F3 and F5). A path holds no newline and no backslash
+      # (F3), so sha256sum reads and prints the paths line by line as they
+      # are. cue reads the manifest, as in the step above.
+      - name: the manifest matches the files in deploy/
+        working-directory: holos/deploy
+        shell: bash
+        run: |
+          if ! sha256sum -c holos.manifest.json.sha256; then
+            echo "::error::holos.manifest.json is not the manifest its checksum, holos.manifest.json.sha256, records; render (holos/README.md, Render) and commit the result"
+            exit 1
+          fi
+          lines="$(cue export --out text -e 'strings.Join([for e in entries {"\(e.digest.sha256)  \(e.path)"}], "\n")' holos.manifest.json)"
+          failed=0
+          if ! check="$(printf '%s\n' "${lines}" | sha256sum -c --quiet 2>&1)"; then
+            echo "::error::files in holos/deploy differ from the digests holos.manifest.json records for them; render (holos/README.md, Render) and commit the result:"
+            printf '%s\n' "${check}" | sed -n 1,20p
+            failed=1
+          fi
+          recorded="$(cue export --out text -e tree holos.manifest.json)"
+          if ! actual="$(printf '%s\n' "${lines}" | cut -c67- | LC_ALL=C sort | xargs -d '\n' sha256sum -- | sha256sum | cut -d ' ' -f 1)"; then
+            actual="(none: a file the manifest lists cannot be read)"
+          fi
+          if [ "${actual}" != "${recorded}" ]; then
+            echo "::error::the tree of the files in holos/deploy is not the tree holos.manifest.json records"
+            echo "manifest: ${recorded}"
+            echo "disk:     ${actual}"
+            failed=1
+          else
+            echo "tree ${actual}"
+          fi
+          exit "${failed}"
+
       # holos/rendertest's TestClaimSandboxClass, which needs cue, holos and
       # the Substrate submodules, all here and none in the Go job, which
       # skips it. RENDERTEST_TOOLS=1 runs it, and makes a missing tool or an
