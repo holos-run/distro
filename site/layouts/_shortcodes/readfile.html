@@ -1,0 +1,21 @@
+{{- /* readfile shows a file the holos tutorial tests generate, as
+       holos-run/holos doc/hugo/README.md, readfile, specifies. It replaces
+       Docsy's, which ignores highlight and unescapes HTML entities in the
+       file. file is relative to the page's directory, or to the content root
+       when it starts with /; code="true" highlights it in lang with the
+       optional highlight options, such as linenos=inline; without code, the
+       file is rendered as markdown. A missing file fails the build. */ -}}
+{{- $file := .Get "file" | default (.Get 0) -}}
+{{- $path := $file -}}
+{{- if not (strings.HasPrefix $file "/") -}}
+  {{- $path = path.Join "/" .Page.File.Dir $file -}}
+{{- end -}}
+{{- if not (fileExists $path) -}}
+  {{- errorf "Shortcode %q: file %q not found at %s" .Name $path .Position -}}
+{{- end -}}
+{{- $content := readFile $path -}}
+{{- if eq (.Get "code") "true" -}}
+  {{- highlight $content (.Get "lang") (.Get "highlight" | default "") -}}
+{{- else -}}
+  {{- $content | .Page.RenderString -}}
+{{- end -}}

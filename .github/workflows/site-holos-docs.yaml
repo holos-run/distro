@@ -1,0 +1,132 @@
+# Moves the Holos CLI docs the site mounts to the newest commit of
+# holos-run/holos main, weekly and on demand (site/README.md, The Holos CLI
+# docs). site/go.mod pins holos at a pseudo-version, which dependabot cannot
+# move to a newer commit, so this job runs `hugo mod get` for main's head
+# commit and, when go.mod or go.sum changes, opens a pull request from the
+# bot/holos-docs branch, or updates the one already open. GitHub Actions must
+# be allowed to create pull requests (Settings, Actions, General).
+#
+# It never pushes to main. It force-pushes bot/holos-docs alone, and the
+# pull request is merged in GitHub's interface with "Create a merge commit"
+# or "Squash and merge", whose commit carries the web-flow signature Argo CD
+# trusts. Never "Rebase and merge": GitHub does not sign the rebased bot
+# commit, and Argo CD refuses an unsigned head on main. The bot's own commit
+# is unsigned, which is fine on a branch that is never main's head.
+#
+# A pull request opened or pushed with GITHUB_TOKEN starts no workflow, so
+# the DCO check and the site build do not run on it by themselves. Close and
+# reopen the pull request to run them; the pull request's body says so.
+name: site-holos-docs
+on:
+  schedule:
+    # Mondays, 14:17 UTC.
+    - cron: '17 14 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  # Keep in sync with site.yaml and module.hugoVersion.min in site/hugo.yaml.
+  HUGO_VERSION: 0.163.3
+  BRANCH: bot/holos-docs
+
+jobs:
+  bump:
+    name: Bump
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: site/go.mod
+          cache: false
+
+      - name: install hugo
+        run: |
+          base="https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}"
+          tarball="hugo_extended_${HUGO_VERSION}_linux-amd64.tar.gz"
+          cd "${RUNNER_TEMP}"
+          curl -sSfLO "${base}/${tarball}"
+          curl -sSfLO "${base}/hugo_${HUGO_VERSION}_checksums.txt"
+          grep " ${tarball}\$" "hugo_${HUGO_VERSION}_checksums.txt" | sha256sum -c -
+          mkdir -p hugo && tar -xzf "${tarball}" -C hugo hugo
+          echo "${RUNNER_TEMP}/hugo" >> "${GITHUB_PATH}"
+
+      - name: hugo mod get
+        id: bump
+        working-directory: site
+        run: |
+          before="$(go list -m -f '{{.Version}}' github.com/holos-run/holos)"
+          # main's commit from GitHub, not @main from the Go module proxy,
+          # which answers a branch from its cache and can be a commit behind.
+          sha="$(git ls-remote https://github.com/holos-run/holos.git refs/heads/main | cut -f1)"
+          if ! [[ "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::holos-run/holos main is not a commit: '${sha}'"
+            exit 1
+          fi
+          hugo mod get "github.com/holos-run/holos@${sha}"
+          hugo mod tidy
+          after="$(go list -m -f '{{.Version}}' github.com/holos-run/holos)"
+          echo "before=${before}" >> "${GITHUB_OUTPUT}"
+          echo "after=${after}" >> "${GITHUB_OUTPUT}"
+          if git diff --quiet -- go.mod go.sum; then
+            echo "holos is at ${after}, the newest commit of main; nothing to do." >> "${GITHUB_STEP_SUMMARY}"
+            echo "changed=false" >> "${GITHUB_OUTPUT}"
+          else
+            git diff -- go.mod
+            echo "changed=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+      # The commit carries a DCO sign-off by the bot, which the DCO check
+      # needs. The push names its destination, so it cannot reach main.
+      - name: push the branch
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AFTER: ${{ steps.bump.outputs.after }}
+        run: |
+          [ "${BRANCH}" != main ] || { echo "::error::refusing to push to main"; exit 1; }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -C "${BRANCH}"
+          git add site/go.mod site/go.sum
+          git commit -s -m "Bump the Holos CLI docs to holos ${AFTER}" \
+            -m "Moves github.com/holos-run/holos in site/go.mod to the newest commit of holos main, so the site mounts its current doc/hugo."
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"
+
+      - name: open or update the pull request
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ steps.bump.outputs.before }}
+          AFTER: ${{ steps.bump.outputs.after }}
+        run: |
+          title="Bump the Holos CLI docs to holos ${AFTER}"
+          commit="${AFTER##*-}"
+          body="$(cat <<BODY
+          Moves \`github.com/holos-run/holos\` in \`site/go.mod\` from \`${BEFORE}\` to \`${AFTER}\`, the newest commit of holos \`main\`, so the site mounts its current \`doc/hugo\` ([changes](https://github.com/holos-run/holos/compare/${BEFORE##*-}...${commit})).
+
+          Opened by \`.github/workflows/site-holos-docs.yaml\` with \`GITHUB_TOKEN\`, which starts no workflow: **close and reopen this pull request** to run the DCO check and the site build. Merge it in GitHub's interface with **Create a merge commit** or **Squash and merge**, which GitHub signs; never **Rebase and merge**, whose unsigned commit Argo CD refuses as the head of \`main\`.
+          BODY
+          )"
+          number="$(gh pr list --head "${BRANCH}" --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "${number}" ]; then
+            gh pr edit "${number}" --title "${title}" --body "${body}"
+            echo "Updated #${number}: ${title}" >> "${GITHUB_STEP_SUMMARY}"
+          else
+            gh pr create --head "${BRANCH}" --base main --title "${title}" --body "${body}"
+            echo "Opened: ${title}" >> "${GITHUB_STEP_SUMMARY}"
+          fi

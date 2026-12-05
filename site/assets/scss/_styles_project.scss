@@ -373,3 +373,86 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
     border-color: $hr-print-text !important;
   }
 }
+
+// The Holos CLI version menu (_partials/cli-version-menu.html): base2 on
+// base02 with a base1 border, like the other controls.
+.hr-cli-versions {
+  margin-bottom: 1rem;
+}
+
+.hr-cli-versions__toggle {
+  --bs-btn-color: #{$sol-base2};
+  --bs-btn-bg: #{$sol-base02};
+  --bs-btn-border-color: #{$sol-base1};
+  --bs-btn-hover-color: #{$sol-base2};
+  --bs-btn-hover-bg: #{$sol-base03};
+  --bs-btn-hover-border-color: #{$sol-base2};
+  --bs-btn-active-color: #{$sol-base2};
+  --bs-btn-active-bg: #{$sol-base03};
+  font-family: $hr-font-mono;
+}
+
+.hr-cli-versions .dropdown-item.active {
+  color: $sol-base2;
+  background-color: $sol-base03;
+  font-weight: 600;
+}
+
+// Alerts and Docsy's pageinfo, which the CLI docs use for notes, tips and
+// warnings: Docsy tints the background from the theme colour, which leaves
+// base1 at 1.8:1. Here they are base02 boxes with base1 text (4.86:1), base2
+// headings and the accent only in the left border, which is not text.
+.td-content .alert,
+.pageinfo {
+  background-color: $sol-base02;
+  color: $sol-base1;
+
+  .alert-heading,
+  h4 {
+    color: $sol-base2;
+  }
+
+  a:not(.btn) {
+    color: $hr-link;
+  }
+}
+
+.pageinfo {
+  border-left: 4px solid $sol-blue;
+}
+
+@media print {
+  // On paper, the boxes and the tab panels are the page's own background,
+  // where base01 is 4.99:1; on base2 it would be 4.39:1.
+  .td-content .alert,
+  .pageinfo,
+  .td-content .tab-content,
+  .td-content .tab-pane {
+    background-color: $hr-print-bg !important;
+    color: $hr-print-text !important;
+  }
+
+  .td-content .alert .alert-heading,
+  .td-content .alert h4 {
+    color: $hr-print-heading !important;
+  }
+
+  .hr-cli-versions {
+    display: none !important;
+  }
+
+  // Tab headers keep their screen colours otherwise, and a transition can
+  // leave them blended mid-change when the page is printed: on paper the
+  // active tab is base01 on base3 and the others the print link colour.
+  .td-content .nav-tabs .nav-link {
+    transition: none !important;
+    background-color: $hr-print-bg !important;
+    color: $hr-print-link !important;
+    border-color: $hr-print-text !important;
+  }
+
+  .td-content .nav-tabs .nav-link.active {
+    color: $hr-print-text !important;
+    font-weight: 600;
+  }
+}

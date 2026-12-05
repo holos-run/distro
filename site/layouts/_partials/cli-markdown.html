@@ -1,0 +1,69 @@
+{{/* The Markdown form of a Holos CLI page's source (raw-markdown.html): the
+     shortcodes holos-run/holos doc/hugo/README.md lists, replaced by plain
+     Markdown, so an agent reading the page's index.md gets the generated
+     output the HTML shows. Hugo renders a {{% %}} shortcode's inner content
+     to HTML whatever the output format, so the source is rewritten here
+     rather than rendered:
+
+     - readfile: the file, in a code fence in its lang when code="true";
+     - tabpane: dropped, and each tab is its header in bold, then its content;
+     - alert: a block quote headed by its title in bold;
+     - relref: the page's absolute URL;
+     - youtube: a link to the video.
+
+     A shortcode left over fails the build, so a new one in the CLI docs is
+     handled here before it ships. */ -}}
+{{- $page := . -}}
+{{- $body := .RawContent -}}
+{{- $attr := `([a-z]+)="([^"]*)"` -}}
+
+{{- range findRE `\{\{<\s*readfile\s[^>]*>\}\}` $body -}}
+  {{- $args := dict -}}
+  {{- range findRESubmatch $attr . }}{{ $args = merge $args (dict (index . 1) (index . 2)) }}{{ end -}}
+  {{- $file := $args.file -}}
+  {{- $path := $file -}}
+  {{- if not (strings.HasPrefix $file "/") }}{{ $path = path.Join "/" $page.File.Dir $file }}{{ end -}}
+  {{- if not (fileExists $path) -}}
+    {{- errorf "%s: readfile %q not found at %s" $page.File.Path $file $path -}}
+  {{- end -}}
+  {{- $content := strings.TrimRight "\n" (readFile $path) -}}
+  {{- $out := $content -}}
+  {{- if eq $args.code "true" -}}
+    {{- $fence := "```" -}}
+    {{- range findRE "`{3,}" $content -}}
+      {{- if ge (len .) (len $fence) }}{{ $fence = printf "%s`" . }}{{ end -}}
+    {{- end -}}
+    {{- $out = printf "%s%s\n%s\n%s" $fence ($args.lang | default "") $content $fence -}}
+  {{- end -}}
+  {{- $body = replace $body . $out 1 -}}
+{{- end -}}
+
+{{- $body = replaceRE `\{\{<\s*/?tabpane[^>]*>\}\}\n?` "" $body -}}
+{{- range findRESubmatch `\{\{%\s*tab\s+header="([^"]*)"[^%]*%\}\}` $body -}}
+  {{- $body = replace $body (index . 0) (printf "**%s**" (index . 1)) 1 -}}
+{{- end -}}
+{{- $body = replaceRE `\{\{%\s*/tab\s*%\}\}` "" $body -}}
+
+{{- range findRESubmatch `(?s)\{\{%\s*alert([^%]*)%\}\}(.*?)\{\{%\s*/alert\s*%\}\}` $body -}}
+  {{- $lines := slice -}}
+  {{- with findRESubmatch `title="([^"]*)"` (index . 1) 1 -}}
+    {{- $lines = $lines | append (printf "**%s**" (index (index . 0) 1)) "" -}}
+  {{- end -}}
+  {{- range split (strings.TrimSpace (index . 2)) "\n" }}{{ $lines = $lines | append . }}{{ end -}}
+  {{- $quoted := slice -}}
+  {{- range $lines }}{{ $quoted = $quoted | append (strings.TrimRight " " (printf "> %s" .)) }}{{ end -}}
+  {{- $body = replace $body (index . 0) (delimit $quoted "\n") 1 -}}
+{{- end -}}
+
+{{- range findRESubmatch `\{\{<\s*relref\s+"([^"]*)"\s*>\}\}` $body -}}
+  {{- $body = replace $body (index . 0) (absURL (relref $page (index . 1))) -}}
+{{- end -}}
+
+{{- range findRESubmatch `\{\{<\s*youtube\s+(?:id=)?"?([A-Za-z0-9_-]+)"?[^>]*>\}\}` $body -}}
+  {{- $body = replace $body (index . 0) (printf "[Video on YouTube](https://www.youtube.com/watch?v=%s)" (index . 1)) -}}
+{{- end -}}
+
+{{- with findRE `\{\{[<%][^}]*\}\}` $body 1 -}}
+  {{- errorf "%s: shortcode %s has no Markdown form in _partials/cli-markdown.html" $page.File.Path (index . 0) -}}
+{{- end -}}
+{{- return $body -}}
