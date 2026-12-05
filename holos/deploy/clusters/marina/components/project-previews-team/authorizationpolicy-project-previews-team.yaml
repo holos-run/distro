@@ -1,0 +1,32 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    labels:
+        holos.run/project: previews-team
+    name: project-previews-team
+    namespace: substrate-shim
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                requestPrincipals:
+                    - https://keycloak.marina.bank.internal/realms/default/*
+          to:
+            - operation:
+                hosts:
+                    - '*.previews-team.ate.marina.bank.internal'
+                    - '*.previews-team.ate.marina.bank.internal:443'
+          when:
+            - key: request.auth.claims[groups]
+              values:
+                - /platform/owners
+                - /projects/previews-team/roles/editor
+                - /projects/previews-team/roles/owner
+            - key: request.auth.audiences
+              values:
+                - kubectl
+    targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: ate

@@ -1,7 +1,8 @@
 # 0002. OIDC ID tokens, never access tokens
 
 Status: accepted, 2026-10-27; amended 2026-10-29 (holos-authenticator's audience);
-amended 2026-11-02 (the realm is `default`)
+amended 2026-11-02 (the realm is `default`); amended 2026-12-05 (access
+tokens of named platform clients)
 
 ## Context
 
@@ -124,3 +125,50 @@ Nothing else here changes: every service still verifies the ID token's
 `iss`, now the `default` realm's, and the `aud` rules above and in the
 2026-10-29 amendment stand. The rename lands with a rebuild of treasury, so
 no token from the old issuer outlives it.
+
+## Amendment, 2026-12-05: access tokens of named platform clients
+
+Two adapted exceptions let a service accept an OAuth access token where a
+machine, not a person, calls it. Each holds for its one service and its
+named clients alone; the Decision stands for a person's token everywhere.
+
+- **Temporal** (Temporal planning project, interview Q16). A
+  client-credentials grant returns only an access token, so every Temporal
+  caller, its workers' `temporal-worker-<claim>` clients and people alike,
+  sends an access token whose `aud` is `temporal` alone, from the audience
+  mapper the controller's `Client` has (`spec.audiences`), with full scope
+  off. Temporal is not a Holos service, and the Decision is not changed for
+  Holos's own.
+- **machines-api's creator client** (Preview_Environments planning project,
+  interview Q25, the item the-previews-worker-creator). A persistence layer
+  belongs to the platform's workflow, which runs longer than a person's
+  token lasts, so machines-api accepts one named platform client,
+  `previews-worker`, as a creator: the confidential `Client` with a service
+  account, the client credentials grant, full scope off and the audience
+  `machines-api` alone, rendered only in the namespace of the workflows'
+  static claim `previews` on the cluster that runs Temporal, where the
+  controller delivers its secret (`MachinesAPI.creatorClient`,
+  `components/machines-api.cue`). That claim gives its owners and editors
+  `ownerAccess: view`, which the render checks, so the platform's
+  controllers and the claim's own workloads, synced by Argo CD from its
+  manifests, are all that read the secret; its people read none of the
+  workers' Secrets. machines-api checks the token's signature against the
+  issuing realm's JWKS, its `iss`, its `exp`, that it is an access token
+  (`typ` Bearer), that its `aud` is `machines-api` alone and that its
+  `azp` is `previews-worker`;
+  a person's token carries `azp` `machines-api`, the login client's, so the
+  two are told apart by `azp` and neither passes as the other. The client
+  creates records only of the kinds whose `AppKind` names it in `creators`,
+  and a person none of those; it owns what it creates, and a person is
+  refused its apps, "`<app>` is deployed by the layer workflow". This also
+  adapts app-writers' person-only create: machines-api is still the only
+  writer of a record, but its creator may be the client.
+
+  The realm that issues the client's token is shipyard's, where Temporal
+  and the workflows run, and the layers are on marina, so marina's
+  machines-api trusts shipyard's realm for this client alone, with
+  shipyard's private root (`ClusterRoots`, `cluster-roots.cue`), and
+  marina's `app-record` admission takes a record whose creator is the
+  client's service account user of that realm, with the label machines-api
+  sets on the client's records, and only of a kind whose `creators` name
+  the client.

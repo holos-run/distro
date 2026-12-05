@@ -53,6 +53,17 @@ Keycloak: {
 	realm:  "default"
 	issuer: "\(url)/realms/\(realm)"
 
+	// #IssuerOf is the issuer of cluster's realm, by the formula of issuer
+	// above, for a cluster that trusts another's realm, such as marina's
+	// machines-api trusting shipyard's for its creator client
+	// (MachinesAPI.creatorClient). _issuerOf holds the formula to this
+	// cluster's own issuer, so the two never drift apart.
+	#IssuerOf: {
+		cluster: string
+		out:     "https://keycloak.\(clusters[cluster].ingressDomain)/realms/\(realm)"
+	}
+	_issuerOf: issuer & (#IssuerOf & {cluster: Cluster.name}).out
+
 	// groupsClaim is the claim the realm's groups client scope writes each
 	// user's groups into, as full paths with a leading slash
 	// (/platform/owners), in every client's tokens (interview Q6). A binding

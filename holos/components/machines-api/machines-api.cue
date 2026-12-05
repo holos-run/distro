@@ -122,6 +122,10 @@ holos: spec: artifacts: [(#FileArtifact & {
 			data: (MA.rulesKey): RulesJSON
 		}
 
+		// The private root of the creator client's realm, where it is
+		// another cluster's (MachinesAPI.creatorClient).
+		OnCreatorClient.resources
+
 		Deployment: (Name): {
 			metadata: namespace: NS
 			spec: {
@@ -155,7 +159,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 							// The kubelet's probes reach an ambient pod from
 							// 169.254.7.127, which cilium-resources' policy
 							// admits.
-							volumeMounts: list.Concat([RulesMounts, OnSubstrate.mounts, OnRequestPath.mounts, OnCredentials.mounts])
+							volumeMounts: list.Concat([RulesMounts, OnSubstrate.mounts, OnRequestPath.mounts, OnCredentials.mounts, OnCreatorClient.mounts])
 							livenessProbe: httpGet: {
 								path: "/healthz"
 								port: "http"
@@ -174,7 +178,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 								capabilities: drop: ["ALL"]
 							}
 						}]
-						volumes: list.Concat([RulesVolumes, OnSubstrate.volumes])
+						volumes: list.Concat([RulesVolumes, OnSubstrate.volumes, OnCreatorClient.volumes])
 					}
 				}
 			}
@@ -479,6 +483,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 				group:           MA.group
 				groupsClaim:     Keycloak.groupsClaim
 				sets:            S
+				if MA.creatorClient.enabled {creatorProject: MA.creatorClient.project}
 			}).spec
 			ValidatingAdmissionPolicyBinding: (S.policy): spec: {
 				policyName: S.policy
@@ -700,6 +705,41 @@ let OnLogin = {
 		{name: "MACHINES_API_OIDC_MEMBER", value: L.member},
 	]
 	env: [if L.enabled for X in Set {X}]
+}
+
+// OnCreatorClient is the server's -creator-client- flags, which make it
+// take the named client's token as a creator's (MachinesAPI.creatorClient),
+// when enabled; empty otherwise. Where the client's realm is another
+// cluster's, the server trusts that cluster's root, mounted from the
+// ConfigMap the component renders with it (ClusterRoots, cluster-roots.cue).
+let CC = MA.creatorClient
+let OnCreatorClient = {
+	let Set = {
+		env: [
+			{name: "MACHINES_API_CREATOR_CLIENT", value: CC.name},
+			{name: "MACHINES_API_CREATOR_CLIENT_ISSUER", value: CC.issuer},
+			{name: "MACHINES_API_CREATOR_CLIENT_ISSUER_CA_FILE", value: CC.caFile},
+			{name: "MACHINES_API_CREATOR_CLIENT_AUDIENCE", value: CC.audience},
+			{name: "MACHINES_API_CREATOR_CLIENT_PROJECT", value: CC.project},
+			{name: "MACHINES_API_CREATOR_CLIENT_TITLE", value: CC.title},
+		]
+		mounts: [if CC.peer {name: "creator-client-ca", mountPath: CC.caDir, readOnly: true}]
+		volumes: [if CC.peer {name: "creator-client-ca", configMap: name: CC.caConfigMap}]
+		resources: {
+			if CC.peer {
+				ConfigMap: (CC.caConfigMap): {
+					metadata: namespace: NS
+					data: "ca.crt":      ClusterRoots[CC.cluster]
+				}
+			}
+		}
+	}
+	env: [if CC.enabled for X in Set.env {X}]
+	mounts: [if CC.enabled for X in Set.mounts {X}]
+	volumes: [if CC.enabled for X in Set.volumes {X}]
+	resources: {
+		if CC.enabled {Set.resources}
+	}
 }
 
 let AR = MA.appRoles
@@ -997,7 +1037,7 @@ let OnAppRoles = {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, OnRegion.env, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnDataServices.env, OnCredentials.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env, OnSets.env])
+let Env = list.Concat([Base, OnRegion.env, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnDataServices.env, OnCredentials.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env, OnSets.env, OnCreatorClient.env])
 
 // OnRegion is the cluster's one region (MachinesAPI.region), when it has
 // one; empty otherwise: MACHINES_API_REGION, the code, which every release
@@ -1354,7 +1394,8 @@ let OnRequestPath = {
 //     Service with the actor header required, or a member's rule, the
 //     member's own sign-in proxy with a realm token to the member's own
 //     host, for the root's role groups alone: a when on the groups claim
-//     with values only, each a role group of the root's project, and no
+//     with values only, each a role group of the root's project, or, with
+//     the creator client on, of its project (creatorProject), and no
 //     notValues anywhere.
 //
 // The actor rule's hosts, setHosts, come from the policy's own root label,
@@ -1380,6 +1421,13 @@ let OnRequestPath = {
 	dnsDomain:       string
 	group:           string
 	groupsClaim:     string
+	// creatorProject is the creator client's project
+	// (MachinesAPI.creatorClient.project), where it is on: a member of a
+	// root the client made gets that project's role groups in place of the
+	// root's own, which name no person. The policy cannot read the root's
+	// record, so it admits that one project's groups for any member, and no
+	// other project's; the server writes them only for a client's root.
+	creatorProject: string | *""
 	sets: {
 		servicePrefix: string
 		policyPrefix:  string
@@ -1435,6 +1483,12 @@ let OnRequestPath = {
 			// rootGroups is the prefix of the root's project's role groups,
 			// the one kind of group a member's sign-in rule may name.
 			{name: "rootGroups", expression: "\(Q(strings.Split(S.roleGroup, "{app}")[0])) + variables.setRoot + \(Q(strings.Split(S.roleGroup, "{app}")[1]))"},
+			// creatorGroups is the prefix of the creator client's project's
+			// role groups, or rootGroups again where the client is off.
+			{name: "creatorGroups", expression: [
+				if creatorProject != "" {Q(strings.Replace(S.roleGroup, "{app}", creatorProject, 1))},
+				"variables.rootGroups",
+			][0]},
 			{name: "what", expression: "request.operation.lowerAscii() + ' ' + request.resource.resource + ' ' + request.namespace + '/' + variables.name"},
 		]
 		validations: [
@@ -1473,8 +1527,8 @@ let OnRequestPath = {
 					"|| (r.from[0].source == {'principals': [variables.signin], 'requestPrincipals': ['\(issuer)/*']}",
 					"&& r.to.all(t, t.operation.all(k, k in ['hosts', 'methods', 'notMethods']) && size(t.operation.?hosts.orValue([])) > 0 && t.operation.hosts.all(h, h in variables.memberHosts))",
 					"&& r.?when.orValue([]).all(w, w.all(k, k in ['key', 'values']))",
-					"&& r.?when.orValue([]).exists(w, w.key == 'request.auth.claims[\(groupsClaim)]' && size(w.?values.orValue([])) > 0 && w.values.all(v, v.startsWith(variables.rootGroups)))",
-					"&& r.when.all(w, w.key != 'request.auth.claims[\(groupsClaim)]' || w.?values.orValue([]).all(v, v.startsWith(variables.rootGroups))))))",
+					"&& r.?when.orValue([]).exists(w, w.key == 'request.auth.claims[\(groupsClaim)]' && size(w.?values.orValue([])) > 0 && w.values.all(v, v.startsWith(variables.rootGroups) || v.startsWith(variables.creatorGroups)))",
+					"&& r.when.all(w, w.key != 'request.auth.claims[\(groupsClaim)]' || w.?values.orValue([]).all(v, v.startsWith(variables.rootGroups) || v.startsWith(variables.creatorGroups))))))",
 				], " ")
 				message:           "A member's policy may hold only the actor rule, the egress gateway to its root's Service with the actor header, and the member's own sign-in rules to its own host for the root's role groups alone."
 				messageExpression: "\(Sentence) + 'a rule of the AuthorizationPolicy ' + variables.name + ' is neither the egress gateway to the hosts of \(SP)' + variables.setRoot + ' with the \(S.header) header, nor the sign-in proxy of ' + variables.member + ' with a realm token to its own host for the role groups of ' + variables.setRoot + ' alone.'"

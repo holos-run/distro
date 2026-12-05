@@ -1970,6 +1970,44 @@ import (
 			}
 		}
 
+		// The creator client previews-worker (MachinesAPI.creatorClient,
+		// the Preview_Environments planning project, interview Q25): in
+		// the workflows' static claim's namespace on the one cluster it
+		// names, the confidential client with a service account, which
+		// gets an access token for itself with the client credentials
+		// grant, as a Temporal worker's does. Full scope off and the
+		// audience machines-api, the login client's, so the token's aud is
+		// machines-api alone and its azp previews-worker, which
+		// machines-api tells from a person's by azp. No redirect and no
+		// standard flow: it signs nobody in. The controller generates the
+		// secret once and delivers it to <client>-oidc here, owned by the
+		// Client, so the claim's workers alone mint its token. An exception
+		// to ADR 0002, beside Temporal's (Amendment, 2026-12-05).
+		let CC = MachinesAPI.creatorClient
+		if NAME == CC.claim && Cluster.name == CC.cluster {
+			Client: (CC.name): {
+				metadata: {
+					namespace: NAME
+					labels:    Labels
+				}
+				spec: {
+					clientId:        CC.name
+					type:            "confidential"
+					description:     "The layer workflows' identity at machines-api, from the project \(NAME)"
+					instanceRef:     PlatformController.instance
+					standardFlow:    false
+					serviceAccounts: true
+					secretRef: {
+						name: "\(CC.name)-oidc"
+						key:  "client-secret"
+					}
+					fullScopeAllowed:    false
+					accessTokenLifespan: CC.lifespan
+					audiences: [CC.audience]
+				}
+			}
+		}
+
 		// The project's AppProject. Its Application may sync only from
 		// the cluster's repository, at commits signed as the platform's
 		// are where the cluster has keys (Cluster.source), into

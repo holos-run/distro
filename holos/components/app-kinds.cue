@@ -201,6 +201,14 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 		_rootOrMember: !(root && len(joins) > 0) & true
 	}
 	registries: [...#CopySource]
+	// creators are the named platform clients that create the kind's
+	// records in place of people (MachinesAPI.creatorClient, the
+	// previews-worker creator): empty, people create them; set, only the
+	// clients named do, and machines-api refuses a person. Only the
+	// cluster's creator client may be named, and a default kind names
+	// none, since people make it with fly launch. No kind names one yet:
+	// persistence-layer is the first (the-persistence-layer-and-onyx-preview-kinds).
+	creators: [...string]
 	// credentials are what the egress gateway puts into the kind's
 	// Machines' requests (MachinesAPI.credentials): each to one host, over
 	// HTTPS, in one header, from a platform secret listed in
@@ -255,6 +263,20 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 		if len(Credentials) > 0 && !MachinesAPI.credentials.enabled {
 			credentialsReleased: "kind \(name) has credentials, which need machines-api 0.29.0 or later with secrets on (MachinesAPI.credentials, components/machines-api.cue)"
 		}
+		// A kind a client creates needs the release that takes the
+		// client's token, with the client on, and is never the default.
+		creatorClient: true
+		for CN in creators if CN != MachinesAPI.creatorClient.name || !MachinesAPI.creatorClient.enabled {
+			creatorClient: "kind \(name) names \(CN) among its creators, which is not the creator client machines-api takes on this cluster: it needs machinesAPI.creatorClient, 0.34.0 or later, and names \(MachinesAPI.creatorClient.name) alone (MachinesAPI.creatorClient, components/machines-api.cue)"
+		}
+		if len(creators) > 0 && default {
+			creatorClient: "kind \(name) is the default kind and has creators: people make the default kind with fly launch (AppKinds, components/app-kinds.cue)"
+		}
+		// A client's records count toward no member's cap, so the kind's
+		// own cap is the one that bounds them.
+		if len(creators) > 0 && records.max == _|_ {
+			creatorClient: "kind \(name) has creators and no records.max: a client's records count toward no member's cap, so the kind's own cap bounds them (AppKinds, components/app-kinds.cue)"
+		}
 		joins: true
 		for J in sets.joins if AppKinds[J] == _|_ || !AppKinds[J].sets.root {
 			joins: "kind \(name) joins \(J), which is no kind that can be a set's root (AppKinds, components/app-kinds.cue)"
@@ -284,6 +306,7 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 		st: sets
 		rg: registries
 		cr: credentials
+		cc: creators
 	}
 	object: {
 		apiVersion: "\(MachinesAPI.group)/v1alpha1"
@@ -323,6 +346,7 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 				}
 			}
 			if len(K.rg) > 0 {registries: K.rg}
+			if len(K.cc) > 0 {creators: K.cc}
 			if len(K.cr) > 0 {
 				credentials: [for C in K.cr {
 					name:   C.name

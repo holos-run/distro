@@ -57,6 +57,8 @@ data:
     planboard: a product of the platform has it, which answers on a host of that name
     platform: the platform uses it for a namespace or another name of its own
     podcertificate-controller-system: the platform uses it for a namespace or another name of its own
+    previews: the platform keeps it for the projects of the layer workflow
+    previews-team: a project claim of the platform has it
     private-ca: a component of the platform has it
     private-ca-bundle: a component of the platform has it
     product-buildkit-holos-run: a component of the platform has it
@@ -69,6 +71,7 @@ data:
     project-holos-run: a component of the platform has it
     project-ledger: a component of the platform has it
     project-payments: a component of the platform has it
+    project-previews-team: a component of the platform has it
     project-sample: a component of the platform has it
     project-splunk: a component of the platform has it
     project-temporal-smoke: a component of the platform has it

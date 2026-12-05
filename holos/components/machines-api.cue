@@ -508,6 +508,72 @@ MachinesAPI: {
 		members: [for EMAIL, _ in Cluster.organizationMembers {ByEmail[EMAIL].email}]
 	}
 
+	// creatorClient is the named platform client machines-api takes as a
+	// creator (the Preview_Environments planning project, interview Q25,
+	// the previews-worker creator; ADR 0002, Amendment 2026-12-05): the
+	// confidential Keycloak client previews-worker, with a service account
+	// and the client credentials grant, whose access token's aud is the
+	// login client's, machines-api, alone, and whose azp is its own. It
+	// creates the records of the kinds whose AppKind names it in creators
+	// (AppKinds, components/app-kinds.cue), and those alone, and owns them:
+	// it deploys to them, sets their secrets and destroys them, and a
+	// person is refused each, "<app> is deployed by <title>". The owners
+	// and editors of project join the roots it makes, and its people see
+	// their members.
+	//
+	//   - claim is the workflows' static claim (the item
+	//     workflows-build-and-retire-a-persistence-layer), on cluster, the
+	//     one cluster that runs Temporal. The project component renders the
+	//     Client in that claim's namespace on that cluster, where
+	//     holos-controller delivers its secret, and nowhere else
+	//     (components/project/claim.cue), so the claim's workers alone
+	//     mint its token. Until a claim of that name lands there nothing is
+	//     rendered.
+	//   - issuer is the realm of cluster, which issues the token. Where it
+	//     is another cluster's, the server trusts that cluster's private
+	//     root for its discovery and keys (ClusterRoots, cluster-roots.cue),
+	//     and the server's app-record admission takes the client's records
+	//     with that issuer (components/project/app_admission.cue).
+	//
+	// enabled on a cluster whose pins set machinesAPI.creatorClient, which
+	// pins.cue checks against the release, 0.34.0, and login, whose client
+	// tells a person's token from the client's by azp.
+	creatorClient: {
+		enabled: bool | *false
+		if Cluster.pins.machinesAPI.creatorClient != _|_ {
+			enabled: Cluster.pins.machinesAPI.creatorClient
+		}
+		name:    "previews-worker"
+		claim:   "previews"
+		cluster: "shipyard"
+		// project is the claim on marina whose owners and editors join the
+		// roots the client makes, and whose people see their members:
+		// machines-api reads its role groups from marina's realm, where the
+		// claim claim, on shipyard alone since it opts in to Temporal,
+		// has none (projects/previews-team.cue).
+		project:  "previews-team"
+		title:    "the layer workflow"
+		audience: login.client
+		let RealmCluster = cluster
+		issuer: (Keycloak.#IssuerOf & {cluster: RealmCluster}).out
+		// peer is whether the realm is another cluster's, whose root the
+		// server mounts from caConfigMap at caDir.
+		peer:        cluster != Cluster.name
+		caConfigMap: "machines-api-creator-client-ca"
+		caDir:       "/etc/creator-client-ca"
+		caFile: [if peer {"\(caDir)/ca.crt"}, registryCAFile][0]
+		// kinds are the record plurals of the kinds whose creators name the
+		// client, the only records app-record takes with its issuer
+		// (components/project/app_admission.cue).
+		kinds: [for _, K in AppKinds if list.Contains(K.creators, name) {K.record.plural}]
+		// username is the client's service account user in the realm,
+		// whom the client's records name as their creator.
+		username: "service-account-\(name)"
+		// lifespan is the client's access token's: 15 minutes, as a
+		// Temporal worker's, which the worker mints again for each fly run.
+		lifespan: "15m"
+	}
+
 	// spiffeID is the SPIFFE ID of the server's pod certificate from
 	// Substrate's pod identity signer, which the substrate component puts on
 	// the router's allowed list when requestPath is set. The router admits
@@ -1004,3 +1070,17 @@ MachinesAPI: {
 // #MachinesAPIRule is a guard rail a landing zone that is not production may
 // mark to admit (server.AdmittableRules at the release).
 #MachinesAPIRule: "machine-size" | "machine-count" | "image-repository"
+
+// The creator client's two claims (MachinesAPI.creatorClient): the
+// workflows' claim, which holds the client's secret, gives its owners and
+// editors ownerAccess view, so that no person reads that Secret, or any
+// other of the workers', or runs a command in a worker: its workloads come
+// from its own manifests, which Argo CD syncs. Its people still read what
+// view reads; the platform and the claim's workloads alone read Secrets.
+// The project of the client's people lands on marina, where machines-api
+// reads its role groups. Each fails the render with a sentence otherwise.
+_creatorClientClaim: "the creator client's claim gives ownerAccess view"
+let CCC = MachinesAPI.creatorClient
+if projects[CCC.claim] != _|_ if projects[CCC.claim].ownerAccess != "view" {
+	_creatorClientClaim: "claim \(CCC.claim) holds the secret of the creator client \(CCC.name), so its ownerAccess must be view, not \(projects[CCC.claim].ownerAccess): its workers come from its own manifests, and no person may read their Secrets or run a command in them (MachinesAPI.creatorClient, components/machines-api.cue; projects/)"
+}

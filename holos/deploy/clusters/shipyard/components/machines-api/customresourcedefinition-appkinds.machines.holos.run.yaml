@@ -68,6 +68,23 @@ spec:
           spec:
             description: AppKindSpec is what the platform says of a kind.
             properties:
+              creators:
+                description: |-
+                  Creators are the named platform clients, by client ID, such as
+                  previews-worker, that create the kind's records in place of people
+                  (the Preview_Environments planning project, interview Q25). Empty,
+                  people create them and no client does; set, only the clients named
+                  do, and a person is refused. A client owns what it creates: it
+                  deploys to it, sets its secrets and destroys it, and a person never
+                  does. The service accepts a client's token only when it is started
+                  with that client (-creator-client).
+                items:
+                  maxLength: 63
+                  pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                  type: string
+                maxItems: 8
+                type: array
+                x-kubernetes-list-type: set
               credentials:
                 description: |-
                   Credentials are the credentials Substrate's egress gateway puts into
@@ -416,6 +433,10 @@ spec:
             - message: a kind is either a set's root or joins one, not both
               rule: '!has(self.sets) || !has(self.sets.joins) || !has(self.sets.root)
                 || !(self.sets.root && size(self.sets.joins) > 0)'
+            - message: a kind that named clients create is never the default kind,
+                which people make with fly launch
+              rule: '!has(self.creators) || size(self.creators) == 0 || !has(self.default)
+                || !self.default'
           status:
             description: AppKindStatus is what the service found of the kind.
             properties:

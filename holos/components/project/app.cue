@@ -48,6 +48,20 @@ import (
 // directory of its own: holos v0.106.0's CUE fails other components' renders
 // when #ClaimRender is in components/ (claim.cue, the header).
 
+// CreatorClientOwners leaves the owner group's membership out of the Claim
+// of a record the creator client made (MachinesAPI.creatorClient), where
+// it is on: the membership names the creator by email, which no user of
+// the realm has for the client's service account user, so holos-controller
+// would never make it Ready and the record's Claim would never be. The
+// claim's owner group then has no member; the client's people reach the
+// root through their roles on its project, which machines-api reads. KRO
+// evaluates includeWhen against the record's immutable creator, so the
+// child is left out from the start.
+CreatorClientOwners: {
+	enabled:     MachinesAPI.creatorClient.enabled
+	includeWhen: "${schema.spec.creator.username != '\(MachinesAPI.creatorClient.username)'}"
+}
+
 // AppTag renders the App's definition in place of a claim, with
 // -t app=definition and no project: the registry's entry app-definition.
 AppTag: string | *"" @tag(app)
@@ -507,6 +521,16 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					for X in D.kro.readyWhen.kinds if X.group == G && X.kind == O.kind {
 						readyWhen: [(Ready & {id: I}).out]
 					}
+					// The owner group's membership names the creator by
+					// email, whom holos-controller finds in the realm. The
+					// creator client (MachinesAPI.creatorClient) is no person
+					// and has no user of that email, so for its records the
+					// child is left out and the owner group has no member:
+					// the client's people join and see its roots through
+					// their roles on its project (CreatorClientOwners).
+					if CreatorClientOwners.enabled && O.kind == "GroupMembership" && O.metadata.name == "\(PH.name)-roles-owner" {
+						includeWhen: [CreatorClientOwners.includeWhen]
+					}
 
 					// guard is the child as the guard matches it: API group,
 					// resource, namespace and name, with %s for the App's
@@ -791,6 +815,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 							id:       C.id
 							template: C.template
 							if C.readyWhen != _|_ {readyWhen: C.readyWhen}
+							if C.includeWhen != _|_ {includeWhen: C.includeWhen}
 						}]
 					}
 				}
