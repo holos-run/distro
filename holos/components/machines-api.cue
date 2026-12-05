@@ -1012,6 +1012,22 @@ MachinesAPI: {
 		}
 		setSecret: "machines-api-set-secrets"
 	}
+
+	// memberWorkers, from 0.36.0 (pins.cue), widens setApps: a serving
+	// member named <root>-<suffix> for a suffix its AppKind lists in
+	// sets.runsWithMembers runs exactly while its root has members of a
+	// kind that does not serve, a suspended one among them. The server
+	// starts its Machines again while there are any, when they are
+	// stopped, suspended or crashed, keeps them out of idle suspend, and
+	// suspends them once there are none and they have run for the idle
+	// window (the Preview_Environments planning project, the item
+	// a-layers-background-wakes-with-its-members).
+	memberWorkers: {
+		enabled: bool | *false
+		if Cluster.pins.machinesAPI.memberWorkers != _|_ {
+			enabled: Cluster.pins.machinesAPI.memberWorkers && setApps.enabled
+		}
+	}
 	rulesDir:       "/etc/machines-api"
 	rulesKey:       "rules.json"
 	rulesFile:      "\(rulesDir)/\(rulesKey)"

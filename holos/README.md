@@ -5808,7 +5808,14 @@ the rest, in the Secrets Manager's shape.
   platform writes an AppKind, so only it sets `egress`; the refusal of the
   cluster's own names (`.svc`, `.cluster.local`, `.internal`, `.local`) is a
   guard against a mistaken name, not a network check, and a public name that
-  resolves to a private address is not refused.
+  resolves to a private address is not refused. With
+  `pins.machinesAPI.memberWorkers` (`MachinesAPI.memberWorkers`,
+  machines-api 0.36.0) the AppKind also sets `sets.runsWithMembers:
+  [background]`, so machines-api runs `<layer>-background`, which answers no
+  request, exactly while the layer has members of a kind that does not
+  serve, its previews: it starts it again when it stops or crashes, keeps
+  it out of idle suspend, and suspends it once the last preview is gone,
+  which frees its 3 CPUs.
   `machines-api-sets` admits a serving member's Service, labelled
   `machines.holos.run/set-app` with its own name `<root>-<suffix>`, and a
   member's actor rule to the hosts of its root's serving members. An

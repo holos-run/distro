@@ -342,6 +342,15 @@ import (
 		// onyx-preview kinds (PersistenceLayer, components/persistence-layer.cue).
 		// It needs sets.
 		setApps?: bool
+		// memberWorkers, from the release that keeps a serving member
+		// named <root>-<suffix> for a suffix its AppKind lists in
+		// sets.runsWithMembers running exactly while its root has members
+		// of a kind that does not serve, and suspends it while it has none
+		// (Preview_Environments, a-layers-background-wakes-with-its-members,
+		// 0.36.0), lets the platform mark the persistence layer's
+		// background so (PersistenceLayer, components/persistence-layer.cue).
+		// It needs setApps.
+		memberWorkers?: bool
 
 		if MA.kro != _|_ {
 			_kro: "agrees with the write guard"
@@ -434,6 +443,14 @@ import (
 		}
 		if SetApps && !Sets {
 			_setApps: "machinesAPI.setApps needs sets: a member that serves is a member of a set (pins.cue)"
+		}
+		let Workers = [if MA.memberWorkers != _|_ {MA.memberWorkers}, false][0]
+		_memberWorkers: "agrees with the version"
+		if Workers && !(strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 36) {
+			_memberWorkers: "machinesAPI.memberWorkers is set, but machines-api \(MA.version) is before 0.36.0, which runs a set's workers with its members: unset it, or set it with version 0.36.0 or later (pins.cue)"
+		}
+		if Workers && !SetApps {
+			_memberWorkers: "machinesAPI.memberWorkers needs setApps: a worker is a serving member (pins.cue)"
 		}
 		let Only = [if MA.claimObjectsOnly != _|_ {MA.claimObjectsOnly}, false][0]
 		_claimObjectsOnly: "agrees with the version"

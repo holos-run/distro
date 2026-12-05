@@ -447,6 +447,27 @@ spec:
                       Root is whether a record of the kind can be a set's root, which other
                       records join.
                     type: boolean
+                  runsWithMembers:
+                    description: |-
+                      RunsWithMembers are the suffixes of the members of this kind, each
+                      named <root>-<suffix>, that run exactly while their root has
+                      members, such as a persistence layer's background, <layer>-background,
+                      which does the indexing and scheduled work of the layer's previews
+                      and answers no request. The members that count are the root's live
+                      members of a kind that does not serve, a stopped or suspended one
+                      among them: the apps the set is for, not the apps that serve them.
+                      While its root has one, the service keeps such a member's Machines
+                      running, out of idle suspend, and starts again one that has stopped,
+                      crashed or lost its actor; while it has none, the service suspends
+                      them. Only a kind that serves names them, since only a serving
+                      member is named for its root.
+                    items:
+                      maxLength: 63
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    maxItems: 8
+                    type: array
+                    x-kubernetes-list-type: set
                   serves:
                     description: |-
                       Serves is whether a record of the kind, a member of its root,
@@ -461,6 +482,10 @@ spec:
                 - message: only a kind that joins a root serves its root's other members
                   rule: '!has(self.serves) || !self.serves || (has(self.joins) &&
                     size(self.joins) > 0)'
+                - message: only a kind that serves its root's other members names
+                    members that run with them
+                  rule: '!has(self.runsWithMembers) || size(self.runsWithMembers)
+                    == 0 || (has(self.serves) && self.serves)'
             required:
             - definition
             - machines

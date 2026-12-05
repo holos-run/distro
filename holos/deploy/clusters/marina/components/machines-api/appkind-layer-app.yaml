@@ -41,4 +41,6 @@ spec:
   sets:
     joins:
     - persistence-layer
+    runsWithMembers:
+    - background
     serves: true

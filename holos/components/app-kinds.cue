@@ -203,8 +203,15 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 		// name <root>-<suffix> (MachinesAPI.setApps): only a member kind
 		// serves.
 		serves: bool | *false
+		// runsWithMembers are the suffixes of the kind's members,
+		// <root>-<suffix>, that run exactly while their root has members
+		// of a kind that does not serve, such as a persistence layer's
+		// background (MachinesAPI.memberWorkers): only a kind that serves
+		// names them, since only its members are named for their root.
+		runsWithMembers: [...(=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & strings.MaxRunes(63))]
 		_rootOrMember: !(root && len(joins) > 0) & true
 		_servesAMember: !(serves && len(joins) == 0) & true
+		_workersServe: !(len(runsWithMembers) > 0 && !serves) & true
 	}
 	// egress are the public hosts the kind's Machines reach on 443 by TLS
 	// passthrough, with no credential (MachinesAPI.setApps): never a name
@@ -297,6 +304,12 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 		if sets.serves || len(egress) > 0 if !MachinesAPI.setApps.enabled {
 			setApps: "kind \(name) serves its root's members or lists egress, which need machines-api 0.35.0 or later with setApps (MachinesAPI.setApps, components/machines-api.cue)"
 		}
+		// A kind with members that run with their root's members needs
+		// the release that keeps them so.
+		memberWorkers: true
+		if len(sets.runsWithMembers) > 0 && !MachinesAPI.memberWorkers.enabled {
+			memberWorkers: "kind \(name) names members that run with their root's members, which need machines-api 0.36.0 or later with memberWorkers (MachinesAPI.memberWorkers, components/machines-api.cue)"
+		}
 		for H in egress for CR in Credentials if CR.host == H {
 			setApps: "kind \(name) lists \(H) in egress and has a credential for it, whose rule already reaches it (AppKinds, components/app-kinds.cue)"
 		}
@@ -368,6 +381,7 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 					if K.st.root {root: true}
 					if len(K.st.joins) > 0 {joins: K.st.joins}
 					if K.st.serves {serves: true}
+					if len(K.st.runsWithMembers) > 0 {runsWithMembers: K.st.runsWithMembers}
 				}
 			}
 			if len(K.eg) > 0 {egress: K.eg}
