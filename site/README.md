@@ -12,7 +12,9 @@ You need:
 
 - [Hugo extended](https://gohugo.io/installation/), at least
   `module.hugoVersion.min` in `hugo.yaml`.
-- Go, which Hugo uses to fetch Docsy, and which runs `tools/site-content`.
+- Go at the version `go.mod` here asks for, or older with
+  `GOTOOLCHAIN=auto`, which fetches it. Hugo uses Go to fetch Docsy and the
+  Holos CLI docs, and Go runs `tools/site-content`.
 - Node.js 22 or later and npm, for PostCSS in production builds. Hugo runs
   PostCSS under Node's permission model, which older Node refuses.
 - cue at the version `holos/tools.sh` pins, for the capability data:
@@ -65,6 +67,62 @@ Post-quantum, For executives, Developers and Blog pages, live in `pages/`,
 which `hugo.yaml` mounts beside the generated content. Their copy is
 placeholder until the drafting items replace it.
 
+## The Holos CLI docs
+
+The documentation of the `holos` command line tool is written in
+holos-run/holos, `doc/hugo/`, beside the tests that run each tutorial and
+write the output it shows. Its `README.md` is the contract this site follows.
+`hugo.yaml` imports `github.com/holos-run/holos` as a Hugo module, pinned in
+`go.mod` at a pseudo-version of a commit on holos `main`, and mounts
+`doc/hugo/v1alpha6` and `doc/hugo/v1alpha5` at `content/docs/cli/<version>`,
+leaving out the Go tests and the testscripts' `examples/`.
+
+- **URLs.** The mounts sit under the Holos CLI section,
+  `pages/docs/cli/_index.md` at `/docs/cli/`, which groups both versions in
+  the Docs sidebar after the distribution's pages. `permalinks` in
+  `hugo.yaml` serve them at `/docs/<version>/...`, the URLs the Docusaurus
+  site gave them. `common/` in each version has no `_index.md` in holos, so
+  `pages/docs/cli/<version>/common/_index.md` makes it a section, neither
+  rendered nor listed, to keep its two pages at their old paths.
+- **Shortcodes.** The pages use Docsy's `tabpane`, `tab` and `alert`, Hugo's
+  `relref` and `youtube`, and `readfile`, which
+  `layouts/_shortcodes/readfile.html` overrides as the contract says, so
+  `highlight="linenos=inline"` gives line numbers. The files readfile shows
+  are page resources, kept out of `public/` by a `publishResources: false`
+  cascade on `/docs/cli/**`. `layouts/_shortcodes/tabpane.html` is Docsy's
+  with `aria-labelledby` spelled right, for the accessibility check. YouTube
+  embeds come from youtube-nocookie.com (`privacy` in `hugo.yaml`).
+- **Versions.** `params.cli_versions` lists them, current first.
+  `layouts/_partials/cli-version-menu.html`, through Docsy's
+  `version-banner.html` hook, shows a version menu above a CLI page, linking
+  to the same page in each version, and on an older version a note linking
+  to the current one. The distribution's pages have no version menu.
+- **Search** indexes v1alpha6 alone: a cascade sets `exclude_search` on
+  `/docs/cli/v1alpha5/**`, which Docsy's index honours.
+- **The module.** holos is a Go module, not a Hugo one, so Hugo downloads
+  every module its `go.mod` requires, about 200 and 800 MB unpacked, before
+  the build. `module.proxy` fetches them from the Go module proxy, in about
+  30 seconds; cloning each repository took about two minutes. holos asks for
+  a newer Go than the root module, so `go.mod` here does too, and the site
+  workflow sets up Go from it.
+- **Moving the pin.** Dependabot cannot move a pseudo-version to a newer
+  commit. `.github/workflows/site-holos-docs.yaml` runs weekly and on demand:
+  `hugo mod get` for the head of holos `main`, then `hugo mod tidy`, and when
+  `go.mod` or `go.sum` changes it pushes the `bot/holos-docs` branch and opens
+  or updates a pull request. It never pushes to `main`. A pull request
+  opened with `GITHUB_TOKEN` starts no workflow, so close and reopen it to
+  run the DCO check and the site build, then merge it in GitHub's interface
+  with "Create a merge commit" or "Squash and merge", which GitHub signs.
+  Never "Rebase and merge": GitHub does not sign the rebased commit, and
+  Argo CD refuses an unsigned head on `main`.
+  GitHub Actions must be allowed to create pull requests (Settings, Actions,
+  General). To move the pin by hand, in `site/`:
+
+  ```sh
+  hugo mod get github.com/holos-run/holos@<commit>
+  hugo mod tidy
+  ```
+
 ## Capabilities
 
 The capabilities are CUE in `holos/capabilities/` (`docs/capabilities/README.md`).
@@ -89,11 +147,18 @@ Hugo writes, beside the HTML:
 
 - `/llms.txt` (`layouts/index.llms.txt`), an index linking to the Markdown form
   of each page;
-- `/llms-full.txt` (`layouts/index.llmsfull.txt`), every docs page in one file;
+- `/llms-full.txt` (`layouts/index.llmsfull.txt`), every docs page in one file,
+  but the Holos CLI pages, which `llms.txt` lists, v1alpha6 page by page;
 - `index.md` beside each page's `index.html` (`layouts/all.md`), the page's
   Markdown with site links made absolute.
 
-All three use `layouts/_partials/raw-markdown.html`.
+All three use `layouts/_partials/raw-markdown.html`, which turns the site's
+own `capabilities` and `lab-clusters` shortcodes into Markdown
+(`layouts/_partials/site-shortcodes-markdown.html`). A Holos CLI page's source
+is mostly shortcodes, so `layouts/_partials/cli-markdown.html` rewrites each
+into Markdown first: a readfile becomes the file in a code fence, a tab its
+header in bold, an alert a block quote, a relref the page's URL. A shortcode
+it does not know fails the build.
 
 ## Theme
 
@@ -103,8 +168,9 @@ of each text colour: body text is base1, links a lightened blue, and base01,
 red and orange are never text, so the site meets WCAG AA.
 `assets/scss/_chroma.scss` is the code highlighter's Solarized Dark with its
 accents lightened the same way. `assets/scss/_styles_project.scss` holds the
-rest, and a print stylesheet in Solarized Light colours with the navigation
-hidden, so a page saves as a readable PDF.
+rest: Docsy's alerts as base02 boxes with base1 text and the accent in the
+border alone, and a print stylesheet in Solarized Light colours with the
+navigation hidden, so a page saves as a readable PDF.
 
 Headings and code are in Source Code Pro, self-hosted from
 `static/fonts/source-code-pro/` under the SIL Open Font License (`LICENSE.md`
@@ -117,7 +183,8 @@ scrolling row. Discord is in the footer, from `params.links` in `hugo.yaml`.
 ## Search and analytics
 
 Search is Docsy's offline Lunr search: an index built with the site, and no
-third party. Analytics is Cloudflare Web Analytics, which sets no cookie
+third party. It leaves out the older Holos CLI version. Analytics is
+Cloudflare Web Analytics, which sets no cookie
 (`layouts/_partials/analytics/cloudflare.html`). Its snippet is left out
 unless `params.cloudflare_analytics_token` is set, for instance with
 `HUGOxPARAMSxCLOUDFLARE_ANALYTICS_TOKEN` in the deploy (`x` as the
@@ -129,9 +196,11 @@ include it. There is no Google script.
 `tests/a11y/check.mjs` serves `public/` on a localhost port and runs
 [axe](https://github.com/dequelabs/axe-core) in Chromium against the home
 page, `/docs/`, `/docs/getting-started/`, `/docs/agents/`, `/docs/glossary/`,
-`/post-quantum/`, `/capabilities/`, `/capabilities/signed-and-governed-delivery/`
-and `/lab/`, on screen and in print, and fails on any WCAG 2.0 or
-2.1 A or AA violation. It has its own `package.json`, so the site's PostCSS
+`/post-quantum/`, `/capabilities/`, `/capabilities/signed-and-governed-delivery/`,
+`/lab/` and six Holos CLI pages, with tabs, alerts, line numbers, Mermaid, the
+version menu and the API reference, on screen and in print, and fails on any
+WCAG 2.0 or 2.1 A or AA violation. An embedded YouTube player is YouTube's
+page, so it is left out. It has its own `package.json`, so the site's PostCSS
 dependencies stay as they are. After `hack/site.sh build`:
 
 ```sh
@@ -151,7 +220,8 @@ It never uses `pull_request_target` and never commits or pushes.
 
 - **Build** tests `tools/site-content`, runs `hack/site.sh build` with Hugo
   extended at `HUGO_VERSION` (checked against the release's checksums), Go
-  from `go.mod`, Node 22 and cue from `holos/tools.sh`, and uploads `public/`
+  from `site/go.mod` (Hugo's cache, which holds the fetched modules, is kept
+  with `actions/cache`, keyed on `site/go.sum` and the Hugo version), Node 22 and cue from `holos/tools.sh`, and uploads `public/`
   as the `site-public` artifact.
 - **Accessibility** runs the check above on that artifact.
 - **Preview**, for a pull request from a branch of holos-run/distro, deploys

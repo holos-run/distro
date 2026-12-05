@@ -4,6 +4,8 @@
 {{- with site.GetPage "/docs" }}
 {{- $pages := slice . }}
 {{- range .RegularPages.ByWeight }}{{ $pages = $pages | append . }}{{ end }}
+{{- /* The Holos CLI section's own page only: llms.txt links its pages,
+       which would more than double the bundle. */}}
 {{- range .Sections.ByWeight }}
 {{- $pages = $pages | append . }}
 {{- range .RegularPages.ByWeight }}{{ $pages = $pages | append . }}{{ end }}

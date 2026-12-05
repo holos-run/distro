@@ -24,6 +24,15 @@ const PAGES = [
   "/capabilities/",
   "/capabilities/signed-and-governed-delivery/",
   "/lab/",
+  // The Holos CLI docs, mounted from holos-run/holos: tabs, alerts, the
+  // version menu, code with line numbers (kustomize), Mermaid (overview), the
+  // older-version note (v1alpha5) and the generated API reference.
+  "/docs/cli/",
+  "/docs/v1alpha6/tutorial/hello-holos/",
+  "/docs/v1alpha6/tutorial/kustomize/",
+  "/docs/v1alpha6/tutorial/overview/",
+  "/docs/v1alpha6/api/core/",
+  "/docs/v1alpha5/tutorial/hello-holos/",
 ];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const MEDIA = ["screen", "print"];
@@ -91,7 +100,12 @@ try {
     }
     for (const media of MEDIA) {
       await page.emulateMedia({ media });
-      const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+      // An embedded YouTube player is YouTube's page, not ours, so it is
+      // left out of the check.
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(TAGS)
+        .exclude('iframe[src*="youtube"]')
+        .analyze();
       if (violations.length === 0) {
         console.log(`ok   ${path} (${media})`);
         continue;

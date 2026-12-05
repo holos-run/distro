@@ -24,6 +24,12 @@ security:
     permissions:
       allowRead: ["*"]
 
+# The CLI docs embed YouTube videos; youtube-nocookie.com sets no cookie
+# until the video plays, as the site promises no cookies of its own.
+privacy:
+  youTube:
+    privacyEnhanced: true
+
 menu:
   main:
     - name: "Capabilities"
@@ -93,7 +99,44 @@ outputs:
   section: [HTML, MARKDOWN]
   page: [HTML, MARKDOWN]
 
+# The Holos CLI docs are mounted under content/docs/cli, so the sidebar
+# groups them in the Holos CLI section, and are served at /docs/<version>/,
+# the URLs the Docusaurus site gave them. The section page itself keeps
+# /docs/cli/ by its url front matter (pages/docs/cli/_index.md).
+permalinks:
+  page:
+    docs/cli: /docs/:sections[2:]/:contentbasename/
+  section:
+    docs/cli: /docs/:sections[2:]/
+
+cascade:
+  # The tutorial pages read the files the holos tests write with readfile;
+  # those files are page resources, not pages, and stay out of public/.
+  - target:
+      path: /docs/cli/**
+    build:
+      publishResources: false
+  # Search indexes the current version alone, so a result is not doubled.
+  - target:
+      path: '{/docs/cli/v1alpha5,/docs/cli/v1alpha5/**}'
+    exclude_search: true
+  # v1alpha6 first in the sidebar. Its _index.md sets no weight.
+  - target:
+      path: /docs/cli/v1alpha6
+    weight: 10
+  - target:
+      path: /docs/cli/v1alpha5
+    weight: 20
+
 params:
+  # The CLI version menu (layouts/_partials/cli-version-menu.html), shown only
+  # in the Holos CLI section. The first is current.
+  cli_versions:
+    - version: v1alpha6
+      label: "v1alpha6 (current)"
+    - version: v1alpha5
+      label: "v1alpha5"
+
   description: "Holos is a distribution of the CNCF ecosystem for regulated companies: the capabilities projects and vendors build, integrated into one governed platform."
   github_repo: "https://github.com/holos-run/distro"
   github_branch: "main"
@@ -138,7 +181,11 @@ params:
         icon: "fab fa-github"
 
 module:
-  proxy: direct
+  # Through the Go module proxy. holos-run/holos is a Go module, not a Hugo
+  # one, and Hugo downloads every module its go.mod requires, about 200;
+  # the proxy serves them as zips in about 30 s, where cloning each repository
+  # took about two minutes.
+  proxy: https://proxy.golang.org,direct
   hugoVersion:
     extended: true
     min: 0.163.3
@@ -161,3 +208,18 @@ module:
   imports:
     - path: github.com/google/docsy
       disable: false
+    # The Holos CLI docs, written in holos-run/holos doc/hugo, whose
+    # README.md is the contract for these mounts. go.mod pins a commit of
+    # holos main as a pseudo-version, which .github/workflows/site-holos-docs.yaml
+    # moves forward weekly. Mounted under the Holos CLI section,
+    # content/docs/cli, and served at their old URLs, /docs/<version>/, by
+    # the permalinks above. The Go tests and testscript sources stay out.
+    - path: github.com/holos-run/holos
+      ignoreConfig: true
+      mounts:
+        - source: doc/hugo/v1alpha6
+          target: content/docs/cli/v1alpha6
+          files: ["! **/*_test.go", "! **/examples/**"]
+        - source: doc/hugo/v1alpha5
+          target: content/docs/cli/v1alpha5
+          files: ["! **/*_test.go", "! **/examples/**"]

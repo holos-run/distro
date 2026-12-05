@@ -15,6 +15,7 @@ Holos is built in the open in holos-run/distro: a Kubernetes platform written in
 {{ template "llms-entry" . }}
 {{- end }}
 {{- range .Sections.ByWeight }}
+{{- if ne .Path "/docs/cli" }}
 
 ## {{ .LinkTitle }}
 
@@ -24,14 +25,42 @@ Holos is built in the open in holos-run/distro: a Kubernetes platform written in
 {{- end }}
 {{- end }}
 {{- end }}
+{{- end }}
+{{- /* The Holos CLI: every page of the current version, in sidebar order.
+       The older version is listed by its root alone, under Optional, and
+       llms-full.txt leaves the CLI pages out. */}}
+{{- with site.GetPage "/docs/cli" }}
+
+## {{ .LinkTitle }}
+
+{{ template "llms-entry" . }}
+{{- with site.GetPage (printf "/docs/cli/%s" (index site.Params.cli_versions 0).version) }}
+{{ template "llms-entry" . }}
+{{- template "llms-tree" . }}
+{{- end }}
+{{- end }}
 
 ## Optional
 
 - [Repository]({{ site.Params.github_repo }}): source code, issues and releases of the Holos distro.
+{{- range after 1 site.Params.cli_versions }}
+{{- with site.GetPage (printf "/docs/cli/%s" .version) }}
+{{ template "llms-entry" . }}
+{{- end }}
+{{- end }}
 {{- range where site.Sections "Section" "not in" (slice "docs") }}
 {{ template "llms-entry" . }}
 {{- end }}
 {{/* end with a newline */}}
+
+{{- define "llms-tree" -}}
+{{- range .Pages.ByWeight }}
+{{- if not .Params.toc_hide }}
+{{ template "llms-entry" . }}
+{{- if .IsSection }}{{ template "llms-tree" . }}{{ end }}
+{{- end }}
+{{- end }}
+{{- end -}}
 
 {{- define "llms-entry" -}}
 {{- $url := .Permalink -}}
