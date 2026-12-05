@@ -499,7 +499,7 @@ func renderSetsEnabled(t *testing.T) []map[string]any {
 	pins = strings.Replace(pins, roles, roles+"\t\tsets:          true\n", 1)
 	// The release's CRDs, which the component reads by version: 0.32.0's,
 	// since 0.33.0 is not vendored until a cluster pins it.
-	crds, err := os.ReadFile(filepath.Join("..", "components", "machines-api", "vendor", "0.32.0", "machines-api-crds-v0.32.0.yaml"))
+	crds, err := os.ReadFile(filepath.Join("..", "components", "machines-api", "vendor", "0.33.0", "machines-api-crds-v0.33.0.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
