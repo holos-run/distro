@@ -13,9 +13,14 @@ let AppSurface = #App
 //   - a kind's provider is one of the cluster's providers, and its provider
 //     part is that provider's #Kind;
 //   - a provider has at most one default kind (interview Q16);
+//   - kind names are one space on the cluster, so two providers never
+//     offer a kind of one name;
 //   - no two providers share a namespace, a listener, a zone, an app
-//     namespace label, a login audience or a Substrate identity (interview
-//     Q8);
+//     namespace label, a login audience, a Substrate principal or
+//     identity, or an app kind type (interview Q8);
+//   - no two providers' kinds have records in one API group, nor in the
+//     group of another provider's app kind type, since admission and the
+//     KRO guard tell a provider's records by their group;
 //   - no provider's app namespace prefix starts another's, and at most one
 //     provider has no prefix;
 //   - no provider's own namespace starts with a provider's app namespace
@@ -39,10 +44,13 @@ let AppSurface = #App
 	}
 
 	// #App is an app on the cluster: its kind is one of the cluster's kinds,
-	// and its provider is its kind's.
+	// and its provider is its kind's. Where the provider makes namespaces,
+	// the app's name leaves room for its prefix in 63 characters.
 	#App: AppSurface & {
 		kind: or([for N, _ in Kinds {N}])
 		provider: Kinds[kind].provider
+		let NS = Providers[provider].platform.appNamespaces
+		if NS != _|_ {name: strings.MaxRunes(63 - len(NS.prefix))}
 	}
 
 	// defaults is each provider's default kind, where it has one.
@@ -80,8 +88,18 @@ let AppSurface = #App
 				}
 				if F.appNamespaces != _|_ {"app namespace label": F.appNamespaces.label}
 				if F.login != _|_ {"login audience": F.login.audience}
-				if F.substrate != _|_ {"Substrate identity": F.substrate.identity}
+				if F.substrate.principal != _|_ {"Substrate principal": F.substrate.principal}
+				if F.substrate.identity != _|_ {"Substrate identity": F.substrate.identity}
+				if F.appKindType != _|_ {"app kind type": "\(F.appKindType.plural).\(strings.Split(F.appKindType.apiVersion, "/")[0])"}
 			}
+		}
+	}
+
+	// The API groups of each provider's records and app kind type.
+	let Groups = {
+		for N, K in kinds {(strings.Split(K.record.apiVersion, "/")[0]): (K.provider): true}
+		for N, P in providers if P.platform.appKindType != _|_ {
+			(strings.Split(P.platform.appKindType.apiVersion, "/")[0]): (N): true
 		}
 	}
 
@@ -101,6 +119,12 @@ let AppSurface = #App
 			}
 			if PA != "" && PB != "" if strings.HasPrefix(PA, PB) || strings.HasPrefix(PB, PA) {
 				"\(A)+\(B).prefix": "providers \(A) and \(B) have app namespace prefixes \(PA) and \(PB), and one starts the other, so their namespaces could collide (#Platform, providers/apps)"
+			}
+		}
+		for G, PS in Groups {
+			let L = list.SortStrings([for P, _ in PS {P}])
+			if len(L) > 1 {
+				"\(G).group": "providers \(strings.Join(L, " and ")) share the API group \(G) of their records or app kind types: each provider has its own (#AppKind, providers/apps)"
 			}
 		}
 		for A, NA in Namespaces for B, PB in Prefixes if PB != "" if strings.HasPrefix(NA, PB) {
