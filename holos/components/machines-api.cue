@@ -601,9 +601,9 @@ MachinesAPI: {
 			appDomain:   "app.\(clusters[target].ingressDomain)"
 			org:         target
 			caConfigMap: "\(target)-root-ca"
-			// The previews-worker image of holos-run/previews at 365734b, which
-			// copies each image into its app's own repository before a deploy.
-			image: "ghcr.io/holos-run/previews-worker:sha-365734b91399f007d59494c7501f64bd06ea0f8f@sha256:03ec531b249793b4149b7094fdad8ae0fc259628f3f0d30c58efd18713a3d9b9"
+			// The previews-worker image of holos-run/previews at 3ba7248, whose
+			// watch and retire end when the layer is gone.
+			image: "ghcr.io/holos-run/previews-worker:sha-3ba7248edc3779a45ff4e50cb3cea880cbf64d5f@sha256:4669921de3ee921a4f7b8150040780433b3857d55de1fbf053772a99a0e05048"
 		}
 	}
 
