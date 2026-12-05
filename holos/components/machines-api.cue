@@ -601,9 +601,9 @@ MachinesAPI: {
 			appDomain:   "app.\(clusters[target].ingressDomain)"
 			org:         target
 			caConfigMap: "\(target)-root-ca"
-			// The previews-worker image of holos-run/previews at 45477ae, its
-			// first merge to main.
-			image: "ghcr.io/holos-run/previews-worker:sha-45477ae3364c2ed1ebea3df59b75502e75a62a5e@sha256:24d61bfea86acb8a6ac6a808022fb765d11b77d618b85f7c577d79da09b37775"
+			// The previews-worker image of holos-run/previews at 365734b, which
+			// copies each image into its app's own repository before a deploy.
+			image: "ghcr.io/holos-run/previews-worker:sha-365734b91399f007d59494c7501f64bd06ea0f8f@sha256:03ec531b249793b4149b7094fdad8ae0fc259628f3f0d30c58efd18713a3d9b9"
 		}
 	}
 
