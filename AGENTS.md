@@ -38,23 +38,25 @@ The maintainer's statement, which the repository cannot show:
 from CUE. This repository is younger than that use, and is not itself what
 runs there.
 
-### Why the `holos` CLI's last release is a year old
+### The `holos` CLI release the distro pins
 
-The first thing a render installs is the `holos` CLI, and its latest release,
-v0.106.0, was published on 2025-11-24
-(`gh release view v0.106.0 -R holos-run/holos`). That is the release the distro
-pins: `HOLOS_VERSION` in `holos/tools.sh`, with its SHA-256 for each platform.
-The platform uses its v1alpha6 API, as released in v0.106.0 (`holos/README.md`,
-second paragraph).
+The first thing a render installs is the `holos` CLI. The distro pins its
+v0.107.0 release, published on 2026-12-05
+(`gh release view v0.107.0 -R holos-run/holos`): `HOLOS_VERSION` in
+`holos/tools.sh`, with its SHA-256 for each platform. The release before it,
+v0.106.0, was published on 2025-11-24, and the distro was rendered with it
+until then.
 
-holos-run/holos has not released since. Its `main` has moved on without a
-release: on 2026-12-01, `gh api repos/holos-run/holos/compare/v0.106.0...main`
-listed 101 commits, most of them the design and first code of a v1beta1 API
-in July 2026, which the distro does not use; the newest, from October to
-December 2026, are website, contributing (a DCO sign-off in place of the CLA)
-and build and toolchain changes (Go 1.27, CUE v0.18.0). The distro needs nothing newer than v0.106.0: CI's Render
-job (`.github/workflows/ci.yaml`) renders every pull request with it and
-fails if `holos/deploy/` differs from what is committed.
+The platform is a v1beta1 platform, as released in v0.107.0
+(`holos/platform/typemeta.yaml`; `holos/README.md`, second paragraph): it
+renders in one `holos` process, as one graph of tasks, and records the files
+it wrote in `holos/deploy/holos.manifest.json`, so the next render prunes a
+file the CUE no longer renders. Most components are still v1alpha6, which a
+v1beta1 platform renders as before; cert-manager, trust-manager and
+external-secrets are v1beta1 TaskSets (`typemeta.yaml` in each component's
+directory). CI's Render job (`.github/workflows/ci.yaml`) renders every pull
+request with the pinned release and fails if `holos/deploy/` differs from
+what is committed.
 
 ## The ladder
 
@@ -63,7 +65,7 @@ being useful to read about at the point where the next one starts.
 
 | Rung | What you get | What it takes |
 | --- | --- | --- |
-| 1. Look | Clone, render, read the manifests. Change the brand or add a claim and see the diff. | Linux (x86_64 or arm64) or macOS (arm64); git, curl, tar, gzip, bash, and sha256sum or shasum; about 500 MB of disk. Under 275 MB downloaded: the clone and the tools with talosctl came to 275 MB (`holos/README.md`, One command, the table), and rung 1 does not need talosctl. The tools and the render take under a minute: one measurement gave about 7 s for the vet and 10 s for the render, and a second, on a fresh Debian 13 VM with 8 vCPUs and 16 GiB on 2026-11-30, 43 s for the tools and the render together (`docs/getting-started.md`, Rung 1: look). No cluster, no sudo, nothing written outside the clone. |
+| 1. Look | Clone, render, read the manifests. Change the brand or add a claim and see the diff. | Linux (x86_64 or arm64) or macOS (arm64); git, curl, tar, gzip, bash, and sha256sum or shasum; about 500 MB of disk. Under 275 MB downloaded: the clone and the tools with talosctl came to 275 MB (`holos/README.md`, One command, the table), and rung 1 does not need talosctl. The tools and the render take about a minute: on a 16-core Linux machine on 2026-12-05, 26 s for the vet, 25 s for the render and 53 s for `render.sh` in all; on a fresh Debian 13 VM with 8 vCPUs and 16 GiB on 2026-11-30, before holos v0.107.0, 43 s for the tools and the render together (`docs/getting-started.md`, Rung 1: look). No cluster, no sudo, nothing written outside the clone. |
 | 2. Build | `tidepool`, a cluster of your own, with your workload deployed through a claim behind sign-in. | See below. |
 | 3. Run it for real | Talos on Proxmox as the garage runs it, then a cloud. | The garage: three Proxmox hosts, each with 2 Xeon E5-2670 (16 cores) and 251 GiB, running Ceph (`providers/proxmox/README.md`, Inventory). A cluster like `treasury` is one control plane VM of 2 cores, 8 GiB and 32 GiB of disk, and three workers of 4 cores, 16 GiB and 64 GiB each: 14 cores, 56 GiB of memory and 224 GiB of disk (`providers/talos/clusters/treasury/talosvm.json`). Its time and downloads were not measured. A cloud's cost is unknown: it has not been built. |
 

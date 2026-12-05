@@ -1,0 +1,5 @@
+# The render's manifest of the files it wrote, and its checksum, which
+# holos render platform rewrites on every render (holos/README.md, Render).
+# GitHub folds their diff in a pull request.
+holos/deploy/holos.manifest.json linguist-generated
+holos/deploy/holos.manifest.json.sha256 linguist-generated

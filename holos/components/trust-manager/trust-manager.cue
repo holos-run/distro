@@ -8,7 +8,7 @@ package holos
 // namespace, which is also its trust namespace, where the root's Secret is.
 let Pins = Cluster.pins.trustManager
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: PrivateCA.namespace
 	chart: {
 		name:    "oci://quay.io/jetstack/charts/trust-manager"
@@ -34,4 +34,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 		// helm template generate a key into deploy/.
 		app: webhook: tls: helmCert: enabled: false
 	}
-}).artifact]
+}).tasks

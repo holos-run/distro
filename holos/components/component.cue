@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"list"
 
+	beta "github.com/holos-run/holos/api/core/v1beta1:core"
 	core "github.com/holos-run/holos/api/core/v1alpha6:core"
 )
 
@@ -37,19 +38,35 @@ ComponentName: _Tags.component.name
 // OutputDir is the component's directory in deploy/.
 OutputDir: "clusters/\(clusterName)/components/\(ComponentName)"
 
-holos: core.#BuildPlan & {
-	apiVersion:   "v1alpha6"
-	kind:         "BuildPlan"
-	buildContext: BuildContext
-	metadata: {
-		name: ComponentName
-		if _Tags.component.labels != _|_ {
-			labels: _Tags.component.labels
-		}
-		if _Tags.component.annotations != _|_ {
-			annotations: _Tags.component.annotations
-		}
+// ComponentMetadata is the metadata of the component's BuildPlan or TaskSet.
+ComponentMetadata: {
+	name: ComponentName
+	if _Tags.component.labels != _|_ {
+		labels: _Tags.component.labels
 	}
+	if _Tags.component.annotations != _|_ {
+		annotations: _Tags.component.annotations
+	}
+}
+
+// ComponentAPIVersion is the holos API version of the component, the
+// apiVersion of its typemeta.yaml. A v1beta1 component sets it in its
+// typemeta.cue (components/taskset.cue); every other component is a
+// v1alpha6 BuildPlan.
+ComponentAPIVersion: *"v1alpha6" | "v1beta1"
+
+// _ComponentSchema picks the schema of holos by ComponentAPIVersion. holos
+// is unconditional, so its definition stays closed: a field the schema does
+// not name fails the render.
+_ComponentSchema: {
+	v1alpha6: core.#BuildPlan & {kind: "BuildPlan"}
+	v1beta1: beta.#TaskSet & {kind: "TaskSet"}
+}
+
+holos: _ComponentSchema[ComponentAPIVersion] & {
+	apiVersion:   ComponentAPIVersion
+	buildContext: BuildContext
+	metadata:     ComponentMetadata
 }
 
 // #HelmArtifact renders a Helm chart into OutputDir, one file per resource.
