@@ -5,8 +5,8 @@ package capabilities
 // platform group for the two that fit no verb. The components are directories
 // under components/, as the registry knows them. A vendor is named only where
 // it publicly sells a commercial layer on one of the projects, with the page
-// of that offer; the outcomes are one line each until the capability pages
-// are drafted.
+// of that offer. The outcome is one line; each page's prose is in
+// docs/capabilities/<slug>.md.
 order: [
 	"identity",
 	"certificates-and-trust",
@@ -23,7 +23,7 @@ order: [
 capability: identity: {
 	name:    "Identity for people and agents"
 	group:   "secure"
-	outcome: "One sign-in for every person and agent, with groups and roles reviewed in git and enforced at the Kubernetes API."
+	outcome: "People sign in through one identity provider, with their groups in git and enforced at the Kubernetes API; agents and workloads carry identities of their own."
 	components: [
 		"keycloak-operator",
 		"keycloak",
@@ -112,7 +112,7 @@ capability: "zero-trust-network": {
 capability: "agent-and-mcp-control": {
 	name:    "Agent and MCP control"
 	group:   "control"
-	outcome: "Agents run in sandboxes and reach tools through MCP servers that check who is calling and what they may do."
+	outcome: "Agents run in sandboxes, and the MCP tools they call sit behind a proxy that checks who is calling and what they may do."
 	components: [
 		"toolhive-crds",
 		"toolhive-operator",
@@ -152,7 +152,7 @@ capability: "agent-and-mcp-control": {
 capability: "signed-and-governed-delivery": {
 	name:    "Signed and governed delivery"
 	group:   "control"
-	outcome: "Argo CD syncs a cluster only from commits signed by a trusted key, and images are built and stored inside the platform."
+	outcome: "Argo CD syncs a cluster only from commits signed by a trusted key, and images are stored in a registry inside the platform."
 	components: [
 		"argocd",
 		"argocd-apps",

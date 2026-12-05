@@ -1,0 +1,47 @@
+---
+docsite: false
+---
+
+## What it does
+
+Workloads in the service mesh get an identity of their own and talk to each
+other over mutual TLS, which encrypts the traffic and proves who is at each
+end. Who may call whom is written as policy, and the mesh enforces it at its
+gateways and at the proxies that guard chosen services. The mesh covers the
+namespaces enrolled in it, not every namespace: Agent Substrate's namespaces,
+for example, stay out and rely on network policy instead.
+
+## How Holos delivers it
+
+Holos renders Cilium as the cluster network, the Gateway API, and Istio in
+ambient mode, which adds no proxy to each workload: its base, istiod, its
+network plugin, the per-node agent that carries the mutual TLS, and the
+ingress gateway. A namespace joins the mesh with one label, and each
+workload in it gets an identity named after its namespace and service
+account. One ingress gateway serves every platform service.
+
+Requests to the Kubernetes API's public address go through the gateway to
+the authenticator, and the gateway does not let a request through when the
+authenticator does not answer.
+
+The Istio release and its images are pinned by digest for each cluster. A
+change to a policy, or a new release, is one commit that Argo CD syncs to the
+lab clusters only when a trusted key signed it.
+
+Post-quantum: Holos turns on no post-quantum feature today. When a release of
+Istio, or of Solo.io's enterprise build of it, brings post-quantum key
+exchange for the mesh, it reaches a cluster as a version change in that
+cluster's pins, rendered and synced as one signed commit. See
+[Post-quantum](/post-quantum/).
+
+## Evidence
+
+What an auditor can read today:
+
+- The mesh's authorization policies and the namespace labels that enroll
+  workloads, in git, with the history of every change.
+- The Istio version and image digests each cluster runs, in its pins file.
+- Argo CD's sync status for each Application, and the commit it synced.
+
+A contract that states each control and a schema for its evidence is planned:
+[Controls contract and evidence](/capabilities/controls-and-evidence/).

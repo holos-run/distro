@@ -148,6 +148,10 @@ checks out any that are missing, at depth 1.
 
 - `pages/capabilities/_content.gotmpl` makes a page per capability at
   `/capabilities/<slug>/`, which `layouts/capabilities/page.html` renders.
+  Its prose is `docs/capabilities/<slug>.md`, which `hugo.yaml` mounts as
+  `assets/capabilities/`: three sections, What it does, How Holos delivers
+  it and Evidence, which the layout places between the parts it renders from
+  the data. A missing file or section fails the build.
 - `layouts/_partials/capabilities/list.html` groups them by verb, then the
   platform group; the `capabilities` shortcode puts it on the landing page and
   `/capabilities/`.
