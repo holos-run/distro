@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "7255d2f53ae9a9a3ea4a4aa3f8c65f2cde1e3c09587b7f2b1492a73e49d8cb01",
+  "tree": "8165cc475bd1b6ee23f62d66840afc4b61736dfe836113a21129eaa87091b38c",
   "entries": [
     {
       "path": "clusters/cartography/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -11260,7 +11260,7 @@
     {
       "path": "clusters/marina/components/project-previews-team/groupmembership-previews-team-roles-viewer.yaml",
       "digest": {
-        "sha256": "3d6b89837f4a569b5a5269ccccca0b2ac0e8936457d71270f17cfbff081b0ec6"
+        "sha256": "a0e922408e7cb2754f81afeb5c652219f49b5f5ac407ead046b7496be60a1b5d"
       },
       "component": "marina:project-previews-team"
     },
@@ -11309,7 +11309,7 @@
     {
       "path": "clusters/marina/components/project-previews-team/referencegrant-project-previews-team.yaml",
       "digest": {
-        "sha256": "0a20df38de3ddae6898780cc171817530d222c69aee49de0f4f90f2274622110"
+        "sha256": "dce0ba42844acd515c720f05a572ac4f34b48a62d03d3bb65b95c43746d78e2b"
       },
       "component": "marina:project-previews-team"
     },
@@ -11342,9 +11342,9 @@
       "component": "marina:project-previews-team"
     },
     {
-      "path": "clusters/marina/components/project-previews-team/user-sam-okafor.yaml",
+      "path": "clusters/marina/components/project-previews-team/user-ri-pienaar.yaml",
       "digest": {
-        "sha256": "90d12376f49cc3375ea9a8c485f6665d5a3a601c3a1c08287accbf0f44649083"
+        "sha256": "483d557f33db9dc213d8dff5af34196e4ed7c03d7041b499928d654fa2679924"
       },
       "component": "marina:project-previews-team"
     },
@@ -13172,7 +13172,7 @@
     {
       "path": "clusters/marina/projects/previews-team/configmap-project.yaml",
       "digest": {
-        "sha256": "61981657808cd3a90d3f7beba0c0f94cc3a4be7332898867f5375c7aeafc5110"
+        "sha256": "0dbc4f04d99c42e2a423f34fb5bd3c59045c54c14d14f9cfc1743d40f67512cd"
       },
       "component": "marina:project-previews-team"
     },
