@@ -320,8 +320,8 @@ Projects: {
 // (components/project), and a product's project bucket (#ProductComponent,
 // components/product.cue) renders into the same directory. It is outside
 // deploy/clusters/<cluster>/components, where only the platform's Applications
-// look, and inside deploy/clusters, so a render from a clean deploy/clusters
-// writes it again.
+// look, and inside deploy/clusters, so the render's manifest lists its files
+// and a render prunes those it no longer writes.
 #ProjectDirectory: {
 	project: string
 	path:    "clusters/\(Cluster.name)/projects/\(project)"

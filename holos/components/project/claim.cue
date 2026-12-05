@@ -450,9 +450,9 @@ import (
 
 	// Directory is the project's own directory in deploy/ (#ProjectDirectory),
 	// which its Application syncs: the second artifact. It holds only what this
-	// component and the products bound to the claim render: the render removes
-	// deploy/clusters first, so a file put there by hand would be gone at the next
-	// render, and CI would fail the pull request that committed it.
+	// component and the products bound to the claim render: a file put there by
+	// hand is in no render's manifest (deploy/holos.manifest.json), so render.sh
+	// and CI fail the pull request that committed it.
 	let Directory = (#ProjectDirectory & {project: NAME}).path
 
 	// PlatformResources are everything the claim renders into the platform's

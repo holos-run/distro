@@ -81,7 +81,7 @@ func TestClaimReservedNames(t *testing.T) {
 // TestClaimNamedAfterPerson checks that a claim named after a person's
 // username, the name a newcomer reaches for first, is refused with a sentence
 // that says why (claimNames, collections.cue): cue vet at the root, which
-// render.sh runs before it removes deploy/clusters, and holos's render of the
+// render.sh runs before the render, and holos's render of the
 // claim's component, which folds the entry into the claim's name ahead of
 // Projects.#Unreserved. The person is in people/ and owns the claim, on
 // tidepool, as a newcomer following README.md would be; the same claim under

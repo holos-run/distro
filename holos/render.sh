@@ -16,11 +16,19 @@
 # The platform is a v1beta1 platform, so `holos render platform` removes a
 # file a component no longer renders itself: it writes
 # deploy/holos.manifest.json, the list of every file it wrote, and the next
-# render prunes each file that list holds and that render does not write. So
-# nothing removes deploy/clusters first, which would empty the manifest's
-# record of what to prune. The tools tools.sh installed, in .tools/bin at the
-# repository's root, come first on PATH, for holos too, which runs helm and
-# kubectl itself.
+# render prunes each file that list holds and that render does not write.
+# Nothing removes deploy/clusters first: that would hide holos's warning
+# about a file edited by hand, take every other component's files from a
+# render with --selector, and, with the manifest, its record of what to prune.
+#
+# holos prunes only what a manifest lists, so a file added to deploy/ by hand
+# would stay. After the render, render.sh fails if deploy/ holds a file, in
+# git or not ignored by it, that the manifest does not list, and names it:
+# delete it, or let a component render it. CI's Render job runs the same
+# check.
+#
+# The tools tools.sh installed, in .tools/bin at the repository's root, come
+# first on PATH, for holos too, which runs helm and kubectl itself.
 #
 # An unchanged clone renders to exactly what is committed, so `git status` is
 # clean afterwards, and after an edit `git status` and `git diff` show what
@@ -49,4 +57,13 @@ cue vet ./... || die "cue vet failed; nothing was rendered"
 log "holos render platform"
 holos render platform ||
   die "the render failed and pruned nothing; fix the error and run render.sh again"
+
+# Every file in deploy/ but the manifest and its checksum is in the manifest.
+# cue reads it, as tools.sh installs cue and not jq.
+unmanaged=$(cd deploy && comm -23 \
+  <(git ls-files -co --exclude-standard . | grep -v '^holos.manifest.json' | sort) \
+  <(cue export --out text -e 'strings.Join([for e in entries {e.path}], "\n")' holos.manifest.json | sort))
+[[ -z $unmanaged ]] ||
+  die "no component renders these files in deploy/, so no render prunes them; delete them, or make a component render them:
+$unmanaged"
 log "rendered; git status shows what changed"

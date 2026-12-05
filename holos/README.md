@@ -15,7 +15,7 @@ there, and the names follow. It is its own CUE module
 
 ```text
 holos/
-├── cue.mod/        CUE module; holos init platform v1alpha6's schemas, and v1beta1's
+├── cue.mod/        CUE module; the v1alpha6 and v1beta1 schemas holos init platform writes
 ├── brand.cue       the distribution's brand, Bank of the Salish Sea, which its own names are built from
 ├── clusters.cue    per-site and per-cluster data
 ├── pins/           every cluster's versions and digests: their schema, and a file per cluster
@@ -7004,9 +7004,9 @@ Q66), and on any other cluster it renders nothing:
   `deploy/clusters/<cluster>/projects/<name>/`. That directory holds what is
   rendered for the claim: one `ConfigMap`, `project`, describing it, the
   claim's own manifests, copied from `projects/<name>/`, and what a bound
-  product puts in its `project` bucket (Products and bindings, below). Every
-  render removes `deploy/clusters` first, so a file added there by hand is
-  gone at the next render and fails CI. On a cluster where a binding names the
+  product puts in its `project` bucket (Products and bindings, below). A
+  file added there by hand is in no render's manifest, so `render.sh` and
+  CI's Render job fail on it (Render, below). On a cluster where a binding names the
   claim, the `AppProject` also has a role, `owner`, for the owner group
   (Owners in Argo CD, below).
 - **The platform authenticator**: the owners' and editors' usernames and the
@@ -10058,21 +10058,38 @@ at the same versions, and so does `git submodule update --init`.
 `render.sh` is `cue vet ./...` and `holos render platform`, after
 `tools.sh check`: a tool that is missing or at another version, or a
 submodule not checked out, stops it before anything is rendered, and so does
-a failed `cue vet`. The vet takes about 7 seconds and the render about 10.
+a failed `cue vet`. On 2026-12-05, on a 16-core Linux machine, the vet took
+26 seconds, the render 25 and `render.sh` 53 in all.
 The render writes `deploy/holos.manifest.json`, which lists every file it
 wrote with its SHA-256, and `deploy/holos.manifest.json.sha256`. The next
 render prunes each file that manifest lists and that it does not write again,
 such as the Hubble certgen Job whose name changes with the Cilium values, so
 nothing removes `deploy/clusters` first. It prunes only once every component
 has rendered: a failed render prunes nothing and leaves the manifest as it
-was. Commit the result, the manifest and its `.sha256` included; `deploy/`
-must be clean after a render. CI's Render job
+was. holos prunes only what a manifest lists, so `render.sh` then fails on a
+file in `deploy/` that the manifest does not list, such as one added by hand,
+and names it: delete it, or make a component render it. Commit the result,
+the manifest and its `.sha256` included; `deploy/` must be clean after a
+render. CI's Render job
 (`.github/workflows/ci.yaml`) runs the same two scripts, and fails a
 pull request whose committed tree differs from its render. Argo CD syncs
 what is committed on `main`, so a change reaches a cluster only with its
 render. Render one component with
 `holos render platform --selector component=cilium`, with `.tools/bin` on
 `PATH` (`PATH=$(./tools.sh bin):$PATH`).
+
+**Merge conflicts on the manifest.** Two branches that both change
+`deploy/` both change `deploy/holos.manifest.json`, and a merge or rebase
+stops on it and its `.sha256`. Never edit the manifest by hand, and never
+delete it: a manifest with conflict markers fails the render, and without
+one the render prunes nothing. Each side lists files the other does not, so
+render once with each side's, before the merge is done: resolve the CUE,
+then `git checkout --ours deploy/holos.manifest.json
+deploy/holos.manifest.json.sha256` and `./render.sh`, then the same with
+`--theirs` and `./render.sh` again, then `git add deploy/` and finish the
+merge. holos's
+[upgrade guide](https://github.com/holos-run/holos/blob/v0.107.0/doc/hugo/v1beta1/upgrade.md),
+Merge conflicts, says the same.
 
 Then check the render against ADR 0003's Service contract, as CI's Render
 job does next:
