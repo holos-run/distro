@@ -1,0 +1,17 @@
+apiVersion: v1
+data:
+    address: temporal-grpc.shipyard.bank.internal:443
+    audience: temporal
+    caConfigMap: private-ca
+    caKey: ca.crt
+    connection: temporal
+    namespace: previews
+    tokenKey: token
+    tokenSecret: previews-temporal-token
+    ui: https://temporal.shipyard.bank.internal/namespaces/previews/workflows
+kind: ConfigMap
+metadata:
+    labels:
+        holos.run/project: previews
+    name: temporal
+    namespace: previews

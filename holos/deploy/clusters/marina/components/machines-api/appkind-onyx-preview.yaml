@@ -1,0 +1,38 @@
+apiVersion: machines.holos.run/v1alpha1
+kind: AppKind
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  name: onyx-preview
+spec:
+  credentials:
+  - header: x-api-key
+    host: api.anthropic.com
+    key: ANTHROPIC_API_KEY
+    name: anthropic
+    secret: anthropic-api-key
+  definition: onyx-preview
+  description: 'An Onyx preview that holds no data and joins a persistence layer,
+    from the holos-run/onyx-foss fork''s fly.preview.toml: fly launch --kind onyx-preview
+    --root <layer>.'
+  machines:
+    count: 2
+    cpus: 3
+    memoryMB: 8192
+  quota:
+    limitsMemory: 8Gi
+    requestsCPU: "3"
+    requestsMemory: 4Gi
+  record:
+    apiVersion: machines.holos.run/v1alpha1
+    kind: OnyxPreview
+    plural: onyxpreviews
+  records:
+    countsTowardMember: true
+    max: 4
+  registries:
+  - ghcr.io/holos-run
+  - docker.io/onyxdotapp
+  sets:
+    joins:
+    - persistence-layer

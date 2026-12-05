@@ -1,0 +1,28 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+    labels:
+        holos.run/project: previews
+    name: temporal-worker-previews
+    namespace: previews
+spec:
+    accessTokenLifespan: 15m
+    audiences:
+        - temporal
+    clientId: temporal-worker-previews
+    description: The Temporal workers of the project previews
+    fullScopeAllowed: false
+    instanceRef:
+        name: default
+        namespace: keycloak
+    secretRef:
+        key: client-secret
+        name: temporal-worker-previews-oidc
+    serviceAccounts: true
+    standardFlow: false
+    type: confidential
+    userAttributeClaims:
+        - aggregate: true
+          attribute: temporal-permissions
+          claim: permissions
+          multivalued: true

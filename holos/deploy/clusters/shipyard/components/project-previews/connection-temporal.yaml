@@ -1,0 +1,15 @@
+apiVersion: temporal.io/v1alpha1
+kind: Connection
+metadata:
+    labels:
+        holos.run/project: previews
+    name: temporal
+    namespace: previews
+spec:
+    apiKeySecretRef:
+        key: token
+        name: previews-temporal-token
+    hostPort: temporal-grpc.shipyard.bank.internal:443
+    tls:
+        caCertSecretRef:
+            name: previews-temporal-token

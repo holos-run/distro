@@ -16,6 +16,12 @@ rules:
         - machinesapis/status
         - onyxstandalones
         - onyxstandalones/status
+        - persistencelayers
+        - persistencelayers/status
+        - layerapps
+        - layerapps/status
+        - onyxpreviews
+        - onyxpreviews/status
       verbs:
         - get
         - list

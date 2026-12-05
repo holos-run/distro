@@ -311,6 +311,11 @@ import (
 		// pinned so an operator upgrade does not move it to a new major
 		// version by itself. A cluster that sets none registers no such kind.
 		postgresql?: string
+		// valkey is docker.io/valkey/valkey, the Valkey the persistence
+		// layer's StatefulSet runs (PersistenceLayer,
+		// components/persistence-layer.cue): its tag and its index digest.
+		// A cluster that sets none registers no persistence-layer kind.
+		valkey?: #Image
 		// sets, from the release that admits members of a set of related
 		// claims (Preview_Environments, sets-of-related-claims, 0.33.0),
 		// lets the server write each member's AuthorizationPolicy on its
@@ -327,6 +332,16 @@ import (
 		// (MachinesAPI.creatorClient). It needs login, whose client tells a
 		// person's token from the client's by azp.
 		creatorClient?: bool
+		// setApps, from the release whose sets have members that serve
+		// their root's other members on a set name of their own (AppKind
+		// sets.serves), deliver the root's machines-api-set-secrets to its
+		// members' Machines at boot, and give a kind's Machines the egress
+		// its AppKind lists (Preview_Environments,
+		// the-persistence-layer-and-onyx-preview-kinds, 0.35.0), lets the
+		// platform register the persistence-layer, layer-app and
+		// onyx-preview kinds (PersistenceLayer, components/persistence-layer.cue).
+		// It needs sets.
+		setApps?: bool
 
 		if MA.kro != _|_ {
 			_kro: "agrees with the write guard"
@@ -411,6 +426,14 @@ import (
 		}
 		if Creator && !Login {
 			_creatorClient: "machinesAPI.creatorClient needs login: the server tells a person's token from the client's by the login client's azp (pins.cue)"
+		}
+		let SetApps = [if MA.setApps != _|_ {MA.setApps}, false][0]
+		_setApps: "agrees with the version"
+		if SetApps && !(strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 35) {
+			_setApps: "machinesAPI.setApps is set, but machines-api \(MA.version) is before 0.35.0, whose set members serve their root's other members and get its set secrets: unset it, or set it with version 0.35.0 or later (pins.cue)"
+		}
+		if SetApps && !Sets {
+			_setApps: "machinesAPI.setApps needs sets: a member that serves is a member of a set (pins.cue)"
 		}
 		let Only = [if MA.claimObjectsOnly != _|_ {MA.claimObjectsOnly}, false][0]
 		_claimObjectsOnly: "agrees with the version"

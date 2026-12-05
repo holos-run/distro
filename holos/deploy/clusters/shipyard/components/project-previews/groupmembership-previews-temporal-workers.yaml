@@ -1,0 +1,16 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: GroupMembership
+metadata:
+    labels:
+        holos.run/project: previews
+    name: previews-temporal-workers
+    namespace: previews
+spec:
+    groupRef:
+        name: previews-temporal-workers
+    instanceRef:
+        name: default
+        namespace: keycloak
+    serviceAccountMembers:
+        - clientRef:
+            name: temporal-worker-previews

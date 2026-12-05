@@ -974,7 +974,10 @@ MachinesAPI: {
 		servicePrefix: "set-"
 		policyPrefix:  "member-"
 		rootLabel:     "machines.holos.run/set-root"
-		memberLabel:   "machines.holos.run/set-member"
+		// appLabel names a serving member's own Service, set-<member>
+		// (setApps).
+		appLabel:    "machines.holos.run/set-app"
+		memberLabel: "machines.holos.run/set-member"
 		header:        "x-holos-actor"
 		// rootUIDAnnotation holds, on a member's record, the UID of the
 		// root it joined, which machines-api writes at the create and
@@ -985,6 +988,29 @@ MachinesAPI: {
 		roleGroup: (#ProjectRoleGroupPath & {project: "{app}", role: ""}).claim
 		role:   "\(name)-sets"
 		policy: "\(name)-sets"
+	}
+
+	// setApps, from 0.35.0 (pins.cue), widens sets: a member of a kind
+	// whose AppKind sets serves, named <root>-<suffix>, answers its root's
+	// other members on a set name of its own, set-<member>, as the root
+	// answers on set-<root>, with the same check of the actor JWT
+	// (#MachinesAPISetsPolicy, servingMembers); the server gives a live
+	// member's Machines, at boot, the keys of its root's setSecret, a
+	// Secret in the root's namespace that the root's kind writes, beside
+	// the member's own; and a kind's AppKind egress gives its Machines a
+	// TLS passthrough rule on 443 to each host it lists.
+	//
+	// setSecret is that Secret's name. The server reads it with get on
+	// that one name, which the root's kind's definition grants in the
+	// root's namespace alone (PersistenceLayer,
+	// components/persistence-layer.cue); a root kind that grants none
+	// gives its members nothing, and the server logs that.
+	setApps: {
+		enabled: bool | *false
+		if Cluster.pins.machinesAPI.setApps != _|_ {
+			enabled: Cluster.pins.machinesAPI.setApps && sets.enabled
+		}
+		setSecret: "machines-api-set-secrets"
 	}
 	rulesDir:       "/etc/machines-api"
 	rulesKey:       "rules.json"

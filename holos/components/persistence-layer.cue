@@ -1,0 +1,333 @@
+package holos
+
+import "list"
+
+// PersistenceLayer is the shared model of Onyx previews (the
+// Preview_Environments planning project, interview Q2 and Q18, the item
+// the-persistence-layer-and-onyx-preview-kinds): three kinds that make a
+// set of related claims (MachinesAPI.sets).
+//
+//   - persistence-layer, a root kind the layer workflow alone creates
+//     (MachinesAPI.creatorClient), one for each alembic revision, its
+//     schema parameter, and named after it, such as onyx-layer-3f9a. Its
+//     record, a PersistenceLayer, nests the Claim and the MachinesAPI an App
+//     nests (components/project/app.cue) and adds, in the Claim's namespace
+//     (components/project/persistence_layer.cue): a CloudNativePG Cluster,
+//     database, and a Valkey StatefulSet with TLS, valkey, each behind a
+//     Service labelled for TLS passthrough (MachinesAPI.dataServices); the
+//     generated credentials of the layer's services; and the set's secrets
+//     (MachinesAPI.setApps.setSecret), which machines-api gives every live
+//     member's Machines at boot, beside the member's own. It runs no
+//     Machine of its own.
+//   - layer-app, a member kind the workflow alone creates, which joins a
+//     persistence layer and serves its other members (sets.serves): the
+//     layer's apps, <layer>-rustfs, <layer>-opensearch and
+//     <layer>-background, deployed with fly deploy from the holos-run fork
+//     of onyx-foss (deployment/fly/fly.layer-*.toml). A preview reaches
+//     rustfs and opensearch at their own set names,
+//     set-<layer>-<app>.<machines-api>.svc.<cluster domain>, on the app
+//     plane's port, with its actor JWT, which machines-api checks.
+//   - onyx-preview, a member kind people create with fly launch --kind
+//     onyx-preview --root <layer>: an Onyx preview that holds no data. Its
+//     record nests the Claim and the MachinesAPI and adds WEB_DOMAIN, its own
+//     URL, to its own fly secrets.
+//
+// A known limit: the set's secrets are the layer's owner-level credentials,
+// the same for every member, so every preview can read and change all of the
+// layer's data. Accepted for the preview demo, whose previews share the
+// layer's data by design and run the customer's own engineers' branches;
+// credentials scoped to each preview are not built.
+//
+// What a member gets of its root is what membership gives
+// (sets-of-related-claims) and the set's secrets: the connection to the
+// layer's database, Valkey, RustFS and OpenSearch, which a preview must
+// hold to use them, written by the platform into one Secret of the root's
+// namespace that machines-api alone may read (setSecrets). It never reads
+// the root's other Secrets, its database's superuser or its own fly
+// secrets, and no person or member writes the set's secrets.
+//
+// Valkey's server certificate comes from a CA of the layer's own: a
+// self-signed cert-manager Issuer makes the CA, a CA Issuer of the same
+// namespace signs the server certificate for the valkey Service's full name
+// alone, and two platform CertificateRequestPolicies approve exactly those
+// two requests in a namespace of this kind (valkey.policies,
+// components/private-ca). Only the layer's members trust that CA, through
+// REDIS_CA_PEM, so the approval vouches for nothing else.
+//
+// enabled is where a cluster can run them: what onyx-standalone needs
+// (OnyxStandalone.enabled), a machines-api with sets, the creator client
+// and setApps, and the pinned Valkey.
+PersistenceLayer: {
+	enabled: *false | bool
+	if KRO.app.enabled && Cluster.pins.machinesAPI.postgresql != _|_ && Cluster.pins.machinesAPI.valkey != _|_ {
+		let MA = MachinesAPI
+		enabled: MA.appKinds.writesRecords && MA.imageCopy.enabled && MA.dataServices.enabled && MA.credentials.enabled && MA.sets.enabled && MA.creatorClient.enabled && MA.setApps.enabled && list.Contains(Cluster.machinesAPIApps.platformSecrets, OnyxStandalone.credential.secret)
+	}
+
+	// The three kinds: the AppKind's name, the record's kind and plural,
+	// and the definition, in KRO.app's group and version.
+	layer: {
+		name:       "persistence-layer"
+		kind:       "PersistenceLayer"
+		plural:     "persistencelayers"
+		definition: "persistence-layer"
+	}
+	layerApp: {
+		name:       "layer-app"
+		kind:       "LayerApp"
+		plural:     "layerapps"
+		definition: "layer-app"
+	}
+	preview: {
+		name:       "onyx-preview"
+		kind:       "OnyxPreview"
+		plural:     "onyxpreviews"
+		definition: "onyx-preview"
+	}
+
+	// apps are the layer's apps, each a layer-app named <layer>-<app>, which
+	// the layer workflow creates and deploys, and the set's secrets name.
+	apps: {
+		rustfs:     "rustfs"
+		opensearch: "opensearch"
+		background: "background"
+	}
+
+	// setHost is the set name of the layer's app named <layer>-<app>, as an
+	// expression of the layer's definition, on the app plane's port
+	// (MachinesAPI.setApps).
+	#SetHost: {
+		app: string
+		out: "\(MachinesAPI.sets.servicePrefix)${schema.metadata.name}-\(app).\(MachinesAPI.namespace).svc.\(Cluster.network.dnsDomain)"
+	}
+	setPort: MachinesAPI.appRoles.port
+
+	// schema is the layer's parameter, its alembic revision, as Onyx's
+	// migrations name one: twelve hex digits.
+	schema: {
+		name:    "schema"
+		field:   "spec.schema"
+		pattern: "^[0-9a-f]{12}$"
+	}
+
+	// database is the layer's PostgreSQL, as onyx-standalone's
+	// (OnyxStandalone.database): the previews and the layer's background
+	// share it, so it holds more.
+	database: {
+		for K, V in OnyxStandalone.database if K != "storage" {(K): V}
+		storage: "10Gi"
+	}
+
+	// valkey is the layer's Valkey: one instance, TLS alone on port, the
+	// password from valkey.password, no persistence, as Onyx's own compose
+	// runs it, since it holds Celery's queues and Onyx's locks and caches.
+	valkey: {
+		name: "valkey"
+		if Cluster.pins.machinesAPI.valkey != _|_ {
+			image: "docker.io/valkey/valkey:\(Cluster.pins.machinesAPI.valkey.version)@\(Cluster.pins.machinesAPI.valkey.digest)"
+		}
+		port: 6379
+		// The valkey user of the alpine image.
+		uid:       999
+		maxmemory: "256mb"
+		resources: {
+			requests: {cpu: "100m", memory: "128Mi"}
+			limits: memory: "384Mi"
+		}
+		// The CA: a self-signed Issuer makes it, a CA Issuer signs the
+		// server certificate with it.
+		selfSigned: "valkey-selfsigned"
+		ca: {
+			issuer:     "valkey-ca"
+			secret:     "valkey-ca"
+			commonName: "valkey-ca"
+			// Ten years: the CA outlives the layer, which lives for one
+			// schema version.
+			duration: "87600h"
+		}
+		// The server certificate, for the Service's full name alone. Valkey
+		// reads it at start, so it is long, and renewed a month before
+		// its end; a restart of the pod reads the renewed one.
+		tls: {
+			secret:      "valkey-tls"
+			duration:    "8760h"
+			renewBefore: "720h"
+		}
+		password: "valkey-password"
+		policies: {
+			ca:     "persistence-layer-valkey-ca"
+			server: "persistence-layer-valkey-server"
+		}
+	}
+
+	// generated are the credentials the layer makes, each once, from a
+	// Password generator into a Secret of its own (as OnyxStandalone's
+	// userAuth), whose key password holds it.
+	generated: {
+		(valkey.password): {length: 32, symbols: 0}
+		"onyx-user-auth": {length: 32, symbols: 0}
+		"layer-s3-access-key": {length: 20, symbols: 0}
+		"layer-s3-secret-key": {length: 40, symbols: 0}
+		// OpenSearch's security plugin refuses a weak initial admin
+		// password; 32 letters and digits pass its check, and need no
+		// quoting in the fork's shell.
+		"layer-opensearch-admin": {length: 32, symbols: 0, digits: 6}
+	}
+
+	// reader is the ServiceAccount, Role and RoleBinding of the store the
+	// set's secrets are read through, which may get the Secrets readable
+	// lists, in the layer's namespace, and nothing else. store is the
+	// SecretStore.
+	reader: "layer-secrets-reader"
+	store:  "layer-secrets"
+	readable: list.Concat([[database.appSecret, database.caSecret, valkey.ca.secret], [for N, _ in generated {N}]])
+
+	// setSecrets is the ExternalSecret that writes the set's secrets,
+	// MachinesAPI.setApps.setSecret, which it owns: the keys of the
+	// holos-run/onyx-foss fork's compose files for a layer's apps and its
+	// previews (deployment/fly/README.md).
+	setSecrets: "layer-set-secrets"
+
+	// grant is the Role and RoleBinding that let machines-api get the set's
+	// secrets in the layer's namespace, and that one Secret alone.
+	grant: "machines-api-set-secrets"
+
+	// webDomain is the ExternalSecret that writes a preview's WEB_DOMAIN,
+	// its own URL, into its own Secret, from a Password generator it
+	// discards (a template of one key), since an ExternalSecret needs a
+	// source.
+	webDomain: "onyx-web-domain"
+}
+
+if PersistenceLayer.enabled {
+	// persistence-layer: the root. Its records are the workflow's, one for
+	// each schema revision, and count toward no member's cap, so the
+	// kind's own cap bounds them: two layers at once, the newest and the
+	// one its last previews still use.
+	AppKinds: (PersistenceLayer.layer.name): {
+		description: "A persistence layer of Onyx previews for one alembic revision, made by the layer workflow: PostgreSQL, Valkey and the layer's apps, which onyx-preview apps join."
+		definition:  PersistenceLayer.layer.definition
+		record: {
+			apiVersion: "\(KRO.app.group)/\(KRO.app.version)"
+			kind:       PersistenceLayer.layer.kind
+			plural:     PersistenceLayer.layer.plural
+		}
+		// It runs no Machine: its apps are layer-app members. The caps are
+		// the least a kind may have.
+		machines: {
+			cpus:     1
+			memoryMB: 256
+			count:    2
+		}
+		records: {
+			max:                2
+			countsTowardMember: false
+		}
+		// The namespace runs the database and Valkey: 350m and 640Mi of
+		// requests, and 1408Mi of limits, with CNPG's bootstrap Job beside
+		// the instance at first. The claim's default holds them.
+		quota: {
+			requestsCPU:    Cluster.claimQuota.default["requests.cpu"]
+			requestsMemory: Cluster.claimQuota.default["requests.memory"]
+			limitsMemory:   Cluster.claimQuota.default["limits.memory"]
+		}
+		parameters: [{
+			name:        PersistenceLayer.schema.name
+			type:        "string"
+			description: "The alembic revision whose schema the layer holds, twelve hex digits, such as 6fb778103ec0."
+			required:    true
+			field:       PersistenceLayer.schema.field
+		}]
+		sets: root: true
+		creators: [MachinesAPI.creatorClient.name]
+	}
+
+	// layer-app: the layer's apps, which serve the layer's other members.
+	// RustFS and OpenSearch each keep their data on a DurableDir, which
+	// under gVisor is a tmpfs counted against the Machine's memory
+	// (mounts-as-durabledir), so each fork toml sizes its Machine for the
+	// process and the data it holds, and sets the mount's initial_size:
+	// opensearch 2 CPUs and 5120 MB with a 2 GB heap and 1 GB of data,
+	// rustfs 1 CPU and 2048 MB with 1 GB of data, background 3 CPUs and
+	// 6144 MB for the Celery workers and the indexing model server, with no
+	// mount. The cap is the largest, on the 3 CPUs a marina
+	// general worker holds (OnyxStandalone).
+	AppKinds: (PersistenceLayer.layerApp.name): {
+		description: "An app of a persistence layer, <layer>-rustfs, <layer>-opensearch or <layer>-background, made and deployed by the layer workflow from the holos-run/onyx-foss fork's fly.layer-*.toml."
+		definition:  PersistenceLayer.layerApp.definition
+		record: {
+			apiVersion: "\(KRO.app.group)/\(KRO.app.version)"
+			kind:       PersistenceLayer.layerApp.kind
+			plural:     PersistenceLayer.layerApp.plural
+		}
+		machines: {
+			cpus:     3
+			memoryMB: 6144
+			count:    2
+		}
+		// Three for each of two layers.
+		records: {
+			max:                6
+			countsTowardMember: false
+		}
+		// The namespace runs nothing of its own; it still admits one
+		// Machine of the kind's size, as every kind's does.
+		quota: {
+			requestsCPU:    "3"
+			requestsMemory: Cluster.claimQuota.default["requests.memory"]
+			limitsMemory:   Cluster.claimQuota.default["limits.memory"]
+		}
+		sets: {
+			joins: [PersistenceLayer.layer.name]
+			serves: true
+		}
+		creators: [MachinesAPI.creatorClient.name]
+		// The images the fork's layer composes copy: holos-run's model
+		// server, RustFS and OpenSearch. The nginx in front of RustFS and
+		// OpenSearch, since OpenSearch will not run as root and the router
+		// sends port 80 alone, and the background, are built by fly deploy.
+		registries: ["ghcr.io/holos-run", "docker.io/rustfs", "docker.io/opensearchproject"]
+		credentials: [{
+			OnyxStandalone.credential
+			key: MachinesAPI.credentials.platformSecrets[OnyxStandalone.credential.secret].key
+		}]
+		// The holos.run docs, which the layer's background indexes.
+		egress: ["holos.run"]
+	}
+
+	// onyx-preview: a preview that holds no data, which joins a layer.
+	// People make it; it counts toward its creator's cap.
+	AppKinds: (PersistenceLayer.preview.name): {
+		description: "An Onyx preview that holds no data and joins a persistence layer, from the holos-run/onyx-foss fork's fly.preview.toml: fly launch --kind onyx-preview --root <layer>."
+		definition:  PersistenceLayer.preview.definition
+		record: {
+			apiVersion: "\(KRO.app.group)/\(KRO.app.version)"
+			kind:       PersistenceLayer.preview.kind
+			plural:     PersistenceLayer.preview.plural
+		}
+		// Six containers, api, web, mcp, the inference model server, nginx
+		// and, later, gutenberg-mcp, in one Machine: 3 CPUs, which a marina
+		// general worker holds, and 8192 MB, as the fork's fly.preview.toml
+		// asks.
+		machines: {
+			cpus:     3
+			memoryMB: 8192
+			count:    2
+		}
+		records: {
+			max:                4
+			countsTowardMember: true
+		}
+		quota: {
+			requestsCPU:    "3"
+			requestsMemory: Cluster.claimQuota.default["requests.memory"]
+			limitsMemory:   Cluster.claimQuota.default["limits.memory"]
+		}
+		sets: joins: [PersistenceLayer.layer.name]
+		registries: ["ghcr.io/holos-run", "docker.io/onyxdotapp"]
+		credentials: [{
+			OnyxStandalone.credential
+			key: MachinesAPI.credentials.platformSecrets[OnyxStandalone.credential.secret].key
+		}]
+	}
+}

@@ -198,8 +198,22 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 	sets: {
 		root: bool | *false
 		joins: [...string]
+		// serves is whether a member of the kind answers its root's other
+		// members on a set name of its own, set-<member>, which needs a
+		// name <root>-<suffix> (MachinesAPI.setApps): only a member kind
+		// serves.
+		serves: bool | *false
 		_rootOrMember: !(root && len(joins) > 0) & true
+		_servesAMember: !(serves && len(joins) == 0) & true
 	}
+	// egress are the public hosts the kind's Machines reach on 443 by TLS
+	// passthrough, with no credential (MachinesAPI.setApps): never a name
+	// of the cluster's own network, nor a host the kind has a credential
+	// for, whose rule already reaches it. Only the platform writes an
+	// AppKind. The refusal of the cluster's names guards against a
+	// mistaken name alone: a public name that resolves to a private
+	// address is not refused.
+	egress: [...(=~"^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)+[a-z]([-a-z0-9]*[a-z0-9])?$" & !~"[.](svc|cluster[.]local|internal|local)$")]
 	registries: [...#CopySource]
 	// creators are the named platform clients that create the kind's
 	// records in place of people (MachinesAPI.creatorClient, the
@@ -277,6 +291,15 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 		if len(creators) > 0 && records.max == _|_ {
 			creatorClient: "kind \(name) has creators and no records.max: a client's records count toward no member's cap, so the kind's own cap bounds them (AppKinds, components/app-kinds.cue)"
 		}
+		// A kind that serves, or lists egress, needs the release that
+		// reads both.
+		setApps: true
+		if sets.serves || len(egress) > 0 if !MachinesAPI.setApps.enabled {
+			setApps: "kind \(name) serves its root's members or lists egress, which need machines-api 0.35.0 or later with setApps (MachinesAPI.setApps, components/machines-api.cue)"
+		}
+		for H in egress for CR in Credentials if CR.host == H {
+			setApps: "kind \(name) lists \(H) in egress and has a credential for it, whose rule already reaches it (AppKinds, components/app-kinds.cue)"
+		}
 		joins: true
 		for J in sets.joins if AppKinds[J] == _|_ || !AppKinds[J].sets.root {
 			joins: "kind \(name) joins \(J), which is no kind that can be a set's root (AppKinds, components/app-kinds.cue)"
@@ -307,6 +330,7 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 		rg: registries
 		cr: credentials
 		cc: creators
+		eg: egress
 	}
 	object: {
 		apiVersion: "\(MachinesAPI.group)/v1alpha1"
@@ -343,8 +367,10 @@ _appKindOneDefinition: len(AppKindOf) & len(AppKinds)
 				sets: {
 					if K.st.root {root: true}
 					if len(K.st.joins) > 0 {joins: K.st.joins}
+					if K.st.serves {serves: true}
 				}
 			}
+			if len(K.eg) > 0 {egress: K.eg}
 			if len(K.rg) > 0 {registries: K.rg}
 			if len(K.cc) > 0 {creators: K.cc}
 			if len(K.cr) > 0 {

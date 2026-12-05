@@ -192,6 +192,30 @@ spec:
                   name.
                 maxLength: 256
                 type: string
+              egress:
+                description: |-
+                  Egress are the hosts, each a dotted public DNS name such as
+                  holos.run, that a record's Machines may reach over TLS on port 443,
+                  beside any host the kind has credentials for. The egress gateway
+                  passes the TLS through by its server name and adds nothing to the
+                  request. Never a wildcard, an IP address, a name of the cluster's own
+                  network or a host the kind has a credential for. Only the platform
+                  writes an AppKind, so only it sets these. The refusal of the
+                  cluster's own names is a guard against a mistake in a name, not a
+                  network check: a public name that resolves to a private address is
+                  not refused here, and the egress gateway dials what the name
+                  resolves to.
+                items:
+                  maxLength: 253
+                  pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?\.)+[a-z]([-a-z0-9]*[a-z0-9])?$
+                  type: string
+                maxItems: 16
+                type: array
+                x-kubernetes-list-type: set
+                x-kubernetes-validations:
+                - message: an egress host is never a name of the cluster's own network,
+                    under .svc, .cluster.local, .internal or .local
+                  rule: self.all(h, !h.matches('^.*[.](svc|cluster[.]local|internal|local)$'))
               machines:
                 description: |-
                   Machines caps a record's Machines: each one's size, and how many an
@@ -423,7 +447,20 @@ spec:
                       Root is whether a record of the kind can be a set's root, which other
                       records join.
                     type: boolean
+                  serves:
+                    description: |-
+                      Serves is whether a record of the kind, a member of its root,
+                      answers the other members of that root on a set name of its own,
+                      set-<record>, as the root answers them on set-<root>: such as a
+                      persistence layer's object store and search apps, which the
+                      layer's previews reach. A record of such a kind is named for its
+                      root, <root>-<suffix>. Only a kind that joins a root serves.
+                    type: boolean
                 type: object
+                x-kubernetes-validations:
+                - message: only a kind that joins a root serves its root's other members
+                  rule: '!has(self.serves) || !self.serves || (has(self.joins) &&
+                    size(self.joins) > 0)'
             required:
             - definition
             - machines
@@ -437,6 +474,10 @@ spec:
                 which people make with fly launch
               rule: '!has(self.creators) || size(self.creators) == 0 || !has(self.default)
                 || !self.default'
+            - message: an egress host is never a host the kind has a credential for,
+                whose rule already lets its Machines reach it
+              rule: '!has(self.egress) || !has(self.credentials) || self.egress.all(h,
+                !self.credentials.exists(c, c.host == h))'
           status:
             description: AppKindStatus is what the service found of the kind.
             properties:
