@@ -57,5 +57,5 @@ no production reference yet; what is not built is marked Planned above.
 ## Next steps
 
 1. Read this briefing.
-2. The executive deck (coming).
+2. The executive deck: [holos.run/briefing](/briefing/)
 3. Book a briefing with Jeff McCune: [{{< param booking_url >}}]({{< param booking_url >}})
