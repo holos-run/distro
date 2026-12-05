@@ -76,7 +76,8 @@ func (p *policyEval) admit(t *testing.T, request, object, oldObject map[string]a
 	if oldObject == nil {
 		vars["oldObject"] = nil
 	}
-	for _, c := range spec["matchConditions"].([]any) {
+	conditions, _ := spec["matchConditions"].([]any)
+	for _, c := range conditions {
 		if p.eval(t, c.(map[string]any)["expression"].(string), vars) != true {
 			return false, nil
 		}

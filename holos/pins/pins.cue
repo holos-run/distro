@@ -311,6 +311,15 @@ import (
 		// pinned so an operator upgrade does not move it to a new major
 		// version by itself. A cluster that sets none registers no such kind.
 		postgresql?: string
+		// sets, from the release that admits members of a set of related
+		// claims (Preview_Environments, sets-of-related-claims, 0.33.0),
+		// lets the server write each member's AuthorizationPolicy on its
+		// waypoint and each root's Service in its own namespace, and reach a
+		// root from its members' actors with their actor JWT
+		// (MachinesAPI.sets). It needs secrets, whose gateway is then in the
+		// mesh, appRoles with requestPath, the waypoint the policies are on,
+		// and login, whose token carries the person's groups.
+		sets?: bool
 
 		if MA.kro != _|_ {
 			_kro: "agrees with the write guard"
@@ -378,6 +387,15 @@ import (
 		}
 		if Login && MA.initDigest == _|_ {
 			_login: "machinesAPI.login needs initDigest: the server trusts the realm with the private root it mounts with it (pins.cue)"
+		}
+		let Sets = [if MA.sets != _|_ {MA.sets}, false][0]
+		let AdmitsMembers = strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 33
+		_sets: "agrees with the version"
+		if Sets && !AdmitsMembers {
+			_sets: "machinesAPI.sets is set, but machines-api \(MA.version) is before 0.33.0, which admits the members of a set: unset it, or set it with version 0.33.0 or later (pins.cue)"
+		}
+		if Sets && !(Secrets && Roles && Path && Login) {
+			_sets: "machinesAPI.sets needs secrets, appRoles, requestPath and login: a member reaches its root through the egress gateway in the mesh and the app plane's waypoint, and a person's groups come from the login token (pins.cue)"
 		}
 		let Only = [if MA.claimObjectsOnly != _|_ {MA.claimObjectsOnly}, false][0]
 		_claimObjectsOnly: "agrees with the version"

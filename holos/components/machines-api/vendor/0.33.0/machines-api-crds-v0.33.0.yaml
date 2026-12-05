@@ -1,0 +1,887 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.18.0
+  name: appkinds.machines.holos.run
+spec:
+  group: machines.holos.run
+  names:
+    categories:
+    - machines-api
+    kind: AppKind
+    listKind: AppKindList
+    plural: appkinds
+    singular: appkind
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.record.kind
+      name: Record
+      type: string
+    - jsonPath: .spec.default
+      name: Default
+      type: boolean
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          AppKind registers a kind of app (the Preview_Environments planning
+          project, interview Q11 and Q15): the KRO ResourceGraphDefinition that
+          makes its records, the kind of those records, how large its Machines may
+          be and how many of them and of its records there may be, the parameters
+          fly may set on a record, whether a record of it can be the root of a set
+          and which roots it may join, the registries its images may come from, and
+          the credentials the egress gateway puts into its Machines' requests.
+
+          An AppKind is cluster-scoped and named for the kind, such as app, the
+          name fly's --kind takes. The platform writes it in CUE and Argo CD applies
+          it: the platform's admission refuses every other writer, of the AppKind
+          and of its definition. The service reads it, and writes its status alone:
+          the Ready condition, true while the definition exists and KRO reports it
+          Active, so that a kind that is not ready is offered to no one.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: AppKindSpec is what the platform says of a kind.
+            properties:
+              credentials:
+                description: |-
+                  Credentials are the credentials Substrate's egress gateway puts into
+                  a record's Machines' requests, each to one host and in one header,
+                  so that a Machine never holds them. A Machine sends the header with
+                  a placeholder value, and the gateway replaces it on a request to
+                  the credential's host alone; to any other host the placeholder goes
+                  as it was sent. The value is a Secret in the platform's namespace
+                  that the service reads (its -credentials-namespace), never one an
+                  app names, so only the platform chooses what a kind's Machines are
+                  given.
+                items:
+                  description: |-
+                    AppKindCredential is a credential the egress gateway puts into the
+                    requests a kind's Machines make to one host: the value of key in the
+                    platform's Secret secret, with prefix before it, in place of the header
+                    the Machine sent.
+                  properties:
+                    header:
+                      description: |-
+                        Header is the request header the gateway replaces, such as
+                        x-api-key. It replaces the header only when the request carries it.
+                      maxLength: 128
+                      pattern: ^[A-Za-z0-9!#$%&'*+.^_|~-]+$
+                      type: string
+                      x-kubernetes-validations:
+                      - message: a credential's header is never one that frames or
+                          routes the request
+                        rule: '!(self.lowerAscii() in [''host'', ''content-length'',
+                          ''transfer-encoding'', ''connection'', ''te'', ''upgrade'',
+                          ''proxy-authorization''])'
+                    host:
+                      description: |-
+                        Host is the one host the credential goes to, over HTTPS on port 443,
+                        such as api.anthropic.com: a dotted DNS name, never a wildcard, an IP
+                        address or a name of the cluster's own network.
+                      maxLength: 253
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?\.)+[a-z]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                      x-kubernetes-validations:
+                      - message: a credential's host is never a name of the cluster's
+                          own network, under .svc, .cluster.local, .internal or .local
+                        rule: '!self.matches(''^.*[.](svc|cluster[.]local|internal|local)$'')'
+                    key:
+                      description: Key is the key of the value in the Secret's data.
+                      maxLength: 253
+                      pattern: ^[-._a-zA-Z0-9]+$
+                      type: string
+                    name:
+                      description: |-
+                        Name names the credential within the kind, such as anthropic. The
+                        rule the service writes names it, with the kind, as
+                        ate-secret://machines.holos.run/<kind>/<name>.
+                      maxLength: 63
+                      pattern: ^[a-z]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    prefix:
+                      description: |-
+                        Prefix is written before the value, such as "Bearer " for an
+                        Authorization header.
+                      maxLength: 64
+                      pattern: ^[ -~]*$
+                      type: string
+                    secret:
+                      description: |-
+                        Secret is the name of the Secret in the service's credentials
+                        namespace that holds the value.
+                      maxLength: 253
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                      type: string
+                  required:
+                  - header
+                  - host
+                  - key
+                  - name
+                  - secret
+                  type: object
+                maxItems: 8
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+                x-kubernetes-validations:
+                - message: two credentials of a kind never put the same header on
+                    the same host
+                  rule: self.all(a, self.exists_one(b, b.host == a.host && b.header.lowerAscii()
+                    == a.header.lowerAscii()))
+              default:
+                description: |-
+                  Default marks the kind fly makes when it names none. The platform
+                  marks one kind; with none or more than one marked, fly must name the
+                  kind.
+                type: boolean
+              definition:
+                description: |-
+                  Definition is the name of the cluster's KRO ResourceGraphDefinition
+                  that makes the kind's records. The kind is Ready while it exists and
+                  KRO reports it Active.
+                maxLength: 253
+                minLength: 1
+                type: string
+              description:
+                description: |-
+                  Description is one line about the kind, which fly shows beside its
+                  name.
+                maxLength: 256
+                type: string
+              machines:
+                description: |-
+                  Machines caps a record's Machines: each one's size, and how many an
+                  app may have. They take the place of the cluster's rules for every
+                  app made from the kind.
+                properties:
+                  count:
+                    description: |-
+                      Count caps an app's Machines. It is at least two, since a first
+                      deploy launches two.
+                    format: int32
+                    maximum: 100
+                    minimum: 2
+                    type: integer
+                  cpus:
+                    description: CPUs caps one Machine's CPUs.
+                    format: int32
+                    maximum: 64
+                    minimum: 1
+                    type: integer
+                  memoryMB:
+                    description: MemoryMB caps one Machine's memory, in MB.
+                    format: int32
+                    maximum: 262144
+                    minimum: 256
+                    type: integer
+                required:
+                - count
+                - cpus
+                - memoryMB
+                type: object
+              parameters:
+                description: |-
+                  Parameters are the values fly may set on a record of the kind, each
+                  written to a field of the record's spec. None sets the record's root,
+                  its namespace, its creator, its organization or an image.
+                items:
+                  description: |-
+                    AppKindParameter is a value fly may set on a record of the kind, as
+                    --param name=value, which the service writes to a field of the record's
+                    spec.
+                  properties:
+                    default:
+                      description: |-
+                        Default is the value a record gets when fly sets none, written as fly
+                        takes it.
+                      maxLength: 256
+                      type: string
+                    description:
+                      description: Description says what the parameter does, which
+                        fly shows.
+                      maxLength: 256
+                      minLength: 1
+                      type: string
+                    enum:
+                      description: Enum, for a string parameter, are the values it
+                        may take.
+                      items:
+                        maxLength: 256
+                        type: string
+                      maxItems: 32
+                      type: array
+                      x-kubernetes-list-type: set
+                    field:
+                      description: |-
+                        Field is the field of the record's spec the value is written to, a
+                        dotted path under spec, such as spec.params.replicas. It is never the
+                        record's root, namespace, creator, organization or kind, and no part
+                        of it names an image.
+                      maxLength: 253
+                      pattern: ^spec(\.[a-z][a-zA-Z0-9]*)+$
+                      type: string
+                      x-kubernetes-validations:
+                      - message: a parameter never sets a record's root, namespace,
+                          creator, organization, kind or an image
+                        rule: '!self.split(''.'').exists(p, p.lowerAscii().contains(''image'')
+                          || p in [''creator'', ''org'', ''root'', ''namespace'',
+                          ''kind''])'
+                    name:
+                      description: Name is the parameter's name, as --param takes
+                        it.
+                      maxLength: 63
+                      pattern: ^[a-z][a-zA-Z0-9]*$
+                      type: string
+                    required:
+                      description: Required is whether fly must set the parameter.
+                      type: boolean
+                    type:
+                      description: Type is the parameter's type.
+                      enum:
+                      - string
+                      - integer
+                      - boolean
+                      type: string
+                  required:
+                  - description
+                  - field
+                  - name
+                  - type
+                  type: object
+                  x-kubernetes-validations:
+                  - message: an integer parameter's default is an integer
+                    rule: '!has(self.default) || self.type != ''integer'' || self.default.matches(''^-?[0-9]{1,18}$'')'
+                  - message: a boolean parameter's default is true or false
+                    rule: '!has(self.default) || self.type != ''boolean'' || self.default
+                      in [''true'', ''false'']'
+                  - message: only a string parameter takes an enum
+                    rule: '!has(self.enum) || self.type == ''string'''
+                  - message: a parameter's default is one of its enum
+                    rule: '!has(self.enum) || !has(self.default) || self.default in
+                      self.enum'
+                  - message: a required parameter has no default
+                    rule: '!(has(self.required) && self.required && has(self.default))'
+                maxItems: 32
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              quota:
+                description: |-
+                  Quota is the ResourceQuota of a record's namespace, which the Claim
+                  the kind nests renders. A Machine runs in a worker pool's namespace,
+                  not the record's, so the quota bounds the kind's own pods there, such
+                  as a database; the platform holds it to admit at least one Machine of
+                  the kind's size, so the two caps never disagree.
+                properties:
+                  limitsMemory:
+                    description: LimitsMemory is the quota's limits.memory.
+                    pattern: ^[1-9][0-9]*(Mi|Gi)$
+                    type: string
+                  requestsCPU:
+                    description: RequestsCPU is the quota's requests.cpu.
+                    pattern: ^[1-9][0-9]*m?$
+                    type: string
+                  requestsMemory:
+                    description: RequestsMemory is the quota's requests.memory.
+                    pattern: ^[1-9][0-9]*(Mi|Gi)$
+                    type: string
+                required:
+                - limitsMemory
+                - requestsCPU
+                - requestsMemory
+                type: object
+              record:
+                description: Record is the kind of the records the definition makes.
+                properties:
+                  apiVersion:
+                    description: |-
+                      APIVersion is the record's group and version, such as
+                      machines.holos.run/v1alpha1.
+                    maxLength: 128
+                    type: string
+                    x-kubernetes-validations:
+                    - message: a record's apiVersion is machines.holos.run and a version,
+                        such as machines.holos.run/v1alpha1
+                      rule: self.matches('^machines[.]holos[.]run/v[1-9][0-9]*((alpha|beta)[1-9][0-9]*)?$')
+                  kind:
+                    description: Kind is the record's kind, such as App.
+                    maxLength: 63
+                    pattern: ^[A-Z][A-Za-z0-9]*$
+                    type: string
+                  plural:
+                    description: Plural is the record's resource, such as apps.
+                    maxLength: 63
+                    pattern: ^[a-z][a-z0-9]*$
+                    type: string
+                required:
+                - apiVersion
+                - kind
+                - plural
+                type: object
+              records:
+                description: Records caps the records of the kind.
+                properties:
+                  countsTowardMember:
+                    default: true
+                    description: |-
+                      CountsTowardMember is whether a record of the kind counts toward its
+                      creator's cap of apps. A record of a kind that does not, such as an
+                      app inside a persistence layer, counts toward the kind's own Max
+                      alone.
+                    type: boolean
+                  max:
+                    description: |-
+                      Max caps the records of the kind on the cluster, a record being
+                      deleted among them until it is gone. Unset, the kind has no cap of its
+                      own, and the organization's cap still holds.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                type: object
+              registries:
+                description: |-
+                  Registries are the registries, each a host and an optional path, such
+                  as ghcr.io/holos-run, that the service may copy a record's images
+                  from, in addition to the cluster's list. A path matches on a path
+                  boundary, and Docker Hub is docker.io. The host is a dotted DNS name,
+                  never an IP address, localhost or a name of the cluster's own
+                  network. A registry an app's own repositories are in is never copied
+                  from.
+                items:
+                  maxLength: 253
+                  pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?\.)+[a-z]([-a-z0-9]*[a-z0-9])?(:[0-9]{1,5})?(/[a-z0-9]([-a-z0-9._/]*[a-z0-9])?)?$
+                  type: string
+                maxItems: 16
+                type: array
+                x-kubernetes-list-type: set
+                x-kubernetes-validations:
+                - message: a registry is never a name of the cluster's own network,
+                    under .svc, .cluster.local, .internal or .local
+                  rule: self.all(r, !r.matches('^[^/:]*[.](svc|cluster[.]local|internal|local)([:/].*)?$'))
+              sets:
+                description: |-
+                  Sets says whether a record of the kind can be a set's root, and which
+                  roots it may join.
+                properties:
+                  joins:
+                    description: |-
+                      Joins are the kinds, by AppKind name, whose records a record of this
+                      kind may join as a member. Empty, it joins none.
+                    items:
+                      maxLength: 63
+                      type: string
+                    maxItems: 16
+                    type: array
+                    x-kubernetes-list-type: set
+                  root:
+                    description: |-
+                      Root is whether a record of the kind can be a set's root, which other
+                      records join.
+                    type: boolean
+                type: object
+            required:
+            - definition
+            - machines
+            - record
+            type: object
+            x-kubernetes-validations:
+            - message: a kind is either a set's root or joins one, not both
+              rule: '!has(self.sets) || !has(self.sets.joins) || !has(self.sets.root)
+                || !(self.sets.root && size(self.sets.joins) > 0)'
+          status:
+            description: AppKindStatus is what the service found of the kind.
+            properties:
+              conditions:
+                description: 'Conditions are the kind''s conditions: Ready.'
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                maxItems: 8
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+            type: object
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: an AppKind is named by a DNS label, such as app or onyx-preview
+          rule: self.metadata.name.matches('^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$')
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.18.0
+  name: machines.machines.holos.run
+spec:
+  group: machines.holos.run
+  names:
+    categories:
+    - machines-api
+    kind: Machine
+    listKind: MachineList
+    plural: machines
+    singular: machine
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          Machine is one of an app's Machines, which the service runs as one
+          Substrate actor in the app's atespace. It holds what flyctl expects back
+          and Substrate has no place for. Its name is the Machine's ID, 14
+          lower-case hex digits, as Fly.io's are.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: MachineSpec is what flyctl asked for.
+            properties:
+              config:
+                description: |-
+                  Config is the Machine's config exactly as flyctl sent it, as JSON. It
+                  is an opaque string rather than a structured field because flyctl
+                  compares it field by field with what it sent, and a structural schema
+                  would prune fields it does not name.
+
+                  As with a Release's definition, MaxLength counts characters, so
+                  whatever writes a Machine also refuses a config whose stored form
+                  (StoredSize) is over MaxConfigBytes.
+                maxLength: 262144
+                minLength: 2
+                type: string
+              desiredState:
+                description: DesiredState is the state the service keeps the Machine's
+                  actor in.
+                enum:
+                - started
+                - stopped
+                - suspended
+                - destroyed
+                type: string
+              metadata:
+                additionalProperties:
+                  type: string
+                description: |-
+                  Metadata is the Machine's metadata, such as fly_release_id and
+                  fly_process_group, which flyctl writes and reads back.
+                maxProperties: 64
+                type: object
+              name:
+                description: Name is the Machine's name, which flyctl shows.
+                maxLength: 63
+                type: string
+              region:
+                description: |-
+                  Region is the region flyctl asked for, which is kept and returned and
+                  changes nothing.
+                maxLength: 32
+                type: string
+            required:
+            - config
+            - desiredState
+            type: object
+          status:
+            description: MachineStatus is what the service keeps about the Machine's
+              actor.
+            properties:
+              actorName:
+                description: ActorName is the name of the Machine's Substrate actor.
+                maxLength: 253
+                minLength: 1
+                type: string
+              events:
+                description: |-
+                  Events are the Machine's newest events, oldest first, at most
+                  MaxMachineEvents.
+                items:
+                  description: MachineEvent is one event of a Machine, as flyctl reads
+                    it.
+                  properties:
+                    id:
+                      description: ID is the event's ID.
+                      maxLength: 64
+                      type: string
+                    source:
+                      description: Source is who caused the event, such as user or
+                        machines-api.
+                      maxLength: 64
+                      type: string
+                    status:
+                      description: Status is the state the event left the Machine
+                        in.
+                      maxLength: 64
+                      type: string
+                    timestamp:
+                      description: |-
+                        Timestamp is when the event happened, in milliseconds since the Unix
+                        epoch, as flyctl reads it.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    type:
+                      description: Type is the event's type, such as launch, start
+                        or exit.
+                      maxLength: 64
+                      minLength: 1
+                      type: string
+                  required:
+                  - timestamp
+                  - type
+                  type: object
+                maxItems: 20
+                type: array
+                x-kubernetes-list-type: atomic
+              instanceID:
+                description: InstanceID is the ID of this version of the Machine.
+                maxLength: 64
+                type: string
+              lease:
+                description: |-
+                  Lease is the lease flyctl holds on the Machine, if any. The lease
+                  itself is in the service's memory; its nonce hash and expiry are kept
+                  here too, so a restart of the one replica does not refuse the next
+                  update.
+                properties:
+                  expiresAt:
+                    description: ExpiresAt is when the lease ends unless flyctl refreshes
+                      it.
+                    format: date-time
+                    type: string
+                  nonceHash:
+                    description: |-
+                      NonceHash is the SHA-256 of the lease's nonce, in hex. The nonce
+                      itself is never stored.
+                    pattern: ^[0-9a-f]{64}$
+                    type: string
+                required:
+                - expiresAt
+                - nonceHash
+                type: object
+              version:
+                description: |-
+                  Version is the service's own version of the Machine, which flyctl
+                  pins its waits to. It is not Substrate's, which rises on every state
+                  change.
+                maxLength: 64
+                type: string
+            type: object
+            x-kubernetes-validations:
+            - message: a Machine's actor name never changes once set
+              rule: '!has(oldSelf.actorName) || (has(self.actorName) && self.actorName
+                == oldSelf.actorName)'
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: a Machine is named by its ID, 14 lower-case hex digits
+          rule: self.metadata.name.matches('^[0-9a-f]{14}$')
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.18.0
+  name: releases.machines.holos.run
+spec:
+  group: machines.holos.run
+  names:
+    categories:
+    - machines-api
+    kind: Release
+    listKind: ReleaseList
+    plural: releases
+    singular: release
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          Release is one deploy of an app, which flyctl's CreateRelease makes before
+          any Machine changes, so that each deploy is in the Kubernetes audit log. A
+          fly secrets set makes one too, through flyctl's restart deploy.
+
+          Its name is v and its version, such as v7: the version is taken by
+          creating the object, so two deploys cannot take the same one.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              ReleaseSpec is what a deploy asked for and who asked. It is the record of
+              the deploy and never changes.
+            properties:
+              account:
+                description: |-
+                  Account is the Kubernetes identity of the token the deploy carried,
+                  system:serviceaccount:<app>:<account>. The person who minted the token
+                  is in the Kubernetes audit log, not here.
+                maxLength: 512
+                minLength: 1
+                type: string
+              accountUID:
+                description: AccountUID is that ServiceAccount's UID.
+                maxLength: 64
+                type: string
+              app:
+                description: App is the app the Release is for, the namespace it is
+                  in.
+                maxLength: 63
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                type: string
+              buildID:
+                description: BuildID is the build flyctl named, 0 when it named none.
+                format: int64
+                minimum: 0
+                type: integer
+              clientVersion:
+                description: |-
+                  ClientVersion is the flyctl version in the User-Agent of the call that
+                  made the Release, or unknown.
+                maxLength: 64
+                minLength: 1
+                type: string
+              definition:
+                description: |-
+                  Definition is the app's configuration, the effective fly.toml as JSON,
+                  exactly as flyctl sent it. It is an opaque string rather than a
+                  structured field because a structural schema would prune fields the
+                  schema does not name, and a later deploy with no local fly.toml reads
+                  it back unchanged.
+
+                  MaxLength counts characters, and a character can take up to six bytes
+                  once stored as an escaped JSON string, so the service also refuses a
+                  definition whose stored form is over MaxDefinitionBytes, which keeps a
+                  Release well inside etcd's request limit.
+                maxLength: 524288
+                minLength: 2
+                type: string
+              image:
+                description: Image is the image reference flyctl deploys, as it sent
+                  it.
+                maxLength: 4096
+                minLength: 1
+                type: string
+              strategy:
+                description: Strategy is the deploy strategy flyctl sent.
+                enum:
+                - ROLLING
+                - CANARY
+                - IMMEDIATE
+                - BLUEGREEN
+                - ROLLING_ONE
+                - SIMPLE
+                type: string
+              version:
+                description: Version rises by one for each Release of the app.
+                format: int64
+                minimum: 1
+                type: integer
+            required:
+            - account
+            - app
+            - clientVersion
+            - definition
+            - image
+            - strategy
+            - version
+            type: object
+            x-kubernetes-validations:
+            - message: a Release's spec is the record of a deploy and never changes
+              rule: self == oldSelf
+          status:
+            description: |-
+              ReleaseStatus is how the deploy went, as flyctl reports it, and what the
+              service found when it checked the deploy.
+            properties:
+              clientVersion:
+                description: |-
+                  ClientVersion is the flyctl version flyctl reported with the final
+                  phase.
+                maxLength: 64
+                type: string
+              error:
+                description: Error is the error text flyctl reported with a failed
+                  deploy.
+                maxLength: 32768
+                type: string
+              findings:
+                description: |-
+                  Findings are what the service's rules found in the deploy and
+                  admitted, as on a landing zone that is not production (interview Q3).
+                items:
+                  description: Finding is one thing a rule found in a deploy.
+                  properties:
+                    message:
+                      description: Message is a sentence saying what was found.
+                      maxLength: 1024
+                      minLength: 1
+                      type: string
+                    rule:
+                      description: Rule names the rule, in lower case words joined
+                        by dashes.
+                      maxLength: 63
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                  required:
+                  - message
+                  - rule
+                  type: object
+                maxItems: 64
+                type: array
+                x-kubernetes-list-type: atomic
+              phase:
+                description: Phase is where the deploy is.
+                enum:
+                - pending
+                - running
+                - complete
+                - failed
+                - interrupted
+                type: string
+              updatedAt:
+                description: UpdatedAt is when the phase was last written.
+                format: date-time
+                type: string
+            required:
+            - phase
+            type: object
+            x-kubernetes-validations:
+            - message: a Release moves from pending to running, then to complete,
+                failed or interrupted, and a final phase is final
+              rule: self.phase == oldSelf.phase || oldSelf.phase == 'pending' || (oldSelf.phase
+                == 'running' && self.phase != 'pending')
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: a Release is named v and its version, such as v7
+          rule: self.metadata.name.matches('^v[1-9][0-9]{0,17}$') && int(self.metadata.name.substring(1))
+            == self.spec.version
+    served: true
+    storage: true
+    subresources:
+      status: {}

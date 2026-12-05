@@ -1,0 +1,8 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: machines-api-sets
+spec:
+  policyName: machines-api-sets
+  validationActions:
+  - Deny

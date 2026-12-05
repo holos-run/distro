@@ -5674,6 +5674,40 @@ the rest, in the Secrets Manager's shape.
   `TestMachinesAPICredentialsEnabled` renders this path with the gate open,
   with `RENDERTEST_TOOLS=1`.
 
+- **Sets of related claims** (`MachinesAPI.sets`, the pin
+  `machinesAPI.sets`). From machines-api 0.33.0, with secrets, appRoles,
+  requestPath and login, a member record names its root in `spec.root`,
+  and the root's UID in the annotation `machines.holos.run/root-uid`, both
+  of which `app-record-root` keeps as they were created on every cluster
+  with App records, so a member belongs only to the root it joined, never
+  to one made again under the name. Whoever joins needs the owner or
+  editor role on the root's project at the create alone: one who later
+  loses the role keeps the member, and the member its reach into the root,
+  until the member is destroyed. There is no revocation. When the server admits a member it writes in its own
+  namespace, and only there, the Service `set-<root>`, the app plane's
+  Service again under the root's name, on the waypoint and owned by the
+  root's record, and the AuthorizationPolicy `member-<member>` on the
+  waypoint, owned by the member's record: one rule admits the egress
+  gateway's mesh identity to `set-<root>.machines-api.svc.cluster.local`
+  with an `X-Holos-Actor` header, and the rest are the member's own
+  sign-in rules with the root's project groups, so a person with a role on
+  the root opens its members. The member's actors reach the root with an
+  http egress rule for that host on 8082 that sets their actor JWT, which
+  the server checks on the app plane and takes off; the waypoint takes no
+  token of Substrate's issuer, since istiod cannot fetch its keys (its
+  IdP serves with the servicedns signer's certificate). The Role
+  `machines-api-sets` grants Services and AuthorizationPolicies in
+  `machines-api`, and the admission policy `machines-api-sets` holds every
+  such write of the server's to those two shapes, a member's sign-in rules
+  to the root's role groups alone. Its bound on the egress rule is a shape:
+  the set's hosts come from the policy's own root label, so the server's
+  check of the actor JWT against the live set is what decides who reaches
+  a root. A member kind, an AppKind
+  that joins a root, needs 0.33.0's AppKind CRD too, whose rule no longer
+  refuses a kind that joins and sets no `root`. No cluster pins it yet.
+  `TestMachinesAPISetsEnabled` and `TestMachinesAPISetsAdmission` render
+  and load this path with `RENDERTEST_TOOLS=1`.
+
 - **The onyx-standalone kind** (`OnyxStandalone`,
   `components/onyx-standalone.cue`). An Onyx preview that holds its own
   data, from the holos-run/onyx-foss fork's `compose.standalone.yaml`

@@ -107,6 +107,9 @@ AppAdmission: {
 	// argoCDGuard is the policy that refuses Argo CD's write of an App's
 	// object (README, A claim's name and an App's).
 	argoCDGuard: "app-argocd-guard"
+	// rootPolicy is the policy that keeps a record's spec.root as it was
+	// created.
+	rootPolicy: "app-record-root"
 	// argoCDNamespaceGuard is the one that refuses Argo CD's write of any
 	// object in an App's Namespace.
 	argoCDNamespaceGuard: "app-argocd-namespace-guard"
@@ -202,6 +205,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		// the rest, which only KRO writes, as a root's children.
 		let Plurals = [for C in K.app.crds {strings.Split(C, ".")[0]}]
 		let Nested = [for P in Plurals if !list.Contains(K.app.rootPlurals, P) {P}]
+
 		// App's own first, then the other roots' (KRO.app.others).
 		_appWritersRoots: K.app.rootPlurals[0] & Apps
 		ValidatingAdmissionPolicy: "app-writers": spec: {
@@ -371,6 +375,46 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			]
 		}
 
+		// app-record-root keeps a record's root as it was created (the
+		// Preview_Environments planning project, sets-of-related-claims): a
+		// member names its root in spec.root, and the set is that field
+		// alone, so a member never moves to another root, leaves its set or
+		// joins one after its create, whoever writes it. Every root kind's
+		// record (KRO.app.rootPlurals), so a member kind's too, once it is a
+		// root kind of its own. A policy of its own, so app-record, which
+		// machines-api passes the refusals of on to fly, is unchanged.
+		ValidatingAdmissionPolicy: (A.rootPolicy): spec: {
+			failurePolicy: "Fail"
+			matchConstraints: resourceRules: [{
+				apiGroups: [AppGroup]
+				apiVersions: ["*"]
+				operations: ["UPDATE"]
+				resources: K.app.rootPlurals
+			}]
+			variables: [
+				{name: "hadRoot", expression: "has(oldObject.spec) && has(oldObject.spec.root)"},
+				{name: "hasRoot", expression: "has(object.spec) && has(object.spec.root)"},
+				// rootUID is the UID of the root a member joined, which
+				// machines-api writes at its create
+				// (MachinesAPI.sets.rootUIDAnnotation): a member is a member
+				// only of the live root of that UID, so it never moves to a
+				// root made again under the same name either.
+				{name: "oldRootUID", expression: "oldObject.metadata.?annotations[?'\(MachinesAPI.sets.rootUIDAnnotation)'].orValue('')"},
+				{name: "newRootUID", expression: "object.metadata.?annotations[?'\(MachinesAPI.sets.rootUIDAnnotation)'].orValue('')"},
+			]
+			validations: [{
+				expression:        "variables.hadRoot == variables.hasRoot && (!variables.hasRoot || object.spec.root == oldObject.spec.root)"
+				message:           "An app record's root cannot change once it is created."
+				messageExpression: "'The root of ' + request.kind.kind + ' ' + request.name + ' cannot change once it is created: destroy the app and create it again with the root it needs.'"
+				reason:            "Invalid"
+			}, {
+				expression:        "variables.oldRootUID == variables.newRootUID"
+				message:           "An app record's root UID cannot change once it is created."
+				messageExpression: "'The root UID of ' + request.kind.kind + ' ' + request.name + ' cannot change once it is created: destroy the app and create it again under the root it needs.'"
+				reason:            "Invalid"
+			}]
+		}
+
 		// app-atespaces and app-groupgrants hold who writes the kinds an App's
 		// children and a CUE claim's objects share, and what they say.
 		for P in [
@@ -518,6 +562,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			in:  string
 			out: "(\(in)[?'\(L.kind)'].orValue('') in \(json.Marshal(K.app.kinds)) && \(in)[?'\(L.group)'].orValue('') == '\(K.app.group)')"
 		}
+
 		// KROOf is CEL true of a map of labels that are any KRO instance's
 		// child's: KRO's applyset label with its instance labels.
 		let KROOf = {
@@ -632,7 +677,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			]
 		}
 
-		for P in ["app-writers", "app-record", "app-atespaces", "app-groupgrants", "app-backend-impersonation", "app-kind-writers", A.argoCDGuard, A.argoCDNamespaceGuard] {
+		for P in ["app-writers", "app-record", "app-atespaces", "app-groupgrants", "app-backend-impersonation", "app-kind-writers", A.rootPolicy, A.argoCDGuard, A.argoCDNamespaceGuard] {
 			ValidatingAdmissionPolicy: (P): metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 			ValidatingAdmissionPolicyBinding: (P): {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"

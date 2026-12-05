@@ -616,6 +616,11 @@ func TestAdmissionPolicies(t *testing.T) {
 	check(write{name: "KRO sets a label of its own choosing on an App", as: asKRO, method: "PUT", obj: upd, refuse: "KRO may change only the finalizers"})
 	check(write{name: "the Machines service changes an App", as: asMachinesAPI, method: "PUT", obj: current(seeded)})
 	check(write{name: "a person changes an App", as: asPerson, method: "PUT", obj: current(seeded), refuse: "Only the Machines service may change App seeded"})
+	// A record's root is kept as it was created (app-record-root), even by
+	// the Machines service.
+	upd = current(seeded)
+	upd["spec"].(map[string]any)["root"] = "layer"
+	check(write{name: "the Machines service gives an App a root", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "The root of App seeded cannot change"})
 	st := current(seeded)
 	st["status"] = map[string]any{"state": "ACTIVE"}
 	check(write{name: "KRO writes an App's status", as: asKRO, method: "PUT", obj: st, path: statusPath(seeded)})
