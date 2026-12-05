@@ -102,3 +102,79 @@ unless `params.cloudflare_analytics_token` is set, for instance with
 `HUGOxPARAMSxCLOUDFLARE_ANALYTICS_TOKEN` in the deploy (`x` as the
 delimiter, since the key holds underscores), and only production builds
 include it. There is no Google script.
+
+## Accessibility check
+
+`tests/a11y/check.mjs` serves `public/` on a localhost port and runs
+[axe](https://github.com/dequelabs/axe-core) in Chromium against the home
+page, `/docs/`, `/docs/getting-started/`, `/docs/agents/`, `/docs/glossary/`
+and `/post-quantum/`, on screen and in print, and fails on any WCAG 2.0 or
+2.1 A or AA violation. It has its own `package.json`, so the site's PostCSS
+dependencies stay as they are. After `hack/site.sh build`:
+
+```sh
+cd site/tests/a11y
+npm ci
+npx playwright install chromium   # once; or set CHROMIUM_PATH to a Chromium
+node check.mjs
+```
+
+## CI and deploys
+
+`.github/workflows/site.yaml` runs on pull requests and pushes to `main` that
+touch the site, `docs/`, `README.md`, `AGENTS.md`, `tools/site-content/`,
+`hack/site.sh`, `holos/capabilities/`, `holos/tools.sh`, `go.mod`, `go.sum`
+or the workflow itself, and on demand.
+It never uses `pull_request_target` and never commits or pushes.
+
+- **Build** tests `tools/site-content`, runs `hack/site.sh build` with Hugo
+  extended at `HUGO_VERSION` (checked against the release's checksums), Go
+  from `go.mod`, Node 22 and cue from `holos/tools.sh`, and uploads `public/`
+  as the `site-public` artifact.
+- **Accessibility** runs the check above on that artifact.
+- **Preview**, for a pull request from a branch of holos-run/distro, deploys
+  the artifact to the Pages project under the pull request's branch name and
+  keeps one comment on the pull request with the URL. A fork's pull request
+  gets no secrets, so its preview is skipped and the run summary says so.
+- **Production**, for a push to `main` or a manual run on `main`, deploys the
+  artifact to the project's `main` branch, its production branch, once the
+  accessibility check passes.
+
+Both deploys are off until turned on, and the run summary says which
+variable turns each on. Once on, a deploy whose secret or variables are
+missing is skipped, not failed, with a line in the run summary naming what is
+missing. Everything below is made in holos-run/distro's settings, with
+exactly these names:
+
+| Kind | Name | Where | Value |
+| --- | --- | --- | --- |
+| Variable | `CLOUDFLARE_ACCOUNT_ID` | Repository | The Cloudflare account that holds the Pages project. |
+| Variable | `CLOUDFLARE_PAGES_PROJECT` | Repository | The Pages project's name; a direct-upload project with `main` as its production branch. |
+| Variable | `CLOUDFLARE_ANALYTICS_TOKEN` | Repository | The Web Analytics beacon token. It is public, in every page, so a variable, not a secret; only `main` builds set it. |
+| Secret | `CLOUDFLARE_PREVIEW_API_TOKEN` | Repository | A token with Cloudflare Pages edit rights, for previews. |
+| Environment | `holos-run-site` | Environments | Deployment branches limited to `main` alone (selected branches, `main`). |
+| Secret | `CLOUDFLARE_API_TOKEN` | Environment `holos-run-site` | A token with Cloudflare Pages edit rights, for production. |
+| Variable | `SITE_PREVIEW_ENABLED` | Repository | `true` turns previews on. |
+| Variable | `SITE_PRODUCTION_ENABLED` | Repository | `true` turns production deploys on. |
+
+A Pages token reaches every project in the account, go.holos.run's among
+them, unless Cloudflare lets it be scoped to one project; if it does, scope
+both tokens to the site's Pages project. The production token lives only in
+the protected environment, which only a run on `main` can open. A run that
+names an environment that does not exist creates it without protection, so
+the production job does not name `holos-run-site` until
+`SITE_PRODUCTION_ENABLED` is set. Turn deploys on in this order:
+
+1. Make the Pages project, and set `CLOUDFLARE_ACCOUNT_ID`,
+   `CLOUDFLARE_PAGES_PROJECT` and `CLOUDFLARE_ANALYTICS_TOKEN`.
+2. Add `CLOUDFLARE_PREVIEW_API_TOKEN`, then set `SITE_PREVIEW_ENABLED` to
+   `true`.
+3. Make the `holos-run-site` environment and its deployment branch rule
+   (`main` alone), add `CLOUDFLARE_API_TOKEN` to it, and only then set
+   `SITE_PRODUCTION_ENABLED` to `true`.
+
+The preview build runs a pull request's code, `tools/site-content` and Hugo,
+but holds no secret; the preview job runs none of it and only uploads the
+files the build made. Previews are built with the production `baseURL`, so
+pages link to each other by path and work on the preview host, while the
+`og:url` tags and `llms.txt` name `https://holos.run/`.
