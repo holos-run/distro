@@ -10,7 +10,9 @@ why it does not apply.
 Paths are relative to the submodule, `holos/vendor/substrate-<commit>`, at a
 cluster's pin, `pins.substrate.commit` (`holos/pins/<cluster>.cue`), and `steps/` is
 `cmd/ate-setup/internal/steps/`. The pin this table was read against is
-`e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8`, every cluster's. While clusters are on
+`5768593458a973782b06a246b7c0c5e0236bcbf4`, marina's. Every other cluster is on
+`e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8`, which differs from it in no file under
+`manifests/` or `cmd/ate-setup/`, so no row differs. While clusters are on
 different pins it is the newest, and a row that an older tree differs on says so.
 
 **Re-read this table against the new ate-setup on every bump.** Walk

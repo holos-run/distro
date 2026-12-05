@@ -21,7 +21,8 @@ The forks are public, since a fork of a public repository cannot be private.
 
 | Fork | Branch | Commit |
 | --- | --- | --- |
-| holos-run/substrate | `holos-2026-11-25` | `e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8` |
+| holos-run/substrate | `holos-2026-11-25` | `e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8`, every cluster but marina |
+| holos-run/substrate | `holos-2026-11-25` | `5768593458a973782b06a246b7c0c5e0236bcbf4`, marina |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/flyctl | `holos-2026-12-03` | `00a4061f04d28a375812e3b517ce1d13037756a1` |
 | holos-run/onyx-foss | `holos-2026-12-04` | `8f58b08a7d6d56bf30aa0225e977d430561f7f6b` |
@@ -36,8 +37,11 @@ platform vendors Substrate from (`holos/vendor/substrate-<commit>`).
 
 Each cluster pins its own commits, in `pins.substrate` and `pins.kagent` of
 `holos/pins/<cluster>.cue`, and there is a submodule per Substrate commit a
-cluster pins. Every cluster is on the pins above. When they differ, the table
-gets a row for each commit in use, and says which clusters are on it.
+cluster pins. When they differ, the table gets a row for each commit in use,
+and says which clusters are on it. Marina is on `57685934`, `e54c359a` with
+the one commit below; every other cluster is on `e54c359a`. kagent stays on
+its pin everywhere: its replace names `e54c359a`, and the commit only adds a
+field kagent does not use.
 
 It is not upstream's head. The next commit, `17fbd12f` (upstream #4053), moves
 Substrate to Kubernetes v0.38.0-beta.0, whose apimachinery and client-go use
@@ -66,10 +70,51 @@ branch moves and a tag can be moved, so neither says what was built.
 
 ## What each fork carries
 
-The Substrate fork carries nothing yet. It is the place for a patch Substrate
-needs to run on Talos, such as a `certificates.k8s.io/v1beta1` fallback or an
-optional credential provider mount, and the branch a pull request to upstream
-starts from.
+The Substrate fork carries one commit on top of upstream's `e54c359a`, on
+`holos-2026-11-25`. It is the place for a patch Substrate needs, such as a
+`certificates.k8s.io/v1beta1` fallback or an optional credential provider
+mount, and the branch a pull request to upstream starts from.
+
+- **A DurableDir has a size.** `DurableDirVolumeSource` gets `size_bytes`.
+  On gVisor, each DurableDir is a tmpfs inside the sandbox, which runsc sizes
+  at half the node's memory when the mount names no size. The commit passes
+  `size=` in the volume's `dev.gvisor.spec.mount.<name>.options` annotation:
+  `size_bytes`, or an even share of the template's memory limit across its
+  DurableDirs when it is 0. ateapi refuses a template whose DurableDirs
+  together are larger than its memory limit, and a repoint that would shrink
+  a DurableDir with no size by lowering the memory limit. A write past the
+  size fails with ENOSPC inside the actor. MicroVM keeps its DurableDirs on
+  the host disk and does not apply it. The same change is proposed upstream;
+  the fork drops the commit once upstream takes it. runsc compares the
+  annotation on a MEMORY restore (`restore-spec-validation`, enforce by
+  default), so it refuses to restore a gVisor actor with a DurableDir from a
+  MEMORY snapshot taken before the bump.
+
+  machines-api writes the sizes from the Machine's memory and `[mounts]`'
+  `initial_size` from v0.31.0 on. A cluster takes v0.31.0 or later only
+  together with this commit: on
+  `e54c359a` the sizes are ignored, and the release's `mount-memory` finding
+  says something that is not true there.
+
+  The gVisor worker pods keep no memory limit, as a second fence around the
+  sandboxes. A limit would cover them, since each sandbox's cgroup is a child
+  of the worker container's (`cgroup.Delegate` in the fork; on marina the
+  container's cgroup holds the `worker` leaf, and runsc puts a leaf per
+  sandbox beside it). But it would be the wrong fence:
+
+  - The kubelet sets `memory.oom.group` to 1 on the worker container (read on
+    marina's kubelet 1.37), so an overrun kills the worker and every actor on
+    it, not the one that overran.
+  - The worker reports its `limits.memory`, less its reserve, as its
+    capacity, through the downward API. Without a limit it reports its whole
+    node. The platform pool and every claim's copy of it run on the same
+    general nodes with no anti-affinity, and two of the platform pool's three
+    workers share marina-general-3 today, so a limit has to be sized per node, and it lowers the capacity
+    the scheduler books actors against.
+  - The scheduler books an actor's memory limit, and its DurableDirs hold up
+    to that much again. A limit equal to the capacity would be overrun by
+    design, so it needs headroom of twice the booked memory, and then it
+    bounds nothing tighter than the per-actor sizes already do.
 
 The kagent fork carries one commit on top of upstream:
 
@@ -437,7 +482,8 @@ Each fork's images and charts are tagged
 `0.0.0-holos.<YYYYMMDD>.<7-character SHA>`, with a `v` in front for
 Substrate, whose publish command accepts only a `vMAJOR.MINOR.PATCH[-PRERELEASE]`
 tag. Helm wants a chart version without the `v`. At the pins above they are
-`v0.0.0-holos.20261124.e54c359` and `0.0.0-holos.20261125.c1dbae1`.
+`v0.0.0-holos.20261124.e54c359` (`v0.0.0-holos.20261205.5768593` for marina's
+Substrate) and `0.0.0-holos.20261125.c1dbae1`.
 
 The Temporal server image is tagged `<upstream>-holos.<n>`, such as
 `1.32.2-holos.1`: upstream's release, which upstream tags its own image with,

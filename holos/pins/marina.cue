@@ -132,10 +132,12 @@ pins: marina: {
 	// other (pins.cue). The release that stores and delivers secrets (0.9.0) takes
 	// secrets: true with its version and initDigest, which opens the server's secrets listener
 	// and points it at Substrate's actor JWT issuer; cue vet refuses it on an older release.
+	// 0.31.0 sizes each [mounts] DurableDir, which only substrate.commit 5768593 applies, so
+	// a cluster takes the two together (docs/forks.md).
 	machinesAPI: {
-		version:       "0.30.0"
-		digest:        "sha256:4fd6e87f908b799c763c78d2cd64c08eafc526c3f7c299cb38c2852e34741f8d"
-		initDigest:    "sha256:40de12414d702ef13af80190062385da8eaee9beebc6fab71c47d9e4e0c634f6"
+		version:       "0.31.0"
+		digest:        "sha256:edbe896cff314a6a84d71d8d65b72ed6e07a0eb517fb938f3e86796600711730"
+		initDigest:    "sha256:209c8e83d09d939f9bef1024c0fd8d521ecead51787d64b1011119cddcdea380"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true
@@ -192,23 +194,24 @@ pins: marina: {
 		digest:  "sha256:e33d995aa4f21d4861b5e7715e9674f8bf305278cf359ad32f9ea55d38272d5c"
 	}
 
-	// The fork's holos-2026-11-25 branch: upstream main at e54c359a with
-	// nothing added, the newest commit kagent builds against (docs/forks.md).
+	// The fork's holos-2026-11-25 branch: upstream main at e54c359a, the newest
+	// commit kagent builds against, and the one commit that sizes a DurableDir
+	// (docs/forks.md). kagent's replace stays on e54c359a.
 	substrate: {
-		commit:  "e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8"
-		version: "v0.0.0-holos.20261124.e54c359"
+		commit:  "5768593458a973782b06a246b7c0c5e0236bcbf4"
+		version: "v0.0.0-holos.20261205.5768593"
 		digests: {
-			"ate-idp-server":     "sha256:1f6bb785e7f8c1fd77b893e6952756ba740add971ce53d446fb1626a6146a702"
-			ateapi:               "sha256:3d1eca0ec41506f64af2a91970f46bd7961c202fc4185f943f27dc7a786daad4"
-			atecontroller:        "sha256:5ed02c1701a130e496e81e3e8a37f95e014f6767771b6847d1857ed440a928e0"
-			atelet:               "sha256:d8a889cc247ceb7b76458d9a36146f2b34aac17ac82e8191b6a5442ceb8d7780"
-			atenet:               "sha256:783882a760d28a9e6674c74daed960684426e76b0ed1fb0dd2890081a8944702"
-			"ateworker-gvisor":   "sha256:0ab15956e9da7ef494c8318ed498885add98309892170e191b6ae8217aba6d21"
-			"ateworker-microvm":  "sha256:c694ac3ec823361220b160c69f843bb08cccb2511c54eb4ce536cfc1ea991031"
-			"envoy-dataplane":    "sha256:1254a96d87a1a2e216114614606a223a48e387c7d4c5cf6683b13d8f91df007d"
-			"kubernetes-secrets": "sha256:3903280cc6024acd1ce8ef247d759dac702a17a5dce1f6b10e714d201005f25d"
-			"objectstore-plugin": "sha256:89b60788cf49083a088175adf48749d38c9a847aa4d0bbd9db31ac5b3d977410"
-			podcertcontroller:    "sha256:4473113d8da57b74d72c611c57465a618aac78b9b25eeb162e8f2fae6396e08e"
+			"ate-idp-server":     "sha256:8f780abba191d5d223220a376ef5daaad6ce0669f3a1aacad20dd147aeac8da6"
+			ateapi:               "sha256:c571584844d655055deabb44ea438de68b1441d153c815826b5481917a204e3a"
+			atecontroller:        "sha256:d4f8e0cb799d27bd9d99f5a3c724bfaf3ace86ec071e58f7c911e30a5bd40201"
+			atelet:               "sha256:b4fdcb6a97f89a730e22deb5180c0ea5bf87e454fa31cecc9822c334fdd76f46"
+			atenet:               "sha256:2cbbaa262233f2369eefcbf38fb07be8687a4fc11d3884b7c9f87e0d42c15a5e"
+			"ateworker-gvisor":   "sha256:c9ce24c5d7c77b696477841a483f6df62e1df72b7b8506fc59ab3eda873023b1"
+			"ateworker-microvm":  "sha256:7ecc9f94381c5cc7548d487cdbeeb2dc62c2b57a1c2910d7f3f51ef673d09fe3"
+			"envoy-dataplane":    "sha256:2f03170aace8dfd5193782793063b4dca23e2d2a254442dce694845da0b35d43"
+			"kubernetes-secrets": "sha256:d3e24d3b1fa9b1ca4f682e43d3127137d255aaf98e4cb3c62690dbe4a5be8faf"
+			"objectstore-plugin": "sha256:9f8ae930d9cfa5d7a18728dacf5ab723d5593027bacfba16946866f86049b8c5"
+			podcertcontroller:    "sha256:a57c229da873ef6479e9de945e7cc708ab17ea7af85c71e803b58144a8b689af"
 		}
 		grpcurl: {
 			version: "v1.9.3-alpine"
