@@ -1,0 +1,41 @@
+# Holos
+
+> {{ site.Params.description }}
+
+Holos is built in the open in holos-run/distro: a Kubernetes platform written in CUE, rendered into plain manifests that Argo CD syncs to Talos clusters. Each page below links to its Markdown form. Start a coding agent with the onboarding ladder (AGENTS.md), which says how far each claim can be checked and where to stop and ask its person.
+
+- [Full documentation bundle (llms-full.txt)]({{ "llms-full.txt" | absURL }}): every docs page in one Markdown file.
+{{- $docs := site.GetPage "/docs" }}
+{{- with $docs }}
+
+## Docs
+
+{{ template "llms-entry" . }}
+{{- range .RegularPages.ByWeight }}
+{{ template "llms-entry" . }}
+{{- end }}
+{{- range .Sections.ByWeight }}
+
+## {{ .LinkTitle }}
+
+{{ template "llms-entry" . }}
+{{- range .RegularPages.ByWeight }}
+{{ template "llms-entry" . }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+## Optional
+
+- [Repository]({{ site.Params.github_repo }}): source code, issues and releases of the Holos distro.
+{{- range where site.Sections "Section" "not in" (slice "docs") }}
+{{ template "llms-entry" . }}
+{{- end }}
+{{/* end with a newline */}}
+
+{{- define "llms-entry" -}}
+{{- $url := .Permalink -}}
+{{- with .OutputFormats.Get "markdown" }}{{ $url = .Permalink }}{{ end -}}
+{{- $desc := or .Params.description .Params.summary (printf "Holos documentation: %s." .Title) -}}
+- [{{ .Title }}]({{ $url }}): {{ replaceRE `\s+` " " (strings.TrimSpace $desc) }}
+{{- end -}}

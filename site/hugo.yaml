@@ -1,0 +1,160 @@
+# The holos.run website. See README.md.
+#
+# The deploy workflow may override baseURL for a preview.
+baseURL: 'https://holos.run/'
+locale: 'en-US'
+title: 'Holos'
+
+enableRobotsTXT: true
+
+# Last-modified dates would come from the generated pages under content/, not
+# the docs they are made from, so they are left off.
+enableGitInfo: false
+
+disableKinds:
+  - taxonomy
+  - term
+
+security:
+  allowContent:
+    - '^text/html$'
+    - '^text/markdown$'
+  # Hugo runs PostCSS under Node's permission model, which needs Node 22.
+  node:
+    permissions:
+      allowRead: ["*"]
+
+menu:
+  main:
+    - name: "Capabilities"
+      weight: 10
+      pageRef: "/docs/capabilities"
+    - name: "Post-quantum"
+      weight: 20
+      pageRef: "/post-quantum"
+    - name: "For executives"
+      weight: 30
+      pageRef: "/executives"
+    - name: "Developers"
+      weight: 40
+      pageRef: "/developers"
+    - name: "Docs"
+      weight: 50
+      pageRef: "/docs"
+    - name: "Blog"
+      weight: 60
+      pageRef: "/blog"
+    - name: "GitHub"
+      weight: 70
+      pre: "<i class='fab fa-github pe-1'></i>"
+      url: "https://github.com/holos-run/distro"
+
+markup:
+  goldmark:
+    renderer:
+      unsafe: true
+    parser:
+      attribute:
+        block: true
+      # Match GitHub's heading IDs so anchors in docs/ keep working.
+      autoHeadingIDType: github
+  highlight:
+    guessSyntax: false
+    # Classes, not inline styles, so assets/scss/_chroma.scss can hold the
+    # colours to WCAG AA on the code background.
+    noClasses: false
+  tableOfContents:
+    startLevel: 2
+    endLevel: 3
+    ordered: false
+
+mediaTypes:
+  text/llms:
+    suffixes:
+      - txt
+  text/llms-full:
+    suffixes:
+      - txt
+
+outputFormats:
+  LLMS:
+    mediaType: text/llms
+    baseName: llms
+    isPlainText: true
+    notAlternative: true
+  LLMSFULL:
+    mediaType: text/llms-full
+    baseName: llms-full
+    isPlainText: true
+    notAlternative: true
+
+outputs:
+  home: [HTML, LLMS, LLMSFULL]
+  section: [HTML, MARKDOWN]
+  page: [HTML, MARKDOWN]
+
+params:
+  description: "Holos is a distribution of the CNCF ecosystem for regulated companies: the capabilities projects and vendors build, integrated into one governed platform."
+  github_repo: "https://github.com/holos-run/distro"
+  github_branch: "main"
+
+  copyright:
+    authors: "The Holos Authors"
+    from_year: 2024
+
+  # The Book a briefing button in the navbar.
+  booking_url: "https://cal.com/jeffmccune"
+
+  # Cloudflare Web Analytics. The snippet is left out while the token is
+  # empty; set it in the deploy, for example with HUGOxPARAMSxCLOUDFLARE_ANALYTICS_TOKEN.
+  cloudflare_analytics_token: ""
+
+  offlineSearch: true
+  offlineSearchSummaryLength: 140
+
+  mermaid:
+    # Pinned, since Docsy fetches the script from a CDN at build time.
+    version: "11.12.1"
+    theme: dark
+
+  ui:
+    navbar_logo: false
+    sidebar_menu_compact: true
+    sidebar_menu_foldable: true
+    sidebar_search_disable: false
+    breadcrumb_disable: false
+    showLightDarkModeMenu: false
+    feedback:
+      enable: false
+
+  links:
+    user:
+      - name: "Discord"
+        url: "https://discord.gg/JgDVbNpye7"
+        icon: "fab fa-discord"
+    developer:
+      - name: "GitHub"
+        url: "https://github.com/holos-run/distro"
+        icon: "fab fa-github"
+
+module:
+  proxy: direct
+  hugoVersion:
+    extended: true
+    min: 0.163.3
+  mounts:
+    # Written from docs/, README.md and AGENTS.md by tools/site-content.
+    - source: content
+      target: content
+    # Pages that exist only for the site, such as the landing page.
+    - source: pages
+      target: content
+    - source: layouts
+      target: layouts
+    - source: static
+      target: static
+    - source: assets
+      target: assets
+  imports:
+    - path: github.com/google/docsy
+      disable: false

@@ -1,0 +1,317 @@
+// holos.run styles on top of Docsy. Colours are set in _variables_project.scss.
+
+@import "chroma";
+
+@font-face {
+  font-family: "Source Code Pro";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../fonts/source-code-pro/SourceCodePro-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Source Code Pro";
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../fonts/source-code-pro/SourceCodePro-Italic-latin.woff2") format("woff2");
+}
+
+:root {
+  --td-pre-bg: #{$sol-base02};
+}
+
+// Body text stays base1 everywhere, boxes and the footer included.
+.td-box--dark,
+.td-box--primary,
+.td-box--secondary,
+.td-box--0,
+.td-box--1,
+.td-box--2,
+.td-box--3,
+.td-footer {
+  color: $sol-base1;
+  background-color: $sol-base02;
+
+  h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
+    color: $sol-base2;
+  }
+
+  a:not(.btn) {
+    color: $hr-link;
+  }
+}
+
+.td-box--secondary,
+.td-box--1,
+.td-box--3 {
+  background-color: $sol-base03;
+}
+
+.td-footer {
+  border-top: 1px solid $border-color;
+
+  .td-footer__links-item a {
+    color: $sol-base1 !important;
+
+    &:hover {
+      color: $sol-base2 !important;
+    }
+  }
+}
+
+// Headings and code in Source Code Pro.
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
+.navbar-brand__name,
+.td-cover-block h1 {
+  font-family: $hr-font-mono;
+}
+
+.td-content {
+  code {
+    color: $sol-base2;
+    background-color: $sol-base02;
+  }
+
+  pre code {
+    background-color: transparent;
+  }
+
+  .highlight pre,
+  pre {
+    background-color: $sol-base02;
+    color: $sol-base1;
+  }
+
+  // Docsy shows the description as a lead; keep it base1, not muted.
+  .lead {
+    color: $sol-base1;
+  }
+
+  // The glossary is a definition list.
+  dt {
+    color: $sol-base2;
+    margin-top: 1rem;
+  }
+
+  dd {
+    margin-left: 1.5rem;
+  }
+
+  table {
+    color: $sol-base1;
+  }
+}
+
+// Navbar: base02, with the menu in base1 and the active item in base2.
+.td-navbar {
+  background: $sol-base02;
+  border-bottom: 1px solid $border-color;
+
+  .navbar-brand {
+    color: $sol-base2;
+  }
+
+  .nav-link {
+    color: $sol-base1;
+
+    &:hover,
+    &:focus,
+    &.active {
+      color: $sol-base2;
+    }
+
+    &.active {
+      text-decoration: underline;
+      text-underline-offset: 0.35em;
+    }
+  }
+}
+
+.hr-navbar__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+
+  @include media-breakpoint-up(lg) {
+    width: auto;
+  }
+}
+
+// The Book a briefing button: base03 on the lightened blue, 6.28:1.
+.hr-btn-briefing {
+  --bs-btn-color: #{$sol-base03};
+  --bs-btn-bg: #{$hr-link};
+  --bs-btn-border-color: #{$hr-link};
+  --bs-btn-hover-color: #{$sol-base03};
+  --bs-btn-hover-bg: #{$hr-link-hover};
+  --bs-btn-hover-border-color: #{$hr-link-hover};
+  --bs-btn-active-color: #{$sol-base03};
+  --bs-btn-active-bg: #{$hr-link-hover};
+  --bs-btn-focus-shadow-rgb: 95, 175, 232;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.hr-btn-briefing--mobile {
+  --bs-btn-padding-y: 0.25rem;
+  --bs-btn-padding-x: 0.6rem;
+  --bs-btn-font-size: 0.875rem;
+}
+
+.btn-outline-light {
+  --bs-btn-color: #{$sol-base2};
+  --bs-btn-border-color: #{$sol-base1};
+  --bs-btn-hover-color: #{$sol-base03};
+  --bs-btn-hover-bg: #{$sol-base2};
+}
+
+// Search: the input and the results popover on base02.
+.td-search__input {
+  background-color: $sol-base03;
+  color: $sol-base2;
+
+  &::placeholder {
+    color: $sol-base1;
+  }
+}
+
+.td-offline-search-results,
+.popover {
+  --bs-popover-bg: #{$sol-base02};
+  --bs-popover-body-color: #{$sol-base1};
+  --bs-popover-header-bg: #{$sol-base03};
+  --bs-popover-header-color: #{$sol-base2};
+  --bs-popover-border-color: #{$border-color};
+}
+
+// Sidebar and breadcrumb text stay base1 on base03.
+.td-sidebar,
+.td-sidebar-toc {
+  background-color: $sol-base03;
+}
+
+.td-sidebar-nav a,
+.td-sidebar-link {
+  color: $sol-base1;
+}
+
+.td-sidebar-nav a.active,
+.td-sidebar-link.active {
+  color: $hr-link;
+}
+
+.breadcrumb-item.active,
+.breadcrumb-item + .breadcrumb-item::before {
+  color: $sol-base1;
+}
+
+// Pages outside docs/ and blog/.
+.hr-page {
+  padding-top: 2rem;
+  padding-bottom: 3rem;
+  max-width: 60rem;
+
+  @include media-breakpoint-up(md) {
+    padding-top: 6rem;
+  }
+}
+
+// Print: Solarized Light colours, and no navigation, so a page saves as a
+// readable PDF.
+@media print {
+  :root,
+  body {
+    --bs-body-bg: #{$hr-print-bg};
+    --bs-body-color: #{$hr-print-text};
+    --bs-emphasis-color: #{$hr-print-heading};
+    --bs-heading-color: #{$hr-print-heading};
+    --bs-link-color: #{$hr-print-link};
+    --bs-link-color-rgb: 25, 95, 145;
+    --bs-link-hover-color: #{$hr-print-link};
+    --bs-secondary-bg: #{$sol-base2};
+    --bs-tertiary-bg: #{$sol-base2};
+    --bs-border-color: #{$sol-base1};
+    --td-pre-bg: #{$sol-base2};
+    background-color: $hr-print-bg !important;
+    color: $hr-print-text !important;
+  }
+
+  .td-navbar,
+  .td-sidebar,
+  .td-sidebar-toc,
+  .td-footer,
+  .breadcrumb,
+  .td-page-meta,
+  .hr-btn-briefing,
+  .td-search {
+    display: none !important;
+  }
+
+  // The content takes the page once the sidebars are gone.
+  .td-main main[role="main"] {
+    flex: 0 0 100%;
+    max-width: 100%;
+    padding-left: 0 !important;
+  }
+
+  .td-main,
+  .td-outer,
+  .td-box,
+  .td-cover-block,
+  .td-content {
+    background: $hr-print-bg !important;
+    color: $hr-print-text !important;
+  }
+
+  h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6, dt,
+  .td-content .lead,
+  .td-box h2 {
+    color: $hr-print-heading !important;
+  }
+
+  blockquote,
+  blockquote p,
+  .td-content p,
+  .td-content li,
+  .td-content dd,
+  .td-box p {
+    color: $hr-print-text !important;
+  }
+
+  a,
+  .td-box a:not(.btn) {
+    color: $hr-print-link !important;
+  }
+
+  .td-content code,
+  .td-content pre,
+  .chroma {
+    background-color: $sol-base2 !important;
+    color: $sol-base02 !important;
+  }
+
+  // Code tokens print in one dark colour: the screen accents are too light
+  // for a light page.
+  .chroma span {
+    color: $sol-base02 !important;
+  }
+
+  table,
+  .table,
+  .td-content table {
+    --bs-table-color: #{$hr-print-text};
+    --bs-table-bg: transparent;
+    --bs-table-striped-color: #{$hr-print-text};
+    --bs-table-striped-bg: #{$sol-base2};
+    color: $hr-print-text !important;
+
+    th,
+    td {
+      color: $hr-print-text !important;
+    }
+  }
+}
