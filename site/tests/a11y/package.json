@@ -1,0 +1,13 @@
+{
+  "name": "holos-run-site-a11y",
+  "private": true,
+  "description": "Axe accessibility check of the built holos.run site (site/public), run by .github/workflows/site.yaml.",
+  "type": "module",
+  "scripts": {
+    "check": "node check.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "playwright": "1.65.2"
+  }
+}
