@@ -21,8 +21,8 @@ The forks are public, since a fork of a public repository cannot be private.
 
 | Fork | Branch | Commit |
 | --- | --- | --- |
-| holos-run/substrate | `holos-2026-11-25` | `e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8`, every cluster but marina |
-| holos-run/substrate | `holos-2026-11-25` | `5768593458a973782b06a246b7c0c5e0236bcbf4`, marina |
+| holos-run/substrate | `holos-2026-11-25` | `5768593458a973782b06a246b7c0c5e0236bcbf4`, marina and shipyard |
+| holos-run/substrate | `holos-2026-11-25` | `e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8`, cartography, tidepool and treasury |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/flyctl | `holos-2026-12-03` | `00a4061f04d28a375812e3b517ce1d13037756a1` |
 | holos-run/onyx-foss | `holos-2026-12-04` | `8f58b08a7d6d56bf30aa0225e977d430561f7f6b` |
@@ -38,8 +38,10 @@ platform vendors Substrate from (`holos/vendor/substrate-<commit>`).
 Each cluster pins its own commits, in `pins.substrate` and `pins.kagent` of
 `holos/pins/<cluster>.cue`, and there is a submodule per Substrate commit a
 cluster pins. When they differ, the table gets a row for each commit in use,
-and says which clusters are on it. Marina is on `57685934`, `e54c359a` with
-the one commit below; every other cluster is on `e54c359a`. kagent stays on
+and says which clusters are on it. Marina and shipyard, the clusters that run
+machines-api, are on `57685934`, `e54c359a` with the one commit below.
+Cartography, tidepool and treasury run Substrate without machines-api, so no
+Machine of theirs has `[mounts]`, and they stay on `e54c359a`. kagent stays on
 its pin everywhere: its replace names `e54c359a`, and the commit only adds a
 field kagent does not use.
 
@@ -483,7 +485,7 @@ Each fork's images and charts are tagged
 Substrate, whose publish command accepts only a `vMAJOR.MINOR.PATCH[-PRERELEASE]`
 tag. Helm wants a chart version without the `v`. At the pins above they are
 `v0.0.0-holos.20261124.e54c359` (`v0.0.0-holos.20261205.5768593` for marina's
-Substrate) and `0.0.0-holos.20261125.c1dbae1`.
+and shipyard's Substrate) and `0.0.0-holos.20261125.c1dbae1`.
 
 The Temporal server image is tagged `<upstream>-holos.<n>`, such as
 `1.32.2-holos.1`: upstream's release, which upstream tags its own image with,
