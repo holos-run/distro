@@ -16,10 +16,12 @@ import beta "github.com/holos-run/holos/api/core/v1beta1:core"
 // The component sets holos.spec.tasks, as #HelmTasks gives them. The
 // tasks write the same files to deploy/ as the v1alpha6 artifacts of
 // component.cue. holos render platform runs every component's tasks in one
-// graph, and a task with the same kind, options and input bytes as another,
-// such as the helm task of a chart rendered with the same values on every
-// cluster, runs once and shares its output. component.cue gives holos the
-// TaskSet schema when ComponentAPIVersion is v1beta1.
+// graph, and a task that sets dedupe: true and has the same kind, options
+// and input bytes as another, such as the helm task of a chart rendered with
+// the same values on every cluster, runs once and shares its output. Since
+// holos v0.108.0 a task shares only when it sets dedupe; #HelmTasks sets it
+// on helm. component.cue gives holos the TaskSet schema when
+// ComponentAPIVersion is v1beta1.
 
 // #HelmTasks are the tasks of #HelmArtifact (component.cue) for a v1beta1
 // component: helm renders the chart from the component's vendor/ cache;
@@ -46,6 +48,12 @@ import beta "github.com/holos-run/holos/api/core/v1beta1:core"
 		helm: {
 			kind:   "Helm"
 			output: "helm-output.yaml"
+			// Share the run with every helm task of the same chart, values
+			// and options, such as this component's on another cluster of
+			// the same Kubernetes version. The slice Command task does not
+			// set it: holos cannot prove a command hermetic, and it would
+			// need an identity.
+			dedupe: true
 			"helm": {
 				"chart":       chart
 				"values":      values

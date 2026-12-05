@@ -41,13 +41,13 @@ runs there.
 ### The `holos` CLI release the distro pins
 
 The first thing a render installs is the `holos` CLI. The distro pins its
-v0.107.0 release, published on 2026-12-05
-(`gh release view v0.107.0 -R holos-run/holos`): `HOLOS_VERSION` in
+v0.108.0 release, published on 2026-12-05
+(`gh release view v0.108.0 -R holos-run/holos`): `HOLOS_VERSION` in
 `holos/tools.sh`, with its SHA-256 for each platform. The release before it,
-v0.106.0, was published on 2025-11-24, and the distro was rendered with it
-until then.
+v0.107.0, published the same day, made the platform a v1beta1 platform;
+v0.106.0, published on 2025-11-24, rendered the distro until then.
 
-The platform is a v1beta1 platform, as released in v0.107.0
+The platform is a v1beta1 platform, as released in v0.108.0
 (`holos/platform/typemeta.yaml`; `holos/README.md`, second paragraph): it
 renders in one `holos` process, as one graph of tasks, and records the files
 it wrote in `holos/deploy/holos.manifest.json`, so the next render prunes a
