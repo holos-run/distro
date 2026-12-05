@@ -263,8 +263,9 @@ type claimLoad struct {
 // opts in to Temporal adds a Webhook generator, which External Secrets runs in
 // its own namespace, and GroupAttributes, which holos-controller writes to
 // Keycloak, and on a cluster with temporal-worker-controller a Connection,
-// which makes no pods: the Deployments the controller makes are a
-// WorkerDeployment's, which the claim's people write, not the render.
+// which makes no pods. A WorkerDeployment makes pods and is counted in
+// checkClaimQuotas: the claim's people write most, but the platform renders
+// the layer workflows' worker in the claim previews.
 var claimNamespaceKinds = map[string]bool{
 	"api.kagent.dev/Agent":                   true,
 	"api.kagent.dev/AgentTemplate":           true,
@@ -429,6 +430,21 @@ func checkClaimQuotas(t *testing.T, tree string) {
 				n = *spec.Replicas
 			}
 			add(n, spec.Template.Spec, o.Kind == "Deployment")
+		case o.Kind == "WorkerDeployment" && group == "temporal.io":
+			// temporal-worker-controller runs each version as a
+			// Deployment of the template's pods at replicas; a rollout
+			// runs the new version beside the old until the old drains,
+			// which the surge pod counts.
+			var spec struct {
+				Replicas *int     `yaml:"replicas"`
+				Template template `yaml:"template"`
+			}
+			decode(&spec)
+			n := 1
+			if spec.Replicas != nil {
+				n = *spec.Replicas
+			}
+			add(n, spec.Template.Spec, true)
 		case o.Kind == "Job" && group == "batch":
 			var spec struct {
 				Parallelism *int     `yaml:"parallelism"`

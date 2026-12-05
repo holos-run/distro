@@ -308,7 +308,8 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// write of their status alone, the Ready condition, get on the KRO
 		// definitions they name, and get and list on the records of every
 		// kind but App, whose grant is above, with create and delete from
-		// the release that writes them (appKinds.writesRecords). The server fails closed where
+		// the release that writes them (appKinds.writesRecords), and patch
+		// from the release that marks a root ready (appKinds.marksReady). The server fails closed where
 		// it may not list the AppKinds, so the grant goes with the release.
 		if MA.appKinds.released {
 			let R = MA.appKinds.clusterRole
@@ -328,7 +329,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}], [if len(Others) > 0 {
 				apiGroups: [MA.group]
 				resources: Others
-				verbs: ["get", "list", if MA.appKinds.writesRecords for V in ["create", "delete"] {V}]
+				verbs: ["get", "list", if MA.appKinds.writesRecords for V in ["create", "delete"] {V}, if MA.appKinds.marksReady {"patch"}]
 			}]])
 			ClusterRoleBinding: (R): {
 				roleRef: {

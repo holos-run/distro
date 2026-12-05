@@ -14,6 +14,9 @@ package holos
 //     client previews-worker, which shipyard's realm issues, against the
 //     realm's keys, fetched over shipyard's ingress
 //     (MachinesAPI.creatorClient). Valid until 2036-11-28.
+//   - marina: the layer workflows' worker on shipyard calls marina's
+//     machines-api as the creator client, and deploys with fly through it
+//     (MachinesAPI.creatorClient.worker). Valid until 2036-11-22.
 ClusterRoots: [string]: =~"^-----BEGIN CERTIFICATE-----\n"
 ClusterRoots: shipyard: """
 	-----BEGIN CERTIFICATE-----
@@ -32,5 +35,23 @@ ClusterRoots: shipyard: """
 	AAAAAAAAAAAAAAAAAAAAAAAAAAAwCgYIKoZIzj0EAwIDRwAwRAIgbM/adJEgCcOt
 	Aem4/yxvzMSsw1oEHIconILbAKPggfgCIGSJ8Gp2AVwPSvDZV49BQBxKtKeBhbvB
 	SpZ73w7cc0O9
+	-----END CERTIFICATE-----
+	"""
+ClusterRoots: marina: """
+	-----BEGIN CERTIFICATE-----
+	MIICnDCCAkKgAwIBAgIUEUh6clY5Tb1Xu77jrpzMQ0ayIjUwCgYIKoZIzj0EAwIw
+	cDEfMB0GA1UEChMWQmFuayBvZiB0aGUgU2FsaXNoIFNlYTEdMBsGA1UECxMUbWFy
+	aW5hLmJhbmsuaW50ZXJuYWwxLjAsBgNVBAMTJUJhbmsgb2YgdGhlIFNhbGlzaCBT
+	ZWEgbWFyaW5hIHJvb3QgQ0EwHhcNMjYxMTI1MTUzMzQ2WhcNMzYxMTIyMTUzMzQ2
+	WjBwMR8wHQYDVQQKExZCYW5rIG9mIHRoZSBTYWxpc2ggU2VhMR0wGwYDVQQLExRt
+	YXJpbmEuYmFuay5pbnRlcm5hbDEuMCwGA1UEAxMlQmFuayBvZiB0aGUgU2FsaXNo
+	IFNlYSBtYXJpbmEgcm9vdCBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABAzI
+	Xyq7AnpOfGZm/Xu7WEark1HFE84a6tLRy2tyh+T3I3+LzK2bxDl9jp/+lTfWKaMJ
+	MDLksiK5eMjYnRm00UqjgbkwgbYwDgYDVR0PAQH/BAQDAgKkMA8GA1UdEwEB/wQF
+	MAMBAf8wHQYDVR0OBBYEFHJKAm+KxL3RXbK//yz/hkuvHLy5MHQGA1UdHgEB/wRq
+	MGigNDAWghRtYXJpbmEuYmFuay5pbnRlcm5hbDAFggNzdmMwE4IRc3ZjLmNsdXN0
+	ZXIubG9jYWyhMDAKhwgAAAAAAAAAADAihyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+	AAAAAAAAAAAAADAKBggqhkjOPQQDAgNIADBFAiBe6t2O2CsUjoGuqFD2rbnxQvqz
+	lcuSrEMOwwkEpnfaRgIhALKwNKWpBFmX/MhAnl1aeKu7C6TlOoPRk7TdKIPesw/G
 	-----END CERTIFICATE-----
 	"""

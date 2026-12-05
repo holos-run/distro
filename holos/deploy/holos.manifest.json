@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "8ec25e3b26789ddf8ef8a57f0823333ff93f90cefcddfe28ab17fc9e1e0f3f1b",
+  "tree": "77de6e08908b0ef59b9e1fef3d75e6941c214523e4f6daa19a406cd4f1eeb127",
   "entries": [
     {
       "path": "clusters/cartography/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -5733,6 +5733,13 @@
       "component": "marina:app-definition"
     },
     {
+      "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-record-ready.yaml",
+      "digest": {
+        "sha256": "ebe935bc75dfb384b80b4b802786647760840ba6c1bc5d0001b8cfcbe81b9104"
+      },
+      "component": "marina:app-definition"
+    },
+    {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-record-root.yaml",
       "digest": {
         "sha256": "e92be3a24eaf27a5ad559e0a8b399a1d25bc4dec9e511be80231ab42a9be14b5"
@@ -5806,6 +5813,13 @@
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicybinding-app-kind-writers.yaml",
       "digest": {
         "sha256": "6ee5f7f22c01a2e4acb7ba902958a73696a31d27094e738050e2428b269d310b"
+      },
+      "component": "marina:app-definition"
+    },
+    {
+      "path": "clusters/marina/components/app-definition/validatingadmissionpolicybinding-app-record-ready.yaml",
+      "digest": {
+        "sha256": "4b6679f1ae7c153ad1e9eb24b62c602211892c4d6405379dc4a8413e655b262f"
       },
       "component": "marina:app-definition"
     },
@@ -13268,6 +13282,13 @@
       "component": "shipyard:app-definition"
     },
     {
+      "path": "clusters/shipyard/components/app-definition/validatingadmissionpolicy-app-record-ready.yaml",
+      "digest": {
+        "sha256": "b2e2fc5db4c9fb544fac6dce365bd7d895c0bdaf08c5685a0df275adbf8922c6"
+      },
+      "component": "shipyard:app-definition"
+    },
+    {
       "path": "clusters/shipyard/components/app-definition/validatingadmissionpolicy-app-record-root.yaml",
       "digest": {
         "sha256": "239c96438ae1e27b7f6c6cd870cb7199bd1c9503a082bcd957970f218654fde1"
@@ -13341,6 +13362,13 @@
       "path": "clusters/shipyard/components/app-definition/validatingadmissionpolicybinding-app-kind-writers.yaml",
       "digest": {
         "sha256": "6ee5f7f22c01a2e4acb7ba902958a73696a31d27094e738050e2428b269d310b"
+      },
+      "component": "shipyard:app-definition"
+    },
+    {
+      "path": "clusters/shipyard/components/app-definition/validatingadmissionpolicybinding-app-record-ready.yaml",
+      "digest": {
+        "sha256": "4b6679f1ae7c153ad1e9eb24b62c602211892c4d6405379dc4a8413e655b262f"
       },
       "component": "shipyard:app-definition"
     },
@@ -17274,6 +17302,13 @@
       "component": "shipyard:project-previews"
     },
     {
+      "path": "clusters/shipyard/components/project-previews/configmap-marina-root-ca.yaml",
+      "digest": {
+        "sha256": "cb3c79c2d6a39d44e3fa5be2956eedee6ad6e559a675e2ae9da3552657fe41f2"
+      },
+      "component": "shipyard:project-previews"
+    },
+    {
       "path": "clusters/shipyard/components/project-previews/configmap-temporal.yaml",
       "digest": {
         "sha256": "9110f1f57f2e40c56da0382b090f9911ed107527cb7149d902af43ab749753f9"
@@ -17494,6 +17529,13 @@
       "path": "clusters/shipyard/components/project-previews/webhook-previews-temporal-token.yaml",
       "digest": {
         "sha256": "b6a6de4d7435e688e3196502b403e8dc24cf61bc65ee6c2a72da9996411fed0e"
+      },
+      "component": "shipyard:project-previews"
+    },
+    {
+      "path": "clusters/shipyard/components/project-previews/workerdeployment-previews-worker.yaml",
+      "digest": {
+        "sha256": "d4bcea925902995a53b3a738b2004337db77324afd17c459d3c68e311670d630"
       },
       "component": "shipyard:project-previews"
     },

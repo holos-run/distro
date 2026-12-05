@@ -110,6 +110,13 @@ AppAdmission: {
 	// rootPolicy is the policy that keeps a record's spec.root as it was
 	// created.
 	rootPolicy: "app-record-root"
+	// readyPolicy is the policy that holds what machines-api may change in
+	// a record it updates: the ready mark alone.
+	readyPolicy: "app-record-ready"
+	// readyAnnotation is the mark machines-api writes on a client-made root
+	// once the layer workflow has built it (the item
+	// workflows-build-and-retire-a-persistence-layer; machines-api 0.37.0).
+	readyAnnotation: "machines.holos.run/ready-at"
 	// argoCDNamespaceGuard is the one that refuses Argo CD's write of any
 	// object in an App's Namespace.
 	argoCDNamespaceGuard: "app-argocd-namespace-guard"
@@ -437,6 +444,46 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			}]
 		}
 
+		// app-record-ready holds what the Machines service changes when it
+		// updates a root's record (the item
+		// workflows-build-and-retire-a-persistence-layer): the ready mark,
+		// readyAnnotation, and nothing else. It creates and deletes records,
+		// and patches one only to mark a client-made root ready or not, from
+		// 0.37.0, which needs patch on the records (appKinds.marksReady). So
+		// its spec, labels, other annotations, finalizers and owners stay as
+		// they were, whatever its grant. KRO's writes and the status
+		// subresource are other users' or not matched.
+		ValidatingAdmissionPolicy: (A.readyPolicy): spec: {
+			failurePolicy: "Fail"
+			matchConstraints: resourceRules: [{
+				apiGroups: [AppGroup]
+				apiVersions: ["*"]
+				operations: ["UPDATE"]
+				resources: K.app.rootPlurals
+			}]
+			matchConditions: [{
+				name:       "machines-api"
+				expression: "request.userInfo.username in \(json.Marshal(A.writers)) && !has(request.subResource)"
+			}]
+			variables: [
+				{name: "oldAnn", expression: "oldObject.metadata.?annotations.orValue({})"},
+				{name: "newAnn", expression: "object.metadata.?annotations.orValue({})"},
+			]
+			validations: [{
+				expression: strings.Join([
+					"object.?spec.orValue({}) == oldObject.?spec.orValue({})",
+					"object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({})",
+					"object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([])",
+					"object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([])",
+					"variables.newAnn.all(k, k == '\(A.readyAnnotation)' || (k in variables.oldAnn && variables.oldAnn[k] == variables.newAnn[k]))",
+					"variables.oldAnn.all(k, k == '\(A.readyAnnotation)' || k in variables.newAnn)",
+				], " && ")
+				message:           "The Machines service may change only an app record's ready mark."
+				messageExpression: "'The Machines service may change only the annotation \(A.readyAnnotation) of ' + request.kind.kind + ' ' + request.name + '; its spec, labels, other annotations, finalizers and owners stay as they were.'"
+				reason:            "Forbidden"
+			}]
+		}
+
 		// app-atespaces and app-groupgrants hold who writes the kinds an App's
 		// children and a CUE claim's objects share, and what they say.
 		for P in [
@@ -699,7 +746,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			]
 		}
 
-		for P in ["app-writers", "app-record", "app-atespaces", "app-groupgrants", "app-backend-impersonation", "app-kind-writers", A.rootPolicy, A.argoCDGuard, A.argoCDNamespaceGuard] {
+		for P in ["app-writers", "app-record", "app-atespaces", "app-groupgrants", "app-backend-impersonation", "app-kind-writers", A.rootPolicy, A.readyPolicy, A.argoCDGuard, A.argoCDNamespaceGuard] {
 			ValidatingAdmissionPolicy: (P): metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 			ValidatingAdmissionPolicyBinding: (P): {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"

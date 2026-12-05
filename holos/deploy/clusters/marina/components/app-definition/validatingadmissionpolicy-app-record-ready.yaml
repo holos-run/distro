@@ -1,0 +1,35 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: app-record-ready
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.userInfo.username in ["system:serviceaccount:machines-api:machines-api"] && !has(request.subResource)
+          name: machines-api
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - machines.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - UPDATE
+              resources:
+                - apps
+                - onyxstandalones
+                - persistencelayers
+                - layerapps
+                - onyxpreviews
+    validations:
+        - expression: object.?spec.orValue({}) == oldObject.?spec.orValue({}) && object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({}) && object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([]) && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) && variables.newAnn.all(k, k == 'machines.holos.run/ready-at' || (k in variables.oldAnn && variables.oldAnn[k] == variables.newAnn[k])) && variables.oldAnn.all(k, k == 'machines.holos.run/ready-at' || k in variables.newAnn)
+          message: The Machines service may change only an app record's ready mark.
+          messageExpression: '''The Machines service may change only the annotation machines.holos.run/ready-at of '' + request.kind.kind + '' '' + request.name + ''; its spec, labels, other annotations, finalizers and owners stay as they were.'''
+          reason: Forbidden
+    variables:
+        - expression: oldObject.metadata.?annotations.orValue({})
+          name: oldAnn
+        - expression: object.metadata.?annotations.orValue({})
+          name: newAnn

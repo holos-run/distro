@@ -118,6 +118,11 @@ import (
 	// claim that opts in to Temporal renders (components/project).
 	// Namespaced too.
 	Connection?: [_]: {apiVersion: "temporal.io/v1alpha1", metadata: {...}, ...}
+	// Its WorkerDeployment, v1alpha1, which the platform renders for the
+	// layer workflows' worker in the creator client's claim
+	// (MachinesAPI.creatorClient.worker, components/project). Namespaced
+	// too.
+	WorkerDeployment?: [_]: {apiVersion: "temporal.io/v1alpha1", metadata: {...}, ...}
 	Repository?: [_]: {apiVersion: "quay.holos.run/v1alpha1", metadata: {...}, ...}
 
 	// Its substrate.holos.run Atespace, v1alpha1, from 0.25.0
