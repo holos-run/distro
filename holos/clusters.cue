@@ -677,6 +677,16 @@ import (
 			// (Substrate.workerPool).
 			gvisorWorkers: int & >=1 | *3
 		}
+		// gvisorWorkerCPU is the CPU limit of each worker of the platform's
+		// gVisor WorkerPool, and of every claim's copy of it
+		// (Substrate.workerPool). A worker reports its pod's limits as its
+		// capacity, and Substrate books each actor's limits against it.
+		// Unset, the pod has no limit and reports its node's allocatable,
+		// such as 3950m on a 4-CPU node, which two 2-CPU Machines do not
+		// fit. Set to the node's CPUs, a worker books them all, and the pod
+		// requests 100m, since a limit above allocatable with no request is
+		// a request of the limit, which the scheduler cannot place.
+		gvisorWorkerCPU?: proj.#CPUQuantity
 		// memoryRequests replace the memory request of a container that
 		// asks for far more than it uses. Each is left out unless set, and
 		// the component then renders its chart's or upstream's request.
@@ -1010,6 +1020,12 @@ clusters: marina: {
 		pool: "marina-rbd"
 		user: "marina"
 	}
+	// Each gVisor worker books its general node's 4 CPUs, not the 3950m
+	// allocatable, so a worker holds two 2-CPU Machines: a persistence
+	// layer and two Onyx previews fit its three workers with room for a
+	// wake (Preview_Environments,
+	// marina-has-room-for-a-layer-and-two-previews).
+	sizing: gvisorWorkerCPU: "4"
 }
 
 // shipyard is the fourth garage cluster, in slot 4: shipyard-cp-1 at 10.20.0.80,
