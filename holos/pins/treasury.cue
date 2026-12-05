@@ -117,8 +117,8 @@ pins: treasury: {
 	// The machines-api release that version names maps each Machine onto a Substrate actor. This
 	// cluster does not take the component, so nothing renders it.
 	machinesAPI: {
-		version: "0.36.0"
-		digest:  "sha256:3f4b7fff76825722a3682cbf9321ce479ffcadd79faecfc11b554c6609331b7d"
+		version: "0.37.0"
+		digest:  "sha256:6b865b141afbe4713dd024e71f6a5d22ba28c61b480a962886a0fa8e0a0c8166"
 	}
 
 	oauth2Proxy: {

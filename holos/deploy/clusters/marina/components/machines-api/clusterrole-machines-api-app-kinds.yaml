@@ -37,3 +37,4 @@ rules:
   - list
   - create
   - delete
+  - patch
