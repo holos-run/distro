@@ -21,6 +21,7 @@ let AppSurface = #App
 //   - no two providers' kinds have records in one API group, nor in the
 //     group of another provider's app kind type, since admission and the
 //     KRO guard tell a provider's records by their group;
+//   - a kind names creators only where its provider has a login audience;
 //   - no provider's app namespace prefix starts another's, and at most one
 //     provider has no prefix;
 //   - no provider's own namespace starts with a provider's app namespace
@@ -45,12 +46,14 @@ let AppSurface = #App
 
 	// #App is an app on the cluster: its kind is one of the cluster's kinds,
 	// and its provider is its kind's. Where the provider makes namespaces,
-	// the app's name leaves room for its prefix in 63 characters.
+	// the app's name leaves room for its prefix in 63 characters. The app's
+	// name meets its provider's #AppName too.
 	#App: AppSurface & {
 		kind: or([for N, _ in Kinds {N}])
 		provider: Kinds[kind].provider
 		let NS = Providers[provider].platform.appNamespaces
 		if NS != _|_ {name: strings.MaxRunes(63 - len(NS.prefix))}
+		name: Providers[provider].#AppName
 	}
 
 	// defaults is each provider's default kind, where it has one.
@@ -97,7 +100,7 @@ let AppSurface = #App
 
 	// The API groups of each provider's records and app kind type.
 	let Groups = {
-		for N, K in kinds {(strings.Split(K.record.apiVersion, "/")[0]): (K.provider): true}
+		for N, K in kinds if K.record != _|_ {(strings.Split(K.record.apiVersion, "/")[0]): (K.provider): true}
 		for N, P in providers if P.platform.appKindType != _|_ {
 			(strings.Split(P.platform.appKindType.apiVersion, "/")[0]): (N): true
 		}
@@ -120,6 +123,9 @@ let AppSurface = #App
 			if PA != "" && PB != "" if strings.HasPrefix(PA, PB) || strings.HasPrefix(PB, PA) {
 				"\(A)+\(B).prefix": "providers \(A) and \(B) have app namespace prefixes \(PA) and \(PB), and one starts the other, so their namespaces could collide (#Platform, providers/apps)"
 			}
+		}
+		for N, K in kinds if len(K.creators) > 0 if providers[K.provider].platform.login == _|_ {
+			"\(N).creators": "kind \(N) names creators, but its provider \(K.provider) has no login audience: a creator client's token carries its provider's audience (#AppKind, providers/apps)"
 		}
 		for G, PS in Groups {
 			let L = list.SortStrings([for P, _ in PS {P}])

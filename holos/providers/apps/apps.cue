@@ -56,7 +56,16 @@ import "strings"
 // #Kind, since a #Kind of _ or {...} here would open every provider's own,
 // and a misspelled key in a kind's part would pass. A provider that defines
 // none takes no part: its kinds' part is a closed empty struct (#Check).
+//
+// #AppName holds the names of the provider's apps. It is #DNSLabel unless
+// the provider narrows it, as Heroku does to leave room for its own prefix
+// in a Heroku app name of 30 characters. #Check.#App unifies it with an
+// app's name. Unlike #Kind, #Provider declares it: a narrower string opens
+// nothing. cue does not close a struct's definitions, so a misspelled one,
+// such as #AppNam, is a new definition that vets and narrows nothing; a
+// provider's own test of a name it refuses is the check.
 #Provider: {
+	#AppName: #DNSLabel
 	name!:    #Name
 	labels:   #Labels
 	platform: #Platform
