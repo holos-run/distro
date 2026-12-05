@@ -43,9 +43,14 @@ import "strings"
 
 // #Parameter is a parameter a request may set on a record. Its name is never
 // one the app surface sets, so a request cannot set the creator or the org
-// (#App).
+// (#App); nor namespace, which the provider makes from the app's name and
+// its prefix (#Platform.appNamespaces); nor root, a set's root, which a
+// request names apart from the parameters and the provider checks. Those
+// match the whole name. A name that holds image, in any case, is refused
+// too: an image never comes from a parameter, as the distro's AppKind
+// refuses a parameter field that holds it.
 #Parameter: {
-	name!:        =~"^[a-z][a-zA-Z0-9]*$" & !="name" & !="org" & !="creator" & !="kind" & !="provider"
+	name!:        =~"^[a-z][a-zA-Z0-9]*$" & !~"(?i)image" & !="name" & !="org" & !="creator" & !="kind" & !="provider" & !="namespace" & !="root"
 	type!:        "string" | "integer" | "boolean"
 	description!: string & !=""
 	default?:     string

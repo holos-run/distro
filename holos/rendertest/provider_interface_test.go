@@ -13,7 +13,8 @@ import (
 // toyProviders is a cluster of toy providers and toy kinds checked against
 // the provider interface (providers/apps): toy, which owns a closed
 // definition with a field of its own and its own #Kind, and has a listener,
-// a zone, a namespace and app namespaces with a prefix; other, whose app
+// a zone, a namespace, app namespaces with a prefix, a Substrate principal
+// and identity and an app kind type of its own; other, whose app
 // namespaces have no prefix, as machines-api's do; and heroku, which uses
 // nothing of the platform. selects is what apps.#Select names. The test
 // adds it to a copy of the module, never to the tree, and each case adds a
@@ -40,6 +41,11 @@ cluster: apps.#Check & {
 				gateway: {listener: "toy", zone: "toy"}
 				namespace: "toy"
 				appNamespaces: {label: "toy.holos.run/app", prefix: "toy-"}
+				substrate: {
+					principal: "user:system:serviceaccount:toy:toy"
+					identity:  "spiffe://cluster.local/ns/toy/sa/toy"
+				}
+				appKindType: {apiVersion: "toy.holos.run/v1alpha1", kind: "ToyKind", plural: "toykinds"}
 			}
 		}
 		other: #Other & {
@@ -54,7 +60,7 @@ cluster: apps.#Check & {
 			default:     true
 			definition:  "toy-web"
 			record: {apiVersion: "toy.holos.run/v1alpha1", kind: "Web", plural: "webs"}
-			parameters: [{name: "image", type: "string", description: "The image."}]
+			parameters: [{name: "branch", type: "string", description: "The branch."}]
 			labels: "capability.holos.run/sets": "true"
 			providers: toy: size: "small"
 		}
@@ -88,7 +94,7 @@ cluster: apps.#Check & {
 hello: cluster.#App & {
 	name: "hello"
 	org:  "bank"
-	creator: username: "jeff"
+	creator: {username: "jeff", issuer: "https://keycloak.example/realms/bank"}
 	kind:     "web"
 	provider: "toy"
 }
@@ -118,10 +124,16 @@ const toyKind = `description: "A bad kind.", definition: "bad", record: {apiVers
 // provider's name; two default kinds for one provider; two providers that
 // share a platform fact; app namespace prefixes where one starts the other;
 // two providers with no prefix; a provider's namespace that starts with an
-// app namespace prefix, its own or another's; any part in a kind of a
-// provider with no #Kind; a parameter named org or creator, which come from
-// the verified token alone; a label key with no domain prefix; and an app
-// whose provider is not its kind's. #Check.reserved, every provider's own
+// app namespace prefix, its own or another's; two providers that share a
+// Substrate principal, a Substrate identity or an app kind type; kinds of
+// two providers whose records share an API group, or a provider's app kind
+// type in another's records' group; any part in a kind of a provider with
+// no #Kind; a parameter named org or creator, which come from the verified
+// token alone, namespace, which the provider makes, or root, or one whose
+// name holds image, since an image never comes from a parameter; a label
+// key with no domain prefix; an app whose provider is not its kind's; and
+// an app whose name leaves no room for its provider's prefix in a
+// namespace's 63 characters. #Check.reserved, every provider's own
 // namespace, is what the root package must reserve as a name.
 //
 // It needs only cue. Without cue on PATH it is skipped, as in CI's Go job,
@@ -235,6 +247,51 @@ func TestProviderInterface(t *testing.T) {
 			name:     "two providers with no prefix",
 			cue:      `cluster: providers: heroku: platform: appNamespaces: {label: "heroku.holos.run/app", prefix: ""}`,
 			messages: []string{`providers heroku and other both make app namespaces with no prefix`},
+		},
+		{
+			name:     "two providers share a Substrate principal",
+			cue:      `cluster: providers: heroku: platform: substrate: principal: "user:system:serviceaccount:toy:toy"`,
+			messages: []string{`providers heroku and toy share the Substrate principal user:system:serviceaccount:toy:toy`},
+		},
+		{
+			name:     "two providers share a Substrate identity",
+			cue:      `cluster: providers: heroku: platform: substrate: identity: "spiffe://cluster.local/ns/toy/sa/toy"`,
+			messages: []string{`providers heroku and toy share the Substrate identity spiffe://cluster.local/ns/toy/sa/toy`},
+		},
+		{
+			name:     "two providers share an app kind type",
+			cue:      `cluster: providers: heroku: platform: appKindType: {apiVersion: "toy.holos.run/v1alpha1", kind: "ToyKind", plural: "toykinds"}`,
+			messages: []string{`providers heroku and toy share the app kind type toykinds.toy.holos.run`},
+		},
+		{
+			name:     "kinds of two providers share a record API group",
+			cue:      `cluster: kinds: bad: {provider: "heroku", description: "A bad kind.", definition: "bad", record: {apiVersion: "toy.holos.run/v1", kind: "Bad", plural: "bads"}}`,
+			messages: []string{`providers heroku and toy share the API group toy.holos.run of their records or app kind types`},
+		},
+		{
+			name:     "app kind type in another provider's record group",
+			cue:      `cluster: providers: heroku: platform: appKindType: {apiVersion: "other.holos.run/v1", kind: "HerokuKind", plural: "herokukinds"}`,
+			messages: []string{`providers heroku and other share the API group other.holos.run of their records or app kind types`},
+		},
+		{
+			name:     "app name with no room for its provider's prefix",
+			cue:      `bad: cluster.#App & {name: "a23456789-123456789-123456789-123456789-123456789-1234567890", org: "bank", creator: username: "jeff", kind: "web", provider: "toy"}`,
+			messages: []string{`bad.name: invalid value "a23456789-123456789-123456789-123456789-123456789-1234567890" (does not satisfy strings.MaxRunes(59))`},
+		},
+		{
+			name:     "parameter named namespace",
+			cue:      `cluster: kinds: bad: {provider: "heroku", ` + toyKind + `, parameters: [{name: "namespace", type: "string", description: "The namespace."}]}`,
+			messages: []string{`cluster.kinds.bad.parameters.0.name: invalid value "namespace" (out of bound !="namespace")`},
+		},
+		{
+			name:     "parameter named root",
+			cue:      `cluster: kinds: bad: {provider: "heroku", ` + toyKind + `, parameters: [{name: "root", type: "string", description: "The root."}]}`,
+			messages: []string{`cluster.kinds.bad.parameters.0.name: invalid value "root" (out of bound !="root")`},
+		},
+		{
+			name:     "parameter named for an image",
+			cue:      `cluster: kinds: bad: {provider: "heroku", ` + toyKind + `, parameters: [{name: "baseImageRef", type: "string", description: "The image."}]}`,
+			messages: []string{`cluster.kinds.bad.parameters.0.name: invalid value "baseImageRef" (out of bound !~"(?i)image")`},
 		},
 		{
 			name:     "parameter named org",
