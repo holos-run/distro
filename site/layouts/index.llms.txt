@@ -48,8 +48,15 @@ Holos is built in the open in holos-run/distro: a Kubernetes platform written in
 {{ template "llms-entry" . }}
 {{- end }}
 {{- end }}
+{{- /* The blog's posts are listed under it, newest first, here and not in
+       llms-full.txt, which bundles the docs alone. */}}
 {{- range where site.Sections "Section" "not in" (slice "docs") }}
 {{ template "llms-entry" . }}
+{{- if eq .Section "blog" }}
+{{- range .RegularPages.ByDate.Reverse }}
+  {{ template "llms-entry" . }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{/* end with a newline */}}
 

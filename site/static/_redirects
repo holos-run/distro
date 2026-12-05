@@ -1,0 +1,23 @@
+# Cloudflare Pages redirects for holos.run, one rule a line:
+#   <from> <to> <status>
+# Only the blog's are here so far; redirects-and-the-url-check adds the rest
+# of the old Docusaurus site's URLs.
+
+# The blog (site/testdata/urls-blog.txt). Docusaurus served the feeds as RSS,
+# Atom and JSON Feed; Hugo serves the blog's RSS at /blog/index.xml.
+/blog/rss.xml    /blog/index.xml 301
+/blog/atom.xml   /blog/index.xml 301
+/blog/feed.json  /blog/index.xml 301
+# The archive listed every post by year, as /blog/ now does, and the authors
+# page the one author, whose name each post carries.
+/blog/archive    /blog/ 301
+/blog/archive/   /blog/ 301
+/blog/authors    /blog/ 301
+/blog/authors/   /blog/ 301
+# The posts' social cards, now in each post's page bundle.
+/img/cards/announcing-holos.png  /blog/announcing-holos/featured-card.png 301
+/img/cards/why-cue.png           /blog/why-cue-for-configuration/featured-card.png 301
+/img/cards/validators.png        /blog/validators-feature/featured-card.png 301
+# Carried from the Docusaurus site's _redirects: a post never written.
+/blog/the-rendered-manifests-pattern  https://akuity.io/blog/the-rendered-manifests-pattern 301
+/blog/the-rendered-manifest-pattern   https://akuity.io/blog/the-rendered-manifests-pattern 301

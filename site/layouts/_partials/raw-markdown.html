@@ -9,6 +9,18 @@
   {{- $body = partial "cli-markdown.html" . -}}
 {{- end -}}
 {{- $body = partial "site-shortcodes-markdown.html" $body -}}
+{{- /* A blog post's summary divider means nothing outside the site. */ -}}
+{{- $body = replace $body "<!--more-->" "" -}}
+{{- /* The blog's own page lists its posts, newest first. */ -}}
+{{- if and .IsSection (eq .Section "blog") -}}
+  {{- $posts := slice -}}
+  {{- range .RegularPages.ByDate.Reverse -}}
+    {{- $url := .Permalink -}}
+    {{- with .OutputFormats.Get "markdown" }}{{ $url = .Permalink }}{{ end -}}
+    {{- $posts = $posts | append (printf "- [%s](%s), %s: %s" .Title $url (.Date.Format "2006-01-02") (replaceRE `\s+` " " (strings.TrimSpace (.Params.description | default "")))) -}}
+  {{- end -}}
+  {{- $body = printf "%s\n\n## Posts\n\n%s" $body (delimit $posts "\n") -}}
+{{- end -}}
 {{- range findRESubmatch `\{\{[<%]\s*param\s+"?([A-Za-z0-9_.]+)"?\s*[>%]\}\}` $body -}}
   {{- $body = replace $body (index . 0) (string (site.Param (index . 1))) -}}
 {{- end -}}
@@ -16,6 +28,8 @@
 {{- range findRE `\]\(/[^)]*\)` $body -}}
   {{- $body = replace $body . (printf "](%s%s" $home (strings.TrimPrefix "](" .)) -}}
 {{- end -}}
+{{- /* Markdown link reference definitions, such as [Tutorial]: /docs/... */ -}}
+{{- $body = replaceRE `(?m)^( {0,3}\[[^\]]+\]:[ \t]+)/` (printf "${1}%s/" $home) $body -}}
 {{- $body = replaceRE `\n{3,}` "\n\n" (strings.TrimSpace $body) -}}
 {{- $header := printf "# %s\n\n" .Title -}}
 {{- with or .Params.description .Params.summary -}}

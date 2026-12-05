@@ -123,6 +123,19 @@ leaving out the Go tests and the testscripts' `examples/`.
   hugo mod tidy
   ```
 
+## The blog
+
+The blog is Docsy's blog section, `pages/blog/`, one page bundle a post:
+`pages/blog/<slug>/index.md`, with its images beside it. A post sets
+`title`, `slug`, `date`, `author`, `tags` and `description` in its front
+matter, and ends its summary with `<!--more-->`. `hugo.yaml` serves a post at
+`/blog/<slug>/` and its tags at `/blog/tags/<tag>/`, the URLs the Docusaurus
+blog of holos-run/holos gave them; an image named `featured-*` is the post's
+social card and its picture in the list. The blog's RSS is `/blog/index.xml`,
+and `static/_redirects` sends the old feeds there. `testdata/urls-blog.txt`
+lists the old blog URLs, each served or redirected. `llms.txt` lists the
+posts under the blog, and `llms-full.txt` leaves them out.
+
 ## Capabilities
 
 The capabilities are CUE in `holos/capabilities/` (`docs/capabilities/README.md`).
