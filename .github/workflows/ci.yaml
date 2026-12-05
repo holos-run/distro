@@ -61,7 +61,7 @@ jobs:
       # one dependency, go.yaml.in/yaml/v3 for contract-check, has none of its
       # own and downloads in a second, less than saving and restoring a cache
       # keyed on go.sum would take, so there is no module cache.
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
@@ -192,7 +192,7 @@ jobs:
 
       # Temporal's modules are hundreds of megabytes, so unlike the Go job's
       # one dependency they are cached, keyed on this module's go.sum.
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: images/temporal-server/go.mod
           cache: true
@@ -241,7 +241,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: examples/temporal-hello-worker/go.mod
           cache: true
@@ -309,7 +309,7 @@ jobs:
 
       # contract-check is a Go program in this module, so the job needs the
       # Go job's toolchain too, set up the same way.
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
