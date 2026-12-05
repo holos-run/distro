@@ -40,14 +40,18 @@ var appKindsRoleRules = map[string][]string{
 
 // wantKindRules is appKindsRoleRules with the records of the other kinds a
 // cluster registers, by their plurals, which the release that writes them
-// creates and deletes.
-func wantKindRules(plurals ...string) map[string][]string {
+// creates and deletes, and, from 0.37.0 (marks), patches with a root's
+// ready mark (MachinesAPI.appKinds.marksReady).
+func wantKindRules(marks bool, plurals ...string) map[string][]string {
 	want := map[string][]string{}
 	for k, v := range appKindsRoleRules {
 		want[k] = slices.Clone(v)
 	}
 	for _, p := range plurals {
 		want["machines.holos.run/"+p] = []string{"get", "list", "create", "delete"}
+		if marks {
+			want["machines.holos.run/"+p] = append(want["machines.holos.run/"+p], "patch")
+		}
 	}
 	return want
 }
@@ -169,9 +173,9 @@ func pinnedAtLeast(t *testing.T, pins string, minor int) bool {
 // ClusterRole, bound to the server, from 0.18.0 on a cluster that names
 // app-definition, with delete on Apps from 0.20.0; and appKindsRole from
 // 0.24.0, on every cluster.
-func checkAppRecords(t *testing.T, cluster string, got appRecordsRender, release, destroys, kinds, definition bool, otherRecords ...string) {
+func checkAppRecords(t *testing.T, cluster string, got appRecordsRender, release, destroys, kinds, definition, marks bool, otherRecords ...string) {
 	t.Helper()
-	wantKinds := wantKindRules(otherRecords...)
+	wantKinds := wantKindRules(marks, otherRecords...)
 	switch {
 	case kinds && (!got.kindsBound || !reflect.DeepEqual(got.kindRules, wantKinds)):
 		t.Errorf("%s: %s = %v, bound %v; want %v, bound to machines-api alone", cluster, appKindsRole, got.kindRules, got.kindsBound, wantKinds)
@@ -248,7 +252,7 @@ func TestMachinesAPIAppRecords(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, "appkind-"+layerKind+".yaml")); err == nil {
 			others = append(others, "persistencelayers", "layerapps", "onyxpreviews")
 		}
-		checkAppRecords(t, cluster, readAppRecords(t, readRenderedObjects(t, dir)), release, destroysApps(t, string(pins)), readsKinds(t, string(pins)), definition, others...)
+		checkAppRecords(t, cluster, readAppRecords(t, readRenderedObjects(t, dir)), release, destroysApps(t, string(pins)), readsKinds(t, string(pins)), definition, pinnedAtLeast(t, string(pins), 37), others...)
 	}
 	if !seen["marina"] {
 		t.Errorf("marina does not both pin machines-api 0.18.0 or later and name app-definition")
@@ -284,7 +288,7 @@ func TestMachinesAPIAppRecords(t *testing.T) {
 		t.Fatalf("holos render component machines-api: %v:\n%s", err, out)
 	}
 	got := readAppRecords(t, readRenderedObjects(t, filepath.Join(dir, "rendered-shipyard", "clusters", "shipyard", "components", "machines-api")))
-	checkAppRecords(t, "shipyard", got, true, destroysApps(t, string(marina)), readsKinds(t, string(marina)), false)
+	checkAppRecords(t, "shipyard", got, true, destroysApps(t, string(marina)), readsKinds(t, string(marina)), false, pinnedAtLeast(t, string(marina), 37))
 }
 
 // deref is *p, or -1 for nil.

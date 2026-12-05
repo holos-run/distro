@@ -2006,6 +2006,99 @@ import (
 					audiences: [CC.audience]
 				}
 			}
+
+			// The layer workflows' worker (MachinesAPI.creatorClient.worker):
+			// the root of the cluster whose machines-api takes the client,
+			// which the worker trusts for that address alone, and the
+			// WorkerDeployment, which the claim's people, with view, cannot
+			// write. It runs under the worker controller with the claim's
+			// Connection, reads its Temporal token from the file the
+			// controller mounts, and mints its machines-api token from the
+			// client's Secret, mounted as a directory. fly writes its state
+			// to /tmp, an emptyDir, and the root file system is read-only.
+			let W = CC.worker
+			if P.temporal && Takes["temporal-worker-controller"] {
+				ConfigMap: (W.caConfigMap): {
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+					}
+					data: "ca.crt": ClusterRoots[W.target]
+				}
+				WorkerDeployment: (W.name): {
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+					}
+					spec: {
+						replicas: 1
+						workerOptions: {
+							connectionRef: name: (Temporal.#Claim & {name: NAME}).connection
+							temporalNamespace: NAME
+						}
+						rollout: strategy: "AllAtOnce"
+						// A build is pinned to its version and runs for up to
+						// a few hours; the old version's pod stays until its
+						// runs close, then 15 minutes, so a rollout costs the
+						// quota one extra pod for that long.
+						sunset: {
+							scaledownDelay: "15m"
+							deleteDelay:    "24h"
+						}
+						template: {
+							metadata: labels: app: W.name
+							spec: {
+								automountServiceAccountToken: false
+								securityContext: {
+									runAsNonRoot: true
+									runAsUser:    65532
+									fsGroup:      65532
+									seccompProfile: type: "RuntimeDefault"
+								}
+								containers: [{
+									name:  "worker"
+									image: W.image
+									env: [
+										{name: "PREVIEWS_MACHINES_API", value: "https://\(W.host)"},
+										{name: "PREVIEWS_MACHINES_CA_FILE", value: "/etc/previews/\(W.target)-ca/ca.crt"},
+										{name: "PREVIEWS_ORG", value: W.org},
+										{name: "PREVIEWS_APP_DOMAIN", value: W.appDomain},
+										{name: "PREVIEWS_TOKEN_URL", value: "\(CC.issuer)/protocol/openid-connect/token"},
+										{name: "PREVIEWS_CLIENT_ID", value: CC.name},
+										{name: "PREVIEWS_CLIENT_SECRET_FILE", value: "/etc/previews/oidc/client-secret"},
+										{name: "PREVIEWS_WORK_DIR", value: "/tmp/previews"},
+									]
+									resources: {
+										requests: {cpu: "100m", memory: "256Mi"}
+										limits: {cpu: "1", memory: "1Gi"}
+									}
+									securityContext: {
+										allowPrivilegeEscalation: false
+										readOnlyRootFilesystem:   true
+										runAsGroup:               65532
+										capabilities: drop: ["ALL"]
+									}
+									volumeMounts: [
+										{name: "oidc", mountPath: "/etc/previews/oidc", readOnly: true},
+										{name: "target-ca", mountPath: "/etc/previews/\(W.target)-ca", readOnly: true},
+										{name: "tmp", mountPath: "/tmp"},
+									]
+								}]
+								volumes: [
+									// 0440: the file is root's, its group the pod's
+									// fsGroup, 65532, which the worker runs as, so
+									// the worker reads it and nothing else may.
+									// 0400 would leave it to root alone: the
+									// kubelet does not chown a secret to runAsUser.
+									{name: "oidc", secret: {secretName: "\(CC.name)-oidc", defaultMode: 0o440, items: [{key: "client-secret", path: "client-secret"}]}},
+									{name: "target-ca", configMap: name: W.caConfigMap},
+									{name: "tmp", emptyDir: sizeLimit: "2Gi"},
+								]
+							}
+						}
+					}
+				}
+			}
 		}
 
 		// The project's AppProject. Its Application may sync only from

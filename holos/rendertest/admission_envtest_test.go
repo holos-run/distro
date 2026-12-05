@@ -302,6 +302,16 @@ func setLabel(o map[string]any, k, v string) {
 	l[k] = v
 }
 
+func setAnnotation(o map[string]any, k, v string) {
+	md := meta(o)
+	a, _ := md["annotations"].(map[string]any)
+	if a == nil {
+		a = map[string]any{}
+		md["annotations"] = a
+	}
+	a[k] = v
+}
+
 // committed are the committed render's objects of marina's components.
 func committed(t *testing.T, components ...string) []map[string]any {
 	t.Helper()
@@ -617,10 +627,29 @@ func TestAdmissionPolicies(t *testing.T) {
 	check(write{name: "the Machines service changes an App", as: asMachinesAPI, method: "PUT", obj: current(seeded)})
 	check(write{name: "a person changes an App", as: asPerson, method: "PUT", obj: current(seeded), refuse: "Only the Machines service may change App seeded"})
 	// A record's root is kept as it was created (app-record-root), even by
-	// the Machines service.
+	// the Machines service, which app-record-ready also refuses any change
+	// but the ready mark: the API server names one of the two, so the row
+	// checks the refusal, and TestAppRecordRoot each policy's sentence.
 	upd = current(seeded)
 	upd["spec"].(map[string]any)["root"] = "layer"
-	check(write{name: "the Machines service gives an App a root", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "The root of App seeded cannot change"})
+	check(write{name: "the Machines service gives an App a root", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "App seeded"})
+	// The Machines service changes only a record's ready mark
+	// (app-record-ready).
+	upd = current(seeded)
+	setAnnotation(upd, "machines.holos.run/ready-at", "2026-12-05T13:36:36Z")
+	check(write{name: "the Machines service marks a root ready", as: asMachinesAPI, method: "PUT", obj: upd})
+	upd = current(seeded)
+	setLabel(upd, "machines.holos.run/creator-client", "previews-worker")
+	check(write{name: "the Machines service sets a label on a record", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotation machines.holos.run/ready-at of App seeded"})
+	upd = current(seeded)
+	setAnnotation(upd, "example.com/note", "x")
+	check(write{name: "the Machines service sets another annotation on a record", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotation machines.holos.run/ready-at"})
+	upd = current(seeded)
+	upd["spec"].(map[string]any)["creator"].(map[string]any)["subject"] = "someone-else"
+	check(write{name: "the Machines service changes a record's spec", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotation machines.holos.run/ready-at"})
+	upd = current(seeded)
+	meta(upd)["finalizers"] = []any{"example.com/hold"}
+	check(write{name: "the Machines service adds a finalizer to a record", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotation machines.holos.run/ready-at"})
 	st := current(seeded)
 	st["status"] = map[string]any{"state": "ACTIVE"}
 	check(write{name: "KRO writes an App's status", as: asKRO, method: "PUT", obj: st, path: statusPath(seeded)})

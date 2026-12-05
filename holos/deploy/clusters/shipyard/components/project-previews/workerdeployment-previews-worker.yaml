@@ -1,0 +1,87 @@
+apiVersion: temporal.io/v1alpha1
+kind: WorkerDeployment
+metadata:
+    labels:
+        holos.run/project: previews
+    name: previews-worker
+    namespace: previews
+spec:
+    replicas: 1
+    rollout:
+        strategy: AllAtOnce
+    sunset:
+        deleteDelay: 24h
+        scaledownDelay: 15m
+    template:
+        metadata:
+            labels:
+                app: previews-worker
+        spec:
+            automountServiceAccountToken: false
+            containers:
+                - env:
+                    - name: PREVIEWS_MACHINES_API
+                      value: https://machines-api.marina.bank.internal
+                    - name: PREVIEWS_MACHINES_CA_FILE
+                      value: /etc/previews/marina-ca/ca.crt
+                    - name: PREVIEWS_ORG
+                      value: marina
+                    - name: PREVIEWS_APP_DOMAIN
+                      value: app.marina.bank.internal
+                    - name: PREVIEWS_TOKEN_URL
+                      value: https://keycloak.shipyard.bank.internal/realms/default/protocol/openid-connect/token
+                    - name: PREVIEWS_CLIENT_ID
+                      value: previews-worker
+                    - name: PREVIEWS_CLIENT_SECRET_FILE
+                      value: /etc/previews/oidc/client-secret
+                    - name: PREVIEWS_WORK_DIR
+                      value: /tmp/previews
+                  image: ghcr.io/holos-run/previews-worker:sha-45477ae3364c2ed1ebea3df59b75502e75a62a5e@sha256:24d61bfea86acb8a6ac6a808022fb765d11b77d618b85f7c577d79da09b37775
+                  name: worker
+                  resources:
+                    limits:
+                        cpu: "1"
+                        memory: 1Gi
+                    requests:
+                        cpu: 100m
+                        memory: 256Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                    runAsGroup: 65532
+                  volumeMounts:
+                    - mountPath: /etc/previews/oidc
+                      name: oidc
+                      readOnly: true
+                    - mountPath: /etc/previews/marina-ca
+                      name: target-ca
+                      readOnly: true
+                    - mountPath: /tmp
+                      name: tmp
+            securityContext:
+                fsGroup: 65532
+                runAsNonRoot: true
+                runAsUser: 65532
+                seccompProfile:
+                    type: RuntimeDefault
+            volumes:
+                - name: oidc
+                  secret:
+                    defaultMode: 288
+                    items:
+                        - key: client-secret
+                          path: client-secret
+                    secretName: previews-worker-oidc
+                - configMap:
+                    name: marina-root-ca
+                  name: target-ca
+                - emptyDir:
+                    sizeLimit: 2Gi
+                  name: tmp
+    workerOptions:
+        connectionRef:
+            name: temporal
+        temporalNamespace: previews

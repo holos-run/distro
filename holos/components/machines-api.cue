@@ -572,6 +572,39 @@ MachinesAPI: {
 		// lifespan is the client's access token's: 15 minutes, as a
 		// Temporal worker's, which the worker mints again for each fly run.
 		lifespan: "15m"
+
+		// worker is the layer workflows' Temporal worker (the item
+		// workflows-build-and-retire-a-persistence-layer; holos-run/previews),
+		// which the project component renders as a WorkerDeployment in the
+		// claim's namespace on cluster, beside the Client
+		// (components/project/claim.cue). The claim's ownerAccess is view, so
+		// its people cannot write one, and a claim's own manifests may not
+		// hold one: the platform renders it.
+		//
+		//   - target is the cluster whose machines-api takes the client,
+		//     marina, where the layers and previews are. The worker calls its
+		//     machines-api at host over the LAN, through its ingress, and
+		//     trusts its private root, which ClusterRoots holds and the
+		//     ConfigMap caConfigMap carries into the claim's namespace.
+		//   - image is ghcr.io/holos-run/previews-worker, pinned by digest:
+		//     a release of holos-run/previews moves it.
+		//   - The worker mounts the client's Secret <name>-oidc as a
+		//     directory, so the kubelet keeps it current, and mints its own
+		//     machines-api token from it. It reads no layer's database
+		//     password: a layer's background runs the migrations and Onyx's
+		//     setup itself, as a member holding the layer's credentials.
+		worker: {
+			name:        "previews-worker"
+			taskQueue:   "previews"
+			target:      "marina"
+			host:        "machines-api.\(clusters[target].ingressDomain)"
+			appDomain:   "app.\(clusters[target].ingressDomain)"
+			org:         target
+			caConfigMap: "\(target)-root-ca"
+			// The previews-worker image of holos-run/previews at 45477ae, its
+			// first merge to main.
+			image: "ghcr.io/holos-run/previews-worker:sha-45477ae3364c2ed1ebea3df59b75502e75a62a5e@sha256:24d61bfea86acb8a6ac6a808022fb765d11b77d618b85f7c577d79da09b37775"
+		}
 	}
 
 	// spiffeID is the SPIFFE ID of the server's pod certificate from
@@ -742,6 +775,13 @@ MachinesAPI: {
 		// also needs create and delete on the records of every kind but App,
 		// whose grant is appRecords'.
 		writesRecords: released && (strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 25)
+		// marksReady is whether the pinned release marks a client-made root
+		// ready (PUT /v1/apps/<app>/set/ready, 0.37.0; the item
+		// workflows-build-and-retire-a-persistence-layer): it writes the
+		// annotation machines.holos.run/ready-at on the root's record with a
+		// merge patch, so it needs patch on the records. From that release a
+		// person joins a client-made root only once it is marked.
+		marksReady: released && (strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 37)
 		// recordPlurals are the resources of every kind's records, which
 		// the server counts, and, from writesRecords, creates and deletes.
 		recordPlurals: list.SortStrings([for P, _ in {for _, K in AppKinds {(K.record.plural): true}} {P}])

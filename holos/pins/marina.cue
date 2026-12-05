@@ -136,9 +136,9 @@ pins: marina: {
 	// apply, and 0.32.0 copies the API of daccfce3, which adds set_headers, so a cluster
 	// takes each together with its commit (docs/forks.md).
 	machinesAPI: {
-		version:       "0.36.0"
-		digest:        "sha256:3f4b7fff76825722a3682cbf9321ce479ffcadd79faecfc11b554c6609331b7d"
-		initDigest:    "sha256:d5ad2f6cf7a732ce766acef94eb2ee3a1e01eedccac39d1068a789dc5436f971"
+		version:       "0.37.0"
+		digest:        "sha256:6b865b141afbe4713dd024e71f6a5d22ba28c61b480a962886a0fa8e0a0c8166"
+		initDigest:    "sha256:027bd41d329497e34341cd330fb9e869bd14b94eb7dae725e48765defb1933af"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true
