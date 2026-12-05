@@ -133,7 +133,7 @@ matter, and ends its summary with `<!--more-->`. `hugo.yaml` serves a post at
 blog of holos-run/holos gave them; an image named `featured-*` is the post's
 social card and its picture in the list. The blog's RSS is `/blog/index.xml`,
 and `static/_redirects` sends the old feeds there. `testdata/urls-blog.txt`
-lists the old blog URLs, each served or redirected. `llms.txt` lists the
+lists the old blog URLs, which the URL check proves served or redirected. `llms.txt` lists the
 posts under the blog, and `llms-full.txt` leaves them out.
 
 ## Capabilities
@@ -204,6 +204,56 @@ unless `params.cloudflare_analytics_token` is set, for instance with
 delimiter, since the key holds underscores), and only production builds
 include it. There is no Google script.
 
+## URL check
+
+Every holos.run URL known to be linked or once served must keep working:
+`testdata/urls.txt` lists them, as path and fragment, and
+`tools/url-check` proves each one after the build. Its test serves
+`public/` as Cloudflare Pages does, with `static/_redirects` applied, and
+passes a URL that answers 200, or redirects in at most three hops to a page
+that does, or redirects off the site. A fragment must name an `id` (or an
+`<a name>`) in the final page, so a link to `#BuildPlan` fails if the API
+reference drops that anchor. The test also fails on a `_redirects` Pages
+would refuse, a static rule below a dynamic one, a static rule an earlier
+rule hides, and a rule, static or dynamic, that matches a page the site
+serves, since Pages follows a redirect before it looks for a file. A splat
+`*` must match at least one character, since Cloudflare does not say it
+matches none, so `/a/` needs a static rule beside `/a/*`. The package comment lists the subset of Pages' rules it implements.
+After `hack/site.sh build`, from the repository root:
+
+```sh
+URL_CHECK_REQUIRE_SITE=1 go test ./tools/url-check/
+```
+
+When a page moves or goes, add a rule to `static/_redirects` for its old
+URL; the check names each URL that broke. Keep static rules above the
+dynamic ones (`*`, `:name`).
+
+`testdata/urls.txt` is generated, and committed so CI needs no clones.
+`tools/url-list` scans local clones of the repositories that link to
+holos.run (their tracked text files, without `vendor/`, `node_modules/` or
+this site's own sources), the old Docusaurus site's `sitemap.xml` and
+`_redirects`, and `testdata/urls-blog.txt`. Its header names the sources,
+how many URLs each gave, and the command that wrote it. Regenerate it when a
+repository gains holos.run links, with the clones side by side and a build
+of the old site (`npm run build` in holos-run/holos `doc/website`, at a
+commit that still has it), from the repository root:
+
+```sh
+go run ./tools/url-list -out site/testdata/urls.txt \
+  -sitemap ../holos/doc/website/build/sitemap.xml \
+  -list site/testdata/urls-blog.txt \
+  -list ../holos/doc/website/static/_redirects \
+  ../holos ../distro ../controller ../authenticator ../secrets-manager \
+  ../stacks ../machines-api ../flyctl ../onyx-foss ../substrate
+```
+
+`testdata/dead-urls.txt` lists URLs that stay dead, each followed by
+` # ` and the decision; the check skips them. Add one only when nothing can
+serve it, such as an anchor with no counterpart on any page, and prefer a
+redirect whenever a page is a fair answer. A URL on that list that starts to
+resolve fails the check until it is taken off, so the list only shrinks.
+
 ## Accessibility check
 
 `tests/a11y/check.mjs` serves `public/` on a localhost port and runs
@@ -227,15 +277,16 @@ node check.mjs
 
 `.github/workflows/site.yaml` runs on pull requests and pushes to `main` that
 touch the site, `docs/`, `README.md`, `AGENTS.md`, `tools/site-content/`,
-`hack/site.sh`, `holos/capabilities/`, `holos/tools.sh`, `go.mod`, `go.sum`
+`tools/url-check/`, `tools/url-list/`, `hack/site.sh`, `holos/capabilities/`, `holos/tools.sh`, `go.mod`, `go.sum`
 or the workflow itself, and on demand.
 It never uses `pull_request_target` and never commits or pushes.
 
-- **Build** tests `tools/site-content`, runs `hack/site.sh build` with Hugo
+- **Build** tests `tools/site-content` and `tools/url-list`, runs
+  `hack/site.sh build` with Hugo
   extended at `HUGO_VERSION` (checked against the release's checksums), Go
   from `site/go.mod` (Hugo's cache, which holds the fetched modules, is kept
-  with `actions/cache`, keyed on `site/go.sum` and the Hugo version), Node 22 and cue from `holos/tools.sh`, and uploads `public/`
-  as the `site-public` artifact.
+  with `actions/cache`, keyed on `site/go.sum` and the Hugo version), Node 22 and cue from `holos/tools.sh`, runs the URL check above, and
+  uploads `public/` as the `site-public` artifact.
 - **Accessibility** runs the check above on that artifact.
 - **Preview**, for a pull request from a branch of holos-run/distro, deploys
   the artifact to the Pages project under the pull request's branch name and

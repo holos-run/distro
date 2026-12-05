@@ -19,6 +19,8 @@ on:
       - 'AGENTS.md'
       - 'README.md'
       - 'tools/site-content/**'
+      - 'tools/url-check/**'
+      - 'tools/url-list/**'
       - 'hack/site.sh'
       - 'holos/capabilities/**'
       # The capabilities' status is worked out from the root package's
@@ -44,6 +46,8 @@ on:
       - 'AGENTS.md'
       - 'README.md'
       - 'tools/site-content/**'
+      - 'tools/url-check/**'
+      - 'tools/url-list/**'
       - 'hack/site.sh'
       - 'holos/capabilities/**'
       # The capabilities' status is worked out from the root package's
@@ -145,8 +149,8 @@ jobs:
           go version
           node --version
 
-      - name: test site-content
-        run: go test ./tools/site-content/...
+      - name: test site-content and url-list
+        run: go test ./tools/site-content/... ./tools/url-list/...
 
       # Production build, as hack/site.sh build runs it. The analytics beacon
       # token is public, so it is a variable, and is set only for main, so
@@ -155,6 +159,14 @@ jobs:
         env:
           HUGOxPARAMSxCLOUDFLARE_ANALYTICS_TOKEN: ${{ github.event_name != 'pull_request' && vars.CLOUDFLARE_ANALYTICS_TOKEN || '' }}
         run: hack/site.sh build
+
+      # Every known holos.run URL, site/testdata/urls.txt, answers on the
+      # build through static/_redirects, fragment included, or is listed dead
+      # with a decision (tools/url-check; site/README.md, URL check).
+      - name: url check
+        env:
+          URL_CHECK_REQUIRE_SITE: '1'
+        run: go test ./tools/url-check/...
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

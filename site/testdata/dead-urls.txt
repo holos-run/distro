@@ -1,0 +1,7 @@
+# holos.run URLs that tools/url-check knows are dead and skips, one a line,
+# each with " # " and the decision to leave it dead. A URL here must also be
+# in urls.txt, and one that starts to resolve fails the check until it is
+# taken off this list. Add a URL only when nothing can serve it; prefer a
+# rule in static/_redirects (site/README.md, URL check).
+/docs/api/core/v1alpha4/#buildplan # lowercase anchor in holos's frozen v1alpha4 CUE comments; the redirect lands on v1alpha5 core, generated in holos-run/holos, whose anchor is #BuildPlan, and ids are case-sensitive
+/img/cards/guides-helm-2.png # the old Helm guide's social card, linked only from its own og:image in the retired MDX; social cards return with site-polish
