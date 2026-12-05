@@ -41,8 +41,9 @@ and can be run again at any time; it downloads only what is missing.
 
 `render.sh` checks those tools and the submodule first, and stops there,
 having changed nothing, if one is missing or at another version. Then it
-runs `cue vet ./...`, removes `deploy/clusters`, and runs
-`holos render platform`: about 7 seconds for the vet and 10 for the render.
+runs `cue vet ./...` and `holos render platform`: about 7 seconds for the
+vet and 10 for the render. The render itself removes a file the CUE no
+longer renders: `deploy/holos.manifest.json` lists what it wrote last.
 On a fresh Debian 13 VM with 8 vCPUs and 16 GiB, on 2026-11-30, `tools.sh`
 and `render.sh` together took 43 seconds. Plan for under a minute.
 
@@ -104,8 +105,8 @@ Put the clone back as it was:
 
 ```sh
 rm my-brand.cue
-git restore deploy/clusters
-git clean -fdq deploy/clusters
+git restore deploy
+git clean -fdq deploy
 git status                        # nothing to commit
 ```
 
@@ -147,8 +148,8 @@ Put the clone back:
 
 ```sh
 rm projects/my-project.cue
-git restore deploy/clusters
-git clean -fdq deploy/clusters
+git restore deploy
+git clean -fdq deploy
 git status                        # nothing to commit
 ```
 

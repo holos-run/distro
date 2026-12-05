@@ -3,9 +3,9 @@
 #
 #   render.sh
 #
-# It is `cue vet ./...`, `rm -rf deploy/clusters` and `holos render platform`,
-# in that order, with two checks in front so a render that cannot work stops
-# before anything is removed:
+# It is `cue vet ./...` and `holos render platform`, in that order, with two
+# checks in front so a render that cannot work stops before anything is
+# written:
 #
 #  1. `tools.sh check`: holos, cue, helm and kubectl are the versions deploy/
 #     is rendered with, and every Substrate submodule is checked out. Where
@@ -13,17 +13,24 @@
 #  2. `cue vet ./...`, because the render does not report every error in
 #     clusters.cue or projects/ (README.md, Adding a project).
 #
-# deploy/clusters is removed because `holos render platform` writes files but
-# never removes one a component no longer renders. The tools tools.sh
-# installed, in .tools/bin at the repository's root, come first on PATH, for
-# holos too, which runs helm and kubectl itself.
+# The platform is a v1beta1 platform, so `holos render platform` removes a
+# file a component no longer renders itself: it writes
+# deploy/holos.manifest.json, the list of every file it wrote, and the next
+# render prunes each file that list holds and that render does not write. So
+# nothing removes deploy/clusters first, which would empty the manifest's
+# record of what to prune. The tools tools.sh installed, in .tools/bin at the
+# repository's root, come first on PATH, for holos too, which runs helm and
+# kubectl itself.
 #
 # An unchanged clone renders to exactly what is committed, so `git status` is
 # clean afterwards, and after an edit `git status` and `git diff` show what
-# the edit changed. A render that fails part way, on an error in a component
-# that `cue vet` does not see, leaves deploy/clusters part written: fix the
-# error and render again, or put back what is committed with
-# `git restore deploy/clusters && git clean -fdq deploy/clusters`.
+# the edit changed. holos writes each file whole, by a rename, and prunes and
+# writes the manifest only after every component rendered. A render that
+# fails, on an error in a component that `cue vet` does not see, may have
+# written some components' files, but prunes nothing and leaves the previous
+# manifest, so the next render still prunes what it lists: fix the error and
+# render again, or put back what is committed with
+# `git restore deploy && git clean -fdq deploy`.
 set -euo pipefail
 
 die() { echo "render.sh: $*" >&2; exit 1; }
@@ -33,14 +40,13 @@ log() { echo "render.sh: $*" >&2; }
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-"$here/tools.sh" check || die "nothing was removed or rendered"
+"$here/tools.sh" check || die "nothing was rendered"
 PATH=$("$here/tools.sh" bin):$PATH
 
 cd "$here"
 log "cue vet ./..."
-cue vet ./... || die "cue vet failed; nothing was removed or rendered"
-rm -rf deploy/clusters
+cue vet ./... || die "cue vet failed; nothing was rendered"
 log "holos render platform"
 holos render platform ||
-  die "the render failed and deploy/clusters is part written; fix the error and run render.sh again"
+  die "the render failed and pruned nothing; fix the error and run render.sh again"
 log "rendered; git status shows what changed"

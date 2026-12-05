@@ -325,10 +325,9 @@ jobs:
       # README.md, Render: holos/render.sh, which a person runs too. It
       # checks the tools are the pinned versions and the submodules are
       # checked out, then runs cue vet, because the render does not report
-      # every error in clusters.cue or projects/, then removes
-      # deploy/clusters, because holos render platform writes files but never
-      # removes one, so a file the CUE no longer renders shows as deleted,
-      # then renders.
+      # every error in clusters.cue or projects/, then renders. The render
+      # prunes each file the committed holos/deploy/holos.manifest.json lists
+      # and the CUE no longer renders, so such a file shows as deleted.
       - name: render
         run: holos/render.sh
 

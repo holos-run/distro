@@ -4,8 +4,10 @@ Terms with a meaning of their own here, such as atespace or ate-client ksa
 token, are in the [glossary](../docs/glossary.md).
 
 This directory is the distro's platform, Bank of the Salish Sea: CUE that
-renders every component's Kubernetes manifests into `deploy/`, using the
-holos tool's v1alpha6 API as released in holos v0.106.0. Bank of the Salish
+renders every component's Kubernetes manifests into `deploy/`, as a v1beta1
+platform of the holos tool, as released in holos v0.107.0: most components
+are v1alpha6 BuildPlans, and cert-manager, trust-manager and
+external-secrets are v1beta1 TaskSets. Bank of the Salish
 Sea is the brand, `Brand` in `brand.cue`, which every name the distribution
 chooses for itself is built from; a vendor's distribution sets its own
 there, and the names follow. It is its own CUE module
@@ -13,7 +15,7 @@ there, and the names follow. It is its own CUE module
 
 ```text
 holos/
-├── cue.mod/        CUE module; holos init platform v1alpha6's schemas
+├── cue.mod/        CUE module; holos init platform v1alpha6's schemas, and v1beta1's
 ├── brand.cue       the distribution's brand, Bank of the Salish Sea, which its own names are built from
 ├── clusters.cue    per-site and per-cluster data
 ├── pins/           every cluster's versions and digests: their schema, and a file per cluster
@@ -3722,7 +3724,7 @@ below, and is re-read on every bump.
 
 A clone renders only with every submodule checked out (`./tools.sh`, or
 `git submodule update --init` from the repository's root, after each pull that
-adds one); without it `render.sh` stops before it removes anything and names
+adds one); without it `render.sh` stops before it renders anything and names
 `tools.sh`. A clone from before the submodules were named by their commit keeps the
 old checkout, `holos/vendor/substrate`, as an untracked directory, which nothing
 reads: `rm -rf holos/vendor/substrate`. The render reads nothing from the network.
@@ -10053,14 +10055,18 @@ not, at its commit alone. The versions and checksums are in the script and
 nowhere else. Tools installed another way do as well, when they are on `PATH`
 at the same versions, and so does `git submodule update --init`.
 
-`render.sh` is `cue vet ./...`, `rm -rf deploy/clusters` and
-`holos render platform`, after `tools.sh check`: a tool that is missing or at
-another version, or a submodule not checked out, stops it before anything is
-removed, and so does a failed `cue vet`. The vet takes about 7 seconds and
-the render about 10. `holos render platform` writes files but never removes
-one a component no longer renders, such as the Hubble certgen Job whose name
-changes with the Cilium values, which is why `deploy/clusters` goes first.
-Commit the result; `deploy/` must be clean after a render. CI's Render job
+`render.sh` is `cue vet ./...` and `holos render platform`, after
+`tools.sh check`: a tool that is missing or at another version, or a
+submodule not checked out, stops it before anything is rendered, and so does
+a failed `cue vet`. The vet takes about 7 seconds and the render about 10.
+The render writes `deploy/holos.manifest.json`, which lists every file it
+wrote with its SHA-256, and `deploy/holos.manifest.json.sha256`. The next
+render prunes each file that manifest lists and that it does not write again,
+such as the Hubble certgen Job whose name changes with the Cilium values, so
+nothing removes `deploy/clusters` first. It prunes only once every component
+has rendered: a failed render prunes nothing and leaves the manifest as it
+was. Commit the result, the manifest and its `.sha256` included; `deploy/`
+must be clean after a render. CI's Render job
 (`.github/workflows/ci.yaml`) runs the same two scripts, and fails a
 pull request whose committed tree differs from its render. Argo CD syncs
 what is committed on `main`, so a change reaches a cluster only with its

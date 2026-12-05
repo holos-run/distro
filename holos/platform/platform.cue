@@ -6,7 +6,7 @@ package holos
 // components/ with its parameters and the cluster's name as CUE tags.
 // Inspect the result with `holos show platform`.
 //
-// See https://holos.run/docs/api/author/v1alpha6/#Platform
+// See https://github.com/holos-run/holos/blob/v0.107.0/doc/hugo/v1beta1/api/author.md#Platform
 platform: name: "distro"
 
 for CLUSTER in clusters for C in clusterRegistry[CLUSTER.name] {

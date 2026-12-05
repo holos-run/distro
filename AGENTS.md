@@ -38,23 +38,25 @@ The maintainer's statement, which the repository cannot show:
 from CUE. This repository is younger than that use, and is not itself what
 runs there.
 
-### Why the `holos` CLI's last release is a year old
+### The `holos` CLI release the distro pins
 
-The first thing a render installs is the `holos` CLI, and its latest release,
-v0.106.0, was published on 2025-11-24
-(`gh release view v0.106.0 -R holos-run/holos`). That is the release the distro
-pins: `HOLOS_VERSION` in `holos/tools.sh`, with its SHA-256 for each platform.
-The platform uses its v1alpha6 API, as released in v0.106.0 (`holos/README.md`,
-second paragraph).
+The first thing a render installs is the `holos` CLI. The distro pins its
+v0.107.0 release, published on 2026-12-05
+(`gh release view v0.107.0 -R holos-run/holos`): `HOLOS_VERSION` in
+`holos/tools.sh`, with its SHA-256 for each platform. The release before it,
+v0.106.0, was published on 2025-11-24, and the distro was rendered with it
+until then.
 
-holos-run/holos has not released since. Its `main` has moved on without a
-release: on 2026-12-01, `gh api repos/holos-run/holos/compare/v0.106.0...main`
-listed 101 commits, most of them the design and first code of a v1beta1 API
-in July 2026, which the distro does not use; the newest, from October to
-December 2026, are website, contributing (a DCO sign-off in place of the CLA)
-and build and toolchain changes (Go 1.27, CUE v0.18.0). The distro needs nothing newer than v0.106.0: CI's Render
-job (`.github/workflows/ci.yaml`) renders every pull request with it and
-fails if `holos/deploy/` differs from what is committed.
+The platform is a v1beta1 platform, as released in v0.107.0
+(`holos/platform/typemeta.yaml`; `holos/README.md`, second paragraph): it
+renders in one `holos` process, as one graph of tasks, and records the files
+it wrote in `holos/deploy/holos.manifest.json`, so the next render prunes a
+file the CUE no longer renders. Most components are still v1alpha6, which a
+v1beta1 platform renders as before; cert-manager, trust-manager and
+external-secrets are v1beta1 TaskSets (`typemeta.yaml` in each component's
+directory). CI's Render job (`.github/workflows/ci.yaml`) renders every pull
+request with the pinned release and fails if `holos/deploy/` differs from
+what is committed.
 
 ## The ladder
 
