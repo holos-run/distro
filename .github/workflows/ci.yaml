@@ -160,6 +160,8 @@ jobs:
       # TestClusterVariants, TestClusterSource, TestClaimReservedNames, TestClaimMachinesAPI and TestClaimManifests run cue and holos against
       # the module, Substrate submodules included, which this job has none
       # of, so they run only with RENDERTEST_TOOLS=1, which the Render job sets (its rendertest step).
+      # TestProviderInterface needs cue alone, which this job has not got,
+      # so it is skipped here too and runs in the Render job's rendertest step.
       - name: test
         run: go test ./...
 
@@ -489,10 +491,15 @@ jobs:
       # proxy's ServiceAccount from each cluster's Substrate submodule and
       # fails if one is not checked out: every cluster's router admits the
       # identity the client presents at that cluster's pin.
+      #
+      # TestProviderInterface runs here too. It vets toy providers and toy
+      # kinds against the draft provider interface, holos/providers/apps, and
+      # checks what its closed definitions and #Check refuse. It needs cue
+      # alone; its toy package is in a copy of the module too.
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface' ./holos/rendertest
 
       # holos/rendertest's TestAdmissionPolicies runs the admission policies of
       # marina's render, the app-definition and kro components', in a real

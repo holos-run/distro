@@ -1,0 +1,111 @@
+package apps
+
+import (
+	"list"
+	"strings"
+)
+
+let AppSurface = #App
+
+// #Check is a cluster's providers and app kinds, as the root package unifies
+// them, and the rules that hold between them:
+//
+//   - a kind's provider is one of the cluster's providers, and its provider
+//     part is that provider's #Kind;
+//   - a provider has at most one default kind (interview Q16);
+//   - no two providers share a namespace, a listener, a zone, an app
+//     namespace label, a login audience or a Substrate identity (interview
+//     Q8);
+//   - no provider's app namespace prefix starts another's, and at most one
+//     provider has no prefix;
+//   - no provider's own namespace starts with a provider's app namespace
+//     prefix, its own included, since an app of that provider could be
+//     named for the rest of it.
+//
+// Each rule that fails is a sentence in checks, which conflicts with true
+// and fails cue vet.
+#Check: {
+	providers: #Providers
+	kinds: [NAME=string]: #AppKind & {name: NAME}
+
+	let Providers = providers
+	let Kinds = kinds
+	let Names = [for N, _ in providers {N}]
+	kinds: [string]: {
+		provider: or(Names)
+		let P = Providers[provider]
+		if P.#Kind != _|_ {providers: (provider): P.#Kind}
+		if P.#Kind == _|_ {providers: (provider): close({})}
+	}
+
+	// #App is an app on the cluster: its kind is one of the cluster's kinds,
+	// and its provider is its kind's.
+	#App: AppSurface & {
+		kind: or([for N, _ in Kinds {N}])
+		provider: Kinds[kind].provider
+	}
+
+	// defaults is each provider's default kind, where it has one.
+	defaults: {
+		for P, _ in providers {
+			let D = [for N, K in kinds if K.provider == P && K.default {N}]
+			if len(D) == 1 {(P): D[0]}
+		}
+	}
+
+	// prefixes are every provider's app namespace prefix but the empty one.
+	// The root package refuses a claim, or an app of the provider with no
+	// prefix, whose name starts with one of them, since its namespace could
+	// be another provider's app's.
+	let Prefixes = {for N, P in providers if P.platform.appNamespaces != _|_ {(N): P.platform.appNamespaces.prefix}}
+	prefixes: list.SortStrings([for _, X in Prefixes if X != "" {X}])
+
+	// reserved are every provider's own namespace. Where a provider has no
+	// app namespace prefix, its app's namespace is the app's name, which
+	// #Check cannot see: the root package must refuse a claim, or an app of
+	// that provider, named for one of these, as it refuses one named for a
+	// prefix above.
+	let Namespaces = {for N, P in providers if P.platform.namespace != _|_ {(N): P.platform.namespace}}
+	reserved: list.SortStrings([for _, X in Namespaces {X}])
+
+	// The platform facts no two providers share.
+	let Facts = {
+		for N, P in providers {
+			(N): {
+				let F = P.platform
+				if F.namespace != _|_ {namespace: F.namespace}
+				if F.gateway != _|_ {
+					listener: F.gateway.listener
+					zone:     F.gateway.zone
+				}
+				if F.appNamespaces != _|_ {"app namespace label": F.appNamespaces.label}
+				if F.login != _|_ {"login audience": F.login.audience}
+				if F.substrate != _|_ {"Substrate identity": F.substrate.identity}
+			}
+		}
+	}
+
+	checks: {
+		for P, _ in providers {
+			let D = [for N, K in kinds if K.provider == P && K.default {N}]
+			if len(D) > 1 {
+				"\(P).default": "provider \(P) has \(len(D)) default kinds, \(strings.Join(list.SortStrings(D), " and ")): a provider has at most one (#Check, providers/apps)"
+			}
+		}
+		for A, FA in Facts for B, FB in Facts if A < B for F, V in FA if FB[F] != _|_ if FB[F] == V {
+			"\(A)+\(B).\(F)": "providers \(A) and \(B) share the \(F) \(V): each provider has its own (#Platform, providers/apps)"
+		}
+		for A, PA in Prefixes for B, PB in Prefixes if A < B {
+			if PA == "" && PB == "" {
+				"\(A)+\(B).prefix": "providers \(A) and \(B) both make app namespaces with no prefix: at most one provider shares the claims' names (#Platform, providers/apps)"
+			}
+			if PA != "" && PB != "" if strings.HasPrefix(PA, PB) || strings.HasPrefix(PB, PA) {
+				"\(A)+\(B).prefix": "providers \(A) and \(B) have app namespace prefixes \(PA) and \(PB), and one starts the other, so their namespaces could collide (#Platform, providers/apps)"
+			}
+		}
+		for A, NA in Namespaces for B, PB in Prefixes if PB != "" if strings.HasPrefix(NA, PB) {
+			"\(A)+\(B).namespace": "provider \(A)'s namespace \(NA) starts with provider \(B)'s app namespace prefix \(PB), so an app of \(B) could take it (#Platform, providers/apps)"
+		}
+		[string]: true
+	}
+}
