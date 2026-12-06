@@ -3738,11 +3738,14 @@ message that says to run `go generate ./...`, and CI's Render job runs it
 and fails when the committed tree differs. The render reads nothing from the
 network.
 
-A clone from before the tree was committed may hold the old Substrate
-submodules, `holos/vendor/substrate-<commit>`, which nothing reads now, or an
-untracked checkout at `holos/vendor/substrate`, which stops a pull or a
-checkout from writing the tree: remove both, `rm -rf holos/vendor/substrate*`,
-then pull or check out again.
+A clone from before the tree was committed keeps the old Substrate
+submodules after the pull, `holos/vendor/substrate-<commit>`, which nothing
+reads now: `rm -rf holos/vendor/substrate-*`, from the repository's root.
+Before the submodules were named by their commit, the checkout was
+`holos/vendor/substrate` itself, which a pull cannot write the tree over
+while it is there: in such a clone, `rm -rf holos/vendor/substrate` before
+pulling. If it was removed after a pull that left the tree out, `git
+checkout -- holos/vendor/substrate` puts the committed tree back.
 
 The component is a pipeline, one artifact of four stages:
 
@@ -3935,22 +3938,17 @@ their ten-minute progress deadline; the kubelet retries within about two
 minutes of their creation. Each command creates only what is missing, so a
 second run changes nothing. ate-setup uses `KUBECONFIG`'s current context
 (`--context` to choose), and `go run` builds it, about a minute the first
-time. It builds from the fork's whole source at the cluster's pin, which
-`holos/vendor/substrate` does not hold: GitHub's archive of the commit,
-extracted into the cache directory `tidepool.sh up` uses too,
-`~/.cache/holos/substrate/<commit>` on Linux. Fetch it before the ten
-minutes start.
+time. It builds from the fork's whole source at the pin, which
+`holos/vendor/substrate` does not hold: `go run ./cmd/vendor-substrate
+-source`, from the repository's root, extracts GitHub's archive of the
+commit every cluster pins into the cache directory `tidepool.sh up` uses
+too, `holos/substrate/<commit>` in the user's cache directory, once, and
+prints the directory. Fetch it before the ten minutes start.
 
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 kubectl get ns ate-system podcertificate-controller-system   # synced
-commit=$(cd holos && cue export . -e "clusters.$cluster.pins.substrate.commit" --out text)   # from the repository's root
-src=~/.cache/holos/substrate/$commit
-if [ ! -d "$src" ]; then
-  rm -rf "$src.tmp" && mkdir -p "$src.tmp"
-  curl -fsSL "https://codeload.github.com/holos-run/substrate/tar.gz/$commit" | tar -xz -C "$src.tmp" --strip-components=1
-  mv "$src.tmp" "$src"
-fi
+src=$(go run ./cmd/vendor-substrate -source)   # from the repository's root: the fork at the pin
 cd "$src"
 go run ./cmd/ate-setup create podcertificate-controller-cas  # service-dns-, pod-identity-, postgres-ca-pool
 go run ./cmd/ate-setup create jwt-authority-pool             # actor-id-jwt-pool
@@ -3991,7 +3989,7 @@ image is copied whole with a tool that keeps the index.
 
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
-go build -o ~/bin/kubectl-ate ./cmd/kubectl-ate   # in $src, the fork at $commit; ~/bin on PATH
+go build -o ~/bin/kubectl-ate ./cmd/kubectl-ate   # in $src, the fork at the pin; ~/bin on PATH
 kubectl ate create atespace demo
 
 # Into Quay, with the controller's token. buildx copies from the client, so

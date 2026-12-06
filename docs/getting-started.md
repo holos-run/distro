@@ -266,8 +266,8 @@ then Docker and its kernel before it downloads anything more, then the tools;
 it builds the programs it runs, then checks memory, CPUs, ports and subnet
 before it makes anything. Each check says what is missing. It uses no sudo,
 and writes only the clone, Go's caches, the Substrate fork's source it
-builds `ate-setup` and `kubectl ate` from (`~/.cache/holos/substrate/` on
-Linux), Docker, and its state directory, `~/.config/holos/talos/tidepool`.
+builds `ate-setup` and `kubectl ate` from (`holos/substrate/` in the user's
+cache directory: `$XDG_CACHE_HOME`, else `~/.cache`, on Linux), Docker, and its state directory, `~/.config/holos/talos/tidepool`.
 
 The first run takes two and a half to three minutes, most of it Go fetching its
 toolchain and building the programs `up` runs. It writes `holos/fork.cue`,

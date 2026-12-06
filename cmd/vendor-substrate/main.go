@@ -19,6 +19,12 @@
 // write and exits 1, naming each file that differs, when they are not the
 // same.
 //
+// With -source it writes nothing in the repository either: it makes sure the
+// fork's whole source at the pinned commit is in the user's cache, the
+// directory tidepool builds ate-setup and kubectl-ate in
+// (substratesrc.Cache), and prints that directory, for a person who builds
+// them by hand (holos/README.md, Substrate).
+//
 // It finds the repository's root from its working directory, upward, as the
 // directory whose go.mod is module go.holos.run/distro, so it runs from the
 // root as go run ./cmd/vendor-substrate and from holos/ under go generate.
@@ -40,9 +46,12 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
+	"time"
 
 	"go.holos.run/distro/internal/substratesrc"
 )
@@ -115,24 +124,33 @@ type RecordFile struct {
 	SHA256 string `json:"sha256"`
 }
 
+// timeout bounds a run: the download and the cue export. The archive of the
+// whole fork, which -source fetches, is tens of megabytes.
+const timeout = 10 * time.Minute
+
 func main() {
 	check := flag.Bool("check", false, "write nothing; exit 1 naming each file that differs from what would be written")
+	source := flag.Bool("source", false, "write nothing in the repository; fetch the fork's whole source at the pin into the user's cache, and print its directory")
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "usage: vendor-substrate [-check]\n\nIt writes %s/ from holos-run/substrate at the commit every cluster pins.\n\n", treeDir)
+		fmt.Fprintf(flag.CommandLine.Output(), "usage: vendor-substrate [-check | -source]\n\nIt writes %s/ from holos-run/substrate at the commit every cluster pins.\n\n", treeDir)
 		flag.PrintDefaults()
 	}
 	flag.Parse()
-	if flag.NArg() != 0 {
+	if flag.NArg() != 0 || (*check && *source) {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(context.Background(), *check, os.Stdout); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	if err := run(ctx, *check, *source, os.Stdout); err != nil {
 		fmt.Fprintf(os.Stderr, "vendor-substrate: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, check bool, out io.Writer) error {
+func run(ctx context.Context, check, source bool, out io.Writer) error {
 	wd, err := os.Getwd()
 	if err != nil {
 		return err
@@ -148,6 +166,14 @@ func run(ctx context.Context, check bool, out io.Writer) error {
 	commit, err := pinnedCommit(pins)
 	if err != nil {
 		return err
+	}
+	if source {
+		dir, err := substratesrc.Cache(ctx, nil, commit)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(out, dir)
+		return nil
 	}
 	body, err := substratesrc.Open(ctx, nil, commit)
 	if err != nil {
@@ -214,14 +240,19 @@ func exportPins(ctx context.Context, root string) ([]byte, error) {
 	cmd.Stderr = &stderr
 	data, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("cue export ./pins -e pins in holos/ (holos/tools.sh installs cue): %w: %s", err, strings.TrimSpace(stderr.String()))
+		err = fmt.Errorf("cue export ./pins -e pins in holos/ (holos/tools.sh installs cue): %w", err)
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			err = fmt.Errorf("%w: %s", err, msg)
+		}
+		return nil, err
 	}
 	return data, nil
 }
 
 // pinnedCommit is the Substrate commit every cluster in pins, cue's JSON of
-// the pins package's pins, pins. Clusters on different commits are an error
-// that names each, since there is one vendored tree.
+// the pins package's pins, pins. A cluster with no substrate pin is left out,
+// as platform/platform.cue leaves it out. Clusters on different commits are an
+// error that names each, since there is one vendored tree.
 func pinnedCommit(pins []byte) (string, error) {
 	var clusters map[string]struct {
 		Substrate struct {
@@ -235,7 +266,7 @@ func pinnedCommit(pins []byte) (string, error) {
 	for _, name := range slices.Sorted(maps.Keys(clusters)) {
 		c := clusters[name].Substrate.Commit
 		if c == "" {
-			return "", fmt.Errorf("cluster %s pins no substrate.commit (holos/pins/%s.cue)", name, name)
+			continue
 		}
 		byCommit[c] = append(byCommit[c], name)
 	}
@@ -357,11 +388,20 @@ func readTree(dir string) (map[string][]byte, error) {
 
 // write makes the tree in dir exactly want: it writes each file that is
 // missing or differs, removes every other file, and then every directory
-// left empty.
+// left empty. When the record changes, it removes the old one first and
+// writes the new one last, so a run that fails part way leaves no record that
+// claims a commit the files are not at, and the render refuses the tree.
 func write(dir string, want map[string][]byte) error {
 	have, err := readTree(dir)
 	if err != nil {
 		return err
+	}
+	record := filepath.Join(dir, recordFile)
+	newRecord := !bytes.Equal(have[recordFile], want[recordFile])
+	if _, ok := have[recordFile]; ok && newRecord {
+		if err := os.Remove(record); err != nil {
+			return err
+		}
 	}
 	for p := range have {
 		if _, ok := want[p]; !ok {
@@ -370,19 +410,28 @@ func write(dir string, want map[string][]byte) error {
 			}
 		}
 	}
-	for p, data := range want {
-		if old, ok := have[p]; ok && bytes.Equal(old, data) {
+	for _, p := range slices.Sorted(maps.Keys(want)) {
+		if p == recordFile {
+			continue
+		}
+		if old, ok := have[p]; ok && bytes.Equal(old, want[p]) {
 			continue
 		}
 		dst := filepath.Join(dir, filepath.FromSlash(p))
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(dst, data, 0o644); err != nil {
+		if err := os.WriteFile(dst, want[p], 0o644); err != nil {
 			return err
 		}
 	}
-	return removeEmpty(dir)
+	if err := removeEmpty(dir); err != nil {
+		return err
+	}
+	if newRecord {
+		return os.WriteFile(record, want[recordFile], 0o644)
+	}
+	return nil
 }
 
 // removeEmpty removes every empty directory under dir, deepest first.

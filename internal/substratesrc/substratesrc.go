@@ -7,6 +7,13 @@
 // The fork's module path, go.ate.dev/substrate, is a vanity path that
 // resolves to upstream, so go mod download cannot fetch the fork; the archive
 // is GitHub's, by commit.
+//
+// What is fetched is trusted as far as TLS to codeload.github.com and the
+// commit GitHub writes into the archive's global header, which Walk checks.
+// No content hash is checked: there is none to check against before the files
+// are vendored, and the cache is not checked again once it is complete.
+// cmd/vendor-substrate records each vendored file's sha256, so a change to a
+// vendored file shows in review.
 package substratesrc
 
 import (
@@ -145,23 +152,32 @@ func Walk(r io.Reader, commit string, fn func(e Entry, body io.Reader) error) er
 }
 
 // Extract writes the archive of the fork at commit, read from r, into dir,
-// which must not exist yet.
+// which must not exist yet. Every write goes through an os.Root of dir, so
+// nothing is written outside it: a path that resolves outside, through a
+// symbolic link the archive made or any other way, is an error.
 func Extract(r io.Reader, commit, dir string) error {
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		return err
 	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
 	return Walk(r, commit, func(e Entry, body io.Reader) error {
-		dst := filepath.Join(dir, filepath.FromSlash(e.Path))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return err
+		name := filepath.FromSlash(e.Path)
+		if parent := filepath.Dir(name); parent != "." {
+			if err := root.MkdirAll(parent, 0o755); err != nil {
+				return err
+			}
 		}
 		switch e.Type {
 		case tar.TypeDir:
-			return os.MkdirAll(dst, 0o755)
+			return root.MkdirAll(name, 0o755)
 		case tar.TypeSymlink:
-			return os.Symlink(e.Link, dst)
+			return root.Symlink(e.Link, name)
 		}
-		f, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, e.Mode|0o200)
+		f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, e.Mode|0o200)
 		if err != nil {
 			return err
 		}
@@ -172,6 +188,10 @@ func Extract(r io.Reader, commit, dir string) error {
 		return f.Close()
 	})
 }
+
+// completeFile marks a tree in the cache whose extraction finished: Cache
+// writes it, holding the commit, last, before it renames the tree into place.
+const completeFile = ".holos-substrate-complete"
 
 // CacheDir is where Cache keeps the fork's tree at commit:
 // holos/substrate/<commit> in the user's cache directory.
@@ -185,18 +205,23 @@ func CacheDir(commit string) (string, error) {
 
 // Cache returns the directory that holds the fork's whole tree at commit,
 // CacheDir's, and downloads and extracts it first when it is not there. It
-// extracts into a temporary directory beside it and renames that into place,
-// so an interrupted run leaves no partial tree to be reused.
+// extracts into a temporary directory beside it, writes completeFile with the
+// commit last, and renames the tree into place. A directory there without a
+// completeFile that names commit, such as one a failed run left part way, is
+// removed and fetched again.
 func Cache(ctx context.Context, client *http.Client, commit string) (string, error) {
+	if !ValidCommit(commit) {
+		return "", fmt.Errorf("substrate commit %q is not a full commit SHA", commit)
+	}
 	dir, err := CacheDir(commit)
 	if err != nil {
 		return "", err
 	}
-	if fi, err := os.Stat(dir); err == nil && fi.IsDir() {
+	if complete(dir, commit) {
 		return dir, nil
 	}
-	if !ValidCommit(commit) {
-		return "", fmt.Errorf("substrate commit %q is not a full commit SHA", commit)
+	if err := os.RemoveAll(dir); err != nil {
+		return "", err
 	}
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return "", err
@@ -215,12 +240,21 @@ func Cache(ctx context.Context, client *http.Client, commit string) (string, err
 	if err := Extract(body, commit, tree); err != nil {
 		return "", err
 	}
+	if err := os.WriteFile(filepath.Join(tree, completeFile), []byte(commit+"\n"), 0o644); err != nil {
+		return "", err
+	}
 	if err := os.Rename(tree, dir); err != nil {
 		// Another run may have put it there first.
-		if fi, serr := os.Stat(dir); serr == nil && fi.IsDir() {
+		if complete(dir, commit) {
 			return dir, nil
 		}
 		return "", err
 	}
 	return dir, nil
+}
+
+// complete is whether dir is a tree Cache finished, at commit.
+func complete(dir, commit string) bool {
+	data, err := os.ReadFile(filepath.Join(dir, completeFile))
+	return err == nil && string(data) == commit+"\n"
 }

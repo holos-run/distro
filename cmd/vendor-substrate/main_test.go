@@ -222,8 +222,13 @@ func TestPinnedCommit(t *testing.T) {
 	if _, err := pinnedCommit([]byte(`{"marina":{"substrate":{"commit":"main"}}}`)); err == nil {
 		t.Fatal("pinnedCommit took a branch name")
 	}
+	// A cluster with no substrate pin is left out, as the platform leaves it
+	// out; with none at all there is no commit.
+	if got, err := pinnedCommit([]byte(`{"marina":{"substrate":{"commit":"` + testCommit + `"}},"bare":{}}`)); err != nil || got != testCommit {
+		t.Fatalf("pinnedCommit with a cluster without a pin = %q, %v", got, err)
+	}
 	if _, err := pinnedCommit([]byte(`{"marina":{}}`)); err == nil {
-		t.Fatal("pinnedCommit took a cluster without a commit")
+		t.Fatal("pinnedCommit found a commit no cluster pins")
 	}
 }
 
@@ -247,5 +252,29 @@ func TestFindRoot(t *testing.T) {
 	}
 	if _, err := findRoot(t.TempDir()); err == nil {
 		t.Error("findRoot found a root outside a clone")
+	}
+}
+
+// TestWriteRecordLast checks that a write that fails part way leaves no
+// record: the old one is gone, and the new one is written only after every
+// other file.
+func TestWriteRecordLast(t *testing.T) {
+	want, err := collect(bytes.NewReader(archive(t, testCommit, fork()...)), testCommit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, recordFile), []byte(`{"commit":"old"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// LICENSE is a directory, so writing the file fails.
+	if err := os.MkdirAll(filepath.Join(dir, "LICENSE", "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := write(dir, want); err == nil {
+		t.Fatal("write over a directory named LICENSE succeeded")
+	}
+	if _, err := os.Stat(filepath.Join(dir, recordFile)); !os.IsNotExist(err) {
+		t.Fatalf("a failed write left %s: %v", recordFile, err)
 	}
 }

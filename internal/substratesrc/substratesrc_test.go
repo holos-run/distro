@@ -4,7 +4,9 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -100,5 +102,73 @@ func TestWalkRefuses(t *testing.T) {
 	}
 	if err := Walk(bytes.NewReader(archive(t)), "e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8", func(Entry, io.Reader) error { return nil }); err == nil || !strings.Contains(err.Error(), "is of commit") {
 		t.Fatalf("Walk of another commit's archive: %v", err)
+	}
+}
+
+// TestExtractStaysInside extracts an archive whose links chain out of the
+// tree: d/l is .., so d/l/esc lands at the tree's root and points at its
+// parent, and a file under d/l/esc would land beside the tree. Each link
+// alone passes Walk's check; os.Root refuses the write.
+func TestExtractStaysInside(t *testing.T) {
+	data := archive(t,
+		&tar.Header{Typeflag: tar.TypeDir, Name: "d/", Mode: 0o755},
+		&tar.Header{Typeflag: tar.TypeSymlink, Name: "d/l", Linkname: ".."},
+		&tar.Header{Typeflag: tar.TypeSymlink, Name: "d/l/esc", Linkname: ".."},
+		&tar.Header{Typeflag: tar.TypeReg, Name: "d/l/esc/escaped", Mode: 0o644, Linkname: "outside\n"},
+	)
+	parent := t.TempDir()
+	if err := Extract(bytes.NewReader(data), testCommit, filepath.Join(parent, "tree")); err == nil {
+		t.Error("Extract followed links out of the tree")
+	} else {
+		t.Log(err)
+	}
+	if _, err := os.Lstat(filepath.Join(parent, "escaped")); !os.IsNotExist(err) {
+		t.Fatalf("Extract wrote outside the tree: %v", err)
+	}
+}
+
+// roundTrip serves every request with an archive, and counts the requests.
+type roundTrip struct {
+	data []byte
+	n    int
+}
+
+func (rt *roundTrip) RoundTrip(*http.Request) (*http.Response, error) {
+	rt.n++
+	return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Body: io.NopCloser(bytes.NewReader(rt.data))}, nil
+}
+
+// TestCache fetches once, reuses a complete tree, and fetches again over a
+// tree a failed run left without its marker.
+func TestCache(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	rt := &roundTrip{data: archive(t, &tar.Header{Typeflag: tar.TypeReg, Name: "go.mod", Mode: 0o644, Linkname: "module go.ate.dev/substrate\n"})}
+	client := &http.Client{Transport: rt}
+	if _, err := Cache(context.Background(), client, "main"); err == nil {
+		t.Fatal("Cache took a branch name")
+	}
+	dir, err := Cache(context.Background(), client, testCommit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "go.mod")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Cache(context.Background(), client, testCommit); err != nil || rt.n != 1 {
+		t.Fatalf("second Cache: %v, %d downloads, want 1", err, rt.n)
+	}
+	// A partial tree: no marker.
+	if err := os.Remove(filepath.Join(dir, completeFile)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "partial"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Cache(context.Background(), client, testCommit); err != nil || rt.n != 2 {
+		t.Fatalf("Cache over a partial tree: %v, %d downloads, want 2", err, rt.n)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "partial")); !os.IsNotExist(err) {
+		t.Errorf("the partial tree's file is left: %v", err)
 	}
 }

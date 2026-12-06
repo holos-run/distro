@@ -242,9 +242,10 @@ From `holos/README.md`, tidepool and Names and trust on tidepool, and
   `registry:2`; Go's toolchains and module and build caches; the Substrate
   fork's source that `ate-setup` and `kubectl ate` are built from, in
   `holos/substrate/<commit>` under the user's cache directory
-  (`~/.cache` on Linux); and, in the clone, `holos/fork.cue` and `.tools/`.
-  The whoami image is copied registry to registry with `docker buildx imagetools create`, and leaves with the
-  plain registry's volume.
+  (`$XDG_CACHE_HOME`, else `~/.cache`, on Linux); and, in the clone,
+  `holos/fork.cue` and `.tools/`. The whoami image is copied registry to
+  registry with `docker buildx imagetools create`, and leaves with the plain
+  registry's volume.
 
 ## How to tell it worked, and how to start over
 
