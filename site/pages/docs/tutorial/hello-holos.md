@@ -68,7 +68,7 @@ kinds.
 - **Line 20** `tags.cue` Defines where component parameter values are injected
 into the overall platform configuration.  We don't need to be concerned with
 this file until we cover component parameters.
-- **Lines 13-20** Initialized by `holos init platform`, user editable after
+- **Lines 13-14 and 16-20** Initialized by `holos init platform`, user editable after
 initialization.
 
 {{% /tab %}}
@@ -299,5 +299,5 @@ Holos makes it easy to inject values into multiple components safely and
 efficiently, are not yet written for the v1beta1 API.
 
 [podinfo]: https://github.com/stefanprodan/podinfo
-[Platform]: {{< relref "/docs/cli/v1beta1/api/author.md#Platform" >}}
-[TaskSet]: {{< relref "/docs/cli/v1beta1/api/core.md#TaskSet" >}}
+[Platform]: {{< relref "/docs/cli/v1beta1/api/author.md#type-platform" >}}
+[TaskSet]: {{< relref "/docs/cli/v1beta1/api/core.md#type-taskset" >}}
