@@ -32,46 +32,40 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   ([tidepool](../holos/README.md#tidepool)).
 
 **garage**
-: The site the distro runs in: three Proxmox hosts, `r620a` to `r620c`, on the network
-  10.20.0.0/24, with an OpenWrt router as its resolver. `sites.garage` in `holos/clusters.cue`
+: The site the distro runs in: a few Proxmox hosts on a private network, with a router
+  as its resolver. `sites.garage` in `holos/clusters.cue`
   holds its data ([Clusters](../holos/README.md#clusters)).
 
 **treasury**
-: The garage's first Talos cluster: control plane `treasury-cp-1` at 10.20.0.50 and workers
-  `treasury-general-1` to `-3` at .51 to .53. Its admin kubeconfig is
-  `~/.config/holos/talos/treasury/kubeconfig` on the machine that built it.
+: The garage's first Talos cluster: one control plane node and three general workers.
 
 **cartography**
-: The garage's second Talos cluster, independent of treasury: control plane `cartography-cp-1` at
-  10.20.0.60 and workers `cartography-general-1` to `-3` at .61 to .63, with its ingress gateway at
-  10.20.0.34.
+: The garage's second Talos cluster, independent of treasury: one control plane node and three
+  general workers.
 
 **marina**
-: The garage's third Talos cluster, independent of the other two: control plane `marina-cp-1` at
-  10.20.0.70, workers `marina-general-1` to `-3` at .71 to .73 and the `microvm` pool's
-  `marina-microvm-1` and `-2` at .74 and .75, with its ingress gateway at 10.20.0.38. Its API
+: The garage's third Talos cluster, independent of the other two: one control plane node, three general
+  workers and a `microvm` pool of two. Its API
   endpoint is a name, `api.marina.bank.internal`.
 
 **shipyard**
 : The garage's fourth Talos cluster, where the Holos software is built and deployed apart from the
-  KRO work on marina: control plane `shipyard-cp-1` at 10.20.0.80, workers `shipyard-general-1` to
-  `-3` at .81 to .83 and the `microvm` pool's `shipyard-microvm-1` and `-2` at .84 and .85, with
-  its ingress gateway at 10.20.0.42. The `microvm` pool is where builds run, in microVMs. Its API
+  KRO work on marina: one control plane node, three general workers and a `microvm` pool of two.
+  The `microvm` pool is where builds run, in microVMs. Its API
   endpoint is a name, `api.shipyard.bank.internal`, and its versions follow marina's only after
   marina has run them (`holos/pins/shipyard.cue`).
 
 **tidepool**
-: The laptop cluster, on the site `laptop`: Talos in Docker on one machine, control plane
-  `tidepool-cp-1` at 10.213.17.10 and worker `tidepool-general-1` at .11 on the Docker network
-  10.213.17.0/24, with local-path storage, a plain registry and its gateway on the host's loopback.
+: The laptop cluster, on the site `laptop`: Talos in Docker on one machine, one control plane
+  node and one worker on a Docker network, with local-path storage, a plain registry and its gateway on the host's loopback.
   `talosvm` builds it with the Docker provider (`providers/docker`), on a host whose kernel runs
   Talos v1.14 as a container. `./tidepool.sh up` brings it up from a clone, and its names are
   `<service>.tidepool.localhost` ([the getting-started guide](getting-started.md), Rung 2).
 
 **plain registry**
 : An image registry beside a laptop cluster, which the platform does not run: tidepool's is a
-  `registry:2` container at `localhost:5001` on the host's loopback, and 10.213.17.5 on the
-  cluster's Docker network, plain HTTP with no authentication. It is the `plain` arm of the
+  `registry:2` container at `localhost:5001` on the host's loopback, also reachable
+  from the cluster's Docker network, plain HTTP with no authentication. It is the `plain` arm of the
   `registry` variant. A claim's images are `localhost:5001/<claim>/<image>`, and since anything on
   the machine can push a new image under a tag, a claim deploys by digest
   ([The plain registry](../holos/README.md#the-plain-registry)).
@@ -79,7 +73,7 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 **bank.internal**
 : The garage's private DNS zone. Each cluster has a subdomain of it, so every service is
   `<svc>.<cluster>.bank.internal`, such as `keycloak.treasury.bank.internal`, and answers on its
-  cluster's ingress gateway, 10.20.0.30 for treasury. A named API endpoint, such as marina's, is
+  cluster's ingress gateway. A named API endpoint, such as marina's, is
   under its cluster's subdomain too and answers on the control plane. It is also the garage's
   `emailDomain`, a field of its own, so the emails the platform derives are `<user>@bank.internal`
   on every garage cluster and never take a cluster's subdomain.
