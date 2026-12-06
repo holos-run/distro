@@ -84,7 +84,8 @@ pins: shipyard: {
 	}
 
 	// The fork's holos-2026-11-25 branch: upstream v1.0.1 and the one commit
-	// that builds it against substrate.commit (docs/forks.md).
+	// that builds it against Substrate e54c359a, which substrate.commit is two
+	// commits on top of (docs/forks.md).
 	kagent: {
 		commit:  "c1dbae1b45eefc7d9f8872e660bc5eec6612f09f"
 		version: "0.0.0-holos.20261125.c1dbae1"
