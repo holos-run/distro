@@ -54,7 +54,7 @@ jobs:
           esac
 
       # Pinned to full commit SHAs for supply-chain hardening.
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # go-version-file reads the directive from go.mod, so the toolchain
       # follows the module rather than a version written here. The module's
@@ -188,7 +188,7 @@ jobs:
             *) echo "::error::expected a garage-* runner, got ${RUNNER_NAME}"; exit 1 ;;
           esac
 
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -239,7 +239,7 @@ jobs:
             *) echo "::error::expected a garage-* runner, got ${RUNNER_NAME}"; exit 1 ;;
           esac
 
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -289,7 +289,7 @@ jobs:
       # holos/vendor/substrate-<commit>, and checks that it is at it, so every
       # submodule is checked out. The job never
       # pushes, so the token is not left in the clone's git config.
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
           persist-credentials: false
