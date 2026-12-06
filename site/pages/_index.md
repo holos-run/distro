@@ -58,5 +58,6 @@ Placeholder: the one-page briefing, the deck and a briefing.
 {{% /blocks/feature %}}
 {{% blocks/feature icon="fa-solid fa-code" title="Developers" url="/developers/" %}}
 Placeholder: llms.txt, AGENTS.md and the CLI quick start.
+[Learn Holos by hand](/developers/#learn-holos-by-hand).
 {{% /blocks/feature %}}
 {{% /blocks/section %}}

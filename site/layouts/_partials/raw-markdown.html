@@ -8,7 +8,12 @@
 {{- if or (eq .Path "/docs/cli") (strings.HasPrefix .Path "/docs/cli/") (eq .Path "/docs/tutorial") (strings.HasPrefix .Path "/docs/tutorial/") -}}
   {{- $body = partial "cli-markdown.html" . -}}
 {{- end -}}
+{{- $page := . -}}
 {{- $body = partial "site-shortcodes-markdown.html" $body -}}
+{{- /* A relref in a site page becomes the page's absolute URL. */ -}}
+{{- range findRESubmatch `\{\{<\s*relref\s+"([^"]*)"\s*>\}\}` $body -}}
+  {{- $body = replace $body (index . 0) (absURL (relref $page (index . 1))) -}}
+{{- end -}}
 {{- /* A blog post's summary divider means nothing outside the site. */ -}}
 {{- $body = replace $body "<!--more-->" "" -}}
 {{- /* The blog's own page lists its posts, newest first. */ -}}

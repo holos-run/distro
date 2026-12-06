@@ -20,4 +20,7 @@
     {{- $body = replace $body (index . 0) (strings.TrimSpace (delimit $out "\n")) 1 -}}
   {{- end -}}
 {{- end -}}
+{{- range findRESubmatch `\{\{<\s*youtube\s+(?:id=)?"?([A-Za-z0-9_-]+)"?[^>]*>\}\}` $body -}}
+  {{- $body = replace $body (index . 0) (printf "[Video on YouTube](https://www.youtube.com/watch?v=%s)" (index . 1)) -}}
+{{- end -}}
 {{- return $body -}}

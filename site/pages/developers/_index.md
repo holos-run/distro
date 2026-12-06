@@ -35,11 +35,40 @@ You can read the same ladder yourself: [the onboarding ladder](/docs/agents/)
 and the [getting-started guide](/docs/getting-started/), which has every
 command.
 
+## Learn Holos by hand
+
+Holos is a command line tool. The tutorial takes about an hour. Each step
+shows the command to type and what it prints, so you can check your own
+output against it.
+
+{{< youtube PSdceGlhHGo >}}
+
+The video was recorded with an earlier API version. The ideas still hold, and
+the tutorial below uses the current API.
+
+Follow the tutorials in this order:
+
+1. [Overview]({{< relref "/docs/tutorial/overview" >}}): what Holos is and how
+   it turns CUE into plain manifests.
+2. [Setup]({{< relref "/docs/tutorial/setup" >}}): install `holos` and make the
+   first platform.
+3. [Hello Holos]({{< relref "/docs/tutorial/hello-holos" >}}): render your
+   first component.
+4. [Helm values]({{< relref "/docs/tutorial/helm-values" >}}): give values to
+   several Helm charts from one place.
+5. [Kustomize]({{< relref "/docs/tutorial/kustomize" >}}): change what a chart
+   renders without forking it.
+6. [CUE]({{< relref "/docs/tutorial/cue" >}}): render a component directly from
+   CUE.
+7. [Validators]({{< relref "/docs/tutorial/validators" >}}): check rendered
+   manifests against policy.
+
 ## The Holos CLI
 
-The `holos` command renders a platform from CUE into plain manifests. To learn
-it on its own, follow the [CLI tutorial](/docs/v1alpha6/tutorial/), or start
-at the [CLI docs](/docs/cli/).
+The `holos` command renders a platform from CUE into plain manifests. The
+current API is v1beta1. To learn it on its own, follow the
+[CLI tutorial]({{< relref "/docs/tutorial/overview" >}}), or start at the
+[CLI docs](/docs/cli/).
 
 ## Preview environments: who can use them today
 

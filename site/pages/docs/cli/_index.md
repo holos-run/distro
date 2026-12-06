@@ -6,6 +6,8 @@ url: /docs/cli/
 weight: 900
 ---
 
+New to Holos? Start with the [tutorial](/docs/tutorial/).
+
 The `holos` command line tool renders a platform written in CUE into plain
 manifests. Its documentation is written in
 [holos-run/holos](https://github.com/holos-run/holos/tree/main/doc/hugo),

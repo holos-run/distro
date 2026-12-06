@@ -37,6 +37,7 @@
 /blog/validators-feature/
 /blog/why-cue-for-configuration/
 /capabilities/
+/developers/#learn-holos-by-hand
 /docs
 /docs/
 /docs/api/author
