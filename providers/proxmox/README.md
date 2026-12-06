@@ -49,7 +49,7 @@ the
 | Disk | `scsi0` on `local-zfs`, `discard=on`, `ssd=1` | |
 | CD-ROM | `ide0`, the Talos ISO from the shared `garage` storage | |
 | Cloud-init | `ide2` on `local-zfs`, `citype=nocloud`, `cicustom=network=garage:snippets/talosvm_<cluster>_<vm>-net.yaml` | The drive where the garage's other VMs keep it; the network config is the VM's snippet. |
-| Address | `10.20.0.X/32`, on-link default route via 10.20.0.1, nameserver `192.168.2.1`, search `lan`, all in the snippet | See [Node network](#node-network). |
+| Address | a /32 from the node network, on-link default route via its gateway, nameserver `<LAN resolver>`, search `lan`, all in the snippet | See [Node network](#node-network). |
 | Network | `net0` VirtIO on the `k8s` vnet, a fixed MAC, `mtu=1` | The snippet matches the NIC by MAC. `mtu=1` makes the NIC take the bridge's MTU, 8950, and the snippet sets 8950 too. |
 | Serial | `serial0` socket | A console that survives a hung display, as on the garage's Talos templates. |
 | Boot order | `scsi0`, then `ide0` | The disk is empty until `talosctl` installs Talos, so the first boot falls through to the ISO and later boots come from the disk. |
@@ -97,7 +97,7 @@ removes the whole cluster.
 ## Node network
 
 VMs do not go on `vmbr0`. They attach to the SDN EVPN vnet `k8s` (zone
-`cloud`): subnet 10.20.0.0/24, an anycast gateway 10.20.0.1 on every node, MTU
+`cloud`): a private subnet, an anycast gateway on every node, MTU
 8950, routed to the LAN through the exit nodes without NAT, and no DHCP.
 
 Every node address is a /32, and all of a node's traffic goes to the anycast
@@ -119,14 +119,14 @@ ethernets:
     match:
       macaddress: "BC:24:11:xx:xx:xx"
     addresses:
-      - 10.20.0.50/32
+      - <control plane address>/32
     mtu: 8950
     routes:
       - to: 0.0.0.0/0
-        via: 10.20.0.1
+        via: <node network gateway>
         on-link: true
     nameservers:
-      addresses: [192.168.2.1]
+      addresses: [<LAN resolver>]
       search: [lan]
 ```
 
@@ -153,18 +153,18 @@ nodes read them from their own mount of the same export. `-snippets-dir`
 names the mount's `snippets` directory and defaults to
 `/mnt/pve/garage/snippets`, the path Proxmox uses on the nodes.
 
-Setting up the talosvm host (done on 2026-10-23 for 10.20.0.4):
+Setting up the talosvm host (done on 2026-10-23):
 
-1. On `coffee.lan`, export the dataset to the talosvm host as well as the
+1. On the storage host, export the dataset to the talosvm host as well as the
    LAN. `no_root_squash` keeps root on the Proxmox nodes able to manage the
    storage as before:
 
    ```sh
-   zfs set sharenfs="no_root_squash,async,rw=192.168.2.0/23:10.20.0.4/32" data/pve/garage
+   zfs set sharenfs="no_root_squash,async,rw=<LAN subnet>:<talosvm host>/32" data/pve/garage
    ```
 
 2. Make `snippets/` writable by the unprivileged user that runs talosvm
-   (uid 1001 on 10.20.0.4) without opening it to everyone: group 1001, mode
+   (uid 1001 on the talosvm host) without opening it to everyone: group 1001, mode
    2775. The setgid bit keeps new files in that group.
 
    ```sh
@@ -177,7 +177,7 @@ Setting up the talosvm host (done on 2026-10-23 for 10.20.0.4):
 
    ```sh
    sudo mkdir -p /mnt/pve/garage
-   echo 'coffee.lan:/data/pve/garage /mnt/pve/garage nfs4 vers=4.2,hard,_netdev,nofail 0 0' | sudo tee -a /etc/fstab
+   echo '<storage host>:/data/pve/garage /mnt/pve/garage nfs4 vers=4.2,hard,_netdev,nofail 0 0' | sudo tee -a /etc/fstab
    sudo mount /mnt/pve/garage
    ```
 
@@ -214,63 +214,23 @@ any change; a dry run checks only that it exists, and writes nothing.
 The same export has `backups/`, where the operator's machine, the talosvm host,
 writes the [etcd snapshots](../talos/README.md#etcd-snapshots) beneath
 `backups/etcd/<cluster>/`. It is apart from `snippets/`, which `talosvm` reads,
-and is made once, as root, on `coffee.lan`. The mode is 2770 rather than
+and is made once, as root, on the storage host. The mode is 2770 rather than
 `snippets/`'s 2775, since no Proxmox node reads it:
 
 ```sh
 install -d -o root -g 1001 -m 2770 /data/pve/garage/backups
 ```
 
-On 2026-11-25 it was made through the mount instead, as root on 10.20.0.4, which
+On 2026-11-25 it was made through the mount instead, as root on the talosvm host, which
 `no_root_squash` allows, with the same owner, group and mode. Either way it is
 made by hand: the snapshot script never makes it, so without the mount there is
 nothing to write to.
 
 ### Addresses
 
-`talosvm` refuses a node address outside 10.20.0.0/24, the network,
-broadcast or gateway address, or inside a reserved range:
-
-| Name | Range | Purpose |
-| --- | --- | --- |
-| `manual` | 10.20.0.20 – 10.20.0.29 | Jeff's hand-made VMs for manual testing |
-| `ingress` | 10.20.0.30 – 10.20.0.49 | Ingress Gateway LoadBalancer addresses, five blocks of four, one per cluster |
-
-The table is `Reservations` in [`network.go`](network.go); validation uses
-it, and this table must match it. The Kubernetes layer checks its addresses
-against it through the contract before it has credentials.
-
-Before creating anything, `talosvm` reads every guest's config in the Proxmox
-cluster: the `ipconfigN` (VM) and `netN` (container) settings, and, when a
-guest's `cicustom` network snippet is in `garage`, that file from the mount.
-It refuses an address or a MAC already in use. An address set only inside a
-guest, or in a snippet on another storage, is invisible to that check, which
-is one more reason to keep to the table below.
-
-### Address allocation
-
-| Addresses | Use |
-| --- | --- |
-| 10.20.0.0 | Network |
-| 10.20.0.1 | Anycast gateway on every node |
-| 10.20.0.2 – .19 | Other garage VMs; .4, .5 and .10 were in use on 2026-10-23 |
-| 10.20.0.20 – .29 | **Reserved** (`manual`): Jeff's hand-made VMs for manual testing |
-| 10.20.0.30 – .49 | **Reserved** (`ingress`): ingress Gateway LoadBalancer addresses. Five blocks of four, block n at .30+4(n−1): .30 to .33 is `treasury`'s, .34 to .37 `cartography`'s, .38 to .41 `marina`'s, .42 to .45 `shipyard`'s, and .46 to .49 is free. |
-| 10.20.0.50 – .59 | Cluster slot 1 (`treasury`, `firstAddress` default .50, `FirstNodeAddress`) |
-| 10.20.0.60 – .69 | Cluster slot 2 (`cartography`) |
-| 10.20.0.70 – .79 | Cluster slot 3 (`marina`) |
-| 10.20.0.80 – .89 | Cluster slot 4 (`shipyard`) |
-| 10.20.0.90 – .99 | Unassigned; .99 was in use on 2026-10-23 |
-| 10.20.0.100 – .109 | Cluster slot 5 |
-| 10.20.0.110 – .119 | Cluster slot 6 |
-| 10.20.0.120 – .254 | Unassigned |
-| 10.20.0.255 | Broadcast |
-
-Ten addresses per slot fit one control plane and up to nine workers, or three
-control planes and seven workers. A cluster takes its slot with
-`firstAddress` in its committed `providers/talos/clusters/<cluster>/talosvm.json`,
-and its block with `ingress: loadBalancer` in `holos/clusters.cue`. Block n goes with
-slot n, so the blocks run out first: slot 6 has none.
+`talosvm` refuses a node address outside the node network, the network, broadcast or gateway
+address, or inside a reserved range. The garage's address plan, with its reserved ranges and
+cluster slots, is kept in a private repository.
 
 ## Before the first run
 
@@ -319,9 +279,9 @@ Run the script as root on any one node. It needs `privileges.txt` next to it,
 so copy the directory:
 
 ```sh
-scp -r providers/proxmox/preflight root@r620a.lan:/root/talosvm-preflight
-ssh root@r620a.lan sh /root/talosvm-preflight/preflight.sh --check   # report only; exit 1 on drift
-ssh root@r620a.lan sh /root/talosvm-preflight/preflight.sh           # converge
+scp -r providers/proxmox/preflight root@$PVE_HOST:/root/talosvm-preflight
+ssh root@$PVE_HOST sh /root/talosvm-preflight/preflight.sh --check   # report only; exit 1 on drift
+ssh root@$PVE_HOST sh /root/talosvm-preflight/preflight.sh           # converge
 ```
 
 It is idempotent, prints every change it makes, and converges on:
@@ -366,7 +326,7 @@ on `garage`, already in the list) and `Sys.AccessNetwork` (the narrower privileg
 The token lives in `~/.config/holos/proxmox.env`, outside the repository:
 
 ```sh
-PROXMOX_URL=https://r620a.lan:8006
+PROXMOX_URL=https://<proxmox host>:8006
 PROXMOX_TOKEN_ID=holos@pve!distro
 PROXMOX_TOKEN_SECRET=...
 ```
@@ -383,7 +343,7 @@ Proxmox signs its hosts' certificates with the cluster's own CA. Copy it once;
 named by `-ca-file`:
 
 ```sh
-scp root@r620a.lan:/etc/pve/pve-root-ca.pem ~/.config/holos/pve-root-ca.pem
+scp root@$PVE_HOST:/etc/pve/pve-root-ca.pem ~/.config/holos/pve-root-ca.pem
 ```
 
 `-insecure` skips verification instead. It is never the default.
@@ -400,12 +360,12 @@ start](../../holos/README.md#before-you-start). The names are `<cluster>-rbd`
 and `<cluster>`; treasury's, `k8s-rbd` and `k8s`, are a recorded exception.
 
 ```sh
-ssh root@r620a ceph osd pool create $ceph_pool
-ssh root@r620a ceph osd pool set $ceph_pool crush_rule replicated_ssd
-ssh root@r620a rbd pool init $ceph_pool
+ssh root@$CEPH_HOST ceph osd pool create $ceph_pool
+ssh root@$CEPH_HOST ceph osd pool set $ceph_pool crush_rule replicated_ssd
+ssh root@$CEPH_HOST rbd pool init $ceph_pool
 # The quotes are the remote shell's. get-or-create prints the key, which stays
 # off the terminal; bootstrap reads it with ceph auth get-key.
-ssh root@r620a "ceph auth get-or-create client.$ceph_user mon 'profile rbd' osd 'profile rbd pool=$ceph_pool' mgr 'profile rbd pool=$ceph_pool'" > /dev/null
+ssh root@$CEPH_HOST "ceph auth get-or-create client.$ceph_user mon 'profile rbd' osd 'profile rbd pool=$ceph_pool' mgr 'profile rbd pool=$ceph_pool'" > /dev/null
 ```
 
 A new pool takes `replicated_rule` unless told otherwise, and every other pool
@@ -418,10 +378,10 @@ be limited to a pool. Check the pool's replication and rule, that the autoscaler
 sees it, and the caps, where `grep` keeps the key off the terminal:
 
 ```sh
-ssh root@r620a ceph osd pool get $ceph_pool size        # size: 3
-ssh root@r620a ceph osd pool get $ceph_pool crush_rule  # crush_rule: replicated_ssd
-ssh root@r620a ceph osd pool autoscale-status           # lists every pool
-ssh root@r620a ceph auth get client.$ceph_user | grep caps
+ssh root@$CEPH_HOST ceph osd pool get $ceph_pool size        # size: 3
+ssh root@$CEPH_HOST ceph osd pool get $ceph_pool crush_rule  # crush_rule: replicated_ssd
+ssh root@$CEPH_HOST ceph osd pool autoscale-status           # lists every pool
+ssh root@$CEPH_HOST ceph auth get client.$ceph_user | grep caps
 ```
 
 ```text
@@ -488,106 +448,5 @@ start leaves it stopped; the error says to start it in Proxmox.
 
 ## Inventory
 
-The garage as of 2026-10-23.
-
-| Fact | Value | Used by |
-| --- | --- | --- |
-| Proxmox VE version | 9.2.21 | VM settings |
-| Proxmox cluster | `garage` | `topology.kubernetes.io/region` |
-| Hosts | 3: `r620a` 192.168.2.35, `r620b` .36, `r620c` .37, on `vmbr0` | `nodes`, `topology.kubernetes.io/zone` |
-| CPU per host | 2× Intel Xeon E5-2670 @ 2.60GHz, 16 cores / 32 threads | Pool sizes |
-| RAM per host | 251 GiB | Pool sizes |
-| Nested virtualization | `kvm_intel nested=Y` on every host | microVM sandbox class |
-| LAN | 192.168.2.0/23, gateway and resolver 192.168.2.1, search domain `lan` | Node `nameserver`, `searchDomain` |
-| VM disk storage | `local-zfs` (zfspool `rpool/data`, ~1.5 TiB per host) | `diskStorage` |
-| Other local storage | `ssd` (zfspool, ~460 GiB per host); `local` (dir; ISO, import) | |
-| ISO and snippet storage | `garage`, NFS `coffee.lan:/data/pve/garage`, shared (~18 TiB; ISO, snippets, images, import), mounted at `/mnt/pve/garage` | `isoStorage`, `snippetStorage`, `-snippets-dir`; one download serves every host |
-| Other NFS storages | `coffee`, `vmfs`, `edge`, `r620a`, `r620b`: other uses, not the platform's | |
-| Node network | SDN EVPN vnet `k8s`, zone `cloud`, 10.20.0.0/24, /32 node addresses, anycast gateway 10.20.0.1, MTU 8950, routed to the LAN, no NAT, no DHCP | `bridge`, node addresses |
-| Reserved addresses | 10.20.0.20 – .29 manual testing; 10.20.0.30 – .49 ingress | Address validation |
-| Ingress gateway range | 10.20.0.30 – 10.20.0.49 | Ingress Gateway LoadBalancer addresses |
-| Platform private domain | `bank.internal` | Every platform hostname, the Cilium resolver |
-| DNS for the private domain | The LAN resolver 192.168.2.1 | Every platform hostname, the Cilium resolver |
-| Other tenants | VMs 100 `tenant-admin-vm`, 101 `runner`, 102 `claude`, 103 `jeffsbox`; templates 9101, 9102, 9201, 9202, 9301, 9302 | Never touched |
-| GitHub runner host | `runner.lan` | CI |
-
-### DNS
-
-The platform's private domain is `bank.internal`, and each cluster has a
-subdomain of it named after the cluster: every service is
-`<service>.<cluster>.bank.internal`, such as `keycloak.treasury.bank.internal`.
-Jeff manages the LAN resolver, 192.168.2.1, the OpenWRT router's dnsmasq, by
-hand. The platform needs no DNS automation. The rule is one `address` line
-per cluster, `/<cluster>.bank.internal/<its Gateway address>`, from the
-reserved range above, which answers the subdomain and every name under it, a
-second for a cluster that names its endpoint, `/<endpoint>/<its control plane
-address>`, and one `local=/bank.internal/` for the zone, so a name in no
-cluster's subdomain, such as a bare `<service>.bank.internal` from before the
-rename, gets NXDOMAIN at the router instead of going to the upstream resolver.
-dnsmasq answers from the most specific domain that matches, so the cluster
-lines win over the zone's, and an endpoint's line over its cluster's.
-
-On the router (`ssh root@192.168.2.1`), treasury's line replaces the bare
-zone's `/bank.internal/10.20.0.30`, which pointed every name at treasury
-before the names carried the cluster. Make this change when treasury is
-rebuilt with the new names, after `talosvm destroy -yes` and before the
-bootstrap: run against a cluster that still serves the bare names, it makes
-every one of them NXDOMAIN.
-
-```sh
-uci del_list dhcp.@dnsmasq[0].address='/bank.internal/10.20.0.30'
-uci add_list dhcp.@dnsmasq[0].address='/treasury.bank.internal/10.20.0.30'
-uci add_list dhcp.@dnsmasq[0].server='/bank.internal/'
-uci commit dhcp
-/etc/init.d/dnsmasq restart
-uci show dhcp.@dnsmasq[0].address   # ...='/treasury.bank.internal/10.20.0.30', no '/bank.internal/...'
-uci show dhcp.@dnsmasq[0].server    # includes '/bank.internal/'
-```
-
-`del_list` does nothing, silently, when the old line was entered with a
-different string, such as through LuCI, so check that `uci show` no longer
-lists `/bank.internal/10.20.0.30` and remove it by hand if it does.
-
-The zone's line is dnsmasq's `local=/bank.internal/`, set through the
-`server` list, of which `local` is a synonym: OpenWRT's `local` option holds
-one value and already holds `/lan/`. In LuCI the two are Network, DHCP and
-DNS, General tab, Addresses and DNS forwardings.
-
-A new cluster adds its own line, at its Gateway's address, and touches no
-other. On the router, for cartography:
-
-```sh
-uci add_list dhcp.@dnsmasq[0].address='/cartography.bank.internal/10.20.0.34'
-uci commit dhcp
-/etc/init.d/dnsmasq restart
-```
-
-A cluster whose `talosvm.json` sets `endpoint` adds two, both at once. For
-marina:
-
-```sh
-uci add_list dhcp.@dnsmasq[0].address='/marina.bank.internal/10.20.0.38'
-uci add_list dhcp.@dnsmasq[0].address='/api.marina.bank.internal/10.20.0.70'
-uci commit dhcp
-/etc/init.d/dnsmasq restart
-```
-
-Then, from the laptop, before the cluster is generated:
-
-```sh
-dig +short @192.168.2.1 api.marina.bank.internal       # 10.20.0.70, the control plane
-dig +short @192.168.2.1 keycloak.marina.bank.internal  # 10.20.0.38, the Gateway
-```
-
-10.20.0.38 for the `api` name means the second line is missing: the cluster's
-line answered for it.
-
-From the laptop, the cluster's names answer and a bare name does not:
-
-```sh
-dig +short @192.168.2.1 keycloak.treasury.bank.internal   # 10.20.0.30
-dig @192.168.2.1 keycloak.bank.internal | grep status     # NXDOMAIN, a name from before the rename
-```
-
-CoreDNS in each cluster forwards the whole zone to the router (CoreDNS in
-`holos/README.md`), so pods see the same answers.
+The garage's hosts, storage, network and DNS are kept in a private repository, with the router's
+DNS runbook. A site of your own states the same facts in `sites.<name>` of `holos/clusters.cue`.

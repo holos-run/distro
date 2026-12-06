@@ -536,9 +536,9 @@ provider's node network and first node address.
   "snippetStorage": "garage",
   "diskSSD": true,
   "bridge": "k8s",
-  "nameserver": "192.168.2.1",
+  "nameserver": "<LAN resolver>",
   "searchDomain": "lan",
-  "firstAddress": "10.20.0.50",
+  "firstAddress": "<control plane address>",
   "controlPlane": { "count": 1, "cores": 2, "memoryMiB": 8192, "diskGiB": 32 },
   "pools": [
     { "name": "general", "count": 3, "cores": 4, "memoryMiB": 16384, "diskGiB": 64 }
@@ -569,7 +569,7 @@ provider's node network and first node address.
   if control plane nodes are ever added. A cluster generated before this has no
   such document until its next `gen` and `apply`. Whether pods see the entry
   through CoreDNS has not been checked.
-  `gen` resolves the name against the nodes' nameserver, 192.168.2.1,
+  `gen` resolves the name against the nodes' nameserver, <LAN resolver>,
   and the local resolver before it generates anything, and stops unless both
   answer the control plane's address, naming the `address=/<endpoint>/<address>`
   dnsmasq line to add (the DNS section of
@@ -635,7 +635,7 @@ A microVM pool is a second pool entry:
 
 ```json
 {
-  "name": "microvm", "count": 2, "cores": 8, "memoryMiB": 16384, "diskGiB": 100, "nodes": ["r620a", "r620c"],
+  "name": "microvm", "count": 2, "cores": 8, "memoryMiB": 16384, "diskGiB": 100, "nodes": ["<host-a>", "<host-c>"],
   "taints": ["ate.dev/sandboxClass=microvm:NoSchedule"],
   "labels": ["node.kubernetes.io/exclude-from-external-load-balancers="],
   "adminLabels": ["node-restriction.kubernetes.io/sandbox-class=microvm"]
@@ -1130,7 +1130,7 @@ trust](../../holos/README.md#names-and-trust-on-tidepool).
 ### etcd snapshots
 
 Marina has one control plane node, so its etcd is snapshotted every day from
-the operator's machine: the claude VM, host `claude`, 10.20.0.4, which ran
+the operator's machine: the claude VM, host `claude`, which ran
 the cluster steps for marina and holds `~/.config/holos/talos/marina/`. Treasury
 and cartography have no snapshots. A systemd user timer there,
 `etcd-snapshot@marina.timer`, runs [`etcd-snapshot.sh`](etcd-snapshot.sh),
@@ -1271,8 +1271,8 @@ stopped one and writing a snippet that is missing. Two things stand in its way:
 
 - The dead VM, while Proxmox still lists it. It counts as existing, so `create`
   only tries to start it. Remove it by hand first. Its snippet can stay.
-- An offline host. `create` refuses the whole run while `r620a`, `r620b` or
-  `r620c` is offline, since marina's workers are pinned to them, though it
+- An offline host. `create` refuses the whole run while one of the Proxmox hosts that marina's workers
+  are pinned to is offline, though it
   makes no worker here. It also fails while any other host with a guest on it
   is, since it reads every guest's config to check addresses.
 
@@ -1281,7 +1281,7 @@ the host never comes back is not written here.
 
 ```sh
 setopt interactivecomments 2>/dev/null || true
-cluster=marina cp=10.20.0.70
+cluster=marina cp=<control plane address>
 talosctl=~/.local/bin/talosctl-v1.14.7
 "$talosctl" version --client --short
 state=~/.config/holos/talos/$cluster
@@ -1355,7 +1355,7 @@ there, so no workload's data is on it.
 
 ```sh
 setopt interactivecomments 2>/dev/null || true
-cluster=marina cp=10.20.0.70
+cluster=marina cp=<control plane address>
 talosctl=~/.local/bin/talosctl-v1.14.7
 "$talosctl" version --client --short
 state=~/.config/holos/talos/$cluster
@@ -1456,10 +1456,10 @@ config in step so that a later `apply` without `gen` does not restore it:
 
 ```sh
 export TALOSCONFIG=~/.config/holos/talos/treasury/talosconfig
-del=$'apiVersion: v1alpha1\nkind: StaticHostConfig\nname: 10.20.0.30\n$patch: delete'
-talosctl -n 10.20.0.50 patch mc -p "$del" --dry-run   # "without a reboot", and the diff
-talosctl -n 10.20.0.50 patch mc -p "$del" --mode no-reboot
-talosctl -n 10.20.0.50 get statichosts                # treasury-cp-1 alone, the node's own name
+del=$'apiVersion: v1alpha1\nkind: StaticHostConfig\nname: <gateway address>\n$patch: delete'
+talosctl -n <control plane address> patch mc -p "$del" --dry-run   # "without a reboot", and the diff
+talosctl -n <control plane address> patch mc -p "$del" --mode no-reboot
+talosctl -n <control plane address> get statichosts                # treasury-cp-1 alone, the node's own name
 c=~/.config/holos/talos/treasury/nodes/treasury-cp-1.yaml
 talosctl machineconfig patch $c -p "$del" --output $c
 ```

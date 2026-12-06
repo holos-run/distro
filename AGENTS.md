@@ -375,5 +375,5 @@ AWS account. Side by side, the maintainer's sketch of that last part:
 The platform renders none of the AWS parts today, and no cluster's issuer
 could serve one: every `serviceAccountIssuer` in `holos/clusters.cue` is
 private. tidepool's is `https://10.213.17.10:6443`, treasury's and
-cartography's are addresses in 10.20.0.0/24, and marina's and shipyard's are
+cartography's are addresses in the node network, and marina's and shipyard's are
 under `bank.internal`. A cloud cluster would need an issuer AWS can reach.
