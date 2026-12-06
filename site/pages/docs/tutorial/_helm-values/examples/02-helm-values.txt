@@ -13,7 +13,6 @@ chmod 0755 $WORK/update.sh
 # Configure git author for testscript execution
 exec git config --global user.name 'Holos Docs'
 exec git config --global user.email 'hello@holos.run'
-exec git config --global init.defaultBranch main
 exec git config --global commit.gpgsign false
 
 # Remove the tutorial directory if it already exists
@@ -100,12 +99,11 @@ exec bash -c 'bash -euo pipefail $WORK/blackbox-common-config-git-commit.sh'
 stdin stdout
 exec $WORK/update.sh $WORK/blackbox-common-config-git-output.txt
 
-# Patch the common config values file and write to output file.
-#
-# NOTE: Using a symlink here because the patch script references values.patch
-# within the same directory, but it actually lives one directory up in the
-# testscript $WORK dir.
-exec ln -s $WORK/values.patch values.patch
+# Write values.patch with the page's heredoc, then patch the values files and
+# write the output file.
+exec cat $WORK/values-patch-header.sh ../values-patch-body.patch ../eof-trailer.sh
+stdin stdout
+exec bash -xeuo pipefail
 exec bash -c 'bash -euo pipefail $WORK/common-config-patch.sh'
 stdin stdout
 exec $WORK/update.sh $WORK/common-config-patch.txt
@@ -151,7 +149,7 @@ mkdir holos-helm-values-tutorial
 cd holos-helm-values-tutorial
 holos init platform v1beta1
 -- git-init.sh --
-git init . && git add . && git commit -m "initial commit"
+git init -b main . && git add . && git commit -m "initial commit"
 -- mkdir-components.sh --
 mkdir -p components/prometheus components/blackbox
 -- typemeta-yaml-header.sh --
@@ -275,7 +273,9 @@ git add . && git commit -m 'add blackbox configuration'
 -- blackbox-common-config-git-output.txt --
 -- common-config-patch.sh --
 patch -p1 < values.patch
--- values.patch --
+-- values-patch-header.sh --
+cat <<'EOF' > values.patch
+-- values-patch-body.patch --
 diff --git a/components/blackbox/values.cue b/components/blackbox/values.cue
 index f7b8863..1ae24cb 100644
 --- a/components/blackbox/values.cue

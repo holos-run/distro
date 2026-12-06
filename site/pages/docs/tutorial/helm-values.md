@@ -48,7 +48,13 @@ and navigate into a blank directory, then use the `holos init platform` command:
 
 {{< readfile file="_helm-values/script-02-helm-values/mkdir-and-init.sh" code="true" lang="bash" >}}
 
-Make an initial commit to track changes:
+Make an initial commit to track changes.  Git needs to know who you are to
+commit, so if you have not set your name and email yet, run `git config --global
+user.name` and `git config --global user.email` first.  The commands use
+`git init -b main` so the branch is named `main` whatever your git default is.
+The commit hashes in the output on this page will differ from yours.  If your
+git signs commits and prompts for a key, add `-c commit.gpgsign=false` after
+`git` in the commit commands, or sign them as usual.
 
 {{< readfile file="_helm-values/script-02-helm-values/git-init.sh" code="true" lang="bash" >}}
 
@@ -116,7 +122,10 @@ Register the components with the platform by adding the following file to the pl
 Render the platform.  Holos renders the two components at the same time, so
 the order of the first lines can differ on your machine.  Holos also prints how
 long each step took at the end of its lines, and the output on this page leaves
-the times out.
+the times out.  The first render
+reports 10 tasks because it also runs one task for each chart, which pulls the
+chart into the component's `vendor` directory.  Later renders find the charts
+there, pull nothing, and report 8 tasks.
 
 {{< tabpane text=true persist="disabled" >}}
 {{% tab header="Command" %}}
@@ -235,17 +244,20 @@ following [CUE module standards], which are similar to Golang.
 
 To apply the common configuration, patch the two `values.cue` files, or manually
 edit them to import the configuration and reference `prometheus.blackbox.host`
-and `prometheus.blackbox.port`.
+and `prometheus.blackbox.port`.  First write the patch to `values.patch`:
+
+{{< readfile file="_helm-values/script-02-helm-values/values-patch-header.sh" code="true" lang="bash" >}}
+
+{{< readfile file="_helm-values/script-02-helm-values/values-patch-body.patch" code="true" lang="diff" >}}
+
+{{< readfile file="_helm-values/script-02-helm-values/eof-trailer.sh" code="true" lang="bash" >}}
+
+Then apply it from the platform root:
 
 {{< tabpane text=true persist="disabled" >}}
 {{% tab header="Command" %}}
 
 {{< readfile file="_helm-values/script-02-helm-values/common-config-patch.sh" code="true" lang="bash" >}}
-
-{{% /tab %}}
-{{% tab header="values.patch" %}}
-
-{{< readfile file="_helm-values/script-02-helm-values/values.patch" code="true" lang="diff" >}}
 
 {{% /tab %}}
 {{% tab header="Output" %}}
