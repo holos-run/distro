@@ -102,6 +102,7 @@
 /docs/tutorial/overview/#getting-help
 /docs/tutorial/setup/
 /docs/tutorial/setup/#dependencies
+/docs/tutorial/validators/
 /docs/v1alpha5/
 /docs/v1alpha5/api/
 /docs/v1alpha5/api/author/

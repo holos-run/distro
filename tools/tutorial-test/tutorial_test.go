@@ -42,6 +42,10 @@ func TestCUE(t *testing.T) {
 	runTutorial(t, "_cue")
 }
 
+func TestValidators(t *testing.T) {
+	runTutorial(t, "_validators")
+}
+
 // runTutorial runs the scripts in examples/ of the tutorial directory dir,
 // in order.
 func runTutorial(t *testing.T, dir string) {

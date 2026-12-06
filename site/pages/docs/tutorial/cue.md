@@ -287,7 +287,7 @@ This tutorial uses the `#Resources` structure to map resource kinds to their
 schema definitions in CUE. This structure is defined in `resources.cue` at the
 root of the platform. Open `resources.cue` to see this mapping structure.
 
-The Validators tutorial comes next.  It is not ported to the v1beta1 API yet.
+The [Validators]({{< relref "validators.md" >}}) tutorial comes next.  It validates the rendered manifests against a policy.
 
 [ExternalSecret]: https://external-secrets.io/latest/api/externalsecret/
 [Hello Holos]: {{< relref "./hello-holos.md" >}}

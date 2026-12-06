@@ -271,8 +271,8 @@ distributed as a Kustomize base. We used a `#Kustomize` component similar to the
 customize any component, demonstrated by patching an annotation onto the
 `httpbin` Service.
 
-The [CUE]({{< relref "cue.md" >}}) tutorial comes next, and then Validators.
-Validators is not ported to the v1beta1 API yet.
+The [CUE]({{< relref "cue.md" >}}) tutorial comes next, and then
+[Validators]({{< relref "validators.md" >}}).
 
 [httpbin]: https://github.com/mccutchen/go-httpbin/tree/v2.15.0
 [prometheus]: https://github.com/prometheus-community/helm-charts/tree/prometheus-25.27.0/charts/prometheus
