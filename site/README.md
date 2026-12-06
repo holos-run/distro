@@ -73,7 +73,7 @@ The documentation of the `holos` command line tool is written in
 holos-run/holos, `doc/hugo/`, beside the tests that run each tutorial and
 write the output it shows. Its `README.md` is the contract this site follows.
 `hugo.yaml` imports `github.com/holos-run/holos` as a Hugo module, pinned in
-`go.mod` at a pseudo-version of a commit on holos `main`, and mounts
+`go.mod` at the version of a commit on holos `main` (a tag or a pseudo-version), and mounts
 `doc/hugo/v1beta1`, `doc/hugo/v1alpha6` and `doc/hugo/v1alpha5` at
 `content/docs/cli/<version>`,
 leaving out the Go tests and the testscripts' `examples/`.
@@ -106,7 +106,7 @@ leaving out the Go tests and the testscripts' `examples/`.
   30 seconds; cloning each repository took about two minutes. holos asks for
   a newer Go than the root module, so `go.mod` here does too, and the site
   workflow sets up Go from it.
-- **Moving the pin.** Dependabot cannot move a pseudo-version to a newer
+- **Moving the pin.** Dependabot cannot move that version to a newer
   commit. `.github/workflows/site-holos-docs.yaml` runs weekly and on demand:
   `hugo mod get` for the head of holos `main`, then `hugo mod tidy`, and when
   `go.mod` or `go.sum` changes it pushes the `bot/holos-docs` branch and opens

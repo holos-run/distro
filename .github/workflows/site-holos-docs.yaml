@@ -1,6 +1,6 @@
 # Moves the Holos CLI docs the site mounts to the newest commit of
 # holos-run/holos main, weekly and on demand (site/README.md, The Holos CLI
-# docs). site/go.mod pins holos at a pseudo-version, which dependabot cannot
+# docs). site/go.mod pins holos at the version of a commit (a tag or a pseudo-version), which dependabot cannot
 # move to a newer commit, so this job runs `hugo mod get` for main's head
 # commit and, when go.mod or go.sum changes, opens a pull request from the
 # bot/holos-docs branch, or updates the one already open. GitHub Actions must

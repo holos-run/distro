@@ -235,7 +235,7 @@ module:
       disable: false
     # The Holos CLI docs, written in holos-run/holos doc/hugo, whose
     # README.md is the contract for these mounts. go.mod pins a commit of
-    # holos main as a pseudo-version, which .github/workflows/site-holos-docs.yaml
+    # holos main as a version (a tag or a pseudo-version), which .github/workflows/site-holos-docs.yaml
     # moves forward weekly. Mounted under the Holos CLI section,
     # content/docs/cli, and served at their old URLs, /docs/<version>/, by
     # the permalinks above. The Go tests and testscript sources stay out.
