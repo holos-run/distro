@@ -493,13 +493,17 @@ jobs:
       # identity the client presents at that cluster's pin.
       #
       # TestProviderInterface runs here too. It vets toy providers and toy
-      # kinds against the draft provider interface, holos/providers/apps, and
-      # checks what its closed definitions and #Check refuse. It needs cue
+      # kinds against the provider interface, holos/providers/apps, which the
+      # root package imports (holos/components/providers.cue), and checks
+      # what its closed definitions and #Check refuse. It needs cue
       # alone; its toy package is in a copy of the module too.
+      # TestKROProviderGuard renders the kro component in a copy of the
+      # module with a second provider, and checks it refuses a guard entry
+      # whose component the cluster does not name.
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard' ./holos/rendertest
 
       # holos/rendertest's TestAdmissionPolicies runs the admission policies of
       # marina's render, the app-definition and kro components', in a real

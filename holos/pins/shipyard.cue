@@ -120,6 +120,13 @@ pins: shipyard: {
 		postgresql: "18.6-system-trixie"
 	}
 
+	// KRO v0.10.0, registry.k8s.io/kro/kro, which the kro component runs
+	// with aggregated roles for its children's kinds alone (pins.cue).
+	kro: {
+		version: "0.10.0"
+		digest:  "sha256:ec329ba111448553ca9f77f020c875a6348caa0382de79620414bb14a227395e"
+	}
+
 	kubectl: {
 		version: "1.37.1"
 		digest:  "sha256:a5d0fbecab3f7b6c2ab7398f1daa73a3e0ed6ece18556d21698233e9e3759cc7"
@@ -160,12 +167,6 @@ pins: shipyard: {
 		// the shared entries and MACHINES_API_APPS go (pins.cue). Shipyard
 		// starts on it: it has no older render to move from.
 		claimObjectsOnly: true
-		// KRO v0.10.0, registry.k8s.io/kro/kro, which the kro component runs
-		// with aggregated roles for its children's kinds alone (pins.cue).
-		kro: {
-			version: "0.10.0"
-			digest:  "sha256:ec329ba111448553ca9f77f020c875a6348caa0382de79620414bb14a227395e"
-		}
 	}
 
 	// BuildKit v0.35.1, moby/buildkit's multi-platform index, for the builder

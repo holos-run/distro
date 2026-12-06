@@ -1,7 +1,9 @@
 // Package apps is the interface between the distro and a deployment
 // provider, the code that deploys apps (the Deployment_Provider_Interface
-// planning project). It is a draft: the Holos and Heroku paper checks may
-// change it, and nothing in the root package imports it yet.
+// planning project). The root package imports it in
+// components/providers.cue, which declares machines-api as the one provider
+// and holds the cluster's providers to #Check; KRO's write guard reads each
+// enabled provider's #Platform (components/kro.cue).
 //
 // It holds definitions only, and never imports the root package, so the root
 // package can import it. It has a small core every provider gets and a

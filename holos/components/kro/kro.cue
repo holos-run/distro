@@ -25,7 +25,18 @@ import (
 let K = KRO
 let NS = K.namespace
 
-holos: spec: artifacts: [(#HelmArtifact & {
+// The artifact renders once the cluster's providers pass apps.#Check
+// (ProvidersChecked, components/providers.cue), whose platform namespaces,
+// app namespace labels and guard entries the write guard reads, and once
+// every enabled provider with a guard entry has its guard rendered
+// (UnguardedProviders): otherwise a sentence in place of the artifact fails
+// the render.
+holos: spec: artifacts: [
+	if !ProvidersChecked {ProvidersFailure},
+	if len(UnguardedProviders) > 0 {
+		"KRO.app.guard holds an entry for the provider \(strings.Join(UnguardedProviders, ", ")) whose component, which renders the entry's policies, cluster \(Cluster.name) does not name, so KRO's child guard would leave the provider's compositions' children to no guard: name the component, or take the entry out (components/kro.cue)"
+	},
+	if ProvidersChecked && len(UnguardedProviders) == 0 {(#HelmArtifact & {
 	namespace: NS
 	chart: {
 		name:    K.chart
@@ -54,7 +65,8 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			}
 		})
 	}]
-}).artifact]
+}).artifact},
+]
 
 let Values = {
 	image: {
@@ -135,14 +147,15 @@ _Resources: #Resources & {
 			name:       "kro"
 			expression: "request.userInfo.username == '\(K.username)'"
 		},
-			// On a cluster that takes the app-definition component, the
-			// children of an App, a Claim and a MachinesAPI are held by that
-			// component's own guard (KRO.app.guard), to exactly what each
+			// The children of each enabled provider's compositions, such as
+			// machines-api's App, Claim and MachinesAPI on a cluster that
+			// takes the app-definition component, are held by that
+			// provider's own guard (KRO.app.guard), to exactly what each
 			// definition renders, and not by this one, whose namespaces and
 			// labels they would fail.
-			if K.app.enabled {
+			if len(CompositionChildren) > 0 {
 				name:       "not-an-app-child"
-				expression: "!(\(#AppChild))"
+				expression: "!(\(strings.Join(CompositionChildren, " || ")))"
 			}]
 		variables: [
 			// obj is the object as it is after the write, or as it was
@@ -436,6 +449,17 @@ _Resources: #Resources & {
 		}
 	}
 }
+
+// CompositionChildren are CEL, one for each enabled provider whose
+// compositions KRO expands, true of a write to a child of one of them
+// (KRO.app.guard): an entry for a provider the cluster does not enable is
+// never read.
+let CompositionChildren = [for N, _ in ProviderPlatforms if K.app.guard[N] != _|_ {K.app.guard[N].child}]
+
+// UnguardedProviders are the enabled providers with an entry in KRO.app.guard
+// whose component, which renders the entry's policies, the cluster does not
+// name: the artifact is refused while there is one.
+let UnguardedProviders = [for N, _ in ProviderPlatforms if K.app.guard[N] != _|_ if ![if Takes[K.app.guard[N].component] != _|_ {Takes[K.app.guard[N].component]}, false][0] {N}]
 
 // Op and What are CEL that name the write the child guard refuses: the
 // operation, in lower case, and the object, by resource, namespace and name.
