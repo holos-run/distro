@@ -693,9 +693,10 @@ MachinesAPI: #MachinesAPI
 			appDomain:   "app.\(clusters[target].ingressDomain)"
 			org:         target
 			caConfigMap: "\(target)-root-ca"
-			// The previews-worker image of holos-run/previews at 3ba7248, whose
-			// watch and retire end when the layer is gone.
-			image: "ghcr.io/holos-run/previews-worker:sha-3ba7248edc3779a45ff4e50cb3cea880cbf64d5f@sha256:4669921de3ee921a4f7b8150040780433b3857d55de1fbf053772a99a0e05048"
+			// The previews-worker image of holos-run/previews at ef41e47, which
+			// keeps the Schedule poll-schema that builds the layer of the fork's
+			// alembic head.
+			image: "ghcr.io/holos-run/previews-worker:sha-ef41e47d1a0f1e65ed60f699718258ffd7118221@sha256:e926e8870b358abc86196eb0c06cab47f1961a91c46bd3034a2dc3a8c2a08a28"
 		}
 	}
 
