@@ -4,6 +4,8 @@ import (
 	"list"
 	"regexp"
 	"strconv"
+
+	providerapps "go.holos.run/distro/holos/providers/apps"
 )
 
 // MachinesAPI names machines-api (the Machines_Service_On_Marina planning
@@ -12,7 +14,22 @@ import (
 // namespace and host, the issuer and audience of the tokens it accepts, and
 // the ServiceAccount an app's token must be for. Only marina and shipyard
 // take the component (clusters.cue).
-MachinesAPI: {
+//
+// MachinesAPI is the machinesAPI provider (components/providers.cue, the
+// Deployment_Provider_Interface planning project): the closed definition
+// #MachinesAPI, which embeds the provider core (providers/apps), so a
+// misspelled key fails cue vet. Its name is the provider's, machinesAPI
+// (components/providers.cue); server is the name of the server's own
+// objects, machines-api. Beside the server's facts it holds what the core
+// asks of a provider, its platform and its labels, from those facts, and
+// #Kind, the part each of its app kinds holds (components/app-kinds.cue).
+//
+// The core is imported as providerapps, since apps is a field here.
+MachinesAPI: #MachinesAPI
+
+#MachinesAPI: {
+	providerapps.#Provider
+
 	// version is the machines-api release, and image its distroless nonroot
 	// image, the tag kept for the reader and the index digest the tag pointed
 	// to. From v0.24.0 holos-run/machines-api-release publishes it, with the
@@ -27,7 +44,7 @@ MachinesAPI: {
 	// pods by, for the item that makes each Machine an actor
 	// (machines-onto-substrate-actors).
 	namespace: "machines-api"
-	name:      "machines-api"
+	server:    "machines-api"
 	// port is the server's plain HTTP port, behind the ingress gateway, which
 	// terminates TLS.
 	port: 8080
@@ -55,13 +72,84 @@ MachinesAPI: {
 	appDomain: domain
 
 	// parentRef attaches an HTTPRoute in the server's namespace to the apps'
-	// listener, the only namespace whose routes it admits.
+	// listener, the provider's own (platform.gateway), which admits the
+	// routes of the provider's namespace alone (components/ingress-gateway).
 	parentRef: {
 		group:       "gateway.networking.k8s.io"
 		kind:        "Gateway"
 		namespace:   IngressGateway.namespace
 		name:        IngressGateway.name
-		sectionName: IngressGateway.listeners.apps
+		sectionName: platform.gateway.listener
+	}
+
+	// platform is what the platform gives machines-api on the cluster, as
+	// the provider interface names it (#Platform, providers/apps). The
+	// platform reads these, not the fields above, where it serves every
+	// enabled provider (ProviderPlatforms, components/providers.cue):
+	//
+	//   - gateway: the apps' listener on the ingress Gateway, apps, and the
+	//     apps' zone, app.<ingress domain> (label, domain), which the
+	//     ingress-gateway component renders with its wildcard certificate,
+	//     and whose label no claim may take (Projects.reserved);
+	//   - namespace: the server's own, machines-api, the only namespace
+	//     whose routes the listener admits;
+	//   - appNamespaces: the label the server finds its apps' Namespaces by,
+	//     machines.holos.run/app (claimObjects.appLabel), with no prefix,
+	//     since an app's namespace is the claim's name;
+	//   - login: the server's own audience, which every token it accepts
+	//     carries, and which the login client emits as its own (login);
+	//   - substrate: its principal, editor of each opted-in claim's
+	//     atespace, and, where it is on the apps' request path
+	//     (requestPath), its pod certificate's SPIFFE ID (spiffeID), which
+	//     the Substrate router's allowed list takes;
+	//   - appKindType: the AppKind its kinds render as (AppKinds,
+	//     components/app-kinds.cue).
+	let Namespace = namespace
+	let Audience = audience
+	let Principal = principal
+	let SpiffeID = spiffeID
+	let RequestPath = requestPath
+	let Group = group
+	platform: {
+		gateway: {
+			listener: IngressGateway.listeners.apps
+			zone:     label
+		}
+		namespace: Namespace
+		appNamespaces: {
+			label:  claimObjects.appLabel
+			prefix: ""
+		}
+		login: audience: Audience
+		substrate: {
+			principal: Principal
+			if RequestPath {
+				identity: SpiffeID
+			}
+		}
+		appKindType: {
+			apiVersion: "\(Group)/v1alpha1"
+			kind:       "AppKind"
+			plural:     "appkinds"
+		}
+	}
+
+	// labels are the provider's capability labels (interview Q10, Q10a),
+	// each where the pinned release serves it on the cluster: sets of
+	// related claims (sets), a Machine woken on a request and suspended
+	// when idle (requestPath), a named platform client as a creator
+	// (creatorClient), compose containers with their images copied into
+	// the app's organization (imageCopy), and credentials the egress
+	// gateway puts into a Machine's requests (credentials). A consumer
+	// selects providers on a key existing (apps.#Select). They are read in
+	// CUE alone: a provider has no object of its own to carry them, and
+	// each of its app kinds carries its own (AppKinds).
+	labels: {
+		if sets.enabled {"capability.holos.run/sets": "true"}
+		if requestPath {"capability.holos.run/sleep-wake": "true"}
+		if creatorClient.enabled {"capability.holos.run/creator-clients": "true"}
+		if imageCopy.enabled {"capability.holos.run/compose-containers": "true"}
+		if credentials.enabled {"capability.holos.run/egress-credentials": "true"}
 	}
 
 	// issuer is the iss of the tokens the server accepts: the cluster's
@@ -77,20 +165,20 @@ MachinesAPI: {
 
 	// audience is the server's own, the aud every token must carry, which
 	// `kubectl machines token` asks the TokenRequest API for.
-	audience: name
+	audience: server
 
 	// appServiceAccount is the one ServiceAccount name the server accepts a
 	// token for (interview Q26). A claim that opts in renders a
 	// ServiceAccount of this name in its namespace
 	// (a-claim-opts-in-to-the-machines-api); the token's namespace is the app
 	// it may act on.
-	appServiceAccount: "\(name)-app"
+	appServiceAccount: "\(server)-app"
 
 	// principal is the server's own ServiceAccount as Substrate's access
 	// policies write a member, with the user: prefix. A claim that opts in
 	// makes it editor of the claim's atespace and of no other
 	// (components/project, interview Q6).
-	principal: "user:system:serviceaccount:\(namespace):\(name)"
+	principal: "user:system:serviceaccount:\(namespace):\(server)"
 
 	// group is the API group of the server's own kinds, Release and Machine,
 	// which its repository ships as CRDs (the project's section 5), and
@@ -200,7 +288,7 @@ MachinesAPI: {
 		namespace: Substrate.workerPool.namespace
 		selector:  "ate.dev/worker-pool=\(Substrate.workerPool.name)"
 		container: "worker"
-		role:      "\(name)-worker-logs"
+		role:      "\(server)-worker-logs"
 		grant:     Cluster.pins.machinesAPI.initDigest != _|_
 		enabled:   bool | *false
 		if Cluster.pins.machinesAPI.workerLogs != _|_ && grant {
@@ -278,10 +366,10 @@ MachinesAPI: {
 			enabled: Cluster.pins.machinesAPI.secrets
 		}
 		port:     8081
-		host:     "\(name).\(namespace).svc.cluster.local"
+		host:     "\(server).\(namespace).svc.cluster.local"
 		url:      "http://\(host):\(port)"
 		issuer:   Substrate.issuer
-		audience: "\(name)-secrets"
+		audience: "\(server)-secrets"
 
 		egressInMesh:    enabled
 		egressPrincipal: "\(Istio.trustDomain)/ns/\(Substrate.namespace)/sa/atenet-egress"
@@ -328,7 +416,7 @@ MachinesAPI: {
 		secretPrefix:  "robot-"
 		secretPattern: "\(secretPrefix){app}"
 		// rbac is the Role that lets the server get the robot Secrets.
-		rbac: "\(name)-robots"
+		rbac: "\(server)-robots"
 	}
 
 	// appRoles is who reaches each app's name, <app>.<appDomain>, and what
@@ -379,7 +467,7 @@ MachinesAPI: {
 	// as they were.
 	appRoles: {
 		// N is the server's name, which the names below build on.
-		let N = name
+		let N = server
 
 		enabled: bool | *false
 		if Cluster.pins.machinesAPI.appRoles != _|_ && requestPath {
@@ -484,8 +572,8 @@ MachinesAPI: {
 	//     refreshes it. The realm's groups scope puts the person's groups in
 	//     it, by full path.
 	//   - group is /platform/members (Keycloak.groups.members), whose members
-	//     are the cluster's organizationMembers, and member is the server's
-	//     CEL expression that tests for it.
+	//     are the cluster's providers.machinesAPI.organizationMembers, and
+	//     member is the server's CEL expression that tests for it.
 	//
 	// enabled on a cluster whose pins set machinesAPI.login, which pins.cue
 	// checks against the two releases.
@@ -494,7 +582,11 @@ MachinesAPI: {
 		if Cluster.pins.machinesAPI.login != _|_ {
 			enabled: Cluster.pins.machinesAPI.login
 		}
-		client:   name
+
+		// client is the login client's ID, the provider's login audience
+		// (platform.login): the Client sets ownAudience, whose audience
+		// mapper puts its own ID in aud (components/machines-api).
+		client:   platform.login.audience
 		issuer:   Keycloak.issuer
 		lifespan: "1h"
 		// caFile is the private root, which the realm's certificate chains
@@ -505,7 +597,7 @@ MachinesAPI: {
 		// members are the group's members, by email, each a person with a
 		// login on the cluster: an email that is not one fails here.
 		let ByEmail = {for _, A in Projects.accounts {(A.email): A}}
-		members: [for EMAIL, _ in Cluster.organizationMembers {ByEmail[EMAIL].email}]
+		members: [for EMAIL, _ in Cluster.providers.machinesAPI.organizationMembers {ByEmail[EMAIL].email}]
 	}
 
 	// creatorClient is the named platform client machines-api takes as a
@@ -565,7 +657,7 @@ MachinesAPI: {
 		// kinds are the record plurals of the kinds whose creators name the
 		// client, the only records app-record takes with its issuer
 		// (components/project/app_admission.cue).
-		kinds: [for _, K in AppKinds if list.Contains(K.creators, name) {K.record.plural}]
+		kinds: [for _, K in AppKinds if K.provider == "machinesAPI" if list.Contains(K.creators, name) {K.record.plural}]
 		// username is the client's service account user in the realm,
 		// whom the client's records name as their creator.
 		username: "service-account-\(name)"
@@ -612,7 +704,7 @@ MachinesAPI: {
 	// the router's allowed list when requestPath is set. The router admits
 	// it to every actor on the cluster, since it checks no atespace; the
 	// server takes the actor from the Host and the Machine object alone.
-	spiffeID: "spiffe://\(Substrate.trustDomain)/ns/\(namespace)/sa/\(name)"
+	spiffeID: "spiffe://\(Substrate.trustDomain)/ns/\(namespace)/sa/\(server)"
 
 	// router is how the server reaches Substrate's router on the request
 	// path: mutual TLS to the router's Service, with the server's pod
@@ -668,7 +760,7 @@ MachinesAPI: {
 		// (appKinds) holds an app made from a kind to that kind's caps in
 		// their place; these hold for a CUE claim's app, and for every app
 		// under an older release.
-		let K = AppKinds[AppKindDefault].machines
+		let K = MachinesAPIKinds[AppKindDefault].machines
 		maxCPUs:     int & >=1 & K.cpus
 		maxMemoryMB: int & >=256 & K.memoryMB
 		maxMachines: int & >=2 & K.count
@@ -695,6 +787,7 @@ MachinesAPI: {
 			maxAppsPerMember: appRecords.maxAppsPerMember
 			maxApps:          appRecords.maxApps
 		}
+
 		// copyFrom, copyMaxMB and copyTimeoutSeconds are the image copy's
 		// (imageCopy), only where the release reads them.
 		if imageCopy.enabled {
@@ -705,7 +798,7 @@ MachinesAPI: {
 	}
 	// The ConfigMap's name folds in the kinds' checks (AppKindsOK,
 	// components/app-kinds.cue): a kind that fails one fails the render.
-	rulesConfigMap: [if AppKindsOK {"\(name)-rules"}][0]
+	rulesConfigMap: [if AppKindsOK {"\(server)-rules"}][0]
 
 	// appRecords are the apps a person creates through the service, each an
 	// App record that KRO expands (components/project/app.cue), from the
@@ -738,10 +831,10 @@ MachinesAPI: {
 		released:    strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 18
 		destroys:    strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 20
 		enabled:     released && list.Contains(Cluster.components, "app-definition")
-		clusterRole: "\(name)-apps"
+		clusterRole: "\(server)-apps"
 
-		maxAppsPerMember: int & >=0 & Cluster.machinesAPIApps.perMember
-		maxApps:          int & >=0 & Cluster.machinesAPIApps.total
+		maxAppsPerMember: int & >=0 & Cluster.providers.machinesAPI.apps.perMember
+		maxApps:          int & >=0 & Cluster.providers.machinesAPI.apps.total
 	}
 
 	// appKinds are the kinds of app the platform registers (AppKinds,
@@ -768,7 +861,7 @@ MachinesAPI: {
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
 		released:    strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 24
 		enabled:     released && appRecords.enabled
-		clusterRole: "\(name)-app-kinds"
+		clusterRole: "\(server)-app-kinds"
 		// writesRecords is whether the pinned release creates a record of
 		// the kind fly names with --kind, and destroys it, 0.25.0 (the
 		// Preview_Environments planning project, fly-chooses-a-kind): it then
@@ -784,7 +877,7 @@ MachinesAPI: {
 		marksReady: released && (strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 37)
 		// recordPlurals are the resources of every kind's records, which
 		// the server counts, and, from writesRecords, creates and deletes.
-		recordPlurals: list.SortStrings([for P, _ in {for _, K in AppKinds {(K.record.plural): true}} {P}])
+		recordPlurals: list.SortStrings([for P, _ in {for _, K in AppKinds if K.provider == "machinesAPI" {(K.record.plural): true}} {P}])
 	}
 	// imageCopy is the copy of a compose container's image into the app's
 	// own Quay organization, from the release that copies, 0.27.0 (the
@@ -811,13 +904,13 @@ MachinesAPI: {
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
 		released:       strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 27
 		enabled:        released && registryFront.enabled
-		from:           Cluster.machinesAPIApps.imageCopy.from
-		maxMB:          Cluster.machinesAPIApps.imageCopy.maxMB
-		timeoutSeconds: Cluster.machinesAPIApps.imageCopy.timeoutSeconds
+		from:           Cluster.providers.machinesAPI.apps.imageCopy.from
+		maxMB:          Cluster.providers.machinesAPI.apps.imageCopy.maxMB
+		timeoutSeconds: Cluster.providers.machinesAPI.apps.imageCopy.timeoutSeconds
 		// policy is the admission policy that holds the server's creates
 		// of Repositories to a copy's (components/machines-api), and label
 		// the label the server marks each with.
-		policy: "\(name)-copied-repositories"
+		policy: "\(server)-copied-repositories"
 		label:  "machines.holos.run/copied-image"
 	}
 	// dataServices are an app's own PostgreSQL and Valkey, which its
@@ -942,13 +1035,13 @@ MachinesAPI: {
 		gatewayPolicyFetchTimeout: 4
 		settleMargin:              5
 		port:                      8083
-		service:                   "\(name)-credentials"
+		service:                   "\(server)-credentials"
 		host:                      "\(service).\(namespace).svc"
 		address:                   "\(host):\(port)"
 		gatewayID:                 "spiffe://\(Substrate.trustDomain)/ns/\(Substrate.namespace)/sa/atenet-egress"
 		egressPrincipal:           secrets.egressPrincipal
-		policy:                    "\(name)-credentials"
-		role:                      "\(name)-credentials"
+		policy:                    "\(server)-credentials"
+		role:                      "\(server)-credentials"
 		store:                     "platform"
 		// dir holds the server's serving certificate and the pod identity
 		// signer's bundle, which the gateway's certificate chains to.
@@ -1026,8 +1119,8 @@ MachinesAPI: {
 		egressPrincipal:   secrets.egressPrincipal
 		groups:            "has(claims.groups) ? claims.groups : []"
 		roleGroup: (#ProjectRoleGroupPath & {project: "{app}", role: ""}).claim
-		role:   "\(name)-sets"
-		policy: "\(name)-sets"
+		role:   "\(server)-sets"
+		policy: "\(server)-sets"
 	}
 
 	// setApps, from 0.35.0 (pins.cue), widens sets: a member of a kind
@@ -1145,7 +1238,7 @@ MachinesAPI: {
 		appLabel: "machines.holos.run/app"
 		// namespaceWatch is the ClusterRole, and its binding, that lets the
 		// server list and watch the Namespaces.
-		namespaceWatch: "\(name)-app-namespaces"
+		namespaceWatch: "\(server)-app-namespaces"
 	}
 }
 

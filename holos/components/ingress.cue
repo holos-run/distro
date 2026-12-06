@@ -81,8 +81,9 @@ IngressGateway: {
 	// passes TLS through to the Substrate shim's Gateway (AteGateway), and the
 	// Gateway has it only on a cluster that names substrate-shim; k8s passes
 	// TLS through to holos-authenticator's Gateway (PlatformAuthenticator);
-	// apps terminates TLS for the fly apps' zone (MachinesAPI.domain), and the
-	// Gateway has it only on a cluster that names machines-api.
+	// apps terminates TLS for the fly apps' zone, machines-api's listener
+	// (#Platform.gateway, ProviderZones), and the Gateway has it only on a
+	// cluster that names machines-api.
 	listeners: {
 		https: "https"
 		http:  "http"
@@ -91,14 +92,39 @@ IngressGateway: {
 		apps:  "apps"
 	}
 
+	// providerZones are the listeners of the deployment providers' zones
+	// (#Platform.gateway, providers/apps; interview Q8), one for each
+	// provider the distro defines with a gateway, by the provider's name:
+	// the listener's name and its hostname, the wildcard of the zone,
+	// *.<zone>.<domain>, with a wildcard certificate of its own, named
+	// <listener>-wildcard, since the https listener's wildcard covers one
+	// label alone; and namespace, the provider's own, the only namespace
+	// whose routes the listener admits, so no claim takes an app's name.
+	// rendered is whether the cluster enables the provider: the
+	// ingress-gateway component renders the listener and its certificate
+	// for each provider rendered here, and the private CA's requesters hold
+	// an entry for every one (components/private-ca.cue).
+	providerZones: {
+		for N, P in AllProviderPlatforms if P.gateway != _|_ {
+			(N): {
+				rendered:    ProviderEnabled[N]
+				listener:    P.gateway.listener
+				wildcard:    "*.\(P.gateway.zone).\(domain)"
+				certificate: "\(P.gateway.listener)-wildcard"
+				namespace:   P.namespace
+			}
+		}
+	}
+
 	// routes is the label of the namespaces whose routes the https
 	// listener admits: the platform's, each of which carries it on its
 	// Namespace, in the component that renders the namespace. A claim's
 	// namespace never does, so a route of a claim's on the shared listener,
 	// which could take a path on Keycloak's or Argo CD's host, is not
-	// accepted: a claim's route is on its own zone (#Claim). The apps' names
-	// are on a listener of their own, which admits machines-api's namespace
-	// alone (MachinesAPI.parentRef). Only the platform writes a
+	// accepted: a claim's route is on its own zone (#Claim). A provider's
+	// apps' names are on a listener of its own, which admits the provider's
+	// namespace alone (providerZones), as machines-api's routes attach to it
+	// (MachinesAPI.parentRef). Only the platform writes a
 	// Namespace: a claim's owner, admin in the namespace, may not change
 	// it, and a claim's AppProject syncs no cluster-scoped kind.
 	// holos/rendertest's TestSharedListenerNamespaces fails a render in

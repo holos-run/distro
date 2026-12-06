@@ -7,33 +7,54 @@ import (
 	"go.holos.run/distro/holos/providers/apps"
 )
 
-// Providers are the deployment providers this cluster enables, held to the
-// provider interface (providers/apps, the Deployment_Provider_Interface
-// planning project): each provider's #Platform is what the platform gives it
-// on the cluster, and apps.#Check refuses two providers that share any of it.
-// The platform reads each enabled provider's platform where it serves every
-// provider rather than one: KRO's write guard keeps each provider's own
-// namespace and app namespace label from what KRO writes (KRO, kro.cue).
-//
-// A provider is enabled on a cluster that names its component. machines-api
-// is the only provider: it is enabled where the cluster names machines-api,
-// and its platform is read from MachinesAPI (machines-api.cue), which it
-// changes in nothing.
-//
-// The kinds are not here yet: machines-api's are AppKinds
-// (components/app-kinds.cue), which move to the interface with machines-api
-// itself.
+// AllProviders are the deployment providers the distro defines, by name,
+// enabled on this cluster or not, each its own closed definition that embeds
+// the provider core (providers/apps, the Deployment_Provider_Interface
+// planning project). machines-api is the only one: MachinesAPI, the closed
+// #MachinesAPI (components/machines-api.cue). The platform reads every
+// defined provider's platform where a name must stay free on every cluster,
+// whether or not it enables the provider, as a zone's label is
+// (Projects.reserved, components/project.cue), and only the enabled ones'
+// everywhere else (ProviderPlatforms).
+AllProviders: apps.#Providers & {
+	machinesAPI: MachinesAPI
+}
+
+// ProviderEnabled says, for each defined provider, whether this cluster
+// enables it: a provider is enabled on a cluster that names its component,
+// machines-api's on a cluster that names machines-api.
+ProviderEnabled: {
+	machinesAPI: Takes["machines-api"]
+}
+
+// Providers are the deployment providers this cluster enables, and their app
+// kinds, held to the provider interface: each provider's #Platform is what
+// the platform gives it on the cluster, and apps.#Check refuses two providers
+// that share any of it, a provider with two default kinds, and two
+// providers' kinds whose records share an API group. A kind is declared to
+// it where its provider is enabled (AppKinds, components/app-kinds.cue).
 Providers: apps.#Check & {
-	providers: {
-		if Takes["machines-api"] {
-			machinesAPI: #MachinesAPIProvider
-		}
-	}
+	providers: {for N, P in AllProviders if ProviderEnabled[N] {(N): P}}
+	kinds: {for N, K in AppKinds if ProviderEnabled[K.provider] {(N): K}}
 }
 
 // ProviderPlatforms are each enabled provider's platform, by the provider's
-// name. The platform reads a provider's platform from here.
-ProviderPlatforms: {for N, P in Providers.providers {(N): P.platform}}
+// name. The platform reads a provider's platform from here where it serves
+// every enabled provider rather than one by name: the ingress Gateway's
+// listener and wildcard certificate for each provider's zone
+// (components/ingress-gateway, components/private-ca.cue), the Substrate
+// router's allowed list (components/substrate), and KRO's write guard, which
+// keeps each provider's namespace and app namespace label from what KRO
+// writes (KRO, kro.cue).
+//
+// It reads AllProviders and ProviderEnabled, not Providers, so that reading
+// a platform never evaluates the check, whose kinds read KRO and machines-api
+// in turn.
+ProviderPlatforms: {for N, P in AllProviders if ProviderEnabled[N] {(N): P.platform}}
+
+// AllProviderPlatforms are every defined provider's platform, enabled here or
+// not (AllProviders).
+AllProviderPlatforms: {for N, P in AllProviders {(N): P.platform}}
 
 // ProvidersChecked is whether the cluster's providers pass every rule of
 // apps.#Check, and ProvidersFailure, where they do not, the sentence that
@@ -49,45 +70,9 @@ ProvidersFailure: "the cluster's providers fail the rules \(strings.Join(_provid
 _providersFailed: [for K, _ in Providers.checks if !list.Contains(_providersPassed, K) {K}]
 _providersPassed: [for K, C in Providers.checks if (C & true) != _|_ {K}]
 
-// #MachinesAPIProvider is machines-api as a provider, its platform from
-// MachinesAPI:
-//
-//   - gateway: the apps' listener on the ingress Gateway, and the apps' zone,
-//     app.<ingress domain>;
-//   - namespace: the server's own, machines-api;
-//   - appNamespaces: the label the server finds its apps' Namespaces by,
-//     machines.holos.run/app, with no prefix, since an app's namespace is
-//     the claim's name;
-//   - login: the server's own audience, which every token it accepts
-//     carries;
-//   - substrate: its principal, editor of each opted-in claim's atespace,
-//     and, where it is on the apps' request path, its pod certificate's
-//     SPIFFE ID, which the router's allowed list takes;
-//   - appKindType: the AppKind its kinds render as.
-#MachinesAPIProvider: {
-	apps.#Provider
-	name: "machinesAPI"
-	platform: {
-		gateway: {
-			listener: IngressGateway.listeners.apps
-			zone:     MachinesAPI.label
-		}
-		namespace: MachinesAPI.namespace
-		appNamespaces: {
-			label:  MachinesAPI.claimObjects.appLabel
-			prefix: ""
-		}
-		login: audience: MachinesAPI.audience
-		substrate: {
-			principal: MachinesAPI.principal
-			if MachinesAPI.requestPath {
-				identity: MachinesAPI.spiffeID
-			}
-		}
-		appKindType: {
-			apiVersion: "\(MachinesAPI.group)/v1alpha1"
-			kind:       "AppKind"
-			plural:     "appkinds"
-		}
-	}
-}
+// #MachinesAPI is machines-api as a provider, under the name machinesAPI.
+// The rest of the definition is machines-api's own, with the provider core
+// it embeds: its server's facts, its platform and its labels
+// (components/machines-api.cue), and #Kind, the part of each of its app kinds
+// (components/app-kinds.cue).
+#MachinesAPI: name: "machinesAPI"

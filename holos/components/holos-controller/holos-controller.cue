@@ -55,6 +55,9 @@ import (
 // 0.26.0's are 0.25.0's but for one file: the Client gains standardFlow,
 // deviceAuthorizationGrant, accessTokenLifespan, fullScopeAllowed and
 // ownAudience, which machines-api's login client sets (MachinesAPI.login):
+// with ownAudience the client's audience mapper puts its own ID in aud, which
+// is the provider's login audience (#Platform.login, providers/apps), so no
+// other client emits it:
 //
 //	crd/keycloak.holos.run_clients.yaml               sha256:d625527ac991eaccfeb41037b8fef9d84b4312fb04e2940725a46761ba97af5f
 //

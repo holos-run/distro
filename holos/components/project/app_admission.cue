@@ -91,7 +91,7 @@ AppAdmission: {
 	// (KRO.admission.users), and the writers of an App and of the kinds it
 	// shares with a claim.
 	users: K.admission.users & {
-		machinesAPI:   "system:serviceaccount:\(MachinesAPI.namespace):\(MachinesAPI.name)"
+		machinesAPI:   "system:serviceaccount:\(MachinesAPI.namespace):\(MachinesAPI.server)"
 		controller:    "system:serviceaccount:\(PlatformController.namespace):\(PlatformController.name)-manager"
 		authenticator: "system:serviceaccount:\(PlatformAuthenticator.namespace):\(PlatformAuthenticator.name)"
 	}
@@ -174,7 +174,10 @@ AppAdmission: {
 			},
 			{
 				why: "the platform serves a host of that name"
-				names: list.Concat([[for H, _ in IngressGateway.hosts {H}], [AteGateway.label, MachinesAPI.label, strings.TrimSuffix(PlatformAuthenticator.host, ".\(IngressGateway.domain)")]])
+				// Each deployment provider's zone label, from its #Platform
+				// (AllProviderPlatforms, components/providers.cue), such as
+				// the fly apps' app.
+				names: list.Concat([[for H, _ in IngressGateway.hosts {H}], [AteGateway.label], [for _, P in AllProviderPlatforms if P.gateway != _|_ {P.gateway.zone}], [strings.TrimSuffix(PlatformAuthenticator.host, ".\(IngressGateway.domain)")]])
 			},
 			{
 				why: "the platform uses it for a namespace or another name of its own"

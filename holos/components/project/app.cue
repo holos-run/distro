@@ -677,7 +677,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 							// Claim's CRD as it is, and fails for good on a
 							// field that CRD does not have yet, as when both
 							// definitions change in one sync.
-							let Q = AppKinds[AppKindOf[definition]].claimQuota
+							let Q = MachinesAPIKinds[AppKindOf[definition]].claimQuota
 							let D = Cluster.claimQuota.default
 							for FIGURE, FIELD in QuotaFields {
 								let F = {requestsCPU: "requests.cpu", requestsMemory: "requests.memory", limitsMemory: "limits.memory"}
@@ -841,7 +841,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						group:      KA.group
 						plural:     KA.plural
 						scope:      "Cluster"
-						categories: [MachinesAPI.name]
+						categories: [MachinesAPI.server]
 						// The name is a claim's (#Name, projects/projects.cue): a DNS
 						// label without consecutive dashes, 2 to 54 characters, none
 						// of the refused prefixes and no reserved name. app-record
@@ -900,7 +900,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 							group:      KA.group
 							plural:     R.plural
 							scope:      "Cluster"
-							categories: [MachinesAPI.name]
+							categories: [MachinesAPI.server]
 							types: Creator: {
 								issuer:   #"string | required=true immutable=true description="The issuer of the creator's OIDC token.""#
 								subject:  #"string | required=true immutable=true description="The subject of the creator's OIDC token.""#
@@ -912,7 +912,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 							// root it joined, and each parameter is a field of
 							// the record's spec, both written by the Machines
 							// service at the create and never after.
-							let AK = AppKinds[AppKindOf[R.definition]]
+							let AK = MachinesAPIKinds[AppKindOf[R.definition]]
 							spec: {
 								creator: #"Creator | required=true immutable=true description="Who created the app.""#
 								org:     #"string | required=true immutable=true enum="\#(MachinesAPI.organization)" description="The Machines service's organization the app is in.""#

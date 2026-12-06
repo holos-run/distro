@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "187555648c6c8b9f68b8e88e42c522d61d49cef890c643c4092a67c8e57e102d",
+  "tree": "cb432c80323b0c6e87cbfe9f06fd35aa9ec7e2d838867daa98fc5115df014dd7",
   "entries": [
     {
       "path": "clusters/cartography/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -9391,35 +9391,35 @@
     {
       "path": "clusters/marina/components/machines-api/appkind-app.yaml",
       "digest": {
-        "sha256": "2b99a4cd83632aa087f055363e44a67f6f20da8c6eff3f19da7190f15cc3c1af"
+        "sha256": "f2c1c1a087c7c1d8e004258d2c7de861e30106ed653e6b971d56c1a247595e01"
       },
       "component": "marina:machines-api"
     },
     {
       "path": "clusters/marina/components/machines-api/appkind-layer-app.yaml",
       "digest": {
-        "sha256": "58e242970abdc471e1452201eff87347821860a5a29d1b91f96fad6e0ce760ed"
+        "sha256": "522beb2bcd416df8be232fabce9e2a2ad20eb4a57195962336bba2a7351a49f0"
       },
       "component": "marina:machines-api"
     },
     {
       "path": "clusters/marina/components/machines-api/appkind-onyx-preview.yaml",
       "digest": {
-        "sha256": "fbf3d461b468fb50a05aaf6d1b7e52ae7258e30de6bd9fb218a3d63d3450bc18"
+        "sha256": "d207e65284be6715cb0a18c40411314049f644fab3db6151c51dcaaa6114c32e"
       },
       "component": "marina:machines-api"
     },
     {
       "path": "clusters/marina/components/machines-api/appkind-onyx-standalone.yaml",
       "digest": {
-        "sha256": "2bd1e3fb6e87b98aaa140d478b7a2ac7b3461173c127171785624a098a91570a"
+        "sha256": "d329f75a2f456e7f06a9b8ef2c4628269209f6705d8ff6cc8bd7fd81b8641314"
       },
       "component": "marina:machines-api"
     },
     {
       "path": "clusters/marina/components/machines-api/appkind-persistence-layer.yaml",
       "digest": {
-        "sha256": "6d9d08fcb90c0d780676854913712a9b8004cd09e5aa0902df9d58fa519d15c1"
+        "sha256": "3bf50322a405b69af83dbef9546ac80575faf13c776a84a857fcfe635add9639"
       },
       "component": "marina:machines-api"
     },
@@ -16548,7 +16548,7 @@
     {
       "path": "clusters/shipyard/components/machines-api/appkind-app.yaml",
       "digest": {
-        "sha256": "2b99a4cd83632aa087f055363e44a67f6f20da8c6eff3f19da7190f15cc3c1af"
+        "sha256": "f2c1c1a087c7c1d8e004258d2c7de861e30106ed653e6b971d56c1a247595e01"
       },
       "component": "shipyard:machines-api"
     },

@@ -83,9 +83,10 @@ Keycloak: {
 			path: "/platform/owners"
 		}
 		// members is the group of the members of machines-api's
-		// organization (Cluster.organizationMembers), which the server's
-		// -oidc-member expression tests for. The machines-api component
-		// makes it, on a cluster with MachinesAPI.login.
+		// organization (Cluster.providers.machinesAPI.organizationMembers),
+		// which the server's -oidc-member expression tests for. The
+		// machines-api component makes it, on a cluster with
+		// MachinesAPI.login.
 		members: {
 			name: "platform-members"
 			path: "/platform/members"
@@ -120,7 +121,11 @@ Keycloak: {
 	clients: {
 		// kubectl is the public client a person logs in to kubectl through,
 		// with the device grant or kubelogin's PKCE, and the audience of
-		// its tokens.
+		// its tokens. A deployment provider's login client is not here: the
+		// provider's component makes it, with the provider's login audience
+		// as its ID (#Platform.login, providers/apps), as machines-api's
+		// does (MachinesAPI.login), so each provider's tokens carry an
+		// audience no other provider accepts.
 		kubectl: "kubectl"
 		// argocd is Argo CD's public PKCE client (Q51).
 		argocd: "argocd"

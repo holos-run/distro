@@ -145,53 +145,63 @@ import (
 	// is never loosened by leaving the field out.
 	production: bool | *true
 
-	// organizationMembers are the people who are members of machines-api's
-	// one organization on the cluster (MachinesAPI.organization), by email:
-	// each may sign in with `kubectl machines login` and create apps of
-	// their own (MachinesAPI.login). The members are the realm's group
-	// /platform/members (Keycloak.groups.members), rendered from this list,
-	// so adding a member is a commit. Each must be a person with a login on
-	// the cluster (Projects.accounts): a site's owner, or a person of the
-	// people collection the cluster has. None unless a cluster names them.
-	organizationMembers: [EMAIL=string]: {}
-
-	// machinesAPIApps caps the apps of machines-api's organization on the
-	// cluster (MachinesAPI.appRecords): perMember the apps one member may
-	// have created, and total the organization's, each counting until it is
-	// gone. From the release that reads the kinds of app (AppKinds,
-	// components/app-kinds.cue), the records of every kind count toward
-	// total, and those of a kind that says so toward perMember.
-	// machines are the Machine caps of the default kind of app, app
-	// (AppKinds, components/app-kinds.cue), which machines-api's rules
-	// carry for every app not made from a kind: 2 CPUs and 2048 MB a
-	// Machine, and 4 Machines an app, unless the cluster's claims are too
-	// small for one (the kind's quota must admit one of its Machines).
-	// imageCopy is machines-api's copy of a compose container's image into
-	// the app's own Quay organization (MachinesAPI.imageCopy): from, the
-	// registries it copies from, each a host and an optional path matched
-	// on a path boundary, Docker Hub as docker.io; maxMB, the largest image
-	// it copies; and timeoutSeconds, the longest one image's copy may take.
-	// An AppKind's registries add to from for its apps (AppKinds,
-	// components/app-kinds.cue).
-	machinesAPIApps: {
-		perMember: int & >=0 | *3
-		total:     int & >=0 | *25
-		machines: {
-			cpus:     int & >=1 | *2
-			memoryMB: int & >=256 | *2048
-			count:    int & >=2 | *4
+	// providers are the cluster's settings of each deployment provider the
+	// distro defines, by the provider's name (AllProviders,
+	// components/providers.cue; providers/apps), each read by that provider
+	// alone. A provider is enabled on a cluster that names its component.
+	//
+	// machinesAPI, machines-api's:
+	//
+	//   - organizationMembers are the people who are members of
+	//     machines-api's one organization on the cluster
+	//     (MachinesAPI.organization), by email: each may sign in with
+	//     `kubectl machines login` and create apps of their own
+	//     (MachinesAPI.login). The members are the realm's group
+	//     /platform/members (Keycloak.groups.members), rendered from this
+	//     list, so adding a member is a commit. Each must be a person with a
+	//     login on the cluster (Projects.accounts): a site's owner, or a
+	//     person of the people collection the cluster has. None unless a
+	//     cluster names them.
+	//   - apps caps the apps of machines-api's organization on the cluster
+	//     (MachinesAPI.appRecords): perMember the apps one member may have
+	//     created, and total the organization's, each counting until it is
+	//     gone. From the release that reads the kinds of app (AppKinds,
+	//     components/app-kinds.cue), the records of every kind count toward
+	//     total, and those of a kind that says so toward perMember. machines
+	//     are the Machine caps of machines-api's default kind of app, app
+	//     (AppKinds, components/app-kinds.cue), which machines-api's rules
+	//     carry for every app not made from a kind: 2 CPUs and 2048 MB a
+	//     Machine, and 4 Machines an app, unless the cluster's claims are too
+	//     small for one (the kind's quota must admit one of its Machines).
+	//     imageCopy is machines-api's copy of a compose container's image
+	//     into the app's own Quay organization (MachinesAPI.imageCopy): from,
+	//     the registries it copies from, each a host and an optional path
+	//     matched on a path boundary, Docker Hub as docker.io; maxMB, the
+	//     largest image it copies; and timeoutSeconds, the longest one
+	//     image's copy may take. An AppKind's registries add to from for its
+	//     apps (AppKinds, components/app-kinds.cue).
+	providers: machinesAPI: {
+		organizationMembers: [EMAIL=string]: {}
+		apps: {
+			perMember: int & >=0 | *3
+			total:     int & >=0 | *25
+			machines: {
+				cpus:     int & >=1 | *2
+				memoryMB: int & >=256 | *2048
+				count:    int & >=2 | *4
+			}
+			imageCopy: {
+				from: [...#CopySource] | *["ghcr.io/holos-run", "docker.io/onyxdotapp"]
+				maxMB:          int & >=1 | *4096
+				timeoutSeconds: int & >=30 | *600
+			}
+			// platformSecrets are the platform secrets this cluster holds
+			// of those the kinds' credentials may name
+			// (MachinesAPI.credentials.platformSecrets): machines-api copies
+			// only these, so a cluster without one renders no copy that
+			// could never be ready.
+			platformSecrets: [...string] | *[]
 		}
-		imageCopy: {
-			from: [...#CopySource] | *["ghcr.io/holos-run", "docker.io/onyxdotapp"]
-			maxMB:          int & >=1 | *4096
-			timeoutSeconds: int & >=30 | *600
-		}
-		// platformSecrets are the platform secrets this cluster holds of
-		// those the kinds' credentials may name
-		// (MachinesAPI.credentials.platformSecrets): machines-api copies only
-		// these, so a cluster without one renders no copy that could never
-		// be ready.
-		platformSecrets: [...string] | *[]
 	}
 
 	// sandboxClasses are the Substrate sandbox classes the cluster runs, ate-setup's
@@ -991,7 +1001,7 @@ clusters: marina: {
 	// owner of choria, and sam.okafor, an editor of previews-team, who makes
 	// the second developer's preview (Preview_Environments,
 	// milestone-two-previews-share-a-persistence-layer).
-	organizationMembers: {
+	providers: machinesAPI: organizationMembers: {
 		"jeff@bank.internal": {}
 		"ri.pienaar@bank.internal": {}
 		"sam.okafor@bank.internal": {}
@@ -1003,10 +1013,10 @@ clusters: marina: {
 	// eight. Two more leave room for a new layer of the next schema while
 	// the old one is retired: perMember is 10. Two members at 10 stay under
 	// total, 25.
-	machinesAPIApps: perMember: 10
+	providers: machinesAPI: apps: perMember: 10
 	// The platform project holds the Anthropic key, which the preview kinds'
 	// credential names (Preview_Environments, egress-injects-the-anthropic-key).
-	machinesAPIApps: platformSecrets: ["anthropic-api-key"]
+	providers: machinesAPI: apps: platformSecrets: ["anthropic-api-key"]
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}
@@ -1065,7 +1075,7 @@ clusters: shipyard: {
 	// releases: machines-api's guard rails refuse every rule here. Its one
 	// organization member is the site's owner.
 	production: true
-	organizationMembers: "jeff@bank.internal": {}
+	providers: machinesAPI: organizationMembers: "jeff@bank.internal": {}
 	// Its one region, which machines-api serves: gar, a code of its own,
 	// which is no Fly.io region. Without one, fly launch cannot place an app.
 	region: {
@@ -1250,7 +1260,7 @@ clusters: tidepool: {
 	// no Machine of 2 CPUs and 2048 MB, so the default kind's Machines are
 	// one CPU and 1024 MB here (AppKinds, components/app-kinds.cue).
 	// tidepool runs no machines-api, so nothing deploys one.
-	machinesAPIApps: machines: {
+	providers: machinesAPI: apps: machines: {
 		cpus:     1
 		memoryMB: 1024
 	}

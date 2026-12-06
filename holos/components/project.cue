@@ -254,10 +254,19 @@ Projects: {
 		// no host.
 		(AteGateway.label): true
 
-		// The fly apps' zone's label, for the same reason: a claim named app
-		// would have the apps listener's hostname, *.app.<ingressDomain>
-		// (MachinesAPI.wildcard), on the same port.
-		(MachinesAPI.label): true
+		// Each deployment provider's zone's label, for the same reason: a
+		// claim named app would have the fly apps' listener's hostname,
+		// *.app.<ingressDomain> (IngressGateway.providerZones), on the same
+		// port. And each provider's own namespace, where its server runs,
+		// which a claim's namespace of the name would be (apps.#Check,
+		// reserved). Every provider the distro defines, from its #Platform
+		// (AllProviderPlatforms, components/providers.cue), whether or not
+		// the cluster enables it, as these were before the provider
+		// interface.
+		for _, P in AllProviderPlatforms {
+			if P.gateway != _|_ {(P.gateway.zone): true}
+			if P.namespace != _|_ {(P.namespace): true}
+		}
 
 		// The ingress Gateway's host labels, and the platform
 		// authenticator's, which has a listener of its own and so is not
@@ -312,7 +321,14 @@ Projects: {
 	// (#ClaimPlaceholder, collections.cue), which no claim of the collection
 	// may take and which the placeholder's render passes
 	// (#ClaimPlaceholderRender, components/project/claim.cue).
-	#Available: !~"^(kube|\(Brand.slug)|project)-" & and([for NAME, _ in reserved {!=NAME}])
+	#Available: !~"^(kube|\(Brand.slug)|project)-" & and([for NAME, _ in reserved {!=NAME}]) & and([for P in _providerPrefixes {!~"^\(P)"}])
+
+	// _providerPrefixes are every provider's app namespace prefix but the
+	// empty one (#Platform.appNamespaces, apps.#Check.prefixes): a claim
+	// whose name starts with one could have the namespace of one of that
+	// provider's apps. machines-api's apps have none, so there are none
+	// yet.
+	_providerPrefixes: [for _, P in AllProviderPlatforms if P.appNamespaces != _|_ if P.appNamespaces.prefix != "" {P.appNamespaces.prefix}]
 }
 
 // #ProjectDirectory is the one spelling of a project's own directory in deploy/,

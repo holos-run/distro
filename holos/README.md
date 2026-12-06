@@ -2119,8 +2119,11 @@ is `hostPort` (Variants, above).
   route forwards the connection to the platform authenticator's own Gateway
   (holos-authenticator, below). The impersonator's token and the Lua that
   writes `Impersonate-Group` never run on `ingress`.
-- **Apps listener.** On a cluster that names `machines-api`, `apps` on 443
-  for `*.app.<ingressDomain>` (`MachinesAPI.wildcard`), protocol `HTTPS`,
+- **Apps listener.** One for each deployment provider the cluster enables
+  with a zone of its own, from the provider's `#Platform.gateway`
+  (`IngressGateway.providerZones`, `components/ingress.cue`). On a cluster
+  that names `machines-api`, `apps` on 443
+  for `*.app.<ingressDomain>`, protocol `HTTPS`,
   terminating TLS with a certificate of its own, `apps-wildcard`: the fly
   apps' zone, so an app answers at `<app>.app.<ingressDomain>` and never
   beside a platform service. It accepts only `HTTPRoute`s from
@@ -5580,7 +5583,7 @@ the rest, in the Secrets Manager's shape.
   From machines-api 0.27.0, with the registry front, an app's image may be
   any repository in its own Quay organization, `<quay>/<app>/<anything>`,
   and a compose container's image from a registry on
-  `machinesAPIApps.imageCopy.from` in `clusters.cue`, by default
+  `providers.machinesAPI.apps.imageCopy.from` in `clusters.cue`, by default
   `ghcr.io/holos-run` and `docker.io/onyxdotapp`, or on the app's AppKind's
   `registries`, is copied at `Launch` and `Update` into
   `<quay>/<app>/<name>`, pinned by digest, with the organization's robot;
@@ -5838,7 +5841,8 @@ and the label of a cluster's named API endpoint under its ingress domain,
 `api` on marina, is a name no claim may take (Adding a project, below). An
 app answers in a zone of its own, `<app>.app.<ingress domain>`
 (`MachinesAPI.domain`), on the ingress Gateway's `apps` listener, so `app`
-is reserved too.
+is reserved too, as every deployment provider's zone label and namespace
+are, read from its `#Platform` (`Projects.reserved`).
 
 #### A person's sign-in
 
@@ -5854,7 +5858,7 @@ full scope off and the audience mapper, so the access token's `aud` is
 `machines-api` alone, and an access token lifespan of one hour, enough for
 a `fly launch`, since flyctl reads `FLY_API_TOKEN` once. It renders, in
 `keycloak`, the `Group` `/platform/members` and its `GroupMembership`,
-whose members are the cluster's `organizationMembers` in `clusters.cue`,
+whose members are the cluster's `providers.machinesAPI.organizationMembers` in `clusters.cue`,
 each a person with a login on the cluster, so adding a member is a commit.
 The server gets `MACHINES_API_OIDC_ISSUER` (the realm),
 `MACHINES_API_OIDC_ISSUER_CA_FILE` (the private root),
@@ -5961,10 +5965,31 @@ Deployment_Provider_Interface planning project). `KRO`
 children and the namespaces they may be in; the `kro` component renders the
 rest.
 
-The write guard serves every enabled deployment provider. `Providers`
-(`components/providers.cue`) declares each, held to the provider interface
-(`providers/apps`) by `apps.#Check`; machines-api, on a cluster that names
-it, is the only one, its `#Platform` read from `MachinesAPI`. KRO's platform
+The write guard serves every enabled deployment provider. `AllProviders`
+(`components/providers.cue`) are the providers the distro defines, each a
+closed definition that embeds the provider interface's core
+(`providers/apps`); machines-api is the only one, `machinesAPI`, whose
+struct is `MachinesAPI`, the closed `#MachinesAPI`
+(`components/machines-api.cue`), with its `platform` and its `labels`.
+`Providers` holds the enabled ones, machines-api on a cluster that names
+it, and their app kinds to `apps.#Check`, and `ProviderPlatforms` is each
+enabled provider's `#Platform`, which the platform reads rather than
+machines-api's fields by name: the ingress Gateway's listener and wildcard
+certificate for each provider's zone, the Substrate router's allowed list,
+and KRO's guard. The reserved claim names read every defined provider's
+zone label and namespace, enabled or not. A cluster's settings of a
+provider are under `providers.<name>` in `clusters.cue`, machines-api's
+organization members and app caps under `providers.machinesAPI`.
+
+Each app kind (`AppKinds`, `components/app-kinds.cue`) is a neutral
+`apps.#AppKind` that names its provider, with the provider's own part under
+`providers.<name>`: for machines-api, the Machine caps, records, quota,
+parameter fields, sets, registries, credentials and egress, which the
+machines-api component renders with the core into the same AppKind spec as
+before. Each AppKind carries its capability labels, such as
+`capability.holos.run/sets`, and its provider label,
+`provider.holos.run/name: machinesAPI`, on its metadata; `TestAppKindLabels`
+(`holos/rendertest`) holds each one's keys. KRO's platform
 namespaces and the Namespace labels it may not write take each enabled
 provider's own namespace and app namespace label, and each provider whose
 compositions KRO expands has its own entry in `KRO.app.guard`, the policies
@@ -6305,7 +6330,7 @@ Upgrades of what an App rests on:
 ### A member's first app
 
 This page is for a member of the Machines service's organization on marina,
-a person in `organizationMembers` (A person's sign-in, above), who has no app yet. It uses the pinned flyctl the service is tested
+a person in `providers.machinesAPI.organizationMembers` (A person's sign-in, above), who has no app yet. It uses the pinned flyctl the service is tested
 with, v0.5.19 (holos-run/machines-api, README; that repository is private).
 
 **What you need.**
@@ -6535,7 +6560,7 @@ The usual causes:
 
 **Adding a member.**
 
-1. Add the person's email to `organizationMembers` of the cluster in
+1. Add the person's email to `providers.machinesAPI.organizationMembers` of the cluster in
    `clusters.cue`. The person must already have a login on the cluster: a
    site's owner, or a person of the people collection the cluster has.
 2. Render and commit.

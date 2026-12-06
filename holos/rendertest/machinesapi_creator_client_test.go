@@ -116,7 +116,12 @@ func creatorClientModule(t *testing.T, version, claim, kinds string) string {
 	if kinds == "" {
 		kinds = `package holos
 
-AppKinds: "onyx-standalone": creators: ["` + creatorClient + `"]
+if OnyxStandalone.enabled {
+	AppKinds: "onyx-standalone": {
+		creators: ["` + creatorClient + `"]
+		labels: "capability.holos.run/creator-clients": "true"
+	}
+}
 `
 	}
 	return module(t, map[string]string{
@@ -270,18 +275,30 @@ func TestMachinesAPICreatorClientEnabled(t *testing.T) {
 		{"the pin before 0.34.0", "0.33.0", `ownerAccess: "view"`, "", "before 0.34.0, which takes a named client as a creator"},
 		{"a kind with no cap", "0.34.0", `ownerAccess: "view"`, `package holos
 
-AppKinds: "onyx-standalone": creators: ["` + creatorClient + `"]
+if OnyxStandalone.enabled {
+	AppKinds: "onyx-standalone": {
+		creators: ["` + creatorClient + `"]
+		labels: "capability.holos.run/creator-clients": "true"
+	}
+}
 AppKinds: layer: {
+	provider:    "machinesAPI"
 	description: "A test root kind the client creates."
 	definition:  "layer"
 	record: {apiVersion: "machines.holos.run/v1alpha1", kind: "Layer", plural: "layers"}
-	machines: Cluster.machinesAPIApps.machines
-	quota: {
-		requestsCPU:    Cluster.claimQuota.default["requests.cpu"]
-		requestsMemory: Cluster.claimQuota.default["requests.memory"]
-		limitsMemory:   Cluster.claimQuota.default["limits.memory"]
-	}
 	creators: ["` + creatorClient + `"]
+	labels: {
+		"capability.holos.run/creator-clients": "true"
+		if MachinesAPI.requestPath {"capability.holos.run/sleep-wake": "true"}
+	}
+	providers: machinesAPI: {
+		machines: Cluster.providers.machinesAPI.apps.machines
+		quota: {
+			requestsCPU:    Cluster.claimQuota.default["requests.cpu"]
+			requestsMemory: Cluster.claimQuota.default["requests.memory"]
+			limitsMemory:   Cluster.claimQuota.default["limits.memory"]
+		}
+	}
 }
 `, "has creators and no records.max"},
 	} {

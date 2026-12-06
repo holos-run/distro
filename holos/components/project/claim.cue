@@ -1187,7 +1187,7 @@ import (
 			// namespace's workloads, and no role that creates pods there
 			// can be kept from a ServiceAccount there. The viewer group is
 			// bound to nothing in Kubernetes, so a viewer cannot.
-			Role: "\(MA.name)-token": {
+			Role: "\(MA.server)-token": {
 				metadata: {
 					namespace: NAME
 					labels:    Labels
@@ -1199,7 +1199,7 @@ import (
 					verbs: ["create"]
 				}]
 			}
-			RoleBinding: "\(MA.name)-token": {
+			RoleBinding: "\(MA.server)-token": {
 				metadata: {
 					namespace: NAME
 					labels:    Labels
@@ -1207,7 +1207,7 @@ import (
 				roleRef: {
 					apiGroup: "rbac.authorization.k8s.io"
 					kind:     "Role"
-					name:     "\(MA.name)-token"
+					name:     "\(MA.server)-token"
 				}
 				subjects: [{
 					apiGroup: "rbac.authorization.k8s.io"
@@ -1249,7 +1249,7 @@ import (
 			// refused (machines-api's internal/server/account.go). No create,
 			// list or delete of Secrets, and no list or watch of
 			// ServiceAccounts.
-			Role: (MA.name): {
+			Role: (MA.server): {
 				metadata: {
 					namespace: NAME
 					labels:    Labels
@@ -1334,7 +1334,7 @@ import (
 					}
 				}
 			}
-			RoleBinding: (MA.name): {
+			RoleBinding: (MA.server): {
 				metadata: {
 					namespace: NAME
 					labels:    Labels
@@ -1342,11 +1342,11 @@ import (
 				roleRef: {
 					apiGroup: "rbac.authorization.k8s.io"
 					kind:     "Role"
-					name:     MA.name
+					name:     MA.server
 				}
 				subjects: [{
 					kind:      "ServiceAccount"
-					name:      MA.name
+					name:      MA.server
 					namespace: MA.namespace
 				}]
 			}

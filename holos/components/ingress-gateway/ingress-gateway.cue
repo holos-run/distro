@@ -16,9 +16,12 @@ import "encoding/yaml"
 // through to its own Gateway (AteGateway), whose TLSRoute substrate-shim
 // renders, on a cluster that names it, and the one the Kubernetes API's host
 // passes through to holos-authenticator's Gateway (PlatformAuthenticator),
-// whose TLSRoute holos-authenticator renders. And, on a cluster that names
-// machines-api, an HTTPS listener for the fly apps' zone (MachinesAPI.domain),
-// with a wildcard certificate of its own, whose routes machines-api renders.
+// whose TLSRoute holos-authenticator renders. And, for each deployment
+// provider the cluster enables with a zone of its own
+// (IngressGateway.providerZones, from each provider's #Platform.gateway), an
+// HTTPS listener for the zone with a wildcard certificate of its own, whose
+// routes the provider renders: on a cluster that names machines-api, the fly
+// apps' zone, app.<domain>, on the listener apps.
 // Each claim adds a listener for its own zone as a ListenerSet, which
 // components/project renders.
 //
@@ -53,16 +56,16 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 		}
 
-		// The apps' listener's certificate: the wildcard of the fly apps'
-		// zone, *.app.<domain> (MachinesAPI.wildcard), which the zone's
-		// wildcard above cannot serve, since an X.509 wildcard covers one
-		// label alone. Its name is its entry's in PrivateCA.requesters.
-		if Takes["machines-api"] {
-			Certificate: "apps-wildcard": {
+		// Each provider's listener's certificate: the wildcard of its zone,
+		// such as the fly apps', *.app.<domain>, which the zone's wildcard
+		// above cannot serve, since an X.509 wildcard covers one label
+		// alone. Its name is its entry's in PrivateCA.requesters.
+		for _, Z in IG.providerZones if Z.rendered {
+			Certificate: (Z.certificate): {
 				metadata: namespace: IG.namespace
 				spec: {
-					PrivateCA.requesters[IG.namespace]["apps-wildcard"]
-					secretName: "apps-wildcard-tls"
+					PrivateCA.requesters[IG.namespace][Z.certificate]
+					secretName: "\(Z.certificate)-tls"
 					privateKey: {
 						algorithm: "ECDSA"
 						size:      256
@@ -201,26 +204,28 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 							}
 						}
 					},
-					if Takes["machines-api"] {
-						name:     IG.listeners.apps
-						hostname: MachinesAPI.wildcard
+					for _, Z in IG.providerZones if Z.rendered {
+						name:     Z.listener
+						hostname: Z.wildcard
 						port:     443
 						protocol: "HTTPS"
-						// The fly apps' names, <app>.app.<domain>, in a zone
-						// of their own, so no app's name is beside a platform
-						// service's. More specific than https's *.<domain>, so
-						// they come here; http's *.<domain> already redirects
-						// them to https.
+						// A provider's apps' names, such as the fly apps',
+						// <app>.app.<domain>, in a zone of their own, so no
+						// app's name is beside a platform service's. More
+						// specific than https's *.<domain>, so they come
+						// here; http's *.<domain> already redirects them to
+						// https.
 						tls: {
 							mode: "Terminate"
-							certificateRefs: [{kind: "Secret", name: Certificate["apps-wildcard"].spec.secretName}]
+							certificateRefs: [{kind: "Secret", name: Certificate[Z.certificate].spec.secretName}]
 						}
-						// Only HTTPRoutes, and only from machines-api's
+						// Only HTTPRoutes, and only from the provider's
 						// namespace, where every route to an app's name is:
-						// the server's request path and each opted-in claim's
-						// sign-in route, which the claim's own Application
-						// renders there (MachinesAPIClaims.signin). A claim's
-						// own namespace may not attach, so no claim takes
+						// for machines-api, the server's request path and
+						// each opted-in claim's sign-in route, which the
+						// claim's own Application renders there
+						// (MachinesAPIClaims.signin). A claim's own
+						// namespace may not attach, so no claim takes
 						// another's app's name.
 						allowedRoutes: {
 							kinds: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute"}]
@@ -229,7 +234,7 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 								selector: matchExpressions: [{
 									key:      "kubernetes.io/metadata.name"
 									operator: "In"
-									values: [MachinesAPI.namespace]
+									values: [Z.namespace]
 								}]
 							}
 						}
