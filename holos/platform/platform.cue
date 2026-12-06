@@ -8,7 +8,7 @@ import "strings"
 // components/ with its parameters and the cluster's name as CUE tags.
 // Inspect the result with `holos show platform`.
 //
-// See https://github.com/holos-run/holos/blob/v0.108.0/doc/hugo/v1beta1/api/author.md#Platform
+// See https://github.com/holos-run/holos/blob/v0.108.1/doc/hugo/v1beta1/api/author.md#Platform
 platform: name: "distro"
 
 for CLUSTER in clusters for C in clusterRegistry[CLUSTER.name] {
