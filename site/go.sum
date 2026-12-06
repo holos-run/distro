@@ -1,6 +1,6 @@
 github.com/FortAwesome/Font-Awesome v0.0.0-20241216213156-af620534bfc3/go.mod h1:IUgezN/MFpCDIlFezw3L8j83oeiIuYoj28Miwr/KUYo=
 github.com/google/docsy v0.12.0 h1:CddZKL39YyJzawr8GTVaakvcUTCJRAAYdz7W0qfZ2P4=
 github.com/google/docsy v0.12.0/go.mod h1:1bioDqA493neyFesaTvQ9reV0V2vYy+xUAnlnz7+miM=
-github.com/holos-run/holos v0.106.1-0.20261205054914-0c722e322aed h1:xnJ34zSg1TtJmfbR+V//3HtguH7tKX3cTXETLGUi3Sw=
-github.com/holos-run/holos v0.106.1-0.20261205054914-0c722e322aed/go.mod h1:+hc5kFUigi8g0NJdpT1X3x7ZWmAYYulDs+2GUCCtq1s=
+github.com/holos-run/holos v0.108.1 h1:c5Zr159XlEPw1FBiHMkRMI6I5fWSg59vF2pLZ8Ria4o=
+github.com/holos-run/holos v0.108.1/go.mod h1:04iFRyr0XH5pXf2kexpw6euMBXOo/x4nKYBReUUw2Lo=
 github.com/twbs/bootstrap v5.3.6+incompatible/go.mod h1:fZTSrkpSf0/HkL0IIJzvVspTt1r9zuf7XlZau8kpcY0=

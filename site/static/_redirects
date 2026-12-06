@@ -50,8 +50,8 @@
 /docs/technical-overview/    /docs/v1alpha5/topics/architecture/ 301
 # The API reference by version, as the holos schemas' comments link it:
 # /docs/api/<kind>/<version>/. v1alpha4 is no longer published, so it goes
-# to v1alpha5, which keeps its type names. v1beta1 is not published yet, so
-# it goes to v1alpha6 for now, with a 302 that a v1beta1 page can replace.
+# to v1alpha5, which keeps its type names. v1beta1 is the current API, whose
+# reference is mounted from holos-run/holos doc/hugo/v1beta1.
 /docs/api/author/v1alpha5    /docs/v1alpha5/api/author/ 301
 /docs/api/author/v1alpha5/   /docs/v1alpha5/api/author/ 301
 /docs/api/author/v1alpha6    /docs/v1alpha6/api/author/ 301
@@ -60,10 +60,10 @@
 /docs/api/core/v1alpha5/     /docs/v1alpha5/api/core/ 301
 /docs/api/core/v1alpha6      /docs/v1alpha6/api/core/ 301
 /docs/api/core/v1alpha6/     /docs/v1alpha6/api/core/ 301
-/docs/api/author/v1beta1     /docs/v1alpha6/api/author/ 302
-/docs/api/author/v1beta1/    /docs/v1alpha6/api/author/ 302
-/docs/api/core/v1beta1       /docs/v1alpha6/api/core/ 302
-/docs/api/core/v1beta1/      /docs/v1alpha6/api/core/ 302
+/docs/api/author/v1beta1     /docs/v1beta1/api/author/ 301
+/docs/api/author/v1beta1/    /docs/v1beta1/api/author/ 301
+/docs/api/core/v1beta1       /docs/v1beta1/api/core/ 301
+/docs/api/core/v1beta1/      /docs/v1beta1/api/core/ 301
 /docs/api/author/v1alpha4    /docs/v1alpha5/api/author/ 301
 /docs/api/author/v1alpha4/   /docs/v1alpha5/api/author/ 301
 /docs/api/core/v1alpha4      /docs/v1alpha5/api/core/ 301

@@ -74,11 +74,12 @@ holos-run/holos, `doc/hugo/`, beside the tests that run each tutorial and
 write the output it shows. Its `README.md` is the contract this site follows.
 `hugo.yaml` imports `github.com/holos-run/holos` as a Hugo module, pinned in
 `go.mod` at a pseudo-version of a commit on holos `main`, and mounts
-`doc/hugo/v1alpha6` and `doc/hugo/v1alpha5` at `content/docs/cli/<version>`,
+`doc/hugo/v1beta1`, `doc/hugo/v1alpha6` and `doc/hugo/v1alpha5` at
+`content/docs/cli/<version>`,
 leaving out the Go tests and the testscripts' `examples/`.
 
 - **URLs.** The mounts sit under the Holos CLI section,
-  `pages/docs/cli/_index.md` at `/docs/cli/`, which groups both versions in
+  `pages/docs/cli/_index.md` at `/docs/cli/`, which groups the versions in
   the Docs sidebar after the distribution's pages. `permalinks` in
   `hugo.yaml` serve them at `/docs/<version>/...`, the URLs the Docusaurus
   site gave them. `common/` in each version has no `_index.md` in holos, so
@@ -97,8 +98,8 @@ leaving out the Go tests and the testscripts' `examples/`.
   `version-banner.html` hook, shows a version menu above a CLI page, linking
   to the same page in each version, and on an older version a note linking
   to the current one. The distribution's pages have no version menu.
-- **Search** indexes v1alpha6 alone: a cascade sets `exclude_search` on
-  `/docs/cli/v1alpha5/**`, which Docsy's index honours.
+- **Search** indexes v1beta1 alone: a cascade sets `exclude_search` on
+  `/docs/cli/v1alpha6/**` and `/docs/cli/v1alpha5/**`, which Docsy's index honours.
 - **The module.** holos is a Go module, not a Hugo one, so Hugo downloads
   every module its `go.mod` requires, about 200 and 800 MB unpacked, before
   the build. `module.proxy` fetches them from the Go module proxy, in about
@@ -167,7 +168,7 @@ Hugo writes, beside the HTML:
 - `/llms.txt` (`layouts/index.llms.txt`), an index linking to the Markdown form
   of each page;
 - `/llms-full.txt` (`layouts/index.llmsfull.txt`), every docs page in one file,
-  but the Holos CLI pages, which `llms.txt` lists, v1alpha6 page by page;
+  but the Holos CLI pages, which `llms.txt` lists, v1beta1 page by page;
 - `index.md` beside each page's `index.html` (`layouts/all.md`), the page's
   Markdown with site links made absolute.
 

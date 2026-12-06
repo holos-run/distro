@@ -161,6 +161,11 @@
 /docs/v1alpha6/tutorial/overview/
 /docs/v1alpha6/tutorial/setup/
 /docs/v1alpha6/tutorial/validators/
+/docs/v1beta1/
+/docs/v1beta1/api/
+/docs/v1beta1/api/author/
+/docs/v1beta1/api/core/
+/docs/v1beta1/upgrade/
 /img/cards/announcing-holos.png
 /img/cards/guides-helm-2.png
 /img/cards/validators.png

@@ -127,22 +127,27 @@ cascade:
       publishResources: false
   # Search indexes the current version alone, so a result is not doubled.
   - target:
-      path: '{/docs/cli/v1alpha5,/docs/cli/v1alpha5/**}'
+      path: '{/docs/cli/v1alpha6,/docs/cli/v1alpha6/**,/docs/cli/v1alpha5,/docs/cli/v1alpha5/**}'
     exclude_search: true
-  # v1alpha6 first in the sidebar. Its _index.md sets no weight.
+  # v1beta1 first in the sidebar. Its _index.md sets no weight.
   - target:
-      path: /docs/cli/v1alpha6
+      path: /docs/cli/v1beta1
     weight: 10
   - target:
-      path: /docs/cli/v1alpha5
+      path: /docs/cli/v1alpha6
     weight: 20
+  - target:
+      path: /docs/cli/v1alpha5
+    weight: 30
 
 params:
   # The CLI version menu (layouts/_partials/cli-version-menu.html), shown only
   # in the Holos CLI section. The first is current.
   cli_versions:
+    - version: v1beta1
+      label: "v1beta1 (current)"
     - version: v1alpha6
-      label: "v1alpha6 (current)"
+      label: "v1alpha6"
     - version: v1alpha5
       label: "v1alpha5"
 
@@ -237,6 +242,9 @@ module:
     - path: github.com/holos-run/holos
       ignoreConfig: true
       mounts:
+        - source: doc/hugo/v1beta1
+          target: content/docs/cli/v1beta1
+          files: ["! **/*_test.go", "! **/examples/**"]
         - source: doc/hugo/v1alpha6
           target: content/docs/cli/v1alpha6
           files: ["! **/*_test.go", "! **/examples/**"]
