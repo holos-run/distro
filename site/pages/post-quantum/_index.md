@@ -2,7 +2,7 @@
 title: "Post-quantum"
 description: >
   Holos does not build post-quantum cryptography. It makes your platform ready
-  to adopt it, one reviewed change at a time, as your vendors ship it.
+  to adopt it as quickly as your vendors can ship it to you.
 ---
 
 ## What works now
@@ -53,7 +53,7 @@ NIST published the first post-quantum standards, ML-KEM for key exchange
 ([FIPS 203](https://csrc.nist.gov/pubs/fips/203/final)) and ML-DSA for
 signatures ([FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)), on
 August 13, 2024. The table lists what the projects Holos integrates have
-shipped since, and whether the version every lab cluster pins today includes
+shipped since, and whether the version the distribution pins today includes
 it. It lists only released features, not announced ones.
 
 | Where | Project | Shipped post-quantum feature | Pinned today | Included |
@@ -71,6 +71,6 @@ today is Go's default in the Holos services, which Holos leaves as it is.
 Holos does not build cryptography. The projects and their vendors build it:
 Istio's maintainers and vendors such as Solo.io for the network, Keycloak's
 maintainers for identity, the Go and Java teams for the libraries underneath.
-Holos integrates their work into one distribution, tests it in the
-[lab](/lab/), and gives you the reviewed, signed change that turns it on in
+Holos integrates their work into one distribution, tests it on
+[its own clusters](/clusters/), and gives you the reviewed, signed change that turns it on in
 your platform.
