@@ -93,6 +93,7 @@
 /docs/topics/
 /docs/tutorial
 /docs/tutorial/
+/docs/tutorial/hello-holos/
 /docs/tutorial/local/k3d/
 /docs/tutorial/overview/
 /docs/tutorial/overview/#getting-help

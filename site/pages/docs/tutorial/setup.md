@@ -103,7 +103,8 @@ Helm `v3.18.0` has a [known issue](https://github.com/NixOS/nixpkgs/pull/322994)
 ## Next Steps
 
 Check the install with `holos --version`, which prints `0.108.0`. The next
-tutorial page, Hello Holos, is not yet written for the v1beta1 API.
+tutorial page, [Hello Holos]({{< relref "hello-holos.md" >}}), configures a
+first component.
 
 [Helm]: https://github.com/helm/helm/releases
 [Kubectl]: https://kubernetes.io/docs/tasks/tools/

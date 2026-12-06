@@ -145,6 +145,21 @@ shortcodes into Markdown with `layouts/_partials/cli-markdown.html`. The
 `/docs/tutorial/` section is the one the old `/docs/tutorial` redirects used to
 answer.
 
+The test is `tools/tutorial-test/`. It runs the pinned `holos` (the one
+`holos/tools.sh bin` prints, which it puts first on `PATH`, and fails with "run
+holos/tools.sh" when that is not the version `holos/tools.sh` pins) on each
+tutorial's scripts, and needs `helm`, `tree` and network access:
+
+```bash
+holos/tools.sh
+go test ./tools/tutorial-test/...
+```
+
+`HOLOS_UPDATE_SCRIPTS=1 go test ./tools/tutorial-test/...` rewrites the files
+under `_<tutorial>/script-<name>/` and the outputs in `examples/` from what the
+scripts print, as `make update-docs` does in holos. Commit what it writes. The
+scripts leave out the durations holos prints, so a second run changes nothing.
+
 ## The blog
 
 The blog is Docsy's blog section, `pages/blog/`, one page bundle a post:

@@ -126,7 +126,7 @@ cascade:
     build:
       publishResources: false
   - target:
-      path: /docs/tutorial/**
+      path: '{/docs/tutorial,/docs/tutorial/**}'
     build:
       publishResources: false
   # Search indexes the current version alone, so a result is not doubled.
