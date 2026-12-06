@@ -2,19 +2,26 @@
 title: "Holos"
 linkTitle: "Home"
 description: >
-  A distribution of the CNCF ecosystem for regulated companies: the
-  capabilities projects and vendors build, integrated into one governed
-  platform.
+  A non-commercial, open source distribution of the CNCF landscape for
+  regulated companies, run in your own cloud accounts: the capabilities
+  projects and vendors build, integrated into one governed platform.
 ---
 
-{{< blocks/cover title="Adopt post-quantum security and agentic AI as fast as your vendors ship them" height="auto" color="dark" >}}
+{{< blocks/cover title="One governed distribution of the CNCF landscape, in your own cloud accounts" height="auto" color="dark" >}}
 <p class="lead mt-4">
-Holos integrates CNCF projects and the work of their enterprise vendors into
-one governed distribution. You run it on your own infrastructure.
+Holos integrates the projects of the CNCF landscape into one holistic, governed
+distribution. It runs in your company's own cloud landing zone accounts, not on
+infrastructure of a vendor.
 </p>
 <p>
-Your vendors build the post-quantum cryptography, and Holos integrates their
-work. <a href="/post-quantum/">Read how post-quantum support reaches you</a>.
+Vendors build and deliver new capabilities, such as post-quantum security and
+agentic AI, and they reach you through the distribution. Holos builds no
+cryptography of its own.
+<a href="/post-quantum/">Read how post-quantum support reaches you</a>.
+</p>
+<p>
+Holos is non-commercial and open source. As Debian and Ubuntu are for Linux,
+Holos is for the CNCF and the commercial distributions derived from it.
 </p>
 <div class="mt-4">
   <a class="btn btn-lg hr-btn-briefing me-3 mb-3" href="/executives/">For executives</a>
@@ -27,9 +34,8 @@ work. <a href="/post-quantum/">Read how post-quantum support reaches you</a>.
 ## Why a distribution
 
 A package cannot configure itself. Each project ships its own settings, but
-only the platform knows how the projects must fit together. Holos is to
-Kubernetes and the CNCF what Debian is to Linux. It distributes the integration
-layer: how the projects are configured to work together. It uses each
+only the platform knows how the projects must fit together. Holos distributes
+the integration layer: how the projects are configured to work together. It uses each
 project's own published releases wherever it can, pinned to exact versions. A
 change to the whole platform is one reviewed change, committed to git, signed,
 and deployed only after Argo CD verifies the signature.
