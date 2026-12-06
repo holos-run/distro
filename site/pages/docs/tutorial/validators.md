@@ -193,10 +193,9 @@ a mix-in.
 Render the platform to see validation fail.  The podinfo chart has no Secret,
 but it produces an invalid Deployment because it sets the container resource
 limits field to `null`.  The output on this page leaves out how long each step
-took, and it names the temporary directory `/tmp/holos.render`, which has a
-different name on your machine.  Holos sorts the lines that name a file by
-their path, so the line for `/tmp/holos.render/podinfo.gen.yaml` may be at
-another place in your output.  Holos exits with an error, and does not write
+took.  The line that names the temporary copy of the manifest, `holos.render/podinfo.gen.yaml`,
+names a temporary directory, so its number of `../` and its digits differ on
+your machine, and it can be in another place in the list.  Holos exits with an error, and does not write
 `deploy/components/podinfo/podinfo.gen.yaml`.
 
 {{< tabpane text=true persist="disabled" >}}
