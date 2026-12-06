@@ -93,6 +93,7 @@
 /docs/topics/
 /docs/tutorial
 /docs/tutorial/
+/docs/tutorial/cue/
 /docs/tutorial/hello-holos/
 /docs/tutorial/helm-values/
 /docs/tutorial/kustomize/

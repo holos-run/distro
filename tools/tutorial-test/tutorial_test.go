@@ -38,6 +38,10 @@ func TestKustomize(t *testing.T) {
 	runTutorial(t, "_kustomize")
 }
 
+func TestCUE(t *testing.T) {
+	runTutorial(t, "_cue")
+}
+
 // runTutorial runs the scripts in examples/ of the tutorial directory dir,
 // in order.
 func runTutorial(t *testing.T, dir string) {
