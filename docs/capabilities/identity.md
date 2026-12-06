@@ -4,7 +4,12 @@ docsite: false
 
 ## What it does
 
-People sign in through one identity provider. The groups a person belongs to
+People sign in through one identity provider, which federates to the
+enterprise single sign-on provider a company already runs. No user is
+migrated: people keep the account they have. Product engineering and
+platform teams keep control of authorization and RBAC, and security teams
+keep control of authentication, including the quick revocation of a
+credential when one is needed. The groups a person belongs to
 are written in git, so a change to who may do what is a commit a reviewer can
 read. Agents and other workloads do not sign in as people: each carries an
 identity of its own, issued by the cluster to the workload's service account.
@@ -13,7 +18,9 @@ identity of its own, issued by the cluster to the workload's service account.
 
 Holos renders Keycloak, its operator and the platform's realm, the platform
 controller that keeps the realm's clients and groups, and the authenticator.
-Keycloak puts each person's groups, such as the platform owners' group, into
+Keycloak brokers sign-in to an existing OIDC or SAML provider. Holos does not
+configure that federation in the distribution today: each company sets it in
+its own realm. Keycloak puts each person's groups, such as the platform owners' group, into
 the sign-in tokens it issues. Each person is a small CUE file in
 `holos/people/`, and each project names its owners, editors and viewers.
 

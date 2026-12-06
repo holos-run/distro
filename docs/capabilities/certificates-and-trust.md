@@ -9,6 +9,12 @@ certificates from it, and each request for a certificate is approved or
 denied by a written policy. Every namespace holds the authority's root, so a
 workload can check the certificates of the services it calls.
 
+Holos builds on industry standards throughout: X.509 certificates, TLS 1.3,
+SPIFFE identities in the mesh, and OIDC and JWT for sign-in tokens. As a
+matter of principle, Holos does not invent its own encryption or digital
+signature algorithms. The vendors and projects it integrates build the
+cryptography, and Holos configures it.
+
 ## How Holos delivers it
 
 Holos renders cert-manager, approver-policy, the private authority, and

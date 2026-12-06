@@ -39,7 +39,7 @@
   {{ end -}}
   {{ $md := slice -}}
   {{ if eq $c.status "in-the-lab" -}}
-    {{ $md = $md | append (printf "Status: [In the lab](%s) %s %s." $data.lab.page (cond $c.whole "on" "across") (delimit $c.clusters ", " " and ")) -}}
+    {{ $md = $md | append (printf "Status: [In the lab](%s)." $data.lab.page) -}}
   {{ else -}}
     {{ $md = $md | append "Status: Planned." -}}
   {{ end -}}
@@ -64,11 +64,11 @@
   {{ $md = $md | append (delimit $who "\n\n") -}}
   {{ $how := slice (printf "## How Holos delivers it\n\n%s" $prose.delivers) -}}
   {{ with $c.componentClusters -}}
-    {{ $rows := slice "| Component | Lab clusters |" "| --- | --- |" -}}
+    {{ $rows := slice -}}
     {{ range . -}}
-      {{ $rows = $rows | append (printf "| `%s` | %s |" .name (cond (gt (len .clusters) 0) (delimit .clusters ", ") "none")) -}}
+      {{ $rows = $rows | append (printf "- `%s`" .name) -}}
     {{ end -}}
-    {{ $how = $how | append (printf "Holos renders these components of the distro, each on the lab clusters named beside it:\n\n%s" (delimit $rows "\n")) -}}
+    {{ $how = $how | append (printf "Holos renders these components of the distro:\n\n%s" (delimit $rows "\n")) -}}
   {{ else -}}
     {{ $how = $how | append "No component of the distro delivers it yet." -}}
   {{ end -}}

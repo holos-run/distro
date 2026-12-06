@@ -4,9 +4,11 @@ docsite: false
 
 ## What it does
 
-Planned. The intent is one place where an operator and an auditor can see
-what agents and the platform do. Nothing in the distribution delivers it
-yet.
+Planned. Holos offers a robust configuration layer, which lets your existing
+SRE, platform and product teams add the dashboards and alerts they need most.
+The intent is also one place where an operator and an auditor can see what
+agents and the platform do. No monitoring component of the distribution is
+rendered yet.
 
 ## How Holos delivers it
 

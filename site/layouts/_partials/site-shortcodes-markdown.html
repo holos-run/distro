@@ -18,7 +18,7 @@
         {{- $c := index $data.capabilities . -}}
         {{- $status := "Planned" -}}
         {{- if eq $c.status "in-the-lab" -}}
-          {{- $status = printf "[In the lab](%s) %s %s" $data.lab.page (cond $c.whole "on" "across") (delimit $c.clusters ", " " and ") -}}
+          {{- $status = printf "[In the lab](%s)" $data.lab.page -}}
         {{- end -}}
         {{- $out = $out | append (printf "- [%s](/capabilities/%s/) (%s): %s" $c.name $c.slug $status $c.outcome) -}}
       {{- end -}}

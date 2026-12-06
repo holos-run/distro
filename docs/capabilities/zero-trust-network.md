@@ -11,6 +11,12 @@ gateways and at the proxies that guard chosen services. The mesh covers the
 namespaces enrolled in it, not every namespace: Agent Substrate's namespaces,
 for example, stay out and rely on network policy instead.
 
+Layering identity, encryption, policy at gateways and proxies, and network
+policy gives a defense in depth security posture. Because each layer is
+configuration that a reviewed commit changes, the posture can evolve rapidly
+to keep pace with the innovation across the industry today and in the coming
+years.
+
 ## How Holos delivers it
 
 Holos renders Cilium as the cluster network, the Gateway API, and Istio in

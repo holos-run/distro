@@ -8,7 +8,8 @@ Agents run in sandboxes, apart from the platform's other workloads. The
 tools an agent or a person calls over MCP, the Model Context Protocol, sit
 behind a proxy that checks who is calling and which tools that caller may
 use. The rules are written in git, and the proxy logs each request with its
-caller and outcome.
+caller and outcome. Holos incorporates the cross vendor Agent Substrate
+project to provide the robust sandboxing.
 
 ## How Holos delivers it
 
@@ -16,7 +17,7 @@ Holos renders Agent Substrate, which runs each agent as a sandboxed process,
 and the gateway through which a person reaches an agent with a Keycloak
 token. It also renders kagent and the ToolHive operator with one MCP server.
 Each cluster names its kinds of sandbox: gVisor, which puts a kernel between
-the agent and the host, by default, and on marina and shipyard also a small
+the agent and the host, by default, and on some clusters also a small
 virtual machine with a kernel of its own. kagent writes, for each agent,
 the network places it may connect to.
 

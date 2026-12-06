@@ -37,15 +37,12 @@
   <h2 id="how-holos-delivers-it">How Holos delivers it</h2>
   {{ .RenderString (dict "display" "block") .Params.prose.delivers }}
   {{ with $c.componentClusters -}}
-  <p>Holos renders these components of the distro, each on the lab clusters named beside it:</p>
-  <table class="table">
-    <thead><tr><th scope="col">Component</th><th scope="col">Lab clusters</th></tr></thead>
-    <tbody>
+  <p>Holos renders these components of the distro:</p>
+  <ul>
     {{ range . -}}
-      <tr><td><code>{{ .name }}</code></td><td>{{ with .clusters }}{{ delimit . ", " }}{{ else }}none{{ end }}</td></tr>
+      <li><code>{{ .name }}</code></li>
     {{ end -}}
-    </tbody>
-  </table>
+  </ul>
   {{ else -}}
   <p>No component of the distro delivers it yet.</p>
   {{ end -}}
