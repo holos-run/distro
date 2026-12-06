@@ -95,7 +95,7 @@ func TestMachinesAPISetsOff(t *testing.T) {
 // shapes the server writes (checkSetsPolicy).
 func TestMachinesAPISetsEnabled(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to render the sets' enabled path, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to render the sets' enabled path, with cue and holos on PATH", toolsVar)
 	}
 	objects := renderSetsEnabled(t)
 	env := serverEnv(t, objects)

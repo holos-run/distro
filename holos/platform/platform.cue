@@ -1,12 +1,14 @@
 package holos
 
+import "strings"
+
 // The platform renders the components each cluster in clusters (clusters.cue)
 // takes, its list in clusterRegistry (registry.cue), into
 // deploy/clusters/<cluster>/components/<name>, from its directory under
 // components/ with its parameters and the cluster's name as CUE tags.
 // Inspect the result with `holos show platform`.
 //
-// See https://github.com/holos-run/holos/blob/v0.108.0/doc/hugo/v1beta1/api/author.md#Platform
+// See https://github.com/holos-run/holos/blob/v0.108.1/doc/hugo/v1beta1/api/author.md#Platform
 platform: name: "distro"
 
 for CLUSTER in clusters for C in clusterRegistry[CLUSTER.name] {
@@ -21,3 +23,21 @@ for CLUSTER in clusters for C in clusterRegistry[CLUSTER.name] {
 		annotations: "app.holos.run/description": "\(C.name) for cluster \(CLUSTER.name)"
 	}
 }
+
+// Every cluster renders Substrate from one vendored tree, vendor/substrate,
+// which go generate ./... writes at the commit the pins name
+// (cmd/vendor-substrate). A pin moved without it would render one commit's
+// manifests with another commit's images, and a component that reads the tree
+// would fail far from the cause, or not at all. The platform checks first that
+// every cluster's pin is the tree's commit, so a mismatch fails the render
+// before any component compiles, and the field that fails says what to run.
+// CUE has no error builtin, so the message is the field's name.
+_substrateVendored: {
+	for CLUSTER in clusters if CLUSTER.pins.substrate.commit != _|_ {
+		let Pin = CLUSTER.pins.substrate.commit
+		"\(CLUSTER.name) pins Substrate \(Pin), but vendor/substrate is \(_substrateVendor.commit): run go generate ./... (go run ./cmd/vendor-substrate) from the repository's root": (Pin == _substrateVendor.commit) & true
+	}
+}
+
+// The name reads every check, so the platform fails on the first one false.
+platform: name: "distro" + strings.Join([for _, OK in _substrateVendored if OK {""}], "")

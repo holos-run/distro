@@ -22,7 +22,7 @@
 // the Talos registry mirror the cluster's nodes take,
 // providers/talos/clusters/<cluster>/all.yaml, whose name is the host and whose
 // endpoint is the address, so the registry runs where the nodes are told it is
-// and no cue, and no Substrate submodule, is needed to run it.
+// and no cue is needed to run it.
 // holos/rendertest's TestTidepoolPlainRegistry holds the mirror to the CUE's
 // render. -host and -address, given both, stand in for them. It reaches the Docker daemon at
 // $DOCKER_HOST, which must be a unix:// socket of this machine, or else

@@ -239,7 +239,7 @@ projects: "editor-binding-test": {
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestClaimEditorFixture(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	const claim, cluster = "editor-binding-test", "treasury"

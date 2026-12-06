@@ -26,8 +26,7 @@ The forks are public, since a fork of a public repository cannot be private.
 
 | Fork | Branch | Commit |
 | --- | --- | --- |
-| holos-run/substrate | `holos-2026-11-25` | `daccfce39ca75573b9433a405de6f81204ac1f3f`, marina and shipyard |
-| holos-run/substrate | `holos-2026-11-25` | `e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8`, cartography, tidepool and treasury |
+| holos-run/substrate | `holos-2026-11-25` | `daccfce39ca75573b9433a405de6f81204ac1f3f` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/flyctl | `holos-2026-12-03` | `00a4061f04d28a375812e3b517ce1d13037756a1` |
 | holos-run/onyx-foss | `holos-2026-12-04` | `8f58b08a7d6d56bf30aa0225e977d430561f7f6b` |
@@ -36,20 +35,18 @@ No cluster pins flyctl or onyx-foss. The flyctl row names the commit a person
 builds the demo's `fly` from, and the onyx-foss row the branch a person deploys
 the demo's Onyx from, as What each fork carries says.
 
-The Substrate pin is upstream `main` as of 2026-11-24 with nothing added, 84
-commits past the last pin, `94e0a26a`. It is also the submodule commit the
-platform vendors Substrate from (`holos/vendor/substrate-<commit>`).
+The Substrate pin is upstream `main` as of 2026-11-24, `e54c359a`, 84
+commits past the last pin, `94e0a26a`, with the two commits below. The
+platform vendors the install tree and the few source files it reads from
+that commit into `holos/vendor/substrate/`, which `go generate ./...` writes
+(`cmd/vendor-substrate`).
 
-Each cluster pins its own commits, in `pins.substrate` and `pins.kagent` of
-`holos/pins/<cluster>.cue`, and there is a submodule per Substrate commit a
-cluster pins. When they differ, the table gets a row for each commit in use,
-and says which clusters are on it. Marina and shipyard, the clusters that run
-machines-api, are on `daccfce3`, `e54c359a` with the two commits below.
-Cartography, tidepool and treasury run Substrate without machines-api, so no
-Machine of theirs has `[mounts]` or a member's rules, and they stay on
-`e54c359a`. kagent stays on
-its pin everywhere: its replace names `e54c359a`, and the commit only adds a
-field kagent does not use.
+Each cluster pins its commits in `pins.substrate` and `pins.kagent` of
+`holos/pins/<cluster>.cue`, but every cluster pins the same Substrate commit,
+since there is one vendored tree: `go generate ./...` refuses pins that
+differ, and the render fails when a pin differs from the vendored commit.
+kagent stays on its pin everywhere: its replace names `e54c359a`, and the
+two commits only add fields kagent does not use.
 
 It is not upstream's head. The next commit, `17fbd12f` (upstream #4053), moves
 Substrate to Kubernetes v0.38.0-beta.0, whose apimachinery and client-go use
@@ -477,10 +474,13 @@ Commits are signed and carry a DCO sign-off (`git commit -s`).
    ```
 
 8. Update the pins in this document, and publish the images at the new pins
-   ([Images](#images)). Then bump each cluster that is to move, one pull request
-   each: its pin file, and a Substrate submodule at the commit
-   ([holos/README.md](../holos/README.md), Substrate, Bumping the pin). A cluster
-   left alone stays on its pins.
+   ([Images](#images)). Then bump the clusters. Every cluster pins the same
+   Substrate commit, so a Substrate bump is one pull request: change
+   `pins.substrate` in every `holos/pins/<cluster>.cue`, run `go generate ./...`
+   from the repository's root, which writes `holos/vendor/substrate/` at the new
+   commit, and render ([holos/README.md](../holos/README.md), Substrate, Bumping
+   the pin). A kagent bump is one pull request per cluster that is to move, and
+   a cluster left alone stays on its kagent pin.
 
 The old dated branches stay as they are, so a pin to an older commit can
 still be fetched and rebuilt.
@@ -542,8 +542,8 @@ Each fork's images and charts are tagged
 `0.0.0-holos.<YYYYMMDD>.<7-character SHA>`, with a `v` in front for
 Substrate, whose publish command accepts only a `vMAJOR.MINOR.PATCH[-PRERELEASE]`
 tag. Helm wants a chart version without the `v`. At the pins above they are
-`v0.0.0-holos.20261124.e54c359` (`v0.0.0-holos.20261205.daccfce` for
-marina's and shipyard's Substrate) and `0.0.0-holos.20261125.c1dbae1`.
+`v0.0.0-holos.20261205.daccfce` for Substrate and
+`0.0.0-holos.20261125.c1dbae1` for kagent.
 
 The Temporal server image is tagged `<upstream>-holos.<n>`, such as
 `1.32.2-holos.1`: upstream's release, which upstream tags its own image with,
@@ -575,7 +575,7 @@ branch of its fork:
 
 ```sh
 gh workflow run publish-images.yaml --repo holos-run/distro \
-  -f substrate_sha=e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8 \
+  -f substrate_sha=daccfce39ca75573b9433a405de6f81204ac1f3f \
   -f kagent_sha=c1dbae1b45eefc7d9f8872e660bc5eec6612f09f
 gh run watch --repo holos-run/distro \
   "$(gh run list --repo holos-run/distro --workflow publish-images.yaml --limit 1 --json databaseId --jq '.[0].databaseId')"

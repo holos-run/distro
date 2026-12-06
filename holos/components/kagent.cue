@@ -25,8 +25,9 @@ Kagent: {
 	let Pins = Cluster.pins.kagent
 
 	// commit is the fork's: an upstream release with the fork's one change on
-	// top, the build against the holos-run Substrate fork at Substrate.commit,
-	// where upstream builds against kagent-dev/substrate (docs/forks.md).
+	// top, the build against the holos-run Substrate fork at e54c359a, which
+	// Substrate.commit is two commits on top of, where upstream builds against
+	// kagent-dev/substrate (docs/forks.md).
 	commit: Pins.commit
 	// version is the tag publish-images.yaml published the images and the
 	// charts under. It is also the controller's version.Version, which the

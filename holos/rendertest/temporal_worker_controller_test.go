@@ -303,7 +303,7 @@ func TestTemporalWorkerControllerRender(t *testing.T) {
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestTemporalWorkerControllerGate(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	read := func(name string) string {

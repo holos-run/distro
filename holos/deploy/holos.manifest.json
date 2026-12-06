@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "cb432c80323b0c6e87cbfe9f06fd35aa9ec7e2d838867daa98fc5115df014dd7",
+  "tree": "ad59a9cdffab93a9754e6831c920e08bfc2799a6c17b88dbf06a9891d4930d63",
   "entries": [
     {
       "path": "clusters/cartography/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -2878,7 +2878,7 @@
     {
       "path": "clusters/cartography/components/kagent/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "c15757ab280dc18b9f71d51d8e3754a35496d9c1ea3651a57262aebcf055dae8"
+        "sha256": "61a19c00f31915055baf050665f6007db15bcb5609c6fc95b1404d96ea9dcc96"
       },
       "component": "cartography:kagent"
     },
@@ -3683,14 +3683,14 @@
     {
       "path": "clusters/cartography/components/product-planboard-splunk/workerpool-gvisor-splunk.yaml",
       "digest": {
-        "sha256": "9d8205bb40e294d7997f45bddad31a457ddfdfeda97bde5f111b04dcae385bee"
+        "sha256": "ad4e412652e60545d5b2a27e673909735195193148fb98131a92f37e4868a157"
       },
       "component": "cartography:product-planboard-splunk"
     },
     {
       "path": "clusters/cartography/components/product-planboard-splunk/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "45fcbff55a3283e323fbfe8d728c5500ab007723556be894e225374cc19ae9fa"
+        "sha256": "207133b3e437a6fa59bbe3b502a440b33ff04e02d4b8e7d179ac0a0a67ebf076"
       },
       "component": "cartography:product-planboard-splunk"
     },
@@ -4740,7 +4740,7 @@
     {
       "path": "clusters/cartography/components/substrate/configmap-atenet-egress.yaml",
       "digest": {
-        "sha256": "5232750f42b43bc50f69ed41654a4b87d3047d4057d75bb7c4aceac0600bf41e"
+        "sha256": "edb8bab3dde6759930998882830bcd4a8e4c0a8599ade81fab2f6836bc821e7d"
       },
       "component": "cartography:substrate"
     },
@@ -4789,56 +4789,56 @@
     {
       "path": "clusters/cartography/components/substrate/daemonset-atelet.yaml",
       "digest": {
-        "sha256": "d347e200012acc50be3709829bd5a858a1d153c473559b47fccd7c5efa9190a1"
+        "sha256": "57ca8d67c498e6257112a1d2360bb5c88f92a0f016e772a29bc3cbccca82da5d"
       },
       "component": "cartography:substrate"
     },
     {
       "path": "clusters/cartography/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
-        "sha256": "55e169f527099aca9858ab390312bf47c3e02084aba2e0c3ccba8460a5de587c"
+        "sha256": "449428402c55250b4882a7260de91a29dcc04e1ec03dddd0bd1b24d844d1a893"
       },
       "component": "cartography:substrate"
     },
     {
       "path": "clusters/cartography/components/substrate/deployment-ate-controller.yaml",
       "digest": {
-        "sha256": "000f33c55b90a5fa5512f71bd8599fac34790217c17783e12e2ffb5bf35ed820"
+        "sha256": "483aa21cc7dafb770f5d36cd0e8e1b3f41e669694c854488ed285f28bcf0d487"
       },
       "component": "cartography:substrate"
     },
     {
       "path": "clusters/cartography/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
-        "sha256": "49a0421f846e2a11301d227eb6b1d4ffabf646ade5308b50c81608aeeab1e2ae"
+        "sha256": "65c486578be76499c442feb0da426e861f742e5f3c5bebdb83d8c0d2b3c4999d"
       },
       "component": "cartography:substrate"
     },
     {
       "path": "clusters/cartography/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
-        "sha256": "95dd1dafbf740107721dc851181ae635070d77ea56b0f152490b30eb56676be3"
+        "sha256": "7aa424634bb948a8a770e23c11d94eda18283c3292541cb68e7d9fb7c9da42ef"
       },
       "component": "cartography:substrate"
     },
     {
       "path": "clusters/cartography/components/substrate/deployment-atenet-router.yaml",
       "digest": {
-        "sha256": "04a0710939b2ea0018e7b6303559f680396387422616929b7cd2f03b68258ce6"
+        "sha256": "3c51b76bfe33732df19a2ef5211d943bebf4e99b7715c69e7a464fd68b5cd1a5"
       },
       "component": "cartography:substrate"
     },
     {
       "path": "clusters/cartography/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
-        "sha256": "fc97d46cfb3fb1108c11f962cecfeef6293f803cfe36137ccbdc7d2ebcc97275"
+        "sha256": "ba1c68d9d16426a90d5abfe601d884f66ffbed4b56f964e944839da35a91ebdb"
       },
       "component": "cartography:substrate"
     },
     {
       "path": "clusters/cartography/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
-        "sha256": "17d981ef3a7a2d55b79f716c7568d49b58a3daeda867aa4f724bc3124333a75b"
+        "sha256": "f58ab408e85cf37d93540995de269a42eaa8a58bda1f2d5fab8e8761bd0d22d2"
       },
       "component": "cartography:substrate"
     },
@@ -5258,7 +5258,7 @@
     {
       "path": "clusters/cartography/components/substrate/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "fa7dd0a2f078d943b14da3c9893816d03280cf1874ca03f1e28c342c12d00927"
+        "sha256": "18a341ed67cade20252c643d61555a30d3a8386f9bd91336757483ec01a1dc2d"
       },
       "component": "cartography:substrate"
     },
@@ -23642,7 +23642,7 @@
     {
       "path": "clusters/tidepool/components/substrate/configmap-atenet-egress.yaml",
       "digest": {
-        "sha256": "5232750f42b43bc50f69ed41654a4b87d3047d4057d75bb7c4aceac0600bf41e"
+        "sha256": "edb8bab3dde6759930998882830bcd4a8e4c0a8599ade81fab2f6836bc821e7d"
       },
       "component": "tidepool:substrate"
     },
@@ -23691,56 +23691,56 @@
     {
       "path": "clusters/tidepool/components/substrate/daemonset-atelet.yaml",
       "digest": {
-        "sha256": "71a919ad12f3964a83db8d7a876bac12c9dfe0610b4d894bdaab6757df1aeedb"
+        "sha256": "8efaf9c8dfeb0e01d88ec528de6a1351741dd84cb5323dbbca5246ab441e185c"
       },
       "component": "tidepool:substrate"
     },
     {
       "path": "clusters/tidepool/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
-        "sha256": "624084a20555b2a6cf760d30fc24c0cdf5f92b32a8750c5b4cf7eed7a8dbf4d3"
+        "sha256": "aaccb835290021f70c424b69394d5a484b8a988ef0c18dcbe19692f120e611d5"
       },
       "component": "tidepool:substrate"
     },
     {
       "path": "clusters/tidepool/components/substrate/deployment-ate-controller.yaml",
       "digest": {
-        "sha256": "000f33c55b90a5fa5512f71bd8599fac34790217c17783e12e2ffb5bf35ed820"
+        "sha256": "483aa21cc7dafb770f5d36cd0e8e1b3f41e669694c854488ed285f28bcf0d487"
       },
       "component": "tidepool:substrate"
     },
     {
       "path": "clusters/tidepool/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
-        "sha256": "2e1de9f1316e9e6cc82ab08fd63c8ffe768213cc81d56854bfa755735e69b504"
+        "sha256": "2998d6463d62ffe3c616b4f5bba384d68e5b1633d755826f1858c87924016af6"
       },
       "component": "tidepool:substrate"
     },
     {
       "path": "clusters/tidepool/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
-        "sha256": "67d441195ed63830841d369a91a3b869711102e5727d518fecadca84738eb7cf"
+        "sha256": "67655bba04f77c5a944e15751c6cca12ad25c3b29d92eabfd95069cbf9eb55e2"
       },
       "component": "tidepool:substrate"
     },
     {
       "path": "clusters/tidepool/components/substrate/deployment-atenet-router.yaml",
       "digest": {
-        "sha256": "04a0710939b2ea0018e7b6303559f680396387422616929b7cd2f03b68258ce6"
+        "sha256": "3c51b76bfe33732df19a2ef5211d943bebf4e99b7715c69e7a464fd68b5cd1a5"
       },
       "component": "tidepool:substrate"
     },
     {
       "path": "clusters/tidepool/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
-        "sha256": "2ddddd32bbced05dc52511ee4516ba0b9588c8020b52559363ce9248679779cf"
+        "sha256": "3c381ccbc5479298a667421ecb82128488e1892f924bb9844383e5396d7c0620"
       },
       "component": "tidepool:substrate"
     },
     {
       "path": "clusters/tidepool/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
-        "sha256": "17d981ef3a7a2d55b79f716c7568d49b58a3daeda867aa4f724bc3124333a75b"
+        "sha256": "f58ab408e85cf37d93540995de269a42eaa8a58bda1f2d5fab8e8761bd0d22d2"
       },
       "component": "tidepool:substrate"
     },
@@ -24160,7 +24160,7 @@
     {
       "path": "clusters/tidepool/components/substrate/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "5f4fc1ffb38a96eeb9cc6f80a63e369c0564fba845309b7a98f8d6db9df60bcd"
+        "sha256": "415f2f76180c10a3eff85b073fdfccd4a61d25bf013b491ee7f7bd5553347563"
       },
       "component": "tidepool:substrate"
     },
@@ -27313,7 +27313,7 @@
     {
       "path": "clusters/treasury/components/kagent/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "c15757ab280dc18b9f71d51d8e3754a35496d9c1ea3651a57262aebcf055dae8"
+        "sha256": "61a19c00f31915055baf050665f6007db15bcb5609c6fc95b1404d96ea9dcc96"
       },
       "component": "treasury:kagent"
     },
@@ -29343,7 +29343,7 @@
     {
       "path": "clusters/treasury/components/substrate/configmap-atenet-egress.yaml",
       "digest": {
-        "sha256": "5232750f42b43bc50f69ed41654a4b87d3047d4057d75bb7c4aceac0600bf41e"
+        "sha256": "edb8bab3dde6759930998882830bcd4a8e4c0a8599ade81fab2f6836bc821e7d"
       },
       "component": "treasury:substrate"
     },
@@ -29392,56 +29392,56 @@
     {
       "path": "clusters/treasury/components/substrate/daemonset-atelet.yaml",
       "digest": {
-        "sha256": "d347e200012acc50be3709829bd5a858a1d153c473559b47fccd7c5efa9190a1"
+        "sha256": "57ca8d67c498e6257112a1d2360bb5c88f92a0f016e772a29bc3cbccca82da5d"
       },
       "component": "treasury:substrate"
     },
     {
       "path": "clusters/treasury/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
-        "sha256": "ca14eced847d8f3c50a282f02c591b8165e335d6fbfaa72a443047e254deeb63"
+        "sha256": "5503ffd96a68c9572b334ba7fd6f289bb73f7e0f2e2694590ede91ecf4235b5a"
       },
       "component": "treasury:substrate"
     },
     {
       "path": "clusters/treasury/components/substrate/deployment-ate-controller.yaml",
       "digest": {
-        "sha256": "000f33c55b90a5fa5512f71bd8599fac34790217c17783e12e2ffb5bf35ed820"
+        "sha256": "483aa21cc7dafb770f5d36cd0e8e1b3f41e669694c854488ed285f28bcf0d487"
       },
       "component": "treasury:substrate"
     },
     {
       "path": "clusters/treasury/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
-        "sha256": "49a0421f846e2a11301d227eb6b1d4ffabf646ade5308b50c81608aeeab1e2ae"
+        "sha256": "65c486578be76499c442feb0da426e861f742e5f3c5bebdb83d8c0d2b3c4999d"
       },
       "component": "treasury:substrate"
     },
     {
       "path": "clusters/treasury/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
-        "sha256": "95dd1dafbf740107721dc851181ae635070d77ea56b0f152490b30eb56676be3"
+        "sha256": "7aa424634bb948a8a770e23c11d94eda18283c3292541cb68e7d9fb7c9da42ef"
       },
       "component": "treasury:substrate"
     },
     {
       "path": "clusters/treasury/components/substrate/deployment-atenet-router.yaml",
       "digest": {
-        "sha256": "04a0710939b2ea0018e7b6303559f680396387422616929b7cd2f03b68258ce6"
+        "sha256": "3c51b76bfe33732df19a2ef5211d943bebf4e99b7715c69e7a464fd68b5cd1a5"
       },
       "component": "treasury:substrate"
     },
     {
       "path": "clusters/treasury/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
-        "sha256": "2ddddd32bbced05dc52511ee4516ba0b9588c8020b52559363ce9248679779cf"
+        "sha256": "3c381ccbc5479298a667421ecb82128488e1892f924bb9844383e5396d7c0620"
       },
       "component": "treasury:substrate"
     },
     {
       "path": "clusters/treasury/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
-        "sha256": "17d981ef3a7a2d55b79f716c7568d49b58a3daeda867aa4f724bc3124333a75b"
+        "sha256": "f58ab408e85cf37d93540995de269a42eaa8a58bda1f2d5fab8e8761bd0d22d2"
       },
       "component": "treasury:substrate"
     },
@@ -29861,7 +29861,7 @@
     {
       "path": "clusters/treasury/components/substrate/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "fa7dd0a2f078d943b14da3c9893816d03280cf1874ca03f1e28c342c12d00927"
+        "sha256": "18a341ed67cade20252c643d61555a30d3a8386f9bd91336757483ec01a1dc2d"
       },
       "component": "treasury:substrate"
     },

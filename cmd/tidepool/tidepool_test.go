@@ -460,7 +460,7 @@ func TestMetadataNames(t *testing.T) {
 }
 
 // TestCommittedTidepool reads what up reads of the committed tidepool: its
-// registry mirror, its Keycloak owner and the Substrate pin's submodule.
+// registry mirror and its Keycloak owner.
 func TestCommittedTidepool(t *testing.T) {
 	root := repo(t)
 	name, err := mirrorName(filepath.Join(root, "providers", "talos", "clusters", "tidepool", "all.yaml"))
@@ -711,7 +711,8 @@ func TestScript(t *testing.T) {
 		ok                             bool
 	}{
 		{name: "new enough", version: "go9.99.0", toolchain: "local", ok: true},
-		{name: "old and local", version: "go1.24.4", toolchain: "local", want: "go env -w GOTOOLCHAIN=go"},
+		// The fork's go.mod, newer than the module's, sets the version.
+		{name: "old and local", version: "go1.24.4", toolchain: "local", want: "go env -w GOTOOLCHAIN=go1.26.0+auto"},
 		{name: "old and auto", version: "go1.24.4", toolchain: "auto", want: "will fetch", ok: true},
 		{name: "old, named and auto", version: "go1.24.4", toolchain: "go1.24.4+auto", want: "will fetch", ok: true},
 		{name: "old and path", version: "go1.24.4", toolchain: "path", want: "must be on PATH"},
@@ -740,6 +741,8 @@ esac
 				t.Fatal(err)
 			}
 			os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module go.holos.run/distro\n\ngo 1.25\n"), 0o644)
+			os.MkdirAll(filepath.Join(dir, "holos", "vendor", "substrate"), 0o755)
+			os.WriteFile(filepath.Join(dir, "holos", "vendor", "substrate", "go.mod"), []byte("module go.ate.dev/substrate\n\ngo 1.26.0\n"), 0o644)
 			os.MkdirAll(filepath.Join(dir, ".tools", "bin"), 0o755)
 			if err := os.WriteFile(filepath.Join(dir, "tidepool.sh"), data, 0o755); err != nil {
 				t.Fatal(err)

@@ -1,6 +1,0 @@
-[submodule "substrate-e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8"]
-	path = holos/vendor/substrate-e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8
-	url = https://github.com/holos-run/substrate.git
-[submodule "substrate-daccfce39ca75573b9433a405de6f81204ac1f3f"]
-	path = holos/vendor/substrate-daccfce39ca75573b9433a405de6f81204ac1f3f
-	url = https://github.com/holos-run/substrate.git

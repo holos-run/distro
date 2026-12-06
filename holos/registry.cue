@@ -306,7 +306,7 @@ registry: [
 	{name: "toolhive-operator", priority: "optional"},
 	{name: "toolhive", priority: "optional"},
 	// substrate is Agent Substrate's control plane, rendered from the fork's
-	// install tree in vendor/substrate-<commit> (components/substrate.cue):
+	// install tree in vendor/substrate (components/substrate.cue):
 	// its CRDs, the pod
 	// certificate controller, the API server, the IdP, the controller, the
 	// router, the egress gateway, the credential provider, atelet, its

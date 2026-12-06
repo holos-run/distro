@@ -67,7 +67,7 @@ spec:
         - secretRef:
             name: ate-api-server-secret-envvars
             optional: true
-        image: ghcr.io/holos-run/substrate/ateapi@sha256:3d1eca0ec41506f64af2a91970f46bd7961c202fc4185f943f27dc7a786daad4
+        image: ghcr.io/holos-run/substrate/ateapi@sha256:0869eb9326fe8cd85973007a248635cf547c84dcec0d3d4b2a1ab08ed4cc302f
         livenessProbe:
           httpGet:
             path: /healthz
@@ -169,7 +169,7 @@ spec:
         envFrom:
         - configMapRef:
             name: ate-otel-config
-        image: ghcr.io/holos-run/substrate/objectstore-plugin@sha256:89b60788cf49083a088175adf48749d38c9a847aa4d0bbd9db31ac5b3d977410
+        image: ghcr.io/holos-run/substrate/objectstore-plugin@sha256:7fbd447f2a495bd12e4b38592e90e0a03040c706d12975c5a507082473078bce
         name: objectstore-plugin
         ports:
         - containerPort: 8445

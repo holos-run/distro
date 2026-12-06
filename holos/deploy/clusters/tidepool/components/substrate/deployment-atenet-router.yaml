@@ -55,7 +55,7 @@ spec:
         envFrom:
         - configMapRef:
             name: ate-otel-config
-        image: ghcr.io/holos-run/substrate/atenet@sha256:783882a760d28a9e6674c74daed960684426e76b0ed1fb0dd2890081a8944702
+        image: ghcr.io/holos-run/substrate/atenet@sha256:7664ae382a3b52c4ab6a89f7c4eefcbc7d40be119f194739544981e27f71818c
         livenessProbe:
           httpGet:
             path: /healthz
@@ -94,7 +94,7 @@ spec:
         - /usr/local/bin/envoy
         - -c
         - /etc/envoy/envoy.yaml
-        image: ghcr.io/holos-run/substrate/envoy-dataplane@sha256:1254a96d87a1a2e216114614606a223a48e387c7d4c5cf6683b13d8f91df007d
+        image: ghcr.io/holos-run/substrate/envoy-dataplane@sha256:d3d384b70e71e929fef913ac58db28046e60940cd3bf75dc3ce691dc8da5c2e5
         lifecycle:
           preStop:
             exec:

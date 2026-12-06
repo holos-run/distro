@@ -151,7 +151,7 @@ func asChild(o map[string]any, kind, group, app string) map[string]any {
 // It runs only with RENDERTEST_TOOLS=1.
 func TestAppGuardCEL(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	dir := module(t, nil)

@@ -394,7 +394,7 @@ projects: "` + name + `": {
 // same reasons.
 func TestClaimTemporal(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	const prefix = `opts in to Temporal, which needs temporal on each of its clusters and a name of at most 46 characters: `

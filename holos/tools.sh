@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # tools.sh gets a clone ready to render: the four tools a render runs, at the
-# versions deploy/ is rendered with, and the Substrate submodules it reads.
+# versions deploy/ is rendered with.
 #
-#   tools.sh          install the tools and check out the submodules
+#   tools.sh          install the tools
 #   tools.sh check    say what a render lacks, and exit 1 if it lacks anything
 #   tools.sh bin      print the directory the tools are installed in
 #   tools.sh cue      install cue alone, for a job that evaluates the CUE but
@@ -24,24 +24,21 @@
 # change its version and its three checksums, from the release's own
 # checksum file, and render.
 #
-# The submodules are the Substrate fork, one per commit a cluster pins, in
-# vendor/substrate-<commit>. The substrate component builds upstream's
-# install tree from the cluster's with kubectl kustomize, so no render works
-# without them. One that is not checked out is fetched at its commit alone,
-# without history; one that is checked out is left as it is.
+# The Substrate files a render reads are committed in vendor/substrate
+# (go generate ./..., cmd/vendor-substrate), so a clone needs nothing more.
 #
 # check looks for the tools in .tools/bin and then on PATH, so tools
 # installed some other way pass when they are the pinned versions.
 #
-# It needs bash, git, curl, tar, gzip and sha256sum or shasum, and runs on
+# It needs bash, curl, tar, gzip and sha256sum or shasum, and runs on
 # Linux x86_64 and arm64 and on macOS arm64.
 set -euo pipefail
 
 # The checksums are read by name, as ${!sum}.
-HOLOS_VERSION=0.108.0
-HOLOS_SHA256_linux_amd64=da837bd1814a1a64558f22ebd8764e95d5aab6870e4ec629a24f665c83dd4a18
-HOLOS_SHA256_linux_arm64=9699696a938004761c53fa1ec6ff8958285fbacb1383ddde7b032bee7d949f22
-HOLOS_SHA256_darwin_arm64=f54e08e275b78511bdf9fc78acc64d23bbe46897c7243b8b54c1613f9772c1f4
+HOLOS_VERSION=0.108.1
+HOLOS_SHA256_linux_amd64=35cb1ec5e95e3c3dd1c9e13d92d05dffdd8cad2b95107174e88202fe800e2369
+HOLOS_SHA256_linux_arm64=bba6f11689b60473cd29f2ecebc1e11caf178aacf94d6e4629dc74550cb96a9c
+HOLOS_SHA256_darwin_arm64=2336370225d8ccd1d0acec3cf187ab11138cab4e993e66b035c0b6c038bc9262
 
 CUE_VERSION=v0.17.1
 CUE_SHA256_linux_amd64=a39b0c97695069d95d276d99be0f5dbabb081d801bfdc9ba49b76efaf94e2369
@@ -72,8 +69,7 @@ TOOLS="holos cue helm kubectl"
 die() { echo "tools.sh: $*" >&2; exit 1; }
 log() { echo "tools.sh: $*" >&2; }
 
-# Physical paths, since git reports the clone's top level that way and a clone
-# reached through a symlink has to compare equal.
+# Physical paths, so a clone reached through a symlink installs in one place.
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 repo=$(cd "$here/.." && pwd -P)
 bin=$repo/.tools/bin
@@ -103,16 +99,6 @@ have() {
   esac || true
 }
 
-# missing_submodules prints the path, from the repository's root, of every submodule
-# that is not checked out.
-missing_submodules() {
-  git -C "$repo" submodule status | sed -n 's/^-[0-9a-f]* \([^ ]*\).*/\1/p'
-}
-
-in_a_clone() {
-  [[ $(git -C "$repo" rev-parse --show-toplevel 2>/dev/null) == "$repo" ]]
-}
-
 check() {
   local tool got failed=0
   PATH=$bin:$PATH
@@ -126,17 +112,8 @@ check() {
       failed=1
     fi
   done
-  if ! in_a_clone; then
-    log "$repo is not a git clone; a render reads the Substrate submodules, which only a clone has"
-    failed=1
-  else
-    for tree in $(missing_submodules); do
-      log "$tree is not checked out; the substrate component renders from it"
-      failed=1
-    done
-  fi
   if [[ $failed -ne 0 ]]; then
-    log "run $here/tools.sh to install the tools and check out the submodules"
+    log "run $here/tools.sh to install the tools"
     return 1
   fi
 }
@@ -228,19 +205,9 @@ prepare() {
 install() {
   local tool
   platform
-  command -v git >/dev/null || die "git is not on PATH"
-  in_a_clone || die "$repo is not a git clone; a render reads the Substrate submodules, which only a clone has"
   prepare
   for tool in $TOOLS; do
     install_tool "$tool"
-  done
-
-  # Each missing submodule at the commit the repository records, and no more
-  # of its history: the fork's is over 100 MB, and a render reads one tree.
-  for tree in $(missing_submodules); do
-    log "checking out $tree"
-    git -C "$repo" submodule update --init --depth 1 -- "$tree" ||
-      die "could not check out $tree"
   done
 
   check

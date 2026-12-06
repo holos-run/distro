@@ -41,14 +41,17 @@ runs there.
 ### The `holos` CLI release the distro pins
 
 The first thing a render installs is the `holos` CLI. The distro pins its
-v0.108.0 release, published on 2026-12-05
-(`gh release view v0.108.0 -R holos-run/holos`): `HOLOS_VERSION` in
-`holos/tools.sh`, with its SHA-256 for each platform. The release before it,
-v0.107.0, published the same day, made the platform a v1beta1 platform;
-v0.106.0, published on 2025-11-24, rendered the distro until then.
+v0.108.1 release, published on 2026-12-06
+(`gh release view v0.108.1 -R holos-run/holos`): `HOLOS_VERSION` in
+`holos/tools.sh`, with its SHA-256 for each platform. It adds a short error
+for a platform whose `typemeta.yaml` says v1alpha6 over a keyed
+`spec.components`, in place of a 97 KB decode error. v0.108.0, published on
+2026-12-05, released the v1beta1 platform the distro renders as; v0.107.0,
+published the same day, made the platform a v1beta1 platform; v0.106.0,
+published on 2025-11-24, rendered the distro until then.
 
-The platform is a v1beta1 platform, as released in v0.108.0
-(`holos/platform/typemeta.yaml`; `holos/README.md`, second paragraph): it
+The platform is a v1beta1 platform, as released in v0.108.0 and rendered by
+v0.108.1 (`holos/platform/typemeta.yaml`; `holos/README.md`, second paragraph): it
 renders in one `holos` process, as one graph of tasks, and records the files
 it wrote in `holos/deploy/holos.manifest.json`, so the next render prunes a
 file the CUE no longer renders. Most components are still v1alpha6, which a
@@ -90,9 +93,9 @@ host:
   Desktop, not rootless.
 - Ports 443, 80 and 5001 free on the host's loopback, and the subnet
   10.213.17.0/24 free.
-- Go at the version `go.mod` asks for, or the Substrate submodule's
-  `go.mod` if that is newer (`tidepool.sh`). An older Go fetches it itself
-  under `GOTOOLCHAIN=auto`; `tidepool.sh` says which.
+- Go at the version `go.mod` asks for, or the Substrate fork's,
+  `holos/vendor/substrate/go.mod`, if that is newer (`tidepool.sh`). An older
+  Go fetches it itself under `GOTOOLCHAIN=auto`; `tidepool.sh` says which.
 - A public fork on GitHub only to deploy something of your own. A clone of
   holos-run/distro on `main` brings tidepool up from the committed render,
   with no `holos/fork.cue` and no push, and Argo CD syncs holos-run/distro's
@@ -236,11 +239,13 @@ From `holos/README.md`, tidepool and Names and trust on tidepool, and
   the cluster, kubeconfig contexts and kubelogin's cached tokens for it, all
   of which `down` removes (`cmd/tidepool/down.go`).
 - **What `down` leaves.** The images Docker pulled, the Talos image and
-  `registry:2`; Go's toolchains and module and build caches; and, in the
-  clone, `holos/fork.cue`, `.tools/` and the Substrate submodule under
-  `holos/vendor/`. The whoami image is copied registry
-  to registry with `docker buildx imagetools create`, and leaves with the
-  plain registry's volume.
+  `registry:2`; Go's toolchains and module and build caches; the Substrate
+  fork's source that `ate-setup` and `kubectl ate` are built from, in
+  `holos/substrate/<commit>` under the user's cache directory
+  (`$XDG_CACHE_HOME`, else `~/.cache`, on Linux); and, in the clone,
+  `holos/fork.cue` and `.tools/`. The whoami image is copied registry to
+  registry with `docker buildx imagetools create`, and leaves with the plain
+  registry's volume.
 
 ## How to tell it worked, and how to start over
 

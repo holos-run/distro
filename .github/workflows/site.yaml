@@ -134,9 +134,7 @@ jobs:
             hugo-${{ runner.os }}-${{ env.HUGO_VERSION }}-
 
       # cue at the version holos/tools.sh pins, checked against its SHA-256,
-      # for the capability pages generated from holos/capabilities. The
-      # build fetches the Substrate submodules the root package embeds from
-      # (hack/site.sh, generate_capabilities).
+      # for the capability pages generated from holos/capabilities.
       - name: install cue
         run: |
           holos/tools.sh cue

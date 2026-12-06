@@ -13,7 +13,7 @@
 //  1. The preflight: Docker answers, rootful, on Linux with cgroup v2, and its
 //     kernel runs Talos as a container (talos.CheckContainerKernel), checked
 //     before anything is downloaded or made; then the tools, the four a render
-//     needs and the Substrate submodule (holos/tools.sh check), the talosctl
+//     needs (holos/tools.sh check), the talosctl
 //     of tidepool's talosVersion, docker and git. It prints the command that
 //     fixes each thing missing and installs nothing itself. Then it builds
 //     the programs it drives, below, and runs talosvm check -cluster
@@ -84,7 +84,8 @@
 //
 // It drives the repository's own programs, which it builds into .tools/bin:
 // talosvm, plain-registry, and ate-setup and kubectl-ate from the Substrate
-// submodule at the cluster's pin. kubectl and talosctl act with the cluster's
+// fork's source at the cluster's pin, which it downloads once into the user's
+// cache, holos/substrate/<commit> (internal/substratesrc). kubectl and talosctl act with the cluster's
 // own kubeconfig and talosconfig in $HOLOS_TALOS_DIR/<cluster> (default
 // ~/.config/holos/talos/<cluster>); the shell's KUBECONFIG and TALOSCONFIG are
 // never read.

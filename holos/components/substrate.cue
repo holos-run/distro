@@ -11,20 +11,20 @@ import (
 // (pins/<cluster>.cue), and the images of what runs against it. The names are
 // in substrate.cue at the platform root.
 //
-// To bump a cluster, add a submodule at the new commit and the commit's
-// directory of the substrate component's input, set the cluster's
-// pins.substrate, and re-read components/substrate/ATE-SETUP.md against the new
-// ate-setup (README.md, Substrate, Bumping the pin). The render refuses a commit
-// whose submodule is not at it.
+// To bump the pin, set pins.substrate in every pins/<cluster>.cue, run
+// go generate ./... from the repository's root, which writes vendor/substrate
+// at the new commit, and re-read components/substrate/ATE-SETUP.md against
+// the new ate-setup (README.md, Substrate, Bumping the pin). The render
+// refuses a pin that is not the vendored tree's commit
+// (platform/platform.cue).
 Substrate: {
 	let Pins = Cluster.pins.substrate
 
 	// commit is the fork's, whose install tree the substrate component renders.
 	commit: Pins.commit
-	// tree is the submodule checked out at commit. There is one per commit a
-	// cluster pins, and the name carries the commit, so two clusters on
-	// different commits each render from their own.
-	tree: "vendor/substrate-\(commit)"
+	// tree is the fork's files the platform reads, vendored at commit, which
+	// every cluster pins (cmd/vendor-substrate).
+	tree: "vendor/substrate"
 	// version is the tag publish-images.yaml published every image under, kept
 	// for the reader; the components pull by digest alone.
 	version: Pins.version
@@ -55,7 +55,7 @@ Substrate: {
 	// and fails on a rename (rendertest/router_test.go). The router admits it
 	// on every cluster (components/substrate).
 	proxyClient: {
-		let Source = _ateclientRouters["\(tree)/internal/ateclient/router.go"]
+		let Source = _ateclientRouter
 		serviceAccount: regexp.FindSubmatch(#"(?m)^\s*routerClientServiceAccount\s*=\s*"([a-z0-9-]+)""#, Source)[1]
 		spiffeID:       "spiffe://\(Substrate.trustDomain)/ns/\(Substrate.namespace)/sa/\(serviceAccount)"
 	}
@@ -96,7 +96,7 @@ Substrate: {
 		// <prefix>/<arch>/<sha256>, as loadMicroVMAssetDigests requires, since
 		// that is where the staging puts each file.
 		if enabled {
-			let Template = _microvmTemplates["\(tree)/manifests/ate-install/sandboxconfig-microvm.yaml.tmpl"]
+			let Template = _microvmTemplate
 			let Schemed = strings.Replace(Template, "${BUCKET_SCHEME}", Assets.scheme, -1)
 			let Expanded = strings.Replace(Schemed, "${ASSET_BUCKET_NAME}", Assets.bucket, -1)
 			_noPlaceholder: true & !strings.Contains(Expanded, "${")

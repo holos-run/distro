@@ -54,7 +54,7 @@ func pinsClaimObjectsOnly(t *testing.T, cluster string) bool {
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestMachinesAPIRegistryFrontPin(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	for _, tc := range []struct {
@@ -167,7 +167,7 @@ func TestMachinesAPIRegistryFrontWiring(t *testing.T) {
 		}
 	}
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to render with the pin and without it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to render with the pin and without it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	for _, on := range []bool{true, false} {
