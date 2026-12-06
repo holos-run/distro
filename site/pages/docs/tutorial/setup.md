@@ -5,7 +5,7 @@ weight: 20
 ---
 ## Installing
 
-Holos is a single executable. This tutorial uses holos `v0.108.0`, the version
+Holos is a single executable. This tutorial uses holos `v0.108.1`, the version
 this repository pins in `holos/tools.sh`. Install it with:
 
 {{< tabpane text=true persist="disabled" >}}
@@ -18,20 +18,20 @@ brew install holos-run/tap/holos
 {{% /tab %}}
 {{% tab header="Linux" %}}
 
-Download holos `v0.108.0` from the [releases] page and place the executable into your shell
+Download holos `v0.108.1` from the [releases] page and place the executable into your shell
 path.
 
 {{% /tab %}}
 {{% tab header="Windows" %}}
 
-Download holos `v0.108.0` from the [releases] page and place the executable into your shell
+Download holos `v0.108.1` from the [releases] page and place the executable into your shell
 path.
 
 {{% /tab %}}
 {{% tab header="Go" %}}
 
 ```bash
-go install github.com/holos-run/holos/cmd/holos@v0.108.0
+go install github.com/holos-run/holos/cmd/holos@v0.108.1
 ```
 
 {{% /tab %}}
@@ -102,7 +102,7 @@ Helm `v3.18.0` has a [known issue](https://github.com/NixOS/nixpkgs/pull/322994)
 
 ## Next Steps
 
-Check the install with `holos --version`, which prints `0.108.0`. The next
+Check the install with `holos --version`, which prints `0.108.1`. The next
 tutorial page, [Hello Holos]({{< relref "hello-holos.md" >}}), configures a
 first component.
 
