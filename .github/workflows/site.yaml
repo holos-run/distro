@@ -23,8 +23,8 @@ on:
       - 'tools/url-list/**'
       - 'hack/site.sh'
       - 'holos/capabilities/**'
-      # The capabilities' status is worked out from the root package's
-      # cluster registry and the packages it imports.
+      # The capability data imports the root package's cluster registry
+      # and the packages it imports.
       - 'holos/*.cue'
       - 'holos/bindings/**'
       - 'holos/cue.mod/**'
@@ -50,8 +50,8 @@ on:
       - 'tools/url-list/**'
       - 'hack/site.sh'
       - 'holos/capabilities/**'
-      # The capabilities' status is worked out from the root package's
-      # cluster registry and the packages it imports.
+      # The capability data imports the root package's cluster registry
+      # and the packages it imports.
       - 'holos/*.cue'
       - 'holos/bindings/**'
       - 'holos/cue.mod/**'

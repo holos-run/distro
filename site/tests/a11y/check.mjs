@@ -23,7 +23,7 @@ const PAGES = [
   "/post-quantum/",
   "/capabilities/",
   "/capabilities/signed-and-governed-delivery/",
-  "/lab/",
+  "/clusters/",
   "/privacy/",
   // The page Pages serves, with status 404, for a missing path.
   "/404.html",

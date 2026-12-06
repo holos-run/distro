@@ -401,30 +401,6 @@ h3, .h3 { font-size: $h3-font-size; }
   margin: 0.25rem 0 0;
 }
 
-.hr-status {
-  display: inline-block;
-  padding: 0.05rem 0.5rem;
-  border: 1px solid $sol-base1;
-  border-radius: 0.25rem;
-  font-size: 0.875rem;
-  color: $sol-base2;
-}
-
-.hr-status--lab {
-  border-color: $sol-green;
-}
-
-.hr-status--planned {
-  border-style: dashed;
-}
-
-@media print {
-  .hr-status {
-    color: $hr-print-text !important;
-    border-color: $hr-print-text !important;
-  }
-}
-
 // The Holos CLI version menu (_partials/cli-version-menu.html): base2 on
 // base02 with a base1 border, like the other controls.
 .hr-cli-versions {
@@ -587,10 +563,6 @@ h3, .h3 { font-size: $h3-font-size; }
     display: inline-block;
     margin-right: 1.25rem;
   }
-
-  .hr-status {
-    font-size: 0.75rem;
-  }
 }
 
 // The one-page briefing (pages/executives/briefing.md): on paper it is held
@@ -673,11 +645,6 @@ h3, .h3 { font-size: $h3-font-size; }
 
       li {
         margin: 0 10pt 0 0;
-      }
-
-      .hr-status {
-        font-size: 8pt;
-        padding: 0 3pt;
       }
     }
   }

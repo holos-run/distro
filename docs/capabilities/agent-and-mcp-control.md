@@ -31,7 +31,7 @@ agentgateway is bundled with istiod, not deployed: istiod carries its
 templates, and no gateway uses them yet.
 
 A change to a policy, an agent or a release is one commit that Argo CD syncs
-to the lab clusters only when a trusted key signed it.
+to each cluster only when a trusted key signed it.
 
 ## Evidence
 

@@ -2,7 +2,7 @@
 title: "Developers"
 description: >
   Start with a coding agent, llms.txt and AGENTS.md, or the CLI quick start.
-  Then see the Onyx preview a developer made with one fly launch on a lab
+  Then see the Onyx preview a developer made with one fly launch on a Holos
   cluster.
 ---
 
@@ -29,7 +29,7 @@ rungs. Each is a choice to go further.
 | --- | --- | --- |
 | 1. Look | Clone, render, read the manifests. Change something and see the diff. | Linux, or macOS on arm64. About a minute. No cluster. |
 | 2. Build | `tidepool`, a Holos cluster on your own Linux machine, with your workload behind sign-in. | Linux only, with 16 GB of memory, 6 CPUs and rootful Docker. About 25 to 45 minutes. A GitHub fork to deploy your own workload. |
-| 3. Run it for real | Talos on Proxmox, as the lab runs it. | Real hardware. A cloud has not been built yet. |
+| 3. Run it for real | Talos on Proxmox, as the project's own clusters run it. | Real hardware. A cloud has not been built yet. |
 
 You can read the same ladder yourself: [the onboarding ladder](/docs/agents/)
 and the [getting-started guide](/docs/getting-started/), which has every
@@ -43,9 +43,9 @@ at the [CLI docs](/docs/cli/).
 
 ## Preview environments: who can use them today
 
-Preview environments run on [the lab](/lab/), the maintainer's own clusters.
+Preview environments run on the project's own clusters ([Where Holos runs](/clusters/)).
 Today a person can use them only once the maintainer adds them as a member of
-the lab cluster `marina`. There is no public sign-up.
+the cluster `marina`. There is no public sign-up.
 
 To ask for access, [book a briefing]({{< param booking_url >}}), or
 [open an issue](https://github.com/holos-run/distro/issues/new) on
@@ -53,8 +53,8 @@ holos-run/distro and say what you want to try.
 
 ## An Onyx preview from fly launch
 
-**Status: In the lab.** This walkthrough ran end to end on `marina` on
-2026-12-04. It needs a member's access to a lab cluster, so you cannot run it
+This walkthrough ran end to end on `marina` on
+2026-12-04. It needs a member's access to that cluster, so you cannot run it
 without asking first.
 
 The goal is a preview environment that feels like `fly launch` and

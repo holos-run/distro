@@ -31,7 +31,7 @@ beside the issuer they guard. trust-manager copies the root into every
 namespace, including namespaces made later.
 
 A change to a policy, or a new release of cert-manager, is one commit that
-Argo CD syncs to the lab clusters only when a trusted key signed it.
+Argo CD syncs to each cluster only when a trusted key signed it.
 
 Post-quantum: the private root is an ECDSA P-256 key today, and Holos sets
 no post-quantum option. When a cert-manager release brings support for

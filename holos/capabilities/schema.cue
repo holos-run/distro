@@ -1,8 +1,6 @@
 // Package capabilities is the capability data of the holos.run website: what
 // the distribution does for a platform, the distro components that deliver
-// it, the upstream projects and the vendors who build it. Each capability's
-// status is worked out from the cluster registry (registry.cue and
-// clusters.cue in the root package), never written by hand, and site, below,
+// it, the upstream projects and the vendors who build it. site, in site.cue,
 // is what hack/site.sh exports as site/data/capabilities.json, which Hugo
 // renders (site/README.md, Capabilities).
 //
@@ -74,8 +72,7 @@ groups: [
 	url!:     #URL
 }
 
-// #Capability is one capability as written by hand. Its status is not here:
-// capabilities, in status.cue, works it out.
+// #Capability is one capability as written by hand.
 #Capability: {
 	slug!:  =~"^[a-z][a-z0-9-]*$"
 	name!:  string
@@ -87,8 +84,8 @@ groups: [
 	components: [...#Component] & list.UniqueItems()
 	projects: [...#Project]
 	vendors: [...#Vendor]
-	// planned is true for a capability nothing serves yet. Its status is
-	// planned whatever its components.
+	// planned is true for a capability nothing serves yet, which may name no
+	// component.
 	planned: bool | *false
 	if !planned {
 		components: [_, ...]

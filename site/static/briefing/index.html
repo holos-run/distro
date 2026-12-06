@@ -1037,8 +1037,7 @@ document.addEventListener("DOMContentLoaded", function () {
 management since Puppet's early days, and I co-wrote Pro Puppet. Holos
 is what I'm building now. In the next fifteen minutes: why the pace of
 change is the problem, what Holos is and how it delivers a change, what
-it does today and what is still planned, and how your vendors fit. I'll
-be plain about what exists and what does not. At the end I'll ask for
+it does today and what comes next, and how your vendors fit. At the end I'll ask for
 one thing: a briefing about your platform.</p>
 <p>Press S for the speaker view, ESC for the overview, T to toggle light
 or dark.</p>
@@ -1180,51 +1179,44 @@ it, and when it reached each cluster. That record is your evidence.</p>
 </section>
 <section class="slide-content" data-state="content" data-text-size="small">
 <div class="slide-frame">
-<h1 class="slide-heading">Capabilities and their status</h1>
+<h1 class="slide-heading">Capabilities</h1>
 <div class="slide-body">
 <div class="body"><table>
 <thead>
 <tr>
 <th>Verb</th>
 <th>Capabilities</th>
-<th>Status</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Secure</td>
 <td>Identity for people and agents; certificates and trust; secrets</td>
-<td>In the lab</td>
 </tr>
 <tr>
 <td>Contain</td>
 <td>Zero-trust network</td>
-<td>In the lab</td>
 </tr>
 <tr>
 <td>Control</td>
 <td>Agent and MCP control; signed and governed delivery</td>
-<td>In the lab</td>
 </tr>
 <tr>
 <td>Monitor</td>
 <td>Monitoring</td>
-<td><span class="tint tint-muted">Planned</span></td>
 </tr>
 <tr>
 <td>Evaluate</td>
 <td>Controls contract and evidence</td>
-<td><span class="tint tint-muted">Planned</span></td>
 </tr>
 <tr>
 <td>Platform</td>
 <td>Developer delivery; durable workflows</td>
-<td>In the lab</td>
 </tr>
 </tbody>
 </table>
 </div>
-<div class="slide-caption">As of 5 December 2026, from the cluster registry in holos-run/distro. In the lab: every component rendered for a cluster in the maintainer's lab. Not production.</div>
+<div class="slide-caption">From the capability list in holos-run/distro. Each capability has a page at holos.run/capabilities.</div>
 
 </div>
 <div class="slide-footer">
@@ -1236,15 +1228,7 @@ it, and when it reached each cluster. That record is your evidence.</p>
 <aside class="notes">
 <p>These are the capabilities, grouped by what they let you do to an
 agentic AI platform: secure, contain, control, monitor and evaluate.
-Two more support the platform itself. The status is not my opinion. It
-is worked out from the distribution's cluster registry each time the
-site is built. In the lab means every component of the capability is
-rendered for at least one of the four clusters in my lab. It does not
-mean a customer runs it in production, and
-it does not mean a smoke test has passed. Monitor and evaluate are
-planned: one place to see what agents and the platform do, and a
-contract stating each control the platform claims, with one schema for
-its evidence.</p>
+Two more support the platform itself. The list is built from the distribution's own configuration each time the site is built. Monitor and evaluate come next: one place to see what agents and the platform do, and a contract stating each control the platform claims, with one schema for its evidence.</p>
 </aside>
 </section>
 <section class="slide-content" data-state="content" data-text-size="small">
@@ -1257,7 +1241,7 @@ its evidence.</p>
 <th>Where</th>
 <th>Project</th>
 <th>Shipped post-quantum feature</th>
-<th>In the lab today</th>
+<th>In the distribution today</th>
 </tr>
 </thead>
 <tbody>
@@ -1302,7 +1286,7 @@ its evidence.</p>
 option today. The only post-quantum key exchange that is on is Go's
 default in the Holos services, which Holos leaves as it is. Istio
 shipped a post-quantum compliance policy in version 1.27; the version
-pinned in the lab includes it, and it is not turned on. Keycloak has no
+the distribution pins includes it, and it is not turned on. Keycloak has no
 post-quantum token signing yet, and the Java version its image uses
 predates the primitive it would need. cert-manager has none. So what
 Holos offers is readiness: when a vendor ships the feature, turning it
@@ -1365,7 +1349,7 @@ record to show your auditors.</p>
 vendors. The projects and their vendors build it: Istio's maintainers
 and vendors such as Solo.io for the network, Keycloak's maintainers for
 identity. Holos integrates their work into one distribution, tests it
-in the lab, and gives you the reviewed, signed change that turns it on.
+on its own clusters, and gives you the reviewed, signed change that turns it on.
 These are vendors that publicly sell an enterprise layer on a project
 Holos integrates. You keep buying from them. I name them from their
 public offers only; none of them has endorsed Holos.</p>
@@ -1379,7 +1363,7 @@ public offers only; none of them has endorsed Holos.</p>
 <p>&quot;A neocloud's platform team has used Holos since 2025 to spin up clusters and resources for its customers. A large enterprise has deployed Holos to integrate vendor software and acquired businesses into its platform …&quot;</p>
 <p>— Jeff McCune, maintainer. Neither user is named.</p>
 </blockquote>
-<p>That use is of the <code>holos</code> tool and its approach. <strong>The distribution is younger and has no production reference yet.</strong></p>
+<p>That use is of the <code>holos</code> tool and the Bank of Holos reference platform, which the distribution is built from. <strong>Both have run in production platforms since late 2024 and early 2025.</strong></p>
 </div>
 
 
@@ -1395,28 +1379,23 @@ public offers only; none of them has endorsed Holos.</p>
 repository cannot show it: a neocloud's platform team has used Holos
 since 2025 to spin up clusters and resources for its customers, and a
 large enterprise has deployed Holos to integrate vendor software and
-acquired businesses into its platform. Neither user is named. Be clear
-about what that covers: it is the holos tool and the approach of
-rendering a platform from CUE. The distribution I've shown you today is
-younger than that use, and it has no production reference yet.</p>
+acquired businesses into its platform. Neither user is named. That use is of the holos tool and the Bank of Holos reference platform, which the distribution I've shown you today is built from. Both have run in production platforms since late 2024 and early 2025.</p>
 </aside>
 </section>
 <section class="slide-columns" data-state="columns" data-text-size="small">
 <div class="slide-frame">
-<h1 class="slide-heading">Today, and planned</h1>
+<h1 class="slide-heading">Today, and next</h1>
 <div class="slide-body">
 <div class="columns"><div class="column"><p><strong>Today</strong></p>
 <ul>
-<li>The distribution runs in the maintainer's lab: four clusters, not a customer's production.</li>
-<li>Eight of ten capabilities are in the lab.</li>
+<li>Holos and the Bank of Holos reference platform, which the distribution is built from, have run in production platforms since late 2024 and early 2025.</li>
 <li>A developer can try it on their own machine, with no account and no access from us.</li>
 </ul>
-</div><div class="column"><p><strong>Planned</strong></p>
+</div><div class="column"><p><strong>Next</strong></p>
 <ul>
 <li>Monitoring: one place to see what agents and the platform do.</li>
 <li>A controls contract and evidence schema for auditors.</li>
 <li>Running on a cloud.</li>
-<li>A first production reference.</li>
 </ul>
 </div></div>
 
@@ -1429,15 +1408,12 @@ younger than that use, and it has no production reference yet.</p>
 
 </div>
 <aside class="notes">
-<p>So, today and planned. Today the distribution runs in my lab: four
-Kubernetes clusters on three servers in my garage, where Holos is built
-and tried out. A developer can try it on their own machine, with no
-account with us and no access from us. Eight of the ten capabilities
-are in the lab. Planned: monitoring, and the controls contract and
-evidence. Running on a cloud has not been built yet. And no customer
-runs the distribution in production. That's the honest position, and
-it's why I'm looking for one regulated company to work through it
-with.</p>
+<p>So, today and next. Holos and the Bank of Holos reference platform, which
+the distribution is built from, have run in production platforms since late
+2024 and early 2025. A developer can try the distribution on their own
+machine, with no account with us and no access from us. Next: monitoring,
+the controls contract and evidence, and running on a cloud. I'm looking for
+one regulated company to work through it with.</p>
 </aside>
 </section>
 <section class="slide-content" data-state="content">

@@ -23,7 +23,7 @@ team's workers, moves work to it, and removes the old version once its
 workflows finish.
 
 A change to a project's access, or a new Temporal release, is one commit that
-Argo CD syncs to the lab clusters only when a trusted key signed it.
+Argo CD syncs to each cluster only when a trusted key signed it.
 
 ## Evidence
 

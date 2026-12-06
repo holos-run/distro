@@ -1,6 +1,6 @@
 {{/* The Markdown form of the site's own shortcodes, for raw-markdown.html,
      which reads a page's source: capabilities becomes the grouped list as
-     Markdown, with each capability's link, status and outcome. Takes the page's body and returns
+     Markdown, with each capability's link and outcome. Takes the page's body and returns
      it. */ -}}
 {{- $body := . -}}
 {{- if findRE `\{\{<\s*capabilities\b` $body 1 -}}
@@ -13,11 +13,7 @@
       {{- $out = $out | append (printf "%s %s" (strings.Repeat $level "#") .title) "" -}}
       {{- range .capabilities -}}
         {{- $c := index $data.capabilities . -}}
-        {{- $status := "Planned" -}}
-        {{- if eq $c.status "in-the-lab" -}}
-          {{- $status = printf "[In the lab](%s)" $data.lab.page -}}
-        {{- end -}}
-        {{- $out = $out | append (printf "- [%s](/capabilities/%s/) (%s): %s" $c.name $c.slug $status $c.outcome) -}}
+        {{- $out = $out | append (printf "- [%s](/capabilities/%s/): %s" $c.name $c.slug $c.outcome) -}}
       {{- end -}}
       {{- $out = $out | append "" -}}
     {{- end -}}

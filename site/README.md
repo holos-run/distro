@@ -143,10 +143,9 @@ posts under the blog, and `llms-full.txt` leaves them out.
 The capabilities are CUE in `holos/capabilities/` (`docs/capabilities/README.md`).
 Before Hugo runs, `hack/site.sh` exports them with
 `cue export ./capabilities -e site` in `holos/` to `data/capabilities.json`,
-which git ignores, so each capability's status, "In the lab" or "Planned", is
-worked out from the cluster registry at every build. The export imports the
-root package, which embeds files from `holos/vendor/substrate`, committed in
-the repository.
+which git ignores, so the data is exported again at every build. The export
+imports the root package, which embeds files from `holos/vendor/substrate`,
+committed in the repository.
 
 - `pages/capabilities/_content.gotmpl` makes a page per capability at
   `/capabilities/<slug>/`, which `layouts/capabilities/page.html` renders.
@@ -157,11 +156,9 @@ the repository.
 - `layouts/_partials/capabilities/list.html` groups them by verb, then the
   platform group; the `capabilities` shortcode puts it on the landing page and
   `/capabilities/`.
-- `layouts/_partials/capabilities/status.html` is the badge, which links
-  "In the lab" to `/lab/`, the page that defines the lab.
 - `{{< capabilities compact="true" >}}` is the short form,
   `layouts/_partials/capabilities/compact.html`: a row a verb, each
-  capability with its badge and no clusters, for the one-page briefing.
+  capability by name, for the one-page briefing.
 
 ## Machine-readable docs
 
@@ -175,7 +172,7 @@ Hugo writes, beside the HTML:
   Markdown with site links made absolute.
 
 All three use `layouts/_partials/raw-markdown.html`, which turns the site's
-own `capabilities` and `lab-clusters` shortcodes into Markdown
+own `capabilities` shortcode into Markdown
 (`layouts/_partials/site-shortcodes-markdown.html`). A Holos CLI page's source
 is mostly shortcodes, so `layouts/_partials/cli-markdown.html` rewrites each
 into Markdown first: a readfile becomes the file in a code fence, a tab its
@@ -313,7 +310,7 @@ resolve fails the check until it is taken off, so the list only shrinks.
 [axe](https://github.com/dequelabs/axe-core) in Chromium against the home
 page, `/docs/`, `/docs/getting-started/`, `/docs/agents/`, `/docs/glossary/`,
 `/post-quantum/`, `/capabilities/`, `/capabilities/signed-and-governed-delivery/`,
-`/lab/`, `/executives/`, `/executives/briefing/`, `/privacy/`, `/404.html`  and
+`/clusters/`, `/executives/`, `/executives/briefing/`, `/privacy/`, `/404.html`  and
 six Holos CLI pages, with tabs, alerts, line numbers, Mermaid, the version menu
 and the API reference, on screen and in print, and fails on any WCAG 2.0 or 2.1
 A or AA violation. An embedded YouTube player is YouTube's page, so it is left

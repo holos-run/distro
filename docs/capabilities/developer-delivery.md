@@ -26,7 +26,7 @@ To open an app, a person signs in through Keycloak, and a proxy in front of
 the app checks their role. Viewers may read, editors
 and owners may change, and anyone else is refused with a request ID.
 
-A change to the limits or to who may deploy is one commit that Argo CD syncs to the lab clusters
+A change to the limits or to who may deploy is one commit that Argo CD syncs to each cluster
 only when a trusted key signed it.
 
 ## Evidence

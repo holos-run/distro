@@ -22,7 +22,7 @@ The Secrets Manager may read and write secrets only in the project
 namespaces that git renders. A password the platform generates is made once
 in the cluster by the External Secrets Operator, and nothing of it is in git.
 
-A change to which secret goes where is one commit that Argo CD syncs to the lab clusters
+A change to which secret goes where is one commit that Argo CD syncs to each cluster
 only when a trusted key signed it.
 
 ## Evidence

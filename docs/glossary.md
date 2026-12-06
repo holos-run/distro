@@ -32,7 +32,7 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
   ([tidepool](../holos/README.md#tidepool)).
 
 **garage**
-: The lab site the distro runs in: three Proxmox hosts, `r620a` to `r620c`, on the network
+: The site the distro runs in: three Proxmox hosts, `r620a` to `r620c`, on the network
   10.20.0.0/24, with an OpenWrt router as its resolver. `sites.garage` in `holos/clusters.cue`
   holds its data ([Clusters](../holos/README.md#clusters)).
 

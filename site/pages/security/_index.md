@@ -25,12 +25,12 @@ and no list of affected releases. Holos is one maintainer's project today (see
 
 ## Signed commits
 
-The lab's clusters deploy only signed commits. Argo CD syncs `main` only when
+The project's clusters deploy only signed commits. Argo CD syncs `main` only when
 the commit at its head is signed by a key the cluster trusts. A head that is
 unsigned, or signed by any other key, stops every Application, and nothing
 syncs until a commit signed by a trusted key is on top.
 
-The lab trusts two keys. Their public keys are in
+They trust two keys. Their public keys are in
 [`holos/signing-keys/`](https://github.com/holos-run/distro/tree/main/holos/signing-keys).
 
 | Key | Whose | Signs |

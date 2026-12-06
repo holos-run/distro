@@ -30,8 +30,8 @@ The maintainer's statement, which the repository cannot show:
 > repository, the Holos distro, packages that approach as a distribution.
 
 Neither user is named here. "Holos" in the statement is the `holos` tool and
-the approach of rendering a platform from CUE. The distribution is younger than
-that use, and is not itself what runs there.
+the Bank of Holos reference platform, which the distribution is built from.
+Both have run in production platforms since late 2024 and early 2025.
 
 ## The distribution today
 
@@ -40,8 +40,8 @@ that use, and is not itself what runs there.
   created in October 2026.
 - It is released as signed tags, `v0.1.0` and `v0.2.0` so far, with notes in
   [`docs/releases/`](https://github.com/holos-run/distro/tree/main/docs/releases).
-- It runs on four clusters in the maintainer's [lab](/lab/). It has no
-  production reference yet, and it has never run on a cloud.
+- It is built and tested on Talos clusters on the project's own hardware
+  ([Where Holos runs](/clusters/)). It has not run on a cloud yet.
 - Its contracts still change between commits, with no deprecation period.
 
 [`AGENTS.md`](/docs/agents/) says how to check each of these in the repository.

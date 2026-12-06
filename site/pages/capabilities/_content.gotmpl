@@ -8,7 +8,7 @@
      text before the first section fails the build.
 
      The page's content, which its Markdown form (/capabilities/<slug>/index.md)
-     and llms-full.txt carry, is the whole page as Markdown: the status, the
+     and llms-full.txt carry, is the whole page as Markdown: the
      prose, and the projects, vendors and components from the data, in the
      order the layout shows them. */ -}}
 {{ $data := partial "capabilities/data.html" . -}}
@@ -38,11 +38,6 @@
     {{ end -}}
   {{ end -}}
   {{ $md := slice -}}
-  {{ if eq $c.status "in-the-lab" -}}
-    {{ $md = $md | append (printf "Status: [In the lab](%s)." $data.lab.page) -}}
-  {{ else -}}
-    {{ $md = $md | append "Status: Planned." -}}
-  {{ end -}}
   {{ $md = $md | append (printf "## What it does\n\n%s" $prose.does) -}}
   {{ $who := slice "## Who builds it" -}}
   {{ with $c.projects -}}
@@ -63,10 +58,10 @@
   {{ end -}}
   {{ $md = $md | append (delimit $who "\n\n") -}}
   {{ $how := slice (printf "## How Holos delivers it\n\n%s" $prose.delivers) -}}
-  {{ with $c.componentClusters -}}
+  {{ with $c.components -}}
     {{ $rows := slice -}}
     {{ range . -}}
-      {{ $rows = $rows | append (printf "- `%s`" .name) -}}
+      {{ $rows = $rows | append (printf "- `%s`" .) -}}
     {{ end -}}
     {{ $how = $how | append (printf "Holos renders these components of the distro:\n\n%s" (delimit $rows "\n")) -}}
   {{ else -}}

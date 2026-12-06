@@ -1,8 +1,8 @@
 ---
-title: "The lab"
+title: "Where Holos runs"
 description: >
-  Holos Distro on any conformant Kubernetes cluster, and the lab cluster
-  that a capability's "In the lab" status refers to.
+  Holos Distro on any conformant Kubernetes cluster, and the clusters the
+  project builds and tests it on.
 ---
 
 ## Any conformant Kubernetes cluster
@@ -22,10 +22,10 @@ a similar way in production through the Cilium networking data plane. The
 distro's documents name each difference, so you can see what changes before you
 start.
 
-## The lab
+## The project's own clusters
 
-The lab is a self-hosted Talos Kubernetes cluster on three venerable Dell R620
-servers. Each server has Intel hardware: two Intel Xeon E5-2670 processors with
+The project builds and tests Holos on self-hosted Talos Kubernetes clusters on
+three venerable Dell R620 servers. Each server has Intel hardware: two Intel Xeon E5-2670 processors with
 16 cores and 256 GiB of memory per server, and a high-speed 25 Gb/s network
 link between each pair of the triad.
 
@@ -38,16 +38,6 @@ that is still good enough to build and test a distribution after 13 years of
 service life.  Jeff and Open Infrastructure Operations LLC would like to
 partner with Dell and Intel, and we welcome a conversation.
 
-The lab is where Holos is built and tried out. It is not a customer's
-production environment, though Holos has been deployed into production
-environments across the world.
-
-## What "In the lab" means
-
-A capability is **In the lab** when the distro's cluster registry renders every
-one of its components for at least one lab cluster: the manifests are generated
-from the CUE in `holos/` and committed, and Argo CD syncs them to that cluster.
-The status is worked out from the registry each time the site is built. It does
-not say a smoke test has passed.
+Holos and the Bank of Holos reference platform, which the distribution is built from, have run in production platforms since late 2024 and early 2025.
 
 `tidepool`, the cluster newcomer, brings up locally on your laptop.

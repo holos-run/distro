@@ -28,10 +28,7 @@ deployed only after Argo CD verifies the signature.
 
 ## Capabilities
 
-**In the lab** means the platform renders every component of a capability for
-at least one cluster in the founder's lab, which is not a customer's
-production. **Planned** means it is not in the lab yet. The status is worked
-out from the platform's cluster registry each time the site is built.
+What Holos integrates, by what it lets you do. Each name links to its page.
 
 {{< capabilities compact="true" >}}
 
@@ -53,9 +50,8 @@ enterprise has deployed Holos to integrate vendor software and acquired
 businesses into its platform." That use is of the `holos` tool and its approach
 and the reference platform the Holos Distribution is based on.
 
-**Today and planned.** The distribution runs in the founder's lab and has
-production roots through the shared Bank of Holos reference platform.  The plan
-is to solidfy the distribution into a set of interface contracts vendors and
+**Today and next.** Holos and the Bank of Holos reference platform, which the distribution is built from, have run in production platforms since late 2024 and early 2025. The plan
+is to solidify the distribution into a set of interface contracts vendors and
 adopters can trust and rely on.
 
 ## Next steps

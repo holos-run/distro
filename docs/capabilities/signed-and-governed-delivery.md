@@ -4,7 +4,7 @@ docsite: false
 
 ## What it does
 
-Every change to a cluster is a commit in git, and each lab cluster takes it
+Every change to a cluster is a commit in git, and each cluster takes it
 only when a trusted key signed it. A stolen password or a commit pushed by mistake
 does not reach the cluster on its own. Images are stored in the platform's
 own registry, and an image builder runs inside the platform.
@@ -18,7 +18,7 @@ request shows a reviewer both the change and the exact manifests it makes.
 CI renders every pull request again and fails if the committed manifests
 differ.
 
-Argo CD syncs each lab cluster from the `main` branch of the public
+Argo CD syncs each cluster from the `main` branch of the public
 repository, and checks the signature on the newest commit. The trusted keys
 are each cluster's choice: a newcomer's own cluster that follows their fork
 lists none, and checks no signature. If no trusted key signed it,

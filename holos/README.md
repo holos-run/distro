@@ -43,7 +43,7 @@ holos/
 ## Before you start
 
 This README is the reference for every component and the runbook of the
-garage, the maintainer's lab clusters. A newcomer starts with the
+garage, the maintainer's clusters. A newcomer starts with the
 [getting-started guide](../docs/getting-started.md) instead, which has every
 command from a clone to a workload of your own on tidepool, the laptop
 cluster; tidepool has none of the garage's shell variables below, nor its

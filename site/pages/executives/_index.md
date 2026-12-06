@@ -4,7 +4,7 @@ description: "Three steps, for executives at banks and other regulated companies
 ---
 
 1. **[The one-page briefing](/executives/briefing/).** What Holos is, what it
-   integrates and how far along it is, on one page. Read it in two minutes,
+   integrates and who is behind it, on one page. Read it in two minutes,
    or print it to pass on.
 2. **[The executive deck](/briefing/).** The same story in more depth, for a
    meeting, with a [PDF](/briefing/holos-executive-briefing.pdf) to pass on.
@@ -14,11 +14,9 @@ description: "Three steps, for executives at banks and other regulated companies
 
 ## For risk and procurement
 
-- **No production reference yet.** The distribution runs in the maintainer's
-  [lab](/lab/), not in a customer's production. The production use the
-  maintainer describes is of the `holos` tool and its approach, and its users
+- **In production.** Holos and the Bank of Holos reference platform, which the distribution is built from, have run in production platforms since late 2024 and early 2025. The users
   are not named ([About](/about/)).
-- **A design-partner pilot instead.** If you want to try the distribution on
+- **A design-partner pilot.** If you want to try the distribution on
   your own platform with the maintainer, [book a briefing]({{< param booking_url >}})
   to talk about a pilot. There are no published terms.
 - **Controls and evidence are planned.** A
