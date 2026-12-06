@@ -37,7 +37,7 @@ import "list"
 // machines-api that writes records of a kind (appKinds.writesRecords),
 // copies images (imageCopy), writes data-service rules (dataServices) and
 // resolves credentials (credentials), a cluster that holds the Anthropic
-// key (machinesAPIApps.platformSecrets), and the PostgreSQL image the kind's
+// key (providers.machinesAPI.apps.platformSecrets), and the PostgreSQL image the kind's
 // database runs, the cluster's pins.machinesAPI.postgresql. Nothing of it
 // renders anywhere else: no AppKind, no definition, no grant and no guard
 // entry.
@@ -45,7 +45,7 @@ OnyxStandalone: {
 	enabled: *false | bool
 	if KRO.app.enabled && Cluster.pins.machinesAPI.postgresql != _|_ {
 		let MA = MachinesAPI
-		enabled: MA.appKinds.writesRecords && MA.imageCopy.enabled && MA.dataServices.enabled && MA.credentials.enabled && list.Contains(Cluster.machinesAPIApps.platformSecrets, credential.secret)
+		enabled: MA.appKinds.writesRecords && MA.imageCopy.enabled && MA.dataServices.enabled && MA.credentials.enabled && list.Contains(Cluster.providers.machinesAPI.apps.platformSecrets, credential.secret)
 	}
 
 	// The record: the kind, its plural and its definition, in KRO.app's

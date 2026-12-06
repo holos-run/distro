@@ -78,11 +78,17 @@ PrivateCA: requesters: {
 	(PlatformAuthenticator.namespace): (PlatformAuthenticator.gateway.name): dnsNames: [PlatformAuthenticator.host]
 	// The ingress Gateway's wildcard (components/ingress-gateway).
 	(IngressGateway.namespace): wildcard: dnsNames: [IngressGateway.wildcard]
-	// The fly apps' zone's wildcard on the ingress Gateway's apps listener,
-	// on a cluster that names machines-api (components/ingress-gateway).
-	(IngressGateway.namespace): "apps-wildcard": {
-		_rendered: Takes["machines-api"]
-		dnsNames: [MachinesAPI.wildcard]
+	// Each deployment provider's zone's wildcard on its listener of the
+	// ingress Gateway, such as the fly apps' on the apps listener, on a
+	// cluster that enables the provider (IngressGateway.providerZones,
+	// components/ingress-gateway).
+	(IngressGateway.namespace): {
+		for _, Z in IngressGateway.providerZones {
+			(Z.certificate): {
+				_rendered: Z.rendered
+				dnsNames: [Z.wildcard]
+			}
+		}
 	}
 	// One wildcard per atespace of the platform's on the Substrate shim's
 	// Gateway (components/substrate-shim).

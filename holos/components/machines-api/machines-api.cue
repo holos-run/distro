@@ -61,7 +61,7 @@ import (
 
 let MA = MachinesAPI
 let NS = MA.namespace
-let Name = MA.name
+let Name = MA.server
 let Labels = {"app.kubernetes.io/name": Name}
 
 // SATokenDir is the pod's own ServiceAccount mount, whose ca.crt is the
@@ -288,7 +288,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 			// components/app-kinds.cue), which Argo CD applies after the
 			// CRD above, in the same sync.
 			if MA.appKinds.enabled {
-				for _, K in AppKinds {
+				for _, K in MachinesAPIKinds {
 					AppKind: (K.name): K.object
 				}
 			}
@@ -528,7 +528,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 		// and no other Secret here.
 		if MA.credentials.enabled {
 			let C = MA.credentials
-			let Held = Cluster.machinesAPIApps.platformSecrets
+			let Held = Cluster.providers.machinesAPI.apps.platformSecrets
 			let Names = [for N, _ in C.platformSecrets if list.Contains(Held, N) {N}]
 			Service: (C.service): {
 				metadata: namespace: NS

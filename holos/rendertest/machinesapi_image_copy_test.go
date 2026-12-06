@@ -10,7 +10,7 @@ import (
 )
 
 // wantCopyFrom is the registries machines-api copies a compose
-// container's image from on every cluster (machinesAPIApps.imageCopy,
+// container's image from on every cluster (providers.machinesAPI.apps.imageCopy,
 // clusters.cue), with the caps.
 var (
 	wantCopyFrom       = []string{"ghcr.io/holos-run", "docker.io/onyxdotapp"}

@@ -500,10 +500,13 @@ jobs:
       # TestKROProviderGuard renders the kro component in a copy of the
       # module with a second provider, and checks it refuses a guard entry
       # whose component the cluster does not name.
+      # TestAppKindLabels checks the label keys of every AppKind the fresh
+      # render holds: each kind's capability labels and its provider label
+      # (holos/components/app-kinds.cue).
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels' ./holos/rendertest
 
       # holos/rendertest's TestAdmissionPolicies runs the admission policies of
       # marina's render, the app-definition and kro components', in a real

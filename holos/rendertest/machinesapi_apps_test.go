@@ -70,7 +70,7 @@ func wantAppsRoleRules(destroys bool) map[string][]string {
 }
 
 // wantPerMember is each cluster's cap of apps a member may have created
-// (machinesAPIApps.perMember, clusters.cue): marina's is raised for the
+// (providers.machinesAPI.apps.perMember, clusters.cue): marina's is raised for the
 // Preview_Environments run, and the rest keep the default, 3.
 var wantPerMember = map[string]int{"marina": 10}
 

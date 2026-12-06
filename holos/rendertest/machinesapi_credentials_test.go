@@ -90,7 +90,7 @@ func egressProviderArgs(t *testing.T, substrate string) []string {
 	return names
 }
 
-// heldSecrets are the clusters whose machinesAPIApps.platformSecrets
+// heldSecrets are the clusters whose providers.machinesAPI.apps.platformSecrets
 // (clusters.cue) lists the Anthropic key, as the platform project holds it
 // there.
 var heldSecrets = map[string]bool{"marina": true}
@@ -201,7 +201,7 @@ func checkCredentialsRender(t *testing.T, cluster, components string, on, held b
 		!strings.Contains(string(pb), `"notPrincipals":["cluster.local/ns/ate-system/sa/atenet-egress"]`) || !strings.Contains(string(pb), `"ports":["8083"]`) {
 		t.Errorf("%s: AuthorizationPolicy %s = %s", cluster, credentialsService, pb)
 	}
-	// A cluster that holds no platform secret (machinesAPIApps.platformSecrets
+	// A cluster that holds no platform secret (providers.machinesAPI.apps.platformSecrets
 	// in clusters.cue) renders no copy, no store and no Role, above all no
 	// Role with no names, which would grant every Secret.
 	if !held {
@@ -290,16 +290,23 @@ func TestMachinesAPICredentialsEnabled(t *testing.T) {
 	kind := `package holos
 
 AppKinds: chat: {
+	provider:    "machinesAPI"
 	description: "A test kind with the Anthropic key."
 	definition:  "chat"
 	record: {apiVersion: "machines.holos.run/v1alpha1", kind: "Chat", plural: "chats"}
-	machines: Cluster.machinesAPIApps.machines
-	quota: {
-		requestsCPU:    Cluster.claimQuota.default["requests.cpu"]
-		requestsMemory: Cluster.claimQuota.default["requests.memory"]
-		limitsMemory:   Cluster.claimQuota.default["limits.memory"]
+	labels: {
+		"capability.holos.run/egress-credentials": "true"
+		if MachinesAPI.requestPath {"capability.holos.run/sleep-wake": "true"}
 	}
-	credentials: [{name: "anthropic", host: "api.anthropic.com", header: "x-api-key", secret: "` + anthropicSecret + `"}]
+	providers: machinesAPI: {
+		machines: Cluster.providers.machinesAPI.apps.machines
+		quota: {
+			requestsCPU:    Cluster.claimQuota.default["requests.cpu"]
+			requestsMemory: Cluster.claimQuota.default["requests.memory"]
+			limitsMemory:   Cluster.claimQuota.default["limits.memory"]
+		}
+		credentials: [{name: "anthropic", host: "api.anthropic.com", header: "x-api-key", secret: "` + anthropicSecret + `"}]
+	}
 }
 `
 	dir := module(t, map[string]string{name: open, kinds: kind})

@@ -502,7 +502,7 @@ if PersistenceLayer.enabled {
 				}
 				subjects: [{
 					kind:      "ServiceAccount"
-					name:      MachinesAPI.name
+					name:      MachinesAPI.server
 					namespace: MachinesAPI.namespace
 				}]
 			}

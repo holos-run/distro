@@ -61,7 +61,7 @@ PersistenceLayer: {
 	enabled: *false | bool
 	if KRO.app.enabled && Cluster.pins.machinesAPI.postgresql != _|_ && Cluster.pins.machinesAPI.valkey != _|_ {
 		let MA = MachinesAPI
-		enabled: MA.appKinds.writesRecords && MA.imageCopy.enabled && MA.dataServices.enabled && MA.credentials.enabled && MA.sets.enabled && MA.creatorClient.enabled && MA.setApps.enabled && list.Contains(Cluster.machinesAPIApps.platformSecrets, OnyxStandalone.credential.secret)
+		enabled: MA.appKinds.writesRecords && MA.imageCopy.enabled && MA.dataServices.enabled && MA.credentials.enabled && MA.sets.enabled && MA.creatorClient.enabled && MA.setApps.enabled && list.Contains(Cluster.providers.machinesAPI.apps.platformSecrets, OnyxStandalone.credential.secret)
 	}
 
 	// The three kinds: the AppKind's name, the record's kind and plural,
@@ -205,6 +205,7 @@ if PersistenceLayer.enabled {
 	// kind's own cap bounds them: two layers at once, the newest and the
 	// one its last previews still use.
 	AppKinds: (PersistenceLayer.layer.name): {
+		provider:    "machinesAPI"
 		description: "A persistence layer of Onyx previews for one alembic revision, made by the layer workflow: PostgreSQL, Valkey and the layer's apps, which onyx-preview apps join."
 		definition:  PersistenceLayer.layer.definition
 		record: {
@@ -212,34 +213,42 @@ if PersistenceLayer.enabled {
 			kind:       PersistenceLayer.layer.kind
 			plural:     PersistenceLayer.layer.plural
 		}
-		// It runs no Machine: its apps are layer-app members. The caps are
-		// the least a kind may have.
-		machines: {
-			cpus:     1
-			memoryMB: 256
-			count:    2
-		}
-		records: {
-			max:                2
-			countsTowardMember: false
-		}
-		// The namespace runs the database and Valkey: 350m and 640Mi of
-		// requests, and 1408Mi of limits, with CNPG's bootstrap Job beside
-		// the instance at first. The claim's default holds them.
-		quota: {
-			requestsCPU:    Cluster.claimQuota.default["requests.cpu"]
-			requestsMemory: Cluster.claimQuota.default["requests.memory"]
-			limitsMemory:   Cluster.claimQuota.default["limits.memory"]
-		}
 		parameters: [{
 			name:        PersistenceLayer.schema.name
 			type:        "string"
 			description: "The alembic revision whose schema the layer holds, twelve hex digits, such as 6fb778103ec0."
 			required:    true
-			field:       PersistenceLayer.schema.field
 		}]
-		sets: root: true
 		creators: [MachinesAPI.creatorClient.name]
+		// It runs no Machine of its own, so it neither sleeps nor wakes.
+		labels: {
+			"capability.holos.run/sets":            "true"
+			"capability.holos.run/creator-clients": "true"
+		}
+		providers: machinesAPI: {
+			// It runs no Machine: its apps are layer-app members. The caps
+			// are the least a kind may have.
+			runsMachines: false
+			machines: {
+				cpus:     1
+				memoryMB: 256
+				count:    2
+			}
+			records: {
+				max:                2
+				countsTowardMember: false
+			}
+			// The namespace runs the database and Valkey: 350m and 640Mi of
+			// requests, and 1408Mi of limits, with CNPG's bootstrap Job
+			// beside the instance at first. The claim's default holds them.
+			quota: {
+				requestsCPU:    Cluster.claimQuota.default["requests.cpu"]
+				requestsMemory: Cluster.claimQuota.default["requests.memory"]
+				limitsMemory:   Cluster.claimQuota.default["limits.memory"]
+			}
+			fields: (PersistenceLayer.schema.name): PersistenceLayer.schema.field
+			sets: root:                             true
+		}
 	}
 
 	// layer-app: the layer's apps, which serve the layer's other members.
@@ -253,6 +262,7 @@ if PersistenceLayer.enabled {
 	// mount. The cap is the largest, on the 3 CPUs a marina
 	// general worker holds (OnyxStandalone).
 	AppKinds: (PersistenceLayer.layerApp.name): {
+		provider:    "machinesAPI"
 		description: "An app of a persistence layer, <layer>-rustfs, <layer>-opensearch or <layer>-background, made and deployed by the layer workflow from the holos-run/onyx-foss fork's fly.layer-*.toml."
 		definition:  PersistenceLayer.layerApp.definition
 		record: {
@@ -260,53 +270,64 @@ if PersistenceLayer.enabled {
 			kind:       PersistenceLayer.layerApp.kind
 			plural:     PersistenceLayer.layerApp.plural
 		}
-		machines: {
-			cpus:     3
-			memoryMB: 6144
-			count:    2
-		}
-		// Three for each of two layers.
-		records: {
-			max:                6
-			countsTowardMember: false
-		}
-		// The namespace runs nothing of its own; it still admits one
-		// Machine of the kind's size, as every kind's does.
-		quota: {
-			requestsCPU:    "3"
-			requestsMemory: Cluster.claimQuota.default["requests.memory"]
-			limitsMemory:   Cluster.claimQuota.default["limits.memory"]
-		}
-		sets: {
-			joins: [PersistenceLayer.layer.name]
-			serves: true
-			// The background does the indexing and scheduled work of
-			// every preview of the layer and answers no request, so
-			// machines-api runs it exactly while the layer has previews
-			// (MachinesAPI.memberWorkers): it frees a worker's 3 CPUs
-			// while there are none. RustFS and OpenSearch wake on their
-			// requests.
-			if MachinesAPI.memberWorkers.enabled {
-				runsWithMembers: [PersistenceLayer.apps.background]
-			}
-		}
 		creators: [MachinesAPI.creatorClient.name]
-		// The images the fork's layer composes copy: holos-run's model
-		// server, RustFS and OpenSearch. The nginx in front of RustFS and
-		// OpenSearch, since OpenSearch will not run as root and the router
-		// sends port 80 alone, and the background, are built by fly deploy.
-		registries: ["ghcr.io/holos-run", "docker.io/rustfs", "docker.io/opensearchproject"]
-		credentials: [{
-			OnyxStandalone.credential
-			key: MachinesAPI.credentials.platformSecrets[OnyxStandalone.credential.secret].key
-		}]
-		// The holos.run docs, which the layer's background indexes.
-		egress: ["holos.run"]
+		labels: {
+			"capability.holos.run/sets":            "true"
+			"capability.holos.run/creator-clients": "true"
+			if MachinesAPI.requestPath {"capability.holos.run/sleep-wake": "true"}
+			"capability.holos.run/compose-containers": "true"
+			"capability.holos.run/egress-credentials": "true"
+		}
+		providers: machinesAPI: {
+			machines: {
+				cpus:     3
+				memoryMB: 6144
+				count:    2
+			}
+			// Three for each of two layers.
+			records: {
+				max:                6
+				countsTowardMember: false
+			}
+			// The namespace runs nothing of its own; it still admits one
+			// Machine of the kind's size, as every kind's does.
+			quota: {
+				requestsCPU:    "3"
+				requestsMemory: Cluster.claimQuota.default["requests.memory"]
+				limitsMemory:   Cluster.claimQuota.default["limits.memory"]
+			}
+			sets: {
+				joins: [PersistenceLayer.layer.name]
+				serves: true
+				// The background does the indexing and scheduled work of
+				// every preview of the layer and answers no request, so
+				// machines-api runs it exactly while the layer has previews
+				// (MachinesAPI.memberWorkers): it frees a worker's 3 CPUs
+				// while there are none. RustFS and OpenSearch wake on their
+				// requests.
+				if MachinesAPI.memberWorkers.enabled {
+					runsWithMembers: [PersistenceLayer.apps.background]
+				}
+			}
+			// The images the fork's layer composes copy: holos-run's model
+			// server, RustFS and OpenSearch. The nginx in front of RustFS
+			// and OpenSearch, since OpenSearch will not run as root and the
+			// router sends port 80 alone, and the background, are built by
+			// fly deploy.
+			registries: ["ghcr.io/holos-run", "docker.io/rustfs", "docker.io/opensearchproject"]
+			credentials: [{
+				OnyxStandalone.credential
+				key: MachinesAPI.credentials.platformSecrets[OnyxStandalone.credential.secret].key
+			}]
+			// The holos.run docs, which the layer's background indexes.
+			egress: ["holos.run"]
+		}
 	}
 
 	// onyx-preview: a preview that holds no data, which joins a layer.
 	// People make it; it counts toward its creator's cap.
 	AppKinds: (PersistenceLayer.preview.name): {
+		provider:    "machinesAPI"
 		description: "An Onyx preview that holds no data and joins a persistence layer, from the holos-run/onyx-foss fork's fly.preview.toml: fly launch --kind onyx-preview --root <layer>."
 		definition:  PersistenceLayer.preview.definition
 		record: {
@@ -314,29 +335,37 @@ if PersistenceLayer.enabled {
 			kind:       PersistenceLayer.preview.kind
 			plural:     PersistenceLayer.preview.plural
 		}
-		// Six containers, api, web, mcp, the inference model server, nginx
-		// and, later, gutenberg-mcp, in one Machine: 3 CPUs, which a marina
-		// general worker holds, and 8192 MB, as the fork's fly.preview.toml
-		// asks.
-		machines: {
-			cpus:     3
-			memoryMB: 8192
-			count:    2
+		labels: {
+			"capability.holos.run/sets": "true"
+			if MachinesAPI.requestPath {"capability.holos.run/sleep-wake": "true"}
+			"capability.holos.run/compose-containers": "true"
+			"capability.holos.run/egress-credentials": "true"
 		}
-		records: {
-			max:                4
-			countsTowardMember: true
+		providers: machinesAPI: {
+			// Six containers, api, web, mcp, the inference model server,
+			// nginx and, later, gutenberg-mcp, in one Machine: 3 CPUs, which
+			// a marina general worker holds, and 8192 MB, as the fork's
+			// fly.preview.toml asks.
+			machines: {
+				cpus:     3
+				memoryMB: 8192
+				count:    2
+			}
+			records: {
+				max:                4
+				countsTowardMember: true
+			}
+			quota: {
+				requestsCPU:    "3"
+				requestsMemory: Cluster.claimQuota.default["requests.memory"]
+				limitsMemory:   Cluster.claimQuota.default["limits.memory"]
+			}
+			sets: joins: [PersistenceLayer.layer.name]
+			registries: ["ghcr.io/holos-run", "docker.io/onyxdotapp"]
+			credentials: [{
+				OnyxStandalone.credential
+				key: MachinesAPI.credentials.platformSecrets[OnyxStandalone.credential.secret].key
+			}]
 		}
-		quota: {
-			requestsCPU:    "3"
-			requestsMemory: Cluster.claimQuota.default["requests.memory"]
-			limitsMemory:   Cluster.claimQuota.default["limits.memory"]
-		}
-		sets: joins: [PersistenceLayer.layer.name]
-		registries: ["ghcr.io/holos-run", "docker.io/onyxdotapp"]
-		credentials: [{
-			OnyxStandalone.credential
-			key: MachinesAPI.credentials.platformSecrets[OnyxStandalone.credential.secret].key
-		}]
 	}
 }

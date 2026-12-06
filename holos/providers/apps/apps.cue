@@ -1,9 +1,14 @@
 // Package apps is the interface between the distro and a deployment
 // provider, the code that deploys apps (the Deployment_Provider_Interface
 // planning project). The root package imports it in
-// components/providers.cue, which declares machines-api as the one provider
-// and holds the cluster's providers to #Check; KRO's write guard reads each
-// enabled provider's #Platform (components/kro.cue).
+// components/providers.cue, which declares machines-api as the one provider,
+// the closed #MachinesAPI that embeds #Provider (components/machines-api.cue),
+// and holds the cluster's providers and their app kinds (AppKinds,
+// components/app-kinds.cue) to #Check. The platform reads each enabled
+// provider's #Platform where it serves every provider: the ingress Gateway's
+// listener for each zone, the private CA's wildcard for it, the Substrate
+// router's allowed list and KRO's write guard; and every defined provider's
+// zone label and namespace among the reserved claim names.
 //
 // It holds definitions only, and never imports the root package, so the root
 // package can import it. It has a small core every provider gets and a

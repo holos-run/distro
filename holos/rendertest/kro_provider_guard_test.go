@@ -26,7 +26,8 @@ func TestKROProviderGuard(t *testing.T) {
 	probe := func(component string) string {
 		return `package holos
 
-Providers: providers: other: platform: namespace: "other"
+AllProviders: other: platform: namespace: "other"
+ProviderEnabled: other: true
 KRO: app: guard: other: {
 	component:   "` + component + `"
 	policy:      "kro-other-guard"

@@ -233,7 +233,7 @@ MachinesAPIClaims: {
 				kind:     "Role"
 				name:     N
 			}
-			subjects: [{kind: "ServiceAccount", name: MA.name, namespace: NS}]
+			subjects: [{kind: "ServiceAccount", name: MA.server, namespace: NS}]
 		}
 	}
 }

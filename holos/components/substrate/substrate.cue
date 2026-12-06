@@ -255,8 +255,9 @@ let ConfigHashes = {
 // Ingress is the router's allowed list (--ingress-allowed-spiffe-ids), an
 // exact match on the SPIFFE ID of a client's pod identity certificate: the
 // Substrate shim's gateway, through which people reach actors, kagent's
-// controller, kubectl ate proxy, and machines-api where it is on the apps'
-// request path. The gateway's identity is AteGateway's
+// controller, kubectl ate proxy, and each enabled deployment provider's
+// Substrate identity, such as machines-api's where it is on the apps' request
+// path. The gateway's identity is AteGateway's
 // (components/substrate-shim.cue), the one its Deployment's certificate is
 // issued for and its Gateway's service account annotation names; the shared
 // ingress Gateway is not on the list. The unification below fails the render
@@ -268,14 +269,16 @@ let ConfigHashes = {
 // admins and Argo CD's application controller, that is, whatever merges to
 // main, hold it (substrate.cue, proxyClient). Without it the router refuses the client's
 // certificate, and kubectl ate proxy fails with "tls: unknown certificate".
-let Ingress = list.Concat([[AteGateway.spiffeID, Kagent.controller.spiffeID, S.proxyClient.spiffeID], MachinesAPIIngress])
+let Ingress = list.Concat([[AteGateway.spiffeID, Kagent.controller.spiffeID, S.proxyClient.spiffeID], ProviderIngress])
 
-// MachinesAPIIngress is machines-api's identity on the allowed list, on a
-// cluster that puts it on the apps' request path (MachinesAPI.requestPath,
-// the-request-path-wake-and-idle-suspend), where it forwards each app's
-// requests to the app's actors under its own pod certificate. A change to
-// the list rolls the router.
-let MachinesAPIIngress = [if MachinesAPI.requestPath {MachinesAPI.spiffeID}]
+// ProviderIngress are the enabled deployment providers' identities on the
+// allowed list (#Platform.substrate.identity, providers/apps; ProviderPlatforms,
+// components/providers.cue), each a provider that forwards requests to its
+// apps' actors under its own pod certificate: machines-api's on a cluster
+// that puts it on the apps' request path (MachinesAPI.requestPath,
+// the-request-path-wake-and-idle-suspend). apps.#Check refuses two providers
+// that share one. A change to the list rolls the router.
+let ProviderIngress = [for _, P in ProviderPlatforms if P.substrate.identity != _|_ {P.substrate.identity}]
 
 AteGateway: spiffeID: "spiffe://\(S.trustDomain)/ns/\(AteGateway.namespace)/sa/\(AteGateway.serviceAccount)"
 
