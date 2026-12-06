@@ -359,6 +359,9 @@ consistently. By using Holos, we overcome the limitations of relying solely on
 Helm, which lacks an effective method to configure both charts to use the same
 service endpoint.
 
+Continue with the [Kustomize]({{< relref "kustomize.md" >}}) tutorial to learn how
+Holos manages a Kustomize base the way it manages a Helm chart.
+
 [rendered manifests pattern]: https://akuity.io/blog/the-rendered-manifests-pattern
 [prometheus]: https://github.com/prometheus-community/helm-charts/tree/prometheus-25.27.0/charts/prometheus
 [blackbox]: https://github.com/prometheus-community/helm-charts/tree/prometheus-blackbox-exporter-9.0.1/charts/prometheus-blackbox-exporter

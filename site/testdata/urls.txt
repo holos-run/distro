@@ -95,6 +95,7 @@
 /docs/tutorial/
 /docs/tutorial/hello-holos/
 /docs/tutorial/helm-values/
+/docs/tutorial/kustomize/
 /docs/tutorial/local/k3d/
 /docs/tutorial/overview/
 /docs/tutorial/overview/#getting-help

@@ -34,6 +34,10 @@ func TestHelmValues(t *testing.T) {
 	runTutorial(t, "_helm-values")
 }
 
+func TestKustomize(t *testing.T) {
+	runTutorial(t, "_kustomize")
+}
+
 // runTutorial runs the scripts in examples/ of the tutorial directory dir,
 // in order.
 func runTutorial(t *testing.T, dir string) {
