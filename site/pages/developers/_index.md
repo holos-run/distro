@@ -50,10 +50,10 @@ Follow the tutorials in this order:
 
 1. [Overview]({{< relref "/docs/tutorial/overview" >}}): what Holos is and how
    it turns CUE into plain manifests.
-2. [Setup]({{< relref "/docs/tutorial/setup" >}}): install `holos` and make the
-   first platform.
-3. [Hello Holos]({{< relref "/docs/tutorial/hello-holos" >}}): render your
-   first component.
+2. [Setup]({{< relref "/docs/tutorial/setup" >}}): install `holos` and check its
+   dependencies.
+3. [Hello Holos]({{< relref "/docs/tutorial/hello-holos" >}}): make your first
+   platform and render its first component.
 4. [Helm values]({{< relref "/docs/tutorial/helm-values" >}}): give values to
    several Helm charts from one place.
 5. [Kustomize]({{< relref "/docs/tutorial/kustomize" >}}): change what a chart
