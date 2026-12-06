@@ -95,7 +95,7 @@ jobs:
       # The Go site/go.mod asks for, which Hugo uses to fetch Docsy and the
       # holos module. holos asks for a newer Go than the root module, so
       # site/go.mod does too, and that Go also builds tools/site-content.
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: site/go.mod
           cache: false
