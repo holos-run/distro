@@ -47,9 +47,10 @@ on configuration management since Puppet's early days.
 {{% blocks/section color="dark" %}}
 ## Capabilities
 
-What Holos integrates. **In the lab** means the platform renders every
-component of a capability for at least one cluster in the maintainer's
-[lab](/lab/), and Argo CD syncs them to that cluster. The lab is where Holos is
+What Holos integrates. **In the lab**
+means the platform renders every component of a capability for at least one
+cluster in [the lab](/lab/), three Dell servers with Intel hardware that run
+Talos in virtual machines on Proxmox, and Argo CD syncs them to that cluster. The lab is where Holos is
 built and tried out, not a customer's production. **Planned** means it is not
 in the lab yet.
 

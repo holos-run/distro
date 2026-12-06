@@ -1,13 +1,10 @@
 {{/* The Markdown form of the site's own shortcodes, for raw-markdown.html,
      which reads a page's source: capabilities becomes the grouped list as
-     Markdown, with each capability's link, status and outcome, and
-     lab-clusters the clusters as text. Takes the page's body and returns
+     Markdown, with each capability's link, status and outcome. Takes the page's body and returns
      it. */ -}}
 {{- $body := . -}}
-{{- if findRE `\{\{<\s*(capabilities|lab-clusters)\b` $body 1 -}}
+{{- if findRE `\{\{<\s*capabilities\b` $body 1 -}}
   {{- $data := partial "capabilities/data.html" . -}}
-  {{- $clusters := delimit $data.lab.clusters ", " " and " -}}
-  {{- $body = replaceRE `\{\{<\s*lab-clusters\s*>\}\}` $clusters $body -}}
   {{- range findRESubmatch `\{\{<\s*capabilities([^>]*)>\}\}` $body -}}
     {{- $level := 2 -}}
     {{- with findRESubmatch `level="?([0-9])"?` (index . 1) 1 }}{{ $level = int (index (index . 0) 1) }}{{ end -}}
