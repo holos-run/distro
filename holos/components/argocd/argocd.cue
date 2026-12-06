@@ -430,12 +430,11 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			// its own. It still answers on its Service's port 443, unencrypted.
 			params: "server.insecure": true
 
-			// The repo server does not fetch git submodules. deploy/ is
-			// rendered before it is committed, and Argo CD syncs only plain
-			// manifests from it; holos/vendor/substrate-<commit>, the Substrate
-			// fork, is a submodule only so a render reads the fork's install
-			// tree at a cluster's pin. Fetching it would cost every refresh a
-			// clone of a second repository that nothing synced reads.
+			// The repo server does not fetch git submodules. The repository
+			// has none: deploy/ is rendered before it is committed, and Argo
+			// CD syncs only plain manifests from it. The setting stays off so
+			// a submodule added later would not cost every refresh a clone of
+			// a second repository that nothing synced reads.
 			params: "reposerver.enable.git.submodule": "false"
 
 			// The keys the cluster's commits are signed with

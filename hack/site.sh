@@ -26,15 +26,8 @@ CUE="${CUE:-cue}"
 # generate_capabilities exports the capability data, with each capability's
 # status worked out from the cluster registry, for Hugo to render
 # (holos/capabilities, site/README.md, Capabilities). The root package it
-# imports embeds files from the Substrate submodules, so any that is not
-# checked out is fetched at its commit alone, as holos/tools.sh does.
+# imports embeds files from holos/vendor/substrate, which is committed.
 generate_capabilities() {
-  local missing
-  missing="$(git submodule status | sed -n 's/^-[0-9a-f]* \([^ ]*\).*/\1/p')"
-  if [[ -n "${missing}" ]]; then
-    # shellcheck disable=SC2086
-    git submodule update --init --depth 1 -- ${missing}
-  fi
   mkdir -p site/data
   (cd holos && "${CUE}" export ./capabilities -e site --out json) > site/data/capabilities.json.tmp
   mv site/data/capabilities.json.tmp site/data/capabilities.json

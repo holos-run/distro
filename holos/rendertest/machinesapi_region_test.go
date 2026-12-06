@@ -91,7 +91,7 @@ func TestMachinesAPIRegion(t *testing.T) {
 	}
 
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to render with marina's region removed and shipyard's changed, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to render with marina's region removed and shipyard's changed, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	marina := clusterBlock(t, src, "marina")

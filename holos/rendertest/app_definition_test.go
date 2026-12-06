@@ -398,7 +398,7 @@ func walkStrings(t *testing.T, v any, f func(string) string) any {
 // It runs only with RENDERTEST_TOOLS=1.
 func TestAppDefinition(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	dir := module(t, map[string]string{
@@ -964,7 +964,7 @@ var usernameRE = regexp.MustCompile(`^[a-z0-9]+([-.][a-z0-9]+)*$`)
 // It runs only with RENDERTEST_TOOLS=1.
 func TestAppDefinitionRBACAndGuards(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	dir := module(t, nil)

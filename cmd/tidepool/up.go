@@ -19,6 +19,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"go.holos.run/distro/internal/substratesrc"
 	"go.holos.run/distro/providers/docker"
 	"go.holos.run/distro/providers/infra"
 	"go.holos.run/distro/providers/talos"
@@ -319,7 +320,7 @@ func (u *up) dockerCheck(ctx context.Context) error {
 func (u *up) tools(ctx context.Context) error {
 	var fixes []string
 	if _, err := u.x.Output(ctx, Cmd{Name: filepath.Join(u.repo, "holos", "tools.sh"), Args: []string{"check"}}); err != nil {
-		fixes = append(fixes, fmt.Sprintf("holos, cue, helm, kubectl or the Substrate submodule (%v):\n    holos/tools.sh", strings.TrimPrefix(err.Error(), filepath.Join(u.repo, "holos")+"/")))
+		fixes = append(fixes, fmt.Sprintf("holos, cue, helm or kubectl (%v):\n    holos/tools.sh", strings.TrimPrefix(err.Error(), filepath.Join(u.repo, "holos")+"/")))
 	}
 	u.talosctl = u.getenv("TALOSCTL")
 	if u.talosctl == "" {
@@ -352,7 +353,7 @@ func (u *up) tools(ctx context.Context) error {
 		}
 		return fmt.Errorf("%d missing; install them and run %s again", len(fixes), u.upCommand())
 	}
-	u.logf("holos, cue, helm, kubectl, the Substrate submodule, %s, git, docker and buildx are here", u.talosctl)
+	u.logf("holos, cue, helm, kubectl, %s, git, docker and buildx are here", u.talosctl)
 	return nil
 }
 
@@ -369,9 +370,13 @@ func (t talosctlTool) Talosctl(ctx context.Context, args ...string) ([]byte, err
 
 // build builds the programs up runs into .tools/bin: talosvm and
 // plain-registry from this module, and, with substrate, ate-setup and
-// kubectl-ate from the Substrate submodule at the cluster's pin, early, since
-// the key pools are due within ten minutes of their namespaces' sync. down
-// needs only the first two.
+// kubectl-ate from the Substrate fork's source at the cluster's pin, early,
+// since the key pools are due within ten minutes of their namespaces' sync.
+// down needs only the first two. holos/vendor/substrate holds only the files
+// a render reads, so the source is GitHub's archive of the fork at the
+// commit, extracted once into the user's cache and reused
+// (substratesrc.Cache): the fork's module path, go.ate.dev/substrate,
+// resolves to upstream, so go cannot fetch the fork itself.
 func (u *up) build(ctx context.Context, substrate bool) error {
 	u.talosvm = filepath.Join(u.bin, "talosvm")
 	u.plainRegistry = filepath.Join(u.bin, "plain-registry")
@@ -384,7 +389,13 @@ func (u *up) build(ctx context.Context, substrate bool) error {
 		if err != nil {
 			return fmt.Errorf("the cluster's Substrate pin: %w", err)
 		}
-		sub := filepath.Join(u.repo, "holos", "vendor", "substrate-"+commit)
+		// No client timeout: the archive is tens of megabytes, and ctx
+		// bounds the download.
+		u.logf("the Substrate fork's source at %s, from GitHub unless it is in the cache", commit)
+		sub, err := substratesrc.Cache(ctx, nil, commit)
+		if err != nil {
+			return fmt.Errorf("the Substrate fork's source at %s: %w", commit, err)
+		}
 		u.ateSetup = filepath.Join(u.bin, "ate-setup-"+commit)
 		u.kubectlATE = filepath.Join(u.bin, "kubectl-ate-"+commit)
 		builds = append(builds, struct{ dir, out, pkg string }{sub, u.ateSetup, "./cmd/ate-setup"},

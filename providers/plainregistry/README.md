@@ -72,8 +72,8 @@ and why no shared cluster takes it. Deploy by digest: a claim's manifests name
 `up` reads where to run the registry from the cluster's registry mirror,
 `providers/talos/clusters/<cluster>/all.yaml`: its name is the host, with the
 port, and its one endpoint, `http://<address>:<port>`, the address. So the
-registry runs where the nodes are told it is, and running it needs neither
-`cue` nor the Substrate submodule. `-host` and `-address`, given both, stand
+registry runs where the nodes are told it is, and running it does not need
+`cue`. `-host` and `-address`, given both, stand
 in for the mirror. It reaches the Docker daemon at `$DOCKER_HOST`, which must
 be a `unix://` socket of this machine, or at `/var/run/docker.sock`. Then:
 

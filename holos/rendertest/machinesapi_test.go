@@ -459,7 +459,7 @@ projects: "machines-api-test": {
 // same reasons.
 func TestClaimMachinesAPI(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	const prefix = `claim machines-api-test opts in to the Machines API, which needs ownerAccess admin and Substrate, the shim, machines-api and Quay on each of its clusters: `
@@ -671,7 +671,7 @@ func vendorAs(t *testing.T, dir, version string) {
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestMachinesAPIWorkerPoolsPin(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	for _, tc := range []struct {
@@ -709,7 +709,7 @@ func TestMachinesAPIWorkerPoolsPin(t *testing.T) {
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestMachinesAPIWorkerPoolsGrant(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	dir := module(t, map[string]string{filepath.Join("pins", "marina.cue"): marinaMachinesPins(t, "0.8.0", true)})
@@ -842,7 +842,7 @@ func marinaSecretsPins(t *testing.T, version string, secrets bool) string {
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestMachinesAPISecretsPin(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	for _, tc := range []struct {
@@ -932,7 +932,7 @@ func TestMachinesAPISecretsWiring(t *testing.T) {
 		}
 	}
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to render with the pin and without it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to render with the pin and without it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	for _, on := range []bool{true, false} {

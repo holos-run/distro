@@ -101,12 +101,11 @@ jobs:
             done
           done
 
-      # holos/vendor/ holds git submodules, such as the Substrate fork, which
-      # are other projects' code: gofmt skips them. This job checks out no
-      # submodules (the Render job does), but a clone that has them must
-      # pass too. go build and go
-      # vet need no such rule: each submodule has its own go.mod, so ./...
-      # stops at it.
+      # holos/vendor/ holds other projects' code, such as the Substrate
+      # fork's files in holos/vendor/substrate: gofmt skips it. go build and
+      # go vet need no such rule: a pattern with ... never matches a
+      # directory named vendor, and the Substrate tree has the fork's go.mod
+      # too.
       - name: gofmt
         run: |
           unformatted="$(find . -path ./holos/vendor -prune -o -name '*.go' -type f -exec gofmt -l {} +)"
@@ -158,8 +157,10 @@ jobs:
       # committed, which the Render job checks is the render. Seven are the
       # exception and are skipped here: holos/rendertest's TestClaimSandboxClass, TestSiteData,
       # TestClusterVariants, TestClusterSource, TestClaimReservedNames, TestClaimMachinesAPI and TestClaimManifests run cue and holos against
-      # the module, Substrate submodules included, which this job has none
-      # of, so they run only with RENDERTEST_TOOLS=1, which the Render job sets (its rendertest step).
+      # the module, which this job has not got, so they run only with
+      # RENDERTEST_TOOLS=1, which the Render job sets (its rendertest step).
+      # TestRouterAdmitsProxyClient runs here: it reads the committed render
+      # and the vendored Substrate tree, holos/vendor/substrate.
       # TestProviderInterface needs cue alone, which this job has not got,
       # so it is skipped here too and runs in the Render job's rendertest step.
       - name: test
@@ -284,14 +285,10 @@ jobs:
             *) echo "::error::expected a garage-* runner, got ${RUNNER_NAME}"; exit 1 ;;
           esac
 
-      # The substrate component renders each cluster from the Substrate
-      # fork's install tree at the commit the cluster pins, in the submodule
-      # holos/vendor/substrate-<commit>, and checks that it is at it, so every
-      # submodule is checked out. The job never
-      # pushes, so the token is not left in the clone's git config.
+      # The job never pushes, so the token is not left in the clone's git
+      # config.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          submodules: true
           persist-credentials: false
 
       # The tools the render runs, at the versions deploy/ is rendered with,
@@ -302,8 +299,7 @@ jobs:
       # pins are in one place. It installs into .tools/bin in the checkout,
       # which git ignores, and that directory goes first on PATH: the
       # runner's own helm and kubectl, if it has any, could render a chart
-      # or a kustomization differently. It also checks out any submodule the
-      # checkout step left out, which is none.
+      # or a kustomization differently.
       - name: install holos, helm, kubectl and cue
         run: |
           holos/tools.sh
@@ -324,9 +320,26 @@ jobs:
           cue version | head -1
           go version
 
+      # The substrate component renders every cluster from the Substrate
+      # fork's files in holos/vendor/substrate, committed at the commit
+      # every cluster pins. go generate ./... writes the tree from the pins
+      # (holos/generate.go, cmd/vendor-substrate): it downloads the fork's
+      # archive at the commit, so a tree edited by hand, or left behind by a
+      # pin moved without it, shows as a change here. The render checks the
+      # tree's recorded commit against each pin as well.
+      - name: holos/vendor/substrate is the pinned commit
+        run: |
+          go generate ./...
+          changes="$(git status --porcelain)"
+          if [ -n "${changes}" ]; then
+            echo "::error::go generate ./... changed the checkout; run it and commit the result:"
+            echo "${changes}"
+            git diff --stat
+            exit 1
+          fi
+
       # README.md, Render: holos/render.sh, which a person runs too. It
-      # checks the tools are the pinned versions and the submodules are
-      # checked out, then runs cue vet, because the render does not report
+      # checks the tools are the pinned versions, then runs cue vet, because the render does not report
       # every error in clusters.cue or projects/, then renders. The render
       # prunes each file the committed holos/deploy/holos.manifest.json lists
       # and the CUE no longer renders, so such a file shows as deleted.
@@ -403,10 +416,10 @@ jobs:
           fi
           exit "${failed}"
 
-      # holos/rendertest's TestClaimSandboxClass, which needs cue, holos and
-      # the Substrate submodules, all here and none in the Go job, which
-      # skips it. RENDERTEST_TOOLS=1 runs it, and makes a missing tool or an
-      # empty submodule a failure rather than a skip; -v puts its run in the
+      # holos/rendertest's TestClaimSandboxClass, which needs cue and holos,
+      # both here and neither in the Go job, which skips it.
+      # RENDERTEST_TOOLS=1 runs it, and makes a missing tool a failure
+      # rather than a skip; -v puts its run in the
       # log. It checks that a claim asking for a sandbox class its cluster
       # does not run fails cue vet and the renders of its project and its
       # binding, with the claim, the class and the cluster in the message
@@ -486,11 +499,10 @@ jobs:
       # render (README.md, A claim's route). Its claim is in a copy of the
       # module too.
       #
-      # TestRouterAdmitsProxyClient runs in the Go job on the committed
-      # render alone, and here as well, where it also reads kubectl ate
-      # proxy's ServiceAccount from each cluster's Substrate submodule and
-      # fails if one is not checked out: every cluster's router admits the
-      # identity the client presents at that cluster's pin.
+      # TestRouterAdmitsProxyClient runs in the Go job, and here as well,
+      # on the fresh render: every cluster's router admits the identity
+      # kubectl ate proxy presents at the cluster's pin, read from the
+      # vendored Substrate tree.
       #
       # TestProviderInterface runs here too. It vets toy providers and toy
       # kinds against the provider interface, holos/providers/apps, which the

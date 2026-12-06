@@ -194,14 +194,18 @@ Substrate: {
 	trustBundles: [for S in signers {strings.Replace(S, "/", ":", 1) + ":primary-bundle"}]
 }
 
-// _microvmTemplates is upstream's microvm SandboxConfig template,
-// manifests/ate-install/sandboxconfig-microvm.yaml.tmpl, in each vendored
-// Substrate tree, by path. components/substrate.cue picks the cluster's
-// pin's. A tree whose commit has no template is not in it.
-_microvmTemplates: _ @embed(glob=vendor/substrate-*/manifests/ate-install/sandboxconfig-microvm.yaml.tmpl, type=text)
+// _substrateVendor is the record of the vendored Substrate tree,
+// vendor/substrate/VENDOR.json, which cmd/vendor-substrate writes: the fork,
+// the commit and each file's sha256. The platform fails when a cluster pins
+// another commit (platform/platform.cue).
+_substrateVendor: _ @embed(file=vendor/substrate/VENDOR.json)
 
-// _ateclientRouters is internal/ateclient/router.go in each vendored Substrate
-// tree, by path, the source of the ServiceAccount kubectl ate proxy requests
-// its router client certificate for. components/substrate.cue reads the
-// cluster's pin's.
-_ateclientRouters: _ @embed(glob=vendor/substrate-*/internal/ateclient/router.go, type=text)
+// _microvmTemplate is upstream's microvm SandboxConfig template,
+// manifests/ate-install/sandboxconfig-microvm.yaml.tmpl, in the vendored
+// Substrate tree. components/substrate.cue fills it in.
+_microvmTemplate: _ @embed(file=vendor/substrate/manifests/ate-install/sandboxconfig-microvm.yaml.tmpl, type=text)
+
+// _ateclientRouter is internal/ateclient/router.go in the vendored Substrate
+// tree, the source of the ServiceAccount kubectl ate proxy requests its
+// router client certificate for. components/substrate.cue reads it.
+_ateclientRouter: _ @embed(file=vendor/substrate/internal/ateclient/router.go, type=text)

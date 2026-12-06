@@ -192,7 +192,7 @@ func TestSharedEntriesRemoved(t *testing.T) {
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestSharedEntriesPins(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	data, err := os.ReadFile(filepath.Join("..", "pins", "marina.cue"))
@@ -234,7 +234,7 @@ func TestSharedEntriesPins(t *testing.T) {
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestMachinesWatchOnlyNeedsClaimObjects(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	data, err := os.ReadFile(filepath.Join("..", "pins", "marina.cue"))

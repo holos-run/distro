@@ -259,7 +259,7 @@ func TestMachinesAPIAppRecords(t *testing.T) {
 	}
 
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to render shipyard with marina's machines-api release pinned, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to render shipyard with marina's machines-api release pinned, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	name := filepath.Join("pins", "shipyard.cue")

@@ -24,18 +24,20 @@ for CLUSTER in clusters for C in clusterRegistry[CLUSTER.name] {
 	}
 }
 
-// A bare `holos render platform` in a clone missing a Substrate submodule
-// failed in whichever component the graph compiled first, such as
-// product-planboard, with `undefined field: name`, far from the cause. The
-// platform checks first that each submodule a cluster's pin names is checked
-// out, so a missing one fails the render before any component compiles, and
-// the field that fails says what to run.
-_substrateSubmodules: {
+// Every cluster renders Substrate from one vendored tree, vendor/substrate,
+// which go generate ./... writes at the commit the pins name
+// (cmd/vendor-substrate). A pin moved without it would render one commit's
+// manifests with another commit's images, and a component that reads the tree
+// would fail far from the cause, or not at all. The platform checks first that
+// every cluster's pin is the tree's commit, so a mismatch fails the render
+// before any component compiles, and the field that fails says what to run.
+// CUE has no error builtin, so the message is the field's name.
+_substrateVendored: {
 	for CLUSTER in clusters if CLUSTER.pins.substrate.commit != _|_ {
-		let Tree = "vendor/substrate-\(CLUSTER.pins.substrate.commit)"
-		"\(Tree) is not checked out: run holos/tools.sh, or git submodule update --init": (_ateclientRouters["\(Tree)/internal/ateclient/router.go"] != _|_) & true
+		let Pin = CLUSTER.pins.substrate.commit
+		"\(CLUSTER.name) pins Substrate \(Pin), but vendor/substrate is \(_substrateVendor.commit): run go generate ./... (go run ./cmd/vendor-substrate) from the repository's root": (Pin == _substrateVendor.commit) & true
 	}
 }
 
 // The name reads every check, so the platform fails on the first one false.
-platform: name: "distro" + strings.Join([for _, OK in _substrateSubmodules if OK {""}], "")
+platform: name: "distro" + strings.Join([for _, OK in _substrateVendored if OK {""}], "")

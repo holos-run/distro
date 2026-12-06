@@ -141,7 +141,7 @@ func variantsModule(t *testing.T, binding bool, with map[string]string) string {
 // reason, and needs go on PATH too, for contract-check.
 func TestClusterVariants(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue, holos, helm, kubectl and go on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue, holos, helm, kubectl and go on PATH", toolsVar)
 	}
 	requireTools(t)
 

@@ -12,8 +12,7 @@ import (
 
 // toolsVar is the environment variable that runs TestClaimSandboxClass,
 // TestSiteData and TestClusterVariants, which CI's Render job sets: that job has cue, holos and helm
-// on PATH and the Substrate submodules checked out, which the tests need and
-// the Go job does not have.
+// on PATH, which the tests need and the Go job does not have.
 const toolsVar = "RENDERTEST_TOOLS"
 
 // claimFile and bindingFile are a claim and its Planboard binding the test adds
@@ -125,30 +124,12 @@ func module(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-// requireTools fails the test unless cue and holos are on PATH and every
-// Substrate submodule under holos/vendor is checked out, since the substrate
-// component renders from it and an empty one would fail for another reason.
+// requireTools fails the test unless cue and holos are on PATH.
 func requireTools(t *testing.T) {
 	t.Helper()
 	for _, tool := range []string{"cue", "holos"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Fatalf("%s=1 but %s is not on PATH", toolsVar, tool)
-		}
-	}
-	trees, err := filepath.Glob(filepath.Join("..", "vendor", "substrate-*"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(trees) == 0 {
-		t.Fatalf("%s=1 but holos/vendor holds no substrate-* submodule", toolsVar)
-	}
-	for _, tree := range trees {
-		entries, err := os.ReadDir(tree)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(entries) == 0 {
-			t.Fatalf("%s=1 but %s is empty: run git submodule update --init", toolsVar, tree)
 		}
 	}
 }
@@ -179,11 +160,11 @@ func run(dir string, args ...string) (string, error) {
 // claim on treasury that says nothing and so takes gvisor.
 //
 // It runs only with RENDERTEST_TOOLS=1, which CI's Render job sets, and then
-// fails without cue, holos or a checked-out Substrate submodule; without the
+// fails without cue or holos; without the
 // variable it is skipped, as in CI's Go job, which has none of them.
 func TestClaimSandboxClass(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	const message = `claim sandbox-class-test asks for sandbox class microvm, which cluster treasury does not run: its sandboxClasses are gvisor (clusters.cue)`

@@ -35,7 +35,7 @@ projects: "` + name + `": {
 // does, for the same reasons.
 func TestClaimReservedNames(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	for _, tc := range []struct {
@@ -90,7 +90,7 @@ func TestClaimReservedNames(t *testing.T) {
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimReservedNames does.
 func TestClaimNamedAfterPerson(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to run it, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	const message = `claim rosa is named after a person: rosa is the username of rosa@example.com on cluster tidepool, and no claim may take a person's username on any cluster, since wherever a cluster runs Quay a claim's name is its Quay organization, which shares one namespace with Quay's users; name the claim for what it holds, such as rosa-app (projects/)`

@@ -145,8 +145,8 @@ Before Hugo runs, `hack/site.sh` exports them with
 `cue export ./capabilities -e site` in `holos/` to `data/capabilities.json`,
 which git ignores, so each capability's status, "In the lab" or "Planned", is
 worked out from the cluster registry at every build. The export imports the
-root package, which embeds files from the Substrate submodules, so the script
-checks out any that are missing, at depth 1.
+root package, which embeds files from `holos/vendor/substrate`, committed in
+the repository.
 
 - `pages/capabilities/_content.gotmpl` makes a page per capability at
   `/capabilities/<slug>/`, which `layouts/capabilities/page.html` renders.

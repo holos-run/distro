@@ -35,11 +35,11 @@ git status
 `tools.sh` downloads the four tools a render runs, holos, cue, helm and
 kubectl, at the versions the committed manifests were rendered with, checks
 each against its SHA-256, and puts them in `.tools/bin` at the top of the
-clone. It also checks out the Substrate submodule under `holos/vendor/`,
-whose install manifests one component renders from. It takes under a minute
+clone. The Substrate files one component renders from are committed in
+`holos/vendor/substrate/`, so there is nothing else to fetch. It takes under a minute
 and can be run again at any time; it downloads only what is missing.
 
-`render.sh` checks those tools and the submodule first, and stops there,
+`render.sh` checks those tools first, and stops there,
 having changed nothing, if one is missing or at another version. Then it
 runs `cue vet ./...` and `holos render platform`. The render itself removes
 a file the CUE no longer renders: `deploy/holos.manifest.json` lists what it
@@ -265,8 +265,9 @@ tidepool's Talos into `.tools/bin` in the clone. `tidepool.sh up` checks Go,
 then Docker and its kernel before it downloads anything more, then the tools;
 it builds the programs it runs, then checks memory, CPUs, ports and subnet
 before it makes anything. Each check says what is missing. It uses no sudo,
-and writes only the clone, Go's caches, Docker, and its state directory,
-`~/.config/holos/talos/tidepool`.
+and writes only the clone, Go's caches, the Substrate fork's source it
+builds `ate-setup` and `kubectl ate` from (`~/.cache/holos/substrate/` on
+Linux), Docker, and its state directory, `~/.config/holos/talos/tidepool`.
 
 The first run takes two and a half to three minutes, most of it Go fetching its
 toolchain and building the programs `up` runs. It writes `holos/fork.cue`,

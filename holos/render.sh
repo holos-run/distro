@@ -8,8 +8,8 @@
 # written:
 #
 #  1. `tools.sh check`: holos, cue, helm and kubectl are the versions deploy/
-#     is rendered with, and every Substrate submodule is checked out. Where
-#     one is not, it says so and names tools.sh, which installs them.
+#     is rendered with. Where one is not, it says so and names tools.sh,
+#     which installs them.
 #  2. `cue vet ./...`, because the render does not report every error in
 #     clusters.cue or projects/ (README.md, Adding a project).
 #

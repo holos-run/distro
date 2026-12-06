@@ -265,7 +265,7 @@ func checkCredentialsRender(t *testing.T, cluster, components string, on, held b
 // provider; and the AppKind carries the credential.
 func TestMachinesAPICredentialsEnabled(t *testing.T) {
 	if os.Getenv(toolsVar) != "1" {
-		t.Skipf("set %s=1 to render the credentials' enabled path, with cue and holos on PATH and the Substrate submodules checked out", toolsVar)
+		t.Skipf("set %s=1 to render the credentials' enabled path, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
 	name := filepath.Join("components", "machines-api.cue")

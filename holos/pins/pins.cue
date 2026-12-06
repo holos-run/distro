@@ -494,8 +494,9 @@ import (
 	// secretsManager is the holos-run/secrets-manager release.
 	secretsManager: #Image
 
-	// substrate is the holos-run fork's commit, whose submodule,
-	// vendor/substrate-<commit>, the substrate component renders from, the
+	// substrate is the holos-run fork's commit, the same on every cluster,
+	// whose files vendor/substrate holds (go generate ./...,
+	// cmd/vendor-substrate) and the substrate component renders from, the
 	// version its images are published under, and their digests, which
 	// components read as Substrate.
 	substrate: {

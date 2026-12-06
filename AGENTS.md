@@ -90,9 +90,9 @@ host:
   Desktop, not rootless.
 - Ports 443, 80 and 5001 free on the host's loopback, and the subnet
   10.213.17.0/24 free.
-- Go at the version `go.mod` asks for, or the Substrate submodule's
-  `go.mod` if that is newer (`tidepool.sh`). An older Go fetches it itself
-  under `GOTOOLCHAIN=auto`; `tidepool.sh` says which.
+- Go at the version `go.mod` asks for, or the Substrate fork's,
+  `holos/vendor/substrate/go.mod`, if that is newer (`tidepool.sh`). An older
+  Go fetches it itself under `GOTOOLCHAIN=auto`; `tidepool.sh` says which.
 - A public fork on GitHub only to deploy something of your own. A clone of
   holos-run/distro on `main` brings tidepool up from the committed render,
   with no `holos/fork.cue` and no push, and Argo CD syncs holos-run/distro's
@@ -236,10 +236,11 @@ From `holos/README.md`, tidepool and Names and trust on tidepool, and
   the cluster, kubeconfig contexts and kubelogin's cached tokens for it, all
   of which `down` removes (`cmd/tidepool/down.go`).
 - **What `down` leaves.** The images Docker pulled, the Talos image and
-  `registry:2`; Go's toolchains and module and build caches; and, in the
-  clone, `holos/fork.cue`, `.tools/` and the Substrate submodule under
-  `holos/vendor/`. The whoami image is copied registry
-  to registry with `docker buildx imagetools create`, and leaves with the
+  `registry:2`; Go's toolchains and module and build caches; the Substrate
+  fork's source that `ate-setup` and `kubectl ate` are built from, in
+  `holos/substrate/<commit>` under the user's cache directory
+  (`~/.cache` on Linux); and, in the clone, `holos/fork.cue` and `.tools/`.
+  The whoami image is copied registry to registry with `docker buildx imagetools create`, and leaves with the
   plain registry's volume.
 
 ## How to tell it worked, and how to start over

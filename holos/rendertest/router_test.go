@@ -2,6 +2,7 @@ package rendertest
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -50,11 +51,9 @@ type routerDeployment struct {
 //
 // The ServiceAccount is the one kubectl ate requests its certificate for at
 // the cluster's pin, routerClientServiceAccount in internal/ateclient/router.go
-// of the Substrate submodule, which the render reads. Where the submodule is
-// checked out, the test reads it too, so the constant here cannot drift from
-// the source. CI's Go job has no submodules and checks the rendered tree
-// alone; with RENDERTEST_TOOLS=1, which the Render job sets, a missing
-// submodule fails the test.
+// of the vendored Substrate tree, holos/vendor/substrate, which the render
+// reads. The test reads it too, after checking that the tree's commit is the
+// cluster's pin, so the constant here cannot drift from the source.
 //
 // proxyClientID is written by hand on purpose. The render follows a pin whose
 // routerClientServiceAccount has a new name, and admits the new identity on
@@ -130,7 +129,8 @@ var (
 )
 
 // checkProxyClientSource checks that proxyClientID is the identity kubectl ate
-// requests at the cluster's Substrate pin, read from the submodule's source.
+// requests at the cluster's Substrate pin, read from the vendored tree's
+// source, whose record (VENDOR.json) must name the pin.
 func checkProxyClientSource(t *testing.T, cluster string) {
 	t.Helper()
 	pins := filepath.Join("..", "pins", cluster+".cue")
@@ -142,13 +142,22 @@ func checkProxyClientSource(t *testing.T, cluster string) {
 	if m == nil {
 		t.Fatalf("%s: no substrate commit", pins)
 	}
-	source := filepath.Join("..", "vendor", "substrate-"+string(m[1]), "internal", "ateclient", "router.go")
+	tree := filepath.Join("..", "vendor", "substrate")
+	record, err := os.ReadFile(filepath.Join(tree, "VENDOR.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vendored struct{ Commit string }
+	if err := json.Unmarshal(record, &vendored); err != nil {
+		t.Fatal(err)
+	}
+	if vendored.Commit != string(m[1]) {
+		t.Fatalf("%s pins Substrate %s, but %s is %s: run go generate ./...", cluster, m[1], tree, vendored.Commit)
+	}
+	source := filepath.Join(tree, "internal", "ateclient", "router.go")
 	src, err := os.ReadFile(source)
-	if errors.Is(err, os.ErrNotExist) && os.Getenv(toolsVar) != "1" {
-		t.Logf("%s: %s is not checked out; the rendered tree alone is checked", cluster, source)
-		return
-	} else if err != nil {
-		t.Fatalf("%s: %v (holos/tools.sh checks out the submodules)", cluster, err)
+	if err != nil {
+		t.Fatal(err)
 	}
 	a := routerAccount.FindSubmatch(src)
 	if a == nil {

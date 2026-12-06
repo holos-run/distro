@@ -9,9 +9,10 @@ import (
 )
 
 // substrate is Agent Substrate's control plane, rendered from upstream's own
-// install tree (interview Q23 and Q27) in the holos-run fork, which is
-// vendored as a git submodule per commit a cluster pins, vendor/substrate-<commit>,
-// and pinned, with its image digests, by the cluster (Cluster.pins.substrate,
+// install tree (interview Q23 and Q27) in the holos-run fork, whose files
+// the platform reads are vendored at the commit every cluster pins,
+// vendor/substrate (go generate ./..., cmd/vendor-substrate), and pinned,
+// with its image digests, by the cluster (Cluster.pins.substrate,
 // read as Substrate, components/substrate.cue). cmd/ate-setup cannot render without
 // a cluster, so it is read rather than run: ATE-SETUP.md, beside this file,
 // maps every step of its "deploy ate-system" to a stage here or to an
@@ -19,12 +20,12 @@ import (
 //
 // The artifact is a pipeline of four stages:
 //
-//  1. A Command generator builds upstream/<commit>/kustomization.yaml with kubectl
+//  1. A Command generator builds upstream/kustomization.yaml with kubectl
 //     kustomize: upstream's base and the files ate-setup applies on their
 //     own (the CRDs and the controller's RBAC, the pod certificate
 //     controller, the SandboxConfig policy and default, the egress gateway
 //     and the Kubernetes Secrets credential provider), plus the role SQL as
-//     a ConfigMap. The submodule's commit is the cluster's pin, so every
+//     a ConfigMap. The vendored tree's commit is the cluster's pin, so every
 //     render of that cluster reads the same tree offline.
 //  2. A Resources generator makes, as CUE, what ate-setup creates
 //     imperatively or what upstream does not ship: the API server's
@@ -37,7 +38,7 @@ import (
 //     ghcr.io by digest.
 //  4. holos kubectl-slice writes one file per resource.
 //
-// Two validators fail the render if the cluster's submodule is not at
+// Two validators fail the render if the vendored tree is not at
 // Substrate.commit, or if any ko:// reference, ${...} image placeholder, GKE
 // PodMonitoring, GKE collector address or gcs storage backend survives.
 //
@@ -727,15 +728,13 @@ let SetupLabels = {"app.kubernetes.io/name": "\(DB.cluster)-setup"}
 holos: spec: artifacts: [{
 	artifact: OutputDir
 	generators: [
-		// 1. Upstream's install tree, from the submodule at the cluster's pin. Each
-		// commit's input lists its own tree's files, so a commit that adds one
-		// changes no cluster on another commit. The command runs in
-		// the platform root.
+		// 1. Upstream's install tree, from the vendored tree at the cluster's
+		// pin. The command runs in the platform root.
 		{
 			kind:   "Command"
 			output: "upstream.yaml"
 			command: {
-				args: ["kubectl", "kustomize", "--load-restrictor", "LoadRestrictionsNone", "\(BuildContext.leafDir)/upstream/\(S.commit)"]
+				args: ["kubectl", "kustomize", "--load-restrictor", "LoadRestrictionsNone", "\(BuildContext.leafDir)/upstream"]
 				isStdoutOutput: true
 			}
 		},
@@ -767,15 +766,17 @@ holos: spec: artifacts: [{
 		},
 	]
 	validators: [
-		// The cluster's submodule is checked out at the cluster's pin, and the
-		// input of that commit names no other tree.
+		// The vendored tree is at the cluster's pin, as its record says, and
+		// the input names no other tree. The platform checks the same before
+		// any component compiles (platform/platform.cue); this covers a render
+		// of the component alone.
 		{
 			kind: "Command"
 			inputs: [OutputDir]
 			command: args: ["sh", "-c", """
-				got=$(git -C "$2" rev-parse HEAD)
+				got=$(sed -n 's/^  "commit": "\\([0-9a-f]*\\)",$/\\1/p' "$2/VENDOR.json")
 				if [ "$got" != "$1" ]; then
-				  echo "$2 is at $got, but $3's pins.substrate.commit is $1 (pins/$3.cue)" >&2
+				  echo "$2 is Substrate ${got:-of no commit}, but $3's pins.substrate.commit is $1 (pins/$3.cue): run go generate ./... (cmd/vendor-substrate) from the repository's root" >&2
 				  exit 1
 				fi
 				trees=$(grep -v '^ *#' "$4" | grep -oE 'vendor/substrate[^/]*/' | sort -u)
@@ -783,7 +784,7 @@ holos: spec: artifacts: [{
 				  echo "$4 reads $(echo $trees), but $3 renders from $2" >&2
 				  exit 1
 				fi
-				""", "sh", S.commit, S.tree, Cluster.name, "\(BuildContext.leafDir)/upstream/\(S.commit)/kustomization.yaml"]
+				""", "sh", S.commit, S.tree, Cluster.name, "\(BuildContext.leafDir)/upstream/kustomization.yaml"]
 		},
 		// Nothing of ate-setup's render is left undone.
 		{
@@ -893,7 +894,7 @@ _Resources: #Resources & {
 		}
 	}
 
-	// The role Job: setup.sql, from the submodule through the input's
+	// The role Job: setup.sql, from the vendored tree through the input's
 	// ConfigMap, run with psql as the superuser against the -rw Service.
 	// Every statement converges, and ALTER ROLE sets each user's password
 	// from its Secret, so it runs on every sync: an Argo CD Sync hook,

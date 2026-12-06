@@ -11,7 +11,7 @@ import (
 )
 
 // Substrate's actor states, as kubectl ate's JSON names them (ActorState in
-// the submodule's api/ateapi/v1/ateapi.proto).
+// the fork's api/ateapi/v1/ateapi.proto at the pin).
 const (
 	actorCrashed   = "ACTOR_STATE_CRASHED"
 	actorRunning   = "ACTOR_STATE_RUNNING"
