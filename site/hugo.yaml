@@ -125,6 +125,10 @@ cascade:
       path: /docs/cli/**
     build:
       publishResources: false
+  - target:
+      path: /docs/tutorial/**
+    build:
+      publishResources: false
   # Search indexes the current version alone, so a result is not doubled.
   - target:
       path: '{/docs/cli/v1alpha6,/docs/cli/v1alpha6/**,/docs/cli/v1alpha5,/docs/cli/v1alpha5/**}'
@@ -216,6 +220,7 @@ module:
     # Pages that exist only for the site, such as the landing page.
     - source: pages
       target: content
+      files: ["! **/examples/**"]
     # The prose of each capability page, docs/capabilities/<slug>.md, which
     # pages/capabilities/_content.gotmpl reads beside the data below.
     - source: ../docs/capabilities

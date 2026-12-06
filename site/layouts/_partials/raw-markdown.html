@@ -1,11 +1,11 @@
 {{/* The Markdown form of a page: its title, its description or summary as a
      quote, then its source Markdown, with site paths made absolute so the
      links work outside the site. Used by all.md and the llms-full.txt
-     bundle. The Holos CLI pages, mounted from holos-run/holos, are made of
-     shortcodes, which cli-markdown.html turns into Markdown;
+     bundle. The Holos CLI pages, mounted from holos-run/holos, and the
+     tutorial pages, copied from them, are made of shortcodes, which cli-markdown.html turns into Markdown;
      site-shortcodes-markdown.html does the same for the site's own. */ -}}
 {{- $body := .RawContent -}}
-{{- if or (eq .Path "/docs/cli") (strings.HasPrefix .Path "/docs/cli/") -}}
+{{- if or (eq .Path "/docs/cli") (strings.HasPrefix .Path "/docs/cli/") (eq .Path "/docs/tutorial") (strings.HasPrefix .Path "/docs/tutorial/") -}}
   {{- $body = partial "cli-markdown.html" . -}}
 {{- end -}}
 {{- $body = partial "site-shortcodes-markdown.html" $body -}}

@@ -39,7 +39,7 @@ Every page loads three scripts from other hosts:
 Each request reaches its provider with your IP address and user agent. The
 site's own scripts, its styles and its fonts are served from holos.run.
 
-Some Holos CLI pages embed YouTube videos from `youtube-nocookie.com`,
+Some Holos CLI pages and the tutorial embed YouTube videos from `youtube-nocookie.com`,
 YouTube's privacy-enhanced mode. The player loads from Google with the page,
 so Google receives your IP address and user agent even if you never play the
 video. The mode sets no cookie before you play, but the player may store

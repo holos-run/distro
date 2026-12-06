@@ -124,6 +124,27 @@ leaving out the Go tests and the testscripts' `examples/`.
   hugo mod tidy
   ```
 
+## The tutorial
+
+The v1beta1 tutorial is written here, not in holos-run/holos. Its pages are
+copied from holos `doc/hugo/v1alpha6/tutorial/` and changed for the v1beta1
+API. They are site pages, so they take Hugo shortcodes, and no item of the
+series changes holos-run/holos.
+
+| What | Where |
+| --- | --- |
+| The pages | `site/pages/docs/tutorial/`, served at `/docs/tutorial/<page>/` |
+| The testscripts of a tutorial | `site/pages/docs/tutorial/_<tutorial>/examples/` |
+| The files a test writes, which the page shows with `readfile` | `site/pages/docs/tutorial/_<tutorial>/script-<name>/` |
+| The Go test that runs the testscripts | `tools/tutorial-test/`, in the root Go module |
+
+`hugo.yaml` keeps `**/examples/**` out of the `pages` mount, and a cascade on
+`/docs/tutorial/**` keeps the files `readfile` shows out of `public/`, as for
+`/docs/cli/**`. The Markdown and llms-full forms of a tutorial page turn its
+shortcodes into Markdown with `layouts/_partials/cli-markdown.html`. The
+`/docs/tutorial/` section is the one the old `/docs/tutorial` redirects used to
+answer.
+
 ## The blog
 
 The blog is Docsy's blog section, `pages/blog/`, one page bundle a post:

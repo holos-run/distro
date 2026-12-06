@@ -94,6 +94,10 @@
 /docs/tutorial
 /docs/tutorial/
 /docs/tutorial/local/k3d/
+/docs/tutorial/overview/
+/docs/tutorial/overview/#getting-help
+/docs/tutorial/setup/
+/docs/tutorial/setup/#dependencies
 /docs/v1alpha5/
 /docs/v1alpha5/api/
 /docs/v1alpha5/api/author/
