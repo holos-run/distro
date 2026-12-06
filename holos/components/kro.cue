@@ -10,8 +10,12 @@ import (
 // project): a ResourceGraphDefinition names a kind and the objects one of
 // its instances expands to, its children, and KRO generates the kind's CRD
 // and writes each instance's children with server-side apply. The kro
-// component runs it on a cluster that names kro and pins it
-// (pins.machinesAPI.kro).
+// component runs it on a cluster that names kro and pins it (pins.kro). KRO
+// is the platform's, not a provider's: a cluster takes it with or without
+// machines-api, and its write guard keeps every enabled provider's own
+// namespace and app namespace label (ProviderPlatforms,
+// components/providers.cue), and holds each provider's compositions to what
+// their definitions render (app.guard).
 //
 // KRO's Helm default gives its controller every verb on every resource. It
 // runs here with the chart's aggregation mode instead: a ClusterRole for its
@@ -22,7 +26,7 @@ import (
 // (components/kro) holds the writes to the objects KRO's own instances own,
 // in the namespaces they may write in; nothing holds the reads.
 //
-// To bump a cluster, set its pins.machinesAPI.kro to the new release's
+// To bump a cluster, set its pins.kro to the new release's
 // version and its image's index digest, re-read the chart's values.yaml
 // against the component's and the write guard against the release's labels,
 // and re-render: holos pulls the chart by version into the component's
@@ -30,10 +34,10 @@ import (
 KRO: {
 	// version is the release's, which is also its chart's version and, with
 	// a v, its image's tag.
-	version: Cluster.pins.machinesAPI.kro.version
+	version: Cluster.pins.kro.version
 	image: {
 		repository: "registry.k8s.io/kro/kro"
-		tag:        "v\(version)@\(Cluster.pins.machinesAPI.kro.digest)"
+		tag:        "v\(version)@\(Cluster.pins.kro.digest)"
 	}
 	chart: "oci://registry.k8s.io/kro/charts/kro"
 
@@ -80,24 +84,32 @@ KRO: {
 
 	// platformNamespaces are the namespaces outside an instance's own that
 	// its children may be written in, each with the resources a child may be
-	// there: machines-api, where the Machines service reads what a claim
-	// grants it, ConfigMaps alone for now; and keycloak, where a claim's
+	// there: each enabled provider's own namespace (#Platform.namespace), such
+	// as machines-api, where the Machines service reads what a claim grants
+	// it, ConfigMaps alone for now; and keycloak, where a claim's
 	// ReferenceGrant lets its Keycloak objects name the Instance,
 	// ReferenceGrants alone. No Role, RoleBinding or Secret: a RoleBinding to
-	// admin there would hand the platform's namespace to a claim.
+	// admin there would hand the platform's namespace to a claim. A cluster
+	// with no provider has keycloak alone.
 	platformNamespaces: {
-		(MachinesAPI.namespace): ["configmaps"]
+		for _, P in ProviderPlatforms if P.namespace != _|_ {
+			(P.namespace): ["configmaps"]
+		}
 		(Keycloak.namespace): ["referencegrants"]
 	}
 
 	// namespaceLabels are the label prefixes and keys of a Namespace that
 	// KRO may not write: the Pod Security level, which the platform sets;
 	// Substrate's API access, which admits a namespace's pods to the
-	// Control API; and machines-api's app label, by which the server finds
-	// its apps (MachinesAPI.claimObjects.appLabel), so that no
-	// ResourceGraphDefinition can make a namespace an app.
+	// Control API; and each enabled provider's app namespace label
+	// (#Platform.appNamespaces), by which the provider finds its apps, such
+	// as machines-api's (MachinesAPI.claimObjects.appLabel), so that no
+	// ResourceGraphDefinition can make a namespace any provider's app.
 	namespaceLabelPrefixes: ["pod-security.kubernetes.io/"]
-	namespaceLabels: list.Concat([[for L, _ in Substrate.api.access {L}], [MachinesAPI.claimObjects.appLabel]])
+	namespaceLabels: list.Concat([
+		[for L, _ in Substrate.api.access {L}],
+		[for _, P in ProviderPlatforms if P.appNamespaces != _|_ {P.appNamespaces.label}],
+	])
 
 	// instance labels are the labels KRO 0.10 puts on every child it writes,
 	// beside the applyset label: the kind, the API group and the name of the
@@ -156,9 +168,9 @@ KRO: {
 	//
 	// The children of all three are not this component's: the app-definition
 	// component renders the aggregated roles for their kinds and the write
-	// guard that holds them to exactly what each definition renders, and the
-	// child guard leaves them to it (#AppChild, below). Everything else KRO
-	// writes stays under the child guard as before.
+	// guard that holds them to exactly what each definition renders
+	// (guard.machinesAPI), and the child guard leaves them to it. Everything
+	// else KRO writes stays under the child guard as before.
 	app: {
 		enabled:    Takes["app-definition"]
 		kind:       "App"
@@ -166,11 +178,46 @@ KRO: {
 		group:      MachinesAPI.group
 		version:    "v1alpha1"
 		definition: "app"
-		// guard is the app-definition component's write guard of the
-		// compositions' children, and kindsGuard the one that refuses a child
-		// of any other instance of the kinds only their children may be.
-		guard:      "\(release)-app-guard"
-		kindsGuard: "\(release)-app-kinds-guard"
+		// guard holds, for each enabled provider whose compositions KRO
+		// expands, keyed by the provider's name (#Providers), the write guard
+		// of its compositions' children: policy holds each child to exactly
+		// what its definition renders, and kindsPolicy refuses a child of any
+		// other instance of the kinds only its compositions' children may be.
+		// group and kinds are the API group and the kinds of the provider's
+		// compositions, and child is CEL true of a write to one of their
+		// children (#CompositionChild), which the kro component's child guard
+		// leaves to the provider's own (components/kro). The kro component
+		// reads an entry for each enabled provider alone (ProviderPlatforms).
+		//
+		// component is the component that renders policy and kindsPolicy,
+		// from this entry, so their names are the entry's. The kro component
+		// renders nothing but a sentence that fails the render where an
+		// enabled provider has an entry and the cluster does not name its
+		// component: the child guard would leave the provider's children to
+		// a guard that is not there.
+		//
+		// machines-api's is the App, the other roots and the two
+		// compositions they nest, on a cluster that names app-definition,
+		// which renders its policies.
+		guard: [string]: {
+			component:   string
+			policy:      string
+			kindsPolicy: string
+			group:       string
+			kinds: [...string]
+			let Kinds = kinds
+			let Group = group
+			child: (#CompositionChild & {kinds: Kinds, group: Group}).out
+		}
+		if enabled {
+			guard: machinesAPI: {
+				component:   "app-definition"
+				policy:      "\(release)-app-guard"
+				kindsPolicy: "\(release)-app-kinds-guard"
+				group:       KRO.app.group
+				kinds:       KRO.app.kinds
+			}
+		}
 
 		// claim and machinesAPI are the nested compositions. KRO writes an
 		// instance of each as a child of a root, an App, named for the root,
@@ -236,13 +283,18 @@ KRO: {
 	}
 }
 
-// #AppChild is CEL that is true of a write to a child of an App or of one of
-// the compositions it nests: the object, or before a delete the object
-// deleted, carries the instance labels of one of their kinds (KRO.app.kinds).
-#AppChild: strings.Join([
-	"(request.operation == 'DELETE' ? oldObject : object).metadata.?labels[?'\(KRO.instanceKindLabel)'].orValue('') in \(json.Marshal(KRO.app.kinds))",
-	"(request.operation == 'DELETE' ? oldObject : object).metadata.?labels[?'\(KRO.instanceGroupLabel)'].orValue('') == '\(KRO.app.group)'",
-], " && ")
+// #CompositionChild is CEL that is true of a write to a child of an instance
+// of one of a provider's compositions (KRO.app.guard): the object, or before
+// a delete the object deleted, carries the instance labels of one of kinds in
+// group.
+#CompositionChild: {
+	kinds: [...string]
+	group: string
+	out: strings.Join([
+		"(request.operation == 'DELETE' ? oldObject : object).metadata.?labels[?'\(KRO.instanceKindLabel)'].orValue('') in \(json.Marshal(kinds))",
+		"(request.operation == 'DELETE' ? oldObject : object).metadata.?labels[?'\(KRO.instanceGroupLabel)'].orValue('') == '\(group)'",
+	], " && ")
+}
 
 // #ClaimMade is CEL that is true of a write in a namespace that the Claim of
 // the writer's own composition made: the Namespace carries KRO's applyset

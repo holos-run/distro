@@ -296,6 +296,9 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		let D = AppDifferences
 		let K = KRO
 		let KA = K.app
+		// MG is machines-api's entry in KRO's guard: its policies' names and
+		// the CEL of a write to a child of its compositions.
+		let MG = KA.guard.machinesAPI
 
 		// Pattern is the placeholder's name as %s, for the names in
 		// AppDifferences, AppCompositions and the write guard.
@@ -982,8 +985,9 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			}
 
 			// Guard is the write guard of the children of an App, a Claim and
-			// a MachinesAPI: the kro component's child guard leaves them to it
-			// (#AppChild, components/kro.cue).
+			// a MachinesAPI, machines-api's entry in KRO's guard
+			// (KRO.app.guard.machinesAPI, components/kro.cue): the kro
+			// component's child guard leaves them to it.
 			//
 			// It checks what KRO writes, by the kind of the instance that
 			// writes it, group, resource, namespace and name, each binding's
@@ -994,7 +998,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			// and what an App's name and creator may be, who writes the
 			// definitions, the Atespaces and the GroupGrants, and what no
 			// ClusterRoleBinding and no Backend may say.
-			ValidatingAdmissionPolicy: (KA.guard): {
+			ValidatingAdmissionPolicy: (MG.policy): {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 				spec: {
 					failurePolicy: "Fail"
@@ -1011,7 +1015,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						},
 						{
 							name:       "app-child"
-							expression: #AppChild
+							expression: MG.child
 						},
 					]
 					variables: [
@@ -1150,7 +1154,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			// verb on them, cluster-wide, and any other instance's child of
 			// one is refused here, as the kro component's child guard matches
 			// only its own kinds (KRO.children).
-			ValidatingAdmissionPolicy: (KA.kindsGuard): {
+			ValidatingAdmissionPolicy: (MG.kindsPolicy): {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 				spec: {
 					failurePolicy: "Fail"
@@ -1167,7 +1171,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						},
 						{
 							name:       "not-an-app-child"
-							expression: "!(\(#AppChild))"
+							expression: "!(\(MG.child))"
 						},
 					]
 					validations: [{
@@ -1177,7 +1181,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					}]
 				}
 			}
-			for P in [KA.guard, KA.kindsGuard] {
+			for P in [MG.policy, MG.kindsPolicy] {
 				ValidatingAdmissionPolicyBinding: (P): {
 					metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 					spec: {

@@ -98,6 +98,14 @@ let AppSurface = #App
 		}
 	}
 
+	// Holders are the providers that hold each value of each platform fact,
+	// by fact and value. The rule that no two share one reads these rather
+	// than looking one provider's fact up in another's: in the kro
+	// component's render, which reads the checks (ProvidersChecked,
+	// components/providers.cue), CUE v0.17 reports that lookup as a cyclic
+	// reference, or an incomplete value, once a cluster has two providers.
+	let Holders = {for N, FS in Facts for F, V in FS {(F): (V): (N): true}}
+
 	// The API groups of each provider's records and app kind type.
 	let Groups = {
 		for N, K in kinds if K.record != _|_ {(strings.Split(K.record.apiVersion, "/")[0]): (K.provider): true}
@@ -113,7 +121,7 @@ let AppSurface = #App
 				"\(P).default": "provider \(P) has \(len(D)) default kinds, \(strings.Join(list.SortStrings(D), " and ")): a provider has at most one (#Check, providers/apps)"
 			}
 		}
-		for A, FA in Facts for B, FB in Facts if A < B for F, V in FA if FB[F] != _|_ if FB[F] == V {
+		for F, VS in Holders for V, NS in VS for A, _ in NS for B, _ in NS if A < B {
 			"\(A)+\(B).\(F)": "providers \(A) and \(B) share the \(F) \(V): each provider has its own (#Platform, providers/apps)"
 		}
 		for A, PA in Prefixes for B, PB in Prefixes if A < B {

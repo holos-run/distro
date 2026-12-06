@@ -5952,11 +5952,25 @@ a creator: `MACHINES_API_CREATOR_CLIENT` (`previews-worker`),
 KRO (registry.k8s.io/kro/kro) expands a `ResourceGraphDefinition`'s kind
 into the objects each of its instances stands for, its children, which it
 server-side applies (the Claim_Records_On_KRO planning project). Only marina
-and shipyard take it: a cluster names `kro` and pins `machinesAPI.kro`
-(`pins/marina.cue`, `pins/shipyard.cue`), and cue vet refuses the name without the pin and a
-version other than 0.10. `KRO` (`components/kro.cue`) holds the release, the
-names, the kinds of the children and the namespaces they may be in; the
-`kro` component renders the rest.
+and shipyard take it: a cluster names `kro` and pins `kro`, a platform pin
+of its own (`pins/marina.cue`, `pins/shipyard.cue`), and cue vet refuses the
+name without the pin and a version other than 0.10. KRO is the platform's,
+not a provider's: a cluster takes it with or without machines-api (the
+Deployment_Provider_Interface planning project). `KRO`
+(`components/kro.cue`) holds the release, the names, the kinds of the
+children and the namespaces they may be in; the `kro` component renders the
+rest.
+
+The write guard serves every enabled deployment provider. `Providers`
+(`components/providers.cue`) declares each, held to the provider interface
+(`providers/apps`) by `apps.#Check`; machines-api, on a cluster that names
+it, is the only one, its `#Platform` read from `MachinesAPI`. KRO's platform
+namespaces and the Namespace labels it may not write take each enabled
+provider's own namespace and app namespace label, and each provider whose
+compositions KRO expands has its own entry in `KRO.app.guard`, the policies
+that hold its compositions' children to what their definitions render. The
+`kro` component renders nothing but a sentence that fails the render where
+the providers break a rule of `apps.#Check`.
 
 - **RBAC.** The chart's `aggregation` mode, not its default, which gives
   the controller every verb on every resource. The ClusterRole
@@ -5984,9 +5998,9 @@ names, the kinds of the children and the namespaces they may be in; the
     otherwise never finishes;
   - a write in a namespace that is neither the instance's own nor a
     platform namespace, and in a platform namespace, of any resource but
-    the one it takes: ConfigMaps in `machines-api`, ReferenceGrants in
-    `keycloak` (`KRO.platformNamespaces`), so never a Role, RoleBinding or
-    Secret there. The instance's own is the one a namespaced instance is
+    the one it takes: ConfigMaps in each enabled provider's own namespace,
+    `machines-api`, ReferenceGrants in `keycloak` (`KRO.platformNamespaces`),
+    so never a Role, RoleBinding or Secret there. The instance's own is the one a namespaced instance is
     in, one it made, and, with the app-definition component, the one its
     ancestors made: the Namespace that the `Claim` of its own name made, for
     a cluster-scoped instance of a kind in `machines.holos.run` (`#ClaimMade`,
@@ -5996,8 +6010,9 @@ names, the kinds of the children and the namespaces they may be in; the
     Preview_Environments planning project, interview Q24);
   - a write of an object Argo CD tracks;
   - a ClusterRole that aggregates or is aggregated;
-  - a Namespace that carries a `pod-security.kubernetes.io/` label or
-    `ate.dev/api-access`.
+  - a Namespace that carries a `pod-security.kubernetes.io/` label,
+    `ate.dev/api-access` or an enabled provider's app namespace label,
+    `machines.holos.run/app` (`KRO.namespaceLabels`).
 
   `kro-crd-guard` holds KRO's writes of CRDs, which the chart's own role
   allows on every CRD, to the ones it labels `kro.run/owned`, and
@@ -6089,8 +6104,8 @@ and `kro:app:bind` (`bind` on every Role and ClusterRole, since the roles a
 Claim or a MachinesAPI binds are named for it). Two more policies hold what
 that allows:
 
-- `kro-app-guard` matches KRO's writes of a child of an App, a Claim or a
-  MachinesAPI, by the `kro.run/instance-kind` and `kro.run/instance-group`
+- `kro-app-guard`, machines-api's entry in `KRO.app.guard`, matches KRO's
+  writes of a child of an App, a Claim or a MachinesAPI, by the `kro.run/instance-kind` and `kro.run/instance-group`
   labels KRO sets and a definition cannot, and refuses one that carries no
   applyset label, an adoption, any object whose group, resource, namespace
   and name, with the App's name for `%s`, is not one the definition of the
@@ -6259,7 +6274,7 @@ Upgrades of what an App rests on:
    CustomResourceDefinitions before its Deployments by its ordering of kinds,
    so a sync by Argo CD does this; by hand, `kubectl apply` the
    `customresourcedefinition-*.yaml` of `deploy/clusters/<cluster>/components/kro`
-   first. A pull request that moves `machinesAPI.kro` runs
+   first. A pull request that moves `kro` in a cluster's pins runs
    `TestAppDefinitionUpgrade` with main's KRO for the App, then this
    change's CRDs, then the new KRO, then the change's definition.
 2. **holos-controller, or any component that owns a child's kind.** An
@@ -6274,7 +6289,7 @@ Upgrades of what an App rests on:
    KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 -p path)" \
      APP_UPGRADE_ENVTEST=1 go test -count=1 -v -run 'TestAppDefinitionGate|TestAppDefinitionUpgrade' ./holos/rendertest
    ```
-3. **Never take `kro` off a cluster, or its `machinesAPI.kro` pin, while an
+3. **Never take `kro` off a cluster, or its `kro` pin, while an
    App exists.** KRO stops serving an App's finalizer once the definition
    or the controller is gone, so a delete of the App hangs and its children
    are orphaned, still running, with no one to delete them. `pins.cue` cannot
@@ -6570,7 +6585,7 @@ claim, under Projects.
 
 **Upgrading KRO, and turning its pin off.** See Changing the App definition,
 above. Apply KRO's CRDs before its controller. Never take `kro` or the
-`machinesAPI.kro` pin off a cluster while an App exists. Delete every App
+`kro` pin off a cluster while an App exists. Delete every App
 first, as above.
 
 **What changed for the owners of CUE claims.**

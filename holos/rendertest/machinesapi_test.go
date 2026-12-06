@@ -553,8 +553,8 @@ var reMachinesBlock = regexp.MustCompile(`(?s)\n\tmachinesAPI: \{\n.*?\n\t\}\n`)
 // marinaPinsWith is pins/marina.cue with its machinesAPI block replaced by
 // one that sets every field the tests depend on: p's version, marina's
 // digest and initDigest, requestPath unless p.noPath, workerLogs, and
-// workerPools, secrets, registryFront and appRoles as p says, and kro as
-// marina pins it; and holos-controller at controller,
+// workerPools, secrets, registryFront and appRoles as p says; and
+// holos-controller at controller,
 // or as marina pins it when empty. It reads nothing else of marina's
 // block, so neither the values marina pins now nor cue fmt's alignment
 // changes what the copy pins.
@@ -584,11 +584,6 @@ func marinaPinsWith(t *testing.T, p machinesPin, controller string) string {
 		if f.on {
 			fmt.Fprintf(&b, "\t\t%s: true\n", f.name)
 		}
-	}
-	// KRO's pin, as marina pins it, since marina names the kro component
-	// and cue vet refuses it without the pin.
-	if kro := regexp.MustCompile(`(?s)\n\t\t(?://[^\n]*\n\t\t)*kro: \{\n.*?\n\t\t\}\n`).FindString(old); kro != "" {
-		b.WriteString(strings.TrimPrefix(kro, "\n"))
 	}
 	b.WriteString("\t}\n")
 	pins = strings.Replace(pins, old, b.String(), 1)

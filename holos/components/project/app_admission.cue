@@ -651,7 +651,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		let Rename = "Rename the claim, or have a platform owner delete the App first (holos/README.md, A claim\\'s name and an App\\'s)."
 		ValidatingAdmissionPolicy: (A.argoCDGuard): spec: {
 			failurePolicy: "Fail"
-			matchConstraints: resourceRules: _appDefinition.resources.ValidatingAdmissionPolicy[K.app.guard].spec.matchConstraints.resourceRules
+			matchConstraints: resourceRules: _appDefinition.resources.ValidatingAdmissionPolicy[K.app.guard.machinesAPI.policy].spec.matchConstraints.resourceRules
 			matchConditions: [{
 				name:       "argocd"
 				expression: "request.userInfo.username == '\(U.argoCD)'"

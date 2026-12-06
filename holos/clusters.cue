@@ -209,13 +209,15 @@ import (
 		_microvmNeedsSubstrate: true & list.Contains(components, "substrate")
 	}
 
-	// A cluster that names kro sets the pin it runs, pins.machinesAPI.kro:
-	// without it the component has no image to run. A pin with no
-	// component is only a version, as every pin of an optional component
-	// is on a cluster that does not name it.
+	// A cluster that names kro sets the pin it runs, pins.kro, a platform
+	// pin of its own, not a provider's: without it the component has no
+	// image to run. KRO is never in the platform base, so a cluster takes it
+	// by naming it, with or without machines-api. A pin with no component is
+	// only a version, as every pin of an optional component is on a cluster
+	// that does not name it.
 	_kroPinned: "names kro with its pin"
-	if list.Contains(components, "kro") && pins.machinesAPI.kro == _|_ {
-		_kroPinned: "\(name) names kro but sets no pins.machinesAPI.kro (pins/\(name).cue)"
+	if list.Contains(components, "kro") && pins.kro == _|_ {
+		_kroPinned: "\(name) names kro but sets no pins.kro (pins/\(name).cue)"
 	}
 
 	// A cluster that names temporal sets its pin, pins.temporal, and runs

@@ -134,7 +134,8 @@ selects: {
 const toyKind = `description: "A bad kind.", definition: "bad", record: {apiVersion: "bad.holos.run/v1", kind: "Bad", plural: "bads"}`
 
 // TestProviderInterface vets toy providers and toy kinds against the
-// provider interface drafted in providers/apps: the cluster above vets, and
+// provider interface in providers/apps, which the root package imports
+// (components/providers.cue): the cluster above vets, and
 // #Select names the members whose labels hold every key it is given, on the
 // key existing. Each refusal the interface makes is a case that adds one
 // file to the toy package and fails cue vet with the message given: a kind
