@@ -178,14 +178,19 @@ this TaskSet to produce the fully rendered manifests.  The `sed` leaves out the
 
 ### Transforming Manifests
 
-Review the TaskSet printed in the previous command:
+Review the TaskSet printed in the previous command.  The output lists the tasks
+by name, which is not the order they run in.  The inputs and outputs of the
+tasks decide that order.
 
-1. The `file-httpbin-yaml` task copies the plain `httpbin.yaml` file into the
+1. The `resources` task makes `resources.gen.yaml` from the component's
+   Resources, which this component leaves empty.
+2. The `file-httpbin-yaml` task copies the plain `httpbin.yaml` file into the
    build.
-2. The `kustomize` task runs after it and after the `resources` task, because
-   it lists their outputs, `httpbin.yaml` and `resources.gen.yaml`, as its
-   `inputs`.  Kustomize uses `httpbin.yaml` as an input resource.
-3. The `deploy` task writes the output from Kustomize to the rendered manifest.
+3. The `kustomize` task runs after those two, because it lists their outputs,
+   `resources.gen.yaml` and `httpbin.yaml`, as its `inputs`.  Kustomize uses
+   them as input resources and writes `httpbin.gen.yaml`.
+4. The `deploy` task runs last.  It takes `httpbin.gen.yaml` from Kustomize and
+   writes it as the rendered manifest.
 
 This TaskSet transforms the raw YAML by labeling all of the resources with
 `"app.kubernetes.io/name": "httpbin"` using the [KustomizeConfig]({{< relref "/docs/cli/v1beta1/api/author.md#type-kustomizeconfig" >}}) `CommonLabels`
@@ -200,7 +205,7 @@ content.
 
 {{< readfile file="_kustomize/script-02-kustomize/httpbin-patch-header.sh" code="true" lang="bash" >}}
 
-{{< readfile file="_kustomize/script-02-kustomize/httpbin-patch-body.cue" code="true" lang="bash" highlight="linenos=inline" >}}
+{{< readfile file="_kustomize/script-02-kustomize/httpbin-patch-body.cue" code="true" lang="cue" highlight="linenos=inline" >}}
 
 {{< readfile file="_kustomize/script-02-kustomize/eof-trailer.sh" code="true" lang="bash" >}}
 
