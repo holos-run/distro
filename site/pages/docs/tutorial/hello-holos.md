@@ -293,10 +293,9 @@ sequenceDiagram
 
 ## Next Steps
 
-We've shown how to integrate one Helm chart into the Platform, but we haven't
-yet covered multiple Helm charts.  The next tutorial pages, which teach how
-Holos makes it easy to inject values into multiple components safely and
-efficiently, are not yet written for the v1beta1 API.
+We've shown how to integrate one Helm chart into the Platform.  Next, learn how
+Holos injects values into multiple Helm charts safely and efficiently in the
+[Helm Values]({{< relref "helm-values.md" >}}) tutorial.
 
 [podinfo]: https://github.com/stefanprodan/podinfo
 [Platform]: {{< relref "/docs/cli/v1beta1/api/author.md#type-platform" >}}

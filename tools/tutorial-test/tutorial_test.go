@@ -30,6 +30,10 @@ func TestHelloHolos(t *testing.T) {
 	runTutorial(t, "_hello-holos")
 }
 
+func TestHelmValues(t *testing.T) {
+	runTutorial(t, "_helm-values")
+}
+
 // runTutorial runs the scripts in examples/ of the tutorial directory dir,
 // in order.
 func runTutorial(t *testing.T, dir string) {
