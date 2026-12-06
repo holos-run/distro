@@ -88,6 +88,11 @@ exec $WORK/update.sh $WORK/grep-resources-output.txt
 [net] stdin stdout
 exec $WORK/update.sh $WORK/import-crd-output.txt
 
+# Show the lines of the shipped file that set apiVersion and kind
+exec bash -c 'bash -euo pipefail $WORK/grep-shipped.sh'
+stdin stdout
+exec $WORK/update.sh $WORK/grep-shipped-output.txt
+
 # Render the platform and capture output
 [net] exec bash -c 'bash -euo pipefail $WORK/render.sh 2>&1'
 [net] stdin stdout
@@ -209,11 +214,13 @@ ls cue.mod/gen/external-secrets.io/externalsecret/v1beta1
 -- grep-resources.sh --
 grep -n -E 'ExternalSecret|es "' resources.cue
 -- import-crd.sh --
-mkdir -p crd-import && cd crd-import
-curl -fsSL -o bundle.yaml https://raw.githubusercontent.com/external-secrets/external-secrets/v0.10.5/deploy/crds/bundle.yaml
-awk 'BEGIN {RS="\n---\n"} /name: externalsecrets.external-secrets.io/ {print}' bundle.yaml > crd.yaml
-cue export crd.yaml --out json -e '[for v in spec.versions if v.name == "v1beta1" {v.schema.openAPIV3Schema}][0]' > schema.json
-cue import -f -p v1beta1 --path '#ExternalSecret:' -o types_gen.cue jsonschema: schema.json
-head -n 14 types_gen.cue
+mkdir -p crd-import
+curl -fsSL -o crd-import/bundle.yaml https://raw.githubusercontent.com/external-secrets/external-secrets/v0.10.5/deploy/crds/bundle.yaml
+awk 'BEGIN {RS="\n---\n"} /name: externalsecrets.external-secrets.io/ {print}' crd-import/bundle.yaml > crd-import/crd.yaml
+cue export crd-import/crd.yaml --out json -e '[for v in spec.versions if v.name == "v1beta1" {v.schema.openAPIV3Schema}][0]' > crd-import/schema.json
+cue import -f -p v1beta1 --path '#ExternalSecret:' -o crd-import/types_gen.cue jsonschema: crd-import/schema.json
+head -n 14 crd-import/types_gen.cue
+-- grep-shipped.sh --
+grep -n -E '^[[:blank:]](apiVersion|kind): "' cue.mod/gen/external-secrets.io/externalsecret/v1beta1/types_gen.cue
 -- git-diff.sh --
 git diff -- deploy/components

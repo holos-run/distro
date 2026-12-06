@@ -191,13 +191,14 @@ The `types_gen.cue` file in that directory defines `#ExternalSecret`.
 {{% /tab %}}
 {{< /tabpane >}}
 
-To import the CRDs of your own, turn the OpenAPI schema inside the CRD into a
-CUE definition with `cue`.  This example does it for the ExternalSecret CRD,
-version `v1beta1`, in a `crd-import` directory so it does not change the
-platform.  The commands fetch the CRD bundle of external-secrets, pick the
-ExternalSecret CRD out of it with `awk`, export the schema of its `v1beta1`
-version as JSON, and import the JSON schema as the `#ExternalSecret` definition.
-The output is the start of the CUE file that `cue import` wrote.
+The platform already ships the ExternalSecret schema in `cue.mod/gen`, so you do
+not need to import it.  Timoni generated that file.  To show how such a file is
+made, the commands below import the same CRD with `cue` into a `crd-import`
+directory, so the platform does not change.  They fetch the CRD bundle of
+external-secrets, pick the ExternalSecret CRD out of it with `awk`, export the
+schema of its `v1beta1` version as JSON, and import the JSON schema as the
+`#ExternalSecret` definition.  The output is the start of the CUE file that
+`cue import` wrote.
 
 {{< tabpane text=true persist="disabled" >}}
 {{% tab header="Command" %}}
@@ -212,11 +213,35 @@ The output is the start of the CUE file that `cue import` wrote.
 {{% /tab %}}
 {{< /tabpane >}}
 
-Once imported, the final step is to add the resource kind to the `#Resources`
-struct.  Typically, this is done by creating a new file that CUE unifies with the
-existing `resources.cue` file, or by editing `resources.cue` itself.  Copy the
-imported file into `cue.mod/gen/<group>/<kind>/<version>/` and import it as
-`resources.cue` imports the ExternalSecret.
+{{% alert title="Tip" color="success" %}}
+Take a look at
+`cue.mod/gen/external-secrets.io/externalsecret/v1beta1/types_gen.cue` to see
+the imported definitions that the platform ships.
+{{% /alert %}}
+
+To add a CRD the platform does not ship, put the imported file under
+`cue.mod/gen/<group>/<kind>/<version>/`, and set `apiVersion` and `kind` in it
+as the shipped files do.  Plain `cue import` leaves them as optional strings, so
+a resource would render without its `apiVersion`.  The shipped file sets them to
+constants:
+
+{{< tabpane text=true persist="disabled" >}}
+{{% tab header="Command" %}}
+
+{{< readfile file="_cue/script-02-cue/grep-shipped.sh" code="true" lang="bash" >}}
+
+{{% /tab %}}
+{{% tab header="Output" %}}
+
+{{< readfile file="_cue/script-02-cue/grep-shipped-output.txt" code="true" lang="text" >}}
+
+{{% /tab %}}
+{{< /tabpane >}}
+
+Then add the resource kind to the `#Resources` struct, as `resources.cue` does
+for the ExternalSecret.  Typically, this is done by creating a new file that CUE
+unifies with the existing `resources.cue` file, or by editing `resources.cue`
+itself.
 
 ## Reviewing Changes
 
