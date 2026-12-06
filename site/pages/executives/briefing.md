@@ -45,14 +45,17 @@ adopting it is the same reviewed, signed change as any other.
 ## Who is behind it
 
 Holos comes from Jeff McCune, co-author of *Pro Puppet* (2011), who has worked
-on configuration management since Puppet's early days. In his words, as
-maintainer: "A neocloud's platform team has used Holos since 2025 to spin up
-clusters and resources for its customers. A large enterprise has deployed
-Holos to integrate vendor software and acquired businesses into its platform …" Neither user is named here.
-That use is of the `holos` tool and its approach; the distribution is younger.
+on configuration management since Puppet's early days in 2006. In his words, as
+maintainer: "A neocloud's platform team has used Holos since January 2025 to
+spin up clusters and resources for its customers. A large financial, legal, and
+accounting services enterprise has deployed Holos to integrate vendor software
+and acquired businesses into its platform." That use is of the `holos` tool and
+its approach and the reference platform the Holos Distribution is based on.
 
 **Today and planned.** The distribution runs in the maintainer's lab and has
-no production reference yet; what is not built is marked Planned above.
+production roots through the shared Bank of Holos reference platform.  The plan
+is to solidfy the distribution into a set of interface contracts vendors and
+adopters can trust and rely on.
 
 ## Next steps
 
