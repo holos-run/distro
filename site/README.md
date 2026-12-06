@@ -200,9 +200,12 @@ the print rules for `.hr-briefing` shrink its type so it prints on one US
 Letter or A4 page. Check that after changing its words or the capability
 data: print it to PDF from Chromium in both sizes and count the pages.
 
-Headings and code are in Source Code Pro, self-hosted from
+The type follows the Docusaurus site that holos.run replaces: body text and
+headings in the same system sans-serif stack, body text at a line height of
+1.65, and headings bold at Docusaurus's sizes, smaller on a small screen,
+below 576px. Code is in Source Code Pro, self-hosted from
 `static/fonts/source-code-pro/` under the SIL Open Font License (`LICENSE.md`
-there); body text uses the system sans-serif.
+there).
 
 `layouts/_partials/navbar.html` replaces Docsy's to keep the Book a briefing
 button beside the brand on a narrow screen, where the menu becomes a

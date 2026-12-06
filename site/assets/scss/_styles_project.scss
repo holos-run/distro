@@ -61,21 +61,60 @@
   }
 }
 
-// Headings and code in Source Code Pro.
-h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
-.navbar-brand__name,
-.td-cover-block h1 {
-  font-family: $hr-font-mono;
+// Headings in the sans-serif stack, bold, at Infima's sizes, as on the
+// Docusaurus site. Bootstrap scales a heading above 1.25rem with the
+// viewport; Docusaurus does not, so the sizes are set here without that.
+h1, .h1 { font-size: $h1-font-size; }
+h2, .h2 { font-size: $h2-font-size; }
+h3, .h3 { font-size: $h3-font-size; }
+
+// Docusaurus sets a docs page's title and sections larger, the title 3rem,
+// h2 2rem and h3 1.5rem, except on a small screen, below 576px, where they
+// keep the sizes above. The margins are Docusaurus's too: 1.25 lines of
+// 1.25rem below the title, and its vertical rhythm around the sections.
+.td-content {
+  > h1 {
+    margin-bottom: 1.5625rem;
+  }
+
+  > h2:not(:first-child) {
+    margin-top: 2.5rem;
+  }
+
+  > h2,
+  > h3,
+  > h4,
+  > h5,
+  > h6 {
+    margin-bottom: 1.25rem;
+  }
+
+  // Docsy pulls an h3 that follows an h2 up to 1rem; Docusaurus does not.
+  > h3,
+  > h2 + h3 {
+    margin-top: 1.875rem;
+  }
+
+  @include media-breakpoint-up(sm) {
+    > h1 { font-size: 3rem; }
+    > h2 { font-size: 2rem; }
+    > h3 { font-size: 1.5rem; }
+  }
 }
 
-// The landing page's headline is a sentence, not a name, so it is set
-// smaller than Docsy's display-1 and keeps the buttons above the fold.
+// The landing page's headline, at Docusaurus's hero title size: 3rem, and
+// 2rem on a small screen, below 576px, as a docs page's title is.
 .td-cover-block h1.display-1 {
-  font-size: #{"clamp(1.75rem, 1rem + 3vw, 3.25rem)"};
-  line-height: 1.25;
+  font-size: $h1-font-size;
+  font-weight: $headings-font-weight;
+  line-height: $headings-line-height;
   max-width: 22em;
   margin-left: auto;
   margin-right: auto;
+
+  @include media-breakpoint-up(sm) {
+    font-size: 3rem;
+  }
 }
 
 .td-content {
@@ -123,8 +162,10 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
     color: $sol-base2;
   }
 
+  // Docusaurus sets its navbar links at 500, not Docsy's bold.
   .nav-link {
     color: $sol-base1;
+    font-weight: $font-weight-medium;
 
     &:hover,
     &:focus,
@@ -161,7 +202,7 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
   --bs-btn-active-color: #{$sol-base03};
   --bs-btn-active-bg: #{$hr-link-hover};
   --bs-btn-focus-shadow-rgb: 95, 175, 232;
-  font-weight: 600;
+  font-weight: $font-weight-bold;
   white-space: nowrap;
   text-decoration: none;
 }
@@ -352,7 +393,7 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
 }
 
 .hr-capabilities__name {
-  font-weight: 600;
+  font-weight: $font-weight-bold;
   margin-right: 0.5rem;
 }
 
@@ -399,13 +440,12 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
   --bs-btn-hover-border-color: #{$sol-base2};
   --bs-btn-active-color: #{$sol-base2};
   --bs-btn-active-bg: #{$sol-base03};
-  font-family: $hr-font-mono;
 }
 
 .hr-cli-versions .dropdown-item.active {
   color: $sol-base2;
   background-color: $sol-base03;
-  font-weight: 600;
+  font-weight: $font-weight-bold;
 }
 
 // Alerts and Docsy's pageinfo, which the CLI docs use for notes, tips and
@@ -463,7 +503,7 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
 
   .td-content .nav-tabs .nav-link.active {
     color: $hr-print-text !important;
-    font-weight: 600;
+    font-weight: $font-weight-bold;
   }
 }
 
@@ -532,7 +572,7 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
 
   th {
     color: $sol-base2;
-    font-family: $hr-font-mono;
+    font-weight: $font-weight-bold;
     white-space: nowrap;
     width: 1%;
   }
