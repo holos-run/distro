@@ -490,6 +490,15 @@ h3, .h3 { font-size: $h3-font-size; }
   color: $sol-base2;
 }
 
+// A list in a post summary sits beside the post's floated card. Its own
+// block formatting context makes it indent from the column right of the
+// card, as on the post's page. Without it the float covers the list's
+// padding and the markers hang in the gap beside the card. Only the lists
+// get it, so paragraphs and diagrams still wrap under the card.
+.td-blog-posts-list__summary :is(ol, ul) {
+  display: flow-root;
+}
+
 @media print {
   // Dates and bylines are base1, made for the dark page, and the summaries'
   // code and the tag pages' cards keep their screen backgrounds otherwise.
