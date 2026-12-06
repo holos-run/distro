@@ -1,0 +1,17 @@
+// Package holos holds no Go code. It is the platform's CUE, rendered by the
+// holos CLI, and this file carries the go generate directive that writes
+// vendor/substrate/: the files of holos-run/substrate, the fork of Agent
+// Substrate, that the platform reads, at the commit every cluster pins
+// (pins.substrate.commit in pins/<cluster>.cue), with a record of each in
+// vendor/substrate/VENDOR.json. To move the pin, change it in every
+// pins/<cluster>.cue, then run, from the repository's root,
+//
+//	go generate ./...
+//
+// and render. go generate ./... cannot run a directive inside
+// vendor/substrate/ itself: a pattern with ... never matches a directory
+// named vendor, and the tree has its own go.mod, the fork's. So the
+// directive is here, in the nearest directory the pattern reaches.
+package holos
+
+//go:generate go run ../cmd/vendor-substrate

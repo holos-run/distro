@@ -1,0 +1,219 @@
+{
+  "repository": "https://github.com/holos-run/substrate",
+  "commit": "daccfce39ca75573b9433a405de6f81204ac1f3f",
+  "archive": "https://codeload.github.com/holos-run/substrate/tar.gz/daccfce39ca75573b9433a405de6f81204ac1f3f",
+  "files": [
+    {
+      "path": "LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "cmd/ate-setup/internal/steps/microvm.go",
+      "sha256": "8143e19c050f406873feecf54031da0237a16ff82fc21fab463e00bb83ee0372"
+    },
+    {
+      "path": "go.mod",
+      "sha256": "82721bf8bdf82871b90bac78b36e3278ff26f9f053b6b446ccac2e8a4b72d3fb"
+    },
+    {
+      "path": "internal/ateclient/router.go",
+      "sha256": "344cea910a8eac005478cbb2a1deb1b93b6d1791a100bca5fae96e15819b9bd5"
+    },
+    {
+      "path": "manifests/ate-install/agentgateway-egress/kustomization.yaml",
+      "sha256": "0be7d90cf60e15dccbecc0b5b363d68badfa95b4e1f7cfeeb18e7d9bd5ed1442"
+    },
+    {
+      "path": "manifests/ate-install/agentgateway-router/kustomization.yaml",
+      "sha256": "32530ff1e67eae6c3240eb327a0e457891649531d8fde167252350f808d6ef31"
+    },
+    {
+      "path": "manifests/ate-install/agentgateway/kustomization.yaml",
+      "sha256": "e2b421899e389d353e75cbd6271eb40202680b7487eaa3cf0ea1d61f0bc85377"
+    },
+    {
+      "path": "manifests/ate-install/ate-api-server.yaml",
+      "sha256": "ecbad4de9c2e8c984e5376f4b69709d2be2246d4b83ecaa5d5b94bd1335ec713"
+    },
+    {
+      "path": "manifests/ate-install/ate-controller.yaml",
+      "sha256": "80c03ae632af320b6b9e3b367fba7b23f246d5c20c007232c8a4a08d9508a9ce"
+    },
+    {
+      "path": "manifests/ate-install/ate-idp-server.yaml",
+      "sha256": "827a693c8ee773274d0ae88ed85df90e9bb6a022bb594f2c561ac5ebdbf4d1d8"
+    },
+    {
+      "path": "manifests/ate-install/ate-otel-config.yaml",
+      "sha256": "7de902d175b47181be11011cb3fc8facaeb6ac0a4d9f1c8d5b128e9579d8f51f"
+    },
+    {
+      "path": "manifests/ate-install/ate-system-namespace.yaml",
+      "sha256": "d5a945743d00c9cfcda4253730583c7815b3985819e9d149917304c3558e2cd1"
+    },
+    {
+      "path": "manifests/ate-install/ate-system-networkpolicies.yaml",
+      "sha256": "ef33361f8a56da4730cc7ed659884ca6ad34abde65bad3a62bda14c6b5c4ceaa"
+    },
+    {
+      "path": "manifests/ate-install/atelet.yaml",
+      "sha256": "f44d033256612f8592f3643abcc6a835ff028b48df8a64798ce771fcd8e913c9"
+    },
+    {
+      "path": "manifests/ate-install/atenet-egress.yaml",
+      "sha256": "db2227a52b0e6e43c0aaf07a7415d2c4df841daf5a9dffb6f992d9511487b5b9"
+    },
+    {
+      "path": "manifests/ate-install/atenet-router-monitoring.yaml",
+      "sha256": "21d171bb0965235f8f0425648ef20371117089d7b393a74f264fa57ca41c7dcd"
+    },
+    {
+      "path": "manifests/ate-install/atenet-router.yaml",
+      "sha256": "9b19ab2145cfbd2b644865b02686f18725c8f07d4b5182c5b8c7ce4fb2336edb"
+    },
+    {
+      "path": "manifests/ate-install/base/kustomization.yaml",
+      "sha256": "4f02567dfd3d4da29618a6322c8864fbf2a15040c6fcc8fbfb1802b16ba8b8ce"
+    },
+    {
+      "path": "manifests/ate-install/cloudsql/proxy-sidecar-patch.yaml",
+      "sha256": "9cc9046010dcd091347b3dc46805562914c929b827befa82993ef8d3b5edc3b5"
+    },
+    {
+      "path": "manifests/ate-install/components/agentgateway-egress/kustomization.yaml",
+      "sha256": "29108b7286417dd239e3a073b5677d61bfdd023515ae7e38ca0f772120044ee6"
+    },
+    {
+      "path": "manifests/ate-install/components/agentgateway-static-mtls/configmap.yaml",
+      "sha256": "87a5b7f167d7b6d5da1c4ee7a3233a15f23132a845262d2747ad8da6f394bfc7"
+    },
+    {
+      "path": "manifests/ate-install/components/agentgateway-static-mtls/kustomization.yaml",
+      "sha256": "319628696c439c34645a0d1ecb79b0511660eeba7b9c37b1d430165ad74d6ba0"
+    },
+    {
+      "path": "manifests/ate-install/components/agentgateway/configmap.yaml",
+      "sha256": "d065e7a9509a53ace4da394fc3374c8e1ad6c5ad5dea28e9edcc672accb1c161"
+    },
+    {
+      "path": "manifests/ate-install/components/agentgateway/kustomization.yaml",
+      "sha256": "df137469d111c8efa9d73b32c895cb6ae9a846fa304cd6ded7a332639ab1085a"
+    },
+    {
+      "path": "manifests/ate-install/components/cordon-system-infra-components/kustomization.yaml",
+      "sha256": "d4888e653a7382d4185c41dff8d26e69ffc3d43364f1b83efc15c513d9c19822"
+    },
+    {
+      "path": "manifests/ate-install/components/e2e/kustomization.yaml",
+      "sha256": "a1180dbe209ca9267ffcac40153e98ed3fa5d4587a5664227c20a6299a968469"
+    },
+    {
+      "path": "manifests/ate-install/components/fake-data-plane/fake-workersync.yaml",
+      "sha256": "e894aa095840bde099437de761343bf0265eb8553d1b700436a07919f32297ee"
+    },
+    {
+      "path": "manifests/ate-install/components/fake-data-plane/kustomization.yaml",
+      "sha256": "fbd8c8222d89eb0183ea884bfaa1664797da727d3e45902c21f8cd82cd710958"
+    },
+    {
+      "path": "manifests/ate-install/generated/ate.dev_csidriverconfigs.yaml",
+      "sha256": "4c4a928f9605c3819b3e61ccae20191a0647c765069cc3e36d35678e59e4441d"
+    },
+    {
+      "path": "manifests/ate-install/generated/ate.dev_sandboxconfigs.yaml",
+      "sha256": "70082276075816d09690fdd470b1e7689130cfe7c64f522d284090b126cdac7f"
+    },
+    {
+      "path": "manifests/ate-install/generated/ate.dev_workerpools.yaml",
+      "sha256": "7f8bb0fb0c2c428e8ff95b6ce5144f7a2b628215a460de6e6315538ebd6bea62"
+    },
+    {
+      "path": "manifests/ate-install/generated/crds.go",
+      "sha256": "89f9edcc6c00bd2754367f026bca62ad720b89d86a4c5e3beeb549fe5fa4acc9"
+    },
+    {
+      "path": "manifests/ate-install/generated/role.yaml",
+      "sha256": "9b5dea9833b0f4e15f85e0f9822cf4f32baa598ff8633d62f4d79f2d1bc4592c"
+    },
+    {
+      "path": "manifests/ate-install/kind-agentgateway/kustomization.yaml",
+      "sha256": "7bd6bbc22f4b9c2ac9a0faa738ab3436e2b2c2511175d6fb3036ea774c0e2148"
+    },
+    {
+      "path": "manifests/ate-install/kind/ate-api-server/kustomization.yaml",
+      "sha256": "3bfceb3657c18ab7e11fa8326445239ea9814bf4ae3d40c230c580275698d1d1"
+    },
+    {
+      "path": "manifests/ate-install/kind/ate-otel-config.yaml",
+      "sha256": "a0a848885f4d2f1cbaf96b25ce9ca7cf8b0a467034f70fe03c7d4f175f475e9a"
+    },
+    {
+      "path": "manifests/ate-install/kind/atelet/kustomization.yaml",
+      "sha256": "326110d258ce5c434feabf358ecd6b15be0c02d72237396f5b9f84e5eabdb468"
+    },
+    {
+      "path": "manifests/ate-install/kind/kustomization.yaml",
+      "sha256": "3e91b884d6615991493637101205eaaac2d1bf8d1650994fc863e78dbf886a5d"
+    },
+    {
+      "path": "manifests/ate-install/kind/otel-collector.yaml",
+      "sha256": "58ad56ede0119b9ecf80fb9a000949b4d8f960898bd6e783df895e47b7717c6d"
+    },
+    {
+      "path": "manifests/ate-install/kind/postgres/kustomization.yaml",
+      "sha256": "62e213b25771f16e12a72362b928ed90c5de743c71017080e48f6d95131ff00a"
+    },
+    {
+      "path": "manifests/ate-install/kind/prometheus.yaml",
+      "sha256": "47c03499cb5647dedb261f74bc0b9f4e5ef869e5c9f32ac030b914520d86fe04"
+    },
+    {
+      "path": "manifests/ate-install/kind/rustfs.yaml",
+      "sha256": "30a98363f66640a18a2b02c537d33e6bfaee7e491f1fa0b53b8eb7906c2f762d"
+    },
+    {
+      "path": "manifests/ate-install/pod-certificate-controller.yaml",
+      "sha256": "c731e37e75a3a0176bbab0eb5feee09d13f63637ee44c729341343ca85d71531"
+    },
+    {
+      "path": "manifests/ate-install/podcert-size10/kustomization.yaml",
+      "sha256": "0bd415a270b30600bfae84374ccd7a7f7f417e1db57261b98b0b09e015a8d4f8"
+    },
+    {
+      "path": "manifests/ate-install/postgres-size10/postgres-config-patch.yaml",
+      "sha256": "06791114857ea3aa5d55ce5a97eb4d4cc087de094c820d7eb402d236b5f1d209"
+    },
+    {
+      "path": "manifests/ate-install/postgres/postgres.yaml",
+      "sha256": "de2ab36faeb4396de49cf569e5acbd0f6208db7bec86d788d06e962a9813e33b"
+    },
+    {
+      "path": "manifests/ate-install/sandboxconfig-gvisor.yaml",
+      "sha256": "c8f7538889c015368e5a1f906e573db1689bd65c5d5c1d371ea07c05f240149b"
+    },
+    {
+      "path": "manifests/ate-install/sandboxconfig-microvm.yaml.tmpl",
+      "sha256": "f95e1f4ce4da3c75cc9eace3c35483350b6c7077a4178511757176ecf5a2ee95"
+    },
+    {
+      "path": "manifests/ate-install/sandboxconfig-validation.yaml",
+      "sha256": "7e3968b4a28583883a84edc42f731bcc16f5f8261d65f7ca0ae36d20d1fe208e"
+    },
+    {
+      "path": "manifests/egress-credential-injection/k8s-credential-provider.yaml",
+      "sha256": "99318fc43b12761ac094331a9b0c7688ec8a55611d35d7c89cf61853bcba7027"
+    },
+    {
+      "path": "manifests/egress-credential-injection/namespace-policy.yaml",
+      "sha256": "46aea8f30f0c72dc0fb565f7dff6f9517db9b00d634a7afa36429c23d9889d5c"
+    },
+    {
+      "path": "manifests/egress-credential-injection/sample-secret.yaml",
+      "sha256": "dbdc6895ecc317313859df0362eb020ffa5109d9cf9bd8abe923ea6e71803443"
+    },
+    {
+      "path": "pkg/postgressetup/setup.sql",
+      "sha256": "609aa9900dcee152a9e8cc75b9fd6ec57f37e70ed9dfd73c820cf2e2bf310a09"
+    }
+  ]
+}
