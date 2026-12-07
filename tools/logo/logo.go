@@ -62,28 +62,22 @@ var Default = Params{
 // Phi is the golden ratio.
 var Phi = (1 + math.Sqrt(5)) / 2
 
-// Colors of the mark. An empty color leaves the part in the color of the
-// group around it, as Mono and Sketch use it.
+// Colors of the mark.
 type Colors struct {
-	Badge string   // the disc
-	Ink   string   // the H and the hub
-	Lines string   // every line that joins two dots
-	Rim   string   // the dots at the peaks of the scallops
-	Ribs  []string // the dots of each rib, its elbows and its tip, from left to right
+	Badge  string   // the disc
+	Ink    string   // the H, every dot and every line
+	Panels []string // the panels of the canopy, from left to right
 }
 
 // Solarized is the full-color mark in the Solarized palette of the OIS
-// brand: a base02 badge, a base3 H, hub and lines, base1 dots on the rim,
-// and the dots of the ribs in the accent colors in the order of the
-// rainbow.
+// brand: a base02 badge, base3 ink, and the five panels in accent colors
+// in the order of the rainbow. Orange is left out: it is too close to the
+// Solarized red to tell apart in a small mark.
 var Solarized = Colors{
 	Badge: "#073642",
 	Ink:   "#fdf6e3",
-	Lines: "#fdf6e3",
-	Rim:   "#93a1a1",
-	Ribs: []string{
+	Panels: []string{
 		"#dc322f", // red
-		"#cb4b16", // orange
 		"#b58900", // yellow
 		"#859900", // green
 		"#268bd2", // blue
@@ -91,53 +85,20 @@ var Solarized = Colors{
 	},
 }
 
-// The parts of the canopy that take a color of their own. A rib's part is
-// its index from the left, 0 and up.
-const (
-	partRim = -1
-	partHub = -2
-)
-
-// layers are the parts of the canopy in the order their dots are painted,
-// over every line: the rim, each rib, then the hub.
-func (p Params) layers() []int {
-	l := []int{partRim}
-	for i := 0; i <= p.Panels; i++ {
-		l = append(l, i)
-	}
-	return append(l, partHub)
-}
-
-// color is the color of a part, or empty to inherit.
-func (c Colors) color(part int) string {
-	switch {
-	case part == partRim:
-		return c.Rim
-	case part == partHub:
-		return c.Ink
-	case len(c.Ribs) > 0:
-		return c.Ribs[part%len(c.Ribs)]
-	}
-	return ""
-}
-
 type point struct{ X, Y float64 }
 
 type dot struct {
-	P    point
-	R    float64
-	Part int
+	P point
+	R float64
 }
 
-type line struct {
-	A, B point
-	Part int
-}
+type line struct{ A, B point }
 
 // geometry is the mark worked out from Params.
 type geometry struct {
 	Dots   []dot
 	Lines  []line
+	Panels [][]point    // each panel of the canopy as a polygon, from left to right
 	Rects  [][4]float64 // the H as rectangles: x, y, width, height
 	Letter string       // path data of the H, built from Rects
 }
@@ -149,8 +110,8 @@ func (p Params) geometry() geometry {
 	cx := p.center()
 	hub := point{cx, p.HubY}
 	ry := p.RimY - p.HubY
-	g.Dots = append(g.Dots, dot{hub, p.HubDot, partHub})
-	tips := make([]point, p.Panels+1)
+	g.Dots = append(g.Dots, dot{hub, p.HubDot})
+	ribs := make([][]point, p.Panels+1) // each rib from the hub to its tip
 	for i := 0; i <= p.Panels; i++ {
 		// The tips are spaced evenly along the rim. Rib i bows out from
 		// the hub to its tip as a quarter ellipse: phi runs from 0 at the
@@ -161,23 +122,31 @@ func (p Params) geometry() geometry {
 		}
 		// The elbows sit on the rib at the heights Elbows names, as
 		// fractions of the canopy's height from the hub.
-		prev := hub
+		rib := []point{hub}
 		for _, t := range p.Elbows {
 			elbow := at(math.Acos(1 - t))
-			g.Dots = append(g.Dots, dot{elbow, p.RibDot, i})
-			g.Lines = append(g.Lines, line{prev, elbow, i})
-			prev = elbow
+			g.Dots = append(g.Dots, dot{elbow, p.RibDot})
+			g.Lines = append(g.Lines, line{rib[len(rib)-1], elbow})
+			rib = append(rib, elbow)
 		}
 		tip := at(math.Pi / 2)
-		tips[i] = tip
-		g.Dots = append(g.Dots, dot{tip, p.TipDot, i})
-		g.Lines = append(g.Lines, line{prev, tip, i})
+		g.Dots = append(g.Dots, dot{tip, p.TipDot})
+		g.Lines = append(g.Lines, line{rib[len(rib)-1], tip})
+		ribs[i] = append(rib, tip)
 	}
 	for i := 0; i < p.Panels; i++ {
-		a, b := tips[i], tips[i+1]
+		a, b := ribs[i][len(ribs[i])-1], ribs[i+1][len(ribs[i+1])-1]
 		peak := point{(a.X + b.X) / 2, p.RimY - p.Scallop}
-		g.Dots = append(g.Dots, dot{peak, p.EdgeDot, partRim})
-		g.Lines = append(g.Lines, line{a, peak, partRim}, line{peak, b, partRim})
+		g.Dots = append(g.Dots, dot{peak, p.EdgeDot})
+		g.Lines = append(g.Lines, line{a, peak}, line{peak, b})
+		// The panel runs down rib i from the hub, along the scallop, and
+		// back up rib i+1 to the hub.
+		panel := append([]point{}, ribs[i]...)
+		panel = append(panel, peak)
+		for k := len(ribs[i+1]) - 1; k > 0; k-- {
+			panel = append(panel, ribs[i+1][k])
+		}
+		g.Panels = append(g.Panels, panel)
 	}
 	g.Rects = p.letter()
 	for _, r := range g.Rects {
@@ -234,34 +203,33 @@ func f(v float64) string {
 	return s
 }
 
-// ink writes the lines of the canopy, then its dots part by part, and then
-// the H. Each takes its color from c, or from the enclosing group where c
-// leaves it empty.
-func (g geometry) ink(b *strings.Builder, p Params, c Colors) {
-	group := func(k string) {
-		if k != "" {
-			fmt.Fprintf(b, `<g fill="%s" stroke="%s">`, k, k)
-		} else {
-			b.WriteString(`<g>`)
-		}
-	}
-	group(c.Lines)
+// ink writes the lines, the dots and the H, in whatever fill and stroke
+// the enclosing group sets.
+func (g geometry) ink(b *strings.Builder, p Params) {
 	fmt.Fprintf(b, `<g stroke-linecap="round" stroke-width="%s">`, f(p.Line))
 	for _, l := range g.Lines {
 		fmt.Fprintf(b, `<line x1="%s" y1="%s" x2="%s" y2="%s"/>`, f(l.A.X), f(l.A.Y), f(l.B.X), f(l.B.Y))
 	}
-	b.WriteString(`</g></g>`)
-	for _, part := range p.layers() {
-		group(c.color(part))
-		b.WriteString(`<g stroke="none">`)
-		for _, d := range g.Dots {
-			if d.Part == part {
-				fmt.Fprintf(b, `<circle cx="%s" cy="%s" r="%s"/>`, f(d.P.X), f(d.P.Y), f(d.R))
-			}
-		}
-		b.WriteString(`</g></g>`)
+	b.WriteString(`</g><g stroke="none">`)
+	for _, d := range g.Dots {
+		fmt.Fprintf(b, `<circle cx="%s" cy="%s" r="%s"/>`, f(d.P.X), f(d.P.Y), f(d.R))
 	}
-	fmt.Fprintf(b, `<path d="%s" stroke="none"/>`, g.Letter)
+	fmt.Fprintf(b, `<path d="%s"/></g>`, g.Letter)
+}
+
+// polygon is path data of a closed polygon.
+func polygon(pts []point) string {
+	var b strings.Builder
+	for i, q := range pts {
+		if i == 0 {
+			b.WriteString("M")
+		} else {
+			b.WriteString("L")
+		}
+		fmt.Fprintf(&b, "%s %s", f(q.X), f(q.Y))
+	}
+	b.WriteString("Z")
+	return b.String()
 }
 
 func open(b *strings.Builder, p Params, title string) {
@@ -270,15 +238,18 @@ func open(b *strings.Builder, p Params, title string) {
 	fmt.Fprintf(b, `<title>%s</title>`, title)
 }
 
-// Full renders the mark in color: the badge, with the canopy and the H in
-// ink over it.
+// Full renders the mark in color: the badge, the panels of the canopy in
+// their colors, and the lines, dots and H in ink over them.
 func Full(p Params, c Colors) string {
 	g := p.geometry()
 	var b strings.Builder
 	open(&b, p, "Holos")
 	fmt.Fprintf(&b, `<path d="%s" fill="%s"/>`, p.disc(), c.Badge)
+	for k, panel := range g.Panels {
+		fmt.Fprintf(&b, `<path d="%s" fill="%s"/>`, polygon(panel), c.Panels[k%len(c.Panels)])
+	}
 	fmt.Fprintf(&b, `<g fill="%s" stroke="%s">`, c.Ink, c.Ink)
-	g.ink(&b, p, c)
+	g.ink(&b, p)
 	b.WriteString("</g></svg>\n")
 	return b.String()
 }
@@ -291,7 +262,7 @@ func Mono(p Params) string {
 	open(&b, p, "Holos")
 	fmt.Fprintf(&b, `<mask id="holos-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="%s" height="%s">`, f(p.Size), f(p.Size))
 	fmt.Fprintf(&b, `<path d="%s" fill="#fff"/><g fill="#000" stroke="#000">`, p.disc())
-	g.ink(&b, p, Colors{})
+	g.ink(&b, p)
 	b.WriteString(`</g></mask>`)
 	fmt.Fprintf(&b, `<path d="%s" fill="currentColor" mask="url(#holos-cut)"/>`, p.disc())
 	b.WriteString("</svg>\n")
@@ -315,7 +286,7 @@ func Sketch(p Params) string {
 		fmt.Fprintf(&b, `<line x1="0" y1="%s" x2="%s" y2="%s" stroke="#dc322f" stroke-width="0.75" stroke-dasharray="4 3"/>`, f(y), f(p.Size), f(y))
 	}
 	b.WriteString(`<g fill="#073642" stroke="#073642">`)
-	g.ink(&b, p, Colors{})
+	g.ink(&b, p)
 	b.WriteString("</g></svg>\n")
 	return b.String()
 }
