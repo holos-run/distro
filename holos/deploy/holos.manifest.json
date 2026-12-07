@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "0c137b40c86349ab46ee94621f2d8dba213284b3a67e06abb5dae2ef663b576f",
+  "tree": "f4f6e894476c7a71ce01374674af22ea42b71da8d5a4ec9e25407f9da6ab5e12",
   "entries": [
     {
       "path": "clusters/cartography/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -9545,7 +9545,7 @@
     {
       "path": "clusters/marina/components/machines-api/deployment-machines-api.yaml",
       "digest": {
-        "sha256": "a3d884a964e54a9196311eb9c283bd88b8cf80b2bd4d5589d884bbd77f89ee4b"
+        "sha256": "bf4fbb86397259dbdd9310977ae9711b53e76f481571c04fe322b5058f6f0bb8"
       },
       "component": "marina:machines-api"
     },
@@ -16667,7 +16667,7 @@
     {
       "path": "clusters/shipyard/components/machines-api/deployment-machines-api.yaml",
       "digest": {
-        "sha256": "5bd7dc3bf91bd53027ff0953cfa85647bef497c1eb8b77c6f3290ce9a70aad0d"
+        "sha256": "aa74e7fdbb0ac2264a54e4a7ebd58a6edc243e720d32a95c0938c5e3bbc74312"
       },
       "component": "shipyard:machines-api"
     },
