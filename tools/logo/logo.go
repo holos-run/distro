@@ -67,16 +67,19 @@ var Phi = (1 + math.Sqrt(5)) / 2
 type Colors struct {
 	Badge string   // the disc
 	Ink   string   // the H and the hub
-	Rim   string   // the scallops of the rim and their peaks
-	Ribs  []string // each rib, its elbows and its tip, from left to right
+	Lines string   // every line that joins two dots
+	Rim   string   // the dots at the peaks of the scallops
+	Ribs  []string // the dots of each rib, its elbows and its tip, from left to right
 }
 
 // Solarized is the full-color mark in the Solarized palette of the OIS
-// brand: a base02 badge, a base3 H and hub, a base1 rim, and the ribs in
-// the accent colors in the order of the rainbow.
+// brand: a base02 badge, a base3 H, hub and lines, base1 dots on the rim,
+// and the dots of the ribs in the accent colors in the order of the
+// rainbow.
 var Solarized = Colors{
 	Badge: "#073642",
 	Ink:   "#fdf6e3",
+	Lines: "#fdf6e3",
 	Rim:   "#93a1a1",
 	Ribs: []string{
 		"#dc322f", // red
@@ -95,8 +98,8 @@ const (
 	partHub = -2
 )
 
-// layers are the parts of the canopy in the order they are painted: the
-// rim under the ribs, the hub over them.
+// layers are the parts of the canopy in the order their dots are painted,
+// over every line: the rim, each rib, then the hub.
 func (p Params) layers() []int {
 	l := []int{partRim}
 	for i := 0; i <= p.Panels; i++ {
@@ -231,22 +234,26 @@ func f(v float64) string {
 	return s
 }
 
-// ink writes the canopy, layer by layer, and then the H. Each layer takes
-// its color from c, or from the enclosing group where c leaves it empty.
+// ink writes the lines of the canopy, then its dots part by part, and then
+// the H. Each takes its color from c, or from the enclosing group where c
+// leaves it empty.
 func (g geometry) ink(b *strings.Builder, p Params, c Colors) {
-	for _, part := range p.layers() {
-		if k := c.color(part); k != "" {
+	group := func(k string) {
+		if k != "" {
 			fmt.Fprintf(b, `<g fill="%s" stroke="%s">`, k, k)
 		} else {
 			b.WriteString(`<g>`)
 		}
-		fmt.Fprintf(b, `<g stroke-linecap="round" stroke-width="%s">`, f(p.Line))
-		for _, l := range g.Lines {
-			if l.Part == part {
-				fmt.Fprintf(b, `<line x1="%s" y1="%s" x2="%s" y2="%s"/>`, f(l.A.X), f(l.A.Y), f(l.B.X), f(l.B.Y))
-			}
-		}
-		b.WriteString(`</g><g stroke="none">`)
+	}
+	group(c.Lines)
+	fmt.Fprintf(b, `<g stroke-linecap="round" stroke-width="%s">`, f(p.Line))
+	for _, l := range g.Lines {
+		fmt.Fprintf(b, `<line x1="%s" y1="%s" x2="%s" y2="%s"/>`, f(l.A.X), f(l.A.Y), f(l.B.X), f(l.B.Y))
+	}
+	b.WriteString(`</g></g>`)
+	for _, part := range p.layers() {
+		group(c.color(part))
+		b.WriteString(`<g stroke="none">`)
 		for _, d := range g.Dots {
 			if d.Part == part {
 				fmt.Fprintf(b, `<circle cx="%s" cy="%s" r="%s"/>`, f(d.P.X), f(d.P.Y), f(d.R))
