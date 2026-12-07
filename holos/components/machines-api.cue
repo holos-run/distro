@@ -693,10 +693,10 @@ MachinesAPI: #MachinesAPI
 			appDomain:   "app.\(clusters[target].ingressDomain)"
 			org:         target
 			caConfigMap: "\(target)-root-ca"
-			// The previews-worker image of holos-run/previews at ef41e47, which
-			// keeps the Schedule poll-schema that builds the layer of the fork's
-			// alembic head.
-			image: "ghcr.io/holos-run/previews-worker:sha-ef41e47d1a0f1e65ed60f699718258ffd7118221@sha256:e926e8870b358abc86196eb0c06cab47f1961a91c46bd3034a2dc3a8c2a08a28"
+			// The previews-worker image of holos-run/previews at f2fcbda, which
+			// gives a layer deploy 15 minutes to wait for its Machine, the
+			// image pull and the OpenSearch wakeup probe together.
+			image: "ghcr.io/holos-run/previews-worker:sha-f2fcbda12172edc2d80876669312c3b991f1932c@sha256:aca01b491fab94064cbd89a5e852dd181b4f8943a486ff567e4d73fe35541281"
 		}
 	}
 
