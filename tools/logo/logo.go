@@ -69,12 +69,12 @@ type Colors struct {
 	Panels []string // the panels of the canopy, from left to right
 }
 
-// Spectrum is the full-color mark: a near-black badge, white ink, and the
-// five panels in the bands of a spectrum split by a prism, after the cover
-// of The Dark Side of the Moon. That cover has six bands; with five panels,
-// violet is left out.
+// Spectrum is the full-color mark: a badge in Solarized base03, the
+// background of the site, white ink, and the five panels in the bands of a
+// spectrum split by a prism, after the cover of The Dark Side of the Moon.
+// That cover has six bands; with five panels, violet is left out.
 var Spectrum = Colors{
-	Badge: "#111111",
+	Badge: "#002b36",
 	Ink:   "#ffffff",
 	Panels: []string{
 		"#e8352b", // red
