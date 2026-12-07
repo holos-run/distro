@@ -16,12 +16,12 @@ import (
 // Files maps each output path, relative to -out, to its contents.
 func Files(p Params) map[string][]byte {
 	return map[string][]byte{
-		"images/logo.svg":                       []byte(Full(p, Solarized)),
+		"images/logo.svg":                       []byte(Full(p, Spectrum)),
 		"images/logo-mono.svg":                  []byte(Mono(p)),
-		"images/logo-512.png":                   PNG(p, Solarized, 512),
-		"favicons/favicon.svg":                  []byte(Full(p, Solarized)),
-		"favicons/favicon-32x32.png":            PNG(p, Solarized, 32),
-		"favicons/apple-touch-icon-180x180.png": PNG(p, Solarized, 180),
+		"images/logo-512.png":                   PNG(p, Spectrum, 512),
+		"favicons/favicon.svg":                  []byte(Full(p, Spectrum)),
+		"favicons/favicon-32x32.png":            PNG(p, Spectrum, 32),
+		"favicons/apple-touch-icon-180x180.png": PNG(p, Spectrum, 180),
 	}
 }
 

@@ -69,19 +69,19 @@ type Colors struct {
 	Panels []string // the panels of the canopy, from left to right
 }
 
-// Solarized is the full-color mark in the Solarized palette of the OIS
-// brand: a base02 badge, base3 ink, and the five panels in accent colors
-// in the order of the rainbow. Orange is left out: it is too close to the
-// Solarized red to tell apart in a small mark.
-var Solarized = Colors{
-	Badge: "#073642",
-	Ink:   "#fdf6e3",
+// Spectrum is the full-color mark: a near-black badge, white ink, and the
+// five panels in the bands of a spectrum split by a prism, after the cover
+// of The Dark Side of the Moon. That cover has six bands; with five panels,
+// violet is left out.
+var Spectrum = Colors{
+	Badge: "#111111",
+	Ink:   "#ffffff",
 	Panels: []string{
-		"#dc322f", // red
-		"#b58900", // yellow
-		"#859900", // green
-		"#268bd2", // blue
-		"#6c71c4", // violet
+		"#e8352b", // red
+		"#f4891f", // orange
+		"#f9d423", // yellow
+		"#3fae49", // green
+		"#2a7fc1", // blue
 	},
 }
 

@@ -72,7 +72,7 @@ func TestPNG(t *testing.T) {
 		}
 		// Below the foot of the H, inside the badge, is plain blue.
 		got := color.NRGBAModel.Convert(img.At(n/2, n*88/100)).(color.NRGBA)
-		if want := hex(Solarized.Badge); got != want {
+		if want := hex(Spectrum.Badge); got != want {
 			t.Errorf("%s: badge pixel %v, want %v", name, got, want)
 		}
 	}
