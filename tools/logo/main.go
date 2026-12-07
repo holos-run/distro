@@ -15,12 +15,14 @@ import (
 
 // Files maps each output path, relative to -out, to its contents.
 func Files(p Params) map[string][]byte {
+	icon := PNG(p, Spectrum, 32)
 	return map[string][]byte{
+		"favicon.ico":                           ICO(icon, 32),
 		"images/logo.svg":                       []byte(Full(p, Spectrum)),
 		"images/logo-mono.svg":                  []byte(Mono(p)),
 		"images/logo-512.png":                   PNG(p, Spectrum, 512),
 		"favicons/favicon.svg":                  []byte(Full(p, Spectrum)),
-		"favicons/favicon-32x32.png":            PNG(p, Spectrum, 32),
+		"favicons/favicon-32x32.png":            icon,
 		"favicons/apple-touch-icon-180x180.png": PNG(p, Spectrum, 180),
 	}
 }

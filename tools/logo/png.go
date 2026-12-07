@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/binary"
 	"image"
 	"image/color"
 	"image/draw"
@@ -107,3 +108,27 @@ func hex(s string) color.NRGBA {
 	}
 	return color.NRGBA{uint8(v >> 16), uint8(v >> 8), uint8(v), 0xff}
 }
+
+// ICO wraps one PNG in an ICO file of one image, the format browsers ask
+// for at /favicon.ico when a page links no icon, such as a feed or a PDF.
+// An ICO may hold a PNG as it is since Windows Vista; every browser reads it.
+func ICO(pngData []byte, n int) []byte {
+	side := byte(n)
+	if n >= 256 {
+		side = 0 // 0 means 256 in an ICO directory entry.
+	}
+	b := make([]byte, 0, icoHeader+len(pngData))
+	b = binary.LittleEndian.AppendUint16(b, 0) // reserved
+	b = binary.LittleEndian.AppendUint16(b, 1) // type: icon
+	b = binary.LittleEndian.AppendUint16(b, 1) // one image
+	b = append(b, side, side, 0, 0)            // width, height, no palette, reserved
+	b = binary.LittleEndian.AppendUint16(b, 1) // color planes
+	b = binary.LittleEndian.AppendUint16(b, 32)
+	b = binary.LittleEndian.AppendUint32(b, uint32(len(pngData)))
+	b = binary.LittleEndian.AppendUint32(b, icoHeader)
+	return append(b, pngData...)
+}
+
+// icoHeader is the size of an ICO header with one directory entry, and so
+// the offset of its image.
+const icoHeader = 6 + 16

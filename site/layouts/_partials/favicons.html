@@ -1,0 +1,6 @@
+{{/* Replaces Docsy's, which links the icon files Docsy ships with its own
+     logo. These are the Holos files tools/logo writes into static/favicons/;
+     it also writes static/favicon.ico, for a browser that asks the root. */ -}}
+<link rel="icon" type="image/svg+xml" href="{{ "favicons/favicon.svg" | relURL }}">
+<link rel="icon" type="image/png" href="{{ "favicons/favicon-32x32.png" | relURL }}" sizes="32x32">
+<link rel="apple-touch-icon" href="{{ "favicons/apple-touch-icon-180x180.png" | relURL }}" sizes="180x180">

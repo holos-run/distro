@@ -7,6 +7,8 @@
 <div class="container-fluid flex-column flex-lg-row">
   <div class="hr-navbar__top">
     <a class="navbar-brand" href="{{ .Site.Home.RelPermalink }}">
+      {{- /* The name beside it is the link's accessible name. */}}
+      <img class="hr-navbar__logo" src="{{ "images/logo.svg" | relURL }}" alt="" width="32" height="32">
       <span class="navbar-brand__name">{{ .Site.Title }}</span>
     </a>
     {{ with .Site.Params.booking_url -}}

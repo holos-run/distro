@@ -160,7 +160,17 @@ h3, .h3 { font-size: $h3-font-size; }
   border-bottom: 1px solid $border-color;
 
   .navbar-brand {
+    display: inline-flex;
+    align-items: center;
     color: $sol-base2;
+  }
+
+  // The mark, about the height of the name beside it.
+  .hr-navbar__logo {
+    width: 32px;
+    height: 32px;
+    margin-right: 0.5rem;
+    flex-shrink: 0;
   }
 
   // Docusaurus sets its navbar links at 500, not Docsy's bold.
@@ -584,8 +594,29 @@ h3, .h3 { font-size: $h3-font-size; }
   background: $hr-print-bg;
 }
 
+// The letterhead mark is for paper alone; on screen the navbar has one.
+.hr-briefing__mark {
+  display: none;
+}
+
 @media print {
   .hr-briefing.td-content {
+    // Floated beside the title and lead, so it takes no line of its own.
+    > .hr-briefing__mark {
+      display: block;
+      float: right;
+      width: 40pt;
+      height: 40pt;
+      margin: 0 0 2pt 12pt;
+      color: $hr-print-heading;
+
+      svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+    }
+
     max-width: none;
     padding: 0 !important;
     margin: 0;

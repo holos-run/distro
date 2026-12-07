@@ -91,6 +91,10 @@ func TestGolden(t *testing.T) {
 		if err == nil && !same && strings.HasSuffix(name, ".png") {
 			same = pngClose(got, body)
 		}
+		if err == nil && !same && strings.HasSuffix(name, ".ico") {
+			same = len(got) > icoHeader && bytes.Equal(got[:6], body[:6]) &&
+				bytes.Equal(got[6:14], body[6:14]) && pngClose(got[icoHeader:], body[icoHeader:])
+		}
 		if !same {
 			t.Errorf("site/static/%s is not what Default renders; run go run ./tools/logo -out site/static", name)
 		}
@@ -138,5 +142,38 @@ func TestNoSketch(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join("..", "..", "site", "static", "images", "logo-sketch.svg")); err == nil {
 		t.Error("site/static/images/logo-sketch.svg is checked in; remove it")
+	}
+}
+
+// The favicon.ico at the site root holds the 32 px PNG, for a browser that
+// asks for /favicon.ico without reading a page's links.
+func TestICO(t *testing.T) {
+	files := Files(Default)
+	ico := files["favicon.ico"]
+	if len(ico) <= icoHeader || ico[2] != 1 || ico[4] != 1 || ico[6] != 32 || ico[7] != 32 {
+		t.Fatalf("favicon.ico: bad header % x", ico[:min(len(ico), icoHeader)])
+	}
+	if !bytes.Equal(ico[icoHeader:], files["favicons/favicon-32x32.png"]) {
+		t.Error("favicon.ico does not hold favicons/favicon-32x32.png")
+	}
+}
+
+// The social card draws the mark inline, so it renders as one file in
+// a browser and in Playwright. Its copy is the inner markup of logo.svg;
+// a change to the mark without the same change to the card fails here.
+func TestSocialCard(t *testing.T) {
+	logo := Full(Default, Spectrum)
+	start := strings.Index(logo, "</title>")
+	end := strings.LastIndex(logo, "</svg>")
+	if start < 0 || end < start {
+		t.Fatal("logo.svg has no </title> or </svg>")
+	}
+	inner := logo[start+len("</title>") : end]
+	card, err := os.ReadFile(filepath.Join("..", "..", "site", "assets", "images", "social-card.svg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(card), "scale(1.5625)\">"+inner) {
+		t.Error("site/assets/images/social-card.svg does not hold the mark that logo.svg draws; copy the markup of logo.svg after </title> into the card's <g transform>, then render social-card.png again (site/README.md)")
 	}
 }
