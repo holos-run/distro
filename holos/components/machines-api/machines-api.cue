@@ -37,12 +37,12 @@ import (
 // nothing to check. Each is vendored with the sha256 the release's
 // `checksums` lists for it, which the Holos project co-signing key signs in
 // `checksums.asc` (holos-run/machines-api-release, README, Verify). Every
-// cluster pins v0.40.0, whose CRDs are those of v0.36.0 through v0.39.0 byte for byte (its
+// cluster pins v0.41.0, whose CRDs are those of v0.36.0 through v0.40.0 byte for byte (its
 // AppKind added sets.runsWithMembers to v0.35.0's sets.serves and egress); from v0.24.0 they differ in the AppKind's
 // registries, which must be dotted public DNS names and add to the cluster's
 // copy list, and its credentials. holos-run/machines-api is private, and its
 // releases from v0.24.0 are published in holos-run/machines-api-release:
-// https://github.com/holos-run/machines-api-release/releases/download/v0.40.0/machines-api-crds-v0.40.0.yaml
+// https://github.com/holos-run/machines-api-release/releases/download/v0.41.0/machines-api-crds-v0.41.0.yaml
 // sha256:ab86f401fcf83e735a758c1ca234b9de37bde804c90b7177320b5bfd4f907895
 //
 // From v0.24.0 the asset also holds the cluster-scoped AppKind's CRD
