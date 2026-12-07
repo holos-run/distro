@@ -693,10 +693,10 @@ MachinesAPI: #MachinesAPI
 			appDomain:   "app.\(clusters[target].ingressDomain)"
 			org:         target
 			caConfigMap: "\(target)-root-ca"
-			// The previews-worker image of holos-run/previews at 3376db3, whose
-			// poll starts the head's build after a failed build whose memo names
-			// no commit, and whose build-layer sets that memo.
-			image: "ghcr.io/holos-run/previews-worker:sha-3376db37d6a7d31151cfeeec3c77251a4c9451c5@sha256:d48b2b754d218b61a8477890ffeb53a4c2dc7b27a09bf5f476dc5fed14049c59"
+			// The previews-worker image of holos-run/previews at 8ff142b, which
+			// retries machines-api's refusals for a moment (Retry-After, from
+			// machines-api 0.38.0) rather than end a workflow on one.
+			image: "ghcr.io/holos-run/previews-worker:sha-8ff142b3e0df6d6178e7d1ec69313447b2cf7873@sha256:4d225edcb0b4a96acd59d0468bd45856e6bae3de21fe415cdb1b6069acbb4ec6"
 		}
 	}
 
