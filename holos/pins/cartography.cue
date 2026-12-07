@@ -118,8 +118,8 @@ pins: cartography: {
 	// The machines-api release that version names maps each Machine onto a Substrate actor. This
 	// cluster does not take the component, so nothing renders it.
 	machinesAPI: {
-		version: "0.40.0"
-		digest:  "sha256:48aa48061443bbf710bd23663f5b8d3c2fd15beb2ee9623a03002b95da99dd05"
+		version: "0.41.0"
+		digest:  "sha256:e4a555b7bfd1578fc8f78e7bdcb25e702187b4c48116b5e5f2348745ab9f4470"
 	}
 
 	oauth2Proxy: {
