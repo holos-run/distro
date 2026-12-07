@@ -450,8 +450,10 @@ func TestClaimManifests(t *testing.T) {
 	// in its platform bucket, and its login's Deployment and Service. Its
 	// project bucket holds only Istio's security kinds, which no claim's own
 	// manifests may hold. The claim and binding are TestClaimSandboxClass's,
-	// on marina.
+	// on marina, under microvm: marina refuses a gVisor claim of Planboard,
+	// whose pool would copy its platform workers' memory (below).
 	const bound = "projects/sandbox-class-test/own.yaml: "
+	const microvm = `runtime: {name: "substrate", sandboxClass: "microvm"}`
 	for _, tc := range []struct{ name, object, want string }{
 		{"configmap's name", doc("v1", "ConfigMap", "planboard-waypoint", ""),
 			bound + "ConfigMap planboard-waypoint is the claim's own, and product planboard renders one of the same name"},
@@ -464,7 +466,7 @@ func TestClaimManifests(t *testing.T) {
 	} {
 		t.Run("bound "+tc.name, func(t *testing.T) {
 			dir := module(t, map[string]string{
-				filepath.Join("projects", claimFile):                        claim("marina", ""),
+				filepath.Join("projects", claimFile):                        claim("marina", microvm),
 				filepath.Join("projects", "sandbox-class-test", "own.yaml"): tc.object,
 				filepath.Join("bindings", bindingFile):                      binding,
 				testPeopleFile:                                              testPerson("sandbox-owner@bank.internal"),
@@ -476,6 +478,22 @@ func TestClaimManifests(t *testing.T) {
 			}
 		})
 	}
+
+	// A gVisor claim's pool copies the platform pool's spec, and marina's
+	// workers request most of half a node (sizing.gvisorWorkerMemory), so
+	// the copy's workers would stay Pending: the render refuses the claim.
+	t.Run("gvisor claim on marina", func(t *testing.T) {
+		dir := module(t, map[string]string{
+			filepath.Join("projects", claimFile):   claim("marina", ""),
+			filepath.Join("bindings", bindingFile): binding,
+			testPeopleFile:                         testPerson("sandbox-owner@bank.internal"),
+		})
+		out, err := run(dir, "holos", "render", "component", "./components/product-planboard",
+			"-t", "project=sandbox-class-test", "-t", "product=planboard", "-t", "clusterName=marina", "--write-to", "out")
+		if want := "gvisorClaimPoolCopiesPlatformWorkerMemory: conflicting values"; err == nil || !strings.Contains(out, want) {
+			t.Errorf("product-planboard: %v, want it refused with %q:\n%s", err, want, out)
+		}
+	})
 
 	// A product's project bucket holds only #ProjectKinds and the product's
 	// own projectKinds, each of its own group: a Secret fails with a

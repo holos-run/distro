@@ -1398,6 +1398,15 @@ if ProjectName != "" {
 					}
 				}
 				spec: Pool.spec
+				// The copy takes the platform pool's replicas and resources.
+				// Where sizing.gvisorWorkerMemory gives each platform worker
+				// more than half a node, as on marina, the copy's workers
+				// would find no node with room and stay Pending, so the
+				// render refuses a gVisor claim there, with this field's
+				// conflict, until the copy is sized of its own.
+				if Default && Cluster.sizing.gvisorWorkerMemory != _|_ {
+					spec: gvisorClaimPoolCopiesPlatformWorkerMemory: true & false
+				}
 			}
 
 			// The agent's models, through the owner's Secret

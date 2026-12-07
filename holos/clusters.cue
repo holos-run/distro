@@ -699,6 +699,18 @@ import (
 		// requests 100m, since a limit above allocatable with no request is
 		// a request of the limit, which the scheduler cannot place.
 		gvisorWorkerCPU?: proj.#CPUQuantity
+		// gvisorWorkerMemory is the memory request and limit of each
+		// worker of the platform's gVisor WorkerPool, and of every claim's
+		// copy of it (Substrate.workerPool). Unset, the pod has neither,
+		// so a worker reports its node's whole allocatable memory as its
+		// capacity, less the 64 MiB it keeps, and books Machines into
+		// memory other pods on the node already use; and with no request
+		// it is the first pod the kubelet evicts under memory pressure,
+		// with every actor on it. Set, the scheduler sets the memory aside
+		// on the node, the worker reports the limit less 64 MiB, and it
+		// can book no more than it was given. A request above half a
+		// node's allocatable also keeps two workers off one node.
+		gvisorWorkerMemory?: #MemoryQuantity
 		// memoryRequests replace the memory request of a container that
 		// asks for far more than it uses. Each is left out unless set, and
 		// the component then renders its chart's or upstream's request.
@@ -1040,6 +1052,21 @@ clusters: marina: {
 	// wake (Preview_Environments,
 	// marina-has-room-for-a-layer-and-two-previews).
 	sizing: gvisorWorkerCPU: "4"
+	// ORDER: resize marina's general nodes to 32 GiB (talosvm.json, then
+	// talosvm resize and a power-cycle of each, providers/talos/README.md,
+	// Resizing a pool) before this reaches main. On 16 GiB nodes no worker
+	// fits, and the roll leaves one Pending.
+	//
+	// Each gVisor worker requests and is limited to 16448Mi of its general
+	// node's 32 GiB, about 31 GiB allocatable, so it books only memory the
+	// node has set aside for it, and no node takes two. It reports the
+	// limit less the 64 MiB it keeps, 16384 MiB, so every pair of 2-CPU
+	// Machines fits one worker, two 8192 MB previews included: the layer's
+	// background, OpenSearch and RustFS (6144, 5120 and 2048 MB) and two
+	// previews, 29696 MB of 49152, fit three workers in any order
+	// (Preview_Environments,
+	// gvisor-workers-book-memory-their-node-does-not-have).
+	sizing: gvisorWorkerMemory: "16448Mi"
 }
 
 // shipyard is the fourth garage cluster, in slot 4: shipyard-cp-1 at 10.20.0.80,
