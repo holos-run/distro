@@ -84,7 +84,8 @@ type line struct{ A, B point }
 type geometry struct {
 	Dots   []dot
 	Lines  []line
-	Letter string // path data of the H, a closed outline
+	Rects  [][4]float64 // the H as rectangles: x, y, width, height
+	Letter string       // path data of the H, built from Rects
 }
 
 func (p Params) center() float64 { return p.Size / 2 }
@@ -124,7 +125,10 @@ func (p Params) geometry() geometry {
 		g.Dots = append(g.Dots, dot{peak, p.EdgeDot})
 		g.Lines = append(g.Lines, line{a, peak}, line{peak, b})
 	}
-	g.Letter = p.letter()
+	g.Rects = p.letter()
+	for _, r := range g.Rects {
+		g.Letter += rect(r[0], r[1], r[2], r[3])
+	}
 	return g
 }
 
@@ -137,16 +141,19 @@ type HStyle struct {
 	BarY  float64 // center of the crossbar, as a fraction of the height from the top
 }
 
-// letter is the outline of the H, as the rectangles that together make it.
-func (p Params) letter() string {
+// letter is the H as the rectangles that together make it, each as x, y,
+// width and height, so the SVG and the PNG draw the same numbers.
+func (p Params) letter() [][4]float64 {
 	h := p.H
 	cx := p.center()
 	l, r := cx-h.Width/2, cx+h.Width/2
 	top, bot := p.HTop, p.HBot
 	by := top + (bot-top)*h.BarY
-	return rect(l, top, h.Stem, bot-top) +
-		rect(r-h.Stem, top, h.Stem, bot-top) +
-		rect(l+h.Stem/2, by-h.Bar/2, h.Width-h.Stem, h.Bar)
+	return [][4]float64{
+		{l, top, h.Stem, bot - top},
+		{r - h.Stem, top, h.Stem, bot - top},
+		{l + h.Stem/2, by - h.Bar/2, h.Width - h.Stem, h.Bar},
+	}
 }
 
 // rect is path data of a rectangle, traced clockwise.
