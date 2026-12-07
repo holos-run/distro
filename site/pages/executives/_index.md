@@ -16,9 +16,6 @@ description: "Three steps, for executives at banks and other regulated companies
 
 - **In production.** Holos and the Bank of Holos reference platform, which the distribution is built from, have run in production platforms since late 2024 and early 2025. The users
   are not named ([About](/about/)).
-- **A design-partner pilot.** If you want to try the distribution on
-  your own platform with the maintainer, [book a briefing]({{< param booking_url >}})
-  to talk about a pilot. There are no published terms.
 - **Controls and evidence are planned.** A
   [controls contract and evidence schema](/capabilities/controls-and-evidence/)
   would map what the platform does to the controls banks report against. It
@@ -26,7 +23,7 @@ description: "Three steps, for executives at banks and other regulated companies
 - **What a briefing is.** A 30-minute call with Jeff McCune, the
   maintainer, booked at
   [{{< param booking_url >}}]({{< param booking_url >}}), where a 60-minute slot is
-  offered too. No NDA is needed to start.
+  offered too.
 - **Security and license.** How to report a vulnerability, and how commits and
   releases are signed, is on the [Security](/security/) page. The licenses
   are on the [License](/license/) page.
