@@ -693,10 +693,10 @@ MachinesAPI: #MachinesAPI
 			appDomain:   "app.\(clusters[target].ingressDomain)"
 			org:         target
 			caConfigMap: "\(target)-root-ca"
-			// The previews-worker image of holos-run/previews at f2fcbda, which
-			// gives a layer deploy 15 minutes to wait for its Machine, the
-			// image pull and the OpenSearch wakeup probe together.
-			image: "ghcr.io/holos-run/previews-worker:sha-f2fcbda12172edc2d80876669312c3b991f1932c@sha256:aca01b491fab94064cbd89a5e852dd181b4f8943a486ff567e4d73fe35541281"
+			// The previews-worker image of holos-run/previews at 3376db3, whose
+			// poll starts the head's build after a failed build whose memo names
+			// no commit, and whose build-layer sets that memo.
+			image: "ghcr.io/holos-run/previews-worker:sha-3376db37d6a7d31151cfeeec3c77251a4c9451c5@sha256:d48b2b754d218b61a8477890ffeb53a4c2dc7b27a09bf5f476dc5fed14049c59"
 		}
 	}
 
