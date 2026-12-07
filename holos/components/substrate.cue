@@ -80,6 +80,12 @@ Substrate: {
 				limits: cpu:   Cluster.sizing.gvisorWorkerCPU
 			}
 		}
+		if Cluster.sizing.gvisorWorkerMemory != _|_ {
+			template: resources: {
+				requests: memory: Cluster.sizing.gvisorWorkerMemory
+				limits: memory:   Cluster.sizing.gvisorWorkerMemory
+			}
+		}
 	}
 
 	// The microVM class, on a cluster that takes substrate and names the class

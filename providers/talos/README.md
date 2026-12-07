@@ -163,6 +163,16 @@ go run ./providers/talos/cmd/talosvm restart -cluster treasury -mode power-cycle
   -nodes treasury-general-1,treasury-general-2,treasury-general-3
 ```
 
+A size the platform sizes pods by follows the resize, never leads it. marina's
+gVisor workers request `sizing.gvisorWorkerMemory`, 16448Mi, which only its
+32 GiB general nodes hold (`holos/clusters.cue`). Suspend the running gVisor
+actors, since a power-cycle crashes them as a worker roll does
+(`holos/README.md`, on Substrate's worker rolls), resize and power-cycle the
+nodes, check each node's allocatable memory with `kubectl get nodes -o
+custom-columns=N:.metadata.name,M:.status.allocatable.memory`, and only then
+merge a render that raises the workers' memory. Merged first, the roll leaves a
+worker Pending.
+
 `resize` reads each of the cluster's VMs' cores and memory, now and pending,
 from `GET /nodes/{node}/qemu/{vmid}/pending`, and prints one line per VM:
 `at size`, `resize` with what changes, `pending` for a VM an earlier resize
