@@ -42,7 +42,7 @@ var Default = Params{
 	HubY:     41,
 	RimY:     109,
 	CanopyRX: 98,
-	Panels:   5,
+	Panels:   7,
 	Scallop:  9,
 	// Two layers of elbows at the golden sections of the height: the
 	// first at 1/Phi^2 from the hub, the second at 1/Phi.
@@ -71,8 +71,8 @@ type Colors struct {
 
 // Spectrum is the full-color mark: a badge in Solarized base03, the
 // background of the site, white ink, and the five panels in the bands of a
-// spectrum split by a prism, after the cover of The Dark Side of the Moon.
-// That cover has six bands; with five panels, violet is left out.
+// spectrum split by a prism, after the cover of The Dark Side of the Moon,
+// one panel for each of the seven colors of the rainbow.
 var Spectrum = Colors{
 	Badge: "#002b36",
 	Ink:   "#ffffff",
@@ -82,6 +82,8 @@ var Spectrum = Colors{
 		"#f9d423", // yellow
 		"#3fae49", // green
 		"#2a7fc1", // blue
+		"#3f4aa8", // indigo
+		"#8b3fa6", // violet
 	},
 }
 
