@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "d23c38c46e1cd6b342a5c9f4e1f22421ca90db7deb958ab91edbdf5db77d5d9c",
+  "tree": "4c51589044cf93d66d1ae0e635c3e404db3e980c80dd7e7b7e67330fc65fe370",
   "entries": [
     {
       "path": "clusters/cartography/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -9545,7 +9545,7 @@
     {
       "path": "clusters/marina/components/machines-api/deployment-machines-api.yaml",
       "digest": {
-        "sha256": "f0a820e981af1bbb28bb56ad774e8f2e61e497c0c5989704ecb7345c6e70d3ae"
+        "sha256": "08db219808da81cec30b1b864f96f16d77324dc4aec28114826f22692fffb9d6"
       },
       "component": "marina:machines-api"
     },
@@ -16667,7 +16667,7 @@
     {
       "path": "clusters/shipyard/components/machines-api/deployment-machines-api.yaml",
       "digest": {
-        "sha256": "0a29dc20a389a724c9cd401aaa9917cf330e91346e9d626b6240b72bcab01ff6"
+        "sha256": "a91d0486c34c614ce6480ad00b575f86c6153a4ae3e4c6e003fe92224710bd4b"
       },
       "component": "shipyard:machines-api"
     },
@@ -17549,7 +17549,7 @@
     {
       "path": "clusters/shipyard/components/project-previews/workerdeployment-previews-worker.yaml",
       "digest": {
-        "sha256": "17d6308f67ab2a5961f9e29ae5e0d123192d64b68e6e42f70d323718c820ce64"
+        "sha256": "58a72bcfe2f00c8be539ff27a1119be9251ca1715e41d12d3f357674eb5ad5df"
       },
       "component": "shipyard:project-previews"
     },
