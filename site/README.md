@@ -255,8 +255,10 @@ every page carries `og:` and `twitter:` tags with absolute URLs. A page's
 image is its own `images` front matter or `featured-*` resource, such as a
 blog post's `featured-card.png`, and otherwise `params.images` in `hugo.yaml`,
 `static/images/social-card.png`: 1200 by 630, Solarized Dark, "Holos" in
-Source Code Pro and the start of `params.description`. Its source is
-`assets/images/social-card.svg`, which loads the font from `static/fonts/`.
+Source Code Pro and `params.description` on the left, and the Holos mark on
+the right. Its source is `assets/images/social-card.svg`, which loads the font
+from `static/fonts/` and inlines the mark from `static/images/logo.svg`;
+copy the mark in again if `tools/logo` changes it.
 After editing the SVG, render the PNG again from `tests/a11y`, once `npm ci`
 has run there:
 
@@ -268,6 +270,12 @@ npx playwright screenshot --viewport-size=1200,630 \
 `layouts/_partials/head.html` is Docsy's with a title on each RSS link, so a
 tag page's own feed and the blog's, which `hooks/head-end.html` adds, read
 apart in a feed reader.
+`layouts/_partials/favicons.html` replaces Docsy's, which links the icon
+files Docsy ships with its own logo, with the three `tools/logo` writes to
+`static/favicons/`: the SVG, a 32 px PNG and the 180 px apple-touch-icon.
+Docsy's files are still served, but no page links them. `tools/logo` also
+writes `static/favicon.ico`, the 32 px PNG in an ICO, for a browser that asks
+for `/favicon.ico` without reading the page, such as for a feed.
 
 `layouts/404.html` is the page Cloudflare Pages serves, with status 404, for a
 path the site does not have: the search box and links to Capabilities, Docs,

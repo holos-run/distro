@@ -3,6 +3,12 @@
      page_class in front matter adds a class, such as hr-briefing. */ -}}
 {{ define "main" -}}
 <div class="container hr-page td-content{{ with .Params.page_class }} {{ . }}{{ end }}">
+  {{- if eq .Params.page_class "hr-briefing" }}
+  {{- /* The printed briefing's letterhead: the mark inlined, so its
+         currentColor takes the print heading colour. Print only, where the
+         navbar and its mark are hidden. */}}
+  <span class="hr-briefing__mark" aria-hidden="true">{{ readFile "static/images/logo-mono.svg" | safeHTML }}</span>
+  {{- end }}
   <h1>{{ .Title }}</h1>
   {{ with .Params.description }}<p class="lead">{{ . | markdownify }}</p>{{ end }}
   {{ .Content }}
