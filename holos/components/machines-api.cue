@@ -1162,6 +1162,22 @@ MachinesAPI: #MachinesAPI
 			enabled: Cluster.pins.machinesAPI.memberWorkers && setApps.enabled
 		}
 	}
+	// ownerSetSecrets, from 0.42.0 (pins.cue), splits setApps' set
+	// secrets in two: the server gives a member of a kind whose AppKind
+	// says sets.secrets owner its root's ownerSecret in place of
+	// setApps.setSecret, and every other member setApps.setSecret alone,
+	// so a root kind writes its owner-level credentials into ownerSecret
+	// for its own apps and credentials scoped to its data into setSecret
+	// for the rest (the Preview_Environments planning project, the item
+	// previews-get-scoped-credentials-to-their-layer). The server reads
+	// each with get on its one name, which the root's kind grants.
+	ownerSetSecrets: {
+		enabled: bool | *false
+		if Cluster.pins.machinesAPI.ownerSetSecrets != _|_ {
+			enabled: Cluster.pins.machinesAPI.ownerSetSecrets && setApps.enabled
+		}
+		ownerSecret: "machines-api-set-owner-secrets"
+	}
 	rulesDir:       "/etc/machines-api"
 	rulesKey:       "rules.json"
 	rulesFile:      "\(rulesDir)/\(rulesKey)"

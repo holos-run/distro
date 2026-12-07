@@ -110,6 +110,11 @@ func creatorClientModule(t *testing.T, version, claim, kinds string) string {
 	if v := reMachinesAPIVersion.FindStringSubmatch(pins); v != nil && v[2] == "0" && v[3] < "36" && len(v[3]) == 2 {
 		pins = regexp.MustCompile(`\n\t\tmemberWorkers: true\n`).ReplaceAllString(pins, "\n")
 	}
+	// The owner set secrets of 0.42.0 (ownerSetSecrets) go with a release
+	// before it.
+	if v := reMachinesAPIVersion.FindStringSubmatch(pins); v != nil && v[2] == "0" && v[3] < "42" && len(v[3]) == 2 {
+		pins = regexp.MustCompile(`\n\t\townerSetSecrets: +true\n`).ReplaceAllString(pins, "\n")
+	}
 	// The release's CRDs, which the component reads by version: the one
 	// vendored release's, under version's name.
 	crds := vendoredCRDs(t)

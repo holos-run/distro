@@ -362,6 +362,16 @@ import (
 		// background so (PersistenceLayer, components/persistence-layer.cue).
 		// It needs setApps.
 		memberWorkers?: bool
+		// ownerSetSecrets, from the release that gives a member of a kind
+		// whose AppKind says sets.secrets owner its root's
+		// machines-api-set-owner-secrets in place of its
+		// machines-api-set-secrets (Preview_Environments,
+		// previews-get-scoped-credentials-to-their-layer, 0.42.0), lets the
+		// persistence layer give its own apps the owner-level credentials
+		// and its previews credentials scoped to its data
+		// (MachinesAPI.ownerSetSecrets, components/persistence-layer.cue).
+		// It needs setApps.
+		ownerSetSecrets?: bool
 
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, MA.version)
 		let FollowsPools = strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 8
@@ -455,6 +465,14 @@ import (
 		}
 		if Workers && !SetApps {
 			_memberWorkers: "machinesAPI.memberWorkers needs setApps: a worker is a serving member (pins.cue)"
+		}
+		let Owner = [if MA.ownerSetSecrets != _|_ {MA.ownerSetSecrets}, false][0]
+		_ownerSetSecrets: "agrees with the version"
+		if Owner && !(strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 42) {
+			_ownerSetSecrets: "machinesAPI.ownerSetSecrets is set, but machines-api \(MA.version) is before 0.42.0, which gives a kind's members its root's owner set secrets only when its AppKind says so: unset it, or set it with version 0.42.0 or later (pins.cue)"
+		}
+		if Owner && !SetApps {
+			_ownerSetSecrets: "machinesAPI.ownerSetSecrets needs setApps: the set secrets are setApps' (pins.cue)"
 		}
 		let Only = [if MA.claimObjectsOnly != _|_ {MA.claimObjectsOnly}, false][0]
 		_claimObjectsOnly: "agrees with the version"
