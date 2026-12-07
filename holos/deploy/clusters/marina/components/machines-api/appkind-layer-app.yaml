@@ -50,4 +50,5 @@ spec:
     - persistence-layer
     runsWithMembers:
     - background
+    secrets: owner
     serves: true

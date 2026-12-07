@@ -32,11 +32,21 @@ import "list"
 //     record nests the Claim and the MachinesAPI and adds WEB_DOMAIN, its own
 //     URL, to its own fly secrets.
 //
-// A known limit: the set's secrets are the layer's owner-level credentials,
-// the same for every member, so every preview can read and change all of the
-// layer's data. Accepted for the preview demo, whose previews share the
-// layer's data by design and run the customer's own engineers' branches;
-// credentials scoped to each preview are not built.
+// The set's secrets come in two (MachinesAPI.ownerSetSecrets, the item
+// previews-get-scoped-credentials-to-their-layer). The layer's own apps,
+// layer-app, get its owner-level credentials: PostgreSQL's owner, RustFS's
+// root key, OpenSearch's admin, and the members' passwords, from which the
+// background makes the members' users at each start. Every other member, each
+// preview, gets credentials scoped to the layer's data (members): DML on
+// Onyx's tables and no DDL, the objects of Onyx's bucket alone, and the
+// documents of Onyx's indexes with no index, cluster or security admin. A
+// preview still shares, reads, changes and deletes the layer's data, by
+// design; it can no longer drop the schema, the bucket or an index, or change
+// who may reach them. Valkey has one user for every member, the owner's apps
+// among them, whose ACL refuses the commands that would wipe, reconfigure or
+// stop it, and USER_AUTH_SECRET stays shared: the previews share the layer's
+// users, whose rows a preview can already change. Before ownerSetSecrets,
+// every member gets the owner-level credentials.
 //
 // What a member gets of its root is what membership gives
 // (sets-of-related-claims) and the set's secrets: the connection to the
@@ -172,6 +182,41 @@ PersistenceLayer: {
 		// password; 32 letters and digits pass its check, and need no
 		// quoting in the fork's shell.
 		"layer-opensearch-admin": {length: 32, symbols: 0, digits: 6}
+		if MachinesAPI.ownerSetSecrets.enabled {
+			// The members' passwords. CloudNativePG reads a managed role's
+			// from a basic-auth Secret that names the role.
+			(members.postgresSecret): {length: 32, symbols: 0, username: members.postgres}
+			(members.s3Secret): {length: 40, symbols: 0}
+			(members.opensearchSecret): {length: 32, symbols: 0, digits: 6}
+		}
+	}
+
+	// members are the users of the credentials scoped to the layer's data
+	// that the layer gives its members but its own apps
+	// (MachinesAPI.ownerSetSecrets). The platform makes the PostgreSQL role,
+	// a CloudNativePG managed role with its password in the Secret
+	// postgresSecret; the layer's background makes the RustFS and OpenSearch
+	// users at each start, as its owner, from the passwords the owner set
+	// secrets give it (the holos-run/onyx-foss fork's
+	// onyx.holos_layer_members). The names are no secret; RustFS's key,
+	// the access key, is the user's name.
+	members: {
+		postgres:         "onyx_member"
+		postgresSecret:   "layer-pg-member"
+		s3:               "onyx-member"
+		s3Secret:         "layer-s3-member-secret-key"
+		opensearch:       "onyx_member"
+		opensearchSecret: "layer-opensearch-member"
+		// valkeyACL is the ACL of Valkey's one user, default, which every
+		// member uses, since Onyx sends no user name: every command but
+		// the server's administration (@admin: CONFIG, SHUTDOWN, ACL
+		// SETUSER, REPLICAOF, CLIENT KILL, DEBUG, MONITOR and the rest),
+		// the three that empty a database at once, KEYS, which blocks the
+		// server on a large keyspace, RESTORE and MIGRATE, which take or
+		// send a serialized key, and the subcommands that flush, delete,
+		// kill or restore scripts and functions. Valkey also checks the
+		// payload of any DUMP format it reads (sanitize-dump-payload).
+		valkeyACL: "~* &* +@all -@admin -flushall -flushdb -swapdb -keys -restore -restore-asking -migrate -script|flush -script|kill -function|flush -function|delete -function|kill -function|restore"
 	}
 
 	// reader is the ServiceAccount, Role and RoleBinding of the store the
@@ -187,6 +232,10 @@ PersistenceLayer: {
 	// holos-run/onyx-foss fork's compose files for a layer's apps and its
 	// previews (deployment/fly/README.md).
 	setSecrets: "layer-set-secrets"
+	// ownerSetSecrets is the ExternalSecret that writes the owner set
+	// secrets, MachinesAPI.ownerSetSecrets.ownerSecret, which layer-app's
+	// members alone are given.
+	ownerSetSecrets: "layer-set-owner-secrets"
 
 	// grant is the Role and RoleBinding that let machines-api get the set's
 	// secrets in the layer's namespace, and that one Secret alone.
@@ -307,6 +356,15 @@ if PersistenceLayer.enabled {
 				// requests.
 				if MachinesAPI.memberWorkers.enabled {
 					runsWithMembers: [PersistenceLayer.apps.background]
+				}
+
+				// The layer's own apps hold its owner-level credentials:
+				// RustFS's root key and OpenSearch's admin are theirs, and
+				// the background migrates the database and makes the
+				// members' users. Every other kind that joins a layer gets
+				// the scoped ones.
+				if MachinesAPI.ownerSetSecrets.enabled {
+					secrets: "owner"
 				}
 			}
 			// The images the fork's layer composes copy: holos-run's model

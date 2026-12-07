@@ -144,9 +144,9 @@ pins: marina: {
 	// apply, and 0.32.0 copies the API of daccfce3, which adds set_headers, so a cluster
 	// takes each together with its commit (docs/forks.md).
 	machinesAPI: {
-		version:       "0.41.0"
-		digest:        "sha256:e4a555b7bfd1578fc8f78e7bdcb25e702187b4c48116b5e5f2348745ab9f4470"
-		initDigest:    "sha256:169a742c757b1046352da051135b47d4c3bb9b5bb9d72f0d5cae5cad2c62568b"
+		version:       "0.42.0"
+		digest:        "sha256:ebba52a27f992f3333a3a2b67b8f4d543fdf623a0c37f070dcc56ff2019e0f45"
+		initDigest:    "sha256:fd40b31da0361322cfaa46eda301983bac1f857b5e00d7e9c2a190691e963c38"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true
@@ -164,6 +164,10 @@ pins: marina: {
 		// secrets at boot and the kinds' egress (MachinesAPI.setApps), from
 		// 0.35.0: the persistence-layer, layer-app and onyx-preview kinds.
 		setApps: true
+		// A persistence layer's previews get credentials scoped to its
+		// data, and only its own apps the owner's
+		// (MachinesAPI.ownerSetSecrets), from 0.42.0.
+		ownerSetSecrets: true
 		// The layer's background runs exactly while the layer has
 		// previews (MachinesAPI.memberWorkers), from 0.36.0.
 		memberWorkers: true

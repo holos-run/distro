@@ -295,6 +295,13 @@ _appKindOneDefinition: len(AppKindOf) & len([for _, K in AppKinds if K.definitio
 		// background (MachinesAPI.memberWorkers): only a kind that serves
 		// names them, since only its members are named for their root.
 		runsWithMembers: [...(=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" & strings.MaxRunes(63))]
+		// secrets is which of its root's set secrets a member of the kind is
+		// given at boot (MachinesAPI.ownerSetSecrets): member, the default,
+		// the credentials scoped to what any member may do, or owner, the
+		// root's owner-level ones, for the kind of the root's own apps
+		// alone. Only a member kind says owner.
+		secrets:        *"member" | "owner"
+		_ownerAMember:  !(secrets == "owner" && len(joins) == 0) & true
 		_rootOrMember:  !(root && len(joins) > 0) & true
 		_servesAMember: !(serves && len(joins) == 0) & true
 		_workersServe:  !(len(runsWithMembers) > 0 && !serves) & true
@@ -437,6 +444,13 @@ _appKindOneDefinition: len(AppKindOf) & len([for _, K in AppKinds if K.definitio
 			setApps: "kind \(name) serves its root's members or lists egress, which need machines-api 0.35.0 or later with setApps (MachinesAPI.setApps, components/machines-api.cue)"
 		}
 
+		// A kind whose members get their root's owner set secrets needs
+		// the release that gives them.
+		ownerSetSecrets: true
+		if sets.secrets == "owner" && !MachinesAPI.ownerSetSecrets.enabled {
+			ownerSetSecrets: "kind \(name) gets its root's owner set secrets, which need machines-api 0.42.0 or later with ownerSetSecrets (MachinesAPI.ownerSetSecrets, components/machines-api.cue)"
+		}
+
 		// A kind with members that run with their root's members needs
 		// the release that keeps them so.
 		memberWorkers: true
@@ -540,6 +554,7 @@ _appKindOneDefinition: len(AppKindOf) & len([for _, K in AppKinds if K.definitio
 					if len(K.st.joins) > 0 {joins: K.st.joins}
 					if K.st.serves {serves: true}
 					if len(K.st.runsWithMembers) > 0 {runsWithMembers: K.st.runsWithMembers}
+					if K.st.secrets == "owner" {secrets: "owner"}
 				}
 			}
 			if len(K.eg) > 0 {egress: K.eg}

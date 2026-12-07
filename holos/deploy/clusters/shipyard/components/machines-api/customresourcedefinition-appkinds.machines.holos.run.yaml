@@ -468,6 +468,22 @@ spec:
                     maxItems: 8
                     type: array
                     x-kubernetes-list-type: set
+                  secrets:
+                    description: |-
+                      Secrets is which of its root's set secrets a member of the kind is
+                      given at boot. member, the default, is the root's Secret
+                      machines-api-set-secrets: credentials scoped to what any member may
+                      do, such as a persistence layer's previews, which run branch code
+                      and must not be able to drop or wipe the layer's data. owner is the
+                      root's Secret machines-api-set-owner-secrets: the root's owner-level
+                      credentials, for the kind of the root's own apps alone, such as the
+                      layer's background, which migrates its database and makes the
+                      members' scoped users. A kind that does not say gets member. Only a
+                      kind that joins a root says owner.
+                    enum:
+                    - member
+                    - owner
+                    type: string
                   serves:
                     description: |-
                       Serves is whether a record of the kind, a member of its root,
@@ -486,6 +502,10 @@ spec:
                     members that run with them
                   rule: '!has(self.runsWithMembers) || size(self.runsWithMembers)
                     == 0 || (has(self.serves) && self.serves)'
+                - message: only a kind that joins a root is given its root's owner
+                    set secrets
+                  rule: '!has(self.secrets) || self.secrets != ''owner'' || (has(self.joins)
+                    && size(self.joins) > 0)'
             required:
             - definition
             - machines

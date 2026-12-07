@@ -1,5 +1,10 @@
 package holos
 
+import (
+	"list"
+	"strings"
+)
+
 // The persistence-layer and onyx-preview kinds' own resources
 // (PersistenceLayer, components/persistence-layer.cue). layer-app has none:
 // its apps' data lives in their Machines' DurableDirs, and its connection
@@ -25,11 +30,14 @@ if PersistenceLayer.enabled {
 	let Generated = {
 		for N, G in P.generated {
 			let ID = {
-				"valkey-password":        "ValkeyPassword"
-				"onyx-user-auth":         "OnyxUserAuth"
-				"layer-s3-access-key":    "S3AccessKey"
-				"layer-s3-secret-key":    "S3SecretKey"
-				"layer-opensearch-admin": "OpenSearchAdmin"
+				"valkey-password":            "ValkeyPassword"
+				"onyx-user-auth":             "OnyxUserAuth"
+				"layer-s3-access-key":        "S3AccessKey"
+				"layer-s3-secret-key":        "S3SecretKey"
+				"layer-opensearch-admin":     "OpenSearchAdmin"
+				"layer-pg-member":            "PGMember"
+				"layer-s3-member-secret-key": "S3MemberSecretKey"
+				"layer-opensearch-member":    "OpenSearchMember"
 			}[N]
 			(N): {
 				password:       "password\(ID)"
@@ -73,6 +81,13 @@ if PersistenceLayer.enabled {
 									template: {
 										engineVersion: "v2"
 										mergePolicy:   "Merge"
+										// A managed role's password, in the
+										// basic-auth Secret CloudNativePG
+										// reads, which names the role.
+										if G.username != _|_ {
+											type: "kubernetes.io/basic-auth"
+											data: username: G.username
+										}
 									}
 								}
 								dataFrom: [{
@@ -93,6 +108,142 @@ if PersistenceLayer.enabled {
 
 	// A cert-manager Issuer or Certificate is Ready when cert-manager says.
 	let ValkeyHost = "\(V.name).\(NS).svc.\(Domain)"
+
+	// Valkey's one user, default, which every member uses: with
+	// ownerSetSecrets, held to PersistenceLayer.members.valkeyACL, so no
+	// member wipes, reconfigures or stops it; before, the password alone.
+	let ValkeyAuth = [
+		if MachinesAPI.ownerSetSecrets.enabled {"sanitize-dump-payload yes\nuser default on >$VALKEY_PASSWORD \(P.members.valkeyACL)"},
+		"requirepass $VALKEY_PASSWORD",
+	][0]
+
+	// The set's secrets: the connection of members to the layer's data
+	// services and apps (the holos-run/onyx-foss fork's
+	// deployment/fly/README.md). The hosts are the full names the
+	// certificates and the passthrough rules match, and the set names of the
+	// layer's apps. OwnerData holds the layer's owner-level credentials,
+	// and, with ownerSetSecrets, the members' users and passwords as
+	// HOLOS_MEMBER_*; MemberData the same keys, with credentials scoped to
+	// the layer's data in place of the owner's (PersistenceLayer.members).
+	let OwnerData = {
+		POSTGRES_HOST:            "\(DB.service).\(NS).svc.\(Domain)"
+		POSTGRES_USER:            "{{ .username }}"
+		POSTGRES_PASSWORD:        "{{ .password }}"
+		POSTGRES_DB:              "{{ .dbname }}"
+		POSTGRES_CA_PEM:          "{{ .postgresCA }}"
+		REDIS_HOST:               ValkeyHost
+		REDIS_PASSWORD:           "{{ .redisPassword }}"
+		REDIS_CA_PEM:             "{{ .redisCA }}"
+		S3_ENDPOINT_URL:          "http://\((P.#SetHost & {app: P.apps.rustfs}).out):\(P.setPort)"
+		S3_AWS_ACCESS_KEY_ID:     "{{ .s3AccessKey }}"
+		S3_AWS_SECRET_ACCESS_KEY: "{{ .s3SecretKey }}"
+		OPENSEARCH_HOST: (P.#SetHost & {app: P.apps.opensearch}).out
+		OPENSEARCH_ADMIN_USERNAME: "admin"
+		OPENSEARCH_ADMIN_PASSWORD: "{{ .opensearchAdmin }}"
+		USER_AUTH_SECRET:          "{{ .userAuth }}"
+		if MachinesAPI.ownerSetSecrets.enabled {
+			HOLOS_MEMBER_POSTGRES_USER:        P.members.postgres
+			HOLOS_MEMBER_POSTGRES_PASSWORD:    "{{ .postgresMember }}"
+			HOLOS_MEMBER_S3_ACCESS_KEY_ID:     P.members.s3
+			HOLOS_MEMBER_S3_SECRET_ACCESS_KEY: "{{ .s3MemberSecretKey }}"
+			HOLOS_MEMBER_OPENSEARCH_USERNAME:  P.members.opensearch
+			HOLOS_MEMBER_OPENSEARCH_PASSWORD:  "{{ .opensearchMember }}"
+		}
+	}
+	let Ref = {
+		key:      string
+		property: string
+		secret:   string
+		out: {secretKey: key, remoteRef: {"key": secret, "property": property}}
+	}
+	let OwnerRefs = [
+		for K in ["username", "password", "dbname"] {(Ref & {key: K, secret: DB.appSecret, property: K}).out},
+		(Ref & {key: "postgresCA", secret: DB.caSecret, property: "ca.crt"}).out,
+		(Ref & {key: "redisCA", secret: V.ca.secret, property: "ca.crt"}).out,
+		(Ref & {key: "redisPassword", secret: V.password, property: "password"}).out,
+		(Ref & {key: "s3AccessKey", secret: "layer-s3-access-key", property: "password"}).out,
+		(Ref & {key: "s3SecretKey", secret: "layer-s3-secret-key", property: "password"}).out,
+		(Ref & {key: "opensearchAdmin", secret: "layer-opensearch-admin", property: "password"}).out,
+		(Ref & {key: "userAuth", secret: "onyx-user-auth", property: "password"}).out,
+		if MachinesAPI.ownerSetSecrets.enabled {
+			(Ref & {key: "postgresMember", secret: P.members.postgresSecret, property: "password"}).out
+		},
+		if MachinesAPI.ownerSetSecrets.enabled {
+			(Ref & {key: "s3MemberSecretKey", secret: P.members.s3Secret, property: "password"}).out
+		},
+		if MachinesAPI.ownerSetSecrets.enabled {
+			(Ref & {key: "opensearchMember", secret: P.members.opensearchSecret, property: "password"}).out
+		},
+	]
+
+	// The scoped keys: the members' users in place of the owner's.
+	let Scoped = {
+		POSTGRES_USER:             P.members.postgres
+		POSTGRES_PASSWORD:         "{{ .postgresMember }}"
+		S3_AWS_ACCESS_KEY_ID:      P.members.s3
+		S3_AWS_SECRET_ACCESS_KEY:  "{{ .s3MemberSecretKey }}"
+		OPENSEARCH_ADMIN_USERNAME: P.members.opensearch
+		OPENSEARCH_ADMIN_PASSWORD: "{{ .opensearchMember }}"
+	}
+	let MemberData = {
+		for K, X in OwnerData if Scoped[K] == _|_ && !strings.HasPrefix(K, "HOLOS_MEMBER_") {(K): X}
+		Scoped
+	}
+	let MemberRefs = [
+		for R in OwnerRefs if list.Contains(["dbname", "postgresCA", "redisCA", "redisPassword", "userAuth", "postgresMember", "s3MemberSecretKey", "opensearchMember"], R.secretKey) {R},
+	]
+
+	// Before ownerSetSecrets, the one set secret holds the owner's.
+	let SetData = [if MachinesAPI.ownerSetSecrets.enabled {MemberData}, OwnerData][0]
+	let SetRefs = [if MachinesAPI.ownerSetSecrets.enabled {MemberRefs}, OwnerRefs][0]
+
+	// LayerSetSecrets is an ExternalSecret that writes a set secret, secret,
+	// from setData and setRefs, which it owns, once the database, Valkey's
+	// certificate and the generated credentials are made.
+	let LayerSetSecrets = {
+		esID:   string
+		esName: string
+		secret: string
+		setData: {...}
+		setRefs: [...]
+		out: {
+			"id": esID
+			template: {
+				apiVersion: "external-secrets.io/v1"
+				kind:       "ExternalSecret"
+				metadata: {
+					name:      esName
+					namespace: NS
+					annotations: {
+						"\(After)database":             "${database.metadata.name}"
+						"\(After)certificateValkeyTLS": "${certificateValkeyTLS.metadata.name}"
+						for N, _ in P.generated {
+							"\(After)\(Generated[N].externalSecret)": "${\(Generated[N].externalSecret).metadata.name}"
+						}
+					}
+				}
+				spec: {
+					refreshInterval: "1h"
+					secretStoreRef: {
+						kind: "SecretStore"
+						name: "${secretStoreLayerSecrets.metadata.name}"
+					}
+					target: {
+						name:           secret
+						creationPolicy: "Owner"
+						deletionPolicy: "Delete"
+						template: {
+							engineVersion: "v2"
+							mergePolicy:   "Replace"
+							data:          setData
+						}
+					}
+					data: setRefs
+				}
+			}
+			readyWhen: [(Ready & {"id": esID}).out]
+		}
+	}
 
 	AppRootExtras: (P.layer.kind): [
 		// The database, as onyx-standalone's (onyx_standalone.cue): one
@@ -115,7 +266,25 @@ if PersistenceLayer.enabled {
 						services: disabledDefaultServices: ["r", "ro"]
 						// Onyx's migration 495cb26ce93e creates this role
 						// when it does not exist, and the owner may not.
-						roles: [{name: "db_readonly_user", ensure: "present", login: false}]
+						roles: [
+							{name: "db_readonly_user", ensure: "present", login: false},
+							// The members' role (PersistenceLayer.members),
+							// which the background grants DML on Onyx's
+							// tables at each start, as their owner. It
+							// owns nothing and makes nothing.
+							if MachinesAPI.ownerSetSecrets.enabled {
+								name:        P.members.postgres
+								ensure:      "present"
+								login:       true
+								inherit:     true
+								createdb:    false
+								createrole:  false
+								superuser:   false
+								replication: false
+								bypassrls:   false
+								passwordSecret: name: "${\(Generated[P.members.postgresSecret].externalSecret).metadata.name}"
+							},
+						]
 					}
 					enableSuperuserAccess: false
 					enablePDB:             false
@@ -261,7 +430,7 @@ if PersistenceLayer.enabled {
 									dir /data
 									maxmemory \(V.maxmemory)
 									maxmemory-policy noeviction
-									requirepass $VALKEY_PASSWORD
+									\(ValkeyAuth)
 									EOF
 									exec valkey-server /tmp/valkey.conf
 									"""]
@@ -401,70 +570,24 @@ if PersistenceLayer.enabled {
 		// Machines at boot (MachinesAPI.setApps). The hosts are the full
 		// names the certificates and the passthrough rules match, and the
 		// set names of the layer's apps.
-		{
-			id: "externalSecretLayerSetSecrets"
-			template: {
-				apiVersion: "external-secrets.io/v1"
-				kind:       "ExternalSecret"
-				metadata: {
-					name:      P.setSecrets
-					namespace: NS
-					annotations: {
-						"\(After)database":             "${database.metadata.name}"
-						"\(After)certificateValkeyTLS": "${certificateValkeyTLS.metadata.name}"
-						for N, _ in P.generated {
-							"\(After)\(Generated[N].externalSecret)": "${\(Generated[N].externalSecret).metadata.name}"
-						}
-					}
-				}
-				spec: {
-					refreshInterval: "1h"
-					secretStoreRef: {
-						kind: "SecretStore"
-						name: "${secretStoreLayerSecrets.metadata.name}"
-					}
-					target: {
-						name:           MachinesAPI.setApps.setSecret
-						creationPolicy: "Owner"
-						deletionPolicy: "Delete"
-						template: {
-							engineVersion: "v2"
-							mergePolicy:   "Replace"
-							data: {
-								POSTGRES_HOST:             "\(DB.service).\(NS).svc.\(Domain)"
-								POSTGRES_USER:             "{{ .username }}"
-								POSTGRES_PASSWORD:         "{{ .password }}"
-								POSTGRES_DB:               "{{ .dbname }}"
-								POSTGRES_CA_PEM:           "{{ .postgresCA }}"
-								REDIS_HOST:                ValkeyHost
-								REDIS_PASSWORD:            "{{ .redisPassword }}"
-								REDIS_CA_PEM:              "{{ .redisCA }}"
-								S3_ENDPOINT_URL:           "http://\((P.#SetHost & {app: P.apps.rustfs}).out):\(P.setPort)"
-								S3_AWS_ACCESS_KEY_ID:      "{{ .s3AccessKey }}"
-								S3_AWS_SECRET_ACCESS_KEY:  "{{ .s3SecretKey }}"
-								OPENSEARCH_HOST:           (P.#SetHost & {app: P.apps.opensearch}).out
-								OPENSEARCH_ADMIN_USERNAME: "admin"
-								OPENSEARCH_ADMIN_PASSWORD: "{{ .opensearchAdmin }}"
-								USER_AUTH_SECRET:          "{{ .userAuth }}"
-							}
-						}
-					}
-					data: [
-						for K in ["username", "password", "dbname"] {
-							secretKey: K
-							remoteRef: {key: DB.appSecret, property: K}
-						},
-						{secretKey: "postgresCA", remoteRef: {key: DB.caSecret, property: "ca.crt"}},
-						{secretKey: "redisCA", remoteRef: {key: V.ca.secret, property: "ca.crt"}},
-						{secretKey: "redisPassword", remoteRef: {key: V.password, property: "password"}},
-						{secretKey: "s3AccessKey", remoteRef: {key: "layer-s3-access-key", property: "password"}},
-						{secretKey: "s3SecretKey", remoteRef: {key: "layer-s3-secret-key", property: "password"}},
-						{secretKey: "opensearchAdmin", remoteRef: {key: "layer-opensearch-admin", property: "password"}},
-						{secretKey: "userAuth", remoteRef: {key: "onyx-user-auth", property: "password"}},
-					]
-				}
-			}
-			readyWhen: [(Ready & {id: "externalSecretLayerSetSecrets"}).out]
+		(LayerSetSecrets & {
+			esID:    "externalSecretLayerSetSecrets"
+			esName:  P.setSecrets
+			secret:  MachinesAPI.setApps.setSecret
+			setData: SetData
+			setRefs: SetRefs
+		}).out,
+		// The owner set secrets, which layer-app's members alone are given:
+		// the owner-level credentials and the members' passwords, from which
+		// the background makes the members' users.
+		if MachinesAPI.ownerSetSecrets.enabled {
+			(LayerSetSecrets & {
+				esID:    "externalSecretLayerSetOwnerSecrets"
+				esName:  P.ownerSetSecrets
+				secret:  MachinesAPI.ownerSetSecrets.ownerSecret
+				setData: OwnerData
+				setRefs: OwnerRefs
+			}).out
 		},
 
 		// machines-api may get the set's secrets in the layer's namespace,
@@ -481,7 +604,10 @@ if PersistenceLayer.enabled {
 				rules: [{
 					apiGroups: [""]
 					resources: ["secrets"]
-					resourceNames: [MachinesAPI.setApps.setSecret]
+					resourceNames: [
+						MachinesAPI.setApps.setSecret,
+						if MachinesAPI.ownerSetSecrets.enabled {MachinesAPI.ownerSetSecrets.ownerSecret},
+					]
 					verbs: ["get"]
 				}]
 			}

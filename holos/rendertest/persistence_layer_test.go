@@ -23,6 +23,7 @@ const (
 	previewKind      = "onyx-preview"
 	previewRecord    = "OnyxPreview"
 	setSecretName    = "machines-api-set-secrets"
+	ownerSecretName  = "machines-api-set-owner-secrets"
 	valkeyCAPolicy   = "persistence-layer-valkey-ca"
 	valkeyTLSPolicy  = "persistence-layer-valkey-server"
 	layerFixtureName = "onyx-layer-3f9a"
@@ -38,6 +39,23 @@ var layerSetSecrets = []string{
 	"S3_AWS_ACCESS_KEY_ID", "S3_AWS_SECRET_ACCESS_KEY", "S3_ENDPOINT_URL",
 	"USER_AUTH_SECRET",
 }
+
+// layerOwnerOnly are the keys of the owner set secrets beside
+// layerSetSecrets: the members' users and passwords, from which the layer's
+// background makes the members' RustFS and OpenSearch users
+// (MachinesAPI.ownerSetSecrets).
+var layerOwnerOnly = []string{
+	"HOLOS_MEMBER_OPENSEARCH_PASSWORD", "HOLOS_MEMBER_OPENSEARCH_USERNAME",
+	"HOLOS_MEMBER_POSTGRES_PASSWORD", "HOLOS_MEMBER_POSTGRES_USER",
+	"HOLOS_MEMBER_S3_ACCESS_KEY_ID", "HOLOS_MEMBER_S3_SECRET_ACCESS_KEY",
+}
+
+// The members' users (PersistenceLayer.members).
+const (
+	memberPostgres   = "onyx_member"
+	memberS3         = "onyx-member"
+	memberOpenSearch = "onyx_member"
+)
 
 // TestPersistenceLayerRendered checks where the kinds render: on marina,
 // which pins machines-api with setApps and the layer's Valkey, the three
@@ -131,6 +149,16 @@ func TestPersistenceLayerKinds(t *testing.T) {
 	}
 	if strings.Contains(string(crd), "runsWithMembers:") {
 		wantApp["runsWithMembers"] = []any{"background"}
+	}
+	// The layer's own apps get the owner set secrets once the pinned
+	// machines-api gives them by kind (MachinesAPI.ownerSetSecrets), whose
+	// AppKind CRD takes sets.secrets; a preview never says so, and gets
+	// the scoped ones.
+	if sets, _ := app["sets"].(map[string]any); sets["secrets"] != nil {
+		if !strings.Contains(string(crd), "machines-api-set-owner-secrets") {
+			t.Errorf("%s: sets.secrets %v, which the rendered AppKind CRD does not take", layerAppKind, sets["secrets"])
+		}
+		wantApp["secrets"] = "owner"
 	}
 	if !reflect.DeepEqual(app["sets"], wantApp) {
 		t.Errorf("%s: sets %v, want %v", layerAppKind, app["sets"], wantApp)
@@ -240,7 +268,18 @@ func TestPersistenceLayerDefinition(t *testing.T) {
 	pod := sts["spec"].(map[string]any)["template"].(map[string]any)["spec"].(map[string]any)
 	c := pod["containers"].([]any)[0].(map[string]any)
 	cmd := fmt.Sprint(c["command"])
-	for _, want := range []string{"port 0", "tls-port 6379", "tls-cert-file /tls/tls.crt", "requirepass $VALKEY_PASSWORD", "exec valkey-server /tmp/valkey.conf"} {
+	// With the owner set secrets, the layer's members share Valkey's one
+	// user, default, held to an ACL that refuses the commands that would
+	// wipe, reconfigure or stop it.
+	_, scoped := objs["externalSecretLayerSetOwnerSecrets"]
+	auth := "requirepass $VALKEY_PASSWORD"
+	if scoped {
+		auth = "sanitize-dump-payload yes\nuser default on >$VALKEY_PASSWORD ~* &* +@all -@admin -flushall -flushdb -swapdb -keys -restore -restore-asking -migrate -script|flush -script|kill -function|flush -function|delete -function|kill -function|restore"
+		if strings.Contains(cmd, "requirepass") {
+			t.Errorf("valkey command %q: requirepass beside the default user's ACL", cmd)
+		}
+	}
+	for _, want := range []string{"port 0", "tls-port 6379", "tls-cert-file /tls/tls.crt", auth, "exec valkey-server /tmp/valkey.conf"} {
 		if !strings.Contains(cmd, want) {
 			t.Errorf("valkey command %q lacks %q", cmd, want)
 		}
@@ -263,20 +302,32 @@ func TestPersistenceLayerDefinition(t *testing.T) {
 		t.Errorf("valkey certificate issuer %v, want the layer's CA Issuer", ref)
 	}
 
-	// The set's secrets.
-	es := objs["externalSecretLayerSetSecrets"]["spec"].(map[string]any)
-	target := es["target"].(map[string]any)
-	if target["name"] != setSecretName || target["creationPolicy"] != "Owner" {
-		t.Errorf("set secrets target %v, want %s, owned", target, setSecretName)
+	// The set's secrets: one ExternalSecret for each set secret, with the
+	// owner set secrets the members' scoped one beside the owner's.
+	setData := func(id, name string) (map[string]any, []map[string]any) {
+		t.Helper()
+		es := objs[id]["spec"].(map[string]any)
+		target := es["target"].(map[string]any)
+		if target["name"] != name || target["creationPolicy"] != "Owner" {
+			t.Errorf("%s target %v, want %s, owned", id, target, name)
+		}
+		var refs []map[string]any
+		for _, d := range es["data"].([]any) {
+			refs = append(refs, d.(map[string]any))
+		}
+		return target["template"].(map[string]any)["data"].(map[string]any), refs
 	}
-	data := target["template"].(map[string]any)["data"].(map[string]any)
-	var keys []string
-	for k := range data {
-		keys = append(keys, k)
+	keysOf := func(m map[string]any) []string {
+		var keys []string
+		for k := range m {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		return keys
 	}
-	sort.Strings(keys)
-	if !reflect.DeepEqual(keys, layerSetSecrets) {
-		t.Errorf("set secrets keys %v, want %v", keys, layerSetSecrets)
+	data, refs := setData("externalSecretLayerSetSecrets", setSecretName)
+	if !reflect.DeepEqual(keysOf(data), layerSetSecrets) {
+		t.Errorf("set secrets keys %v, want %v", keysOf(data), layerSetSecrets)
 	}
 	for k, want := range map[string]string{
 		"S3_ENDPOINT_URL": "http://set-" + layerFixtureName + "-rustfs.machines-api.svc.cluster.local:8082",
@@ -288,9 +339,73 @@ func TestPersistenceLayerDefinition(t *testing.T) {
 			t.Errorf("set secret %s = %v, want %s", k, data[k], want)
 		}
 	}
+	allRefs := refs
+	if scoped {
+		// The members' set secrets name the members' users, and read none
+		// of the owner's credentials: not the database owner's login, the
+		// RustFS root key nor OpenSearch's admin password.
+		for k, want := range map[string]string{
+			"POSTGRES_USER":             memberPostgres,
+			"S3_AWS_ACCESS_KEY_ID":      memberS3,
+			"OPENSEARCH_ADMIN_USERNAME": memberOpenSearch,
+		} {
+			if data[k] != want {
+				t.Errorf("the members' set secret %s = %v, want %s", k, data[k], want)
+			}
+		}
+		for _, r := range refs {
+			rr := r["remoteRef"].(map[string]any)
+			switch key, prop := fmt.Sprint(rr["key"]), fmt.Sprint(rr["property"]); {
+			case key == "db-app" && prop != "dbname",
+				key == "layer-s3-access-key", key == "layer-s3-secret-key", key == "layer-opensearch-admin":
+				t.Errorf("the members' set secrets read the owner's %s %s", key, prop)
+			}
+		}
+		odata, orefs := setData("externalSecretLayerSetOwnerSecrets", ownerSecretName)
+		want := append(slices.Clone(layerSetSecrets), layerOwnerOnly...)
+		sort.Strings(want)
+		if !reflect.DeepEqual(keysOf(odata), want) {
+			t.Errorf("owner set secrets keys %v, want %v", keysOf(odata), want)
+		}
+		for k, want := range map[string]string{
+			"OPENSEARCH_ADMIN_USERNAME":        "admin",
+			"HOLOS_MEMBER_POSTGRES_USER":       memberPostgres,
+			"HOLOS_MEMBER_S3_ACCESS_KEY_ID":    memberS3,
+			"HOLOS_MEMBER_OPENSEARCH_USERNAME": memberOpenSearch,
+		} {
+			if odata[k] != want {
+				t.Errorf("owner set secret %s = %v, want %s", k, odata[k], want)
+			}
+		}
+		for _, k := range layerSetSecrets {
+			if k != "POSTGRES_USER" && k != "POSTGRES_PASSWORD" && !strings.HasPrefix(k, "S3_AWS_") && !strings.HasPrefix(k, "OPENSEARCH_ADMIN_") && odata[k] != data[k] {
+				t.Errorf("set secret %s differs: owner %v, members %v", k, odata[k], data[k])
+			}
+		}
+		allRefs = append(allRefs, orefs...)
+
+		// The members' PostgreSQL role, which CloudNativePG makes from a
+		// basic-auth Secret that names it; it owns nothing.
+		var member map[string]any
+		for _, r := range db["spec"].(map[string]any)["managed"].(map[string]any)["roles"].([]any) {
+			if r := r.(map[string]any); r["name"] == memberPostgres {
+				member = r
+			}
+		}
+		if member == nil || member["login"] != true || member["superuser"] != false || member["createdb"] != false || member["createrole"] != false ||
+			fmt.Sprint(member["passwordSecret"]) != "map[name:layer-pg-member]" {
+			t.Errorf("the members' managed role %v", member)
+		}
+		pg := objs["externalSecretPGMember"]["spec"].(map[string]any)["target"].(map[string]any)["template"].(map[string]any)
+		if pg["type"] != "kubernetes.io/basic-auth" || fmt.Sprint(pg["data"]) != "map[username:"+memberPostgres+"]" {
+			t.Errorf("the members' role Secret template %v", pg)
+		}
+	} else if _, ok := objs["externalSecretPGMember"]; ok {
+		t.Errorf("the members' role Secret renders without the owner set secrets")
+	}
 	var sources []string
-	for _, d := range es["data"].([]any) {
-		sources = append(sources, fmt.Sprint(d.(map[string]any)["remoteRef"].(map[string]any)["key"]))
+	for _, d := range allRefs {
+		sources = append(sources, fmt.Sprint(d["remoteRef"].(map[string]any)["key"]))
 	}
 	slices.Sort(sources)
 	sources = slices.Compact(sources)
@@ -299,13 +414,24 @@ func TestPersistenceLayerDefinition(t *testing.T) {
 		granted = append(granted, fmt.Sprint(n))
 	}
 	slices.Sort(granted)
+	// The store reads the set secrets' sources and, with the owner set
+	// secrets, the members' role Secret, which CloudNativePG reads itself.
+	if scoped {
+		sources = append(sources, "layer-pg-member")
+		slices.Sort(sources)
+		sources = slices.Compact(sources)
+	}
 	if !reflect.DeepEqual(sources, granted) {
 		t.Errorf("the store reads %v, the set secrets read %v", granted, sources)
 	}
 
 	// machines-api's grant.
 	role := objs["roleMachinesAPISetSecrets"]
-	if got := fmt.Sprint(role["rules"]); got != "[map[apiGroups:[] resourceNames:["+setSecretName+"] resources:[secrets] verbs:[get]]]" {
+	grantedNames := setSecretName
+	if scoped {
+		grantedNames += " " + ownerSecretName
+	}
+	if got := fmt.Sprint(role["rules"]); got != "[map[apiGroups:[] resourceNames:["+grantedNames+"] resources:[secrets] verbs:[get]]]" {
 		t.Errorf("machines-api's Role %s", got)
 	}
 	if got := fmt.Sprint(objs["roleBindingMachinesAPISetSecrets"]["subjects"]); got != "[map[kind:ServiceAccount name:machines-api namespace:machines-api]]" {
