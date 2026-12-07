@@ -62,6 +62,17 @@ spec:
                         - ensure: present
                           login: false
                           name: db_readonly_user
+                        - bypassrls: false
+                          createdb: false
+                          createrole: false
+                          ensure: present
+                          inherit: true
+                          login: true
+                          name: onyx_member
+                          passwordSecret:
+                            name: ${externalSecretPGMember.metadata.name}
+                          replication: false
+                          superuser: false
                     services:
                         disabledDefaultServices:
                             - r
@@ -188,7 +199,8 @@ spec:
                                   dir /data
                                   maxmemory 256mb
                                   maxmemory-policy noeviction
-                                  requirepass $VALKEY_PASSWORD
+                                  sanitize-dump-payload yes
+                                  user default on >$VALKEY_PASSWORD ~* &* +@all -@admin -flushall -flushdb -swapdb -keys -restore -restore-asking -migrate -script|flush -script|kill -function|flush -function|delete -function|kill -function|restore
                                   EOF
                                   exec valkey-server /tmp/valkey.conf
                               env:
@@ -438,6 +450,115 @@ spec:
                     template:
                         engineVersion: v2
                         mergePolicy: Merge
+        - id: passwordPGMember
+          template:
+            apiVersion: generators.external-secrets.io/v1alpha1
+            kind: Password
+            metadata:
+                name: layer-pg-member
+                namespace: ${claim.status.namespace}
+            spec:
+                allowRepeat: true
+                length: 32
+                noUpper: false
+                symbols: 0
+        - id: externalSecretPGMember
+          readyWhen:
+            - ${externalSecretPGMember.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: external-secrets.io/v1
+            kind: ExternalSecret
+            metadata:
+                name: layer-pg-member
+                namespace: ${claim.status.namespace}
+            spec:
+                dataFrom:
+                    - sourceRef:
+                        generatorRef:
+                            apiVersion: generators.external-secrets.io/v1alpha1
+                            kind: Password
+                            name: ${passwordPGMember.metadata.name}
+                refreshPolicy: CreatedOnce
+                target:
+                    creationPolicy: Owner
+                    name: layer-pg-member
+                    template:
+                        data:
+                            username: onyx_member
+                        engineVersion: v2
+                        mergePolicy: Merge
+                        type: kubernetes.io/basic-auth
+        - id: passwordS3MemberSecretKey
+          template:
+            apiVersion: generators.external-secrets.io/v1alpha1
+            kind: Password
+            metadata:
+                name: layer-s3-member-secret-key
+                namespace: ${claim.status.namespace}
+            spec:
+                allowRepeat: true
+                length: 40
+                noUpper: false
+                symbols: 0
+        - id: externalSecretS3MemberSecretKey
+          readyWhen:
+            - ${externalSecretS3MemberSecretKey.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: external-secrets.io/v1
+            kind: ExternalSecret
+            metadata:
+                name: layer-s3-member-secret-key
+                namespace: ${claim.status.namespace}
+            spec:
+                dataFrom:
+                    - sourceRef:
+                        generatorRef:
+                            apiVersion: generators.external-secrets.io/v1alpha1
+                            kind: Password
+                            name: ${passwordS3MemberSecretKey.metadata.name}
+                refreshPolicy: CreatedOnce
+                target:
+                    creationPolicy: Owner
+                    name: layer-s3-member-secret-key
+                    template:
+                        engineVersion: v2
+                        mergePolicy: Merge
+        - id: passwordOpenSearchMember
+          template:
+            apiVersion: generators.external-secrets.io/v1alpha1
+            kind: Password
+            metadata:
+                name: layer-opensearch-member
+                namespace: ${claim.status.namespace}
+            spec:
+                allowRepeat: true
+                digits: 6
+                length: 32
+                noUpper: false
+                symbols: 0
+        - id: externalSecretOpenSearchMember
+          readyWhen:
+            - ${externalSecretOpenSearchMember.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: external-secrets.io/v1
+            kind: ExternalSecret
+            metadata:
+                name: layer-opensearch-member
+                namespace: ${claim.status.namespace}
+            spec:
+                dataFrom:
+                    - sourceRef:
+                        generatorRef:
+                            apiVersion: generators.external-secrets.io/v1alpha1
+                            kind: Password
+                            name: ${passwordOpenSearchMember.metadata.name}
+                refreshPolicy: CreatedOnce
+                target:
+                    creationPolicy: Owner
+                    name: layer-opensearch-member
+                    template:
+                        engineVersion: v2
+                        mergePolicy: Merge
         - id: serviceAccountLayerSecretsReader
           template:
             apiVersion: v1
@@ -464,6 +585,9 @@ spec:
                     - layer-s3-secret-key
                     - layer-opensearch-admin
                     - valkey-password
+                    - layer-pg-member
+                    - layer-s3-member-secret-key
+                    - layer-opensearch-member
                   resources:
                     - secrets
                   verbs:
@@ -516,10 +640,94 @@ spec:
                     machines.holos.run/after-database: ${database.metadata.name}
                     machines.holos.run/after-externalSecretOnyxUserAuth: ${externalSecretOnyxUserAuth.metadata.name}
                     machines.holos.run/after-externalSecretOpenSearchAdmin: ${externalSecretOpenSearchAdmin.metadata.name}
+                    machines.holos.run/after-externalSecretOpenSearchMember: ${externalSecretOpenSearchMember.metadata.name}
+                    machines.holos.run/after-externalSecretPGMember: ${externalSecretPGMember.metadata.name}
                     machines.holos.run/after-externalSecretS3AccessKey: ${externalSecretS3AccessKey.metadata.name}
+                    machines.holos.run/after-externalSecretS3MemberSecretKey: ${externalSecretS3MemberSecretKey.metadata.name}
                     machines.holos.run/after-externalSecretS3SecretKey: ${externalSecretS3SecretKey.metadata.name}
                     machines.holos.run/after-externalSecretValkeyPassword: ${externalSecretValkeyPassword.metadata.name}
                 name: layer-set-secrets
+                namespace: ${claim.status.namespace}
+            spec:
+                data:
+                    - remoteRef:
+                        key: db-app
+                        property: dbname
+                      secretKey: dbname
+                    - remoteRef:
+                        key: db-ca
+                        property: ca.crt
+                      secretKey: postgresCA
+                    - remoteRef:
+                        key: valkey-ca
+                        property: ca.crt
+                      secretKey: redisCA
+                    - remoteRef:
+                        key: valkey-password
+                        property: password
+                      secretKey: redisPassword
+                    - remoteRef:
+                        key: onyx-user-auth
+                        property: password
+                      secretKey: userAuth
+                    - remoteRef:
+                        key: layer-pg-member
+                        property: password
+                      secretKey: postgresMember
+                    - remoteRef:
+                        key: layer-s3-member-secret-key
+                        property: password
+                      secretKey: s3MemberSecretKey
+                    - remoteRef:
+                        key: layer-opensearch-member
+                        property: password
+                      secretKey: opensearchMember
+                refreshInterval: 1h
+                secretStoreRef:
+                    kind: SecretStore
+                    name: ${secretStoreLayerSecrets.metadata.name}
+                target:
+                    creationPolicy: Owner
+                    deletionPolicy: Delete
+                    name: machines-api-set-secrets
+                    template:
+                        data:
+                            OPENSEARCH_ADMIN_PASSWORD: '{{ .opensearchMember }}'
+                            OPENSEARCH_ADMIN_USERNAME: onyx_member
+                            OPENSEARCH_HOST: set-${schema.metadata.name}-opensearch.machines-api.svc.cluster.local
+                            POSTGRES_CA_PEM: '{{ .postgresCA }}'
+                            POSTGRES_DB: '{{ .dbname }}'
+                            POSTGRES_HOST: db-rw.${claim.status.namespace}.svc.cluster.local
+                            POSTGRES_PASSWORD: '{{ .postgresMember }}'
+                            POSTGRES_USER: onyx_member
+                            REDIS_CA_PEM: '{{ .redisCA }}'
+                            REDIS_HOST: valkey.${claim.status.namespace}.svc.cluster.local
+                            REDIS_PASSWORD: '{{ .redisPassword }}'
+                            S3_AWS_ACCESS_KEY_ID: onyx-member
+                            S3_AWS_SECRET_ACCESS_KEY: '{{ .s3MemberSecretKey }}'
+                            S3_ENDPOINT_URL: http://set-${schema.metadata.name}-rustfs.machines-api.svc.cluster.local:8082
+                            USER_AUTH_SECRET: '{{ .userAuth }}'
+                        engineVersion: v2
+                        mergePolicy: Replace
+        - id: externalSecretLayerSetOwnerSecrets
+          readyWhen:
+            - ${externalSecretLayerSetOwnerSecrets.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: external-secrets.io/v1
+            kind: ExternalSecret
+            metadata:
+                annotations:
+                    machines.holos.run/after-certificateValkeyTLS: ${certificateValkeyTLS.metadata.name}
+                    machines.holos.run/after-database: ${database.metadata.name}
+                    machines.holos.run/after-externalSecretOnyxUserAuth: ${externalSecretOnyxUserAuth.metadata.name}
+                    machines.holos.run/after-externalSecretOpenSearchAdmin: ${externalSecretOpenSearchAdmin.metadata.name}
+                    machines.holos.run/after-externalSecretOpenSearchMember: ${externalSecretOpenSearchMember.metadata.name}
+                    machines.holos.run/after-externalSecretPGMember: ${externalSecretPGMember.metadata.name}
+                    machines.holos.run/after-externalSecretS3AccessKey: ${externalSecretS3AccessKey.metadata.name}
+                    machines.holos.run/after-externalSecretS3MemberSecretKey: ${externalSecretS3MemberSecretKey.metadata.name}
+                    machines.holos.run/after-externalSecretS3SecretKey: ${externalSecretS3SecretKey.metadata.name}
+                    machines.holos.run/after-externalSecretValkeyPassword: ${externalSecretValkeyPassword.metadata.name}
+                name: layer-set-owner-secrets
                 namespace: ${claim.status.namespace}
             spec:
                 data:
@@ -563,6 +771,18 @@ spec:
                         key: onyx-user-auth
                         property: password
                       secretKey: userAuth
+                    - remoteRef:
+                        key: layer-pg-member
+                        property: password
+                      secretKey: postgresMember
+                    - remoteRef:
+                        key: layer-s3-member-secret-key
+                        property: password
+                      secretKey: s3MemberSecretKey
+                    - remoteRef:
+                        key: layer-opensearch-member
+                        property: password
+                      secretKey: opensearchMember
                 refreshInterval: 1h
                 secretStoreRef:
                     kind: SecretStore
@@ -570,9 +790,15 @@ spec:
                 target:
                     creationPolicy: Owner
                     deletionPolicy: Delete
-                    name: machines-api-set-secrets
+                    name: machines-api-set-owner-secrets
                     template:
                         data:
+                            HOLOS_MEMBER_OPENSEARCH_PASSWORD: '{{ .opensearchMember }}'
+                            HOLOS_MEMBER_OPENSEARCH_USERNAME: onyx_member
+                            HOLOS_MEMBER_POSTGRES_PASSWORD: '{{ .postgresMember }}'
+                            HOLOS_MEMBER_POSTGRES_USER: onyx_member
+                            HOLOS_MEMBER_S3_ACCESS_KEY_ID: onyx-member
+                            HOLOS_MEMBER_S3_SECRET_ACCESS_KEY: '{{ .s3MemberSecretKey }}'
                             OPENSEARCH_ADMIN_PASSWORD: '{{ .opensearchAdmin }}'
                             OPENSEARCH_ADMIN_USERNAME: admin
                             OPENSEARCH_HOST: set-${schema.metadata.name}-opensearch.machines-api.svc.cluster.local
@@ -602,6 +828,7 @@ spec:
                     - ""
                   resourceNames:
                     - machines-api-set-secrets
+                    - machines-api-set-owner-secrets
                   resources:
                     - secrets
                   verbs:
