@@ -18,7 +18,7 @@ Climb it one rung at a time:
    cluster.
 2. **Build.** `tidepool`, a cluster of your own on one 16 GB Linux machine,
    with your own workload on it behind sign-in.
-3. **Run it for real.** Talos on Proxmox as the maintainer's lab runs it,
+3. **Run it for real.** Talos on Proxmox as the maintainer's clusters run it,
    then a cloud, which it has not run on yet.
 
 [`AGENTS.md`](AGENTS.md) says, for you or your coding agent, how far each of
@@ -93,8 +93,7 @@ projects into a holistic platform for the fictional Bank of the Salish Sea:
 
 The approach these component definitions package is used in production, for
 the use case of deploying and updating software capabilities (the
-maintainer's statement, under Get started); this repository itself is younger
-than that use.
+maintainer's statement, under Get started).
 However, three main gaps urgently need to be filled to support agentic
 products.  Agentic workflows need well defined interfaces at the component
 integration layer for:

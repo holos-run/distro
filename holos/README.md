@@ -43,7 +43,7 @@ holos/
 ## Before you start
 
 This README is the reference for every component and the runbook of the
-garage, the maintainer's lab clusters. A newcomer starts with the
+garage, the maintainer's clusters. A newcomer starts with the
 [getting-started guide](../docs/getting-started.md) instead, which has every
 command from a clone to a workload of your own on tidepool, the laptop
 cluster; tidepool has none of the garage's shell variables below, nor its
@@ -102,7 +102,7 @@ starts by exporting `KUBECONFIG`, and `TALOSCONFIG` where it runs
 last pointed at. The blocks that log in through Keycloak use the kubectl
 context and user `$cluster-oidc` instead (Logging in with kubectl, below).
 
-The commands that reach Ceph run on the Ceph host `r620a` (`ssh root@r620a`),
+The commands that reach Ceph run on the Ceph host (`ssh root@$CEPH_HOST`),
 which is the same for every cluster on the site (Storage, below).
 
 The same names stand for their values outside the shell too: a URL to open
@@ -114,7 +114,7 @@ the garage is `bank.internal`, as its zone is.
 Expected-output comments follow `$domain` and `$cluster` too. Prose that
 describes the platform as it runs names `treasury`, the garage's first cluster,
 and its hosts, such as `keycloak.treasury.bank.internal`, and recorded logs
-and IP addresses, such as the gateway's 10.20.0.30, are treasury's.
+and IP addresses, such as the gateway's <gateway address>, are treasury's.
 
 ## Clusters
 
@@ -233,8 +233,8 @@ job: the Docker Compute provider publishes the ports the cluster's
 
 ### Garage clusters
 
-The garage's ingress range is 10.20.0.30 to .49, five blocks of four
-addresses. `treasury` has the first, 10.20.0.30 to .33, `cartography` the
+The garage's ingress range is <gateway address> to .49, five blocks of four
+addresses. `treasury` has the first, <gateway address> to .33, `cartography` the
 second, .34 to .37, `marina` the third, .38 to .41, and `shipyard` the fourth,
 .42 to .45. A new cluster takes the next free block, syncs `upstream`, holos-run/distro's `main` signed with either
 key (Signed commits, below), and states its control plane's address and its
@@ -246,10 +246,10 @@ clusters: example: {
 	source: upstream
 	storage: ceph: {pool: "example-rbd", user: "example"}
 	registry: quay: {}
-	ingress: loadBalancer: {start: "10.20.0.46", stop: "10.20.0.49"}
-	// With no endpoint in talosvm.json: "https://10.20.0.100:6443".
+	ingress: loadBalancer: {start: "<gateway address>", stop: "<last gateway address>"}
+	// With no endpoint in talosvm.json: "https://<control plane address>:6443".
 	serviceAccountIssuer: "https://api.example.bank.internal:6443"
-	apiServer: address: "10.20.0.100"
+	apiServer: address: "<control plane address>"
 }
 ```
 
@@ -264,10 +264,10 @@ sets `kubernetesVersion` records that here as `kubernetesVersion` too.
 
 Its names are `<service>.example.bank.internal`, under its own
 `*.example.bank.internal` wildcard, and the router gets a line of its own
-pointing that subdomain at its Gateway, `/example.bank.internal/10.20.0.46`
+pointing that subdomain at its Gateway, `/example.bank.internal/<gateway address>`
 (`providers/proxmox/README.md`, "DNS"). A cluster that names its endpoint, as
 this one does, needs a second, more specific line for the name, at its control
-plane's address, `/api.example.bank.internal/10.20.0.100`. The whole procedure is
+plane's address, `/api.example.bank.internal/<control plane address>`. The whole procedure is
 under Adding a cluster, below.
 
 The ingress Gateway's address, `ingress.loadBalancer.gateway`, the block's first
@@ -282,7 +282,7 @@ block into two `CiliumLoadBalancerIPPool`s that do not overlap:
   order things start in, even one that asks for it; it stays Pending with
   `pool_selector_mismatch`.
 - `<cluster>-general` (`treasury-general`) holds the rest of the block,
-  10.20.0.31 to .33, for every namespace but the gateway's. The gateway's
+  the rest of the site's range, for every namespace but the gateway's. The gateway's
   Service matches only the first pool, so it can be given nothing else.
 
 The pool holding the gateway's address keeps the cluster's name, the name the
@@ -1063,9 +1063,8 @@ waits for what the step makes. A cluster that names no optional entry skips
 steps 11, 14 and 15: no `ate-setup` and no Anthropic key. The other optional
 entries have no hand step.
 
-1. **Take the addresses.** The next free cluster slot and ingress block, from
-   [Address
-   allocation](../providers/proxmox/README.md#address-allocation). The control
+1. **Take the addresses.** The next free cluster slot and ingress block, from the
+   site's address plan, which the garage keeps private. The control
    plane takes the slot's first address. Choose the endpoint's name now, if the
    cluster is to have one, such as `api.<cluster>.bank.internal`: it is fixed
    when step 8 generates the cluster, and it needs a record of its own in step 6.
@@ -1093,10 +1092,10 @@ entries have no hand step.
    shell from here on.
 5. **Make the Ceph pool and user.** [Ceph pool and
    user](../providers/proxmox/README.md#ceph-pool-and-user), over root SSH to
-   `r620a`. ceph-csi creates no pool and no user, and step 9 reads the user's
+   the Ceph host. ceph-csi creates no pool and no user, and step 9 reads the user's
    key.
 6. **Add the router line.** `/<cluster>.bank.internal/<gateway address>`
-   ([DNS](../providers/proxmox/README.md#dns)). Pods reach Keycloak and Quay at
+   (the site's DNS runbook, which the garage keeps private). Pods reach Keycloak and Quay at
    `$domain` through it from their first sync, by CoreDNS's forward to the
    router, and so do the laptop and `quay-bootstrap`. *Only with* a named
    endpoint, add its line too, `/<endpoint>/<control plane address>`, in the
@@ -1285,7 +1284,7 @@ given. The chart's CoreDNS is 1.14.7, the version Talos 1.14.4 deploys.
 
 The Corefile has two server blocks: `.` resolves cluster names and forwards
 the rest to the node's resolver (Talos host DNS, which forwards to the LAN
-resolver), and `bank.internal.` forwards straight to 192.168.2.1, so the
+resolver), and `bank.internal.` forwards straight to <LAN resolver>, so the
 private zone does not depend on how the nodes' resolvers are set. That second
 block is the site's `dns: forward` (`clusters.cue`), the garage's.
 
@@ -2042,7 +2041,7 @@ owns; none is rendered. The Service is a `LoadBalancer` where the cluster's
 is `hostPort` (Variants, above).
 
 - **Address.** Where `ingress` is `loadBalancer`, `spec.addresses` requests
-  10.20.0.30, the cluster's
+  <gateway address>, the cluster's
   `ingress.loadBalancer.gateway`, which the cluster's pool reserves for the gateway
   (see Clusters). istiod sets it as the Service's `loadBalancerIP`, LB IPAM
   allocates it from that pool, and one worker answers ARP for it. The private
@@ -2232,7 +2231,7 @@ export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 kubectl -n ceph-csi-rbd get secretstore,externalsecret   # Valid; SecretSynced
 kubectl -n ceph-csi-rbd get secret ceph-client-$ceph_user -o jsonpath='{.metadata.labels.reconcile\.external-secrets\.io/managed} {.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}{"\n"}'   # true ExternalSecret/ceph-client-$ceph_user
 cmp -s <(kubectl -n ceph-csi-rbd get secret ceph-client-$ceph_user -o jsonpath='{.data.userKey}' | base64 -d) \
-  <(ssh root@r620a ceph auth get-key client.$ceph_user) && echo same || echo differ
+  <(ssh root@$CEPH_HOST ceph auth get-key client.$ceph_user) && echo same || echo differ
 ```
 
 To rotate the key, give Ceph a new one, write it into the management copy,
@@ -2245,8 +2244,8 @@ stages its volume again with the new key:
 
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
-ssh root@r620a ceph auth rotate client.$ceph_user > /dev/null
-key=$(ssh root@r620a ceph auth get-key client.$ceph_user) && [ -n "$key" ] &&
+ssh root@$CEPH_HOST ceph auth rotate client.$ceph_user > /dev/null
+key=$(ssh root@$CEPH_HOST ceph auth get-key client.$ceph_user) && [ -n "$key" ] &&
 printf %s "$key" | jq -Rc '{data: {userKey: @base64}}' |
   kubectl -n seabank-prj-platform patch secret ceph-client-$ceph_user --type=merge --patch-file=/dev/stdin
 unset key
@@ -3804,7 +3803,7 @@ What it runs, in `ate-system` unless named:
   pruning the namespace never takes them.
 - **Its configuration.** `ate-api-authentication` trusts the cluster's
   ServiceAccount tokens for audience `api.ate-system.svc`, with the issuer
-  from `Cluster.serviceAccountIssuer` (`https://10.20.0.50:6443` on
+  from `Cluster.serviceAccountIssuer` (`https://<control plane address>:6443` on
   treasury, the control plane endpoint, as the discovery document gives
   it) and the pod's own CA and token files, since Talos answers anonymous
   discovery with a 401. `ate-api-config` sets the log level `info`.
@@ -4550,7 +4549,7 @@ component reads the same definition for the router's allowed list.
   listener passes every `*.ate.treasury.bank.internal` connection through to
   that Service, by SNI, with the `TLSRoute` `substrate-shim/ate` (The ingress
   gateway, above). There is no new address and no DNS change: the private
-  zone's `*.treasury.bank.internal` already resolves the hosts to 10.20.0.30.
+  zone's `*.treasury.bank.internal` already resolves the hosts to <gateway address>.
   Two replicas, preferably on two nodes, as `ingress` has.
 - **Listeners.** One per atespace, named after it, for
   `*.<atespace>.ate.treasury.bank.internal`, terminating TLS with the
@@ -10293,7 +10292,7 @@ kubectl -n argocd rollout status sts/argocd-application-controller
 # read into a variable first, so a failed ssh writes nothing rather than an
 # empty key.
 kubectl apply --server-side --field-manager=argocd-controller -f $d/management-namespaces/
-key=$(ssh root@r620a ceph auth get-key client.$ceph_user) && [ -n "$key" ] &&
+key=$(ssh root@$CEPH_HOST ceph auth get-key client.$ceph_user) && [ -n "$key" ] &&
 printf %s "$key" |
   kubectl -n seabank-prj-platform create secret generic ceph-client-$ceph_user \
     --from-literal=userID=$ceph_user --from-file=userKey=/dev/stdin --dry-run=client -o yaml |
@@ -10577,8 +10576,8 @@ go run ./providers/talos/cmd/talosvm destroy -cluster "${cluster:?set cluster fi
 mv ~/.config/holos/talos/$cluster ~/.config/holos/talos/$cluster.old-$(date +%FT%H%M)
 
 # printf, so zsh splits the list too.
-for i in $(printf '%s\n' "$images"); do ssh root@r620a rbd rm --no-progress "${ceph_pool:?set ceph_pool first}/$i"; done
-ssh root@r620a rbd ls "${ceph_pool:?set ceph_pool first}"   # empty: the pool is the cluster's alone
+for i in $(printf '%s\n' "$images"); do ssh root@$CEPH_HOST rbd rm --no-progress "${ceph_pool:?set ceph_pool first}/$i"; done
+ssh root@$CEPH_HOST rbd ls "${ceph_pool:?set ceph_pool first}"   # empty: the pool is the cluster's alone
 ```
 
 `rbd rm` refuses an image that still has a watcher. A destroyed VM's watch
@@ -10743,12 +10742,12 @@ kubectl create ns $cluster-test
 kubectl -n $cluster-test run dnstest --image=docker.io/nicolaka/netshoot:v0.14 \
   --restart=Never --command -- sleep 3600
 kubectl -n $cluster-test exec dnstest -- dig +search kubernetes.default A
-kubectl -n $cluster-test exec dnstest -- dig +short @10.96.0.10 test.$domain A   # the gateway's address, 10.20.0.30
+kubectl -n $cluster-test exec dnstest -- dig +short @10.96.0.10 test.$domain A   # the gateway's address, <gateway address>
 kubectl -n $cluster-test exec dnstest -- dig @10.96.0.10 test.bank.internal A | grep status       # NXDOMAIN, in no cluster's subdomain
 kubectl -n $cluster-test create deployment echo \
   --image=registry.k8s.io/e2e-test-images/agnhost:2.53 -- /agnhost netexec --http-port=8080
 kubectl -n $cluster-test expose deployment echo --type=LoadBalancer --port=80 --target-port=8080
-kubectl -n $cluster-test get svc echo   # EXTERNAL-IP from 10.20.0.31-.33, never the gateway's .30
+kubectl -n $cluster-test get svc echo   # EXTERNAL-IP from the range after the gateway's, never the gateway's own
 curl http://<external-ip>/hostname   # from the garage network
 kubectl delete ns $cluster-test
 ```
@@ -10764,7 +10763,7 @@ providers/talos/etcd-snapshot.sh check $cluster
 ```
 
 CoreDNS's metrics show which upstream answered: a `bank.internal` query is
-counted against `to="192.168.2.1:53"`, anything else against host DNS,
+counted against `to="<LAN resolver>:53"`, anything else against host DNS,
 `to="169.254.116.108:53"`:
 
 ```sh
@@ -10833,7 +10832,7 @@ EOF
 workers=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' --no-headers -o custom-columns=:.metadata.name)
 pod writer "$(echo "$workers" | head -1)" 'hostname > /data/x'
 kubectl -n storage-test wait --for=condition=Ready --timeout=2m pod/writer
-ssh root@r620a rbd ls $ceph_pool           # csi-vol-...
+ssh root@$CEPH_HOST rbd ls $ceph_pool           # csi-vol-...
 kubectl -n storage-test delete pod writer
 pod reader "$(echo "$workers" | tail -1)" 'cat /data/x'
 kubectl -n storage-test wait --for=condition=Ready --timeout=2m pod/reader
@@ -10841,7 +10840,7 @@ kubectl -n storage-test logs reader        # writer, the pod that wrote it on th
 PV=$(kubectl -n storage-test get pvc rbd -o jsonpath='{.spec.volumeName}')
 kubectl delete ns storage-test
 kubectl wait --for=delete --timeout=2m pv/$PV   # the image goes with the PV
-ssh root@r620a rbd ls $ceph_pool           # the csi-vol-... above is gone; the platform's own volumes stay
+ssh root@$CEPH_HOST rbd ls $ceph_pool           # the csi-vol-... above is gone; the platform's own volumes stay
 ```
 
 LoadBalancer addresses answer TCP and UDP on the Service's ports only; they
@@ -10859,7 +10858,7 @@ export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 kubectl -n istio-system get pods -o wide        # istiod, and istio-cni-node and ztunnel on each worker
 kubectl get validatingwebhookconfiguration istio-validator-istio-system \
   -o jsonpath='{.webhooks[0].failurePolicy} {.webhooks[0].clientConfig.service.name}{"\n"}'   # Fail istiod
-kubectl -n istio-ingress get gateway ingress     # ADDRESS 10.20.0.30, PROGRAMMED True
+kubectl -n istio-ingress get gateway ingress     # ADDRESS <gateway address>, PROGRAMMED True
 gw=$(kubectl -n istio-ingress get gateway ingress -o jsonpath='{.spec.addresses[0].value}')   # the pinned address
 kubectl get ciliumloadbalancerippools            # $cluster: 0 available; $cluster-general: none CONFLICTING
 kubectl get httproute -A                         # argocd, hello, https-redirect
@@ -10895,14 +10894,14 @@ istiod answers by recreating it.
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 gw=$(kubectl -n istio-ingress get gateway ingress -o jsonpath='{.spec.addresses[0].value}')   # the pinned address
 kubectl create ns lb-test
-kubectl -n lb-test create service loadbalancer t1 --tcp=80:8080   # 10.20.0.31-.33
+kubectl -n lb-test create service loadbalancer t1 --tcp=80:8080   # an address after the gateway's
 kubectl -n lb-test create -f - <<EOF
 {"apiVersion": "v1", "kind": "Service", "metadata": {"name": "t30"},
  "spec": {"type": "LoadBalancer", "loadBalancerIP": "$gw", "ports": [{"port": 80}]}}
 EOF
 kubectl -n lb-test get svc t30 -o jsonpath='{.status.conditions[0].reason}{"\n"}'   # pool_selector_mismatch
 kubectl -n istio-ingress delete svc ingress-istio
-kubectl -n istio-ingress get svc ingress-istio   # EXTERNAL-IP 10.20.0.30 again
+kubectl -n istio-ingress get svc ingress-istio   # EXTERNAL-IP <gateway address> again
 kubectl delete ns lb-test
 ```
 

@@ -73,12 +73,13 @@ The documentation of the `holos` command line tool is written in
 holos-run/holos, `doc/hugo/`, beside the tests that run each tutorial and
 write the output it shows. Its `README.md` is the contract this site follows.
 `hugo.yaml` imports `github.com/holos-run/holos` as a Hugo module, pinned in
-`go.mod` at a pseudo-version of a commit on holos `main`, and mounts
-`doc/hugo/v1alpha6` and `doc/hugo/v1alpha5` at `content/docs/cli/<version>`,
+`go.mod` at the version of a commit on holos `main` (a tag or a pseudo-version), and mounts
+`doc/hugo/v1beta1`, `doc/hugo/v1alpha6` and `doc/hugo/v1alpha5` at
+`content/docs/cli/<version>`,
 leaving out the Go tests and the testscripts' `examples/`.
 
 - **URLs.** The mounts sit under the Holos CLI section,
-  `pages/docs/cli/_index.md` at `/docs/cli/`, which groups both versions in
+  `pages/docs/cli/_index.md` at `/docs/cli/`, which groups the versions in
   the Docs sidebar after the distribution's pages. `permalinks` in
   `hugo.yaml` serve them at `/docs/<version>/...`, the URLs the Docusaurus
   site gave them. `common/` in each version has no `_index.md` in holos, so
@@ -97,15 +98,15 @@ leaving out the Go tests and the testscripts' `examples/`.
   `version-banner.html` hook, shows a version menu above a CLI page, linking
   to the same page in each version, and on an older version a note linking
   to the current one. The distribution's pages have no version menu.
-- **Search** indexes v1alpha6 alone: a cascade sets `exclude_search` on
-  `/docs/cli/v1alpha5/**`, which Docsy's index honours.
+- **Search** indexes v1beta1 alone: a cascade sets `exclude_search` on
+  `/docs/cli/v1alpha6/**` and `/docs/cli/v1alpha5/**`, which Docsy's index honours.
 - **The module.** holos is a Go module, not a Hugo one, so Hugo downloads
   every module its `go.mod` requires, about 200 and 800 MB unpacked, before
   the build. `module.proxy` fetches them from the Go module proxy, in about
   30 seconds; cloning each repository took about two minutes. holos asks for
   a newer Go than the root module, so `go.mod` here does too, and the site
   workflow sets up Go from it.
-- **Moving the pin.** Dependabot cannot move a pseudo-version to a newer
+- **Moving the pin.** Dependabot cannot move that version to a newer
   commit. `.github/workflows/site-holos-docs.yaml` runs weekly and on demand:
   `hugo mod get` for the head of holos `main`, then `hugo mod tidy`, and when
   `go.mod` or `go.sum` changes it pushes the `bot/holos-docs` branch and opens
@@ -122,6 +123,42 @@ leaving out the Go tests and the testscripts' `examples/`.
   hugo mod get github.com/holos-run/holos@<commit>
   hugo mod tidy
   ```
+
+## The tutorial
+
+The v1beta1 tutorial is written here, not in holos-run/holos. Its pages are
+copied from holos `doc/hugo/v1alpha6/tutorial/` and changed for the v1beta1
+API. They are site pages, so they take Hugo shortcodes, and no item of the
+series changes holos-run/holos.
+
+| What | Where |
+| --- | --- |
+| The pages | `site/pages/docs/tutorial/`, served at `/docs/tutorial/<page>/` |
+| The testscripts of a tutorial | `site/pages/docs/tutorial/_<tutorial>/examples/` |
+| The files a test writes, which the page shows with `readfile` | `site/pages/docs/tutorial/_<tutorial>/script-<name>/` |
+| The Go test that runs the testscripts | `tools/tutorial-test/`, in the root Go module |
+
+`hugo.yaml` keeps `**/examples/**` out of the `pages` mount, and a cascade on
+`/docs/tutorial/**` keeps the files `readfile` shows out of `public/`, as for
+`/docs/cli/**`. The Markdown and llms-full forms of a tutorial page turn its
+shortcodes into Markdown with `layouts/_partials/cli-markdown.html`. The
+`/docs/tutorial/` section is the one the old `/docs/tutorial` redirects used to
+answer.
+
+The test is `tools/tutorial-test/`. It runs the pinned `holos` (the one
+`holos/tools.sh bin` prints, which it puts first on `PATH`, and fails with "run
+holos/tools.sh" when that is not the version `holos/tools.sh` pins) on each
+tutorial's scripts, and needs `helm`, `tree` and network access:
+
+```bash
+holos/tools.sh
+go test ./tools/tutorial-test/...
+```
+
+`HOLOS_UPDATE_SCRIPTS=1 go test ./tools/tutorial-test/...` rewrites the files
+under `_<tutorial>/script-<name>/` and the outputs in `examples/` from what the
+scripts print, as `make update-docs` does in holos. Commit what it writes. The
+scripts leave out the durations holos prints, so a second run changes nothing.
 
 ## The blog
 
@@ -143,18 +180,22 @@ posts under the blog, and `llms-full.txt` leaves them out.
 The capabilities are CUE in `holos/capabilities/` (`docs/capabilities/README.md`).
 Before Hugo runs, `hack/site.sh` exports them with
 `cue export ./capabilities -e site` in `holos/` to `data/capabilities.json`,
-which git ignores, so each capability's status, "In the lab" or "Planned", is
-worked out from the cluster registry at every build. The export imports the
-root package, which embeds files from `holos/vendor/substrate`, committed in
-the repository.
+which git ignores, so the data is exported again at every build. The export
+imports the root package, which embeds files from `holos/vendor/substrate`,
+committed in the repository.
 
 - `pages/capabilities/_content.gotmpl` makes a page per capability at
   `/capabilities/<slug>/`, which `layouts/capabilities/page.html` renders.
+  Its prose is `docs/capabilities/<slug>.md`, which `hugo.yaml` mounts as
+  `assets/capabilities/`: three sections, What it does, How Holos delivers
+  it and Evidence, which the layout places between the parts it renders from
+  the data. A missing file or section fails the build.
 - `layouts/_partials/capabilities/list.html` groups them by verb, then the
   platform group; the `capabilities` shortcode puts it on the landing page and
   `/capabilities/`.
-- `layouts/_partials/capabilities/status.html` is the badge, which links
-  "In the lab" to `/lab/`, the page that defines the lab.
+- `{{< capabilities compact="true" >}}` is the short form,
+  `layouts/_partials/capabilities/compact.html`: a row a verb, each
+  capability by name, for the one-page briefing.
 
 ## Machine-readable docs
 
@@ -163,12 +204,12 @@ Hugo writes, beside the HTML:
 - `/llms.txt` (`layouts/index.llms.txt`), an index linking to the Markdown form
   of each page;
 - `/llms-full.txt` (`layouts/index.llmsfull.txt`), every docs page in one file,
-  but the Holos CLI pages, which `llms.txt` lists, v1alpha6 page by page;
+  but the Holos CLI pages, which `llms.txt` lists, v1beta1 page by page;
 - `index.md` beside each page's `index.html` (`layouts/all.md`), the page's
   Markdown with site links made absolute.
 
 All three use `layouts/_partials/raw-markdown.html`, which turns the site's
-own `capabilities` and `lab-clusters` shortcodes into Markdown
+own `capabilities` shortcode into Markdown
 (`layouts/_partials/site-shortcodes-markdown.html`). A Holos CLI page's source
 is mostly shortcodes, so `layouts/_partials/cli-markdown.html` rewrites each
 into Markdown first: a readfile becomes the file in a code fence, a tab its
@@ -187,13 +228,25 @@ rest: Docsy's alerts as base02 boxes with base1 text and the accent in the
 border alone, and a print stylesheet in Solarized Light colours with the
 navigation hidden, so a page saves as a readable PDF.
 
-Headings and code are in Source Code Pro, self-hosted from
+The one-page briefing, `pages/executives/briefing.md`, sets
+`page_class: hr-briefing`, which `layouts/page.html` adds to the page, and
+the print rules for `.hr-briefing` shrink its type so it prints on one US
+Letter or A4 page. Check that after changing its words or the capability
+data: print it to PDF from Chromium in both sizes and count the pages.
+
+The type follows the Docusaurus site that holos.run replaces: body text and
+headings in the same system sans-serif stack, body text at a line height of
+1.65, and headings bold at Docusaurus's sizes, smaller on a small screen,
+below 576px. Code is in Source Code Pro, self-hosted from
 `static/fonts/source-code-pro/` under the SIL Open Font License (`LICENSE.md`
-there); body text uses the system sans-serif.
+there).
 
 `layouts/_partials/navbar.html` replaces Docsy's to keep the Book a briefing
 button beside the brand on a narrow screen, where the menu becomes a
 scrolling row. Discord is in the footer, from `params.links` in `hugo.yaml`.
+`layouts/_partials/footer/center.html` replaces Docsy's to add links to the
+About, Security and License pages under the copyright, since the top nav is
+fixed.
 
 ## Social cards and the 404 page
 
@@ -294,11 +347,12 @@ resolve fails the check until it is taken off, so the list only shrinks.
 [axe](https://github.com/dequelabs/axe-core) in Chromium against the home
 page, `/docs/`, `/docs/getting-started/`, `/docs/agents/`, `/docs/glossary/`,
 `/post-quantum/`, `/capabilities/`, `/capabilities/signed-and-governed-delivery/`,
-`/lab/`, `/privacy/`, `/404.html` and six Holos CLI pages, with tabs, alerts, line numbers, Mermaid, the
-version menu and the API reference, on screen and in print, and fails on any
-WCAG 2.0 or 2.1 A or AA violation. An embedded YouTube player is YouTube's
-page, so it is left out. It has its own `package.json`, so the site's PostCSS
-dependencies stay as they are. After `hack/site.sh build`:
+`/clusters/`, `/executives/`, `/executives/briefing/`, `/privacy/`, `/404.html`  and
+six Holos CLI pages, with tabs, alerts, line numbers, Mermaid, the version menu
+and the API reference, on screen and in print, and fails on any WCAG 2.0 or 2.1
+A or AA violation. An embedded YouTube player is YouTube's page, so it is left
+out. It has its own `package.json`, so the site's PostCSS dependencies stay as
+they are. After `hack/site.sh build`:
 
 ```sh
 cd site/tests/a11y
@@ -306,6 +360,49 @@ npm ci
 npx playwright install chromium   # once; or set CHROMIUM_PATH to a Chromium
 node check.mjs
 ```
+
+## The executive deck
+
+`static/briefing/` is the executive deck, served as-is at `/briefing/`:
+`index.html`, one self-contained file with its images inlined, and
+`holos-executive-briefing.pdf`, the same deck one page per slide, for phones
+and forwarding. The site's build runs Hugo only, so the deck is rendered in
+the library repository, the hub that holds the decks, and its output is
+committed here. Do not edit these files by hand.
+
+The source is `decks/holos-for-regulated-executives/presentation.md` in the
+library, with the theme in `decks/themes/default`, written with
+[presentmd](https://github.com/choria-io/presentmd). To update it, set `LIB`
+to the library root and `DISTRO` to this repository, then:
+
+```sh
+cd "$LIB" && make deck DECK=holos-for-regulated-executives
+cp "$LIB/decks/holos-for-regulated-executives/index.html" "$DISTRO/site/static/briefing/index.html"
+
+# The PDF prints reveal's print view with the accessibility check's Playwright.
+cd "$DISTRO/site/tests/a11y" && npm ci
+LIB="$LIB" OUT="$DISTRO/site/static/briefing/holos-executive-briefing.pdf" node --input-type=module -e '
+import { chromium } from "playwright";
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1280, height: 720 }, colorScheme: "light" });
+await p.goto(`file://${process.env.LIB}/decks/holos-for-regulated-executives/index.html?print-pdf`);
+await p.waitForSelector(".pdf-page");
+await p.waitForTimeout(1000);
+await p.pdf({ path: process.env.OUT, width: "1280px", height: "720px", printBackground: true });
+await b.close();'
+pdfinfo "$DISTRO/site/static/briefing/holos-executive-briefing.pdf" | grep Pages   # one per slide
+```
+
+Chromium's own `--print-to-pdf` is not used: it often prints a single blank
+page before the deck has laid out its print view.
+
+The accessibility check leaves `/briefing/` out. Axe reports two failures
+that come from the deck tool, not the site: reveal.js marks the slides not on
+screen `aria-hidden` while their links stay focusable (`aria-hidden-focus`),
+and the deck theme's small grey and blue type, the subtitle, captions and
+footer, measures 3.7 to 4.45:1 in light mode, below the 4.5:1 AA needs
+(`color-contrast`). Fixing either is a change to the deck tool or its theme
+in the library.
 
 ## CI and deploys
 

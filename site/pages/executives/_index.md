@@ -1,8 +1,29 @@
 ---
 title: "For executives"
-description: "The one-page briefing, the executive deck and how to book a briefing."
+description: "Three steps, for executives at banks and other regulated companies: a page to read, a deck to go through, and a conversation."
 ---
 
-Placeholder: the one-page briefing and the deck are drafted in later items.
+1. **[The one-page briefing](/executives/briefing/).** What Holos is, what it
+   integrates and who is behind it, on one page. Read it in two minutes,
+   or print it to pass on.
+2. **[The executive deck](/briefing/).** The same story in more depth, for a
+   meeting, with a [PDF](/briefing/holos-executive-briefing.pdf) to pass on.
+3. **[Book a briefing]({{< param booking_url >}}).** A conversation with Jeff
+   McCune, the maintainer, about your platform:
+   {{< param booking_url >}}
 
-[Book a briefing]({{< param booking_url >}}) to talk it through.
+## For risk and procurement
+
+- **In production.** Holos and the Bank of Holos reference platform, which the distribution is built from, have run in production platforms since late 2024 and early 2025. The users
+  are not named ([About](/about/)).
+- **Controls and evidence are planned.** A
+  [controls contract and evidence schema](/capabilities/controls-and-evidence/)
+  would map what the platform does to the controls banks report against. It
+  is not built yet.
+- **What a briefing is.** A 30-minute call with Jeff McCune, the
+  maintainer, booked at
+  [{{< param booking_url >}}]({{< param booking_url >}}), where a 60-minute slot is
+  offered too.
+- **Security and license.** How to report a vulnerability, and how commits and
+  releases are signed, is on the [Security](/security/) page. The licenses
+  are on the [License](/license/) page.

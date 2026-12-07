@@ -23,14 +23,22 @@ const PAGES = [
   "/post-quantum/",
   "/capabilities/",
   "/capabilities/signed-and-governed-delivery/",
-  "/lab/",
+  "/clusters/",
   "/privacy/",
   // The page Pages serves, with status 404, for a missing path.
   "/404.html",
+  "/developers/",
+  // The executive path: its landing page and the one-page briefing, whose
+  // print form is the hand-out.
+  "/executives/",
+  "/executives/briefing/",
   // The Holos CLI docs, mounted from holos-run/holos: tabs, alerts, the
   // version menu, code with line numbers (kustomize), Mermaid (overview), the
-  // older-version note (v1alpha5) and the generated API reference.
+  // older-version note (v1alpha6 and v1alpha5) and the generated API reference.
   "/docs/cli/",
+  "/docs/v1beta1/",
+  "/docs/v1beta1/upgrade/",
+  "/docs/v1beta1/api/core/",
   "/docs/v1alpha6/tutorial/hello-holos/",
   "/docs/v1alpha6/tutorial/kustomize/",
   "/docs/v1alpha6/tutorial/overview/",
@@ -41,6 +49,12 @@ const PAGES = [
   "/blog/",
   "/blog/announcing-holos/",
   "/blog/tags/holos/",
+  // What a bank's risk and procurement staff look for, linked from the
+  // footer. "/executives/", with its For risk and procurement section, is
+  // added with the executive path.
+  "/about/",
+  "/security/",
+  "/license/",
 ];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const MEDIA = ["screen", "print"];

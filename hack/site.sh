@@ -23,8 +23,7 @@ cd "${ROOT}"
 HUGO="${HUGO:-hugo}"
 CUE="${CUE:-cue}"
 
-# generate_capabilities exports the capability data, with each capability's
-# status worked out from the cluster registry, for Hugo to render
+# generate_capabilities exports the capability data for Hugo to render
 # (holos/capabilities, site/README.md, Capabilities). The root package it
 # imports embeds files from holos/vendor/substrate, which is committed.
 generate_capabilities() {

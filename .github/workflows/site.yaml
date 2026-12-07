@@ -21,10 +21,11 @@ on:
       - 'tools/site-content/**'
       - 'tools/url-check/**'
       - 'tools/url-list/**'
+      - 'tools/tutorial-test/**'
       - 'hack/site.sh'
       - 'holos/capabilities/**'
-      # The capabilities' status is worked out from the root package's
-      # cluster registry and the packages it imports.
+      # The capability data imports the root package's cluster registry
+      # and the packages it imports.
       - 'holos/*.cue'
       - 'holos/bindings/**'
       - 'holos/cue.mod/**'
@@ -48,10 +49,11 @@ on:
       - 'tools/site-content/**'
       - 'tools/url-check/**'
       - 'tools/url-list/**'
+      - 'tools/tutorial-test/**'
       - 'hack/site.sh'
       - 'holos/capabilities/**'
-      # The capabilities' status is worked out from the root package's
-      # cluster registry and the packages it imports.
+      # The capability data imports the root package's cluster registry
+      # and the packages it imports.
       - 'holos/*.cue'
       - 'holos/bindings/**'
       - 'holos/cue.mod/**'
@@ -140,6 +142,12 @@ jobs:
           holos/tools.sh cue
           holos/tools.sh bin >> "${GITHUB_PATH}"
 
+      - name: install holos and helm
+        run: |
+          holos/tools.sh
+          holos/tools.sh bin >> "${GITHUB_PATH}"
+          command -v tree >/dev/null || sudo apt-get install -y tree
+
       - name: versions
         run: |
           hugo version
@@ -149,6 +157,11 @@ jobs:
 
       - name: test site-content and url-list
         run: go test ./tools/site-content/... ./tools/url-list/...
+
+      # The v1beta1 tutorial's testscripts run the pinned holos, which
+      # fetches a chart with helm (site/README.md, The tutorial).
+      - name: test the tutorial
+        run: go test ./tools/tutorial-test/...
 
       # Production build, as hack/site.sh build runs it. The analytics beacon
       # token is public, so it is a variable, and is set only for main, so

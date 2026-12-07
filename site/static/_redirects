@@ -10,30 +10,28 @@
 # targets are at the same paths here. Its /docs and /docs/ rules, to
 # /docs/v1alpha5/, are left out: /docs/ is now the docs home, and the CLI
 # docs are a link from it. The two off-site blog rules are with the blog's.
-/docs/tutorial       /docs/v1alpha5/tutorial/overview/ 301
-/docs/tutorial/      /docs/v1alpha5/tutorial/overview/ 301
-/docs/quickstart     /docs/v1alpha5/tutorial/overview/ 301
-/docs/quickstart/    /docs/v1alpha5/tutorial/overview/ 301
-/docs/overview       /docs/v1alpha5/tutorial/overview/ 301
-/docs/overview/      /docs/v1alpha5/tutorial/overview/ 301
-/docs/guides         /docs/v1alpha5/tutorial/overview/ 301
-/docs/guides/        /docs/v1alpha5/tutorial/overview/ 301
+/docs/quickstart     /docs/tutorial/overview/ 301
+/docs/quickstart/    /docs/tutorial/overview/ 301
+/docs/overview       /docs/tutorial/overview/ 301
+/docs/overview/      /docs/tutorial/overview/ 301
+/docs/guides         /docs/tutorial/overview/ 301
+/docs/guides/        /docs/tutorial/overview/ 301
 /docs/topics         /docs/v1alpha5/topics/ 301
 /docs/topics/        /docs/v1alpha5/topics/ 301
-/docs/setup          /docs/v1alpha5/tutorial/setup/ 301
-/docs/setup/         /docs/v1alpha5/tutorial/setup/ 301
-/docs/install        /docs/v1alpha5/tutorial/setup/ 301
-/docs/install/       /docs/v1alpha5/tutorial/setup/ 301
+/docs/setup          /docs/tutorial/setup/ 301
+/docs/setup/         /docs/tutorial/setup/ 301
+/docs/install        /docs/tutorial/setup/ 301
+/docs/install/       /docs/tutorial/setup/ 301
 /docs/local-cluster  /docs/v1alpha5/topics/local-cluster/ 301
 /docs/local-cluster/ /docs/v1alpha5/topics/local-cluster/ 301
-/docs/guides/helm    /docs/v1alpha5/tutorial/helm-values/ 301
-/docs/guides/helm/   /docs/v1alpha5/tutorial/helm-values/ 301
+/docs/guides/helm    /docs/tutorial/helm-values/ 301
+/docs/guides/helm/   /docs/tutorial/helm-values/ 301
 /docs/kargo          /docs/v1alpha5/topics/kargo/ 301
 /docs/kargo/         /docs/v1alpha5/topics/kargo/ 301
 /docs/comparison     /docs/v1alpha5/topics/comparison/ 301
 /docs/comparison/    /docs/v1alpha5/topics/comparison/ 301
-/docs/support        /docs/v1alpha5/tutorial/overview/#getting-help 301
-/docs/support/       /docs/v1alpha5/tutorial/overview/#getting-help 301
+/docs/support        /docs/tutorial/overview/#getting-help 301
+/docs/support/       /docs/tutorial/overview/#getting-help 301
 /docs/api/core       /docs/v1alpha5/api/core/ 301
 /docs/api/core/      /docs/v1alpha5/api/core/ 301
 /docs/api/author     /docs/v1alpha5/api/author/ 301
@@ -50,8 +48,8 @@
 /docs/technical-overview/    /docs/v1alpha5/topics/architecture/ 301
 # The API reference by version, as the holos schemas' comments link it:
 # /docs/api/<kind>/<version>/. v1alpha4 is no longer published, so it goes
-# to v1alpha5, which keeps its type names. v1beta1 is not published yet, so
-# it goes to v1alpha6 for now, with a 302 that a v1beta1 page can replace.
+# to v1alpha5, which keeps its type names. v1beta1 is the current API, whose
+# reference is mounted from holos-run/holos doc/hugo/v1beta1.
 /docs/api/author/v1alpha5    /docs/v1alpha5/api/author/ 301
 /docs/api/author/v1alpha5/   /docs/v1alpha5/api/author/ 301
 /docs/api/author/v1alpha6    /docs/v1alpha6/api/author/ 301
@@ -60,10 +58,10 @@
 /docs/api/core/v1alpha5/     /docs/v1alpha5/api/core/ 301
 /docs/api/core/v1alpha6      /docs/v1alpha6/api/core/ 301
 /docs/api/core/v1alpha6/     /docs/v1alpha6/api/core/ 301
-/docs/api/author/v1beta1     /docs/v1alpha6/api/author/ 302
-/docs/api/author/v1beta1/    /docs/v1alpha6/api/author/ 302
-/docs/api/core/v1beta1       /docs/v1alpha6/api/core/ 302
-/docs/api/core/v1beta1/      /docs/v1alpha6/api/core/ 302
+/docs/api/author/v1beta1     /docs/v1beta1/api/author/ 301
+/docs/api/author/v1beta1/    /docs/v1beta1/api/author/ 301
+/docs/api/core/v1beta1       /docs/v1beta1/api/core/ 301
+/docs/api/core/v1beta1/      /docs/v1beta1/api/core/ 301
 /docs/api/author/v1alpha4    /docs/v1alpha5/api/author/ 301
 /docs/api/author/v1alpha4/   /docs/v1alpha5/api/author/ 301
 /docs/api/core/v1alpha4      /docs/v1alpha5/api/core/ 301

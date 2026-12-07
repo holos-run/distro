@@ -1,5 +1,5 @@
 {{/* The capabilities grouped by verb, then the platform group, each with
-     its outcome and status. Takes the heading level of the groups, 2 or 3,
+     its outcome. Takes the heading level of the groups, 2 or 3,
      so it sits on the Capabilities page and inside a landing page section. */ -}}
 {{ $data := partial "capabilities/data.html" . -}}
 {{ $level := .level | default 2 | int -}}
@@ -12,7 +12,6 @@
       {{ $c := index $data.capabilities . -}}
       <li class="hr-capabilities__item">
         <a class="hr-capabilities__name" href="{{ printf "/capabilities/%s/" $c.slug | relURL }}">{{ $c.name }}</a>
-        {{ partial "capabilities/status.html" (dict "capability" $c "lab" $data.lab) }}
         <p class="hr-capabilities__outcome">{{ $c.outcome }}</p>
       </li>
     {{ end -}}

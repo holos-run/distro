@@ -90,11 +90,27 @@ $navbar-dark-active-color: $sol-base2;
 
 $td-box-colors: $sol-base02, $sol-base03, $sol-base02, $sol-base03;
 
-// Fonts. Source Code Pro is self-hosted (static/fonts/source-code-pro, under
-// the SIL Open Font License); body text uses the system sans-serif stack.
+// Fonts, as the Docusaurus site that holos.run replaces set them (Infima):
+// body text and headings in the system sans-serif stack, headings bold, and
+// code in Source Code Pro, self-hosted (static/fonts/source-code-pro, under
+// the SIL Open Font License). The heading sizes are Infima's; the larger
+// sizes Docusaurus gives a docs page on a wide screen are in
+// _styles_project.scss.
 $td-enable-google-fonts: false;
 $hr-font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-$font-family-sans-serif: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+$font-family-sans-serif: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto Sans", sans-serif, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
 $font-family-monospace: $hr-font-mono;
-$headings-font-family: $hr-font-mono;
-$headings-font-weight: 600;
+$headings-font-family: $font-family-sans-serif;
+$headings-font-weight: 700;
+$headings-line-height: 1.25;
+$h1-font-size: 2rem;
+$h2-font-size: 1.5rem;
+$h3-font-size: 1.25rem;
+$h4-font-size: 1rem;
+$h5-font-size: 0.875rem;
+$h6-font-size: 0.85rem;
+// Docusaurus sets no light text: the lead and the cover's headline are
+// regular weight, not Bootstrap's 300.
+$lead-font-weight: 400;
+// Docusaurus's body line height.
+$line-height-base: 1.65;

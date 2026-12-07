@@ -5,8 +5,8 @@ package capabilities
 // platform group for the two that fit no verb. The components are directories
 // under components/, as the registry knows them. A vendor is named only where
 // it publicly sells a commercial layer on one of the projects, with the page
-// of that offer; the outcomes are one line each until the capability pages
-// are drafted.
+// of that offer. The outcome is one line; each page's prose is in
+// docs/capabilities/<slug>.md.
 order: [
 	"identity",
 	"certificates-and-trust",
@@ -23,7 +23,7 @@ order: [
 capability: identity: {
 	name:    "Identity for people and agents"
 	group:   "secure"
-	outcome: "One sign-in for every person and agent, with groups and roles reviewed in git and enforced at the Kubernetes API."
+	outcome: "People sign in through one identity provider that federates to your existing enterprise SSO provider, so no users are migrated. Product engineering and platform teams keep authorization and RBAC, with their groups in git and enforced at the Kubernetes API; security teams keep authentication and can revoke credentials quickly. Agents and workloads carry identities of their own."
 	components: [
 		"keycloak-operator",
 		"keycloak",
@@ -52,7 +52,7 @@ capability: identity: {
 capability: "certificates-and-trust": {
 	name:    "Certificates and trust"
 	group:   "secure"
-	outcome: "Every workload gets certificates from a private authority, issued under policy, with the trust bundle in every namespace."
+	outcome: "Every workload gets certificates from a private authority, issued under policy, with the trust bundle in every namespace. Holos builds on industry standards, such as X.509, TLS 1.3, SPIFFE, OIDC and JWT, and invents no encryption or signature algorithm of its own."
 	components: [
 		"cert-manager",
 		"approver-policy",
@@ -85,7 +85,7 @@ capability: secrets: {
 capability: "zero-trust-network": {
 	name:    "Zero-trust network"
 	group:   "contain"
-	outcome: "Workloads enrolled in the ambient mesh get a mesh identity and mutual TLS between them, with policy enforced at waypoints and gateways."
+	outcome: "Workloads enrolled in the ambient mesh get a mesh identity and mutual TLS between them, with policy enforced at waypoints and gateways, for a defense in depth security posture that can evolve rapidly to keep pace with the innovation across the industry today and in the coming years."
 	components: [
 		"cilium",
 		"cilium-resources",
@@ -112,7 +112,7 @@ capability: "zero-trust-network": {
 capability: "agent-and-mcp-control": {
 	name:    "Agent and MCP control"
 	group:   "control"
-	outcome: "Agents run in sandboxes and reach tools through MCP servers that check who is calling and what they may do."
+	outcome: "Agents run in sandboxes, and the MCP tools they call sit behind a proxy that checks who is calling and what they may do. Holos incorporates the cross vendor Agent Substrate project for robust sandboxing."
 	components: [
 		"toolhive-crds",
 		"toolhive-operator",
@@ -152,7 +152,7 @@ capability: "agent-and-mcp-control": {
 capability: "signed-and-governed-delivery": {
 	name:    "Signed and governed delivery"
 	group:   "control"
-	outcome: "Argo CD syncs a cluster only from commits signed by a trusted key, and images are built and stored inside the platform."
+	outcome: "Argo CD syncs a cluster only from commits signed by a trusted key, and images are stored in a registry inside the platform."
 	components: [
 		"argocd",
 		"argocd-apps",
@@ -185,7 +185,7 @@ capability: "signed-and-governed-delivery": {
 capability: monitoring: {
 	name:    "Monitoring"
 	group:   "monitor"
-	outcome: "Planned: one place where an operator and an auditor can see what agents and the platform do."
+	outcome: "Holos offers a robust configuration layer that lets your existing SRE, platform and product teams add the dashboards and alerts they need most."
 	planned: true
 }
 

@@ -150,7 +150,8 @@ jobs:
       - name: vet
         run: go vet ./...
 
-      # The tests need nothing but the checkout and Go: the HTTP servers,
+      # The tests need nothing but the checkout and Go, and tutorial-test's
+      # holos and helm, installed below: the HTTP servers,
       # kubectl and talosctl they talk to are fakes in the tests, and
       # contract-check's test and holos/rendertest's committed-tree tests,
       # TestTidepoolWorkerMemoryRequests among them, read holos/deploy as
@@ -163,6 +164,15 @@ jobs:
       # and the vendored Substrate tree, holos/vendor/substrate.
       # TestProviderInterface needs cue alone, which this job has not got,
       # so it is skipped here too and runs in the Render job's rendertest step.
+      # tools/tutorial-test runs the holos release that holos/tools.sh pins,
+      # and helm, against the v1beta1 tutorial scripts, and fails when holos
+      # is not installed in .tools/bin. Install the tools there, checked
+      # against their SHA-256, but leave .tools/bin off PATH: the test puts it
+      # first itself, and the other tests must not find cue, which would run
+      # the ones that this job skips for lack of it.
+      - name: install holos and helm
+        run: holos/tools.sh
+
       - name: test
         run: go test ./...
 

@@ -176,7 +176,7 @@ The reasoning, and what would change it:
   page, before they ship. At 8 GiB the rule holds while peak USED stays
   under about 3.9 GiB; raise the cluster's size again past that, or if the API
   server's anonymous memory floor keeps rising. Ballooning stays off, so the
-  memory is reserved on the host, which has 251 GiB on `r620a`; the host is
+  memory is reserved on the host, which has 251 GiB; the host is
   not the constraint.
 - A bigger VM does not reduce CPU use. The cores are 17 to 50% busy because
   the API server spends them on the same churn; adding memory would not change
@@ -245,7 +245,7 @@ All of this is read-only.
 ```sh
 export TALOSCONFIG=~/.config/holos/talos/treasury/talosconfig
 export KUBECONFIG=~/.config/holos/talos/treasury/kubeconfig
-CP=10.20.0.50
+CP=<control plane address>
 
 # The guest's view: TOTAL, USED (no cache), CACHE, AVAILABLE.
 talosctl -n $CP memory
@@ -276,7 +276,7 @@ And Proxmox, with the token and CA from [Credentials and the CA](../../proxmox/R
 set -a; . ~/.config/holos/proxmox.env; set +a
 curl -s --cacert ~/.config/holos/pve-root-ca.pem \
   -H "Authorization: PVEAPIToken=$PROXMOX_TOKEN_ID=$PROXMOX_TOKEN_SECRET" \
-  "$PROXMOX_URL/api2/json/nodes/r620a/qemu/104/status/current"
+  "$PROXMOX_URL/api2/json/nodes/$PVE_NODE/qemu/104/status/current"
 # mem equals memhost: the host-resident size, not the guest's use.
 ```
 

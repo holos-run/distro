@@ -1,6 +1,7 @@
 // holos.run styles on top of Docsy. Colours are set in _variables_project.scss.
 
 @import "chroma";
+@import "codemap";
 
 @font-face {
   font-family: "Source Code Pro";
@@ -61,11 +62,60 @@
   }
 }
 
-// Headings and code in Source Code Pro.
-h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
-.navbar-brand__name,
-.td-cover-block h1 {
-  font-family: $hr-font-mono;
+// Headings in the sans-serif stack, bold, at Infima's sizes, as on the
+// Docusaurus site. Bootstrap scales a heading above 1.25rem with the
+// viewport; Docusaurus does not, so the sizes are set here without that.
+h1, .h1 { font-size: $h1-font-size; }
+h2, .h2 { font-size: $h2-font-size; }
+h3, .h3 { font-size: $h3-font-size; }
+
+// Docusaurus sets a docs page's title and sections larger, the title 3rem,
+// h2 2rem and h3 1.5rem, except on a small screen, below 576px, where they
+// keep the sizes above. The margins are Docusaurus's too: 1.25 lines of
+// 1.25rem below the title, and its vertical rhythm around the sections.
+.td-content {
+  > h1 {
+    margin-bottom: 1.5625rem;
+  }
+
+  > h2:not(:first-child) {
+    margin-top: 2.5rem;
+  }
+
+  > h2,
+  > h3,
+  > h4,
+  > h5,
+  > h6 {
+    margin-bottom: 1.25rem;
+  }
+
+  // Docsy pulls an h3 that follows an h2 up to 1rem; Docusaurus does not.
+  > h3,
+  > h2 + h3 {
+    margin-top: 1.875rem;
+  }
+
+  @include media-breakpoint-up(sm) {
+    > h1 { font-size: 3rem; }
+    > h2 { font-size: 2rem; }
+    > h3 { font-size: 1.5rem; }
+  }
+}
+
+// The landing page's headline, at Docusaurus's hero title size: 3rem, and
+// 2rem on a small screen, below 576px, as a docs page's title is.
+.td-cover-block h1.display-1 {
+  font-size: $h1-font-size;
+  font-weight: $headings-font-weight;
+  line-height: $headings-line-height;
+  max-width: 22em;
+  margin-left: auto;
+  margin-right: auto;
+
+  @include media-breakpoint-up(sm) {
+    font-size: 3rem;
+  }
 }
 
 .td-content {
@@ -113,8 +163,10 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
     color: $sol-base2;
   }
 
+  // Docusaurus sets its navbar links at 500, not Docsy's bold.
   .nav-link {
     color: $sol-base1;
+    font-weight: $font-weight-medium;
 
     &:hover,
     &:focus,
@@ -151,7 +203,7 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
   --bs-btn-active-color: #{$sol-base03};
   --bs-btn-active-bg: #{$hr-link-hover};
   --bs-btn-focus-shadow-rgb: 95, 175, 232;
-  font-weight: 600;
+  font-weight: $font-weight-bold;
   white-space: nowrap;
   text-decoration: none;
 }
@@ -342,36 +394,12 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
 }
 
 .hr-capabilities__name {
-  font-weight: 600;
+  font-weight: $font-weight-bold;
   margin-right: 0.5rem;
 }
 
 .hr-capabilities__outcome {
   margin: 0.25rem 0 0;
-}
-
-.hr-status {
-  display: inline-block;
-  padding: 0.05rem 0.5rem;
-  border: 1px solid $sol-base1;
-  border-radius: 0.25rem;
-  font-size: 0.875rem;
-  color: $sol-base2;
-}
-
-.hr-status--lab {
-  border-color: $sol-green;
-}
-
-.hr-status--planned {
-  border-style: dashed;
-}
-
-@media print {
-  .hr-status {
-    color: $hr-print-text !important;
-    border-color: $hr-print-text !important;
-  }
 }
 
 // The Holos CLI version menu (_partials/cli-version-menu.html): base2 on
@@ -389,13 +417,12 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
   --bs-btn-hover-border-color: #{$sol-base2};
   --bs-btn-active-color: #{$sol-base2};
   --bs-btn-active-bg: #{$sol-base03};
-  font-family: $hr-font-mono;
 }
 
 .hr-cli-versions .dropdown-item.active {
   color: $sol-base2;
   background-color: $sol-base03;
-  font-weight: 600;
+  font-weight: $font-weight-bold;
 }
 
 // Alerts and Docsy's pageinfo, which the CLI docs use for notes, tips and
@@ -453,7 +480,7 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
 
   .td-content .nav-tabs .nav-link.active {
     color: $hr-print-text !important;
-    font-weight: 600;
+    font-weight: $font-weight-bold;
   }
 }
 
@@ -462,6 +489,15 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
 .taxonomy-terms-cloud .taxonomy-title,
 .taxonomy-terms-article .taxonomy-title {
   color: $sol-base2;
+}
+
+// A list in a post summary sits beside the post's floated card. Its own
+// block formatting context makes it indent from the column right of the
+// card, as on the post's page. Without it the float covers the list's
+// padding and the markers hang in the gap beside the card. Only the lists
+// get it, so paragraphs and diagrams still wrap under the card.
+.td-blog-posts-list__summary :is(ol, ul) {
+  display: flow-root;
 }
 
 @media print {
@@ -503,5 +539,123 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+// The compact capability list (_partials/capabilities/compact.html): a row a
+// verb, the capabilities and their short badges inline.
+.hr-capabilities-compact {
+  width: 100%;
+  margin-bottom: 1rem;
+  color: $sol-base1;
+
+  th,
+  td {
+    vertical-align: top;
+    padding: 0.3rem 0.75rem 0.3rem 0;
+    border-bottom: 1px solid $border-color;
+  }
+
+  th {
+    color: $sol-base2;
+    font-weight: $font-weight-bold;
+    white-space: nowrap;
+    width: 1%;
+  }
+
+  ul {
+    list-style: none;
+    padding-left: 0;
+    margin: 0;
+  }
+
+  li {
+    display: inline-block;
+    margin-right: 1.25rem;
+  }
+}
+
+// The one-page briefing (pages/executives/briefing.md): on paper it is held
+// to one US Letter or A4 page, so the type and spacing shrink in print.
+// Margins for every printed page: a page name scoped to the briefing alone
+// would break the page before it.
+@page {
+  margin: 0.45in 0.55in;
+  background: $hr-print-bg;
+}
+
+@media print {
+  .hr-briefing.td-content {
+    max-width: none;
+    padding: 0 !important;
+    margin: 0;
+    font-size: 10pt;
+    line-height: 1.35;
+
+    > h1 {
+      font-size: 16pt;
+      margin: 0 0 2pt;
+    }
+
+    > .lead {
+      font-size: 10.5pt;
+      margin-bottom: 4pt;
+    }
+
+    > h2,
+    > h2:not(:first-child) {
+      font-size: 11.5pt;
+      margin: 7pt 0 2pt;
+      padding-top: 4pt;
+      border-top: 1px solid $sol-base1;
+    }
+
+    > p,
+    > ol,
+    > ul {
+      margin-bottom: 3pt;
+      max-width: none;
+    }
+
+    > ol {
+      padding-left: 14pt;
+    }
+
+    ol li {
+      margin-bottom: 1pt;
+    }
+
+    // A link in running text, the booking URL, keeps its underline; the
+    // capability names stand alone in their table and need none.
+    .hr-capabilities-compact a {
+      text-decoration: none;
+    }
+
+    .hr-capabilities-compact {
+      margin-bottom: 3pt;
+      max-width: none;
+      color: $hr-print-text !important;
+
+      tr,
+      th,
+      td {
+        background: transparent !important;
+        box-shadow: none !important;
+      }
+
+      th,
+      td {
+        padding: 1pt 8pt 1pt 0;
+        border-color: $sol-base1;
+      }
+
+      th {
+        color: $hr-print-heading !important;
+      }
+
+      li {
+        margin: 0 10pt 0 0;
+      }
+    }
   }
 }
