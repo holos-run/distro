@@ -62,23 +62,74 @@ var Default = Params{
 // Phi is the golden ratio.
 var Phi = (1 + math.Sqrt(5)) / 2
 
-// Colors of the OIS Solarized Dark brand.
+// Colors of the mark. An empty color leaves the part in the color of the
+// group around it, as Mono and Sketch use it.
 type Colors struct {
-	Badge string // the disc
-	Ink   string // the canopy and the H
+	Badge string   // the disc
+	Ink   string   // the H and the hub
+	Rim   string   // the scallops of the rim and their peaks
+	Ribs  []string // each rib, its elbows and its tip, from left to right
 }
 
-// Solarized is the full-color mark: a blue badge with base3 ink.
-var Solarized = Colors{Badge: "#268bd2", Ink: "#fdf6e3"}
+// Solarized is the full-color mark in the Solarized palette of the OIS
+// brand: a base02 badge, a base3 H and hub, a base1 rim, and the ribs in
+// the accent colors in the order of the rainbow.
+var Solarized = Colors{
+	Badge: "#073642",
+	Ink:   "#fdf6e3",
+	Rim:   "#93a1a1",
+	Ribs: []string{
+		"#dc322f", // red
+		"#cb4b16", // orange
+		"#b58900", // yellow
+		"#859900", // green
+		"#268bd2", // blue
+		"#6c71c4", // violet
+	},
+}
+
+// The parts of the canopy that take a color of their own. A rib's part is
+// its index from the left, 0 and up.
+const (
+	partRim = -1
+	partHub = -2
+)
+
+// layers are the parts of the canopy in the order they are painted: the
+// rim under the ribs, the hub over them.
+func (p Params) layers() []int {
+	l := []int{partRim}
+	for i := 0; i <= p.Panels; i++ {
+		l = append(l, i)
+	}
+	return append(l, partHub)
+}
+
+// color is the color of a part, or empty to inherit.
+func (c Colors) color(part int) string {
+	switch {
+	case part == partRim:
+		return c.Rim
+	case part == partHub:
+		return c.Ink
+	case len(c.Ribs) > 0:
+		return c.Ribs[part%len(c.Ribs)]
+	}
+	return ""
+}
 
 type point struct{ X, Y float64 }
 
 type dot struct {
-	P point
-	R float64
+	P    point
+	R    float64
+	Part int
 }
 
-type line struct{ A, B point }
+type line struct {
+	A, B point
+	Part int
+}
 
 // geometry is the mark worked out from Params.
 type geometry struct {
@@ -95,7 +146,7 @@ func (p Params) geometry() geometry {
 	cx := p.center()
 	hub := point{cx, p.HubY}
 	ry := p.RimY - p.HubY
-	g.Dots = append(g.Dots, dot{hub, p.HubDot})
+	g.Dots = append(g.Dots, dot{hub, p.HubDot, partHub})
 	tips := make([]point, p.Panels+1)
 	for i := 0; i <= p.Panels; i++ {
 		// The tips are spaced evenly along the rim. Rib i bows out from
@@ -110,20 +161,20 @@ func (p Params) geometry() geometry {
 		prev := hub
 		for _, t := range p.Elbows {
 			elbow := at(math.Acos(1 - t))
-			g.Dots = append(g.Dots, dot{elbow, p.RibDot})
-			g.Lines = append(g.Lines, line{prev, elbow})
+			g.Dots = append(g.Dots, dot{elbow, p.RibDot, i})
+			g.Lines = append(g.Lines, line{prev, elbow, i})
 			prev = elbow
 		}
 		tip := at(math.Pi / 2)
 		tips[i] = tip
-		g.Dots = append(g.Dots, dot{tip, p.TipDot})
-		g.Lines = append(g.Lines, line{prev, tip})
+		g.Dots = append(g.Dots, dot{tip, p.TipDot, i})
+		g.Lines = append(g.Lines, line{prev, tip, i})
 	}
 	for i := 0; i < p.Panels; i++ {
 		a, b := tips[i], tips[i+1]
 		peak := point{(a.X + b.X) / 2, p.RimY - p.Scallop}
-		g.Dots = append(g.Dots, dot{peak, p.EdgeDot})
-		g.Lines = append(g.Lines, line{a, peak}, line{peak, b})
+		g.Dots = append(g.Dots, dot{peak, p.EdgeDot, partRim})
+		g.Lines = append(g.Lines, line{a, peak, partRim}, line{peak, b, partRim})
 	}
 	g.Rects = p.letter()
 	for _, r := range g.Rects {
@@ -180,19 +231,30 @@ func f(v float64) string {
 	return s
 }
 
-// ink writes the canopy and the H, in whatever fill and stroke the
-// enclosing group sets.
-func (g geometry) ink(b *strings.Builder, p Params) {
+// ink writes the canopy, layer by layer, and then the H. Each layer takes
+// its color from c, or from the enclosing group where c leaves it empty.
+func (g geometry) ink(b *strings.Builder, p Params, c Colors) {
+	for _, part := range p.layers() {
+		if k := c.color(part); k != "" {
+			fmt.Fprintf(b, `<g fill="%s" stroke="%s">`, k, k)
+		} else {
+			b.WriteString(`<g>`)
+		}
+		fmt.Fprintf(b, `<g stroke-linecap="round" stroke-width="%s">`, f(p.Line))
+		for _, l := range g.Lines {
+			if l.Part == part {
+				fmt.Fprintf(b, `<line x1="%s" y1="%s" x2="%s" y2="%s"/>`, f(l.A.X), f(l.A.Y), f(l.B.X), f(l.B.Y))
+			}
+		}
+		b.WriteString(`</g><g stroke="none">`)
+		for _, d := range g.Dots {
+			if d.Part == part {
+				fmt.Fprintf(b, `<circle cx="%s" cy="%s" r="%s"/>`, f(d.P.X), f(d.P.Y), f(d.R))
+			}
+		}
+		b.WriteString(`</g></g>`)
+	}
 	fmt.Fprintf(b, `<path d="%s" stroke="none"/>`, g.Letter)
-	fmt.Fprintf(b, `<g stroke-linecap="round" stroke-width="%s">`, f(p.Line))
-	for _, l := range g.Lines {
-		fmt.Fprintf(b, `<line x1="%s" y1="%s" x2="%s" y2="%s"/>`, f(l.A.X), f(l.A.Y), f(l.B.X), f(l.B.Y))
-	}
-	b.WriteString(`</g><g stroke="none">`)
-	for _, d := range g.Dots {
-		fmt.Fprintf(b, `<circle cx="%s" cy="%s" r="%s"/>`, f(d.P.X), f(d.P.Y), f(d.R))
-	}
-	b.WriteString(`</g>`)
 }
 
 func open(b *strings.Builder, p Params, title string) {
@@ -209,7 +271,7 @@ func Full(p Params, c Colors) string {
 	open(&b, p, "Holos")
 	fmt.Fprintf(&b, `<path d="%s" fill="%s"/>`, p.disc(), c.Badge)
 	fmt.Fprintf(&b, `<g fill="%s" stroke="%s">`, c.Ink, c.Ink)
-	g.ink(&b, p)
+	g.ink(&b, p, c)
 	b.WriteString("</g></svg>\n")
 	return b.String()
 }
@@ -222,7 +284,7 @@ func Mono(p Params) string {
 	open(&b, p, "Holos")
 	fmt.Fprintf(&b, `<mask id="holos-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="%s" height="%s">`, f(p.Size), f(p.Size))
 	fmt.Fprintf(&b, `<path d="%s" fill="#fff"/><g fill="#000" stroke="#000">`, p.disc())
-	g.ink(&b, p)
+	g.ink(&b, p, Colors{})
 	b.WriteString(`</g></mask>`)
 	fmt.Fprintf(&b, `<path d="%s" fill="currentColor" mask="url(#holos-cut)"/>`, p.disc())
 	b.WriteString("</svg>\n")
@@ -246,7 +308,7 @@ func Sketch(p Params) string {
 		fmt.Fprintf(&b, `<line x1="0" y1="%s" x2="%s" y2="%s" stroke="#dc322f" stroke-width="0.75" stroke-dasharray="4 3"/>`, f(y), f(p.Size), f(y))
 	}
 	b.WriteString(`<g fill="#073642" stroke="#073642">`)
-	g.ink(&b, p)
+	g.ink(&b, p, Colors{})
 	b.WriteString("</g></svg>\n")
 	return b.String()
 }

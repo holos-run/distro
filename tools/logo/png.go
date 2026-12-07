@@ -22,35 +22,53 @@ func PNG(p Params, c Colors, n int) []byte {
 	disc := image.NewAlpha(image.Rect(0, 0, n, n))
 	fill(disc, s, func(z *vector.Rasterizer, s float32) { circle(z, s, point{cx, cx}, p.Radius) })
 
-	// Each shape of ink is drawn over the mask on its own, so the mask is
+	img := image.NewNRGBA(disc.Bounds())
+	paint := func(m *image.Alpha, k string) {
+		draw.DrawMask(img, img.Bounds(), image.NewUniform(hex(k)), image.Point{}, m, image.Point{}, draw.Over)
+	}
+	paint(disc, c.Badge)
+
+	// The canopy is painted layer by layer in the order the SVG draws it.
+	// Each shape is drawn over its layer's mask on its own, so the mask is
 	// their union whichever way each is wound.
-	ink := image.NewAlpha(disc.Bounds())
-	for _, r := range g.Rects {
-		fill(ink, s, func(z *vector.Rasterizer, s float32) {
-			x, y, w, h := r[0], r[1], r[2], r[3]
-			poly(z, s, point{x, y}, point{x + w, y}, point{x + w, y + h}, point{x, y + h})
-		})
-	}
-	for _, l := range g.Lines {
-		// A line is a quadrilateral of width Line with a round cap at each
-		// end, as stroke-linecap="round" draws it.
-		dx, dy := l.B.X-l.A.X, l.B.Y-l.A.Y
-		k := p.Line / 2 / math.Hypot(dx, dy)
-		nx, ny := -dy*k, dx*k
-		fill(ink, s, func(z *vector.Rasterizer, s float32) {
-			poly(z, s, point{l.A.X + nx, l.A.Y + ny}, point{l.B.X + nx, l.B.Y + ny},
-				point{l.B.X - nx, l.B.Y - ny}, point{l.A.X - nx, l.A.Y - ny})
-		})
-		fill(ink, s, func(z *vector.Rasterizer, s float32) { circle(z, s, l.A, p.Line/2) })
-		fill(ink, s, func(z *vector.Rasterizer, s float32) { circle(z, s, l.B, p.Line/2) })
-	}
-	for _, d := range g.Dots {
-		fill(ink, s, func(z *vector.Rasterizer, s float32) { circle(z, s, d.P, d.R) })
+	for _, part := range p.layers() {
+		m := image.NewAlpha(disc.Bounds())
+		for _, l := range g.Lines {
+			if l.Part != part {
+				continue
+			}
+			// A line is a quadrilateral of width Line with a round cap at
+			// each end, as stroke-linecap="round" draws it.
+			dx, dy := l.B.X-l.A.X, l.B.Y-l.A.Y
+			k := p.Line / 2 / math.Hypot(dx, dy)
+			nx, ny := -dy*k, dx*k
+			fill(m, s, func(z *vector.Rasterizer, s float32) {
+				poly(z, s, point{l.A.X + nx, l.A.Y + ny}, point{l.B.X + nx, l.B.Y + ny},
+					point{l.B.X - nx, l.B.Y - ny}, point{l.A.X - nx, l.A.Y - ny})
+			})
+			fill(m, s, func(z *vector.Rasterizer, s float32) { circle(z, s, l.A, p.Line/2) })
+			fill(m, s, func(z *vector.Rasterizer, s float32) { circle(z, s, l.B, p.Line/2) })
+		}
+		for _, d := range g.Dots {
+			if d.Part == part {
+				fill(m, s, func(z *vector.Rasterizer, s float32) { circle(z, s, d.P, d.R) })
+			}
+		}
+		k := c.color(part)
+		if k == "" {
+			k = c.Ink
+		}
+		paint(m, k)
 	}
 
-	img := image.NewNRGBA(disc.Bounds())
-	draw.DrawMask(img, img.Bounds(), image.NewUniform(hex(c.Badge)), image.Point{}, disc, image.Point{}, draw.Over)
-	draw.DrawMask(img, img.Bounds(), image.NewUniform(hex(c.Ink)), image.Point{}, ink, image.Point{}, draw.Over)
+	h := image.NewAlpha(disc.Bounds())
+	for _, r := range g.Rects {
+		fill(h, s, func(z *vector.Rasterizer, s float32) {
+			x, y, w, hh := r[0], r[1], r[2], r[3]
+			poly(z, s, point{x, y}, point{x + w, y}, point{x + w, y + hh}, point{x, y + hh})
+		})
+	}
+	paint(h, c.Ink)
 	var b bytes.Buffer
 	if err := png.Encode(&b, img); err != nil {
 		panic(err) // writing to memory cannot fail
