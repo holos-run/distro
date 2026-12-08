@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "bd008032c92cacf499a5d54e2f9ca59b0f0ea0edb388cf1d3fd3bdffdea4639a",
+  "tree": "158634f7df008aed482c2c2e2a02f1df06733379f8318952f2c052174d80e4a6",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -3256,7 +3256,7 @@
     {
       "path": "clusters/ate1/components/quay/configmap-quay-config-template.yaml",
       "digest": {
-        "sha256": "48b59b45d40870cc3c29da263fb239dd736e5588213cf6df463e4dedf3a8cfc0"
+        "sha256": "10536bff90d9989e07c1622eed66eb0fdb0528f377373368cfe663a1a04787d7"
       },
       "component": "ate1:quay"
     },
@@ -3270,7 +3270,7 @@
     {
       "path": "clusters/ate1/components/quay/deployment-quay.yaml",
       "digest": {
-        "sha256": "d9de96f765918d20b0c1479c499267917a488111f418945dd78535cc5c19ce73"
+        "sha256": "5b3d89ff67773edfcd0508bce01d2978e7b7f610c11c5ba4c8f28004f91bac73"
       },
       "component": "ate1:quay"
     },
@@ -8691,7 +8691,7 @@
     {
       "path": "clusters/cartography/components/quay/configmap-quay-config-template.yaml",
       "digest": {
-        "sha256": "aed377e3d3763b3db9330a6dfb2e8910b18b6443b71d30096115967216def0d6"
+        "sha256": "ec354e3c66d33401e0252d9fd22cf920a9e7b3504beb20cccc6c1b10f09fc001"
       },
       "component": "cartography:quay"
     },
@@ -8705,7 +8705,7 @@
     {
       "path": "clusters/cartography/components/quay/deployment-quay.yaml",
       "digest": {
-        "sha256": "7de5365832a4f9887f5bab26e4b3c4deae1471b0105a9cb4d48c6b97f56aa3cf"
+        "sha256": "ce440bd379e177a6cb6d0c393adba2f2e7fe58cbb4679f55677e2ee4ded4a5c8"
       },
       "component": "cartography:quay"
     },
@@ -10407,7 +10407,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "b2f04a2b3a304f0cc9564d45d1eda5f1af37b8969f9ca653e8449069b1ec3939"
+        "sha256": "43e0dabada1d30f5cfc05757502c8ad5437778ffec37faffc8dc3db965be1714"
       },
       "component": "marina:app-definition"
     },
@@ -13837,6 +13837,13 @@
       "component": "marina:kargo"
     },
     {
+      "path": "clusters/marina/components/kargo/referencegrant-trusted-sync.yaml",
+      "digest": {
+        "sha256": "b8ef2324dc1a5bfe3cfa64448c641b1fdaeb4f95e6fc54b7000401d7b196642e"
+      },
+      "component": "marina:kargo"
+    },
+    {
       "path": "clusters/marina/components/kargo/role-kargo-admin.yaml",
       "digest": {
         "sha256": "426854471a2e32251cd960e6d66d9d56733605c903cea9730fe79ed3b6a5f010"
@@ -16597,7 +16604,7 @@
     {
       "path": "clusters/marina/components/quay/configmap-quay-config-template.yaml",
       "digest": {
-        "sha256": "91a017cdcf8693dc4ad2d8b5afe2a200bc11bcf502e5516aa811555a36074de9"
+        "sha256": "82b0605f08670823c7d644d46f27b5d69483f507618d674f91f86e20b0eae761"
       },
       "component": "marina:quay"
     },
@@ -16611,7 +16618,7 @@
     {
       "path": "clusters/marina/components/quay/deployment-quay.yaml",
       "digest": {
-        "sha256": "c451e7c549eb2f42d18eca7b31a25b799c5a352947f85bc5bd460aec2c7b3da7"
+        "sha256": "c1744354679863ea3dfe5255916cbbb7c05a70936a00d0a0d3b6651f7792a092"
       },
       "component": "marina:quay"
     },
@@ -16658,9 +16665,23 @@
       "component": "marina:quay"
     },
     {
+      "path": "clusters/marina/components/quay/organization-candidates.yaml",
+      "digest": {
+        "sha256": "2c4c43c1e80d45704dbfc1c68271cb987404c963469cf685989787c921111959"
+      },
+      "component": "marina:quay"
+    },
+    {
       "path": "clusters/marina/components/quay/organization-demo.yaml",
       "digest": {
         "sha256": "8a866508ba0078d9973486b53ea18ba156bfa410689fd9a7b83ce2c40e3a4d6d"
+      },
+      "component": "marina:quay"
+    },
+    {
+      "path": "clusters/marina/components/quay/organization-trusted.yaml",
+      "digest": {
+        "sha256": "71450297fea3cf0ec28c3ab0076b840d5cf7ae7c650973405f6944ad3cdf0819"
       },
       "component": "marina:quay"
     },
@@ -16679,9 +16700,51 @@
       "component": "marina:quay"
     },
     {
+      "path": "clusters/marina/components/quay/referencegrant-candidates-breakglass.yaml",
+      "digest": {
+        "sha256": "db86f47d609b01d70b307adf23a753f3d2d19ff459aafc16b7b93b0385f50e9e"
+      },
+      "component": "marina:quay"
+    },
+    {
+      "path": "clusters/marina/components/quay/referencegrant-candidates-promote.yaml",
+      "digest": {
+        "sha256": "678292022bf476ec582c7d53f35ddc38bbbe2723d7fa7db68a3d67617085d105"
+      },
+      "component": "marina:quay"
+    },
+    {
+      "path": "clusters/marina/components/quay/referencegrant-candidates-render.yaml",
+      "digest": {
+        "sha256": "5011236324af6128c1533e73326653b003f0d05e1bc601134d4eb095579b4a58"
+      },
+      "component": "marina:quay"
+    },
+    {
       "path": "clusters/marina/components/quay/referencegrant-quay-clients.yaml",
       "digest": {
         "sha256": "e76d3a908f06d8fb2fef61e7c9667e559a79773bd5e92e2c17c079ea03b574b4"
+      },
+      "component": "marina:quay"
+    },
+    {
+      "path": "clusters/marina/components/quay/referencegrant-trusted-breakglass.yaml",
+      "digest": {
+        "sha256": "16ea0827015c0fdd3d5294494ed76086bd6da90da4793af29c2fa26c91c24afd"
+      },
+      "component": "marina:quay"
+    },
+    {
+      "path": "clusters/marina/components/quay/referencegrant-trusted-promote.yaml",
+      "digest": {
+        "sha256": "4faa91f31c5b2028d58cdcf75cd7d055d9cb04a094b6a0bdb00d76c302076a5b"
+      },
+      "component": "marina:quay"
+    },
+    {
+      "path": "clusters/marina/components/quay/referencegrant-trusted-sync.yaml",
+      "digest": {
+        "sha256": "55a5b106436255005b834c2ef5931857781dcc9c0169f2790f0471effec67772"
       },
       "component": "marina:quay"
     },
@@ -18425,7 +18488,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "81241d8a4e2e7633ec305b0b56a848744186720cc410cc7a7ebc1330662110bd"
+        "sha256": "c9620a7b7f1e8414028407df0652e5c047eef061011134724b950af00970a887"
       },
       "component": "shipyard:app-definition"
     },
@@ -23131,7 +23194,7 @@
     {
       "path": "clusters/shipyard/components/quay/configmap-quay-config-template.yaml",
       "digest": {
-        "sha256": "5f0eda225819cab39144c9a1fe82cf242ad99f740a67171243ebe09cd71150b6"
+        "sha256": "9f6480306a459579640827998b1dddc7d1ae7dfef37c152573b0e823f578fc31"
       },
       "component": "shipyard:quay"
     },
@@ -23145,7 +23208,7 @@
     {
       "path": "clusters/shipyard/components/quay/deployment-quay.yaml",
       "digest": {
-        "sha256": "7f642ee4590deffed0d318a5ce76149a25344fbf5d2bd26c3fec8f36c3bcd320"
+        "sha256": "fe5f5e18ccdc550945ddf6f53d211ace6729c8ebaaf23277b60a4e298c6e7991"
       },
       "component": "shipyard:quay"
     },
@@ -33721,7 +33784,7 @@
     {
       "path": "clusters/treasury/components/quay/configmap-quay-config-template.yaml",
       "digest": {
-        "sha256": "013eb489c5cd6da3fd5f514edfb411d087e34cac0b8f13b164cfdbbc0ac4e99a"
+        "sha256": "3050b119eeffd95b2033dfa7871144870511a67902485dc7036d5adb8c206b48"
       },
       "component": "treasury:quay"
     },
@@ -33735,7 +33798,7 @@
     {
       "path": "clusters/treasury/components/quay/deployment-quay.yaml",
       "digest": {
-        "sha256": "9b7dd64f31c83e63b91cc206839314d038c83bb6f4b63fbe474613577c224c54"
+        "sha256": "87bad424cf564b4e1286b64d22a9adb6a1c2f080b6aff86f002f1422f2c7c4e6"
       },
       "component": "treasury:quay"
     },

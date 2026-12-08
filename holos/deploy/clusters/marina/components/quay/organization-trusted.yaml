@@ -1,0 +1,37 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    name: trusted
+    namespace: quay
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+trusted@bank.internal
+    name: trusted
+    robots:
+        - name: promote
+          role: write
+          secrets:
+            - format: DockerConfigJSON
+              name: trusted-promote
+              namespace: seabank-prj-platform
+        - name: breakglass
+          role: write
+          secrets:
+            - format: DockerConfigJSON
+              name: trusted-breakglass
+              namespace: seabank-prj-platform
+        - name: sync
+          role: read
+          secrets:
+            - format: ArgoCD
+              name: trusted-sync
+              namespace: argocd
+            - format: Kargo
+              name: trusted-sync
+              namespace: kargo-shared-resources
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin

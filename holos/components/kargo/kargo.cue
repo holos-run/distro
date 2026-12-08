@@ -110,6 +110,16 @@ holos: spec: artifacts: [if Cluster.pins.kargo != _|_ {(#HelmArtifact & {
 				issuerRef: PrivateCA.issuerRef
 			}
 		}
+
+		// The grant that lets Quay's trusted Organization write its pull
+		// robot's Kargo credential into the chart's shared namespace, which
+		// every Project's Warehouses read (Promotion,
+		// components/promotion.cue). Here and not in the quay component,
+		// which syncs before the chart makes the namespace.
+		for O in Quay.organizations if O.rendered for R in O.robots for S in R.secrets
+		if S.namespace == K.sharedNamespace {
+			ReferenceGrant: (S.name): (#RobotGrant & {secret: S}).grant
+		}
 	}
 
 	// Argo CD neither prunes nor deletes a CRD. Deleting one deletes every

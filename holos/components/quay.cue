@@ -78,12 +78,33 @@ Quay: {
 	// rendered is whether the quay component makes the Organization on this
 	// one, so demo, whose image only Substrate's actors run, renders where the
 	// cluster names substrate.
+	//
+	// candidates and trusted are the promotion organizations, with their
+	// robots (Promotion, components/promotion.cue), which render where the
+	// cluster promotes from trusted, and are reserved wherever Quay runs.
 	organizations: [NAME=string]: {
 		name:     NAME
 		rendered: bool | *true
+		// robots are the Organization's spec.robots, by short name, each
+		// with the Secrets its credential is delivered to.
+		robots: [string]: {
+			name: string
+			role: "read" | "write"
+			secrets: [...{
+				namespace: string
+				name:      string
+				format:    "DockerConfigJSON" | "ArgoCD" | "Kargo"
+			}]
+		}
 	}
 	if enabled {
 		organizations: demo: rendered: Takes.substrate
+		for K, O in Promotion.organizations {
+			organizations: (K): {
+				rendered: Promotion.enabled
+				robots:   O.robots
+			}
+		}
 	}
 
 	// ownersTeam is the synced team every organization has. It is not

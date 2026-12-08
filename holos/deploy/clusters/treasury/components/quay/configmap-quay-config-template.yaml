@@ -57,6 +57,8 @@ data:
           - jeff
         FEATURE_SUPERUSERS_FULL_ACCESS: true
         FEATURE_ANONYMOUS_ACCESS: true
+        CREATE_PRIVATE_REPO_ON_PUSH: true
+        FEATURE_REFERRERS_API: true
         FEATURE_MAILING: false
         FEATURE_USER_LOG_ACCESS: false
 kind: ConfigMap
