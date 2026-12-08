@@ -1,0 +1,481 @@
+---
+# A maintainer page: kept off holos.run (tools/site-content).
+docsite: false
+---
+
+# Bootstrap and break-glass for a cluster that promotes
+
+This runbook is for a platform owner. It covers a cluster whose Argo CD
+syncs its own `trusted` organization and not git: today only marina, and
+only once the Attested_Promotion planning project cuts it over (its item
+cut-marina-over-to-its-trusted-artifact). It says:
+
+- how a fix reaches the cluster when shipyard, Temporal or the render worker
+  is down (Break-glass);
+- how to point the cluster at an artifact by hand when Kargo is broken
+  (Direct pin);
+- how to go back to an older artifact and stay there (Rollback);
+- how a rebuilt cluster reaches its first trusted artifact (Bootstrap).
+
+Break-glass runs the same Go commands the worker runs, `cmd/render` and
+`cmd/promote`, from a platform owner's machine on the garage network, with
+a key of its own that the gates accept and the attestation records
+(Attested_Promotion, interview Q16). Nothing in it skips a gate: the commit
+must still be signed, on `main`'s first-parent line and newer than the last
+one promoted, and its render must be the committed render.
+
+[`render-worker.md`](render-worker.md) is the worker's runbook, and
+[`promotion-registry.md`](promotion-registry.md) says what the two
+organizations hold. The variables are those of `holos/README.md`, Before you
+start, with `cluster=marina`; `domain` is the cluster's ingress domain and
+`root_ca` the file its private root is exported to.
+
+## Where the credentials are
+
+| What | Where | Never on |
+| --- | --- | --- |
+| Break-glass's cosign key pair: `cosign.key`, `cosign.password`, `cosign.pub` | `~/.config/holos/breakglass/` on the platform owner's machine, the directory mode 0700 and the files 0600 | shipyard, any cluster, git |
+| Break-glass's public key | `holos/attestation-keys/breakglass.pub`, which `cmd/promote` reads from `main`'s head | |
+| The `candidates+breakglass` and `trusted+breakglass` tokens | the Secrets `seabank-prj-platform/candidates-breakglass` and `trusted-breakglass` on the target cluster, which its holos-controller writes | shipyard, and disk beyond one run |
+| The target's admin kubeconfig | `~/.config/holos/talos/$cluster/kubeconfig` | |
+| The target's private root | `$root_ca` | |
+
+The robots' tokens are read from the target with its admin kubeconfig when
+break-glass runs, into a temporary directory that the run removes, so they
+are never copied to shipyard and never kept. A rebuilt cluster's
+controller makes new tokens, and this reads whichever are current. The
+key's password lies beside the key, so the key's encryption protects
+nothing at rest there: the machine's own access control is what keeps it.
+
+Break-glass needs the target's API server and its Quay. When Quay is down,
+nothing can be promoted, and the cluster can still be fixed by applying the
+committed render of a component by hand, as Bootstrap Argo CD in
+`holos/README.md` applies one. When GitHub is down, promote's main-head gate
+cannot read `main`, so break-glass refuses; Direct pin, below, needs only
+an artifact already in `trusted`.
+
+## Break-glass
+
+Use it when the worker cannot promote a commit that `main` holds: shipyard,
+its Temporal or the worker is down, or the worker's key or tokens are
+broken. Merge the fix to `main` first, signed, as any change: the gates
+refuse a commit that is not on `main`'s first-parent line.
+
+### 1. Stop the worker, if it runs
+
+Run one promotion per cluster at a time: two at once can both pass the
+floor before either copies (`render-worker.md`, The workflow). If shipyard
+is up, stop the worker. Argo CD would scale it up again, so stop its
+automated sync first, and the root's, whose self-heal would put the
+`render-worker` Application's policy back:
+
+```sh
+export KUBECONFIG=$HOME/.config/holos/talos/shipyard/kubeconfig
+kubectl -n argocd patch applications.argoproj.io argocd-apps --type json \
+  -p '[{"op":"remove","path":"/spec/syncPolicy/automated"}]'
+kubectl -n argocd patch applications.argoproj.io render-worker --type json \
+  -p '[{"op":"remove","path":"/spec/syncPolicy/automated"}]'
+kubectl -n seabank-render scale deploy/render-worker-promote --replicas 0
+kubectl -n seabank-render rollout status deploy/render-worker-promote
+```
+
+While it is stopped, a push to `main` still reaches the hook, which
+signals `promote-<cluster>`; the workflow waits in Temporal for a worker,
+and so do the polls. Nothing is lost: when the worker is back, it renders
+`main`'s head, and finds it already promoted if break-glass promoted it.
+
+### 2. Render the commit
+
+From a clean, full clone at `main`'s head, never a working copy with
+changes: `cmd/render` refuses a dirty or shallow checkout.
+
+```sh
+cluster=marina
+domain=$cluster.bank.internal
+root_ca=$HOME/$cluster-root-ca.pem
+bg=$HOME/.config/holos/breakglass
+export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+chmod 700 "$work"
+git clone https://github.com/holos-run/distro.git "$work/distro"
+cd "$work/distro"
+git rev-parse origin/main   # the commit to promote
+
+# The break-glass robots' Docker configs, read from the cluster for this run.
+(umask 077
+ for org in candidates trusted; do
+   kubectl -n seabank-prj-platform get secret $org-breakglass \
+     -o jsonpath='{.data.\.dockerconfigjson}' | base64 -d > "$work/$org.json"
+ done)
+
+holos/tools.sh
+SSL_CERT_FILE=$root_ca go run ./cmd/render --cluster $cluster \
+  --registry-config "$work/candidates.json" > "$work/candidate.json"
+jq '{revision, tag, components: .components.digest, apps: .apps.digest}' "$work/candidate.json"
+```
+
+`--registry` is left out, so the render pushes to the cluster's own Quay,
+`quay.$domain`, as the worker's does.
+
+### 3. Promote it
+
+```sh
+COSIGN_PASSWORD=$(cat "$bg/cosign.password") SSL_CERT_FILE=$root_ca \
+  go run ./cmd/promote --candidate "$work/candidate.json" --key "$bg/cosign.key" \
+  --source https://github.com/holos-run/distro.git --registry quay.$domain \
+  --candidates-registry-config "$work/candidates.json" \
+  --trusted-registry-config "$work/trusted.json" \
+  --invocation "breakglass/$(id -un)/$(date -u +%Y%m%dT%H%M%SZ)" > "$work/promote.json"
+jq '{builder, promoted, alreadyPromoted, last, refused: [.gates[] | select(.passed | not)]}' "$work/promote.json"
+```
+
+`builder` must read `https://holos.run/distro/promote/breakglass`. A
+refusal names its gates; `render-worker.md`, A refused promotion, says
+what fixes each. Add `--allow-no-floor` only where `trusted/apps` has no
+tag yet, or no tag whose attestation verifies, which is Bootstrap, below,
+or the first promotion after the worker's key is rotated.
+
+Check the attestation in `trusted` from the apps artifact's referrers, as
+anyone with a read credential can:
+
+```sh
+apps=$(jq -r .apps.digest "$work/candidate.json")
+att=$(SSL_CERT_FILE=$root_ca oras discover --registry-config "$work/trusted.json" \
+  --format json quay.$domain/trusted/apps@$apps | jq -r '.referrers[0].reference')
+SSL_CERT_FILE=$root_ca oras pull --registry-config "$work/trusted.json" -o "$work/att" "$att"
+```
+
+Or with cosign, `cosign verify-attestation --key
+holos/attestation-keys/breakglass.pub --type slsaprovenance1
+--insecure-ignore-tlog` on the tag (`promotion-registry.md`, The promote
+step and its keys).
+
+The trap removes the clone, the robots' configs and the candidate when the
+shell exits. Close it, and check that nothing is left.
+
+### 4. Start the worker again
+
+```sh
+export KUBECONFIG=$HOME/.config/holos/talos/shipyard/kubeconfig
+# A sync of the root puts back its own automated policy and render-worker's,
+# whose self-heal scales the worker to the rendered one replica.
+kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{"operation":{
+  "initiatedBy":{"username":"break-glass"},
+  "sync":{"prune":true,"syncOptions":["ServerSideApply=true"]}}}'
+kubectl -n seabank-render rollout status deploy/render-worker-promote
+kubectl -n argocd get applications.argoproj.io argocd-apps render-worker
+# Synced Healthy, each with spec.syncPolicy.automated
+```
+
+The worker then runs what waited for it. For the commit break-glass
+promoted, `promote` answers `alreadyPromoted: true` and copies nothing
+(`render-worker.md`, Reading what it did).
+
+## Direct pin
+
+Use it when Kargo cannot promote: its controller or webhook is down, or a
+`Stage` is broken. Point the root `Application` at a digest that `trusted`
+already holds. A digest in `trusted` passed every gate when it was copied,
+so the pin chooses among artifacts that were promoted, and adds none.
+
+List what `trusted` holds, newest last, and pick the apps tag:
+
+```sh
+oras repo tags --registry-config "$work/trusted.json" quay.$domain/trusted/apps
+oras resolve --registry-config "$work/trusted.json" quay.$domain/trusted/apps:<tag>
+```
+
+Then, with the `argocd` CLI logged in as a platform owner (`holos/README.md`,
+Logging in):
+
+```sh
+argocd app set argocd-apps --revision sha256:<digest>
+argocd app get argocd-apps --refresh   # Synced, revision sha256:<digest>
+```
+
+Or with the admin kubeconfig, which needs no login: set the target and ask
+for a sync of it in one patch.
+
+```sh
+kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{
+  "spec":{"source":{"targetRevision":"sha256:<digest>"}},
+  "operation":{"initiatedBy":{"username":"break-glass"},
+    "sync":{"revision":"sha256:<digest>","syncOptions":["ServerSideApply=true"]}}}'
+```
+
+Kargo does not undo the pin by itself, but its `Stage` reports `Unhealthy`,
+naming the root, whose revision is not the `Freight`'s. Its next promotion
+moves the root again. So once Kargo works, freeze the `Stage` or promote
+the pinned artifact's `Freight` (Rollback, below) before anything new
+reaches `trusted`, or Kargo promotes the newest over the pin.
+
+## Rollback
+
+Kargo 1.12 has two ways to keep a `Stage` on an older `Freight`. Both were
+run on marina (Run on 2026-12-08, below). `$project` and `$stage` are the
+cluster's Kargo `Project` and `Stage`, which the cutover makes.
+
+### Freeze, then promote the older Freight
+
+1. **Freeze.** Turn auto-promotion off in the `Project`'s `ProjectConfig`.
+   The `Stage` stops promoting new `Freight` at once, and while it is off,
+   a `Promotion` by hand sets no hold.
+
+   ```sh
+   export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+   kubectl -n $project patch projectconfig $project --type merge -p \
+     '{"spec":{"promotionPolicies":[{"stageSelector":{"name":"'$stage'"},"autoPromotionEnabled":false}]}}'
+   ```
+
+2. **Find the older Freight**, by its tag:
+
+   ```sh
+   kubectl -n $project get freight \
+     -o 'custom-columns=NAME:.metadata.name,ALIAS:.alias,TAG:.images[0].tag,DIGEST:.images[0].digest'
+   ```
+
+   A `Warehouse` makes `Freight` of the newest tag it finds, so only tags
+   that were the newest at some point have `Freight`. For a tag that has
+   none, use Direct pin, above.
+
+3. **Promote it.** With the controller's API server off, a `Promotion` is
+   made with `kubectl`; Kargo's webhook names it and fills in its steps.
+
+   ```sh
+   cat <<EOF | kubectl create -f -
+   apiVersion: kargo.akuity.io/v1alpha1
+   kind: Promotion
+   metadata:
+     name: rollback
+     namespace: $project
+   spec:
+     stage: $stage
+     freight: <freight name>
+   EOF
+   kubectl -n $project get promotion   # the new one Succeeded
+   ```
+
+New `Freight` keeps arriving and is not promoted while the freeze holds.
+
+4. **Unfreeze only when the newest Freight is the one to run.** Turning
+   auto-promotion on again promotes the newest `Freight` at the `Stage`'s
+   next reconcile, which a refresh starts at once. So merge the fix first,
+   let the worker promote it to `trusted`, and then unfreeze:
+
+   ```sh
+   kubectl -n $project patch projectconfig $project --type merge -p \
+     '{"spec":{"promotionPolicies":[{"stageSelector":{"name":"'$stage'"},"autoPromotionEnabled":true}]}}'
+   kubectl -n $project annotate stage $stage kargo.akuity.io/refresh=$(date +%s) --overwrite
+   ```
+
+### A hold, without a freeze
+
+With auto-promotion on, a `Promotion` by hand of `Freight` that is not the
+`Stage`'s current candidate sets a hold: Kargo's webhook annotates it
+`kargo.akuity.io/auto-promotion-hold`, and once it succeeds the `Stage`'s
+`status.autoPromotionHolds` names it. New `Freight` is then not promoted.
+A `Promotion` by hand of the current candidate, the newest `Freight`, lifts
+the hold, and auto-promotion goes on from there. Turning auto-promotion off
+clears every hold, so the two ways do not mix: a freeze that is lifted does
+not bring a hold back.
+
+```sh
+kubectl -n $project get stage $stage -o jsonpath='{.status.effectiveAutoPromotionHolds}'
+```
+
+The freeze is the one to reach for first: it is a change to the
+`ProjectConfig` that anyone reading it sees, and it holds whatever is
+promoted next. The hold is lighter, and right for a short stay on an older
+artifact while the fix is merged.
+
+## Bootstrap
+
+A rebuilt cluster has an empty Quay, so its Argo CD cannot sync the
+`trusted` organization it is meant to sync, and Kargo has nothing to
+promote. The bootstrap applies what Quay needs from a local render, makes
+the two organizations, promotes the first artifacts by break-glass with
+`--allow-no-floor`, and applies the root `Application` on the apps
+artifact. From then on Argo CD and Kargo take over, and they adopt what
+was applied by hand, since every hand apply uses Argo CD's field manager.
+
+The local render is the committed render of the cluster at `main`'s head,
+`holos/deploy/clusters/$cluster/components/`, or a site render's `--out`
+for a site whose cluster is not in the distro. Use the same commit for all
+of it: the first promotion is of that commit.
+
+1. **Build the cluster and bootstrap Argo CD as now.** `holos/README.md`,
+   Adding a cluster, steps 8 and 9, and Bootstrap Argo CD as written, up to
+   and including `state restore` on a rebuild, which brings back the
+   private root, so `$root_ca` and shipyard's copy of it in
+   `ClusterRoots` stay right. **Stop before the block that applies the
+   AppProject and the root:** that root syncs git, which a promoting
+   cluster does not.
+
+2. **Apply what Quay needs, by hand, in registry order.** Every component
+   whose sync wave in the cluster's `argocd-apps` is lower than `quay`'s,
+   then `quay` itself, as the git root would create them, each the way
+   Bootstrap Argo CD applies a component: its namespace file first, then
+   its directory, with Argo CD's field manager, and wait for it before the
+   next.
+
+   ```sh
+   d=deploy/clusters/$cluster/components
+   wave() { sed -n 's/.*sync-wave: "\(-*[0-9]*\)".*/\1/p' "$d/argocd-apps/application-$1.yaml"; }
+   q=$(wave quay)
+   for f in $d/argocd-apps/application-*.yaml; do
+     n=${f##*/application-}; n=${n%.yaml}
+     echo "$(wave $n) $n"
+   done | sort -n | awk -v q=$q '$1 > 3 && $1 <= q {print $2}'
+   ```
+
+   lists them: today on marina from `gateway-api` to `quay`, with
+   `cilium`, `coredns` and `argocd` already applied, and
+   `management-namespaces`, which the list holds again, harmlessly. Apply each of them, a second time where a directory holds a
+   CRD and an object of its kind. Do the hand steps where Bootstrap Argo CD
+   does them: restart `argocd-server` and `argocd-repo-server` once
+   `private-ca-bundle` is applied and the `private-ca` ConfigMap exists
+   (`holos/README.md`, Bootstrap Argo CD; distro #323); the key pools under Bringing
+   Substrate up once `substrate` is applied; and, with `quay`, the steps
+   under Bringing Quay up and Trusting the root on the workers.
+
+3. **The two organizations.** The quay component holds the `Organization`s
+   `candidates` and `trusted` and their `Repository` records `components`
+   and `apps`. A robot cannot make a repository by pushing, so these must
+   be Ready before anything is pushed (`promotion-registry.md`, What is
+   there):
+
+   ```sh
+   export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+   kubectl -n quay get organization candidates trusted   # Ready, RobotsReady True
+   kubectl -n quay get repository                         # components and apps, in both
+   kubectl -n seabank-prj-platform get secret candidates-breakglass trusted-breakglass
+   ```
+
+4. **Kargo.** Apply the `kargo` component by hand as in step 2, then
+   restart its controller, which reads the private root once, at start:
+   `kubectl -n kargo rollout restart deploy/kargo-controller`. Check that
+   `kargo-shared-resources/trusted-sync` and `argocd/trusted-sync` exist:
+   the controller writes them from `trusted+sync`.
+
+5. **Promote the first artifacts by break-glass.** Break-glass, steps 2 and
+   3, for `main`'s head, the commit of the local render, with
+   `--allow-no-floor`: `trusted` is empty, so there is no floor to order
+   against. Only the first promotion takes the flag.
+
+6. **Copy the worker's tokens to shipyard.** A rebuilt cluster's
+   controller made new robots, so shipyard's copies are stale: copy them
+   again and check them as `promotion-registry.md` says, Copying the
+   worker's tokens to shipyard and Telling a copy is stale.
+
+7. **Kargo's Project, Warehouse and Stage.** Apply them as the cutover
+   renders them: a `Warehouse` on `quay.$domain/trusted/apps` that selects
+   tags lexically, and a `Stage` whose `argocd-update` sets both
+   `desiredRevision` and `updateTargetRevision: true` on the root
+   `Application`, or Kargo syncs the root without moving it
+   (Attested_Promotion, prove-kargo-syncs-an-oci-artifact-by-digest-on-marina).
+
+8. **The root.** The apps artifact holds every `Application` and
+   `AppProject` of the cluster but the root, which the render no longer
+   holds: Kargo moves the root, and a rendered root with self-heal would
+   undo it. Apply the platform `AppProject` from the apps artifact first,
+   since it is the one that allows `trusted/apps`, then the root on the
+   apps digest from step 5:
+
+   ```sh
+   apps=$(jq -r .apps.digest "$work/candidate.json")
+   SSL_CERT_FILE=$root_ca oras pull --registry-config "$work/trusted.json" \
+     -o "$work/apps" quay.$domain/trusted/apps@$apps
+   tar -xzf "$work/apps/apps.tar.gz" -C "$work/apps"
+   kubectl apply --server-side --field-manager=argocd-controller \
+     -f "$work/apps/components/argocd-apps/appproject-platform.yaml"
+
+   cat <<EOF | kubectl apply --server-side --field-manager=bootstrap -f -
+   apiVersion: argoproj.io/v1alpha1
+   kind: Application
+   metadata:
+     name: argocd-apps
+     namespace: argocd
+     annotations:
+       kargo.akuity.io/authorized-stage: $project:$stage
+   spec:
+     project: platform
+     destination:
+       server: https://kubernetes.default.svc
+     source:
+       repoURL: oci://quay.$domain/trusted/apps
+       path: .
+       targetRevision: $apps
+       directory:
+         recurse: true
+     syncPolicy:
+       automated:
+         prune: true
+         selfHeal: true
+       retry:
+         limit: 10
+         backoff: {duration: 5s, factor: 2, maxDuration: 3m}
+       syncOptions:
+       - ServerSideApply=true
+   EOF
+   kubectl -n argocd get applications.argoproj.io -w
+   ```
+
+   The root keeps the name `argocd-apps`, so nothing the git root made is
+   orphaned. It creates the `Application`s wave by wave, as the git root
+   does, and each adopts what step 2 applied. The hand steps after `quay`,
+   the kagent key and the projects', are as Bootstrap Argo CD says.
+
+9. **Check.** Every `Application` reports a digest in `trusted` as its
+   revision, the `Stage` is `Healthy`, and no `Application` reads git:
+
+   ```sh
+   kubectl -n argocd get applications.argoproj.io \
+     -o custom-columns='NAME:.metadata.name,REPO:.spec.source.repoURL,REVISION:.status.sync.revision'
+   ```
+
+   Then start the worker on shipyard, or check that it runs, and merge a
+   commit: it reaches the cluster through the worker and Kargo.
+
+What changes for this runbook once the cutover is built: the Kargo names
+and where its objects are rendered, in steps 4, 7 and 8, and whether the
+root's manifest moves into a file the bootstrap applies.
+
+## Run on 2026-12-08, marina
+
+What was run and what was only written:
+
+| Section | State |
+| --- | --- |
+| Break-glass, with the worker stopped and started again | run on the merge of this page, with the worker stopped; recorded below once run |
+| Rollback, both ways | run, on a test `Project` (below) |
+| Direct pin | run with the `kubectl` patch on a test `Application`; `argocd app set` not run |
+| Bootstrap | written only: marina was not rebuilt. Steps 3, 5, 6 and 8 use commands run elsewhere on this page or in `promotion-registry.md`; steps 1, 2, 4, 7 and 9 were not run |
+
+The rollback and the pin were run with a throwaway Kargo `Project`
+`ap8-rollback`: a `Warehouse` on `trusted/apps`, its tags let in a few at a
+time with `allowTagsRegexes`, and a `Stage` whose `argocd-update` moved a
+test `Application`. The `Application` synced the apps artifact with a
+`directory.include` that matched no file, under an `AppProject` that allowed
+only `ConfigMap`s in a namespace of its own, so no real `Application` was
+touched.
+
+- **Freeze.** `00000837` and then `00000839` were auto-promoted. With
+  `autoPromotionEnabled: false`, `00000837`'s `Freight` was promoted by
+  hand, with no hold set, and the `Application` went back to its digest.
+  `00000841` then arrived as `Freight`, and was not promoted in the
+  minutes that followed. Turning auto-promotion on again promoted
+  `00000841` as soon as the `Stage` was refreshed, and not before: the
+  `Stage` reads the `ProjectConfig` when it reconciles.
+- **Hold.** With auto-promotion on, `00000837` was promoted by hand: the
+  `Promotion` carried `kargo.akuity.io/auto-promotion-hold:
+  Warehouse/apps`, and the `Stage`'s holds named it. `00000843` arrived and
+  was not promoted, a refresh of the `Stage` included. A `Promotion` of
+  `00000843` by hand carried `kargo.akuity.io/auto-promotion-resume` and
+  cleared the hold.
+- **Pin.** Under the hold, the test `Application` was patched to
+  `00000839`'s digest, and synced it. Kargo left it there; the `Stage`
+  turned `Unhealthy`, naming the `Application`'s revision. Promoting the
+  candidate moved it back.
+- The `Project`, the `AppProject` and the `Application` were deleted.

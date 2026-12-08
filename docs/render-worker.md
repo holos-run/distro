@@ -14,6 +14,9 @@ cluster at a commit on `main` into two artifacts in the target's
 their attestations, to `trusted` (`cmd/promote`).
 [`promotion-registry.md`](promotion-registry.md) says what the two
 organizations hold and how the worker's tokens and key are made.
+[`bootstrap-and-break-glass.md`](bootstrap-and-break-glass.md) says what to
+do when the worker is down: render and promote by hand with the break-glass
+key, pin Argo CD by hand, roll back, and bootstrap a rebuilt cluster.
 
 ## What runs
 
