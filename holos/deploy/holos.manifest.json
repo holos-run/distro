@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "72ecb7c12b0b48b8ad0b43902ba6ed3e3a8ee221611f47952f3ee3d4623a0307",
+  "tree": "0c99828b6670b7a01c57b713ac6216693756256d6281f112331e639e6314368d",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -14987,7 +14987,7 @@
     {
       "path": "clusters/marina/components/kyverno/deployment-kyverno-admission-controller.yaml",
       "digest": {
-        "sha256": "26348a285e48d2db47c052805bff2d9368b3a61a9d3375222f5c67fb71268f77"
+        "sha256": "7d5649da44cc53ca31cd0c933c08c076f5976f53246de0bc5d0c08b6cbc9f558"
       },
       "component": "marina:kyverno"
     },

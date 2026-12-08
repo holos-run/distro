@@ -1201,6 +1201,18 @@ pushed with `trusted+breakglass` by `oras manifest push`. A user
 `ap12-tester`, bound to a `Role` in `argocd` that may get, patch and update
 `Application`s and nothing else, stood for a non-admin with edit rights.
 
+1. **A normal promotion.** #368's merge, `70ae9820`, tag
+   `00000880-20261208T224521Z-70ae9820b12f`, apps
+   `sha256:4eb5a18d…09c9`: the `Stage` promoted its `Freight` at
+   22:53:40Z, and the `Promotion` succeeded at 22:58:31Z, the root's sync
+   having run 22:53:42Z to 22:58:30Z, 4 min 49 s, inside the new 20 minute
+   timeout and close to the old five. Kyverno, at V(4), verified the apps
+   digest once with the worker's key when Kargo changed the root, and the
+   components digest, `sha256:7bfe8711…55eb`, 6 times across its three
+   pods as the root's sync changed each child; the other 333 checks of the
+   components digest in those five minutes logged `image attestation
+   verification cache hit`. All 52 `Application`s were `Synced` and
+   `Healthy` after.
 2. **No attestation.** Tag `99999999-20991231T000000Z-000000000000` pushed
    at 21:25:54Z. The `Warehouse` made `Freight` `e2a63ad3…` of it and the
    `Stage` promoted it at 21:31:05Z: the `Promotion` `Errored` 4 s later at
@@ -1301,4 +1313,6 @@ pushed with `trusted+breakglass` by `oras manifest push`. A user
     rogue `Freight` deleted, and the `Stage` unfrozen at 22:13:22Z: the
     newest `Freight` was `00000878`'s again, no holds, `Healthy`.
 
-The `Role`, its binding and the test namespaces were deleted.
+The `Role`, its binding and the test namespaces were deleted. Kyverno's
+logging went back to the chart's V(2) with the next change, which
+break-glass promoted (test 9).
