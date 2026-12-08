@@ -415,6 +415,16 @@ registry: [
 	// comes straight after them and before the claims. Only a cluster that
 	// names it, with temporal, its CRDs and its pin, takes it.
 	{name: "temporal-worker-controller", priority: "optional"},
+	// render-worker is the render worker on the build cluster
+	// (components/render-worker.cue): its namespace, its Temporal identity
+	// and token, and its two Deployments, which render and promote the
+	// target clusters' artifacts (the Attested_Promotion planning project).
+	// It needs temporal, whose namespace Job makes its Temporal namespace,
+	// holos-controller's Client and its Instance, External Secrets and
+	// trust-manager's bundle, so it comes straight after the Temporal
+	// components. Only a cluster that names it, with temporal and its pin,
+	// takes it.
+	{name: "render-worker", priority: "optional"},
 	// kargo is Akuity's Kargo (components/kargo): its CRDs, which Argo CD
 	// neither prunes nor deletes, its controllers, its webhook server with a
 	// serving certificate from the private CA, and the Role that lets its

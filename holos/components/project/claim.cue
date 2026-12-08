@@ -1708,7 +1708,6 @@ import (
 		// nothing more.
 		if P.temporal {
 			let T = Temporal.#Claim & {name: NAME}
-			let W = T.worker
 
 			// The roles: one value of the temporal-permissions attribute on
 			// each role group, which the temporal and temporal-ui clients
@@ -1730,185 +1729,14 @@ import (
 				}
 			}
 
-			// The machine identity: one confidential client a claim, with a
-			// service account, which gets an access token for itself with
-			// the client credentials grant. Full scope off and the audience
-			// temporal, so the token's aud is temporal alone, and the
-			// permissions claim from its service account user's groups, as
-			// the temporal clients write it. Its token lives 15 minutes.
-			// No redirect and no standard flow: it signs nobody in. The
-			// controller generates the secret once and delivers it to
-			// W.secret here, owned by the Client.
-			Client: (W.client): {
-				metadata: {
-					namespace: NAME
-					labels:    Labels
-				}
-				spec: {
-					clientId:            W.client
-					type:                "confidential"
-					description:         "The Temporal workers of the project \(NAME)"
-					instanceRef:         PlatformController.instance
-					standardFlow:        false
-					serviceAccounts:     true
-					secretRef:           W.secret
-					fullScopeAllowed:    false
-					accessTokenLifespan: T.token.lifespan
-					audiences: [Temporal.authorization.audience]
-					userAttributeClaims: [{
-						attribute:   Temporal.authorization.attribute
-						claim:       Temporal.authorization.permissionsClaim
-						aggregate:   true
-						multivalued: true
-					}]
-				}
-			}
-
-			// The workers' group, beside the role groups under
-			// /projects/<claim>, with the worker and write roles on the
-			// claim's namespace, and the client's service account user in
-			// it, alone.
-			Group: (W.group.resource): {
-				metadata: {
-					namespace: NAME
-					labels:    Labels
-				}
-				spec: {
-					path:        W.group.path
-					instanceRef: PlatformController.instance
-				}
-			}
-			for V in W.permissions {
-				let ROLE = strings.SplitN(V, ":", 2)[1]
-				GroupAttribute: "\(NAME)-temporal-workers-\(ROLE)": {
-					metadata: {
-						namespace: NAME
-						labels:    Labels
-					}
-					spec: {
-						groupRef: name: W.group.resource
-						instanceRef: PlatformController.instance
-						key:         Temporal.authorization.attribute
-						value:       V
-					}
-				}
-			}
-			GroupMembership: (W.group.resource): {
-				metadata: {
-					namespace: NAME
-					labels:    Labels
-				}
-				spec: {
-					instanceRef: PlatformController.instance
-					groupRef: name: W.group.resource
-					serviceAccountMembers: [{clientRef: name: W.client}]
-				}
-			}
-
-			// The token. External Secrets' Webhook generator reads only a
-			// Secret labelled external-secrets.io/type: webhook, and the
-			// controller delivers the client's secret unlabelled, so a
-			// scoped store (#ScopedSecretStore) copies it, in this
-			// namespace, into W.webhookSecret with the label; the store's
-			// Role may get the delivered Secret and nothing else.
-			(#ScopedSecretStore & {
-				name:      W.store
-				namespace: NAME
-				source:    NAME
-				secrets: [W.secret.name]
+			// The machine identity and its token (#WorkerIdentity), in the
+			// claim's namespace.
+			(#WorkerIdentity & {
+				claim:       T
+				namespace:   NAME
+				labels:      Labels
+				description: "The Temporal workers of the project \(NAME)"
 			}).resources
-			ExternalSecret: (W.webhookSecret): {
-				metadata: {
-					namespace: NAME
-					labels:    Labels
-				}
-				spec: {
-					refreshInterval: "1h"
-					secretStoreRef: {kind: "SecretStore", name: W.store}
-					target: {
-						name:           W.webhookSecret
-						creationPolicy: "Owner"
-						template: {
-							engineVersion: "v2"
-							mergePolicy:   "Merge"
-							metadata: labels: "external-secrets.io/type": "webhook"
-						}
-					}
-					dataFrom: [{extract: key: W.secret.name}]
-				}
-			}
-
-			// The generator POSTs the client credentials grant to the
-			// realm's token endpoint through the ingress gateway, which it
-			// trusts by the private root in trust-manager's ConfigMap here,
-			// and keeps Keycloak's whole JSON answer, every key of which
-			// becomes a key of the generated data.
-			Webhook: (T.token.secret): {
-				metadata: {
-					namespace: NAME
-					labels:    Labels
-				}
-				spec: {
-					url:     "\(Keycloak.issuer)/protocol/openid-connect/token"
-					method:  "POST"
-					timeout: "10s"
-					headers: "Content-Type": "application/x-www-form-urlencoded"
-					body: "grant_type=client_credentials&client_id=\(W.client)&client_secret={{ index .client \"\(W.secret.key)\" | urlquery }}"
-					caProvider: {
-						type: "ConfigMap"
-						name: PrivateCA.bundle
-						key:  PrivateCA.bundleKey
-					}
-					secrets: [{
-						name: "client"
-						secretRef: {name: W.webhookSecret, key: W.secret.key}
-					}]
-					result: {}
-				}
-			}
-
-			// Every refresh, a new token from the generator, of which the
-			// Secret keeps access_token alone, under T.token.key. Refreshed
-			// every 5 minutes, a third of its life, so a worker that reads
-			// the Secret again holds one with at least 10 minutes left.
-			// Beside it, under T.token.caKey, the private root, which the
-			// template copies from trust-manager's ConfigMap here with every
-			// refresh: the worker controller's Connection takes its CA from
-			// a Secret's ca.crt alone (tls.caCertSecretRef), and mounts that
-			// Secret into every worker pod it makes. So every refresh now
-			// needs that ConfigMap: without it, or without its key, the
-			// template fails, the ExternalSecret reports the error, and the
-			// Secret keeps its last token until the token expires. The
-			// Secret's type stays Opaque, which the controller's API-key
-			// mode requires of it.
-			ExternalSecret: (T.token.secret): {
-				metadata: {
-					namespace: NAME
-					labels:    Labels
-				}
-				spec: {
-					refreshInterval: T.token.refreshInterval
-					target: {
-						name:           T.token.secret
-						creationPolicy: "Owner"
-						template: {
-							engineVersion: "v2"
-							mergePolicy:   "Replace"
-							type:          "Opaque"
-							data: (T.token.key): "{{ .access_token }}"
-							templateFrom: [{configMap: {
-								name: PrivateCA.bundle
-								items: [{key: T.token.caKey, templateAs: "Values"}]
-							}}]
-						}
-					}
-					dataFrom: [{sourceRef: generatorRef: {
-						apiVersion: "generators.external-secrets.io/v1alpha1"
-						kind:       "Webhook"
-						name:       T.token.secret
-					}}]
-				}
-			}
 
 			// The worker controller's Connection, on a cluster that takes
 			// it: the frontend's public address, the token Secret's token as

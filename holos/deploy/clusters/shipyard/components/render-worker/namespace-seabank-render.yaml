@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    labels:
+        app.kubernetes.io/part-of: render-worker
+        kubernetes.io/metadata.name: seabank-render
+        pod-security.kubernetes.io/enforce: restricted
+    name: seabank-render

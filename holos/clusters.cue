@@ -249,6 +249,17 @@ import (
 		_temporal: "\(name) names temporal but runs holos-controller \(pins.holosController.version), which has no GroupAttribute: pin 0.29.0 or later (pins/\(name).cue)"
 	}
 
+	// A cluster that names render-worker names temporal, whose namespace Job
+	// makes the worker's Temporal namespace, and sets pins.renderWorker
+	// (components/render-worker.cue).
+	_renderWorker: "names render-worker with temporal and its pin"
+	if list.Contains(components, "render-worker") && !list.Contains(components, "temporal") {
+		_renderWorker: "\(name) names render-worker but not temporal, which it runs on (clusters.cue)"
+	}
+	if list.Contains(components, "render-worker") && pins.renderWorker == _|_ {
+		_renderWorker: "\(name) names render-worker but sets no pins.renderWorker (pins/\(name).cue)"
+	}
+
 	// A cluster that names temporal-worker-controller names its CRDs,
 	// temporal-worker-controller-crds, and the other way round: the claims
 	// that opt in to Temporal render a Connection where the cluster takes the
@@ -1093,7 +1104,9 @@ clusters: marina: {
 // planning project), so its pins follow marina's only after marina has run
 // them (pins/shipyard.cue).
 // It takes Substrate, machines-api, KRO, Temporal and Temporal's worker
-// controller, and no kagent and no ToolHive.
+// controller, and the render worker, which renders and promotes marina's
+// artifacts (the Attested_Promotion planning project), and no kagent and no
+// ToolHive.
 clusters: shipyard: {
 	site: sites.garage
 	components: [
@@ -1105,6 +1118,7 @@ clusters: shipyard: {
 		"temporal",
 		"temporal-worker-controller-crds",
 		"temporal-worker-controller",
+		"render-worker",
 	]
 	// The microvm pool's nodes run the microVM class beside gVisor. A claim
 	// that builds there names sandboxClass: microvm itself: the class is not

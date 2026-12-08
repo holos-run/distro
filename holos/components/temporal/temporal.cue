@@ -150,13 +150,14 @@ let Values = {
 				audience:             Auth.audience
 			}
 
-			// The Temporal namespace of each claim that opts in (K.claims),
-			// which the namespace Job makes (NamespaceJob, below): none, and
-			// no Job, until a claim opts in. No hooks, as for the schema Job.
+			// The Temporal namespace of each claim that opts in (K.claims)
+			// and of each platform worker (K.platform), which the namespace
+			// Job makes (NamespaceJob, below): none, and no Job, until there
+			// is one. No hooks, as for the schema Job.
 			namespaces: {
-				create:       len(K.claims) > 0
+				create:       len(K.namespaces) > 0
 				useHelmHooks: false
-				namespace: [for N in K.claims {name: N, retention: K.retention}]
+				namespace: [for N in K.namespaces {name: N, retention: K.retention}]
 			}
 		}
 
@@ -384,7 +385,7 @@ holos: spec: artifacts: [if Cluster.pins.temporal != _|_ {(#HelmArtifact & {
 			// no deadline, as the null says, without the null.
 			{op: "remove", path: "/spec/activeDeadlineSeconds"},
 		])
-	}, if len(K.claims) > 0 {
+	}, if len(K.namespaces) > 0 {
 		target: {
 			group: "batch"
 			kind:  "Job"
