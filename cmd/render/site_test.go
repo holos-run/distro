@@ -68,7 +68,9 @@ var siteValues = []struct{ name, cue string }{
 
 // siteDir is a site directory: cue/cluster.cue, cue/values.cue with each of
 // siteValues but those named in without, and extra, and the cluster's pins,
-// marina's under its name, in cue/pins/.
+// marina's under its name, in cue/pins/. It holds a cue/README.md, a path the
+// module has, and a cue/pins/README.md too, which the render leaves out, as
+// it leaves out every file that is not CUE.
 func siteDir(t *testing.T, without, extra string) string {
 	t.Helper()
 	return siteDirPins(t, without, extra, func(pins string) string { return pins })
@@ -97,6 +99,8 @@ func siteDirPins(t *testing.T, without, extra string, edit func(string) string) 
 		"cluster.cue":                  siteClusterCUE,
 		"values.cue":                   values.String(),
 		"pins/" + siteCluster + ".cue": edit(strings.Replace(string(pins), entry, `pins: "`+siteCluster+`": {`, 1)),
+		"README.md":                    "# The render-test site\n",
+		"pins/README.md":               "The pins of the render-test cluster.\n",
 	})
 }
 
@@ -114,7 +118,8 @@ func gitStatus(t *testing.T) string {
 //
 //   - A site that sets every value renders its cluster, and only it, into
 //     --out, outside the checkout, and leaves git status as it was: nothing
-//     is written into holos/, holos/deploy among it.
+//     is written into holos/, holos/deploy among it. Its cue/README.md, a
+//     path the module has, is left out, not refused.
 //   - An --out in the checkout is refused, and nothing is rendered.
 //   - A site that leaves its issuer out fails, naming the file of the render
 //     and the line that holds the example address.

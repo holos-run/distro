@@ -15,15 +15,17 @@ import (
 // out as the module is.
 const siteCUE = "cue"
 
-// site is a site directory's files.
+// site is a site directory's CUE files.
 type site struct {
 	dir   string   // the site's cue/, absolute and with its links resolved
-	files []string // each file under dir, relative to it, slash-separated, sorted
+	files []string // each *.cue file under dir, relative to it, slash-separated, sorted
 }
 
-// readSite lists the files of the site in dir, and refuses a site directory
-// in the checkout whose root is top, and a file that would replace a file of
-// the module in holos, or would land in deploy/ or cue.mod/.
+// readSite lists the CUE files of the site in dir, every *.cue file under its
+// cue/ at any depth, and leaves out any other file, such as a README, which
+// the module may have at the same path. It refuses a site directory in the
+// checkout whose root is top, and a CUE file that would replace a file of the
+// module in holos, or anything under deploy/ or cue.mod/.
 func readSite(dir, holos, top string) (*site, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -56,7 +58,7 @@ func readSite(dir, holos, top string) (*site, error) {
 		if top == "deploy" || top == "cue.mod" {
 			return fmt.Errorf("site file %s: a site adds CUE to the module, not to its %s/", path, top)
 		}
-		if d.IsDir() {
+		if d.IsDir() || filepath.Ext(rel) != ".cue" {
 			return nil
 		}
 		if !d.Type().IsRegular() {
@@ -72,14 +74,14 @@ func readSite(dir, holos, top string) (*site, error) {
 		return nil, err
 	}
 	if len(s.files) == 0 {
-		return nil, fmt.Errorf("site directory %s: no file in its %s/", dir, siteCUE)
+		return nil, fmt.Errorf("site directory %s: no CUE file in its %s/", dir, siteCUE)
 	}
 	sort.Strings(s.files)
 	return s, nil
 }
 
 // module makes dir a copy of the module in holos, every directory and regular
-// file of it but deploy/, with the site's files added. Nothing in dir is a
+// file of it but deploy/, with the site's CUE files added. Nothing in dir is a
 // link into holos, so nothing a render writes there, such as a chart holos
 // pulls into a component's vendor/ for a version a site pins, reaches the
 // checkout. A relative link within the module is copied as the same link,
