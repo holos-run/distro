@@ -130,6 +130,12 @@ pins: ate1: {
 
 	localPath: version: "v0.0.37"
 
+	metricsServer: {
+		chart:   "3.14.0"
+		version: "v0.9.0"
+		digest:  "sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0"
+	}
+
 	// The machines-api release that version names maps each Machine onto a Substrate actor. This
 	// cluster does not take the component, so nothing renders it.
 	machinesAPI: {

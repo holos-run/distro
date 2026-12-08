@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "225e1d035a293a92ecb731188f4d8b11cb3a1b2e7b8242a91370947a274c084a",
+  "tree": "bf83d56a42b658ab2dc5d161529e65048fc1c8d08ad8601e754c7947ef619bec",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -90,7 +90,7 @@
     {
       "path": "clusters/ate1/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "e45b3fde95bd2754324dabddc5907aed04471ef92953709474dd070a8dcd6ee8"
+        "sha256": "2580b9184d1bdb1bbaea4c22db7c4c2fc98414def5d523a364c635ce99445d46"
       },
       "component": "ate1:argocd-apps"
     },
@@ -195,21 +195,21 @@
     {
       "path": "clusters/ate1/components/argocd-apps/application-keycloak-operator.yaml",
       "digest": {
-        "sha256": "33b74b4bd67b306ef1912a595027b18c22d8e1b29d490c505a346964f8ce3563"
+        "sha256": "a2263950796751eb40b2cd37125240356cfa780eaa9e2f92ec164c4e07310b3e"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-keycloak-realm.yaml",
       "digest": {
-        "sha256": "3b2803d22eeff31bd7b6ab32c5cee0499d494d25ca2d14c1d63e0315139e7c8e"
+        "sha256": "1215f3c6dd16ddc4ba815c78a797ce23e176ecb066d0acdbfd3b3dddb5d43017"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-keycloak.yaml",
       "digest": {
-        "sha256": "ffa6831470007480b77172b71c3dce538f57024ebd2a305fd1830128b17e68ac"
+        "sha256": "ab9811a55f990bb739c6f95cffbb3575f724171d3ea3b3aef9ae4bc352069c54"
       },
       "component": "ate1:argocd-apps"
     },
@@ -224,6 +224,13 @@
       "path": "clusters/ate1/components/argocd-apps/application-management-namespaces.yaml",
       "digest": {
         "sha256": "92d5b74b453b18c0c0f2811bf8ac4335a25114e489d85698f1ccf8370449e2ef"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-metrics-server.yaml",
+      "digest": {
+        "sha256": "e300f5b68d495263f0f2d4c7e698aa4cfa1e923d49f3d7824918ea74640c9c93"
       },
       "component": "ate1:argocd-apps"
     },
@@ -244,56 +251,56 @@
     {
       "path": "clusters/ate1/components/argocd-apps/application-project-ateone.yaml",
       "digest": {
-        "sha256": "0da5eeed9f38958dc69939dfe265c486301c9de956d981e1970efb47bb9094fa"
+        "sha256": "d859b1d841bae2ccf508237634dd64dfb55bac1444f4faac8757408d0456fcba"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-quay.yaml",
       "digest": {
-        "sha256": "755a1540f6213de6b7a2b2ca39ae7d784d1d892ef1a44c464d2b579badaa851b"
+        "sha256": "9b902e065ac796746bde4aaf610feb104f323b3a7b5bfe148f42e5a5aa19d1f1"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-rustfs.yaml",
       "digest": {
-        "sha256": "0c4cdc9dd67ed957cf710d418fa7b6d3210a0673ebcd2ef41ef622b9fa8c5697"
+        "sha256": "9cd655c52482f480dbb4ed810c2dafa82e339df587d775f036e93946db7d228d"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "75658468647b97964fe5365578cad319df2adbb96ad8335bf89d2cbb3cd8de82"
+        "sha256": "49abfc405d1239286a3f6e70303530c09ba2ee0692f2a581d48828a20663614f"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-seabank-controller.yaml",
       "digest": {
-        "sha256": "015f904312e67db6a41a6f2f40b626a04e366bd631025f77ffe3d3c17655d549"
+        "sha256": "4763de511b143471ee0903c75fdc0304d0554ec2b093b7f529bfec16edfb0b23"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-secrets-manager.yaml",
       "digest": {
-        "sha256": "e9164005de21daca7e3154bbb266c7e9e3a5aedf103d270d1bfd0e50ec0e6d77"
+        "sha256": "71ce613f91d729a41a48e2b02d97ffd895afc4dd23af6ad0051f98367584a50c"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-substrate-shim.yaml",
       "digest": {
-        "sha256": "2a8f85299390c59375ec30ab20062f8316952a31c8423b32a9f26e4b22c6a652"
+        "sha256": "768f5476eb170a184bae130e37d9d26a5dcc22195297981ef204f5cdf29f4618"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-substrate.yaml",
       "digest": {
-        "sha256": "b9d717e18631f74c646e78347ef72cfa347ec6766104dca8dfff1cf46e4ef01c"
+        "sha256": "9a97f1a331f4d38601db4f44e566fb38796ff5ad0f0299276e41cdcb4b049bcc"
       },
       "component": "ate1:argocd-apps"
     },
@@ -2904,6 +2911,69 @@
       "component": "ate1:management-namespaces"
     },
     {
+      "path": "clusters/ate1/components/metrics-server/apiservice-v1beta1.metrics.k8s.io.yaml",
+      "digest": {
+        "sha256": "699aae0962ec2dbc8193b9e65fb4f33026ce763217171d3e6dbd3f955b4f6110"
+      },
+      "component": "ate1:metrics-server"
+    },
+    {
+      "path": "clusters/ate1/components/metrics-server/clusterrole-system:metrics-server-aggregated-reader.yaml",
+      "digest": {
+        "sha256": "054b1f1b2aeb85016f8dcd3daee73faf1f11c542b3382921dd6910886e45a41b"
+      },
+      "component": "ate1:metrics-server"
+    },
+    {
+      "path": "clusters/ate1/components/metrics-server/clusterrole-system:metrics-server.yaml",
+      "digest": {
+        "sha256": "bf0730c20a3d0433ca275641af69122172f06b2522a995532107b36980969802"
+      },
+      "component": "ate1:metrics-server"
+    },
+    {
+      "path": "clusters/ate1/components/metrics-server/clusterrolebinding-metrics-server:system:auth-delegator.yaml",
+      "digest": {
+        "sha256": "3c91601090c9f28f5057f3ccebe7263659236de52534257bf7ff4ce56140a5d9"
+      },
+      "component": "ate1:metrics-server"
+    },
+    {
+      "path": "clusters/ate1/components/metrics-server/clusterrolebinding-system:metrics-server.yaml",
+      "digest": {
+        "sha256": "a0c4fc1a802b0854a33d39ad9f64d2b17648b52f15eb7e1f97d40234cd52211b"
+      },
+      "component": "ate1:metrics-server"
+    },
+    {
+      "path": "clusters/ate1/components/metrics-server/deployment-metrics-server.yaml",
+      "digest": {
+        "sha256": "00dc7f46ea24d530c8222913de3452c57026addea445b6979345e79354692eb8"
+      },
+      "component": "ate1:metrics-server"
+    },
+    {
+      "path": "clusters/ate1/components/metrics-server/rolebinding-metrics-server-auth-reader.yaml",
+      "digest": {
+        "sha256": "9ba4c3427db362afb8bac664464933855ad378b1c248278eb90ea2fcdc2bcf6e"
+      },
+      "component": "ate1:metrics-server"
+    },
+    {
+      "path": "clusters/ate1/components/metrics-server/service-metrics-server.yaml",
+      "digest": {
+        "sha256": "a2027b9ee0e8b594656ed945746346508bdda0292c31f77a27197987e8fc7f63"
+      },
+      "component": "ate1:metrics-server"
+    },
+    {
+      "path": "clusters/ate1/components/metrics-server/serviceaccount-metrics-server.yaml",
+      "digest": {
+        "sha256": "87bdb696164d4565a760cbd350d9bb76b0a33e75cfb3b2e78811e22394eeca84"
+      },
+      "component": "ate1:metrics-server"
+    },
+    {
       "path": "clusters/ate1/components/private-ca-bundle/bundle-private-ca.yaml",
       "digest": {
         "sha256": "a166bb7f3394e5ab16b9aa29d3e2bf5f21c0a753afe314f2d062cefd033f4bf1"
@@ -3025,14 +3095,14 @@
     {
       "path": "clusters/ate1/components/project-ateone/application-ateone.yaml",
       "digest": {
-        "sha256": "5544db0ec136f7e962f43091cd42b9e85339938dedda9462736298d4122a8f9e"
+        "sha256": "2a6a67842c8a66f053b53bc3f658683e5d448dbc0bd4ff72576820af3500f991"
       },
       "component": "ate1:project-ateone"
     },
     {
       "path": "clusters/ate1/components/project-ateone/appproject-ateone.yaml",
       "digest": {
-        "sha256": "6507d637da1891ef528647eed4e22a6ecc5ab4b21394fbb85962e3ff1fcfd55d"
+        "sha256": "dce2a75f9ed3acafbbf2713076a937b77ae18f664d825c0d008373fc578447fa"
       },
       "component": "ate1:project-ateone"
     },
@@ -10421,7 +10491,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "dc23fd13c4898965699bf8662c89a542c0c2332f3712ef2f5460fa46836f5583"
+        "sha256": "5943ae4fbe036b5684f4f062ccb2443d89caea158fc7ebb7293bc9da540916c6"
       },
       "component": "marina:app-definition"
     },
@@ -18572,7 +18642,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "05d3351ab721017dceeb0dbd3f1f3e9b5d48725ccf351fb930aae261f83fc7bf"
+        "sha256": "49c389c133ca5f53230ff93d704750a9e8c4569fceefda2326ec8d4233a5c581"
       },
       "component": "shipyard:app-definition"
     },
