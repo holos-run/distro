@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -55,8 +56,18 @@ func newEnv(t *testing.T, result func(Candidate) PromoteResult) *env {
 	e.SetStartWorkflowOptions(startOptions("marina"))
 	e.RegisterWorkflowWithOptions(PromoteCluster, workflowOptions())
 	e.RegisterActivityWithOptions(func(ctx context.Context) (string, error) { return "", nil }, activity.RegisterOptions{Name: ResolveMainActivity})
+	e.RegisterActivityWithOptions(func(ctx context.Context, c []string) (string, error) { return "", nil }, activity.RegisterOptions{Name: NewestActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) (Candidate, error) { return Candidate{}, nil }, activity.RegisterOptions{Name: RenderActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, r PromoteRequest) (PromoteResult, error) { return PromoteResult{}, nil }, activity.RegisterOptions{Name: PromoteActivity})
+	// main's first-parent line is C, B, A: C is the newest.
+	e.OnActivity(NewestActivity, mock.Anything, mock.Anything).Return(func(_ context.Context, cs []string) (string, error) {
+		for _, want := range []string{commitC, commitB, commitA} {
+			if slices.Contains(cs, want) {
+				return want, nil
+			}
+		}
+		return cs[len(cs)-1], nil
+	})
 	e.OnActivity(RenderActivity, mock.Anything, mock.Anything).After(10 * time.Minute).Return(
 		func(_ context.Context, r Request) (Candidate, error) {
 			e.rendered = append(e.rendered, r.Commit)
@@ -190,7 +201,7 @@ func TestRenderFails(t *testing.T) {
 	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) (Candidate, error) { return Candidate{}, nil }, activity.RegisterOptions{Name: RenderActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, r PromoteRequest) (PromoteResult, error) { return PromoteResult{}, nil }, activity.RegisterOptions{Name: PromoteActivity})
 	e.OnActivity(RenderActivity, mock.Anything, mock.Anything).Return(Candidate{},
-		temporal.NewNonRetryableApplicationError("commit aaaa is not on main's first-parent line", ErrNotOnMain, nil))
+		temporal.NewNonRetryableApplicationError("commit aaaa may not be rendered: on-main: not on main's first-parent line", ErrSourceRefused, nil))
 	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Commit: commitA})
 	var app *temporal.ApplicationError
 	if err := e.GetWorkflowError(); !errors.As(err, &app) || app.Type() != ErrFailed || !strings.Contains(app.Error(), "first-parent") {
@@ -208,5 +219,58 @@ func TestBadRequest(t *testing.T) {
 	}
 	if len(e.rendered) != 0 {
 		t.Error("rendered")
+	}
+}
+
+// TestOlderNeverReplacesNewer: C then B arrive during A's render; C is
+// newer on main, so C is rendered next and B never.
+func TestOlderNeverReplacesNewer(t *testing.T) {
+	e := newEnv(t, passed)
+	e.signal(time.Minute, commitC)
+	e.signal(2*time.Minute, commitB)
+	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Commit: commitA})
+	if err := e.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(e.rendered, ","); got != commitA+","+commitC {
+		t.Errorf("rendered %s, want A then C", got)
+	}
+}
+
+// TestMainHeadWins: a request for main's head and one for B arrive during
+// A's render: main's head is rendered next, as it resolves.
+func TestMainHeadWins(t *testing.T) {
+	e := newEnv(t, passed)
+	e.OnActivity(ResolveMainActivity, mock.Anything).Return(commitC, nil)
+	e.signal(time.Minute, "")
+	e.signal(2*time.Minute, commitB)
+	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Commit: commitA})
+	if err := e.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(e.rendered, ","); got != commitA+","+commitC {
+		t.Errorf("rendered %s, want A then main's head, C", got)
+	}
+}
+
+// TestCopyFailedRetried: a copy that fails once is retried by the
+// activity's retry policy, and the commit is promoted.
+func TestCopyFailedRetried(t *testing.T) {
+	e := &env{}
+	e.TestWorkflowEnvironment = e.NewTestWorkflowEnvironment()
+	e.RegisterWorkflowWithOptions(PromoteCluster, workflowOptions())
+	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) (Candidate, error) { return Candidate{}, nil }, activity.RegisterOptions{Name: RenderActivity})
+	e.RegisterActivityWithOptions(func(ctx context.Context, r PromoteRequest) (PromoteResult, error) { return PromoteResult{}, nil }, activity.RegisterOptions{Name: PromoteActivity})
+	e.OnActivity(RenderActivity, mock.Anything, mock.Anything).Return(candidate(commitA), nil)
+	e.OnActivity(PromoteActivity, mock.Anything, mock.Anything).Return(PromoteResult{},
+		temporal.NewApplicationError("promote passed every gate but did not finish: the registry went away", ErrCopyFailed)).Once()
+	e.OnActivity(PromoteActivity, mock.Anything, mock.Anything).Return(passed(candidate(commitA)), nil).Once()
+	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Commit: commitA})
+	if err := e.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	var s Summary
+	if err := e.GetWorkflowResult(&s); err != nil || len(s.Attempts) != 1 || !s.Attempts[0].Promoted {
+		t.Fatalf("summary %+v, %v", s, err)
 	}
 }

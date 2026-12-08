@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,19 +12,19 @@ import (
 )
 
 // The names the workflow, its signal and its activities are registered
-// under, and the two task queues. The render queue's worker runs code from
-// the commit it renders, cmd/render, and holds only the candidates push
-// tokens; the promote queue's worker runs the workflow and the promote step
-// from its own image, and holds the cosign key and the trusted push tokens.
-// So no code of a commit runs where the key is.
+// under, and its one task queue. The promote worker runs the workflow and
+// every activity from its own image, and holds the Temporal token, the
+// cosign key and the trusted push tokens. The code of a commit runs only in
+// a render Job (job.go), which holds no Temporal token, so it can neither
+// poll this queue nor touch a cluster's workflow.
 const (
 	WorkflowName = "PromoteCluster"
 	SignalName   = "promote"
 
-	RenderQueue  = "render"
 	PromoteQueue = "promote"
 
 	ResolveMainActivity = "ResolveMain"
+	NewestActivity      = "Newest"
 	RenderActivity      = "Render"
 	PromoteActivity     = "Promote"
 
@@ -32,9 +33,11 @@ const (
 	maxRuns = 20
 )
 
-// Error types an activity fails with that no retry can change.
+// Error types an activity fails with. Each but ErrCopyFailed is one no
+// retry can change.
 const (
-	ErrNotOnMain      = "NotOnMain"
+	ErrSourceRefused  = "SourceRefused"
+	ErrCopyFailed     = "CopyFailed"
 	ErrUnknownCluster = "UnknownCluster"
 	ErrBadCandidate   = "BadCandidate"
 	ErrRefused        = "Refused"
@@ -179,7 +182,7 @@ type Summary struct {
 // error: promote returns it as a result, recorded in the history with its
 // gates, and is not retried.
 var (
-	nonRetryable = []string{ErrNotOnMain, ErrUnknownCluster, ErrBadCandidate}
+	nonRetryable = []string{ErrSourceRefused, ErrUnknownCluster, ErrBadCandidate}
 
 	resolveOptions = workflow.ActivityOptions{
 		TaskQueue:           PromoteQueue,
@@ -189,7 +192,7 @@ var (
 		},
 	}
 	renderOptions = workflow.ActivityOptions{
-		TaskQueue:           RenderQueue,
+		TaskQueue:           PromoteQueue,
 		StartToCloseTimeout: 45 * time.Minute,
 		HeartbeatTimeout:    2 * time.Minute,
 		RetryPolicy: &temporal.RetryPolicy{
@@ -210,10 +213,12 @@ var (
 
 // PromoteCluster renders a cluster at a commit on main and promotes it, then
 // does the same for the newest commit requested while it ran, until no
-// request is left. A burst of requests coalesces: only the last one that
-// arrived during a render is rendered next, and a request for the commit
-// just rendered is dropped. It fails, after the last commit, if that
-// commit was refused or failed, naming the gates or the error.
+// request is left. A burst of requests coalesces to one: a request for
+// main's head wins over any commit, and among commits the newest on main's
+// first-parent line (the Newest activity), so an older commit requested
+// later never replaces a newer one; a request for the commit just rendered
+// is dropped. It fails, after the last commit, if that commit was refused or
+// failed, naming the gates or the error.
 func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 	summary := Summary{Cluster: req.Cluster}
 	if err := req.validate(); err != nil {
@@ -225,19 +230,39 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 	wanted, pending := req.Commit, true
 	done := "" // the commit the last attempt rendered
 	drain := func() {
+		head := pending && wanted == ""
+		var commits []string
+		if pending && wanted != "" {
+			commits = append(commits, wanted)
+		}
 		for {
 			var r Request
 			if !signals.ReceiveAsync(&r) {
-				return
+				break
 			}
 			if r.Cluster != req.Cluster || r.validate() != nil {
 				logger.Warn("ignoring a request for another cluster or a bad commit", "cluster", r.Cluster, "commit", r.Commit)
 				continue
 			}
-			if r.Commit != "" && r.Commit == done {
-				continue
+			switch {
+			case r.Commit == "":
+				head = true
+			case r.Commit != done && !slices.Contains(commits, r.Commit):
+				commits = append(commits, r.Commit)
 			}
-			wanted, pending = r.Commit, true
+		}
+		switch {
+		case head:
+			wanted, pending = "", true
+		case len(commits) == 1:
+			wanted, pending = commits[0], true
+		case len(commits) > 1:
+			newest := commits[len(commits)-1]
+			if err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, resolveOptions), NewestActivity, commits).Get(ctx, &newest); err != nil {
+				logger.Warn("ordering the requested commits failed; taking the last", "error", err)
+				newest = commits[len(commits)-1]
+			}
+			wanted, pending = newest, true
 		}
 	}
 
