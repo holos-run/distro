@@ -3,7 +3,6 @@ package main
 import (
 	"archive/tar"
 	"bytes"
-	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/klauspost/compress/gzip"
 	digest "github.com/opencontainers/go-digest"
 	specs "github.com/opencontainers/image-spec/specs-go"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
@@ -63,6 +63,11 @@ var epoch = time.Unix(0, 0).UTC()
 // a file is in has an entry of its own before it, every entry has the time 0,
 // owner and group 0 with no names, and mode 0644 for a file and 0755 for a
 // directory, and the gzip header has no name, no comment and the time 0.
+//
+// The compression is github.com/klauspost/compress's, at the version go.mod
+// pins, not the standard library's: compress/flate's output changed between
+// Go 1.26 and 1.27, so with it the digest of a commit's render would follow
+// the Go toolchain that built cmd/render.
 func layer(files []file) ([]byte, error) {
 	sorted := slices.Clone(files)
 	slices.SortFunc(sorted, func(a, b file) int { return strings.Compare(a.path, b.path) })

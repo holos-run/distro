@@ -155,7 +155,9 @@
 // the same commit gives the same digests and an unchanged render promotes
 // nothing: the tar entries are sorted by path, each directory before what is
 // in it, with time 0, owner and group 0 and no names, mode 0644 for a file
-// and 0755 for a directory; the gzip header has no name and time 0; and the
+// and 0755 for a directory; the gzip header has no name and time 0, and the
+// compression is github.com/klauspost/compress at the version go.mod pins,
+// since the standard library's output changes between Go releases; and the
 // manifest has no org.opencontainers.image.created. It carries
 // org.opencontainers.image.revision, the commit, org.opencontainers.image.source,
 // the cluster's git source, run.holos.distro.cluster and

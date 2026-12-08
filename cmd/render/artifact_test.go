@@ -3,7 +3,6 @@ package main
 import (
 	"archive/tar"
 	"bytes"
-	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/klauspost/compress/gzip"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"oras.land/oras-go/v2/content"
 	"oras.land/oras-go/v2/content/memory"
@@ -136,8 +136,10 @@ func TestLayer(t *testing.T) {
 
 // goldenComponents is the digest of testFiles packed as the components
 // artifact with testAnnotations. A change to it means every render's digest
-// changes: the packaging, or Go's compress/flate, changed.
-const goldenComponents = "sha256:f6a8e73d3515c515ad7b54f8632d7383cb3d6d6bc91d0896784178ea322d8d88"
+// changes: the packaging, or the compression's version in go.mod, changed.
+// CI's Go job builds it with the Go go.mod names, and a laptop often with a
+// newer one, so it holds whatever the toolchain.
+const goldenComponents = "sha256:8de61f57cce43579f8cc35e86fbcaf196e6286ab10e0454ce37f8caeaf9e2073"
 
 var testAnnotations = map[string]string{
 	revisionAnnotation: "0123456789abcdef0123456789abcdef01234567",
