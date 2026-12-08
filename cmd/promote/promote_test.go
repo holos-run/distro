@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -114,7 +115,7 @@ func newFixture(t *testing.T) *fixture {
 	f.commit("off-main", f.trusted)
 	f.git("checkout", "-q", "main")
 
-	srv := httptest.NewServer(registry.New(registry.WithReferrersSupport(true), registry.Logger(nopLogger())))
+	srv := httptest.NewServer(quayReferrers(registry.New(registry.WithReferrersSupport(true), registry.Logger(nopLogger()))))
 	t.Cleanup(srv.Close)
 	f.host = strings.TrimPrefix(srv.URL, "http://")
 	return f
@@ -597,3 +598,23 @@ func cosignKey(t *testing.T, priv *ecdsa.PrivateKey, pw []byte) []byte {
 }
 
 func nopLogger() *log.Logger { return log.New(io.Discard, "", 0) }
+
+// quayReferrers answers the referrers of a manifest the repository does not
+// hold as Quay does, 400 MANIFEST_INVALID, where go-containerregistry's
+// registry answers an empty list.
+func quayReferrers(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if repo, d, ok := strings.Cut(r.URL.Path, "/referrers/"); ok && r.Method == http.MethodGet {
+			head := httptest.NewRequest(http.MethodHead, repo+"/manifests/"+d, nil)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, head)
+			if rec.Code == http.StatusNotFound {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusBadRequest)
+				fmt.Fprint(w, `{"errors":[{"code":"MANIFEST_INVALID","message":"manifest invalid"}]}`)
+				return
+			}
+		}
+		h.ServeHTTP(w, r)
+	})
+}
