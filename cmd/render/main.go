@@ -117,8 +117,9 @@
 // cluster.
 //
 // The checkout's holos/ must have no change git has not committed, tracked or
-// not ignored, and nor must a site directory's checkout: the artifacts are a
-// commit's render, and say which. The render needs the tools, as above, and
+// not ignored. A site directory must be in a git checkout, with no such
+// change either: the artifacts are the render of a commit of each, and say
+// which. The render needs the tools, as above, and
 // no network but the push.
 //
 //  1. The tools check and cue vet ./..., as above.
@@ -186,7 +187,7 @@
 //	  "apps": {...}
 //	}
 //
-// site is there only with a site directory in a git checkout. manifest is
+// site is there only with a site directory. manifest is
 // pass two's holos.manifest.json, the list of every file of the cluster's
 // render, with the digest of its bytes, as its .sha256 sidecar holds, and its
 // tree digest.

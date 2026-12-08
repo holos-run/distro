@@ -10284,8 +10284,9 @@ artifact. Without the tag, as in `render.sh`, CI and the committed tree,
 every cluster syncs from git as before. The packaging is reproducible, so a
 render of the same commit gives the same two digests; the two are tagged in
 commit order, and the digests are printed as JSON for the attestation. It
-refuses a checkout with uncommitted changes in `holos/`. The header of
-`cmd/render/main.go` has the details.
+refuses a checkout with uncommitted changes in `holos/`, and a site directory
+that is not a clean git checkout. The header of `cmd/render/main.go` has the
+details.
 
 **Merge conflicts on the manifest.** Two branches that both change
 `deploy/` both change `deploy/holos.manifest.json`, and a merge or rebase

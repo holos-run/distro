@@ -201,15 +201,17 @@ func (r *renderer) renderArtifacts(ctx context.Context, o artifactOptions, push 
 		if s, err = readSite(o.siteDir, r.holos, r.top); err != nil {
 			return err
 		}
-		if top, err := checkoutRoot(s.dir); err == nil {
-			c, err := r.headCommit(ctx, top)
-			if err != nil {
-				return err
-			}
-			siteCommit = &c
-		} else {
-			r.log("the site directory %s is in no git checkout: its revision is not recorded", o.siteDir)
+		// The artifacts are the render of a commit of each, and their tag
+		// names both, so a site's change is a new tag.
+		top, err := checkoutRoot(s.dir)
+		if err != nil {
+			return fmt.Errorf("the site directory: %w; --cluster renders a commit of the site, so keep it in a git repository", err)
 		}
+		c, err := r.headCommit(ctx, top)
+		if err != nil {
+			return err
+		}
+		siteCommit = &c
 	}
 	if err := r.checkTools(ctx); err != nil {
 		return err
