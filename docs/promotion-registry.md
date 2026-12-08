@@ -1,0 +1,273 @@
+---
+# A maintainer page: kept off holos.run (tools/site-content).
+docsite: false
+---
+
+# The promotion organizations and their tokens
+
+This runbook is for a platform owner. It says what the two promotion
+organizations on a cluster's own Quay hold, who can write to them, and how
+the render worker's tokens are copied to shipyard and rotated. It is part of
+the Attested_Promotion planning project: the render worker on shipyard
+pushes what it renders to `candidates` on the target cluster's Quay, and its
+promote step copies what passed the gates to `trusted`, which the target's
+Kargo and Argo CD read.
+
+Only marina has them: they render where the cluster runs Quay and names
+`kargo` (`Promotion`, `holos/components/promotion.cue`). The names are
+reserved wherever Quay runs, so no claim can take them.
+
+## What is there
+
+Two holos-controller `Organization`s in the `quay` namespace, `candidates`
+and `trusted`, each with the team `platformowners` synced from
+`/platform/owners` as admin, as every organization of the platform has, and
+these robots. Each robot holds its role on every repository of its
+organization, through the organization's default permissions. Each Secret
+carries the annotation `quay.holos.run/token-fingerprint`, `sha256:` and the
+hex SHA-256 of the token, and `status.robots[].tokenFingerprint` of the
+`Organization` holds the same value.
+
+| Robot | Role | Secret on the target cluster | Copy on shipyard | Who uses it |
+| --- | --- | --- | --- | --- |
+| `candidates+render` | write | `seabank-prj-platform/candidates-render` | `seabank-render/<cluster>-candidates-render` | the worker's render step |
+| `candidates+promote` | read | `seabank-prj-platform/candidates-promote` | `seabank-render/<cluster>-candidates-promote` | the worker's promote step, for the gates and the copy |
+| `trusted+promote` | write | `seabank-prj-platform/trusted-promote` | `seabank-render/<cluster>-trusted-promote` | the worker's promote step alone |
+| `trusted+sync` | read | `argocd/trusted-sync` (Argo CD `repo-creds`, `oci://quay.$domain/trusted/`) and `kargo-shared-resources/trusted-sync` (Kargo image credential) | none | Argo CD and every Kargo `Warehouse` on the cluster |
+| `candidates+breakglass` | write | `seabank-prj-platform/candidates-breakglass` | none: never copied | break-glass, by hand from a laptop |
+| `trusted+breakglass` | write | `seabank-prj-platform/trusted-breakglass` | none: never copied | break-glass, by hand from a laptop |
+
+`seabank-prj-platform` is the management project, which only the platform's
+owners read. `kargo-shared-resources` is the namespace of the Kargo chart
+whose credentials every Kargo `Project` on the cluster may use, so the one
+Secret serves the Stage that the cut-over makes, and any other. Each Secret
+has a `ReferenceGrant` that names it alone; the one in
+`kargo-shared-resources` is the kargo component's, since the quay component
+syncs before the chart makes that namespace.
+
+The break-glass robots are separate from the worker's, so the worker's
+`trusted+promote` is the worker's alone, and Quay's logs tell break-glass
+from the worker. Their tokens stay on the target cluster. Break-glass reads
+them there, with the target's kubeconfig, when it runs, as the bootstrap and
+break-glass runbook will say; nothing copies them to shipyard.
+
+The repositories `components` and `apps`, in each organization, are
+holos-controller `Repository` records, private. A robot cannot make a
+repository by pushing to it: Quay makes one on push only for a user who may
+create repositories in the organization, which a robot is only through a
+team, and the controller puts its robots in no team. A push to a repository
+that does not exist is refused with 401. A new artifact needs its repository
+in `Promotion.repositories` first.
+
+### Private
+
+Every repository in both organizations is private. Quay makes a repository
+pushed to private (`CREATE_PRIVATE_REPO_ON_PUSH`, stated in the quay
+component), and the `Repository` records say `private`. Quay allows anonymous
+access (`FEATURE_ANONYMOUS_ACCESS`), for the demo organization's public
+image, so an anonymous pull of a private repository gets a token with no
+actions, and the pull is refused.
+
+### Referrers
+
+`FEATURE_REFERRERS_API` is on, Quay 3.17's default, stated in the quay
+component. `cosign attest` (v3) stores the attestation as an OCI referrer of
+the artifact, a manifest whose `subject` is the artifact, with no `.att`
+tag, and `GET /v2/<organization>/<repository>/referrers/<digest>` lists it.
+
+`cosign copy` does not carry a referrer. cosign v3.1.6 marks the command
+deprecated and names `oras copy -r` in its place; both v3.1.6 and v2.6.6
+copied the artifact and pushed a tag `sha256-<digest>` holding the artifact
+again, and the referrers API in the destination listed nothing. Copy with
+`oras cp -r` and the referrers API on both sides:
+
+```sh
+oras cp -r --from-distribution-spec v1.1-referrers-api --to-distribution-spec v1.1-referrers-api \
+  quay.$domain/candidates/<repository>:<tag> quay.$domain/trusted/<repository>:<tag>
+```
+
+Without `--to-distribution-spec v1.1-referrers-api`, oras also writes the
+referrers tag schema's index, a tag `sha256-<digest>`, since Quay does not
+answer a manifest push with the `OCI-Subject` header. A `Warehouse` that
+lists tags then finds that index, and fails with `empty V2 manifest list or
+OCI index is not supported`. Either copy with the option or give the
+`Warehouse` an `allowTags` that leaves out `sha256-`.
+
+The two robots of one copy are on one host, and a Docker config holds one
+credential per host. The test below kept the two apart by naming the source
+`quay.$domain:443`, a second key in the same config; `cmd/promote` passes a
+credential per repository instead.
+
+## Who can push to trusted
+
+The trust set of `trusted`, as it stands:
+
+- `trusted+promote`, the worker's robot, whose token is in the target
+  cluster's `seabank-prj-platform` and in shipyard's `seabank-render`.
+- `trusted+breakglass`, whose token is in the target cluster's
+  `seabank-prj-platform` alone.
+- The organization's admins: the members of `/platform/owners`, through the
+  team `platformowners`, which a member joins at their next login to Quay
+  (on 2026-12-08 it had none yet in either organization), and `svc-quay-controller`, the platform controller's
+  user, which made the organization and so is in its `owners` team.
+- Quay's superusers (`SUPER_USERS`, `Quay.superUsers`): `svc-quay-controller`
+  and the site's owners. With `FEATURE_SUPERUSERS_FULL_ACCESS` on, a
+  superuser's session or token with the `super:user` scope may write to any
+  repository. The controller's token, `quay-controller-token` in
+  `seabank-prj-platform`, has that scope.
+- Anyone who can read a Secret above, on the target cluster or on shipyard:
+  the cluster admins of either, the platform's owners.
+
+`trusted+sync`, `candidates+render`, `candidates+promote`, anonymous users and
+every claim's robots cannot: a push to `trusted` with `trusted+sync` or
+`candidates+render` is refused.
+
+### Can FEATURE_SUPERUSERS_FULL_ACCESS be turned off?
+
+Turning it off would not break holos-controller for any organization the
+controller made, and would not narrow the trust set of `trusted`. It stays on.
+
+- holos-controller calls the ordinary organization and repository endpoints,
+  never `/api/v1/superuser/`, and relies on owning what it makes: the
+  creating user owns the organizations it creates, so ordinary endpoints
+  suffice (holos-run/controller, `internal/quay/client.go`, package
+  comment). On marina, `svc-quay-controller` is the one member of the `owners`
+  team of `candidates`, `trusted`, `hello-app` and `demo`
+  (`GET /api/v1/organization/<org>/team/owners/members`).
+- Every `Organization` on every garage cluster has `status.created: true` on
+  2026-12-08: the controller made each, and adopted none.
+- What full access is for: reconciling an organization someone else made,
+  the adopt path, which the controller's ownership marker refuses unless the
+  `Organization` asks for it (`internal/controller/quay/organization_controller.go`,
+  Claim model), and a platform owner administering, in the UI, an
+  organization they are not an admin of. Every platform organization already
+  makes `/platform/owners` its admins.
+- It would not narrow `trusted`: the controller is an admin of `trusted`
+  through `owners`, and every superuser but the controller is in
+  `/platform/owners`, so admin of `trusted` through `platformowners`. Each can
+  push without full access.
+
+This was read from the code and the live organizations, not tried: turning
+it off restarts Quay, and nothing here needs it. It would matter once an
+organization had a superuser who is not its admin.
+
+## Copying the worker's tokens to shipyard
+
+Run from a machine with both clusters' kubeconfigs, as a platform owner.
+`cluster` is the target cluster, whose Quay holds the organizations; shipyard
+runs the worker. The copies are made by hand, not in git: each cluster keeps
+its own secrets (Attested_Promotion, interview Q17).
+
+```sh
+cluster=marina
+src=$HOME/.config/holos/talos/$cluster/kubeconfig
+dst=$HOME/.config/holos/talos/shipyard/kubeconfig
+
+# The worker's namespace, until the worker's component renders it.
+KUBECONFIG=$dst kubectl create namespace seabank-render --dry-run=client -o yaml |
+  KUBECONFIG=$dst kubectl apply -f -
+
+for s in candidates-render candidates-promote trusted-promote; do
+  KUBECONFIG=$src kubectl -n seabank-prj-platform get secret $s -o json |
+    jq --arg c $cluster '{
+      apiVersion, kind, type, data,
+      metadata: {
+        name: "\($c)-\(.metadata.name)",
+        namespace: "seabank-render",
+        annotations: {
+          "quay.holos.run/robot": .metadata.annotations["quay.holos.run/robot"],
+          "quay.holos.run/token-fingerprint": .metadata.annotations["quay.holos.run/token-fingerprint"],
+          "holos.run/copied-from": "\($c)/\(.metadata.namespace)/\(.metadata.name)"
+        }
+      }
+    }' |
+    KUBECONFIG=$dst kubectl apply -f -
+done
+```
+
+The copy keeps the type, `kubernetes.io/dockerconfigjson`, and the keys,
+`.dockerconfigjson`, `registry`, `username` and `token`, and the fingerprint,
+and drops `quay.holos.run/robot-owner`, which names an `Organization` that is
+not on shipyard.
+
+## Telling a copy is stale
+
+The controller changes the fingerprint whenever the token changes: when it
+regenerates the token because a Secret was withdrawn, and when it finds the
+token changed in Quay. A copy is current when its fingerprint is the
+`Organization`'s, and its token hashes to it:
+
+```sh
+for s in candidates-render candidates-promote trusted-promote; do
+  org=${s%%-*} robot=${s#*-}
+  want=$(KUBECONFIG=$src kubectl -n quay get organization $org \
+    -o jsonpath="{.status.robots[?(@.name==\"$org+$robot\")].tokenFingerprint}")
+  have=$(KUBECONFIG=$dst kubectl -n seabank-render get secret $cluster-$s \
+    -o jsonpath='{.metadata.annotations.quay\.holos\.run/token-fingerprint}')
+  token=$(KUBECONFIG=$dst kubectl -n seabank-render get secret $cluster-$s \
+    -o jsonpath='{.data.token}' | base64 -d)
+  held="sha256:$(printf %s "$token" | sha256sum | cut -d' ' -f1)"
+  if [ "$want" = "$have" ] && [ "$have" = "$held" ]; then
+    echo "$cluster-$s current"
+  else
+    echo "$cluster-$s STALE: $cluster $want, copy $have, token $held"
+  fi
+done
+```
+
+A stale copy is refused by Quay, 401 at `/v2/auth`. Copy again (above).
+
+## Rotating a token
+
+To replace a robot's token on purpose, regenerate it in Quay with the
+controller's token, then touch the delivered Secret, whose change the
+controller watches, so it rewrites the Secret now rather than at its hourly
+resync. Then copy it again and check.
+
+```sh
+org=candidates robot=render
+tok=$(KUBECONFIG=$src kubectl -n seabank-prj-platform get secret quay-controller-token \
+  -o jsonpath='{.data.token}' | base64 -d)
+curl -sS --cacert $HOME/$cluster-root-ca.pem -H "Authorization: Bearer $tok" -X POST \
+  https://quay.$cluster.bank.internal/api/v1/organization/$org/robots/$robot/regenerate -o /dev/null -w '%{http_code}\n'
+# 200
+KUBECONFIG=$src kubectl -n seabank-prj-platform annotate secret $org-$robot \
+  holos.run/rotated-at=$(date -u +%Y%m%dT%H%M%SZ) --overwrite
+KUBECONFIG=$src kubectl -n quay get organization $org \
+  -o jsonpath="{.status.robots[?(@.name==\"$org+$robot\")].tokenFingerprint}"
+# a new fingerprint, within a minute
+```
+
+The old token stops working at once. `trusted+sync` needs no copy: the
+controller rewrites both of its Secrets. A break-glass robot needs none
+either.
+
+## Run on 2026-12-08, marina
+
+- Both `Organization`s Ready, with `RobotsReady` True: every robot holds its
+  role on every repository and its Secrets are delivered. Each Secret's
+  fingerprint matched its robot's in `status.robots`.
+- With test repositories made private by the controller's token:
+  `oras push` of a small artifact to `candidates` with `candidates+render`;
+  `cosign attest --type slsaprovenance1` (cosign v3.1.6, a throwaway key, a
+  signing config with no transparency log) stored the attestation as a
+  referrer, listed by the referrers API, with no tag added; `oras cp -r`
+  to `trusted` with `candidates+promote` and `trusted+promote` carried it,
+  listed by the referrers API in `trusted`; `cosign verify-attestation`
+  verified it there with `trusted+sync`. `cosign copy` did not carry it
+  (Referrers, above).
+- Refused: a push to `trusted` with `trusted+sync` (unauthorized) and with
+  `candidates+render` (401); an anonymous pull of the artifact in
+  `candidates` and in `trusted` (a token with no actions, unauthorized). An
+  anonymous pull of the public `demo/echo` still worked.
+- A push with `candidates+render` to a repository that did not exist was
+  refused (401), which is why the repositories are declared.
+- A `Warehouse` in a throwaway Kargo `Project` found the artifact in
+  `trusted` as `Freight`, with the credential in `kargo-shared-resources`.
+- The runbook: rotated `candidates+render` (new fingerprint in a few
+  seconds, old token 401), made `seabank-render` on shipyard, copied the
+  three Secrets, and the check reported all three current. Each copy's token
+  got its role at `/v2/auth`: `push, pull` for the two write robots, `pull`
+  for `candidates+promote`.
+- The test repositories, the Kargo `Project` and the cosign key were
+  deleted.

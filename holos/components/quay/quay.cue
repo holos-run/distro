@@ -611,6 +611,25 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 		}
 
+		// The promotion organizations' repositories, private, each in
+		// both organizations (Promotion.repositories), Orphan as the demo's
+		// is: deleting one leaves its artifacts in Quay.
+		if Promotion.enabled
+		for O in [Promotion.candidates, Promotion.trusted]
+		for R in Promotion.repositories {
+			Repository: "\(O)-\(R)": {
+				metadata: namespace: NS
+				spec: {
+					organizationRef: Q.organizations[O].name
+					name:            R
+					visibility:      "private"
+					description:     "The \(R) artifact, private (Promotion, components/promotion.cue)."
+					deletionPolicy:  "Orphan"
+					credentialsSecretRef: name: Q.credentials.controller
+				}
+			}
+		}
+
 		// The RustFS keys' copy, from the immutable rustfs-quay the rustfs
 		// component generates, through the store below. Owner, as every
 		// copy is: it follows its source.

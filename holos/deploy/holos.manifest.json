@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "158634f7df008aed482c2c2e2a02f1df06733379f8318952f2c052174d80e4a6",
+  "tree": "c0a315df9a04857f3342915743d322eca251e5c0afa611a53a37ee6dc4deb22c",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -16749,9 +16749,37 @@
       "component": "marina:quay"
     },
     {
+      "path": "clusters/marina/components/quay/repository-candidates-apps.yaml",
+      "digest": {
+        "sha256": "ad9129073557826fda51e9be3a1af34a177fb2dd9e77047c6ba505fae3e20ed1"
+      },
+      "component": "marina:quay"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-candidates-components.yaml",
+      "digest": {
+        "sha256": "f702df77587a1254878e94d29d9971c440c83f963c0970860afa510d52d61719"
+      },
+      "component": "marina:quay"
+    },
+    {
       "path": "clusters/marina/components/quay/repository-demo-echo.yaml",
       "digest": {
         "sha256": "e40f2c923f85d15372fc1c8c1d4ad3b67b3988acab309d82009c0bb2ef214c5a"
+      },
+      "component": "marina:quay"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-trusted-apps.yaml",
+      "digest": {
+        "sha256": "03ffc62e0221648e2493def78a8968de85af846be1d6ff03d0295a2a85399a24"
+      },
+      "component": "marina:quay"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-trusted-components.yaml",
+      "digest": {
+        "sha256": "b25b93bf41c193c698b00d39c80798245ef1aaa052129c45c552c24546c7a6db"
       },
       "component": "marina:quay"
     },
