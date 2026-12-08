@@ -5122,7 +5122,9 @@ database is CloudNativePG.
   verification. `SUPER_USERS` is `svc-quay-controller` and the site's owners
   (`Quay.superUsers`), in the garage `jeff`, with
   `FEATURE_SUPERUSERS_FULL_ACCESS`, so they administer organizations they
-  did not make. A user's Quay name is their `preferred_username`.
+  did not make. `FEATURE_REFERRERS_API` and `CREATE_PRIVATE_REPO_ON_PUSH`,
+  both Quay 3.17's defaults, are stated: cosign stores an attestation as an
+  OCI referrer, and a repository a push makes is private. A user's Quay name is their `preferred_username`.
 - **The route.** `HTTPRoute` `quay`, every path to `quay:8080`, plain HTTP
   behind the gateway, as Keycloak. Pods resolve `quay.treasury.bank.internal`
   to the gateway already, so no ServiceEntry is needed.
@@ -5138,6 +5140,17 @@ database is CloudNativePG.
   `private-ca` ConfigMap mounted at `/etc/ssl/private-ca`; Go reads it at
   start, so a new root needs `kubectl -n seabank-controller rollout restart
   deploy/seabank-controller-manager`.
+- **The promotion organizations.** On a cluster that names `kargo`, marina
+  alone, two more: `candidates` and `trusted`, for attested promotion
+  (`Promotion`, `components/promotion.cue`), each with its robots, whose
+  tokens go to `seabank-prj-platform`, and, for `trusted+sync`, to `argocd`
+  and `kargo-shared-resources`, and the private `Repository` records
+  `components` and `apps` in each, since a robot cannot make a repository
+  by pushing. The names are reserved on every cluster that runs Quay.
+  [docs/promotion-registry.md](../docs/promotion-registry.md) is their
+  runbook: the robots, who can push to `trusted`, whether
+  `FEATURE_SUPERUSERS_FULL_ACCESS` can be turned off, and how the worker's
+  tokens are copied to shipyard and rotated.
 - **The platform controller's credential.** The controller reads its Quay
   token from `seabank-controller/seabank-controller-quay-creds`
   (`url`, `token`, `username`), which each `Organization` and `Repository`
@@ -7017,8 +7030,11 @@ index digest, from the OCI chart `oci://ghcr.io/akuity/kargo-charts/kargo`
   controller (`kubectl -n kargo rollout restart deploy/kargo-controller`).
   The chart's own `cabundle` is not used, since its init container runs as
   root, which the namespace refuses. A `Warehouse` pulls with a credential
-  `Secret` in its `Project`'s namespace, labelled
-  `kargo.akuity.io/cred-type: image`.
+  `Secret` in its `Project`'s namespace, or in `kargo-shared-resources`,
+  which every `Project` may use, labelled `kargo.akuity.io/cred-type: image`.
+  The pull robot of Quay's `trusted` organization, `trusted+sync`, is there
+  as `trusted-sync`, under the kargo component's `ReferenceGrant`
+  ([docs/promotion-registry.md](../docs/promotion-registry.md)).
 - **Argo CD's repo-server.** On a cluster that takes Kargo, the
   repo-server pulls OCI sources from the cluster's Quay, and trusts the
   private CA through the same `private-ca` mount and `SSL_CERT_DIR` as Argo

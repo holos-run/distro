@@ -35,6 +35,19 @@ Promotion: {
 	candidates: "candidates"
 	trusted:    "trusted"
 
+	// repositories are the repositories in each of the two, declared as
+	// holos-controller Repositories, private: the robots cannot make one.
+	// Quay makes a repository on push only for a user who may create
+	// repositories in the organization, which a robot is only through a
+	// team, and the controller puts its robots in no team, so a push robot's
+	// push to a repository that does not exist is refused. The robots get
+	// their roles on each through the organization's default permissions.
+	// The two are the per-cluster artifacts cmd/render pushes, the
+	// components artifact and the apps artifact that names it by digest
+	// (cmd-render-renders-two-reproducible-artifacts-per-cluster): a new
+	// artifact needs its repository here first.
+	repositories: ["components", "apps"]
+
 	// organizations are the two, by name, with their robots, each by its
 	// short name: Quay names it <organization>+<name>. Each robot holds its
 	// role on every repository in the organization, and each Secret is named
