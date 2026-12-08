@@ -59,8 +59,9 @@ syncs before the chart makes that namespace.
 The break-glass robots are separate from the worker's, so the worker's
 `trusted+promote` is the worker's alone, and Quay's logs tell break-glass
 from the worker. Their tokens stay on the target cluster. Break-glass reads
-them there, with the target's kubeconfig, when it runs, as the bootstrap and
-break-glass runbook will say; nothing copies them to shipyard.
+them there, with the target's kubeconfig, when it runs, as
+[`bootstrap-and-break-glass.md`](bootstrap-and-break-glass.md) says; nothing
+copies them to shipyard.
 
 The repositories `components` and `apps`, in each organization, are
 holos-controller `Repository` records, private. A robot cannot make a

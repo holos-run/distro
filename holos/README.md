@@ -10581,6 +10581,15 @@ Argo CD manages itself, `cilium` and `coredns`, so a bad commit to any of the
 three can cut its own path to GitHub; recover by applying them by hand as
 above from a fixed checkout.
 
+A cluster that promotes, whose Argo CD syncs its own Quay's `trusted`
+organization rather than git, bootstraps differently from the root on: it
+applies what Quay needs by hand, promotes its first artifacts by
+break-glass, and applies a root on the apps artifact.
+[`docs/bootstrap-and-break-glass.md`](../docs/bootstrap-and-break-glass.md)
+has those steps, and how a fix reaches such a cluster when shipyard, its
+Temporal or the render worker is down: break-glass, a direct pin of the
+root, and rollback.
+
 ### Rebuilding a cluster
 
 Control plane lost, workers and Ceph intact, and the cluster has snapshots: [restore
