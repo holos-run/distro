@@ -1816,7 +1816,13 @@ entry its cluster takes, its list in `clusterRegistry` (The stack, above):
   `Healthy`. They do not order the components themselves: once created, each
   `Application` polls `main` and syncs on its own, so a later merge syncs the
   components it touches in parallel, and a component whose dependency is not
-  ready yet relies on its retry. The `AppProject` is wave -1.
+  ready yet relies on its retry. The `AppProject` is wave -1. A claim's
+  `Application`, labelled `holos.run/project`, is the exception: the check
+  reports it `Healthy` to its parent once it exists, whatever its own state,
+  so a claim its owner leaves `OutOfSync` or broken holds back neither its
+  `project-<claim>` nor, on a cluster that promotes, the root, which syncs
+  the claims' `AppProject`s and `Application`s at waves after every
+  component (`ClaimWave`, `components/project/claim.cue`).
   `argocd-cm` also overrides Argo CD's health check for `ExternalSecret`,
   for generated secrets (External Secrets, below).
 - On a cluster with `autoSync: false` (`#Cluster.autoSync`, `clusters.cue`;

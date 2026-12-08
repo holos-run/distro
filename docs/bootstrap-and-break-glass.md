@@ -14,10 +14,20 @@ cut-marina-over-to-its-trusted-artifact; Cutover from git, below). It says:
   is down (Break-glass);
 - how to point the cluster at an artifact by hand when Kargo is broken
   (Direct pin);
-- how to go back to an older artifact and stay there (Rollback);
+- how to go back to an older artifact and stay there (Rollback), and how
+  to remove a tag that should not be in `trusted` (A rogue tag);
 - how a rebuilt cluster reaches its first trusted artifact (Bootstrap);
 - how a cluster that syncs git moves to its trusted artifacts, and back
-  (Cutover from git, Back to git).
+  (Cutover from git, Back to git);
+- what to do when a bound claim lands (A bound claim on a promoting
+  cluster).
+
+The cluster's Kargo promotes any tag of cmd/render's form in `trusted/apps`,
+attested or not, until the second check before the sync is built
+(Attested_Promotion, items 11 and 12). The gates hold for what the worker
+and break-glass push; anyone else who can push to `trusted`
+(`promotion-registry.md`, Who can push to trusted) can deploy to the
+cluster.
 
 Break-glass runs the same Go commands the worker runs, `cmd/render` and
 `cmd/promote`, from a platform owner's machine on the garage network, with
@@ -250,8 +260,13 @@ for a sync of it in one patch.
 kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{
   "spec":{"source":{"targetRevision":"sha256:<digest>"}},
   "operation":{"initiatedBy":{"username":"break-glass"},
-    "sync":{"revision":"sha256:<digest>","syncOptions":["ServerSideApply=true"]}}}'
+    "sync":{"revision":"sha256:<digest>",
+      "syncOptions":["ServerSideApply=true","RespectIgnoreDifferences=true"]}}}'
 ```
+
+An `operation` names its own sync options, in place of the root's, so it
+repeats both: without `RespectIgnoreDifferences`, the sync would put back
+the fields the root ignores, such as a bound claim's owner policy.
 
 Nothing in Argo CD undoes the pin: the root is not rendered, so no
 `Application` manages it, and its self-heal applies to its children, not
@@ -388,6 +403,34 @@ The freeze is the one to reach for first: it is a change to the
 `ProjectConfig` that anyone reading it sees, and it holds whatever is
 promoted next. The hold is lighter, and right for a short stay on an older
 artifact while the fix is merged.
+
+### A rogue tag
+
+Written, not run. Until the second check before the sync is built
+(Attested_Promotion, items 11 and 12), the `Warehouse` takes any tag of
+cmd/render's form in `trusted/apps`, attested or not, and the `Stage`
+promotes the newest (`docs/promotion-registry.md`, Who can push to
+trusted). A tag pushed there by anyone else is promoted like the worker's.
+One whose count is above the real ones, such as
+`99999999-20991231T000000Z-000000000000`, also stays the newest for good,
+so the `Warehouse` makes no `Freight` of any real tag after it.
+
+1. Freeze the `Stage`, and promote the last good `Freight` (Freeze, then
+   promote the older Freight, steps 1 to 3).
+2. Delete the tag in Quay, as a platform owner in its UI, or with Quay's
+   API, `DELETE /api/v1/repository/trusted/apps/tag/<tag>`, which removes
+   the tag and leaves a manifest another tag names.
+3. Delete the `Freight` the `Warehouse` made of it, by the tag:
+
+   ```sh
+   kubectl -n $project get freight \
+     -o 'custom-columns=NAME:.metadata.name,TAG:.images[0].tag'
+   kubectl -n $project delete freight <freight name>
+   ```
+
+4. Find out who could push it (`docs/promotion-registry.md`, Who can push
+   to trusted), and rotate that token. Unfreeze once the newest tag in
+   `trusted/apps` is the worker's, as step 4 of the freeze says.
 
 ## Bootstrap
 
@@ -629,15 +672,17 @@ Steps 1 and 2 then run from `$work/distro/holos`, as Bootstrap Argo CD in
    step is for a bootstrap alone: run again later, it sets the root back to
    step 5's digest, over Kargo's promotions and any direct pin.
 
-   Written, not run: a claim's `Application` has no sync wave, so the root
-   creates it at wave 0, before `project-<claim>` makes the claim's
-   namespace. On a rebuild its sync fails until the namespace exists, and
-   the root waits on it at wave 0 (the Application health check,
-   `holos/components/argocd`). Apply each claim's namespace from the local
-   render before the root, as step 2 applies a component's:
-   `kubectl apply --server-side --field-manager=argocd-controller -f
-   "$d"/project-<claim>/namespace-<claim>.yaml` for each claim. The cutover
-   of a running cluster did not meet this: every namespace was there.
+   A claim's `AppProject` and `Application` come after every platform
+   component: their waves are one and two past the last of the cluster's
+   components (`ClaimWave`, `holos/components/project/claim.cue`), so
+   `project-<claim>` has made the claim's namespace before the root
+   creates them. The root does not wait on a claim's `Application` either:
+   the Application health check (`holos/components/argocd`) reports one
+   labelled `holos.run/project` `Healthy` to its parent, whatever its own
+   state. So a claim that cannot sync on a rebuild, such as one whose
+   image is not yet in the new Quay (hello-two's), shows as its own
+   `Application`'s state and holds back neither the bootstrap nor any
+   later promotion. Push its image and it syncs.
 
 9. **Check.** Every `Application` reports a digest in `trusted` as its
    revision, the `Stage` is `Healthy`, and no `Application` reads git:
@@ -675,10 +720,23 @@ to the root under the artifacts, and Argo CD tracks them by an annotation,
 `argocd.argoproj.io/tracking-id`, that names the `Application` managing
 them.
 
-1. **Check the names.** Pull the apps artifact of the newest tag (Direct
-   pin's listing gives the digest) and compare its `Application`s with the
-   cluster's: the same names but `argocd-apps`, each in `argocd` with the
-   same project.
+1. **Check the names.** Pull the apps artifact of the newest tag, in
+   Direct pin's shell, whose listing gives the digest, and compare its
+   `Application`s with the cluster's: the same names but `argocd-apps`,
+   each in `argocd` with the same project. Take the bound claims' ignores
+   from it too, as Bootstrap, step 8, does:
+
+   ```sh
+   apps=sha256:<digest of the newest tag in trusted/apps>
+   oras pull --registry-config "$pin/trusted.json" -o "$pin/apps" "quay.$domain/trusted/apps@$apps"
+   tar -xzf "$pin/apps/apps.tar.gz" -C "$pin/apps"
+   kubectl create --dry-run=client -o json -R -f "$pin/apps/components" |
+     jq -r '(.items // [.])[] | select(.kind == "Application") | "\(.metadata.name) \(.spec.project)"' | sort
+   ignore=$(kubectl create --dry-run=client -o json -R -f "$pin/apps/components" |
+     jq -sc '[.[] | (.items // [.])[] | select(.kind == "Application")
+       | .spec.ignoreDifferences[]? | select(.group == "argoproj.io" and .kind == "Application")]')
+   echo "$ignore"
+   ```
 
 2. **Switch the root, in one patch.** The git root lists itself, and its
    self-heal would undo any change to it while it syncs git, so one merge
@@ -689,7 +747,7 @@ them.
    `trusted` both, until every child has moved:
 
    ```sh
-   apps=sha256:<digest of the newest tag in trusted/apps>
+   : "${apps:?}" "${ignore:?}"
    kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{
      "metadata":{"annotations":{"argocd.argoproj.io/tracking-id":null,
        "argocd.argoproj.io/sync-wave":null,
@@ -704,7 +762,7 @@ them.
      "oci://quay.'$domain'/trusted/components","oci://quay.'$domain'/trusted/apps"]}}'
    ```
 
-   `$ignore` is Bootstrap's, step 8. Refresh the root and read its
+   `$apps` and `$ignore` are step 1's. Refresh the root and read its
    comparison: every child and `AppProject` `OutOfSync`, none with
    `requiresPruning`.
 
@@ -725,9 +783,10 @@ them.
    child syncs its directory of the components artifact before the next
    wave starts.
 
-   A claim's `Application` and `AppProject` are at waves -1 and 0, before
-   `project-<claim>`. While `project-<claim>` still syncs git, its
-   self-heal takes them back. Once it syncs the artifact, they are not in
+   A claim's `AppProject` and `Application` come last, after every
+   `project-<claim>` (at the 2026-12-08 run they were at waves -1 and 0,
+   first). While `project-<claim>` still syncs git, its self-heal takes
+   them back. Once it syncs the artifact, they are not in
    its directory, so it would prune them, which `Prune=false` stops; it
    stays `OutOfSync`, and the root waits on it. Hand each to the root as
    soon as its `project-<claim>` syncs the artifact:
@@ -749,6 +808,36 @@ them.
    `Warehouse` finds the newest tag, and the `Stage` promotes it into the
    root. Check as Bootstrap, step 9.
 
+## A bound claim on a promoting cluster
+
+The root is not rendered, so nothing renders its `ignoreDifferences`:
+they are what Bootstrap, step 8, or the cutover's step 2 copied from the
+apps artifact then, each bound claim's owner policy (`OwnerSyncPolicy`,
+`holos/components/argocd-apps`), which its `project-<claim>` ignores on
+the claim's `Application`. Kargo's promotions move the root's revision
+alone. So when a binding, or a claim whose owner controls its sync policy,
+lands on a promoting cluster, the root does not ignore the new owner's
+policy, and its self-heal puts the claim's rendered policy back over the
+owner's edit. A binding that goes away leaves an ignore that does no harm.
+
+Once Kargo has promoted the merge that adds it, copy the ignores again
+from the apps artifact the root syncs, in Direct pin's shell:
+
+```sh
+apps=$(kubectl -n argocd get applications.argoproj.io argocd-apps -o jsonpath='{.spec.source.targetRevision}')
+oras pull --registry-config "$pin/trusted.json" -o "$pin/apps" "quay.$domain/trusted/apps@$apps"
+tar -xzf "$pin/apps/apps.tar.gz" -C "$pin/apps"
+ignore=$(kubectl create --dry-run=client -o json -R -f "$pin/apps/components" |
+  jq -sc '[.[] | (.items // [.])[] | select(.kind == "Application")
+    | .spec.ignoreDifferences[]? | select(.group == "argoproj.io" and .kind == "Application")]')
+kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge \
+  -p '{"spec":{"ignoreDifferences":'"$ignore"'}}'
+kubectl -n argocd get applications.argoproj.io argocd-apps -o jsonpath='{.spec.ignoreDifferences}'
+```
+
+A merge patch replaces the whole list, so the result is the artifact's
+list and nothing else.
+
 ## Back to git
 
 Written, not run. The committed render of the cluster is the git render,
@@ -761,9 +850,12 @@ the git root would prune them.
    root that no longer syncs the artifact.
 2. Let the platform `AppProject` allow git and `trusted` both, as the
    cutover's step 2 does, and mark the claims `Prune=false`, as its step 3.
-3. Apply the git root from a clone at `main`, with Argo CD's field manager
-   and its automated sync left out for now, and take the `Stage`'s
-   annotation off:
+   The patch holds only until the root syncs the git render's platform
+   `AppProject`, which it applies at wave -1 and which allows git alone, so
+   step 4 leaves it out.
+3. Patch the root to the git root's source, `main` of the repository, with
+   its automated sync and its ignores left out for now, and take the
+   `Stage`'s annotation off:
 
    ```sh
    d=holos/deploy/clusters/$cluster/components
@@ -774,13 +866,16 @@ the git root would prune them.
        "ignoreDifferences":null,"syncPolicy":{"automated":null}}}'
    ```
 
-4. Sync the root without pruning. Each child moves back to its git
-   directory, and each `project-<claim>`, once on git, takes its claim's
+4. Sync the root without pruning, every `Application` and the claims'
+   `AppProject`s but not the platform's, as the cutover's step 4 does. Each
+   child moves back to its git directory, and each `project-<claim>`, once on git, takes its claim's
    `Application` and `AppProject` back by its self-heal. The root's git
    directory holds the root itself, so the sync puts back its automated
    sync and its tracking annotation.
-5. Remove the `Prune=false` marks, and check that every `Application` syncs
-   `https://github.com/holos-run/distro.git` at `main`.
+5. Sync the root again, without pruning, whole, so the platform
+   `AppProject` allows git alone. Remove the `Prune=false` marks, and check
+   that every `Application` syncs `https://github.com/holos-run/distro.git`
+   at `main`.
 
 ## Run on 2026-12-08, marina
 

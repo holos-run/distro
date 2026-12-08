@@ -439,8 +439,12 @@ registry: [
 	// ProjectConfig's autoPromotionEnabled the rollback's freeze turns off
 	// by hand (docs/bootstrap-and-break-glass.md, Rollback): self-heal
 	// leaves that field alone, and so does any sync of kargo, so a freeze
-	// holds until it is lifted by hand. Only that field: the rest of the
-	// ProjectConfig is the render's.
+	// holds until it is lifted by hand. The expression names one field of
+	// each entry, but with RespectIgnoreDifferences Argo CD keeps the live
+	// value of the whole promotionPolicies array, so a rendered change to
+	// any entry of it is not applied to a ProjectConfig that exists: apply
+	// it by hand, or delete the array live and let kargo sync it. The rest
+	// of the ProjectConfig is the render's.
 	{
 		name:     "kargo"
 		priority: "optional"

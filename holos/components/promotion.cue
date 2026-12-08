@@ -81,12 +81,15 @@ Promotion: {
 		// image is the apps artifact as the Warehouse names it, without the
 		// oci:// scheme the root's repoURL has.
 		image: "\(Quay.host)/\(trusted)/\(artifacts.apps)"
-		// tags are the tags the Warehouse considers: cmd/render's, which
-		// start with the 8-digit commit count and sort in commit order. Not
-		// the sha256-<digest> tags a cosign or oras copy can leave, which
-		// would sort after every real one, nor a site's, which promote
-		// refuses.
-		tags: "^[0-9]{8}-"
+		// tags are the tags the Warehouse considers: cmd/render's whole
+		// form (artifactTag), the 8-digit commit count, the commit time and
+		// 12 hex digits of the commit, which sort in commit order. Not the
+		// sha256-<digest> tags a cosign or oras copy can leave, which would
+		// sort after every real one, nor a site's, which promote refuses,
+		// nor a hand-made tag such as 99999999-x. The expression admits any
+		// tag of that form in trusted, attested or not: the attestation is
+		// not checked here (docs/promotion-registry.md).
+		tags: "^[0-9]{8}-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$"
 		authorized: "kargo.akuity.io/authorized-stage": "\(project):\(stage)"
 	}
 

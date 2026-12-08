@@ -1,0 +1,11 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: default
+  namespace: argocd
+spec:
+  clusterResourceWhitelist: []
+  description: Argo CD's default project, which deploys nothing
+  destinations: []
+  sourceRepos:
+  - https://github.com/holos-run/distro.git

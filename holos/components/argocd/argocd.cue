@@ -175,6 +175,14 @@ holos: spec: artifacts: [(#HelmArtifact & {
 				// Application has no source of its own to compare. Argo CD's
 				// Lua has no string library, so only equality and
 				// concatenation.
+				//
+				// A claim's Application (components/project), labelled
+				// holos.run/project, is Healthy to its parent once it exists,
+				// whatever its own state, which shows on the claim's own
+				// Application. Its parent is the root on a promoting cluster
+				// and project-<claim> on a git cluster. An owner may leave
+				// their claim OutOfSync or broken, and the root waiting on it
+				// would hold back every promotion after it.
 				"resource.customizations.health.argoproj.io_Application": """
 					local hs = {}
 					local function field(s, k)
@@ -208,6 +216,11 @@ holos: spec: artifacts: [(#HelmArtifact & {
 					    return true
 					  end
 					  return sameSource(spec.source, compared.source)
+					end
+					if obj.metadata.labels ~= nil and obj.metadata.labels["holos.run/project"] ~= nil then
+					  hs.status = "Healthy"
+					  hs.message = "A claim's Application, which its parent does not wait on"
+					  return hs
 					end
 					if obj.status == nil or obj.status.health == nil or obj.status.sync == nil then
 					  hs.status = "Progressing"
@@ -469,6 +482,24 @@ holos: spec: artifacts: [(#HelmArtifact & {
 	// the ingress Gateway's shared listener, which admits the platform's
 	// namespaces alone (IngressGateway.routes).
 	resources: Namespace: (ArgoCD.namespace): metadata: labels: IngressGateway.routes
+
+	// The default AppProject, which Argo CD makes when it starts and which
+	// allows any repository, destination and cluster-scoped kind. Nothing
+	// the platform renders is in it (argocd-apps and components/project
+	// name their own), so it is rendered to deploy nothing: no destination
+	// and no cluster-scoped kind. Its sourceRepos are a claim's
+	// (Sync.claimSourceRepos), the one list both promotion gates
+	// (cmd/render and cmd/promote) accept from an AppProject other than the
+	// platform's; with no destination they allow nothing.
+	resources: AppProject: default: {
+		metadata: namespace: ArgoCD.namespace
+		spec: {
+			description: "Argo CD's default project, which deploys nothing"
+			sourceRepos: Sync.claimSourceRepos
+			destinations: []
+			clusterResourceWhitelist: []
+		}
+	}
 
 	// No Helm value file from a URL, on a cluster with a binding. There a
 	// bound claim's owner may change their claim's Application

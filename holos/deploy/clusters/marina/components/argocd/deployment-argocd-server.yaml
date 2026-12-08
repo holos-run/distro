@@ -21,7 +21,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/cm: cb911ea1c4f18d4bfa7b19ecc3d53d406296660d068c6066e829e871bab02b79
+        checksum/cm: 8952ca3a1f0338457908a09bee0b9eb0b7d2cfc1f2d1570653e9b63865d2a4bb
         checksum/cmd-params: 4534263be3c43fdb81611737a7f36746d398618f9ff7eea03f5fe609540d2f4a
       labels:
         app.kubernetes.io/component: server
