@@ -1,7 +1,9 @@
 package rendertest
 
 import (
+	"encoding/json"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -128,13 +130,71 @@ func siteModule(t *testing.T, with map[string]string) string {
 	})
 }
 
+// garageValues are the strings of the garage's site, sites.garage of the
+// module in dir, that a cluster on another site must not render: its zone and
+// email domain, each owner's email, the email's local part, which a render
+// makes the username, and the owner's names, its resolvers and its Ceph
+// cluster's fsid and monitors, each with and without its port. They are read from the module, not written
+// here, so the test follows the garage's values wherever they are set.
+func garageValues(t *testing.T, dir string) []string {
+	t.Helper()
+	out, err := run(dir, "cue", "export", ".", "--out", "json", "-e", "sites.garage")
+	if err != nil {
+		t.Fatalf("cue export sites.garage: %v:\n%s", err, out)
+	}
+	var g struct {
+		PrivateDomain string `json:"privateDomain"`
+		EmailDomain   string `json:"emailDomain"`
+		Owners        map[string]struct {
+			FirstName string `json:"firstName"`
+			LastName  string `json:"lastName"`
+		} `json:"owners"`
+		DNS struct {
+			Forward struct {
+				Resolvers []string `json:"resolvers"`
+			} `json:"forward"`
+		} `json:"dns"`
+		Ceph struct {
+			FSID     string   `json:"fsid"`
+			Monitors []string `json:"monitors"`
+		} `json:"ceph"`
+	}
+	if err := json.Unmarshal([]byte(out), &g); err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	if len(g.Owners) == 0 || len(g.DNS.Forward.Resolvers) == 0 || g.Ceph.FSID == "" || len(g.Ceph.Monitors) == 0 {
+		t.Fatalf("sites.garage has no owner, resolver, Ceph fsid or monitor:\n%s", out)
+	}
+	values := []string{g.PrivateDomain, g.EmailDomain, g.Ceph.FSID}
+	for email, o := range g.Owners {
+		local, _, _ := strings.Cut(email, "@")
+		values = append(values, email, local, o.FirstName, o.LastName)
+	}
+	values = append(values, g.DNS.Forward.Resolvers...)
+	for _, m := range g.Ceph.Monitors {
+		values = append(values, m)
+		if host, _, err := net.SplitHostPort(m); err == nil {
+			values = append(values, host)
+		}
+	}
+	seen := map[string]bool{}
+	var unique []string
+	for _, v := range values {
+		if v != "" && !seen[v] {
+			seen[v] = true
+			unique = append(unique, v)
+		}
+	}
+	return unique
+}
+
 // TestSiteData checks that a site's people, its email domain and its DNS are
 // its own data (#Site, clusters.cue) and no component's: a cluster on a site
 // that shares nothing with the garage renders, whole, with that site's values
 // and none of the garage's.
 //
 //   - No file of the cluster's tree names the garage's owner, its zone and
-//     email domain or its resolver.
+//     email domain, its resolver or its Ceph cluster (garageValues).
 //   - Each owner is a User with a generated password, and none is in the
 //     realm import, a member of the platform's owner group, on
 //     holos-authenticator's allowlist and a Quay superuser.
@@ -172,7 +232,7 @@ func TestSiteData(t *testing.T) {
 		}
 		tree := filepath.Join(dir, "deploy", "clusters", siteCluster)
 
-		garage := []string{"jeff", "Jeff", "McCune", "bank.internal", "192.168.2.1"}
+		garage := garageValues(t, dir)
 		files := 0
 		err := filepath.WalkDir(tree, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {

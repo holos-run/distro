@@ -557,7 +557,7 @@ import (
 	// from outside the cluster.
 	//
 	// loadBalancer is the cluster's block of the site's ingress range
-	// (10.20.0.30 to .49 in the garage, five blocks of four addresses).
+	// (five blocks of four addresses in the garage).
 	// Cilium LB IPAM hands these out to LoadBalancer Services and announces
 	// them with ARP (components/cilium-resources), and the gateway's Service
 	// is a LoadBalancer at a reserved address.
@@ -873,7 +873,7 @@ import (
 }
 
 // #IPv4Number is an IPv4 address as a number, to compare addresses by: as
-// strings, 10.20.0.4 sorts after 10.20.0.30. (net.CompareIP is newer than
+// strings, 192.0.2.4 sorts after 192.0.2.30. (net.CompareIP is newer than
 // the CUE that holos v0.106.0 evaluates with.)
 #IPv4Number: {
 	ip: net.IPv4 & string
@@ -900,20 +900,21 @@ sites: garage: {
 		firstName: "Jeff"
 		lastName:  "McCune"
 	}
-	// The router, an OpenWRT dnsmasq, serves the zone
+	// The router, an OpenWRT dnsmasq at <resolver address>, serves the zone
 	// (providers/proxmox/README.md, "DNS").
 	dns: forward: resolvers: ["192.168.2.1"]
-	// The Proxmox hosts' Ceph: r620a to c, monitors on the hosts'
-	// 10.15.15.0/24 mesh, which the k8s vnet routes to through the hosts.
+	// The Proxmox hosts' Ceph: monitors on the hosts' <ceph mesh subnet>, which
+	// the k8s vnet routes to through the hosts.
 	ceph: {
 		fsid: "c9eeedfd-1b9d-4796-aff3-1e6a0e994ff1"
 		monitors: ["10.15.15.1:6789", "10.15.15.2:6789", "10.15.15.3:6789"]
 	}
 }
 
-// treasury is the first garage cluster: treasury-cp-1 at 10.20.0.50 and
-// treasury-general-1 to -3 at .51 to .53 on the k8s vnet. It takes the first
-// four addresses of the ingress range, and every optional component.
+// treasury is the first garage cluster, in slot 1, its nodes on the k8s vnet
+// from its apiServer address, the slot's first: treasury-cp-1 there and
+// treasury-general-1 to -3 on the next three. It takes the first four
+// addresses of the ingress range, and every optional component.
 clusters: treasury: {
 	site: sites.garage
 	components: [
@@ -946,10 +947,11 @@ clusters: treasury: {
 	}
 }
 
-// cartography is the second garage cluster, in slot 2: cartography-cp-1 at
-// 10.20.0.60 and cartography-general-1 to -3 at .61 to .63 on the k8s vnet. It
-// takes the second block of the ingress range and every optional component, and
-// shares only the site with treasury.
+// cartography is the second garage cluster, in slot 2, its nodes on the k8s
+// vnet from its apiServer address, the slot's first: cartography-cp-1 there
+// and cartography-general-1 to -3 on the next three. It takes the second block
+// of the ingress range and every optional component, and shares only the site
+// with treasury.
 clusters: cartography: {
 	site: sites.garage
 	components: [
@@ -980,14 +982,16 @@ clusters: cartography: {
 	}
 }
 
-// marina is the third garage cluster, in slot 3: marina-cp-1 at 10.20.0.70,
-// marina-general-1 to -3 at .71 to .73 on the k8s vnet, one worker on each R620,
-// and the microvm pool's marina-microvm-1 and -2 at .74 and .75, on r620b and r620c.
-// It takes the third block of the ingress range and every optional component,
-// and shares only the site with the other two. It is the first whose endpoint is
-// a name. It took machines-api first, which is proved here before shipyard runs
-// a release of it (the Machines_Service_On_Marina planning project), and takes
-// Kargo first, where promotion by digest is proved before shipyard moves (the
+// marina is the third garage cluster, in slot 3, its nodes on the k8s vnet
+// from its apiServer address, the slot's first: marina-cp-1 there,
+// marina-general-1 to -3 on the next three, one worker on each R620, and the
+// microvm pool's marina-microvm-1 and -2 on the two after those, on
+// <proxmox host b> and <proxmox host c>. It takes the third block of the
+// ingress range and every optional component, and shares only the site with
+// the other two. It is the first whose endpoint is a name. It took
+// machines-api first, which is proved here before shipyard runs a release of
+// it (the Machines_Service_On_Marina planning project), and takes Kargo first,
+// where promotion by digest is proved before shipyard moves (the
 // Attested_Promotion planning project).
 clusters: marina: {
 	site: sites.garage
@@ -1079,13 +1083,15 @@ clusters: marina: {
 	sizing: gvisorWorkerMemory: "16448Mi"
 }
 
-// shipyard is the fourth garage cluster, in slot 4: shipyard-cp-1 at 10.20.0.80,
-// shipyard-general-1 to -3 at .81 to .83 on the k8s vnet, one worker on each
-// R620, and the microvm pool's shipyard-microvm-1 and -2 at .84 and .85, on
-// r620b and r620c, where builds run in microVMs. It takes the fourth block of
-// the ingress range. It is where the Holos software is built and deployed,
-// apart from the KRO work on marina (the Build_Cluster planning project), so
-// its pins follow marina's only after marina has run them (pins/shipyard.cue).
+// shipyard is the fourth garage cluster, in slot 4, its nodes on the k8s vnet
+// from its apiServer address, the slot's first: shipyard-cp-1 there,
+// shipyard-general-1 to -3 on the next three, one worker on each R620, and the
+// microvm pool's shipyard-microvm-1 and -2 on the two after those, on
+// <proxmox host b> and <proxmox host c>, where builds run in microVMs. It
+// takes the fourth block of the ingress range. It is where the Holos software
+// is built and deployed, apart from the KRO work on marina (the Build_Cluster
+// planning project), so its pins follow marina's only after marina has run
+// them (pins/shipyard.cue).
 // It takes Substrate, machines-api, KRO, Temporal and Temporal's worker
 // controller, and no kagent and no ToolHive.
 clusters: shipyard: {

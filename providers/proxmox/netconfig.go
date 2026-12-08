@@ -14,7 +14,7 @@ type NIC struct {
 	Network string
 	MAC     string
 	// Address is the VM's address with the prefix length the guest sets,
-	// such as 10.20.0.50/32. It is invalid when the provider cannot tell.
+	// such as <node address>/32. It is invalid when the provider cannot tell.
 	Address netip.Prefix
 	// Subnet is the network's subnet, which holds every VM address on it.
 	Subnet netip.Prefix
