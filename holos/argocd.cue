@@ -7,7 +7,8 @@ import "strings"
 // platform Application belongs to. The argocd component installs it;
 // argocd-apps renders the AppProject and an Application per component its
 // cluster takes (clusterRegistry, registry.cue). What it syncs from, and which
-// signatures it requires, are each cluster's own (#Cluster.source).
+// signatures it requires, are each cluster's own (#Cluster.source), or the
+// cluster's artifacts in a render of them (Sync, components/promotion.cue).
 ArgoCD: {
 	namespace: "argocd"
 
@@ -92,3 +93,20 @@ fork?: {
 
 // #RepoURL is a repository Argo CD reads over HTTPS.
 #RepoURL: =~"^https://"
+
+// #OCIRepoURL is an OCI repository Argo CD reads, oci://<host>/<org>/<repo>.
+#OCIRepoURL: =~"^oci://[^/]+/[^/]+/[^/]+$"
+
+// #Digest is the digest of an OCI manifest.
+#Digest: =~"^sha256:[0-9a-f]{64}$"
+
+// componentsDigest is the digest of the cluster's components artifact, which
+// cmd/render injects as a tag, -t componentsDigest=sha256:<hex>, in its second
+// pass, when it renders the cluster's Applications into the apps artifact
+// (cmd/render, Two artifacts). With it, on a cluster that promotes
+// (Promotion.enabled), every Application and AppProject the platform renders
+// names that artifact in the cluster's trusted organization, by this digest,
+// in place of the cluster's git source (Sync, components/promotion.cue). With
+// none, as in render.sh's render, CI's and the committed deploy/, every
+// cluster renders from #Cluster.source as before.
+componentsDigest: *"" | #Digest @tag(componentsDigest)

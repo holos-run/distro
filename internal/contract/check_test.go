@@ -1,4 +1,4 @@
-package main
+package contract
 
 import (
 	"bytes"
@@ -13,9 +13,9 @@ import (
 // they took ADR 0001's Gateway path; the fixtures keep it.
 const reason = "ADR 0001's Gateway webhook path, kept on treasury until its rebuild; see ADR 0003 and Talos_Kubernetes_Layer/rebuild-treasury-on-the-new-layer"
 
-// TestRun checks each fixture tree under testdata. In want, $C/ stands for the
+// TestCheck checks each fixture tree under testdata. In want, $C/ stands for the
 // case's clusters directory, testdata/<case>/clusters/.
-func TestRun(t *testing.T) {
+func TestCheck(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		violations int // 0 for a passing run
@@ -158,16 +158,13 @@ cluster treasury: 1 configuration, 0 Services and 0 pod templates checked; 1 vio
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := filepath.Join("testdata", tc.name)
-			var stdout, stderr bytes.Buffer
-			err := run([]string{dir}, &stdout, &stderr)
+			var stdout bytes.Buffer
+			err := Check(dir, &stdout)
 			want := strings.TrimPrefix(strings.ReplaceAll(tc.want, "$C/", filepath.Join(dir, "clusters")+"/"), "\n")
 			if got := stdout.String(); got != want {
 				t.Errorf("output:\n%s\nwant:\n%s", got, want)
 			}
-			if stderr.Len() > 0 {
-				t.Errorf("stderr: %s", stderr.String())
-			}
-			var v violationsError
+			var v ViolationsError
 			switch {
 			case tc.violations == 0 && err != nil:
 				t.Errorf("run: %v, want no error", err)
@@ -180,25 +177,22 @@ cluster treasury: 1 configuration, 0 Services and 0 pod templates checked; 1 vio
 	}
 }
 
-func TestRunErrors(t *testing.T) {
+func TestCheckErrors(t *testing.T) {
 	for _, tc := range []struct {
-		args []string
-		want string
+		dir, want string
 	}{
-		{nil, "no path"},
-		{[]string{"testdata/compliant", "testdata/url"}, `unexpected argument "testdata/url"`},
-		{[]string{"testdata/no-clusters"}, "testdata/no-clusters: no clusters directory"},
-		{[]string{"testdata/absent"}, "testdata/absent: no clusters directory"},
-		{[]string{"testdata/bad-yaml"}, "testdata/bad-yaml/clusters/treasury/components/broken/service.yaml: yaml: line 1: did not find expected ',' or ']'"},
+		{"testdata/no-clusters", "testdata/no-clusters: no clusters directory"},
+		{"testdata/absent", "testdata/absent: no clusters directory"},
+		{"testdata/bad-yaml", "testdata/bad-yaml/clusters/treasury/components/broken/service.yaml: yaml: line 1: did not find expected ',' or ']'"},
 	} {
-		var stdout, stderr bytes.Buffer
-		err := run(tc.args, &stdout, &stderr)
+		var stdout bytes.Buffer
+		err := Check(tc.dir, &stdout)
 		if err == nil || err.Error() != tc.want {
-			t.Errorf("run(%q) = %v, want %s", tc.args, err, tc.want)
+			t.Errorf("Check(%q) = %v, want %s", tc.dir, err, tc.want)
 		}
-		var v violationsError
+		var v ViolationsError
 		if errors.As(err, &v) {
-			t.Errorf("run(%q) reported violations, want an error", tc.args)
+			t.Errorf("Check(%q) reported violations, want an error", tc.dir)
 		}
 	}
 }
@@ -263,14 +257,14 @@ func TestNamesReason(t *testing.T) {
 // fail CI fails here first.
 func TestCommittedDeploy(t *testing.T) {
 	dir := filepath.Join("..", "..", "holos", "deploy")
-	var stdout, stderr bytes.Buffer
-	if err := run([]string{dir}, &stdout, &stderr); err != nil {
-		t.Errorf("run(%s): %v\n%s", dir, err, stdout.String())
+	var stdout bytes.Buffer
+	if err := Check(dir, &stdout); err != nil {
+		t.Errorf("Check(%s): %v\n%s", dir, err, stdout.String())
 	}
 	// A tree that read nothing would pass too, so the treasury summary must
 	// count treasury's webhook configurations.
 	if !strings.Contains(stdout.String(), "cluster treasury: ") ||
 		strings.Contains(stdout.String(), "cluster treasury: 0 configurations") {
-		t.Errorf("run(%s) checked no treasury configurations:\n%s", dir, stdout.String())
+		t.Errorf("Check(%s) checked no treasury configurations:\n%s", dir, stdout.String())
 	}
 }

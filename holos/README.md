@@ -10263,6 +10263,30 @@ names under `.invalid`, an upstream sentinel, or `.localhost`, a laptop
 site's own zone. A CUE error in a site's file names it in `<site>/cue/`. The
 header of `cmd/render/main.go` has the details.
 
+**Two artifacts.** On a cluster that promotes from its own Quay (`Promotion`,
+`components/promotion.cue`; marina), `go run ./cmd/render --cluster <cluster>`
+renders that cluster into two OCI artifacts and pushes them to its
+`candidates` organization, for the promote step to gate and copy to
+`trusted` (`docs/promotion-registry.md`):
+
+```sh
+DOCKER_CONFIG=<dir with the candidates-render config.json> SSL_CERT_FILE=$root_ca \
+  go run ./cmd/render --cluster marina [--site-dir <site>]
+```
+
+The components artifact is every file of the cluster's render but its
+Argo CD Applications and AppProjects, at its path below
+`deploy/clusters/<cluster>/`. A second render, with
+`-t componentsDigest=<its digest>` (`argocd.cue`), renders the Applications
+and AppProjects, claims' included, to sync it from `trusted` by that digest,
+with no root Application, which bootstrap applies, and they are the apps
+artifact. Without the tag, as in `render.sh`, CI and the committed tree,
+every cluster syncs from git as before. The packaging is reproducible, so a
+render of the same commit gives the same two digests; the two are tagged in
+commit order, and the digests are printed as JSON for the attestation. It
+refuses a checkout with uncommitted changes in `holos/`. The header of
+`cmd/render/main.go` has the details.
+
 **Merge conflicts on the manifest.** Two branches that both change
 `deploy/` both change `deploy/holos.manifest.json`, and a merge or rebase
 stops on it and its `.sha256`. Never edit the manifest by hand, and never

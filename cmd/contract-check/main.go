@@ -62,6 +62,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"go.holos.run/distro/internal/contract"
 )
 
 const usage = `usage: contract-check <path>
@@ -69,17 +71,6 @@ const usage = `usage: contract-check <path>
 Checks every clusters/<cluster> tree under <path>, such as holos/deploy,
 against the Service contract of ADR 0003.
 `
-
-// violationsError is run's error when the tree was read and checked and a
-// cluster has a violation; the findings are already printed.
-type violationsError int
-
-func (n violationsError) Error() string {
-	if n == 1 {
-		return "1 violation"
-	}
-	return fmt.Sprintf("%d violations", int(n))
-}
 
 func main() {
 	err := run(os.Args[1:], os.Stdout, os.Stderr)
@@ -108,25 +99,5 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return fmt.Errorf("unexpected argument %q", fs.Arg(1))
 	}
 
-	clusters, err := findClusters(fs.Arg(0))
-	if err != nil {
-		return err
-	}
-	violations := 0
-	for _, c := range clusters {
-		t, err := load(c.name, c.dir)
-		if err != nil {
-			return err
-		}
-		r := t.check()
-		for _, line := range r.lines {
-			fmt.Fprintln(stdout, line)
-		}
-		fmt.Fprintln(stdout, r.summary())
-		violations += r.violations
-	}
-	if violations > 0 {
-		return violationsError(violations)
-	}
-	return nil
+	return contract.Check(fs.Arg(0), stdout)
 }

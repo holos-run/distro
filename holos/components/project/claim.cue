@@ -151,9 +151,9 @@ import (
 	let RP = ClaimRoute.proxy
 
 	// Source is where the cluster syncs from and the keys it requires
-	// (#Cluster.source, clusters.cue), the claim's AppProject and Application as
-	// the platform's.
-	let Source = Cluster.source
+	// (Sync, components/promotion.cue), the claim's AppProject and Application
+	// as the platform's.
+	let Source = Sync
 
 	// Bound is whether the claim has a binding on this cluster (clusterBindings,
 	// collections.cue), and KeycloakKinds the kinds of keycloak.holos.run the
@@ -2174,7 +2174,7 @@ import (
 			}
 			spec: {
 				description: "The project \(NAME), synced from \(Source.repoURL)"
-				sourceRepos: [Source.repoURL]
+				sourceRepos: Source.claimSourceRepos
 				destinations: [{
 					server:    "https://kubernetes.default.svc"
 					namespace: NAME
@@ -2216,7 +2216,7 @@ import (
 				source: {
 					repoURL:        Source.repoURL
 					targetRevision: Source.targetRevision
-					path:           "holos/deploy/\(Directory)"
+					path: (Source.#Path & {deploy: Directory}).path
 				}
 				syncPolicy: {
 					automated: {
