@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+    name: seabank-render-hook-temporal-hook-reader
+    namespace: seabank-render-hook
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - temporal-hook-seabank-render-oidc
+      resources:
+        - secrets
+      verbs:
+        - get

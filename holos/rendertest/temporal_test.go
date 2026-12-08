@@ -357,11 +357,15 @@ func TestClaimTemporalRender(t *testing.T) {
 			continue
 		}
 		// The platform's workers' namespaces too (Temporal.platform): the
-		// render worker's, named for its Kubernetes namespace.
+		// render worker's, named for its Kubernetes namespace, which holds
+		// its workers' Client, temporal-worker-<namespace>. The hook's
+		// namespace beside it holds a client on the worker's Temporal
+		// namespace, not a Temporal namespace of its own.
 		if worker := filepath.Join(dir, "components", "render-worker"); dirExists(worker) {
 			for _, o := range readTemporalObjects(t, worker) {
-				if o.kind() == "Namespace" {
-					opted = append(opted, o.name())
+				ns := tstr(tdig(o.obj, "metadata", "namespace"))
+				if o.kind() == "Client" && o.name() == "temporal-worker-"+ns {
+					opted = append(opted, ns)
 				}
 			}
 		}

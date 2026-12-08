@@ -1,0 +1,33 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+    labels:
+        app.kubernetes.io/part-of: render-worker
+    name: render-hook-egress
+    namespace: seabank-render-hook
+spec:
+    egress:
+        - toEndpoints:
+            - matchLabels:
+                k8s-app: kube-dns
+                k8s:io.kubernetes.pod.namespace: kube-system
+          toPorts:
+            - ports:
+                - port: "53"
+                  protocol: UDP
+                - port: "53"
+                  protocol: TCP
+              rules:
+                dns:
+                    - matchPattern: '*'
+        - toEndpoints:
+            - matchLabels:
+                gateway.networking.k8s.io/gateway-name: ingress
+                k8s:io.kubernetes.pod.namespace: istio-ingress
+          toPorts:
+            - ports:
+                - port: "443"
+                  protocol: TCP
+    endpointSelector:
+        matchLabels:
+            app: render-hook

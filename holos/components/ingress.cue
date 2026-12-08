@@ -74,6 +74,9 @@ IngressGateway: {
 			"temporal-grpc": _
 		}
 		toolhive: _
+		// The render worker's push webhook (RenderWorker.hook), where the
+		// cluster names render-worker.
+		if Takes["render-worker"] {"render-worker": _}
 	}
 
 	// listeners are the Gateway's listener names. https terminates TLS for

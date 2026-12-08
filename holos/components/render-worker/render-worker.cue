@@ -14,6 +14,9 @@ let NS = R.namespace
 let TC = R.temporal
 let P = R.promote
 let J = R.render
+let H = R.hook
+let HNS = H.namespace
+let HTC = H.temporal
 
 // Labels mark everything here as the worker's.
 let Labels = {"app.kubernetes.io/part-of": "render-worker"}
@@ -28,6 +31,7 @@ let Mount = {
 	cache:    "/var/cache/render-worker"
 	home:     "/home/worker"
 	work:     "/var/cache/render-worker/work"
+	hook:     "/etc/render-hook/github"
 }
 
 // RootsVolume is the targets' roots and this cluster's.
@@ -244,6 +248,182 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 		}
 	}
 
+	// The push webhook's receiver (RenderWorker.hook), in a namespace of its
+	// own: restricted, outside the mesh, on the ingress gateway's https
+	// listener, which admits its route by the namespace's label. Argo CD
+	// neither prunes nor deletes it: the webhook's secret in it is not in
+	// git.
+	Namespace: (HNS): metadata: {
+		labels: Labels & IngressGateway.routes & {"pod-security.kubernetes.io/enforce": "restricted"}
+		annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
+	}
+
+	// Only the ingress gateway reaches the hook, on its port.
+	NetworkPolicy: "\(H.name)-ingress": {
+		metadata: {
+			namespace: HNS
+			labels:    Labels
+		}
+		spec: {
+			podSelector: {}
+			policyTypes: ["Ingress"]
+			ingress: [{
+				from: [{
+					namespaceSelector: matchLabels: "kubernetes.io/metadata.name": IngressGateway.namespace
+					podSelector: matchLabels: "gateway.networking.k8s.io/gateway-name": IngressGateway.name
+				}]
+				ports: [{port: H.port, protocol: "TCP"}]
+			}]
+		}
+	}
+
+	// The hook reaches DNS and Temporal's frontend through the ingress
+	// gateway, and nothing else.
+	CiliumNetworkPolicy: "\(H.name)-egress": {
+		metadata: {
+			namespace: HNS
+			labels:    Labels
+		}
+		spec: {
+			endpointSelector: matchLabels: app: H.name
+			egress: [
+				{
+					toEndpoints: [{matchLabels: {
+						"k8s:io.kubernetes.pod.namespace": "kube-system"
+						"k8s-app":                         "kube-dns"
+					}}]
+					toPorts: [{
+						ports: [{port: "53", protocol: "UDP"}, {port: "53", protocol: "TCP"}]
+						rules: dns: [{matchPattern: "*"}]
+					}]
+				},
+				{
+					toEndpoints: [{matchLabels: {
+						"k8s:io.kubernetes.pod.namespace":        IngressGateway.namespace
+						"gateway.networking.k8s.io/gateway-name": IngressGateway.name
+					}}]
+					toPorts: [{ports: [{port: "443", protocol: "TCP"}]}]
+				},
+			]
+		}
+	}
+
+	// The hook's Temporal identity, its own (#WorkerIdentity with the
+	// hook's client, group and write role alone), and the grant that lets
+	// its Client, Group and their kin name the Instance in keycloak.
+	(#WorkerIdentity & {
+		claim:       HTC
+		namespace:   HNS
+		labels:      Labels
+		description: "The render worker's push webhook"
+	}).resources
+	ReferenceGrant: (HNS): {
+		apiVersion: "security.holos.run/v1alpha1"
+		metadata: {
+			namespace: PlatformController.instance.namespace
+			labels:    Labels
+			annotations: "argocd.argoproj.io/sync-wave": "-1"
+		}
+		spec: {
+			from: [for K in ["Client", "Group", "GroupMembership", "GroupAttribute"] {
+				group:     "keycloak.holos.run"
+				kind:      K
+				namespace: HNS
+			}]
+			to: [{
+				group: "keycloak.holos.run"
+				kind:  "Instance"
+				name:  PlatformController.instance.name
+			}]
+		}
+	}
+
+	ServiceAccount: (H.name): {
+		metadata: {
+			namespace: HNS
+			labels:    Labels
+		}
+		automountServiceAccountToken: false
+	}
+
+	Service: (H.name): {
+		metadata: {
+			namespace: HNS
+			labels:    Labels
+		}
+		spec: {
+			selector: app: H.name
+			ports: [{name: "http", port: 80, targetPort: H.port, protocol: "TCP"}]
+		}
+	}
+
+	// GitHub's deliveries reach it at its host on the https listener.
+	HTTPRoute: (H.name): {
+		metadata: {
+			namespace: HNS
+			labels:    Labels
+		}
+		spec: {
+			parentRefs: [IngressGateway.parentRef]
+			hostnames: [H.host]
+			rules: [{backendRefs: [{name: H.name, port: 80}]}]
+		}
+	}
+
+	Deployment: (H.name): {
+		metadata: {
+			namespace: HNS
+			labels:    Labels
+		}
+		spec: {
+			// One replica: it remembers the deliveries it handled in memory.
+			replicas: 1
+			strategy: type: "Recreate"
+			selector: matchLabels: app: H.name
+			template: {
+				metadata: labels: Labels & {app: H.name}
+				spec: {
+					serviceAccountName:           H.name
+					automountServiceAccountToken: false
+					enableServiceLinks:           false
+					securityContext:              PodSecurity
+					containers: [{
+						name:  "hook"
+						image: R.image
+						args: ["hook"]
+						env: [
+							{name: "TEMPORAL_ADDRESS", value: HTC.address},
+							{name: "TEMPORAL_NAMESPACE", value: HTC.namespace},
+							{name: "TEMPORAL_TOKEN_FILE", value: "\(Mount.temporal)/\(HTC.token.key)"},
+							{name: "TEMPORAL_CA_FILE", value: "\(Mount.temporal)/\(HTC.token.caKey)"},
+							{name: "RENDER_HOOK_SECRET_FILE", value: "\(Mount.hook)/\(H.secret.key)"},
+							{name: "RENDER_HOOK_REPOSITORY", value: H.repository},
+							{name: "RENDER_HOOK_CLUSTERS", value: strings.Join(R.targets, ",")},
+							{name: "RENDER_HOOK_ADDRESS", value: ":\(H.port)"},
+						]
+						ports: [{name: "http", containerPort: H.port, protocol: "TCP"}]
+						readinessProbe: httpGet: {path: "/healthz", port: H.port}
+						livenessProbe: httpGet: {path: "/healthz", port: H.port}
+						resources:       H.resources
+						securityContext: ContainerSecurity
+						volumeMounts: [
+							{name: "temporal", mountPath: Mount.temporal, readOnly: true},
+							{name: "hook", mountPath: Mount.hook, readOnly: true},
+						]
+					}]
+					volumes: [
+						{name: "temporal", secret: {secretName: HTC.token.secret, defaultMode: 0o440}},
+						{name: "hook", secret: {
+							secretName:  H.secret.name
+							defaultMode: 0o440
+							items: [{key: H.secret.key, path: H.secret.key}]
+						}},
+					]
+				}
+			}
+		}
+	}
+
 	// The targets' private roots, beside the cluster's own.
 	ConfigMap: (R.roots): {
 		metadata: {
@@ -336,7 +516,7 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 							{name: "RENDER_WORKER_SOURCE", value: R.source},
 							{name: "RENDER_WORKER_CLONE", value: "\(Mount.cache)/distro"},
 							{name: "RENDER_WORKER_REGISTRY", value: Mount.registry},
-							{name: "RENDER_WORKER_REGISTRIES", value: strings.Join([for T, H in R.registries {"\(T)=\(H)"}], ",")},
+							{name: "RENDER_WORKER_REGISTRIES", value: strings.Join([for T, Q in R.registries {"\(T)=\(Q)"}], ",")},
 							{name: "RENDER_WORKER_KEY", value: Mount.key},
 							{name: "RENDER_WORKER_JOB_TEMPLATE", value: "\(Mount.job)/job.json"},
 							// Go's roots are the system's and every file

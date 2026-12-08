@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "cf5aae827a76705c0f3bc374fa6efb6b5b9eaedc55a8dfd762db38391957596e",
+  "tree": "7c7c8a650cdd0c329d594693ba41e121536e9de7eb25c78550f5bcf68b31d8ad",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -23402,6 +23402,13 @@
       "component": "shipyard:quay"
     },
     {
+      "path": "clusters/shipyard/components/render-worker/ciliumnetworkpolicy-render-hook-egress.yaml",
+      "digest": {
+        "sha256": "3e8dd4e03738d41e21a05d503efd32123a9d47d7dbec67cd2404aa95e3217bfc"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
       "path": "clusters/shipyard/components/render-worker/ciliumnetworkpolicy-render-worker-promote-egress.yaml",
       "digest": {
         "sha256": "2e552c8c5d0d0971377bf1b6094c90d4e3d044a342311b849cec57a7e816e2a4"
@@ -23416,6 +23423,13 @@
       "component": "shipyard:render-worker"
     },
     {
+      "path": "clusters/shipyard/components/render-worker/client-temporal-hook-seabank-render.yaml",
+      "digest": {
+        "sha256": "bdcac51e33bf671c495bf35570b2d8624fb669ef1a3e2bac22aea24413e095d9"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
       "path": "clusters/shipyard/components/render-worker/client-temporal-worker-seabank-render.yaml",
       "digest": {
         "sha256": "c1480a34de4a73425faa488c49d791770821b8d36399315897b8a73ed0bd7f2b"
@@ -23425,7 +23439,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/configmap-render-worker-job.yaml",
       "digest": {
-        "sha256": "5c798cf653c991a64f76cb85d4d1dfbb6088d8ca67a0f32fecdf13b0ec97b5d7"
+        "sha256": "d7d8a5ba57686d0d57e21b5d1d4349d55621f81155d4625261ff8aceea7048cc"
       },
       "component": "shipyard:render-worker"
     },
@@ -23437,9 +23451,23 @@
       "component": "shipyard:render-worker"
     },
     {
+      "path": "clusters/shipyard/components/render-worker/deployment-render-hook.yaml",
+      "digest": {
+        "sha256": "b580c08c17ac554b1238c0875184bc7e5032b5317fbacd4b54ee1cafa6d7b0f4"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
       "path": "clusters/shipyard/components/render-worker/deployment-render-worker-promote.yaml",
       "digest": {
-        "sha256": "3702db25c587e50cf12b8b9aec3f003e891c869a88107810d584c02196172e75"
+        "sha256": "7e1eb8926b7e2ccc2508b10de2800ca8bdac161d4b44e9c6bdc21b85e33e5cbb"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
+      "path": "clusters/shipyard/components/render-worker/externalsecret-seabank-render-hook-temporal-token.yaml",
+      "digest": {
+        "sha256": "7ec9f13690c51e206c75070022b84c67096d06c4098800a48eeef58757f08296"
       },
       "component": "shipyard:render-worker"
     },
@@ -23451,6 +23479,13 @@
       "component": "shipyard:render-worker"
     },
     {
+      "path": "clusters/shipyard/components/render-worker/externalsecret-temporal-hook-seabank-render-webhook.yaml",
+      "digest": {
+        "sha256": "700914914f7f75f457adfb5a86c129e2c04f6c612180cdc459ba6f4e25478c69"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
       "path": "clusters/shipyard/components/render-worker/externalsecret-temporal-worker-seabank-render-webhook.yaml",
       "digest": {
         "sha256": "3ce891bfca67bc2905212f5bf92eae424bdc62494ee7f9a593f4d35b1434f891"
@@ -23458,9 +23493,23 @@
       "component": "shipyard:render-worker"
     },
     {
+      "path": "clusters/shipyard/components/render-worker/group-seabank-render-temporal-hook.yaml",
+      "digest": {
+        "sha256": "4c09d51b491ce39420aa3a8dd5000fdbe4d4d5587a9cdb2f0be5fd13a08208c1"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
       "path": "clusters/shipyard/components/render-worker/group-seabank-render-temporal-workers.yaml",
       "digest": {
         "sha256": "b0a2fb6bdf3834018c54f89fb056cc495b1db7598d161f052c1d126b699cf852"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
+      "path": "clusters/shipyard/components/render-worker/groupattribute-seabank-render-temporal-hook-write.yaml",
+      "digest": {
+        "sha256": "05483007d0df300a221830510bbc359aea1a2966c6df2dd59475df21285d3383"
       },
       "component": "shipyard:render-worker"
     },
@@ -23479,9 +23528,30 @@
       "component": "shipyard:render-worker"
     },
     {
+      "path": "clusters/shipyard/components/render-worker/groupmembership-seabank-render-temporal-hook.yaml",
+      "digest": {
+        "sha256": "ab5d0b2146025ed39af8dc831a1dfaeaabe297d5a9b3cafe7a553dd7da0a6e3a"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
       "path": "clusters/shipyard/components/render-worker/groupmembership-seabank-render-temporal-workers.yaml",
       "digest": {
         "sha256": "d9760f0b0737b8ee464feb91ac3ca5c451f1eaf902a82a5e4e9117aeee0f5a79"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
+      "path": "clusters/shipyard/components/render-worker/httproute-render-hook.yaml",
+      "digest": {
+        "sha256": "0f147820a8c70ba5f713a6e6441c5b17f6bddbc4f3df583f99ccdcc792db7c40"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
+      "path": "clusters/shipyard/components/render-worker/namespace-seabank-render-hook.yaml",
+      "digest": {
+        "sha256": "34a8d283659443f8b4463d73f00d9588f45b7812c854dbf4743707e6bd4f5a8a"
       },
       "component": "shipyard:render-worker"
     },
@@ -23500,6 +23570,20 @@
       "component": "shipyard:render-worker"
     },
     {
+      "path": "clusters/shipyard/components/render-worker/networkpolicy-render-hook-ingress.yaml",
+      "digest": {
+        "sha256": "771fa0d420c1f7be3c2be1aa295abff2d84d1f175f5d4b9a2320c9253c636900"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
+      "path": "clusters/shipyard/components/render-worker/referencegrant-seabank-render-hook.yaml",
+      "digest": {
+        "sha256": "2ff2b1aee13449c30495d3cca8d2fb562d187cf521fa06c3fc21a01ab43701f8"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
       "path": "clusters/shipyard/components/render-worker/referencegrant-seabank-render.yaml",
       "digest": {
         "sha256": "f14edf7264f93d05380c90f2480d5c78e79a029fc80cb40c614bcf9c2dcd6e30"
@@ -23510,6 +23594,13 @@
       "path": "clusters/shipyard/components/render-worker/role-render-worker-promote.yaml",
       "digest": {
         "sha256": "49d551bfcc85ad86b0d952af6e21eeddd88313187222c59c430bace43ebe07e1"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
+      "path": "clusters/shipyard/components/render-worker/role-seabank-render-hook-temporal-hook-reader.yaml",
+      "digest": {
+        "sha256": "7b8daca2cf9857f92e1dd09dee8b5e2aa32a688e383821344aa604fa8dc642d6"
       },
       "component": "shipyard:render-worker"
     },
@@ -23528,6 +23619,13 @@
       "component": "shipyard:render-worker"
     },
     {
+      "path": "clusters/shipyard/components/render-worker/rolebinding-seabank-render-hook-temporal-hook-reader.yaml",
+      "digest": {
+        "sha256": "75285c5e1777bdf019b14dd20ebfff76e82ed5c6757389a537863f4de4ad9588"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
       "path": "clusters/shipyard/components/render-worker/rolebinding-seabank-render-temporal-worker-reader.yaml",
       "digest": {
         "sha256": "8938ba44396ef51abe75e940fc8a3293c7b98ad8d5f9dbe3912fc2b0d48466f9"
@@ -23535,9 +23633,30 @@
       "component": "shipyard:render-worker"
     },
     {
+      "path": "clusters/shipyard/components/render-worker/secretstore-temporal-hook.yaml",
+      "digest": {
+        "sha256": "ec02f2dbc00de322716322aa0d1e19cc0619e3661d50eb481dbdb981cab742a4"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
       "path": "clusters/shipyard/components/render-worker/secretstore-temporal-worker.yaml",
       "digest": {
         "sha256": "324392e7da7f0f6dca5b3cd9d82e808cbc119aab1c351f8973957e884b0899dc"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
+      "path": "clusters/shipyard/components/render-worker/service-render-hook.yaml",
+      "digest": {
+        "sha256": "29fbf4ac8f31d282d930cf1fadd2ae30f1aa53ed613e1ae29300cb6a5b7e2af6"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
+      "path": "clusters/shipyard/components/render-worker/serviceaccount-render-hook.yaml",
+      "digest": {
+        "sha256": "cdb8096fd4c83b0d330b9ae9c91c6b224c669b3847246f207fdd727f066c5272"
       },
       "component": "shipyard:render-worker"
     },
@@ -23556,9 +23675,23 @@
       "component": "shipyard:render-worker"
     },
     {
+      "path": "clusters/shipyard/components/render-worker/serviceaccount-seabank-render-hook-temporal-hook-reader.yaml",
+      "digest": {
+        "sha256": "82cf7466f103b127a7eee34675e06502f1f8a422090eb1812a30a0a863cbee99"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
       "path": "clusters/shipyard/components/render-worker/serviceaccount-seabank-render-temporal-worker-reader.yaml",
       "digest": {
         "sha256": "406143ee581901347d1452a50c0b4bfac8de9bdd67b4b8b781c777a4c5eac356"
+      },
+      "component": "shipyard:render-worker"
+    },
+    {
+      "path": "clusters/shipyard/components/render-worker/webhook-seabank-render-hook-temporal-token.yaml",
+      "digest": {
+        "sha256": "4fa96d07b4480a4cf2d9cc219de3732b35b229ed88fde16cfec3576dd2417d06"
       },
       "component": "shipyard:render-worker"
     },

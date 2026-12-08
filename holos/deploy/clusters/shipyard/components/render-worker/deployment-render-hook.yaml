@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    labels:
+        app.kubernetes.io/part-of: render-worker
+    name: render-hook
+    namespace: seabank-render-hook
+spec:
+    replicas: 1
+    selector:
+        matchLabels:
+            app: render-hook
+    strategy:
+        type: Recreate
+    template:
+        metadata:
+            labels:
+                app: render-hook
+                app.kubernetes.io/part-of: render-worker
+        spec:
+            automountServiceAccountToken: false
+            containers:
+                - args:
+                    - hook
+                  env:
+                    - name: TEMPORAL_ADDRESS
+                      value: temporal-grpc.shipyard.bank.internal:443
+                    - name: TEMPORAL_NAMESPACE
+                      value: seabank-render
+                    - name: TEMPORAL_TOKEN_FILE
+                      value: /etc/render-worker/temporal/token
+                    - name: TEMPORAL_CA_FILE
+                      value: /etc/render-worker/temporal/ca.crt
+                    - name: RENDER_HOOK_SECRET_FILE
+                      value: /etc/render-hook/github/secret
+                    - name: RENDER_HOOK_REPOSITORY
+                      value: holos-run/distro
+                    - name: RENDER_HOOK_CLUSTERS
+                      value: marina
+                    - name: RENDER_HOOK_ADDRESS
+                      value: :8080
+                  image: ghcr.io/holos-run/render-worker:0.3.0@sha256:7d92cface91fb08347ca77f9d1edfda9a06ca445f18fa250bcc73eaf12330e30
+                  livenessProbe:
+                    httpGet:
+                        path: /healthz
+                        port: 8080
+                  name: hook
+                  ports:
+                    - containerPort: 8080
+                      name: http
+                      protocol: TCP
+                  readinessProbe:
+                    httpGet:
+                        path: /healthz
+                        port: 8080
+                  resources:
+                    limits:
+                        memory: 128Mi
+                    requests:
+                        cpu: 10m
+                        memory: 32Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /etc/render-worker/temporal
+                      name: temporal
+                      readOnly: true
+                    - mountPath: /etc/render-hook/github
+                      name: hook
+                      readOnly: true
+            enableServiceLinks: false
+            securityContext:
+                fsGroup: 65532
+                runAsGroup: 65532
+                runAsNonRoot: true
+                runAsUser: 65532
+                seccompProfile:
+                    type: RuntimeDefault
+            serviceAccountName: render-hook
+            volumes:
+                - name: temporal
+                  secret:
+                    defaultMode: 288
+                    secretName: seabank-render-hook-temporal-token
+                - name: hook
+                  secret:
+                    defaultMode: 288
+                    items:
+                        - key: secret
+                          path: secret
+                    secretName: render-hook-github
