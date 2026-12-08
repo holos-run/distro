@@ -24,6 +24,7 @@ spec:
             - matchName: quay.marina.bank.internal
             - matchName: github.com
             - matchName: proxy.golang.org
+            - matchName: storage.googleapis.com
             - matchName: sum.golang.org
           toPorts:
             - ports:

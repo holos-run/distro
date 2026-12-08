@@ -110,8 +110,9 @@ RenderWorker: {
 	// egress is what each pod may reach, by name, on 443: GitHub for the
 	// clone and main's head, each target's Quay, and for promote the GitHub
 	// API, ghcr.io and the attestation store verify-pins reads and the
-	// Sigstore TUF roots gh verifies with; for a render, Go's module proxy
-	// and checksum database. Temporal's frontend, the ingress gateway, and
+	// Sigstore TUF roots gh verifies with; for a render, Go's module proxy,
+	// the Cloud Storage host it redirects some module zips to, and the
+	// checksum database. Temporal's frontend, the ingress gateway, and
 	// the Kubernetes API are reached by identity, not by name.
 	egress: {
 		let Quays = [for T in targets {registries[T]}]
@@ -127,6 +128,7 @@ RenderWorker: {
 		render: list.Concat([Quays, [
 			"github.com",
 			"proxy.golang.org",
+			"storage.googleapis.com",
 			"sum.golang.org",
 		]])
 	}
