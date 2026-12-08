@@ -6725,7 +6725,7 @@ private CA, The realm and Logging in with kubectl.
   its workflows, and change or delete its schedules. How it is built and
   published, and its tag `<upstream>-holos.<n>`, are in
   [docs/forks.md](../docs/forks.md), Images. shipyard runs it:
-  `pins.temporal.server` is its tag, `1.32.2-holos.1`, and
+  `pins.temporal.server` is its tag, `1.32.2-holos.2`, and
   `digests.server` its index digest, and `images.server` in
   `components/temporal.cue` names `ghcr.io/holos-run/temporal-server`.
   `version` stays upstream's, which the admin tools and the chart's

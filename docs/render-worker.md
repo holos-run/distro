@@ -205,23 +205,43 @@ only the gateway reach the pod.
 - answers 200 `pong` to a ping and 200 `ignored` to every other event, a
   push to another branch, a tag, another repository's push and the
   deletion of `main`;
+- answers 200 `ignored` to a push to `main` whose `ref` and `after` it
+  already acted on under another delivery ID, or whose `after` is the head
+  it last asked for;
 - answers 202 to a push to `main` once it signalled each target, which
   `RENDER_HOOK_CLUSTERS` lists (`RenderWorker.targets`).
 
 It asks for `main`'s head, an empty commit, never for the payload's
-`after`, which it only logs. The workflow resolves `main` with `git
+`after`, which it uses only to log and to drop a repeat. The workflow resolves `main` with `git
 ls-remote` when it gets to the request, a request for `main`'s head wins its
 coalescing, and `promote` checks whatever commit it renders. So a payload
 cannot steer a render to any commit but `main`'s head.
 
 Its namespace holds only the hook, its webhook secret and its Temporal
 token, apart from the worker's key and robots. Its Temporal client is its
-own, with `seabank-render:write` and not `worker`, so it cannot poll the
-`promote` queue or complete its tasks. Temporal's authorizer has no role
-narrower than write that can signal-with-start, so a stolen hook token
-could also cancel or terminate a workflow in `seabank-render`, or start
-one, which runs only code the worker's image registered. Its egress is DNS
-and the ingress gateway, for Temporal's frontend, alone.
+own, with `seabank-render:write`, the least role upstream's authorizer lets
+signal-with-start. Upstream's write includes everything `worker` may do,
+polling the `promote` queue and completing its tasks among them, and
+cancel, terminate, reset and schedule changes besides. So the distro's
+Temporal server denies a client whose ID, the token's `azp`, begins
+`temporal-hook-` every call but the health checks and
+`SignalWithStartWorkflowExecution` (`images/temporal-server/authorizer.go`;
+[holos/README.md](../holos/README.md), Temporal). A stolen hook token can
+ask for a render of `main`'s head, or signal-with-start another workflow
+ID in `seabank-render`, which runs only what the worker's image registered;
+it cannot read a history, poll, complete a task, or end or change a
+workflow or a schedule.
+
+Its egress is DNS and the ingress gateway on 443 with the TLS server name
+of Temporal's frontend, `temporal-grpc.<domain>`, which Cilium's proxy
+checks in the ClientHello: the gateway's other names, Keycloak's among
+them, are refused. Its request handling is bounded: at most four requests
+are read at once (503 past that), a body is at most 5 MB (413), and each
+request's signals have 20 seconds of their own, which GitHub's hang-up
+after 10 seconds does not cut short. A signed push is remembered by its ref
+and `after` as well as its delivery ID, and a push whose `after` is the head
+it last asked for starts nothing, so a body replayed under a fresh delivery
+ID is ignored.
 
 The secret is made by hand, never in git. To rotate it, make a new one,
 replace the Secret with `kubectl create secret generic render-hook-github

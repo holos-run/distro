@@ -278,7 +278,8 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 	}
 
 	// The hook reaches DNS and Temporal's frontend through the ingress
-	// gateway, and nothing else.
+	// gateway, by its TLS server name, and nothing else: Cilium's proxy
+	// refuses a ClientHello for any other of the gateway's names.
 	CiliumNetworkPolicy: "\(H.name)-egress": {
 		metadata: {
 			namespace: HNS
@@ -302,7 +303,10 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 						"k8s:io.kubernetes.pod.namespace":        IngressGateway.namespace
 						"gateway.networking.k8s.io/gateway-name": IngressGateway.name
 					}}]
-					toPorts: [{ports: [{port: "443", protocol: "TCP"}]}]
+					toPorts: [{
+						ports: [{port: "443", protocol: "TCP"}]
+						serverNames: [Temporal.frontend.host]
+					}]
 				},
 			]
 		}

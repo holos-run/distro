@@ -62,7 +62,7 @@ spec:
           value: "1"
         - name: SSL_CERT_DIR
           value: /etc/ssl/certs:/etc/ssl/private-ca
-        image: ghcr.io/holos-run/temporal-server:1.32.2-holos.1@sha256:2853cb7caf2dfd9d23abd3faddb54bc84c961a81c230600c139c045496b72c65
+        image: ghcr.io/holos-run/temporal-server:1.32.2-holos.2@sha256:cf33058e19b1e63523f68d6ea83742e0fe0379d9e0628cf16c7d94ab44abce07
         imagePullPolicy: IfNotPresent
         name: temporal-worker
         ports:
