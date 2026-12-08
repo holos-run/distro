@@ -10,12 +10,12 @@ import (
 )
 
 // treasury is the default config for the cluster treasury, on a network the
-// fake compute knows, with node addresses from 10.20.0.50.
+// fake compute knows, with node addresses from 192.0.2.50.
 func treasury() Config {
 	c := Default()
 	c.Cluster = "treasury"
 	c.Network = "k8s"
-	c.FirstAddress = "10.20.0.50"
+	c.FirstAddress = "192.0.2.50"
 	return c
 }
 
@@ -58,7 +58,7 @@ func TestEndpoint(t *testing.T) {
 	long := strings.Repeat(strings.Repeat("a", 49)+".", 5)
 	for name, ok := range map[string]bool{
 		"api.marina.bank.internal":              true,
-		"k8s-1.lan":                             true,
+		"k8s-1.internal":                        true,
 		long + "abc":                            true,
 		long + "abcd":                           false,
 		strings.Repeat("a", 64) + ".lan":        false,
@@ -80,7 +80,7 @@ func TestEndpoint(t *testing.T) {
 		"$(id).internal":                        false,
 		"user@api.internal":                     false,
 		"api":                                   false,
-		"10.20.0.70":                            false,
+		"192.0.2.70":                            false,
 		"10.0x46":                               false,
 		"fd00::70":                              false,
 		"[fd00::70]":                            false,
@@ -119,12 +119,12 @@ func TestKubernetesVersion(t *testing.T) {
 
 func TestAddressAssignment(t *testing.T) {
 	c := treasury()
-	c.Pools = append(c.Pools, Pool{Name: "microvm", Count: 2, Size: c.Pools[0].Size, Addresses: []string{"10.20.0.120", "10.20.0.121"}})
+	c.Pools = append(c.Pools, Pool{Name: "microvm", Count: 2, Size: c.Pools[0].Size, Addresses: []string{"192.0.2.120", "192.0.2.121"}})
 	got, err := c.addresses(check)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"10.20.0.50", "10.20.0.51", "10.20.0.52", "10.20.0.53", "10.20.0.120", "10.20.0.121"}
+	want := []string{"192.0.2.50", "192.0.2.51", "192.0.2.52", "192.0.2.53", "192.0.2.120", "192.0.2.121"}
 	var s []string
 	for _, a := range got {
 		s = append(s, a.String())
@@ -143,11 +143,11 @@ func TestAddressRefusals(t *testing.T) {
 		want string
 	}{
 		// Four VMs from .27 run into .30.
-		{"runs into reserved", func(c *Config) { c.FirstAddress = "10.20.0.27" }, "pools[0] VM 3: address 10.20.0.30 is reserved"},
-		{"explicit reserved", func(c *Config) { c.ControlPlane.Addresses = []string{"10.20.0.35"} }, "controlPlane VM 1: address 10.20.0.35 is reserved"},
-		{"wrong count", func(c *Config) { c.Pools[0].Addresses = []string{"10.20.0.60"} }, "1 given for 3 VMs"},
-		{"duplicate", func(c *Config) { c.ControlPlane.Addresses = []string{"10.20.0.51"} }, "also given to"},
-		{"off subnet", func(c *Config) { c.FirstAddress = "10.21.0.50" }, "outside 10.20.0.0/24"},
+		{"runs into reserved", func(c *Config) { c.FirstAddress = "192.0.2.27" }, "pools[0] VM 3: address 192.0.2.30 is reserved"},
+		{"explicit reserved", func(c *Config) { c.ControlPlane.Addresses = []string{"192.0.2.35"} }, "controlPlane VM 1: address 192.0.2.35 is reserved"},
+		{"wrong count", func(c *Config) { c.Pools[0].Addresses = []string{"192.0.2.60"} }, "1 given for 3 VMs"},
+		{"duplicate", func(c *Config) { c.ControlPlane.Addresses = []string{"192.0.2.51"} }, "also given to"},
+		{"off subnet", func(c *Config) { c.FirstAddress = "10.21.0.50" }, "outside 192.0.2.0/24"},
 		{"not an address", func(c *Config) { c.FirstAddress = "fifty" }, "firstAddress"},
 		{"not an explicit address", func(c *Config) { c.ControlPlane.Addresses = []string{"x"} }, `controlPlane.addresses[0] "x"`},
 	} {
@@ -159,7 +159,7 @@ func TestAddressRefusals(t *testing.T) {
 	}
 	// Without compute's rule only the config's own are checked.
 	c := treasury()
-	c.FirstAddress = "10.20.0.27"
+	c.FirstAddress = "192.0.2.27"
 	if err := c.Validate(nil); err != nil {
 		t.Errorf("Validate(nil) = %v", err)
 	}
@@ -169,7 +169,7 @@ func TestAddressRefusals(t *testing.T) {
 // Talos but its role and pool labels.
 func TestSpecs(t *testing.T) {
 	c := treasury()
-	c.Pools = append(c.Pools, Pool{Name: "microvm", Count: 1, Size: Size{Cores: 8, MemoryMiB: 16384, DiskGiB: 100}, Zones: []string{"r620c"}, Addresses: []string{"10.20.0.120"}})
+	c.Pools = append(c.Pools, Pool{Name: "microvm", Count: 1, Size: Size{Cores: 8, MemoryMiB: 16384, DiskGiB: 100}, Zones: []string{"pve-c"}, Addresses: []string{"192.0.2.120"}})
 	specs, err := c.Specs()
 	if err != nil {
 		t.Fatal(err)
@@ -180,11 +180,11 @@ func TestSpecs(t *testing.T) {
 	}
 	// No options: a disk is asked of compute's disks, by Runner.
 	want := []string{
-		"treasury-cp-1 [{role controlplane}] 2/8192/[] k8s 10.20.0.50 []",
-		"treasury-general-1 [{role worker} {pool general}] 4/16384/[] k8s 10.20.0.51 []",
-		"treasury-general-2 [{role worker} {pool general}] 4/16384/[] k8s 10.20.0.52 []",
-		"treasury-general-3 [{role worker} {pool general}] 4/16384/[] k8s 10.20.0.53 []",
-		"treasury-microvm-1 [{role worker} {pool microvm}] 8/16384/[] k8s 10.20.0.120 [r620c]",
+		"treasury-cp-1 [{role controlplane}] 2/8192/[] k8s 192.0.2.50 []",
+		"treasury-general-1 [{role worker} {pool general}] 4/16384/[] k8s 192.0.2.51 []",
+		"treasury-general-2 [{role worker} {pool general}] 4/16384/[] k8s 192.0.2.52 []",
+		"treasury-general-3 [{role worker} {pool general}] 4/16384/[] k8s 192.0.2.53 []",
+		"treasury-microvm-1 [{role worker} {pool microvm}] 8/16384/[] k8s 192.0.2.120 [pve-c]",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("Specs =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -194,12 +194,12 @@ func TestSpecs(t *testing.T) {
 func TestDecode(t *testing.T) {
 	dir := t.TempDir()
 	good := filepath.Join(dir, "good.json")
-	os.WriteFile(good, []byte(`{"cluster":"lab","firstAddress":"10.20.0.60","bridge":"lab","pools":[{"name":"microvm","count":2,"cores":8,"memoryMiB":16384,"diskGiB":100,"nodes":["r620c"],"taints":["a=b:NoSchedule"],"labels":["c=d"],"adminLabels":["node-restriction.kubernetes.io/e=f"]}]}`), 0o600)
+	os.WriteFile(good, []byte(`{"cluster":"lab","firstAddress":"192.0.2.60","bridge":"lab","pools":[{"name":"microvm","count":2,"cores":8,"memoryMiB":16384,"diskGiB":100,"nodes":["pve-c"],"taints":["a=b:NoSchedule"],"labels":["c=d"],"adminLabels":["node-restriction.kubernetes.io/e=f"]}]}`), 0o600)
 	c := treasury()
 	if err := Decode(good, &c); err != nil {
 		t.Fatal(err)
 	}
-	if c.Cluster != "lab" || c.Network != "lab" || len(c.Pools) != 1 || c.Pools[0].Name != "microvm" || !slices.Equal(c.Pools[0].Zones, []string{"r620c"}) || c.ControlPlane.MemoryMiB != 8192 {
+	if c.Cluster != "lab" || c.Network != "lab" || len(c.Pools) != 1 || c.Pools[0].Name != "microvm" || !slices.Equal(c.Pools[0].Zones, []string{"pve-c"}) || c.ControlPlane.MemoryMiB != 8192 {
 		t.Errorf("Decode did not merge over defaults: %+v", c)
 	}
 	if p := c.Pools[0]; !slices.Equal(p.Taints, []string{"a=b:NoSchedule"}) || !slices.Equal(p.Labels, []string{"c=d"}) || !slices.Equal(p.AdminLabels, []string{"node-restriction.kubernetes.io/e=f"}) {

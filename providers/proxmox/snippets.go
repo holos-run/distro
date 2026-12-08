@@ -10,10 +10,11 @@ import (
 	"strings"
 )
 
-// DefaultSnippetsDir is where the garage NFS export's snippets directory is
-// mounted on the machine that runs talosvm. It is the path Proxmox itself
-// mounts the storage at on every node, so the two layouts read the same.
-const DefaultSnippetsDir = "/mnt/pve/garage/snippets"
+// SnippetsDirFor is where the snippets directory of the NFS storage named
+// storage is mounted on the machine that runs talosvm by default. It is the
+// path Proxmox itself mounts the storage at on every node, /mnt/pve/<storage>,
+// so the two layouts read the same.
+func SnippetsDirFor(storage string) string { return filepath.Join("/mnt/pve", storage, "snippets") }
 
 // The Proxmox API cannot upload snippets (upload accepts only iso, vztmpl
 // and import content), so talosvm writes them as plain files into the

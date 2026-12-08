@@ -19,10 +19,11 @@
 #   ETCD_SNAPSHOT_RECIPIENT   full fingerprint of the key to encrypt to
 #   ETCD_SNAPSHOT_KEEP        how many snapshots to keep
 #
-# and both verbs take these, whose defaults are the garage's:
+# and both verbs take these:
 #
-#   ETCD_SNAPSHOT_MOUNT       the mount that must be there
-#   ETCD_SNAPSHOT_DIR         the directory on it
+#   ETCD_SNAPSHOT_MOUNT       the mount that must be there, required: the
+#                             site's, which the cluster's drop-in sets
+#   ETCD_SNAPSHOT_DIR         the directory on it, default backups/etcd
 #   ETCD_SNAPSHOT_MAX_AGE     the age in seconds check fails past
 #   HOLOS_TALOS_DIR           as for talosvm up
 #
@@ -39,7 +40,8 @@ cmd=$1 cluster=$2
 [[ $cluster =~ ^[a-z][a-z0-9-]{0,30}$ ]] || die "invalid cluster name: $cluster"
 
 umask 077
-mount=${ETCD_SNAPSHOT_MOUNT:-/mnt/pve/garage}
+[[ ${ETCD_SNAPSHOT_MOUNT:-} == /* ]] || die "ETCD_SNAPSHOT_MOUNT is required: the absolute path of the mount the snapshots go to, which the cluster's drop-in sets"
+mount=${ETCD_SNAPSHOT_MOUNT}
 root=${ETCD_SNAPSHOT_DIR:-$mount/backups/etcd}
 dir=$root/$cluster
 state_root=${HOLOS_TALOS_DIR:-$HOME/.config/holos/talos}

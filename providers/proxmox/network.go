@@ -2,48 +2,62 @@ package proxmox
 
 import (
 	"crypto/sha256"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/netip"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 )
 
-// The garage's node network. These are facts about the garage rather than
-// settings, so they are constants: a config file cannot move a cluster into
-// a reserved range or off the vnet by mistake.
+// The node network: a site's SDN vnet, whose subnet, gateway, nameserver and
+// reserved ranges are the site's facts rather than a cluster's settings. They
+// are read from the site directory's network.json (LoadNetwork), one file for
+// every cluster of the site, so a cluster's own config cannot move it into a
+// reserved range or off the vnet by mistake, and the reservations have one
+// copy.
 //
-// The k8s vnet is an SDN EVPN vnet with an anycast gateway on every Proxmox
-// node and no DHCP. Every node address is a /32 and every packet goes to the
+// The vnet is an SDN EVPN vnet with an anycast gateway on every Proxmox node
+// and no DHCP. Every node address is a /32 and every packet goes to the
 // gateway on the node's own hypervisor, so each VM needs a static address and
 // an on-link default route, which come from a cloud-init network snippet the
 // provider renders from the VM's NIC (NetworkConfig).
-var (
-	// NodeSubnet is the k8s vnet's subnet.
-	NodeSubnet = netip.MustParsePrefix("10.20.0.0/24")
-	// Gateway is the vnet's anycast gateway.
-	Gateway = netip.MustParseAddr("10.20.0.1")
-)
 
-// VnetMTU is the k8s vnet's MTU, which each VM's network snippet has its
-// guest set.
+// VnetMTU is the vnet's MTU, which each VM's network snippet has its guest
+// set.
 const VnetMTU = 8950
 
 // NodeNetwork is the network the Kubernetes layer's nodes attach to by
 // default: the k8s vnet, whose name is also its bridge's.
 const NodeNetwork = "k8s"
 
-// FirstNodeAddress is where a cluster's node addresses start by default: the
-// first address after the reservations, cluster slot 1 in the README's
-// allocation table.
-var FirstNodeAddress = netip.MustParseAddr("10.20.0.50")
+// NetworkFile is the name of the site's network file in the site directory.
+const NetworkFile = "network.json"
+
+// Network is a site's node network, as network.json holds it.
+type Network struct {
+	// NodeSubnet is the vnet's subnet, which holds every node address.
+	NodeSubnet netip.Prefix `json:"nodeSubnet"`
+	// Gateway is the vnet's anycast gateway, inside NodeSubnet.
+	Gateway netip.Addr `json:"gateway"`
+	// Nameserver is the resolver every node's network snippet names, and
+	// the one gen asks for a cluster's endpoint name.
+	Nameserver netip.Addr `json:"nameserver"`
+	// Reservations are the ranges of NodeSubnet no node may take, such as
+	// the ingress Gateways' LoadBalancer addresses.
+	Reservations []Reservation `json:"reservations"`
+}
 
 // Reservation is a range of the node subnet no node may take.
 type Reservation struct {
-	Name        string
-	First, Last netip.Addr
-	Purpose     string
+	Name   string     `json:"name"`
+	First  netip.Addr `json:"first"`
+	Last   netip.Addr `json:"last"`
+	Reason string     `json:"reason"`
 }
 
 // Contains reports whether a is inside the reservation.
@@ -51,34 +65,142 @@ func (r Reservation) Contains(a netip.Addr) bool {
 	return a.Compare(r.First) >= 0 && a.Compare(r.Last) <= 0
 }
 
-// Reservations is the one table of reserved ranges. Validation refuses node
-// addresses inside any of them, and the README's allocation table lists the
-// same ranges.
-var Reservations = []Reservation{
-	{"manual", netip.MustParseAddr("10.20.0.20"), netip.MustParseAddr("10.20.0.29"), "hand-made VMs for manual testing"},
-	{"ingress", netip.MustParseAddr("10.20.0.30"), netip.MustParseAddr("10.20.0.49"), "ingress Gateway LoadBalancer addresses, five blocks of four, one per cluster"},
+// LoadNetwork reads a site's network.json and validates it. Unknown keys are
+// an error, so a misspelled key fails instead of being silently ignored.
+func LoadNetwork(path string) (Network, error) {
+	var n Network
+	f, err := os.Open(path)
+	if err != nil {
+		return n, err
+	}
+	defer f.Close()
+	dec := json.NewDecoder(f)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&n); err != nil {
+		return n, fmt.Errorf("%s: %w", path, err)
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		return n, fmt.Errorf("%s: want one JSON object, and there is more after it", path)
+	}
+	if err := n.Validate(); err != nil {
+		return n, fmt.Errorf("%s: %w", path, err)
+	}
+	return n, nil
+}
+
+// Validate reports every problem in the network at once: an IPv4 subnet
+// written as its network address, a gateway and every reservation inside
+// it, a nameserver, and no two reservations that overlap.
+func (n Network) Validate() error {
+	var errs []error
+	add := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
+	subnetOK := n.NodeSubnet.IsValid() && n.NodeSubnet.Addr().Is4() && n.NodeSubnet.Masked() == n.NodeSubnet && n.NodeSubnet.Bits() <= 30
+	if !subnetOK {
+		add("nodeSubnet %q: want an IPv4 subnet of at least four addresses, written as its network address", n.NodeSubnet)
+	}
+	switch {
+	case !n.Gateway.IsValid() || !n.Gateway.Is4():
+		add("gateway %q: want an IPv4 address", n.Gateway)
+	case subnetOK && !n.hostAddr(n.Gateway):
+		add("gateway %s: want a host address inside nodeSubnet %s", n.Gateway, n.NodeSubnet)
+	}
+	if !n.Nameserver.IsValid() || !n.Nameserver.Is4() {
+		add("nameserver %q: want an IPv4 address", n.Nameserver)
+	}
+	names := map[string]bool{}
+	var valid []Reservation
+	for i, r := range n.Reservations {
+		where := fmt.Sprintf("reservations[%d]", i)
+		if r.Name != "" {
+			where += " (" + r.Name + ")"
+		}
+		ok := true
+		switch {
+		case r.Name == "":
+			add("%s: name is required", where)
+		case names[r.Name]:
+			add("%s: name %q is used twice", where, r.Name)
+		}
+		names[r.Name] = true
+		if r.Reason == "" {
+			add("%s: reason is required", where)
+		}
+		for _, f := range []struct {
+			key string
+			a   netip.Addr
+		}{{"first", r.First}, {"last", r.Last}} {
+			switch {
+			case !f.a.IsValid() || !f.a.Is4():
+				add("%s: %s %q: want an IPv4 address", where, f.key, f.a)
+				ok = false
+			case subnetOK && !n.NodeSubnet.Contains(f.a):
+				add("%s: %s %s is outside nodeSubnet %s", where, f.key, f.a, n.NodeSubnet)
+				ok = false
+			}
+		}
+		if ok && r.First.Compare(r.Last) > 0 {
+			add("%s: first %s is after last %s", where, r.First, r.Last)
+			ok = false
+		}
+		if ok {
+			valid = append(valid, r)
+		}
+	}
+	slices.SortFunc(valid, func(a, b Reservation) int { return a.First.Compare(b.First) })
+	for i := 1; i < len(valid); i++ {
+		if a, b := valid[i-1], valid[i]; b.First.Compare(a.Last) <= 0 {
+			add("reservations %s (%s-%s) and %s (%s-%s) overlap", a.Name, a.First, a.Last, b.Name, b.First, b.Last)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// hostAddr reports whether a is inside the subnet and neither its network
+// nor its broadcast address.
+func (n Network) hostAddr(a netip.Addr) bool {
+	return n.NodeSubnet.Contains(a) && a != n.NodeSubnet.Addr() && a != lastAddr(n.NodeSubnet)
+}
+
+// FirstNodeAddress is where a cluster's node addresses start when its config
+// does not say: the first address after every reservation and the gateway.
+func (n Network) FirstNodeAddress() netip.Addr {
+	a := n.Gateway
+	for _, r := range n.Reservations {
+		if r.Last.Compare(a) > 0 {
+			a = r.Last
+		}
+	}
+	return a.Next()
 }
 
 // CheckNodeAddress refuses an address a node may not have: outside the
 // subnet, the subnet's network or broadcast address, the gateway, or inside a
 // reservation. Whether another VM already uses it is a question for Proxmox,
 // which create asks before it changes anything.
-func CheckNodeAddress(a netip.Addr) error {
-	last := lastAddr(NodeSubnet)
+func (n Network) CheckNodeAddress(a netip.Addr) error {
+	if !n.NodeSubnet.IsValid() {
+		return errors.New("no node network: talosvm reads it from network.json in the site directory (-site-dir)")
+	}
 	switch {
-	case !a.Is4() || !NodeSubnet.Contains(a):
-		return fmt.Errorf("address %s is outside the node subnet %s", a, NodeSubnet)
-	case a == NodeSubnet.Addr() || a == last:
-		return fmt.Errorf("address %s is the network or broadcast address of %s", a, NodeSubnet)
-	case a == Gateway:
+	case !a.Is4() || !n.NodeSubnet.Contains(a):
+		return fmt.Errorf("address %s is outside the node subnet %s", a, n.NodeSubnet)
+	case !n.hostAddr(a):
+		return fmt.Errorf("address %s is the network or broadcast address of %s", a, n.NodeSubnet)
+	case a == n.Gateway:
 		return fmt.Errorf("address %s is the gateway", a)
 	}
-	for _, r := range Reservations {
+	for _, r := range n.Reservations {
 		if r.Contains(a) {
-			return fmt.Errorf("address %s is inside %s-%s, reserved (%s) for %s", a, r.First, r.Last, r.Name, r.Purpose)
+			return fmt.Errorf("address %s is inside %s-%s, reserved (%s) for %s", a, r.First, r.Last, r.Name, r.Reason)
 		}
 	}
 	return nil
+}
+
+// nodeAddr reports whether a could be a node's address on the network: in
+// the subnet and not the gateway. With no network, nothing is.
+func (n Network) nodeAddr(a netip.Addr) bool {
+	return n.NodeSubnet.IsValid() && n.NodeSubnet.Contains(a) && a != n.Gateway
 }
 
 func lastAddr(p netip.Prefix) netip.Addr {
@@ -194,10 +316,10 @@ func SnippetAddresses(text string) []netip.Addr {
 // SnippetNodeAddress returns the node address in one of talosvm's own
 // snippets: the one address it mentions inside the node subnet other than
 // the gateway.
-func SnippetNodeAddress(text string) (netip.Addr, bool) {
+func (n Network) SnippetNodeAddress(text string) (netip.Addr, bool) {
 	var found []netip.Addr
 	for _, a := range SnippetAddresses(text) {
-		if NodeSubnet.Contains(a) && a != Gateway {
+		if n.nodeAddr(a) {
 			found = append(found, a)
 		}
 	}

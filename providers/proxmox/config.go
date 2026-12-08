@@ -3,7 +3,6 @@ package proxmox
 import (
 	"errors"
 	"fmt"
-	"net/netip"
 	"regexp"
 	"strings"
 )
@@ -11,8 +10,9 @@ import (
 // Config is what the provider needs to know about the Proxmox cluster it
 // puts VMs on. It is read from the same JSON file as the cluster's own
 // config, whose other fields are the Kubernetes layer's, and every field has
-// the garage's value as its default. Nothing in it is secret: the endpoint
-// and token come from the environment.
+// a default. The node network, its nameserver among it, is the site's, in
+// network.json (Network). Nothing in it is secret: the endpoint and token
+// come from the environment.
 type Config struct {
 	// Nodes is the Proxmox nodes VMs are spread across, round robin. Empty
 	// means every node that is online, sorted by name.
@@ -30,21 +30,19 @@ type Config struct {
 	// DiskSSD sets ssd=1 on the system disk, which the Talos guide suggests
 	// for SSD-backed storage. discard=on is always set.
 	DiskSSD bool `json:"diskSSD"`
-	// Nameserver and SearchDomain are the node network's resolver and
-	// search domain, which every VM's network snippet has its guest set.
-	Nameserver   string `json:"nameserver"`
+	// SearchDomain is the node network's search domain, which every VM's
+	// network snippet has its guest set beside the site's nameserver.
 	SearchDomain string `json:"searchDomain"`
 }
 
-// Default returns the garage: disks on local-zfs, the ISO and snippets on
-// the shared garage NFS storage, and the LAN's resolver.
+// Default returns disks on local-zfs, and the ISO and snippets on a shared
+// NFS storage named garage.
 func Default() Config {
 	return Config{
 		DiskStorage:    "local-zfs",
 		ISOStorage:     "garage",
 		SnippetStorage: "garage",
 		DiskSSD:        true,
-		Nameserver:     "192.168.2.1",
 		SearchDomain:   "lan",
 	}
 }
@@ -78,9 +76,6 @@ func (c Config) Validate() error {
 	// The search domain goes into the network snippet's YAML unquoted.
 	if !dnsName.MatchString(c.SearchDomain) || len(c.SearchDomain) > 253 {
 		add("searchDomain %q: want a lowercase DNS name such as lan", c.SearchDomain)
-	}
-	if a, err := netip.ParseAddr(c.Nameserver); err != nil || !a.Is4() {
-		add("nameserver %q: want an IP address", c.Nameserver)
 	}
 	for _, n := range c.Nodes {
 		if n == "" {

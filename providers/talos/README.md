@@ -104,6 +104,7 @@ save` as the last step before it.
 
 ```sh
 set -a; . ~/.config/holos/proxmox.env; set +a
+export HOLOS_SITE_DIR=<site directory>   # or -site-dir on each command
 
 go run ./providers/talos/cmd/talosvm check
 go run ./providers/talos/cmd/talosvm create  -cluster treasury -dry-run
@@ -120,7 +121,9 @@ The Proxmox credentials, the CA and the snippets mount are set up once
 `create -dry-run`, `resize -dry-run` and `destroy` without `-yes` print the
 exact Proxmox API calls and send none of them
 ([What talosvm sends](../proxmox/README.md#what-talosvm-sends)).
-`-cluster` also picks the cluster's committed config ([Config](#config)).
+`-cluster` also picks the cluster's config, from the site directory
+`HOLOS_SITE_DIR` or `-site-dir` names, which also holds the site's node
+network ([Config](#config)).
 
 `create` checks the config, asks compute for the capabilities the config
 needs, and names the image of the kind compute states: for Proxmox, a boot
@@ -153,7 +156,8 @@ one at a time.
 set -a; . ~/.config/holos/proxmox.env; set +a
 
 # 1. Change memoryMiB or cores in the cluster's file,
-#    providers/talos/clusters/treasury/talosvm.json.
+#    clusters/treasury/talosvm.json in the site directory, which
+#    HOLOS_SITE_DIR names for every command below.
 # 2. See what changes, then change it. Pass the -workers that create was
 #    given, if any, and the -config, if it was given another file.
 go run ./providers/talos/cmd/talosvm resize -cluster treasury -dry-run
@@ -509,21 +513,80 @@ does not cover.
 
 ### Config
 
-Each cluster's config is committed at
-`providers/talos/clusters/<cluster>/talosvm.json`. It records the Talos
-version, addresses and sizes the cluster was made with, with the endpoint name
-and Kubernetes version of one that states its own, and nothing in it is secret.
-`-cluster` finds the file from the repository root, the nearest directory at or
-above the working directory whose `go.mod` declares
-`go.holos.run/distro`, so the commands run from anywhere in the repository.
-`-config` names another file instead.
+A cluster's config is its `talosvm.json`. It records the Talos version,
+addresses and sizes the cluster was made with, with the endpoint name and
+Kubernetes version of one that states its own, and nothing in it is secret.
+
+A site's clusters live in its site directory, outside the distro, which
+`-site-dir` names, or else `HOLOS_SITE_DIR`:
+
+```
+<site directory>/
+  network.json                 the site's node network (below)
+  clusters/<cluster>/
+    talosvm.json               the cluster's config
+    systemd/...                drop-ins, such as etcd-snapshot@<cluster>.service.d
+```
+
+`-cluster` finds the file there, and otherwise at
+`providers/talos/clusters/<cluster>/talosvm.json` from the repository root,
+the nearest directory at or above the working directory whose `go.mod`
+declares `go.holos.run/distro`, so the commands run from anywhere in the
+repository. That is where the distro's own clusters are: tidepool, whose
+file carries its network, a Docker subnet, and needs no site directory. The
+garage's clusters are in its site directory, which is private. `-config`
+names another file instead.
 
 `create` and `resize` refuse a cluster with no file, naming the path, and
-refuse to run outside the repository without `-config`: falling back would
-let a mistyped name build from the defaults at .50. `list`, `restart` and
-`destroy` use the file when it is there and go on without it. A file that is
-there but cannot be read or decoded is an error for every command, and so is
-a `-config` that does not exist.
+refuse to run outside the repository without `-config` or a site directory
+that has the cluster: falling back would let a mistyped name build from the
+defaults. `list`, `restart` and `destroy` use the file when it is there and go
+on without it. A file that is there but cannot be read or decoded is an error
+for every command, and so is a `-config` that does not exist.
+
+#### The site's node network
+
+A Proxmox cluster's node network is its site's, in the site directory's
+`network.json`: the node subnet, its gateway, the nameserver the nodes use,
+and the reserved ranges no node may take, such as the ingress Gateways'
+LoadBalancer addresses. One file holds them for every cluster of the site,
+so the reservations have one copy and a cluster's own file cannot move it into
+one. The values here are examples (RFC 5737); a site's are its own.
+
+```json
+{
+  "nodeSubnet": "192.0.2.0/24",
+  "gateway": "192.0.2.1",
+  "nameserver": "198.51.100.1",
+  "reservations": [
+    { "name": "manual", "first": "192.0.2.20", "last": "192.0.2.29", "reason": "hand-made VMs for manual testing" },
+    { "name": "ingress", "first": "192.0.2.30", "last": "192.0.2.49", "reason": "ingress Gateway LoadBalancer addresses, one block of four per cluster" }
+  ]
+}
+```
+
+`talosvm` refuses a `network.json` with an unknown key, a gateway or a
+reservation outside `nodeSubnet`, a reservation whose `first` is after its
+`last`, or two reservations that overlap. `create`, `resize`, `restart` and
+`gen`, `apply` and `up` refuse a Proxmox cluster without a site directory,
+naming `-site-dir`, or with one that has no valid `network.json`; `list` reads
+the file for the addresses it shows when it is there, and says on standard
+error that they are blank when it is not, and `destroy`, `check`,
+`bootstrap`, `labels`, `trust` and `root` need none: those four steps check
+what the cluster's file says, without its addresses against the network,
+when there is no site directory. Before `create`, `resize`, `gen`, `apply` and
+`up`, and the other steps when there is a site network, every cluster's node
+addresses are checked: the
+cluster's own, and those of every other Proxmox cluster in the site
+directory, must be inside the subnet, outside every reservation and the
+gateway, and no two VMs of the site may share one. A cluster's file that
+leaves out `firstAddress` starts at the first address after the gateway and
+every reservation.
+
+```sh
+go run ./providers/talos/cmd/talosvm list -cluster <cluster> -site-dir <site directory>
+HOLOS_SITE_DIR=<site directory> go run ./providers/talos/cmd/talosvm create -cluster <cluster> -dry-run
+```
 
 The file sits over the built-in defaults below. It overrides only the fields
 it names, except that `pools` replaces the default pools as a whole; unknown
@@ -531,10 +594,11 @@ fields are an error. `-cluster`, `-first-address` and `-workers` (the first
 pool's count, on `create` and `resize`) override the file.
 
 The file holds both layers' settings, with flat keys as before the split:
-`nodes`, the storages, `diskSSD`, `nameserver` and `searchDomain` are the
-Proxmox provider's (`proxmox.Config`), and the rest is the cluster's
-(`talos.Config`), whose `bridge` and `firstAddress` defaults are the
-provider's node network and first node address.
+`nodes`, the storages, `diskSSD` and `searchDomain` are the Proxmox
+provider's (`proxmox.Config`), and the rest is the cluster's
+(`talos.Config`), whose `bridge` default is the provider's vnet and whose
+`firstAddress` default is the site's first node address. The nameserver is
+the site's, in `network.json`. The example's address is RFC 5737's.
 
 ```json
 {
@@ -546,9 +610,8 @@ provider's node network and first node address.
   "snippetStorage": "garage",
   "diskSSD": true,
   "bridge": "k8s",
-  "nameserver": "<LAN resolver>",
   "searchDomain": "lan",
-  "firstAddress": "<control plane address>",
+  "firstAddress": "192.0.2.50",
   "controlPlane": { "count": 1, "cores": 2, "memoryMiB": 8192, "diskGiB": 32 },
   "pools": [
     { "name": "general", "count": 3, "cores": 4, "memoryMiB": 16384, "diskGiB": 64 }
@@ -557,7 +620,7 @@ provider's node network and first node address.
 ```
 
 - `cluster` has no default: every command names the cluster it acts on. A
-  committed file's `cluster` is the name of its directory.
+  cluster's file's `cluster` is the name of its directory.
 - `talosVersion` picks the Image Factory ISO, and the cluster steps the
   `talosctl`, the machine configs and the installer tag by it, so one cluster
   can lead another on a patch. The cluster steps take it from the file alone,
@@ -579,9 +642,9 @@ provider's node network and first node address.
   if control plane nodes are ever added. A cluster generated before this has no
   such document until its next `gen` and `apply`. Whether pods see the entry
   through CoreDNS has not been checked.
-  `gen` resolves the name against the nodes' nameserver, <LAN resolver>,
-  and the local resolver before it generates anything, and stops unless both
-  answer the control plane's address, naming the `address=/<endpoint>/<address>`
+  `gen` resolves the name against the nodes' nameserver, the `nameserver` of
+  the site's `network.json`, and the local resolver before it generates
+  anything, and stops unless both answer the control plane's address, naming the `address=/<endpoint>/<address>`
   dnsmasq line to add (the DNS section of
   [`providers/proxmox/README.md`](../proxmox/README.md)): a name with no line
   of its own would answer with the cluster's wildcard, the Gateway address,
@@ -895,7 +958,10 @@ checksum, starting from the repository root with `cluster` set to the cluster's
 name:
 
 ```sh
-version=$(jq -r .talosVersion "providers/talos/clusters/$cluster/talosvm.json")
+# The site directory's file, or the distro's own for tidepool.
+file=$HOLOS_SITE_DIR/clusters/$cluster/talosvm.json
+[ -f "$file" ] || file=providers/talos/clusters/$cluster/talosvm.json
+version=$(jq -r .talosVersion "$file")
 asset=talosctl-$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 cd "$(mktemp -d)"
 gh release download "$version" -R siderolabs/talos -p "$asset" -p sha256sum.txt
@@ -1144,11 +1210,17 @@ the operator's machine: the claude VM, host `claude`, which ran
 the cluster steps for marina and holds `~/.config/holos/talos/marina/`. Treasury
 and cartography have no snapshots. A systemd user timer there,
 `etcd-snapshot@marina.timer`, runs [`etcd-snapshot.sh`](etcd-snapshot.sh),
-which writes two files with one UTC timestamp to the `garage` export, mounted
-at `/mnt/pve/garage` ([The backups
-directory](../proxmox/README.md#the-backups-directory)):
+which writes two files with one UTC timestamp to the site's NFS export,
+mounted at the path the cluster's drop-in sets as `ETCD_SNAPSHOT_MOUNT` ([The
+backups directory](../proxmox/README.md#the-backups-directory)). The unit and
+the script have no default for it: the mount is the site's. The commands
+below take it as `$ETCD_SNAPSHOT_MOUNT`:
 
-| File in `/mnt/pve/garage/backups/etcd/marina/` | What it is |
+```sh
+eval "$(grep -o 'ETCD_SNAPSHOT_MOUNT=.*' "$HOLOS_SITE_DIR/clusters/$cluster/systemd/etcd-snapshot@$cluster.service.d/cluster.conf")"
+```
+
+| File in `$ETCD_SNAPSHOT_MOUNT/backups/etcd/marina/` | What it is |
 | --- | --- |
 | `marina-<timestamp>.snapshot` | `talosctl etcd snapshot`, not encrypted. |
 | `marina-<timestamp>.secrets.tar.gpg` | `~/.config/holos/talos/marina/`, encrypted to the key the unit names. |
@@ -1176,13 +1248,20 @@ Encrypting needs only the public key, so a run needs no unlocked key.
 #### Installing the timer
 
 The service runs an installed copy of the script, so it depends on no checkout.
-Install again after a change to the script or the units. From the repository's
-root on the operator's machine, with `cluster` set:
+Install again after a change to the script or the units. **Install the script,
+the units and the cluster's drop-in from the site directory together**, every
+time: the unit and the script have no mount of their own, so the new unit
+without a drop-in that sets `ETCD_SNAPSHOT_MOUNT` fails at its `ExecStartPre`,
+and the new script without it refuses to run. A drop-in from before the site
+directory, with no `ETCD_SNAPSHOT_MOUNT`, fails the same way: replace it with
+the site's. From the repository's
+root on the operator's machine, with `cluster` set and `HOLOS_SITE_DIR` naming
+the site directory, which holds the cluster's drop-in:
 
 ```sh
 install -D -m 0755 providers/talos/etcd-snapshot.sh ~/.local/libexec/holos/etcd-snapshot.sh
 install -D -m 0644 -t ~/.config/systemd/user providers/talos/systemd/etcd-snapshot@.service providers/talos/systemd/etcd-snapshot@.timer
-install -D -m 0644 -t ~/.config/systemd/user/etcd-snapshot@$cluster.service.d providers/talos/systemd/etcd-snapshot@$cluster.service.d/cluster.conf
+install -D -m 0644 -t ~/.config/systemd/user/etcd-snapshot@$cluster.service.d "$HOLOS_SITE_DIR/clusters/$cluster/systemd/etcd-snapshot@$cluster.service.d/cluster.conf"
 loginctl show-user "$USER" -p Linger   # yes, or: sudo loginctl enable-linger "$USER"
 systemctl --user daemon-reload
 systemctl --user enable --now etcd-snapshot@$cluster.timer
@@ -1190,7 +1269,7 @@ systemctl --user enable --now etcd-snapshot@$cluster.timer
 systemctl --user start etcd-snapshot@$cluster.service   # one run now; returns when it is done
 journalctl --user -u etcd-snapshot@$cluster -n 10 -o cat
 systemctl --user list-timers
-providers/talos/etcd-snapshot.sh check $cluster
+ETCD_SNAPSHOT_MOUNT=$ETCD_SNAPSHOT_MOUNT providers/talos/etcd-snapshot.sh check $cluster
 ```
 
 The last command is the one that tells whether snapshots still work, and is in
@@ -1203,16 +1282,21 @@ Decrypt one archive by hand when the timer is installed, to show that the key
 opens it, listing the names alone (done on 2026-11-25 for marina):
 
 ```sh
-gpg -d "$(ls /mnt/pve/garage/backups/etcd/$cluster/*.secrets.tar.gpg | tail -n 1)" | tar -t
+gpg -d "$(ls "$ETCD_SNAPSHOT_MOUNT"/backups/etcd/$cluster/*.secrets.tar.gpg | tail -n 1)" | tar -t
 ```
 
-The cluster's own settings are in its drop-in,
-[`etcd-snapshot@marina.service.d/cluster.conf`](systemd/etcd-snapshot@marina.service.d/cluster.conf):
-the control plane's address, and the `talosctl` of the cluster's Talos
-version, by its full path, since a user unit's `PATH` has no `~/.local/bin`.
+The cluster's own settings are in its drop-in, in the site directory beside
+its config,
+`clusters/<cluster>/systemd/etcd-snapshot@<cluster>.service.d/cluster.conf`:
+the control plane's address, the `talosctl` of the cluster's Talos version,
+by its full path, since a user unit's `PATH` has no `~/.local/bin`, and the
+mount, `ETCD_SNAPSHOT_MOUNT`. The directory on it is `backups/etcd` unless the
+drop-in sets `ETCD_SNAPSHOT_DIR`. A fixture of it is in
+[`testdata/clusters/lab/`](testdata/clusters/lab/).
 **An upgrade of the cluster's Talos must change the version there too**, and
-install it again; `go test` fails while the two disagree. Another cluster is a
-drop-in of its own and the block above.
+install it again; `go test ./providers/talos/` with `HOLOS_SITE_DIR` naming
+the site directory fails while the two disagree. Another cluster is a drop-in
+of its own and the block above.
 
 Stop the timer before a restore, or before tearing the cluster down, so that
 what it takes next is not taken for the newest good snapshot.
@@ -1268,8 +1352,8 @@ never answers, it is the first.
 Both are for marina, from the repository's root on the operator's machine, and
 need its GPG key unlocked (an `attach-gpg` pane) if the secrets directory is
 gone. Run them a few lines at a time, reading what each prints. The version in
-`talosctl` is the cluster's `talosVersion`, in
-[`talosvm.json`](clusters/marina/talosvm.json), and [Bringing a cluster
+`talosctl` is the cluster's `talosVersion`, in its `talosvm.json` in the site
+directory, and [Bringing a cluster
 up](#bringing-a-cluster-up) installs it.
 
 #### The control plane VM is gone
@@ -1301,8 +1385,8 @@ systemctl --user stop etcd-snapshot@$cluster.service
 
 # The newest snapshot, the last in the listing. Check that its size is like the
 # rest and that it is older than the failure, or else set snap by hand.
-ls -l /mnt/pve/garage/backups/etcd/$cluster/
-snap=$(ls /mnt/pve/garage/backups/etcd/$cluster/$cluster-*.snapshot | tail -n 1)
+ls -l "$ETCD_SNAPSHOT_MOUNT"/backups/etcd/$cluster/
+snap=$(ls "$ETCD_SNAPSHOT_MOUNT"/backups/etcd/$cluster/$cluster-*.snapshot | tail -n 1)
 ls -l "${snap:?}"
 
 # Only if the secrets directory is gone. If it is there and a file below is
@@ -1375,8 +1459,8 @@ systemctl --user stop etcd-snapshot@$cluster.service
 
 # The newest snapshot, the last in the listing. Check that its size is like the
 # rest and that it is older than the failure, or else set snap by hand.
-ls -l /mnt/pve/garage/backups/etcd/$cluster/
-snap=$(ls /mnt/pve/garage/backups/etcd/$cluster/$cluster-*.snapshot | tail -n 1)
+ls -l "$ETCD_SNAPSHOT_MOUNT"/backups/etcd/$cluster/
+snap=$(ls "$ETCD_SNAPSHOT_MOUNT"/backups/etcd/$cluster/$cluster-*.snapshot | tail -n 1)
 ls -l "${snap:?}"
 
 # Only if the secrets directory is gone. If it is there and a file below is

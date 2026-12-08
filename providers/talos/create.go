@@ -29,6 +29,12 @@ type Runner struct {
 	// resolver when server is empty. Gen's endpoint check uses it. Nil
 	// resolves for real, over the network.
 	Resolve Resolver
+	// Nameserver is the resolver the nodes use, the site network's
+	// nameserver, which gen asks for the endpoint's name beside the local
+	// resolver. talosvm sets it from network.json in the site directory, so
+	// a cluster whose nodes use another nameserver, and a run off the site's
+	// network, are refused. Empty asks the local resolver alone.
+	Nameserver string
 }
 
 func (r *Runner) logf(format string, a ...any) {

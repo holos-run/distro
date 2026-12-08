@@ -165,12 +165,12 @@ func newFakeCluster(t *testing.T) *fakeCluster {
 			"quay":        {dataplaneModeLabel: "ambient"},
 			"kube-system": nil, "istio-system": nil, "default": nil,
 		}}
-	c.nodes["treasury-cp-1"] = &fakeNode{name: "treasury-cp-1", addr: "10.20.0.50", cp: true}
+	c.nodes["treasury-cp-1"] = &fakeNode{name: "treasury-cp-1", addr: "192.0.2.50", cp: true}
 	c.pods = append(c.pods,
 		runningPod("kube-system", "cilium-treasury-cp-1", "treasury-cp-1", owned("DaemonSet", "cilium")),
 		runningPod("kube-system", "cilium-envoy-treasury-cp-1", "treasury-cp-1", owned("DaemonSet", "cilium-envoy")))
 	for i, n := range treasuryWorkers {
-		c.nodes[n] = &fakeNode{name: n, addr: fmt.Sprintf("10.20.0.%d", 51+i)}
+		c.nodes[n] = &fakeNode{name: n, addr: fmt.Sprintf("192.0.2.%d", 51+i)}
 		c.pods = append(c.pods,
 			runningPod("kube-system", "cilium-"+n, n, owned("DaemonSet", "cilium")),
 			runningPod("istio-system", "ztunnel-"+n, n, owned("DaemonSet", "ztunnel")))
@@ -292,8 +292,8 @@ func (c *fakeCluster) out(v any) ([]byte, error) {
 // lines whose headers differ at every call, then the same last line.
 func (c *fakeCluster) apiDownError(cmd string) error {
 	return &toolError{cmd: cmd, err: errors.New("exit status 1"), stderr: fmt.Sprintf(
-		"E1028 10:15:%02d.%06d   4242 memcache.go:265] couldn't get current server API group list: dial tcp 10.20.0.50:6443: connect: connection refused\n"+
-			"The connection to the server 10.20.0.50:6443 was refused - did you specify the right host or port?\n", c.apiDown, len(c.log))}
+		"E1028 10:15:%02d.%06d   4242 memcache.go:265] couldn't get current server API group list: dial tcp 192.0.2.50:6443: connect: connection refused\n"+
+			"The connection to the server 192.0.2.50:6443 was refused - did you specify the right host or port?\n", c.apiDown, len(c.log))}
 }
 
 func (c *fakeCluster) Kubectl(ctx context.Context, args ...string) ([]byte, error) {
@@ -601,12 +601,12 @@ func restartFixture(t *testing.T) (*Runner, *bytes.Buffer, *fakeCompute, *fakeCl
 	f := newFakeCompute("treasury")
 	kc := newFakeCluster(t)
 	f.hook = kc.computeHook
-	f.add("treasury-cp-1", "r620a", "10.20.0.50", infra.Size{Cores: 2, MemoryMiB: 8192}, infra.Label{Key: LabelRole, Value: RoleControlPlane})
-	zones := []string{"r620b", "r620c", "r620a"}
+	f.add("treasury-cp-1", "pve-a", "192.0.2.50", infra.Size{Cores: 2, MemoryMiB: 8192}, infra.Label{Key: LabelRole, Value: RoleControlPlane})
+	zones := []string{"pve-b", "pve-c", "pve-a"}
 	for i, n := range treasuryWorkers {
 		addr := ""
 		if i < 2 {
-			addr = fmt.Sprintf("10.20.0.%d", 51+i)
+			addr = fmt.Sprintf("192.0.2.%d", 51+i)
 		}
 		f.add(n, zones[i], addr, infra.Size{Cores: 4, MemoryMiB: 16384},
 			infra.Label{Key: LabelRole, Value: RoleWorker}, infra.Label{Key: LabelPool, Value: "general"})
@@ -700,19 +700,19 @@ func TestRestartOrder(t *testing.T) {
 			want := slices.Concat(
 				[]string{"kubectl get nodes -o json"},
 				snapshotLog(g1, true, true), snapshotLog(g2, true, true), snapshotLog(g3, false, false),
-				nodeLog(g1, restart(g1, "10.20.0.51"), []string{
+				nodeLog(g1, restart(g1, "192.0.2.51"), []string{
 					del("default", "evicted-1", "csu-"+g1),
 					del("keycloak", "keycloak-0"),
 					del("kube-system", "cilium-operator-abc-1", "cilium-operator-abc-"+g1),
 				}, true),
 				[]string{"kubectl get nodes -o json"}, snapshotLog(g2, true, true),
-				nodeLog(g2, restart(g2, "10.20.0.52"), []string{
+				nodeLog(g2, restart(g2, "192.0.2.52"), []string{
 					del("default", "csu-"+g2),
 					del("kube-system", "cilium-operator-abc-"+g2),
 					del("quay", "quay-abc-1"),
 				}, true),
 				[]string{"kubectl get nodes -o json"}, snapshotLog(g3, false, false),
-				nodeLog(g3, restart(g3, "10.20.0.53"), []string{
+				nodeLog(g3, restart(g3, "192.0.2.53"), []string{
 					del("default", "csu-"+g3),
 					del("kube-system", "cilium-operator-abc-"+g3),
 				}, false),
@@ -810,9 +810,9 @@ func TestRestartDryRun(t *testing.T) {
 			}
 		}
 		var wantLog []string
-		restart := "  2/7 reboot Talos on treasury-general-1\n      talosctl -n 10.20.0.51 reboot --wait=false\n"
+		restart := "  2/7 reboot Talos on treasury-general-1\n      talosctl -n 192.0.2.51 reboot --wait=false\n"
 		if mode == ModePowerCycle {
-			restart = "  2/7 power-cycle VM treasury-general-1 (id 105 on r620b) through the fake\n"
+			restart = "  2/7 power-cycle VM treasury-general-1 (id 105 on pve-b) through the fake\n"
 			for _, n := range treasuryWorkers {
 				wantLog = append(wantLog, "would power-cycle "+n+" within 1s")
 			}
@@ -822,7 +822,7 @@ func TestRestartDryRun(t *testing.T) {
 		}
 		want := []string{
 			"restart treasury in mode " + mode + ", one at a time: treasury-general-1, treasury-general-2, treasury-general-3",
-			"== treasury-general-1 (1/3): worker, id 105 on r620b, Talos at 10.20.0.51",
+			"== treasury-general-1 (1/3): worker, id 105 on pve-b, Talos at 192.0.2.51",
 			"  1/7 cordon treasury-general-1\n      kubectl annotate node treasury-general-1 talosvm.holos.run/cordoned=true --overwrite\n      kubectl cordon treasury-general-1\n",
 			restart,
 			"  3/7 wait for treasury-general-1 to boot again",
@@ -831,7 +831,7 @@ func TestRestartDryRun(t *testing.T) {
 			"  7/7 wait for Deployment kube-system/cilium-operator, StatefulSet keycloak/keycloak to be available",
 			"== treasury-general-2 (2/3)",
 			"  7/7 wait for Deployment quay/quay to be available",
-			"== treasury-general-3 (3/3): worker, id 107 on r620a, Talos at 10.20.0.53",
+			"== treasury-general-3 (3/3): worker, id 107 on pve-a, Talos at 192.0.2.53",
 			"  7/7 no Deployment or StatefulSet had a pod on treasury-general-3",
 			"dry run: restarted none of these 3 nodes",
 		}
@@ -871,7 +871,7 @@ func TestRestartStopsAtFailure(t *testing.T) {
 		}
 	}
 	for _, c := range kc.log {
-		if strings.HasSuffix(c, "treasury-general-3") && !strings.HasPrefix(c, "kubectl get") || strings.Contains(c, "10.20.0.53") {
+		if strings.HasSuffix(c, "treasury-general-3") && !strings.HasPrefix(c, "kubectl get") || strings.Contains(c, "192.0.2.53") {
 			t.Errorf("went on to the next node: %s", c)
 		}
 		if c == "kubectl uncordon treasury-general-2" {
@@ -898,7 +898,7 @@ func TestRestartFailedRebootIsRerun(t *testing.T) {
 			t.Errorf("Restart err = %v, want it to say %q", err, w)
 		}
 	}
-	if c := kc.collapsed(); c[len(c)-1] != "talosctl -n 10.20.0.51 reboot --wait=false" {
+	if c := kc.collapsed(); c[len(c)-1] != "talosctl -n 192.0.2.51 reboot --wait=false" {
 		t.Errorf("ran %s after the failed reboot", c[len(c)-1])
 	}
 }
@@ -942,12 +942,12 @@ func TestRestartRefuses(t *testing.T) {
 		{"control plane NotReady", nil, func(_ *fakeCompute, c *fakeCluster) { c.nodes["treasury-cp-1"].broken = true },
 			"refusing to restart while nodes are not Ready: treasury-cp-1"},
 		{"unknown node", []string{"treasury-general-1", "treasury-general-9"}, nil, "not VMs of cluster treasury: treasury-general-9"},
-		{"tenant VM", []string{"jeffsbox"}, nil, "not VMs of cluster treasury: jeffsbox"},
+		{"tenant VM", []string{"workstation"}, nil, "not VMs of cluster treasury: workstation"},
 		{"no ztunnel", nil, func(_ *fakeCompute, c *fakeCluster) {
 			c.pods = slices.DeleteFunc(c.pods, func(p kubePod) bool { return p.Metadata.Name == "ztunnel-treasury-general-3" })
 		}, "worker treasury-general-3 has no Ready pod of DaemonSet istio-system/ztunnel"},
-		{"address mismatch", nil, func(_ *fakeCompute, c *fakeCluster) { c.nodes["treasury-general-1"].addr = "10.20.0.61" },
-			"the VM's address is 10.20.0.51 but the Kubernetes node's InternalIP is 10.20.0.61; is KUBECONFIG this cluster's?"},
+		{"address mismatch", nil, func(_ *fakeCompute, c *fakeCluster) { c.nodes["treasury-general-1"].addr = "192.0.2.61" },
+			"the VM's address is 192.0.2.51 but the Kubernetes node's InternalIP is 192.0.2.61; is KUBECONFIG this cluster's?"},
 		{"stopped VM", nil, func(f *fakeCompute, _ *fakeCluster) { f.find("treasury-general-2").Status = "stopped" }, "VM treasury-general-2 is stopped, not running"},
 		{"no node", nil, func(_ *fakeCompute, c *fakeCluster) { delete(c.nodes, "treasury-general-2") },
 			"VM treasury-general-2 has no Kubernetes node of the same name"},
@@ -1000,7 +1000,7 @@ func TestRestartControlPlane(t *testing.T) {
 			t.Errorf("output lacks %q:\n%s", w, out)
 		}
 	}
-	refused := "      The connection to the server 10.20.0.50:6443 was refused - did you specify the right host or port?\n"
+	refused := "      The connection to the server 192.0.2.50:6443 was refused - did you specify the right host or port?\n"
 	if n := strings.Count(out.String(), refused); n != 1 || strings.Contains(out.String(), "E1028") {
 		t.Errorf("printed the refusal %d times, want once without klog headers:\n%s", n, out)
 	}

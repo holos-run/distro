@@ -1,0 +1,9 @@
+{
+  "cluster": "lab",
+  "talosVersion": "v1.14.7",
+  "firstAddress": "192.0.2.90",
+  "controlPlane": { "count": 1, "cores": 2, "memoryMiB": 8192, "diskGiB": 32 },
+  "pools": [
+    { "name": "general", "count": 3, "cores": 4, "memoryMiB": 16384, "diskGiB": 64 }
+  ]
+}

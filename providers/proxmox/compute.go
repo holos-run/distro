@@ -24,6 +24,9 @@ import (
 type Compute struct {
 	pve    *pve.Client
 	Config Config
+	// Network is the site's node network, from its network.json
+	// (LoadNetwork). Plan refuses to place a VM without it.
+	Network Network
 	// SnippetsDir is the local mount of SnippetStorage's snippets directory.
 	SnippetsDir string
 	Out         io.Writer
@@ -56,7 +59,7 @@ func New(endpoint, tokenID, secret string, hc *http.Client) (*Compute, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Compute{pve: client, Config: Default(), SnippetsDir: DefaultSnippetsDir, Out: io.Discard}, nil
+	return &Compute{pve: client, Config: Default(), SnippetsDir: SnippetsDirFor(Default().SnippetStorage), Out: io.Discard}, nil
 }
 
 // NewHTTPClient returns an HTTP client that verifies the Proxmox
@@ -90,9 +93,9 @@ func (c *Compute) Check(ctx context.Context) error {
 	return preflight.Check("/", have)
 }
 
-// CheckAddress refuses an address a node may not have on the garage's node
+// CheckAddress refuses an address a node may not have on the site's node
 // network.
-func (c *Compute) CheckAddress(a netip.Addr) error { return CheckNodeAddress(a) }
+func (c *Compute) CheckAddress(a netip.Addr) error { return c.Network.CheckNodeAddress(a) }
 
 // ImageKind is a boot ISO: a VM boots it from a CD-ROM drive until its
 // system disk holds an installed system, and reads its network settings from
@@ -202,11 +205,11 @@ func (c *Compute) guestNets(ctx context.Context, guests []pve.Resource) (map[int
 // nic is a NIC on the node network, with addr its address when known.
 func (c *Compute) nic(network, mac string, addr netip.Addr) NIC {
 	n := NIC{
-		Network: network, MAC: mac, Subnet: NodeSubnet, Gateway: Gateway, MTU: VnetMTU,
+		Network: network, MAC: mac, Subnet: c.Network.NodeSubnet, Gateway: c.Network.Gateway, MTU: VnetMTU,
 		SearchDomains: []string{c.Config.SearchDomain},
 	}
-	if ns, err := netip.ParseAddr(c.Config.Nameserver); err == nil {
-		n.Nameservers = []netip.Addr{ns}
+	if c.Network.Nameserver.IsValid() {
+		n.Nameservers = []netip.Addr{c.Network.Nameserver}
 	}
 	if addr.IsValid() {
 		// Every node address on the vnet is a /32.
@@ -249,7 +252,10 @@ func (c *Compute) Plan(ctx context.Context, cluster string, specs []infra.Machin
 	if err := c.Config.Validate(); err != nil {
 		return nil, err
 	}
-	if err := checkSpecs(cluster, specs); err != nil {
+	if err := c.Network.Validate(); err != nil {
+		return nil, fmt.Errorf("the node network: %w (talosvm reads it from network.json in the site directory, -site-dir)", err)
+	}
+	if err := checkSpecs(c.Network, cluster, specs); err != nil {
 		return nil, err
 	}
 	if err := CheckSnippetsDir(c.SnippetsDir, c.DryRun); err != nil {
@@ -283,7 +289,7 @@ func (c *Compute) Plan(ctx context.Context, cluster string, specs []infra.Machin
 		return nil, err
 	}
 	p := &createPlan{
-		config: c.Config, cluster: cluster, specs: specs, vms: make([]infra.Machine, len(specs)), nics: make([]NIC, len(specs)),
+		config: c.Config, network: c.Network, cluster: cluster, specs: specs, vms: make([]infra.Machine, len(specs)), nics: make([]NIC, len(specs)),
 		create: create, existing: existing, guests: guests, dir: c.SnippetsDir, read: readOwnedSnippet,
 	}
 	for _, i := range create {
@@ -461,7 +467,7 @@ func (c *Compute) vmNet(ctx context.Context, v pve.Resource) (bridge, mac string
 		}
 	}
 	for _, a := range as {
-		if NodeSubnet.Contains(a) && a != Gateway {
+		if c.Network.nodeAddr(a) {
 			addr = a
 			break
 		}

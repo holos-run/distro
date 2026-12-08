@@ -21,9 +21,9 @@ var (
 // stopped, and general-3 has the new size pending from an earlier resize.
 func resizeVMs() []SizedMachine {
 	f := newFakeCompute("treasury")
-	f.add("treasury-cp-1", "r620a", "10.20.0.50", infra.Size{Cores: 2, MemoryMiB: 8192}, controlPlane...)
+	f.add("treasury-cp-1", "pve-a", "192.0.2.50", infra.Size{Cores: 2, MemoryMiB: 8192}, controlPlane...)
 	for _, n := range []string{"treasury-general-1", "treasury-general-2", "treasury-general-3", "treasury-general-4"} {
-		f.add(n, "r620b", "", infra.Size{Cores: 4, MemoryMiB: 8192}, general...)
+		f.add(n, "pve-b", "", infra.Size{Cores: 4, MemoryMiB: 8192}, general...)
 	}
 	f.find("treasury-general-2").Status = "stopped"
 	f.setNext("treasury-general-3", infra.Size{Cores: 4, MemoryMiB: 16384})
@@ -183,7 +183,7 @@ func TestPlanResizeNodes(t *testing.T) {
 	}
 	// A name that is not one of the cluster's VMs, such as another
 	// cluster's or one not created yet, refuses the run.
-	for _, n := range []string{"treasury-general-9", "lab-general-1", "jeffsbox"} {
+	for _, n := range []string{"treasury-general-9", "lab-general-1", "workstation"} {
 		if _, err := PlanResize(treasury(), vms, ResizeOptions{Nodes: []string{n}}); err == nil || !strings.Contains(err.Error(), "not VMs of cluster treasury: "+n) {
 			t.Errorf("-nodes %s: err = %v", n, err)
 		}

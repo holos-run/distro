@@ -31,10 +31,10 @@ func labCompute() *fakeCompute {
 	worker := func(pool string) []infra.Label {
 		return []infra.Label{{Key: LabelRole, Value: RoleWorker}, {Key: LabelPool, Value: pool}}
 	}
-	f.add("lab-cp-1", "r620a", "10.20.0.90", infra.Size{Cores: 2, MemoryMiB: 8192}, infra.Label{Key: LabelRole, Value: RoleControlPlane})
-	f.add("lab-general-1", "r620b", "10.20.0.91", infra.Size{Cores: 4, MemoryMiB: 16384}, worker("general")...)
-	f.add("lab-microvm-1", "r620a", "10.20.0.92", infra.Size{Cores: 8, MemoryMiB: 16384}, worker("microvm")...)
-	f.add("lab-microvm-2", "r620c", "10.20.0.93", infra.Size{Cores: 8, MemoryMiB: 16384}, worker("microvm")...)
+	f.add("lab-cp-1", "pve-a", "192.0.2.90", infra.Size{Cores: 2, MemoryMiB: 8192}, infra.Label{Key: LabelRole, Value: RoleControlPlane})
+	f.add("lab-general-1", "pve-b", "192.0.2.91", infra.Size{Cores: 4, MemoryMiB: 16384}, worker("general")...)
+	f.add("lab-microvm-1", "pve-a", "192.0.2.92", infra.Size{Cores: 8, MemoryMiB: 16384}, worker("microvm")...)
+	f.add("lab-microvm-2", "pve-c", "192.0.2.93", infra.Size{Cores: 8, MemoryMiB: 16384}, worker("microvm")...)
 	for i := range f.vms {
 		f.vms[i].Region = "garage"
 	}
@@ -43,10 +43,10 @@ func labCompute() *fakeCompute {
 
 // labInventory is the inventory gen writes for those machines.
 const labInventory = `[
-  {"name": "lab-cp-1", "region": "garage", "zone": "r620a", "role": "controlplane", "address": "10.20.0.90"},
-  {"name": "lab-general-1", "region": "garage", "zone": "r620b", "role": "worker", "pool": "general", "address": "10.20.0.91"},
-  {"name": "lab-microvm-1", "region": "garage", "zone": "r620a", "role": "worker", "pool": "microvm", "address": "10.20.0.92"},
-  {"name": "lab-microvm-2", "region": "garage", "zone": "r620c", "role": "worker", "pool": "microvm", "address": "10.20.0.93"}
+  {"name": "lab-cp-1", "region": "garage", "zone": "pve-a", "role": "controlplane", "address": "192.0.2.90"},
+  {"name": "lab-general-1", "region": "garage", "zone": "pve-b", "role": "worker", "pool": "general", "address": "192.0.2.91"},
+  {"name": "lab-microvm-1", "region": "garage", "zone": "pve-a", "role": "worker", "pool": "microvm", "address": "192.0.2.92"},
+  {"name": "lab-microvm-2", "region": "garage", "zone": "pve-c", "role": "worker", "pool": "microvm", "address": "192.0.2.93"}
 ]
 `
 
@@ -60,8 +60,8 @@ var microvm = Pool{
 // labConfig is the config of lab, whose microVM pool sets what lists gives.
 func labConfig(lists Pool) Config {
 	c := Default()
-	c.Cluster, c.TalosVersion, c.Network, c.FirstAddress = "lab", "v1.14.7", "k8s", "10.20.0.90"
-	lists.Name, lists.Count, lists.Size, lists.Zones = "microvm", 2, Size{Cores: 8, MemoryMiB: 16384, DiskGiB: 100}, []string{"r620a", "r620c"}
+	c.Cluster, c.TalosVersion, c.Network, c.FirstAddress = "lab", "v1.14.7", "k8s", "192.0.2.90"
+	lists.Name, lists.Count, lists.Size, lists.Zones = "microvm", 2, Size{Cores: 8, MemoryMiB: 16384, DiskGiB: 100}, []string{"pve-a", "pve-c"}
 	c.Pools = []Pool{{Name: "general", Count: 1, Size: Size{Cores: 4, MemoryMiB: 16384, DiskGiB: 64}}, lists}
 	return c
 }
@@ -273,7 +273,7 @@ func (f *fakeTools) Kubectl(_ context.Context, args ...string) ([]byte, error) {
 // labNodes is the Kubernetes nodes of lab.
 func labNodes() []fakeKubeNode {
 	var out []fakeKubeNode
-	for _, n := range [][2]string{{"lab-cp-1", "10.20.0.90"}, {"lab-general-1", "10.20.0.91"}, {"lab-microvm-1", "10.20.0.92"}, {"lab-microvm-2", "10.20.0.93"}} {
+	for _, n := range [][2]string{{"lab-cp-1", "192.0.2.90"}, {"lab-general-1", "192.0.2.91"}, {"lab-microvm-1", "192.0.2.92"}, {"lab-microvm-2", "192.0.2.93"}} {
 		out = append(out, fakeKubeNode{name: n[0], address: n[1], labels: map[string]string{"kubernetes.io/hostname": n[0]}})
 	}
 	return out
@@ -289,6 +289,10 @@ type lab struct {
 	o   ClusterOptions
 }
 
+// labNameserver is the lab's nodes' nameserver, which talosvm takes from the
+// site's network.json.
+const labNameserver = "198.51.100.1"
+
 func newLab(t *testing.T, cfg Config) *lab {
 	t.Helper()
 	f := labCompute()
@@ -296,7 +300,8 @@ func newLab(t *testing.T, cfg Config) *lab {
 	r.Factory.BaseURL = FactoryURL
 	state := filepath.Join(t.TempDir(), "state", "lab")
 	kc := &fakeTools{t: t, version: cfg.TalosVersion, kubeconfig: filepath.Join(state, "kubeconfig"), nodes: labNodes()}
-	r.Resolve = fakeResolver(map[string][]string{"": {"10.20.0.90"}, NodeNameserver: {"10.20.0.90"}})
+	r.Nameserver = labNameserver
+	r.Resolve = fakeResolver(map[string][]string{"": {"192.0.2.90"}, labNameserver: {"192.0.2.90"}})
 	l := &lab{t: t, r: r, out: out, f: f, kc: kc, o: ClusterOptions{
 		StateDir: state, ConfigPath: "clusters/lab/talosvm.json", Installer: "example.com/installer:v1", Talosctl: "talosctl", Tools: kc,
 		Sleep: func(context.Context, time.Duration) error { kc.sleeps++; return nil },
@@ -407,10 +412,10 @@ func TestGenNodePatch(t *testing.T) {
 			t.Fatalf("%s: %v\n%s", tc.name, err, l.out)
 		}
 		for node, want := range map[string]string{
-			"lab-cp-1":      base("r620a", ""),
-			"lab-general-1": base("r620b", "general"),
-			"lab-microvm-1": base("r620a", "microvm") + tc.want,
-			"lab-microvm-2": base("r620c", "microvm") + tc.want,
+			"lab-cp-1":      base("pve-a", ""),
+			"lab-general-1": base("pve-b", "general"),
+			"lab-microvm-1": base("pve-a", "microvm") + tc.want,
+			"lab-microvm-2": base("pve-c", "microvm") + tc.want,
 		} {
 			if got := l.read("nodes/" + node + ".patch.yaml"); got != want {
 				t.Errorf("%s: %s =\n%s\nwant\n%s", tc.name, node, got, want)
@@ -423,7 +428,7 @@ func TestGenNodePatch(t *testing.T) {
 // StaticHostConfig for the control plane's address, so a node resolves the
 // endpoint with the router down. A cluster without one gets no such document.
 func TestGenNodePatchEndpoint(t *testing.T) {
-	const doc = "---\napiVersion: v1alpha1\nkind: StaticHostConfig\nname: \"10.20.0.90\"\nhostnames:\n  - \"api.lab.example.internal\"\n"
+	const doc = "---\napiVersion: v1alpha1\nkind: StaticHostConfig\nname: \"192.0.2.90\"\nhostnames:\n  - \"api.lab.example.internal\"\n"
 	l := newLab(t, labConfig(Pool{}))
 	endpoint := "api.lab.example.internal"
 	l.r.Config.Endpoint = &endpoint
@@ -511,8 +516,8 @@ func TestGenCalls(t *testing.T) {
 	want := slices.Concat([]string{
 		"talosctl gen secrets -o STATE/secrets.yaml",
 		genConfig,
-		"talosctl --talosconfig GEN/talosconfig config endpoint 10.20.0.90",
-		"talosctl --talosconfig GEN/talosconfig config node 10.20.0.90",
+		"talosctl --talosconfig GEN/talosconfig config endpoint 192.0.2.90",
+		"talosctl --talosconfig GEN/talosconfig config node 192.0.2.90",
 	}, nodeCalls("lab-cp-1", "controlplane"), nodeCalls("lab-general-1", "worker"), nodeCalls("lab-microvm-1", "worker"), nodeCalls("lab-microvm-2", "worker"))
 	if got := l.talosctl(); !slices.Equal(got, want) {
 		t.Errorf("talosctl calls =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -557,7 +562,7 @@ func TestGenCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := l.talosctl()
-	if want := "talosctl gen config lab https://10.20.0.90:6443 --with-secrets STATE/secrets.yaml --talos-version v1.14 --kubernetes-version 1.37.2" +
+	if want := "talosctl gen config lab https://192.0.2.90:6443 --with-secrets STATE/secrets.yaml --talos-version v1.14 --kubernetes-version 1.37.2" +
 		" --install-image example.com/installer:v1 --install-disk /dev/fake" +
 		" --config-patch @GEN/patch-all.yaml --config-patch-control-plane @GEN/patch-controlplane.yaml --config-patch-worker @GEN/patch-worker.yaml --config-patch @" + ownAll + " --config-patch-control-plane @" + own + " --output GEN --force"; got[0] != want {
 		t.Errorf("rerun's first call =\n%s\nwant\n%s", got[0], want)
@@ -604,7 +609,7 @@ func TestGenInstaller(t *testing.T) {
 		switch {
 		case tc.ok && (err != nil || !strings.Contains(l.out.String(), want)):
 			t.Errorf("%s: %v\n%s", tc.name, err, l.out)
-		case !tc.ok && (err == nil || !strings.Contains(err.Error(), "cannot read the schematic from 10.20.0.90; set INSTALLER to the image talosvm create printed")):
+		case !tc.ok && (err == nil || !strings.Contains(err.Error(), "cannot read the schematic from 192.0.2.90; set INSTALLER to the image talosvm create printed")):
 			t.Errorf("%s: err = %v", tc.name, err)
 		}
 		if !tc.ok && slices.ContainsFunc(l.kc.calls, func(c string) bool { return strings.HasPrefix(c, "talosctl gen config") }) {
@@ -624,7 +629,7 @@ func TestGenWithoutInstallableImage(t *testing.T) {
 	l.f.kind = infra.ImageContainer
 	l.r.Compute = withoutInstall(l.f)
 	l.o.Installer = ""
-	l.kc.maintenance = []string{"10.20.0.90", "10.20.0.91", "10.20.0.92", "10.20.0.93"}
+	l.kc.maintenance = []string{"192.0.2.90", "192.0.2.91", "192.0.2.92", "192.0.2.93"}
 	if err := l.r.Gen(context.Background(), l.o); err != nil {
 		t.Fatalf("%v\n%s", err, l.out)
 	}
@@ -644,8 +649,8 @@ func TestGenWithoutInstallableImage(t *testing.T) {
 	if err := l.r.Apply(context.Background(), l.o); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(l.out.String(), "lab-cp-1 (10.20.0.90): maintenance mode, configuring\n") ||
-		!slices.Contains(l.talosctl(), "talosctl apply-config -n 10.20.0.90 --insecure --file STATE/nodes/lab-cp-1.yaml") {
+	if !strings.Contains(l.out.String(), "lab-cp-1 (192.0.2.90): maintenance mode, configuring\n") ||
+		!slices.Contains(l.talosctl(), "talosctl apply-config -n 192.0.2.90 --insecure --file STATE/nodes/lab-cp-1.yaml") {
 		t.Errorf("apply:\n%s\n%s", l.out, strings.Join(l.talosctl(), "\n"))
 	}
 }
@@ -687,7 +692,7 @@ labels:
     holos.run/nodepool: microvm
     node.kubernetes.io/exclude-from-external-load-balancers: ""
     topology.kubernetes.io/region: garage
-    topology.kubernetes.io/zone: r620a
+    topology.kubernetes.io/zone: pve-a
 `,
 		"KubeletConfig": `apiVersion: v1alpha1
 kind: KubeletConfig
@@ -770,7 +775,7 @@ var poolCases = []struct {
 	{"labels", []string{"a=é"}, "want a label"},
 	{"labels", []string{"holos.run/nodepool=general"}, "talosvm sets this label"},
 	{"labels", []string{"holos.run/nodepool"}, "talosvm sets this label"},
-	{"labels", []string{"topology.kubernetes.io/zone=r620a"}, "Kubernetes keeps this label"},
+	{"labels", []string{"topology.kubernetes.io/zone=pve-a"}, "Kubernetes keeps this label"},
 	{"labels", []string{"topology.kubernetes.io/region="}, "Kubernetes keeps this label"},
 	{"labels", []string{"node-role.kubernetes.io/worker"}, "Kubernetes keeps this label"},
 	{"labels", []string{"kubernetes.io/hostname=a"}, "Kubernetes keeps this label"},
@@ -788,7 +793,7 @@ var poolCases = []struct {
 	{"adminLabels", []string{"holos.run/nodepool=microvm"}, "since a node can set any other"},
 	{"adminLabels", []string{"anode-restriction.kubernetes.io/a=b"}, "since a node can set any other"},
 	{"adminLabels", []string{"node-restriction.kubernetes.io.example.com/a=b"}, "since a node can set any other"},
-	{"adminLabels", []string{"topology.kubernetes.io/zone=r620a"}, "since a node can set any other"},
+	{"adminLabels", []string{"topology.kubernetes.io/zone=pve-a"}, "since a node can set any other"},
 }
 
 // poolWith is a pool's lists with one of them set.
@@ -881,7 +886,7 @@ func TestStrayWorker(t *testing.T) {
 	without.Pools = without.Pools[:1]
 	renamed := labConfig(microvm)
 	renamed.Pools[1].Name = "micro-vm"
-	untagged := strings.Replace(labInventory, `, "pool": "microvm", "address": "10.20.0.92"`, `, "address": "10.20.0.92"`, 1)
+	untagged := strings.Replace(labInventory, `, "pool": "microvm", "address": "192.0.2.92"`, `, "address": "192.0.2.92"`, 1)
 	for _, tc := range []struct {
 		name      string
 		config    Config
@@ -965,7 +970,7 @@ func TestApply(t *testing.T) {
 	}
 	l.kc.calls = nil
 	l.out.Reset()
-	l.kc.maintenance = []string{"10.20.0.90", "10.20.0.92"}
+	l.kc.maintenance = []string{"192.0.2.90", "192.0.2.92"}
 	if err := l.r.Apply(ctx, l.o); err != nil {
 		t.Fatalf("%v\n%s", err, l.out)
 	}
@@ -975,20 +980,20 @@ func TestApply(t *testing.T) {
 		}
 		return []string{"talosctl get machinestatus -n " + addr + " --insecure", "talosctl apply-config -n " + addr + " -e " + addr + " --file STATE/nodes/" + name + ".yaml"}
 	}
-	want := slices.Concat(apply("lab-cp-1", "10.20.0.90", true), apply("lab-general-1", "10.20.0.91", false),
-		apply("lab-microvm-1", "10.20.0.92", true), apply("lab-microvm-2", "10.20.0.93", false))
+	want := slices.Concat(apply("lab-cp-1", "192.0.2.90", true), apply("lab-general-1", "192.0.2.91", false),
+		apply("lab-microvm-1", "192.0.2.92", true), apply("lab-microvm-2", "192.0.2.93", false))
 	if got := l.talosctl(); !slices.Equal(got, want) {
 		t.Errorf("talosctl calls =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if want := "lab-cp-1 (10.20.0.90): maintenance mode, installing\nlab-general-1 (10.20.0.91): configured, applying\n" +
-		"lab-microvm-1 (10.20.0.92): maintenance mode, installing\nlab-microvm-2 (10.20.0.93): configured, applying\n"; l.out.String() != want {
+	if want := "lab-cp-1 (192.0.2.90): maintenance mode, installing\nlab-general-1 (192.0.2.91): configured, applying\n" +
+		"lab-microvm-1 (192.0.2.92): maintenance mode, installing\nlab-microvm-2 (192.0.2.93): configured, applying\n"; l.out.String() != want {
 		t.Errorf("output =\n%s\nwant\n%s", l.out, want)
 	}
 
 	// Another machine now holds an address, a machine is gone, or one is
 	// new: nothing is applied.
 	for name, edit := range map[string]func(){
-		"moved":   func() { l.f.find("lab-microvm-2").Address = netip.MustParseAddr("10.20.0.99") },
+		"moved":   func() { l.f.find("lab-microvm-2").Address = netip.MustParseAddr("192.0.2.99") },
 		"gone":    func() { l.f.vms = l.f.vms[:3] },
 		"renamed": func() { l.f.find("lab-microvm-2").Name = "lab-microvm-3" },
 	} {
@@ -1028,9 +1033,9 @@ func TestBootstrap(t *testing.T) {
 		t.Fatalf("%v\n%s", err, l.out)
 	}
 	want := []string{
-		"talosctl version -n 10.20.0.90", "talosctl version -n 10.20.0.90", "talosctl version -n 10.20.0.90",
-		"talosctl bootstrap -n 10.20.0.90", "talosctl bootstrap -n 10.20.0.90", "talosctl bootstrap -n 10.20.0.90", "talosctl bootstrap -n 10.20.0.90",
-		"talosctl kubeconfig STATE/kubeconfig -n 10.20.0.90 --force",
+		"talosctl version -n 192.0.2.90", "talosctl version -n 192.0.2.90", "talosctl version -n 192.0.2.90",
+		"talosctl bootstrap -n 192.0.2.90", "talosctl bootstrap -n 192.0.2.90", "talosctl bootstrap -n 192.0.2.90", "talosctl bootstrap -n 192.0.2.90",
+		"talosctl kubeconfig STATE/kubeconfig -n 192.0.2.90 --force",
 	}
 	if got := l.talosctl(); !slices.Equal(got, want) {
 		t.Errorf("talosctl calls =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -1063,7 +1068,7 @@ func TestBootstrap(t *testing.T) {
 	// bootstrap, end it after 120 tries.
 	l = prepare()
 	l.kc.apiTries = 1000
-	if err := l.r.Bootstrap(ctx, l.o); err == nil || err.Error() != "Talos API on 10.20.0.90 did not come up" || l.kc.sleeps != 119 {
+	if err := l.r.Bootstrap(ctx, l.o); err == nil || err.Error() != "Talos API on 192.0.2.90 did not come up" || l.kc.sleeps != 119 {
 		t.Errorf("no API: %v after %d waits", err, l.kc.sleeps)
 	}
 	l = prepare()
@@ -1132,9 +1137,9 @@ func TestLabels(t *testing.T) {
 		// Another cluster's nodes, of the same names.
 		{name: "another cluster", edit: func(n *fakeKubeNode) {
 			if n.name == "lab-microvm-2" {
-				n.address = "10.20.0.193"
+				n.address = "192.0.2.193"
 			}
-		}, log: []string{"lab-microvm-2 is at 10.20.0.193, not 10.20.0.93"}, fails: true},
+		}, log: []string{"lab-microvm-2 is at 192.0.2.193, not 192.0.2.93"}, fails: true},
 		{name: "node gen has not seen", config: &three, log: []string{"the inventory lacks nodes of pool microvm"}, fails: true},
 		{name: "no inventory", setup: func(l *lab) { os.Remove(l.state("nodes.json")) }, log: []string{"no inventory"}, fails: true},
 		{name: "no kubeconfig", setup: func(l *lab) { os.Remove(l.state("kubeconfig")) }, log: []string{"no kubeconfig; run: talosvm bootstrap -cluster lab"}, fails: true},
@@ -1193,7 +1198,7 @@ func TestLabels(t *testing.T) {
 // admin labels, once the API server answers.
 func TestUp(t *testing.T) {
 	l := newLab(t, labConfig(microvm))
-	l.kc.maintenance = []string{"10.20.0.90", "10.20.0.91", "10.20.0.92", "10.20.0.93"}
+	l.kc.maintenance = []string{"192.0.2.90", "192.0.2.91", "192.0.2.92", "192.0.2.93"}
 	if err := l.r.Up(context.Background(), l.o); err != nil {
 		t.Fatalf("up: %v\n%s", err, l.out)
 	}
@@ -1207,7 +1212,7 @@ func TestUp(t *testing.T) {
 		return slices.IndexFunc(l.kc.calls, func(c string) bool { return strings.HasPrefix(c, prefix) })
 	}
 	order := []int{first("talosctl gen secrets"), first("talosctl gen config"), first("talosctl validate"), first("talosctl get machinestatus"),
-		first("talosctl apply-config -n 10.20.0.90 --insecure"), first("talosctl version -n"), first("talosctl bootstrap"), first("talosctl kubeconfig"),
+		first("talosctl apply-config -n 192.0.2.90 --insecure"), first("talosctl version -n"), first("talosctl bootstrap"), first("talosctl kubeconfig"),
 		first("kubectl --kubeconfig " + l.o.Kubeconfig() + " get --raw /readyz"), first("kubectl --kubeconfig " + l.o.Kubeconfig() + " " + kubectlTimeout + " label node")}
 	if !slices.IsSorted(order) || order[0] < 0 {
 		t.Errorf("order of calls %v:\n%s", order, strings.Join(l.kc.calls, "\n"))
@@ -1237,9 +1242,9 @@ func TestUp(t *testing.T) {
 // with keys the steps do not use, still reads.
 func TestSavedInventoryOfClusterScript(t *testing.T) {
 	l := newLab(t, labConfig(microvm))
-	l.write("nodes.json", `[{"name": "lab-cp-1", "vmid": 1, "region": "garage", "zone": "r620a", "role": "controlplane", "address": "10.20.0.90", "status": "running", "cores": 2, "memoryMiB": 8192}]`)
+	l.write("nodes.json", `[{"name": "lab-cp-1", "vmid": 1, "region": "garage", "zone": "pve-a", "role": "controlplane", "address": "192.0.2.90", "status": "running", "cores": 2, "memoryMiB": 8192}]`)
 	nodes, err := l.r.saved(l.o)
-	if err != nil || len(nodes) != 1 || nodes[0] != (node{Name: "lab-cp-1", Region: "garage", Zone: "r620a", Role: RoleControlPlane, Address: "10.20.0.90"}) {
+	if err != nil || len(nodes) != 1 || nodes[0] != (node{Name: "lab-cp-1", Region: "garage", Zone: "pve-a", Role: RoleControlPlane, Address: "192.0.2.90"}) {
 		t.Errorf("saved = %+v, %v", nodes, err)
 	}
 	if got := fmt.Sprint(nodes[0].Pool); got != "" {
