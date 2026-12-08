@@ -11,7 +11,7 @@ metadata:
     app.kubernetes.io/part-of: temporal
     app.kubernetes.io/version: 1.32.2
     helm.sh/chart: temporal-1.8.0
-  name: temporal-namespaces-5e156da175
+  name: temporal-namespaces-601c87cd86
   namespace: temporal
 spec:
   backoffLimit: 100
@@ -25,7 +25,7 @@ spec:
         app.kubernetes.io/part-of: temporal
         app.kubernetes.io/version: 1.32.2
         helm.sh/chart: temporal-1.8.0
-      name: temporal-namespaces-5e156da175
+      name: temporal-namespaces-601c87cd86
     spec:
       containers:
       - command:
@@ -71,8 +71,8 @@ spec:
             drop:
             - ALL
       - args:
-        - temporal operator namespace describe -n temporal-smoke || temporal operator
-          namespace create -n temporal-smoke --retention 3d
+        - temporal operator namespace describe -n seabank-render || temporal operator
+          namespace create -n seabank-render --retention 3d
         command:
         - /bin/sh
         - -c
@@ -81,7 +81,7 @@ spec:
           value: temporal-internal-frontend:7236
         image: docker.io/temporalio/admin-tools:1.32.2@sha256:4a95866efba29d7e17ab012df5232795e8b0ad0f7d5f9d1ec4df321f7792a754
         imagePullPolicy: IfNotPresent
-        name: create-temporal-smoke-namespace
+        name: create-seabank-render-namespace
         resources:
           limits:
             memory: 256Mi
@@ -94,8 +94,8 @@ spec:
             drop:
             - ALL
       - args:
-        - temporal operator namespace describe -n seabank-render || temporal operator
-          namespace create -n seabank-render --retention 3d
+        - temporal operator namespace describe -n temporal-smoke || temporal operator
+          namespace create -n temporal-smoke --retention 3d
         command:
         - /bin/sh
         - -c
@@ -104,7 +104,7 @@ spec:
           value: temporal-internal-frontend:7236
         image: docker.io/temporalio/admin-tools:1.32.2@sha256:4a95866efba29d7e17ab012df5232795e8b0ad0f7d5f9d1ec4df321f7792a754
         imagePullPolicy: IfNotPresent
-        name: create-seabank-render-namespace
+        name: create-temporal-smoke-namespace
         resources:
           limits:
             memory: 256Mi

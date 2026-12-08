@@ -204,9 +204,9 @@ Temporal: {
 		if Takes["render-worker"] {Promotion.worker.namespace},
 	]
 
-	// namespaces are every Temporal namespace the namespace Job makes: the
+	// namespaces are every Temporal namespace the namespace Job makes, sorted: the
 	// claims' and the platform's.
-	namespaces: list.Concat([claims, platform])
+	namespaces: list.SortStrings(list.Concat([claims, platform]))
 
 	// retention is how long a claim's namespace keeps a closed workflow's
 	// history: Temporal's own default, and the chart's for its example
