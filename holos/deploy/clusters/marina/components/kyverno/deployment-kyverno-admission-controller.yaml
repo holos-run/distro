@@ -76,7 +76,7 @@ spec:
         - --apiCallTimeout=30s
         - --maxGlobalContextEntries=0
         - --loggingFormat=text
-        - --v=4
+        - --v=2
         - --omitEvents=PolicyApplied,PolicySkipped
         - --enablePolicyException=false
         - --protectManagedResources=false
@@ -178,7 +178,7 @@ spec:
       initContainers:
       - args:
         - --loggingFormat=text
-        - --v=4
+        - --v=2
         - --openreportsEnabled=false
         env:
         - name: KYVERNO_SERVICEACCOUNT_NAME
