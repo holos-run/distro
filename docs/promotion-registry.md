@@ -184,6 +184,16 @@ pushed to `candidates`, checks the gates, attests both artifacts and copies
 them to `trusted`. Its package comment says what each gate checks and what
 the attestation holds. A failed gate copies nothing and names the gate.
 
+promote does not trust the render. The render step runs the code of the
+commit it renders, so what it pushed and what it says are checked, not
+believed: the `committed-render` gate reads the cluster's committed render,
+`holos/deploy/clusters/<cluster>/` at the commit, from git objects, and
+refuses a components artifact that is not exactly its files, byte for byte,
+and an apps artifact that is not exactly its Applications and AppProjects,
+moved to sync from `trusted`. The cluster's source and the host of its Quay
+are promote's flags, `--source` and `--registry`, which the worker sets, and
+a candidate that names others is refused.
+
 It attests with a cosign key, never with Sigstore's public log, which would
 publish every digest. Two key pairs, made with `cosign generate-key-pair`:
 

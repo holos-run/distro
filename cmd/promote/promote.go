@@ -73,6 +73,7 @@ const (
 const (
 	gateMain        = "main-head"
 	gateCandidate   = "candidate"
+	gateCommitted   = "committed-render"
 	gateSigned      = "signed-commit"
 	gateOnMain      = "on-main"
 	gateNewer       = "newer-than-last-promoted"
@@ -87,7 +88,12 @@ type pinsVerifier func(ctx context.Context, holosDir, deployDir string, stdout i
 
 // promoter promotes one candidate.
 type promoter struct {
-	co         *checkout
+	co *checkout
+	// source is the cluster's git source and registry its Quay's host, which
+	// the worker or break-glass gives, never the candidate: a candidate
+	// that names another is refused.
+	source     string
+	registry   string
 	mainRef    string
 	key        *ecdsa.PrivateKey
 	candidates opener
@@ -198,7 +204,7 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 	// Main's head is the trust root: the keys are read from it. It must be
 	// the head the cluster's source names now, and signed by a key in
 	// signing-keys/ as it holds them, as Argo CD checks a head.
-	gate(gateMain, p.checkMain(ctx, c.Source, mainRev), fmt.Sprintf("%s is main's head in %s, signed by a key in %s%s/", mainRev, c.Source, p.co.prefix, signingKeysDir))
+	gate(gateMain, p.checkMain(ctx, p.source, mainRev), fmt.Sprintf("%s is main's head in %s, signed by a key in %s%s/", mainRev, p.source, p.co.prefix, signingKeysDir))
 
 	// The candidate: the render's output, checked against the registry and
 	// the checkout, so nothing below trusts what a writer to candidates
@@ -212,6 +218,15 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 		}
 	}
 
+	// The render: both artifacts' files are the committed render of the
+	// cluster at the revision, read from git, so a render step that lied
+	// cannot put anything else in trusted.
+	if candOK {
+		candOK = gate(gateCommitted, p.checkCommitted(ctx, c, arts, host), fmt.Sprintf("both artifacts are the committed render of %s at %s, deploy/clusters/%s/", c.Cluster, short(c.Revision), c.Cluster))
+	} else {
+		skip(gateCommitted, "the candidate did not pass")
+	}
+
 	// The source commit.
 	if revKnown {
 		fpr, err := p.co.verifyCommit(ctx, mainRev, c.Revision)
@@ -223,16 +238,11 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 	}
 
 	// The order: the last promoted, by the attestation in trusted.
-	var trustedApps repository
-	if host != "" {
-		trustedApps, err = p.trusted(host + "/" + trustedOrg + "/apps")
-		if err != nil {
-			return nil, err
-		}
+	trustedApps, err := p.trusted(p.registry + "/" + trustedOrg + "/apps")
+	if err != nil {
+		return nil, err
 	}
 	switch {
-	case trustedApps == nil:
-		skip(gateNewer, "the candidate names no registry")
 	case !revKnown:
 		skip(gateNewer, fmt.Sprintf("the commit %q is not in %s", c.Revision, p.co.top))
 	default:
@@ -395,6 +405,9 @@ func (p *promoter) checkCandidate(ctx context.Context, c candidate) (artifacts, 
 	if c.Cluster == "" {
 		return arts, "", errors.New("the candidate names no cluster")
 	}
+	if c.Source != p.source {
+		return arts, "", fmt.Errorf("the candidate names the source %q, not the cluster's, %s", c.Source, p.source)
+	}
 	if !hexRevision.MatchString(c.Revision) {
 		return arts, "", fmt.Errorf("the revision %q is not a full commit hash", c.Revision)
 	}
@@ -404,8 +417,8 @@ func (p *promoter) checkCandidate(ctx context.Context, c candidate) (artifacts, 
 		if rest != candidatesOrg+"/"+a.kind {
 			return arts, "", fmt.Errorf("the %s repository %q is not <host>/%s/%s", a.kind, a.candRepo, candidatesOrg, a.kind)
 		}
-		if host != "" && h != host {
-			return arts, "", fmt.Errorf("the two repositories are on two hosts, %s and %s", host, h)
+		if h != p.registry {
+			return arts, "", fmt.Errorf("the %s repository %q is not on the cluster's registry, %s", a.kind, a.candRepo, p.registry)
 		}
 		host = h
 		a.trustRepo = host + "/" + trustedOrg + "/" + a.kind
@@ -437,7 +450,7 @@ func (p *promoter) checkCandidate(ctx context.Context, c candidate) (artifacts, 
 		a.manifest = m
 		want := map[string]string{
 			revisionAnnotation: c.Revision,
-			sourceAnnotation:   c.Source,
+			sourceAnnotation:   p.source,
 			clusterAnnotation:  c.Cluster,
 			artifactAnnotation: a.kind,
 		}
@@ -492,6 +505,32 @@ func (p *promoter) checkCandidate(ctx context.Context, c candidate) (artifacts, 
 		return arts, host, fmt.Errorf("the tag %s is not cmd/render's tag of %s, %s", c.Tag, c.Revision, tag)
 	}
 	return arts, host, nil
+}
+
+// checkCommitted checks both artifacts' files against the committed render
+// of the cluster at the revision (checkRender).
+func (p *promoter) checkCommitted(ctx context.Context, c candidate, arts artifacts, host string) error {
+	committed, err := p.co.committedTree(ctx, c.Revision, c.Cluster)
+	if err != nil {
+		return err
+	}
+	comps, err := layerFiles(arts.comps().layer)
+	if err != nil {
+		return fmt.Errorf("the components artifact's layer: %w", err)
+	}
+	apps, err := layerFiles(arts.apps().layer)
+	if err != nil {
+		return fmt.Errorf("the apps artifact's layer: %w", err)
+	}
+	trusted := "oci://" + host + "/" + trustedOrg + "/"
+	return checkRender(committed, comps, apps, renderTarget{
+		cluster:       c.Cluster,
+		source:        p.source,
+		deployPrefix:  p.co.prefix + "deploy/clusters/" + c.Cluster + "/",
+		componentsURL: trusted + "components",
+		appsURL:       trusted + "apps",
+		digest:        arts.comps().desc.Digest.String(),
+	})
 }
 
 // checkNewer passes when trusted holds no promoted artifact, when the
@@ -609,7 +648,7 @@ func (p *promoter) attest(ctx context.Context, c candidate, arts artifacts, keys
 	if err != nil {
 		return fmt.Errorf("the pins file of %s at %s: %w", c.Cluster, c.Revision, err)
 	}
-	sourceURI := "git+" + c.Source
+	sourceURI := "git+" + p.source
 	deps := []resourceDescriptor{
 		{Name: depSource, URI: sourceURI + "@refs/heads/main", Digest: map[string]string{"gitCommit": c.Revision}},
 		{Name: depPins, URI: sourceURI + "@" + c.Revision + "#" + p.co.prefix + pinsFile, Digest: map[string]string{"gitBlob": strings.TrimSpace(blob)}},
@@ -746,6 +785,43 @@ func attests(c candidate, kind string) func(statement) error {
 		}
 		return nil
 	}
+}
+
+// checkSource runs the main-head, signed-commit and on-main gates on rev.
+func (p *promoter) checkSource(ctx context.Context, rev string) (*sourceResult, error) {
+	mainRev, err := p.co.commitOf(ctx, p.mainRef)
+	if err != nil {
+		return nil, err
+	}
+	res := &sourceResult{Revision: rev, Main: mainRev}
+	gate := func(name string, err error, ok string) {
+		g := gateResult{Gate: name, Passed: err == nil, Detail: ok}
+		if err != nil {
+			g.Detail = err.Error()
+		}
+		p.logf("gate %s: passed %v: %s", name, g.Passed, g.Detail)
+		res.Gates = append(res.Gates, g)
+	}
+	gate(gateMain, p.checkMain(ctx, p.source, mainRev), fmt.Sprintf("%s is main's head in %s, signed by a key in %s%s/", mainRev, p.source, p.co.prefix, signingKeysDir))
+	if _, err := p.co.commitOf(ctx, rev); err != nil {
+		gate(gateSigned, err, "")
+		gate(gateOnMain, err, "")
+	} else {
+		fpr, err := p.co.verifyCommit(ctx, mainRev, rev)
+		gate(gateSigned, err, fmt.Sprintf("%s is signed by %s, a key in %s%s/ at main", rev, fpr, p.co.prefix, signingKeysDir))
+		gate(gateOnMain, p.checkOnMain(ctx, rev, mainRev), fmt.Sprintf("%s is on the first-parent line of %s, main's head %s", rev, p.mainRef, mainRev))
+	}
+	var failed refusedError
+	for _, g := range res.Gates {
+		if !g.Passed {
+			failed = append(failed, g)
+		}
+	}
+	res.Passed = len(failed) == 0
+	if len(failed) > 0 {
+		return res, failed
+	}
+	return res, nil
 }
 
 // checkMain checks main's head: the cluster's source, at source, names it as
