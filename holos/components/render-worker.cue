@@ -1,6 +1,9 @@
 package holos
 
-import "list"
+import (
+	"list"
+	"strings"
+)
 
 // RenderWorker is the render worker on the build cluster, shipyard (the
 // Attested_Promotion planning project, the-render-worker-and-workflow-on-shipyard):
@@ -100,6 +103,59 @@ RenderWorker: {
 		}
 		// A render that runs longer is killed, its pod with it.
 		deadline: 2400
+	}
+
+	// hook is the receiver of GitHub's push webhook for source
+	// (render-worker hook; interview Q5, Q5a and Q20), which asks each
+	// target's workflow for main's head. It runs in a namespace of its own,
+	// beside the worker's, so the one pod that takes requests from outside
+	// shares a namespace with none of the worker's tokens or its key, and
+	// its route on the ingress gateway's https listener admits nothing of
+	// the worker's.
+	//
+	// Its Temporal identity is its own: the Client temporal-hook-<namespace>,
+	// in the group /platform/render/temporal/hook, which holds the write
+	// role on the worker's Temporal namespace and not the worker role, so it
+	// can neither poll the promote queue nor answer its tasks. Temporal's
+	// authorizer has no role narrower than write that may signal-with-start:
+	// write may also cancel or terminate a workflow there, which the
+	// runbook records (docs/render-worker.md, The push webhook).
+	//
+	// Its webhook secret is made by hand, the Secret secret, never in git,
+	// and set on the repository's webhook.
+	hook: {
+		name:      "render-hook"
+		namespace: "\(RenderWorker.namespace)-hook"
+		// host is its name on the gateway, on a cluster that takes the
+		// worker. A public name reaches it only through a proxy outside the
+		// distro that rewrites Host to it.
+		if Takes["render-worker"] {
+			host: IngressGateway.hosts["render-worker"]
+		}
+		port:      8080
+		// repository is source's owner/name, whose pushes to main count.
+		repository: strings.TrimSuffix(strings.TrimPrefix(source, "https://github.com/"), ".git")
+		secret: {
+			name: "render-hook-github"
+			key:  "secret"
+		}
+		temporal: Temporal.#Claim & {
+			name: RenderWorker.namespace
+			worker: {
+				client: "temporal-hook-\(name)"
+				group: {
+					path:     "platform/render/temporal/hook"
+					resource: "\(name)-temporal-hook"
+				}
+				permissions: ["\(name):write"]
+				store: "temporal-hook"
+			}
+			token: secret: "\(name)-hook-temporal-token"
+		}
+		resources: {
+			requests: {cpu: "10m", memory: "32Mi"}
+			limits: memory: "128Mi"
+		}
 	}
 
 	// roots is the ConfigMap of the targets' private roots, and job the

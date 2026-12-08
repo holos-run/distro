@@ -248,24 +248,28 @@ Temporal: {
 			editor: "\(name):write"
 			viewer: "\(name):read"
 		}
+		// A claim's workers take the defaults below. A platform client that
+		// is not a worker, such as the render hook's (RenderWorker.hook),
+		// sets its own client, group, permissions, store and token Secret,
+		// so it is a second identity on the same Temporal namespace.
 		worker: {
-			client: "temporal-worker-\(name)"
+			client: string | *"temporal-worker-\(name)"
 			group: {
 				// path is under the claim's own groups; a platform worker
 				// names its own, under /platform.
 				path:     string | *"projects/\(name)/temporal/workers"
-				resource: "\(name)-temporal-workers"
+				resource: string | *"\(name)-temporal-workers"
 			}
-			permissions: ["\(name):worker", "\(name):write"]
+			permissions: [...string] | *["\(name):worker", "\(name):write"]
 			secret: {
 				name: "\(client)-oidc"
 				key:  "client-secret"
 			}
 			webhookSecret: "\(client)-webhook"
-			store:         "temporal-worker"
+			store:         string | *"temporal-worker"
 		}
 		token: {
-			secret:          "\(name)-temporal-token"
+			secret:          string | *"\(name)-temporal-token"
 			key:             "token"
 			refreshInterval: "5m"
 			lifespan:        "15m"
@@ -365,7 +369,7 @@ Temporal: {
 		}
 		for V in W.permissions {
 			let ROLE = strings.SplitN(V, ":", 2)[1]
-			GroupAttribute: "\(TC.name)-temporal-workers-\(ROLE)": {
+			GroupAttribute: "\(W.group.resource)-\(ROLE)": {
 				metadata: {
 					namespace: Namespace
 					labels:    Labels

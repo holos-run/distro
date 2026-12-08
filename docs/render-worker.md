@@ -32,6 +32,9 @@ of `holos/pins/shipyard.cue`. The source is
 | Workflow | `PromoteCluster`, ID `promote-<cluster>`, on the task queue `promote` |
 | Promote worker | Deployment `render-worker-promote`, task queue `promote`: runs the workflow, every activity, and the `promote` built into the image |
 | Render Job | one Job per render, `render-<cluster>-<commit>-<suffix>`, from the template in the ConfigMap `render-worker-job`: runs the commit's own `cmd/render` |
+| Poll schedule | `poll-main-<cluster>`, one per target, made or updated by the promote worker when it starts: runs `PollMain` every 5 minutes |
+| Push webhook | Deployment `render-hook` in the namespace `seabank-render-hook`, behind `render-worker.<domain>` on the ingress gateway: `render-worker hook` |
+| Hook's Temporal client | the Keycloak Client `temporal-hook-seabank-render`, in the group `/platform/render/temporal/hook`, which holds `seabank-render:write` alone; its token is the Secret `seabank-render-hook-temporal-token` in `seabank-render-hook` |
 
 Only a render Job runs the code of a commit, and only after the promote
 worker ran `promote check-source` on the commit: `main`'s head is the
@@ -172,6 +175,80 @@ Temporal's system read role, can read the history. A failure carries only
 the last line of what failed, cut to 512 bytes; the whole of a render's
 output is in its pod's log while the Job lasts, an hour at most after it
 ends if the worker could not delete it.
+
+## What starts it
+
+Three things ask for a render, all with signal-with-start of
+`promote-<cluster>`, so each joins a run that is going and starts one that is
+not: a push to `main` through GitHub's webhook, the poll schedule as the
+webhook's fallback, and a start by hand, below.
+
+### The push webhook
+
+holos-run/distro has a webhook for push events, JSON, with SSL verification
+and a secret. GitHub sends it to a public name outside the distro, which a
+proxy at the site forwards to `render-worker.<domain>` on shipyard's ingress
+gateway, from GitHub's hook ranges (the `hooks` of
+`https://api.github.com/meta`) and the site's own network alone. The
+gateway sends it to the `render-hook` Service, and a NetworkPolicy lets
+only the gateway reach the pod.
+
+`render-worker hook`:
+
+- answers 401 unless `X-Hub-Signature-256` is the HMAC-SHA256 of the body
+  under the secret, read from the Secret `render-hook-github` for every
+  request;
+- answers 409 to an `X-GitHub-Delivery` it already handled, a redelivery
+  among them. It remembers them in memory for 72 hours, so a restart
+  forgets them; it runs one replica. A delivery whose signal failed (502)
+  is forgotten, so GitHub's redelivery tries it again;
+- answers 200 `pong` to a ping and 200 `ignored` to every other event, a
+  push to another branch, a tag, another repository's push and the
+  deletion of `main`;
+- answers 202 to a push to `main` once it signalled each target, which
+  `RENDER_HOOK_CLUSTERS` lists (`RenderWorker.targets`).
+
+It asks for `main`'s head, an empty commit, never for the payload's
+`after`, which it only logs. The workflow resolves `main` with `git
+ls-remote` when it gets to the request, a request for `main`'s head wins its
+coalescing, and `promote` checks whatever commit it renders. So a payload
+cannot steer a render to any commit but `main`'s head.
+
+Its namespace holds only the hook, its webhook secret and its Temporal
+token, apart from the worker's key and robots. Its Temporal client is its
+own, with `seabank-render:write` and not `worker`, so it cannot poll the
+`promote` queue or complete its tasks. Temporal's authorizer has no role
+narrower than write that can signal-with-start, so a stolen hook token
+could also cancel or terminate a workflow in `seabank-render`, or start
+one, which runs only code the worker's image registered. Its egress is DNS
+and the ingress gateway, for Temporal's frontend, alone.
+
+The secret is made by hand, never in git. To rotate it, make a new one,
+replace the Secret with `kubectl create secret generic render-hook-github
+--from-file=secret=<file> --dry-run=client -o yaml | kubectl replace -f -`,
+and set the same value on the webhook with `gh api -X PATCH
+repos/holos-run/distro/hooks/<id>/config -f secret=...`. The hook reads the
+Secret again for every request; the kubelet updates the mounted file within
+a minute or two, and deliveries refused meanwhile can be redelivered.
+
+### The poll schedule
+
+When it starts, the promote worker creates, or updates, a schedule per
+target, `poll-main-<cluster>`, every `RENDER_WORKER_POLL_INTERVAL` (5
+minutes by default), with overlapping polls skipped. Each poll runs
+`PollMain` on the `promote` queue: `ResolveMain`, then `LastRendered`, which
+describes the latest run of `promote-<cluster>` and reads, from a closed
+run's result or its failure's details, the commit it tried last. It signals
+for `main`'s head (`SignalPromote`) when no run is kept, when a run is
+running, which coalesces as any request does, or when `main`'s head is not
+the commit the closed run tried last. So a missed delivery is picked up
+within one interval, an idle cluster starts no render Job, and a head that
+was refused or failed is not tried again every interval: a new commit on
+`main` or a start by hand tries again.
+
+To pause it, `temporal schedule toggle --pause -s poll-main-<cluster>` with
+the admin tools, below; the worker leaves a schedule's paused state alone
+when it updates it.
 
 ## Starting it by hand
 

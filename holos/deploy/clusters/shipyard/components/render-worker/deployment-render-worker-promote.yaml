@@ -53,7 +53,7 @@ spec:
                       value: /etc/render-worker/job/job.json
                     - name: SSL_CERT_DIR
                       value: /etc/ssl/certs:/etc/render-worker/roots
-                  image: ghcr.io/holos-run/render-worker:0.2.0@sha256:9512ff0134326343e1490413ad8aa062202a55b5e8a180ec5bc080ad635f7136
+                  image: ghcr.io/holos-run/render-worker:0.3.0@sha256:7d92cface91fb08347ca77f9d1edfda9a06ca445f18fa250bcc73eaf12330e30
                   name: worker
                   resources:
                     limits:
