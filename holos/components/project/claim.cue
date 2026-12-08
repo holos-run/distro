@@ -2047,9 +2047,11 @@ import (
 					path: (Source.#Path & {deploy: Directory}).path
 				}
 				syncPolicy: {
-					automated: {
-						prune:    true
-						selfHeal: true
+					if Cluster.autoSync {
+						automated: {
+							prune:    true
+							selfHeal: true
+						}
 					}
 					syncOptions: ["ServerSideApply=true"]
 					retry: {
