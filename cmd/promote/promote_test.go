@@ -116,6 +116,7 @@ func newFixture(t *testing.T) *fixture {
 	f.write("holos/signing-keys/"+f.trusted+".asc", f.exportGPG(f.trusted))
 	f.write("holos/attestation-keys/worker.pub", string(pubs["worker"]))
 	f.write("holos/attestation-keys/breakglass.pub", string(pubs["breakglass"]))
+	f.writeArgo()
 	f.commit("c0", f.trusted)
 	f.commit("c1", f.trusted)
 	f.git("branch", "side")
@@ -193,9 +194,104 @@ func (f *fixture) write(file, data string) {
 	}
 }
 
-// commit commits a change, signed with key, or unsigned with none.
+// deployDir is the committed render of marina in the fixture.
+const deployDir = "holos/deploy/clusters/marina/"
+
+// writeArgo writes the committed render's Applications and AppProject, as
+// a render with no componentsDigest writes them: syncing the committed
+// render from the source, the checkout itself.
+func (f *fixture) writeArgo() {
+	app := func(name, dir string) string {
+		return fmt.Sprintf(`apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+    name: %s
+    namespace: argocd
+spec:
+    destination:
+        server: https://kubernetes.default.svc
+    project: platform
+    source:
+        path: holos/deploy/clusters/marina/components/%s
+        repoURL: %s
+        targetRevision: main
+    syncPolicy:
+        automated:
+            prune: true
+`, name, dir, f.dir)
+	}
+	f.write(deployDir+"components/argocd-apps/application-argocd-apps.yaml", app("argocd-apps", "argocd-apps"))
+	f.write(deployDir+"components/argocd-apps/application-hello.yaml", app("hello", "hello"))
+	f.write(deployDir+"components/argocd-apps/appproject-platform.yaml", fmt.Sprintf(`apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+    name: platform
+    namespace: argocd
+spec:
+    description: The platform's components, synced from %s
+    signatureKeys:
+        - keyID: 7716CCA9F8F7BE25
+    sourceRepos:
+        - %s
+`, f.dir, f.dir))
+}
+
+// ociApps is the apps artifact an honest render pushes: the committed
+// Applications, but the root, syncing the components artifact at digest in
+// trusted, and the AppProject allowing the trusted repositories alone.
+func (f *fixture) ociApps(digest string) map[string]string {
+	trusted := "oci://" + f.host + "/trusted/"
+	return map[string]string{
+		"components/argocd-apps/application-hello.yaml": fmt.Sprintf(`apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+    name: hello
+    namespace: argocd
+spec:
+    destination:
+        server: https://kubernetes.default.svc
+    project: platform
+    source:
+        path: components/hello
+        repoURL: %scomponents
+        targetRevision: %s
+    syncPolicy:
+        automated:
+            prune: true
+`, trusted, digest),
+		"components/argocd-apps/appproject-platform.yaml": fmt.Sprintf(`apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+    name: platform
+    namespace: argocd
+spec:
+    description: The platform's components, synced from %scomponents
+    sourceRepos:
+        - %scomponents
+        - %sapps
+`, trusted, trusted, trusted),
+	}
+}
+
+// committedComponents is the committed render of marina at rev but its
+// Applications and AppProjects: what an honest render's first pass pushes.
+func (f *fixture) committedComponents(rev string) map[string]string {
+	files := map[string]string{}
+	for _, p := range strings.Split(f.git("ls-tree", "-r", "--name-only", rev, "--", deployDir), "\n") {
+		rel := strings.TrimPrefix(p, deployDir)
+		if p == "" || strings.HasPrefix(rel, "components/argocd-apps/") {
+			continue
+		}
+		files[rel] = f.git("show", rev+":"+p) + "\n"
+	}
+	return files
+}
+
+// commit commits a change, signed with key, or unsigned with none. Each
+// commit changes the committed render too.
 func (f *fixture) commit(name, key string) {
 	f.write("holos/"+name+".txt", name+"\n")
+	f.write(deployDir+"components/hello/deployment.yaml", "image: ghcr.io/holos-run/holos-controller:v0.1.0@sha256:"+strings.Repeat("0", 64)+"\n# "+name+"\n")
 	f.git("add", "-A")
 	if key == "" {
 		f.git("commit", "-q", "--no-gpg-sign", "-m", name)
@@ -209,6 +305,11 @@ func (f *fixture) commit(name, key string) {
 type pushOpts struct {
 	appsExtra       string // more content in the apps artifact's file
 	componentsAnnot string // the apps artifact's run.holos.distro.components, if not the components digest
+	// lieComponents and lieApps change the files a render pushes, as a
+	// render step that lies would; the tree digest is computed over what
+	// is pushed, so it matches.
+	lieComponents func(files map[string]string)
+	lieApps       func(files map[string]string, digest string)
 }
 
 // push pushes a candidate of the commit to candidates, as cmd/render would,
@@ -226,8 +327,9 @@ func (f *fixture) pushWith(name string, o pushOpts) candidate {
 	}
 	// The source is the fixture's checkout, where git ls-remote reads main.
 	c := candidate{Cluster: "marina", Revision: rev, Source: f.dir, Tag: tag}
-	compsFiles := map[string]string{
-		"components/hello/deployment.yaml": "image: ghcr.io/holos-run/holos-controller:v0.1.0@sha256:" + strings.Repeat("0", 64) + "\n# " + name + "\n",
+	compsFiles := f.committedComponents(rev)
+	if o.lieComponents != nil {
+		o.lieComponents(compsFiles)
 	}
 	comps := f.pushArtifact("components", rev, c.Source, tag, nil, compsFiles)
 	c.Components = artifactRef{Repository: f.host + "/candidates/components", Digest: comps.String()}
@@ -235,8 +337,10 @@ func (f *fixture) pushWith(name string, o pushOpts) candidate {
 	if o.componentsAnnot != "" {
 		annot = o.componentsAnnot
 	}
-	appsFiles := map[string]string{
-		"components/argocd-apps/application-hello.yaml": "digest: " + comps.String() + "\n" + o.appsExtra,
+	appsFiles := f.ociApps(comps.String())
+	appsFiles["components/argocd-apps/application-hello.yaml"] += o.appsExtra
+	if o.lieApps != nil {
+		o.lieApps(appsFiles, comps.String())
 	}
 	apps := f.pushArtifact("apps", rev, c.Source, tag, map[string]string{componentsAnnotation: annot}, appsFiles)
 	c.Apps = artifactRef{Repository: f.host + "/candidates/apps", Digest: apps.String()}
@@ -326,7 +430,7 @@ func (f *fixture) promote(c candidate, key string, pinsErr error, extra ...strin
 		return []verifypins.Image{{Pin: "holosController", Image: "ghcr.io/holos-run/holos-controller", Version: "0.1.0", Digest: "sha256:" + strings.Repeat("0", 64), Pinned: []string{"marina"}}}, nil
 	}
 	err := run(context.Background(),
-		append([]string{"--candidate", "-", "--key", f.keys[key], "--holos", filepath.Join(f.dir, "holos"), "--main", f.mainRef(), "--invocation", "test"}, extra...),
+		append([]string{"--candidate", "-", "--key", f.keys[key], "--source", f.dir, "--registry", f.host, "--holos", filepath.Join(f.dir, "holos"), "--main", f.mainRef(), "--invocation", "test"}, extra...),
 		bytes.NewReader(data), &stdout, &stderr,
 		func(k string) string {
 			if k == "COSIGN_PASSWORD" {
@@ -915,4 +1019,116 @@ func quayReferrers(h http.Handler) http.Handler {
 		}
 		h.ServeHTTP(w, r)
 	})
+}
+
+// TestLyingRender pushes candidates a render step that lies would push,
+// each with a tree digest computed over what it pushed, so the candidate
+// gate passes: the committed-render gate refuses each, and nothing reaches
+// trusted. Then the honest render of the same commit is promoted.
+func TestLyingRender(t *testing.T) {
+	f := newFixture(t)
+	const hello = "components/argocd-apps/application-hello.yaml"
+	const project = "components/argocd-apps/appproject-platform.yaml"
+	evilApp := func(digest string) string {
+		return strings.ReplaceAll(strings.ReplaceAll(f.ociApps(digest)[hello], "name: hello", "name: evil"), "components/hello", "components/evil")
+	}
+	for _, tc := range []struct {
+		name     string
+		opts     pushOpts
+		contains string
+	}{
+		{"an extra file in components", pushOpts{lieComponents: func(m map[string]string) {
+			m["components/hello/clusterrolebinding.yaml"] = "kind: ClusterRoleBinding\n"
+		}}, "components/hello/clusterrolebinding.yaml is in the components artifact but not committed"},
+		{"a changed file in components", pushOpts{lieComponents: func(m map[string]string) {
+			m["components/hello/deployment.yaml"] = "image: ghcr.io/evil/evil:latest\n"
+		}}, "components/hello/deployment.yaml in the components artifact is not the committed file"},
+		{"a dropped file in components", pushOpts{lieComponents: func(m map[string]string) {
+			delete(m, "components/hello/deployment.yaml")
+		}}, "is committed but not in the components artifact"},
+		{"an Application in components", pushOpts{lieComponents: func(m map[string]string) {
+			m["components/argocd-apps/application-hello.yaml"] = f.ociApps("sha256:00")[hello]
+		}}, "is in the components artifact but is an Application or AppProject"},
+		{"an extra Application", pushOpts{lieApps: func(m map[string]string, d string) {
+			m["components/argocd-apps/application-evil.yaml"] = evilApp(d)
+		}}, "application-evil.yaml is in the apps artifact but is no committed Application or AppProject"},
+		{"an Application in place of the committed one", pushOpts{lieApps: func(m map[string]string, d string) {
+			m[hello] = evilApp(d)
+		}}, "Application evil in place of the committed Application hello"},
+		{"an Application that syncs from elsewhere", pushOpts{lieApps: func(m map[string]string, d string) {
+			m[hello] = strings.ReplaceAll(m[hello], "oci://"+f.host+"/trusted/components", "https://github.com/evil/evil.git")
+		}}, "Application hello differs from the committed one"},
+		{"an Application at another digest", pushOpts{lieApps: func(m map[string]string, d string) {
+			m[hello] = strings.ReplaceAll(m[hello], d, "sha256:"+strings.Repeat("e", 64))
+		}}, "Application hello differs from the committed one"},
+		{"an Application with another destination", pushOpts{lieApps: func(m map[string]string, d string) {
+			m[hello] = strings.ReplaceAll(m[hello], "project: platform", "project: platform\n    ignoreDifferences: []")
+		}}, "Application hello differs from the committed one"},
+		{"an AppProject that allows more", pushOpts{lieApps: func(m map[string]string, d string) {
+			m[project] += "        - https://github.com/evil/evil.git\n"
+		}}, "AppProject platform allows"},
+		{"the root Application", pushOpts{lieApps: func(m map[string]string, d string) {
+			m["components/argocd-apps/application-argocd-apps.yaml"] = strings.ReplaceAll(evilApp(d), "name: evil", "name: argocd-apps")
+		}}, "the root Application, is in the apps artifact"},
+		{"a dropped AppProject", pushOpts{lieApps: func(m map[string]string, d string) {
+			delete(m, project)
+		}}, "appproject-platform.yaml is committed but not in the apps artifact"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := f.pushWith("c2", tc.opts)
+			res, err := f.promote(c, "worker", nil, "--allow-no-floor")
+			f.refused(res, err, c, gateCommitted, tc.contains)
+			// The lie got past every check but the committed render's.
+			for _, g := range res.Gates {
+				if g.Gate == gateCandidate && !g.Passed {
+					t.Errorf("the candidate gate failed: %s", g.Detail)
+				}
+			}
+		})
+	}
+
+	t.Run("a candidate of another source or registry", func(t *testing.T) {
+		c := f.push("c2")
+		c.Source = "https://github.com/evil/evil.git"
+		res, err := f.promote(c, "worker", nil, "--allow-no-floor")
+		f.refused(res, err, c, gateCandidate, "not the cluster's")
+		c = f.push("c2")
+		c.Components.Repository = "evil.example.com/candidates/components"
+		res, err = f.promote(c, "worker", nil, "--allow-no-floor")
+		f.refused(res, err, c, gateCandidate, "not on the cluster's registry")
+	})
+
+	c := f.push("c2")
+	res, err := f.promote(c, "worker", nil, "--allow-no-floor")
+	if err != nil || !res.Promoted {
+		t.Fatalf("the honest render: %v %+v", err, res)
+	}
+}
+
+func TestCheckSource(t *testing.T) {
+	f := newFixture(t)
+	check := func(name string) (*sourceResult, error) {
+		var stdout, stderr bytes.Buffer
+		err := run(context.Background(), []string{"check-source", "--source", f.dir, "--revision", f.commits[name],
+			"--holos", filepath.Join(f.dir, "holos"), "--main", f.mainRef()}, nil, &stdout, &stderr, os.Getenv, deps{})
+		var res sourceResult
+		if jerr := json.Unmarshal(stdout.Bytes(), &res); jerr != nil {
+			t.Fatalf("%s: %v: %v: %s", name, err, jerr, stderr.String())
+		}
+		return &res, err
+	}
+	if res, err := check("c3"); err != nil || !res.Passed {
+		t.Fatalf("c3: %v %+v", err, res)
+	}
+	for name, gate := range map[string]string{"unsigned": gateSigned, "other-key": gateSigned, "pr-commit": gateOnMain, "off-main": gateOnMain} {
+		res, err := check(name)
+		var re refusedError
+		if !errors.As(err, &re) || res.Passed || len(re) != 1 || re[0].Gate != gate {
+			t.Errorf("%s: %v %+v", name, err, res)
+		}
+	}
+	f.main = "at-c4"
+	if res, err := check("c3"); err == nil || res.Passed || res.Gates[0].Passed {
+		t.Errorf("a stale main: %v %+v", err, res)
+	}
 }

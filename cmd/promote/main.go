@@ -6,18 +6,31 @@
 //
 //	go run ./cmd/render --cluster marina > candidate.json
 //	COSIGN_PASSWORD=... go run ./cmd/promote --candidate candidate.json --key cosign.key \
+//	  --source https://github.com/holos-run/distro.git --registry <the cluster's Quay host> \
 //	  --candidates-registry-config candidates.json --trusted-registry-config trusted.json
+//
+// promote check-source checks a commit before anything runs its code: the
+// main-head, signed-commit and on-main gates alone, on --revision, with the
+// same flags. The render worker runs it before each render:
+//
+//	go run ./cmd/promote check-source --source <url> --revision <commit> [--holos holos] [--main origin/main]
 //
 // # Inputs
 //
 // --candidate is cmd/render's output, the JSON it writes to stdout, or - for
-// stdin. It is a trusted input: it must come straight from the render step
-// of the same workflow, or from break-glass's own render, never from the
-// registry or another party. It names what the render made: the commit, the
-// digests and the tree digest of its holos.manifest.json. promote checks
-// that the registry holds exactly that (the candidate gate, below), so a
-// writer to candidates cannot swap what is promoted, but it does not render
-// again, so it cannot tell a render step that lied.
+// stdin. promote trusts none of it: the render step runs the code of the
+// commit it renders, so it may lie, or be made to. The candidate names the
+// commit, the tag and the digests; every gate checks them against git and
+// the registry, and the committed-render gate checks every file of both
+// artifacts against the committed render of the cluster at that commit,
+// read from git objects. A render that added, dropped or changed a file,
+// or made its own tree digest to match, is refused.
+//
+// --source is the cluster's git source, the distro's repository, whose main
+// promote reads with git ls-remote, and --registry the host of the
+// cluster's Quay. The worker sets them from its own configuration, and
+// break-glass gives them by hand; a candidate that names another source or
+// registry is refused.
 //
 // --holos is the CUE module, holos/ in a git checkout of the distro with its
 // whole history, not a shallow clone. Everything promote reads from git is
@@ -65,8 +78,9 @@
 //  0. main-head: --main is main's head in the cluster's source now, and is
 //     signed by a key in holos/signing-keys/ as it holds them, as Argo CD
 //     checks a head: the keys every other gate reads come from it.
-//  1. candidate: the repositories are <host>/candidates/components and
-//     <host>/candidates/apps; the tag resolves in each to the digest the
+//  1. candidate: the candidate names --source, and the repositories are
+//     <--registry>/candidates/components and <--registry>/candidates/apps;
+//     the tag resolves in each to the digest the
 //     render reported; each is cmd/render's artifact, an image manifest with
 //     its artifact type and one tar+gzip layer, whose annotations name the
 //     cluster, the revision, the source and which artifact it is, and the
@@ -78,14 +92,24 @@
 //     the render reported for its holos.manifest.json (holos's: the sha256
 //     of the lines "<sha256>  <path>\n", sorted by path). A candidate rendered with a
 //     site directory is refused: its site commit is not checked yet.
-//  2. signed-commit: git verify-commit of the revision, with a keyring of the
+//  2. committed-render: every file of the two layers is the committed render
+//     of the cluster at the revision, deploy/clusters/<cluster>/ read from
+//     git objects (committed.go): the components artifact is exactly the
+//     committed files but the Applications and AppProjects, byte for byte;
+//     the apps artifact is exactly the committed Applications and
+//     AppProjects but the root Application, at the same paths, each the
+//     committed document with its source moved to its directory of the
+//     components artifact, at its digest, in trusted, and each AppProject
+//     allowing exactly the trusted repositories, with no signature keys.
+//     Nothing else may differ, and nothing may be added.
+//  3. signed-commit: git verify-commit of the revision, with a keyring of the
 //     keys in holos/signing-keys/ at main's head alone, the maintainer's and
 //     GitHub's web-flow key, so a merge in GitHub's UI passes. gpg's status
 //     must say GOODSIG and VALIDSIG by one of those keys.
-//  3. on-main: the revision is on the first-parent line of main's head: a
+//  4. on-main: the revision is on the first-parent line of main's head: a
 //     merge or a direct push that was main's head, not a commit of a branch
 //     merged into main, which was never checked as a head.
-//  4. newer-than-last-promoted: the floor, the last promoted, is the newest
+//  5. newer-than-last-promoted: the floor, the last promoted, is the newest
 //     tag of <host>/trusted/apps, which must have an attestation that
 //     verifies with a key main commits and names that tag, the apps
 //     artifact and the cluster; its commit is the source commit that
@@ -96,12 +120,12 @@
 //     main's first-parent line, and the revision must descend from it. The same commit passes only
 //     with the same tag and apps digest, and is then already promoted:
 //     nothing new is pushed.
-//  5. trusted-tag: the tag, in trusted, is free or names the same artifact.
+//  6. trusted-tag: the tag, in trusted, is free or names the same artifact.
 //     A tag is never moved.
-//  6. pins: verify-pins on the pins of the revision, holos/pins read from
-//     git at that commit, and on the components artifact's files, the
-//     render's output rather than the committed tree.
-//  7. attestation: each artifact's attestation, signed with --key, verifies
+//  7. pins: verify-pins on the pins of the revision, holos/pins read from
+//     git at that commit, and on the components artifact's files, which the
+//     committed-render gate checked are the committed render's.
+//  8. attestation: each artifact's attestation, signed with --key, verifies
 //     with a public key main commits, and that key is --key's.
 //
 // # The attestation
@@ -175,9 +199,11 @@ import (
 	"go.holos.run/distro/internal/verifypins"
 )
 
-const usage = `usage: promote --candidate <file|-> --key <cosign.key> [--holos <dir>] [--main <ref>]
+const usage = `usage: promote --candidate <file|-> --key <cosign.key> --source <url> --registry <host>
+               [--holos <dir>] [--main <ref>]
                [--candidates-registry-config <file>] [--trusted-registry-config <file>]
                [--invocation <id>] [--allow-no-floor]
+       promote check-source --source <url> --revision <commit> [--holos <dir>] [--main <ref>]
 
 Checks the gates on the candidate cmd/render --cluster pushed, attests both
 artifacts with the key, and copies them with their attestations to the
@@ -202,6 +228,8 @@ func main() {
 
 type options struct {
 	candidate        string
+	source           string
+	registry         string
 	holos            string
 	main             string
 	key              string
@@ -225,6 +253,8 @@ func parse(args []string, stderr io.Writer) (options, error) {
 	fs := flag.NewFlagSet("promote", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&o.candidate, "candidate", "", "cmd/render --cluster's output, a file, or - for stdin")
+	fs.StringVar(&o.source, "source", "", "the cluster's git source, the distro's repository; the candidate must name it")
+	fs.StringVar(&o.registry, "registry", "", "the host of the cluster's Quay; the candidate's repositories must be on it")
 	fs.StringVar(&o.holos, "holos", "holos", "the CUE module, in a git checkout of the distro with its history")
 	fs.StringVar(&o.main, "main", "origin/main", "main's head in the checkout, fetched")
 	fs.StringVar(&o.key, "key", "", "the cosign private key to attest with, the worker's or break-glass's; its password is $COSIGN_PASSWORD")
@@ -243,14 +273,17 @@ func parse(args []string, stderr io.Writer) (options, error) {
 		fs.Usage()
 		return o, fmt.Errorf("unexpected argument %q", fs.Arg(0))
 	}
-	if o.candidate == "" || o.key == "" {
+	if o.candidate == "" || o.key == "" || o.source == "" || o.registry == "" {
 		fs.Usage()
-		return o, errors.New("--candidate and --key are required")
+		return o, errors.New("--candidate, --key, --source and --registry are required")
 	}
 	return o, nil
 }
 
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string, d deps) error {
+	if len(args) > 0 && args[0] == "check-source" {
+		return checkSource(ctx, args[1:], stdout, stderr)
+	}
 	o, err := parse(args, stderr)
 	if err != nil {
 		return err
@@ -293,6 +326,8 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	}
 	p := &promoter{
 		co:           co,
+		source:       o.source,
+		registry:     o.registry,
 		mainRef:      o.main,
 		key:          key,
 		candidates:   cands,
@@ -318,6 +353,51 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		}
 		if res.Promoted {
 			p.logf("promoted %s at %s: %s, %s", c.Cluster, c.Tag, res.Components.Reference, res.Apps.Reference)
+		}
+	}
+	return err
+}
+
+// sourceResult is what check-source writes to stdout, as JSON.
+type sourceResult struct {
+	Revision string       `json:"revision"`
+	Main     string       `json:"main"`
+	Passed   bool         `json:"passed"`
+	Gates    []gateResult `json:"gates"`
+}
+
+// checkSource runs the gates on a commit that come before any of its code
+// runs: main-head, signed-commit and on-main, as promote runs them. It
+// writes the result as JSON, and fails with a refusedError if a gate failed.
+func checkSource(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("promote check-source", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	source := fs.String("source", "", "the cluster's git source, the distro's repository")
+	revision := fs.String("revision", "", "the commit to check, a full hash")
+	holos := fs.String("holos", "holos", "the CUE module, in a git checkout of the distro with its history")
+	mainRef := fs.String("main", "origin/main", "main's head in the checkout, fetched")
+	fs.Usage = func() {
+		fmt.Fprint(stderr, usage)
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 || *source == "" || !hexRevision.MatchString(*revision) {
+		fs.Usage()
+		return errors.New("check-source needs --source and --revision, a full commit hash")
+	}
+	co, err := openCheckout(ctx, *holos)
+	if err != nil {
+		return err
+	}
+	p := &promoter{co: co, source: *source, mainRef: *mainRef, stderr: stderr}
+	res, err := p.checkSource(ctx, *revision)
+	if res != nil {
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		if werr := enc.Encode(res); werr != nil && err == nil {
+			err = werr
 		}
 	}
 	return err
