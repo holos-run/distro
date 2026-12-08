@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "8b65b7192e8e390fd02c431416ec9bd4148374db18d53b05b15c45d4f471e96e",
+  "tree": "32420d08762ae62e811917eff3080369c213c4cf045730110324dff4e6dc569a",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -10841,7 +10841,7 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-kargo.yaml",
       "digest": {
-        "sha256": "d902453f35a4cc34c50601147604631697f8dcf00e89758721d82bebd09b3dbb"
+        "sha256": "65726384604b485ae7ee0b7555423eb3a1a37eb0333e0ecc7d6c05698b77c2f7"
       },
       "component": "marina:argocd-apps"
     },
@@ -13837,6 +13837,27 @@
       "component": "marina:kargo"
     },
     {
+      "path": "clusters/marina/components/kargo/namespace-seabank-promotion.yaml",
+      "digest": {
+        "sha256": "980ada6f9d473f113485061ed0181410f259e9c84445b29b3958d3a092fecb0d"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/project-seabank-promotion.yaml",
+      "digest": {
+        "sha256": "507dbf94e178dd2f9490d3e0283ff9217a2d054dc23530eecb7bcb50d744ce09"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/projectconfig-seabank-promotion.yaml",
+      "digest": {
+        "sha256": "63cddda46bb426953a8cb2b7dc8efb512efcae8f699687cf84ade049816413d3"
+      },
+      "component": "marina:kargo"
+    },
+    {
       "path": "clusters/marina/components/kargo/referencegrant-trusted-sync.yaml",
       "digest": {
         "sha256": "b8ef2324dc1a5bfe3cfa64448c641b1fdaeb4f95e6fc54b7000401d7b196642e"
@@ -13977,9 +13998,23 @@
       "component": "marina:kargo"
     },
     {
+      "path": "clusters/marina/components/kargo/stage-marina.yaml",
+      "digest": {
+        "sha256": "531702af3d1d67164b64b8c5fb62099ee141fe6777d96e214ffaac3bc50b773b"
+      },
+      "component": "marina:kargo"
+    },
+    {
       "path": "clusters/marina/components/kargo/validatingwebhookconfiguration-kargo.yaml",
       "digest": {
         "sha256": "58cbb27d3438c1c9f79a74ead504cc2917ad4a1bb45a01bfee3a3aec5a13190d"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/warehouse-apps.yaml",
+      "digest": {
+        "sha256": "9310b7bf2157bb50ab6636ceed96c8dec93197966acf62b39adb8991a0a1a816"
       },
       "component": "marina:kargo"
     },

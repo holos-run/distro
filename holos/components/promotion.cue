@@ -59,6 +59,37 @@ Promotion: {
 		apps:       "apps"
 	}
 
+	// root is the root Application, which syncs the apps artifact from
+	// trusted at a digest. Bootstrap applies it and Kargo moves it, so no
+	// render of the artifacts holds it (Sync.root); it keeps the git root's
+	// name, argocd-apps, so the cutover from git orphans nothing and the
+	// committed render's git root, which keeps the name, is the way back
+	// (docs/bootstrap-and-break-glass.md).
+	root: "argocd-apps"
+
+	// kargo is the cluster's own Kargo Project that promotes its apps
+	// artifact into the root (cut-marina-over-to-its-trusted-artifact): a
+	// Warehouse on trusted's apps repository, and one Stage, named after the
+	// cluster, that auto-promotes each new Freight into the root by digest.
+	// The kargo component renders them, into the components artifact. The
+	// root carries the annotation authorized, which lets the Stage alone
+	// move it.
+	kargo: {
+		project:   "\(Brand.slug)-promotion"
+		warehouse: artifacts.apps
+		stage:     Cluster.name
+		// image is the apps artifact as the Warehouse names it, without the
+		// oci:// scheme the root's repoURL has.
+		image: "\(Quay.host)/\(trusted)/\(artifacts.apps)"
+		// tags are the tags the Warehouse considers: cmd/render's, which
+		// start with the 8-digit commit count and sort in commit order. Not
+		// the sha256-<digest> tags a cosign or oras copy can leave, which
+		// would sort after every real one, nor a site's, which promote
+		// refuses.
+		tags: "^[0-9]{8}-"
+		authorized: "kargo.akuity.io/authorized-stage": "\(project):\(stage)"
+	}
+
 	// organizations are the two, by name, with their robots, each by its
 	// short name: Quay names it <organization>+<name>. Each robot holds its
 	// role on every repository in the organization: the controller grants it

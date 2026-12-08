@@ -1236,7 +1236,7 @@ entries have no hand step.
 | `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard, in the ambient namespace `temporal` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
 | `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard, which Argo CD neither prunes nor deletes |
 | `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
-| `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; no API server or UI (Kargo, below) |
+| `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root; no API server or UI (Kargo, below) |
 | `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (marina), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `product-<product>-<claim>` | One per product of a binding in `bindings/` that lands on the cluster, from `components/product-<product>` (Products and bindings, below). `product-planboard-<claim>` is the board: the claim's three public Quay `Repository` objects, the credential provider's `Role` on the two Secrets the owner makes, an `AuthorizationPolicy` for the board's host on the shim's `Gateway`, the Sync hook `planboard-<claim>` in `ate-system`, which makes the actor, a `ConfigMap` of that name beside it, which carries the hook's hash so that a change to the hook starts a sync (The board as an actor, below), the board's `HTTPRoute` on the ingress Gateway, and the login it routes to: oauth2-proxy `planboard-oauth2-proxy` in the claim's namespace, its cookie secret, the Istio `AuthorizationPolicy` that admits the ingress Gateway to it, and the Keycloak public `Client` `planboard-<claim>`, and the waypoint the login reaches the board through: its `Gateway` and parameters `ConfigMap` `planboard-waypoint`, the `ServiceEntry` and `DestinationRule` `planboard-shim` and the `TrafficExtension` `planboard-waypoint`, in the claim's namespace, with the waypoint's `RequestAuthentication` and `AuthorizationPolicy` `planboard` in the claim's own directory (The board's hostname and The board's login, below); and the agent, on kagent's Claude harness: the `Harness` `claude`, the `ModelConfig`, `AgentTemplate` and `Agent` `<claim>-planning` and `<claim>-planning-test`, the `EgressPolicy` `github` and a placeholder `WorkerPool` `<class>` in the claim's namespace, and the `WorkerPool` `<class>-<claim>` in `ate-workers` that its actors run on, `<class>` the claim's `runtime.sandboxClass`, `gvisor` by default (The agent, below) |
@@ -7074,6 +7074,22 @@ index digest, from the OCI chart `oci://ghcr.io/akuity/kargo-charts/kargo`
   `cert-manager.io/inject-ca-from` annotation already names, and not the
   chart's self-signed `Issuer`, which approver-policy would deny. The API
   server reaches the pod's 9443 directly.
+- **The cluster's own promotion.** On a cluster that promotes
+  (`Promotion.kargo`, `components/promotion.cue`; marina), the kargo
+  component also renders the `Project` `seabank-promotion`, its namespace,
+  labelled as a `Project`'s and restricted, its `ProjectConfig`, the
+  `Warehouse` `apps` on `quay.$domain/trusted/apps`, which selects tags
+  lexically and only those that start with an 8-digit commit count, so not
+  a `sha256-<digest>` tag a copy may leave, and the `Stage` named after the
+  cluster, which auto-promotes each new `Freight` into the root
+  `Application`, `argocd-apps`, with `argocd-update`, setting both
+  `desiredRevision` and `updateTargetRevision`. They are in the components
+  artifact, so a change to them reaches the cluster through the gates and
+  Kargo, as any other. The kargo `Application` ignores the `ProjectConfig`'s
+  `autoPromotionEnabled`, so a freeze made by hand holds against self-heal
+  ([docs/bootstrap-and-break-glass.md](../docs/bootstrap-and-break-glass.md),
+  Rollback). The root is not rendered: bootstrap applies it, with the
+  annotation that authorizes the `Stage`.
 
 #### Checking Kargo
 
@@ -10311,6 +10327,17 @@ attestation. It refuses a shallow clone, a checkout with any uncommitted
 change or with an ignored file in `holos/`, and a site directory that is
 not such a clean git checkout. The header of `cmd/render/main.go` has the
 details.
+
+**What a promoting cluster syncs.** marina's Argo CD syncs only its
+`trusted` organization, since its cutover on 2026-12-08: the root
+`argocd-apps` syncs the apps artifact at a digest, which its Kargo `Stage`
+moves (Kargo, above), and every other `Application` syncs the components
+artifact at the digest the apps artifact names. The committed render of the
+cluster stays the git render, with the git root: it is what CI's Render job
+checks, what the promote step's `committed-render` gate compares both
+artifacts with, and the way back to git
+([docs/bootstrap-and-break-glass.md](../docs/bootstrap-and-break-glass.md),
+Back to git). Nothing on the cluster syncs it.
 
 **Merge conflicts on the manifest.** Two branches that both change
 `deploy/` both change `deploy/holos.manifest.json`, and a merge or rebase

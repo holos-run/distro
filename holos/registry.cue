@@ -434,8 +434,23 @@ registry: [
 	// Applications it promotes into. Nothing the platform renders needs it
 	// yet, so it comes after the optional controllers and before the claims
 	// (the Attested_Promotion planning project). Only a cluster that names
-	// it, with its pin, takes it.
-	{name: "kargo", priority: "optional"},
+	// it, with its pin, takes it. On a cluster that promotes, it also holds
+	// the cluster's own Kargo Project (Promotion.kargo), whose
+	// ProjectConfig's autoPromotionEnabled the rollback's freeze turns off
+	// by hand (docs/bootstrap-and-break-glass.md, Rollback): self-heal
+	// leaves that field alone, and so does any sync of kargo, so a freeze
+	// holds until it is lifted by hand. Only that field: the rest of the
+	// ProjectConfig is the render's.
+	{
+		name:     "kargo"
+		priority: "optional"
+		ignoreDifferences: [{
+			group: "kargo.akuity.io"
+			kind:  "ProjectConfig"
+			jqPathExpressions: [".spec.promotionPolicies[].autoPromotionEnabled"]
+		}]
+		syncOptions: ["RespectIgnoreDifferences=true"]
+	},
 	// The ProjectClaim collection's components, project-<name>, one per
 	// claim in projects/ (collections.cue), on the clusters the claim
 	// selects, each the project's namespace,
