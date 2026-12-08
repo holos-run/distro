@@ -94,4 +94,4 @@ here to help.
 [Discord]: https://discord.gg/JgDVbNpye7
 [GitHub discussions]: https://github.com/holos-run/holos/discussions
 [Why CUE for Configuration]: https://holos.run/blog/why-cue-for-configuration/
-[topics]: {{< relref "/docs/cli/v1alpha6/topics/_index.md" >}}
+[topics]: {{< relref "/docs/topics/_index.md" >}}
