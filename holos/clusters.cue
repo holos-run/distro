@@ -230,6 +230,13 @@ import (
 		_kroPinned: "\(name) names kro but sets no pins.kro (pins/\(name).cue)"
 	}
 
+	// A cluster that names kargo sets the pin it runs, pins.kargo
+	// (components/kargo.cue): without it the component has no chart or image.
+	_kargoPinned: "names kargo with its pin"
+	if list.Contains(components, "kargo") && pins.kargo == _|_ {
+		_kargoPinned: "\(name) names kargo but sets no pins.kargo (pins/\(name).cue)"
+	}
+
 	// A cluster that names temporal sets its pin, pins.temporal, and runs
 	// holos-controller 0.29.0 or later, the first release with the
 	// GroupAttribute kind, which grants the platform's owners Temporal's
@@ -979,7 +986,9 @@ clusters: cartography: {
 // It takes the third block of the ingress range and every optional component,
 // and shares only the site with the other two. It is the first whose endpoint is
 // a name. It took machines-api first, which is proved here before shipyard runs
-// a release of it (the Machines_Service_On_Marina planning project).
+// a release of it (the Machines_Service_On_Marina planning project), and takes
+// Kargo first, where promotion by digest is proved before shipyard moves (the
+// Attested_Promotion planning project).
 clusters: marina: {
 	site: sites.garage
 	components: [
@@ -993,6 +1002,7 @@ clusters: marina: {
 		"machines-api",
 		"kro",
 		"app-definition",
+		"kargo",
 	]
 	// The microvm pool's nodes run the microVM class beside gVisor.
 	sandboxClasses: ["gvisor", "microvm"]

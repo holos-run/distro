@@ -415,6 +415,17 @@ registry: [
 	// comes straight after them and before the claims. Only a cluster that
 	// names it, with temporal, its CRDs and its pin, takes it.
 	{name: "temporal-worker-controller", priority: "optional"},
+	// kargo is Akuity's Kargo (components/kargo): its CRDs, which Argo CD
+	// neither prunes nor deletes, its controllers, its webhook server with a
+	// serving certificate from the private CA, and the Role that lets its
+	// controller patch Argo CD's Applications. It needs cert-manager, the
+	// private-ca ClusterIssuer and its policy, trust-manager's private-ca
+	// bundle, through which it trusts the cluster's Quay, and Argo CD, whose
+	// Applications it promotes into. Nothing the platform renders needs it
+	// yet, so it comes after the optional controllers and before the claims
+	// (the Attested_Promotion planning project). Only a cluster that names
+	// it, with its pin, takes it.
+	{name: "kargo", priority: "optional"},
 	// The ProjectClaim collection's components, project-<name>, one per
 	// claim in projects/ (collections.cue), on the clusters the claim
 	// selects, each the project's namespace,

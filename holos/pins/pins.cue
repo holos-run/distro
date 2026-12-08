@@ -226,6 +226,18 @@ import (
 		}
 	}
 
+	// kargo is Akuity's Kargo release, written without its v: the version of
+	// its chart, which numbers with the release, and with a v its image's
+	// tag; digest is the image's index digest, and chart the chart's digest,
+	// for the reader, since holos pulls a chart by version
+	// (components/kargo.cue). Optional, as only a cluster that names the
+	// component pins it, and cue vet refuses one that names it without this
+	// pin (clusters.cue).
+	kargo?: {
+		#Image
+		chart: #Digest
+	}
+
 	// kubectl is alpine/kubectl's, which keycloak-realm's Job runs.
 	kubectl: #Image
 

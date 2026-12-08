@@ -1228,6 +1228,7 @@ entries have no hand step.
 | `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard, in the ambient namespace `temporal` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
 | `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard, which Argo CD neither prunes nor deletes |
 | `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
+| `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; no API server or UI (Kargo, below) |
 | `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (marina), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `product-<product>-<claim>` | One per product of a binding in `bindings/` that lands on the cluster, from `components/product-<product>` (Products and bindings, below). `product-planboard-<claim>` is the board: the claim's three public Quay `Repository` objects, the credential provider's `Role` on the two Secrets the owner makes, an `AuthorizationPolicy` for the board's host on the shim's `Gateway`, the Sync hook `planboard-<claim>` in `ate-system`, which makes the actor, a `ConfigMap` of that name beside it, which carries the hook's hash so that a change to the hook starts a sync (The board as an actor, below), the board's `HTTPRoute` on the ingress Gateway, and the login it routes to: oauth2-proxy `planboard-oauth2-proxy` in the claim's namespace, its cookie secret, the Istio `AuthorizationPolicy` that admits the ingress Gateway to it, and the Keycloak public `Client` `planboard-<claim>`, and the waypoint the login reaches the board through: its `Gateway` and parameters `ConfigMap` `planboard-waypoint`, the `ServiceEntry` and `DestinationRule` `planboard-shim` and the `TrafficExtension` `planboard-waypoint`, in the claim's namespace, with the waypoint's `RequestAuthentication` and `AuthorizationPolicy` `planboard` in the claim's own directory (The board's hostname and The board's login, below); and the agent, on kagent's Claude harness: the `Harness` `claude`, the `ModelConfig`, `AgentTemplate` and `Agent` `<claim>-planning` and `<claim>-planning-test`, the `EgressPolicy` `github` and a placeholder `WorkerPool` `<class>` in the claim's namespace, and the `WorkerPool` `<class>-<claim>` in `ate-workers` that its actors run on, `<class>` the claim's `runtime.sandboxClass`, `gvisor` by default (The agent, below) |
@@ -6970,6 +6971,74 @@ kubectl get validatingwebhookconfiguration temporal-worker-controller-wrt-valida
 kubectl auth can-i create workerdeployments.temporal.io -n <claim> --as <owner> --as-group <owner's groups>
 # yes
 kubectl auth can-i update connections.temporal.io -n <claim> --as <owner> --as-group <owner's groups>
+# no
+```
+
+### Kargo
+
+Akuity's Kargo promotes what a cluster's registry holds into the cluster's
+own Argo CD: a `Warehouse` watches a repository and records each new
+artifact it finds as `Freight`, and a `Stage` promotes `Freight` by running
+its steps, such as `argocd-update`, which points an Argo CD `Application` at
+the artifact's digest. One Kargo per cluster, which watches only that
+cluster's Quay (the Attested_Promotion planning project, interview Q10).
+Only marina takes it: a cluster names `kargo` and pins `kargo`
+(`pins/marina.cue`), and cue vet refuses the name without the pin
+(`clusters.cue`). Release 1.12.8, image `ghcr.io/akuity/kargo:v1.12.8` by
+index digest, from the OCI chart `oci://ghcr.io/akuity/kargo-charts/kargo`
+1.12.8. `Kargo` (`components/kargo.cue`) holds the names.
+
+- **What runs.** The chart's controller, management controller, webhook
+  server and hourly garbage collector, in `kargo`, restricted and outside
+  the mesh, as the other webhooks are. Not its API server, its UI or its
+  external webhooks server: nothing signs in to Kargo, and a `Warehouse`
+  polls. Projects, Warehouses and Stages are written with `kubectl`, by a
+  cluster admin. The chart's two namespaces of its own,
+  `kargo-system-resources` and `kargo-shared-resources`, are reserved, so no
+  claim can take them (`Projects.reserved`).
+- **The kinds.** `Project`, `ProjectConfig`, `Warehouse`, `Freight`, `Stage`,
+  `Promotion`, `PromotionTask`, `ClusterPromotionTask`, `PromotionRequest`,
+  `ClusterConfig` and `Target`, all `kargo.akuity.io/v1alpha1`. Argo CD
+  neither prunes nor deletes the CRDs. A `Project` is a namespace of its own
+  name, which the management controller makes, with the roles that let the
+  controller read the Secrets in it.
+- **Argo CD.** The controller watches and patches `Application`s in `argocd`
+  alone, through a `Role` there, not a `ClusterRole`. `argocd-update`
+  changes an `Application` only when the `Application` carries the
+  annotation `kargo.akuity.io/authorized-stage: <project>:<stage>`.
+- **The registry.** The controller trusts the private CA, and so the
+  cluster's Quay at `quay.$domain`, through the private-ca ConfigMap
+  trust-manager keeps in its namespace, mounted in a directory of
+  `SSL_CERT_DIR` beside the image's own bundle, as Argo CD's server does. Go
+  reads both once, at start: after the private root is rotated, restart the
+  controller (`kubectl -n kargo rollout restart deploy/kargo-controller`).
+  The chart's own `cabundle` is not used, since its init container runs as
+  root, which the namespace refuses. A `Warehouse` pulls with a credential
+  `Secret` in its `Project`'s namespace, labelled
+  `kargo.akuity.io/cred-type: image`.
+- **The webhook.** The chart's mutating and validating webhooks for its
+  kinds, `failurePolicy: Fail`, so while the webhook server is down no
+  `Freight`, `Stage`, `Promotion` or `Project` can be written. Its serving
+  certificate is the private CA's, the `Certificate` `kargo-webhooks-server`
+  for `kargo-webhooks-server.kargo.svc` from its entry in
+  `PrivateCA.requesters`, by the name the chart's
+  `cert-manager.io/inject-ca-from` annotation already names, and not the
+  chart's self-signed `Issuer`, which approver-policy would deny. The API
+  server reaches the pod's 9443 directly.
+
+#### Checking Kargo
+
+```sh
+export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+kubectl -n kargo get pods,certificate
+# kargo-controller, kargo-management-controller and kargo-webhooks-server Running;
+# the Certificate Ready True
+kubectl get mutatingwebhookconfiguration kargo \
+  -o jsonpath='{.webhooks[0].clientConfig.caBundle}' | base64 -d | openssl x509 -noout -subject
+# the private root
+kubectl auth can-i patch applications.argoproj.io -n argocd --as system:serviceaccount:kargo:kargo-controller
+# yes
+kubectl auth can-i patch applications.argoproj.io -n default --as system:serviceaccount:kargo:kargo-controller
 # no
 ```
 
