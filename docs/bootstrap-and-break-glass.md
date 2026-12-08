@@ -30,6 +30,11 @@ organizations hold. The variables are those of `holos/README.md`, Before you
 start, with `cluster=marina`; `domain` is the cluster's ingress domain and
 `root_ca` the file its private root is exported to.
 
+The commands are bash. The machine needs `git`, Go at the version `go.mod`
+asks for, `kubectl`, `jq`, `oras`, `curl`, and, for `cmd/promote`, `gpg`
+and `gh` on PATH, and `cue`, which `holos/tools.sh` installs. `cosign` is
+optional, for a second check of an attestation.
+
 ## Where the credentials are
 
 | What | Where | Never on |
@@ -84,10 +89,13 @@ signals `promote-<cluster>`; the workflow waits in Temporal for a worker,
 and so do the polls. Nothing is lost: when the worker is back, it renders
 `main`'s head, and finds it already promoted if break-glass promoted it.
 
-### 2. Render the commit
+### 2. Set up the shell
 
-From a clean, full clone at `main`'s head, never a working copy with
-changes: `cmd/render` refuses a dirty or shallow checkout.
+Everything from here to step 3 runs in one shell, which holds the
+variables and a temporary directory, `$work`, that its trap removes when
+the shell exits. Work from a clean, full clone at the commit to promote,
+never a working copy with changes: `cmd/render` refuses a dirty or shallow
+checkout, and renders the commit checked out.
 
 ```sh
 cluster=marina
@@ -101,28 +109,36 @@ trap 'rm -rf "$work"' EXIT
 chmod 700 "$work"
 git clone https://github.com/holos-run/distro.git "$work/distro"
 cd "$work/distro"
-git rev-parse origin/main   # the commit to promote
+rev=$(git rev-parse origin/main)   # the commit to promote: main's head
+git -c advice.detachedHead=false checkout --detach "$rev"
+holos/tools.sh
+export PATH="$(holos/tools.sh bin):$PATH"   # cue, for promote's pins gate
+```
 
+### 3. Render the commit
+
+```sh
+cd "$work/distro"
 # The break-glass robots' Docker configs, read from the cluster for this run.
 (umask 077
  for org in candidates trusted; do
    kubectl -n seabank-prj-platform get secret $org-breakglass \
      -o jsonpath='{.data.\.dockerconfigjson}' | base64 -d > "$work/$org.json"
  done)
-
-holos/tools.sh
-export PATH="$(holos/tools.sh bin):$PATH"   # cue, for promote's pins gate
 SSL_CERT_FILE=$root_ca go run ./cmd/render --cluster $cluster \
   --registry-config "$work/candidates.json" > "$work/candidate.json"
 jq '{revision, tag, components: .components.digest, apps: .apps.digest}' "$work/candidate.json"
 ```
 
+`revision` must be `$rev`.
+
 `--registry` is left out, so the render pushes to the cluster's own Quay,
 `quay.$domain`, as the worker's does.
 
-### 3. Promote it
+### 4. Promote it
 
 ```sh
+cd "$work/distro"
 COSIGN_PASSWORD=$(cat "$bg/cosign.password") SSL_CERT_FILE=$root_ca \
   go run ./cmd/promote --candidate "$work/candidate.json" --key "$bg/cosign.key" \
   --source https://github.com/holos-run/distro.git --registry quay.$domain \
@@ -152,15 +168,23 @@ jq -r .dsseEnvelope.payload "$work"/att/*.sigstore.json | base64 -d |
 # builder https://holos.run/distro/promote/breakglass
 ```
 
-Or with cosign, `cosign verify-attestation --key
-holos/attestation-keys/breakglass.pub --type slsaprovenance1
---insecure-ignore-tlog` on the tag (`promotion-registry.md`, The promote
-step and its keys).
+Or with cosign, which reads a Docker config from a directory and the
+private root from `SSL_CERT_FILE` (`promotion-registry.md`, The promote
+step and its keys):
+
+```sh
+mkdir -m 700 "$work/docker" && cp "$work/trusted.json" "$work/docker/config.json"
+DOCKER_CONFIG="$work/docker" SSL_CERT_FILE=$root_ca cosign verify-attestation \
+  --key holos/attestation-keys/breakglass.pub --type slsaprovenance1 \
+  --insecure-ignore-tlog quay.$domain/trusted/apps@$apps
+```
 
 The trap removes the clone, the robots' configs and the candidate when the
-shell exits. Close it, and check that nothing is left.
+shell exits. For break-glass alone, close the shell now and check that
+nothing is left (`ls -d "$work"` names no directory). In a bootstrap, keep
+it open: Bootstrap's steps 5 to 8 run in it.
 
-### 4. Start the worker again
+### 5. Start the worker again
 
 ```sh
 export KUBECONFIG=$HOME/.config/holos/talos/shipyard/kubeconfig
@@ -190,11 +214,23 @@ Use it when Kargo cannot promote: its controller or webhook is down, or a
 already holds. A digest in `trusted` passed every gate when it was copied,
 so the pin chooses among artifacts that were promoted, and adds none.
 
-List what `trusted` holds, newest last, and pick the apps tag:
+It runs in a shell of its own, with a read credential for `trusted` in a
+temporary directory its trap removes. List what `trusted` holds, newest
+last, and pick the apps tag:
 
 ```sh
-oras repo tags --registry-config "$work/trusted.json" quay.$domain/trusted/apps
-oras resolve --registry-config "$work/trusted.json" quay.$domain/trusted/apps:<tag>
+cluster=marina
+domain=$cluster.bank.internal
+root_ca=$HOME/$cluster-root-ca.pem
+export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+pin=$(mktemp -d)
+trap 'rm -rf "$pin"' EXIT
+(umask 077
+ kubectl -n seabank-prj-platform get secret trusted-breakglass \
+   -o jsonpath='{.data.\.dockerconfigjson}' | base64 -d > "$pin/trusted.json")
+export SSL_CERT_FILE=$root_ca
+oras repo tags --registry-config "$pin/trusted.json" quay.$domain/trusted/apps | sort
+oras resolve --registry-config "$pin/trusted.json" quay.$domain/trusted/apps:<tag>
 ```
 
 Then, with the `argocd` CLI logged in as a platform owner (`holos/README.md`,
@@ -215,11 +251,27 @@ kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{
     "sync":{"revision":"sha256:<digest>","syncOptions":["ServerSideApply=true"]}}}'
 ```
 
-Kargo does not undo the pin by itself, but its `Stage` reports `Unhealthy`,
-naming the root, whose revision is not the `Freight`'s. Its next promotion
-moves the root again. So once Kargo works, freeze the `Stage` or promote
-the pinned artifact's `Freight` (Rollback, below) before anything new
-reaches `trusted`, or Kargo promotes the newest over the pin.
+Nothing in Argo CD undoes the pin: the root is not rendered, so no
+`Application` manages it, and its self-heal applies to its children, not
+to itself. Check that no `Application` lists the root among its
+resources; the command prints nothing:
+
+```sh
+kubectl -n argocd get applications.argoproj.io -o json | jq -r '.items[]
+  | select(any(.status.resources[]?; .kind == "Application" and .name == "argocd-apps"))
+  | .metadata.name'
+```
+
+A git root, as every cluster has before its cutover, prints
+`argocd-apps`: it manages itself, and its self-heal would undo a pin.
+
+Two things do move the root again. Kargo does not undo the pin by itself,
+but its `Stage` reports `Unhealthy`, naming the root, whose revision is not
+the `Freight`'s, and its next promotion moves the root. So once Kargo
+works, freeze the `Stage` or promote the pinned artifact's `Freight`
+(Rollback, below) before anything new reaches `trusted`, or Kargo promotes
+the newest over the pin. And Bootstrap's step 8, run again, applies the
+root at the digest it names, which resets the pin.
 
 ## Rollback
 
@@ -233,10 +285,35 @@ cluster's Kargo `Project` and `Stage`, which the cutover makes.
    The `Stage` stops promoting new `Freight` at once, and while it is off,
    a `Promotion` by hand sets no hold.
 
+   First find out whether an `Application` syncs the `ProjectConfig`. If
+   one does with self-heal, it would put `autoPromotionEnabled` back within
+   seconds of the patch:
+
    ```sh
    export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
-   kubectl -n $project patch projectconfig $project --type merge -p \
-     '{"spec":{"promotionPolicies":[{"stageSelector":{"name":"'$stage'"},"autoPromotionEnabled":false}]}}'
+   kubectl -n argocd get applications.argoproj.io -o json | jq -r '.items[]
+     | select(any(.status.resources[]?; .kind == "ProjectConfig" and .namespace == "'$project'"))
+     | .metadata.name'
+   ```
+
+   If it prints nothing, the `ProjectConfig` was applied by hand, and the
+   patch below holds. If it prints a name, stop that `Application`'s
+   automated sync for the length of the freeze, and its parent's, the root,
+   whose self-heal would put the child's policy back, as Break-glass, step 1,
+   does on shipyard, with that name in place of `render-worker`. The root
+   does not need its automated sync while frozen: Kargo starts its syncs
+   itself. Put both back when you unfreeze, with a sync of the root, as
+   Break-glass, step 5, does.
+
+   The patch finds the `Stage`'s entry by name and changes that entry
+   alone, so the other entries of `promotionPolicies` stay:
+
+   ```sh
+   i=$(kubectl -n $project get projectconfig $project -o json |
+     jq --arg s "$stage" '.spec.promotionPolicies | map(.stageSelector.name == $s or .stage == $s) | index(true)')
+   [ "$i" != null ] &&
+   kubectl -n $project patch projectconfig $project --type json -p \
+     '[{"op":"replace","path":"/spec/promotionPolicies/'$i'/autoPromotionEnabled","value":false}]'
    ```
 
 2. **Find the older Freight**, by its tag:
@@ -251,14 +328,15 @@ cluster's Kargo `Project` and `Stage`, which the cutover makes.
    none, use Direct pin, above.
 
 3. **Promote it.** With the controller's API server off, a `Promotion` is
-   made with `kubectl`; Kargo's webhook names it and fills in its steps.
+   made with `kubectl`. Kargo's webhook fills in its steps from the
+   `Stage`, and replaces the name with its own, `<stage>.<id>.<freight>`.
 
    ```sh
    cat <<EOF | kubectl create -f -
    apiVersion: kargo.akuity.io/v1alpha1
    kind: Promotion
    metadata:
-     name: rollback
+     generateName: rollback-
      namespace: $project
    spec:
      stage: $stage
@@ -275,8 +353,8 @@ New `Freight` keeps arriving and is not promoted while the freeze holds.
    let the worker promote it to `trusted`, and then unfreeze:
 
    ```sh
-   kubectl -n $project patch projectconfig $project --type merge -p \
-     '{"spec":{"promotionPolicies":[{"stageSelector":{"name":"'$stage'"},"autoPromotionEnabled":true}]}}'
+   kubectl -n $project patch projectconfig $project --type json -p \
+     '[{"op":"replace","path":"/spec/promotionPolicies/'$i'/autoPromotionEnabled","value":true}]'
    kubectl -n $project annotate stage $stage kargo.akuity.io/refresh=$(date +%s) --overwrite
    ```
 
@@ -315,6 +393,13 @@ The local render is the committed render of the cluster at `main`'s head,
 for a site whose cluster is not in the distro. Use the same commit for all
 of it: the first promotion is of that commit.
 
+Run the whole bootstrap in one bash shell that stays open until step 8:
+step 5 writes the candidate and the robots' configs into `$work`, and step
+8 reads them. Start it with Break-glass, step 2, which sets the variables,
+makes `$work`, clones the distro and checks out `main`'s head as `$rev`.
+Steps 1 and 2 then run from `$work/distro/holos`, as Bootstrap Argo CD in
+`holos/README.md` does.
+
 1. **Build the cluster and bootstrap Argo CD as now.** `holos/README.md`,
    Adding a cluster, steps 8 and 9, and Bootstrap Argo CD as written, up to
    and including `state restore` on a rebuild, which brings back the
@@ -324,55 +409,113 @@ of it: the first promotion is of that commit.
    cluster does not.
 
 2. **Apply what Quay needs, by hand, in registry order.** Every component
-   whose sync wave in the cluster's `argocd-apps` is lower than `quay`'s,
-   then `quay` itself, as the git root would create them, each the way
-   Bootstrap Argo CD applies a component: its namespace file first, then
-   its directory, with Argo CD's field manager, and wait for it before the
-   next.
+   up to `quay` in the cluster's `argocd-apps` waves, as the git root would
+   create them, but the three step 1 applied, `cilium`, `coredns` and
+   `argocd`. `cilium-resources`, at wave 1, is among them: it holds the
+   load balancer's address pools and its L2 announcement, without which the
+   ingress gateway gets no address and Quay cannot be reached. This lists
+   them, from `$work/distro/holos`:
 
-   ```sh
+   ```bash
+   cd "$work/distro/holos"
    d=deploy/clusters/$cluster/components
    wave() { sed -n 's/.*sync-wave: "\(-*[0-9]*\)".*/\1/p' "$d/argocd-apps/application-$1.yaml"; }
    q=$(wave quay)
-   for f in $d/argocd-apps/application-*.yaml; do
+   for f in "$d"/argocd-apps/application-*.yaml; do
      n=${f##*/application-}; n=${n%.yaml}
-     echo "$(wave $n) $n"
-   done | sort -n | awk -v q=$q '$1 > 3 && $1 <= q {print $2}'
+     echo "$(wave "$n") $n"
+   done | sort -n | awk -v q="$q" '$1 <= q && $2 !~ /^(cilium|coredns|argocd)$/ {print $2}'
    ```
 
-   lists them: today on marina from `gateway-api` to `quay`, with
-   `cilium`, `coredns` and `argocd` already applied, and
-   `management-namespaces`, which the list holds again, harmlessly. Apply each of them, a second time where a directory holds a
-   CRD and an object of its kind. Do the hand steps where Bootstrap Argo CD
-   does them: restart `argocd-server` and `argocd-repo-server` once
-   `private-ca-bundle` is applied and the `private-ca` ConfigMap exists
-   (`holos/README.md`, Bootstrap Argo CD; distro #323); the key pools under Bringing
-   Substrate up once `substrate` is applied; and, with `quay`, the steps
-   under Bringing Quay up and Trusting the root on the workers.
+   Today on marina it lists 31, from `cilium-resources` to `quay`, with
+   `management-namespaces`, which step 1 applied, again: a second apply
+   changes nothing.
+
+   Apply each in that order, the way Bootstrap Argo CD applies a
+   component, with Argo CD's field manager: its namespace files first, then
+   the rest of its directory but its Argo CD hooks. Apply it a second time
+   where its directory holds a CRD and an object of that kind. Then wait
+   until it is up, its Deployments and StatefulSets rolled out and its own
+   resources Ready, before the next:
+
+   ```bash
+   apply() {
+     local f c=$d/$1
+     for f in "$c"/namespace-*.yaml; do
+       [ -e "$f" ] && kubectl apply --server-side --field-manager=argocd-controller -f "$f"
+     done
+     for f in $(grep -L 'argocd.argoproj.io/hook:' "$c"/*.yaml); do
+       kubectl apply --server-side --field-manager=argocd-controller -f "$f"
+     done
+   }
+   hooks() { grep -l 'argocd.argoproj.io/hook:' "$d/$1"/*.yaml; }
+   ```
+
+   A hook is a Job that Argo CD runs after, or during, its component's
+   sync, with the component up: today `job-rustfs-register` in `rustfs`,
+   `job-instance-cabundle` and `job-realm-user-profile` in
+   `keycloak-realm`, and `job-substrate-db-setup` in `substrate`
+   (`hooks <component>` names them). Applied with the rest it would start
+   before what it needs, and `rustfs-register` gives up after 600 s. So
+   apply a component's hooks only once the component is up, and wait for
+   each to complete. A hook that failed is deleted and applied again:
+
+   ```bash
+   for f in $(hooks rustfs); do
+     kubectl apply --server-side --field-manager=argocd-controller -f "$f"
+   done
+   kubectl -n rustfs wait --for=condition=complete job/rustfs-register --timeout=15m
+   # on Failed: kubectl delete -f "$f", then apply it again
+   ```
+
+   Argo CD replaces each hook Job at the component's first sync, which
+   deletes it first (`hook-delete-policy: BeforeHookCreation`).
+
+   Do the hand steps where Bootstrap Argo CD does them: restart
+   `argocd-server` and `argocd-repo-server` once `private-ca-bundle` is
+   applied and the `private-ca` ConfigMap exists (`holos/README.md`,
+   Bootstrap Argo CD; distro #323); the key pools under Bringing Substrate
+   up once `substrate` is applied, before its hook; and, with `quay`, the
+   steps under Bringing Quay up and Trusting the root on the workers.
 
 3. **The two organizations.** The quay component holds the `Organization`s
    `candidates` and `trusted` and their `Repository` records `components`
-   and `apps`. A robot cannot make a repository by pushing, so these must
-   be Ready before anything is pushed (`promotion-registry.md`, What is
-   there):
+   and `apps`. A robot cannot make a repository by pushing, so the
+   repositories must exist before anything is pushed
+   (`promotion-registry.md`, What is there). `candidates` turns Ready with
+   `RobotsReady` True here. `trusted` does not yet: `trusted+sync` is
+   delivered into `kargo-shared-resources` too, under the kargo
+   component's `ReferenceGrant`, which step 4 applies. So check the
+   repositories and the Secrets break-glass needs, not `trusted`'s
+   conditions:
 
-   ```sh
-   export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
-   kubectl -n quay get organization candidates trusted   # Ready, RobotsReady True
-   kubectl -n quay get repository                         # components and apps, in both
+   ```bash
+   kubectl -n quay get organization candidates          # Ready, RobotsReady True
+   kubectl -n quay get repository                       # components and apps, in both
    kubectl -n seabank-prj-platform get secret candidates-breakglass trusted-breakglass
    ```
 
-4. **Kargo.** Apply the `kargo` component by hand as in step 2, then
-   restart its controller, which reads the private root once, at start:
-   `kubectl -n kargo rollout restart deploy/kargo-controller`. Check that
-   `kargo-shared-resources/trusted-sync` and `argocd/trusted-sync` exist:
-   the controller writes them from `trusted+sync`.
+4. **Kargo.** Apply the `kargo` component as in step 2. Its controller
+   reads the private root once, at start, from the `private-ca` ConfigMap
+   that trust-manager writes into `kargo`, which may come after the
+   controller has started. Wait for the ConfigMap, then restart it:
 
-5. **Promote the first artifacts by break-glass.** Break-glass, steps 2 and
-   3, for `main`'s head, the commit of the local render, with
+   ```bash
+   until kubectl -n kargo get configmap private-ca >/dev/null 2>&1; do sleep 5; done
+   kubectl -n kargo rollout restart deploy/kargo-controller
+   kubectl -n kargo rollout status deploy/kargo-controller
+   kubectl -n quay get organization trusted              # now Ready, RobotsReady True
+   kubectl -n kargo-shared-resources get secret trusted-sync
+   kubectl -n argocd get secret trusted-sync
+   ```
+
+5. **Promote the first artifacts by break-glass.** Break-glass, steps 3 and
+   4, in this shell, for `$rev`, the commit of the local render, with
    `--allow-no-floor`: `trusted` is empty, so there is no floor to order
-   against. Only the first promotion takes the flag.
+   against. Only the first promotion takes the flag. The worker needs no
+   stopping here: until step 6 its copies of this cluster's robots are the
+   old cluster's, which Quay refuses, so it can neither push a candidate
+   nor promote one.
 
 6. **Copy the worker's tokens to shipyard.** A rebuilt cluster's
    controller made new robots, so shipyard's copies are stale: copy them
@@ -391,17 +534,21 @@ of it: the first promotion is of that commit.
    holds: Kargo moves the root, and a rendered root with self-heal would
    undo it. Apply the platform `AppProject` from the apps artifact first,
    since it is the one that allows `trusted/apps`, then the root on the
-   apps digest from step 5:
+   apps digest from step 5. The block runs in a subshell with `set -euo
+   pipefail`, so a missing digest, variable or file stops it before the
+   root is applied, and the shell stays open:
 
-   ```sh
-   apps=$(jq -r .apps.digest "$work/candidate.json")
-   SSL_CERT_FILE=$root_ca oras pull --registry-config "$work/trusted.json" \
-     -o "$work/apps" quay.$domain/trusted/apps@$apps
-   tar -xzf "$work/apps/apps.tar.gz" -C "$work/apps"
-   kubectl apply --server-side --field-manager=argocd-controller \
-     -f "$work/apps/components/argocd-apps/appproject-platform.yaml"
-
-   cat <<EOF | kubectl apply --server-side --field-manager=bootstrap -f -
+   ```bash
+   (set -euo pipefail
+    : "${project:?}" "${stage:?}"
+    apps=$(jq -r .apps.digest "$work/candidate.json")
+    [[ $apps == sha256:?* ]] || { echo "no apps digest in $work/candidate.json" >&2; exit 1; }
+    SSL_CERT_FILE=$root_ca oras pull --registry-config "$work/trusted.json" \
+      -o "$work/apps" "quay.$domain/trusted/apps@$apps"
+    tar -xzf "$work/apps/apps.tar.gz" -C "$work/apps"
+    kubectl apply --server-side --field-manager=argocd-controller \
+      -f "$work/apps/components/argocd-apps/appproject-platform.yaml"
+    kubectl apply --server-side --field-manager=bootstrap -f - <<EOF
    apiVersion: argoproj.io/v1alpha1
    kind: Application
    metadata:
@@ -429,13 +576,16 @@ of it: the first promotion is of that commit.
        syncOptions:
        - ServerSideApply=true
    EOF
+   )
    kubectl -n argocd get applications.argoproj.io -w
    ```
 
    The root keeps the name `argocd-apps`, so nothing the git root made is
    orphaned. It creates the `Application`s wave by wave, as the git root
    does, and each adopts what step 2 applied. The hand steps after `quay`,
-   the kagent key and the projects', are as Bootstrap Argo CD says.
+   the kagent key and the projects', are as Bootstrap Argo CD says. This
+   step is for a bootstrap alone: run again later, it sets the root back to
+   step 5's digest, over Kargo's promotions and any direct pin.
 
 9. **Check.** Every `Application` reports a digest in `trusted` as its
    revision, the `Stage` is `Healthy`, and no `Application` reads git:
@@ -462,6 +612,15 @@ What was run and what was only written:
 | Rollback, both ways | run, on a test `Project` (below) |
 | Direct pin | run with the `kubectl` patch on a test `Application`; `argocd app set` not run |
 | Bootstrap | written only: marina was not rebuilt. Step 2's listing was run against marina's render, step 5 is Break-glass without `--allow-no-floor`, and step 6 is `promotion-registry.md`'s copy, run before. Steps 1, 3, 4, 7, 8 and 9 were not run, and no root on an OCI source has been applied |
+
+A review after the run changed some commands: Break-glass's checkout of
+`$rev`, Direct pin's own credential, the ProjectConfig patch and its
+check, and Bootstrap's steps 2 to 4 and 8. Those that only read were run
+against marina's render and marina: step 2's listing and its split of the
+hooks, Direct pin's listing of `trusted`, the checks for an `Application`
+that manages the root or a `ProjectConfig` (today's git root lists
+itself, as the text says), and step 8's guard, with a candidate that had
+no digest. The rest are written only.
 
 Break-glass, on #352's merge, `1fbee595`, signed by GitHub's web-flow key:
 
