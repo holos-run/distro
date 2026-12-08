@@ -7023,8 +7023,9 @@ index digest, from the OCI chart `oci://ghcr.io/akuity/kargo-charts/kargo`
   `argocd-tls-certs-cm` names the host, which would put the root into git.
   An OCI repository's pull credential is a `Secret` in `argocd` labelled
   `argocd.argoproj.io/secret-type: repository`, with `type: oci` and the
-  `url` `oci://quay.$domain/<organization>/<repository>`. After the root is
-  rotated, restart the repo-server too.
+  `url` `oci://quay.$domain/<organization>/<repository>`. After the
+  cluster is built (Bootstrap Argo CD) and after the root is rotated,
+  restart the repo-server too: Go reads the trust pool once, at first use.
 - **The webhook.** The chart's mutating and validating webhooks for its
   kinds, `failurePolicy: Fail`, so while the webhook server is down no
   `Freight`, `Stage`, `Promotion` or `Project` can be written. Its serving
@@ -10418,6 +10419,14 @@ start.
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 kubectl -n argocd rollout restart deploy/argocd-server
+```
+
+On a cluster that takes Kargo, restart the repo-server too. It starts
+before the ConfigMap exists as well, and without the private root it
+cannot pull an OCI source from the cluster's Quay:
+
+```sh
+kubectl -n argocd rollout restart deploy/argocd-repo-server
 ```
 
 On a cluster that takes `substrate`, the root then waits on it until its
