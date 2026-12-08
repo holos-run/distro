@@ -3,8 +3,11 @@ package main
 import (
 	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/ecdsa"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -68,6 +71,7 @@ const (
 
 // The gates, in the order they run.
 const (
+	gateMain        = "main-head"
 	gateCandidate   = "candidate"
 	gateSigned      = "signed-commit"
 	gateOnMain      = "on-main"
@@ -92,6 +96,9 @@ type promoter struct {
 	stderr     io.Writer
 	now        func() time.Time
 	invocation string
+	// allowNoFloor promotes with no floor to order against: the first
+	// promotion to a cluster, or the first after a key rotation.
+	allowNoFloor bool
 }
 
 func (p *promoter) logf(format string, args ...any) {
@@ -150,6 +157,7 @@ type artifactState struct {
 	src, dst  repository
 	att       *attestation
 	statement statement
+	layer     []byte // the one layer, fetched and checked against its digest
 }
 
 // promote runs the gates on c and, if every one passes, copies both
@@ -187,6 +195,11 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 		res.Builder = k.name
 	}
 
+	// Main's head is the trust root: the keys are read from it. It must be
+	// the head the cluster's source names now, and signed by a key in
+	// signing-keys/ as it holds them, as Argo CD checks a head.
+	gate(gateMain, p.checkMain(ctx, c.Source, mainRev), fmt.Sprintf("%s is main's head in %s, signed by a key in %s%s/", mainRev, c.Source, p.co.prefix, signingKeysDir))
+
 	// The candidate: the render's output, checked against the registry and
 	// the checkout, so nothing below trusts what a writer to candidates
 	// says.
@@ -203,11 +216,7 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 	if revKnown {
 		fpr, err := p.co.verifyCommit(ctx, mainRev, c.Revision)
 		gate(gateSigned, err, fmt.Sprintf("%s is signed by %s, a key in %s%s/ at main", c.Revision, fpr, p.co.prefix, signingKeysDir))
-		on, err := p.co.isAncestor(ctx, c.Revision, mainRev)
-		if err == nil && !on {
-			err = fmt.Errorf("%s is not reachable from %s, main's head %s", c.Revision, p.mainRef, mainRev)
-		}
-		gate(gateOnMain, err, fmt.Sprintf("%s is reachable from %s, main's head %s", c.Revision, p.mainRef, mainRev))
+		gate(gateOnMain, p.checkOnMain(ctx, c.Revision, mainRev), fmt.Sprintf("%s is on the first-parent line of %s, main's head %s", c.Revision, p.mainRef, mainRev))
 	} else {
 		skip(gateSigned, fmt.Sprintf("the commit %q is not in %s", c.Revision, p.co.top))
 		skip(gateOnMain, fmt.Sprintf("the commit %q is not in %s", c.Revision, p.co.top))
@@ -227,7 +236,7 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 	case !revKnown:
 		skip(gateNewer, fmt.Sprintf("the commit %q is not in %s", c.Revision, p.co.top))
 	default:
-		last, detail, err := p.checkNewer(ctx, trustedApps, keys, c, arts)
+		last, detail, err := p.checkNewer(ctx, trustedApps, keys, c, arts, mainRev)
 		res.Last = last
 		if err == nil && last != nil && last.Revision == c.Revision {
 			res.AlreadyPromoted = true
@@ -281,7 +290,7 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 			return res, fmt.Errorf("looking for %s@%s: %w", a.trustRepo, a.desc.Digest, err)
 		}
 		if held {
-			if existing, _, _, err = findAttestation(ctx, a.dst, a.desc, keys); err != nil {
+			if existing, _, _, err = findAttestation(ctx, a.dst, a.desc, keys, attests(c, a.kind)); err != nil {
 				return res, err
 			}
 		}
@@ -304,7 +313,7 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 		if desc.Digest != a.desc.Digest {
 			return res, fmt.Errorf("%s:%s names %s after the copy, not %s", a.trustRepo, c.Tag, desc.Digest, a.desc.Digest)
 		}
-		v, ref, skipped, err := findAttestation(ctx, a.dst, desc, keys)
+		v, ref, skipped, err := findAttestation(ctx, a.dst, desc, keys, attests(c, a.kind))
 		if err != nil {
 			return res, err
 		}
@@ -443,6 +452,37 @@ func (p *promoter) checkCandidate(ctx context.Context, c candidate) (artifacts, 
 		if m.ArtifactType != artifactType || len(m.Layers) != 1 || m.Layers[0].MediaType != ocispec.MediaTypeImageLayerGzip {
 			return arts, host, fmt.Errorf("%s@%s is not cmd/render's artifact: artifact type %q with %d layers", a.candRepo, desc.Digest, m.ArtifactType, len(m.Layers))
 		}
+		// The copy takes every node the manifest names: it must name its
+		// empty config and its layer, and no subject.
+		if m.Subject != nil {
+			return arts, host, fmt.Errorf("%s@%s has a subject, %s; cmd/render's artifact has none", a.candRepo, desc.Digest, m.Subject.Digest)
+		}
+		if m.Config.MediaType != ocispec.MediaTypeEmptyJSON || m.Config.Digest != digest.FromBytes(emptyConfig) || m.Config.Size != int64(len(emptyConfig)) {
+			return arts, host, fmt.Errorf("%s@%s's config is %s %s, not the empty config", a.candRepo, desc.Digest, m.Config.MediaType, m.Config.Digest)
+		}
+		if m.Layers[0].Size > maxLayer {
+			return arts, host, fmt.Errorf("%s@%s's layer is %d bytes", a.candRepo, desc.Digest, m.Layers[0].Size)
+		}
+		if a.layer, err = content.FetchAll(ctx, a.src, m.Layers[0]); err != nil {
+			return arts, host, fmt.Errorf("fetching %s@%s's layer: %w", a.candRepo, desc.Digest, err)
+		}
+	}
+	// The two layers are the cluster's render: their files, at
+	// clusters/<cluster>/<path>, give the tree digest of the render's
+	// holos.manifest.json.
+	var entries []treeEntry
+	for _, a := range arts {
+		es, err := layerEntries(a.layer)
+		if err != nil {
+			return arts, host, fmt.Errorf("the %s artifact's layer: %w", a.kind, err)
+		}
+		for _, e := range es {
+			e.path = "clusters/" + c.Cluster + "/" + e.path
+			entries = append(entries, e)
+		}
+	}
+	if got := treeDigest(entries); got != c.Manifest.Tree {
+		return arts, host, fmt.Errorf("the files of the two artifacts have the tree digest %s, not the render's holos.manifest.json's %s", got, c.Manifest.Tree)
 	}
 	tag, err := p.co.expectedTag(ctx, c.Revision)
 	if err != nil {
@@ -457,13 +497,13 @@ func (p *promoter) checkCandidate(ctx context.Context, c candidate) (artifacts, 
 // checkNewer passes when trusted holds no promoted artifact, when the
 // candidate's commit is a descendant of the last promoted one, or when it is
 // the same commit with the same artifacts, already promoted.
-func (p *promoter) checkNewer(ctx context.Context, apps repository, keys []committedKey, c candidate, arts artifacts) (*lastPromoted, string, error) {
-	last, err := findLastPromoted(ctx, apps, keys, p.logf)
+func (p *promoter) checkNewer(ctx context.Context, apps repository, keys []committedKey, c candidate, arts artifacts, mainRev string) (*lastPromoted, string, error) {
+	last, err := findLastPromoted(ctx, apps, keys, c.Cluster, p.allowNoFloor, p.logf)
 	if err != nil {
 		return nil, "", err
 	}
 	if last == nil {
-		return nil, "trusted holds no promoted artifact: this is the first", nil
+		return nil, "no floor: promoted with --allow-no-floor", nil
 	}
 	if last.Revision == c.Revision {
 		if last.Tag == c.Tag && last.Digest == arts.apps().desc.Digest.String() {
@@ -473,6 +513,13 @@ func (p *promoter) checkNewer(ctx context.Context, apps repository, keys []commi
 	}
 	if _, err := p.co.commitOf(ctx, last.Revision); err != nil {
 		return last, "", fmt.Errorf("the last promoted, %s, is of %s, which is not in %s, so the order is not known: %w", last.Tag, last.Revision, p.co.top, err)
+	}
+	line, err := p.co.firstParent(ctx, mainRev)
+	if err != nil {
+		return last, "", err
+	}
+	if !line[last.Revision] {
+		return last, "", fmt.Errorf("the last promoted, %s, is of %s, which is not on the first-parent line of main's head %s, so the order is not known", last.Tag, last.Revision, mainRev)
 	}
 	ok, err := p.co.isAncestor(ctx, last.Revision, c.Revision)
 	if err != nil {
@@ -509,12 +556,8 @@ func (p *promoter) checkPins(ctx context.Context, c candidate, comps *artifactSt
 	}
 	defer os.RemoveAll(tmp)
 
-	layer, err := content.FetchAll(ctx, comps.src, comps.manifest.Layers[0])
-	if err != nil {
-		return nil, fmt.Errorf("fetching the components artifact's layer: %w", err)
-	}
 	deploy := filepath.Join(tmp, "deploy")
-	if err := unpack(layer, filepath.Join(deploy, c.Cluster)); err != nil {
+	if err := unpack(comps.layer, filepath.Join(deploy, c.Cluster)); err != nil {
 		return nil, fmt.Errorf("unpacking the components artifact: %w", err)
 	}
 
@@ -691,4 +734,95 @@ func short(rev string) string {
 		return rev[:12]
 	}
 	return rev
+}
+
+// attests accepts a statement about c's artifact of kind: its tag, cluster
+// and revision.
+func attests(c candidate, kind string) func(statement) error {
+	return func(st statement) error {
+		ep := st.Predicate.BuildDefinition.ExternalParameters
+		if ep.Tag != c.Tag || ep.Artifact != kind || ep.Cluster != c.Cluster || ep.Revision != c.Revision {
+			return fmt.Errorf("it attests %s's %s artifact at %s, %s", ep.Cluster, ep.Artifact, ep.Tag, ep.Revision)
+		}
+		return nil
+	}
+}
+
+// checkMain checks main's head: the cluster's source, at source, names it as
+// refs/heads/main now, so a stale fetch is refused, and it is signed by a
+// key in signing-keys/ as it holds them.
+func (p *promoter) checkMain(ctx context.Context, source, mainRev string) error {
+	remote, err := p.co.remoteMain(ctx, source)
+	if err != nil {
+		return fmt.Errorf("reading main's head from %s: %w", source, err)
+	}
+	if remote != mainRev {
+		return fmt.Errorf("%s is %s, but main's head in %s is %s: fetch it", p.mainRef, mainRev, source, remote)
+	}
+	if _, err := p.co.verifyCommit(ctx, mainRev, mainRev); err != nil {
+		return fmt.Errorf("main's head %s: %w", mainRev, err)
+	}
+	return nil
+}
+
+// checkOnMain passes when rev is on the first-parent line of main's head:
+// a merge or a direct push to main, not a commit of a branch merged into it,
+// which was never main's head and was never checked as one.
+func (p *promoter) checkOnMain(ctx context.Context, rev, mainRev string) error {
+	line, err := p.co.firstParent(ctx, mainRev)
+	if err != nil {
+		return err
+	}
+	if line[rev] {
+		return nil
+	}
+	if ok, err := p.co.isAncestor(ctx, rev, mainRev); err == nil && ok {
+		return fmt.Errorf("%s is reachable from %s, main's head %s, but is not on its first-parent line: it is a commit of a branch merged into main, never main's head", rev, p.mainRef, mainRev)
+	}
+	return fmt.Errorf("%s is not reachable from %s, main's head %s", rev, p.mainRef, mainRev)
+}
+
+// treeEntry is a file of a render: its path and the hex sha256 of its bytes.
+type treeEntry struct {
+	path   string
+	sha256 string
+}
+
+// treeDigest is holos's tree digest of a manifest's entries: the hex sha256
+// over the lines "<hex>  <path>\n", sorted by the bytes of their paths.
+func treeDigest(entries []treeEntry) string {
+	sorted := slices.Clone(entries)
+	slices.SortFunc(sorted, func(a, b treeEntry) int { return strings.Compare(a.path, b.path) })
+	h := sha256.New()
+	for _, e := range sorted {
+		io.WriteString(h, e.sha256+"  "+e.path+"\n")
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// layerEntries is the regular files of a tar+gzip layer, with their digests.
+func layerEntries(layer []byte) ([]treeEntry, error) {
+	zr, err := gzip.NewReader(bytes.NewReader(layer))
+	if err != nil {
+		return nil, err
+	}
+	tr := tar.NewReader(zr)
+	var out []treeEntry
+	for {
+		h, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return out, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if h.Typeflag != tar.TypeReg {
+			continue
+		}
+		sum := sha256.New()
+		if _, err := io.Copy(sum, io.LimitReader(tr, maxLayer)); err != nil {
+			return nil, err
+		}
+		out = append(out, treeEntry{path: h.Name, sha256: hex.EncodeToString(sum.Sum(nil))})
+	}
 }
