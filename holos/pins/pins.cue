@@ -244,6 +244,13 @@ import (
 	// localPath is the release whose manifest components/local-path vendors.
 	localPath: version: #Version
 
+	// metricsServer is metrics-server: chart is its chart, and version and
+	// digest the image.
+	metricsServer: {
+		#Image
+		chart: #Version
+	}
+
 	// machinesAPI is the machines-api release (holos-run/machines-api-release
 	// from v0.24.0), its server's image, which the machines-api component
 	// runs (components/machines-api.cue),

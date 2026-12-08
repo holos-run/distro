@@ -57,6 +57,7 @@ data:
     local-path-storage: the platform uses it for a namespace or another name of its own
     machines-api: a component of the platform has it
     management-namespaces: a component of the platform has it
+    metrics-server: a component of the platform has it
     microvm-test: an atespace in Substrate has it
     morgan: it is a person's username
     payments: a project claim of the platform has it
