@@ -1,0 +1,34 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    name: candidates
+    namespace: quay
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+candidates@bank.internal
+    name: candidates
+    robots:
+        - name: render
+          role: write
+          secrets:
+            - format: DockerConfigJSON
+              name: candidates-render
+              namespace: seabank-prj-platform
+        - name: promote
+          role: read
+          secrets:
+            - format: DockerConfigJSON
+              name: candidates-promote
+              namespace: seabank-prj-platform
+        - name: breakglass
+          role: write
+          secrets:
+            - format: DockerConfigJSON
+              name: candidates-breakglass
+              namespace: seabank-prj-platform
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin

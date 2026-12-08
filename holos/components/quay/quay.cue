@@ -131,6 +131,13 @@ let CAMount = "/conf/stack/extra_ca_certs"
 //     It widens an owner's session the same way.
 //   - FEATURE_ANONYMOUS_ACCESS, Quay's default, stated: an anonymous pull
 //     of a public repository, the demo actor's, works.
+//   - CREATE_PRIVATE_REPO_ON_PUSH, Quay's default, stated: a push that
+//     creates a repository makes it private, so every repository of the
+//     promotion organizations, candidates and trusted, is private and an
+//     anonymous pull of one is refused (Promotion).
+//   - FEATURE_REFERRERS_API, Quay 3.17's default, stated: OCI 1.1's /v2/<repository>/referrers/<digest>, so cosign
+//     attest stores an attestation as a referrer of what it attests, and
+//     cosign copy finds it there, not under a .att tag (Promotion).
 let Config = {
 	SERVER_HOSTNAME:          Q.host
 	PREFERRED_URL_SCHEME:     "https"
@@ -181,6 +188,8 @@ let Config = {
 	SUPER_USERS:                    Q.superUsers
 	FEATURE_SUPERUSERS_FULL_ACCESS: true
 	FEATURE_ANONYMOUS_ACCESS:       true
+	CREATE_PRIVATE_REPO_ON_PUSH:    true
+	FEATURE_REFERRERS_API:          true
 	FEATURE_MAILING:                false
 	FEATURE_USER_LOG_ACCESS:        false
 }
@@ -560,8 +569,29 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 						oidcGroup: SecretsManager.owners
 						role:      "admin"
 					}]
+					if len(O.robots) > 0 {
+						robots: [for R in O.robots {
+							name: R.name
+							role: R.role
+							secrets: [for S in R.secrets {S}]
+						}]
+					}
 				}
 			}
+		}
+
+		// The grants that let the Organizations here write their robots'
+		// Secrets (Promotion, components/promotion.cue): holos-controller
+		// writes one only where a grant in its namespace names it, from
+		// Organization in this namespace. One for each Secret, by its name,
+		// so a grant never reaches a Secret the platform did not name. Wave
+		// -1, so it is there before the Organization asks for it. Not the
+		// one into Kargo's shared namespace, which the kargo component
+		// renders: the namespace is the chart's, and a grant here would fail
+		// this sync on a new cluster until Kargo, later in the stack, made it.
+		for O in Q.organizations if O.rendered for R in O.robots for S in R.secrets
+		if S.namespace != Kargo.sharedNamespace {
+			ReferenceGrant: (S.name): (#RobotGrant & {secret: S}).grant
 		}
 
 		// The demo actor's repository, public (Q13), with its Organization:

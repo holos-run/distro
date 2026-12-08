@@ -14,6 +14,7 @@ data:
     ateone: a project claim of the platform has it
     bob: it is a person's username
     buildkit: a product of the platform has it, which answers on a host of that name
+    candidates: the platform uses it for a namespace or another name of its own
     carol: it is a person's username
     ceph-csi-rbd: a component of the platform has it
     cert-manager: a component of the platform has it
@@ -105,6 +106,7 @@ data:
     toolhive-operator: a component of the platform has it
     toolhive-system: the platform uses it for a namespace or another name of its own
     trust-manager: a component of the platform has it
+    trusted: the platform uses it for a namespace or another name of its own
     ztunnel: a component of the platform has it
 kind: ConfigMap
 metadata:
