@@ -28,6 +28,8 @@ spec:
             - ports:
                 - port: "443"
                   protocol: TCP
+              serverNames:
+                - temporal-grpc.shipyard.bank.internal
     endpointSelector:
         matchLabels:
             app: render-hook

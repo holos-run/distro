@@ -115,11 +115,15 @@ RenderWorker: {
 	//
 	// Its Temporal identity is its own: the Client temporal-hook-<namespace>,
 	// in the group /platform/render/temporal/hook, which holds the write
-	// role on the worker's Temporal namespace and not the worker role, so it
-	// can neither poll the promote queue nor answer its tasks. Temporal's
-	// authorizer has no role narrower than write that may signal-with-start:
-	// write may also cancel or terminate a workflow there, which the
-	// runbook records (docs/render-worker.md, The push webhook).
+	// role on the worker's Temporal namespace, the least role upstream's
+	// authorizer lets signal-with-start. Upstream's write includes all the
+	// worker role may do, so the distro's Temporal server denies a client
+	// whose ID begins temporal-hook- every call but the health checks and
+	// SignalWithStartWorkflowExecution (images/temporal-server/authorizer.go;
+	// docs/render-worker.md, The push webhook).
+	//
+	// Its egress is DNS and the ingress gateway on 443 for the TLS server
+	// name of Temporal's frontend alone, which Cilium's proxy checks.
 	//
 	// Its webhook secret is made by hand, the Secret secret, never in git,
 	// and set on the repository's webhook.

@@ -243,10 +243,10 @@ pins: shipyard: {
 	temporal: {
 		chart:   "1.8.0"
 		version: "1.32.2"
-		server:  "1.32.2-holos.1"
+		server:  "1.32.2-holos.2"
 		ui:      "2.56.1"
 		digests: {
-			server:     "sha256:2853cb7caf2dfd9d23abd3faddb54bc84c961a81c230600c139c045496b72c65"
+			server:     "sha256:cf33058e19b1e63523f68d6ea83742e0fe0379d9e0628cf16c7d94ab44abce07"
 			adminTools: "sha256:4a95866efba29d7e17ab012df5232795e8b0ad0f7d5f9d1ec4df321f7792a754"
 			ui:         "sha256:584dd3408ab8333888d50b12d4a683e550e963409bf95fa2c9159d40d7cb825f"
 		}
@@ -259,8 +259,8 @@ pins: shipyard: {
 	// The render worker (components/render-worker.cue), from the Publish
 	// images workflow's run of images/render-worker at this version.
 	renderWorker: {
-		version: "0.3.0"
-		digest:  "sha256:7d92cface91fb08347ca77f9d1edfda9a06ca445f18fa250bcc73eaf12330e30"
+		version: "0.3.1"
+		digest:  "sha256:58f89ddd0dc528180016b4607c28e8bd16517af30cd673f40eed2684dc36a75a"
 	}
 
 	temporalWorkerController: {
