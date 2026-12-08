@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -40,12 +39,13 @@ func (execRunner) run(ctx context.Context, dir string, env []string, stdin []byt
 	cmd.Stderr = io.MultiWriter(os.Stderr, stderr)
 	err := cmd.Run()
 	if err != nil {
-		return stdout.Bytes(), &exitError{name: name, err: err, stderr: strings.TrimSpace(stderr.String())}
+		return stdout.Bytes(), &exitError{name: name, err: err, stderr: summarize(stderr.String())}
 	}
 	return stdout.Bytes(), nil
 }
 
-// exitError is a program that failed, with the end of what it said.
+// exitError is a program that failed, with the last line it said: its
+// error, not the files it read, which stay out of the history.
 type exitError struct {
 	name   string
 	err    error
@@ -75,15 +75,15 @@ func (t *tail) Write(p []byte) (int, error) {
 
 func (t *tail) String() string { return string(t.b) }
 
-// Activities are the worker's steps. Each worker keeps its own full clone
-// of the distro in Clone, fetched before every step, never shallow.
+// Activities are the promote worker's steps. It keeps a full clone of the
+// distro in Clone, fetched before every step, never shallow, which only git
+// and the image's own promote read: no code of a commit runs here.
 //
-// The render worker runs ResolveMain's sibling, Render, which runs
-// cmd/render from the commit's own checkout, so a render is a function of
-// the commit alone; it holds the candidates push token of each target
-// cluster. The promote worker runs Promote, which runs the promote binary
-// built into the image, not the commit's, against the clone's git objects;
-// it holds the cosign key and the candidates read and trusted push tokens.
+// Render checks a commit with promote check-source, then runs its render
+// as a Kubernetes Job (job.go), where the commit's own cmd/render runs in a
+// new pod with nothing but the candidates push tokens. Promote runs the
+// promote binary built into the image against the clone's git objects; it
+// holds the cosign key and the candidates read and trusted push tokens.
 type Activities struct {
 	// Source is the distro's repository, which main is read from.
 	Source string
@@ -93,15 +93,19 @@ type Activities struct {
 	// mounted under, as <cluster>-<organization>-<robot>/.dockerconfigjson,
 	// the names docs/promotion-registry.md copies them as.
 	Registry string
+	// Registries is each target cluster's Quay host, which promote's
+	// --registry names, so the candidate does not.
+	Registries map[string]string
 	// Key is the directory the cosign key Secret is mounted at: cosign.key
 	// and cosign.password.
 	Key string
-	// Promote is the promote binary.
+	// PromoteBin is the promote binary.
 	PromoteBin string
 	// Heartbeat is how often a long step heartbeats.
 	Heartbeat time.Duration
 
-	Run runner
+	Run  runner
+	Jobs jobs
 
 	mu sync.Mutex // one git checkout at a time
 }
@@ -117,11 +121,23 @@ func (a *Activities) registryConfig(cluster, org, robot string) (string, error) 
 	return p, nil
 }
 
+// registryHost is a target cluster's Quay host.
+func (a *Activities) registryHost(cluster string) (string, error) {
+	h, ok := a.Registries[cluster]
+	if !ok || h == "" {
+		return "", temporal.NewNonRetryableApplicationError(
+			fmt.Sprintf("this worker names no registry for cluster %s", cluster), ErrUnknownCluster, nil)
+	}
+	return h, nil
+}
+
 func (a *Activities) git(ctx context.Context, args ...string) ([]byte, error) {
 	return a.Run.run(ctx, a.Clone, []string{"GIT_TERMINAL_PROMPT=0"}, nil, "git", args...)
 }
 
-// sync makes Clone a full clone of Source with origin/main fetched.
+// sync makes Clone a full clone of Source with origin/main fetched, and
+// checks out main's head: promote runs in its holos/, though it reads
+// every file from git objects.
 func (a *Activities) sync(ctx context.Context) error {
 	if _, err := os.Stat(filepath.Join(a.Clone, ".git")); err != nil {
 		if err := os.MkdirAll(a.Clone, 0o755); err != nil {
@@ -137,22 +153,11 @@ func (a *Activities) sync(ctx context.Context) error {
 	if _, err := a.git(ctx, "remote", "set-url", "origin", a.Source); err != nil {
 		return err
 	}
-	_, err := a.git(ctx, "fetch", "--quiet", "--prune", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
-	return err
-}
-
-// onMain refuses a commit that is not on main's first-parent line, the
-// commits that were once main's head, before any of its code runs.
-func (a *Activities) onMain(ctx context.Context, commit string) error {
-	out, err := a.git(ctx, "rev-list", "--first-parent", "refs/remotes/origin/main")
-	if err != nil {
+	if _, err := a.git(ctx, "fetch", "--quiet", "--prune", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"); err != nil {
 		return err
 	}
-	if slices.Contains(strings.Fields(string(out)), commit) {
-		return nil
-	}
-	return temporal.NewNonRetryableApplicationError(
-		fmt.Sprintf("commit %s is not on main's first-parent line", commit), ErrNotOnMain, nil)
+	_, err := a.git(ctx, "checkout", "--quiet", "--force", "--detach", "refs/remotes/origin/main")
+	return err
 }
 
 // heartbeat heartbeats until the returned function is called.
@@ -193,43 +198,104 @@ func (a *Activities) ResolveMain(ctx context.Context) (string, error) {
 	return f[0], nil
 }
 
-// Render checks out the commit, which must be on main, and runs its own
-// cmd/render for the cluster, which pushes the two candidates and prints
-// what it pushed.
+// Newest is the newest of commits on main's first-parent line: the one
+// nearest main's head. A commit not on it is older than every one that is,
+// so a request for it never replaces one for a commit on main; among
+// commits none of which is on it, the last.
+func (a *Activities) Newest(ctx context.Context, commits []string) (string, error) {
+	if len(commits) == 0 {
+		return "", temporal.NewNonRetryableApplicationError("no commits", ErrBadCandidate, nil)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if err := a.sync(ctx); err != nil {
+		return "", err
+	}
+	out, err := a.git(ctx, "rev-list", "--first-parent", "refs/remotes/origin/main")
+	if err != nil {
+		return "", err
+	}
+	pos := map[string]int{}
+	for i, c := range strings.Fields(string(out)) {
+		pos[c] = i
+	}
+	best, bestPos := commits[len(commits)-1], -1
+	for _, c := range commits {
+		if p, ok := pos[c]; ok && (bestPos < 0 || p < bestPos) {
+			best, bestPos = c, p
+		}
+	}
+	return best, nil
+}
+
+// checkSource runs promote check-source on the commit: main's head is the
+// source's now and signed, and the commit is signed by a key main commits
+// and on main's first-parent line. A refusal by main-head alone means main
+// moved between the fetch and promote's ls-remote: it fetches again and
+// checks once more, up to three times.
+func (a *Activities) checkSource(ctx context.Context, commit string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for try := 1; ; try++ {
+		if err := a.sync(ctx); err != nil {
+			return err
+		}
+		out, err := a.Run.run(ctx, a.Clone, nil, nil, a.PromoteBin,
+			"check-source", "--source", a.Source, "--revision", commit, "--holos", "holos", "--main", "origin/main")
+		var res struct {
+			Passed bool   `json:"passed"`
+			Gates  []Gate `json:"gates"`
+		}
+		if derr := json.Unmarshal(out, &res); derr != nil || len(res.Gates) == 0 {
+			if err == nil {
+				err = fmt.Errorf("promote check-source printed no result: %v", derr)
+			}
+			return err
+		}
+		if res.Passed && err == nil {
+			return nil
+		}
+		var failed []string
+		for _, g := range res.Gates {
+			if !g.Passed {
+				failed = append(failed, g.Gate+": "+summarize(g.Detail))
+			}
+		}
+		if try < 3 && len(failed) == 1 && strings.HasPrefix(failed[0], "main-head:") {
+			continue
+		}
+		return temporal.NewNonRetryableApplicationError(
+			fmt.Sprintf("commit %s may not be rendered: %s", commit, strings.Join(failed, "; ")), ErrSourceRefused, nil)
+	}
+}
+
+// Render checks the commit with promote check-source, before any of its
+// code runs, then renders it for the cluster in a Job of its own, which
+// pushes the two candidates and reports what it pushed. promote trusts
+// none of the report: it checks every file against the committed render.
 func (a *Activities) Render(ctx context.Context, req Request) (Candidate, error) {
 	var cand Candidate
 	if err := req.validate(); err != nil || req.Commit == "" {
 		return cand, temporal.NewNonRetryableApplicationError(fmt.Sprintf("render needs a cluster and a commit: %v", err), ErrBadCandidate, nil)
 	}
-	config, err := a.registryConfig(req.Cluster, "candidates", "render")
-	if err != nil {
+	if _, err := a.registryHost(req.Cluster); err != nil {
 		return cand, err
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
 	stop := a.heartbeat(ctx)
 	defer stop()
-
-	if err := a.sync(ctx); err != nil {
+	if err := a.checkSource(ctx, req.Commit); err != nil {
 		return cand, err
 	}
-	if err := a.onMain(ctx, req.Commit); err != nil {
-		return cand, err
-	}
-	// A clean checkout of the commit: cmd/render refuses anything else.
-	if _, err := a.git(ctx, "checkout", "--quiet", "--force", "--detach", req.Commit); err != nil {
-		return cand, err
-	}
-	if _, err := a.git(ctx, "clean", "-ffdxq"); err != nil {
-		return cand, err
-	}
-	out, err := a.Run.run(ctx, a.Clone, []string{"GOTOOLCHAIN=local", "GOFLAGS=-mod=readonly"}, nil,
-		"go", "run", "./cmd/render", "--cluster", req.Cluster, "--registry-config", config)
+	out, err := a.Jobs.render(ctx, req.Cluster, req.Commit, func() {
+		if activity.IsActivity(ctx) {
+			activity.RecordHeartbeat(ctx)
+		}
+	})
 	if err != nil {
 		return cand, err
 	}
 	if err := decodeStrict(out, &cand); err != nil {
-		return cand, temporal.NewNonRetryableApplicationError("cmd/render's output: "+err.Error(), ErrBadCandidate, nil)
+		return cand, temporal.NewNonRetryableApplicationError("cmd/render's output: "+summarize(err.Error()), ErrBadCandidate, nil)
 	}
 	if cand.Cluster != req.Cluster || cand.Revision != req.Commit {
 		return cand, temporal.NewNonRetryableApplicationError(
@@ -238,15 +304,22 @@ func (a *Activities) Render(ctx context.Context, req Request) (Candidate, error)
 	return cand, nil
 }
 
-// Promote runs the image's promote on the candidate. A refusal is a
+// Promote runs the image's promote on the candidate, with the cluster's
+// source and registry from the worker, not the candidate. A refusal is a
 // result, not an error: its gates go into the history. A refusal by the
 // main-head gate alone means main moved between the fetch and promote's
-// ls-remote, so it fetches again and runs once more, up to three times.
+// ls-remote, so it fetches again and runs once more, up to three times. A
+// failure after every gate passed, in the copy, is an error with promote's
+// last line, which the activity's retries run again.
 func (a *Activities) Promote(ctx context.Context, req PromoteRequest) (PromoteResult, error) {
 	var res PromoteResult
 	c := req.Candidate
 	if c.Cluster == "" || !commitRE.MatchString(c.Revision) {
 		return res, temporal.NewNonRetryableApplicationError("promote needs a candidate with a cluster and a revision", ErrBadCandidate, nil)
+	}
+	host, err := a.registryHost(c.Cluster)
+	if err != nil {
+		return res, err
 	}
 	candidates, err := a.registryConfig(c.Cluster, "candidates", "promote")
 	if err != nil {
@@ -274,15 +347,12 @@ func (a *Activities) Promote(ctx context.Context, req PromoteRequest) (PromoteRe
 		if err := a.sync(ctx); err != nil {
 			return res, err
 		}
-		// promote reads every file from git objects, not the working
-		// tree, but runs in --holos, so the tree must have it: main's.
-		if _, err := a.git(ctx, "checkout", "--quiet", "--force", "--detach", "refs/remotes/origin/main"); err != nil {
-			return res, err
-		}
 		out, err := a.Run.run(ctx, a.Clone, []string{"COSIGN_PASSWORD=" + strings.TrimRight(string(password), "\n")}, input,
 			a.PromoteBin,
 			"--candidate", "-",
 			"--key", filepath.Join(a.Key, "cosign.key"),
+			"--source", a.Source,
+			"--registry", host,
 			"--holos", "holos",
 			"--main", "origin/main",
 			"--candidates-registry-config", candidates,
@@ -299,10 +369,15 @@ func (a *Activities) Promote(ctx context.Context, req PromoteRequest) (PromoteRe
 			}
 			return res, err
 		}
-		if err == nil && !res.Promoted {
-			return res, errors.New("promote exited 0 but did not promote")
+		failed := res.Failed()
+		if !res.Promoted && len(failed) == 0 {
+			// Every gate passed and the copy did not finish: retried.
+			if err == nil {
+				err = errors.New("promote exited 0 but did not promote")
+			}
+			return res, temporal.NewApplicationError("promote passed every gate but did not finish: "+err.Error(), ErrCopyFailed)
 		}
-		if failed := res.Failed(); try < 3 && len(failed) == 1 && failed[0] == "main-head" {
+		if try < 3 && len(failed) == 1 && failed[0] == "main-head" {
 			continue
 		}
 		return res, nil

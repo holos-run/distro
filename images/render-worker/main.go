@@ -3,8 +3,11 @@
 // cluster at a commit on main with cmd/render and promotes the result with
 // cmd/promote, one cluster at a time, and the client that asks it to.
 //
-//	render-worker worker render     poll the render queue: check out a commit, run its cmd/render
-//	render-worker worker promote    poll the promote queue: run the workflow and the image's promote
+//	render-worker worker promote    poll the promote queue: run the workflow, check each
+//	                                commit, start its render Job, and run the image's promote
+//	render-worker render --cluster <c> --commit <sha>
+//	                                a render Job's pod: clone, check out and run the commit's
+//	                                cmd/render in a new workspace
 //	render-worker start --cluster <c> [--commit <sha>] [--wait]
 //
 // start signals the cluster's workflow, promote-<cluster>, starting it if it
@@ -23,8 +26,12 @@
 //	RENDER_WORKER_SOURCE  the distro's git URL, https://github.com/holos-run/distro
 //	RENDER_WORKER_CLONE   the worker's clone, kept between steps
 //	RENDER_WORKER_REGISTRY the directory of the registry Secrets, <cluster>-<org>-<robot>/.dockerconfigjson
-//	RENDER_WORKER_KEY     the directory of the cosign key, cosign.key and cosign.password (promote only)
+//	RENDER_WORKER_REGISTRIES each target cluster's Quay host, <cluster>=<host>, comma-separated
+//	RENDER_WORKER_KEY     the directory of the cosign key, cosign.key and cosign.password
 //	RENDER_WORKER_PROMOTE the promote binary, promote on PATH by default
+//	RENDER_WORKER_JOB_TEMPLATE the render Job's template, a batch/v1 Job as JSON
+//
+// render's own environment is in render.go.
 package main
 
 import (
@@ -55,7 +62,8 @@ func main() {
 	}
 }
 
-const usage = `usage: render-worker worker render|promote
+const usage = `usage: render-worker worker promote
+       render-worker render --cluster <cluster> --commit <sha>
        render-worker start --cluster <cluster> [--commit <sha>] [--wait]`
 
 func run(ctx context.Context, args []string, logger *slog.Logger) error {
@@ -64,10 +72,12 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	}
 	switch args[0] {
 	case "worker":
-		if len(args) != 2 || (args[1] != "render" && args[1] != "promote") {
+		if len(args) != 2 || args[1] != "promote" {
 			return errors.New(usage)
 		}
-		return runWorker(args[1], logger)
+		return runWorker(logger)
+	case "render":
+		return renderJob(ctx, args[1:], os.Stdout, os.Stderr)
 	case "start":
 		return start(ctx, args[1:], logger)
 	}
@@ -113,44 +123,59 @@ func dial(logger *slog.Logger) (client.Client, error) {
 	})
 }
 
-func runWorker(role string, logger *slog.Logger) error {
+// parseRegistries reads <cluster>=<host>,...
+func parseRegistries(v string) (map[string]string, error) {
+	m := map[string]string{}
+	for _, kv := range strings.Split(v, ",") {
+		if kv = strings.TrimSpace(kv); kv == "" {
+			continue
+		}
+		c, h, ok := strings.Cut(kv, "=")
+		if !ok || !clusterRE.MatchString(c) || h == "" || strings.ContainsAny(h, "/ ") {
+			return nil, fmt.Errorf("RENDER_WORKER_REGISTRIES: %q is not <cluster>=<host>", kv)
+		}
+		m[c] = h
+	}
+	return m, nil
+}
+
+func runWorker(logger *slog.Logger) error {
+	regs, err := parseRegistries(os.Getenv("RENDER_WORKER_REGISTRIES"))
+	if err != nil {
+		return err
+	}
 	a := &Activities{
-		Source:     cmp.Or(os.Getenv("RENDER_WORKER_SOURCE"), "https://github.com/holos-run/distro"),
+		Source:     os.Getenv("RENDER_WORKER_SOURCE"),
 		Clone:      os.Getenv("RENDER_WORKER_CLONE"),
 		Registry:   os.Getenv("RENDER_WORKER_REGISTRY"),
+		Registries: regs,
 		Key:        os.Getenv("RENDER_WORKER_KEY"),
 		PromoteBin: cmp.Or(os.Getenv("RENDER_WORKER_PROMOTE"), "promote"),
 		Run:        execRunner{},
 	}
-	if a.Clone == "" || a.Registry == "" {
-		return errors.New("RENDER_WORKER_CLONE and RENDER_WORKER_REGISTRY must be set")
+	if a.Source == "" || a.Clone == "" || a.Registry == "" || a.Key == "" || len(regs) == 0 {
+		return errors.New("RENDER_WORKER_SOURCE, RENDER_WORKER_CLONE, RENDER_WORKER_REGISTRY, RENDER_WORKER_REGISTRIES and RENDER_WORKER_KEY must be set")
 	}
-	if role == "promote" && a.Key == "" {
-		return errors.New("RENDER_WORKER_KEY must be set for the promote worker")
+	jobs, err := newKubeJobs(os.Getenv("RENDER_WORKER_JOB_TEMPLATE"))
+	if err != nil {
+		return fmt.Errorf("the render jobs: %w", err)
 	}
+	a.Jobs = jobs
 	c, err := dial(logger)
 	if err != nil {
 		return err
 	}
 	defer c.Close()
 
-	// One step at a time per worker: a render takes the clone, and promote
-	// serialises on it too.
-	opts := worker.Options{MaxConcurrentActivityExecutionSize: 1}
-	queue := RenderQueue
-	if role == "promote" {
-		queue = PromoteQueue
-	}
-	w := worker.New(c, queue, opts)
-	switch role {
-	case "render":
-		w.RegisterActivityWithOptions(a.Render, activity.RegisterOptions{Name: RenderActivity})
-	case "promote":
-		w.RegisterWorkflowWithOptions(PromoteCluster, workflowOptions())
-		w.RegisterActivityWithOptions(a.ResolveMain, activity.RegisterOptions{Name: ResolveMainActivity})
-		w.RegisterActivityWithOptions(a.Promote, activity.RegisterOptions{Name: PromoteActivity})
-	}
-	logger.Info("polling", "role", role, "taskQueue", queue, "namespace", os.Getenv("TEMPORAL_NAMESPACE"))
+	// A few steps at once: a render waits on its Job outside the clone's
+	// lock, so another cluster's promote need not wait for it.
+	w := worker.New(c, PromoteQueue, worker.Options{MaxConcurrentActivityExecutionSize: 4})
+	w.RegisterWorkflowWithOptions(PromoteCluster, workflowOptions())
+	w.RegisterActivityWithOptions(a.ResolveMain, activity.RegisterOptions{Name: ResolveMainActivity})
+	w.RegisterActivityWithOptions(a.Newest, activity.RegisterOptions{Name: NewestActivity})
+	w.RegisterActivityWithOptions(a.Render, activity.RegisterOptions{Name: RenderActivity})
+	w.RegisterActivityWithOptions(a.Promote, activity.RegisterOptions{Name: PromoteActivity})
+	logger.Info("polling", "taskQueue", PromoteQueue, "namespace", os.Getenv("TEMPORAL_NAMESPACE"))
 	return w.Run(worker.InterruptCh())
 }
 

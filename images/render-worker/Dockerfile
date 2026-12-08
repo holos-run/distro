@@ -1,12 +1,13 @@
 # ghcr.io/holos-run/render-worker: the render worker on shipyard
-# (docs/render-worker.md). One image runs both of its workers:
+# (docs/render-worker.md). One image runs both of its parts:
 #
-#   render-worker worker render    checks out a commit on main and runs its
-#                                  own cmd/render, with go run, so the render
-#                                  is a function of the commit alone
 #   render-worker worker promote   runs the workflow and promote, built here
 #                                  from this commit, so the gates are the
-#                                  image's, not the candidate's
+#                                  image's, not the candidate's, and starts
+#                                  a Kubernetes Job for each render
+#   render-worker render           a render Job's pod: clones the distro in a
+#                                  new workspace, checks out the commit and
+#                                  runs its own cmd/render with go run
 #
 # The build context is the repository's root: the image carries the root
 # module's cmd/promote and the tools holos/tools.sh pins, installed by
@@ -63,9 +64,10 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM ${GO_IMAGE}
 COPY --from=tools /out/ /usr/local/bin/
 COPY --from=build /out/ /usr/local/bin/
-# The worker runs as 65532, with its home, its clone and Go's caches on
-# volumes the Deployment mounts; the root file system is read-only. Go
-# downloads modules for go run with the module proxy, and never a toolchain.
+# The worker runs as 65532, with its home and its clone on volumes the
+# Deployment mounts; the root file system is read-only. A render Job puts its
+# clone and Go's caches in its own new workspace. Go downloads modules for
+# go run with the module proxy, and never a toolchain.
 ENV HOME=/home/worker \
     GOPATH=/var/cache/render-worker/go \
     GOCACHE=/var/cache/render-worker/go-build \
