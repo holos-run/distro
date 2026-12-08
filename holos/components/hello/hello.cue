@@ -64,6 +64,10 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 
 		Service: (Name): {
 			metadata: namespace: Name
+			// A harmless, visible change that the Attested_Promotion
+			// hand-test promoted to marina by a push to main: the worker
+			// rendered, attested and promoted it, and Kargo synced it.
+			metadata: labels: "promotion.holos.run/hand-test": "push"
 			spec: {
 				selector: Labels
 				ports: [{name: "http", port: 80, targetPort: "http"}]
