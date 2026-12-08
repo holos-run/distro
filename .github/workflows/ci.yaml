@@ -164,6 +164,8 @@ jobs:
       # and the vendored Substrate tree, holos/vendor/substrate.
       # TestProviderInterface needs cue alone, which this job has not got,
       # so it is skipped here too and runs in the Render job's rendertest step.
+      # cmd/render's TestSiteRender renders with the tools too, and is
+      # skipped here; it runs in the Render job's site render step.
       # tools/tutorial-test runs the holos release that holos/tools.sh pins,
       # and helm, against the v1beta1 tutorial scripts, and fails when holos
       # is not installed in .tools/bin. Install the tools there, checked
@@ -529,6 +531,23 @@ jobs:
         env:
           RENDERTEST_TOOLS: "1"
         run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels' ./holos/rendertest
+
+      # cmd/render's TestSiteRender renders a site directory of its own, a
+      # test cluster whose values are RFC 5737 and RFC 2606 defaults the site
+      # overrides, with go run ./cmd/render --site-dir, into a directory
+      # outside the checkout, and checks that git status is unchanged, that
+      # an --out in the checkout is refused, that a site leaving its issuer
+      # out fails with the file and line of the example address, and that a
+      # CUE conflict names the site's file (holos/README.md, Render). It
+      # needs the tools, so the Go job skips it; RENDERTEST_TOOLS=1 runs it
+      # here, in about a minute and a half. Its pull of a chart version the
+      # module has not vendored needs RENDERTEST_PULL=1 too, and the
+      # network, and is skipped here; cmd/render's TestModule checks without
+      # either that a write into the temporary module stays out of holos/.
+      - name: site render
+        env:
+          RENDERTEST_TOOLS: "1"
+        run: go test -count=1 -v -run 'TestSiteRender' ./cmd/render
 
       # holos/rendertest's TestAdmissionPolicies runs the admission policies of
       # marina's render, the app-definition and kro components', in a real

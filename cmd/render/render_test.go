@@ -1,0 +1,495 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func TestParse(t *testing.T) {
+	env := func(m map[string]string) func(string) string {
+		return func(k string) string { return m[k] }
+	}
+	for _, tc := range []struct {
+		name string
+		args []string
+		env  map[string]string
+		want options
+		err  string
+	}{
+		{name: "no flag", want: options{holos: "holos"}},
+		{name: "site and out", args: []string{"--site-dir", "s", "--out", "o"}, want: options{holos: "holos", siteDir: "s", out: "o"}},
+		{name: "site from the environment", args: []string{"--out", "o"}, env: map[string]string{"HOLOS_SITE_DIR": "s"}, want: options{holos: "holos", siteDir: "s", out: "o"}},
+		{name: "flag over the environment", args: []string{"--site-dir", "f", "--out", "o"}, env: map[string]string{"HOLOS_SITE_DIR": "s"}, want: options{holos: "holos", siteDir: "f", out: "o"}},
+		{name: "site with no out", args: []string{"--site-dir", "s"}, err: "--site-dir needs --out"},
+		{name: "site from the environment with no out", env: map[string]string{"HOLOS_SITE_DIR": "s"}, err: "--site-dir needs --out"},
+		{name: "out with no site", args: []string{"--out", "o"}, err: "--out needs --site-dir"},
+		{name: "an argument", args: []string{"x"}, err: `unexpected argument "x"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := parse(tc.args, &bytes.Buffer{}, env(tc.env))
+			if tc.err != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.err) {
+					t.Fatalf("err = %v, want %q", err, tc.err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.want {
+				t.Errorf("got %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+// checkout is a directory with .git, as a clone's root, and its holos/.
+
+// checkout is a directory with .git, as a clone's root, its holos/ with a
+// tools.sh, and a renderer of it with no tools check.
+func checkout(t *testing.T) (top, holos string, r *renderer) {
+	t.Helper()
+	top, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	holos = filepath.Join(top, "holos")
+	for _, d := range []string{filepath.Join(top, ".git"), filepath.Join(holos, "deploy")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile(t, filepath.Join(holos, "tools.sh"), "#!/bin/sh\n")
+	r, err = newRenderer(holos, &bytes.Buffer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.tools = func(context.Context, *renderer) (string, error) { return "", nil }
+	return top, holos, r
+}
+
+func writeFile(t *testing.T, path, data string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCheckOut(t *testing.T) {
+	top, holos, r := checkout(t)
+	if r.top != top {
+		t.Fatalf("top = %q, want %q", r.top, top)
+	}
+
+	outside, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	linkIn := filepath.Join(outside, "into-checkout")
+	if err := os.Symlink(holos, linkIn); err != nil {
+		t.Fatal(err)
+	}
+	linkOut := filepath.Join(top, "out-link")
+	if err := os.Symlink(outside, linkOut); err != nil {
+		t.Fatal(err)
+	}
+	empty := filepath.Join(outside, "empty")
+	previous := filepath.Join(outside, "previous")
+	other := filepath.Join(outside, "other")
+	withLink := filepath.Join(outside, "with-link")
+	if err := os.MkdirAll(empty, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(previous, manifestFile), "{}")
+	writeFile(t, filepath.Join(previous, "clusters", "a", "f.yaml"), "")
+	writeFile(t, filepath.Join(other, "notes.txt"), "")
+	writeFile(t, filepath.Join(withLink, manifestFile), "{}")
+	if err := os.Symlink(holos, filepath.Join(withLink, "clusters")); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name, out, want, err string
+	}{
+		{name: "the checkout", out: top, err: "is in the git checkout"},
+		{name: "its deploy", out: filepath.Join(holos, "deploy"), err: "is in the git checkout"},
+		{name: "a new directory in it", out: filepath.Join(top, "new", "dir"), err: "is in the git checkout"},
+		{name: "a link into it", out: linkIn, err: "is in the git checkout"},
+		{name: "a new directory under a link into it", out: filepath.Join(linkIn, "new"), err: "is in the git checkout"},
+		{name: "by .. into it", out: filepath.Join(outside, "..", filepath.Base(top), "x"), err: "is in the git checkout"},
+		{name: "a directory holding it", out: filepath.Dir(top), err: "holds the git checkout"},
+		{name: "a directory of something else", out: other, err: "neither empty nor a previous render"},
+		{name: "a previous render with a link in it", out: withLink, err: "holds a link"},
+		{name: "new, outside", out: filepath.Join(outside, "render"), want: filepath.Join(outside, "render")},
+		{name: "empty", out: empty, want: empty},
+		{name: "a previous render", out: previous, want: previous},
+		{name: "a link in it to outside", out: filepath.Join(linkOut, "render"), want: filepath.Join(outside, "render")},
+		{name: "a sibling with its name as a prefix", out: top + "-render", want: top + "-render"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := r.checkOut(tc.out)
+			switch {
+			case tc.err != "" && err == nil:
+				t.Errorf("checkOut(%s) = %q, want it refused", tc.out, got)
+			case tc.err != "" && !strings.Contains(err.Error(), tc.err):
+				t.Errorf("err = %v, want %q", err, tc.err)
+			case tc.err == "" && err != nil:
+				t.Errorf("err = %v", err)
+			case tc.err == "" && got != tc.want:
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestRunRefuses checks that run refuses a site directory or an --out in the
+// checkout before it checks the tools, and runs nothing.
+func TestRunRefuses(t *testing.T) {
+	top, holos, _ := checkout(t)
+	inside := filepath.Join(top, "site")
+	writeFile(t, filepath.Join(inside, siteCUE, "site.cue"), "package holos\n")
+	outside := testSite(t, map[string]string{"site.cue": "package holos\n"})
+	for _, tc := range []struct {
+		name      string
+		site, out string
+		err       string
+	}{
+		{name: "site in the checkout", site: inside, out: filepath.Join(t.TempDir(), "out"), err: "--site-dir " + inside + " is in the git checkout"},
+		{name: "out in the checkout", site: outside, out: filepath.Join(holos, "deploy"), err: "is in the git checkout"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var log bytes.Buffer
+			err := run(context.Background(), []string{"--holos", holos, "--site-dir", tc.site, "--out", tc.out}, &log, func(string) string { return "" })
+			if err == nil || !strings.Contains(err.Error(), tc.err) {
+				t.Fatalf("err = %v, want %q:\n%s", err, tc.err, log.String())
+			}
+			if log.Len() != 0 {
+				t.Errorf("ran something:\n%s", log.String())
+			}
+		})
+	}
+}
+
+func TestExamples(t *testing.T) {
+	for _, tc := range []struct {
+		line string
+		want []string
+	}{
+		{line: `address: 192.0.2.10`, want: []string{"192.0.2.10"}},
+		{line: `- "198.51.100.7:6443"`, want: []string{"198.51.100.7"}},
+		{line: `server: https://203.0.113.255:6443/`, want: []string{"203.0.113.255"}},
+		{line: `cidr: 192.0.2.0/24 and 192.0.2.1.`, want: []string{"192.0.2.0", "192.0.2.1"}},
+		{line: `a 192.0.2.1,192.0.2.2`, want: []string{"192.0.2.1", "192.0.2.2"}},
+		{line: `address: 2001:db8::10`, want: []string{"2001:db8::10"}},
+		{line: `server: https://[2001:DB8:0:1::5]:6443`, want: []string{"2001:DB8:0:1::5"}},
+		{line: `prefix: 2001:0db8::/32`, want: []string{"2001:0db8::"}},
+		{line: `email: admin@example.com`, want: []string{"example.com"}},
+		{line: `host: quay.site.example.net.`, want: []string{"quay.site.example.net"}},
+		{line: `url: https://Foo.Example.ORG/path`, want: []string{"Foo.Example.ORG"}},
+		{line: `zone: cluster.example`, want: []string{"cluster.example"}},
+		{line: `host: api.site.test:6443`, want: []string{"api.site.test"}},
+		{line: `issuer: 192.0.2.5 and example.com and 2001:db8::1`, want: []string{"192.0.2.5", "2001:db8::1", "example.com"}},
+
+		{line: `address: 10.0.0.1`},
+		{line: `address: 1192.0.2.1`},
+		{line: `address: 192.0.2.1234`},
+		{line: `address: 192.0.2.1.5`},
+		{line: `address: 5.192.0.2.1`},
+		{line: `version: 203.0.1130`},
+		{line: `address: 2001:db9::1`},
+		{line: `address: 12001:db8::1`},
+		{line: `address: fd00::2001:db8:1`},
+		{line: `host: example.community`},
+		{line: `host: notexample.com`},
+		{line: `host: example.com.au`},
+		{line: `host: example.co`},
+		{line: `host: foo.testing`},
+		{line: `host: foo.test.internal`},
+		{line: `sni: sni-required.egress.ate.invalid`},
+		{line: `zone: tidepool.localhost`},
+		{line: `image: ghcr.io/example/test:v1`},
+	} {
+		if got := examples(tc.line); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("examples(%q) = %q, want %q", tc.line, got, tc.want)
+		}
+	}
+}
+
+func TestScanFile(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, data string) string {
+		p := filepath.Join(dir, name)
+		writeFile(t, p, data)
+		return p
+	}
+	p := write("cm.yaml", "kind: ConfigMap\ndata:\n  server: 198.18.0.5\n  issuer: https://192.0.2.60:6443\n  owner: admin@example.com\n")
+	got, err := scanFile(p, "cm.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []finding{{"cm.yaml", 4, "192.0.2.60"}, {"cm.yaml", 5, "example.com"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if s := want[0].String(); s != "cm.yaml:4: 192.0.2.60 is an example value" {
+		t.Errorf("String() = %q", s)
+	}
+
+	p = write("crd.yaml", "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nspec:\n  description: e.g. foo.example.com\n")
+	if got, err := scanFile(p, "crd.yaml"); err != nil || len(got) != 0 {
+		t.Errorf("a CRD: %v, %v, want nothing", got, err)
+	}
+
+	// Only the CRD's own document is skipped: a ConfigMap after it that
+	// names the kind in its data, and a List whose item's kind is the
+	// CRD's, are read.
+	p = write("multi.yaml", `apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+spec:
+  description: e.g. foo.example.com
+---
+apiVersion: v1
+kind: ConfigMap
+data:
+  note: |
+    kind: CustomResourceDefinition
+  server: 192.0.2.7
+--- # a comment
+kind: List
+items:
+- kind: CustomResourceDefinition
+  host: api.example.net
+`)
+	got, err = scanFile(p, "multi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = []finding{{"multi.yaml", 11, "192.0.2.7"}, {"multi.yaml", 16, "api.example.net"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("multi.yaml: got %v, want %v", got, want)
+	}
+}
+
+// TestCommittedRenderHasNoExample scans the committed render of every cluster
+// but tidepool, which no site sets and none of whose values is an example: a
+// pattern that matches upstream content, as example.com in a CRD's
+// description or atenet's .invalid sentinel would, fails here first.
+// tidepool's sample admin is admin@example.com (sites.laptop, clusters.cue),
+// a value a site would set.
+func TestCommittedRenderHasNoExample(t *testing.T) {
+	clusters, err := os.ReadDir(filepath.Join("..", "..", "holos", "deploy", "clusters"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, c := range clusters {
+		if c.Name() == "tidepool" {
+			continue
+		}
+		n++
+		found, err := scanTree(filepath.Join("..", "..", "holos", "deploy", "clusters", c.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range found {
+			t.Error(f)
+		}
+	}
+	if n == 0 {
+		t.Fatal("no cluster in holos/deploy/clusters")
+	}
+}
+
+func TestCheckSiteClusters(t *testing.T) {
+	defined := []string{"a", "b"}
+	if got, err := checkSiteClusters([]string{"b"}, defined); err != nil || !reflect.DeepEqual(got, []string{"b"}) {
+		t.Errorf("got %v, %v", got, err)
+	}
+	for listed, msg := range map[string]string{
+		"":    "the site lists no cluster",
+		"c":   "site: clusters names c, which is not a cluster",
+		"a,a": "names a twice",
+	} {
+		var l []string
+		if listed != "" {
+			l = strings.Split(listed, ",")
+		}
+		if _, err := checkSiteClusters(l, defined); err == nil || !strings.Contains(err.Error(), msg) {
+			t.Errorf("%q: err = %v, want %q", listed, err, msg)
+		}
+	}
+}
+
+// testSite is a site directory with files, under its cue/.
+func testSite(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, siteCUE), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range files {
+		writeFile(t, filepath.Join(dir, siteCUE, filepath.FromSlash(name)), data)
+	}
+	return dir
+}
+
+func TestReadSite(t *testing.T) {
+	top, holos, _ := checkout(t)
+	writeFile(t, filepath.Join(holos, "clusters.cue"), "package x\n")
+	writeFile(t, filepath.Join(holos, "pins", "marina.cue"), "package x\n")
+
+	s, err := readSite(testSite(t, map[string]string{"site.cue": "", "pins/laptop.cue": ""}), holos, top)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"pins/laptop.cue", "site.cue"}; !reflect.DeepEqual(s.files, want) {
+		t.Errorf("files = %q, want %q", s.files, want)
+	}
+
+	inside := filepath.Join(top, "site")
+	writeFile(t, filepath.Join(inside, siteCUE, "site.cue"), "")
+	linked := t.TempDir()
+	if err := os.Symlink(filepath.Join(inside, siteCUE), filepath.Join(linked, siteCUE)); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name string
+		dir  string
+		err  string
+	}{
+		{name: "replaces a file", dir: testSite(t, map[string]string{"clusters.cue": ""}), err: "the module has clusters.cue already"},
+		{name: "replaces a nested file", dir: testSite(t, map[string]string{"pins/marina.cue": ""}), err: "the module has pins/marina.cue already"},
+		{name: "into deploy", dir: testSite(t, map[string]string{"deploy/x.yaml": ""}), err: "not to its deploy/"},
+		{name: "into cue.mod", dir: testSite(t, map[string]string{"cue.mod/x.cue": ""}), err: "not to its cue.mod/"},
+		{name: "empty", dir: testSite(t, map[string]string{}), err: "no file in its cue/"},
+		{name: "in the checkout", dir: inside, err: "is in the git checkout"},
+		{name: "its cue/ a link into the checkout", dir: linked, err: "is in the git checkout"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := readSite(tc.dir, holos, top); err == nil || !strings.Contains(err.Error(), tc.err) {
+				t.Errorf("err = %v, want %q", err, tc.err)
+			}
+		})
+	}
+}
+
+// TestModule checks that the temporary module is a copy, with no link out of
+// it: a write anywhere in it, such as the chart holos pulls into a
+// component's vendor/ for a version a site pins and the module has not
+// vendored, stays out of holos/.
+func TestModule(t *testing.T) {
+	top, holos, _ := checkout(t)
+	for _, f := range []string{"clusters.cue", "pins/marina.cue", "components/coredns/coredns.cue", "components/coredns/vendor/1.0.0/coredns/Chart.yaml", "deploy/clusters/a/f.yaml"} {
+		writeFile(t, filepath.Join(holos, filepath.FromSlash(f)), f)
+	}
+	if err := os.Symlink("coredns.cue", filepath.Join(holos, "components", "coredns", "alias.cue")); err != nil {
+		t.Fatal(err)
+	}
+	s, err := readSite(testSite(t, map[string]string{"site.cue": "site", "pins/laptop.cue": "pins"}), holos, top)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mod := filepath.Join(t.TempDir(), "holos")
+	if err := s.module(holos, mod); err != nil {
+		t.Fatal(err)
+	}
+
+	err = filepath.WalkDir(mod, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.Type()&fs.ModeSymlink == 0 {
+			return err
+		}
+		target, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return err
+		}
+		if !within(target, mod) {
+			t.Errorf("%s: a link out of the module, to %s", path, target)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"clusters.cue", "pins/marina.cue", "pins/laptop.cue", "site.cue", "components/coredns/vendor/1.0.0/coredns/Chart.yaml"} {
+		if fi, err := os.Lstat(filepath.Join(mod, p)); err != nil || !fi.Mode().IsRegular() {
+			t.Errorf("%s: want a copy, %v", p, err)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(mod, "deploy")); !os.IsNotExist(err) {
+		t.Errorf("deploy: %v, want no entry, so no render writes to the checkout's", err)
+	}
+
+	// What holos does for a chart version that is not vendored, and an
+	// overwrite of a file the module has, through a link and not.
+	writeFile(t, filepath.Join(mod, "components", "coredns", "vendor", "1.0.1", "coredns", "Chart.yaml"), "pulled")
+	writeFile(t, filepath.Join(mod, "components", "coredns", "vendor", "1.0.0", "coredns", "Chart.yaml"), "changed")
+	writeFile(t, filepath.Join(mod, "components", "coredns", "alias.cue"), "changed")
+	for _, p := range []string{"site.cue", "pins/laptop.cue", "components/coredns/vendor/1.0.1"} {
+		if _, err := os.Stat(filepath.Join(holos, filepath.FromSlash(p))); !os.IsNotExist(err) {
+			t.Errorf("holos/%s: %v, want nothing written into holos/", p, err)
+		}
+	}
+	for _, p := range []string{"components/coredns/vendor/1.0.0/coredns/Chart.yaml", "components/coredns/coredns.cue"} {
+		if got, err := os.ReadFile(filepath.Join(holos, filepath.FromSlash(p))); err != nil || string(got) != p {
+			t.Errorf("holos/%s = %q, %v, want it unchanged", p, got, err)
+		}
+	}
+
+	// A link out of the module is refused.
+	if err := os.Symlink(filepath.Join(top, ".git"), filepath.Join(holos, "out.cue")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.module(holos, filepath.Join(t.TempDir(), "holos")); err == nil || !strings.Contains(err.Error(), "a link out of the module") {
+		t.Errorf("a link out of the module: err = %v", err)
+	}
+}
+
+func TestPathMap(t *testing.T) {
+	siteDir := filepath.FromSlash("/sites/laptop/cue")
+	holos := filepath.FromSlash("/src/distro/holos")
+	mod := filepath.FromSlash("/tmp/holos-render-1/holos")
+	m := newPathMap(mod, holos, &site{dir: siteDir, files: []string{"site.cue", "pins/laptop.cue"}})
+	for _, tc := range []struct{ in, want string }{
+		{
+			in:   `clusters.laptop.production: conflicting values "yes" and bool (mismatched types string and bool):`,
+			want: `clusters.laptop.production: conflicting values "yes" and bool (mismatched types string and bool):`,
+		},
+		{in: `    ./site.cue:12:3`, want: `    /sites/laptop/cue/site.cue:12:3`},
+		{in: `    site.cue:12:3`, want: `    /sites/laptop/cue/site.cue:12:3`},
+		{in: `    ./clusters.cue:115:2`, want: `    ./clusters.cue:115:2`},
+		{in: `    /tmp/holos-render-1/holos/site.cue:4:1`, want: `    /sites/laptop/cue/site.cue:4:1`},
+		{in: `    /tmp/holos-render-1/holos/pins/laptop.cue:4:1`, want: `    /sites/laptop/cue/pins/laptop.cue:4:1`},
+		{in: `    ./pins/laptop.cue:4:1`, want: `    /sites/laptop/cue/pins/laptop.cue:4:1`},
+		{in: `    /tmp/holos-render-1/holos/clusters.cue:115:2`, want: `    /src/distro/holos/clusters.cue:115:2`},
+		{in: `could not run: "/tmp/holos-render-1/holos/components/x"`, want: `could not run: "/src/distro/holos/components/x"`},
+		{in: `    ./mysite.cue:1:1`, want: `    ./mysite.cue:1:1`},
+	} {
+		if got := m.rewrite(filepath.FromSlash(tc.in)); got != filepath.FromSlash(tc.want) {
+			t.Errorf("rewrite(%q) =\n  %q, want\n  %q", tc.in, got, tc.want)
+		}
+	}
+
+	var b bytes.Buffer
+	w := m.writer(&b)
+	for _, p := range []string{"error at ./si", "te.cue:1:2\nnext /tmp/holos-render-1/holos/x", ".cue"} {
+		if _, err := w.Write([]byte(p)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.FromSlash("error at /sites/laptop/cue/site.cue:1:2\nnext /src/distro/holos/x.cue"); b.String() != want {
+		t.Errorf("writer wrote %q, want %q", b.String(), want)
+	}
+}
