@@ -693,10 +693,12 @@ MachinesAPI: #MachinesAPI
 			appDomain:   "app.\(clusters[target].ingressDomain)"
 			org:         target
 			caConfigMap: "\(target)-root-ca"
-			// The previews-worker image of holos-run/previews at f921396, which
+			// The previews-worker image of holos-run/previews at 350ba51, which
 			// starts a layer's background that a build's deploy left
-			// suspended, so a rebuild of a ready layer runs its setup.
-			image: "ghcr.io/holos-run/previews-worker:sha-f921396cdca3eb8d3bce85caa45bec67c267737c@sha256:08f4fd034abe1c49962f5ec710e3864eef97ed13435d5c2e92cc9a00e369ca29"
+			// suspended, and closes a ready layer with no previews to joins
+			// while it rebuilds, so machines-api keeps that background running
+			// through its setup.
+			image: "ghcr.io/holos-run/previews-worker:sha-350ba51a6502c78d689cd6253cddbab553213bc6@sha256:b32d232f524078142f64932aef8fa411b02925439c73e094e6aa5d3ca6c9533e"
 		}
 	}
 
