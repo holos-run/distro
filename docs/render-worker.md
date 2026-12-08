@@ -289,6 +289,17 @@ refused gate has `"passed": false` and its `detail`. The
 `WorkflowExecutionFailed` event names the gates in its message, such as
 `promotion of <commit> to marina refused by gates: signed-commit`.
 
+What started a run is in its first events: the identity of
+`WorkflowExecutionStarted` and of each `WorkflowExecutionSignaled` is the
+hook's pod (`render-hook-...`) for a push, the promote worker's for a poll,
+and the promote worker's for a start by hand, which execs its client. The
+hook's log names each delivery it acted on, refused or ignored:
+`kubectl -n seabank-render-hook logs deploy/render-hook`. Each poll is a run
+of `PollMain` named `poll-main-<cluster>-<time>`, whose result says main's
+head, the state it read and whether it signalled; the schedule itself,
+with its next run, is `temporal schedule describe -s poll-main-<cluster>`
+with the admin tools as above.
+
 To check an artifact in `trusted`, see [`promotion-registry.md`](promotion-registry.md),
 The promote step and its keys.
 
