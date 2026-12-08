@@ -1,0 +1,212 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/mock"
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/testsuite"
+)
+
+const (
+	commitA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	commitB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	commitC = "cccccccccccccccccccccccccccccccccccccccc"
+)
+
+func candidate(commit string) Candidate {
+	return Candidate{
+		Cluster:    "marina",
+		Revision:   commit,
+		Source:     "https://github.com/holos-run/distro",
+		Tag:        "00000001-20261208T000000Z-" + commit[:12],
+		Manifest:   Manifest{SHA256: "sha256:m", Tree: "sha256:t"},
+		Components: Artifact{Repository: "quay/candidates/components", Digest: "sha256:c-" + commit[:4]},
+		Apps:       Artifact{Repository: "quay/candidates/apps", Digest: "sha256:a-" + commit[:4]},
+	}
+}
+
+func passed(c Candidate) PromoteResult {
+	r := PromoteResult{Cluster: c.Cluster, Revision: c.Revision, Tag: c.Tag, Promoted: true}
+	for _, g := range []string{"main-head", "candidate", "signed-commit", "on-main", "newer-than-last-promoted", "trusted-tag", "pins", "attestation"} {
+		r.Gates = append(r.Gates, Gate{Gate: g, Passed: true, Detail: "ok"})
+	}
+	return r
+}
+
+type env struct {
+	testsuite.WorkflowTestSuite
+	*testsuite.TestWorkflowEnvironment
+	rendered []string
+	promoted []PromoteRequest
+}
+
+// newEnv registers the workflow and stands in for its activities: render
+// takes ten minutes of the workflow's clock, and promote answers with what
+// result gives for the candidate.
+func newEnv(t *testing.T, result func(Candidate) PromoteResult) *env {
+	e := &env{}
+	e.TestWorkflowEnvironment = e.NewTestWorkflowEnvironment()
+	e.SetStartWorkflowOptions(startOptions("marina"))
+	e.RegisterWorkflowWithOptions(PromoteCluster, workflowOptions())
+	e.RegisterActivityWithOptions(func(ctx context.Context) (string, error) { return "", nil }, activity.RegisterOptions{Name: ResolveMainActivity})
+	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) (Candidate, error) { return Candidate{}, nil }, activity.RegisterOptions{Name: RenderActivity})
+	e.RegisterActivityWithOptions(func(ctx context.Context, r PromoteRequest) (PromoteResult, error) { return PromoteResult{}, nil }, activity.RegisterOptions{Name: PromoteActivity})
+	e.OnActivity(RenderActivity, mock.Anything, mock.Anything).After(10 * time.Minute).Return(
+		func(_ context.Context, r Request) (Candidate, error) {
+			e.rendered = append(e.rendered, r.Commit)
+			return candidate(r.Commit), nil
+		})
+	e.OnActivity(PromoteActivity, mock.Anything, mock.Anything).Return(
+		func(_ context.Context, r PromoteRequest) (PromoteResult, error) {
+			e.promoted = append(e.promoted, r)
+			return result(r.Candidate), nil
+		})
+	return e
+}
+
+func (e *env) signal(after time.Duration, commit string) {
+	e.RegisterDelayedCallback(func() {
+		e.SignalWorkflow(SignalName, Request{Cluster: "marina", Commit: commit})
+	}, after)
+}
+
+// TestCoalesces: requests that arrive while a render runs collapse to the
+// newest, and a request for the commit just rendered is dropped.
+func TestCoalesces(t *testing.T) {
+	e := newEnv(t, passed)
+	// The first render runs from 0 to 10 minutes: B and then C arrive.
+	e.signal(time.Minute, commitB)
+	e.signal(2*time.Minute, commitC)
+	// The second render, of C, runs from 10 to 20: C again, which is
+	// what it renders, arrives.
+	e.signal(15*time.Minute, commitC)
+	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Commit: commitA})
+
+	if !e.IsWorkflowCompleted() {
+		t.Fatal("not completed")
+	}
+	if err := e.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(e.rendered, ","); got != commitA+","+commitC {
+		t.Errorf("rendered %s, want A then C", got)
+	}
+	var s Summary
+	if err := e.GetWorkflowResult(&s); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Attempts) != 2 || !s.Attempts[0].Promoted || !s.Attempts[1].Promoted {
+		t.Errorf("summary %+v", s)
+	}
+	// The invocation recorded in the attestation names the run.
+	for _, p := range e.promoted {
+		if !strings.HasPrefix(p.Invocation, WorkflowID("marina")+"/") {
+			t.Errorf("invocation %q", p.Invocation)
+		}
+	}
+}
+
+// TestRefusalNamesGate: a refusal is the promote activity's result, with
+// its gates, and the workflow fails naming the gate that failed.
+func TestRefusalNamesGate(t *testing.T) {
+	e := newEnv(t, func(c Candidate) PromoteResult {
+		r := passed(c)
+		r.Promoted = false
+		r.Gates[2] = Gate{Gate: "signed-commit", Passed: false, Detail: "no good signature by a key in holos/signing-keys/"}
+		return r
+	})
+	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Commit: commitA})
+
+	err := e.GetWorkflowError()
+	var app *temporal.ApplicationError
+	if !errors.As(err, &app) || app.Type() != ErrRefused {
+		t.Fatalf("got %v, want a %s ApplicationError", err, ErrRefused)
+	}
+	if !strings.Contains(app.Error(), "signed-commit") {
+		t.Errorf("%q does not name the gate", app.Error())
+	}
+	var s Summary
+	if err := app.Details(&s); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Attempts) != 1 || strings.Join(s.Attempts[0].FailedGates, ",") != "signed-commit" {
+		t.Errorf("summary %+v", s)
+	}
+	if len(e.promoted) != 1 {
+		t.Errorf("promote ran %d times, want once: a refusal is not retried", len(e.promoted))
+	}
+}
+
+// TestAlreadyPromoted: a commit promoted before completes, as already
+// promoted, and is rendered once.
+func TestAlreadyPromoted(t *testing.T) {
+	e := newEnv(t, func(c Candidate) PromoteResult {
+		r := passed(c)
+		r.AlreadyPromoted = true
+		r.Last = &Last{Tag: c.Tag, Revision: c.Revision, Digest: c.Apps.Digest, Builder: "worker"}
+		return r
+	})
+	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Commit: commitA})
+	if err := e.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	var s Summary
+	if err := e.GetWorkflowResult(&s); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Attempts) != 1 || !s.Attempts[0].AlreadyPromoted || !s.Attempts[0].Promoted {
+		t.Errorf("summary %+v", s)
+	}
+}
+
+// TestMainHead: with no commit, the workflow renders main's head as it
+// resolves it, and a second request for main resolving to the same commit
+// renders nothing more.
+func TestMainHead(t *testing.T) {
+	e := newEnv(t, passed)
+	e.OnActivity(ResolveMainActivity, mock.Anything).Return(commitB, nil)
+	e.signal(time.Minute, "")
+	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina"})
+	if err := e.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(e.rendered, ","); got != commitB {
+		t.Errorf("rendered %s, want B once", got)
+	}
+}
+
+// TestRenderFails: a render that fails after its retries fails the
+// workflow with the error, and promote never runs.
+func TestRenderFails(t *testing.T) {
+	e := &env{}
+	e.TestWorkflowEnvironment = e.NewTestWorkflowEnvironment()
+	e.RegisterWorkflowWithOptions(PromoteCluster, workflowOptions())
+	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) (Candidate, error) { return Candidate{}, nil }, activity.RegisterOptions{Name: RenderActivity})
+	e.RegisterActivityWithOptions(func(ctx context.Context, r PromoteRequest) (PromoteResult, error) { return PromoteResult{}, nil }, activity.RegisterOptions{Name: PromoteActivity})
+	e.OnActivity(RenderActivity, mock.Anything, mock.Anything).Return(Candidate{},
+		temporal.NewNonRetryableApplicationError("commit aaaa is not on main's first-parent line", ErrNotOnMain, nil))
+	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Commit: commitA})
+	var app *temporal.ApplicationError
+	if err := e.GetWorkflowError(); !errors.As(err, &app) || app.Type() != ErrFailed || !strings.Contains(app.Error(), "first-parent") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+// TestBadRequest: a request that is not a cluster and a full commit fails
+// before anything runs.
+func TestBadRequest(t *testing.T) {
+	e := newEnv(t, passed)
+	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Commit: "main"})
+	if err := e.GetWorkflowError(); err == nil {
+		t.Fatal("no error")
+	}
+	if len(e.rendered) != 0 {
+		t.Error("rendered")
+	}
+}

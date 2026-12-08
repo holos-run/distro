@@ -29,6 +29,11 @@
 // packaging wants are not built; the platform takes them from kagent's own
 // registry. The CLI is not built either.
 //
+// The render worker image is built from this checkout's root with
+// images/render-worker/Dockerfile, which must be committed, and from main
+// when run in Actions; -render-worker-version names its version, which must
+// be what images/render-worker/VERSION says.
+//
 // The Temporal server image is built from images/temporal-server in this
 // checkout, which must be committed, and from main when run in Actions: `docker
 // buildx build` of its Dockerfile for every -platforms entry, pushed as
@@ -72,13 +77,17 @@ type options struct {
 	// skip it; temporalServerDir is its module.
 	temporalServerVersion string
 	temporalServerDir     string
-	substrateRepo         string
-	kagentRepo            string
-	registry              string
-	platforms             []string
-	out                   string
-	workDir               string
-	plainHTTP             bool
+	// renderWorkerVersion is the render worker image's version, empty to
+	// skip it; renderWorkerRoot is the repository it is built from.
+	renderWorkerVersion string
+	renderWorkerRoot    string
+	substrateRepo       string
+	kagentRepo          string
+	registry            string
+	platforms           []string
+	out                 string
+	workDir             string
+	plainHTTP           bool
 }
 
 // build is one fork's part of the result.
@@ -100,7 +109,7 @@ type subject struct {
 	Ref string `json:"ref"`
 	// Kind is image or chart.
 	Kind string `json:"kind"`
-	// Fork is substrate, kagent or temporal-server, the source it was built
+	// Fork is substrate, kagent, temporal-server or render-worker, the source it was built
 	// from.
 	Fork string `json:"fork"`
 }
@@ -112,8 +121,11 @@ type result struct {
 	Kagent    *build   `json:"kagent,omitempty"`
 	// TemporalServer's Repository is the module's directory in this
 	// checkout, and its SHA the checkout's commit.
-	TemporalServer *build    `json:"temporalServer,omitempty"`
-	Subjects       []subject `json:"subjects"`
+	TemporalServer *build `json:"temporalServer,omitempty"`
+	// RenderWorker's Repository is this checkout's root, and its SHA the
+	// checkout's commit.
+	RenderWorker *build    `json:"renderWorker,omitempty"`
+	Subjects     []subject `json:"subjects"`
 }
 
 func main() {
@@ -138,6 +150,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs.StringVar(&o.kagentSHA, "kagent-sha", "", "full commit SHA to build in the kagent fork; empty skips kagent")
 	fs.StringVar(&o.temporalServerVersion, "temporal-server-version", "", "version of the Temporal server image to build, <upstream>-holos.<n>, which must be the module's VERSION; empty skips it")
 	fs.StringVar(&o.temporalServerDir, "temporal-server-dir", "images/temporal-server", "the Temporal server image's module, in a git checkout")
+	fs.StringVar(&o.renderWorkerVersion, "render-worker-version", "", "version of the render worker image to build, which must be images/render-worker/VERSION; empty skips it")
+	fs.StringVar(&o.renderWorkerRoot, "render-worker-root", ".", "the repository the render worker image is built from, a git checkout")
 	fs.StringVar(&o.substrateRepo, "substrate-repo", "https://github.com/holos-run/substrate.git", "Substrate fork to clone")
 	fs.StringVar(&o.kagentRepo, "kagent-repo", "https://github.com/holos-run/kagent.git", "kagent fork to clone")
 	fs.StringVar(&o.registry, "registry", "ghcr.io/holos-run", "registry prefix the images and charts are pushed under")
@@ -151,9 +165,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected argument %q", fs.Arg(0))
 	}
-	if o.substrateSHA == "" && o.kagentSHA == "" && o.temporalServerVersion == "" {
+	if o.substrateSHA == "" && o.kagentSHA == "" && o.temporalServerVersion == "" && o.renderWorkerVersion == "" {
 		fs.Usage()
-		return errors.New("nothing to build: give -substrate-sha, -kagent-sha, -temporal-server-version or more than one")
+		return errors.New("nothing to build: give -substrate-sha, -kagent-sha, -temporal-server-version, -render-worker-version or more than one")
 	}
 	if o.substrateSHA != "" {
 		if err := checkSHA("substrate-sha", o.substrateSHA); err != nil {
@@ -167,6 +181,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	}
 	if o.temporalServerVersion != "" {
 		if err := checkTemporalServerVersion(o.temporalServerVersion); err != nil {
+			return err
+		}
+	}
+	if o.renderWorkerVersion != "" {
+		if err := checkRenderWorkerVersion(o.renderWorkerVersion); err != nil {
 			return err
 		}
 	}
@@ -209,6 +228,14 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		}
 		temporalServer = b
 	}
+	var renderWorker *build
+	if o.renderWorkerVersion != "" {
+		b, err := prepareRenderWorker(ctx, x, o)
+		if err != nil {
+			return fmt.Errorf("render-worker: %w", err)
+		}
+		renderWorker = b
+	}
 
 	res := &result{Registry: o.registry, Platforms: o.platforms}
 	if o.substrateSHA != "" {
@@ -233,6 +260,14 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			return fmt.Errorf("temporal-server: %w", err)
 		}
 		res.TemporalServer = temporalServer
+		res.Subjects = append(res.Subjects, subjects...)
+	}
+	if renderWorker != nil {
+		subjects, err := publishRenderWorker(ctx, x, o, renderWorker)
+		if err != nil {
+			return fmt.Errorf("render-worker: %w", err)
+		}
+		res.RenderWorker = renderWorker
 		res.Subjects = append(res.Subjects, subjects...)
 	}
 	return report(res, o.out, stdout)
@@ -277,7 +312,7 @@ func report(res *result, out string, stdout io.Writer) error {
 	for _, b := range []struct {
 		fork string
 		b    *build
-	}{{"substrate", res.Substrate}, {"kagent", res.Kagent}, {temporalServerFork, res.TemporalServer}} {
+	}{{"substrate", res.Substrate}, {"kagent", res.Kagent}, {temporalServerFork, res.TemporalServer}, {renderWorkerFork, res.RenderWorker}} {
 		if b.b == nil {
 			continue
 		}
