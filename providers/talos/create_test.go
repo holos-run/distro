@@ -42,10 +42,10 @@ func TestCreateContract(t *testing.T) {
 	}
 	iso := "talos-v1.14.4-0123456789ab-nocloud-amd64.iso"
 	want := []string{
-		"create treasury-cp-1 with " + iso + " on r620a",
-		"create treasury-general-1 with " + iso + " on r620b",
-		"create treasury-general-2 with " + iso + " on r620c",
-		"create treasury-general-3 with " + iso + " on r620a",
+		"create treasury-cp-1 with " + iso + " on pve-a",
+		"create treasury-general-1 with " + iso + " on pve-b",
+		"create treasury-general-2 with " + iso + " on pve-c",
+		"create treasury-general-3 with " + iso + " on pve-a",
 	}
 	if !slices.Equal(f.log, want) {
 		t.Errorf("log =\n%s\nwant\n%s", strings.Join(f.log, "\n"), strings.Join(want, "\n"))
@@ -74,8 +74,8 @@ func TestCreateContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []string{
-		"exists   treasury-cp-1            id 104 on r620a\n",
-		"exists   treasury-general-3       id 107 on r620a\n",
+		"exists   treasury-cp-1            id 104 on pve-a\n",
+		"exists   treasury-general-3       id 107 on pve-a\n",
 	} {
 		if !strings.Contains(out.String(), w) {
 			t.Errorf("rerun output lacks %q:\n%s", w, out)
@@ -89,9 +89,9 @@ func TestCreateContract(t *testing.T) {
 	// is asked for anything; so is a missing privilege.
 	f.log, f.specs = nil, nil
 	bad := treasury()
-	bad.FirstAddress = "10.20.0.40"
+	bad.FirstAddress = "192.0.2.40"
 	r.Config = bad
-	if err := r.Create(ctx); err == nil || !strings.Contains(err.Error(), "controlPlane VM 1: address 10.20.0.40 is reserved") {
+	if err := r.Create(ctx); err == nil || !strings.Contains(err.Error(), "controlPlane VM 1: address 192.0.2.40 is reserved") {
 		t.Errorf("Create with a reserved address = %v", err)
 	}
 	if f.specs != nil || f.log != nil {
@@ -110,16 +110,16 @@ func TestCreateContract(t *testing.T) {
 // zones has no placement.
 func TestCreatePassesPlacementOfEmptyPool(t *testing.T) {
 	cfg := treasury()
-	cfg.ControlPlane.Zones = []string{"r620a"}
-	cfg.Pools = append(cfg.Pools, Pool{Name: "microvm", Count: 0, Size: Size{Cores: 4, MemoryMiB: 8192, DiskGiB: 64}, Zones: []string{"r620c", "old"}})
+	cfg.ControlPlane.Zones = []string{"pve-a"}
+	cfg.Pools = append(cfg.Pools, Pool{Name: "microvm", Count: 0, Size: Size{Cores: 4, MemoryMiB: 8192, DiskGiB: 64}, Zones: []string{"pve-c", "old"}})
 	f := newFakeCompute("treasury")
 	r, out := newRunner(t, f, cfg)
 	if err := r.Create(context.Background()); err != nil {
 		t.Fatalf("Create: %v\n%s", err, out)
 	}
 	want := []infra.Placement{
-		{For: "controlPlane.nodes", Zones: []string{"r620a"}},
-		{For: "pools[1].nodes", Zones: []string{"r620c", "old"}},
+		{For: "controlPlane.nodes", Zones: []string{"pve-a"}},
+		{For: "pools[1].nodes", Zones: []string{"pve-c", "old"}},
 	}
 	if !slices.EqualFunc(f.placements, want, func(a, b infra.Placement) bool { return a.For == b.For && slices.Equal(a.Zones, b.Zones) }) {
 		t.Errorf("placements = %v, want %v", f.placements, want)

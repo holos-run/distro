@@ -29,9 +29,9 @@ func TestList(t *testing.T) {
 	}
 	worker := []infra.Label{{Key: "role", Value: "worker"}, {Key: "pool", Value: "general"}}
 	vms := []infra.Machine{
-		vm("treasury-cp-1", "104", "r620a", "10.20.0.50", infra.Label{Key: "role", Value: "controlplane"}),
-		vm("treasury-general-1", "105", "r620b", "10.20.0.51", worker...),
-		vm("treasury-general-2", "106", "r620c", "", worker...),
+		vm("treasury-cp-1", "104", "pve-a", "192.0.2.50", infra.Label{Key: "role", Value: "controlplane"}),
+		vm("treasury-general-1", "105", "pve-b", "192.0.2.51", worker...),
+		vm("treasury-general-2", "106", "pve-c", "", worker...),
 	}
 	// sizing is what compute's resize capability reads for each VM.
 	sizing := func(m infra.Machine) (infra.Sizing, error) {
@@ -49,9 +49,9 @@ func TestList(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `NAME                VMID  REGION  NODE   ROLE          POOL     ADDRESS     STATUS   CORES  MEMORY   PENDING
-treasury-cp-1       104   garage  r620a  controlplane  -        10.20.0.50  running  4      8192MiB  -
-treasury-general-1  105   garage  r620b  worker        general  10.20.0.51  running  4      8192MiB  8 cores, 16384MiB
-treasury-general-2  106   garage  r620c  worker        general              running  4      8192MiB  ?
+treasury-cp-1       104   garage  pve-a  controlplane  -        192.0.2.50  running  4      8192MiB  -
+treasury-general-1  105   garage  pve-b  worker        general  192.0.2.51  running  4      8192MiB  8 cores, 16384MiB
+treasury-general-2  106   garage  pve-c  worker        general              running  4      8192MiB  ?
 `
 	if out.String() != want {
 		t.Errorf("table =\n%s\nwant\n%s", out.String(), want)
@@ -68,7 +68,7 @@ treasury-general-2  106   garage  r620c  worker        general              runn
 	if err := json.Unmarshal(out.Bytes(), &rows); err != nil {
 		t.Fatal(err)
 	}
-	if rows[0]["vmid"] != 104.0 || rows[0]["address"] != "10.20.0.50" || rows[0]["role"] != "controlplane" || rows[0]["pool"] != nil ||
+	if rows[0]["vmid"] != 104.0 || rows[0]["address"] != "192.0.2.50" || rows[0]["role"] != "controlplane" || rows[0]["pool"] != nil ||
 		rows[1]["pendingCores"] != 8.0 || rows[1]["pendingMemoryMiB"] != 16384.0 || rows[2]["address"] != "" || rows[2]["pendingMemoryMiB"] != nil {
 		t.Errorf("json = %s", out.String())
 	}
@@ -84,7 +84,7 @@ treasury-general-2  106   garage  r620c  worker        general              runn
 	if err := list(vms, nil, "VMID", false, &out, &warn); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "treasury-general-1  105   garage  r620b  worker        general  10.20.0.51  running  4      8192MiB  -\n") ||
+	if !strings.Contains(out.String(), "treasury-general-1  105   garage  pve-b  worker        general  192.0.2.51  running  4      8192MiB  -\n") ||
 		strings.Contains(out.String(), "?") || warn.Len() != 0 {
 		t.Errorf("table without sizing =\n%s%s", out.String(), warn.String())
 	}

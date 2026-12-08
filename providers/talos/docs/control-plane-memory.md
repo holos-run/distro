@@ -213,7 +213,8 @@ re-read USED with the agent on the node before relying on that margin.
 
 ### Resizing a running control plane
 
-A cluster's sizes live in its `providers/talos/clusters/<cluster>/talosvm.json`,
+A cluster's sizes live in its `talosvm.json`, `clusters/<cluster>/talosvm.json`
+in the site directory (`talosvm -site-dir`),
 and changing the file changes no VM by itself. Resizing the running
 `treasury-cp-1` means changing `memory` on the VM in Proxmox, which
 `talosvm resize` does from that file, and then stopping and starting the

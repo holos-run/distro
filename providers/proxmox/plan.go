@@ -75,7 +75,7 @@ func vmID(vmid int) infra.ID { return infra.ID{Kind: "vmid", Value: strconv.Itoa
 // safely. The Kubernetes layer validates its config first, so this is the
 // provider's own guard on what ends up in a VM name, a tag, a property
 // string or a file name.
-func checkSpecs(cluster string, specs []infra.MachineSpec) error {
+func checkSpecs(network Network, cluster string, specs []infra.MachineSpec) error {
 	var errs []error
 	add := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
 	if !label.MatchString(cluster) || len(cluster) > 30 {
@@ -109,7 +109,7 @@ func checkSpecs(cluster string, specs []infra.MachineSpec) error {
 		} else if len(disks) != 1 || disks[0].SizeGiB < 1 {
 			add("VM %s: want exactly one disk, the system disk, of at least 1 GiB", s.Name)
 		}
-		if err := CheckNodeAddress(s.Address); err != nil {
+		if err := network.CheckNodeAddress(s.Address); err != nil {
 			add("VM %s: %w", s.Name, err)
 		}
 	}
@@ -453,6 +453,7 @@ type readFunc func(path, header string) (string, bool, error)
 // the specs to create, and existing the rest.
 type createPlan struct {
 	config   Config
+	network  Network
 	cluster  string
 	specs    []infra.MachineSpec
 	vms      []infra.Machine
@@ -522,7 +523,7 @@ func (p *createPlan) allocate(nets map[int]GuestNet) error {
 		case err != nil:
 			errs = append(errs, err)
 		case found:
-			got, ok := SnippetNodeAddress(have)
+			got, ok := p.network.SnippetNodeAddress(have)
 			if !ok {
 				errs = append(errs, fmt.Errorf("VM %s: cannot find its address in %s", s.Name, path))
 			} else if got != s.Address {

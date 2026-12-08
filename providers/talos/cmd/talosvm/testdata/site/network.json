@@ -1,0 +1,9 @@
+{
+  "nodeSubnet": "192.0.2.0/24",
+  "gateway": "192.0.2.1",
+  "nameserver": "198.51.100.1",
+  "reservations": [
+    { "name": "manual", "first": "192.0.2.20", "last": "192.0.2.29", "reason": "hand-made VMs for manual testing" },
+    { "name": "ingress", "first": "192.0.2.30", "last": "192.0.2.49", "reason": "ingress Gateway LoadBalancer addresses, five blocks of four, one per cluster" }
+  ]
+}

@@ -49,8 +49,8 @@ type fakePVE struct {
 
 func newFake() *fakePVE {
 	f := &fakePVE{vms: tenants(), configs: map[int]map[string]string{}, pending: map[int]map[string]string{}, privs: preflight.Names(preflight.Required())}
-	f.configs[100] = map[string]string{"ipconfig0": "ip=10.20.0.4/32,gw=10.20.0.1"}
-	f.configs[101] = map[string]string{"ipconfig0": "ip=10.20.0.5/32,gw=10.20.0.1"}
+	f.configs[100] = map[string]string{"ipconfig0": "ip=192.0.2.4/32,gw=192.0.2.1"}
+	f.configs[101] = map[string]string{"ipconfig0": "ip=192.0.2.5/32,gw=192.0.2.1"}
 	f.configs[200] = map[string]string{"cicustom": "network=garage:snippets/" + tenantSnippet, "net0": "virtio=BC:24:11:D1:BA:A5,bridge=k8s"}
 	return f
 }
@@ -65,10 +65,10 @@ ethernets:
     match:
       macaddress: "BC:24:11:D1:BA:A5"
     addresses:
-      - 10.20.0.30/32
+      - 192.0.2.30/32
     routes:
       - to: 0.0.0.0/0
-        via: 10.20.0.1
+        via: 192.0.2.1
         on-link: true
 `
 
@@ -123,9 +123,9 @@ func (f *fakePVE) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(map[string]any{r.Form.Get("path"): m})
 	case path == "/nodes":
-		reply([]pve.Node{{Node: "r620b", Status: "online"}, {Node: "r620a", Status: "online"}, {Node: "r620c", Status: "online"}, {Node: "old", Status: "offline"}})
+		reply([]pve.Node{{Node: "pve-b", Status: "online"}, {Node: "pve-a", Status: "online"}, {Node: "pve-c", Status: "online"}, {Node: "old", Status: "offline"}})
 	case path == "/cluster/status":
-		reply([]map[string]any{{"type": "cluster", "name": "garage"}, {"type": "node", "name": "r620a"}})
+		reply([]map[string]any{{"type": "cluster", "name": "garage"}, {"type": "node", "name": "pve-a"}})
 	case path == "/cluster/resources" && r.Form.Get("type") == "vm":
 		reply(f.vms)
 	case path == "/cluster/resources" && r.Form.Get("type") == "storage":
@@ -243,7 +243,7 @@ func newCompute(t *testing.T, f *fakePVE) (*Compute, *bytes.Buffer) {
 	}
 	c.pve.PollInterval = time.Millisecond
 	out := &bytes.Buffer{}
-	c.Out, c.SnippetsDir = out, snippetsDir(t)
+	c.Out, c.SnippetsDir, c.Network = out, snippetsDir(t), siteNetwork
 	return c, out
 }
 
@@ -255,7 +255,7 @@ var testImage = infra.Image{
 }
 
 // treasury is the specs the Kubernetes layer asks for by default: one
-// control plane and three general workers, from 10.20.0.50, each with
+// control plane and three general workers, from 192.0.2.50, each with
 // workerMiB of memory.
 func treasury() []infra.MachineSpec { return treasurySpecs(3, 16384) }
 
@@ -263,7 +263,7 @@ func treasurySpecs(workers, workerMiB int) []infra.MachineSpec {
 	spec := func(name string, labels []infra.Label, size infra.Size, disk, addr int) infra.MachineSpec {
 		return infra.MachineSpec{
 			Name: name, Labels: labels, Description: "made by a test", Image: testImage, Size: size,
-			Options: []infra.Option{diskOption{{SizeGiB: disk}}}, Network: "k8s", Address: netip.AddrFrom4([4]byte{10, 20, 0, byte(addr)}),
+			Options: []infra.Option{diskOption{{SizeGiB: disk}}}, Network: "k8s", Address: netip.AddrFrom4([4]byte{192, 0, 2, byte(addr)}),
 		}
 	}
 	specs := []infra.MachineSpec{spec("treasury-cp-1", []infra.Label{{Key: "role", Value: "controlplane"}}, infra.Size{Cores: 2, MemoryMiB: 8192}, 32, 50)}
@@ -278,8 +278,8 @@ func treasurySpecs(workers, workerMiB int) []infra.MachineSpec {
 // and address, from which it renders the VM's network snippet.
 func garageNIC(mac string, addr netip.Addr) NIC {
 	return NIC{
-		Network: "k8s", MAC: mac, Address: netip.PrefixFrom(addr, 32), Subnet: NodeSubnet, Gateway: Gateway, MTU: VnetMTU,
-		Nameservers: []netip.Addr{netip.MustParseAddr("192.168.2.1")}, SearchDomains: []string{"lan"},
+		Network: "k8s", MAC: mac, Address: netip.PrefixFrom(addr, 32), Subnet: siteNetwork.NodeSubnet, Gateway: siteNetwork.Gateway, MTU: VnetMTU,
+		Nameservers: []netip.Addr{netip.MustParseAddr("198.51.100.1")}, SearchDomains: []string{"lan"},
 	}
 }
 
@@ -311,14 +311,14 @@ func TestCreateDryRunPrintsExactCalls(t *testing.T) {
 		"WRITE " + filepath.Join(c.SnippetsDir, "talosvm_treasury_treasury-cp-1-net.yaml") + " (mode 0644)\n",
 		"    | # Written by talosvm for cluster treasury, VM treasury-cp-1.\n",
 		"    | version: 2\n",
-		"POST /api2/json/nodes/r620a/qemu/104/status/start\n",
-		"    |       - 10.20.0.50/32\n",
+		"POST /api2/json/nodes/pve-a/qemu/104/status/start\n",
+		"    |       - 192.0.2.50/32\n",
 		"    cicustom=network=garage:snippets/talosvm_treasury_treasury-cp-1-net.yaml\n",
 		"    net0=virtio=" + MACFor("treasury", "treasury-cp-1", 0) + ",bridge=k8s,mtu=1\n",
-		"POST /api2/json/nodes/r620a/storage/garage/download-url",
+		"POST /api2/json/nodes/pve-a/storage/garage/download-url",
 		"    url=" + testImage.URL,
 		"    ide0=garage:iso/" + testImage.Name + ",media=cdrom\n",
-		"POST /api2/json/nodes/r620a/qemu\n",
+		"POST /api2/json/nodes/pve-a/qemu\n",
 		"    name=treasury-cp-1\n",
 		"    tags=talosvm;talosvm-cluster-treasury;talosvm-role-controlplane\n",
 		"    vmid=104\n",
@@ -358,7 +358,7 @@ func TestComputeContract(t *testing.T) {
 	planned := plan.Machines()
 	for i, vm := range planned {
 		want := fmt.Sprintf("%s %s/%s %s on k8s in %s",
-			specs[i].Name, "garage", []string{"r620a", "r620b", "r620c", "r620a"}[i], specs[i].Address, NodeSubnet)
+			specs[i].Name, "garage", []string{"pve-a", "pve-b", "pve-c", "pve-a"}[i], specs[i].Address, siteNetwork.NodeSubnet)
 		got := fmt.Sprintf("%s %s/%s %s on %s in %s", vm.Name, vm.Region, vm.Zone, vm.Address, vm.Network, vm.Subnet)
 		if got != want || vm.ID.Value != "" {
 			t.Errorf("planned %s (ID %q), want %s", got, vm.ID, want)
@@ -370,11 +370,11 @@ func TestComputeContract(t *testing.T) {
 	// The garage storage is shared, so one download serves every node,
 	// and it comes before the VMs that need it.
 	wantCalls := []string{
-		"POST /nodes/r620a/storage/garage/download-url",
-		"POST /nodes/r620a/qemu", "POST /nodes/r620a/qemu/104/status/start",
-		"POST /nodes/r620b/qemu", "POST /nodes/r620b/qemu/105/status/start",
-		"POST /nodes/r620c/qemu", "POST /nodes/r620c/qemu/106/status/start",
-		"POST /nodes/r620a/qemu", "POST /nodes/r620a/qemu/107/status/start",
+		"POST /nodes/pve-a/storage/garage/download-url",
+		"POST /nodes/pve-a/qemu", "POST /nodes/pve-a/qemu/104/status/start",
+		"POST /nodes/pve-b/qemu", "POST /nodes/pve-b/qemu/105/status/start",
+		"POST /nodes/pve-c/qemu", "POST /nodes/pve-c/qemu/106/status/start",
+		"POST /nodes/pve-a/qemu", "POST /nodes/pve-a/qemu/107/status/start",
 	}
 	if !slices.Equal(f.calls, wantCalls) {
 		t.Errorf("calls =\n%v\nwant\n%v", f.calls, wantCalls)
@@ -440,7 +440,7 @@ func TestComputeContract(t *testing.T) {
 	if err := c.Resize(ctx, "treasury", resizes); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"PUT /nodes/r620b/qemu/105/config", "PUT /nodes/r620c/qemu/106/config", "PUT /nodes/r620a/qemu/107/config"}; !slices.Equal(f.calls, want) {
+	if want := []string{"PUT /nodes/pve-b/qemu/105/config", "PUT /nodes/pve-c/qemu/106/config", "PUT /nodes/pve-a/qemu/107/config"}; !slices.Equal(f.calls, want) {
 		t.Errorf("Resize sent %v, want %v", f.calls, want)
 	}
 	for i, form := range f.forms {
@@ -457,7 +457,7 @@ func TestComputeContract(t *testing.T) {
 	if err := c.PowerCycle(ctx, "treasury", g, time.Minute); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"POST /nodes/r620b/qemu/105/status/shutdown", "POST /nodes/r620b/qemu/105/status/start"}; !slices.Equal(f.calls, want) {
+	if want := []string{"POST /nodes/pve-b/qemu/105/status/shutdown", "POST /nodes/pve-b/qemu/105/status/start"}; !slices.Equal(f.calls, want) {
 		t.Errorf("PowerCycle sent %v", f.calls)
 	}
 	vms, _ = compute.List(ctx, "treasury")
@@ -467,7 +467,7 @@ func TestComputeContract(t *testing.T) {
 
 	// Another cluster's VM survives Destroy, which leaves nothing of the
 	// group.
-	f.vms = append(f.vms, res(120, "lab-cp-1", "r620b", "talosvm;talosvm-cluster-lab;talosvm-role-controlplane"))
+	f.vms = append(f.vms, res(120, "lab-cp-1", "pve-b", "talosvm;talosvm-cluster-lab;talosvm-role-controlplane"))
 	if err := compute.Destroy(ctx, "treasury"); err != nil {
 		t.Fatal(err)
 	}
@@ -497,7 +497,7 @@ func TestCreateListDestroy(t *testing.T) {
 		t.Errorf("snippets = %v, want %v", got, want)
 	}
 	b, _ := os.ReadFile(filepath.Join(c.SnippetsDir, "talosvm_treasury_treasury-general-2-net.yaml"))
-	if !strings.Contains(string(b), "- 10.20.0.52/32") || !strings.Contains(string(b), MACFor("treasury", "treasury-general-2", 0)) {
+	if !strings.Contains(string(b), "- 192.0.2.52/32") || !strings.Contains(string(b), MACFor("treasury", "treasury-general-2", 0)) {
 		t.Errorf("snippet:\n%s", b)
 	}
 
@@ -516,7 +516,7 @@ func TestCreateListDestroy(t *testing.T) {
 	if err := create(ctx, c, treasury()); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(f.calls, []string{"POST /nodes/r620b/qemu/105/status/start"}) {
+	if !slices.Equal(f.calls, []string{"POST /nodes/pve-b/qemu/105/status/start"}) {
 		t.Errorf("rerun with a stopped VM sent %v", f.calls)
 	}
 
@@ -526,15 +526,15 @@ func TestCreateListDestroy(t *testing.T) {
 	f.calls = nil
 	moved := treasury()
 	for i := range moved {
-		moved[i].Address = netip.AddrFrom4([4]byte{10, 20, 0, byte(60 + i)})
+		moved[i].Address = netip.AddrFrom4([4]byte{192, 0, 2, byte(60 + i)})
 	}
-	if err := create(ctx, c, moved); err == nil || !strings.Contains(err.Error(), "VM treasury-cp-1 has address 10.20.0.50, config says 10.20.0.60") {
+	if err := create(ctx, c, moved); err == nil || !strings.Contains(err.Error(), "VM treasury-cp-1 has address 192.0.2.50, config says 192.0.2.60") {
 		t.Errorf("moved create = %v", err)
 	}
 	if len(f.calls) != 0 {
 		t.Errorf("moved create sent %v", f.calls)
 	}
-	if b, _ := os.ReadFile(filepath.Join(c.SnippetsDir, "talosvm_treasury_treasury-cp-1-net.yaml")); !strings.Contains(string(b), "10.20.0.50/32") {
+	if b, _ := os.ReadFile(filepath.Join(c.SnippetsDir, "talosvm_treasury_treasury-cp-1-net.yaml")); !strings.Contains(string(b), "192.0.2.50/32") {
 		t.Errorf("snippet changed:\n%s", b)
 	}
 
@@ -548,7 +548,7 @@ func TestCreateListDestroy(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(c.SnippetsDir, "talosvm_treasury_treasury-general-1-net.yaml")); err != nil || !strings.Contains(string(b), MACFor("treasury", "treasury-general-1", 0)) {
 		t.Errorf("missing snippet not rewritten: %v\n%s", err, b)
 	}
-	if !strings.Contains(out.String(), "# 1/1 write the missing network snippet of treasury-general-1, 10.20.0.51/32 on MAC "+MACFor("treasury", "treasury-general-1", 0)) {
+	if !strings.Contains(out.String(), "# 1/1 write the missing network snippet of treasury-general-1, 192.0.2.51/32 on MAC "+MACFor("treasury", "treasury-general-1", 0)) {
 		t.Errorf("rewrite output:\n%s", out)
 	}
 
@@ -561,10 +561,10 @@ func TestCreateListDestroy(t *testing.T) {
 		got = append(got, fmt.Sprintf("%s %s %s/%s %s %s %s", v.Name, v.ID, v.Region, v.Zone, v.Label("role"), v.Label("pool"), v.Address))
 	}
 	want = []string{
-		"treasury-cp-1 vmid 104 garage/r620a controlplane  10.20.0.50",
-		"treasury-general-1 vmid 105 garage/r620b worker general 10.20.0.51",
-		"treasury-general-2 vmid 106 garage/r620c worker general 10.20.0.52",
-		"treasury-general-3 vmid 107 garage/r620a worker general 10.20.0.53",
+		"treasury-cp-1 vmid 104 garage/pve-a controlplane  192.0.2.50",
+		"treasury-general-1 vmid 105 garage/pve-b worker general 192.0.2.51",
+		"treasury-general-2 vmid 106 garage/pve-c worker general 192.0.2.52",
+		"treasury-general-3 vmid 107 garage/pve-a worker general 192.0.2.53",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("list =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -586,7 +586,7 @@ func TestCreateListDestroy(t *testing.T) {
 
 	// Another cluster's VM and snippet, and every tenant and its snippet,
 	// survive a real destroy.
-	f.vms = append(f.vms, res(120, "lab-cp-1", "r620b", "talosvm;talosvm-cluster-lab;talosvm-role-controlplane"))
+	f.vms = append(f.vms, res(120, "lab-cp-1", "pve-b", "talosvm;talosvm-cluster-lab;talosvm-role-controlplane"))
 	os.WriteFile(filepath.Join(c.SnippetsDir, "talosvm_lab_lab-cp-1-net.yaml"), []byte(SnippetHeader("lab", "lab-cp-1")+"\n"), 0o644)
 	os.WriteFile(filepath.Join(c.SnippetsDir, "talosvm_treasury_handmade-net.yaml"), []byte(SnippetHeader("treasury", "handmade")+"\n"), 0o644)
 	c.DryRun = false
@@ -619,11 +619,11 @@ func TestCreateRefusesBeforeChanging(t *testing.T) {
 		edit func(*fakePVE)
 		want string
 	}{
-		{"name taken", func(f *fakePVE) { f.vms = append(f.vms, res(150, "treasury-general-1", "r620a", "")) }, "names are taken"},
-		{"address taken", func(f *fakePVE) { f.configs[103] = map[string]string{"ipconfig0": "ip=10.20.0.52/32,gw=10.20.0.1"} }, "10.20.0.52 is already used by vmid 103 jeffsbox"},
+		{"name taken", func(f *fakePVE) { f.vms = append(f.vms, res(150, "treasury-general-1", "pve-a", "")) }, "names are taken"},
+		{"address taken", func(f *fakePVE) { f.configs[103] = map[string]string{"ipconfig0": "ip=192.0.2.52/32,gw=192.0.2.1"} }, "192.0.2.52 is already used by vmid 103 workstation"},
 		{"address in a cicustom snippet", func(f *fakePVE) {
-			f.configs[103] = map[string]string{"cicustom": "network=garage:snippets/jeffsbox-net.yaml"}
-		}, "10.20.0.53 is already used by vmid 103 jeffsbox"},
+			f.configs[103] = map[string]string{"cicustom": "network=garage:snippets/workstation-net.yaml"}
+		}, "192.0.2.53 is already used by vmid 103 workstation"},
 		{"privilege missing", func(f *fakePVE) {
 			f.privs = slices.DeleteFunc(f.privs, func(p string) bool { return p == "VM.Config.Cloudinit" })
 		}, "VM.Config.Cloudinit"},
@@ -631,7 +631,7 @@ func TestCreateRefusesBeforeChanging(t *testing.T) {
 		f := newFake()
 		tc.edit(f)
 		c, _ := newCompute(t, f)
-		os.WriteFile(filepath.Join(c.SnippetsDir, "jeffsbox-net.yaml"), []byte("version: 2\nethernets:\n  net0:\n    addresses: [10.20.0.53/32]\n"), 0o644)
+		os.WriteFile(filepath.Join(c.SnippetsDir, "workstation-net.yaml"), []byte("version: 2\nethernets:\n  net0:\n    addresses: [192.0.2.53/32]\n"), 0o644)
 		err := create(context.Background(), c, treasury())
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: err = %v, want %q", tc.name, err, tc.want)
@@ -662,7 +662,7 @@ func TestPlanRefusesBadSpecs(t *testing.T) {
 		{"disks", func(s *infra.MachineSpec) { s.Options = append(s.Options, s.Options[0]) }, "exactly one disk"},
 		{"no disk", func(s *infra.MachineSpec) { s.Options = nil }, "exactly one disk"},
 		{"another provider's option", func(s *infra.MachineSpec) { s.Options = append(s.Options, foreignOption{}) }, "an option for published ports, which Proxmox lacks"},
-		{"address", func(s *infra.MachineSpec) { s.Address = netip.MustParseAddr("10.20.0.35") }, "reserved (ingress)"},
+		{"address", func(s *infra.MachineSpec) { s.Address = netip.MustParseAddr("192.0.2.35") }, "reserved (ingress)"},
 	} {
 		f := newFake()
 		c, _ := newCompute(t, f)
@@ -698,15 +698,20 @@ func TestCapabilities(t *testing.T) {
 	}
 }
 
-// A Compute built outside talosvm still has its config checked before Plan
-// reads anything, so a bad nameserver is refused rather than left off every
-// NIC.
+// A Compute built outside talosvm still has its config and its network
+// checked before Plan reads anything, so a bad search domain is refused
+// rather than written into every snippet, and a Compute with no site network
+// places nothing.
 func TestPlanChecksConfig(t *testing.T) {
-	f := newFake()
-	c, _ := newCompute(t, f)
-	c.Config.Nameserver = "dns.lan"
-	if _, err := c.Plan(context.Background(), "treasury", treasury(), nil); err == nil || !strings.Contains(err.Error(), `nameserver "dns.lan"`) {
-		t.Errorf("Plan = %v, want the nameserver refused", err)
+	c, _ := newCompute(t, newFake())
+	c.Config.SearchDomain = "lan]"
+	if _, err := c.Plan(context.Background(), "treasury", treasury(), nil); err == nil || !strings.Contains(err.Error(), `searchDomain "lan]"`) {
+		t.Errorf("Plan = %v, want the search domain refused", err)
+	}
+	c, _ = newCompute(t, newFake())
+	c.Network = Network{}
+	if _, err := c.Plan(context.Background(), "treasury", treasury(), nil); err == nil || !strings.Contains(err.Error(), "network.json") {
+		t.Errorf("Plan = %v, want the missing network refused", err)
 	}
 }
 
@@ -744,9 +749,9 @@ func TestPlanChecksPlacementOfEmptyGroup(t *testing.T) {
 	f := newFake()
 	c, _ := newCompute(t, f)
 	c.DryRun = true
-	empty := []infra.Placement{{For: "pools[1].nodes", Zones: []string{"r620c", "old"}}}
+	empty := []infra.Placement{{For: "pools[1].nodes", Zones: []string{"pve-c", "old"}}}
 	_, err := c.Plan(ctx, "treasury", treasury(), empty)
-	if want := `pools[1].nodes: proxmox node "old" is not an online cluster node (online: [r620a r620b r620c])`; err == nil || err.Error() != want {
+	if want := `pools[1].nodes: proxmox node "old" is not an online cluster node (online: [pve-a pve-b pve-c])`; err == nil || err.Error() != want {
 		t.Errorf("Plan with an empty group on an offline node = %v, want %s", err, want)
 	}
 	// With no VM asked for at all, the placement is still checked.
@@ -761,7 +766,7 @@ func TestPlanChecksPlacementOfEmptyGroup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	with, err := c.Plan(ctx, "treasury", treasury(), []infra.Placement{{For: "pools[1].nodes", Zones: []string{"r620c"}}})
+	with, err := c.Plan(ctx, "treasury", treasury(), []infra.Placement{{For: "pools[1].nodes", Zones: []string{"pve-c"}}})
 	if err != nil {
 		t.Fatalf("Plan with an empty group on an online node: %v", err)
 	}
@@ -831,7 +836,7 @@ func TestCreateRefusesForeignSnippet(t *testing.T) {
 func TestReadSnippetIsCareful(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "target")
-	os.WriteFile(target, []byte("10.20.0.9\n"), 0o644)
+	os.WriteFile(target, []byte("192.0.2.9\n"), 0o644)
 	link := filepath.Join(dir, "link")
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
@@ -854,7 +859,7 @@ func TestReadSnippetIsCareful(t *testing.T) {
 			t.Fatalf("readSnippet(%s) blocked", filepath.Base(p))
 		}
 	}
-	if text, found, err := readSnippet(target); err != nil || !found || text != "10.20.0.9\n" {
+	if text, found, err := readSnippet(target); err != nil || !found || text != "192.0.2.9\n" {
 		t.Errorf("readSnippet(regular) = %q, %v, %v", text, found, err)
 	}
 	if _, found, err := readSnippet(filepath.Join(dir, "missing")); err != nil || found {
@@ -892,7 +897,7 @@ func TestListToleratesUnreadableSize(t *testing.T) {
 	if _, err := c.Sizing(ctx, "lab", vms[1]); err == nil || !strings.Contains(err.Error(), "is not a VM of cluster lab") {
 		t.Errorf("another cluster: %v", err)
 	}
-	tenant := infra.Machine{Name: "treasury-general-1", ID: infra.ID{Kind: "vmid", Value: "103"}, Zone: "r620a"}
+	tenant := infra.Machine{Name: "treasury-general-1", ID: infra.ID{Kind: "vmid", Value: "103"}, Zone: "pve-a"}
 	if _, err := c.Sizing(ctx, "treasury", tenant); err == nil || !strings.Contains(err.Error(), "is not a VM of cluster treasury") {
 		t.Errorf("a tenant's VM: %v", err)
 	}
@@ -908,7 +913,7 @@ func TestListToleratesUnreadableSize(t *testing.T) {
 // the VM is left in.
 func TestPowerCycle(t *testing.T) {
 	f := newFake()
-	f.vms = append(f.vms, res(105, "treasury-general-1", "r620b", "talosvm;talosvm-cluster-treasury;talosvm-role-worker;talosvm-pool-general"))
+	f.vms = append(f.vms, res(105, "treasury-general-1", "pve-b", "talosvm;talosvm-cluster-treasury;talosvm-role-worker;talosvm-pool-general"))
 	c, out := newCompute(t, f)
 	ctx := context.Background()
 	vms, err := c.List(ctx, "treasury")
@@ -916,17 +921,17 @@ func TestPowerCycle(t *testing.T) {
 		t.Fatalf("List = %v, %v", vms, err)
 	}
 	vm := vms[0]
-	logged := "# 1/2 shut down treasury-general-1 vmid 105 on r620b\n" +
-		"POST /api2/json/nodes/r620b/qemu/105/status/shutdown\n    forceStop=1\n    timeout=300\n" +
-		"# 2/2 start treasury-general-1 vmid 105 on r620b\n" +
-		"POST /api2/json/nodes/r620b/qemu/105/status/start\n"
+	logged := "# 1/2 shut down treasury-general-1 vmid 105 on pve-b\n" +
+		"POST /api2/json/nodes/pve-b/qemu/105/status/shutdown\n    forceStop=1\n    timeout=300\n" +
+		"# 2/2 start treasury-general-1 vmid 105 on pve-b\n" +
+		"POST /api2/json/nodes/pve-b/qemu/105/status/start\n"
 	if err := c.PowerCycle(ctx, "treasury", vm, 5*time.Minute); err != nil {
 		t.Fatal(err)
 	}
 	if out.String() != logged {
 		t.Errorf("PowerCycle logged\n%s\nwant\n%s", out, logged)
 	}
-	if want := []string{"POST /nodes/r620b/qemu/105/status/shutdown", "POST /nodes/r620b/qemu/105/status/start"}; !slices.Equal(f.calls, want) {
+	if want := []string{"POST /nodes/pve-b/qemu/105/status/shutdown", "POST /nodes/pve-b/qemu/105/status/start"}; !slices.Equal(f.calls, want) {
 		t.Errorf("sent %v", f.calls)
 	}
 	if form := f.forms[0]; form.Get("forceStop") != "1" || form.Get("timeout") != "300" {
@@ -962,9 +967,9 @@ func TestPowerCycle(t *testing.T) {
 func TestResizeAndPowerCycleCheckOwnership(t *testing.T) {
 	f := newFake()
 	f.vms = append(f.vms,
-		res(105, "treasury-general-1", "r620b", "talosvm;talosvm-cluster-treasury;talosvm-pool-general;talosvm-role-worker"),
-		res(120, "lab-general-1", "r620c", "talosvm;talosvm-cluster-lab;talosvm-pool-general;talosvm-role-worker"),
-		res(300, "treasury-general-2", "r620c", ""))
+		res(105, "treasury-general-1", "pve-b", "talosvm;talosvm-cluster-treasury;talosvm-pool-general;talosvm-role-worker"),
+		res(120, "lab-general-1", "pve-c", "talosvm;talosvm-cluster-lab;talosvm-pool-general;talosvm-role-worker"),
+		res(300, "treasury-general-2", "pve-c", ""))
 	c, _ := newCompute(t, f)
 	ctx := context.Background()
 	vm := func(name, vmid, zone string) infra.Machine {
@@ -975,12 +980,12 @@ func TestResizeAndPowerCycleCheckOwnership(t *testing.T) {
 		vm            infra.Machine
 		want          string
 	}{
-		{"another cluster's VM", "treasury", vm("treasury-general-3", "120", "r620c"), "is not a VM of cluster treasury"},
-		{"another cluster's VM by its own name", "treasury", vm("lab-general-1", "120", "r620c"), "is not a VM of cluster treasury"},
-		{"a hand-made VM with a cluster name", "treasury", vm("treasury-general-2", "300", "r620c"), "is not a VM of cluster treasury"},
-		{"a VMID that names another VM", "treasury", vm("treasury-general-2", "105", "r620b"), "is not a VM of cluster treasury"},
-		{"no such VMID", "treasury", vm("treasury-general-4", "999", "r620a"), "is not a VM of cluster treasury"},
-		{"the wrong cluster", "lab", vm("treasury-general-1", "105", "r620b"), "is not a VM of cluster lab"},
+		{"another cluster's VM", "treasury", vm("treasury-general-3", "120", "pve-c"), "is not a VM of cluster treasury"},
+		{"another cluster's VM by its own name", "treasury", vm("lab-general-1", "120", "pve-c"), "is not a VM of cluster treasury"},
+		{"a hand-made VM with a cluster name", "treasury", vm("treasury-general-2", "300", "pve-c"), "is not a VM of cluster treasury"},
+		{"a VMID that names another VM", "treasury", vm("treasury-general-2", "105", "pve-b"), "is not a VM of cluster treasury"},
+		{"no such VMID", "treasury", vm("treasury-general-4", "999", "pve-a"), "is not a VM of cluster treasury"},
+		{"the wrong cluster", "lab", vm("treasury-general-1", "105", "pve-b"), "is not a VM of cluster lab"},
 		{"another provider's VM", "treasury", infra.Machine{Name: "treasury-general-1", ID: infra.ID{Kind: "instance", Value: "i-1"}, Zone: "a"}, "not a Proxmox VM"},
 	} {
 		f.calls = nil
@@ -997,8 +1002,8 @@ func TestResizeAndPowerCycleCheckOwnership(t *testing.T) {
 	// One VM that is not the cluster's stops the whole resize.
 	f.calls = nil
 	err := c.Resize(ctx, "treasury", []infra.Resize{
-		{Machine: vm("treasury-general-1", "105", "r620b"), Size: infra.Size{Cores: 4, MemoryMiB: 16384}},
-		{Machine: vm("treasury-general-2", "300", "r620c"), Size: infra.Size{Cores: 4, MemoryMiB: 16384}},
+		{Machine: vm("treasury-general-1", "105", "pve-b"), Size: infra.Size{Cores: 4, MemoryMiB: 16384}},
+		{Machine: vm("treasury-general-2", "300", "pve-c"), Size: infra.Size{Cores: 4, MemoryMiB: 16384}},
 	})
 	if err == nil || len(f.calls) != 0 {
 		t.Errorf("mixed Resize = %v, sent %v", err, f.calls)
@@ -1007,7 +1012,7 @@ func TestResizeAndPowerCycleCheckOwnership(t *testing.T) {
 	// from the size its config holds, which Resize reads itself.
 	f.configs[105] = map[string]string{"cores": "4", "memory": "8192"}
 	if err := c.Resize(ctx, "treasury", []infra.Resize{{Machine: vm("treasury-general-1", "105", "elsewhere"), Size: infra.Size{Cores: 4, MemoryMiB: 16384}}}); err != nil ||
-		!slices.Equal(f.calls, []string{"PUT /nodes/r620b/qemu/105/config"}) {
+		!slices.Equal(f.calls, []string{"PUT /nodes/pve-b/qemu/105/config"}) {
 		t.Errorf("own Resize = %v, sent %v", err, f.calls)
 	}
 }

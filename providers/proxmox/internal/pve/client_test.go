@@ -28,7 +28,7 @@ func TestDoSendsTokenAndForm(t *testing.T) {
 		if got, want := r.Header.Get("Authorization"), "PVEAPIToken=holos@pve!distro=s3cret"; got != want {
 			t.Errorf("Authorization = %q, want %q", got, want)
 		}
-		if r.URL.Path != "/api2/json/nodes/r620a/qemu" {
+		if r.URL.Path != "/api2/json/nodes/pve-a/qemu" {
 			t.Errorf("path = %q", r.URL.Path)
 		}
 		if ct := r.Header.Get("Content-Type"); ct != "application/x-www-form-urlencoded" {
@@ -38,13 +38,13 @@ func TestDoSendsTokenAndForm(t *testing.T) {
 		if string(body) != "name=a&vmid=100" {
 			t.Errorf("body = %q", body)
 		}
-		io.WriteString(w, `{"data":"UPID:r620a:1:2:3:qmcreate:100:holos@pve!distro:"}`)
+		io.WriteString(w, `{"data":"UPID:pve-a:1:2:3:qmcreate:100:holos@pve!distro:"}`)
 	})
-	upid, err := c.Post(context.Background(), "/nodes/r620a/qemu", map[string][]string{"vmid": {"100"}, "name": {"a"}})
+	upid, err := c.Post(context.Background(), "/nodes/pve-a/qemu", map[string][]string{"vmid": {"100"}, "name": {"a"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(upid, "UPID:r620a:") {
+	if !strings.HasPrefix(upid, "UPID:pve-a:") {
 		t.Errorf("upid = %q", upid)
 	}
 }
@@ -54,9 +54,9 @@ func TestDeleteUsesQuery(t *testing.T) {
 		if r.Method != http.MethodDelete || r.URL.Query().Get("purge") != "1" {
 			t.Errorf("got %s %s", r.Method, r.URL)
 		}
-		io.WriteString(w, `{"data":"UPID:r620a:1:2:3:qmdestroy:100:u:"}`)
+		io.WriteString(w, `{"data":"UPID:pve-a:1:2:3:qmdestroy:100:u:"}`)
 	})
-	if _, err := c.Delete(context.Background(), "/nodes/r620a/qemu/100", map[string][]string{"purge": {"1"}}); err != nil {
+	if _, err := c.Delete(context.Background(), "/nodes/pve-a/qemu/100", map[string][]string{"purge": {"1"}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -66,7 +66,7 @@ func TestAPIError(t *testing.T) {
 		w.WriteHeader(http.StatusBadRequest)
 		io.WriteString(w, `{"data":null,"errors":{"scsihw":"value 'x' does not have a value in the enumeration"}}`)
 	})
-	err := c.Do(context.Background(), http.MethodPost, "/nodes/r620a/qemu", nil, nil)
+	err := c.Do(context.Background(), http.MethodPost, "/nodes/pve-a/qemu", nil, nil)
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("err = %v, want APIError", err)
@@ -97,7 +97,7 @@ func TestWaitTask(t *testing.T) {
 	} {
 		polls := 0
 		c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-			if !strings.HasPrefix(r.URL.Path, "/api2/json/nodes/r620b/tasks/UPID:r620b:") {
+			if !strings.HasPrefix(r.URL.Path, "/api2/json/nodes/pve-b/tasks/UPID:pve-b:") {
 				t.Errorf("path = %q", r.URL.Path)
 			}
 			polls++
@@ -107,7 +107,7 @@ func TestWaitTask(t *testing.T) {
 			}
 			io.WriteString(w, `{"data":{"status":"stopped","exitstatus":"`+tc.exit+`"}}`)
 		})
-		err := c.WaitTask(context.Background(), "UPID:r620b:0001:0002:0003:qmcreate:100:u:")
+		err := c.WaitTask(context.Background(), "UPID:pve-b:0001:0002:0003:qmcreate:100:u:")
 		if (err == nil) != tc.ok {
 			t.Errorf("exit %q: err = %v, want ok=%v", tc.exit, err, tc.ok)
 		}
@@ -121,9 +121,9 @@ func TestWaitTask(t *testing.T) {
 // exactly once: escaped twice, the server decodes %2521 to %21 and finds no
 // such task.
 func TestWaitTaskEscapesUPIDOnce(t *testing.T) {
-	const upid = "UPID:r620a:0001:0002:0003:qmcreate:104:holos@pve!distro:"
+	const upid = "UPID:pve-a:0001:0002:0003:qmcreate:104:holos@pve!distro:"
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		want := "/api2/json/nodes/r620a/tasks/" + upid + "/status"
+		want := "/api2/json/nodes/pve-a/tasks/" + upid + "/status"
 		if r.URL.Path != want {
 			t.Errorf("decoded path = %q, want %q", r.URL.Path, want)
 		}
@@ -145,9 +145,9 @@ func TestWaitTaskEscapesUPIDOnce(t *testing.T) {
 func TestNewDoesNotEchoInputs(t *testing.T) {
 	const secret = "0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0"
 	for _, tc := range []struct{ endpoint, id string }{
-		{"https://r620a:8006", secret},
-		{"https://holos:" + secret + "@r620a:8006", "a@pve!b"},
-		{"r620a:8006/" + secret, "a@pve!b"},
+		{"https://pve-a:8006", secret},
+		{"https://holos:" + secret + "@pve-a:8006", "a@pve!b"},
+		{"pve-a:8006/" + secret, "a@pve!b"},
 	} {
 		_, err := New(tc.endpoint, tc.id, "x", nil)
 		if err == nil {
@@ -161,7 +161,7 @@ func TestNewDoesNotEchoInputs(t *testing.T) {
 }
 
 func TestUPIDNode(t *testing.T) {
-	if n, err := UPIDNode("UPID:r620c:00001:2:3:download:x:u:"); err != nil || n != "r620c" {
+	if n, err := UPIDNode("UPID:pve-c:00001:2:3:download:x:u:"); err != nil || n != "pve-c" {
 		t.Errorf("UPIDNode = %q, %v", n, err)
 	}
 	if _, err := UPIDNode("nope"); err == nil {
@@ -170,13 +170,13 @@ func TestUPIDNode(t *testing.T) {
 }
 
 func TestNewChecks(t *testing.T) {
-	if _, err := New("https://r620a:8006", "", "x", nil); err == nil {
+	if _, err := New("https://pve-a:8006", "", "x", nil); err == nil {
 		t.Error("New accepted an empty token ID")
 	}
-	if _, err := New("https://r620a:8006", "root@pam", "x", nil); err == nil {
+	if _, err := New("https://pve-a:8006", "root@pam", "x", nil); err == nil {
 		t.Error("New accepted a token ID without !TOKENID")
 	}
-	if _, err := New("r620a:8006", "a@pve!b", "x", nil); err == nil {
+	if _, err := New("pve-a:8006", "a@pve!b", "x", nil); err == nil {
 		t.Error("New accepted an endpoint without a scheme")
 	}
 	if _, err := NewHTTPClient("ca.pem", true); err == nil {
@@ -219,20 +219,20 @@ func TestPermissions(t *testing.T) {
 func TestGuestConfig(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api2/json/nodes/r620b/qemu/102/config":
-			io.WriteString(w, `{"data":{"ipconfig0":"ip=10.20.0.10/32,gw=10.20.0.1","cores":4}}`)
-		case "/api2/json/nodes/r620b/lxc/150/config":
-			io.WriteString(w, `{"data":{"net0":"name=eth0,ip=10.20.0.99/24"}}`)
+		case "/api2/json/nodes/pve-b/qemu/102/config":
+			io.WriteString(w, `{"data":{"ipconfig0":"ip=192.0.2.10/32,gw=192.0.2.1","cores":4}}`)
+		case "/api2/json/nodes/pve-b/lxc/150/config":
+			io.WriteString(w, `{"data":{"net0":"name=eth0,ip=192.0.2.99/24"}}`)
 		default:
 			t.Errorf("got %s", r.URL)
 		}
 	})
-	conf, err := c.GuestConfig(context.Background(), Resource{VMID: 102, Node: "r620b", Type: "qemu"})
-	if err != nil || conf["ipconfig0"] != "ip=10.20.0.10/32,gw=10.20.0.1" || conf["cores"] != "4" {
+	conf, err := c.GuestConfig(context.Background(), Resource{VMID: 102, Node: "pve-b", Type: "qemu"})
+	if err != nil || conf["ipconfig0"] != "ip=192.0.2.10/32,gw=192.0.2.1" || conf["cores"] != "4" {
 		t.Errorf("GuestConfig(qemu) = %v, %v", conf, err)
 	}
-	conf, err = c.GuestConfig(context.Background(), Resource{VMID: 150, Node: "r620b", Type: "lxc"})
-	if err != nil || conf["net0"] != "name=eth0,ip=10.20.0.99/24" {
+	conf, err = c.GuestConfig(context.Background(), Resource{VMID: 150, Node: "pve-b", Type: "lxc"})
+	if err != nil || conf["net0"] != "name=eth0,ip=192.0.2.99/24" {
 		t.Errorf("GuestConfig(lxc) = %v, %v", conf, err)
 	}
 	if _, err := c.GuestConfig(context.Background(), Resource{VMID: 1, Type: "storage"}); err == nil {
@@ -244,9 +244,9 @@ func TestClusterNameAndStorages(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/api2/json/cluster/status":
-			io.WriteString(w, `{"data":[{"type":"node","name":"r620a"},{"type":"cluster","name":"garage"}]}`)
+			io.WriteString(w, `{"data":[{"type":"node","name":"pve-a"},{"type":"cluster","name":"garage"}]}`)
 		case r.URL.Path == "/api2/json/cluster/resources" && r.URL.Query().Get("type") == "storage":
-			io.WriteString(w, `{"data":[{"node":"r620a","storage":"garage","shared":1,"content":"iso,snippets,images,import","status":"available"}]}`)
+			io.WriteString(w, `{"data":[{"node":"pve-a","storage":"garage","shared":1,"content":"iso,snippets,images,import","status":"available"}]}`)
 		default:
 			t.Errorf("got %s", r.URL)
 		}
@@ -264,12 +264,12 @@ func TestClusterNameAndStorages(t *testing.T) {
 // for a key with no change waiting.
 func TestGuestPending(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.URL.Path != "/api2/json/nodes/r620b/qemu/105/pending" {
+		if r.Method != http.MethodGet || r.URL.Path != "/api2/json/nodes/pve-b/qemu/105/pending" {
 			t.Errorf("got %s %s", r.Method, r.URL)
 		}
 		io.WriteString(w, `{"data":[{"key":"cores","value":4},{"key":"memory","value":"8192","pending":16384},{"key":"onboot","value":1,"delete":1}]}`)
 	})
-	items, err := c.GuestPending(context.Background(), Resource{VMID: 105, Node: "r620b", Type: "qemu"})
+	items, err := c.GuestPending(context.Background(), Resource{VMID: 105, Node: "pve-b", Type: "qemu"})
 	want := []PendingItem{
 		{Key: "cores", Value: "4"},
 		{Key: "memory", Value: "8192", Pending: "16384", HasPending: true},
@@ -292,13 +292,13 @@ func TestGuestPending(t *testing.T) {
 func TestPutSendsForm(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		if r.Method != http.MethodPut || r.URL.Path != "/api2/json/nodes/r620b/qemu/105/config" ||
+		if r.Method != http.MethodPut || r.URL.Path != "/api2/json/nodes/pve-b/qemu/105/config" ||
 			r.Header.Get("Content-Type") != "application/x-www-form-urlencoded" || string(body) != "memory=16384" {
 			t.Errorf("got %s %s %q", r.Method, r.URL, body)
 		}
 		io.WriteString(w, `{"data":null}`)
 	})
-	if err := c.Put(context.Background(), "/nodes/r620b/qemu/105/config", map[string][]string{"memory": {"16384"}}); err != nil {
+	if err := c.Put(context.Background(), "/nodes/pve-b/qemu/105/config", map[string][]string{"memory": {"16384"}}); err != nil {
 		t.Fatal(err)
 	}
 }

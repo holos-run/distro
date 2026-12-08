@@ -2,8 +2,8 @@
 // machines of one cluster, which on Proxmox VE are VMs, and turns them into a
 // Talos Kubernetes cluster.
 //
-//	go run ./providers/talos/cmd/talosvm create    -cluster <name> [-config file] [-workers n] [-first-address a] [-snippets-dir dir] [-dry-run]
-//	go run ./providers/talos/cmd/talosvm list      -cluster <name> [-config file] [-json]
+//	go run ./providers/talos/cmd/talosvm create    -cluster <name> [-site-dir dir] [-config file] [-workers n] [-first-address a] [-snippets-dir dir] [-dry-run]
+//	go run ./providers/talos/cmd/talosvm list      -cluster <name> [-site-dir dir] [-config file] [-json]
 //	go run ./providers/talos/cmd/talosvm gen       -cluster <name> [-config file]
 //	go run ./providers/talos/cmd/talosvm apply     -cluster <name> [-config file]
 //	go run ./providers/talos/cmd/talosvm bootstrap -cluster <name> [-config file]
@@ -30,7 +30,8 @@
 // gvisor and kata-containers extensions, take a static /32 address from a
 // cloud-init network snippet the Proxmox provider renders, and wait in Talos
 // maintenance mode. The snippets are files written into the garage NFS
-// export, mounted at -snippets-dir on the machine that runs talosvm, because
+// export, mounted at -snippets-dir on the machine that runs talosvm (default
+// /mnt/pve/<snippetStorage>/snippets, the path Proxmox mounts it at), because
 // the Proxmox API cannot upload them. See providers/talos/README.md and
 // providers/proxmox/README.md.
 //
@@ -58,15 +59,28 @@
 // and files 0600. bootstrap and labels read gen's inventory there and need no
 // Proxmox credentials.
 //
-// Each cluster's config is committed at
-// providers/talos/clusters/<cluster>/talosvm.json, and -cluster finds it from
-// the repository root, wherever under the repository the program runs. -config
+// A cluster's config is its talosvm.json. A site's clusters are in its site
+// directory, which -site-dir names, or else HOLOS_SITE_DIR: the directory
+// holds network.json, the site's node network, and
+// clusters/<cluster>/talosvm.json for each cluster. -cluster finds a cluster's
+// file there, and otherwise at providers/talos/clusters/<cluster>/talosvm.json
+// from the repository root, wherever under the repository the program runs,
+// which is where the distro's own clusters, such as tidepool, are. -config
 // names another file instead. create, resize and the cluster steps refuse a
 // cluster with no file, since building from the defaults would put a mistyped
-// name at treasury's addresses. list, restart and destroy use the file when it
-// is there and go on without it. A cluster that needs a patch of its own puts
-// it beside its config, as all.yaml for every node, controlplane.yaml or
-// worker.yaml, as tidepool's registry mirror and kubelet reservations are.
+// name at another cluster's addresses. list, restart and destroy use the file
+// when it is there and go on without it. A cluster that needs a patch of its
+// own puts it beside its config, as all.yaml for every node,
+// controlplane.yaml or worker.yaml, as tidepool's registry mirror and kubelet
+// reservations are.
+//
+// The node network of a Proxmox cluster is its site's: network.json in the
+// site directory gives the node subnet, its gateway, the nodes' nameserver and
+// the reserved ranges no node may take, and every command that builds or
+// restarts a Proxmox cluster refuses to run without it. The addresses of every
+// cluster in the site directory are checked against it, and against each
+// other, before create, resize and the cluster steps. A Docker cluster's
+// network is its own file's subnet, and needs no site directory.
 //
 // A config may name its compute provider, "provider": "proxmox", the default,
 // or "docker", as tidepool's does. The Docker provider reaches the Docker
@@ -226,7 +240,7 @@ func (c config) checkProvider(path string) error {
 		return nil
 	case providerDocker:
 		if !reflect.DeepEqual(c.ProxmoxConfig, proxmox.Default()) {
-			return fmt.Errorf("%s names provider %q and sets Proxmox's settings (nodes, the storages, diskSSD, nameserver or searchDomain), which Docker has no use for", where, c.Provider)
+			return fmt.Errorf("%s names provider %q and sets Proxmox's settings (nodes, the storages, diskSSD or searchDomain), which Docker has no use for", where, c.Provider)
 		}
 		return nil
 	default:
@@ -236,8 +250,10 @@ func (c config) checkProvider(path string) error {
 
 // validate checks the config of a command that builds from it, by its
 // provider's rules, before anything reads credentials or talks to the
-// provider.
-func (c config) validate() error {
+// provider. A Proxmox cluster's addresses are checked against the site's
+// node network, when there is one: create, resize, restart, gen, apply and up
+// refuse to run without it before they get here.
+func (c config) validate(network proxmox.Network) error {
 	if c.docker() {
 		if err := c.DockerConfig.Validate(); err != nil {
 			return errors.Join(c.TalosConfig.Validate(nil), err)
@@ -245,17 +261,31 @@ func (c config) validate() error {
 		subnet := netip.MustParsePrefix(c.Subnet)
 		return c.TalosConfig.Validate(func(a netip.Addr) error { return docker.CheckAddress(subnet, a) })
 	}
-	return errors.Join(c.TalosConfig.Validate(proxmox.CheckNodeAddress), c.ProxmoxConfig.Validate())
+	// The steps that only read gen's inventory have no network, and check
+	// what the config itself says.
+	var check func(netip.Addr) error
+	if network.NodeSubnet.IsValid() {
+		check = network.CheckNodeAddress
+	}
+	return errors.Join(c.TalosConfig.Validate(check), c.ProxmoxConfig.Validate())
 }
 
-// defaultConfig is the garage: the Talos layer's defaults, the provider's,
-// and the node network and first address, which the Talos layer's config
-// holds but which are the provider's facts.
+// defaultConfig is the Talos layer's defaults and the Proxmox provider's,
+// with the network the nodes attach to, which the Talos layer's config holds
+// but which is the provider's fact. The first address is the site's
+// (siteDefaults).
 func defaultConfig() config {
 	cfg := config{TalosConfig: talos.Default(), ProxmoxConfig: proxmox.Default()}
 	cfg.Network = proxmox.NodeNetwork
-	cfg.FirstAddress = proxmox.FirstNodeAddress.String()
 	return cfg
+}
+
+// siteDefaults fills in what a Proxmox cluster's file may leave to its site:
+// the first node address, the first after the reservations.
+func (c *config) siteDefaults(network proxmox.Network) {
+	if !c.docker() && c.FirstAddress == "" && network.NodeSubnet.IsValid() {
+		c.FirstAddress = network.FirstNodeAddress().String()
+	}
 }
 
 // defaultCAFile is where the README puts a copy of the cluster's
@@ -312,17 +342,42 @@ func declaresModule(data []byte, module string) bool {
 	return false
 }
 
-// clusterConfigPath returns where the named cluster's committed config lives,
-// from the repository root above the working directory.
-func clusterConfigPath(cluster string) (string, error) {
+// siteClustersDir places a cluster's config in a site directory:
+// clusters/<cluster>/talosvm.json.
+const siteClustersDir = "clusters"
+
+// siteClusterPath is where the named cluster's config lives in the site
+// directory.
+func siteClusterPath(site, cluster string) string {
+	return filepath.Join(site, siteClustersDir, cluster, clusterConfigFile)
+}
+
+// clusterConfigPath returns where the named cluster's config lives: in the
+// site directory, when there is one and it has the cluster, and otherwise in
+// the repository, from its root above the working directory. A site
+// directory that does not have the cluster, outside the repository, gives the
+// site's path, which then does not exist.
+func clusterConfigPath(cluster, site string) (string, error) {
+	if site != "" {
+		p := siteClusterPath(site, cluster)
+		if _, err := os.Stat(p); !errors.Is(err, os.ErrNotExist) {
+			return p, nil
+		}
+	}
 	rel := filepath.Join(clusterConfigDir, cluster, clusterConfigFile)
 	dir, err := os.Getwd()
 	if err != nil {
-		return "", fmt.Errorf("cannot find the repository root for %s: %w; pass -config", rel, err)
+		if site != "" {
+			return siteClusterPath(site, cluster), nil
+		}
+		return "", fmt.Errorf("cannot find the repository root for %s: %w; pass -config, or -site-dir for a site's cluster", rel, err)
 	}
 	root, ok := repoRoot(dir)
 	if !ok {
-		return "", fmt.Errorf("cannot find %s: no go.mod for %s at or above %s; run from the repository or pass -config", rel, repoModule, dir)
+		if site != "" {
+			return siteClusterPath(site, cluster), nil
+		}
+		return "", fmt.Errorf("cannot find %s: no go.mod for %s at or above %s; run from the repository, pass -config, or name a site directory that has the cluster with -site-dir", rel, repoModule, dir)
 	}
 	return filepath.Join(root, rel), nil
 }
@@ -338,14 +393,14 @@ func clusterConfigPath(cluster string) (string, error) {
 // a repository root that cannot be found, is an error only when required: a
 // command that builds from the file must not fall back to the defaults, and
 // one that only finds the cluster's VMs by name does not need it.
-func decodeConfig(cfg *config, explicit, cluster string, required bool) (string, error) {
+func decodeConfig(cfg *config, explicit, cluster, site string, required bool) (string, error) {
 	if explicit != "" || cluster == "" {
 		return explicit, talos.Decode(explicit, cfg)
 	}
 	if !talos.ValidClusterName(cluster) {
 		return "", nil
 	}
-	path, err := clusterConfigPath(cluster)
+	path, err := clusterConfigPath(cluster, site)
 	if err != nil {
 		if required {
 			return "", err
@@ -357,9 +412,85 @@ func decodeConfig(cfg *config, explicit, cluster string, required bool) (string,
 		return path, err
 	}
 	if required {
-		return "", fmt.Errorf("cluster %s has no config: %s does not exist; add that file or pass -config", cluster, path)
+		if site == "" {
+			return "", fmt.Errorf("cluster %s has no config: %s does not exist; add that file, pass -config, or name the site directory that has the cluster with -site-dir or HOLOS_SITE_DIR", cluster, path)
+		}
+		return "", fmt.Errorf("cluster %s has no config: %s does not exist, nor does %s; add one or pass -config", cluster, siteClusterPath(site, cluster), path)
 	}
 	return "", nil
+}
+
+// loadNetwork reads the site's network.json. A Proxmox cluster needs it to
+// build or restart, so then it is an error to have no site directory or no
+// file. Otherwise, as for list, destroy and check, it is read when it is
+// there, for the addresses list shows, and the zero network is returned
+// without it.
+func loadNetwork(site, cluster string, required bool) (proxmox.Network, error) {
+	if site == "" {
+		if required {
+			name := "the cluster"
+			if cluster != "" {
+				name = "cluster " + cluster
+			}
+			return proxmox.Network{}, fmt.Errorf("%s is on Proxmox, whose node network is its site's: name the site directory, which holds %s, with -site-dir or HOLOS_SITE_DIR", name, proxmox.NetworkFile)
+		}
+		return proxmox.Network{}, nil
+	}
+	n, err := proxmox.LoadNetwork(filepath.Join(site, proxmox.NetworkFile))
+	if err != nil && (required || !errors.Is(err, os.ErrNotExist)) {
+		return proxmox.Network{}, fmt.Errorf("the site's node network: %w", err)
+	}
+	return n, nil
+}
+
+// checkSiteClusters checks the node addresses of every other Proxmox cluster
+// in the site directory against the site's network, and against self's, so
+// two clusters of a site cannot be given the same address and a reservation
+// cannot be moved over a cluster that is there. Self is checked by validate.
+func checkSiteClusters(site string, network proxmox.Network, self config) error {
+	mine := map[netip.Addr]string{}
+	if specs, err := self.TalosConfig.Specs(); err == nil {
+		for _, s := range specs {
+			mine[s.Address] = s.Name
+		}
+	}
+	files, err := filepath.Glob(siteClusterPath(site, "*"))
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, file := range files {
+		name := filepath.Base(filepath.Dir(file))
+		if name == self.Cluster {
+			continue
+		}
+		other := defaultConfig()
+		if err := talos.Decode(file, &other); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if other.docker() {
+			continue
+		}
+		other.siteDefaults(network)
+		if other.Cluster == "" {
+			other.Cluster = name
+		}
+		specs, err := other.TalosConfig.Specs()
+		if err != nil {
+			errs = append(errs, fmt.Errorf("site cluster %s (%s): %w", name, file, err))
+			continue
+		}
+		for _, s := range specs {
+			if err := network.CheckNodeAddress(s.Address); err != nil {
+				errs = append(errs, fmt.Errorf("site cluster %s, VM %s: %w", name, s.Name, err))
+			}
+			if vm, ok := mine[s.Address]; ok {
+				errs = append(errs, fmt.Errorf("VM %s: address %s is also site cluster %s's VM %s", vm, s.Address, name, s.Name))
+			}
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // clusterSteps are the commands that turn a cluster's machines into a
@@ -418,11 +549,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	cmd, args := args[0], args[1:]
 	fs := flag.NewFlagSet("talosvm "+cmd, flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	configPath := fs.String("config", "", "JSON config file over the built-in garage defaults (default "+filepath.Join(clusterConfigDir, "<cluster>", clusterConfigFile)+" from the repository root)")
+	configPath := fs.String("config", "", "JSON config file over the built-in defaults (default "+filepath.Join(siteClustersDir, "<cluster>", clusterConfigFile)+" in the site directory, else "+filepath.Join(clusterConfigDir, "<cluster>", clusterConfigFile)+" from the repository root)")
 	cluster := fs.String("cluster", "", "cluster name; picks the default -config and overrides the config's cluster")
+	siteDir := fs.String("site-dir", "", "the site directory, which holds "+proxmox.NetworkFile+" and "+filepath.Join(siteClustersDir, "<cluster>", clusterConfigFile)+" (default $HOLOS_SITE_DIR)")
 	var snippetsDir *string
 	if cmd != "check" {
-		snippetsDir = fs.String("snippets-dir", proxmox.DefaultSnippetsDir, "local mount of the snippet storage's snippets directory, where network snippets are written")
+		snippetsDir = fs.String("snippets-dir", "", "local mount of the snippet storage's snippets directory, where network snippets are written (default "+proxmox.SnippetsDirFor("<snippetStorage>")+")")
 	}
 	caFile := fs.String("ca-file", "", "PEM CA bundle to verify the Proxmox certificate (default ~/.config/holos/pve-root-ca.pem when it exists)")
 	insecure := fs.Bool("insecure", false, "skip TLS verification of the Proxmox certificate; never the default")
@@ -502,7 +634,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		// client, the machine configs and the installer.
 		cfg.TalosVersion = ""
 	}
-	path, err := decodeConfig(&cfg, *configPath, *cluster, builds)
+	site := *siteDir
+	if site == "" {
+		site = getenv("HOLOS_SITE_DIR")
+	}
+	path, err := decodeConfig(&cfg, *configPath, *cluster, site, builds)
 	if err != nil {
 		return err
 	}
@@ -511,6 +647,21 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	}
 	if *cluster != "" {
 		cfg.Cluster = *cluster
+	}
+	// A Proxmox cluster's node network is its site's. Every command that
+	// builds or restarts one needs it; list reads it for the addresses it
+	// shows, and destroy and check go on without it. The steps that only
+	// read gen's inventory need none.
+	var network proxmox.Network
+	if !cfg.docker() {
+		needs := builds || cmd == "restart"
+		if clusterStep && !clusterSteps[cmd].compute {
+			needs = false
+		}
+		if network, err = loadNetwork(site, cfg.Cluster, needs); err != nil {
+			return err
+		}
+		cfg.siteDefaults(network)
 	}
 	if clusterStep && cfg.TalosVersion == "" {
 		if path == "" {
@@ -530,8 +681,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	if builds {
 		// Validate before reading the token, so a config mistake shows
 		// up even without credentials in the environment.
-		if err := cfg.validate(); err != nil {
+		if err := cfg.validate(network); err != nil {
 			return err
+		}
+		if !cfg.docker() && site != "" && network.NodeSubnet.IsValid() {
+			if err := checkSiteClusters(site, network, cfg); err != nil {
+				return err
+			}
 		}
 	}
 	var zo talos.ResizeOptions
@@ -581,7 +737,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		// its admin credentials.
 		defer restrictUmask()()
 		if !clusterSteps[cmd].compute {
-			r := &talos.Runner{Config: cfg.TalosConfig, Out: stdout, Err: stderr}
+			r := &talos.Runner{Config: cfg.TalosConfig, Out: stdout, Err: stderr, Nameserver: nameserver(network)}
 			switch cmd {
 			case "bootstrap":
 				return r.Bootstrap(ctx, co)
@@ -596,10 +752,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	}
 
 	r := &talos.Runner{
-		Factory: talos.Factory{BaseURL: talos.FactoryURL, HTTP: &http.Client{Timeout: time.Minute}},
-		Config:  cfg.TalosConfig,
-		Out:     stdout,
-		Err:     stderr,
+		Factory:    talos.Factory{BaseURL: talos.FactoryURL, HTTP: &http.Client{Timeout: time.Minute}},
+		Config:     cfg.TalosConfig,
+		Out:        stdout,
+		Err:        stderr,
+		Nameserver: nameserver(network),
 	}
 	// setDryRun sets compute's own dry run, which destroy turns on unless
 	// -yes is given; checked is what check prints when compute passes.
@@ -635,8 +792,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		if err != nil {
 			return fmt.Errorf("%w (set PROXMOX_TOKEN_ID and PROXMOX_TOKEN_SECRET)", err)
 		}
-		compute.Config, compute.Out, compute.Err = cfg.ProxmoxConfig, stdout, stderr
-		if snippetsDir != nil {
+		compute.Config, compute.Network, compute.Out, compute.Err = cfg.ProxmoxConfig, network, stdout, stderr
+		compute.SnippetsDir = proxmox.SnippetsDirFor(cfg.SnippetStorage)
+		if snippetsDir != nil && *snippetsDir != "" {
 			compute.SnippetsDir = *snippetsDir
 		}
 		r.Compute, setDryRun = compute, func(on bool) { compute.DryRun = on }
@@ -654,6 +812,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		vms, err := compute.List(ctx, cfg.Cluster)
 		if err != nil {
 			return err
+		}
+		if !cfg.docker() && !network.NodeSubnet.IsValid() {
+			fmt.Fprintf(stderr, "talosvm: addresses are blank: no site directory with %s was given (-site-dir or HOLOS_SITE_DIR)\n", proxmox.NetworkFile)
 		}
 		return list(vms, sizingOf(ctx, compute, cfg.Cluster), idColumn, *asJSON, stdout, stderr)
 	case "gen":
@@ -691,6 +852,15 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		}
 		return nil
 	}
+}
+
+// nameserver is the site network's nameserver, which gen asks for the
+// endpoint's name, or "" with no site network.
+func nameserver(n proxmox.Network) string {
+	if !n.Nameserver.IsValid() {
+		return ""
+	}
+	return n.Nameserver.String()
 }
 
 // hostStores reads this machine's trust stores, the NSS ones with the

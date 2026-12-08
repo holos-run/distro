@@ -49,7 +49,7 @@ the
 | Disk | `scsi0` on `local-zfs`, `discard=on`, `ssd=1` | |
 | CD-ROM | `ide0`, the Talos ISO from the shared `garage` storage | |
 | Cloud-init | `ide2` on `local-zfs`, `citype=nocloud`, `cicustom=network=garage:snippets/talosvm_<cluster>_<vm>-net.yaml` | The drive where the garage's other VMs keep it; the network config is the VM's snippet. |
-| Address | a /32 from the node network, on-link default route via its gateway, nameserver `<LAN resolver>`, search `lan`, all in the snippet | See [Node network](#node-network). |
+| Address | a /32 from the node network, on-link default route via its gateway, the site's nameserver, search `lan`, all in the snippet | See [Node network](#node-network). |
 | Network | `net0` VirtIO on the `k8s` vnet, a fixed MAC, `mtu=1` | The snippet matches the NIC by MAC. `mtu=1` makes the NIC take the bridge's MTU, 8950, and the snippet sets 8950 too. |
 | Serial | `serial0` socket | A console that survives a hung display, as on the garage's Talos templates. |
 | Boot order | `scsi0`, then `ide0` | The disk is empty until `talosctl` installs Talos, so the first boot falls through to the ISO and later boots come from the disk. |
@@ -151,7 +151,7 @@ and `import` on 9.2.21), so `talosvm` writes them as plain files into the
 `garage` NFS export, mounted on the machine that runs it, and the Proxmox
 nodes read them from their own mount of the same export. `-snippets-dir`
 names the mount's `snippets` directory and defaults to
-`/mnt/pve/garage/snippets`, the path Proxmox uses on the nodes.
+`/mnt/pve/<snippetStorage>/snippets`, the path Proxmox uses on the nodes.
 
 Setting up the talosvm host (done on 2026-10-23):
 
@@ -176,9 +176,10 @@ Setting up the talosvm host (done on 2026-10-23):
    nodes:
 
    ```sh
-   sudo mkdir -p /mnt/pve/garage
-   echo '<storage host>:/data/pve/garage /mnt/pve/garage nfs4 vers=4.2,hard,_netdev,nofail 0 0' | sudo tee -a /etc/fstab
-   sudo mount /mnt/pve/garage
+   storage=garage   # the config's snippetStorage
+   sudo mkdir -p /mnt/pve/$storage
+   echo "<storage host>:/data/pve/$storage /mnt/pve/$storage nfs4 vers=4.2,hard,_netdev,nofail 0 0" | sudo tee -a /etc/fstab
+   sudo mount /mnt/pve/$storage
    ```
 
 `talosvm` runs as the unprivileged user, so its files belong to that user
@@ -228,9 +229,13 @@ nothing to write to.
 
 ### Addresses
 
-`talosvm` refuses a node address outside the node network, the network, broadcast or gateway
-address, or inside a reserved range. The garage's address plan, with its reserved ranges and
-cluster slots, is kept in a private repository.
+The node network is the site's, not the provider's: its subnet, gateway, nameserver and
+reserved ranges are in `network.json` in the site directory, which `talosvm -site-dir`, or
+`HOLOS_SITE_DIR`, names ([The site's node network](../talos/README.md#the-sites-node-network)).
+`talosvm` refuses a node address outside the node subnet, the network, broadcast or gateway
+address, or inside a reserved range, and refuses to build or restart a Proxmox cluster without
+the file. The garage's address plan, with its reserved ranges and cluster slots, is in its site
+directory, a private repository.
 
 ## Before the first run
 

@@ -1,5 +1,6 @@
-# A user unit, installed to ~/.config/systemd/user with a drop-in per cluster:
-# etcd snapshots, in providers/talos/README.md.
+# A user unit, installed to ~/.config/systemd/user with a drop-in per cluster,
+# which is the site's, in its site directory: etcd snapshots, in
+# providers/talos/README.md.
 [Unit]
 Description=Snapshot of %i's etcd and an encrypted copy of its Talos secrets
 # A run at boot can come before the mount, which is nofail, so a failed run is
@@ -17,15 +18,17 @@ RestartSec=10min
 TimeoutStartSec=15min
 TimeoutStopSec=1min
 
-# The cluster's drop-in sets the rest.
-Environment=ETCD_SNAPSHOT_MOUNT=/mnt/pve/garage
-Environment=ETCD_SNAPSHOT_DIR=/mnt/pve/garage/backups/etcd
+# The cluster's drop-in sets the rest: the talosctl, the node, and the mount
+# the snapshots go to, ETCD_SNAPSHOT_MOUNT, which is the site's and has no
+# default. The directory on it is backups/etcd unless the drop-in sets
+# ETCD_SNAPSHOT_DIR.
 Environment=ETCD_SNAPSHOT_RECIPIENT=6BECF9776F93E9F87BE9A2B87716CCA9F8F7BE25
 Environment=ETCD_SNAPSHOT_KEEP=30
 
 # The mount is a unit of the system manager. The user manager sees it only
 # while it is mounted: without it RequiresMountsFor= does not fail, and
 # Requires= refuses the start but leaves the unit neither failed nor retried.
-# This fails the unit, and the script checks again.
-ExecStartPre=/usr/bin/mountpoint -q /mnt/pve/garage
+# This fails the unit, and the script checks again. Without the drop-in's
+# ETCD_SNAPSHOT_MOUNT, mountpoint has no argument and fails too.
+ExecStartPre=/usr/bin/mountpoint -q ${ETCD_SNAPSHOT_MOUNT}
 ExecStart=%h/.local/libexec/holos/etcd-snapshot.sh run %i

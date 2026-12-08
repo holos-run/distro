@@ -147,7 +147,7 @@ func withoutInstall(f *fakeCompute) infra.Compute { return fakeWithoutInstall{f,
 func withoutResize(f *fakeCompute) infra.Compute  { return fakeWithoutResize{f, f, f, f} }
 func withoutPorts(f *fakeCompute) infra.Compute   { return fakeWithoutPorts{f, f, f, f} }
 
-var fakeSubnet = netip.MustParsePrefix("10.20.0.0/24")
+var fakeSubnet = netip.MustParsePrefix("192.0.2.0/24")
 
 func newFakeCompute(group string) *fakeCompute {
 	return &fakeCompute{group: group, nextID: 104, sizing: map[string]infra.Sizing{}, sizingErr: map[string]error{}}
@@ -241,7 +241,7 @@ func (f *fakeCompute) Plan(ctx context.Context, group string, specs []infra.Mach
 			}
 		}
 	}
-	zones := []string{"r620a", "r620b", "r620c"}
+	zones := []string{"pve-a", "pve-b", "pve-c"}
 	p := &fakePlan{specs: specs}
 	for i, s := range specs {
 		if err := f.CheckAddress(s.Address); err != nil {

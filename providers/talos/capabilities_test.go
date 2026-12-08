@@ -180,7 +180,7 @@ func TestLacksResize(t *testing.T) {
 func TestLacksPublishedPorts(t *testing.T) {
 	ctx := context.Background()
 	cfg := treasury()
-	cfg.ControlPlane.PublishedPorts = []PublishedPort{{HostPort: 6443, Port: 6443}, {HostAddress: "192.168.2.10", HostPort: 5000, Port: 50000, Protocol: "udp"}}
+	cfg.ControlPlane.PublishedPorts = []PublishedPort{{HostPort: 6443, Port: 6443}, {HostAddress: "198.51.100.10", HostPort: 5000, Port: 50000, Protocol: "udp"}}
 	if err := cfg.Validate(check); err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestLacksPublishedPorts(t *testing.T) {
 	}
 	want := fakePorts{
 		{HostAddress: netip.MustParseAddr("127.0.0.1"), HostPort: 6443, Port: 6443, Protocol: "tcp"},
-		{HostAddress: netip.MustParseAddr("192.168.2.10"), HostPort: 5000, Port: 50000, Protocol: "udp"},
+		{HostAddress: netip.MustParseAddr("198.51.100.10"), HostPort: 5000, Port: 50000, Protocol: "udp"},
 	}
 	cp := f.specs[0]
 	if ports, ok := cp.Options[1].(fakePorts); len(cp.Options) != 2 || !ok || !slices.Equal(ports, want) {
@@ -268,7 +268,7 @@ func TestCreateContainerImage(t *testing.T) {
 			t.Errorf("spec %s: image %+v, description %q", s.Name, s.Image, s.Description)
 		}
 	}
-	if want := "create treasury-cp-1 with ghcr.io/siderolabs/talos:v1.14.4 on r620a"; len(f.log) != 4 || f.log[0] != want {
+	if want := "create treasury-cp-1 with ghcr.io/siderolabs/talos:v1.14.4 on pve-a"; len(f.log) != 4 || f.log[0] != want {
 		t.Errorf("log = %v", f.log)
 	}
 
@@ -324,7 +324,7 @@ func TestDryRunNeedsADryCompute(t *testing.T) {
 
 		// The step of a power cycle checks again, on its own.
 		x := &restarter{r: r, o: restartOpts(kc, ModePowerCycle), cycler: f}
-		steps := x.steps(&restartNode{vm: *f.find("treasury-general-1"), role: RoleWorker, address: "10.20.0.51"})
+		steps := x.steps(&restartNode{vm: *f.find("treasury-general-1"), role: RoleWorker, address: "192.0.2.51"})
 		if steps[1].dry == nil || steps[1].dry(ctx) == nil || len(f.log) != 0 {
 			t.Errorf("%s: the power-cycle step in a dry run did %v", tc.name, f.log)
 		}

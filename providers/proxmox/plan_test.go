@@ -12,13 +12,13 @@ import (
 	"go.holos.run/distro/providers/proxmox/internal/pve"
 )
 
-var garageNodes = []string{"r620a", "r620b", "r620c"}
+var garageNodes = []string{"pve-a", "pve-b", "pve-c"}
 
 func TestPlace(t *testing.T) {
 	specs := treasury()
 	for i := range 2 {
 		s := specs[1]
-		s.Name, s.Labels, s.Zones = fmt.Sprintf("treasury-microvm-%d", i+1), []infra.Label{{Key: "role", Value: "worker"}, {Key: "pool", Value: "microvm"}}, []string{"r620c"}
+		s.Name, s.Labels, s.Zones = fmt.Sprintf("treasury-microvm-%d", i+1), []infra.Label{{Key: "role", Value: "worker"}, {Key: "pool", Value: "microvm"}}, []string{"pve-c"}
 		specs = append(specs, s)
 	}
 	zones, err := place(specs, garageNodes)
@@ -31,9 +31,9 @@ func TestPlace(t *testing.T) {
 	}
 	// One control plane, then the three general workers one per host.
 	want := []string{
-		"treasury-cp-1@r620a",
-		"treasury-general-1@r620b", "treasury-general-2@r620c", "treasury-general-3@r620a",
-		"treasury-microvm-1@r620c", "treasury-microvm-2@r620c",
+		"treasury-cp-1@pve-a",
+		"treasury-general-1@pve-b", "treasury-general-2@pve-c", "treasury-general-3@pve-a",
+		"treasury-microvm-1@pve-c", "treasury-microvm-2@pve-c",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("place =\n%v\nwant\n%v", got, want)
@@ -111,14 +111,14 @@ func res(vmid int, name, node, tags string) pve.Resource {
 // ever be selected.
 func tenants() []pve.Resource {
 	rs := []pve.Resource{
-		res(100, "tenant-admin-vm", "r620a", ""),
-		res(101, "runner", "r620a", ""),
-		res(102, "claude", "r620b", ""),
-		res(103, "jeffsbox", "r620c", ""),
-		res(200, "tenant-k8s1-api1", "r620b", "k8s"),
+		res(100, "manual-vm", "pve-a", ""),
+		res(101, "runner", "pve-a", ""),
+		res(102, "claude", "pve-b", ""),
+		res(103, "workstation", "pve-c", ""),
+		res(200, "tenant-k8s1-api1", "pve-b", "k8s"),
 	}
 	for _, id := range []int{9101, 9102, 9201, 9202, 9301, 9302} {
-		r := res(id, "talos-template", "r620a", "talos")
+		r := res(id, "talos-template", "pve-a", "talos")
 		r.Template = 1
 		r.Status = "stopped"
 		rs = append(rs, r)
@@ -170,10 +170,10 @@ func ownedFile(files map[string]string, asked *[]string) func(string, string) (s
 
 func TestDestroyCallsSelectOnlyTheCluster(t *testing.T) {
 	guests := append(tenants(),
-		res(104, "treasury-cp-1", "r620a", "talosvm;talosvm-cluster-treasury;talosvm-role-controlplane"),
-		res(105, "treasury-general-1", "r620b", "talosvm;talosvm-cluster-treasury;talosvm-role-worker;talosvm-pool-general"),
-		res(106, "lab-cp-1", "r620c", "talosvm;talosvm-cluster-lab;talosvm-role-controlplane"),
-		res(107, "treasury-general-2", "r620c", "talosvm-cluster-treasury"), // hand-tagged, not ours
+		res(104, "treasury-cp-1", "pve-a", "talosvm;talosvm-cluster-treasury;talosvm-role-controlplane"),
+		res(105, "treasury-general-1", "pve-b", "talosvm;talosvm-cluster-treasury;talosvm-role-worker;talosvm-pool-general"),
+		res(106, "lab-cp-1", "pve-c", "talosvm;talosvm-cluster-lab;talosvm-role-controlplane"),
+		res(107, "treasury-general-2", "pve-c", "talosvm-cluster-treasury"), // hand-tagged, not ours
 	)
 	guests[len(guests)-3].Status = "stopped"
 	files := map[string]string{
@@ -190,10 +190,10 @@ func TestDestroyCallsSelectOnlyTheCluster(t *testing.T) {
 		got = append(got, c.String())
 	}
 	want := []string{
-		"POST /api2/json/nodes/r620a/qemu/104/status/stop",
-		"DELETE /api2/json/nodes/r620a/qemu/104?purge=1",
+		"POST /api2/json/nodes/pve-a/qemu/104/status/stop",
+		"DELETE /api2/json/nodes/pve-a/qemu/104?purge=1",
 		"REMOVE /mnt/s/talosvm_treasury_treasury-cp-1-net.yaml",
-		"DELETE /api2/json/nodes/r620b/qemu/105?purge=1",
+		"DELETE /api2/json/nodes/pve-b/qemu/105?purge=1",
 	}
 	if !slices.Equal(asked, []string{"/mnt/s/talosvm_treasury_treasury-cp-1-net.yaml", "/mnt/s/talosvm_treasury_treasury-general-1-net.yaml"}) {
 		t.Errorf("DestroyCalls looked at %v", asked)
@@ -225,7 +225,7 @@ func TestSnippetNameIsUnambiguous(t *testing.T) {
 
 func TestReconcile(t *testing.T) {
 	specs := treasury()
-	existing := append(tenants(), res(104, "treasury-cp-1", "r620b", "talosvm;talosvm-cluster-treasury;talosvm-role-controlplane"))
+	existing := append(tenants(), res(104, "treasury-cp-1", "pve-b", "talosvm;talosvm-cluster-treasury;talosvm-role-controlplane"))
 	create, skip, err := Reconcile(specs, existing, "treasury")
 	if err != nil {
 		t.Fatal(err)
@@ -233,11 +233,11 @@ func TestReconcile(t *testing.T) {
 	if len(skip) != 1 || skip[0].i != 0 || skip[0].vm.VMID != 104 || !slices.Equal(create, []int{1, 2, 3}) {
 		t.Errorf("create %v skip %+v, want [1 2 3] and treasury-cp-1", create, skip)
 	}
-	conflict := append(existing, res(300, "treasury-general-2", "r620a", "hand-made"))
+	conflict := append(existing, res(300, "treasury-general-2", "pve-a", "hand-made"))
 	if _, _, err := Reconcile(specs, conflict, "treasury"); err == nil || !strings.Contains(err.Error(), "treasury-general-2") {
 		t.Errorf("Reconcile err = %v, want a conflict on treasury-general-2", err)
 	}
-	dup := append(existing, res(108, "treasury-cp-1", "r620a", "talosvm;talosvm-cluster-treasury"))
+	dup := append(existing, res(108, "treasury-cp-1", "pve-a", "talosvm;talosvm-cluster-treasury"))
 	if _, _, err := Reconcile(specs, dup, "treasury"); err == nil {
 		t.Error("Reconcile accepted two VMs with the same name")
 	}
@@ -253,7 +253,7 @@ func treasuryPlan(t *testing.T) *createPlan {
 		t.Fatal(err)
 	}
 	p := &createPlan{
-		config: Default(), cluster: "treasury", specs: specs, vms: make([]infra.Machine, len(specs)), nics: make([]NIC, len(specs)),
+		config: Default(), network: siteNetwork, cluster: "treasury", specs: specs, vms: make([]infra.Machine, len(specs)), nics: make([]NIC, len(specs)),
 		guests: tenants(), dir: "/mnt/s", read: ownedFile(map[string]string{}, nil),
 	}
 	for i, s := range specs {
@@ -283,10 +283,10 @@ func TestPlanCreatesThenStarts(t *testing.T) {
 	}
 	got := callStrings(calls)
 	want := []string{
-		"WRITE /mnt/s/talosvm_treasury_treasury-cp-1-net.yaml", "POST /nodes/r620a/qemu", "POST /nodes/r620a/qemu/104/status/start",
-		"WRITE /mnt/s/talosvm_treasury_treasury-general-1-net.yaml", "POST /nodes/r620b/qemu", "POST /nodes/r620b/qemu/105/status/start",
-		"WRITE /mnt/s/talosvm_treasury_treasury-general-2-net.yaml", "POST /nodes/r620c/qemu", "POST /nodes/r620c/qemu/106/status/start",
-		"WRITE /mnt/s/talosvm_treasury_treasury-general-3-net.yaml", "POST /nodes/r620a/qemu", "POST /nodes/r620a/qemu/107/status/start",
+		"WRITE /mnt/s/talosvm_treasury_treasury-cp-1-net.yaml", "POST /nodes/pve-a/qemu", "POST /nodes/pve-a/qemu/104/status/start",
+		"WRITE /mnt/s/talosvm_treasury_treasury-general-1-net.yaml", "POST /nodes/pve-b/qemu", "POST /nodes/pve-b/qemu/105/status/start",
+		"WRITE /mnt/s/talosvm_treasury_treasury-general-2-net.yaml", "POST /nodes/pve-c/qemu", "POST /nodes/pve-c/qemu/106/status/start",
+		"WRITE /mnt/s/talosvm_treasury_treasury-general-3-net.yaml", "POST /nodes/pve-a/qemu", "POST /nodes/pve-a/qemu/107/status/start",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("calls =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -308,10 +308,10 @@ func TestPlanCreatesThenStarts(t *testing.T) {
 func TestPlanCollisions(t *testing.T) {
 	p := treasuryPlan(t)
 	err := p.allocate(map[int]GuestNet{
-		100: {Addresses: []netip.Addr{netip.MustParseAddr("10.20.0.4")}},
-		103: {Addresses: []netip.Addr{netip.MustParseAddr("10.20.0.52")}},
+		100: {Addresses: []netip.Addr{netip.MustParseAddr("192.0.2.4")}},
+		103: {Addresses: []netip.Addr{netip.MustParseAddr("192.0.2.52")}},
 	})
-	if err == nil || !strings.Contains(err.Error(), "treasury-general-2: address 10.20.0.52 is already used by vmid 103 jeffsbox") {
+	if err == nil || !strings.Contains(err.Error(), "treasury-general-2: address 192.0.2.52 is already used by vmid 103 workstation") {
 		t.Errorf("allocate = %v", err)
 	}
 }
@@ -353,14 +353,14 @@ func TestPlanRehashesMACs(t *testing.T) {
 }
 
 func TestPlanExistingVMs(t *testing.T) {
-	cp := res(104, "treasury-cp-1", "r620a", "talosvm;talosvm-cluster-treasury;talosvm-role-controlplane")
+	cp := res(104, "treasury-cp-1", "pve-a", "talosvm;talosvm-cluster-treasury;talosvm-role-controlplane")
 	cp.Status = "stopped"
 	cpPath := "/mnt/s/talosvm_treasury_treasury-cp-1-net.yaml"
 	const mac = "BC:24:11:AA:BB:CC"
 	base := func(files map[string]string) *createPlan {
 		specs := treasury()[:1]
 		return &createPlan{
-			config: Default(), cluster: "treasury", specs: specs,
+			config: Default(), network: siteNetwork, cluster: "treasury", specs: specs,
 			vms:      []infra.Machine{{Name: specs[0].Name, Address: specs[0].Address}},
 			nics:     []NIC{garageNIC("", specs[0].Address)},
 			existing: []existingVM{{i: 0, vm: cp}},
@@ -374,12 +374,12 @@ func TestPlanExistingVMs(t *testing.T) {
 
 	// Snippet there with the same address: nothing to write; the stopped
 	// VM is started.
-	p := base(map[string]string{cpPath: snippet("10.20.0.50")})
+	p := base(map[string]string{cpPath: snippet("192.0.2.50")})
 	if err := p.allocate(nets); err != nil {
 		t.Fatal(err)
 	}
 	calls, err := p.Calls(nil)
-	if err != nil || !slices.Equal(callStrings(calls), []string{"POST /nodes/r620a/qemu/104/status/start"}) {
+	if err != nil || !slices.Equal(callStrings(calls), []string{"POST /nodes/pve-a/qemu/104/status/start"}) {
 		t.Errorf("same address: %v, %v", callStrings(calls), err)
 	}
 	if p.nics[0].MAC != mac {
@@ -387,8 +387,8 @@ func TestPlanExistingVMs(t *testing.T) {
 	}
 
 	// The spec now says another address: refused, never rewritten.
-	p = base(map[string]string{cpPath: snippet("10.20.0.60")})
-	if err := p.allocate(nets); err == nil || !strings.Contains(err.Error(), "VM treasury-cp-1 has address 10.20.0.60, config says 10.20.0.50") {
+	p = base(map[string]string{cpPath: snippet("192.0.2.60")})
+	if err := p.allocate(nets); err == nil || !strings.Contains(err.Error(), "VM treasury-cp-1 has address 192.0.2.60, config says 192.0.2.50") {
 		t.Errorf("moved address: %v", err)
 	}
 
@@ -398,13 +398,13 @@ func TestPlanExistingVMs(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls, err = p.Calls(nil)
-	if err != nil || len(calls) != 2 || calls[0].Method != WriteFile || calls[0].Content != snippet("10.20.0.50") {
+	if err != nil || len(calls) != 2 || calls[0].Method != WriteFile || calls[0].Content != snippet("192.0.2.50") {
 		t.Errorf("missing snippet: %v, %v", callStrings(calls), err)
 	}
 
 	// Snippet missing and the address taken meanwhile: refused.
-	nets[103] = GuestNet{Addresses: []netip.Addr{netip.MustParseAddr("10.20.0.50")}}
-	if err := base(map[string]string{}).allocate(nets); err == nil || !strings.Contains(err.Error(), "its address 10.20.0.50 is now used by vmid 103 jeffsbox") {
+	nets[103] = GuestNet{Addresses: []netip.Addr{netip.MustParseAddr("192.0.2.50")}}
+	if err := base(map[string]string{}).allocate(nets); err == nil || !strings.Contains(err.Error(), "its address 192.0.2.50 is now used by vmid 103 workstation") {
 		t.Errorf("missing snippet, address taken: %v", err)
 	}
 }
@@ -429,7 +429,7 @@ func TestCheckStorages(t *testing.T) {
 		t.Errorf("CheckStorages(local) = %v, %v; want not shared", shared, err)
 	}
 	c.DiskStorage = "ssd"
-	if _, err := CheckStorages(c, garageNodes, ss); err == nil || !strings.Contains(err.Error(), "storage ssd is not on node r620a") {
+	if _, err := CheckStorages(c, garageNodes, ss); err == nil || !strings.Contains(err.Error(), "storage ssd is not on node pve-a") {
 		t.Errorf("CheckStorages(ssd) = %v", err)
 	}
 	c = Default()

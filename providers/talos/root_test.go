@@ -306,13 +306,13 @@ func TestTrustRoot(t *testing.T) {
 	l.kc.root = string(data)
 	system := "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n"
 	l.kc.stores = map[string]string{}
-	addrs := []string{"10.20.0.90", "10.20.0.91", "10.20.0.92", "10.20.0.93"}
+	addrs := []string{"192.0.2.90", "192.0.2.91", "192.0.2.92", "192.0.2.93"}
 	for _, a := range addrs {
 		l.kc.stores[a] = "system:\n" + system
 	}
 	// One node's patch fails: the others are patched, and the run fails
 	// naming it.
-	l.kc.patchFails = []string{"10.20.0.92"}
+	l.kc.patchFails = []string{"192.0.2.92"}
 	err := l.r.TrustRoot(ctx, l.o)
 	if err == nil || !strings.Contains(err.Error(), "nodes without the root: lab-microvm-1; run: talosvm trust -cluster lab") {
 		t.Errorf("a failed patch: %v", err)
@@ -355,7 +355,7 @@ func TestTrustRoot(t *testing.T) {
 			t.Errorf("%s does not trust the root:\n%s", a, l.kc.stores[a])
 		}
 	}
-	if !strings.Contains(l.out.String(), "lab-cp-1 (10.20.0.90): trusts the root\n") {
+	if !strings.Contains(l.out.String(), "lab-cp-1 (192.0.2.90): trusts the root\n") {
 		t.Errorf("output:\n%s", l.out)
 	}
 	// And again: nothing to do.
@@ -370,7 +370,7 @@ func TestTrustRoot(t *testing.T) {
 	// fails the run, after waiting.
 	other, _, _ := testRoot(t, "lab.localhost", nil, nil, nil)
 	l.kc.root = string(other)
-	l.kc.stale = []string{"10.20.0.93"}
+	l.kc.stale = []string{"192.0.2.93"}
 	if err := l.r.TrustRoot(ctx, l.o); err == nil || !strings.Contains(err.Error(), "nodes without the root: lab-microvm-2;") {
 		t.Errorf("a stale store: %v", err)
 	}

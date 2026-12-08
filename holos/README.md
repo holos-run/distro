@@ -1071,10 +1071,12 @@ entries have no hand step.
 2. **Add the cluster.** Its entry in `clusters.cue`, as in the example under
    Garage clusters, above, with its source, its three variants and the
    optional components it takes in `components`. Its
-   config at `providers/talos/clusters/<cluster>/talosvm.json`
+   config at `clusters/<cluster>/talosvm.json` in the site directory, which
+   holds the site's node network in `network.json` beside it and which
+   `talosvm -site-dir <site directory>` or `HOLOS_SITE_DIR` names
    ([Config](../providers/talos/README.md#config)), with `cluster`,
    `talosVersion` and `firstAddress`: `talosvm create` and `talosvm up` refuse a
-   cluster with no committed file. A named endpoint is `endpoint` there and the
+   cluster with no file, and a Proxmox cluster with no site directory. A named endpoint is `endpoint` there and the
    host of `serviceAccountIssuer` in `clusters.cue`, and `kubernetesVersion`,
    when set, is in both. Nothing compares the two files, so compare them by
    hand, until the tech debt item
@@ -5221,7 +5223,8 @@ root rather than taking it off:
 ```sh
 # From the repository's root, with the cluster's talosctl (Adding a cluster, step 7).
 set -a; . ~/.config/holos/proxmox.env; set +a
-export TALOSCTL=talosctl-$(jq -r .talosVersion providers/talos/clusters/$cluster/talosvm.json)
+export HOLOS_SITE_DIR=<site directory>   # holds clusters/<cluster>/talosvm.json
+export TALOSCTL=talosctl-$(jq -r .talosVersion "$HOLOS_SITE_DIR/clusters/$cluster/talosvm.json")
 go run ./providers/talos/cmd/talosvm trust -cluster "${cluster:?set cluster first}"   # <node>: patching, then: trusts the root
 go run ./providers/talos/cmd/talosvm gen -cluster "$cluster"     # every node takes the private root in .../trusted-roots.yaml
 grep -c 'kind: TrustedRootsConfig' ~/.config/holos/talos/$cluster/nodes/*.yaml   # 1 in each
@@ -10876,10 +10879,12 @@ On a cluster that has [etcd
 snapshots](../providers/talos/README.md#etcd-snapshots), which is marina alone,
 the newest one's name and age, from the repository's root on the claude VM. It
 fails past 48 hours, or when there is none, it is not whole or the export is
-not mounted:
+not mounted. The mount is the site's, set in the cluster's drop-in in the site
+directory, which `HOLOS_SITE_DIR` names; the script has no default for it:
 
 ```sh
-providers/talos/etcd-snapshot.sh check $cluster
+eval "$(grep -o 'ETCD_SNAPSHOT_MOUNT=.*' "$HOLOS_SITE_DIR/clusters/$cluster/systemd/etcd-snapshot@$cluster.service.d/cluster.conf")"
+ETCD_SNAPSHOT_MOUNT=$ETCD_SNAPSHOT_MOUNT providers/talos/etcd-snapshot.sh check $cluster
 ```
 
 CoreDNS's metrics show which upstream answered: a `bank.internal` query is

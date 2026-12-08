@@ -30,7 +30,7 @@ func (f *fakeProxmox) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	reply := func(v any) { json.NewEncoder(w).Encode(map[string]any{"data": v}) }
 	if r.Method != http.MethodGet {
 		f.changes = append(f.changes, r.Method+" "+path)
-		reply("UPID:r620a:1:2:3:x:x:u:")
+		reply("UPID:pve-a:1:2:3:x:x:u:")
 		return
 	}
 	f.gets++
@@ -48,14 +48,14 @@ func (f *fakeProxmox) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply([]map[string]any{{"type": "cluster", "name": "garage"}})
 	case path == "/cluster/resources":
 		reply([]map[string]any{
-			vm(201, "lab-cp-1", "r620a", "talosvm;talosvm-cluster-lab;talosvm-role-controlplane"),
-			vm(202, "lab-general-1", "r620b", "talosvm;talosvm-cluster-lab;talosvm-role-worker;talosvm-pool-general"),
+			vm(201, "lab-cp-1", "pve-a", "talosvm;talosvm-cluster-lab;talosvm-role-controlplane"),
+			vm(202, "lab-general-1", "pve-b", "talosvm;talosvm-cluster-lab;talosvm-role-worker;talosvm-pool-general"),
 		})
-	case path == "/nodes/r620a/qemu/201/config":
-		reply(map[string]string{"cores": "4", "memory": "8192", "net0": "virtio=BC:24:11:00:00:01,bridge=k8s", "ipconfig0": "ip=10.20.0.90/32,gw=10.20.0.1"})
-	case path == "/nodes/r620b/qemu/202/config":
-		reply(map[string]string{"cores": "4", "memory": "8192", "net0": "virtio=BC:24:11:00:00:02,bridge=k8s", "ipconfig0": "ip=10.20.0.91/32,gw=10.20.0.1"})
-	case path == "/nodes/r620a/qemu/201/pending":
+	case path == "/nodes/pve-a/qemu/201/config":
+		reply(map[string]string{"cores": "4", "memory": "8192", "net0": "virtio=BC:24:11:00:00:01,bridge=k8s", "ipconfig0": "ip=192.0.2.90/32,gw=192.0.2.1"})
+	case path == "/nodes/pve-b/qemu/202/config":
+		reply(map[string]string{"cores": "4", "memory": "8192", "net0": "virtio=BC:24:11:00:00:02,bridge=k8s", "ipconfig0": "ip=192.0.2.91/32,gw=192.0.2.1"})
+	case path == "/nodes/pve-a/qemu/201/pending":
 		// The control plane is at the config's size.
 		reply([]map[string]any{{"key": "cores", "value": "2"}, {"key": "memory", "value": "8192"}})
 	case strings.HasSuffix(path, "/pending"):
@@ -74,8 +74,8 @@ node() {
 }
 shift
 case "$1 $2" in
-"get nodes") printf '{"items": ['; node lab-cp-1 10.20.0.90; printf ','; node lab-general-1 10.20.0.91; printf ']}' ;;
-"get node") case "$3" in lab-cp-1) node lab-cp-1 10.20.0.90 ;; *) node lab-general-1 10.20.0.91 ;; esac ;;
+"get nodes") printf '{"items": ['; node lab-cp-1 192.0.2.90; printf ','; node lab-general-1 192.0.2.91; printf ']}' ;;
+"get node") case "$3" in lab-cp-1) node lab-cp-1 192.0.2.90 ;; *) node lab-general-1 192.0.2.91 ;; esac ;;
 get\ *) printf '{"items": []}' ;;
 *) echo "$*" >>"$KUBECTL_CHANGES" ;;
 esac
@@ -86,7 +86,7 @@ esac
 // config's size, print the calls they would send and send no POST, PUT or
 // DELETE, and kubectl is asked only to get.
 func TestDryRunSendsNothing(t *testing.T) {
-	root := fakeRepo(t, map[string]string{"lab": `{"talosVersion":"v1.14.7","firstAddress":"10.20.0.90","pools":[{"name":"general","count":1,"cores":4,"memoryMiB":16384,"diskGiB":64}]}`})
+	root := fakeRepo(t, map[string]string{"lab": `{"talosVersion":"v1.14.7","firstAddress":"192.0.2.90","pools":[{"name":"general","count":1,"cores":4,"memoryMiB":16384,"diskGiB":64}]}`})
 	t.Chdir(root)
 	api := &fakeProxmox{}
 	srv := httptest.NewTLSServer(api)
@@ -99,21 +99,31 @@ func TestDryRunSendsNothing(t *testing.T) {
 	t.Setenv("KUBECTL_CHANGES", changes)
 	getenv := env(map[string]string{"PROXMOX_URL": srv.URL, "PROXMOX_TOKEN_ID": "holos@pve!distro", "PROXMOX_TOKEN_SECRET": "x"})
 	common := []string{"-cluster", "lab", "-insecure", "-snippets-dir", dir, "-dry-run"}
+	// list with no site network lists the VMs, and says why their addresses
+	// are blank.
+	var listOut, listErr bytes.Buffer
+	noSite := env(map[string]string{"HOLOS_SITE_DIR": "", "PROXMOX_URL": srv.URL, "PROXMOX_TOKEN_ID": "holos@pve!distro", "PROXMOX_TOKEN_SECRET": "x"})
+	if err := run(context.Background(), []string{"list", "-cluster", "lab", "-insecure", "-snippets-dir", dir}, &listOut, &listErr, noSite); err != nil {
+		t.Fatalf("list: %v\n%s", err, listErr.String())
+	}
+	if !strings.Contains(listOut.String(), "lab-cp-1") || strings.Count(listErr.String(), "addresses are blank: no site directory with network.json was given") != 1 {
+		t.Errorf("list with no site:\n%s%s", listOut.String(), listErr.String())
+	}
 	for _, tc := range []struct {
 		name string
 		args []string
 		want []string
 	}{
 		{"restart -mode power-cycle", append([]string{"restart", "-mode", "power-cycle", "-kubectl", kubectl, "-require-daemonsets", ""}, common...), []string{
-			"== lab-general-1 (1/1): worker, vmid 202 on r620b, Talos at 10.20.0.91\n",
-			"power-cycle VM lab-general-1 (vmid 202 on r620b) through Proxmox\n",
-			"# 1/2 shut down lab-general-1 vmid 202 on r620b\nPOST /api2/json/nodes/r620b/qemu/202/status/shutdown\n",
-			"# 2/2 start lab-general-1 vmid 202 on r620b\nPOST /api2/json/nodes/r620b/qemu/202/status/start\n",
+			"== lab-general-1 (1/1): worker, vmid 202 on pve-b, Talos at 192.0.2.91\n",
+			"power-cycle VM lab-general-1 (vmid 202 on pve-b) through Proxmox\n",
+			"# 1/2 shut down lab-general-1 vmid 202 on pve-b\nPOST /api2/json/nodes/pve-b/qemu/202/status/shutdown\n",
+			"# 2/2 start lab-general-1 vmid 202 on pve-b\nPOST /api2/json/nodes/pve-b/qemu/202/status/start\n",
 			"dry run: sent none of these 2 calls\n",
 			"dry run: restarted none of these 1 nodes\n",
 		}},
 		{"resize", append([]string{"resize"}, common...), []string{
-			"PUT /api2/json/nodes/r620b/qemu/202/config\n",
+			"PUT /api2/json/nodes/pve-b/qemu/202/config\n",
 			"dry run: sent none of these 1 calls\n",
 		}},
 	} {

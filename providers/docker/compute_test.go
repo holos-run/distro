@@ -420,7 +420,7 @@ func TestPlanRefuses(t *testing.T) {
 			return s
 		}, `image "talos.iso" is a boot ISO, want a container image`},
 		{"a zone", func(f *dockerfake.Fake, c *Compute, s []infra.MachineSpec) []infra.MachineSpec {
-			s[0].Zones = []string{"r620a"}
+			s[0].Zones = []string{"pve-a"}
 			return s
 		}, "Docker runs every machine on one host and has no zones"},
 		{"another provider's option", func(f *dockerfake.Fake, c *Compute, s []infra.MachineSpec) []infra.MachineSpec {
@@ -443,7 +443,7 @@ func TestPlanRefuses(t *testing.T) {
 	}
 	f := dockerfake.New()
 	c, _ := newCompute(t, f)
-	if _, err := c.Plan(context.Background(), "tidepool", tidepool(c), []infra.Placement{{For: "pools[0].nodes", Zones: []string{"r620a"}}}); err == nil || !strings.Contains(err.Error(), "pools[0].nodes: Docker runs every machine on one host") {
+	if _, err := c.Plan(context.Background(), "tidepool", tidepool(c), []infra.Placement{{For: "pools[0].nodes", Zones: []string{"pve-a"}}}); err == nil || !strings.Contains(err.Error(), "pools[0].nodes: Docker runs every machine on one host") {
 		t.Errorf("Plan with a placement = %v", err)
 	}
 }
@@ -572,7 +572,7 @@ func TestParseSockets(t *testing.T) {
 func TestParseRoutes(t *testing.T) {
 	text := `Iface	Destination	Gateway 	Flags	RefCnt	Use	Metric	Mask		MTU	Window	IRTT
 eth0	00000000	0102A8C0	0003	0	0	0	00000000	0	0	0
-eth0	0002A8C0	00000000	0001	0	0	0	00FFFFFF	0	0	0
+eth0	006433C6	00000000	0001	0	0	0	00FFFFFF	0	0	0
 docker0	000011AC	00000000	0001	0	0	0	0000FFFF	0	0	0
 `
 	rs, err := parseRoutes(text)
@@ -580,7 +580,7 @@ docker0	000011AC	00000000	0001	0	0	0	0000FFFF	0	0	0
 		t.Fatal(err)
 	}
 	want := []Route{
-		{Interface: "eth0", Prefix: netip.MustParsePrefix("192.168.2.0/24")},
+		{Interface: "eth0", Prefix: netip.MustParsePrefix("198.51.100.0/24")},
 		{Interface: "docker0", Prefix: netip.MustParsePrefix("172.17.0.0/16")},
 	}
 	if !reflect.DeepEqual(rs, want) {

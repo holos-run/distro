@@ -19,16 +19,43 @@ import (
 	"go.holos.run/distro/providers/talos"
 )
 
+// testSite is the tests' site directory, testdata/site: a network.json and
+// four Proxmox clusters, treasury, cartography, marina and shipyard, in the
+// shape of a site of three Proxmox nodes, in RFC 5737 addresses. It is an
+// absolute path, since tests change the working directory.
+var testSite = func() string {
+	p, err := filepath.Abs(filepath.Join("testdata", "site"))
+	if err != nil {
+		panic(err)
+	}
+	return p
+}()
+
+// testNetwork is the test site's network.json.
+var testNetwork = func() proxmox.Network {
+	n, err := proxmox.LoadNetwork(filepath.Join(testSite, proxmox.NetworkFile))
+	if err != nil {
+		panic(err)
+	}
+	return n
+}()
+
+// env is an environment of m's variables, with HOLOS_SITE_DIR the test site
+// unless m sets it, to "" for none.
 func env(m map[string]string) func(string) string {
-	return func(k string) string { return m[k] }
+	return func(k string) string {
+		if v, ok := m[k]; ok || k != "HOLOS_SITE_DIR" {
+			return v
+		}
+		return testSite
+	}
 }
 
 // The checks below all fail before any request is sent, so they need no
-// Proxmox to talk to. Those that name treasury run from this package's
-// directory and so read its committed config.
+// Proxmox to talk to. Those that name treasury read the test site's config.
 func TestRunRejects(t *testing.T) {
 	full := map[string]string{
-		"PROXMOX_URL":          "https://r620a.lan:8006",
+		"PROXMOX_URL":          "https://pve.example.org:8006",
 		"PROXMOX_TOKEN_ID":     "holos@pve!distro",
 		"PROXMOX_TOKEN_SECRET": "x",
 	}
@@ -51,15 +78,15 @@ func TestRunRejects(t *testing.T) {
 		{"unknown command", []string{"frobnicate"}, full, "unknown command"},
 		{"stray argument", []string{"list", "extra"}, full, "takes no arguments"},
 		{"no endpoint", []string{"list", "-cluster", "treasury"}, without("PROXMOX_URL"), "PROXMOX_URL"},
-		{"http endpoint", []string{"list", "-cluster", "treasury"}, map[string]string{"PROXMOX_URL": "http://r620a:8006", "PROXMOX_TOKEN_ID": "a@pve!b", "PROXMOX_TOKEN_SECRET": "x"}, "want https"},
+		{"http endpoint", []string{"list", "-cluster", "treasury"}, map[string]string{"PROXMOX_URL": "http://pve-a:8006", "PROXMOX_TOKEN_ID": "a@pve!b", "PROXMOX_TOKEN_SECRET": "x"}, "want https"},
 		{"no secret", []string{"list", "-cluster", "treasury"}, without("PROXMOX_TOKEN_SECRET"), "PROXMOX_TOKEN_SECRET"},
 		{"ca and insecure", []string{"list", "-ca-file", "x.pem", "-insecure"}, full, "mutually exclusive"},
 		{"missing config", []string{"create", "-config", "/nonexistent/talosvm.json"}, full, "no such file"},
 		{"no cluster", []string{"create"}, full, "cluster is required"},
-		{"ingress address", []string{"create", "-cluster", "treasury", "-first-address", "10.20.0.45"}, full, "reserved (ingress)"},
-		{"manual address", []string{"create", "-cluster", "treasury", "-first-address", "10.20.0.22"}, full, "reserved (manual)"},
-		{"secret in token ID", []string{"list", "-cluster", "treasury"}, map[string]string{"PROXMOX_URL": "https://r620a:8006", "PROXMOX_TOKEN_ID": "0b1c2d3e-secret", "PROXMOX_TOKEN_SECRET": "holos@pve!distro"}, "want USER@REALM!TOKENID"},
-		{"credentials in URL", []string{"list", "-cluster", "treasury"}, map[string]string{"PROXMOX_URL": "https://u:0b1c2d3e-secret@r620a:8006", "PROXMOX_TOKEN_ID": "a@pve!b", "PROXMOX_TOKEN_SECRET": "x"}, "without credentials"},
+		{"ingress address", []string{"create", "-cluster", "treasury", "-first-address", "192.0.2.45"}, full, "reserved (ingress)"},
+		{"manual address", []string{"create", "-cluster", "treasury", "-first-address", "192.0.2.22"}, full, "reserved (manual)"},
+		{"secret in token ID", []string{"list", "-cluster", "treasury"}, map[string]string{"PROXMOX_URL": "https://pve-a:8006", "PROXMOX_TOKEN_ID": "0b1c2d3e-secret", "PROXMOX_TOKEN_SECRET": "holos@pve!distro"}, "want USER@REALM!TOKENID"},
+		{"credentials in URL", []string{"list", "-cluster", "treasury"}, map[string]string{"PROXMOX_URL": "https://u:0b1c2d3e-secret@pve-a:8006", "PROXMOX_TOKEN_ID": "a@pve!b", "PROXMOX_TOKEN_SECRET": "x"}, "without credentials"},
 		{"restart mode", []string{"restart", "-cluster", "treasury", "-mode", "halt"}, full, `mode "halt"`},
 		{"restart no cluster", []string{"restart", "-kubectl", "/bin/true"}, full, "cluster is required"},
 		{"restart node twice", []string{"restart", "-cluster", "treasury", "-nodes", "treasury-general-1,treasury-general-1"}, full, "named twice"},
@@ -67,7 +94,7 @@ func TestRunRejects(t *testing.T) {
 		{"restart shutdown timeout", []string{"restart", "-cluster", "treasury", "-mode", "power-cycle", "-timeout", "1m", "-shutdown-timeout", "5m"}, full, "less than the timeout"},
 		{"restart no kubectl", []string{"restart", "-cluster", "treasury", "-kubectl", "/nonexistent/kubectl"}, full, "-kubectl"},
 		{"restart no talosctl", []string{"restart", "-cluster", "treasury", "-kubectl", "/bin/true", "-talosctl", "/nonexistent/talosctl"}, full, "-talosctl"},
-		{"off subnet", []string{"create", "-cluster", "treasury", "-first-address", "192.168.2.50"}, full, "outside the node subnet"},
+		{"off subnet", []string{"create", "-cluster", "treasury", "-first-address", "198.51.100.50"}, full, "outside the node subnet"},
 		{"resize no cluster", []string{"resize"}, full, "cluster is required"},
 		{"resize missing config", []string{"resize", "-config", "/nonexistent/talosvm.json"}, full, "no such file"},
 		{"resize takes no -yes", []string{"resize", "-cluster", "treasury", "-yes"}, full, "flag provided but not defined"},
@@ -137,8 +164,8 @@ func TestWorkersFlag(t *testing.T) {
 }
 
 // The config file keeps the flat keys it had before the split, half of them
-// the Talos layer's and half the Proxmox provider's, and its defaults are
-// the garage's: the file README.md shows is the defaults with a cluster.
+// the Talos layer's and half the Proxmox provider's: the file README.md shows
+// is the defaults with a cluster and the site's first address.
 func TestConfigFile(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "talosvm.json")
 	if err := os.WriteFile(file, []byte(`{
@@ -150,9 +177,8 @@ func TestConfigFile(t *testing.T) {
   "snippetStorage": "garage",
   "diskSSD": true,
   "bridge": "k8s",
-  "nameserver": "192.168.2.1",
   "searchDomain": "lan",
-  "firstAddress": "10.20.0.50",
+  "firstAddress": "192.0.2.50",
   "controlPlane": { "count": 1, "cores": 2, "memoryMiB": 8192, "diskGiB": 32 },
   "pools": [
     { "name": "general", "count": 3, "cores": 4, "memoryMiB": 16384, "diskGiB": 64 }
@@ -165,39 +191,41 @@ func TestConfigFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := defaultConfig()
+	want.siteDefaults(testNetwork)
 	want.Cluster = "treasury"
 	want.Nodes = []string{}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("config =\n%+v\nwant\n%+v", got, want)
 	}
-	if err := errors.Join(got.TalosConfig.Validate(proxmox.CheckNodeAddress), got.ProxmoxConfig.Validate()); err != nil {
+	if err := errors.Join(got.TalosConfig.Validate(testNetwork.CheckNodeAddress), got.ProxmoxConfig.Validate()); err != nil {
 		t.Errorf("the README's config is invalid: %v", err)
 	}
 }
 
-// committedCluster reads a committed config over the defaults, as run does.
+// committedCluster reads a cluster's config over the defaults, as run does:
+// the test site's, or the distro's own, such as tidepool's.
 func committedCluster(t *testing.T, name string) config {
 	t.Helper()
-	dir, err := os.Getwd()
+	path, err := clusterConfigPath(name, testSite)
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, ok := repoRoot(dir)
-	if !ok {
-		t.Fatalf("no repository root above %s", dir)
-	}
 	cfg := defaultConfig()
-	if err := talos.Decode(filepath.Join(root, clusterConfigDir, name, clusterConfigFile), &cfg); err != nil {
+	if err := talos.Decode(path, &cfg); err != nil {
 		t.Fatal(err)
 	}
+	cfg.siteDefaults(testNetwork)
 	return cfg
 }
 
-// Every committed config is valid for both layers and names the directory it
+// Every cluster's config is valid for both layers and names the directory it
 // is in, since -cluster finds it by that name and overrides what it says. Each
 // states its own version and first address, since the cluster steps take the
-// version from the file alone and a file without an address would land on slot 1's, and
-// no two clusters share an address.
+// version from the file alone and a file without an address would land on the
+// site's first, and no two clusters of a site share an address. The clusters
+// are the distro's own, tidepool, and the test site's; with HOLOS_SITE_DIR
+// set, the named site's are checked against its network.json too, which is
+// how a site directory such as the garage's checks its files.
 func TestCommittedClusters(t *testing.T) {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -207,62 +235,90 @@ func TestCommittedClusters(t *testing.T) {
 	if !ok {
 		t.Fatalf("no repository root above %s", dir)
 	}
-	entries, err := os.ReadDir(filepath.Join(root, clusterConfigDir))
-	if err != nil {
-		t.Fatal(err)
+	type site struct {
+		name, dir string
+		network   proxmox.Network
+		want      []string
 	}
-	seen := map[string]bool{}
-	owners := map[netip.Addr]string{}
-	for _, e := range entries {
-		if !e.IsDir() {
-			t.Errorf("%s: want one directory per cluster", e.Name())
-			continue
-		}
-		seen[e.Name()] = true
-		var stated config
-		if err := talos.Decode(filepath.Join(root, clusterConfigDir, e.Name(), clusterConfigFile), &stated); err != nil {
+	sites := []site{
+		{"the distro", filepath.Join(root, clusterConfigDir), proxmox.Network{}, []string{"tidepool"}},
+		{"the test site", filepath.Join(testSite, siteClustersDir), testNetwork, []string{"cartography", "marina", "shipyard", "treasury"}},
+	}
+	if d := os.Getenv("HOLOS_SITE_DIR"); d != "" {
+		n, err := proxmox.LoadNetwork(filepath.Join(d, proxmox.NetworkFile))
+		if err != nil {
 			t.Fatal(err)
 		}
-		if stated.TalosVersion == "" {
-			t.Errorf("%s: the file sets no talosVersion", e.Name())
-		}
-		if stated.FirstAddress == "" {
-			t.Errorf("%s: the file sets no firstAddress", e.Name())
-		}
-		cfg := committedCluster(t, e.Name())
-		if cfg.Cluster != e.Name() {
-			t.Errorf("%s: cluster = %q, want the directory's name", e.Name(), cfg.Cluster)
-		}
-		// Each is valid by its own provider's rules: Proxmox's node
-		// addresses and settings, or Docker's subnet and the addresses in
-		// it.
-		if err := cfg.validate(); err != nil {
-			t.Errorf("%s: %v", e.Name(), err)
-			continue
-		}
-		specs, err := cfg.TalosConfig.Specs()
-		if err != nil {
-			t.Errorf("%s: %v", e.Name(), err)
-			continue
-		}
-		for _, s := range specs {
-			if other, dup := owners[s.Address]; dup {
-				t.Errorf("%s: %s is also %s's", e.Name(), s.Address, other)
-			}
-			owners[s.Address] = e.Name()
-		}
+		sites = append(sites, site{"HOLOS_SITE_DIR", filepath.Join(d, siteClustersDir), n, nil})
 	}
-	for _, name := range []string{"ate1", "cartography", "marina", "shipyard", "tidepool", "treasury"} {
-		if !seen[name] {
-			t.Errorf("no committed config for %s", name)
-		}
+	for _, s := range sites {
+		t.Run(s.name, func(t *testing.T) {
+			entries, err := os.ReadDir(s.dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			seen := map[string]bool{}
+			owners := map[netip.Addr]string{}
+			for _, e := range entries {
+				if !e.IsDir() {
+					// A site may say what its clusters directory is in a
+					// README beside them.
+					if !strings.HasSuffix(e.Name(), ".md") {
+						t.Errorf("%s: want one directory per cluster", e.Name())
+					}
+					continue
+				}
+				seen[e.Name()] = true
+				file := filepath.Join(s.dir, e.Name(), clusterConfigFile)
+				var stated config
+				if err := talos.Decode(file, &stated); err != nil {
+					t.Fatal(err)
+				}
+				if stated.TalosVersion == "" {
+					t.Errorf("%s: the file sets no talosVersion", e.Name())
+				}
+				if stated.FirstAddress == "" {
+					t.Errorf("%s: the file sets no firstAddress", e.Name())
+				}
+				cfg := defaultConfig()
+				if err := talos.Decode(file, &cfg); err != nil {
+					t.Fatal(err)
+				}
+				if cfg.Cluster != e.Name() {
+					t.Errorf("%s: cluster = %q, want the directory's name", e.Name(), cfg.Cluster)
+				}
+				// Each is valid by its own provider's rules: Proxmox's node
+				// addresses, on the site's network, and settings, or Docker's
+				// subnet and the addresses in it.
+				if err := cfg.validate(s.network); err != nil {
+					t.Errorf("%s: %v", e.Name(), err)
+					continue
+				}
+				specs, err := cfg.TalosConfig.Specs()
+				if err != nil {
+					t.Errorf("%s: %v", e.Name(), err)
+					continue
+				}
+				for _, sp := range specs {
+					if other, dup := owners[sp.Address]; dup {
+						t.Errorf("%s: %s is also %s's", e.Name(), sp.Address, other)
+					}
+					owners[sp.Address] = e.Name()
+				}
+			}
+			for _, name := range s.want {
+				if !seen[name] {
+					t.Errorf("no config for %s", name)
+				}
+			}
+		})
 	}
 }
 
-// Treasury's file records the defaults it was made with, so pinning it changes
-// nothing for its live VMs.
+// The test site's treasury is the defaults, at the site's first address.
 func TestTreasuryIsTheDefaults(t *testing.T) {
 	want := defaultConfig()
+	want.siteDefaults(testNetwork)
 	want.Cluster = "treasury"
 	if got := committedCluster(t, "treasury"); !reflect.DeepEqual(got, want) {
 		t.Errorf("config =\n%+v\nwant\n%+v", got, want)
@@ -296,10 +352,10 @@ func TestCartography(t *testing.T) {
 	}
 	cp, worker := infra.Size{Cores: 2, MemoryMiB: 8192}, infra.Size{Cores: 4, MemoryMiB: 16384}
 	want := []vm{
-		{"cartography-cp-1", "10.20.0.60", cp, 32},
-		{"cartography-general-1", "10.20.0.61", worker, 64},
-		{"cartography-general-2", "10.20.0.62", worker, 64},
-		{"cartography-general-3", "10.20.0.63", worker, 64},
+		{"cartography-cp-1", "192.0.2.60", cp, 32},
+		{"cartography-general-1", "192.0.2.61", worker, 64},
+		{"cartography-general-2", "192.0.2.62", worker, 64},
+		{"cartography-general-3", "192.0.2.63", worker, 64},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("specs = %+v\nwant %+v", got, want)
@@ -368,7 +424,7 @@ func TestTidepool(t *testing.T) {
 		t.Errorf("publishedPorts = %v, want 443 to 30443 and 80 to 30080, the hostPort ingress's node ports", ports)
 	}
 
-	root := fakeRepo(t, map[string]string{"lab": `{"provider": "kvm", "firstAddress": "10.20.0.60"}`})
+	root := fakeRepo(t, map[string]string{"lab": `{"provider": "kvm", "firstAddress": "192.0.2.60"}`})
 	t.Chdir(root)
 	if err := runCommand("create", "lab"); err == nil || !strings.Contains(err.Error(), `provider "kvm": want proxmox or docker`) {
 		t.Errorf("create lab: err = %v, want the unknown provider refused", err)
@@ -489,8 +545,8 @@ func TestDockerProvider(t *testing.T) {
 func TestProviderSettings(t *testing.T) {
 	tp := strings.Replace(tidepoolFile(t), `"subnet": "10.213.17.0/24",`, "", 1)
 	root := fakeRepo(t, map[string]string{
-		"garage":   `{"talosVersion":"v1.14.7","firstAddress":"10.20.0.90","subnet":"10.213.17.0/24"}`,
-		"mixed":    strings.Replace(tidepoolFile(t), `"bridge": "tidepool",`, `"bridge": "tidepool", "nameserver": "1.1.1.1",`, 1),
+		"garage":   `{"talosVersion":"v1.14.7","firstAddress":"192.0.2.90","subnet":"10.213.17.0/24"}`,
+		"mixed":    strings.Replace(tidepoolFile(t), `"bridge": "tidepool",`, `"bridge": "tidepool", "searchDomain": "example",`, 1),
 		"nosubnet": tp,
 		"tidepool": tidepoolFile(t),
 	})
@@ -544,7 +600,7 @@ func runCommand(cmd, cluster string) error {
 // -cluster alone reads the cluster's file, from anywhere in the repository. The
 // file's address shows it was read: the defaults would pass.
 func TestClusterConfigIsTheDefault(t *testing.T) {
-	root := fakeRepo(t, map[string]string{"lab": `{"firstAddress":"10.20.0.45"}`})
+	root := fakeRepo(t, map[string]string{"lab": `{"firstAddress":"192.0.2.45"}`})
 	sub := filepath.Join(root, "providers")
 	if err := os.MkdirAll(sub, 0o700); err != nil {
 		t.Fatal(err)
@@ -594,8 +650,8 @@ func TestMissingClusterConfig(t *testing.T) {
 // root needs no talosctl and goes as far as the cluster's kubeconfig.
 func TestClusterSteps(t *testing.T) {
 	root := fakeRepo(t, map[string]string{
-		"lab":       `{"talosVersion":"v1.14.7","firstAddress":"10.20.0.90"}`,
-		"unversion": `{"firstAddress":"10.20.0.90"}`,
+		"lab":       `{"talosVersion":"v1.14.7","firstAddress":"192.0.2.90"}`,
+		"unversion": `{"firstAddress":"192.0.2.90"}`,
 	})
 	t.Chdir(root)
 	// A kubectl to find, and a talosctl that is not Talos's.
@@ -640,14 +696,19 @@ func TestClusterSteps(t *testing.T) {
 	}
 }
 
-// Outside the repository there is no file to find: create and resize say so,
-// and the others go on, as they do for a cluster with no file.
+// Outside the repository, and with no site directory, there is no file to
+// find: create and resize say so, and the others go on, as they do for a
+// cluster with no file. A site directory's cluster needs no repository.
 func TestNoRepositoryRoot(t *testing.T) {
 	t.Chdir(t.TempDir())
+	noSite := env(map[string]string{"HOLOS_SITE_DIR": ""})
 	for _, cmd := range []string{"create", "resize"} {
-		err := runCommand(cmd, "treasury")
-		if err == nil || !strings.Contains(err.Error(), "no go.mod for "+repoModule) {
-			t.Errorf("%s: err = %v, want it to say the repository root was not found", cmd, err)
+		err := run(context.Background(), []string{cmd, "-cluster", "treasury"}, io.Discard, io.Discard, noSite)
+		if err == nil || !strings.Contains(err.Error(), "no go.mod for "+repoModule) || !strings.Contains(err.Error(), "-site-dir") {
+			t.Errorf("%s: err = %v, want it to say the repository root was not found, and name -site-dir", cmd, err)
+		}
+		if err := runCommand(cmd, "treasury"); err == nil || !strings.Contains(err.Error(), "PROXMOX_URL") {
+			t.Errorf("%s with the site: err = %v, want it to reach the endpoint check", cmd, err)
 		}
 	}
 	for _, cmd := range []string{"list", "restart", "destroy"} {
@@ -726,7 +787,7 @@ func TestExplicitConfig(t *testing.T) {
 	root := fakeRepo(t, map[string]string{"lab": "not json"})
 	t.Chdir(root)
 	good := filepath.Join(root, "good.json")
-	if err := os.WriteFile(good, []byte(`{"firstAddress":"10.20.0.60"}`), 0o600); err != nil {
+	if err := os.WriteFile(good, []byte(`{"firstAddress":"192.0.2.110"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	err := run(context.Background(), []string{"create", "-cluster", "lab", "-config", good}, io.Discard, io.Discard, env(nil))
@@ -773,4 +834,119 @@ func TestRepoRoot(t *testing.T) {
 			t.Errorf("declaresModule(%q) = %v, want %v", tc.text, got, tc.want)
 		}
 	}
+}
+
+// siteWith makes a site directory with the network and the clusters' files
+// given, and returns it.
+func siteWith(t *testing.T, network string, clusters map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if network != "" {
+		if err := os.WriteFile(filepath.Join(dir, proxmox.NetworkFile), []byte(network), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, text := range clusters {
+		if err := os.MkdirAll(filepath.Dir(siteClusterPath(dir, name)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(siteClusterPath(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// A Proxmox cluster's node network is its site's. create, resize, restart and
+// the cluster steps that make machines refuse to run without a site
+// directory, naming -site-dir, and with one whose network.json is missing or
+// invalid; list and destroy go on without it. -site-dir wins over
+// HOLOS_SITE_DIR, and the site's file wins over the distro's.
+func TestSiteDir(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(testSite, proxmox.NetworkFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	good, tp := string(data), tidepoolFile(t)
+	outside := strings.Replace(good, `"first": "192.0.2.20", "last": "192.0.2.29"`, `"first": "203.0.113.20", "last": "203.0.113.29"`, 1)
+	if outside == good {
+		t.Fatal("the test site's network.json has no manual reservation to move")
+	}
+	lab := `{"talosVersion":"v1.14.7","firstAddress":"192.0.2.110"}`
+	root := fakeRepo(t, map[string]string{"lab": `{"talosVersion":"v1.14.7","firstAddress":"192.0.2.45"}`})
+	t.Chdir(root)
+	full := map[string]string{"HOLOS_SITE_DIR": "", "PROXMOX_URL": "https://pve.example.org:8006", "PROXMOX_TOKEN_ID": "holos@pve!distro", "PROXMOX_TOKEN_SECRET": "x"}
+	with := func(k, v string) map[string]string {
+		m := map[string]string{}
+		for kk, vv := range full {
+			m[kk] = vv
+		}
+		m[k] = v
+		return m
+	}
+	bin := t.TempDir()
+	for _, name := range []string{"kubectl", "talosctl"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin)
+	sites := map[string]string{
+		"good":    siteWith(t, good, map[string]string{"lab": lab}),
+		"outside": siteWith(t, outside, map[string]string{"lab": lab}),
+		"none":    siteWith(t, "", map[string]string{"lab": lab}),
+		"clash":   siteWith(t, good, map[string]string{"lab": lab, "other": `{"talosVersion":"v1.14.7","firstAddress":"192.0.2.111"}`}),
+	}
+	for _, tc := range []struct {
+		name string
+		args []string
+		env  map[string]string
+		want string
+	}{
+		{"create, no site", []string{"create", "-cluster", "lab"}, full, "cluster lab is on Proxmox, whose node network is its site's: name the site directory, which holds network.json, with -site-dir or HOLOS_SITE_DIR"},
+		{"resize, no site", []string{"resize", "-cluster", "lab"}, full, "-site-dir"},
+		{"restart, no site", []string{"restart", "-cluster", "lab", "-kubectl", "kubectl", "-talosctl", "talosctl"}, full, "-site-dir"},
+		{"gen, no site", []string{"gen", "-cluster", "lab"}, full, "-site-dir"},
+		{"up, no site", []string{"up", "-cluster", "lab"}, full, "-site-dir"},
+		{"-config, no site", []string{"create", "-config", filepath.Join(root, clusterConfigDir, "lab", clusterConfigFile)}, full, "-site-dir"},
+		{"list, no site", []string{"list", "-cluster", "lab"}, without(full, "PROXMOX_URL"), "PROXMOX_URL"},
+		{"destroy, no site", []string{"destroy", "-cluster", "lab"}, without(full, "PROXMOX_URL"), "PROXMOX_URL"},
+		{"the site's file", []string{"create", "-cluster", "lab", "-site-dir", sites["good"]}, without(full, "PROXMOX_URL"), "PROXMOX_URL"},
+		{"HOLOS_SITE_DIR", []string{"create", "-cluster", "lab"}, without(with("HOLOS_SITE_DIR", sites["good"]), "PROXMOX_URL"), "PROXMOX_URL"},
+		{"-site-dir over HOLOS_SITE_DIR", []string{"create", "-cluster", "lab", "-site-dir", sites["outside"]}, with("HOLOS_SITE_DIR", sites["good"]), "is outside nodeSubnet"},
+		{"reservation outside the subnet", []string{"create", "-cluster", "lab", "-site-dir", sites["outside"]}, full,
+			"reservations[0] (manual): first 203.0.113.20 is outside nodeSubnet 192.0.2.0/24"},
+		{"reservation outside the subnet, list", []string{"list", "-cluster", "lab", "-site-dir", sites["outside"]}, full, "is outside nodeSubnet"},
+		{"no network.json", []string{"create", "-cluster", "lab", "-site-dir", sites["none"]}, full, filepath.Join(sites["none"], proxmox.NetworkFile)},
+		{"no network.json, list", []string{"list", "-cluster", "lab", "-site-dir", sites["none"]}, without(full, "PROXMOX_URL"), "PROXMOX_URL"},
+		{"bootstrap, no site", []string{"bootstrap", "-cluster", "lab"}, with("HOME", t.TempDir()), "talosctl is unknown"},
+		{"root, no site", []string{"root", "-cluster", "lab"}, with("HOME", "/nonexistent"), "no kubeconfig"},
+		{"another cluster's address", []string{"create", "-cluster", "lab", "-site-dir", sites["clash"]}, full, "VM lab-general-1: address 192.0.2.111 is also site cluster other's VM other-cp-1"},
+	} {
+		err := run(context.Background(), tc.args, io.Discard, io.Discard, env(tc.env))
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err = %v, want it to mention %q", tc.name, err, tc.want)
+		}
+	}
+	// The distro's own Docker cluster needs no site, and is found with a site
+	// that does not have it.
+	root = fakeRepo(t, map[string]string{"tidepool": tp})
+	t.Chdir(root)
+	for _, e := range []map[string]string{{"HOLOS_SITE_DIR": ""}, {"HOLOS_SITE_DIR": sites["good"]}} {
+		e["DOCKER_HOST"] = "tcp://192.0.2.200:2375"
+		if err := run(context.Background(), []string{"create", "-cluster", "tidepool"}, io.Discard, io.Discard, env(e)); err == nil || !strings.Contains(err.Error(), "DOCKER_HOST") {
+			t.Errorf("tidepool with HOLOS_SITE_DIR %q: err = %v, want it to reach the Docker socket check", e["HOLOS_SITE_DIR"], err)
+		}
+	}
+}
+
+// without is m without the key k.
+func without(m map[string]string, k string) map[string]string {
+	out := map[string]string{}
+	for kk, v := range m {
+		if kk != k {
+			out[kk] = v
+		}
+	}
+	return out
 }

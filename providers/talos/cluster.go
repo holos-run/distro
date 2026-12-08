@@ -1061,13 +1061,6 @@ func (r *Runner) Up(ctx context.Context, o ClusterOptions) error {
 	return nil
 }
 
-// NodeNameserver is the LAN resolver the nodes use, the router's dnsmasq
-// (providers/proxmox/README.md, DNS). It is the nameserver default of the
-// Proxmox provider's config. The check uses it for every provider, so a
-// cluster whose nodes use another nameserver, and a run off the LAN, are
-// refused.
-const NodeNameserver = "192.168.2.1"
-
 // Resolver answers a DNS name as a list of addresses from one nameserver, as
 // host:port or an address alone, or from the local resolver when server is
 // empty. A name with no answer is an error or an empty list.
@@ -1089,8 +1082,9 @@ func netResolve(ctx context.Context, server, name string) ([]netip.Addr, error) 
 	return res.LookupNetIP(ctx, "ip4", name)
 }
 
-// checkEndpoint refuses an endpoint name that the nodes' nameserver or the
-// local resolver does not answer with the control plane's address. A router
+// checkEndpoint refuses an endpoint name that the nodes' nameserver, when
+// Runner.Nameserver names it, or the local resolver does not answer with the
+// control plane's address. A router
 // without a line for the name answers it from the cluster's wildcard line
 // with the Gateway address, where nothing listens on 6443, and bring-up then
 // waits on /readyz and blames the control plane. It does nothing when the
@@ -1113,10 +1107,11 @@ func (r *Runner) checkEndpoint(ctx context.Context, nodes []node) error {
 		resolve = netResolve
 	}
 	var bad []string
-	for _, who := range []struct{ label, server string }{
-		{"the nodes' nameserver " + NodeNameserver, NodeNameserver},
-		{"the local resolver", ""},
-	} {
+	servers := []struct{ label, server string }{{"the local resolver", ""}}
+	if r.Nameserver != "" {
+		servers = append([]struct{ label, server string }{{"the nodes' nameserver " + r.Nameserver, r.Nameserver}}, servers...)
+	}
+	for _, who := range servers {
 		got, err := resolve(ctx, who.server, name)
 		var as []string
 		found := false
