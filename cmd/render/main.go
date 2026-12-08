@@ -3,6 +3,7 @@
 //
 //	go run ./cmd/render
 //	go run ./cmd/render --site-dir <dir> --out <dir>
+//	go run ./cmd/render --cluster <cluster> [--site-dir <dir>]
 //
 // With no flag it does what holos/render.sh does, in the same order, so a
 // render that cannot work stops before anything is written:
@@ -105,6 +106,94 @@
 // read; it is in no checkout. An interrupt stops the command running, and
 // removes the temporary module.
 //
+// # Two artifacts
+//
+// --cluster <cluster> renders one cluster into two OCI artifacts and pushes
+// them to the candidates organization of the cluster's own Quay (Promotion,
+// holos/components/promotion.cue), where the promote step gates them and
+// copies them to trusted, which the cluster's Kargo and Argo CD read. Only a
+// cluster that promotes, with Quay and kargo, is taken. With --site-dir too,
+// it renders with the site's values, as above; the site must list the
+// cluster.
+//
+// The checkout's holos/ must have no change git has not committed, tracked or
+// not ignored. A site directory must be in a git checkout, with no such
+// change either: the artifacts are the render of a commit of each, and say
+// which. The render needs the tools, as above, and
+// no network but the push.
+//
+//  1. The tools check and cue vet ./..., as above.
+//  2. Pass one: holos render platform --selector cluster=<cluster> into a
+//     temporary directory, the stray-file check on it, the example check for
+//     a site, and contract-check (cmd/contract-check), which CI's Render job
+//     runs over deploy/.
+//  3. The components artifact: every file of the cluster's tree,
+//     clusters/<cluster>/, but those holding an Argo CD Application or
+//     AppProject, at its path below clusters/<cluster>/, such as
+//     components/cert-manager/... and projects/<claim>/.... It is pushed to
+//     <host>/candidates/components.
+//  4. Pass two: the same render with -t componentsDigest=<digest>, the
+//     components artifact's (holos/argocd.cue). Every Application then syncs
+//     its directory of the components artifact in the cluster's trusted
+//     organization, oci://<host>/trusted/components, at that digest, every
+//     AppProject allows only the trusted repositories and requires no
+//     signing keys, and the render holds no root Application, which
+//     bootstrap applies (Sync, holos/components/promotion.cue). Its files but
+//     the Applications and AppProjects must be those of pass one, byte for
+//     byte, and every Application must sync a directory the components
+//     artifact holds, at its digest.
+//  5. The apps artifact: those Applications and AppProjects, claims'
+//     included, at their paths in the tree, such as
+//     components/argocd-apps/application-<name>.yaml. It is pushed to
+//     <host>/candidates/apps. The root Application syncs it with
+//     directory.recurse.
+//
+// Each artifact is one OCI image manifest, never an index, with artifactType
+// application/vnd.holos.platform.v1, the empty config, and one layer of media
+// type application/vnd.oci.image.layer.v1.tar+gzip, as Argo CD's OCI source
+// and Kargo's Warehouse take. The packaging is reproducible, so a render of
+// the same commit gives the same digests and an unchanged render promotes
+// nothing: the tar entries are sorted by path, each directory before what is
+// in it, with time 0, owner and group 0 and no names, mode 0644 for a file
+// and 0755 for a directory; the gzip header has no name and time 0, and the
+// compression is github.com/klauspost/compress at the version go.mod pins,
+// since the standard library's output changes between Go releases; and the
+// manifest has no org.opencontainers.image.created. It carries
+// org.opencontainers.image.revision, the commit, org.opencontainers.image.source,
+// the cluster's git source, run.holos.distro.cluster and
+// run.holos.distro.artifact, components or apps, and the apps artifact
+// run.holos.distro.components, the components artifact's digest.
+//
+// Both artifacts are tagged with the commit's time in UTC and its first 12
+// hex digits, 20261208T153000Z-ed03d08a1b2c, so their tags sort in commit
+// order, as a Warehouse selects them. With a site, the time is the later of
+// the two commits', and the site commit's 12 digits follow.
+//
+// The registry is the cluster's Quay, or --registry <host>. The credentials
+// are Docker's, $DOCKER_CONFIG/config.json or ~/.docker/config.json, or the
+// Docker config file --registry-config names, such as the candidates+render
+// robot's Secret, candidates-render, decoded. The registry's certificate is
+// checked against the system's roots, which SSL_CERT_FILE replaces, for a
+// cluster's private CA.
+//
+// It writes to stdout, as JSON, what the attestation names:
+//
+//	{
+//	  "cluster": "<cluster>",
+//	  "revision": "<the commit, 40 hex digits>",
+//	  "source": "<the cluster's git source>",
+//	  "site": {"revision": "<the site's commit>"},
+//	  "tag": "<the tag of both artifacts>",
+//	  "manifest": {"sha256": "<hex>", "tree": "<hex>"},
+//	  "components": {"repository": "<host>/candidates/components", "digest": "sha256:<hex>", "size": <n>, "reference": "<repository>@<digest>"},
+//	  "apps": {...}
+//	}
+//
+// site is there only with a site directory. manifest is
+// pass two's holos.manifest.json, the list of every file of the cluster's
+// render, with the digest of its bytes, as its .sha256 sidecar holds, and its
+// tree digest.
+//
 // The exit status is 1 if a step fails, and 0 otherwise.
 package main
 
@@ -121,11 +210,14 @@ import (
 
 const usage = `usage: render [--holos <dir>]
        render [--holos <dir>] --site-dir <dir> --out <dir>
+       render [--holos <dir>] --cluster <cluster> [--site-dir <dir>] [--registry <host>] [--registry-config <file>]
 
 Renders the platform as holos/render.sh does, into holos/deploy. With
 --site-dir, renders the clusters the site lists, with its CUE files, into
 --out, outside the checkout, and fails if their render holds an example
-value (RFC 5737, RFC 3849 or RFC 2606).
+value (RFC 5737, RFC 3849 or RFC 2606). With --cluster, renders the
+cluster into its components and apps artifacts, pushes both to its
+candidates organization, and writes their digests to stdout as JSON.
 
 Flags:
 `
@@ -134,7 +226,7 @@ func main() {
 	// An interrupt cancels ctx: each command gets SIGINT, and run returns,
 	// removing the temporary module, before the process exits.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, os.Args[1:], os.Stderr, os.Getenv)
+	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr, os.Getenv)
 	if err != nil && ctx.Err() != nil {
 		err = fmt.Errorf("interrupted: %w", err)
 	}
@@ -150,9 +242,12 @@ func main() {
 
 // options are run's flags.
 type options struct {
-	holos   string
-	siteDir string
-	out     string
+	holos          string
+	siteDir        string
+	out            string
+	cluster        string
+	registry       string
+	registryConfig string
 }
 
 func parse(args []string, stderr io.Writer, getenv func(string) string) (options, error) {
@@ -162,6 +257,9 @@ func parse(args []string, stderr io.Writer, getenv func(string) string) (options
 	fs.StringVar(&o.holos, "holos", "holos", "the CUE module to render")
 	fs.StringVar(&o.siteDir, "site-dir", getenv("HOLOS_SITE_DIR"), "a site directory, whose cue/ holds the site's CUE files (HOLOS_SITE_DIR)")
 	fs.StringVar(&o.out, "out", "", "with --site-dir, the directory to render into, outside the git checkout")
+	fs.StringVar(&o.cluster, "cluster", "", "render this cluster into its two artifacts and push them to its candidates organization")
+	fs.StringVar(&o.registry, "registry", "", "with --cluster, the registry host to push to, in place of the cluster's Quay")
+	fs.StringVar(&o.registryConfig, "registry-config", "", "with --cluster, a Docker config file of registry credentials, in place of Docker's own")
 	fs.Usage = func() {
 		fmt.Fprint(stderr, usage)
 		fs.PrintDefaults()
@@ -174,6 +272,12 @@ func parse(args []string, stderr io.Writer, getenv func(string) string) (options
 		return o, fmt.Errorf("unexpected argument %q", fs.Arg(0))
 	}
 	switch {
+	case o.cluster == "" && (o.registry != "" || o.registryConfig != ""):
+		return o, errors.New("--registry and --registry-config need --cluster")
+	case o.cluster != "" && o.out != "":
+		return o, errors.New("--out is not taken with --cluster, which renders into a temporary directory and pushes")
+	case o.cluster != "":
+		return o, nil
 	case o.siteDir != "" && o.out == "":
 		return o, errors.New("--site-dir needs --out, a directory outside the git checkout to render into")
 	case o.siteDir == "" && o.out != "":
@@ -182,7 +286,7 @@ func parse(args []string, stderr io.Writer, getenv func(string) string) (options
 	return o, nil
 }
 
-func run(ctx context.Context, args []string, stderr io.Writer, getenv func(string) string) error {
+func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) error {
 	o, err := parse(args, stderr, getenv)
 	if err != nil {
 		return err
@@ -190,6 +294,18 @@ func run(ctx context.Context, args []string, stderr io.Writer, getenv func(strin
 	r, err := newRenderer(o.holos, stderr)
 	if err != nil {
 		return err
+	}
+	if o.cluster != "" {
+		push, err := registryTarget(o.registryConfig)
+		if err != nil {
+			return err
+		}
+		return r.renderArtifacts(ctx, artifactOptions{
+			cluster:        o.cluster,
+			siteDir:        o.siteDir,
+			registry:       o.registry,
+			registryConfig: o.registryConfig,
+		}, push, stdout)
 	}
 	if o.siteDir == "" {
 		return r.renderCheckout(ctx)

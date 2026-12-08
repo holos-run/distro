@@ -30,6 +30,10 @@ type renderer struct {
 	env    []string // the environment of every command
 	stderr io.Writer
 
+	// allowDirty renders artifacts from a checkout with changes git has not
+	// committed: a test's, never a flag's.
+	allowDirty bool
+
 	// tools checks the tools and returns the directory to put first on PATH,
 	// or "" for none: toolsCheck, unless a test sets another.
 	tools func(ctx context.Context, r *renderer) (string, error)
@@ -326,6 +330,15 @@ func (r *renderer) renderPass(ctx context.Context, m *siteModule, out string) er
 // is in the manifest, the render has a tree for each of the site's clusters,
 // and no file of those trees holds an example value.
 func (r *renderer) checkRender(m *siteModule, out string) error {
+	if err := checkManaged(out); err != nil {
+		return err
+	}
+	return r.checkExamples(m.clusters, out)
+}
+
+// checkManaged is the stray-file check of a write-to directory outside git:
+// every file under out but the manifest and its checksum is in the manifest.
+func checkManaged(out string) error {
 	var files []string
 	err := filepath.WalkDir(out, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -345,9 +358,14 @@ func (r *renderer) checkRender(m *siteModule, out string) error {
 	if len(stray) > 0 {
 		return strayError(out, stray)
 	}
+	return nil
+}
 
+// checkExamples checks that the render in out has a tree for each of a
+// site's clusters, and that no file of those trees holds an example value.
+func (r *renderer) checkExamples(clusters []string, out string) error {
 	var found []finding
-	for _, c := range m.clusters {
+	for _, c := range clusters {
 		tree := filepath.Join(out, "clusters", c)
 		if fi, err := os.Stat(tree); err != nil || !fi.IsDir() {
 			return fmt.Errorf("site: clusters names %s, which the render wrote no tree for: %s", c, tree)
@@ -367,7 +385,7 @@ func (r *renderer) checkRender(m *siteModule, out string) error {
 			values = "example value"
 		}
 		return fmt.Errorf("%d %s in the render of %s, in %s: a public example the site's CUE leaves in place; set the site's own value",
-			len(found), values, strings.Join(m.clusters, ", "), out)
+			len(found), values, strings.Join(clusters, ", "), out)
 	}
 	return nil
 }

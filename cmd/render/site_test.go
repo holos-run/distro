@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -142,7 +143,7 @@ func TestSiteRender(t *testing.T) {
 	render := func(t *testing.T, site, out string) (string, error) {
 		t.Helper()
 		var stderr bytes.Buffer
-		err := run(context.Background(), []string{"--holos", holos, "--site-dir", site, "--out", out},
+		err := run(context.Background(), []string{"--holos", holos, "--site-dir", site, "--out", out}, io.Discard,
 			&stderr, func(string) string { return "" })
 		return stderr.String(), err
 	}

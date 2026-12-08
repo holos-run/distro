@@ -544,10 +544,17 @@ jobs:
       # module has not vendored needs RENDERTEST_PULL=1 too, and the
       # network, and is skipped here; cmd/render's TestModule checks without
       # either that a write into the temporary module stays out of holos/.
+      #
+      # TestArtifactRender renders marina into its two artifacts twice, with
+      # go run ./cmd/render --cluster, pushing into memory stores in place
+      # of its Quay, and checks that both renders give the same digests, that
+      # the apps artifact holds the Applications and no root, each syncing a
+      # directory of the components artifact by its digest, and that git
+      # status is unchanged.
       - name: site render
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestSiteRender' ./cmd/render
+        run: go test -count=1 -v -run 'TestSiteRender|TestArtifactRender' ./cmd/render
 
       # holos/rendertest's TestAdmissionPolicies runs the admission policies of
       # marina's render, the app-definition and kro components', in a real

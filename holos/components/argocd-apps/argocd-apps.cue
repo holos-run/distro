@@ -24,9 +24,10 @@ import "list"
 // a conflict (README.md, "Taking objects over from the hand applies").
 let SyncOptions = ["ServerSideApply=true"]
 
-// Source is where the cluster syncs from and the keys it requires
-// (#Cluster.source, clusters.cue).
-let Source = Cluster.source
+// Source is where the cluster syncs from and the keys it requires: its git
+// source (#Cluster.source, clusters.cue), or its artifacts in cmd/render's
+// second pass (Sync, components/promotion.cue).
+let Source = Sync
 
 // BoundClaims are the claims with a binding on this cluster (clusterBindings,
 // collections.cue). Read here, where the cluster is known, and not in
@@ -82,7 +83,7 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 			spec: {
 				description: "The \(Brand.name) platform's components, synced from \(Source.repoURL)"
-				sourceRepos: [Source.repoURL]
+				sourceRepos: Source.sourceRepos
 				destinations: [{
 					server:    "https://kubernetes.default.svc"
 					namespace: "*"
@@ -97,7 +98,11 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		// The sync wave is the index in this cluster's own list, so an entry
 		// it does not take can never move its waves. Nothing else reads the
 		// index.
-		for WAVE, C in clusterRegistry[Cluster.name] {
+		//
+		// A render of the cluster's artifacts holds no root Application,
+		// this component's own (Sync.root): bootstrap applies it.
+		for WAVE, C in clusterRegistry[Cluster.name]
+		if Source.root || C.component != "argocd-apps" {
 			// The owner's part of a bound claim's own Application, on that
 			// claim's project-<claim> (OwnerSyncPolicy), and nothing on
 			// every other entry.
@@ -136,7 +141,7 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 						repoURL:        Source.repoURL
 						targetRevision: Source.targetRevision
 						// The component's OutputDir (components/component.cue).
-						path: "holos/deploy/clusters/\(Cluster.name)/components/\(C.name)"
+						path: (Source.#Path & {deploy: "clusters/\(Cluster.name)/components/\(C.name)"}).path
 					}
 					if len(Ignore) > 0 {
 						ignoreDifferences: Ignore

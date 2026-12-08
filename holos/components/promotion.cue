@@ -1,5 +1,7 @@
 package holos
 
+import "strings"
+
 // Promotion names the two Quay organizations a cluster that promotes by
 // digest keeps in its own Quay (the Attested_Promotion planning project,
 // interview Q3): candidates, where the render worker pushes what it renders,
@@ -44,11 +46,18 @@ Promotion: {
 	// push to a repository that does not exist is refused. The robots get
 	// their roles on each from the controller's grant on the repository and
 	// the organization's default permissions.
-	// The two are the per-cluster artifacts cmd/render pushes, the
-	// components artifact and the apps artifact that names it by digest
-	// (cmd-render-renders-two-reproducible-artifacts-per-cluster): a new
-	// artifact needs its repository here first.
-	repositories: ["components", "apps"]
+	// The two are the per-cluster artifacts cmd/render pushes (artifacts,
+	// below): a new artifact needs its repository here first.
+	repositories: [artifacts.components, artifacts.apps]
+
+	// artifacts are the repositories of cmd/render's two artifacts of a
+	// cluster, in each organization: components, every file of the cluster's
+	// render but its Applications and AppProjects, and apps, those, which
+	// name the components artifact by digest (Sync, below).
+	artifacts: {
+		components: "components"
+		apps:       "apps"
+	}
 
 	// organizations are the two, by name, with their robots, each by its
 	// short name: Quay names it <organization>+<name>. Each robot holds its
@@ -133,5 +142,58 @@ Promotion: {
 				name:  secret.name
 			}]
 		}
+	}
+}
+
+// Sync is where this cluster's Applications sync from, and what its
+// AppProjects allow. argocd-apps reads it for the platform's, and
+// components/project for a claim's.
+//
+// A render with no componentsDigest (argocd.cue), render.sh's and CI's, syncs
+// from the cluster's git source, #Cluster.source: each Application syncs its
+// directory of the committed render, holos/deploy/clusters/<cluster>/..., at
+// the source's branch, its AppProject allows that repository alone and
+// requires its signing keys, and the render holds the root Application,
+// argocd-apps' own.
+//
+// cmd/render's second pass on a cluster that promotes, with the digest of the
+// components artifact it pushed in its first, syncs from that artifact in the
+// cluster's trusted organization, where the promote step copies it
+// (Promotion): each Application syncs its directory in the artifact, the same
+// path below clusters/<cluster>/, at the digest. An AppProject allows only the
+// trusted repositories: a claim's the components artifact, and the platform's
+// the apps artifact too, which the root Application syncs. It requires no
+// signing keys, since Argo CD checks none on an OCI source; the promote step's
+// gates take their place. The render holds no root Application: bootstrap
+// applies it, and Kargo moves it to each apps artifact, which a rendered root
+// with selfHeal would undo.
+Sync: {
+	oci: Promotion.enabled && componentsDigest != ""
+
+	if !oci {
+		repoURL:        Cluster.source.repoURL
+		targetRevision: Cluster.source.targetRevision
+		sourceRepos: [repoURL]
+		claimSourceRepos: [repoURL]
+		signingKeys: Cluster.source.signingKeys
+		root:        true
+	}
+	if oci {
+		let Trusted = "oci://\(Quay.host)/\(Promotion.trusted)"
+		repoURL:        #OCIRepoURL & "\(Trusted)/\(Promotion.artifacts.components)"
+		apps:           #OCIRepoURL & "\(Trusted)/\(Promotion.artifacts.apps)"
+		targetRevision: componentsDigest
+		sourceRepos: [repoURL, apps]
+		claimSourceRepos: [repoURL]
+		signingKeys: {}
+		root: false
+	}
+
+	// #Path is the path in the source of a directory of the cluster's render,
+	// named by its path in deploy/, such as clusters/<cluster>/components/<name>.
+	#Path: {
+		deploy: strings.HasPrefix("clusters/\(Cluster.name)/")
+		if !oci {path: "holos/deploy/\(deploy)"}
+		if oci {path: strings.TrimPrefix(deploy, "clusters/\(Cluster.name)/")}
 	}
 }

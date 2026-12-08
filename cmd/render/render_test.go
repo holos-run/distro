@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -168,7 +169,7 @@ func TestRunRefuses(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var log bytes.Buffer
-			err := run(context.Background(), []string{"--holos", holos, "--site-dir", tc.site, "--out", tc.out}, &log, func(string) string { return "" })
+			err := run(context.Background(), []string{"--holos", holos, "--site-dir", tc.site, "--out", tc.out}, io.Discard, &log, func(string) string { return "" })
 			if err == nil || !strings.Contains(err.Error(), tc.err) {
 				t.Fatalf("err = %v, want %q:\n%s", err, tc.err, log.String())
 			}
