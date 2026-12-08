@@ -791,7 +791,11 @@ What was run and what was only written:
 | Break-glass, with the worker stopped and started again | run, on the merge of this page (below) |
 | Rollback, both ways | run, on a test `Project` (below) |
 | Direct pin | run with the `kubectl` patch on a test `Application`; `argocd app set` not run |
-| Bootstrap | written only: marina was not rebuilt. Step 2's listing was run against marina's render, step 5 is Break-glass without `--allow-no-floor`, and step 6 is `promotion-registry.md`'s copy, run before. Steps 1, 3, 4, 7, 8 and 9 were not run, and no root on an OCI source has been applied |
+| Bootstrap | written only: marina was not rebuilt. Step 2's listing was run against marina's render, step 5 is Break-glass without `--allow-no-floor`, and step 6 is `promotion-registry.md`'s copy, run before. Steps 1, 3, 4, 7, 8 and 9 were not run, and no root on an OCI source has been applied by bootstrap |
+| Cutover from git | run on marina, steps 1 to 6 (The cutover, below) |
+| Direct pin | run on marina's real root once, to the cutover's first artifact with the Kargo objects (The cutover, below) |
+| Rollback, the freeze | run on the real `Project`: the patch held against self-heal (The cutover, below) |
+| Back to git | written only |
 
 A review after the run changed some commands: Break-glass's checkout of
 `$rev`, Direct pin's own credential, the ProjectConfig patch and its
@@ -855,3 +859,53 @@ touched.
   turned `Unhealthy`, naming the `Application`'s revision. Promoting the
   candidate moved it back.
 - The `Project`, the `AppProject` and the `Application` were deleted.
+
+### The cutover
+
+marina moved from git to its trusted artifacts on 2026-12-08, from
+16:01:53Z to 16:12:54Z, on `trusted` tag
+`00000856-20261208T155353Z-6ec250266204` (main `6ec25026`): apps
+`sha256:09b54ebf…385c`, components `sha256:4414419d…7006`.
+
+- **Before.** 50 `Application`s in `argocd`, every one `Synced` and
+  `Healthy` at `6ec25026` from `holos-run/distro.git`, managing 1,154
+  objects between them; 6 `AppProject`s. The apps artifact held the same 49
+  names but `argocd-apps`, each in `argocd` with the same project.
+- **Step 2.** The root's comparison afterwards: 54 objects `OutOfSync`, 49
+  `Application`s and 5 `AppProject`s, none with `requiresPruning`, and the
+  root no longer among them.
+- **Step 4.** 16:02:09Z to 16:08:00Z. Each child moved in its wave. As
+  written there, each `project-<claim>` took its claim's objects back while
+  it synced git, then held at `OutOfSync` once it synced the artifact,
+  with `Prune=false` keeping them; handing each to the root by its tracking
+  annotation let the sync go on. Nothing was pruned.
+- **Step 5.** 16:08:05Z to 16:12:20Z: all 50 `Application`s `Synced` and
+  `Healthy` on `oci://quay.$domain/trusted/`, the claims' `Application`s
+  and `AppProject`s the root's, and the platform `AppProject` allowing only
+  `trusted/components` and `trusted/apps`.
+- **After.** The same 1,154 objects, each with the UID it had before: none
+  deleted, none re-created. The root's count went from 47 to 54, each
+  `project-<claim>`'s down by 2, its claim's `Application` and
+  `AppProject`. The only object no `Application` lists now is the root
+  itself, which no longer manages itself. The objects listed as needing a
+  prune were the same four as before, Argo CD's own hook objects and a
+  product's finished `Job`.
+- **Step 6, Kargo.** #359, which renders the Kargo `Project`, merged at
+  16:26:25Z. The hook started `promote-marina` run `f3fdaffe-…` at
+  16:26:27Z, which promoted tag `00000860-20261208T162624Z-17d071f0307c`
+  (apps `sha256:915c8b54…d190`, components `sha256:83712c49…897a`) by
+  16:29:53Z. Kargo did not exist yet, so the root was pinned to it by
+  hand (Direct pin's `kubectl` patch) at 16:29:58Z. Its sync made the
+  `Project`, `Warehouse` and `Stage`; the `Warehouse` made `Freight`
+  `21760eaa…` of that tag at 16:33:24Z, and the `Stage` promoted it at
+  once, `marina.01m9b81cy0xz5qbmf50gsbqf4q.21760ea`, which waited for the
+  pin's sync to end and then synced the root itself, `Succeeded` at
+  16:37:15Z. The `Stage` was `Healthy` and `Verified`.
+- **The freeze.** `autoPromotionEnabled` was turned off by hand at
+  16:37:25Z. The `kargo` `Application` stayed `Synced` and `Healthy` and
+  the patch held until it was turned on again at 16:47:33Z.
+
+A Kargo promotion syncs the root, which walks every wave as the root's
+sync always does, so a promotion takes about four minutes after its
+`Freight` appears.
+
