@@ -42,6 +42,9 @@ data:
     k8s: the platform serves a host of that name
     kagent: an atespace in Substrate has it
     kagent-crds: a component of the platform has it
+    kargo: a component of the platform has it
+    kargo-shared-resources: the platform uses it for a namespace or another name of its own
+    kargo-system-resources: the platform uses it for a namespace or another name of its own
     keycloak: a component of the platform has it
     keycloak-operator: a component of the platform has it
     keycloak-realm: a component of the platform has it

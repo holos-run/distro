@@ -27,6 +27,7 @@ let DB = Substrate.database
 let CNPG = {name: "cnpg-webhook-service", namespace: "cnpg-system"}
 let ESO = {name: "external-secrets-webhook", namespace: "external-secrets"}
 let TWC = TemporalWorkerController
+let KG = Kargo
 
 // The root's permitted DNS subtrees (PrivateCA.permittedDNSDomains), which
 // every name below must be within:
@@ -72,6 +73,11 @@ PrivateCA: requesters: {
 	(TWC.namespace): (TWC.webhook.certificate): {
 		_rendered: Takes["temporal-worker-controller"]
 		dnsNames: ["\(TWC.webhook.service).\(TWC.namespace).svc"]
+	}
+	// Kargo's webhook server, on a cluster that names it (components/kargo).
+	(KG.namespace): (KG.webhook.certificate): {
+		_rendered: Takes.kargo
+		dnsNames: ["\(KG.webhook.service).\(KG.namespace).svc"]
 	}
 	// The Kubernetes API's host on holos-authenticator's Gateway
 	// (components/holos-authenticator).

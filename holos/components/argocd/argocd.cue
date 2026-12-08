@@ -82,6 +82,22 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			env: [{name: "SSL_CERT_DIR", value: "/etc/ssl/certs:/etc/ssl/private-ca"}]
 		}
 
+		// On a cluster that takes Kargo, the repo-server pulls OCI sources
+		// from the cluster's Quay, whose certificate is the private CA's
+		// (the Attested_Promotion planning project). Its OCI client leaves
+		// RootCAs unset unless argocd-tls-certs-cm names the host
+		// (util/oci/client.go at v3.5.7, newTLSConfig), so it trusts the
+		// system pool, and the same mount as the server's adds the root to
+		// that pool, without putting the root into git. Go reads the pool
+		// once, at start: restart the repo-server after the root is rotated.
+		if Takes.kargo {
+			repoServer: {
+				volumes: [{name: "private-ca", configMap: {name: PrivateCA.bundle, optional: true}}]
+				volumeMounts: [{name: "private-ca", mountPath: "/etc/ssl/private-ca", readOnly: true}]
+				env: [{name: "SSL_CERT_DIR", value: "/etc/ssl/certs:/etc/ssl/private-ca"}]
+			}
+		}
+
 		configs: {
 			cm: {
 				"admin.enabled": true

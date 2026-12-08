@@ -214,6 +214,8 @@ Projects: {
 			AteGateway.namespace,
 			Kagent.namespace,
 			ToolHive.operator.namespace,
+			Kargo.systemNamespace,
+			Kargo.sharedNamespace,
 			"cilium-secrets",
 			"cnpg-system",
 			"local-path-storage",

@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "b93eb07ff7ceb81ed8b4a2d21517b27a28a80b9b101df060d8fabfec9fb74802",
+  "tree": "4f97389394fe3666d7a69ee2db1d26dcc5ac4f26cd349a79c8acbbaaba170d16",
   "entries": [
     {
       "path": "clusters/cartography/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -5637,7 +5637,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "1bfb3a399a62b224f6943776829af2c32610aa4b4d02745ad2db750a4621be4e"
+        "sha256": "76dcc5dc4e555052c7db8d0803c2a854b8e5c13b6949338faa08982b9bdc8650"
       },
       "component": "marina:app-definition"
     },
@@ -5952,7 +5952,7 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "fd0f3074d1da0ad03224bb73e9338795f9b6676bb45c5c2d0949525a00370037"
+        "sha256": "82a8aafddce40b1a9b911636cf2ab016b17bd8d23533ed5c83b7004cd94bd8ff"
       },
       "component": "marina:argocd-apps"
     },
@@ -6057,14 +6057,21 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-kagent-crds.yaml",
       "digest": {
-        "sha256": "96201a9bf108dcccbba1ac5c87fce35c2630eb8930d68a10d63f7bc92e74cd59"
+        "sha256": "e2db4e6cb68d53af9499a62afded84bc712e3dff398a845074cc39fae062f3dd"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-kagent.yaml",
       "digest": {
-        "sha256": "4335a73c10d8fb9034a47ca1ec60b072859e1cd8b53200c09513aa7b007834ce"
+        "sha256": "0be505eebe904eb9e5af05f504c5f1de4303bcf83de70d6da72695ff86ee2d3d"
+      },
+      "component": "marina:argocd-apps"
+    },
+    {
+      "path": "clusters/marina/components/argocd-apps/application-kargo.yaml",
+      "digest": {
+        "sha256": "d902453f35a4cc34c50601147604631697f8dcf00e89758721d82bebd09b3dbb"
       },
       "component": "marina:argocd-apps"
     },
@@ -6134,35 +6141,35 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-product-planboard-choria.yaml",
       "digest": {
-        "sha256": "a1e143948902ce106436a2d13d69996f19e27bd1a873a3489febcc30ac0e8c98"
+        "sha256": "4137a8245cc05989e5e485e6f374992b46b62a56747f33686c6289be949a0caf"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-choria.yaml",
       "digest": {
-        "sha256": "5775f55f4d0a80bc3bdde3792cd5c08289f632d44c963dee7fa9007274857e13"
+        "sha256": "ddfb131014473c33a15364ad9862b16bec2a76cd80f7d2e615beacd09786fdc6"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-hello-app.yaml",
       "digest": {
-        "sha256": "6282161d95f4e25c49e585a43af4e79054b51a7e72b3857e138f56ee4f029821"
+        "sha256": "7411dabf34d3f6416a7ba1914b5297ef3de8b239979d5743c26d52115b0225ab"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-hello-two.yaml",
       "digest": {
-        "sha256": "27a0ffc0e98772ede8a719d83f92d06fe14c2f1026ff27a86a4a8171863f8513"
+        "sha256": "0454024c4a65346f6d07c9e6ff662c70d3c1893376ea2a3be6ed6c99cbae385b"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-previews-team.yaml",
       "digest": {
-        "sha256": "aa30b2ad98ce2f0c01eacb1dfac527e5841e2774024a0e5b159a91996c4978dc"
+        "sha256": "d07ac7c6042a175c0b52bc37f51d5b7b9693c12265b431293ba6bb6c8910bd89"
       },
       "component": "marina:argocd-apps"
     },
@@ -6400,7 +6407,7 @@
     {
       "path": "clusters/marina/components/argocd/deployment-argocd-repo-server.yaml",
       "digest": {
-        "sha256": "7b9bbb39752232bb74642d88230b6041e1dc7098d6bd052ca65d10d3e4e8a0df"
+        "sha256": "12c76265ed6a1edccc3c8adf9f03b031b9cfd74caba2ce00d0a3a04c181b72ca"
       },
       "component": "marina:argocd"
     },
@@ -8787,6 +8794,419 @@
       "component": "marina:kagent"
     },
     {
+      "path": "clusters/marina/components/kargo/certificate-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "7e101bc0b56e62d41b76494bdb59fe15ffcce0b5df0330b54d4943b8fc5a8e92"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrole-kargo-controller-read-secrets.yaml",
+      "digest": {
+        "sha256": "71c1771b586955aa25b5e087e9be53bf06c35df9a0a1b742b9be70b2c86a7942"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrole-kargo-controller.yaml",
+      "digest": {
+        "sha256": "f5351368b6d97792a3aac5198596a37cc3515bb06763dd9143a4d4f06b407b8f"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrole-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "528f2e5edc91f4fef30f061d5cc497d3cf19050fde8a8eb5aa3333040a01514d"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrole-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "44776b93528a769e2797c244f7a97ab2d5bbbd09fcfd2c0ebe1c5afc9e007955"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrole-kargo-project-admin.yaml",
+      "digest": {
+        "sha256": "8718de96aeee30fac2168f9bfcf12e2a6951705149422e019afc8a1d3f7242ba"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrole-kargo-project-secrets-reader.yaml",
+      "digest": {
+        "sha256": "6ca7aa089075ad2b5295fd53613e9b4b86bebcd2d247957d1aad95fb91d09c8f"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrole-kargo-webhooks-server-generic-gc.yaml",
+      "digest": {
+        "sha256": "94bfc94e8581fc756c73c080106216131513903a7ade73aa056cdb9325f3ecdb"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrole-kargo-webhooks-server-ns-controller.yaml",
+      "digest": {
+        "sha256": "d81af3c0dc49087967b20269f8fbf4f6904f3f13616fe32176740e674733d22b"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrole-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "fdd25fa83484692ccde01520b47332742578fb32bdd12d4c58a56ba9095a8815"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrolebinding-kargo-controller.yaml",
+      "digest": {
+        "sha256": "232e47d4efdae7807316c16be79b788e0704c619ec5841ff5d70b57087beadeb"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrolebinding-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "89fbe0844e0127a5428c0f353ced23543865d6b80cee2068c0fafb94c8a37bb4"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrolebinding-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "5c76ba63c544e7b96a24c0c3f85a3b19847c8fcf439d41dbb9ef24013d6d921a"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrolebinding-kargo-webhooks-server-generic-gc.yaml",
+      "digest": {
+        "sha256": "4091c29b9c434b3e8c930750efb5c298ceaa52b6381c7cf51ea5cd335a22da3e"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrolebinding-kargo-webhooks-server-ns-controller.yaml",
+      "digest": {
+        "sha256": "1340e601ee995386d48e906c340442c60ff8f0f4474109ff8c4064dd02ae6a21"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/clusterrolebinding-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "e24c0ec3ed3d6d2efc37f1a5b9844d97f94546819a590efa50f02995c159cd5d"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/configmap-kargo-controller.yaml",
+      "digest": {
+        "sha256": "b6170afcd7cccbfba1dd6527f38a80d1875c11e8e56ff4f1413f1afe7c99aedb"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/configmap-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "243b209ba1f8496fafda1f06d4f015816b47fda4745684192e1e74ff7ecc5ead"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/configmap-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "5a11429c70f1ac596c738006eddf97a92f4bfe73586b8e297cdde0c8259444fb"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/configmap-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "d8ebe1b49a3df1485a3c3e2438242c1dc0791c80c956ba85bbac05efc5d842bc"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/cronjob-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "75b631f1c1cc42c10eb8e1b5ae2276adb2f074f9a2cad620bf663b181147c93c"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/customresourcedefinition-clusterconfigs.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "be88ebb24497ad6778af29d2092b383add921c7380a78d1ed7e95453df8f9591"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/customresourcedefinition-clusterpromotiontasks.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "bf20418afb5fc0cc466bb6befcf8bfb18818a26cfc114465cd8304498a9ac30b"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/customresourcedefinition-freights.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "2e2654e9af56389cb7a3b0bff8c30ef939d0aec7a135291bfc3a30169d8caa7f"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/customresourcedefinition-projectconfigs.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "01ee3acdd5ece58797d0855c8f783f0f33433f7891277366ff3878eaaa02d659"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/customresourcedefinition-projects.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "fe54a40193d94d6ba472c2a1112811876a8131b8f7328685185ee6a877a0ba89"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/customresourcedefinition-promotionrequests.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "133aaedf4e473838d82cf79e68b04d5fc92076510f059e7ad871d4cb09d75c3e"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/customresourcedefinition-promotions.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "7fedcc89aff6bb057337ef0ad325fff5763a91191a7956192751465d9eda3ade"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/customresourcedefinition-promotiontasks.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "8f4248c63d322a1dce3db41a507457d3c37c1819211c15f56f6be9c740431cdb"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/customresourcedefinition-stages.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "fee521bb10f8ae26f056bfd6e119389576cbc1ce64a021e6560afac426ab5f74"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/customresourcedefinition-targets.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "e48aa035d7b102def5eb704d65a289fe18308efc89435d90dc26da7084ab041a"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/customresourcedefinition-warehouses.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "4f87b1c4805387f6c669a557161d5824da5eb3dae350fd7b6739eacf4dcc6ecc"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/deployment-kargo-controller.yaml",
+      "digest": {
+        "sha256": "8601d06d190546728e1b015883a45ef1dcc7076d21c3b73ad42e249de977d873"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/deployment-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "8d28af92ba6583a25928d6bef2a3b05426c9f6cb9cc49f55861c883e2949632f"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/deployment-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "0323eb79d73ba30d79148a09ee4ca72a42111384db52932994e61588e53aaa3d"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/mutatingwebhookconfiguration-kargo.yaml",
+      "digest": {
+        "sha256": "198f701715d8e3b7990786b440f83d3d9fa9dfd4a31a2001889b41d4e6faf36b"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/namespace-kargo-shared-resources.yaml",
+      "digest": {
+        "sha256": "849440ed1402b4fd205d259a8d55eb9ba6b920cc47ce07dd4e3c58e85107153d"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/namespace-kargo-system-resources.yaml",
+      "digest": {
+        "sha256": "d81b39b01ca180ff40f726765da13583dee63d78262fbeba1ce42ae1f4e8ef59"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/namespace-kargo.yaml",
+      "digest": {
+        "sha256": "5a66c4a7b4e90bee7285a66408c934237cb111617892c2af689337863f6230bd"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/role-kargo-admin.yaml",
+      "digest": {
+        "sha256": "426854471a2e32251cd960e6d66d9d56733605c903cea9730fe79ed3b6a5f010"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/role-kargo-controller.yaml",
+      "digest": {
+        "sha256": "867a4cbde82662f159668e923a41ae7f93d41310661a283d2df7d50860350adf"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/role-kargo-shared-resources-admin.yaml",
+      "digest": {
+        "sha256": "d8c2d4f3ffe3f17dc7f0bb91d6614565900074fc49c26de80edafef636884779"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/role-kargo-shared-resources-controller-reader.yaml",
+      "digest": {
+        "sha256": "cb1ba4d38c335969ea95804cdd2a31244a42af692c6332a218d8c8fd0ec5e5bc"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/role-kargo-shared-resources-reader.yaml",
+      "digest": {
+        "sha256": "ddef3f9c20fc4d63521b3675dde41d140671d17e8085af5acedb92f76dfe3a8f"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/role-kargo-system-resources-admin.yaml",
+      "digest": {
+        "sha256": "1155fda2ddcd884162c105f88f61d28c2cfb96f10e553a772b0268840aecd7e4"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/role-kargo-system-resources-reader.yaml",
+      "digest": {
+        "sha256": "7648e1d0bb2fc7adc9ed5238ef907096b84d691e40800cce00251fa7c621c6e7"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/rolebinding-kargo-admin.yaml",
+      "digest": {
+        "sha256": "ccc9c80f776f06c4a77492eb28e3514d4518efc4c0cabf9c1ffab543214b0e69"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/rolebinding-kargo-controller-shared-resources-reader.yaml",
+      "digest": {
+        "sha256": "0e2972d495fdc73a28ff2cca7f9d946b1e5b9b3bbdf3ef15ab70d42e11db9585"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/rolebinding-kargo-controller-system-resources-reader.yaml",
+      "digest": {
+        "sha256": "7f52e3cec1864e771643cac1d7ba8bcc2e1bcc7648668fe1f3b5819b674bdbed"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/rolebinding-kargo-controller.yaml",
+      "digest": {
+        "sha256": "3a6d01320656820df948e23b5736ccfd13805d8102590cbcc0d8059a8d3bb8e7"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/rolebinding-kargo-shared-resources-admin.yaml",
+      "digest": {
+        "sha256": "1fe250a7c9e706b47b7d387c60ec41ddcd45bf117bdf4368161a0ba1683b672a"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/rolebinding-kargo-shared-resources-reader.yaml",
+      "digest": {
+        "sha256": "9bdf153ca595f488593f61f4ef63b03553234262fe188d1701f56374cbd9f58a"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/rolebinding-kargo-system-resources-admin.yaml",
+      "digest": {
+        "sha256": "d9f142669b12d07e24c06255dc2d93446876dc6dc74c1ccc7d7cef289424548b"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/service-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "df96448c9615e55d2c89e24d8f351921cc3d7a755da856d1f5116b4a91bb5835"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/serviceaccount-kargo-controller.yaml",
+      "digest": {
+        "sha256": "b13b0e7271fc809fa4ebf3b51830350a05366018f36b675e9c7c0085634b29c1"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/serviceaccount-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "f7c779e527a9389b9f11bf9a1d5b348ddac9c55ef8ab7d392293dd6387f73e38"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/serviceaccount-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "1341c2db914a952598de71539c306ea90e81b02bcfe238206fd5042c132230a3"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/serviceaccount-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "73fb853da608f7a7494ddf5dc3e9ef9dd65d1ed221f7a584e326194bd1798d43"
+      },
+      "component": "marina:kargo"
+    },
+    {
+      "path": "clusters/marina/components/kargo/validatingwebhookconfiguration-kargo.yaml",
+      "digest": {
+        "sha256": "58cbb27d3438c1c9f79a74ead504cc2917ad4a1bb45a01bfee3a3aec5a13190d"
+      },
+      "component": "marina:kargo"
+    },
+    {
       "path": "clusters/marina/components/keycloak-operator/clusterrole-keycloak-operator-clusterrole.yaml",
       "digest": {
         "sha256": "e9619f9c6f763ae4afe29c5a464e78acce86f07b50037d4589378f97d6ee09fa"
@@ -9823,6 +10243,13 @@
       "component": "marina:private-ca"
     },
     {
+      "path": "clusters/marina/components/private-ca/certificaterequestpolicy-private-ca-kargo.yaml",
+      "digest": {
+        "sha256": "88c7e2603a31a77cd63dda16c9321a2f90ff351f3b622aa640341ed7f3e2de20"
+      },
+      "component": "marina:private-ca"
+    },
+    {
       "path": "clusters/marina/components/private-ca/certificaterequestpolicy-private-ca-root.yaml",
       "digest": {
         "sha256": "e3baa999a7e5c29bc6bff8b1ad7d56f4b72dd023de52a7707b36f0652ddab7fa"
@@ -9867,7 +10294,7 @@
     {
       "path": "clusters/marina/components/private-ca/clusterrole-approver-policy:platform.yaml",
       "digest": {
-        "sha256": "bae8dd5058681cba46c248b79101c7d92e02d9dbf80133ce6ce087e5ef898d03"
+        "sha256": "48b0c54a6d0ab6ef13a7497c56973b6416453a57d0f1ae973c89f604d585a2e6"
       },
       "component": "marina:private-ca"
     },
@@ -13228,7 +13655,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "613b692db33de0f8dffaaa789422f3b1a5b4467dcc7f306cfb0508bf0dc524ba"
+        "sha256": "b27fa9616a884deed4eb7222ae3e276403e8aec638fbaa53edb7562af5917a81"
       },
       "component": "shipyard:app-definition"
     },

@@ -1,0 +1,133 @@
+package holos
+
+import "encoding/yaml"
+
+// kargo is Akuity's Kargo (Kargo, components/kargo.cue): its chart's CRDs,
+// controller, management controller, webhook server and garbage collector,
+// with beside them the namespace and the webhook's serving certificate from
+// the private CA. One Kargo per cluster (Attested_Promotion, interview Q10):
+// it promotes into the cluster's own Argo CD, and watches the cluster's own
+// Quay.
+//
+// No API server, no UI and no external webhooks server: nothing signs in to
+// Kargo yet, and its Projects, Warehouses and Stages are written with
+// kubectl. The chart's API server would need an admin password or an OIDC
+// client of its own, which comes with the first person who needs the UI.
+//
+// Outside the mesh, as the other webhooks are, and restricted: the image
+// runs as 65532 and needs no capability. The controller reaches the API
+// server, and the cluster's Quay through the ingress gateway's public
+// address, over TLS from the private CA, which it trusts through the
+// private-ca ConfigMap trust-manager keeps in its namespace; the API server
+// reaches the webhook on its pod's 9443.
+let K = Kargo
+let NS = K.namespace
+
+// Restricted is the restricted Pod Security standard's container settings,
+// which the namespace enforces, for every container of the chart's.
+let Restricted = {
+	runAsNonRoot:             true
+	allowPrivilegeEscalation: false
+	readOnlyRootFilesystem:   true
+	capabilities: drop: ["ALL"]
+	seccompProfile: type: "RuntimeDefault"
+}
+
+// A cluster that names the component sets its pin (clusters.cue); the
+// component renders only where it is set, so cue vet, which evaluates it for
+// marina, passes on a cluster that does not take it.
+holos: spec: artifacts: [if Cluster.pins.kargo != _|_ {(#HelmArtifact & {
+	namespace: NS
+	chart:     K.chart
+	values: {
+		image: {
+			repository: K.image.repository
+			tag:        K.image.tag
+		}
+
+		global: {
+			securityContext: Restricted
+			systemResources: namespace: K.systemNamespace
+			sharedResources: namespace: K.sharedNamespace
+		}
+
+		// Kargo's own API server and the receiver of registries' and git
+		// hosts' webhooks stay off (above): a Warehouse polls.
+		api: enabled:                    false
+		externalWebhooksServer: enabled: false
+
+		controller: {
+			// Argo CD's Applications are in its own namespace alone, so the
+			// controller watches and patches them there, with a Role, and
+			// not with a ClusterRole over every namespace's.
+			argocd: {
+				integrationEnabled:       true
+				namespace:                ArgoCD.namespace
+				watchArgocdNamespaceOnly: true
+			}
+			// No Argo Rollouts on any cluster.
+			rollouts: integrationEnabled: false
+
+			// The cluster's Quay serves the private CA's wildcard. The
+			// chart's own cabundle runs an init container as root, which
+			// the namespace refuses, so the controller reads the private-ca
+			// ConfigMap from a directory of SSL_CERT_DIR instead, beside the
+			// image's SSL_CERT_FILE: Go reads both, once, at start. The
+			// mount is optional, as argocd's is, since trust-manager writes
+			// the ConfigMap into a new namespace after the namespace exists.
+			volumes: [{name: "private-ca", configMap: {name: PrivateCA.bundle, optional: true}}]
+			volumeMounts: [{name: "private-ca", mountPath: "/etc/ssl/private-ca", readOnly: true}]
+			env: [{name: "SSL_CERT_DIR", value: "/etc/ssl/private-ca"}]
+		}
+
+		// Not the chart's self-signed Issuer and Certificate:
+		// approver-policy approves no request from a namespace without a
+		// policy, and a self-signed root would be one more the API server
+		// trusts for this webhook alone. The component's own Certificate,
+		// below, is the private CA's, by the name the chart's
+		// configurations already name in their inject-ca-from annotation,
+		// so cert-manager's cainjector writes the root into their caBundle.
+		webhooksServer: tls: selfSignedCert: false
+	}
+
+	resources: {
+		Namespace: (NS): metadata: labels: "pod-security.kubernetes.io/enforce": "restricted"
+
+		// The webhook's serving certificate, from the private CA, for the
+		// Service's cluster name, from its entry in PrivateCA.requesters
+		// (components/private-ca.cue), in the Secret the chart's Deployment
+		// mounts.
+		Certificate: (K.webhook.certificate): {
+			metadata: namespace: NS
+			spec: {
+				PrivateCA.requesters[NS][K.webhook.certificate]
+				secretName: K.webhook.secret
+				privateKey: {
+					algorithm:      "ECDSA"
+					size:           256
+					rotationPolicy: "Always"
+				}
+				issuerRef: PrivateCA.issuerRef
+			}
+		}
+	}
+
+	// Argo CD neither prunes nor deletes a CRD. Deleting one deletes every
+	// object of its kind, so removing or renaming this component would
+	// otherwise delete every Project's Warehouses, Stages and Freight.
+	patches: [{
+		target: {
+			group: "apiextensions.k8s.io"
+			kind:  "CustomResourceDefinition"
+		}
+		patch: yaml.Marshal({
+			apiVersion: "apiextensions.k8s.io/v1"
+			kind:       "CustomResourceDefinition"
+			metadata: {
+				name: "any"
+				annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
+			}
+		})
+	}]
+}).artifact
+}]

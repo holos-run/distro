@@ -114,6 +114,15 @@ pins: marina: {
 		postgresql: "18.6-system-trixie"
 	}
 
+	// Kargo 1.12.8, ghcr.io/akuity/kargo and its chart
+	// oci://ghcr.io/akuity/kargo-charts/kargo, the first cluster to run it
+	// (the Attested_Promotion planning project).
+	kargo: {
+		version: "1.12.8"
+		digest:  "sha256:dabac45522c7ff54fdf18bb984e3c0b107044b5259fed09be0c066999933a46f"
+		chart:   "sha256:1ff8384afc5799bc915cdf2fb097263407580013ebb16d087ccad6879ffe1da3"
+	}
+
 	// KRO v0.10.0, registry.k8s.io/kro/kro, which the kro component runs
 	// with aggregated roles for its children's kinds alone (pins.cue).
 	kro: {
