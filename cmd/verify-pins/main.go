@@ -6,6 +6,7 @@
 // root:
 //
 //	go run ./cmd/verify-pins
+//	go run ./cmd/verify-pins -deploy <dir>
 //	go run ./cmd/verify-pins bump <pin> <version> <cluster>...
 //
 // It checks two things that name those images, and fails if either does not
@@ -23,6 +24,11 @@
 //     digest fails, and it must be its cluster's pin: a render that differs
 //     from the pin is an override or a stale render.
 //
+// -deploy <dir> scans <dir>, laid out as holos/deploy/clusters is, a
+// directory per cluster, in place of the committed tree: cmd/promote runs
+// the same check (internal/verifypins, Verify) on the files of the
+// components artifact it promotes, the render's output.
+//
 // Every distinct image, version and digest among them is then checked once:
 //
 //  1. The tag v<version> resolves in the registry to the digest, so the
@@ -33,7 +39,7 @@
 //     repository, .github/workflows/release.yaml, dispatched from
 //     refs/heads/main, on a GitHub-hosted runner.
 //
-// The second is this command (ghVerifyArgs, in verify.go):
+// The second is this command (ghVerifyArgs, in internal/verifypins/verify.go):
 //
 //	gh attestation verify oci://<image>@<digest> --repo <repo> \
 //	  --signer-workflow <repo>/.github/workflows/release.yaml \
@@ -43,7 +49,7 @@
 // source ref holds for every release; both attest with
 // actions/attest-build-provenance on ubuntu-latest.
 //
-// The images and repositories are fixed here (components, in pins.go):
+// The images and repositories are fixed here (components, in internal/verifypins/pins.go):
 // ghcr.io/holos-run/holos-controller from holos-run/controller and
 // ghcr.io/holos-run/holos-authenticator from holos-run/authenticator. A digest
 // that some other repository or workflow attested, or none did, fails, and so
@@ -70,35 +76,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"os"
+
+	"go.holos.run/distro/internal/verifypins"
 )
 
-const usage = `usage: verify-pins [-holos <dir>]
-       verify-pins [-holos <dir>] bump <pin> <version> <cluster>...
-
-Checks that every cluster's holosController and holosAuthenticator pin, and
-every reference to their images under <dir>/deploy/clusters, is an image
-attested by its repository's release workflow, published as the version
-beside it. bump writes <version> and its digest into each named cluster's
-pin, holosController or holosAuthenticator, once it passes the same check.
-
-Flags:
-`
-
-// failedError is run's error when everything was read and checked and some
-// of it failed; the failures are already printed.
-type failedError int
-
-func (n failedError) Error() string {
-	if n == 1 {
-		return "1 check failed"
-	}
-	return fmt.Sprintf("%d checks failed", int(n))
-}
-
 func main() {
-	err := run(context.Background(), os.Args[1:], os.Stdout, os.Stderr, execCommander{}, newRegistry())
+	err := verifypins.Run(context.Background(), os.Args[1:], os.Stdout, os.Stderr)
 	if errors.Is(err, flag.ErrHelp) {
 		return
 	}
@@ -106,44 +90,4 @@ func main() {
 		fmt.Fprintln(os.Stderr, "verify-pins:", err)
 		os.Exit(1)
 	}
-}
-
-func run(ctx context.Context, args []string, stdout, stderr io.Writer, cmd commander, tags tagResolver) error {
-	fs := flag.NewFlagSet("verify-pins", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	holos := fs.String("holos", "holos", "the CUE module whose pins/ package holds the pins and whose deploy/clusters holds the render")
-	fs.Usage = func() {
-		fmt.Fprint(stderr, usage)
-		fs.PrintDefaults()
-	}
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	c := &checker{cmd: cmd, tags: tags, holosDir: *holos}
-
-	scanDeploy := true
-	switch {
-	case fs.NArg() == 0:
-	case fs.Arg(0) == "bump":
-		if fs.NArg() < 4 {
-			fs.Usage()
-			return errors.New("bump needs a pin, a version and at least one cluster")
-		}
-		if err := c.bump(ctx, stdout, fs.Arg(1), fs.Arg(2), fs.Args()[3:]); err != nil {
-			return err
-		}
-		scanDeploy = false
-	default:
-		fs.Usage()
-		return fmt.Errorf("unexpected argument %q", fs.Arg(0))
-	}
-
-	failed, err := c.verifyAll(ctx, stdout, scanDeploy)
-	if err != nil {
-		return err
-	}
-	if failed > 0 {
-		return failedError(failed)
-	}
-	return nil
 }
