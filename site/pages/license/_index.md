@@ -28,8 +28,6 @@ changes upstream has not taken yet. Each fork keeps its upstream's license.
 | --- | --- | --- |
 | [holos-run/substrate](https://github.com/holos-run/substrate) | [agent-substrate/substrate](https://github.com/agent-substrate/substrate) | Apache-2.0 |
 | [holos-run/kagent](https://github.com/holos-run/kagent) | [kagent-dev/kagent](https://github.com/kagent-dev/kagent) | Apache-2.0 |
-| [holos-run/flyctl](https://github.com/holos-run/flyctl) | [superfly/flyctl](https://github.com/superfly/flyctl) | Apache-2.0 |
-| [holos-run/onyx-foss](https://github.com/holos-run/onyx-foss) | [onyx-dot-app/onyx-foss](https://github.com/onyx-dot-app/onyx-foss) | MIT |
 
 holos-run publishes images built from the Substrate and kagent forks, and a
 Temporal server image built in the distribution's own repository, to
