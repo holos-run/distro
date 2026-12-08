@@ -36,7 +36,7 @@ hex SHA-256 of the token, and `status.robots[].tokenFingerprint` of the
 | `candidates+render` | write | `seabank-prj-platform/candidates-render` | `seabank-render/<cluster>-candidates-render` | the worker's render step |
 | `candidates+promote` | read | `seabank-prj-platform/candidates-promote` | `seabank-render/<cluster>-candidates-promote` | the worker's promote step, for the gates and the copy |
 | `trusted+promote` | write | `seabank-prj-platform/trusted-promote` | `seabank-render/<cluster>-trusted-promote` | the worker's promote step alone |
-| `trusted+sync` | read | `argocd/trusted-sync` (Argo CD `repo-creds`, `oci://quay.$domain/trusted/`) and `kargo-shared-resources/trusted-sync` (Kargo image credential) | none | Argo CD and every Kargo `Warehouse` on the cluster |
+| `trusted+sync` | read | `argocd/trusted-sync` (Argo CD `repo-creds`, `oci://quay.$domain/trusted/`), `kargo-shared-resources/trusted-sync` (Kargo image credential) and `kyverno/trusted-sync` (a Docker config) | none | Argo CD, every Kargo `Warehouse` on the cluster, and Kyverno's check of each `Application`'s digest |
 | `candidates+breakglass` | write | `seabank-prj-platform/candidates-breakglass` | none: never copied | break-glass, by hand from a laptop |
 | `trusted+breakglass` | write | `seabank-prj-platform/trusted-breakglass` | none: never copied | break-glass, by hand from a laptop |
 
@@ -54,7 +54,9 @@ moves from `kargo-shared-resources` into the platform's own Kargo `Project`
 namespace. Each Secret
 has a `ReferenceGrant` that names it alone; the one in
 `kargo-shared-resources` is the kargo component's, since the quay component
-syncs before the chart makes that namespace.
+syncs before the chart makes that namespace, and the one in `kyverno` is the
+kyverno component's, for the same reason. Kyverno reads registry
+credentials only from Secrets in its own namespace.
 
 The break-glass robots are separate from the worker's, so the worker's
 `trusted+promote` is the worker's alone, and Quay's logs tell break-glass
@@ -139,32 +141,89 @@ The trust set of `trusted`, as it stands:
   and its copy in `seabank-controller/seabank-controller-quay-creds`; either
   can write to `trusted`.
 
-So a compromised pod of one of those ServiceAccounts on shipyard can read
-`seabank-render/marina-trusted-promote` and push to `trusted`. The gates in
-the worker do not stop that push, and nothing stops it reaching Argo CD
-yet: until the second check before the sync is built (Attested_Promotion,
-items 11 and 12), the cluster's Kargo `Warehouse` takes any tag of
-cmd/render's form in `trusted/apps`
-(`^[0-9]{8}-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$`, `Promotion.kargo.tags` in
-`holos/components/promotion.cue`), attested or not, and its `Stage`
-promotes the newest one into the root `Application`. That is the trust
-gap: anyone who can push to `trusted` can deploy to the cluster.
+Every one of them can push to `trusted`. What reaches Argo CD is narrower:
+the check before the sync (below) lets an `Application` sync only a digest
+with an attestation from a committed key. So a push to `trusted` deploys
+nothing unless its pusher can also sign as the worker or as break-glass.
 
-A tag of that form with a count above the real ones, such as
-`99999999-20991231T000000Z-000000000000`, sorts after every tag the worker
-will push for years, so the `Warehouse` keeps it as the newest and makes no
-`Freight` of a real one. To recover, freeze the `Stage`, promote the last
-good `Freight`, and then delete the tag from `trusted/apps` and the
+### The check before the sync
+
+Two policies, rendered by the kyverno component on a cluster that promotes
+(`Promotion.policy`, `holos/components/promotion.cue`; Attested_Promotion,
+items 11 and 12), hold every `Application` in `argocd`:
+
+- **`trusted-application-sources`**, a `ValidatingAdmissionPolicy`, in the
+  API server, with no network: every source is
+  `oci://quay.$domain/trusted/apps` or `oci://quay.$domain/trusted/components`,
+  exactly, at a `sha256:` digest; no source hydrator; the cluster itself as
+  the destination; no Helm, Kustomize, plugin or Jsonnet on a platform
+  `Application`; a sync operation, when a write sets or changes it, carries
+  no manifests and names the spec's own source, sources and revisions; and
+  only Kargo's controller, Argo CD's application controller and
+  `system:masters` change the root's spec. Argo CD's server writes as its
+  own ServiceAccount for every user, so the UI and the `argocd` CLI can sync
+  the root but not move it.
+- **`trusted-artifacts-attested`**, a Kyverno `ImageValidatingPolicy`, in
+  Kyverno's webhook, which the API server calls only when an `Application`
+  is created or its `spec` changes (its `matchCondition`): each digest has
+  an SLSA v1 provenance attestation that verifies with
+  `holos/attestation-keys/worker.pub` or `breakglass.pub`, and that names the
+  cluster and the artifact. Kyverno reads the attestation from `trusted`
+  with `kyverno/trusted-sync`.
+
+Both refuse (`Deny`, and the webhook's `failurePolicy: Fail`), so an error,
+such as Quay being down, refuses too. Auto-sync, self-heal and status
+writes change no `spec`, so they do not call the webhook and go on while
+Kyverno or Quay is down; the shape policy holds then too.
+
+So the trust set of what reaches Argo CD is:
+
+- **Closed:** anyone who can push to `trusted` but cannot sign with a
+  committed key. That is every holder of `trusted+breakglass` without the
+  break-glass private key, Quay's superusers and the organization's admins,
+  and every reader of the target cluster's Secrets, `trusted-promote`,
+  `trusted-breakglass` and `quay-controller-token` among them. An artifact
+  they push becomes `Freight` (the `Warehouse` does not check), and its
+  `Promotion` fails at `argocd-update` with the policy's message; the root
+  keeps its digest. A hand edit of an `Application` to it is refused.
+- **Not closed: a compromise of shipyard.** The worker's private key is the
+  Secret `seabank-render/promote-worker-key` on shipyard, readable by
+  shipyard's cluster admins and by every ServiceAccount above that reads all
+  Secrets there, the same principals as shipyard's copy of `trusted-promote`.
+  Whoever reads both can attest and push anything, and it will sync.
+  Narrowing that is the Security_Backlog item "Narrow the custody of the
+  promote worker's signing key": a namespace and RBAC that only the promote
+  activity reads, and no wide Secret readers on shipyard, or a KMS key that
+  signs without releasing it, which leaves the policy's public key as it is.
+- **Not closed, by design:** the break-glass private key, on a platform
+  owner's machine, which can attest anything; and a cluster admin, who can
+  delete the policies or Kyverno's webhook configuration (Argo CD's
+  self-heal puts the policies back, and Kyverno its configuration while it
+  runs).
+- **Accepted:** an older attested digest. An attestation proves that the
+  digest passed the gates once, not that it is the newest. Rollback, the
+  direct pin (as `system:masters`) and a claim's owner can choose one.
+
+`PolicyException`s are off (`features.policyExceptions.enabled: false` in the
+kyverno component), and nothing is exempt but `system:masters` from the
+root's identity rule. If Argo CD ever reads `Application`s in other
+namespaces (`application.namespaces`), both policies must widen to them.
+
+A tag of cmd/render's form with a count above the real ones, such as
+`99999999-20991231T000000Z-000000000000`, still stalls promotion, attested
+or not: the `Warehouse` keeps it as the newest and makes no `Freight` of a
+real one. It no longer deploys, but to recover, freeze the `Stage`, promote
+the last good `Freight`, and delete the tag from `trusted/apps` and the
 `Freight` the `Warehouse` made of it (`docs/bootstrap-and-break-glass.md`,
 Rollback, A rogue tag).
 
-The claims' owners are a smaller case of the same class. A bound claim's
-owner may edit their claim's `Application` (`components/project`), and
-its `AppProject` allows any revision of `trusted/components`, so an owner
-can pin their claim to an older digest there, one that passed the gates
-when it was promoted. Under git they could pin an older commit of the
-same repository in the same way. It reaches only the claim's own
-namespace.
+The claims' owners: a bound claim's owner may edit their claim's
+`Application` (`components/project`), and its `AppProject` allows any
+revision of `trusted/components`. An unattested digest is refused; an
+older attested one is allowed, as under git they could pin an older commit
+of the same repository. It reaches only the claim's own namespace. The
+owner's Helm parameters and Kustomize patches stay allowed on a claim: the
+shape policy refuses them on platform `Application`s only.
 
 `trusted+sync`, `candidates+render`, `candidates+promote`, anonymous users and
 every claim's robots cannot: a push to `trusted` with `trusted+sync` or
@@ -234,7 +293,9 @@ promote reads both public keys, and the commit signing keys in
 `holos/signing-keys/`, from `main`'s head in git, not from the working tree.
 
 To check an artifact in `trusted` by hand, with a Docker config of a robot
-that reads `trusted`:
+that reads `trusted`, and cosign v3 (`holos/tools.sh` does not install it:
+take the release from <https://github.com/sigstore/cosign/releases> and
+check it against its `cosign_checksums.txt`):
 
 ```sh
 SSL_CERT_FILE=$root_ca cosign verify-attestation \

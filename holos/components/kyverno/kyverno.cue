@@ -84,6 +84,11 @@ holos: spec: artifacts: [if Cluster.pins.kyverno != _|_ {(#HelmArtifact & {
 			// labels of generated objects would match nothing, on every
 			// kind, failing closed: it is not registered.
 			protectGenerationLabels: enabled: false
+			// V(4) logs each attestation verification and each cache hit,
+			// for the run that proved the check on marina
+			// (docs/bootstrap-and-break-glass.md, The check before the sync).
+			// Put back to the chart's 2 once that run is recorded.
+			logging: verbosity: 4
 		}
 	}
 

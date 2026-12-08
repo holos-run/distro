@@ -7,5 +7,4 @@ metadata:
 spec:
   policyName: trusted-application-sources
   validationActions:
-  - Warn
-  - Audit
+  - Deny

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -157,6 +158,9 @@ func TestPromotionRender(t *testing.T) {
 	if len(steps) != 1 || pfield(steps[0], "uses") != "argocd-update" {
 		t.Fatalf("the Stage's steps are %v, want one argocd-update", steps)
 	}
+	if pfield(steps[0], "retry", "timeout") != "20m" {
+		t.Errorf("argocd-update's timeout is %v, want 20m: the root's sync outlasts the default five minutes", pfield(steps[0], "retry", "timeout"))
+	}
 	apps, _ := pfield(steps[0], "config", "apps").([]any)
 	if len(apps) != 1 || pfield(apps[0], "name") != root || pfield(apps[0], "namespace") != "argocd" {
 		t.Fatalf("the Stage updates %v, want the root %s", apps, root)
@@ -213,6 +217,11 @@ func TestPromotionRender(t *testing.T) {
 	if pfield(ivpol, "spec", "validationConfigurations", "mutateDigest") != false ||
 		pfield(ivpol, "spec", "evaluation", "background", "enabled") != false {
 		t.Errorf("the attestation policy mutates or scans in the background: %v", pfield(ivpol, "spec"))
+	}
+	if pfield(ivpol, "spec", "failurePolicy") != "Fail" || fmt.Sprint(pfield(ivpol, "spec", "validationActions")) != "[Deny]" ||
+		fmt.Sprint(pfield(vapb, "spec", "validationActions")) != "[Deny]" {
+		t.Errorf("the check does not refuse: attestation policy %v %v, shape binding %v",
+			pfield(ivpol, "spec", "failurePolicy"), pfield(ivpol, "spec", "validationActions"), pfield(vapb, "spec", "validationActions"))
 	}
 	if a, _ := pfield(ivpol, "spec", "attestors").([]any); len(a) != 2 {
 		t.Errorf("the attestation policy has %d attestors, want worker and breakglass", len(a))

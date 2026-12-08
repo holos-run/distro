@@ -88,7 +88,9 @@ Promotion: {
 		// sort after every real one, nor a site's, which promote refuses,
 		// nor a hand-made tag such as 99999999-x. The expression admits any
 		// tag of that form in trusted, attested or not: the attestation is
-		// not checked here (docs/promotion-registry.md).
+		// checked before the sync instead (policy, below), so an unattested
+		// tag becomes Freight whose Promotion is refused
+		// (docs/promotion-registry.md).
 		tags: "^[0-9]{8}-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$"
 		authorized: "kargo.akuity.io/authorized-stage": "\(project):\(stage)"
 	}
@@ -114,12 +116,14 @@ Promotion: {
 	//
 	// enforce is whether both refuse (Deny, and the webhook fails closed),
 	// or only warn and record (Warn and Audit, and the webhook is ignored
-	// when it fails), which is how they were first rolled out, so that the
-	// promotion that delivered them could not be refused by them.
+	// when it fails). They were first rolled out with false, so that the
+	// promotion that delivered them could not be refused by them, and
+	// turned to true once a promotion had passed them (distro #365 and the
+	// change after it).
 	policy: {
 		sources:  "trusted-application-sources"
 		attested: "trusted-artifacts-attested"
-		enforce:  false
+		enforce:  true
 		// The writers the root's identity rule admits, by user name, beside
 		// system:masters, which is break-glass.
 		rootWriters: [

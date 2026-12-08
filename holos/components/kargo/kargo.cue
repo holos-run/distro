@@ -201,6 +201,12 @@ holos: spec: artifacts: [if Cluster.pins.kargo != _|_ {(#HelmArtifact & {
 					}]
 					promotionTemplate: spec: steps: [{
 						uses: "argocd-update"
+						// argocd-update waits for the root's sync to end, and
+						// its default timeout is five minutes. The root's sync
+						// walks every wave, which takes longer than that on
+						// marina once a component is added, so the Promotion
+						// errored while the sync went on to succeed.
+						retry: timeout: "20m"
 						config: apps: [{
 							name:      Promotion.root
 							namespace: ArgoCD.namespace
