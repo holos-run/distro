@@ -23,7 +23,9 @@ Two holos-controller `Organization`s in the `quay` namespace, `candidates`
 and `trusted`, each with the team `platformowners` synced from
 `/platform/owners` as admin, as every organization of the platform has, and
 these robots. Each robot holds its role on every repository of its
-organization, through the organization's default permissions. Each Secret
+organization: the controller grants it on each repository that exists, and
+an organization default permission gives it on each repository made later.
+Each Secret
 carries the annotation `quay.holos.run/token-fingerprint`, `sha256:` and the
 hex SHA-256 of the token, and `status.robots[].tokenFingerprint` of the
 `Organization` holds the same value.
@@ -37,10 +39,18 @@ hex SHA-256 of the token, and `status.robots[].tokenFingerprint` of the
 | `candidates+breakglass` | write | `seabank-prj-platform/candidates-breakglass` | none: never copied | break-glass, by hand from a laptop |
 | `trusted+breakglass` | write | `seabank-prj-platform/trusted-breakglass` | none: never copied | break-glass, by hand from a laptop |
 
+Each organization also has `<organization>+holos-owner`, the controller's
+ownership marker, with no repository permissions and no Secret.
+
 `seabank-prj-platform` is the management project, which only the platform's
 owners read. `kargo-shared-resources` is the namespace of the Kargo chart
-whose credentials every Kargo `Project` on the cluster may use, so the one
-Secret serves the Stage that the cut-over makes, and any other. Each Secret
+whose credentials every Kargo `Project` on the cluster may use. That scope is
+wider than intended: the credential is meant for the platform's own Stage
+alone, and any `Project` can read `trusted` with it. It is safe only while
+cluster admins alone write Kargo `Project`s. The guard: no Kargo verbs and no
+Kargo `Project` go to a claim, and before a claim gets Kargo, `trusted-sync`
+moves from `kargo-shared-resources` into the platform's own Kargo `Project`
+namespace. Each Secret
 has a `ReferenceGrant` that names it alone; the one in
 `kargo-shared-resources` is the kargo component's, since the quay component
 syncs before the chart makes that namespace.
@@ -116,7 +126,22 @@ The trust set of `trusted`, as it stands:
   repository. The controller's token, `quay-controller-token` in
   `seabank-prj-platform`, has that scope.
 - Anyone who can read a Secret above, on the target cluster or on shipyard:
-  the cluster admins of either, the platform's owners.
+  the cluster admins of either, the platform's owners, and every
+  ServiceAccount that a ClusterRole lets read every Secret: Argo CD's
+  application controller, server and notifications controller,
+  external-secrets, kro, cert-manager and its cainjector, CloudNativePG,
+  istiod, cilium-operator, ceph-csi's provisioner and node plugin, and
+  `seabank-controller-manager`; on marina also Kargo's management controller
+  and webhooks server, and on shipyard temporal-worker-controller.
+- The controller's superuser token is in `seabank-prj-platform/quay-controller-token`
+  and its copy in `seabank-controller/seabank-controller-quay-creds`; either
+  can write to `trusted`.
+
+So a compromised pod of one of those ServiceAccounts on shipyard can read
+`seabank-render/marina-trusted-promote` and push to `trusted`. The gates in
+the worker do not stop that push: the second check before the sync
+(Attested_Promotion, choose-the-second-check-before-the-sync) is what
+keeps such an artifact from reaching Argo CD.
 
 `trusted+sync`, `candidates+render`, `candidates+promote`, anonymous users and
 every claim's robots cannot: a push to `trusted` with `trusted+sync` or
@@ -155,11 +180,15 @@ organization had a superuser who is not its admin.
 
 Run from a machine with both clusters' kubeconfigs, as a platform owner.
 `cluster` is the target cluster, whose Quay holds the organizations; shipyard
-runs the worker. The copies are made by hand, not in git: each cluster keeps
+runs the worker. `domain` and `root_ca` are as in `holos/README.md`, Before
+you start: the cluster's ingress domain, and the file its private root is
+exported to (`holos/README.md`, The private CA). The copies are made by hand, not in git: each cluster keeps
 its own secrets (Attested_Promotion, interview Q17).
 
 ```sh
 cluster=marina
+domain=$cluster.bank.internal
+root_ca=$HOME/$cluster-root-ca.pem
 src=$HOME/.config/holos/talos/$cluster/kubeconfig
 dst=$HOME/.config/holos/talos/shipyard/kubeconfig
 
@@ -168,6 +197,8 @@ KUBECONFIG=$dst kubectl create namespace seabank-render --dry-run=client -o yaml
   KUBECONFIG=$dst kubectl apply -f -
 
 for s in candidates-render candidates-promote trusted-promote; do
+  # --server-side: a client-side apply would copy the whole Secret, token
+  # included, into the annotation kubectl.kubernetes.io/last-applied-configuration.
   KUBECONFIG=$src kubectl -n seabank-prj-platform get secret $s -o json |
     jq --arg c $cluster '{
       apiVersion, kind, type, data,
@@ -181,7 +212,7 @@ for s in candidates-render candidates-promote trusted-promote; do
         }
       }
     }' |
-    KUBECONFIG=$dst kubectl apply -f -
+    KUBECONFIG=$dst kubectl apply --server-side --field-manager=promotion-runbook -f -
 done
 ```
 
@@ -228,8 +259,8 @@ resync. Then copy it again and check.
 org=candidates robot=render
 tok=$(KUBECONFIG=$src kubectl -n seabank-prj-platform get secret quay-controller-token \
   -o jsonpath='{.data.token}' | base64 -d)
-curl -sS --cacert $HOME/$cluster-root-ca.pem -H "Authorization: Bearer $tok" -X POST \
-  https://quay.$cluster.bank.internal/api/v1/organization/$org/robots/$robot/regenerate -o /dev/null -w '%{http_code}\n'
+curl -sS --cacert $root_ca -H "Authorization: Bearer $tok" -X POST \
+  https://quay.$domain/api/v1/organization/$org/robots/$robot/regenerate -o /dev/null -w '%{http_code}\n'
 # 200
 KUBECONFIG=$src kubectl -n seabank-prj-platform annotate secret $org-$robot \
   holos.run/rotated-at=$(date -u +%Y%m%dT%H%M%SZ) --overwrite
@@ -266,7 +297,11 @@ either.
   `trusted` as `Freight`, with the credential in `kargo-shared-resources`.
 - The runbook: rotated `candidates+render` (new fingerprint in a few
   seconds, old token 401), made `seabank-render` on shipyard, copied the
-  three Secrets, and the check reported all three current. Each copy's token
+  three Secrets, and the check reported all three current. That copy used a
+  client-side `kubectl apply`, which wrote the token into
+  `last-applied-configuration` on each copy; the annotation was removed the
+  same day, the fingerprints still matched, and the copy step now applies
+  server-side. Each copy's token
   got its role at `/v2/auth`: `push, pull` for the two write robots, `pull`
   for `candidates+promote`.
 - The test repositories, the Kargo `Project` and the cosign key were

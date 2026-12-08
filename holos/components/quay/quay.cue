@@ -136,8 +136,9 @@ let CAMount = "/conf/stack/extra_ca_certs"
 //     promotion organizations, candidates and trusted, is private and an
 //     anonymous pull of one is refused (Promotion).
 //   - FEATURE_REFERRERS_API, Quay 3.17's default, stated: OCI 1.1's /v2/<repository>/referrers/<digest>, so cosign
-//     attest stores an attestation as a referrer of what it attests, and
-//     cosign copy finds it there, not under a .att tag (Promotion).
+//     attest stores an attestation as a referrer of what it attests, not
+//     under a .att tag, and oras cp -r carries it from candidates to trusted
+//     (cosign copy does not; docs/promotion-registry.md).
 let Config = {
 	SERVER_HOSTNAME:          Q.host
 	PREFERRED_URL_SCHEME:     "https"
