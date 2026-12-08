@@ -2,7 +2,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
     annotations:
-        argocd.argoproj.io/sync-wave: "46"
+        argocd.argoproj.io/sync-wave: "47"
     labels:
         holos.run/project: hello-app
     name: hello-app

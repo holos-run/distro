@@ -213,7 +213,7 @@ registry: [
 	// it is localPath (Storage, components/storage.cue). It too comes ahead of
 	// every component that claims a volume.
 	{name: "local-path", priority: "important"},
-	{name: "metrics-server", priority: "optional"},
+	{name: "metrics-server", priority: "important"},
 	// rustfs is the S3 store, RustFS standalone. It claims a volume of the
 	// default class and generates its keys with ExternalSecrets, so it comes
 	// after the storage entries and external-secrets; its Job registers the
