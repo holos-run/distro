@@ -1,0 +1,22 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+    labels:
+        app.kubernetes.io/part-of: render-worker
+    name: render-worker-promote
+    namespace: seabank-render
+rules:
+    - apiGroups:
+        - batch
+      resources:
+        - jobs
+      verbs:
+        - create
+        - get
+        - delete
+    - apiGroups:
+        - ""
+      resources:
+        - pods
+      verbs:
+        - list

@@ -1,0 +1,48 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+    labels:
+        app.kubernetes.io/part-of: render-worker
+    name: render-worker-promote-egress
+    namespace: seabank-render
+spec:
+    egress:
+        - toEndpoints:
+            - matchLabels:
+                k8s-app: kube-dns
+                k8s:io.kubernetes.pod.namespace: kube-system
+          toPorts:
+            - ports:
+                - port: "53"
+                  protocol: UDP
+                - port: "53"
+                  protocol: TCP
+              rules:
+                dns:
+                    - matchPattern: '*'
+        - toFQDNs:
+            - matchName: quay.marina.bank.internal
+            - matchName: github.com
+            - matchName: api.github.com
+            - matchName: ghcr.io
+            - matchName: pkg-containers.githubusercontent.com
+            - matchName: tmaproduction.blob.core.windows.net
+            - matchName: tuf-repo-cdn.sigstore.dev
+            - matchName: tuf-repo.github.com
+          toPorts:
+            - ports:
+                - port: "443"
+                  protocol: TCP
+        - toEndpoints:
+            - matchLabels:
+                gateway.networking.k8s.io/gateway-name: ingress
+                k8s:io.kubernetes.pod.namespace: istio-ingress
+          toPorts:
+            - ports:
+                - port: "443"
+                  protocol: TCP
+        - toEntities:
+            - kube-apiserver
+    endpointSelector:
+        matchLabels:
+            app: render-worker-promote

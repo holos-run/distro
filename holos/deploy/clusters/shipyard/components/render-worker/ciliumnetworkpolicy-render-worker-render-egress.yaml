@@ -1,0 +1,34 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+    labels:
+        app.kubernetes.io/part-of: render-worker
+    name: render-worker-render-egress
+    namespace: seabank-render
+spec:
+    egress:
+        - toEndpoints:
+            - matchLabels:
+                k8s-app: kube-dns
+                k8s:io.kubernetes.pod.namespace: kube-system
+          toPorts:
+            - ports:
+                - port: "53"
+                  protocol: UDP
+                - port: "53"
+                  protocol: TCP
+              rules:
+                dns:
+                    - matchPattern: '*'
+        - toFQDNs:
+            - matchName: quay.marina.bank.internal
+            - matchName: github.com
+            - matchName: proxy.golang.org
+            - matchName: sum.golang.org
+          toPorts:
+            - ports:
+                - port: "443"
+                  protocol: TCP
+    endpointSelector:
+        matchLabels:
+            app: render-worker-render
