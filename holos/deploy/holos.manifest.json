@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "536e2a773757962319f3278267d0d3579db4bc6f6f8a6593518815fd36d00f34",
+  "tree": "225e1d035a293a92ecb731188f4d8b11cb3a1b2e7b8242a91370947a274c084a",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -2101,7 +2101,7 @@
     {
       "path": "clusters/ate1/components/hello/service-hello.yaml",
       "digest": {
-        "sha256": "42ac0ebacfff0a8dec2a98d8052dee1c5dbaaaafbd1bdcb6281ea1485083e8f5"
+        "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
       },
       "component": "ate1:hello"
     },
@@ -6920,7 +6920,7 @@
     {
       "path": "clusters/cartography/components/hello/service-hello.yaml",
       "digest": {
-        "sha256": "42ac0ebacfff0a8dec2a98d8052dee1c5dbaaaafbd1bdcb6281ea1485083e8f5"
+        "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
       },
       "component": "cartography:hello"
     },
@@ -12831,7 +12831,7 @@
     {
       "path": "clusters/marina/components/hello/service-hello.yaml",
       "digest": {
-        "sha256": "42ac0ebacfff0a8dec2a98d8052dee1c5dbaaaafbd1bdcb6281ea1485083e8f5"
+        "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
       },
       "component": "marina:hello"
     },
@@ -20933,7 +20933,7 @@
     {
       "path": "clusters/shipyard/components/hello/service-hello.yaml",
       "digest": {
-        "sha256": "42ac0ebacfff0a8dec2a98d8052dee1c5dbaaaafbd1bdcb6281ea1485083e8f5"
+        "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
       },
       "component": "shipyard:hello"
     },
@@ -27558,7 +27558,7 @@
     {
       "path": "clusters/tidepool/components/hello/service-hello.yaml",
       "digest": {
-        "sha256": "42ac0ebacfff0a8dec2a98d8052dee1c5dbaaaafbd1bdcb6281ea1485083e8f5"
+        "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
       },
       "component": "tidepool:hello"
     },
@@ -32132,7 +32132,7 @@
     {
       "path": "clusters/treasury/components/hello/service-hello.yaml",
       "digest": {
-        "sha256": "42ac0ebacfff0a8dec2a98d8052dee1c5dbaaaafbd1bdcb6281ea1485083e8f5"
+        "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
       },
       "component": "treasury:hello"
     },
