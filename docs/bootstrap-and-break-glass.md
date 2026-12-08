@@ -22,12 +22,15 @@ cut-marina-over-to-its-trusted-artifact; Cutover from git, below). It says:
 - what to do when a bound claim lands (A bound claim on a promoting
   cluster).
 
-The cluster's Kargo promotes any tag of cmd/render's form in `trusted/apps`,
-attested or not, until the second check before the sync is built
-(Attested_Promotion, items 11 and 12). The gates hold for what the worker
-and break-glass push; anyone else who can push to `trusted`
-(`promotion-registry.md`, Who can push to trusted) can deploy to the
-cluster.
+The cluster's Kargo makes `Freight` of any tag of cmd/render's form in
+`trusted/apps`, attested or not, but the check before the sync
+(`promotion-registry.md`, The check before the sync) lets an `Application`
+sync only a digest that the worker or break-glass attested for the
+cluster. So a `Promotion` of an artifact anyone else pushed fails at
+`argocd-update`, and the root keeps its digest. The check is a Kyverno
+webhook that fails closed: while Kyverno or Quay is down, no promotion and
+no change of an `Application`'s source can land, and The check before the
+sync, below, says how a platform owner lifts it.
 
 Break-glass runs the same Go commands the worker runs, `cmd/render` and
 `cmd/promote`, from a platform owner's machine on the garage network, with
@@ -257,16 +260,13 @@ oras repo tags --registry-config "$pin/trusted.json" quay.$domain/trusted/apps |
 oras resolve --registry-config "$pin/trusted.json" quay.$domain/trusted/apps:<tag>
 ```
 
-Then, with the `argocd` CLI logged in as a platform owner (`holos/README.md`,
-Logging in):
-
-```sh
-argocd app set argocd-apps --revision sha256:<digest>
-argocd app get argocd-apps --refresh   # Synced, revision sha256:<digest>
-```
-
-Or with the admin kubeconfig, which needs no login: set the target and ask
-for a sync of it in one patch.
+Then, with the admin kubeconfig, set the target and ask for a sync of it in
+one patch. The admin is `system:masters`, which the root's identity rule
+admits; the digest must still have an attestation from a committed key,
+which a digest in `trusted` that the worker or break-glass promoted has.
+The `argocd app set argocd-apps --revision` variant that this page once
+gave is refused: Argo CD's server writes as its own ServiceAccount, which
+may sync the root but not change its spec.
 
 ```sh
 kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{
@@ -275,6 +275,10 @@ kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{
     "sync":{"revision":"sha256:<digest>",
       "syncOptions":["ServerSideApply=true","RespectIgnoreDifferences=true"]}}}'
 ```
+
+The patch changes the root's spec, so Kyverno checks the digest: while
+Kyverno or Quay is down it is refused, and Kyverno's webhook must be lifted
+first (The check before the sync, Lifting the webhook, below).
 
 An `operation` names its own sync options, in place of the root's, so it
 repeats both: without `RespectIgnoreDifferences`, the sync would put back
@@ -418,14 +422,15 @@ artifact while the fix is merged.
 
 ### A rogue tag
 
-Written, not run. Until the second check before the sync is built
-(Attested_Promotion, items 11 and 12), the `Warehouse` takes any tag of
-cmd/render's form in `trusted/apps`, attested or not, and the `Stage`
-promotes the newest (`docs/promotion-registry.md`, Who can push to
-trusted). A tag pushed there by anyone else is promoted like the worker's.
-One whose count is above the real ones, such as
-`99999999-20991231T000000Z-000000000000`, also stays the newest for good,
-so the `Warehouse` makes no `Freight` of any real tag after it.
+The `Warehouse` takes any tag of cmd/render's form in `trusted/apps`,
+attested or not (`docs/promotion-registry.md`, Who can push to trusted).
+A tag pushed there by anyone but the worker or break-glass becomes
+`Freight`, and its `Promotion` fails at `argocd-update`, refused by the
+check before the sync; the root keeps its digest. One whose count is above
+the real ones, such as `99999999-20991231T000000Z-000000000000`, also stays
+the newest for good, so the `Warehouse` makes no `Freight` of any real tag
+after it, and promotion stalls until it is removed. Run on marina on
+2026-12-08 (The check before the sync, the run, test 15).
 
 1. Freeze the `Stage`, and promote the last good `Freight` (Freeze, then
    promote the older Freight, steps 1 to 3).
@@ -443,6 +448,115 @@ so the `Warehouse` makes no `Freight` of any real tag after it.
 4. Find out who could push it (`docs/promotion-registry.md`, Who can push
    to trusted), and rotate that token. Unfreeze once the newest tag in
    `trusted/apps` is the worker's, as step 4 of the freeze says.
+
+## The check before the sync
+
+`promotion-registry.md`, The check before the sync, says what the two
+policies check and what they close. This is what a platform owner does
+with them. On marina:
+
+```sh
+cluster=marina
+export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+kubectl get validatingadmissionpolicybinding trusted-application-sources \
+  -o jsonpath='{.spec.validationActions}{"\n"}'                 # ["Deny"]
+kubectl get imagevalidatingpolicy trusted-artifacts-attested \
+  -o jsonpath='{.status.conditionStatus.ready}{"\n"}'           # true
+kubectl get validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg -o json |
+  jq '.webhooks[] | {name, failurePolicy, matchConditions}'
+```
+
+The last must show the webhook
+`ivpol.validate.kyverno.svc-fail-finegrained-trusted-artifacts-attested`,
+`failurePolicy: Fail`, with the `matchCondition` `spec-changed`,
+`request.operation == 'CREATE' || object.spec != oldObject.spec`. Kyverno
+copies a policy's conditions into its webhook only if every one compiles;
+without it the API server would call Kyverno on every status write.
+
+### When Kyverno or Quay is down
+
+Every change of an `Application`'s `spec` is refused: a promotion (Kargo
+changes the root's), the root's sync of a new apps artifact into its
+children, a claim owner's source edit, and Direct pin. Status writes,
+auto-sync and self-heal at the current digests go on, and the shape policy
+holds. A `Promotion` fails at `argocd-update`; the next one tries again.
+
+If only a promotion would fix Kyverno, that promotion is refused too,
+Kyverno's own `Application` with it. Do not exempt Kyverno's `Application`
+from the policy: an exempt `Application` is a way around it. Lift the
+webhook instead.
+
+### Lifting the webhook
+
+1. **Pause self-heal** of the `kyverno` `Application` and of the root, whose
+   self-heal would put the child's policy back, as Break-glass, step 1, does
+   for `render-worker`:
+
+   ```sh
+   for a in argocd-apps kyverno; do
+     kubectl -n argocd patch applications.argoproj.io $a --type json \
+       -p '[{"op":"remove","path":"/spec/syncPolicy/automated"}]'
+   done
+   ```
+
+   Each patch changes a spec, so Kyverno checks it: the digests are
+   attested, so it passes while Kyverno runs. If Kyverno is down, the call
+   fails and the patch is refused. Then delete Kyverno's webhook
+   configuration first, which nothing writes back while Kyverno is down,
+   and patch again:
+
+   ```sh
+   kubectl delete validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg
+   ```
+
+2. **Stop Kyverno and remove its webhook.** Scale the admission controller
+   to zero, wait for its pods to go, then delete the resource webhook
+   configuration, which Kyverno would otherwise write back:
+
+   ```sh
+   kubectl -n kyverno scale deploy/kyverno-admission-controller --replicas 0
+   kubectl -n kyverno wait pod -l app.kubernetes.io/component=admission-controller --for=delete --timeout=5m
+   kubectl delete validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg
+   ```
+
+   The shape policy still holds: only trusted digests, and only Kargo,
+   Argo CD and `system:masters` move the root.
+
+3. **Fix:** promote (a `Promotion` by hand, Rollback, step 3), pin
+   (Direct pin), or apply the fix to Kyverno by hand.
+
+4. **Start Kyverno.** Scale it back to three and check that it wrote its
+   configuration back with the `matchCondition` (the commands at the top of
+   this section):
+
+   ```sh
+   kubectl -n kyverno scale deploy/kyverno-admission-controller --replicas 3
+   until [ "$(kubectl -n kyverno get deploy kyverno-admission-controller \
+     -o jsonpath='{.status.readyReplicas}')" = 3 ]; do sleep 10; done
+   ```
+
+5. **Lift the pause:** sync the root, which puts back its own automated
+   policy and `kyverno`'s, as Break-glass, step 5, does on shipyard.
+
+### Rotating or revoking a key
+
+Commit the new public key in `holos/attestation-keys/` (both the policy and
+`cmd/promote` read it from there), or remove the revoked one. The policy
+checks an `Application` only when its `spec` changes, so the change does not
+re-check what runs. Re-admit each `Application` by changing its `spec`: an
+annotation does not; a no-op field such as `spec.info` does:
+
+```sh
+kubectl -n argocd get applications.argoproj.io -o name | while read a; do
+  kubectl -n argocd patch $a --type merge -p '{"spec":{"info":[{"name":"admitted","value":"'$(date -u +%Y%m%dT%H%M%SZ)'"}]}}' ||
+    echo "REFUSED $a"
+done
+```
+
+The root's identity rule admits the admin. An `Application` that is refused
+syncs a digest the remaining keys do not vouch for: promote a new commit
+with a current key first. Remove the `info` entries afterwards the same way
+(`"spec":{"info":null}`), which re-admits each once more.
 
 ## Bootstrap
 
@@ -696,6 +810,16 @@ Steps 1 and 2 then run from `$work/distro/holos`, as Bootstrap Argo CD in
    `Application`'s state and holds back neither the bootstrap nor any
    later promotion. Push its image and it syncs.
 
+   The root is applied as `system:masters` before either policy of the
+   check before the sync exists: the root then makes the `kyverno`
+   `Application`, which applies the shape policy at its first wave, then
+   Kyverno, then the attestation policy. Every later change of an
+   `Application`'s source is checked. Kyverno's admission controller reads
+   the private root once, at start, from the `private-ca` ConfigMap: if its
+   pods started before trust-manager wrote it into `kyverno`, restart it
+   (`kubectl -n kyverno rollout restart deploy/kyverno-admission-controller`),
+   or every check fails on Quay's certificate and refuses.
+
 9. **Check.** Every `Application` reports a digest in `trusted` as its
    revision, the `Stage` is `Healthy`, and no `Application` reads git:
 
@@ -709,7 +833,8 @@ Steps 1 and 2 then run from `$work/distro/holos`, as Bootstrap Argo CD in
      -o 'custom-columns=NAME:.metadata.name,TAG:.images[0].tag,DIGEST:.images[0].digest'
    ```
 
-   The second command prints nothing.
+   The second command prints nothing. Then check the policies, as The
+   check before the sync says at its top.
 
    Then start the worker on shipyard, or check that it runs, and merge a
    commit: it reaches the cluster through the worker and Kargo.
@@ -852,7 +977,18 @@ list and nothing else.
 
 ## Back to git
 
-Written, not run. The committed render of the cluster is the git render,
+Written, not run. The git render of a cluster that promotes holds the two
+policies of the check before the sync (the kyverno component renders them
+wherever the cluster promotes, in both renders, since the components
+artifact is the committed render), and both refuse every git source. So
+before step 3, pause the `kyverno` `Application`'s automated sync and the
+root's (The check before the sync, Lifting the webhook, step 1), and delete
+the `ValidatingAdmissionPolicyBinding` `trusted-application-sources` and the
+`ImageValidatingPolicy` `trusted-artifacts-attested`. Leave `kyverno` out
+of the syncs in steps 4 and 5, and its automated sync off, until a commit
+that stops the cluster promoting, one that drops `kargo` and `kyverno` from
+its components, is on `main`; otherwise its sync would put both back and
+refuse every `Application`. The committed render of the cluster is the git render,
 with its git root, so the way back is to apply that root and let it walk the
 waves, as the cutover did the other way. Every `Application` keeps its
 name, so nothing is orphaned; guard the claims as the cutover does, since

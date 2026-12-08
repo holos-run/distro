@@ -18,6 +18,8 @@ spec:
                 }}
               repoURL: oci://quay.marina.bank.internal/trusted/apps
               updateTargetRevision: true
+        retry:
+          timeout: 20m
         uses: argocd-update
   requestedFreight:
   - origin:

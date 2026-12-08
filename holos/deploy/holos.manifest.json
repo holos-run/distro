@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "bb1f81b5ccc182896076e28f2d0f46a6080d9685b3facda4ea0ebf97bd540da4",
+  "tree": "72ecb7c12b0b48b8ad0b43902ba6ed3e3a8ee221611f47952f3ee3d4623a0307",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -14175,7 +14175,7 @@
     {
       "path": "clusters/marina/components/kargo/stage-marina.yaml",
       "digest": {
-        "sha256": "531702af3d1d67164b64b8c5fb62099ee141fe6777d96e214ffaac3bc50b773b"
+        "sha256": "a29b0a2d50d4f9321a1c581ace010398e76ad78c1ed84ea647e90dc59f485435"
       },
       "component": "marina:kargo"
     },
@@ -14987,14 +14987,14 @@
     {
       "path": "clusters/marina/components/kyverno/deployment-kyverno-admission-controller.yaml",
       "digest": {
-        "sha256": "7d5649da44cc53ca31cd0c933c08c076f5976f53246de0bc5d0c08b6cbc9f558"
+        "sha256": "26348a285e48d2db47c052805bff2d9368b3a61a9d3375222f5c67fb71268f77"
       },
       "component": "marina:kyverno"
     },
     {
       "path": "clusters/marina/components/kyverno/imagevalidatingpolicy-trusted-artifacts-attested.yaml",
       "digest": {
-        "sha256": "51e50f5450ff56e18a1eab0110b6f6bc23f26cf1e1386b3ae5e6f3459c414208"
+        "sha256": "ce7d1a0d6525dd361ec498973cdc03a9cf444781d38c4920a651f222fef0620a"
       },
       "component": "marina:kyverno"
     },
@@ -15064,7 +15064,7 @@
     {
       "path": "clusters/marina/components/kyverno/validatingadmissionpolicybinding-trusted-application-sources.yaml",
       "digest": {
-        "sha256": "038b81cd8de993b0029969d64618820a1328b14170b75bf61f3265b00881fe02"
+        "sha256": "714f0f19c7b24f6544ae60a5ad9e915354ed7b87517ef498cfee6cd126721847"
       },
       "component": "marina:kyverno"
     },
