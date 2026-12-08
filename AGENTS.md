@@ -299,7 +299,7 @@ clusters are built.
 | Platform admins | a site's owners | `owners` under `sites` in `holos/clusters.cue` |
 | Software a vendor ships to tenants | a product | `holos/products/` |
 | A tenant choosing to run a product | a binding | `holos/bindings/<claim>-<product>.cue` |
-| A region, a datacenter, an environment | a site | `sites` in `holos/clusters.cue` |
+| A region, a datacenter, an environment | a site | `sites` in `holos/clusters.cue`; a site of your own keeps its values in a site directory, `docs/sites.md` |
 | A cluster flavour: storage, registry, ingress | a variant | `holos/README.md`, Variants |
 | An add-on, a package | a component | `holos/components/`, `holos/registry.cue` |
 | What a cluster installs | the stack, by priority | `holos/registry.cue`, `holos/README.md`, The stack |

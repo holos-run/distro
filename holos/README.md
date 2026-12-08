@@ -1054,6 +1054,11 @@ rather than repeat it, and each step points at the section with its commands.
 A rebuild of a cluster that exists is not this procedure from the top: start
 at Rebuilding a cluster, below, which saves the cluster's state first and uses
 these steps from step 8.
+
+A cluster at a site of your own keeps its real values in the site's
+directory, outside the checkout, and example values here: [A site of your
+own](../docs/sites.md) says what goes where.
+
 Steps 1 to 3 are a pull request, which merges before anything boots, since
 Argo CD syncs a cluster's tree from `main`. The rest are by hand.
 
