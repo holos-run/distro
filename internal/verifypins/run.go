@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 )
 
 const usage = `usage: verify-pins [-holos <dir>] [-deploy <dir>]
@@ -37,7 +38,7 @@ func (n failedError) Error() string {
 	return fmt.Sprintf("%d checks failed", int(n))
 }
 
-func run(ctx context.Context, args []string, stdout, stderr io.Writer, cmd commander, tags tagResolver) error {
+func run(ctx context.Context, args []string, stdout, stderr io.Writer, cmd commander, tags tagResolver, att attestationSource) error {
 	fs := flag.NewFlagSet("verify-pins", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	holos := fs.String("holos", "holos", "the CUE module whose pins/ package holds the pins and whose deploy/clusters holds the render")
@@ -49,7 +50,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, cmd comma
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	c := &checker{cmd: cmd, tags: tags, holosDir: *holos, deploy: *deploy}
+	c := &checker{cmd: cmd, tags: tags, att: att, holosDir: *holos, deploy: *deploy}
 
 	scanDeploy := true
 	switch {
@@ -83,9 +84,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, cmd comma
 }
 
 // Run is cmd/verify-pins: it parses args as the command's and checks with
-// cue and gh on PATH and the registries over the network.
+// cue and gh on PATH and the registries and GitHub's API over the network.
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
-	return run(ctx, args, stdout, stderr, execCommander{}, newRegistry())
+	return run(ctx, args, stdout, stderr, execCommander{}, newRegistry(), newGitHub(os.Getenv))
 }
 
 // Image is one distinct image, version and digest that passed: the pin that
@@ -103,13 +104,14 @@ type Image struct {
 // cluster's pins in holosDir/pins and every reference in deployDir, a
 // directory per cluster, prints what verify-pins prints to stdout, and
 // returns the images that passed. It fails if any check fails. It needs cue
-// and gh on PATH, gh signed in or GH_TOKEN set, and the network.
+// and gh on PATH and the network. gh needs no sign-in: the attestations are
+// read from GitHub's API without a token, or with GH_TOKEN where it is set.
 func Verify(ctx context.Context, holosDir, deployDir string, stdout io.Writer) ([]Image, error) {
-	return verify(ctx, holosDir, deployDir, stdout, execCommander{}, newRegistry())
+	return verify(ctx, holosDir, deployDir, stdout, execCommander{}, newRegistry(), newGitHub(os.Getenv))
 }
 
-func verify(ctx context.Context, holosDir, deployDir string, stdout io.Writer, cmd commander, tags tagResolver) ([]Image, error) {
-	c := &checker{cmd: cmd, tags: tags, holosDir: holosDir, deploy: deployDir}
+func verify(ctx context.Context, holosDir, deployDir string, stdout io.Writer, cmd commander, tags tagResolver, att attestationSource) ([]Image, error) {
+	c := &checker{cmd: cmd, tags: tags, att: att, holosDir: holosDir, deploy: deployDir}
 	failed, err := c.verifyAll(ctx, stdout, true)
 	if err != nil {
 		return nil, err

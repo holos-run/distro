@@ -39,9 +39,11 @@ jobs:
     # LAN.
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # contents: read is for the checkouts. gh attestation verify reads the
+    # contents: read is for the checkouts. verify-pins reads the
     # attestations of holos-run/controller and holos-run/authenticator,
-    # public repositories this token has no grant on, so attestations: read,
+    # public repositories this token has no grant on, from the REST API,
+    # which answers without a token; the token only raises the rate limit.
+    # So attestations: read,
     # which applies to this repository alone, would add nothing. The images
     # are public, so no packages grant either.
     permissions:
