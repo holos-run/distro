@@ -9,6 +9,8 @@
 //	                                a render Job's pod: clone, check out and run the commit's
 //	                                cmd/render in a new workspace
 //	render-worker start --cluster <c> [--commit <sha>] [--wait]
+//	render-worker hook              serve GitHub's push webhook: check its signature
+//	                                and ask each cluster's workflow for main's head
 //
 // start signals the cluster's workflow, promote-<cluster>, starting it if it
 // is not running. A request while it runs coalesces: the workflow renders
@@ -30,8 +32,11 @@
 //	RENDER_WORKER_KEY     the directory of the cosign key, cosign.key and cosign.password
 //	RENDER_WORKER_PROMOTE the promote binary, promote on PATH by default
 //	RENDER_WORKER_JOB_TEMPLATE the render Job's template, a batch/v1 Job as JSON
+//	RENDER_WORKER_POLL_INTERVAL how often each target's poll schedule polls main, 5m by default
 //
-// render's own environment is in render.go.
+// The worker also keeps a Temporal schedule per target, poll-main-<cluster>,
+// which polls main as the push webhook's fallback (poll.go). render's own
+// environment is in render.go, and hook's in hook.go.
 package main
 
 import (
@@ -44,8 +49,11 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
+	"slices"
 	"strings"
+	"time"
 
 	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/activity"
@@ -64,7 +72,8 @@ func main() {
 
 const usage = `usage: render-worker worker promote
        render-worker render --cluster <cluster> --commit <sha>
-       render-worker start --cluster <cluster> [--commit <sha>] [--wait]`
+       render-worker start --cluster <cluster> [--commit <sha>] [--wait]
+       render-worker hook`
 
 func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	if len(args) == 0 {
@@ -80,6 +89,8 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		return renderJob(ctx, args[1:], os.Stdout, os.Stderr)
 	case "start":
 		return start(ctx, args[1:], logger)
+	case "hook":
+		return runHook(ctx, args[1:], logger)
 	}
 	return errors.New(usage)
 }
@@ -161,6 +172,12 @@ func runWorker(logger *slog.Logger) error {
 		return fmt.Errorf("the render jobs: %w", err)
 	}
 	a.Jobs = jobs
+	every := PollInterval
+	if v := os.Getenv("RENDER_WORKER_POLL_INTERVAL"); v != "" {
+		if every, err = time.ParseDuration(v); err != nil || every < time.Minute {
+			return fmt.Errorf("RENDER_WORKER_POLL_INTERVAL: %q is not a duration of a minute or more", v)
+		}
+	}
 	c, err := dial(logger)
 	if err != nil {
 		return err
@@ -175,6 +192,18 @@ func runWorker(logger *slog.Logger) error {
 	w.RegisterActivityWithOptions(a.Newest, activity.RegisterOptions{Name: NewestActivity})
 	w.RegisterActivityWithOptions(a.Render, activity.RegisterOptions{Name: RenderActivity})
 	w.RegisterActivityWithOptions(a.Promote, activity.RegisterOptions{Name: PromoteActivity})
+	p := &Poller{Client: sdkClient{c}}
+	w.RegisterWorkflowWithOptions(PollMain, pollWorkflowOptions())
+	w.RegisterActivityWithOptions(p.LastRendered, activity.RegisterOptions{Name: LastRenderedActivity})
+	w.RegisterActivityWithOptions(p.SignalPromote, activity.RegisterOptions{Name: SignalPromoteActivity})
+	// The poll schedules: a failure to make one is logged, not fatal, so
+	// the worker still runs what a push or a start by hand asks for.
+	targets := slices.Sorted(maps.Keys(regs))
+	sctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	if err := ensureSchedules(sctx, c, targets, every, logger); err != nil {
+		logger.Error("the poll schedules", "error", err)
+	}
+	cancel()
 	logger.Info("polling", "taskQueue", PromoteQueue, "namespace", os.Getenv("TEMPORAL_NAMESPACE"))
 	return w.Run(worker.InterruptCh())
 }
