@@ -44,6 +44,7 @@ type tagResolver interface {
 type checker struct {
 	cmd      commander
 	tags     tagResolver
+	att      attestationSource
 	holosDir string
 	deploy   string // the rendered tree, a directory per cluster; holosDir/deploy/clusters when empty
 
@@ -152,10 +153,13 @@ func (c *checker) verifyAll(ctx context.Context, stdout io.Writer, scan bool) (i
 
 // ghVerifyArgs is the gh attestation verify of one image: an attestation of
 // the image at the digest, from the image's own repository, signed by its
-// release workflow as dispatched from main, on a GitHub-hosted runner.
-func ghVerifyArgs(s subject) []string {
+// release workflow as dispatched from main, on a GitHub-hosted runner. The
+// attestations are read from bundle, which verifyAttestation fetched, so gh
+// makes no call to GitHub's API and needs no token.
+func ghVerifyArgs(s subject, bundle string) []string {
 	return []string{
 		"attestation", "verify", "oci://" + s.image + "@" + s.digest,
+		"--bundle", bundle,
 		"--repo", s.repo,
 		"--signer-workflow", s.signerWorkflow(),
 		"--source-ref", releaseRef,
@@ -177,15 +181,30 @@ func (c *checker) check(ctx context.Context, s subject) []string {
 		problems = append(problems, fmt.Sprintf("%s:%s is %s, not this digest; pin the version's digest", s.image, tag, got))
 	}
 
-	out, err := c.cmd.output(ctx, ".", "gh", ghVerifyArgs(s)...)
-	if err == nil {
-		err = checkVerified(out, s.digest)
-	}
-	if err != nil {
+	if err := c.verifyAttestation(ctx, s); err != nil {
 		problems = append(problems, fmt.Sprintf("no attestation of %s@%s by %s@%s on a GitHub-hosted runner: %v",
 			s.image, s.digest, s.signerWorkflow(), releaseRef, err))
 	}
 	return problems
+}
+
+// verifyAttestation fetches the attestations the image's repository holds
+// for the digest, and has gh verify them offline with every flag.
+func (c *checker) verifyAttestation(ctx context.Context, s subject) error {
+	b, err := c.att.bundles(ctx, s.repo, s.digest)
+	if err != nil {
+		return err
+	}
+	path, cleanup, err := writeBundles(b)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	out, err := c.cmd.output(ctx, ".", "gh", ghVerifyArgs(s, path)...)
+	if err != nil {
+		return err
+	}
+	return checkVerified(out, s.digest)
 }
 
 // checkVerified reads gh attestation verify --format json, which gh prints

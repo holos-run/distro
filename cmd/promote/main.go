@@ -52,8 +52,10 @@
 // CA.
 //
 // The pins gate runs verify-pins (internal/verifypins), which needs cue and
-// gh on PATH, gh signed in or GH_TOKEN set, a read-only token being enough,
-// and the network to ghcr.io and the GitHub API. Commit signatures need gpg.
+// gh on PATH and the network to ghcr.io and the GitHub API. It needs no
+// GitHub credential: it reads the attestations of the public repositories
+// it checks without a token, and gh verifies them offline. GH_TOKEN, where
+// set, only raises the API's rate limit. Commit signatures need gpg.
 //
 // # The gates
 //

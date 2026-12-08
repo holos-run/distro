@@ -67,8 +67,17 @@
 //
 // Output is one line per distinct image, version and digest, with the
 // clusters that pin and render it, then a summary. The exit status is 1 if
-// anything fails, and 0 otherwise. The program needs cue and gh on PATH, gh
-// signed in or GH_TOKEN set, and the network.
+// anything fails, and 0 otherwise. The program needs cue and gh on PATH, and
+// the network.
+//
+// It needs no GitHub credential. It reads each digest's attestations from
+// GitHub's REST API, GET /repos/{owner}/{repo}/attestations/{digest}, which
+// answers without a token for a public repository, as both are, and gh
+// attestation verify --bundle checks them offline, with every flag above,
+// against the public-good Sigstore root, and makes no call to the API. A
+// token in GH_TOKEN, where set, as in CI, is sent to the API to raise its
+// rate limit, 60 calls an hour without one; a run makes one call per
+// distinct image and digest.
 package main
 
 import (

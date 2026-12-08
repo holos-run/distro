@@ -78,6 +78,14 @@ func (f *fake) output(_ context.Context, dir, name string, args ...string) ([]by
 		return json.Marshal(export)
 	case "gh":
 		ref, repo := args[2], args[slices.Index(args, "--repo")+1]
+		// gh reads the bundles verify-pins fetched, and calls no API.
+		i := slices.Index(args, "--bundle")
+		if i < 0 {
+			return nil, errors.New("gh: no --bundle")
+		}
+		if b, err := os.ReadFile(args[i+1]); err != nil || string(b) != "{\"repo\":\""+repo+"\"}\n" {
+			return nil, fmt.Errorf("gh: --bundle %s holds %q, %v", args[i+1], b, err)
+		}
 		// gh checks every flag; the fake trusts that the release workflow,
 		// main and a hosted runner go with the repository.
 		if want := repo + "/.github/workflows/release.yaml"; args[slices.Index(args, "--signer-workflow")+1] != want {
@@ -94,6 +102,12 @@ func (f *fake) output(_ context.Context, dir, name string, args ...string) ([]by
 		return []byte(`[{"verificationResult":{"statement":{"subject":[{"name":"x","digest":{"sha256":"` + digest + `"}}]}}}]`), nil
 	}
 	return nil, fmt.Errorf("unexpected command %s", name)
+}
+
+// bundles stands for GitHub's API: it answers for any repository, and gh
+// decides what verifies.
+func (f *fake) bundles(_ context.Context, repo, digest string) ([]byte, error) {
+	return []byte(`{"repo":"` + repo + `"}` + "\n"), nil
 }
 
 func (f *fake) resolve(_ context.Context, image, tag string) (string, error) {
@@ -318,7 +332,7 @@ func TestRun(t *testing.T) {
 			dir := writeHolos(t, tc.clusters)
 			f := newFake()
 			var stdout, stderr bytes.Buffer
-			err := run(context.Background(), []string{"-holos", dir}, &stdout, &stderr, f, f)
+			err := run(context.Background(), []string{"-holos", dir}, &stdout, &stderr, f, f, f)
 			if tc.failed == 0 && err != nil {
 				t.Fatalf("run: %v\n%s", err, stdout.String())
 			}
@@ -343,7 +357,7 @@ func TestNoRenderedTree(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "pins", "marina.cue"), clusterFile("marina", cluster{"0.22.0", auth0220, "0.23.1", ctrl0231, nil}))
 	f := newFake()
-	err := run(context.Background(), []string{"-holos", dir}, new(bytes.Buffer), new(bytes.Buffer), f, f)
+	err := run(context.Background(), []string{"-holos", dir}, new(bytes.Buffer), new(bytes.Buffer), f, f, f)
 	if err == nil || !strings.Contains(err.Error(), "the rendered tree") {
 		t.Errorf("got %v", err)
 	}
@@ -351,9 +365,10 @@ func TestNoRenderedTree(t *testing.T) {
 
 func TestGhVerifyArgs(t *testing.T) {
 	c, _ := componentByPin("holosController")
-	got := ghVerifyArgs(subject{component: c, version: "0.23.0", digest: ctrl0230})
+	got := ghVerifyArgs(subject{component: c, version: "0.23.0", digest: ctrl0230}, "/tmp/b.jsonl")
 	want := []string{
 		"attestation", "verify", "oci://ghcr.io/holos-run/holos-controller@" + ctrl0230,
+		"--bundle", "/tmp/b.jsonl",
 		"--repo", "holos-run/controller",
 		"--signer-workflow", "holos-run/controller/.github/workflows/release.yaml",
 		"--source-ref", "refs/heads/main",
@@ -447,7 +462,7 @@ treasury: {
 func TestCueFailure(t *testing.T) {
 	f := newFake()
 	f.cueErr = errors.New("cue: exit status 1: pinned.\"marina.holosController.digest\": conflicting values")
-	err := run(context.Background(), nil, new(bytes.Buffer), new(bytes.Buffer), f, f)
+	err := run(context.Background(), nil, new(bytes.Buffer), new(bytes.Buffer), f, f, f)
 	if err == nil || !strings.Contains(err.Error(), "evaluating holos/pins") {
 		t.Errorf("got %v", err)
 	}
@@ -483,7 +498,7 @@ func TestBump(t *testing.T) {
 	marina, treasury := filepath.Join(dir, "pins", "marina.cue"), filepath.Join(dir, "pins", "treasury.cue")
 	f := newFake()
 	var stdout bytes.Buffer
-	err := run(context.Background(), []string{"-holos", dir, "bump", "holosController", "0.23.0", "marina"}, &stdout, new(bytes.Buffer), f, f)
+	err := run(context.Background(), []string{"-holos", dir, "bump", "holosController", "0.23.0", "marina"}, &stdout, new(bytes.Buffer), f, f, f)
 	if err != nil {
 		t.Fatalf("bump: %v\n%s", err, stdout.String())
 	}
@@ -509,14 +524,14 @@ func TestBump(t *testing.T) {
 	}
 	// The render still has 0.23.1 for marina, which the next full check
 	// reports.
-	if err := run(context.Background(), []string{"-holos", dir}, new(bytes.Buffer), new(bytes.Buffer), f, f); err == nil {
+	if err := run(context.Background(), []string{"-holos", dir}, new(bytes.Buffer), new(bytes.Buffer), f, f, f); err == nil {
 		t.Error("full check before the render: no error")
 	}
 
 	// A version whose digest is not attested by the controller's release
 	// leaves the files alone.
 	f.attested["oci://"+ctrlImage+"@"+ctrl0231] = "holos-run/someone-else"
-	err = run(context.Background(), []string{"-holos", dir, "bump", "holosController", "0.23.1", "marina"}, new(bytes.Buffer), new(bytes.Buffer), f, f)
+	err = run(context.Background(), []string{"-holos", dir, "bump", "holosController", "0.23.1", "marina"}, new(bytes.Buffer), new(bytes.Buffer), f, f, f)
 	if err == nil || !strings.Contains(err.Error(), "refusing to pin holosController 0.23.1") {
 		t.Errorf("unattested bump: got %v", err)
 	}
@@ -536,7 +551,7 @@ func TestBump(t *testing.T) {
 		{"bump", "holosController", "v0.23.1", "treasury"},
 		{"bump", "holosController", "0.23.1"},
 	} {
-		if err := run(context.Background(), append([]string{"-holos", dir}, args...), new(bytes.Buffer), new(bytes.Buffer), f, f); err == nil {
+		if err := run(context.Background(), append([]string{"-holos", dir}, args...), new(bytes.Buffer), new(bytes.Buffer), f, f, f); err == nil {
 			t.Errorf("%v: no error", args)
 		}
 	}
@@ -609,7 +624,7 @@ func TestVerifyDeployDir(t *testing.T) {
 	deploy := t.TempDir()
 	write(t, filepath.Join(deploy, "marina", "components", "c0", "deployment.yaml"), "image: "+ctrlImage+":v0.23.1@"+ctrl0231+"\n")
 	f := newFake()
-	images, err := verify(context.Background(), dir, deploy, new(bytes.Buffer), f, f)
+	images, err := verify(context.Background(), dir, deploy, new(bytes.Buffer), f, f, f)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -617,10 +632,10 @@ func TestVerifyDeployDir(t *testing.T) {
 		t.Errorf("images: %+v", images)
 	}
 	write(t, filepath.Join(deploy, "marina", "components", "c1", "deployment.yaml"), "image: "+ctrlImage+":v0.23.1@"+unknown+"\n")
-	if _, err := verify(context.Background(), dir, deploy, new(bytes.Buffer), f, f); err == nil {
+	if _, err := verify(context.Background(), dir, deploy, new(bytes.Buffer), f, f, f); err == nil {
 		t.Error("a rendered digest that is not the pin passed")
 	}
-	if err := run(context.Background(), []string{"-holos", dir, "-deploy", deploy, "bump", "holosController", "0.23.1", "marina"}, new(bytes.Buffer), new(bytes.Buffer), f, f); err == nil {
+	if err := run(context.Background(), []string{"-holos", dir, "-deploy", deploy, "bump", "holosController", "0.23.1", "marina"}, new(bytes.Buffer), new(bytes.Buffer), f, f, f); err == nil {
 		t.Error("-deploy with bump was taken")
 	}
 }
