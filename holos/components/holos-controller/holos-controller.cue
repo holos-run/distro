@@ -113,6 +113,14 @@ import (
 //
 //	crd/keycloak.holos.run_users.yaml                 sha256:87e220655b3ee0610d92b7a3c699b5b710fd75a42ac13fb97c3d6d230f0ea1d9
 //
+// 0.32.0's are 0.31.0's but for one file: the Organization gains spec.robots,
+// several robots each with its own role, delivered as a Docker config, an
+// Argo CD repo-creds Secret or a Kargo image credential, and status.robots and
+// the RobotsReady condition. spec.robot is unchanged. There is no new kind and
+// no RBAC change:
+//
+//	crd/quay.holos.run_organizations.yaml             sha256:650d3a1b0887315c5003b2dd26df92401a2afd0155d75892894c7eb7bee9c74c
+//
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for
 // every kind it serves and needs each kind's CRD to start. From 0.25.0 the
 // ninth, Atespace's, on every cluster, though the manager starts its
