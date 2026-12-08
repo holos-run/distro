@@ -238,6 +238,23 @@ import (
 		chart: #Digest
 	}
 
+	// kyverno is Kyverno's release, written without its v: with a v the tag
+	// of both its images, the admission controller's, whose index digest is
+	// digest, and its init container's, kyvernopre, whose index digest is
+	// pre; and its chart, which numbers apart from the release, by version
+	// and digest, the digest for the reader, since holos pulls a chart by
+	// version (components/kyverno.cue). Optional, as only a cluster that
+	// names the component pins it, and cue vet refuses one that names it
+	// without this pin (clusters.cue).
+	kyverno?: {
+		#Image
+		pre: #Digest
+		chart: {
+			version: #Version
+			digest:  #Digest
+		}
+	}
+
 	// kubectl is alpine/kubectl's, which keycloak-realm's Job runs.
 	kubectl: #Image
 

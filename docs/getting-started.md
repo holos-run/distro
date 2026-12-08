@@ -54,9 +54,9 @@ manifests in git are exactly what the CUE renders, and CI holds every pull
 request to it.
 
 What was rendered is in `deploy/clusters/<cluster>/components/<component>/`.
-Four clusters, `treasury`, `cartography`, `marina` and `shipyard`, are the ones
-the project runs in its own garage, and the fifth, `tidepool`, is a newcomer's
-laptop cluster, Talos in Docker; `clusters.cue` describes them. A good first
+Five clusters, `treasury`, `cartography`, `marina`, `shipyard` and `ate1`,
+are the ones the project runs in its own garage, and the sixth, `tidepool`, is
+a newcomer's laptop cluster, Talos in Docker; `clusters.cue` describes them. A good first
 read is one small component and the CUE it came from:
 
 ```sh

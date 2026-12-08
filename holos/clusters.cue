@@ -245,6 +245,20 @@ import (
 		_kargoPinned: "\(name) names kargo but sets no pins.kargo (pins/\(name).cue)"
 	}
 
+	// A cluster that names kyverno sets the pin it runs, pins.kyverno
+	// (components/kyverno.cue), and a cluster that promotes, which names
+	// kargo and runs Quay, names kyverno: the check before the sync is
+	// Kyverno's (Promotion.policy, components/promotion.cue), and without it
+	// anyone who can push to trusted could deploy to the cluster.
+	_kyvernoPinned: "names kyverno with its pin"
+	if list.Contains(components, "kyverno") && pins.kyverno == _|_ {
+		_kyvernoPinned: "\(name) names kyverno but sets no pins.kyverno (pins/\(name).cue)"
+	}
+	_kyvernoPromotes: "a cluster that promotes names kyverno"
+	if list.Contains(components, "kargo") && variant.registry == "quay" && !list.Contains(components, "kyverno") {
+		_kyvernoPromotes: "\(name) names kargo and runs Quay, so it promotes, but does not name kyverno, whose policy checks every Application's source (components/promotion.cue)"
+	}
+
 	// A cluster that names temporal sets its pin, pins.temporal, and runs
 	// holos-controller 0.29.0 or later, the first release with the
 	// GroupAttribute kind, which grants the platform's owners Temporal's
@@ -1025,6 +1039,7 @@ clusters: marina: {
 		"machines-api",
 		"kro",
 		"app-definition",
+		"kyverno",
 		"kargo",
 	]
 	// The microvm pool's nodes run the microVM class beside gVisor.

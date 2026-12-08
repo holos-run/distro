@@ -1237,6 +1237,7 @@ entries have no hand step.
 | `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard, in the ambient namespace `temporal` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
 | `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard, which Argo CD neither prunes nor deletes |
 | `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
+| `kyverno` | Kyverno 1.20.0 from its OCI chart 3.10.0, images by digest, on marina, in `kyverno` (restricted, not in the mesh): its CRDs, which Argo CD neither prunes nor deletes, and the admission controller alone, three replicas with a PodDisruptionBudget; on a cluster that promotes, the check before the sync, the `ValidatingAdmissionPolicy` `trusted-application-sources` and the `ImageValidatingPolicy` `trusted-artifacts-attested` on every `Application` (Kyverno, below) |
 | `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root; no API server or UI (Kargo, below) |
 | `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (marina), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
@@ -7137,6 +7138,74 @@ kubectl auth can-i patch applications.argoproj.io -n argocd --as system:servicea
 # yes
 kubectl auth can-i patch applications.argoproj.io -n default --as system:serviceaccount:kargo:kargo-controller
 # no
+```
+
+### Kyverno
+
+Kyverno runs the one admission webhook the platform writes for a rule CEL in
+the API server cannot express: a check of an attestation's signature against
+the registry. Only marina takes it: a cluster names `kyverno` and pins
+`kyverno` (`pins/<cluster>.cue`), and cue vet refuses a cluster that
+promotes, one that runs Quay and names `kargo`, without it
+(`clusters.cue`). Release 1.20.0, images `ghcr.io/kyverno/kyverno` and
+`ghcr.io/kyverno/kyvernopre` by index digest, from the OCI chart
+`oci://ghcr.io/kyverno/charts/kyverno` 3.10.0. `Kyverno`
+(`components/kyverno.cue`) holds the names.
+
+- **What runs.** The admission controller alone, three replicas with a
+  `PodDisruptionBudget`, in `kyverno`, restricted and outside the mesh. The
+  background, cleanup and reports controllers are off, and so are the
+  reports, `PolicyException`s of either kind, Kyverno's own generated
+  `ValidatingAdmissionPolicy`s and the webhook that protects generated
+  objects' labels.
+- **The webhooks.** The chart renders none. Kyverno registers its own at
+  runtime, in the `service:` form, with a `caBundle` from the CA it makes and
+  renews itself in its namespace's Secrets `kyverno-svc.kyverno.svc.kyverno-tls-*`:
+  `kyverno-resource-validating-webhook-cfg`, which holds one webhook per
+  policy, with the policy's `matchConditions` and `failurePolicy`, and the
+  ones for its own kinds, which fail closed. With no policy of a kind, no
+  webhook for it matches anything else. Not the private CA's certificate:
+  Kyverno reads the CA it writes into `caBundle` from a Secret, and the
+  private root is in the cluster only as trust-manager's `ConfigMap`.
+- **The registry.** The admission controller trusts the private CA, and so
+  the cluster's Quay, through the private-ca `ConfigMap` in a directory of
+  `SSL_CERT_DIR`, as Kargo's controller does; restart it after the root is
+  rotated. It pulls with `trusted-sync`, `trusted+sync`'s credential, which
+  the trusted `Organization` writes into `kyverno` under the kyverno
+  component's `ReferenceGrant`
+  ([docs/promotion-registry.md](../docs/promotion-registry.md)).
+- **The check before the sync.** On a cluster that promotes
+  (`Promotion.policy`, `components/promotion.cue`), the kyverno component
+  renders two policies on the `Application`s in `argocd`. The
+  `ValidatingAdmissionPolicy` `trusted-application-sources`, at wave -1, in
+  the API server: every source is `oci://quay.$domain/trusted/apps` or
+  `.../trusted/components`, exactly, at a digest; no source hydrator; the
+  cluster itself as destination; no Helm, Kustomize, plugin or Jsonnet on a
+  platform `Application`; a sync operation that sets no manifests and names
+  the spec's own source and revision; and only Kargo's controller, Argo
+  CD's application controller and `system:masters` may change the root's
+  spec. The `ImageValidatingPolicy` `trusted-artifacts-attested`, at wave 1,
+  in Kyverno's webhook, called only when an `Application` is created or its
+  `spec` changes: each digest has an SLSA v1 provenance attestation from a
+  key in `attestation-keys/` that names the cluster and the artifact.
+  [docs/promotion-registry.md](../docs/promotion-registry.md), Who can push
+  to trusted, says what they close;
+  [docs/bootstrap-and-break-glass.md](../docs/bootstrap-and-break-glass.md)
+  says how a platform owner lifts the webhook.
+
+#### Checking Kyverno
+
+```sh
+export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+kubectl -n kyverno get pods
+# three kyverno-admission-controller pods Running
+kubectl get imagevalidatingpolicy trusted-artifacts-attested \
+  -o jsonpath='{.status.conditionStatus.ready}{"\n"}'
+# true
+kubectl get validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg -o json |
+  jq '.webhooks[] | {name, failurePolicy, matchConditions}'
+# ivpol.validate.kyverno.svc-fail-finegrained-trusted-artifacts-attested, with the
+# matchCondition spec-changed
 ```
 
 ## Projects

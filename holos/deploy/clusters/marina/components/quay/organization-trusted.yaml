@@ -31,6 +31,9 @@ spec:
             - format: Kargo
               name: trusted-sync
               namespace: kargo-shared-resources
+            - format: DockerConfigJSON
+              name: trusted-sync
+              namespace: kyverno
     syncedTeams:
         - name: platformowners
           oidcGroup: /platform/owners

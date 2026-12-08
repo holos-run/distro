@@ -232,6 +232,12 @@ import (
 	ProjectConfig?: [_]: {apiVersion: "kargo.akuity.io/v1alpha1", metadata: {...}, ...}
 	Warehouse?: [_]: {apiVersion: "kargo.akuity.io/v1alpha1", metadata: {...}, ...}
 	Stage?: [_]: {apiVersion: "kargo.akuity.io/v1alpha1", metadata: {...}, ...}
+
+	// Kyverno's ImageValidatingPolicy, policies.kyverno.io/v1, which its
+	// 1.20.0 CRDs serve (components/kyverno), the one Kyverno policy the
+	// platform writes (Promotion.policy). Cluster-scoped; metadata is opened
+	// for a sync wave.
+	ImageValidatingPolicy?: [_]: {apiVersion: "policies.kyverno.io/v1", metadata: {...}, ...}
 }
 
 // #GeneratorKinds are the namespaced generator kinds of

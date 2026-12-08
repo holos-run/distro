@@ -426,6 +426,21 @@ registry: [
 	// components. Only a cluster that names it, with temporal and its pin,
 	// takes it.
 	{name: "render-worker", priority: "optional"},
+	// kyverno is Kyverno's admission controller (components/kyverno): its
+	// CRDs, which Argo CD neither prunes nor deletes, and the webhook it
+	// registers itself; on a cluster that promotes, also the check before
+	// the sync (Promotion.policy): the ValidatingAdmissionPolicy on every
+	// Application's source, at a wave before the chart, so the shape rules
+	// hold before the webhook exists, and the ImageValidatingPolicy on its
+	// digest, at a wave after it, with trusted+sync's credential in its
+	// namespace under its own ReferenceGrant. It needs quay, whose
+	// Organization writes that credential, and trust-manager's private-ca
+	// bundle, through which it trusts the cluster's Quay. It comes before
+	// kargo, whose Stage's promotions the policies check, and before the
+	// claims, whose Applications they check too. Only a cluster that names
+	// it, with its pin, takes it; a cluster that promotes must
+	// (clusters.cue).
+	{name: "kyverno", priority: "optional"},
 	// kargo is Akuity's Kargo (components/kargo): its CRDs, which Argo CD
 	// neither prunes nor deletes, its controllers, its webhook server with a
 	// serving certificate from the private CA, and the Role that lets its

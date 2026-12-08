@@ -45,6 +45,11 @@ Kargo: {
 	systemNamespace: "kargo-system-resources"
 	sharedNamespace: "kargo-shared-resources"
 
+	// controller is the controller's ServiceAccount, by the user name the
+	// API server knows it by: it alone runs argocd-update, so it alone moves
+	// the root Application (Promotion.policy, components/promotion.cue).
+	controller: user: "system:serviceaccount:\(namespace):kargo-controller"
+
 	// webhook is the webhook server's Service, by the name the API server
 	// dials, the Certificate the chart's configurations take their caBundle
 	// from (cert-manager's inject-ca-from, which the chart always writes),

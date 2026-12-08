@@ -44,8 +44,14 @@ start, with `cluster=marina`; `domain` is the cluster's ingress domain and
 
 The commands are bash. The machine needs `git`, Go at the version `go.mod`
 asks for, `kubectl`, `jq`, `oras`, `curl`, and, for `cmd/promote`, `gpg`
-and `gh` on PATH, and `cue`, which `holos/tools.sh` installs. `cosign` is
-optional, for a second check of an attestation.
+and `gh` on PATH, and `cue`, which `holos/tools.sh` installs. Break-glass
+itself does not run `cosign`: `cmd/promote` writes, signs and verifies the
+attestation itself, in Go (`cmd/promote/attest.go`). Checking an attestation by hand, as step 4 and
+`promotion-registry.md` do, needs `cosign` v3, which `holos/tools.sh` does
+not install: take the release for the machine from
+<https://github.com/sigstore/cosign/releases> (v3.1.6 was used on
+2026-12-08), check it against the release's `cosign_checksums.txt`, and put
+it on PATH. The `oras` check in step 4 needs no cosign.
 
 ## Where the credentials are
 
@@ -93,7 +99,10 @@ kubectl -n argocd patch applications.argoproj.io argocd-apps --type json \
 kubectl -n argocd patch applications.argoproj.io render-worker --type json \
   -p '[{"op":"remove","path":"/spec/syncPolicy/automated"}]'
 kubectl -n seabank-render scale deploy/render-worker-promote --replicas 0
-kubectl -n seabank-render rollout status deploy/render-worker-promote
+# Wait until its pod is gone, not only scaled: a pod that is stopping can
+# still finish an activity.
+kubectl -n seabank-render wait pod -l app=render-worker-promote --for=delete --timeout=5m
+kubectl -n seabank-render get pods -l app=render-worker-promote   # No resources found
 ```
 
 While it is stopped, a push to `main` still reaches the hook, which
@@ -205,7 +214,10 @@ export KUBECONFIG=$HOME/.config/holos/talos/shipyard/kubeconfig
 kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{"operation":{
   "initiatedBy":{"username":"break-glass"},
   "sync":{"prune":true,"syncOptions":["ServerSideApply=true"]}}}'
-kubectl -n seabank-render rollout status deploy/render-worker-promote
+# rollout status returns at once while the Deployment still asks for 0
+# replicas, so wait for the replica the root's sync puts back to be ready.
+until [ "$(kubectl -n seabank-render get deploy render-worker-promote \
+  -o jsonpath='{.status.readyReplicas}')" = 1 ]; do sleep 10; done
 kubectl -n argocd get applications.argoproj.io argocd-apps render-worker \
   -o custom-columns='NAME:.metadata.name,AUTO:.spec.syncPolicy.automated,SYNC:.status.sync.status'
 ```

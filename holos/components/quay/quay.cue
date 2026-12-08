@@ -587,11 +587,12 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		// Organization in this namespace. One for each Secret, by its name,
 		// so a grant never reaches a Secret the platform did not name. Wave
 		// -1, so it is there before the Organization asks for it. Not the
-		// one into Kargo's shared namespace, which the kargo component
-		// renders: the namespace is the chart's, and a grant here would fail
-		// this sync on a new cluster until Kargo, later in the stack, made it.
+		// ones into Kargo's shared namespace and Kyverno's, which the kargo
+		// and kyverno components render: each namespace is theirs, and a
+		// grant here would fail this sync on a new cluster until the
+		// component, later in the stack, made it.
 		for O in Q.organizations if O.rendered for R in O.robots for S in R.secrets
-		if S.namespace != Kargo.sharedNamespace {
+		if S.namespace != Kargo.sharedNamespace && S.namespace != Kyverno.namespace {
 			ReferenceGrant: (S.name): (#RobotGrant & {secret: S}).grant
 		}
 
