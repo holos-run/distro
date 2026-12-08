@@ -33,9 +33,11 @@ import (
 // renders whatever asked for it. So a payload cannot steer a render to any
 // commit but main's head, and the payload's after is only logged.
 //
-// It holds the webhook's secret and a Temporal client of its own, which may
-// signal and start workflows in the worker's Temporal namespace, and nothing
-// else: no registry token, no key, no Kubernetes API token.
+// It holds the webhook's secret and a Temporal client of its own, and
+// nothing else: no registry token, no key, no Kubernetes API token. The
+// client's role is write on the worker's Temporal namespace, but the
+// distro's Temporal server lets a temporal-hook- client make no call but
+// signal-with-start (images/temporal-server/authorizer.go).
 //
 // The environment, beside dial's TEMPORAL_*:
 //
@@ -48,8 +50,21 @@ const (
 	// mainRef is the only ref whose push starts a render.
 	mainRef = "refs/heads/main"
 	// maxPayload is the most of a request's body the hook reads. GitHub
-	// caps a payload at 25 MB; a push's, of at most 20 commits, is far less.
+	// caps a payload at 25 MB, and a push's lists up to 2048 commits, so a
+	// very large push can pass it: the hook answers 413, and the poll
+	// schedule picks the push up instead.
 	maxPayload = 5 << 20
+	// maxInFlight is how many requests the hook reads at once; one more
+	// is answered 503 at once. With maxPayload it bounds the bodies in
+	// memory to 20 MB, well inside the pod's limit.
+	maxInFlight = 4
+	// signalTimeout bounds the signals of one request. It does not end
+	// when GitHub hangs up, after 10 s, so a signal that started finishes;
+	// with the server's ReadTimeout, 30 s, it keeps a request inside the
+	// WriteTimeout, 60 s.
+	signalTimeout = 20 * time.Second
+	// maxLogged is the most of an unauthenticated header value logged.
+	maxLogged = 64
 	// deliveryTTL is how long the hook remembers a delivery: GitHub
 	// redelivers a delivery of the last three days.
 	deliveryTTL = 72 * time.Hour
@@ -143,6 +158,27 @@ type Hook struct {
 	Log    *slog.Logger
 
 	seen *deliveries
+	// inFlight holds a slot per request being read (maxInFlight).
+	inFlight chan struct{}
+
+	mu sync.Mutex
+	// lastHead is the after of the last push the hook signalled for.
+	lastHead string
+}
+
+// newHook is a Hook with its delivery record and its request slots.
+func newHook(h *Hook) *Hook {
+	h.seen = newDeliveries()
+	h.inFlight = make(chan struct{}, maxInFlight)
+	return h
+}
+
+// clip is an unauthenticated value cut to maxLogged bytes for a log line.
+func clip(v string) string {
+	if len(v) > maxLogged {
+		return v[:maxLogged] + "..."
+	}
+	return v
 }
 
 // pushEvent is what the hook reads of a push's payload.
@@ -179,6 +215,13 @@ func (h *Hook) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.answer(w, http.StatusMethodNotAllowed, hookResult{Result: "refused", Detail: "POST only"})
 		return
 	}
+	select {
+	case h.inFlight <- struct{}{}:
+		defer func() { <-h.inFlight }()
+	default:
+		h.answer(w, http.StatusServiceUnavailable, hookResult{Result: "busy", Detail: "too many requests at once"})
+		return
+	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxPayload+1))
 	if err != nil {
 		h.answer(w, http.StatusBadRequest, hookResult{Result: "refused", Detail: "reading the body"})
@@ -197,7 +240,7 @@ func (h *Hook) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	delivery := r.Header.Get("X-GitHub-Delivery")
 	event := r.Header.Get("X-GitHub-Event")
 	if !validSignature(secret, body, r.Header.Get("X-Hub-Signature-256")) {
-		h.Log.Warn("refused: bad or missing signature", "delivery", delivery, "event", event, "remote", r.RemoteAddr)
+		h.Log.Warn("refused: bad or missing signature", "delivery", clip(delivery), "event", clip(event), "remote", r.RemoteAddr)
 		h.answer(w, http.StatusUnauthorized, hookResult{Result: "refused", Detail: "bad or missing X-Hub-Signature-256"})
 		return
 	}
@@ -232,15 +275,35 @@ func (h *Hook) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.answer(w, http.StatusOK, hookResult{Result: "ignored", Detail: why})
 		return
 	}
+	// The signed body's ref and after, beside the delivery's id: a replay
+	// of a signed push under a new id, or a second push of the head already
+	// asked for, starts nothing.
+	pushKey := "push " + p.Ref + " " + p.After
+	h.mu.Lock()
+	again := p.After != "" && p.After == h.lastHead
+	h.mu.Unlock()
+	if again || !h.seen.claim(pushKey) {
+		h.Log.Warn("ignored: head already asked for", "delivery", delivery, "after", p.After)
+		h.answer(w, http.StatusOK, hookResult{Result: "ignored", Detail: "main's head " + p.After + " already asked for"})
+		return
+	}
+	// The signals outlive GitHub's hang-up, within signalTimeout.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), signalTimeout)
+	defer cancel()
 	for _, c := range h.Clusters {
-		if err := h.Signal(r.Context(), Request{Cluster: c}); err != nil {
-			// Forget the delivery, so GitHub's redelivery tries again.
+		if err := h.Signal(ctx, Request{Cluster: c}); err != nil {
+			// Forget the delivery and the push, so GitHub's redelivery
+			// tries again.
 			h.seen.release(delivery)
+			h.seen.release(pushKey)
 			h.Log.Error("signalling the workflow", "delivery", delivery, "cluster", c, "error", err)
 			h.answer(w, http.StatusBadGateway, hookResult{Result: "error", Detail: "signalling " + WorkflowID(c) + " failed"})
 			return
 		}
 	}
+	h.mu.Lock()
+	h.lastHead = p.After
+	h.mu.Unlock()
 	h.Log.Info("render requested", "delivery", delivery, "after", p.After, "clusters", h.Clusters)
 	h.answer(w, http.StatusAccepted, hookResult{Result: "render requested", Detail: "main's head", Clusters: h.Clusters})
 }
@@ -303,15 +366,12 @@ func runHook(ctx context.Context, args []string, logger *slog.Logger) error {
 	}
 	defer c.Close()
 
-	h := &Hook{
+	h := newHook(&Hook{
 		Secret:     readSecret,
 		Repository: repository,
 		Clusters:   clusters,
 		Log:        logger,
-		seen:       newDeliveries(),
 		Signal: func(ctx context.Context, req Request) error {
-			ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-			defer cancel()
 			run, err := c.SignalWithStartWorkflow(ctx, WorkflowID(req.Cluster), SignalName, req, startOptions(req.Cluster), WorkflowName, req)
 			if err != nil {
 				return err
@@ -319,7 +379,7 @@ func runHook(ctx context.Context, args []string, logger *slog.Logger) error {
 			logger.Info("signalled", "workflow", run.GetID(), "run", run.GetRunID())
 			return nil
 		},
-	}
+	})
 	srv := &http.Server{
 		Addr:              address,
 		Handler:           h,

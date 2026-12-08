@@ -218,7 +218,7 @@ func buildCLI() *cli.App {
 					)
 				}
 
-				// The one change from upstream's main: the frontend's
+				// The first change from upstream's main: the frontend's
 				// Authorizer is the configured one wrapped by
 				// newMemberAuthorizer (authorizer.go). The noop check above
 				// reads the configured one, as upstream's does.
@@ -229,6 +229,10 @@ func buildCLI() *cli.App {
 				if err != nil {
 					return cli.Exit(fmt.Sprintf("Unable to instantiate claim mapper: %v.", err), 1)
 				}
+				// The second change: the configured claim mapper is wrapped
+				// by newClientClaimMapper (authorizer.go), which records the
+				// token's client for the authorizer's signal-only rule.
+				claimMapper = newClientClaimMapper(claimMapper)
 
 				audienceMapper, err := authorization.GetAudienceMapperFromConfig(&cfg.Global.Authorization)
 				if err != nil {
