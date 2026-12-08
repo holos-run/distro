@@ -10287,10 +10287,14 @@ and AppProjects, claims' included, to sync it from `trusted` by that digest,
 with no root Application, which bootstrap applies, and they are the apps
 artifact. Without the tag, as in `render.sh`, CI and the committed tree,
 every cluster syncs from git as before. The packaging is reproducible, so a
-render of the same commit gives the same two digests; the two are tagged in
-commit order, and the digests are printed as JSON for the attestation. It
-refuses a checkout with uncommitted changes in `holos/`, and a site directory
-that is not a clean git checkout. The header of `cmd/render/main.go` has the
+render of the same commit gives the same two digests. Both are pushed only
+once both renders pass their checks, the apps artifact tagged before the
+components artifact, with one tag that sorts in commit order,
+`<commit count>-<commit time>-<hash>`; a tag that already names another
+digest is refused, never moved. The digests are printed as JSON for the
+attestation. It refuses a shallow clone, a checkout with any uncommitted
+change or with an ignored file in `holos/`, and a site directory that is
+not such a clean git checkout. The header of `cmd/render/main.go` has the
 details.
 
 **Merge conflicts on the manifest.** Two branches that both change

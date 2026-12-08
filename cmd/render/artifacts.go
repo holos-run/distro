@@ -83,6 +83,7 @@ type clusterInfo struct {
 	Trusted    string `json:"trusted"`
 	Components string `json:"components"`
 	Apps       string `json:"apps"`
+	Project    string `json:"project"`
 }
 
 // result is what a render of a cluster's artifacts writes to stdout, as JSON,
@@ -117,45 +118,83 @@ type artifactResult struct {
 	Reference  string `json:"reference"`
 }
 
-// commit is a git commit's hash and committer time.
+// commit is a git commit's hash, committer time, and the number of commits
+// in its history.
 type commit struct {
 	revision string
 	time     time.Time
+	count    int
 }
 
-// headCommit is the commit checked out in dir, refused when the checkout has
-// a change under paths, tracked or not ignored, since the artifacts would not
-// be that commit's render. paths is relative to dir; none is the whole
-// checkout.
-func (r *renderer) headCommit(ctx context.Context, dir string, paths ...string) (commit, error) {
-	var out bytes.Buffer
-	c := r.command(ctx, dir, nil, "git", "log", "-1", "--format=%H %ct")
-	c.Stdout = &out
-	if err := c.Run(); err != nil {
-		return commit{}, fmt.Errorf("git log in %s: %w", dir, err)
+// headCommit is the commit checked out in the git checkout top. It is
+// refused when the checkout has a change git has not committed, tracked or
+// untracked and not ignored, anywhere in it, or an ignored file under any of
+// read, the directories the render reads, relative to top: the artifacts
+// would not be that commit's render. A shallow clone is refused too, since
+// its count is not the commit's.
+func (r *renderer) headCommit(ctx context.Context, top string, read ...string) (commit, error) {
+	git := func(args ...string) (string, error) {
+		var out bytes.Buffer
+		c := r.command(ctx, top, nil, "git", args...)
+		c.Stdout = &out
+		if err := c.Run(); err != nil {
+			return "", fmt.Errorf("git %s in %s: %w", strings.Join(args, " "), top, err)
+		}
+		return out.String(), nil
 	}
-	f := strings.Fields(out.String())
+	out, err := git("log", "-1", "--format=%H %ct")
+	if err != nil {
+		return commit{}, err
+	}
+	f := strings.Fields(out)
 	if len(f) != 2 {
-		return commit{}, fmt.Errorf("git log in %s: %q", dir, out.String())
+		return commit{}, fmt.Errorf("git log in %s: %q", top, out)
 	}
 	secs, err := strconv.ParseInt(f[1], 10, 64)
 	if err != nil {
-		return commit{}, fmt.Errorf("git log in %s: %w", dir, err)
+		return commit{}, fmt.Errorf("git log in %s: %w", top, err)
 	}
-	if !r.allowDirty {
-		out.Reset()
-		args := append([]string{"status", "--porcelain", "--untracked-files=normal", "--"}, paths...)
-		c := r.command(ctx, dir, nil, "git", args...)
-		c.Stdout = &out
-		if err := c.Run(); err != nil {
-			return commit{}, fmt.Errorf("git status in %s: %w", dir, err)
+	if out, err = git("rev-list", "--count", "HEAD"); err != nil {
+		return commit{}, err
+	}
+	count, err := strconv.Atoi(strings.TrimSpace(out))
+	if err != nil {
+		return commit{}, fmt.Errorf("git rev-list --count in %s: %w", top, err)
+	}
+	c := commit{revision: f[0], time: time.Unix(secs, 0).UTC(), count: count}
+	if r.testCheckout {
+		return c, nil
+	}
+	if out, err = git("rev-parse", "--is-shallow-repository"); err != nil {
+		return commit{}, err
+	}
+	if strings.TrimSpace(out) == "true" {
+		return commit{}, fmt.Errorf("%s is a shallow clone, so the number of commits in %s's history, which orders the tags, is not known; fetch its history with git fetch --unshallow", top, f[0])
+	}
+	if out, err = git("status", "--porcelain", "--untracked-files=all"); err != nil {
+		return commit{}, err
+	}
+	if out != "" {
+		return commit{}, fmt.Errorf("%s has changes git has not committed, so the artifacts would not be the render of commit %s; commit them or put them back:\n%s",
+			top, f[0], strings.TrimRight(out, "\n"))
+	}
+	if len(read) > 0 {
+		args := append([]string{"status", "--porcelain", "--ignored=matching", "--untracked-files=all", "--"}, read...)
+		if out, err = git(args...); err != nil {
+			return commit{}, err
 		}
-		if out.Len() > 0 {
-			return commit{}, fmt.Errorf("%s has changes git has not committed, so the artifacts would not be the render of commit %s; commit them or put them back:\n%s",
-				filepath.Join(dir, filepath.Join(paths...)), f[0], strings.TrimRight(out.String(), "\n"))
+		var ignored []string
+		for _, line := range strings.Split(out, "\n") {
+			if p, ok := strings.CutPrefix(line, "!! "); ok {
+				ignored = append(ignored, p)
+			}
+		}
+		if len(ignored) > 0 {
+			return commit{}, fmt.Errorf("%s holds files git ignores where the render reads them, so the artifacts would not be the render of commit %s; remove them:\n%s",
+				top, f[0], strings.Join(ignored, "\n"))
 		}
 	}
-	return commit{revision: f[0], time: time.Unix(secs, 0).UTC()}, nil
+	return c, nil
 }
 
 // readClusterInfo reads, from the module in dir, whether cluster promotes and
@@ -166,6 +205,7 @@ func (r *renderer) readClusterInfo(ctx context.Context, dir string, paths *pathM
 		"-t", "clusterName="+cluster, "-e", `{
 	enabled: Promotion.enabled
 	source:  Cluster.source.repoURL
+	project: ArgoCD.project
 	if Promotion.enabled {
 		host:       Quay.host
 		candidates: Promotion.candidates
@@ -191,7 +231,13 @@ func (r *renderer) readClusterInfo(ctx context.Context, dir string, paths *pathM
 // renderArtifacts renders one cluster into its two artifacts and pushes them
 // to the cluster's candidates organization, and writes the result to stdout.
 func (r *renderer) renderArtifacts(ctx context.Context, o artifactOptions, push pushTarget, stdout io.Writer) error {
-	src, err := r.headCommit(ctx, r.top, "holos")
+	// The render reads holos/, and the command is built from cmd/render,
+	// internal/ and go.mod, all of which the whole checkout's status covers.
+	holosRel, err := filepath.Rel(r.top, r.holos)
+	if err != nil {
+		return err
+	}
+	src, err := r.headCommit(ctx, r.top, holosRel)
 	if err != nil {
 		return err
 	}
@@ -207,12 +253,17 @@ func (r *renderer) renderArtifacts(ctx context.Context, o artifactOptions, push 
 		if err != nil {
 			return fmt.Errorf("the site directory: %w; --cluster renders a commit of the site, so keep it in a git repository", err)
 		}
-		c, err := r.headCommit(ctx, top)
+		cueRel, err := filepath.Rel(top, s.dir)
+		if err != nil {
+			return err
+		}
+		c, err := r.headCommit(ctx, top, cueRel)
 		if err != nil {
 			return err
 		}
 		siteCommit = &c
 	}
+	tag := artifactTag(src, siteCommit)
 	if err := r.checkTools(ctx); err != nil {
 		return err
 	}
@@ -262,27 +313,16 @@ func (r *renderer) renderArtifacts(ctx context.Context, o artifactOptions, push 
 		return err
 	}
 
-	tag := artifactTag(src.time, src.revision, "")
 	annotations := map[string]string{
 		revisionAnnotation: src.revision,
 		sourceAnnotation:   info.Source,
 		clusterAnnotation:  o.cluster,
-	}
-	if siteCommit != nil {
-		when := src.time
-		if siteCommit.time.After(when) {
-			when = siteCommit.time
-		}
-		tag = artifactTag(when, src.revision, siteCommit.revision)
 	}
 	compArt, err := pack("components", comps, annotations)
 	if err != nil {
 		return err
 	}
 	compRepo := fmt.Sprintf("%s/%s/%s", host, info.Candidates, info.Components)
-	if err := r.pushArtifact(ctx, push, compRepo, tag, compArt); err != nil {
-		return err
-	}
 
 	// Pass two: the same render with the components artifact's digest, whose
 	// Applications and AppProjects name it, and are the apps artifact.
@@ -298,8 +338,8 @@ func (r *renderer) renderArtifacts(ctx context.Context, o artifactOptions, push 
 	if err := sameFiles(comps, comps2); err != nil {
 		return fmt.Errorf("the second pass rendered the components differently from the first, so the render is not a function of its inputs: %w", err)
 	}
-	trusted := fmt.Sprintf("oci://%s/%s/%s", info.Host, info.Trusted, info.Components)
-	if err := checkApps(apps, comps, trusted, cd); err != nil {
+	trusted := func(repo string) string { return fmt.Sprintf("oci://%s/%s/%s", info.Host, info.Trusted, repo) }
+	if err := checkApps(apps, comps, trusted(info.Components), trusted(info.Apps), cd, info.Project); err != nil {
 		return err
 	}
 	appAnn := map[string]string{componentsAnnotation: cd}
@@ -311,7 +351,11 @@ func (r *renderer) renderArtifacts(ctx context.Context, o artifactOptions, push 
 		return err
 	}
 	appRepo := fmt.Sprintf("%s/%s/%s", host, info.Candidates, info.Apps)
-	if err := r.pushArtifact(ctx, push, appRepo, tag, appArt); err != nil {
+
+	// Both passes rendered and checked: push both, then tag the apps
+	// artifact and the components artifact last, so a failure never leaves
+	// a new newest tag on components without its apps.
+	if err := r.publish(ctx, push, tag, []published{{appRepo, appArt}, {compRepo, compArt}}); err != nil {
 		return err
 	}
 
@@ -349,13 +393,46 @@ func artifactResultOf(repo string, a *artifact) artifactResult {
 	}
 }
 
-func (r *renderer) pushArtifact(ctx context.Context, push pushTarget, repo, tag string, a *artifact) error {
-	t, err := push(repo)
-	if err != nil {
-		return fmt.Errorf("the %s artifact: %s: %w", a.artifactKind, repo, err)
+// published is an artifact and the repository it is pushed to.
+type published struct {
+	repo string
+	art  *artifact
+}
+
+// publish checks that tag names, in each repository, nothing or the
+// artifact, then uploads the artifacts in reverse order and tags them in
+// order, skipping a tag that names its artifact already.
+func (r *renderer) publish(ctx context.Context, push pushTarget, tag string, arts []published) error {
+	targets := make([]target, len(arts))
+	tagged := make([]bool, len(arts))
+	for i, p := range arts {
+		t, err := push(p.repo)
+		if err != nil {
+			return fmt.Errorf("the %s artifact: %s: %w", p.art.artifactKind, p.repo, err)
+		}
+		targets[i] = t
+		if tagged[i], err = p.art.tagged(ctx, t, p.repo, tag); err != nil {
+			return err
+		}
 	}
-	r.log("push %s:%s, %s", repo, tag, a.desc.Digest)
-	return a.push(ctx, t, tag)
+	for i := len(arts) - 1; i >= 0; i-- {
+		p := arts[i]
+		r.log("push %s@%s", p.repo, p.art.desc.Digest)
+		if err := p.art.upload(ctx, targets[i]); err != nil {
+			return err
+		}
+	}
+	for i, p := range arts {
+		if tagged[i] {
+			r.log("%s:%s names %s already", p.repo, tag, p.art.desc.Digest)
+			continue
+		}
+		r.log("tag %s:%s", p.repo, tag)
+		if err := targets[i].Tag(ctx, p.art.desc, tag); err != nil {
+			return fmt.Errorf("the %s artifact: tagging %s as %s: %w", p.art.artifactKind, p.art.desc.Digest, tag, err)
+		}
+	}
+	return nil
 }
 
 // renderCluster renders cluster from the module in dir into out, a new
@@ -451,8 +528,11 @@ func splitTree(tree string) (comps, apps []file, err error) {
 }
 
 // classify reports whether data, YAML, holds an Argo CD Application or
-// AppProject, and whether it holds any other object. A file that is not YAML
-// is another object.
+// AppProject, and whether it holds an object of any other kind. A document
+// with no kind, such as an empty one, is neither. Data that is not YAML is an
+// error, and so is any other kind of group argoproj.io, such as an
+// ApplicationSet, which would sync from a source the apps artifact's checks
+// never read.
 func classify(data []byte) (argo, other bool, err error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	for {
@@ -464,9 +544,12 @@ func classify(data []byte) (argo, other bool, err error) {
 		if err != nil {
 			return false, false, err
 		}
+		group, _, _ := strings.Cut(h.APIVersion, "/")
 		switch {
 		case h.isArgo():
 			argo = true
+		case group == "argoproj.io":
+			return false, false, fmt.Errorf("a %s of %s, which neither artifact takes: only Applications and AppProjects are checked to sync the components artifact", h.Kind, h.APIVersion)
 		case h.Kind != "":
 			other = true
 		}
@@ -511,9 +594,10 @@ type application struct {
 		Name string `yaml:"name"`
 	} `yaml:"metadata"`
 	Spec struct {
-		Source      *appSource  `yaml:"source"`
-		Sources     []appSource `yaml:"sources"`
-		SourceRepos []string    `yaml:"sourceRepos"`
+		Source        *appSource  `yaml:"source"`
+		Sources       []appSource `yaml:"sources"`
+		SourceRepos   []string    `yaml:"sourceRepos"`
+		SignatureKeys []any       `yaml:"signatureKeys"`
 	} `yaml:"spec"`
 }
 
@@ -523,12 +607,18 @@ type appSource struct {
 	Path           string `yaml:"path"`
 }
 
-// checkApps checks the apps artifact against the components artifact: every
-// Application syncs a directory of comps from repoURL at digest, so none
-// syncs from git or names a directory the artifact lacks, and none is the
-// root, which would sync the apps artifact itself; every AppProject allows
-// only OCI repositories.
-func checkApps(apps, comps []file, repoURL, digest string) error {
+// checkApps checks the apps artifact against the components artifact:
+//
+//   - every Application syncs a directory of comps from componentsURL at
+//     digest, so none syncs from git, from the apps artifact, or a directory
+//     the artifact lacks, and none is the root, which would sync the apps
+//     artifact itself;
+//   - the platform's AppProject, project, allows exactly componentsURL and
+//     appsURL, the root's, and every other AppProject, a claim's, exactly
+//     componentsURL;
+//   - no AppProject requires signatureKeys, which Argo CD does not check on
+//     an OCI source.
+func checkApps(apps, comps []file, componentsURL, appsURL, digest, project string) error {
 	dirs := map[string]bool{}
 	for _, f := range comps {
 		for d := path.Dir(f.path); d != "."; d = path.Dir(d) {
@@ -561,8 +651,8 @@ func checkApps(apps, comps []file, repoURL, digest string) error {
 				}
 				for _, s := range sources {
 					switch {
-					case s.RepoURL != repoURL:
-						problems = append(problems, fmt.Sprintf("%s: syncs %s, not the components artifact, %s", at, s.RepoURL, repoURL))
+					case s.RepoURL != componentsURL:
+						problems = append(problems, fmt.Sprintf("%s: syncs %s, not the components artifact, %s", at, s.RepoURL, componentsURL))
 					case s.TargetRevision != digest:
 						problems = append(problems, fmt.Sprintf("%s: syncs revision %s, not the components artifact's digest, %s", at, s.TargetRevision, digest))
 					case !dirs[s.Path]:
@@ -570,10 +660,18 @@ func checkApps(apps, comps []file, repoURL, digest string) error {
 					}
 				}
 			case "AppProject":
-				for _, u := range a.Spec.SourceRepos {
-					if !strings.HasPrefix(u, "oci://") {
-						problems = append(problems, fmt.Sprintf("%s: allows %s, which is not an OCI repository", at, u))
-					}
+				want := []string{componentsURL}
+				if a.Metadata.Name == project {
+					want = append(want, appsURL)
+				}
+				got := slices.Clone(a.Spec.SourceRepos)
+				slices.Sort(got)
+				slices.Sort(want)
+				if !slices.Equal(got, want) {
+					problems = append(problems, fmt.Sprintf("%s: allows %v, want exactly %v", at, a.Spec.SourceRepos, want))
+				}
+				if len(a.Spec.SignatureKeys) > 0 {
+					problems = append(problems, at+": requires signatureKeys, which Argo CD does not check on an OCI source")
 				}
 			}
 		}

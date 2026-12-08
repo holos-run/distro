@@ -208,13 +208,14 @@ func pack(kind string, files []file, annotations map[string]string) (*artifact, 
 // store in a test.
 type target interface {
 	content.Storage
+	Resolve(ctx context.Context, reference string) (ocispec.Descriptor, error)
 	Tag(ctx context.Context, desc ocispec.Descriptor, reference string) error
 }
 
-// push pushes the artifact's blobs, then its manifest, then tags it. A blob
-// or manifest the target holds already is not pushed again, so a second push
-// of the same render changes nothing.
-func (a *artifact) push(ctx context.Context, t target, tag string) error {
+// upload pushes the artifact's blobs, then its manifest, and tags nothing. A
+// blob or manifest the target holds already is not pushed again, so a second
+// push of the same render changes nothing.
+func (a *artifact) upload(ctx context.Context, t target) error {
 	blobs := []struct {
 		desc ocispec.Descriptor
 		data []byte
@@ -237,20 +238,59 @@ func (a *artifact) push(ctx context.Context, t target, tag string) error {
 			return fmt.Errorf("the %s artifact: pushing %s: %w", a.artifactKind, desc.Digest, err)
 		}
 	}
-	if err := t.Tag(ctx, a.desc, tag); err != nil {
-		return fmt.Errorf("the %s artifact: tagging %s as %s: %w", a.artifactKind, a.desc.Digest, tag, err)
-	}
 	return nil
 }
 
-// artifactTag is an artifact's tag, in commit order: the commit's time in UTC,
-// then its first 12 hex digits, as 20261208T153000Z-ed03d08a1b2c. A render
-// with a site directory takes the later of the two commits' times, and adds
-// the site's 12 digits, so a commit to either sorts after the last.
-func artifactTag(when time.Time, revision, siteRevision string) string {
-	tag := when.UTC().Format("20060102T150405Z") + "-" + short(revision)
-	if siteRevision != "" {
-		tag += "-" + short(siteRevision)
+// tagged reports whether tag names the artifact in t already, and refuses a
+// tag that names another digest: a tag names one render, so a render that
+// gives another digest for the same commits is a fault to find, not a tag to
+// move.
+func (a *artifact) tagged(ctx context.Context, t target, repo, tag string) (bool, error) {
+	desc, err := t.Resolve(ctx, tag)
+	switch {
+	case errors.Is(err, errdef.ErrNotFound):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("the %s artifact: resolving %s:%s: %w", a.artifactKind, repo, tag, err)
+	case desc.Digest != a.desc.Digest:
+		return false, fmt.Errorf("the %s artifact: %s:%s names %s, not this render's %s; a tag names one render of its commits, so it is not moved: find why the render changed",
+			a.artifactKind, repo, tag, desc.Digest, a.desc.Digest)
+	}
+	return true, nil
+}
+
+// artifactTag is an artifact's tag, which sorts in commit order, as a Kargo
+// Warehouse with lexical selection takes the greatest:
+//
+//	<count>-<time>-<revision>                                 with no site
+//	<count>.<site count>-<time>-<revision>-<site revision>    with a site
+//
+// count is the number of commits in the distro commit's history, git
+// rev-list --count, eight digits with leading zeros; site count is the site
+// commit's, the same way; time is the distro commit's committer time in UTC,
+// 20261208T153000Z; and each revision is the first 12 hex digits of the
+// commit. A descendant's count is always greater, so a later commit sorts
+// after an earlier one whatever their times say: two commits in the same
+// second, or a stale checkout whose commit is older but whose clock or time
+// is later. With a site, the distro's count comes first and the site's
+// second: a new commit to the site with the same distro commit sorts after,
+// and a new distro commit sorts after any site commit with an older one.
+//
+// The limit: the count orders commits along one line of history. Two
+// commits neither of which is in the other's history, such as a break-glass
+// commit on a laptop's branch and a merge on main, can have the same count,
+// and their tags then sort by the committer time, which is the laptop's
+// clock and may be skewed, and then by the hash. The promote step's check
+// that a commit is reachable from main and newer than the last one promoted
+// is what orders those.
+func artifactTag(src commit, site *commit) string {
+	tag := fmt.Sprintf("%08d", src.count)
+	if site != nil {
+		tag += fmt.Sprintf(".%08d", site.count)
+	}
+	tag += "-" + src.time.UTC().Format("20060102T150405Z") + "-" + short(src.revision)
+	if site != nil {
+		tag += "-" + short(site.revision)
 	}
 	return tag
 }

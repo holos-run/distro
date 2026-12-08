@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -203,13 +204,33 @@ func TestPack(t *testing.T) {
 }
 
 func TestTag(t *testing.T) {
-	when := time.Date(2026, 12, 8, 15, 30, 0, 0, time.FixedZone("PST", -8*3600))
-	rev := "ed03d08a1b2c3d4e5f60718293a4b5c6d7e8f901"
-	if got, want := artifactTag(when, rev, ""), "20261208T233000Z-ed03d08a1b2c"; got != want {
+	at := func(h, m, sec int) time.Time { return time.Date(2026, 12, 8, h, m, sec, 0, time.UTC) }
+	src := commit{revision: "ed03d08a1b2c3d4e5f60718293a4b5c6d7e8f901", time: at(23, 30, 0), count: 1234}
+	site := &commit{revision: "0123456789abcdef0123", time: at(23, 40, 0), count: 56}
+	if got, want := artifactTag(src, nil), "00001234-20261208T233000Z-ed03d08a1b2c"; got != want {
 		t.Errorf("tag %s, want %s", got, want)
 	}
-	if got, want := artifactTag(when, rev, "0123456789abcdef"), "20261208T233000Z-ed03d08a1b2c-0123456789ab"; got != want {
+	if got, want := artifactTag(src, site), "00001234.00000056-20261208T233000Z-ed03d08a1b2c-0123456789ab"; got != want {
 		t.Errorf("tag %s, want %s", got, want)
+	}
+
+	// Each pair is in commit order: the second tag must sort after the first.
+	for _, tc := range []struct {
+		name         string
+		first, later string
+	}{
+		{"a commit in the same second", artifactTag(commit{"aaaaaaaaaaaaaaaa", at(1, 0, 0), 9}, nil), artifactTag(commit{"0000000000000000", at(1, 0, 0), 10}, nil)},
+		{"a later commit with an earlier time", artifactTag(commit{"a", at(9, 0, 0), 99}, nil), artifactTag(commit{"b", at(1, 0, 0), 100}, nil)},
+		{"past a power of ten", artifactTag(commit{"a", at(1, 0, 0), 999}, nil), artifactTag(commit{"b", at(2, 0, 0), 1000}, nil)},
+		{"a new site commit", artifactTag(src, &commit{"s1", at(1, 0, 0), 56}), artifactTag(src, &commit{"s2", at(1, 0, 0), 57})},
+		// A stale distro checkout rendered with a newer site commit, whose
+		// time is later, sorts before a newer distro commit with the older
+		// site: the distro's count comes first.
+		{"a stale distro checkout with a newer site", artifactTag(commit{"old", at(1, 0, 0), 99}, &commit{"s2", at(9, 0, 0), 57}), artifactTag(commit{"new", at(2, 0, 0), 100}, &commit{"s1", at(1, 0, 0), 56})},
+	} {
+		if !(tc.first < tc.later) {
+			t.Errorf("%s: %s does not sort before %s", tc.name, tc.first, tc.later)
+		}
 	}
 }
 
@@ -232,33 +253,77 @@ func fetchManifest(t *testing.T, s *memory.Store, ref string) (ocispec.Descripto
 	return desc, m
 }
 
-// TestPush pushes an artifact twice to a store: the second push changes
-// nothing, and the tag resolves to the manifest, whose blobs are there.
-func TestPush(t *testing.T) {
+// tagLog is a target that records each tag it is asked for.
+type tagLog struct {
+	*memory.Store
+	repo string
+	log  *[]string
+}
+
+func (l tagLog) Tag(ctx context.Context, desc ocispec.Descriptor, ref string) error {
+	*l.log = append(*l.log, l.repo+":"+ref)
+	return l.Store.Tag(ctx, desc, ref)
+}
+
+// TestPublish publishes the two artifacts twice: the apps artifact is tagged
+// before the components artifact, the second publish tags nothing, and the
+// tag resolves to the manifest, whose blobs are there. A render with another
+// digest for the same tag is refused, and changes no tag.
+func TestPublish(t *testing.T) {
 	ctx := context.Background()
-	a, err := pack("apps", testFiles, testAnnotations)
+	comps, err := pack("components", testFiles, testAnnotations)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := memory.New()
+	apps, err := pack("apps", testFiles[:1], testAnnotations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stores := map[string]*memory.Store{"c": memory.New(), "a": memory.New()}
+	var log []string
+	push := func(repo string) (target, error) { return tagLog{stores[repo], repo, &log}, nil }
+	r := &renderer{stderr: &bytes.Buffer{}}
+	const tag = "00001234-20261208T233000Z-ed03d08a1b2c"
+	arts := []published{{"a", apps}, {"c", comps}}
 	for range 2 {
-		if err := a.push(ctx, s, "20261208T233000Z-ed03d08a1b2c"); err != nil {
+		if err := r.publish(ctx, push, tag, arts); err != nil {
 			t.Fatal(err)
 		}
 	}
-	desc, m := fetchManifest(t, s, "20261208T233000Z-ed03d08a1b2c")
-	if desc.Digest != a.desc.Digest {
-		t.Errorf("tag resolves to %s, want %s", desc.Digest, a.desc.Digest)
+	if want := []string{"a:" + tag, "c:" + tag}; !slices.Equal(log, want) {
+		t.Errorf("tags %v, want %v: apps first, components last, and once", log, want)
 	}
-	l, err := content.FetchAll(ctx, s, m.Layers[0])
+	desc, m := fetchManifest(t, stores["c"], tag)
+	if desc.Digest != comps.desc.Digest {
+		t.Errorf("tag resolves to %s, want %s", desc.Digest, comps.desc.Digest)
+	}
+	l, err := content.FetchAll(ctx, stores["c"], m.Layers[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(l, a.layer) {
+	if !bytes.Equal(l, comps.layer) {
 		t.Error("the layer pushed is not the layer packed")
 	}
-	if _, err := content.FetchAll(ctx, s, m.Config); err != nil {
+	if _, err := content.FetchAll(ctx, stores["c"], m.Config); err != nil {
 		t.Errorf("config: %v", err)
+	}
+
+	// Another render of the same commits: the components tag names another
+	// digest, so nothing is tagged, apps neither.
+	other, err := pack("components", testFiles[1:], testAnnotations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log = nil
+	err = r.publish(ctx, push, tag, []published{{"a", apps}, {"c", other}})
+	if err == nil || !strings.Contains(err.Error(), "is not moved") {
+		t.Errorf("err = %v, want the moved tag refused", err)
+	}
+	if len(log) != 0 {
+		t.Errorf("tagged %v after a refusal", log)
+	}
+	if desc, _ := fetchManifest(t, stores["c"], tag); desc.Digest != comps.desc.Digest {
+		t.Errorf("the tag moved to %s", desc.Digest)
 	}
 }
 
@@ -292,11 +357,19 @@ func TestSplitTree(t *testing.T) {
 	if _, _, err := splitTree(tree); err == nil || !strings.Contains(err.Error(), "beside other objects") {
 		t.Errorf("err = %v, want a mixed file refused", err)
 	}
+	if err := os.Remove(filepath.Join(tree, "components", "mixed", "both.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(tree, "components", "set", "applicationset.yaml"), "apiVersion: argoproj.io/v1alpha1\nkind: ApplicationSet\n")
+	if _, _, err := splitTree(tree); err == nil || !strings.Contains(err.Error(), "ApplicationSet") {
+		t.Errorf("err = %v, want an ApplicationSet refused", err)
+	}
 }
 
 func TestCheckApps(t *testing.T) {
 	const (
 		repo = "oci://quay.example/trusted/components"
+		apps = "oci://quay.example/trusted/apps"
 		dig  = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
 	)
 	comps := []file{{"components/a/configmap.yaml", nil}, {"projects/p/configmap.yaml", nil}}
@@ -305,24 +378,30 @@ func TestCheckApps(t *testing.T) {
 			"apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata:\n  name: " + name +
 				"\nspec:\n  source:\n    repoURL: " + repoURL + "\n    targetRevision: " + rev + "\n    path: " + path + "\n")}
 	}
-	project := func(repos ...string) file {
-		return file{"components/argocd-apps/appproject-platform.yaml", []byte(
-			"apiVersion: argoproj.io/v1alpha1\nkind: AppProject\nmetadata:\n  name: platform\nspec:\n  sourceRepos: [" + strings.Join(repos, ", ") + "]\n")}
+	project := func(name, extra string, repos ...string) file {
+		return file{"components/x/appproject-" + name + ".yaml", []byte(
+			"apiVersion: argoproj.io/v1alpha1\nkind: AppProject\nmetadata:\n  name: " + name + "\nspec:\n  sourceRepos: [" + strings.Join(repos, ", ") + "]\n" + extra)}
 	}
+	ok := app("a", repo, dig, "components/a")
 	for _, tc := range []struct {
 		name string
 		apps []file
 		err  string
 	}{
-		{name: "ok", apps: []file{app("a", repo, dig, "components/a"), app("p", repo, dig, "projects/p"), project(repo)}},
+		{name: "ok", apps: []file{ok, app("p", repo, dig, "projects/p"), project("platform", "", apps, repo), project("p", "", repo)}},
 		{name: "git", apps: []file{app("a", "https://github.com/holos-run/distro.git", "main", "holos/deploy/clusters/marina/components/a")}, err: "not the components artifact"},
+		{name: "the apps artifact", apps: []file{app("root", apps, dig, "components/a")}, err: "not the components artifact"},
 		{name: "another digest", apps: []file{app("a", repo, "sha256:22", "components/a")}, err: "not the components artifact's digest"},
 		{name: "the root", apps: []file{app("argocd-apps", repo, dig, "components/argocd-apps")}, err: "no directory of the components artifact"},
-		{name: "a git project", apps: []file{app("a", repo, dig, "components/a"), project("https://github.com/holos-run/distro.git")}, err: "not an OCI repository"},
-		{name: "none", apps: []file{project(repo)}, err: "holds no Application"},
+		{name: "a git project", apps: []file{ok, project("platform", "", repo, apps, "https://github.com/holos-run/distro.git")}, err: "want exactly"},
+		{name: "a platform project without apps", apps: []file{ok, project("platform", "", repo)}, err: "want exactly"},
+		{name: "a claim's project with apps", apps: []file{ok, project("p", "", repo, apps)}, err: "want exactly"},
+		{name: "a project with a wildcard", apps: []file{ok, project("p", "", "'*'")}, err: "want exactly"},
+		{name: "signature keys", apps: []file{ok, project("p", "  signatureKeys: [{keyID: ABC}]\n", repo)}, err: "requires signatureKeys"},
+		{name: "none", apps: []file{project("p", "", repo)}, err: "holds no Application"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := checkApps(tc.apps, comps, repo, dig)
+			err := checkApps(tc.apps, comps, repo, apps, dig, "platform")
 			switch {
 			case tc.err == "" && err != nil:
 				t.Errorf("err = %v", err)
