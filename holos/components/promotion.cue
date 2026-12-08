@@ -93,6 +93,41 @@ Promotion: {
 		authorized: "kargo.akuity.io/authorized-stage": "\(project):\(stage)"
 	}
 
+	// policy is the check before the sync (the Attested_Promotion planning
+	// project, items 11 and 12): two policies, which the kyverno component
+	// renders on a cluster that promotes, so that an Application on the
+	// cluster syncs only a digest in trusted that the worker or break-glass
+	// attested for the cluster (docs/promotion-registry.md, Who can push to
+	// trusted).
+	//
+	//   - sources, a ValidatingAdmissionPolicy, in the API server, with no
+	//     network: every source of every Application in Argo CD's
+	//     namespace is one of the two trusted repositories at a digest, an
+	//     operation syncs nothing else, and only Kargo's controller, Argo
+	//     CD's application controller and system:masters change the root's
+	//     spec. It holds when Kyverno and Quay are down.
+	//   - attested, a Kyverno ImageValidatingPolicy, in Kyverno's webhook,
+	//     which the API server calls only when an Application is created or
+	//     its spec changes: each digest has an SLSA v1 provenance
+	//     attestation from a key in AttestationKeys that names the cluster
+	//     and the artifact.
+	//
+	// enforce is whether both refuse (Deny, and the webhook fails closed),
+	// or only warn and record (Warn and Audit, and the webhook is ignored
+	// when it fails), which is how they were first rolled out, so that the
+	// promotion that delivered them could not be refused by them.
+	policy: {
+		sources:  "trusted-application-sources"
+		attested: "trusted-artifacts-attested"
+		enforce:  false
+		// The writers the root's identity rule admits, by user name, beside
+		// system:masters, which is break-glass.
+		rootWriters: [
+			Kargo.controller.user,
+			"system:serviceaccount:\(ArgoCD.namespace):argocd-application-controller",
+		]
+	}
+
 	// organizations are the two, by name, with their robots, each by its
 	// short name: Quay names it <organization>+<name>. Each robot holds its
 	// role on every repository in the organization: the controller grants it
@@ -106,8 +141,9 @@ Promotion: {
 	//   - candidates+promote pulls them for the promote step's gates and copy.
 	//   - trusted+promote pushes, and only the worker's promote step uses it.
 	//   - trusted+sync pulls: Argo CD's credential for every OCI source under
-	//     trusted/, and Kargo's for every Warehouse, from the chart's shared
-	//     namespace, which every Project's Warehouses read.
+	//     trusted/, Kargo's for every Warehouse, from the chart's shared
+	//     namespace, which every Project's Warehouses read, and Kyverno's,
+	//     to read the attestations the check before the sync verifies.
 	//   - candidates+breakglass and trusted+breakglass push for break-glass,
 	//     run by hand from a laptop (interview Q16): separate from the
 	//     worker's, so the worker's trusted push robot is the worker's alone,
@@ -127,6 +163,10 @@ Promotion: {
 				secrets: [
 					{namespace: ArgoCD.namespace, format: "ArgoCD"},
 					{namespace: Kargo.sharedNamespace, format: "Kargo"},
+					// Kyverno's, for the policy that checks each
+					// Application's digest (policy, above), which reads
+					// credentials only in Kyverno's own namespace.
+					{namespace: Kyverno.namespace},
 				]
 			}
 		}

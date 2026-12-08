@@ -123,6 +123,19 @@ pins: marina: {
 		chart:   "sha256:1ff8384afc5799bc915cdf2fb097263407580013ebb16d087ccad6879ffe1da3"
 	}
 
+	// Kyverno 1.20.0, ghcr.io/kyverno/kyverno and ghcr.io/kyverno/kyvernopre,
+	// from its chart oci://ghcr.io/kyverno/charts/kyverno 3.10.0: the engine
+	// of the check before the sync (the Attested_Promotion planning project).
+	kyverno: {
+		version: "1.20.0"
+		digest:  "sha256:9de49c5416ea536f00a205527197ac048abdf32c5a75d633cd9afff8928f359d"
+		pre:     "sha256:339067e083430e0c97007541bef9cfdbac89bee13f7228772c77ae8aead14b8b"
+		chart: {
+			version: "3.10.0"
+			digest:  "sha256:290ff54d4b7d015ce2ffe5be84b60e2db5a59d8c5dcea772a8f6e32475c2eba2"
+		}
+	}
+
 	// KRO v0.10.0, registry.k8s.io/kro/kro, which the kro component runs
 	// with aggregated roles for its children's kinds alone (pins.cue).
 	kro: {

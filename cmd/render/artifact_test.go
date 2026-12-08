@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/klauspost/compress/gzip"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"oras.land/oras-go/v2/content"
@@ -200,6 +201,33 @@ func TestPack(t *testing.T) {
 	}
 	if _, err := pack("apps", nil, nil); err == nil {
 		t.Error("packed an artifact with no file")
+	}
+}
+
+// TestConfigIsAnImageConfig holds the artifacts' config to what the check
+// before the sync needs (Promotion.policy, holos/components/promotion.cue).
+// Kyverno's ImageValidatingPolicy reads an artifact's config blob as an
+// image's ConfigFile, through go-containerregistry, before it reads the
+// attestation (kyverno/sdk, extensions/imagedataloader/loader.go): a config
+// that is not a JSON object fails that parse, and then every Application's
+// check errors, which refuses every promotion. The config is the OCI empty
+// descriptor's, {}, which parses as an empty ConfigFile.
+func TestConfigIsAnImageConfig(t *testing.T) {
+	a, err := pack("apps", testFiles, testAnnotations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, blob := range [][]byte{emptyConfig, a.configDesc.Data} {
+		var obj map[string]any
+		if err := json.Unmarshal(blob, &obj); err != nil {
+			t.Errorf("the config %q is not a JSON object: %v", blob, err)
+		}
+		if _, err := v1.ParseConfigFile(bytes.NewReader(blob)); err != nil {
+			t.Errorf("the config %q does not parse as an image ConfigFile: %v", blob, err)
+		}
+	}
+	if a.configDesc.Digest.String() != "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a" {
+		t.Errorf("the config is %s, not the OCI empty descriptor's", a.configDesc.Digest)
 	}
 }
 

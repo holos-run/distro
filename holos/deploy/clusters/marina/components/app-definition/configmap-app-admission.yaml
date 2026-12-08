@@ -52,6 +52,7 @@ data:
     keycloak-operator: a component of the platform has it
     keycloak-realm: a component of the platform has it
     kro: a component of the platform has it
+    kyverno: a component of the platform has it
     ledger: a project claim of the platform has it
     local-path: a component of the platform has it
     local-path-storage: the platform uses it for a namespace or another name of its own

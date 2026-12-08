@@ -2,6 +2,7 @@ package rendertest
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
@@ -184,6 +185,37 @@ func TestPromotionRender(t *testing.T) {
 	}
 	if !found || !respect {
 		t.Errorf("the kargo Application does not leave autoPromotionEnabled to a freeze: %v %v", ign, opts)
+	}
+
+	// The check before the sync (Promotion.policy): the shape policy and its
+	// binding before the chart, and the attestation policy after it, called
+	// only when an Application's spec changes, with both keys, never
+	// mutating, and evaluated at admission alone.
+	vap := one("kyverno/validatingadmissionpolicy-trusted-application-sources.yaml")
+	if w, _ := pfield(vap, "metadata", "annotations", "argocd.argoproj.io/sync-wave").(string); w != "-1" {
+		t.Errorf("the shape policy is at wave %q, want -1, before the chart", w)
+	}
+	if v, _ := json.Marshal(pfield(vap, "spec", "validations")); !strings.Contains(string(v), `^oci://quay\\.marina\\.bank\\.internal/trusted/(apps|components)$`) {
+		t.Errorf("the shape policy does not hold sources to the two trusted repositories: %s", v)
+	}
+	vapb := one("kyverno/validatingadmissionpolicybinding-trusted-application-sources.yaml")
+	if pfield(vapb, "spec", "policyName") != "trusted-application-sources" {
+		t.Errorf("the binding names %v", pfield(vapb, "spec", "policyName"))
+	}
+	ivpol := one("kyverno/imagevalidatingpolicy-trusted-artifacts-attested.yaml")
+	if w, _ := pfield(ivpol, "metadata", "annotations", "argocd.argoproj.io/sync-wave").(string); w != "1" {
+		t.Errorf("the attestation policy is at wave %q, want 1, after the chart", w)
+	}
+	conds, _ := pfield(ivpol, "spec", "matchConditions").([]any)
+	if len(conds) != 1 || pfield(conds[0], "expression") != "request.operation == 'CREATE' || object.spec != oldObject.spec" {
+		t.Errorf("the attestation policy's matchConditions are %v, want the one on a change of spec", conds)
+	}
+	if pfield(ivpol, "spec", "validationConfigurations", "mutateDigest") != false ||
+		pfield(ivpol, "spec", "evaluation", "background", "enabled") != false {
+		t.Errorf("the attestation policy mutates or scans in the background: %v", pfield(ivpol, "spec"))
+	}
+	if a, _ := pfield(ivpol, "spec", "attestors").([]any); len(a) != 2 {
+		t.Errorf("the attestation policy has %d attestors, want worker and breakglass", len(a))
 	}
 
 	// The waves: every claim's AppProject and Application after every

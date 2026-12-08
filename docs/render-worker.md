@@ -291,6 +291,20 @@ Without `--wait` it returns once the request is in. Without `--commit` it
 renders `main`'s head. A start while the cluster's workflow runs joins it,
 and `--wait` then waits for that run.
 
+So the exit status and the run's state speak for the run, not for your
+commit. If a poll's or a hook's signal joins the run after your commit is
+refused at a gate, the run goes on to their commit, and can end `Completed`
+with exit status 0 while your commit was refused. The refusal then shows
+only in the summary's `attempts[]`: read the entry whose `commit` is yours,
+its `promoted`, `failedGates` and `error`, and do not take exit 0 as a
+promotion:
+
+```sh
+kubectl -n seabank-render exec deploy/render-worker-promote -- \
+  render-worker start --cluster marina --commit $commit --wait |
+  jq --arg c $commit '.attempts[] | select(.commit == $c)'
+```
+
 The commit must be a full hash on `main`'s first-parent line: a merge or a
 direct push that was `main`'s head.
 

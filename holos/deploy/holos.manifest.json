@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "49426ac35760eea400d78b422bc1ecd7f84b151a6a270863cde7677b415e1a83",
+  "tree": "bb1f81b5ccc182896076e28f2d0f46a6080d9685b3facda4ea0ebf97bd540da4",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -10561,7 +10561,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "5943ae4fbe036b5684f4f062ccb2443d89caea158fc7ebb7293bc9da540916c6"
+        "sha256": "f0b0df1fb9921ca3fc8f9b800d236de6e70387511a8801df6970ff2d38c62800"
       },
       "component": "marina:app-definition"
     },
@@ -10876,7 +10876,7 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "1ca4029366862a55a54a4fd474a4aa0b311ce5ca7472a787e885e8d021f13fb1"
+        "sha256": "b6f579088de2abd06b11f97866c386154b04bffab558285d25c9e6553af80c08"
       },
       "component": "marina:argocd-apps"
     },
@@ -10981,21 +10981,21 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-kagent-crds.yaml",
       "digest": {
-        "sha256": "bd265519534a4b16d8566c0ca45e8efd6eee82565fa7f8ecd9f2e24b551f6770"
+        "sha256": "45a149585b82942d52b2101ef8022997cd21b191165b8581e8caa6209ff7a1af"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-kagent.yaml",
       "digest": {
-        "sha256": "3b32be3e5a878e4084632bc81917e93179c1d921abce849376214b2eb5e87d64"
+        "sha256": "f74dee48941bc6641923dcfdc724c2113d78892c516bfe9611eef945e70e4dd2"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-kargo.yaml",
       "digest": {
-        "sha256": "3cd223a9e76195a0b04e5df208391119cf8185e41b7fc3a98e30bacda47590b9"
+        "sha256": "5933d49497dbb8d1fa9028ae2bc5024a4604af5a124a23e205f8f78eb4df0fe8"
       },
       "component": "marina:argocd-apps"
     },
@@ -11024,6 +11024,13 @@
       "path": "clusters/marina/components/argocd-apps/application-kro.yaml",
       "digest": {
         "sha256": "647084a2262ebf77c3714777190ce5374e1302f44a9467afac6e7c8aa10ee31e"
+      },
+      "component": "marina:argocd-apps"
+    },
+    {
+      "path": "clusters/marina/components/argocd-apps/application-kyverno.yaml",
+      "digest": {
+        "sha256": "28fc1c66ca62ebdcce997ff03b6080a362d7897a4c2b77f98bff06722021c177"
       },
       "component": "marina:argocd-apps"
     },
@@ -11072,35 +11079,35 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-product-planboard-choria.yaml",
       "digest": {
-        "sha256": "27b5b2e61510eadac4d962f55eb1a92a559d3f012b8ac80df7300a5df7916b2f"
+        "sha256": "70d8ae071cfa7d0cf1e9aaee2de29bf0702fbc51ac9e16817a124a2cfdf07b28"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-choria.yaml",
       "digest": {
-        "sha256": "b91787d362724eb270119c882cc44532019f418773953104f4b81a24ae210a6c"
+        "sha256": "c49a0225afaef9e21682a61f5770082fba65b7d3ebd9de743af5d5531a4b9e67"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-hello-app.yaml",
       "digest": {
-        "sha256": "e9545d360f7c52e8b1f76c7abf6bbbd719d6c1dfe13504c7552fd078b93075b9"
+        "sha256": "b4361887b6d4526df077184866fb234ec7267aee05e92410a163e36a3bd6359e"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-hello-two.yaml",
       "digest": {
-        "sha256": "db9b04fbaff74a88ae68b47e821d8ccb6570093471a34a8ffdd1109dd9aa7176"
+        "sha256": "fb047c49da43a55efc24422666109a3d665e32f9e2ae042023588bcdc09486ef"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-previews-team.yaml",
       "digest": {
-        "sha256": "a51f770e0416b156ced0ff68aca6934136532bd7e341e52cec7c161d678a4f3b"
+        "sha256": "d6b2e29ece96d0dc0a83f49676984b309ec9160c72e00b264a41df0033ef3aec"
       },
       "component": "marina:argocd-apps"
     },
@@ -14726,6 +14733,342 @@
       "component": "marina:kro"
     },
     {
+      "path": "clusters/marina/components/kyverno/clusterrole-kyverno:admission-controller.yaml",
+      "digest": {
+        "sha256": "15ca36f86307c197fd4230044d12f72b589e5fc6a8333637568abef27ece8eec"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/clusterrole-kyverno:admission-controller:core.yaml",
+      "digest": {
+        "sha256": "092bdc3e033152fa109e1572b406cf4166f247a00f52660218ffc1b5645c1dfc"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/clusterrole-kyverno:rbac:admin:policies.yaml",
+      "digest": {
+        "sha256": "0b07c8f7651534bc19e67f12fbe267184ed734d24428f819d0ac095e04086bc3"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/clusterrole-kyverno:rbac:admin:policyreports.yaml",
+      "digest": {
+        "sha256": "369b8e5aab1fccd3733f3d832e7a5c9a968271a5406f98766bf2363894c4ceff"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/clusterrole-kyverno:rbac:admin:reports.yaml",
+      "digest": {
+        "sha256": "19c99ff7c6e73f2b32db27e771ace5fc52b0fc185862ecd901aa43d0dc5bf3ec"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/clusterrole-kyverno:rbac:admin:updaterequests.yaml",
+      "digest": {
+        "sha256": "2809e7824a18af6e85da8ece5a4f187c64ea0914297ab61be30975039fbfefd0"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/clusterrole-kyverno:rbac:view:policies.yaml",
+      "digest": {
+        "sha256": "8eb4a65ab34b8a994ec92e683ff53aef0646a25e8987a8129089dd69fed4878f"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/clusterrole-kyverno:rbac:view:policyreports.yaml",
+      "digest": {
+        "sha256": "a4b6a48ebd22538fc96c2e364e45fccf003a4cf355656f7bc7e6af440838eb38"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/clusterrole-kyverno:rbac:view:reports.yaml",
+      "digest": {
+        "sha256": "72bc2d085f732627b7ffe4b371d31b25b65c746a69114f3a8a9d091331042a95"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/clusterrole-kyverno:rbac:view:updaterequests.yaml",
+      "digest": {
+        "sha256": "a92fb5ed7d303a5615d20d8ceb20762046fc9bed59f63a888c14a797373671ee"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/clusterrolebinding-kyverno:admission-controller.yaml",
+      "digest": {
+        "sha256": "81f28d12ca0a68745174ca91a91ede22d92775855a8100452fe9e430ed1f0fd9"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/clusterrolebinding-kyverno:admission-controller:view.yaml",
+      "digest": {
+        "sha256": "52c977daedc563e537635289e513d2f0ae0e13a5beaa2c01aa48aeadaa766867"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/configmap-kyverno-metrics.yaml",
+      "digest": {
+        "sha256": "3a1ab0336722343d703a22f6aed5865c00e64bb50bc4bf98e80372758bd075f1"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/configmap-kyverno.yaml",
+      "digest": {
+        "sha256": "58c27fc050c8bac666f7609ba801d16e2a7c4f772f5f5cd8eced01ca8fb6f310"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-cleanuppolicies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "222b8603097d3baa4dacb746446d81599f9cdef9c6804e11c4de66349be3e66d"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-clustercleanuppolicies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "aeff336c9306743f6b65cb855c2c678d42dd4cf29d602a59b560bff3db4bed44"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-clusterephemeralreports.reports.kyverno.io.yaml",
+      "digest": {
+        "sha256": "966c3adbc5b6f88194cef0442b6b138fc23898c8f75adea2180ea212a523fe19"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-clusterpolicies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "42ab9350beba98ac774a36125e225453772d96bc869b2f2bf247d83ab02baa8d"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-clusterpolicyreports.wgpolicyk8s.io.yaml",
+      "digest": {
+        "sha256": "2d7c185aa4e5fd8aa6e77c120b686151ae27e436031f04858d0a4598e247c38f"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-deletingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "3b15ba26a6f98e67963d67697a49ea02f0cb05fdcfb6b16276bd612be642f1a3"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-ephemeralreports.reports.kyverno.io.yaml",
+      "digest": {
+        "sha256": "4ff25168c24b8a591e60bf9cece9bf4000100cefe7a15223c741c4df85475004"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-generatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "cc1144dbd9caec0bef2ad93c12fb4c1d9494d1597a19376cbe712c736865c1d5"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-globalcontextentries.kyverno.io.yaml",
+      "digest": {
+        "sha256": "12e6db8adaa89bb8e840fab89619516c20fb1d6f557ca3847016cfec328d04fa"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-imagevalidatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "6f1d100df3b4f3b6acaad98e3cd516c4ae828895b2ee1050c7a2308822f933bf"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-mutatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "a7b62dc015967a47ccbb06c8d27af1eb57977e07553d6e314d7a4644ae518f1c"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-namespaceddeletingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "5c49a934d70a535c8395eb604f28415da2b8530bc4486e7acccaf96038ad11aa"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-namespacedgeneratingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "ea81e51392d332753b978eac0ade8435ea42afe064573aaefaafe2e19acd765b"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-namespacedimagevalidatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "19ee24aa6fb2d98f305a8f3356a3f199cb747aa727efabe2f7ddc69a358029d3"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-namespacedmutatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "893050be7b297ae94f5882d0c39487c1e1ad8a575c6954ead9e0f38e19c2d9cd"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-namespacedvalidatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "5d163e53379084df4d335ece3776fed50703d9456d1601735925d6a283462b46"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "01760483c8e0effdbb6ac3166fd06fb909dbacb2ca6e867b23344b36dbc3d283"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-policyexceptions.kyverno.io.yaml",
+      "digest": {
+        "sha256": "1752952da8835ac9144f852feb8db90fb03e3d9c5469a7215b0ec7b95cf8ef07"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-policyexceptions.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "55445032be2648c445da951930b9bf61827b36396b72e5e8ad8b1e8af5feb51b"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-policyreports.wgpolicyk8s.io.yaml",
+      "digest": {
+        "sha256": "a55a53c0d6028ae86234c8931c56887c98c588971a1d7794541d214df40b3075"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-updaterequests.kyverno.io.yaml",
+      "digest": {
+        "sha256": "b39c3dd82dd327429b93eee4a2eba72302d4c382906997f0e0e518cfaffe0880"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/customresourcedefinition-validatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "1a29482544c22ef6f3114795a6264d4fea02cf7144d2ea5f10f48902fce6ad0a"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/deployment-kyverno-admission-controller.yaml",
+      "digest": {
+        "sha256": "7d5649da44cc53ca31cd0c933c08c076f5976f53246de0bc5d0c08b6cbc9f558"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/imagevalidatingpolicy-trusted-artifacts-attested.yaml",
+      "digest": {
+        "sha256": "51e50f5450ff56e18a1eab0110b6f6bc23f26cf1e1386b3ae5e6f3459c414208"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/namespace-kyverno.yaml",
+      "digest": {
+        "sha256": "a5287213c66a2ac9e9c3ede656389bbc8eb3a88bebfea0fcad3fb7f30c438bb2"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/poddisruptionbudget-kyverno-admission-controller.yaml",
+      "digest": {
+        "sha256": "ca723568e3b6ffdd19cbede8182718d4c32a65261ab1ec9edb8984f7e925ca15"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/referencegrant-trusted-sync.yaml",
+      "digest": {
+        "sha256": "3a7bff12284f774748b77bc1b95be7e40190e251b4d5a1387f418a1264482a55"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/role-kyverno:admission-controller.yaml",
+      "digest": {
+        "sha256": "11804d3bbc7ac4c802760bc57ce738b6f14249ce080cad52001a0e79996b676e"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/rolebinding-kyverno:admission-controller.yaml",
+      "digest": {
+        "sha256": "812057866f3a9b7466820ff83380933b2f365b68b9d18934ee611c26e0883f8b"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/service-kyverno-svc-metrics.yaml",
+      "digest": {
+        "sha256": "9dd564ecd1f128e76c8396a71c313823d0b4bc314a9d303af1e261b8a8a38ac0"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/service-kyverno-svc.yaml",
+      "digest": {
+        "sha256": "9ab0d7c550e706a05354b8b3408ff7158374c94ca9b552f22a944b3fee5c7ce0"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/serviceaccount-kyverno-admission-controller.yaml",
+      "digest": {
+        "sha256": "3e39ecfe92b99a379fe4e200c2caf52aa612e83d0174ef80f11f20419b080288"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/validatingadmissionpolicy-trusted-application-sources.yaml",
+      "digest": {
+        "sha256": "bb8af73dbcf74f22a20f5b77a729197f4773cf45b5e521e0a6654072682257ca"
+      },
+      "component": "marina:kyverno"
+    },
+    {
+      "path": "clusters/marina/components/kyverno/validatingadmissionpolicybinding-trusted-application-sources.yaml",
+      "digest": {
+        "sha256": "038b81cd8de993b0029969d64618820a1328b14170b75bf61f3265b00881fe02"
+      },
+      "component": "marina:kyverno"
+    },
+    {
       "path": "clusters/marina/components/local-path/clusterrole-local-path-provisioner-role.yaml",
       "digest": {
         "sha256": "041051a4efb342ce27bb737c8c43fad0dfef72f9fa431122e4c918561b0f4b3e"
@@ -15589,14 +15932,14 @@
     {
       "path": "clusters/marina/components/project-choria/application-choria.yaml",
       "digest": {
-        "sha256": "650637cb26a88649a59dfcbcd94433e382eca9dc620a90981ba5e24b01471ac6"
+        "sha256": "b6e76ff18055783faf00c993fa935420d6c31eee99375e1217f23f0540c7aa2b"
       },
       "component": "marina:project-choria"
     },
     {
       "path": "clusters/marina/components/project-choria/appproject-choria.yaml",
       "digest": {
-        "sha256": "2c8bdfcb19e6a781da3e5e25d86c2aa49db7961fa8df1c537a206eab452c6801"
+        "sha256": "e5146f57faf5c34d3774a18f259b1b9aaf82d7caf31f2fd2b501062272d764b1"
       },
       "component": "marina:project-choria"
     },
@@ -15820,14 +16163,14 @@
     {
       "path": "clusters/marina/components/project-hello-app/application-hello-app.yaml",
       "digest": {
-        "sha256": "72d218122aed4acccc854357d5bd733fc51dd1233239609027cfc30545e6d1df"
+        "sha256": "2995602c64447f1ac090ca5ac0a13ed91150decf39a0d8a5e47ae3bb26662839"
       },
       "component": "marina:project-hello-app"
     },
     {
       "path": "clusters/marina/components/project-hello-app/appproject-hello-app.yaml",
       "digest": {
-        "sha256": "94191cd34445e502d4e38693d980a9425d3cd134d4f3d31f1594849b07773067"
+        "sha256": "86dcc8785abdbbdfe769633f25d92b3cbfbd00f9fbcb6de8c33939a3eb2d0366"
       },
       "component": "marina:project-hello-app"
     },
@@ -16198,14 +16541,14 @@
     {
       "path": "clusters/marina/components/project-hello-two/application-hello-two.yaml",
       "digest": {
-        "sha256": "14acb390871ae4ebe17037c5a58ea030e39c2dc4bbe8f05b8d8d750c686a34e6"
+        "sha256": "4aca52b8fce20edfe702245eca901f28ff5a69511eff29301ff0bb021c662fc4"
       },
       "component": "marina:project-hello-two"
     },
     {
       "path": "clusters/marina/components/project-hello-two/appproject-hello-two.yaml",
       "digest": {
-        "sha256": "475110fa37b2b7465f6d2df0f84abda9bd4d36fff21ad70b119fb9a9056a8de2"
+        "sha256": "811a886f0827e567f7113eea508b7ff2f9704b4079ed82f2366510087a32669a"
       },
       "component": "marina:project-hello-two"
     },
@@ -16611,14 +16954,14 @@
     {
       "path": "clusters/marina/components/project-previews-team/application-previews-team.yaml",
       "digest": {
-        "sha256": "a4a783c5dafe90f2397a449fe5e920e69478d7cbcada898f3f715afd516c1770"
+        "sha256": "c03aa02542d674cc411876740a3cdf4aab463795c4cac6f669e24022722590b0"
       },
       "component": "marina:project-previews-team"
     },
     {
       "path": "clusters/marina/components/project-previews-team/appproject-previews-team.yaml",
       "digest": {
-        "sha256": "b546b9f1cac4ff16ee36e759385dd7c9d061baf5ec5b0e09a1c5f3c43819a7f1"
+        "sha256": "4b2b4c5ee0616158dec53cca30ffba20564b90c4ea7a804e5dea435b2d435a6f"
       },
       "component": "marina:project-previews-team"
     },
@@ -16947,7 +17290,7 @@
     {
       "path": "clusters/marina/components/quay/organization-trusted.yaml",
       "digest": {
-        "sha256": "71450297fea3cf0ec28c3ab0076b840d5cf7ae7c650973405f6944ad3cdf0819"
+        "sha256": "5d35ff08ba37fb1c99232816899cf0decc2261998971bbc13a337bc2ec577291"
       },
       "component": "marina:quay"
     },
@@ -18782,7 +19125,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "49c389c133ca5f53230ff93d704750a9e8c4569fceefda2326ec8d4233a5c581"
+        "sha256": "ed115de0d91142350560b0324bfa32bf8ca62b741154a6c39d215b18dd4996ba"
       },
       "component": "shipyard:app-definition"
     },
