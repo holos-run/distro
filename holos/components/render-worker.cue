@@ -1,5 +1,7 @@
 package holos
 
+import "list"
+
 // RenderWorker is the render worker on the build cluster, shipyard (the
 // Attested_Promotion planning project, the-render-worker-and-workflow-on-shipyard):
 // a Temporal worker in a platform namespace, Promotion.worker.namespace,
@@ -8,21 +10,23 @@ package holos
 // (images/render-worker, docs/render-worker.md). The render-worker component
 // renders it on a cluster that names it, with temporal and its pin.
 //
-// It is a plain Deployment, not a claim's WorkerDeployment: the worker
-// controller runs workers only in claim namespaces, next to the claim's
-// people, and this worker holds the cosign key and the push tokens of every
-// target. Two Deployments of one image, one per task queue, keep the code of
-// a commit away from the key: render runs the commit's own cmd/render and
-// holds only each target's candidates push token; promote runs the
-// workflow and the image's own promote, and holds the key and the
-// candidates read and trusted push tokens.
+// The promote worker is a plain Deployment, not a claim's WorkerDeployment:
+// the worker controller runs workers only in claim namespaces, next to the
+// claim's people, and this worker holds the cosign key and the push tokens
+// of every target. It runs the workflow and every activity from its own
+// image. The code of a commit runs only in a render Job, one per render,
+// which the promote worker starts from the template below once promote
+// check-source passed the commit: a new pod, with a new workspace, each
+// target's candidates push token, no Temporal token and no Kubernetes API
+// token, never on the promote worker's node. promote then checks every
+// file the render pushed against the committed render.
 //
 // Its Temporal identity is a claim's workers' (#WorkerIdentity, Temporal
 // Q17's one client): a confidential Client temporal-worker-<namespace>, in
 // a group that holds the worker and write roles on its own Temporal
 // namespace, named for its Kubernetes namespace (Temporal.platform), and
-// a token refreshed into a Secret every 5 minutes, which the worker reads
-// again for every call.
+// a token refreshed into a Secret every 5 minutes, which only the promote
+// worker mounts.
 //
 // The tokens and the key are made by hand and are not in git
 // (docs/promotion-registry.md): the copies of each target's robots,
@@ -32,9 +36,9 @@ package holos
 //
 // A site's overlay is not read yet: promote refuses a candidate rendered
 // with a site directory, so the worker renders the distro alone, and holds
-// no overlay credential. The seam is the render activity's checkout, which
-// would fetch the site's repository beside the distro's with a read
-// credential mounted like the tokens.
+// no overlay credential. The seam is the render Job's clone, which would
+// fetch the site's repository beside the distro's with a read credential
+// mounted like the tokens.
 RenderWorker: {
 	namespace: Promotion.worker.namespace
 
@@ -60,6 +64,10 @@ RenderWorker: {
 	// ClusterRoots, is trusted for its Quay alone.
 	targets: ["marina"]
 
+	// registries is each target's Quay host, which promote's --registry
+	// names: the worker's, never the candidate's.
+	registries: {for T in targets {(T): "quay.\(clusters[T].ingressDomain)"}}
+
 	// temporal is the worker's Temporal identity and namespace, a claim's
 	// in shape, with its group under /platform rather than /projects.
 	temporal: Temporal.#Claim & {
@@ -67,30 +75,59 @@ RenderWorker: {
 		worker: group: path: "platform/render/temporal/workers"
 	}
 
-	// The two workers, one per task queue (images/render-worker).
-	workers: {
-		render: {
-			name: "render-worker-render"
-			// Each target's candidates push robot.
-			robots: [for T in targets {"\(T)-candidates-render"}]
-			resources: {
-				requests: {cpu: "500m", memory: "1Gi"}
-				limits: memory: "6Gi"
-			}
-		}
-		promote: {
-			name: "render-worker-promote"
-			// Each target's candidates read robot and trusted push robot.
-			robots: [for T in targets for R in ["candidates-promote", "trusted-promote"] {"\(T)-\(R)"}]
-			// The cosign key, made by cosign generate-key-pair k8s://.
-			key: "promote-worker-key"
-			resources: {
-				requests: {cpu: "200m", memory: "256Mi"}
-				limits: memory: "2Gi"
-			}
+	// promote is the worker: the workflow, check-source, the render Jobs
+	// and promote.
+	promote: {
+		name: "render-worker-promote"
+		// Each target's candidates read robot and trusted push robot.
+		robots: [for T in targets for R in ["candidates-promote", "trusted-promote"] {"\(T)-\(R)"}]
+		// The cosign key, made by cosign generate-key-pair k8s://.
+		key: "promote-worker-key"
+		resources: {
+			requests: {cpu: "200m", memory: "256Mi"}
+			limits: memory: "2Gi"
 		}
 	}
 
-	// roots is the ConfigMap of the targets' private roots.
+	// render is a render Job's pod: the commit's own cmd/render.
+	render: {
+		name: "render-worker-render"
+		// Each target's candidates push robot.
+		robots: [for T in targets {"\(T)-candidates-render"}]
+		resources: {
+			requests: {cpu: "500m", memory: "1Gi"}
+			limits: memory: "6Gi"
+		}
+		// A render that runs longer is killed, its pod with it.
+		deadline: 2400
+	}
+
+	// roots is the ConfigMap of the targets' private roots, and job the
+	// ConfigMap of the render Job's template.
 	roots: "render-worker-roots"
+	job:   "render-worker-job"
+
+	// egress is what each pod may reach, by name, on 443: GitHub for the
+	// clone and main's head, each target's Quay, and for promote the GitHub
+	// API, ghcr.io and the attestation store verify-pins reads and the
+	// Sigstore TUF roots gh verifies with; for a render, Go's module proxy
+	// and checksum database. Temporal's frontend, the ingress gateway, and
+	// the Kubernetes API are reached by identity, not by name.
+	egress: {
+		let Quays = [for T in targets {registries[T]}]
+		promote: list.Concat([Quays, [
+			"github.com",
+			"api.github.com",
+			"ghcr.io",
+			"pkg-containers.githubusercontent.com",
+			"tmaproduction.blob.core.windows.net",
+			"tuf-repo-cdn.sigstore.dev",
+			"tuf-repo.github.com",
+		]])
+		render: list.Concat([Quays, [
+			"github.com",
+			"proxy.golang.org",
+			"sum.golang.org",
+		]])
+	}
 }

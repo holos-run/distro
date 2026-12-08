@@ -53,6 +53,8 @@ import (
 	CiliumClusterwideNetworkPolicy?: [_]: {apiVersion: "cilium.io/v2", ...}
 	CiliumL2AnnouncementPolicy?: [_]: {apiVersion: "cilium.io/v2alpha1", ...}
 	CiliumLoadBalancerIPPool?: [_]: {apiVersion: "cilium.io/v2", ...}
+	// Namespaced, so metadata is opened, as for External Secrets' below.
+	CiliumNetworkPolicy?: [_]: {apiVersion: "cilium.io/v2", metadata: {...}, ...}
 
 	// External Secrets' generated schemas here are from 0.10, which served
 	// v1beta1; 2.x serves only v1, and generators v1alpha1. These entries

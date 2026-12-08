@@ -30,16 +30,27 @@ of `holos/pins/shipyard.cue`. The source is
 | Temporal client | the Keycloak Client `temporal-worker-seabank-render`, in the group `/platform/render/temporal/workers`, which holds `seabank-render:worker` and `seabank-render:write` |
 | Token | the Secret `seabank-render-temporal-token`, keys `token` and `ca.crt`, refreshed every 5 minutes; the worker reads it again for every call |
 | Workflow | `PromoteCluster`, ID `promote-<cluster>`, on the task queue `promote` |
-| Render worker | Deployment `render-worker-render`, task queue `render`: runs the commit's own `cmd/render` |
-| Promote worker | Deployment `render-worker-promote`, task queue `promote`: runs the workflow, and the `promote` built into the image |
+| Promote worker | Deployment `render-worker-promote`, task queue `promote`: runs the workflow, every activity, and the `promote` built into the image |
+| Render Job | one Job per render, `render-<cluster>-<commit>-<suffix>`, from the template in the ConfigMap `render-worker-job`: runs the commit's own `cmd/render` |
 
-The two Deployments keep the code of a commit away from the key. The render
-worker checks out the commit, after checking it is on `main`'s first-parent
-line, and runs its `cmd/render` with `go run`, so the render is a function of
-the commit; it holds only `<target>-candidates-render`. The promote worker
-never runs code from a commit: it runs the image's `promote`, which reads the
-commit's files from git objects, and holds `promote-worker-key`,
-`<target>-candidates-promote` and `<target>-trusted-promote`.
+Only a render Job runs the code of a commit, and only after the promote
+worker ran `promote check-source` on the commit: `main`'s head is the
+source's now and signed, and the commit is signed by a key `main` commits and
+is on `main`'s first-parent line. The Job's pod clones the distro into a new,
+empty workspace, keeps Go's caches there, runs `go run ./cmd/render` in a
+process group it kills when it ends, writes `cmd/render`'s output to its
+termination message, and is deleted with its Job. So nothing a commit's code
+leaves behind outlives its render. The pod holds `<target>-candidates-render`
+and nothing else: no Temporal token, no Kubernetes API token, no key.
+
+The promote worker never runs code from a commit. It runs the image's
+`promote`, which reads the commit's files from git objects and checks every
+file of both candidates against the committed render of the cluster at the
+commit (the `committed-render` gate), so a render that lied cannot put
+anything else in `trusted`. It holds the Temporal token, `promote-worker-key`,
+`<target>-candidates-promote` and `<target>-trusted-promote`, and its service
+account may create, read and delete Jobs, and list pods, in `seabank-render`
+alone.
 
 The image carries the tools `holos/tools.sh` pins, installed by `tools.sh`
 itself, and `cmd/render` checks them (`tools.sh check`). A commit that bumps
@@ -58,32 +69,75 @@ system's and shipyard's own: Go reads every file in `SSL_CERT_DIR`.
 
 A site's overlay is not read: `promote` refuses a candidate rendered with a
 site directory, so the worker holds no overlay credential. When it does, the
-render activity's checkout fetches the site's repository beside the
-distro's, with a read credential mounted beside the tokens.
+render Job's clone fetches the site's repository beside the distro's, with a
+read credential mounted beside the tokens.
+
+### Identities
+
+The Temporal identity is the promote worker's alone. A render Job's pod has
+no token for Temporal, so the code of a commit cannot poll the `promote`
+queue, signal or start `promote-<cluster>`, or read the namespace's
+histories. The Job pattern was chosen over a second Temporal namespace for
+the render, with a client of its own: Temporal runs an activity only in its
+workflow's namespace, so a second namespace needed a workflow of its own and
+a client on the promote side to start it, and a long-lived render worker
+would still have kept a workspace between renders.
+
+### Isolation and its limits
+
+- **Network.** Ingress to every pod in `seabank-render` is denied. Egress is
+  allowed by a `CiliumNetworkPolicy` per pod (`RenderWorker.egress`): DNS to
+  CoreDNS, through Cilium's DNS proxy, then by name on 443 alone. The promote
+  worker reaches GitHub, its API, `ghcr.io` and the hosts verify-pins reads
+  attestations and Sigstore's TUF roots from, each target's Quay, the ingress
+  gateway (Temporal's frontend, at `temporal-grpc.<domain>`) and the
+  Kubernetes API. A render Job reaches GitHub, Go's module proxy and checksum
+  database, and each target's Quay.
+- **Nodes.** A render Job's pod is never scheduled on the promote worker's
+  node, and the promote worker never on a render's: required pod
+  anti-affinity both ways.
+- **No sandbox.** shipyard has no RuntimeClass: the `microvm` nodes carry
+  gVisor and Kata extensions, but no RuntimeClass names them, and they are
+  tainted for Atespaces. A render runs under the default runtime, restricted
+  Pod Security (non-root, no capabilities, `RuntimeDefault` seccomp, a
+  read-only root file system), and shares its node's kernel with whatever
+  else runs there. A kernel exploit in a commit's code could reach that
+  node's other pods; anti-affinity keeps the key off it, but not other
+  workloads. A commit must be signed by a key in `signing-keys/` and on
+  `main` before its code runs, which bounds who can try.
+- **The Job API.** The promote worker's service account can make a Job that
+  mounts any Secret in `seabank-render`, the key included, which it holds
+  already. Nothing else holds that right.
 
 ## The workflow
 
 `PromoteCluster` takes a cluster and a commit. For each commit it runs:
 
-1. `Render`, on the `render` queue: fetch `main`, refuse a commit that is not
-   on its first-parent line (`NotOnMain`), check out the commit clean, run
-   `go run ./cmd/render --cluster <c> --registry-config <candidates-render>`.
-   Its result is `cmd/render`'s JSON: the commit, the tag, the manifest's
+1. `Render`: fetch `main` and run `promote check-source --source <source>
+   --revision <commit>`. A refusal is `SourceRefused`, naming the gates, and
+   no Job starts. Then start a render Job for the cluster and the commit,
+   wait for it, read its pod's termination message, and delete it. Its
+   result is `cmd/render`'s JSON: the commit, the tag, the manifest's
    digests and the two candidates' digests.
-2. `Promote`, on the `promote` queue: fetch `main` and run `promote
-   --candidate - --key cosign.key --main origin/main
+2. `Promote`: fetch `main` and run `promote --candidate - --key cosign.key
+   --source <source> --registry <the target's Quay> --main origin/main
    --candidates-registry-config ... --trusted-registry-config ...
    --invocation promote-<cluster>/<run id>`, with the key's password in
-   `COSIGN_PASSWORD`. Its result is `promote`'s JSON, `gates[]`, `promoted`,
-   `alreadyPromoted` and `last`, whether it promoted or refused.
+   `COSIGN_PASSWORD`. The source and the registry are the worker's
+   (`RENDER_WORKER_REGISTRIES`), never the candidate's. Its result is
+   `promote`'s JSON, `gates[]`, `promoted`, `alreadyPromoted` and `last`,
+   whether it promoted or refused.
 
 One workflow per cluster, `promote-<cluster>`, so one render of a cluster
 runs at a time, which the floor needs: two promotions at once could both pass
 it. A request while the workflow runs is a signal, and coalesces: when the
-current commit is done, the workflow renders the newest commit requested
-meanwhile, once, and drops a request for the commit it just rendered. A
-request with no commit means `main`'s head when the workflow gets to it,
-read with `git ls-remote`. After 20 commits in one run it continues as new.
+current commit is done, the workflow renders one commit for everything
+requested meanwhile. A request for `main`'s head wins, read with `git
+ls-remote` when the workflow gets to it. Otherwise the newest of the
+requested commits on `main`'s first-parent line wins (the `Newest`
+activity), so an older commit requested later never replaces a newer one.
+A request for the commit it just rendered is dropped. After 20 commits in
+one run it continues as new.
 
 It ends when no request is left. It completes if the last commit was
 promoted or already promoted, and fails if the last commit was refused,
@@ -94,20 +148,25 @@ Its result, or the failure's details, lists every commit it tried.
 
 | Step | Timeout | Retries | Not retried |
 | --- | --- | --- | --- |
-| `ResolveMain` | 1 minute | 5 attempts, from 10 s, doubling | |
-| `Render` | 45 minutes, heartbeat 2 minutes | 3 attempts, from 30 s, doubling | `NotOnMain`, `UnknownCluster` (no token for the cluster), `BadCandidate` (output that is not `cmd/render`'s) |
-| `Promote` | 20 minutes, heartbeat 2 minutes | 3 attempts, from 30 s, doubling, when `promote` printed no result | the same; and a refusal, which is a result |
+| `ResolveMain`, `Newest` | 1 minute | 5 attempts, from 10 s, doubling | |
+| `Render` | 45 minutes, heartbeat 2 minutes; the Job's own deadline is 40 minutes | 3 attempts, from 30 s, doubling | `SourceRefused` (check-source refused the commit), `UnknownCluster` (no token or registry for the cluster), `BadCandidate` (output that is not `cmd/render`'s, or of another commit) |
+| `Promote` | 20 minutes, heartbeat 2 minutes | 3 attempts, from 30 s, doubling, when `promote` printed no result, or passed every gate and failed in the copy (`CopyFailed`) | the same; and a refusal, which is a result |
 
 A refusal by the `main-head` gate alone means `main` moved between the fetch
-and `promote`'s `ls-remote`; the activity fetches again and runs `promote`
-once more, up to three times. Any other refusal is final for that run.
+and `ls-remote`; the activity fetches again and runs check-source or
+`promote` once more, up to three times. Any other refusal is final for that
+run. A copy that failed is safe to run again: `promote` copies by digest,
+pushes no second attestation, and tags last.
 
 ### What goes into the history
 
 Only commits, digests, tags and gate results: the request, `cmd/render`'s
 JSON, `promote`'s JSON and the summary. No rendered file and no overlay
 value: every client of the namespace, and the platform's owners with
-Temporal's system read role, can read the history.
+Temporal's system read role, can read the history. A failure carries only
+the last line of what failed, cut to 512 bytes; the whole of a render's
+output is in its pod's log while the Job lasts, an hour at most after it
+ends if the worker could not delete it.
 
 ## Starting it by hand
 
@@ -160,15 +219,21 @@ has closed, whatever its end. What fixes each gate:
 | Gate | What to do |
 | --- | --- |
 | `main-head` | `main` moved, or its head is not signed by a key in `holos/signing-keys/`. Start again; for an unsigned head, push a signed commit. |
-| `candidate` | The registry does not hold what the render reported. Start again, which renders again. |
+| `candidate` | The registry does not hold what the render reported, or the candidate names another source or registry. Start again, which renders again. |
+| `committed-render` | A file of the candidates is not the committed render of the cluster at the commit: the render lied, or the committed `holos/deploy/` is not what the CUE renders. Find out which before anything else; the detail names the files. |
 | `signed-commit`, `on-main` | The commit is not one Argo CD would sync. Promote a later commit on `main`. |
 | `newer-than-last-promoted` | The commit is not newer than what `trusted` holds. Promote a later commit. With no floor, after a key rotation, a platform owner promotes by hand with `--allow-no-floor` (`promotion-registry.md`). |
 | `trusted-tag` | The tag in `trusted` names other artifacts. A tag is never moved: find out why before anything else. |
 | `pins` | A pin is not an attested release. Fix the pin on `main` and promote the fix. |
 | `attestation` | The worker's key is not the committed `worker.pub`. Rotate as `promotion-registry.md` says. |
 
+`SourceRefused` comes before any render: the commit is not signed by a key
+in `signing-keys/` at `main`, is not on `main`'s first-parent line, or
+`main`'s head is not signed. Promote a later commit on `main`.
+
 A failure before `promote` decided, such as a render that refused the tools,
-names the error. For a tool bump, publish the image with the new tools and
+names the error. The render Job's pod log has the rest while the Job lasts:
+`kubectl -n seabank-render logs job/<name>`. For a tool bump, publish the image with the new tools and
 move `pins.renderWorker` first.
 
 ## Upgrading the worker
