@@ -141,9 +141,30 @@ The trust set of `trusted`, as it stands:
 
 So a compromised pod of one of those ServiceAccounts on shipyard can read
 `seabank-render/marina-trusted-promote` and push to `trusted`. The gates in
-the worker do not stop that push: the second check before the sync
-(Attested_Promotion, choose-the-second-check-before-the-sync) is what
-keeps such an artifact from reaching Argo CD.
+the worker do not stop that push, and nothing stops it reaching Argo CD
+yet: until the second check before the sync is built (Attested_Promotion,
+items 11 and 12), the cluster's Kargo `Warehouse` takes any tag of
+cmd/render's form in `trusted/apps`
+(`^[0-9]{8}-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$`, `Promotion.kargo.tags` in
+`holos/components/promotion.cue`), attested or not, and its `Stage`
+promotes the newest one into the root `Application`. That is the trust
+gap: anyone who can push to `trusted` can deploy to the cluster.
+
+A tag of that form with a count above the real ones, such as
+`99999999-20991231T000000Z-000000000000`, sorts after every tag the worker
+will push for years, so the `Warehouse` keeps it as the newest and makes no
+`Freight` of a real one. To recover, freeze the `Stage`, promote the last
+good `Freight`, and then delete the tag from `trusted/apps` and the
+`Freight` the `Warehouse` made of it (`docs/bootstrap-and-break-glass.md`,
+Rollback, A rogue tag).
+
+The claims' owners are a smaller case of the same class. A bound claim's
+owner may edit their claim's `Application` (`components/project`), and
+its `AppProject` allows any revision of `trusted/components`, so an owner
+can pin their claim to an older digest there, one that passed the gates
+when it was promoted. Under git they could pin an older commit of the
+same repository in the same way. It reaches only the claim's own
+namespace.
 
 `trusted+sync`, `candidates+render`, `candidates+promote`, anonymous users and
 every claim's robots cannot: a push to `trusted` with `trusted+sync` or

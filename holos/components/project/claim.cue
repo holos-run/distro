@@ -101,6 +101,10 @@ import (
 	// Labels mark everything the claim renders as the project's.
 	let Labels = {"holos.run/project": NAME}
 
+	// ClaimWave is past the last wave of the cluster's platform
+	// components, the index of each in clusterRegistry (argocd-apps).
+	let ClaimWave = len(clusterRegistry[Cluster.name])
+
 	// Groups are the Keycloak groups of the roles (#ProjectRoleGroupPath),
 	// each with its Group resource's name, the path after projects/ with
 	// dashes.
@@ -178,6 +182,7 @@ import (
 		for R in B.productRefs
 		for K, V in products[R.name].projectKinds {(K): V}
 	}
+
 	// GroupAttribute is among them on every claim, opted in to Temporal or
 	// not: a claim's Temporal roles name the Instance too (Temporal, below),
 	// and a claim that opts out still needs the grant while the controller's
@@ -1019,6 +1024,7 @@ import (
 						if OptedIn {
 							editors: [MA.principal]
 						}
+
 						// The claim takes over the atespace the hook Job
 						// made, where the release refuses an existing atespace
 						// without it (PlatformController.atespaces.adopt).
@@ -1993,12 +1999,13 @@ import (
 		// still admits only the claim's groups, so the effect stays inside
 		// the owner's own product.
 		//
-		// Wave -1, so it exists before the Application that names it.
+		// Wave ClaimWave, after every platform component the root syncs
+		// (argocd-apps), and one before the Application that names it.
 		AppProject: (NAME): {
 			metadata: {
 				namespace: ArgoCD.namespace
 				labels:    Labels
-				annotations: "argocd.argoproj.io/sync-wave": "-1"
+				annotations: "argocd.argoproj.io/sync-wave": "\(ClaimWave)"
 			}
 			spec: {
 				description: "The project \(NAME), synced from \(Source.repoURL)"
@@ -2030,10 +2037,20 @@ import (
 		// (components/argocd-apps): automated, with prune and selfHeal,
 		// server-side, and retried. No resources-finalizer, as theirs have
 		// none, so deleting it leaves what it synced.
+		//
+		// Wave ClaimWave+1. On a promoting cluster the root syncs the
+		// claims' AppProjects and Applications from the apps artifact
+		// (cmd/render), so the claims come after every platform
+		// component and a claim the root waits on cannot hold one back.
+		// The root does not wait on them either: the health check of an
+		// Application (components/argocd) reports a claim's Healthy to its
+		// parent. On a git cluster, project-<claim> syncs them, and the
+		// waves only order them after the claim's other objects.
 		Application: (NAME): {
 			metadata: {
 				namespace: ArgoCD.namespace
 				labels:    Labels
+				annotations: "argocd.argoproj.io/sync-wave": "\(ClaimWave+1)"
 			}
 			spec: {
 				project: NAME

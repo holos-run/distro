@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -141,6 +142,9 @@ func TestPromotionRender(t *testing.T) {
 		"00000856-20261208T155353Z-6ec250266204":                                  true,
 		"sha256-09b54ebf06b1cb99204e6af74a57c76f381b83e1d1b9e501446eb6f67707385c": false,
 		"00000845.00000012-20261208T150424Z-1fbee595b7d5-0123456789ab":            false,
+		"99999999-x": false,
+		"00000856-20261208T155353Z-6ec250266204-extra": false,
+		"00000856-20261208T155353Z-6EC250266204":       false,
 	} {
 		if re.MatchString(tag) != want {
 			t.Errorf("the Warehouse's %q matches %s: %v, want %v", re, tag, !want, want)
@@ -180,6 +184,45 @@ func TestPromotionRender(t *testing.T) {
 	}
 	if !found || !respect {
 		t.Errorf("the kargo Application does not leave autoPromotionEnabled to a freeze: %v %v", ign, opts)
+	}
+
+	// The waves: every claim's AppProject and Application after every
+	// platform Application, so the root reaches a claim only once the
+	// platform is synced. A claim's objects carry holos.run/project.
+	wave := func(d any) int {
+		w, _ := pfield(d, "metadata", "annotations", "argocd.argoproj.io/sync-wave").(string)
+		n, err := strconv.Atoi(w)
+		if err != nil {
+			return 0
+		}
+		return n
+	}
+	lastPlatform, firstClaim, claims := -1, 1<<30, 0
+	for _, ds := range docs {
+		for _, d := range ds {
+			kind := pfield(d, "kind")
+			if kind != "Application" && kind != "AppProject" {
+				continue
+			}
+			if pfield(d, "metadata", "labels", "holos.run/project") != nil {
+				claims++
+				firstClaim = min(firstClaim, wave(d))
+			} else if kind == "Application" {
+				lastPlatform = max(lastPlatform, wave(d))
+			}
+		}
+	}
+	if claims == 0 || firstClaim <= lastPlatform {
+		t.Errorf("%d claim objects from wave %d, not after the platform's last, %d", claims, firstClaim, lastPlatform)
+	}
+
+	// The default AppProject deploys nothing.
+	def := one("argocd/appproject-default.yaml")
+	if ds, _ := pfield(def, "spec", "destinations").([]any); len(ds) != 0 {
+		t.Errorf("the default AppProject allows destinations %v", ds)
+	}
+	if cs, _ := pfield(def, "spec", "clusterResourceWhitelist").([]any); len(cs) != 0 {
+		t.Errorf("the default AppProject allows cluster-scoped kinds %v", cs)
 	}
 
 	applications := 0

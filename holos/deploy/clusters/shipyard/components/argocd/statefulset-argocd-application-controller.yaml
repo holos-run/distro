@@ -22,7 +22,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/cm: 47a3cd2077c3fe136bb499a22b1fdb994dc637ae220f398a053ef8c2830f75db
+        checksum/cm: 1630f5b10666b04c4c0cdc64e9c42d88c74197649675595d9af26074b206fdee
         checksum/cmd-params: 4534263be3c43fdb81611737a7f36746d398618f9ff7eea03f5fe609540d2f4a
       labels:
         app.kubernetes.io/component: application-controller

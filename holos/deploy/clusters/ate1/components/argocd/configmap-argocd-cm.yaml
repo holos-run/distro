@@ -49,6 +49,11 @@ data:
       end
       return sameSource(spec.source, compared.source)
     end
+    if obj.metadata.labels ~= nil and obj.metadata.labels["holos.run/project"] ~= nil then
+      hs.status = "Healthy"
+      hs.message = "A claim's Application, which its parent does not wait on"
+      return hs
+    end
     if obj.status == nil or obj.status.health == nil or obj.status.sync == nil then
       hs.status = "Progressing"
       hs.message = "Waiting for the application controller"
