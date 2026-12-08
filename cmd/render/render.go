@@ -30,9 +30,10 @@ type renderer struct {
 	env    []string // the environment of every command
 	stderr io.Writer
 
-	// allowDirty renders artifacts from a checkout with changes git has not
-	// committed: a test's, never a flag's.
-	allowDirty bool
+	// testCheckout renders artifacts from a checkout that may be shallow,
+	// with changes git has not committed or files it ignores: a test's, in
+	// CI's shallow clone or a checkout being changed, never a flag's.
+	testCheckout bool
 
 	// tools checks the tools and returns the directory to put first on PATH,
 	// or "" for none: toolsCheck, unless a test sets another.

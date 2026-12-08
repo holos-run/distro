@@ -116,11 +116,14 @@
 // it renders with the site's values, as above; the site must list the
 // cluster.
 //
-// The checkout's holos/ must have no change git has not committed, tracked or
-// not ignored. A site directory must be in a git checkout, with no such
-// change either: the artifacts are the render of a commit of each, and say
-// which. The render needs the tools, as above, and
-// no network but the push.
+// The artifacts are the render of a commit of each repository, and say
+// which, so the git checkout --holos is in must have no change git has not
+// committed, tracked or untracked, anywhere in it, cmd/render, internal/,
+// go.mod and go.sum among them, and no file git ignores under --holos. A site
+// directory must be in a git checkout, held to the same rules, with its
+// cue/ for --holos. Neither may be a shallow clone, whose commit count is not
+// known (the tag, below). The render needs the tools, as above, and no
+// network but the push.
 //
 //  1. The tools check and cue vet ./..., as above.
 //  2. Pass one: holos render platform --selector cluster=<cluster> into a
@@ -130,8 +133,9 @@
 //  3. The components artifact: every file of the cluster's tree,
 //     clusters/<cluster>/, but those holding an Argo CD Application or
 //     AppProject, at its path below clusters/<cluster>/, such as
-//     components/cert-manager/... and projects/<claim>/.... It is pushed to
-//     <host>/candidates/components.
+//     components/cert-manager/... and projects/<claim>/.... An object of any
+//     other kind of group argoproj.io, such as an ApplicationSet, is
+//     refused.
 //  4. Pass two: the same render with -t componentsDigest=<digest>, the
 //     components artifact's (holos/argocd.cue). Every Application then syncs
 //     its directory of the components artifact in the cluster's trusted
@@ -140,13 +144,22 @@
 //     signing keys, and the render holds no root Application, which
 //     bootstrap applies (Sync, holos/components/promotion.cue). Its files but
 //     the Applications and AppProjects must be those of pass one, byte for
-//     byte, and every Application must sync a directory the components
-//     artifact holds, at its digest.
+//     byte; every Application must sync a directory the components artifact
+//     holds, at its digest, and so none syncs the apps artifact; the
+//     platform's AppProject must allow exactly the trusted components and
+//     apps repositories, and a claim's exactly the components repository;
+//     and no AppProject may require signatureKeys.
 //  5. The apps artifact: those Applications and AppProjects, claims'
 //     included, at their paths in the tree, such as
-//     components/argocd-apps/application-<name>.yaml. It is pushed to
-//     <host>/candidates/apps. The root Application syncs it with
-//     directory.recurse.
+//     components/argocd-apps/application-<name>.yaml. The root Application
+//     syncs it with directory.recurse.
+//  6. The push, once both passes are rendered and checked: the tag is
+//     resolved in <host>/candidates/apps and <host>/candidates/components,
+//     and a tag that names another digest is refused, with nothing pushed or
+//     tagged; one that names the same digest is left as it is. Then both
+//     artifacts' blobs and manifests are pushed, and the apps artifact is
+//     tagged first and the components artifact last, so a failure never
+//     leaves a new newest components tag without its apps.
 //
 // Each artifact is one OCI image manifest, never an index, with artifactType
 // application/vnd.holos.platform.v1, the empty config, and one layer of media
@@ -164,10 +177,25 @@
 // run.holos.distro.artifact, components or apps, and the apps artifact
 // run.holos.distro.components, the components artifact's digest.
 //
-// Both artifacts are tagged with the commit's time in UTC and its first 12
-// hex digits, 20261208T153000Z-ed03d08a1b2c, so their tags sort in commit
-// order, as a Warehouse selects them. With a site, the time is the later of
-// the two commits', and the site commit's 12 digits follow.
+// Both artifacts get one tag, which sorts in commit order, as a Warehouse
+// with lexical selection takes the greatest:
+//
+//	00001234-20261208T153000Z-ed03d08a1b2c
+//	00001234.00000056-20261208T153000Z-ed03d08a1b2c-0123456789ab   with a site
+//
+// The first field is the number of commits in the distro commit's history,
+// git rev-list --count, in eight digits, and with a site, after a dot, the
+// site commit's; then the distro commit's committer time in UTC, its first
+// 12 hex digits, and the site commit's. A descendant's count is greater, so a
+// later commit sorts after an earlier one whatever their times: two commits
+// in the same second, or a stale checkout with a later clock. A new distro
+// commit sorts after any render of an older one, whatever its site commit,
+// and a new site commit after the same distro commit with an older one. The
+// limit: two commits neither of which is in the other's history, such as a
+// break-glass commit on a laptop's branch and a merge on main, can have the
+// same count, and then sort by committer time, the laptop's clock, which may
+// be skewed. The promote step's check that a commit is on main and newer than
+// the last promoted orders those.
 //
 // The registry is the cluster's Quay, or --registry <host>. The credentials
 // are Docker's, $DOCKER_CONFIG/config.json or ~/.docker/config.json, or the

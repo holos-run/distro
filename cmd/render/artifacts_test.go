@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -74,8 +75,8 @@ func TestArtifactRender(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The test runs in a checkout being changed as often as not.
-		r.allowDirty = true
+		// The test runs in CI's shallow clone, or a checkout being changed.
+		r.testCheckout = true
 		reg := memoryRegistry{}
 		if err := r.renderArtifacts(ctx, artifactOptions{cluster: "marina", registry: "registry.test"}, reg.target, &out); err != nil {
 			t.Fatalf("%v:\n%s", err, log.String())
@@ -147,4 +148,89 @@ func TestArtifactRender(t *testing.T) {
 	if after := gitStatus(t); after != before {
 		t.Errorf("git status changed:\nbefore:\n%s\nafter:\n%s", before, after)
 	}
+}
+
+// gitRepo is a git repository with holos/tools.sh, cue/site.cue, a
+// .gitignore of *.ignored, and one commit, and a renderer of it.
+func gitRepo(t *testing.T) (top string, r *renderer) {
+	t.Helper()
+	top, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(top, "holos", "tools.sh"), "#!/bin/sh\n")
+	writeFile(t, filepath.Join(top, "cue", "site.cue"), "package holos\n")
+	writeFile(t, filepath.Join(top, ".gitignore"), "*.ignored\n")
+	gitIn(t, top, "init", "-q")
+	gitIn(t, top, "add", "-A")
+	gitIn(t, top, "commit", "-q", "-m", "one")
+	if r, err = newRenderer(filepath.Join(top, "holos"), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	return top, r
+}
+
+func gitIn(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	args = append([]string{"-C", dir, "-c", "user.name=test", "-c", "user.email=test@render.test", "-c", "commit.gpgsign=false"}, args...)
+	if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+// TestHeadCommit checks the refusals of a checkout whose render would not be
+// its commit's: a change anywhere, tracked or not, an ignored file where the
+// render reads, and a shallow clone, whose count is not the commit's.
+func TestHeadCommit(t *testing.T) {
+	ctx := context.Background()
+	t.Run("clean", func(t *testing.T) {
+		top, r := gitRepo(t)
+		writeFile(t, filepath.Join(top, "elsewhere.ignored"), "")
+		c, err := r.headCommit(ctx, top, "holos")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.count != 1 || len(c.revision) != 40 {
+			t.Errorf("commit %+v, want count 1", c)
+		}
+		gitIn(t, top, "commit", "-q", "--allow-empty", "-m", "two")
+		if c, err = r.headCommit(ctx, top, "holos"); err != nil || c.count != 2 {
+			t.Errorf("commit %+v, %v, want count 2", c, err)
+		}
+	})
+	for _, tc := range []struct {
+		name, file, read, err string
+	}{
+		{"a change in holos", "holos/tools.sh", "holos", "changes git has not committed"},
+		{"an untracked file outside holos", "cmd/render/new.go", "holos", "changes git has not committed"},
+		{"go.mod", "go.mod", "holos", "changes git has not committed"},
+		{"an ignored file in holos", "holos/fork.ignored", "holos", "files git ignores"},
+		{"an ignored file in a site's cue", "cue/values.ignored", "cue", "files git ignores"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			top, r := gitRepo(t)
+			writeFile(t, filepath.Join(top, tc.file), "changed\n")
+			_, err := r.headCommit(ctx, top, tc.read)
+			if err == nil || !strings.Contains(err.Error(), tc.err) || !strings.Contains(err.Error(), tc.file) {
+				t.Errorf("err = %v, want %q naming %s", err, tc.err, tc.file)
+			}
+			r.testCheckout = true
+			if _, err := r.headCommit(ctx, top, tc.read); err != nil {
+				t.Errorf("a test's checkout: %v", err)
+			}
+		})
+	}
+	t.Run("shallow", func(t *testing.T) {
+		top, _ := gitRepo(t)
+		gitIn(t, top, "commit", "-q", "--allow-empty", "-m", "two")
+		clone := filepath.Join(t.TempDir(), "clone")
+		gitIn(t, top, "clone", "-q", "--depth", "1", "file://"+top, clone)
+		r, err := newRenderer(filepath.Join(clone, "holos"), &bytes.Buffer{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.headCommit(ctx, r.top, "holos"); err == nil || !strings.Contains(err.Error(), "shallow") {
+			t.Errorf("err = %v, want a shallow clone refused", err)
+		}
+	})
 }
