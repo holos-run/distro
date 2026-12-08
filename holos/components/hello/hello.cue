@@ -68,6 +68,9 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			// hand-test promoted to marina by a push to main: the worker
 			// rendered, attested and promoted it, and Kargo synced it.
 			metadata: labels: "promotion.holos.run/hand-test": "push"
+			// The same, for a change promoted to marina by break-glass, with
+			// the worker stopped.
+			metadata: annotations: "promotion.holos.run/hand-test": "break-glass"
 			spec: {
 				selector: Labels
 				ports: [{name: "http", port: 80, targetPort: "http"}]
