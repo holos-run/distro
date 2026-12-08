@@ -246,17 +246,17 @@ import (
 	}
 
 	// A cluster that names kyverno sets the pin it runs, pins.kyverno
-	// (components/kyverno.cue), and a cluster that promotes, which names
-	// kargo and runs Quay, names kyverno: the check before the sync is
-	// Kyverno's (Promotion.policy, components/promotion.cue), and without it
-	// anyone who can push to trusted could deploy to the cluster.
+	// (components/kyverno.cue), and a cluster that names kargo, which
+	// promotes where it runs Quay, names kyverno too: the check before the
+	// sync is Kyverno's (Promotion.policy, components/promotion.cue), and
+	// without it anyone who can push to trusted could deploy to the cluster.
 	_kyvernoPinned: "names kyverno with its pin"
 	if list.Contains(components, "kyverno") && pins.kyverno == _|_ {
 		_kyvernoPinned: "\(name) names kyverno but sets no pins.kyverno (pins/\(name).cue)"
 	}
-	_kyvernoPromotes: "a cluster that promotes names kyverno"
-	if list.Contains(components, "kargo") && variant.registry == "quay" && !list.Contains(components, "kyverno") {
-		_kyvernoPromotes: "\(name) names kargo and runs Quay, so it promotes, but does not name kyverno, whose policy checks every Application's source (components/promotion.cue)"
+	_kyvernoWithKargo: "a cluster that names kargo names kyverno"
+	if list.Contains(components, "kargo") && !list.Contains(components, "kyverno") {
+		_kyvernoWithKargo: "\(name) names kargo but not kyverno, whose policy checks every Application's source before Kargo's promotions sync (components/promotion.cue)"
 	}
 
 	// A cluster that names temporal sets its pin, pins.temporal, and runs
