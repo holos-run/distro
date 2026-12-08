@@ -273,9 +273,17 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 	// The copy: components first, then apps, which names it, so a tag in
 	// apps always has its components in trusted.
 	for _, a := range arts {
-		existing, _, _, err := findAttestation(ctx, a.dst, a.desc, keys)
-		if err != nil && !isNotFound(err) {
-			return res, err
+		// Quay answers the referrers of a manifest it does not hold with
+		// 400 MANIFEST_INVALID, so look only once trusted holds it.
+		var existing *verified
+		held, err := a.dst.Exists(ctx, a.desc)
+		if err != nil {
+			return res, fmt.Errorf("looking for %s@%s: %w", a.trustRepo, a.desc.Digest, err)
+		}
+		if held {
+			if existing, _, _, err = findAttestation(ctx, a.dst, a.desc, keys); err != nil {
+				return res, err
+			}
 		}
 		att := a.att
 		if existing != nil {
