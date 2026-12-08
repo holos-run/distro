@@ -111,6 +111,7 @@ git rev-parse origin/main   # the commit to promote
  done)
 
 holos/tools.sh
+export PATH="$(holos/tools.sh bin):$PATH"   # cue, for promote's pins gate
 SSL_CERT_FILE=$root_ca go run ./cmd/render --cluster $cluster \
   --registry-config "$work/candidates.json" > "$work/candidate.json"
 jq '{revision, tag, components: .components.digest, apps: .apps.digest}' "$work/candidate.json"
@@ -131,7 +132,8 @@ COSIGN_PASSWORD=$(cat "$bg/cosign.password") SSL_CERT_FILE=$root_ca \
 jq '{builder, promoted, alreadyPromoted, last, refused: [.gates[] | select(.passed | not)]}' "$work/promote.json"
 ```
 
-`builder` must read `https://holos.run/distro/promote/breakglass`. A
+`builder` must read `breakglass`, and `last` names the floor it ordered
+against, with the builder that promoted it. A
 refusal names its gates; `render-worker.md`, A refused promotion, says
 what fixes each. Add `--allow-no-floor` only where `trusted/apps` has no
 tag yet, or no tag whose attestation verifies, which is Bootstrap, below,
@@ -145,6 +147,9 @@ apps=$(jq -r .apps.digest "$work/candidate.json")
 att=$(SSL_CERT_FILE=$root_ca oras discover --registry-config "$work/trusted.json" \
   --format json quay.$domain/trusted/apps@$apps | jq -r '.referrers[0].reference')
 SSL_CERT_FILE=$root_ca oras pull --registry-config "$work/trusted.json" -o "$work/att" "$att"
+jq -r .dsseEnvelope.payload "$work"/att/*.sigstore.json | base64 -d |
+  jq '{subject, builder: .predicate.runDetails.builder.id, run: .predicate.buildDefinition.externalParameters}'
+# builder https://holos.run/distro/promote/breakglass
 ```
 
 Or with cosign, `cosign verify-attestation --key
@@ -165,9 +170,14 @@ kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{"
   "initiatedBy":{"username":"break-glass"},
   "sync":{"prune":true,"syncOptions":["ServerSideApply=true"]}}}'
 kubectl -n seabank-render rollout status deploy/render-worker-promote
-kubectl -n argocd get applications.argoproj.io argocd-apps render-worker
-# Synced Healthy, each with spec.syncPolicy.automated
+kubectl -n argocd get applications.argoproj.io argocd-apps render-worker \
+  -o custom-columns='NAME:.metadata.name,AUTO:.spec.syncPolicy.automated,SYNC:.status.sync.status'
 ```
+
+The root's sync walks every wave, so `render-worker` is back within a few
+minutes, and the root's own policy only when the sync reaches the root's
+wave, the last: wait until both show `prune:true selfHeal:true` and
+`Synced`.
 
 The worker then runs what waited for it. For the commit break-glass
 promoted, `promote` answers `alreadyPromoted: true` and copies nothing
@@ -448,10 +458,37 @@ What was run and what was only written:
 
 | Section | State |
 | --- | --- |
-| Break-glass, with the worker stopped and started again | run on the merge of this page, with the worker stopped; recorded below once run |
+| Break-glass, with the worker stopped and started again | run, on the merge of this page (below) |
 | Rollback, both ways | run, on a test `Project` (below) |
 | Direct pin | run with the `kubectl` patch on a test `Application`; `argocd app set` not run |
-| Bootstrap | written only: marina was not rebuilt. Steps 3, 5, 6 and 8 use commands run elsewhere on this page or in `promotion-registry.md`; steps 1, 2, 4, 7 and 9 were not run |
+| Bootstrap | written only: marina was not rebuilt. Step 2's listing was run against marina's render, step 5 is Break-glass without `--allow-no-floor`, and step 6 is `promotion-registry.md`'s copy, run before. Steps 1, 3, 4, 7, 8 and 9 were not run, and no root on an OCI source has been applied |
+
+Break-glass, on #352's merge, `1fbee595`, signed by GitHub's web-flow key:
+
+- **The worker stopped.** At 15:04:16Z the automated sync of shipyard's
+  `argocd-apps` and `render-worker` was removed and `render-worker-promote`
+  scaled to 0. #352 was merged at 15:04:27Z. The hook signalled
+  `promote-marina`, which started run `fea3c652-…` from the hook's pod and
+  waited, with no worker, until 15:09:16Z.
+- **Render.** From a fresh clone, with the `candidates+breakglass` robot
+  read from marina: tag `00000845-20261208T150424Z-1fbee595b7d5`,
+  components `sha256:fe6570cd…4545`, apps `sha256:dcb4adf3…1132`, in
+  1 min 18 s.
+- **Promote.** With the break-glass key and both break-glass robots, in
+  33 s: all nine gates passed, `builder` `breakglass`, and `last` was
+  `00000843` (`299f6ac8`), promoted by the worker. Each artifact in
+  `trusted` has one attestation, whose `builder.id` is
+  `https://holos.run/distro/promote/breakglass` and whose subject is the
+  trusted digest.
+- **The worker started again** at 15:06:56Z with a sync of the root, and was
+  ready at 15:09:19Z. Run `fea3c652-…` then rendered `1fbee595` again, got
+  the same two digests, and its promote answered `promoted: true,
+  alreadyPromoted: true`, with `last` the same tag and builder
+  `breakglass`. The run completed at 15:12:04Z. A poll's signal at
+  15:10:01Z coalesced into it. `argocd-apps` and `render-worker` were
+  `Synced` and `Healthy` with their automated policy back once the root's
+  sync finished.
+- The clone and the robots' configs were removed.
 
 The rollback and the pin were run with a throwaway Kargo `Project`
 `ap8-rollback`: a `Warehouse` on `trusted/apps`, its tags let in a few at a
