@@ -14,9 +14,6 @@ spec:
         repoURL: https://github.com/holos-run/distro.git
         targetRevision: main
     syncPolicy:
-        automated:
-            prune: true
-            selfHeal: true
         retry:
             backoff:
                 duration: 5s

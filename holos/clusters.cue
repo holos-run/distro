@@ -116,6 +116,14 @@ import (
 	name: =~"^[a-z][a-z0-9-]{0,30}$"
 	site: #Site
 
+	// autoSync is whether the cluster's Applications, the platform's and the
+	// claims', sync automatically, with prune and selfHeal. Set it false to
+	// hand a cluster to someone who works on it live: each Application then
+	// has no spec.syncPolicy.automated, so Argo CD syncs only when asked, and
+	// a change made by hand stays. The manifests in holos/deploy stay what the
+	// cluster is rendered from, and a manual sync makes the cluster match them.
+	autoSync: bool | *true
+
 	// metadata.labels are what a ProjectClaim's clusterSelector selects on,
 	// under Kubernetes' rules for a label. Two are set from the data, as
 	// Kubernetes sets kubernetes.io/metadata.name, so any cluster can be named
@@ -1174,6 +1182,10 @@ clusters: ate1: {
 	kubernetesVersion: "1.37.3"
 	// It syncs holos-run/distro's main, signed with either key.
 	source: upstream
+	// Evan works on it live, so no Application syncs on its own: a sync is a
+	// request, and the manifests in holos/deploy/clusters/ate1 are what it
+	// applies.
+	autoSync: false
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}

@@ -1819,6 +1819,10 @@ entry its cluster takes, its list in `clusterRegistry` (The stack, above):
   ready yet relies on its retry. The `AppProject` is wave -1.
   `argocd-cm` also overrides Argo CD's health check for `ExternalSecret`,
   for generated secrets (External Secrets, below).
+- On a cluster with `autoSync: false` (`#Cluster.autoSync`, `clusters.cue`;
+  `ate1` sets it), no `Application` has an `automated` block: it syncs only
+  when asked, and a change made by hand stays until a sync. Every other
+  cluster is as the next item says.
 - Every `Application` syncs automatically, with `prune` and `selfHeal`: a
   change made by hand is reverted, and an object the render no longer has is
   deleted. Pruning considers only objects carrying the `Application`'s

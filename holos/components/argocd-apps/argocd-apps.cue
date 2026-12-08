@@ -152,9 +152,13 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 						// Pruning deletes only objects carrying this
 						// Application's tracking annotation, so taking over
 						// objects applied by hand deletes nothing.
-						automated: {
-							prune:    true
-							selfHeal: true
+						// With #Cluster.autoSync false there is no automated
+						// block, and a sync runs only when asked.
+						if Cluster.autoSync {
+							automated: {
+								prune:    true
+								selfHeal: true
+							}
 						}
 						syncOptions: Options
 						// An automated sync is not retried for a commit it
