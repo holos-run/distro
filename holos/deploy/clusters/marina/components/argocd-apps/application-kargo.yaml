@@ -8,6 +8,11 @@ metadata:
 spec:
     destination:
         server: https://kubernetes.default.svc
+    ignoreDifferences:
+        - group: kargo.akuity.io
+          jqPathExpressions:
+            - .spec.promotionPolicies[].autoPromotionEnabled
+          kind: ProjectConfig
     project: platform
     source:
         path: holos/deploy/clusters/marina/components/kargo
@@ -25,3 +30,4 @@ spec:
             limit: 10
         syncOptions:
             - ServerSideApply=true
+            - RespectIgnoreDifferences=true

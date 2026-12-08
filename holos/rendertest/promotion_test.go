@@ -1,0 +1,231 @@
+package rendertest
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// promotionDigest stands in for the components artifact's digest, as
+// cmd/render injects it in its second pass.
+const promotionDigest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+// promotionDocs reads every YAML document under dir, by its path from dir.
+func promotionDocs(t *testing.T, dir string) map[string][]map[string]any {
+	t.Helper()
+	docs := map[string][]map[string]any{}
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".yaml") {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, path)
+		dec := yaml.NewDecoder(bytes.NewReader(data))
+		for {
+			var m map[string]any
+			if err := dec.Decode(&m); errors.Is(err, io.EOF) {
+				break
+			} else if err != nil {
+				return err
+			}
+			if m != nil {
+				docs[filepath.ToSlash(rel)] = append(docs[filepath.ToSlash(rel)], m)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return docs
+}
+
+// pfield reads a path of map keys from m, nil where one is missing.
+func pfield(m any, keys ...string) any {
+	for _, k := range keys {
+		mm, ok := m.(map[string]any)
+		if !ok {
+			return nil
+		}
+		m = mm[k]
+	}
+	return m
+}
+
+// TestPromotionRender checks what marina's artifacts hold for its Kargo
+// (Promotion.kargo, components/promotion.cue), rendered as cmd/render's second
+// pass renders them, with componentsDigest set:
+//
+//   - the kargo component holds the Project, its namespace labelled as a
+//     Project's, the ProjectConfig that auto-promotes into the Stage, a
+//     Warehouse on trusted/apps that selects cmd/render's tags lexically and
+//     no sha256-<digest> tag, and a Stage whose argocd-update moves the root,
+//     argocd-apps, with updateTargetRevision beside desiredRevision;
+//   - the kargo Application ignores the ProjectConfig's autoPromotionEnabled,
+//     so a freeze survives self-heal;
+//   - no root Application, every Application syncs trusted/components at the
+//     digest, and no AppProject allows anything but trusted.
+//
+// The committed render, git's, holds the same Kargo objects on marina, and
+// none on any other cluster.
+//
+// It runs only with RENDERTEST_TOOLS=1, as TestClusterSource does.
+func TestPromotionRender(t *testing.T) {
+	if os.Getenv(toolsVar) != "1" {
+		t.Skipf("set %s=1 to run it, with cue, holos, helm and kubectl on PATH", toolsVar)
+	}
+	requireTools(t)
+
+	dir := module(t, nil)
+	out := t.TempDir()
+	args := []string{"holos", "render", "platform", "--write-to", out, "--selector", "cluster=marina", "--inject", "componentsDigest=" + promotionDigest}
+	if o, err := run(dir, args...); err != nil {
+		t.Fatalf("%s: %v:\n%s", strings.Join(args, " "), err, o)
+	}
+	docs := promotionDocs(t, filepath.Join(out, "clusters", "marina", "components"))
+
+	const (
+		project   = "seabank-promotion"
+		stage     = "marina"
+		image     = "quay.marina.bank.internal/trusted/apps"
+		root      = "argocd-apps"
+		trusted   = "oci://quay.marina.bank.internal/trusted/"
+		component = "oci://quay.marina.bank.internal/trusted/components"
+	)
+	one := func(file string) map[string]any {
+		t.Helper()
+		d := docs[file]
+		if len(d) != 1 {
+			t.Fatalf("%s: %d documents, want 1", file, len(d))
+		}
+		return d[0]
+	}
+
+	ns := one("kargo/namespace-" + project + ".yaml")
+	if pfield(ns, "metadata", "labels", "kargo.akuity.io/project") != "true" ||
+		pfield(ns, "metadata", "labels", "pod-security.kubernetes.io/enforce") != "restricted" {
+		t.Errorf("the Project's namespace is not labelled a restricted Project's: %v", pfield(ns, "metadata", "labels"))
+	}
+	if p := one("kargo/project-" + project + ".yaml"); pfield(p, "kind") != "Project" {
+		t.Errorf("project-%s.yaml holds a %v", project, pfield(p, "kind"))
+	}
+
+	pc := one("kargo/projectconfig-" + project + ".yaml")
+	policies, _ := pfield(pc, "spec", "promotionPolicies").([]any)
+	if len(policies) != 1 || pfield(policies[0], "stageSelector", "name") != stage || pfield(policies[0], "autoPromotionEnabled") != true {
+		t.Errorf("the ProjectConfig does not auto-promote into %s alone: %v", stage, policies)
+	}
+
+	wh := one("kargo/warehouse-apps.yaml")
+	subs, _ := pfield(wh, "spec", "subscriptions").([]any)
+	if len(subs) != 1 || pfield(subs[0], "image", "repoURL") != image || pfield(subs[0], "image", "imageSelectionStrategy") != "Lexical" {
+		t.Fatalf("the Warehouse does not select %s lexically: %v", image, subs)
+	}
+	allow, _ := pfield(subs[0], "image", "allowTagsRegexes").([]any)
+	if len(allow) != 1 {
+		t.Fatalf("the Warehouse allows %v, want one expression", allow)
+	}
+	re := regexp.MustCompile(allow[0].(string))
+	for tag, want := range map[string]bool{
+		"00000856-20261208T155353Z-6ec250266204":                                  true,
+		"sha256-09b54ebf06b1cb99204e6af74a57c76f381b83e1d1b9e501446eb6f67707385c": false,
+		"00000845.00000012-20261208T150424Z-1fbee595b7d5-0123456789ab":            false,
+	} {
+		if re.MatchString(tag) != want {
+			t.Errorf("the Warehouse's %q matches %s: %v, want %v", re, tag, !want, want)
+		}
+	}
+
+	st := one("kargo/stage-" + stage + ".yaml")
+	steps, _ := pfield(st, "spec", "promotionTemplate", "spec", "steps").([]any)
+	if len(steps) != 1 || pfield(steps[0], "uses") != "argocd-update" {
+		t.Fatalf("the Stage's steps are %v, want one argocd-update", steps)
+	}
+	apps, _ := pfield(steps[0], "config", "apps").([]any)
+	if len(apps) != 1 || pfield(apps[0], "name") != root || pfield(apps[0], "namespace") != "argocd" {
+		t.Fatalf("the Stage updates %v, want the root %s", apps, root)
+	}
+	srcs, _ := pfield(apps[0], "sources").([]any)
+	if len(srcs) != 1 ||
+		pfield(srcs[0], "repoURL") != "oci://"+image ||
+		pfield(srcs[0], "updateTargetRevision") != true ||
+		pfield(srcs[0], "desiredRevision") != `${{ imageFrom("`+image+`").Digest }}` {
+		t.Errorf("the Stage does not move the root to the Freight's digest: %v", srcs)
+	}
+
+	kargoApp := one("argocd-apps/application-kargo.yaml")
+	ign, _ := pfield(kargoApp, "spec", "ignoreDifferences").([]any)
+	found := false
+	for _, i := range ign {
+		jq, _ := pfield(i, "jqPathExpressions").([]any)
+		if pfield(i, "kind") == "ProjectConfig" && len(jq) == 1 && jq[0] == ".spec.promotionPolicies[].autoPromotionEnabled" {
+			found = true
+		}
+	}
+	opts, _ := pfield(kargoApp, "spec", "syncPolicy", "syncOptions").([]any)
+	respect := false
+	for _, o := range opts {
+		respect = respect || o == "RespectIgnoreDifferences=true"
+	}
+	if !found || !respect {
+		t.Errorf("the kargo Application does not leave autoPromotionEnabled to a freeze: %v %v", ign, opts)
+	}
+
+	applications := 0
+	for file, ds := range docs {
+		for _, d := range ds {
+			switch pfield(d, "kind") {
+			case "Application":
+				applications++
+				name := pfield(d, "metadata", "name")
+				if name == root {
+					t.Errorf("%s: the root Application is rendered", file)
+				}
+				if pfield(d, "spec", "source", "repoURL") != component || pfield(d, "spec", "source", "targetRevision") != promotionDigest {
+					t.Errorf("%s: Application %v syncs %v at %v", file, name, pfield(d, "spec", "source", "repoURL"), pfield(d, "spec", "source", "targetRevision"))
+				}
+			case "AppProject":
+				repos, _ := pfield(d, "spec", "sourceRepos").([]any)
+				for _, r := range repos {
+					if s, _ := r.(string); !strings.HasPrefix(s, trusted) {
+						t.Errorf("%s: AppProject %v allows %v", file, pfield(d, "metadata", "name"), r)
+					}
+				}
+				if pfield(d, "spec", "signatureKeys") != nil {
+					t.Errorf("%s: AppProject %v requires signature keys on an OCI source", file, pfield(d, "metadata", "name"))
+				}
+			}
+		}
+	}
+	if applications == 0 {
+		t.Error("the render holds no Application")
+	}
+
+	// The committed render: the Kargo objects on marina, and on no other
+	// cluster.
+	committed, err := filepath.Abs(filepath.Join("..", "deploy", "clusters"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	clusters, err := os.ReadDir(committed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range clusters {
+		_, err := os.Stat(filepath.Join(committed, c.Name(), "components", "kargo", "stage-"+stage+".yaml"))
+		if has := err == nil; has != (c.Name() == "marina") {
+			t.Errorf("the committed render of %s holds marina's Stage: %v", c.Name(), has)
+		}
+	}
+}

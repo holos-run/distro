@@ -120,6 +120,100 @@ holos: spec: artifacts: [if Cluster.pins.kargo != _|_ {(#HelmArtifact & {
 		if S.namespace == K.sharedNamespace {
 			ReferenceGrant: (S.name): (#RobotGrant & {secret: S}).grant
 		}
+
+		// The cluster's own promotion, on a cluster that promotes
+		// (Promotion.kargo): a Project, its Warehouse on the trusted apps
+		// artifact and one Stage that moves the root Application to each new
+		// Freight by digest. In the components artifact, so a change to them
+		// reaches the cluster the way every other change does, through the
+		// gates and Kargo itself; Bootstrap and Direct pin
+		// (docs/bootstrap-and-break-glass.md) cover a Kargo that cannot
+		// promote its own fix.
+		//
+		// After the chart, at waves 1 and 2: wave 0 holds the webhook
+		// server, which must be up to admit them, and a Project's namespace
+		// must be a Project's before its Warehouse and Stage are admitted.
+		// Kargo adopts the namespace, which is rendered so it is restricted
+		// and labelled as a Project's before the Project exists. Nothing runs
+		// in it: the controller runs the promotion steps in its own pod.
+		if Promotion.enabled {
+			let P = Promotion.kargo
+			let Wave = {
+				#wave: int
+				metadata: annotations: "argocd.argoproj.io/sync-wave": "\(#wave)"
+			}
+			Namespace: (P.project): Wave & {
+				#wave: 1
+				metadata: labels: {
+					"kargo.akuity.io/project":            "true"
+					"pod-security.kubernetes.io/enforce": "restricted"
+				}
+			}
+			Project: (P.project): Wave & {
+				#wave:      1
+				apiVersion: "kargo.akuity.io/v1alpha1"
+			}
+			// The freeze in Rollback (docs/bootstrap-and-break-glass.md)
+			// turns autoPromotionEnabled off here by hand, which the kargo
+			// registry entry's ignoreDifferences keeps self-heal from undoing.
+			ProjectConfig: (P.project): Wave & {
+				#wave:      2
+				apiVersion: "kargo.akuity.io/v1alpha1"
+				metadata: namespace: P.project
+				spec: promotionPolicies: [{
+					stageSelector: name: P.stage
+					autoPromotionEnabled: true
+				}]
+			}
+			// A Warehouse makes Freight of the newest tag it finds. Tags sort
+			// lexically, in commit order (cmd/render), and only cmd/render's
+			// are considered (Promotion.kargo.tags). It polls every minute,
+			// since no registry webhook reaches Kargo.
+			Warehouse: (P.warehouse): Wave & {
+				#wave:      2
+				apiVersion: "kargo.akuity.io/v1alpha1"
+				metadata: namespace: P.project
+				spec: {
+					interval:              "1m"
+					freightCreationPolicy: "Automatic"
+					subscriptions: [{image: {
+						repoURL:                P.image
+						imageSelectionStrategy: "Lexical"
+						allowTagsRegexes: [P.tags]
+						discoveryLimit: 5
+					}}]
+				}
+			}
+			// argocd-update moves the root to the Freight's digest only with
+			// updateTargetRevision beside desiredRevision; with
+			// desiredRevision alone it syncs the root where it is
+			// (prove-kargo-syncs-an-oci-artifact-by-digest-on-marina). The
+			// root carries Promotion.kargo.authorized, which lets this Stage
+			// alone change it.
+			Stage: (P.stage): Wave & {
+				#wave:      2
+				apiVersion: "kargo.akuity.io/v1alpha1"
+				metadata: namespace: P.project
+				spec: {
+					requestedFreight: [{
+						origin: {kind: "Warehouse", name: P.warehouse}
+						sources: direct: true
+					}]
+					promotionTemplate: spec: steps: [{
+						uses: "argocd-update"
+						config: apps: [{
+							name:      Promotion.root
+							namespace: ArgoCD.namespace
+							sources: [{
+								repoURL:              "oci://\(P.image)"
+								desiredRevision:      "${{ imageFrom(\"\(P.image)\").Digest }}"
+								updateTargetRevision: true
+							}]
+						}]
+					}]
+				}
+			}
+		}
 	}
 
 	// Argo CD neither prunes nor deletes a CRD. Deleting one deletes every

@@ -6,16 +6,18 @@ docsite: false
 # Bootstrap and break-glass for a cluster that promotes
 
 This runbook is for a platform owner. It covers a cluster whose Argo CD
-syncs its own `trusted` organization and not git: today only marina, and
-only once the Attested_Promotion planning project cuts it over (its item
-cut-marina-over-to-its-trusted-artifact). It says:
+syncs its own `trusted` organization and not git: today only marina, cut
+over on 2026-12-08 (the Attested_Promotion planning project, its item
+cut-marina-over-to-its-trusted-artifact; Cutover from git, below). It says:
 
 - how a fix reaches the cluster when shipyard, Temporal or the render worker
   is down (Break-glass);
 - how to point the cluster at an artifact by hand when Kargo is broken
   (Direct pin);
 - how to go back to an older artifact and stay there (Rollback);
-- how a rebuilt cluster reaches its first trusted artifact (Bootstrap).
+- how a rebuilt cluster reaches its first trusted artifact (Bootstrap);
+- how a cluster that syncs git moves to its trusted artifacts, and back
+  (Cutover from git, Back to git).
 
 Break-glass runs the same Go commands the worker runs, `cmd/render` and
 `cmd/promote`, from a platform owner's machine on the garage network, with
@@ -276,8 +278,17 @@ root at the digest it names, which resets the pin.
 ## Rollback
 
 Kargo 1.12 has two ways to keep a `Stage` on an older `Freight`. Both were
-run on marina (Run on 2026-12-08, below). `$project` and `$stage` are the
-cluster's Kargo `Project` and `Stage`, which the cutover makes.
+run on marina (Run on 2026-12-08, below). The cluster's Kargo `Project` and
+`Stage` are rendered by the kargo component (`Promotion.kargo`,
+`holos/components/promotion.cue`): on marina the `Project`
+`seabank-promotion`, its `Warehouse` `apps` and the `Stage` `marina`.
+
+```sh
+cluster=marina
+project=seabank-promotion
+stage=$cluster
+export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+```
 
 ### Freeze, then promote the older Freight
 
@@ -285,25 +296,25 @@ cluster's Kargo `Project` and `Stage`, which the cutover makes.
    The `Stage` stops promoting new `Freight` at once, and while it is off,
    a `Promotion` by hand sets no hold.
 
-   First find out whether an `Application` syncs the `ProjectConfig`. If
-   one does with self-heal, it would put `autoPromotionEnabled` back within
-   seconds of the patch:
+   The `kargo` `Application` syncs the `ProjectConfig` with self-heal, but
+   ignores `autoPromotionEnabled` in it, with `RespectIgnoreDifferences`
+   (the kargo entry in `holos/registry.cue`), so neither self-heal nor a
+   later sync of `kargo` puts it back. The patch holds until it is undone
+   by hand. Check that the `Application` still ignores it before relying on
+   that; the command prints the expression:
 
    ```sh
-   export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
-   kubectl -n argocd get applications.argoproj.io -o json | jq -r '.items[]
-     | select(any(.status.resources[]?; .kind == "ProjectConfig" and .namespace == "'$project'"))
-     | .metadata.name'
+   kubectl -n argocd get applications.argoproj.io kargo -o json | jq -r '.spec.ignoreDifferences[]?
+     | select(.kind == "ProjectConfig") | .jqPathExpressions[]'
    ```
 
-   If it prints nothing, the `ProjectConfig` was applied by hand, and the
-   patch below holds. If it prints a name, stop that `Application`'s
-   automated sync for the length of the freeze, and its parent's, the root,
-   whose self-heal would put the child's policy back, as Break-glass, step 1,
-   does on shipyard, with that name in place of `render-worker`. The root
-   does not need its automated sync while frozen: Kargo starts its syncs
-   itself. Put both back when you unfreeze, with a sync of the root, as
-   Break-glass, step 5, does.
+   If it prints nothing, the `Application` would undo the freeze: stop its
+   automated sync for the length of the freeze, and its parent's, the
+   root, whose self-heal would put the child's policy back, as Break-glass,
+   step 1, does on shipyard, with `kargo` in place of `render-worker`. The
+   root does not need its automated sync while frozen: Kargo starts its
+   syncs itself. Put both back when you unfreeze, as Break-glass, step 5,
+   does.
 
    The patch finds the `Stage`'s entry by name and changes that entry
    alone, so the other entries of `promotionPolicies` stay:
@@ -495,12 +506,27 @@ Steps 1 and 2 then run from `$work/distro/holos`, as Bootstrap Argo CD in
    kubectl -n seabank-prj-platform get secret candidates-breakglass trusted-breakglass
    ```
 
-4. **Kargo.** Apply the `kargo` component as in step 2. Its controller
-   reads the private root once, at start, from the `private-ca` ConfigMap
-   that trust-manager writes into `kargo`, which may come after the
-   controller has started. Wait for the ConfigMap, then restart it:
+4. **Kargo.** Apply the `kargo` component as in step 2, but not the
+   cluster's own `Project` and its objects, which the component renders
+   beside the chart (`Promotion.kargo`): the root does not exist yet, and a
+   `Stage` that promoted into no root would fail its first `Promotion`.
+   The `kargo` `Application` syncs them once the root makes it, in step 8.
+   Its controller reads the private root once, at start, from the
+   `private-ca` ConfigMap that trust-manager writes into `kargo`, which may
+   come after the controller has started. Wait for the ConfigMap, then
+   restart it:
 
    ```bash
+   project=seabank-promotion stage=$cluster
+   c=$d/kargo
+   for f in "$c"/namespace-*.yaml; do
+     [ "$f" = "$c/namespace-$project.yaml" ] && continue
+     kubectl apply --server-side --field-manager=argocd-controller -f "$f"
+   done
+   for f in $(grep -L -E '^kind: (Project|ProjectConfig|Warehouse|Stage)$' "$c"/*.yaml); do
+     [ "$f" = "$c/namespace-$project.yaml" ] && continue
+     kubectl apply --server-side --field-manager=argocd-controller -f "$f"
+   done
    until kubectl -n kargo get configmap private-ca >/dev/null 2>&1; do sleep 5; done
    kubectl -n kargo rollout restart deploy/kargo-controller
    kubectl -n kargo rollout status deploy/kargo-controller
@@ -522,21 +548,30 @@ Steps 1 and 2 then run from `$work/distro/holos`, as Bootstrap Argo CD in
    again and check them as `promotion-registry.md` says, Copying the
    worker's tokens to shipyard and Telling a copy is stale.
 
-7. **Kargo's Project, Warehouse and Stage.** Apply them as the cutover
-   renders them: a `Warehouse` on `quay.$domain/trusted/apps` that selects
-   tags lexically, and a `Stage` whose `argocd-update` sets both
-   `desiredRevision` and `updateTargetRevision: true` on the root
-   `Application`, or Kargo syncs the root without moving it
+7. **Kargo's Project, Warehouse and Stage.** Nothing to apply. They are
+   in the components artifact, in the `kargo` component's directory: the
+   `Project` `seabank-promotion` and its namespace, its `ProjectConfig`,
+   the `Warehouse` `apps` on `quay.$domain/trusted/apps`, which selects
+   cmd/render's tags lexically, and the `Stage` `$cluster`, whose
+   `argocd-update` sets both `desiredRevision` and `updateTargetRevision:
+   true` on the root, or Kargo would sync the root without moving it
    (Attested_Promotion, prove-kargo-syncs-an-oci-artifact-by-digest-on-marina).
+   The `kargo` `Application`, which the root makes in step 8, syncs them.
+   The `Warehouse` then finds the tag step 5 promoted, and the `Stage`
+   promotes its `Freight` into the root, which already runs it.
 
 8. **The root.** The apps artifact holds every `Application` and
    `AppProject` of the cluster but the root, which the render no longer
    holds: Kargo moves the root, and a rendered root with self-heal would
    undo it. Apply the platform `AppProject` from the apps artifact first,
    since it is the one that allows `trusted/apps`, then the root on the
-   apps digest from step 5. The block runs in a subshell with `set -euo
-   pipefail`, so a missing digest, variable or file stops it before the
-   root is applied, and the shell stays open:
+   apps digest from step 5. A claim's `Application` is the root's too, and
+   a bound claim's owners may edit its `automated` policy live (`holos/README.md`,
+   Editing a bound claim's policy live), which its `project-<claim>`
+   ignores; the root must ignore the same field, so the block copies those
+   `ignoreDifferences` entries from the apps artifact. The block runs in a
+   subshell with `set -euo pipefail`, so a missing digest, variable or file
+   stops it before the root is applied, and the shell stays open:
 
    ```bash
    (set -euo pipefail
@@ -548,6 +583,11 @@ Steps 1 and 2 then run from `$work/distro/holos`, as Bootstrap Argo CD in
     tar -xzf "$work/apps/apps.tar.gz" -C "$work/apps"
     kubectl apply --server-side --field-manager=argocd-controller \
       -f "$work/apps/components/argocd-apps/appproject-platform.yaml"
+    # The bound claims' owner policies: what each project-<claim> ignores on
+    # its claim's Application, as JSON, which is YAML.
+    ignore=$(kubectl create --dry-run=client -o json -R -f "$work/apps/components" |
+      jq -sc '[.[] | (.items // [.])[] | select(.kind == "Application")
+        | .spec.ignoreDifferences[]? | select(.group == "argoproj.io" and .kind == "Application")]')
     kubectl apply --server-side --field-manager=bootstrap -f - <<EOF
    apiVersion: argoproj.io/v1alpha1
    kind: Application
@@ -566,6 +606,7 @@ Steps 1 and 2 then run from `$work/distro/holos`, as Bootstrap Argo CD in
        targetRevision: $apps
        directory:
          recurse: true
+     ignoreDifferences: $ignore
      syncPolicy:
        automated:
          prune: true
@@ -575,6 +616,7 @@ Steps 1 and 2 then run from `$work/distro/holos`, as Bootstrap Argo CD in
          backoff: {duration: 5s, factor: 2, maxDuration: 3m}
        syncOptions:
        - ServerSideApply=true
+       - RespectIgnoreDifferences=true
    EOF
    )
    kubectl -n argocd get applications.argoproj.io -w
@@ -587,20 +629,158 @@ Steps 1 and 2 then run from `$work/distro/holos`, as Bootstrap Argo CD in
    step is for a bootstrap alone: run again later, it sets the root back to
    step 5's digest, over Kargo's promotions and any direct pin.
 
+   Written, not run: a claim's `Application` has no sync wave, so the root
+   creates it at wave 0, before `project-<claim>` makes the claim's
+   namespace. On a rebuild its sync fails until the namespace exists, and
+   the root waits on it at wave 0 (the Application health check,
+   `holos/components/argocd`). Apply each claim's namespace from the local
+   render before the root, as step 2 applies a component's:
+   `kubectl apply --server-side --field-manager=argocd-controller -f
+   "$d"/project-<claim>/namespace-<claim>.yaml` for each claim. The cutover
+   of a running cluster did not meet this: every namespace was there.
+
 9. **Check.** Every `Application` reports a digest in `trusted` as its
    revision, the `Stage` is `Healthy`, and no `Application` reads git:
 
    ```sh
    kubectl -n argocd get applications.argoproj.io \
      -o custom-columns='NAME:.metadata.name,REPO:.spec.source.repoURL,REVISION:.status.sync.revision'
+   kubectl -n argocd get applications.argoproj.io -o json |
+     jq -r '.items[] | select(.spec.source.repoURL | startswith("oci://quay.'$domain'/trusted/") | not) | .metadata.name'
+   kubectl -n $project get stage $stage
+   kubectl -n $project get freight \
+     -o 'custom-columns=NAME:.metadata.name,TAG:.images[0].tag,DIGEST:.images[0].digest'
    ```
+
+   The second command prints nothing.
 
    Then start the worker on shipyard, or check that it runs, and merge a
    commit: it reaches the cluster through the worker and Kargo.
 
-What changes for this runbook once the cutover is built: the Kargo names
-and where its objects are rendered, in steps 4, 7 and 8, and whether the
-root's manifest moves into a file the bootstrap applies.
+
+## Cutover from git
+
+How a running cluster that syncs git moves to its trusted artifacts with
+nothing pruned and nothing re-created. Run on marina on 2026-12-08 (Run on
+2026-12-08, below). It needs a tag in `trusted` for `main`'s head, which
+the worker promotes on every merge, and the admin kubeconfig.
+
+Every `Application` keeps its name, its namespace and its project, so only
+its source changes, which Argo CD does in place: the objects it manages
+keep their UIDs (Attested_Promotion,
+prove-kargo-syncs-an-oci-artifact-by-digest-on-marina). The root keeps
+the name `argocd-apps`. What moves is the claims: each claim's
+`Application` and `AppProject` belong to `project-<claim>` under git and
+to the root under the artifacts, and Argo CD tracks them by an annotation,
+`argocd.argoproj.io/tracking-id`, that names the `Application` managing
+them.
+
+1. **Check the names.** Pull the apps artifact of the newest tag (Direct
+   pin's listing gives the digest) and compare its `Application`s with the
+   cluster's: the same names but `argocd-apps`, each in `argocd` with the
+   same project.
+
+2. **Switch the root, in one patch.** The git root lists itself, and its
+   self-heal would undo any change to it while it syncs git, so one merge
+   patch moves it to the apps artifact, turns off its automated sync for
+   the cutover, drops its own tracking annotation, so no root lists it,
+   and adds the `Stage`'s annotation and the bound claims' ignores (Bootstrap,
+   step 8, says why). Then let the platform `AppProject` allow git and
+   `trusted` both, until every child has moved:
+
+   ```sh
+   apps=sha256:<digest of the newest tag in trusted/apps>
+   kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{
+     "metadata":{"annotations":{"argocd.argoproj.io/tracking-id":null,
+       "argocd.argoproj.io/sync-wave":null,
+       "kargo.akuity.io/authorized-stage":"'$project:$stage'"}},
+     "spec":{"source":{"repoURL":"oci://quay.'$domain'/trusted/apps","path":".",
+       "targetRevision":"'$apps'","directory":{"recurse":true}},
+       "ignoreDifferences":'"$ignore"',
+       "syncPolicy":{"automated":null,
+         "syncOptions":["ServerSideApply=true","RespectIgnoreDifferences=true"]}}}'
+   kubectl -n argocd patch appproject platform --type merge -p '{"spec":{"sourceRepos":[
+     "https://github.com/holos-run/distro.git",
+     "oci://quay.'$domain'/trusted/components","oci://quay.'$domain'/trusted/apps"]}}'
+   ```
+
+   `$ignore` is Bootstrap's, step 8. Refresh the root and read its
+   comparison: every child and `AppProject` `OutOfSync`, none with
+   `requiresPruning`.
+
+3. **Guard the claims.** Mark each claim's `Application` and `AppProject`
+   `Prune=false`, so neither the root nor `project-<claim>` deletes one
+   while the two hand it over:
+
+   ```sh
+   for c in $(kubectl -n argocd get appprojects -o name | sed 's|.*/||' | grep -v -x -e platform -e default); do
+     kubectl -n argocd annotate application $c argocd.argoproj.io/sync-options=Prune=false
+     kubectl -n argocd annotate appproject $c argocd.argoproj.io/sync-options=Prune=false
+   done
+   ```
+
+4. **Sync the root, without pruning,** every `Application` and the
+   claims' `AppProject`s but not the platform's, which still allows git
+   for the children not moved yet. The root walks the waves, and each
+   child syncs its directory of the components artifact before the next
+   wave starts.
+
+   A claim's `Application` and `AppProject` are at waves -1 and 0, before
+   `project-<claim>`. While `project-<claim>` still syncs git, its
+   self-heal takes them back. Once it syncs the artifact, they are not in
+   its directory, so it would prune them, which `Prune=false` stops; it
+   stays `OutOfSync`, and the root waits on it. Hand each to the root as
+   soon as its `project-<claim>` syncs the artifact:
+
+   ```sh
+   kubectl -n argocd annotate application $c --overwrite \
+     argocd.argoproj.io/tracking-id=argocd-apps:argoproj.io/Application:argocd/$c
+   kubectl -n argocd annotate appproject $c --overwrite \
+     argocd.argoproj.io/tracking-id=argocd-apps:argoproj.io/AppProject:argocd/$c
+   ```
+
+5. **Sync the root again, without pruning,** whole: the claims'
+   `Application`s and `AppProject`s move to the artifact, and the platform
+   `AppProject` allows `trusted` alone.
+
+6. **Hand the root to Kargo.** Put back its automated sync, with prune and
+   self-heal, and remove the `Prune=false` marks. Then the kargo
+   `Application` syncs the `Project`, `Warehouse` and `Stage`, the
+   `Warehouse` finds the newest tag, and the `Stage` promotes it into the
+   root. Check as Bootstrap, step 9.
+
+## Back to git
+
+Written, not run. The committed render of the cluster is the git render,
+with its git root, so the way back is to apply that root and let it walk the
+waves, as the cutover did the other way. Every `Application` keeps its
+name, so nothing is orphaned; guard the claims as the cutover does, since
+the git root would prune them.
+
+1. Freeze the `Stage` (Rollback, Freeze), so Kargo does not try to move a
+   root that no longer syncs the artifact.
+2. Let the platform `AppProject` allow git and `trusted` both, as the
+   cutover's step 2 does, and mark the claims `Prune=false`, as its step 3.
+3. Apply the git root from a clone at `main`, with Argo CD's field manager
+   and its automated sync left out for now, and take the `Stage`'s
+   annotation off:
+
+   ```sh
+   d=holos/deploy/clusters/$cluster/components
+   kubectl -n argocd annotate application argocd-apps kargo.akuity.io/authorized-stage-
+   kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{
+     "spec":{"source":{"repoURL":"https://github.com/holos-run/distro.git",
+       "path":"'$d'/argocd-apps","targetRevision":"main","directory":null},
+       "ignoreDifferences":null,"syncPolicy":{"automated":null}}}'
+   ```
+
+4. Sync the root without pruning. Each child moves back to its git
+   directory, and each `project-<claim>`, once on git, takes its claim's
+   `Application` and `AppProject` back by its self-heal. The root's git
+   directory holds the root itself, so the sync puts back its automated
+   sync and its tracking annotation.
+5. Remove the `Prune=false` marks, and check that every `Application` syncs
+   `https://github.com/holos-run/distro.git` at `main`.
 
 ## Run on 2026-12-08, marina
 

@@ -220,6 +220,18 @@ import (
 	// and leaves the rest to the API server's validation. Namespaced, so
 	// metadata is opened as for the kinds above.
 	ListenerSet?: [_]: {apiVersion: "gateway.networking.k8s.io/v1", metadata: {...}, ...}
+
+	// Kargo's kargo.akuity.io kinds, v1alpha1, the one version its 1.12.8
+	// CRDs serve (components/kargo), which a cluster that promotes renders
+	// for its own Project (Promotion.kargo). The generated schemas under
+	// cue.mod/gen predate ProjectConfig, so these entries pin the version
+	// and leave the rest to the API server and Kargo's webhook. Project is
+	// cluster-scoped, the rest namespaced; metadata is opened for a sync
+	// wave.
+	Project?: [_]: {apiVersion: "kargo.akuity.io/v1alpha1", metadata: {...}, ...}
+	ProjectConfig?: [_]: {apiVersion: "kargo.akuity.io/v1alpha1", metadata: {...}, ...}
+	Warehouse?: [_]: {apiVersion: "kargo.akuity.io/v1alpha1", metadata: {...}, ...}
+	Stage?: [_]: {apiVersion: "kargo.akuity.io/v1alpha1", metadata: {...}, ...}
 }
 
 // #GeneratorKinds are the namespaced generator kinds of
