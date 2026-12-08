@@ -529,8 +529,10 @@ The Temporal server image is not from a fork. It is upstream's
 `temporalio/server` of the same release with one file changed: the
 `temporal-server` binary, built from `images/temporal-server`, a Go module of
 its own, whose `main.go` is upstream's `cmd/server/main.go` at the version its
-`go.mod` requires, go.temporal.io/server v1.32.2, but for one statement, which
-wraps the configured Authorizer in the member authorizer (`authorizer.go`;
+`go.mod` requires, go.temporal.io/server v1.32.2, but for two statements: one
+wraps the configured Authorizer in the member authorizer, and one wraps the
+configured ClaimMapper so the authorizer can restrict the render hook's
+client to signal-with-start (`authorizer.go`;
 [holos/README.md](../holos/README.md), Temporal). The binary is built as
 upstream builds it, with go1.26.10, `CGO_ENABLED=0` and `-s -w`, against
 the same module versions. The `Dockerfile` copies it over upstream's in

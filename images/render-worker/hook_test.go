@@ -30,27 +30,31 @@ type hookEnv struct {
 	fail    error
 }
 
-func newHook() *hookEnv {
+func newHookEnv() *hookEnv {
 	e := &hookEnv{}
-	e.h = &Hook{
+	e.h = newHook(&Hook{
 		Secret:     func() ([]byte, error) { return hookSecret, nil },
 		Repository: "holos-run/distro",
 		Clusters:   []string{"marina"},
 		Log:        slog.New(slog.NewTextHandler(io.Discard, nil)),
-		seen:       newDeliveries(),
-		Signal: func(_ context.Context, r Request) error {
+		Signal: func(ctx context.Context, r Request) error {
 			if e.fail != nil {
 				return e.fail
+			}
+			if err := ctx.Err(); err != nil {
+				return err
 			}
 			e.signals = append(e.signals, r)
 			return nil
 		},
-	}
+	})
 	return e
 }
 
-func push(ref string) string {
-	return `{"ref":"` + ref + `","before":"` + commitA + `","after":"` + commitB +
+func push(ref string) string { return pushOf(ref, commitB) }
+
+func pushOf(ref, after string) string {
+	return `{"ref":"` + ref + `","before":"` + commitA + `","after":"` + after +
 		`","deleted":false,"repository":{"full_name":"holos-run/distro"}}`
 }
 
@@ -105,7 +109,7 @@ func TestHookSignature(t *testing.T) {
 		"missing": ptr(""),
 		"invalid": ptr(sign([]byte("wrong"), []byte(push(mainRef)))),
 	} {
-		e := newHook()
+		e := newHookEnv()
 		if w := e.send("push", "d-"+name, push(mainRef), sig); w.Code != http.StatusUnauthorized {
 			t.Errorf("%s: %d, want 401", name, w.Code)
 		}
@@ -117,7 +121,7 @@ func TestHookSignature(t *testing.T) {
 			t.Errorf("%s: the signed delivery after it: %d, want 202", name, w.Code)
 		}
 	}
-	e := newHook()
+	e := newHookEnv()
 	if w := e.send("push", "d-valid", push(mainRef), nil); w.Code != http.StatusAccepted {
 		t.Fatalf("valid: %d %s", w.Code, w.Body)
 	}
@@ -146,7 +150,7 @@ func TestHookFiltersEvents(t *testing.T) {
 		"push to main":   {"push", push(mainRef), http.StatusAccepted, true},
 		"push, any case": {"push", strings.Replace(push(mainRef), "holos-run/distro", "Holos-Run/Distro", 1), http.StatusAccepted, true},
 	} {
-		e := newHook()
+		e := newHookEnv()
 		w := e.send(tc.event, "d", tc.body, nil)
 		if w.Code != tc.code {
 			t.Errorf("%s: %d %s, want %d", name, w.Code, w.Body, tc.code)
@@ -158,7 +162,7 @@ func TestHookFiltersEvents(t *testing.T) {
 }
 
 func TestHookMethodsAndHealth(t *testing.T) {
-	e := newHook()
+	e := newHookEnv()
 	w := httptest.NewRecorder()
 	e.h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/github", nil))
 	if w.Code != http.StatusMethodNotAllowed {
@@ -172,7 +176,7 @@ func TestHookMethodsAndHealth(t *testing.T) {
 }
 
 func TestHookDedupe(t *testing.T) {
-	e := newHook()
+	e := newHookEnv()
 	if w := e.send("push", "d1", push(mainRef), nil); w.Code != http.StatusAccepted {
 		t.Fatalf("first: %d", w.Code)
 	}
@@ -180,8 +184,14 @@ func TestHookDedupe(t *testing.T) {
 	if w := e.send("push", "d1", push(mainRef), nil); w.Code != http.StatusConflict {
 		t.Errorf("replay: %d, want 409", w.Code)
 	}
-	if w := e.send("push", "d2", push(mainRef), nil); w.Code != http.StatusAccepted {
-		t.Errorf("a new delivery: %d", w.Code)
+	// The same signed push under a fresh id, a replay GitHub never sent,
+	// starts nothing: the body's ref and after are remembered too.
+	if w := e.send("push", "d2", push(mainRef), nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "already asked for") {
+		t.Errorf("replay under a fresh id: %d %s, want 200 ignored", w.Code, w.Body)
+	}
+	// A new head is asked for.
+	if w := e.send("push", "d2b", pushOf(mainRef, commitC), nil); w.Code != http.StatusAccepted {
+		t.Errorf("a new head: %d", w.Code)
 	}
 	if len(e.signals) != 2 {
 		t.Errorf("%d signals, want 2", len(e.signals))
@@ -198,7 +208,7 @@ func TestHookDedupe(t *testing.T) {
 }
 
 func TestHookSignalFailureAllowsRedelivery(t *testing.T) {
-	e := newHook()
+	e := newHookEnv()
 	e.fail = errors.New("temporal is down")
 	if w := e.send("push", "d1", push(mainRef), nil); w.Code != http.StatusBadGateway {
 		t.Fatalf("failing signal: %d, want 502", w.Code)
@@ -226,5 +236,63 @@ func TestDeliveriesExpireAndBound(t *testing.T) {
 	}
 	if len(d.seen) > maxDeliveries {
 		t.Errorf("%d remembered, more than %d", len(d.seen), maxDeliveries)
+	}
+}
+
+// TestHookLastHead: a push whose after is the head last asked for starts
+// nothing, even under another ref key, such as a re-sent body that
+// differs only in fields the hook does not read.
+func TestHookLastHead(t *testing.T) {
+	e := newHookEnv()
+	e.send("push", "a", pushOf(mainRef, commitC), nil)
+	body := strings.Replace(pushOf(mainRef, commitC), `"before":"`+commitA, `"before":"`+commitB, 1)
+	if w := e.send("push", "b", body, nil); w.Code != http.StatusOK {
+		t.Errorf("same head again: %d, want 200", w.Code)
+	}
+	if len(e.signals) != 1 {
+		t.Errorf("%d signals, want 1", len(e.signals))
+	}
+}
+
+// TestHookSignalOutlivesHangUp: GitHub hangs up after 10 s; the signal's
+// context is not the request's, so it is not cancelled with it.
+func TestHookSignalOutlivesHangUp(t *testing.T) {
+	e := newHookEnv()
+	body := push(mainRef)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	r := httptest.NewRequest(http.MethodPost, "/github", strings.NewReader(body)).WithContext(ctx)
+	r.Header.Set("X-GitHub-Event", "push")
+	r.Header.Set("X-GitHub-Delivery", "hangup")
+	r.Header.Set("X-Hub-Signature-256", sign(hookSecret, []byte(body)))
+	w := httptest.NewRecorder()
+	e.h.ServeHTTP(w, r)
+	if w.Code != http.StatusAccepted || len(e.signals) != 1 {
+		t.Errorf("%d, %d signals: want 202 and one signal", w.Code, len(e.signals))
+	}
+}
+
+// TestHookInFlight: past maxInFlight requests at once, the next is
+// answered 503 before its body is read.
+func TestHookInFlight(t *testing.T) {
+	e := newHookEnv()
+	for i := 0; i < maxInFlight; i++ {
+		e.h.inFlight <- struct{}{}
+	}
+	if w := e.send("push", "busy", push(mainRef), nil); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("%d, want 503", w.Code)
+	}
+	<-e.h.inFlight
+	if w := e.send("push", "busy", push(mainRef), nil); w.Code != http.StatusAccepted {
+		t.Errorf("with a slot free: %d, want 202", w.Code)
+	}
+}
+
+func TestClip(t *testing.T) {
+	if got := clip(strings.Repeat("x", 1000)); len(got) != maxLogged+3 {
+		t.Errorf("clip gave %d bytes", len(got))
+	}
+	if clip("short") != "short" {
+		t.Error("clip changed a short value")
 	}
 }

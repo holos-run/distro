@@ -6699,20 +6699,30 @@ private CA, The realm and Logging in with kubectl.
   namespace roles, such as `temporal-smoke:read`, is refused both, and cannot
   open the UI at all. The distro's server image,
   `ghcr.io/holos-run/temporal-server` (`images/temporal-server`), is
-  upstream's 1.32.2 with one change, the member authorizer
-  (`images/temporal-server/authorizer.go`), which wraps the configured one:
+  upstream's 1.32.2 with two changes in
+  `images/temporal-server/authorizer.go`. The first is the member authorizer,
+  which wraps the configured one:
   every call the default allows stays allowed, and of those it refuses, it
   allows `WorkflowService/ListNamespaces` and `WorkflowService/GetClusterInfo`,
   by exact name, to a token whose claims hold the read role, or more, in at
   least one namespace, with the principal the default sets. Nothing else
   changes: `GetSystemInfo`, the UI's third call, is a health check the
   default already allows anyone; a worker role alone, no token, or a token
-  with no namespace role is still refused; the claim mapper and the
-  configuration are upstream's. What it gives away: `ListNamespaces` returns
+  with no namespace role is still refused; the configuration is upstream's. What it gives away: `ListNamespaces` returns
   every namespace, so any member sees the name, description, owner email and
   settings of every claim's Temporal namespace, `temporal-system` included,
   though none of their workflows; and `GetClusterInfo` returns the cluster's
-  name, ID, server version, shard count and the kinds of its stores. How it is built and
+  name, ID, server version, shard count and the kinds of its stores.
+- **The signal-only client.** The second change wraps the configured
+  ClaimMapper: once upstream's JWT mapper has checked a token, the wrapper
+  reads its `azp`, the client it was issued to, into the claims. The
+  authorizer then denies a client whose ID begins `temporal-hook-`, the
+  render worker's push webhook (`RenderWorker.hook`), every call but the
+  health checks and `WorkflowService/SignalWithStartWorkflowExecution`,
+  which still needs its write role on the namespace. Upstream's write role
+  includes everything the worker role does, so without this the hook's token
+  could poll the worker's queue and complete its tasks, terminate or reset
+  its workflows, and change or delete its schedules. How it is built and
   published, and its tag `<upstream>-holos.<n>`, are in
   [docs/forks.md](../docs/forks.md), Images. shipyard runs it:
   `pins.temporal.server` is its tag, `1.32.2-holos.1`, and
