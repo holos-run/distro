@@ -39,6 +39,11 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 **treasury**
 : The garage's first Talos cluster: one control plane node and three general workers.
 
+**ate1**
+: The garage's fifth Talos cluster, for work on Substrate: one control plane node and three
+  general workers of 32 GiB, with Substrate and its shim and no other optional component. Its API
+  endpoint is a name, `api.ate1.bank.internal`.
+
 **cartography**
 : The garage's second Talos cluster, independent of treasury: one control plane node and three
   general workers.

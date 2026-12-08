@@ -1,0 +1,24 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    labels:
+        holos.run/project: ateone
+    name: seabank-authenticator-impersonator-project-ateone
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - oidc:evan
+      resources:
+        - users
+      verbs:
+        - impersonate
+    - apiGroups:
+        - ""
+      resourceNames:
+        - /projects/ateone/roles/editor
+        - /projects/ateone/roles/owner
+      resources:
+        - groups
+      verbs:
+        - impersonate

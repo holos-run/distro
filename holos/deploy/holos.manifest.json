@@ -1,8 +1,4778 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "0714de1ac1a612554438e8203186b6519223d34139f507cb81084481f272fb84",
+  "tree": "b1feddcefbe1b7a8a1de74148e15839f5cdfad95f8398108c30155b888e0c1b6",
   "entries": [
+    {
+      "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
+      "digest": {
+        "sha256": "f3526ee058495b2466b5ed3754000bd821b89598032c2b9a542623d7a665c263"
+      },
+      "component": "ate1:approver-policy"
+    },
+    {
+      "path": "clusters/ate1/components/approver-policy/clusterrolebinding-cert-manager-approver-policy.yaml",
+      "digest": {
+        "sha256": "608bdbf5805ce686a202c4c7d8355f7cd8830ead0488338626b437d316034b4b"
+      },
+      "component": "ate1:approver-policy"
+    },
+    {
+      "path": "clusters/ate1/components/approver-policy/customresourcedefinition-certificaterequestpolicies.policy.cert-manager.io.yaml",
+      "digest": {
+        "sha256": "0dbbab7a7937b21682da298ae62dffa7173b5da9ad1d3a062b618a24f1ca6bb4"
+      },
+      "component": "ate1:approver-policy"
+    },
+    {
+      "path": "clusters/ate1/components/approver-policy/deployment-cert-manager-approver-policy.yaml",
+      "digest": {
+        "sha256": "1a68baa1aba8c6862d8438ceef850d59a25a2f4c6d6a31bad82623d5ba536f4c"
+      },
+      "component": "ate1:approver-policy"
+    },
+    {
+      "path": "clusters/ate1/components/approver-policy/role-cert-manager-approver-policy.yaml",
+      "digest": {
+        "sha256": "2963c830e9f1e809d7080194b2c7e8b4b856d5e9339cfe7830786c8fb3e57756"
+      },
+      "component": "ate1:approver-policy"
+    },
+    {
+      "path": "clusters/ate1/components/approver-policy/rolebinding-cert-manager-approver-policy.yaml",
+      "digest": {
+        "sha256": "5f90b0a774bb21299da2a6c547741597060705308bc3437def89b83a0388e3ec"
+      },
+      "component": "ate1:approver-policy"
+    },
+    {
+      "path": "clusters/ate1/components/approver-policy/secret-cert-manager-approver-policy-tls.yaml",
+      "digest": {
+        "sha256": "f24633749984106d0c2c59fa1e9d8438613e3669add478ada9c6af73d4ffa698"
+      },
+      "component": "ate1:approver-policy"
+    },
+    {
+      "path": "clusters/ate1/components/approver-policy/service-cert-manager-approver-policy-metrics.yaml",
+      "digest": {
+        "sha256": "d70048110639fc1a25c25028c298d865766a15b1225887031c323831b779d115"
+      },
+      "component": "ate1:approver-policy"
+    },
+    {
+      "path": "clusters/ate1/components/approver-policy/service-cert-manager-approver-policy.yaml",
+      "digest": {
+        "sha256": "89d304cab5f0702ef86ad449e4231fadbdc0f85e3d7e4bb42fb206794a4ad0b4"
+      },
+      "component": "ate1:approver-policy"
+    },
+    {
+      "path": "clusters/ate1/components/approver-policy/serviceaccount-cert-manager-approver-policy.yaml",
+      "digest": {
+        "sha256": "eaac252c3854af381c6200e0b2e979397a54b0f4b503dc3f524d99617e235a03"
+      },
+      "component": "ate1:approver-policy"
+    },
+    {
+      "path": "clusters/ate1/components/approver-policy/validatingwebhookconfiguration-cert-manager-approver-policy.yaml",
+      "digest": {
+        "sha256": "85fada0f039dcd1be9ad6beb82b27245eea6edfa57a4c63ea6ee735ef25877da"
+      },
+      "component": "ate1:approver-policy"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-approver-policy.yaml",
+      "digest": {
+        "sha256": "7c4d8379624b12eb9ffae0b6f6cdebb6d57f25c7b5e351a8ba31fbb1e57392ee"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-argocd-apps.yaml",
+      "digest": {
+        "sha256": "15c51855017865d388da8ebcc2118caef6960a96788ad6dd687911342814e3c2"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-argocd.yaml",
+      "digest": {
+        "sha256": "ce32b703e4a4cc6bdf78d009a620cd65c4e04e43f1d456be1d6eb0551553f037"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-ceph-csi-rbd.yaml",
+      "digest": {
+        "sha256": "b32d9ad4001aacbf177f8444966349827da2bd1260c36ff4ca526612625d440c"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-cert-manager.yaml",
+      "digest": {
+        "sha256": "85ecc394a77c780a0dfbcfc771032431615d328fdf8fb995e4a471bf00c7904e"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-cilium-resources.yaml",
+      "digest": {
+        "sha256": "250638799670e1800e5853e5d931118082c731378934366138872ac0df1bef95"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-cilium.yaml",
+      "digest": {
+        "sha256": "01adf47c6bf82dedce1967f4c50c61c39d5f122ae98269fdbe65e8605bfb7399"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-cloudnative-pg.yaml",
+      "digest": {
+        "sha256": "4ffc96672778924606db4b444da52fe87f8029007f89fd3af749b0f2c9ff0901"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-coredns.yaml",
+      "digest": {
+        "sha256": "85fb186a92b22a48c438ad7d05606b20978d6617820e289271ad13a3d2f8f040"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-external-secrets.yaml",
+      "digest": {
+        "sha256": "05ef140991ee8de0b3950beb4eab15fd4bd8e4b59373675f21f2abec97d45ba6"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-gateway-api.yaml",
+      "digest": {
+        "sha256": "98f6e4a32386c086340084e9f2b7c68c88b2085ffa257a0fa592675cdb28bd75"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-hello.yaml",
+      "digest": {
+        "sha256": "f741a56c50edf541ce4e2c3fc5761a866864dde8308332083adceb8bf7e1b4b3"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-ingress-gateway.yaml",
+      "digest": {
+        "sha256": "8790ded33233ae6b0647c087305b76bb418f5ff3c2d8eff126e171cac7a73739"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-istio-base.yaml",
+      "digest": {
+        "sha256": "1bc78cfcc8d159c5bb407916b01f6bd9722c8d79595a46146246ad2c1fb85137"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-istio-cni.yaml",
+      "digest": {
+        "sha256": "441fb72c7b2957a6783394e03d6df4ed80d005c904845f23a27b4025814dac29"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-istiod.yaml",
+      "digest": {
+        "sha256": "f54aac50726645f636f22f90ec8ed6aaaac6372240385376b7605cc522daa6b3"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-keycloak-operator.yaml",
+      "digest": {
+        "sha256": "d222fb4f5d4e4e4dbb6c3846a1debdda8e56050cc0d0accc0bbdf6fe20ec10db"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-keycloak-realm.yaml",
+      "digest": {
+        "sha256": "78553dc394c82010e74890bd4476547520364a9c48ed3b010f6e6192b128a202"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-keycloak.yaml",
+      "digest": {
+        "sha256": "81e84a880f078ff10fea4a6d2f6dbc92365ae45d3e2b63eab29a4297b39194ce"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-local-path.yaml",
+      "digest": {
+        "sha256": "084aa669c116a7f343366374a1b7101e054b51f624c74efc29a1d8477659772e"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-management-namespaces.yaml",
+      "digest": {
+        "sha256": "d32868a43fde2df6f78fd9ed2b68b02872b52a6451e98381e9cda154492cd2c1"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-private-ca-bundle.yaml",
+      "digest": {
+        "sha256": "973a53312cd67c367fb6e49540c1261364b70bf49e9fd294a242f3412a0019c7"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-private-ca.yaml",
+      "digest": {
+        "sha256": "61d8dc055c7b5c968f1cd3e30ddb5776ec36ee5046330d0299ca94f1ff1864b6"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-project-ateone.yaml",
+      "digest": {
+        "sha256": "ad7cfc5cc887a01787dbe8bb4130b3b2e4bc0051c0420cdacf9002fcc5342db8"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-quay.yaml",
+      "digest": {
+        "sha256": "68ee6636eeb95e604804f72cfb291e973cb0eb638f974f6e852477599e6e5a7b"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-rustfs.yaml",
+      "digest": {
+        "sha256": "a44cdf3e71cff34498db220446c028dc933774b6eefb8fca0efcc5b4e93f833a"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-seabank-authenticator.yaml",
+      "digest": {
+        "sha256": "2c5937af533f2013576cc278050702467bba91c4998db8f4e844433f75eceaef"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-seabank-controller.yaml",
+      "digest": {
+        "sha256": "dba9f4412782b39ae59f103862920e6a26235048eb038e384fcc94888c729808"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-secrets-manager.yaml",
+      "digest": {
+        "sha256": "bcfc9bc5a2293681718f60bc6b43fcede08d60abc7adcd23ec320afeb187375e"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-substrate-shim.yaml",
+      "digest": {
+        "sha256": "c5e198f3a6f9708592f5d3a7a6f60a411419afae969b24a1e16d0b473ff5d28f"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-substrate.yaml",
+      "digest": {
+        "sha256": "4b96f84fef7fc135a733c091c74b101cb55c733416e38319e219975cca5f8a53"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-trust-manager.yaml",
+      "digest": {
+        "sha256": "add8d6243c76980a51ed0f76c8d233484ab6a63153ffc35fec3a8e6a7254b304"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-ztunnel.yaml",
+      "digest": {
+        "sha256": "e2069d10396e793147058c7de12f3d02f4e2c9163407fb34482abc2fafbc623f"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/appproject-platform.yaml",
+      "digest": {
+        "sha256": "8afd5666c2dae97e3f66aa39a64a8fe9023630a68f1ff9e90bcfdfaa2e201e56"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/clusterrole-argocd-application-controller.yaml",
+      "digest": {
+        "sha256": "071547ed7c354d8bce8a6255f4f09241b3b4150646f9a769213a1f06c5ad483f"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/clusterrole-argocd-notifications-controller.yaml",
+      "digest": {
+        "sha256": "a95a5ecca4ef1b126cd20a41fd8c34bf07bdd3c235ff2c5345e09a93af1f9482"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/clusterrole-argocd-server.yaml",
+      "digest": {
+        "sha256": "6bdbcf5ce2e793e207db722b38d2e16db5e5eeadb453ef1526813d030240c4ec"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/clusterrolebinding-argocd-application-controller.yaml",
+      "digest": {
+        "sha256": "cca7b1783d2a18fbbab5dae02aab94e041c706cc32d0c07440779331381615f7"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/clusterrolebinding-argocd-notifications-controller.yaml",
+      "digest": {
+        "sha256": "f60b7ef2a7619c56d399087504de55ffe952f054f38d51de5bf0d00d50e71b99"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/clusterrolebinding-argocd-server.yaml",
+      "digest": {
+        "sha256": "21acc414fb62fc7731d314bda59b62b0da7ee6df8cf4e56c113fd55c0bd46952"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/configmap-argocd-cm.yaml",
+      "digest": {
+        "sha256": "fb88ab908f454d28d9a559034d050ba7286d8c96deae31b51dcdc1bba0995523"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/configmap-argocd-cmd-params-cm.yaml",
+      "digest": {
+        "sha256": "8680b9916e0445d0fab919107695c7551ece37d7b3b9484a69efba5087b4fa25"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/configmap-argocd-gpg-keys-cm.yaml",
+      "digest": {
+        "sha256": "777081803175faa6b94ce7fcde3088eb6ccc77747fb67372d08233eae4ecdd54"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/configmap-argocd-notifications-cm.yaml",
+      "digest": {
+        "sha256": "7d82eb59ee27ec43b7c8efb5ce51e3eb368fa96b306aec47ac3890af1c58b1e9"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/configmap-argocd-rbac-cm.yaml",
+      "digest": {
+        "sha256": "658a5cfe6751fc3b7a4dde619126b435ac874a1c15a0cd85f8d060ca62c8418c"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/configmap-argocd-redis-health-configmap.yaml",
+      "digest": {
+        "sha256": "4b179922aa7aa27239e0bcab81b00c449939892292a9d10ded332892ee8c193a"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/configmap-argocd-ssh-known-hosts-cm.yaml",
+      "digest": {
+        "sha256": "297b465d7f2f0f8e210a2db053d93a3f9ac2a57452c525ae0a5643468418d736"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/configmap-argocd-tls-certs-cm.yaml",
+      "digest": {
+        "sha256": "f8f448f57c7ac1b40388fc6bb730208150bf2ed2d721bbd21619ef57ae7322f3"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/customresourcedefinition-applications.argoproj.io.yaml",
+      "digest": {
+        "sha256": "113f2a3cb753867e0814f2ac3ea54c13b485fd1048aabd6d08ce0ce645bcb459"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/customresourcedefinition-applicationsets.argoproj.io.yaml",
+      "digest": {
+        "sha256": "3f14ff0c9f389b98018f7409997844f7ae5ab671ce38b842a136938220f9e4a7"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/customresourcedefinition-appprojects.argoproj.io.yaml",
+      "digest": {
+        "sha256": "9e98b7127c636e058e3ebcf045a480fa5ceace81805297d083553b4c7772c85f"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/deployment-argocd-applicationset-controller.yaml",
+      "digest": {
+        "sha256": "d23992ec1a42b05e081ad7fcc04c15471e816c55380876b701edbcbba88c7b4c"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/deployment-argocd-notifications-controller.yaml",
+      "digest": {
+        "sha256": "c34102c06675ee9d3aecd1e5914a45ec9ff08c8a0d55496bed0451da9bbb8507"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/deployment-argocd-redis.yaml",
+      "digest": {
+        "sha256": "cca64894c9c6da406701902df3aee3a395d9f484a646621149559397f53e4f47"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/deployment-argocd-repo-server.yaml",
+      "digest": {
+        "sha256": "f6239932d0c3ead93656a67ff49a625b3f820699752eb681b3c223e56d3c10f5"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/deployment-argocd-server.yaml",
+      "digest": {
+        "sha256": "2b5da964ec3306f81c00142c64a6a115bb93bbeb314e612cf11ccb9ecfcd2c91"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/job-argocd-redis-secret-init.yaml",
+      "digest": {
+        "sha256": "9563a607aa2bf6579d8afb1e3eb5e19fbc81fac4543565084186979d8a2750a4"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/namespace-argocd.yaml",
+      "digest": {
+        "sha256": "5242dcd70350ba1a237e2617b44499a21f37bdc6576f948719c4fd12b10a1bd4"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/networkpolicy-argocd-application-controller.yaml",
+      "digest": {
+        "sha256": "82aa31867119803cb3b58135e4c9fb7bc8cb99842cfb877ee29c8358366c20f7"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/networkpolicy-argocd-notifications-controller.yaml",
+      "digest": {
+        "sha256": "aaa009d5a2ec060dac51670f4619d88085e614682797e608517921b95997bf28"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/networkpolicy-argocd-redis.yaml",
+      "digest": {
+        "sha256": "604f9b7949a41d6c6590274d3a7c1779a6e0db687537d3d1fb3858667a726e9c"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/networkpolicy-argocd-repo-server.yaml",
+      "digest": {
+        "sha256": "b80fed4b4f0a7e589040fce77876f508b394585059d22ab8180c8496e9c5f1ee"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/networkpolicy-argocd-server.yaml",
+      "digest": {
+        "sha256": "7893191d45051ea21cdefe8002a2a26ba814c4f61fa8e6fbf907927188bbe243"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/role-argocd-application-controller.yaml",
+      "digest": {
+        "sha256": "e6f230657125cd5fb36f8fc7e245768c86ef34a5eb494b47bb080eee1d4a5f3e"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/role-argocd-applicationset-controller.yaml",
+      "digest": {
+        "sha256": "7c08c56c459d7c17a7e67a38a1bb6d094a3f662bd2e7a2498c74b10335bd7aba"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/role-argocd-notifications-controller.yaml",
+      "digest": {
+        "sha256": "dc8ccb0f066671db2b7fdc538a594c486241f592e39b668fb0de5af3d6ad84b5"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/role-argocd-redis-secret-init.yaml",
+      "digest": {
+        "sha256": "065c78aec55ec0e647368a8e296018d51464360cda7177e298dbf8d4999fc7bb"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/role-argocd-repo-server.yaml",
+      "digest": {
+        "sha256": "a1ec956e1f383ddec2d803f996863b696aab93b3fe9db2a6dab752e62f734761"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/role-argocd-server.yaml",
+      "digest": {
+        "sha256": "665b42b5f391f927f4ce804fb0f2a352ad1e4ac2bbd766d677d419b30909980d"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/rolebinding-argocd-application-controller.yaml",
+      "digest": {
+        "sha256": "ab28be237b2e2d2e84041107894783f57b3c1ba9923390aca0120b577e2f4744"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/rolebinding-argocd-applicationset-controller.yaml",
+      "digest": {
+        "sha256": "1e9e08b8b30e3de9998c56fc02cf8a3da48957b9f7c632022bcbe1d16fbabc1a"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/rolebinding-argocd-notifications-controller.yaml",
+      "digest": {
+        "sha256": "924eb42d21e6b2a027f2376d44b382fd3e7f6a39e655b43d59bd325559659561"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/rolebinding-argocd-redis-secret-init.yaml",
+      "digest": {
+        "sha256": "485c8f98cc59ceb8f5c0ebdeab5867e7cba4db9e5bb411b6ad5348d371ccf5ea"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/rolebinding-argocd-repo-server.yaml",
+      "digest": {
+        "sha256": "d802c414b777c0054092e83ed8c916a5f8fe6f6dedc545de0c1006a7978096f8"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/rolebinding-argocd-server.yaml",
+      "digest": {
+        "sha256": "a0194a6f73faca9b3c82e4a9f72a9222adc9d138d5f5b136148614a1e83f5b56"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/secret-argocd-notifications-secret.yaml",
+      "digest": {
+        "sha256": "8718bb93aac0916bbe23a5938689c41c8f9d2838a49dec7f82b90312836b1f37"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/secret-argocd-secret.yaml",
+      "digest": {
+        "sha256": "1a28c2e8fea9d39d836531361a46b2c88c22b7f8da692c3ed179f54b5c204a7e"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/service-argocd-applicationset-controller.yaml",
+      "digest": {
+        "sha256": "c86c6e0c404a18eaa25b5bbe4e1a488fbabe126fb58e3583f7493d839f750932"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/service-argocd-redis.yaml",
+      "digest": {
+        "sha256": "0243411f7c22bad6912533799295168a0bae6ac9015d9378ae4ab7c2d5b2b076"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/service-argocd-repo-server.yaml",
+      "digest": {
+        "sha256": "af06760b8ba5ffc5d61a3225526df5333477b72fe031248f9646a297e2b9eea4"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/service-argocd-server.yaml",
+      "digest": {
+        "sha256": "e58dc2ac79dcb0bec3dd4526859846b348eba0edc6de9cc9db20aa28474a28ac"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/serviceaccount-argocd-application-controller.yaml",
+      "digest": {
+        "sha256": "a28d1d56f2121d26b3db9f9dc0216060360a02fe44da36ce060a963ad90f4b65"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/serviceaccount-argocd-applicationset-controller.yaml",
+      "digest": {
+        "sha256": "698d257a8cc159ed3f8642e8b082563f3dc986dedc329f124c784fc4030807ad"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/serviceaccount-argocd-notifications-controller.yaml",
+      "digest": {
+        "sha256": "a991a955bf3bdb03e7d3338c98f1d8d7e84c4239824cc7c06eca258aa7580c9d"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/serviceaccount-argocd-redis-secret-init.yaml",
+      "digest": {
+        "sha256": "7a11f1fae859ff3906fb80018a3dcd8edb8aa4b155433b2cb87f88855dba3e9e"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/serviceaccount-argocd-repo-server.yaml",
+      "digest": {
+        "sha256": "86bdd01b7b25830e5011c019dc51b4dbe58be6c083bb5646c80ae879ba423676"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/serviceaccount-argocd-server.yaml",
+      "digest": {
+        "sha256": "d19a312ed9e17dc9e513d1e9413eac11ecbac0c8bfcafdaccf270a94e4827622"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/argocd/statefulset-argocd-application-controller.yaml",
+      "digest": {
+        "sha256": "e113ce9a3b6248ce1905e3d42d7a8a5eadc5ac63777305601da80d3476ed6754"
+      },
+      "component": "ate1:argocd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/clusterrole-ceph-csi-rbd-nodeplugin.yaml",
+      "digest": {
+        "sha256": "271ee6311668fd68968b31bae2f4893eeb69f2e350cb8e84df9b4319efc95f68"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/clusterrole-ceph-csi-rbd-provisioner.yaml",
+      "digest": {
+        "sha256": "f8e51e9bda20a66c44658adf920069018d75e85a5d209f149de0cdc015903ff9"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/clusterrolebinding-ceph-csi-rbd-nodeplugin.yaml",
+      "digest": {
+        "sha256": "4a775561bbbed147dc109ad7636e32364f273c50b9353e9862e1675964a39f9a"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/clusterrolebinding-ceph-csi-rbd-provisioner.yaml",
+      "digest": {
+        "sha256": "2f639aa19a3257585f227a6ed7106f086d52bc1baf062c39ddaa2bd94dee289e"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/configmap-ceph-config.yaml",
+      "digest": {
+        "sha256": "177972d9e158e7022137548d7a9b7c8ab7f0507b62e7f05e76d074f04f039f46"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/configmap-ceph-csi-config.yaml",
+      "digest": {
+        "sha256": "e43b902d906b74fed6509f0f14973775b2d20199538ccf484713844a28cd4b57"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/configmap-ceph-csi-encryption-kms-config.yaml",
+      "digest": {
+        "sha256": "1f16b9604692eebff6af5d7c71ef50977e518c015993c548d216e1bee30ed9d6"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/csidriver-rbd.csi.ceph.com.yaml",
+      "digest": {
+        "sha256": "a4390de6375fd0c93048068e39b80fe2378b5b2c360fe6a90625c5d6f7d79f5d"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/daemonset-ceph-csi-rbd-nodeplugin.yaml",
+      "digest": {
+        "sha256": "c736014f005bf9e27b9e7224a03beaae826e02730aebda39166c9b77ce043d02"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/deployment-ceph-csi-rbd-provisioner.yaml",
+      "digest": {
+        "sha256": "5613e6c0e2c35c5611ed773ac2985fde39b78ba4881ead6e43e017b25d6528eb"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/externalsecret-ceph-client-ate1.yaml",
+      "digest": {
+        "sha256": "c43e6fb862a2ce73d1c3bb69183cdc31e30fedddea50e1768cb0f2edfce5d5f9"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/namespace-ceph-csi-rbd.yaml",
+      "digest": {
+        "sha256": "86fe23d242cd2f8c9debbffed451db8a8fae021f98bde66264a509be6bdc7fad"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/role-ceph-csi-rbd-platform-reader.yaml",
+      "digest": {
+        "sha256": "ddae16ef2a7a7ffec3e8466586d03ed7d9a70f16034d8517a4e19a85fa7bdf25"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/role-ceph-csi-rbd-provisioner.yaml",
+      "digest": {
+        "sha256": "3e0cc25bd36bbafa305a218d3cc1449593a2db61d0739c4be13e22ded9ea0d66"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/rolebinding-ceph-csi-rbd-platform-reader.yaml",
+      "digest": {
+        "sha256": "de9b9443642d44e356d839146592775a9cf20323d0f8c609e70bbcbdde5647b1"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/rolebinding-ceph-csi-rbd-provisioner.yaml",
+      "digest": {
+        "sha256": "cb4888daadab2e1ebb3a287821f76c6a4f46df67542efbf1ca33e9585873b452"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/secretstore-platform.yaml",
+      "digest": {
+        "sha256": "a5c709464975d847a1b43cc2a7b0388e09e630e91794fd32a260fedc3823210b"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/service-ceph-csi-rbd-nodeplugin-http-metrics.yaml",
+      "digest": {
+        "sha256": "ada8be38a40a2cfa163c70274b1fdbcc919f3f2803d3b2e15af3737322bab3be"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/service-ceph-csi-rbd-provisioner-http-metrics.yaml",
+      "digest": {
+        "sha256": "ad7c28af9766ebd2bfd886adb9f53c842ca135087d114c8e71a50391b30c0e40"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/serviceaccount-ceph-csi-rbd-nodeplugin.yaml",
+      "digest": {
+        "sha256": "da2aaf30f9529cc4e47f470370ba856e58ca1c4f1328e0668a6d0439cce317ce"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/serviceaccount-ceph-csi-rbd-platform-reader.yaml",
+      "digest": {
+        "sha256": "090946462675158d706845488fa362b56d55b8d9ad13f31187ee9b294c4da91b"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/serviceaccount-ceph-csi-rbd-provisioner.yaml",
+      "digest": {
+        "sha256": "6bb6bd903d43d96fae02cbe90d7e96f0da9939edd4149dcdcae13491ad4920db"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/ceph-csi-rbd/storageclass-ceph-rbd.yaml",
+      "digest": {
+        "sha256": "24f44ce106cbe29e1c399f5438fb0e2586f0acdf720f3f6b25249de6d4fca9f4"
+      },
+      "component": "ate1:ceph-csi-rbd"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrole-cert-manager-cainjector.yaml",
+      "digest": {
+        "sha256": "07e3b68ef194a01b7287984fdda185d82467ad3d7c90b9255cf925f36824b70f"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrole-cert-manager-cluster-view.yaml",
+      "digest": {
+        "sha256": "47cb410551b9fcc4ba24295cddb948c183b71cbda8b85167e8226b35e21661a6"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrole-cert-manager-controller-certificates.yaml",
+      "digest": {
+        "sha256": "1a0f50ae6b7f64d9adabd95fa409134292db47c808933498bc6460909748883c"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrole-cert-manager-controller-certificatesigningrequests.yaml",
+      "digest": {
+        "sha256": "212d71d81ce195254c4a8e226a2f2b67d4f38a25f980927237e027e6d134c406"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrole-cert-manager-controller-challenges.yaml",
+      "digest": {
+        "sha256": "88e4489fc41a5f844b0307d402cb18ace8aeb59eff389296b76eb75bad8b3d22"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrole-cert-manager-controller-clusterissuers.yaml",
+      "digest": {
+        "sha256": "ff7860c7def78538daba9df5df8e5672cdc8b5835afa973684e2f3f6295f55b1"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrole-cert-manager-controller-ingress-shim.yaml",
+      "digest": {
+        "sha256": "a024169611fa3a393ebd413567425173c79b2820b7f9827007ae7f080e078921"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrole-cert-manager-controller-issuers.yaml",
+      "digest": {
+        "sha256": "17b31aaace4ddb6aa98c2ea3a929dd8bfdbd9fe76fef7751a89efff2060f16c0"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrole-cert-manager-controller-orders.yaml",
+      "digest": {
+        "sha256": "9cdef516abd33e07ccec412bef67e46222591e61552c6fb56e611aab7500dba9"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrole-cert-manager-edit.yaml",
+      "digest": {
+        "sha256": "eccea841f1f974c5900f9180e8ee02a9c9023a67066b1e131b8801a1b075442b"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrole-cert-manager-view.yaml",
+      "digest": {
+        "sha256": "1a8a4dcfc2938aa5f48f840ea3ca672506292d608bfe4cbbd3424a83eec43a44"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrole-cert-manager-webhook:subjectaccessreviews.yaml",
+      "digest": {
+        "sha256": "22e4892ba951a34486e4964401a35912ba4690b9d96909ecf4294e97cf71e8a4"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrolebinding-cert-manager-cainjector.yaml",
+      "digest": {
+        "sha256": "80036cf82198c1912f5162401ac9597a2b0e98ef41a19887522fc1b2baa9508b"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrolebinding-cert-manager-controller-certificates.yaml",
+      "digest": {
+        "sha256": "946a4f7138406c51abb9d8bb4e384d66a67c09afa3514b3f877d917c62ee0efe"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrolebinding-cert-manager-controller-certificatesigningrequests.yaml",
+      "digest": {
+        "sha256": "2823ce3ca89dd077821a36d244e8a62c16e67f5176351939e6e28599c1dcefe8"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrolebinding-cert-manager-controller-challenges.yaml",
+      "digest": {
+        "sha256": "b6a30a2f3196457c4299ba388825da5dbf9d3ee5b6c37fff512d8100c4fdf28a"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrolebinding-cert-manager-controller-clusterissuers.yaml",
+      "digest": {
+        "sha256": "0e06dbe119e2961fb38c52da654e8437499e1a6b60c82fc301a01add8d596e18"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrolebinding-cert-manager-controller-ingress-shim.yaml",
+      "digest": {
+        "sha256": "0b0a8146113aed606809f8897d6561d3bebc47fa4e1a58acf5105f30226dc2bd"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrolebinding-cert-manager-controller-issuers.yaml",
+      "digest": {
+        "sha256": "fbeaae5f3a76f65f94f99371161a570c632d9d29725b21582b232cd45e516d1e"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrolebinding-cert-manager-controller-orders.yaml",
+      "digest": {
+        "sha256": "ba872d99f78250a65bad454749d68fc7e9ed0975ba38a0b447e3afa683d1d6d2"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/clusterrolebinding-cert-manager-webhook:subjectaccessreviews.yaml",
+      "digest": {
+        "sha256": "0d64ef87aa4052186b0a1fc474cc644722a997199a4fe30749e58a2ba0f4e3ef"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/customresourcedefinition-certificaterequests.cert-manager.io.yaml",
+      "digest": {
+        "sha256": "04a2585d95edb7c5a4585955fa2ef78ed66450f7639b948f46eb79c69d63a23f"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/customresourcedefinition-certificates.cert-manager.io.yaml",
+      "digest": {
+        "sha256": "8a0244ddd0ce00e66752c3bb9d178795e37613e986593468ead7f67a4cdba819"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/customresourcedefinition-challenges.acme.cert-manager.io.yaml",
+      "digest": {
+        "sha256": "03842b4615a601f4fd5d361ae4f32ebd020a1488bd7941b310f0e07ebfcaf377"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/customresourcedefinition-clusterissuers.cert-manager.io.yaml",
+      "digest": {
+        "sha256": "4b341fa81870808afe2f17ad09f15f9b2f76048f7478f23b2fc1f34428aede62"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/customresourcedefinition-issuers.cert-manager.io.yaml",
+      "digest": {
+        "sha256": "697ec9378165c3fe560669c3a91842e94b06e3480b88cb0a57e69c9e7d52d60b"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/customresourcedefinition-orders.acme.cert-manager.io.yaml",
+      "digest": {
+        "sha256": "6146d090d94438e3006e18cff08dc84d1eb9d466e614996a75338b4e860360f5"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/deployment-cert-manager-cainjector.yaml",
+      "digest": {
+        "sha256": "6528e55960fa44492bf0d14307c25996a0ef7c9d47fa1871aa8d53c9f7927123"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/deployment-cert-manager-webhook.yaml",
+      "digest": {
+        "sha256": "4a1f719eab6ad02db7d5b9696c972c2a2b0fb94fffa2e5efdeeddd8358efb010"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/deployment-cert-manager.yaml",
+      "digest": {
+        "sha256": "f4bcb36e629e8c23a3fe7d476c7d6aa0a9c4b4c143026d51900848f9c860d2c9"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/mutatingwebhookconfiguration-cert-manager-webhook.yaml",
+      "digest": {
+        "sha256": "cfc40592756744072d1a0e27786a0cd6be0769dcf7f3bbabcceb9869b79e5b93"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/namespace-cert-manager.yaml",
+      "digest": {
+        "sha256": "d0fcbe944cb15bd24085e9638186345435707e68473d56c8e2c32c696008f4b0"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/role-cert-manager-cainjector:leaderelection.yaml",
+      "digest": {
+        "sha256": "2e651a733b1697b0f5a0733fa01f8de6a86c98409b88695d8382880c7c828494"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/role-cert-manager-webhook:dynamic-serving.yaml",
+      "digest": {
+        "sha256": "39276f5475d2a3eb3b30bd55aecd51a7ac0955181be6492c4f73b24840f01548"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/role-cert-manager:leaderelection.yaml",
+      "digest": {
+        "sha256": "c9fb81e967a0352560c713c4c1024f307c297e6419a998dcd628968ac40f86fa"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/rolebinding-cert-manager-cainjector:leaderelection.yaml",
+      "digest": {
+        "sha256": "ec01fd910ecb1b7860ccf10b7dd2c0dc16abfd7869d6aadff3c55fbf2b348427"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/rolebinding-cert-manager-webhook:dynamic-serving.yaml",
+      "digest": {
+        "sha256": "48d2dcb68850844b01ce27b248056d196dcfd3be4540535ff6130b04211f52db"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/rolebinding-cert-manager:leaderelection.yaml",
+      "digest": {
+        "sha256": "d17c04bede7ce2ffe74d5dfae786bff22ac4bcc89c964b947ba0d73ad5486d6d"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/service-cert-manager-cainjector.yaml",
+      "digest": {
+        "sha256": "766a627676f38162db7883663edc7345cacfefbf01bf9f9dfb78cf2ee310a313"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/service-cert-manager-webhook.yaml",
+      "digest": {
+        "sha256": "23e3cb06fea1fad2aa0cc85aeed9371d6395ecf286389cfe4db6db4148fc0f20"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/service-cert-manager.yaml",
+      "digest": {
+        "sha256": "9a1740ce3ab73d26fe0382a0f6a0f127296f297a8147539966235d8a6cb3a26f"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/serviceaccount-cert-manager-cainjector.yaml",
+      "digest": {
+        "sha256": "320c4df686e4dcbeb4b3a59e214d2fc91161064c425cdb60edf089108053b9b9"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/serviceaccount-cert-manager-webhook.yaml",
+      "digest": {
+        "sha256": "61b2a5538048a8e2547a676cd6bbc099c7a0b62e36fff00320362d6b75b4d101"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/serviceaccount-cert-manager.yaml",
+      "digest": {
+        "sha256": "f88dfda62e7609b7fdf779d0e0ea8b39e6f449eced03beb201efca4e494a2791"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cert-manager/validatingwebhookconfiguration-cert-manager-webhook.yaml",
+      "digest": {
+        "sha256": "9725622d828aa3e579df5a19146b39799865473ad43fa0d3722b3401d5134871"
+      },
+      "component": "ate1:cert-manager",
+      "task": "ate1:cert-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/cilium-resources/ciliumclusterwidenetworkpolicy-allow-ambient-hostprobes.yaml",
+      "digest": {
+        "sha256": "18ae0d60e0338cfe72f709e94cb7009fee30d61189a65e481e5352b4ca6a0f3e"
+      },
+      "component": "ate1:cilium-resources"
+    },
+    {
+      "path": "clusters/ate1/components/cilium-resources/ciliuml2announcementpolicy-load-balancer-ips.yaml",
+      "digest": {
+        "sha256": "7aef4d2ab46002a0587620788336afb70bcf85cc99ee5f5a7f12fd0180c6677c"
+      },
+      "component": "ate1:cilium-resources"
+    },
+    {
+      "path": "clusters/ate1/components/cilium-resources/ciliumloadbalancerippool-ate1-general.yaml",
+      "digest": {
+        "sha256": "6ee22532e50dcf5d131129d3c86e1f50d09cd929d89b65f9212c436b98153585"
+      },
+      "component": "ate1:cilium-resources"
+    },
+    {
+      "path": "clusters/ate1/components/cilium-resources/ciliumloadbalancerippool-ate1.yaml",
+      "digest": {
+        "sha256": "d75aaa4e2aa04a7ba8175ef9517ad951a85e8e189196fab8f62fa6e315659e50"
+      },
+      "component": "ate1:cilium-resources"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/clusterrole-cilium-operator.yaml",
+      "digest": {
+        "sha256": "6b64dd39160d658faeb29560951cc29f8b8ae4250bac045f7857da32bc5fef58"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/clusterrole-cilium.yaml",
+      "digest": {
+        "sha256": "954bcddbcbeefc229831ea1b9af5a0691cac313b3a1a2ff6fefc00dd00a4a468"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/clusterrolebinding-cilium-operator.yaml",
+      "digest": {
+        "sha256": "5dda57294a624270d5d2260adc04a9beeb3258f71f4f811697494a80ebeae259"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/clusterrolebinding-cilium.yaml",
+      "digest": {
+        "sha256": "00cfdc4e6afc0d0bfb17eab931e52e93c825a52a7e1a9f979368065bb79bd756"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/configmap-cilium-config.yaml",
+      "digest": {
+        "sha256": "05b7e2a2ad3146687e37d0173ed344da9b6d159dd8d65c573122b7139043faa5"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/configmap-cilium-envoy-config.yaml",
+      "digest": {
+        "sha256": "4237b51f383a2159c8f126f1d73f4bc4422fd477fcf86c004bdb937c149ca986"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/cronjob-hubble-generate-certs.yaml",
+      "digest": {
+        "sha256": "1647bde5434f673a89537ad06ecebd7a025ced467b93ac1f63d351dd0ba81beb"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/daemonset-cilium-envoy.yaml",
+      "digest": {
+        "sha256": "58025125530c81c0cd4e6cb130e9ad3c44cfe50d6d4d614e3faa237428d90f1c"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/daemonset-cilium.yaml",
+      "digest": {
+        "sha256": "f16ceacb1be4d0ec4b374a6ed740cd1c09e473ccc1d7419ec7377efcd264c81c"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/deployment-cilium-operator.yaml",
+      "digest": {
+        "sha256": "03c71bd581f388ee1e20caa410dc30906666a8f79bb5f0e5d389a44d9068404d"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/job-hubble-generate-certs-6e1c1f19ac.yaml",
+      "digest": {
+        "sha256": "a1e07c182e4ae5a9bac9e6e270f484741cea5db03936f7ade4cc04867581b3f2"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/namespace-cilium-secrets.yaml",
+      "digest": {
+        "sha256": "ced4009fa368eb21ab90ee2d8d7c24f7be964aab2d630b57243d14f45ba39f49"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/role-cilium-config-agent.yaml",
+      "digest": {
+        "sha256": "bb47206de855b44ba0a129d339b3b60316a1d71c69aadc1bc7733541a5169a03"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/role-cilium-operator-tlsinterception-secrets.yaml",
+      "digest": {
+        "sha256": "b67d0be5356786c1d2d3b8c4837c55de5272201941c78e8e2c5011b706b2d9e4"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/role-cilium-operator-ztunnel.yaml",
+      "digest": {
+        "sha256": "c7cdd26d80caf73a135ae6d24908dc18d75d83beeaef86454cb24413df89691a"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/role-cilium-tlsinterception-secrets.yaml",
+      "digest": {
+        "sha256": "cc43071bb9ff9fddedbf3ee77d2589fcfd69db3e56b0f842a5ac66541576c87b"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/role-hubble-generate-certs.yaml",
+      "digest": {
+        "sha256": "d99f3cb2c66f9e7367664fc9a1947f4123e652bb35a7deadf85aa90e607eab13"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/rolebinding-cilium-config-agent.yaml",
+      "digest": {
+        "sha256": "41fb60bd6264760c99b823ee92372f5d8062d3e270e25b10069e8d99823ac4fb"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/rolebinding-cilium-operator-tlsinterception-secrets.yaml",
+      "digest": {
+        "sha256": "719f2071e5b6f10073ce33a04d9406a343a4a57f804cf3bc1c8b6d4db2ecfc84"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/rolebinding-cilium-operator-ztunnel.yaml",
+      "digest": {
+        "sha256": "0c4b0162726ee4cb5bea3bacb1c07126ad5a8587f054ab7367459e88574fcd78"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/rolebinding-cilium-tlsinterception-secrets.yaml",
+      "digest": {
+        "sha256": "1713cc926934bec4f0ad65a989116f424ebef00d7e9df7e765098f409b683274"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/rolebinding-hubble-generate-certs.yaml",
+      "digest": {
+        "sha256": "f400610a828a23e9fdc9130bd941dd2c710d4cf54c8231132a2c0e2f56d6c9d4"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/service-cilium-envoy.yaml",
+      "digest": {
+        "sha256": "bd946c44d10e83ae7cf46a282e1d827ee15a4a7b4e11cf334aad8e65badb7bd4"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/service-hubble-peer.yaml",
+      "digest": {
+        "sha256": "ee000869d145cf77c6b0f72f6048eea78bd7ca858b8b4d480ed16be21b2ac09d"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/serviceaccount-cilium-envoy.yaml",
+      "digest": {
+        "sha256": "71ff2b289234e24b4c3b97f0fe176e04584feedc3a0b0946c3c627bbe61f8095"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/serviceaccount-cilium-operator.yaml",
+      "digest": {
+        "sha256": "fd09d11fc2479be85de93eb02020cf9e0b14393d46a19e69050b6f4463df8fbe"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/serviceaccount-cilium.yaml",
+      "digest": {
+        "sha256": "6fe46ae02f30da872891cf46403295085bb4632d328e6decae0ea26ca56260eb"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cilium/serviceaccount-hubble-generate-certs.yaml",
+      "digest": {
+        "sha256": "8e982a5bf4bd908bec10e0af541032b1e7405d81ba611945bd6c74b75025787e"
+      },
+      "component": "ate1:cilium"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/certificate-cnpg-webhook.yaml",
+      "digest": {
+        "sha256": "b5c2c4a32c5c7d4ec09c2d525e64bb9a7f15099a462ae4e9ef99d1eacbbaa955"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/clusterrole-cloudnative-pg-edit.yaml",
+      "digest": {
+        "sha256": "d4b16078743b131f1ec0b21419423874089e93a53080af13acb30910b2afaec0"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/clusterrole-cloudnative-pg-view.yaml",
+      "digest": {
+        "sha256": "2c3c1f12beb8cceabadcbf671fac8108b4ef13dab1f5884003245665efd5ae1e"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/clusterrole-cloudnative-pg.yaml",
+      "digest": {
+        "sha256": "afb7f0a78cbd3b9ab55beeebe6db6d9016da5e75b3dfd444d0f6153bccc1c8e0"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/clusterrolebinding-cloudnative-pg.yaml",
+      "digest": {
+        "sha256": "3207ec556c93597c257a404302dc897cd8ba7139d6eb8363b423995cf2033ff9"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/configmap-cnpg-controller-manager-config.yaml",
+      "digest": {
+        "sha256": "85ec8bd210f4e10ee37f249d4f1bb3374dcb9c3faf22ab03cbce6c1cfc89168e"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/configmap-cnpg-default-monitoring.yaml",
+      "digest": {
+        "sha256": "343e4112e33d41f603236f0676941b4782c8e3a2ebd3e057cb8a5241ff5d63b7"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/customresourcedefinition-backups.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "96951677ac73e95d4ed09853cc0154893aabe3c6e29c841b712ac9920780f372"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/customresourcedefinition-clusterimagecatalogs.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "2ba4ce4cd54280e2ed0577ac5fab1d156a0c40c0042e1f3771c7f173467b0a48"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/customresourcedefinition-clusters.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "00b2cb6c610d6bd5a88dda909398d759023dc23e9859315d92509fe75ffc6f3c"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/customresourcedefinition-databaseroles.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "5ec3766c2a0eb285bf492ffceb361e0d65d7f8c0c3820e8a42fc7a438988ef5d"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/customresourcedefinition-databases.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "3cafea27efbb400b096000018f7eda517f9467a49d500f3d8dd01051dc1645dd"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/customresourcedefinition-failoverquorums.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "79ea537dbae00ebe2913b270503d7a0214993775cefee59db35b545318e28295"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/customresourcedefinition-imagecatalogs.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "02fd91413134242d0bb849d90fcfcdb5c238dc22bc2538e62a4309724f3c2d63"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/customresourcedefinition-poolers.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "bad8763d82e17f431a6e4c94018267f03ae172014649711629e2b1845f166442"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/customresourcedefinition-publications.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "f862810670c84312809ce4de45b1f1a6ad3e11464862764314ef34a7067fb59c"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/customresourcedefinition-scheduledbackups.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "bb45d126c4a76a46482ebed45dbb89440ad067fe3771bb47a9204d95c047eeb2"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/customresourcedefinition-subscriptions.postgresql.cnpg.io.yaml",
+      "digest": {
+        "sha256": "47b795e456e77506bdc0535574c26855bad9eb6a71713479a2d5ae3ee9a1f439"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/deployment-cloudnative-pg.yaml",
+      "digest": {
+        "sha256": "a847921057da6094f48f7a6009415bcee8b160fd75b959f5549c39a2ecbb93fd"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/mutatingwebhookconfiguration-cnpg-mutating-webhook-configuration.yaml",
+      "digest": {
+        "sha256": "49ae07c80df9cd4e82d4dfbfccb0f1baec248780d2559c8c4f129c22fa75463a"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/namespace-cnpg-system.yaml",
+      "digest": {
+        "sha256": "5e201184f949078359883c2ce1d6292223a8c566fb98dafda03f8ab61fc18a07"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/service-cnpg-webhook-service.yaml",
+      "digest": {
+        "sha256": "a3c0c61b24625c787cba801e4db0631002c1d796e2371692bdfbea2be2b65aed"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/serviceaccount-cloudnative-pg.yaml",
+      "digest": {
+        "sha256": "211e0e597fe83e7ad6d1866477764f32b5b0775e1251ae448d051103edc2182e"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/cloudnative-pg/validatingwebhookconfiguration-cnpg-validating-webhook-configuration.yaml",
+      "digest": {
+        "sha256": "832812ed944b7cc087cdc87a69a0f20047c06c0285fa0791b03d55ca879a5f82"
+      },
+      "component": "ate1:cloudnative-pg"
+    },
+    {
+      "path": "clusters/ate1/components/coredns/clusterrole-coredns.yaml",
+      "digest": {
+        "sha256": "ce8147760c1119078971da685d133f347fda9b3aafa9e76825bb78664ef9b68f"
+      },
+      "component": "ate1:coredns"
+    },
+    {
+      "path": "clusters/ate1/components/coredns/clusterrolebinding-coredns.yaml",
+      "digest": {
+        "sha256": "59c3689157b0a9a82b241d2ca04ee68178630cdecc5b51b651e2681ea0b329dd"
+      },
+      "component": "ate1:coredns"
+    },
+    {
+      "path": "clusters/ate1/components/coredns/configmap-coredns.yaml",
+      "digest": {
+        "sha256": "b2f1473f6d9a33cdbd3306cc7b696e287d2fda794e63499e099e885723d85f1a"
+      },
+      "component": "ate1:coredns"
+    },
+    {
+      "path": "clusters/ate1/components/coredns/deployment-coredns.yaml",
+      "digest": {
+        "sha256": "8bd8dd72cd1a584156cfc16db9e2f380ddffb8cabea09339d3cb1601fb6dddae"
+      },
+      "component": "ate1:coredns"
+    },
+    {
+      "path": "clusters/ate1/components/coredns/poddisruptionbudget-coredns.yaml",
+      "digest": {
+        "sha256": "9e1b039eab593bb342f94ec6077cd0dea75996d661adec687ca4d896fc468760"
+      },
+      "component": "ate1:coredns"
+    },
+    {
+      "path": "clusters/ate1/components/coredns/service-kube-dns.yaml",
+      "digest": {
+        "sha256": "62f79a9406f7f2764ea54225703187373b52a3b56f717eac22ac17cbaae8f467"
+      },
+      "component": "ate1:coredns"
+    },
+    {
+      "path": "clusters/ate1/components/coredns/serviceaccount-coredns.yaml",
+      "digest": {
+        "sha256": "75a0c2c73c094970b1284958d09e96b0f55c7b1c51752b388f0e2ef7ed9b0a11"
+      },
+      "component": "ate1:coredns"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/certificate-external-secrets-webhook.yaml",
+      "digest": {
+        "sha256": "918e10f44cdb6195473ad445f45c7632ecc78b7ff1634150f453624df579684b"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/clusterrole-external-secrets-controller.yaml",
+      "digest": {
+        "sha256": "bd88d939a14de9e110748d50d886c45ee9b4e775e809289bef8abda08ab2b479"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/clusterrole-external-secrets-edit.yaml",
+      "digest": {
+        "sha256": "4e9fd489d13cb851470f8a6fa4db044271c57dc554c634418e4156b24547ce4c"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/clusterrole-external-secrets-servicebindings.yaml",
+      "digest": {
+        "sha256": "0f0aa3107353f28dabb0d42615823a68c90872c4e58936dfa93cd5e899cf226d"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/clusterrole-external-secrets-view.yaml",
+      "digest": {
+        "sha256": "118c8eab34435bc52de072a052200155525f274c6876a126b626ca978cee47ac"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/clusterrolebinding-external-secrets-controller.yaml",
+      "digest": {
+        "sha256": "be95840c9415d15b587df78dbfbad015f439ae7858c5421c51ab361fdf504374"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-acraccesstokens.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "bc6dc4f33c42b813a4ef4aeff07cc37fc6a119255055f42eee01ac0a109b694b"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-beyondtrustworkloadcredentialsdynamicsecrets.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "d338aaae30aaa0117181458730bd6674107ebcea09553d2c1583e26548a9f1a2"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-cloudsmithaccesstokens.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "72b3533dfdbe776414b1dfa2900af73e13f346032e924b4e9db2e4c95c429981"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-clusterexternalsecrets.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "b5e5ee866f711583b9520358849fd09f50899b4d648028c5dc362f97bb6e6dd9"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-clustergenerators.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "06b3e115a38057bf65c149bbd84584a98ecb3bcdd5af27159bbc474a7284f4a7"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-clusterpushsecrets.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "1d395c794e1af089a97ea1d652396f6a50a80d6509d31e601ad4292d6e18eb1c"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-clustersecretstores.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "09adc8f4dd671a1e1b27edb022bf8e5540d63b70abb3a510d614d4a39e0a9532"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-ecrauthorizationtokens.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "8e76632f50b71b4dfd97fe070187ee3d05fe0db494b46046aa17669ea2e037ea"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-externalsecrets.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "92fdeedbdb4c2b3184fda14f3dfaee1a8c3d5c5737a8760a7cc507028d89ca33"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-fakes.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "10642c207e4be1a1abb1fcd0521513327aae9850d0f25ba1e8941c6f7c3ff80c"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-gcraccesstokens.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "b14e595942a11f33f0cf08b6147ee13454a8b287c91797376ac760a1e216e63d"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-generatorstates.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "c3ec716c240a607dedfc2505fa2b6f7efd074db9475fc5120efb1bee40e9aab6"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-githubaccesstokens.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "dc2d9f35027871aa20f170f64e792c80ab9ced5ebe8a596869f443b332547257"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-gitlabdeploytokens.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "68034c702510e609bb48b218429157d35f79ab198c9e0dbcefa0c12aaf7c0d3d"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-grafanas.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "3989227c38eee3862867dcfc80fb9e614ba7a049604441fbeab343bd15e926c4"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-mfas.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "3971000f7c53dd9d10664f1783dea4296a92b21cf9222534736514755da142c4"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-passwords.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "05ef6c062174bed3f8c00859f09f3bf22015475da2ab2dfea75ba4f68dd31b8b"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-pushsecrets.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "829ddbe09472a9b8dda4e260d476c73f5b260380b69b0c2ce485b028e545010c"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-quayaccesstokens.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "2dcb9a15da26741861cdd2525ba523672845ded18e669e9c69392b244831ade5"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-secretstores.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "09b538ea4944009b0cf46b36f17577058a8799df0821959e9a53a8a8be9f986d"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-sshkeys.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "ad8b404d78690126349aa8dd3634b112d3f92827b333e1afcca8766d374705a5"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-stssessiontokens.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "63782d757aad768398617b8108ace9542a88ec1334cbfc0c489d514e23f6db49"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-uuids.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "e1bd12a92ec8b86225eebe79c0ab1cd644d3373a2d2515d090daf46ecf67bae8"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-vaultdynamicsecrets.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "0da871a90ad2bfb3a0b598cbefd538b6c4e79d02371d5af0c556687c012772f0"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/customresourcedefinition-webhooks.generators.external-secrets.io.yaml",
+      "digest": {
+        "sha256": "39d97c7f78136d70e00caecacab58b42f16be0524267281a1341f312c5f1bad2"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/deployment-external-secrets-webhook.yaml",
+      "digest": {
+        "sha256": "e1cb94cf44dd8091938d55910f7cf23cbc85584a03dad64dfab304545191892c"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/deployment-external-secrets.yaml",
+      "digest": {
+        "sha256": "30151d65a26726ec15417298c70cbb99274e0c0b41935d0a269572789dc2d877"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/namespace-external-secrets.yaml",
+      "digest": {
+        "sha256": "a7e7f1212223ab2605eb336b97043ab99ea849c7e19d513d1ad58999dcf3c887"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/role-external-secrets-leaderelection.yaml",
+      "digest": {
+        "sha256": "78fe23f292e29985a3964771550d35de025336064ed130dc19aebbae5c4679f6"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/rolebinding-external-secrets-leaderelection.yaml",
+      "digest": {
+        "sha256": "1481c06f15baae0200e1f66c393ffd5d3051e6beab7971040530c20f063143d7"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/service-external-secrets-webhook.yaml",
+      "digest": {
+        "sha256": "d57b15e3f3c956b410e3246b7da073cc4feabf55420fbffb91e4908788475f33"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/serviceaccount-external-secrets-webhook.yaml",
+      "digest": {
+        "sha256": "88778640aa69241b30399c7e51595ad795d1f2a53b9ff9ba37af8964e443487f"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/serviceaccount-external-secrets.yaml",
+      "digest": {
+        "sha256": "383e1e997aed45e5e44f29dc4944113e30799c7faafa6feda7f2a5d229e0d969"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/validatingwebhookconfiguration-externalsecret-validate.yaml",
+      "digest": {
+        "sha256": "cedd4e35c78d86eb0f48721646beb69c9eb4468b188423fc5533dffe8a66b8ce"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/external-secrets/validatingwebhookconfiguration-secretstore-validate.yaml",
+      "digest": {
+        "sha256": "2bc06d8ed76bbc58260418e3bf831d86590e1d0c6d8688d0d6d90386c902b04e"
+      },
+      "component": "ate1:external-secrets",
+      "task": "ate1:external-secrets:slice"
+    },
+    {
+      "path": "clusters/ate1/components/gateway-api/customresourcedefinition-backendtlspolicies.gateway.networking.k8s.io.yaml",
+      "digest": {
+        "sha256": "f6686ffa2443406d45421af8cf0a9b79d364aa5628b869d369e633141ebe22fe"
+      },
+      "component": "ate1:gateway-api"
+    },
+    {
+      "path": "clusters/ate1/components/gateway-api/customresourcedefinition-gatewayclasses.gateway.networking.k8s.io.yaml",
+      "digest": {
+        "sha256": "85fe3db45c8d002fdcd5b768ee69d9306e3bcd5dce2ed5019936cdff5f216013"
+      },
+      "component": "ate1:gateway-api"
+    },
+    {
+      "path": "clusters/ate1/components/gateway-api/customresourcedefinition-gateways.gateway.networking.k8s.io.yaml",
+      "digest": {
+        "sha256": "85dbd6e30eb6ec94fb5c1fdc272585fb88354e41152a485a4ab2cb4fa3762cd1"
+      },
+      "component": "ate1:gateway-api"
+    },
+    {
+      "path": "clusters/ate1/components/gateway-api/customresourcedefinition-grpcroutes.gateway.networking.k8s.io.yaml",
+      "digest": {
+        "sha256": "a4e9c746b5046c5b3d752b0fd8ddebb118e5551b03c4806560a35328fcb83b12"
+      },
+      "component": "ate1:gateway-api"
+    },
+    {
+      "path": "clusters/ate1/components/gateway-api/customresourcedefinition-httproutes.gateway.networking.k8s.io.yaml",
+      "digest": {
+        "sha256": "b9b71e82fff9c3ca5cc8d0a9f3c16fbeb04d46af6573ccb690a422b1e700b39a"
+      },
+      "component": "ate1:gateway-api"
+    },
+    {
+      "path": "clusters/ate1/components/gateway-api/customresourcedefinition-listenersets.gateway.networking.k8s.io.yaml",
+      "digest": {
+        "sha256": "f05b4de6bbd617da81bb5e1ea52edcd698706e50a16040d35c89f26684d28fa5"
+      },
+      "component": "ate1:gateway-api"
+    },
+    {
+      "path": "clusters/ate1/components/gateway-api/customresourcedefinition-referencegrants.gateway.networking.k8s.io.yaml",
+      "digest": {
+        "sha256": "11974dbb0601b6738b8fe0b8f0134152c66cffb5543e0c480caaee73bc68e7c9"
+      },
+      "component": "ate1:gateway-api"
+    },
+    {
+      "path": "clusters/ate1/components/gateway-api/customresourcedefinition-tcproutes.gateway.networking.k8s.io.yaml",
+      "digest": {
+        "sha256": "342bf9d173d61e8755a8b4c8ed85545782f44f3f25792e9eaa5c71a7d26c112c"
+      },
+      "component": "ate1:gateway-api"
+    },
+    {
+      "path": "clusters/ate1/components/gateway-api/customresourcedefinition-tlsroutes.gateway.networking.k8s.io.yaml",
+      "digest": {
+        "sha256": "c876a30873f25e038f7a349ddbb97e237a5dd57c54ba5ab40f14f5e1bcc4db75"
+      },
+      "component": "ate1:gateway-api"
+    },
+    {
+      "path": "clusters/ate1/components/gateway-api/customresourcedefinition-udproutes.gateway.networking.k8s.io.yaml",
+      "digest": {
+        "sha256": "3636a9d27dcbdb965c4977e64127a41c754dc79436c990bcca3d62484da6b724"
+      },
+      "component": "ate1:gateway-api"
+    },
+    {
+      "path": "clusters/ate1/components/gateway-api/validatingadmissionpolicy-safe-upgrades.gateway.networking.k8s.io.yaml",
+      "digest": {
+        "sha256": "615617e1af1cfb751aace4e50386a36ad731f603b0a4597a2e61a6d7609cabb4"
+      },
+      "component": "ate1:gateway-api"
+    },
+    {
+      "path": "clusters/ate1/components/gateway-api/validatingadmissionpolicybinding-safe-upgrades.gateway.networking.k8s.io.yaml",
+      "digest": {
+        "sha256": "f9d5cea9fc0bcc6b98003c4085158bc2c831534ade64f899332285e4aa930c55"
+      },
+      "component": "ate1:gateway-api"
+    },
+    {
+      "path": "clusters/ate1/components/hello/deployment-hello.yaml",
+      "digest": {
+        "sha256": "99176c7949a4e0be97e4bea6c2e6d0d2fb7a266b4e77d564d2b7ee74c5383193"
+      },
+      "component": "ate1:hello"
+    },
+    {
+      "path": "clusters/ate1/components/hello/httproute-hello.yaml",
+      "digest": {
+        "sha256": "83c75adc1d9ad6b12b5492e8a2077bd515a3a1e256e9313006daeaec2d7fd027"
+      },
+      "component": "ate1:hello"
+    },
+    {
+      "path": "clusters/ate1/components/hello/namespace-hello.yaml",
+      "digest": {
+        "sha256": "cad08807560834fd63038eebc131e04c7a44c2335734e8d21699db724c9fb50a"
+      },
+      "component": "ate1:hello"
+    },
+    {
+      "path": "clusters/ate1/components/hello/service-hello.yaml",
+      "digest": {
+        "sha256": "bf2bf5e8f976776b9d5900d726507cb71b876cefaa7d87c29210de9ef2201759"
+      },
+      "component": "ate1:hello"
+    },
+    {
+      "path": "clusters/ate1/components/hello/serviceaccount-hello.yaml",
+      "digest": {
+        "sha256": "8a3125e5f4421d519457ddb68439948ceea0321f4542309addaab57eeea918a6"
+      },
+      "component": "ate1:hello"
+    },
+    {
+      "path": "clusters/ate1/components/ingress-gateway/certificate-wildcard.yaml",
+      "digest": {
+        "sha256": "a15a9608989614acc9aa9a21aa1485f23dbf92563610e188c92845967b36b063"
+      },
+      "component": "ate1:ingress-gateway"
+    },
+    {
+      "path": "clusters/ate1/components/ingress-gateway/configmap-ingress-gateway.yaml",
+      "digest": {
+        "sha256": "46979ed3e583e3c480ae9701c1f12ed850d946017243ee33aaef602eae08195c"
+      },
+      "component": "ate1:ingress-gateway"
+    },
+    {
+      "path": "clusters/ate1/components/ingress-gateway/gateway-ingress.yaml",
+      "digest": {
+        "sha256": "7c8a3c36a4b68f33e08b2315daa07f56ddfe635a052f134e8bffcdfec7c4cb15"
+      },
+      "component": "ate1:ingress-gateway"
+    },
+    {
+      "path": "clusters/ate1/components/ingress-gateway/httproute-argocd.yaml",
+      "digest": {
+        "sha256": "51973a7e03c593c0b17437ecbb88ca00294e55919942c9616ca3da8bbc1a6b40"
+      },
+      "component": "ate1:ingress-gateway"
+    },
+    {
+      "path": "clusters/ate1/components/ingress-gateway/httproute-https-redirect.yaml",
+      "digest": {
+        "sha256": "df6762c0fca21794ada061bec29a6879382133f4b3d2239da062f3a20776a428"
+      },
+      "component": "ate1:ingress-gateway"
+    },
+    {
+      "path": "clusters/ate1/components/ingress-gateway/namespace-istio-ingress.yaml",
+      "digest": {
+        "sha256": "3ce76f7a20d8ae9703a65e8770ed34ce5a2c4e11ef7104c5a37d7b91c2303332"
+      },
+      "component": "ate1:ingress-gateway"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-authorizationpolicies.security.istio.io.yaml",
+      "digest": {
+        "sha256": "043f6b195d7c6178692711aa2df88a613f4266a3c750d7ae7f1f6f665caf9eac"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-destinationrules.networking.istio.io.yaml",
+      "digest": {
+        "sha256": "279c2de37a5229dc41d16e354caa0eb980a46002b01b2e6ea864fa6b8b590ea0"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-envoyfilters.networking.istio.io.yaml",
+      "digest": {
+        "sha256": "842a2b6468f0c6a23dcb303c32d4c2d352fd1bfea331ada350fb12fbe832b81a"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-gateways.networking.istio.io.yaml",
+      "digest": {
+        "sha256": "7888d43100f3a145a9b388683354c16786c5a11a5e8b8b7c9ed6d5e25800365c"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-peerauthentications.security.istio.io.yaml",
+      "digest": {
+        "sha256": "7676a948f9b1bdb8d564c591536b503ad79e3fd82c8fd1136f918b5192bb6998"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-proxyconfigs.networking.istio.io.yaml",
+      "digest": {
+        "sha256": "2ac5084aef8d09e29f83b741db905ebf1c5e7733e225c1e666c4c0bc25a98867"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-requestauthentications.security.istio.io.yaml",
+      "digest": {
+        "sha256": "47cda91f52f6f3dd7352ac6eacf8517fc20b078042a528ca84ded340f11fa8b2"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-serviceentries.networking.istio.io.yaml",
+      "digest": {
+        "sha256": "287831a0c4d0ea571118f50c98756a31749267f1a7747091f9c601d267cf79c3"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-sidecars.networking.istio.io.yaml",
+      "digest": {
+        "sha256": "e9132949cda2b4bbe648abc19548bc6f0fb60637006e5016ca49492bbf6beaa6"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-telemetries.telemetry.istio.io.yaml",
+      "digest": {
+        "sha256": "a8634b3a72b01ca3677d496c28c0b1f5dd57f4ab4c5ccb39d783d9683261faa5"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-trafficextensions.extensions.istio.io.yaml",
+      "digest": {
+        "sha256": "b5ec492c22cba2a28f686102620bdc32919e4b5f0f2a5ca43e1ba5a3d9bd3c05"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-virtualservices.networking.istio.io.yaml",
+      "digest": {
+        "sha256": "267c8c4244134dd87f417b490f2ad4e2e683ef060a9110ce2dea5ccb636335f8"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-wasmplugins.extensions.istio.io.yaml",
+      "digest": {
+        "sha256": "c6ddbb29a49ce0ed3d38f1eb62eeb06e2126b4c7bc64f467c44e6da33ce445c3"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-workloadentries.networking.istio.io.yaml",
+      "digest": {
+        "sha256": "ea36187af2ad81daf644138bf9944dd35174a967db0a5cd4cfd040647f82a6e1"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/customresourcedefinition-workloadgroups.networking.istio.io.yaml",
+      "digest": {
+        "sha256": "521685d2d1b982692fbea8d1bd9e5de8b1dbd1d9a64ad72fd6d61d3c7ea254ab"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/namespace-istio-system.yaml",
+      "digest": {
+        "sha256": "fe6d5f5a5dcaae7c9f5eb0dc41e2b12eeb17d04f5a4b2af3c524d4ad9e8a7b4e"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/serviceaccount-istio-reader-service-account.yaml",
+      "digest": {
+        "sha256": "0d974d9256eb8a7b606a9fbdbc4059f7c6c26c8d4bf352a2e2e8d877957661fd"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-base/validatingwebhookconfiguration-istiod-default-validator.yaml",
+      "digest": {
+        "sha256": "c42f843e9e6720d48bb717bc7a46083fe4c53bd6cfbfa8516d43640d8075d944"
+      },
+      "component": "ate1:istio-base"
+    },
+    {
+      "path": "clusters/ate1/components/istio-cni/clusterrole-istio-cni-ambient.yaml",
+      "digest": {
+        "sha256": "d65a200da08c603352753ae67b91455c316d855ca506092932f28039a62f798b"
+      },
+      "component": "ate1:istio-cni"
+    },
+    {
+      "path": "clusters/ate1/components/istio-cni/clusterrole-istio-cni-repair-role.yaml",
+      "digest": {
+        "sha256": "41fd9a2de366f206856bf73a1e950d981a2c8d077858414bf8547723a18c747f"
+      },
+      "component": "ate1:istio-cni"
+    },
+    {
+      "path": "clusters/ate1/components/istio-cni/clusterrole-istio-cni.yaml",
+      "digest": {
+        "sha256": "9827e264cbe374762f05454a8fca3daeaf2e0e797daf6c92e4bf21a310d8cb97"
+      },
+      "component": "ate1:istio-cni"
+    },
+    {
+      "path": "clusters/ate1/components/istio-cni/clusterrolebinding-istio-cni-ambient.yaml",
+      "digest": {
+        "sha256": "121d2c7540de3d49382f5a4acb9cf7a2082319287334d7d2246c7ad83548f15a"
+      },
+      "component": "ate1:istio-cni"
+    },
+    {
+      "path": "clusters/ate1/components/istio-cni/clusterrolebinding-istio-cni-repair-rolebinding.yaml",
+      "digest": {
+        "sha256": "e7f94dafa9027bf77fd37b3816dd30b8ab905d7c599825a1e3075f5f4d0da169"
+      },
+      "component": "ate1:istio-cni"
+    },
+    {
+      "path": "clusters/ate1/components/istio-cni/clusterrolebinding-istio-cni.yaml",
+      "digest": {
+        "sha256": "c8aed2e7762d05bb36cc22bfbf282161995ef1434b43cde1d6dd3d098e5074a1"
+      },
+      "component": "ate1:istio-cni"
+    },
+    {
+      "path": "clusters/ate1/components/istio-cni/configmap-istio-cni-config.yaml",
+      "digest": {
+        "sha256": "55b0dfa575c2df185d87a926367625e0ebe7787cab481b86f4cecbbe19069a7a"
+      },
+      "component": "ate1:istio-cni"
+    },
+    {
+      "path": "clusters/ate1/components/istio-cni/daemonset-istio-cni-node.yaml",
+      "digest": {
+        "sha256": "9bb38bbb71b73ca7c80a5bfcd828f969ef2097319553e643ea97d334baaf8e32"
+      },
+      "component": "ate1:istio-cni"
+    },
+    {
+      "path": "clusters/ate1/components/istio-cni/serviceaccount-istio-cni.yaml",
+      "digest": {
+        "sha256": "ea4955c7b52c286b82592e934eafec84bd3ccd5aeb93599afb2f23147d704f07"
+      },
+      "component": "ate1:istio-cni"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/clusterrole-istio-reader-clusterrole-istio-system.yaml",
+      "digest": {
+        "sha256": "6c19f0a586257bd453af79d9a6c43bbdf11eb7f82af18719986c7aa8517c06e6"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/clusterrole-istiod-clusterrole-istio-system.yaml",
+      "digest": {
+        "sha256": "9cc2ac253b3e2aa83307547c0a04acaea199af3dac60b0541307319de9d714f8"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/clusterrole-istiod-gateway-controller-istio-system.yaml",
+      "digest": {
+        "sha256": "9558b9f8e5688c7d4c09e29e7838e14c471b32e4af831aac30b9ab779bf96880"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/clusterrolebinding-istio-reader-clusterrole-istio-system.yaml",
+      "digest": {
+        "sha256": "0d554d593058bba74b1dd9b756dade75e7b2ab1b27744fb0edc69c031e942453"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/clusterrolebinding-istiod-clusterrole-istio-system.yaml",
+      "digest": {
+        "sha256": "2c366b9e234273c66c946b9ea19d4ff686a095712c04f2502917c9ccea702683"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/clusterrolebinding-istiod-gateway-controller-istio-system.yaml",
+      "digest": {
+        "sha256": "63fb2ae4b4698519c9eac06184787f6a1c2b479f7a7297b40715508156ff4c96"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/configmap-istio-sidecar-injector.yaml",
+      "digest": {
+        "sha256": "31e20246e555f85144f23e6f8cd4b174c4ffd6e52148a1aba5df3aebde55e88a"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/configmap-istio.yaml",
+      "digest": {
+        "sha256": "cf40301ed53932c8c224b4c64d968858edd9d1a4408774ba7c12a769a5784092"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/configmap-values.yaml",
+      "digest": {
+        "sha256": "c3ce1e730acec6df647b622482719c209c430a95dba1c1f306a92b1b606d2d96"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/deployment-istiod.yaml",
+      "digest": {
+        "sha256": "4a3f07672576f53486415a57b6b7b7de3d916e173b5c3fd7dfe22858e13e3264"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/mutatingwebhookconfiguration-istio-sidecar-injector.yaml",
+      "digest": {
+        "sha256": "57558991dcecdbe80f16c0255d462893484db826ab1fa94bc8d6c5572065b0ca"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/role-istiod.yaml",
+      "digest": {
+        "sha256": "1c847a1f3e629ea1f9cd17f020b26f4a5e32658b32202ad7ecb1d71358c0050b"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/rolebinding-istiod.yaml",
+      "digest": {
+        "sha256": "82e3a0f4ddd3fcb859ce789181d1561bc06b63d6f0f2367e702094f79fa678ef"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/service-istiod.yaml",
+      "digest": {
+        "sha256": "fc72a25ae8aebd3c2a473cb3cf8922965515795cf836d1a9b1ff9b731775bf61"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/serviceaccount-istiod.yaml",
+      "digest": {
+        "sha256": "aaaa3e7d109f8b863e52031c4b89c80f72213899ec1384fd9ec0beeeeddf0de5"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/istiod/validatingwebhookconfiguration-istio-validator-istio-system.yaml",
+      "digest": {
+        "sha256": "91fbc72528e459d4eb9dd64a45ebf93bfa12d6c33826887c9bd19c7c8eab449f"
+      },
+      "component": "ate1:istiod"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/clusterrole-keycloak-operator-clusterrole.yaml",
+      "digest": {
+        "sha256": "e9619f9c6f763ae4afe29c5a464e78acce86f07b50037d4589378f97d6ee09fa"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/clusterrole-keycloakcontroller-cluster-role.yaml",
+      "digest": {
+        "sha256": "49d2e88a6e86676bcc9cc8c0348235820e2f483ef6fcf10daff9e0e0acb01265"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/clusterrole-keycloakoidcclientcontroller-cluster-role.yaml",
+      "digest": {
+        "sha256": "904f9d66e238ff64e00b60207b8121d5a96dc210467ed0f1a42bbffa55d12760"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/clusterrole-keycloakrealmimportcontroller-cluster-role.yaml",
+      "digest": {
+        "sha256": "d8d93511455183cbb754bc5f9f32a0aa0acaead43855d18d2f2d18747016545a"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/clusterrole-keycloaksamlclientcontroller-cluster-role.yaml",
+      "digest": {
+        "sha256": "251f244b95931cd258ec81fbc0d03ac063c91c063f7b648a7a5a642d18089730"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/clusterrolebinding-keycloak-operator-clusterrole-binding.yaml",
+      "digest": {
+        "sha256": "33f15270e9cbf0cd83b9e9eef27981709b15b8557b71885b2bc4e89462861ab7"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/customresourcedefinition-keycloakoidcclients.k8s.keycloak.org.yaml",
+      "digest": {
+        "sha256": "57414e071bf0ef62811f8a536d8d47652bbb8a15fca59d8009d70509c3d18588"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/customresourcedefinition-keycloakrealmimports.k8s.keycloak.org.yaml",
+      "digest": {
+        "sha256": "568fbecbd0e86fda9b6179194af610a85847be9d5a557033349bc105541550f9"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/customresourcedefinition-keycloaks.k8s.keycloak.org.yaml",
+      "digest": {
+        "sha256": "bbaee824f74aaa17b443f3c38c37124a118599246bbe8f74f089a796bbad3373"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/customresourcedefinition-keycloaksamlclients.k8s.keycloak.org.yaml",
+      "digest": {
+        "sha256": "edb1891a3c3f1d25c1928be8bfe413d7ad2448892dee5bfa0109cd48e86cb78e"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/deployment-keycloak-operator.yaml",
+      "digest": {
+        "sha256": "3e5211d5f0e1ce797f6013cdeab833f6a0cbe2b5603aba582ada2ba89c655afb"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/namespace-keycloak.yaml",
+      "digest": {
+        "sha256": "8879935e188c775b1f0d7b95262cd85aa09c11949630a25070f27463d834df8c"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/rolebinding-keycloak-operator-view.yaml",
+      "digest": {
+        "sha256": "1408acc15505868b577ced567977cdd5f0af99cfec9695c7dab234d558a7f7ee"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/rolebinding-keycloakcontroller-role-binding.yaml",
+      "digest": {
+        "sha256": "b6568138fe7af8845f40310a5d4dda793cd47340ac37e79022ba2eabb42346ee"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/rolebinding-keycloakoidcclientcontroller-role-binding.yaml",
+      "digest": {
+        "sha256": "f632fc9f3b222319e750cbbe17af1f26abab6be0e141997061eb00e515f3c23c"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/rolebinding-keycloakrealmimportcontroller-role-binding.yaml",
+      "digest": {
+        "sha256": "73bc6a42bfa608aa26545df056ee4d5b876929563b0b7fc78c2985322151cd4a"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/rolebinding-keycloaksamlclientcontroller-role-binding.yaml",
+      "digest": {
+        "sha256": "c40454bf7ad01076a9f5f3c5aa082ea379ecfa0878d7046fcfcdc294165b0776"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/service-keycloak-operator.yaml",
+      "digest": {
+        "sha256": "8f3cd9da50b84c7d16c031d62038e73b3b7291a99e32dee8074d3893a3031c58"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-operator/serviceaccount-keycloak-operator.yaml",
+      "digest": {
+        "sha256": "03a63304946abd809960438d0a3ba42f7ef3291ace26ef5702a78d662d6681ba"
+      },
+      "component": "ate1:keycloak-operator"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/configmap-realm-user-profile.yaml",
+      "digest": {
+        "sha256": "fac4e52a0680e95651789b3c210432a93af9e3cb2ed263ead83d3fd1ae1afb37"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/externalsecret-seabank-controller-keycloak-creds.yaml",
+      "digest": {
+        "sha256": "e051869f9259706adadfbc0db58fd43bd289a2090b2f8d3c49d96ebecaad6ae1"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/externalsecret-seabank-user-evan.yaml",
+      "digest": {
+        "sha256": "7aa502c559dbc644adede89f0056149a952d305371655a8d6ede952536250123"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/externalsecret-seabank-user-jeff.yaml",
+      "digest": {
+        "sha256": "fb29a717d5706fb138b72a48b2175f1a01aae93daa500e425c896cbaba21154a"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/externalsecret-svc-quay-controller.yaml",
+      "digest": {
+        "sha256": "b38a42c21965e25bfc6a50c790c6c0476fb893979d85ba85db0cd2975432d3ff"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/externalsecret-svc-seabank-controller.yaml",
+      "digest": {
+        "sha256": "80dd3e0949c1a6639092b45b51ce67a009c014f14b523f030eebbe2055c4fd6f"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/group-platform-owners.yaml",
+      "digest": {
+        "sha256": "1cd1e7bda136a928fc5204a1afe47a58038f296a29ea2d3e3c935dea64862660"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/groupmembership-platform-owners.yaml",
+      "digest": {
+        "sha256": "36f9bd581ab653a0d6d79b21f0af9d7c8c28d0b2afedafffddaf4efd7199c76c"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/instance-default.yaml",
+      "digest": {
+        "sha256": "4fe49f1f09f71ce8159a67ebac9957f56dfd0b9e7faee0a750b4881d989439de"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/job-instance-cabundle.yaml",
+      "digest": {
+        "sha256": "b382ca3c646245c1cc936972aa9e2ecb2c9419c47adc4c015055f016a6008c7d"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/job-realm-user-profile.yaml",
+      "digest": {
+        "sha256": "18070469965b78dc00c40ded4252acc0e72e83f92fddb2542efa6b9e53b3c482"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/keycloakrealmimport-default.yaml",
+      "digest": {
+        "sha256": "e929d7c2e033684645352d8b856f68da0aacfb726733b0d242c33391a7457792"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/password-seabank-user-evan.yaml",
+      "digest": {
+        "sha256": "4c69a4047f51398578d3067ed62c9d209879c00735bbdfd13ce24a759f99e896"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/password-seabank-user-jeff.yaml",
+      "digest": {
+        "sha256": "199604e3abb505945a681e28e5bfdbfbc5490a4ed62edd0a678515845d169a0e"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/password-svc-quay-controller.yaml",
+      "digest": {
+        "sha256": "ebc9d7b04462ce4b8825a5f7482b2d4beed343622a0dda3f79fe5735dcc62466"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/password-svc-seabank-controller.yaml",
+      "digest": {
+        "sha256": "fd7cbd5f7115ecb5a4ad5fbd8c27b38976184a4f527fbe4b6f47434834bc8355"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/role-instance-cabundle.yaml",
+      "digest": {
+        "sha256": "9bb1f58dc90ef528cedf6d49f983bb388c76a07663913253ea2f9eb212c081ae"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/role-keycloak-secret-reader.yaml",
+      "digest": {
+        "sha256": "1767db598ab8b15a9940be831a26758ad9d2172e5a8e41baa6fd259a5911138d"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/rolebinding-instance-cabundle.yaml",
+      "digest": {
+        "sha256": "8b66f4a1329f782e8beac4fc27a58413643e7d1ae96a18a47817c04c9f6f70ad"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/rolebinding-keycloak-secret-reader.yaml",
+      "digest": {
+        "sha256": "91a1a3671888ef4a3c192d2b83a5224c739f728316adddc4a953d43720013c64"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/secretstore-keycloak.yaml",
+      "digest": {
+        "sha256": "bfcfcaa9fb7f510bba20954b5c853d6960c5de653a197d1913e23a80f07a45a9"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/serviceaccount-instance-cabundle.yaml",
+      "digest": {
+        "sha256": "22cb7c3dd8ee84ee28671b82bbc15b45f081465985c4cccd264accff3359576a"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/serviceaccount-keycloak-secret-reader.yaml",
+      "digest": {
+        "sha256": "baf5ac77291da2e12693a70f3ebc86ba992b01c84bfb691425f0cd8921d761de"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/user-jeff.yaml",
+      "digest": {
+        "sha256": "b3c92895e47e3e65f48c5f538718676834c6cc76dd3f73f038c25c4b3df1dbe3"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak-realm/user-svc-quay-controller.yaml",
+      "digest": {
+        "sha256": "adc5397a90b7042283066b73ffa0c87001231c3781b02088af73f914181552d4"
+      },
+      "component": "ate1:keycloak-realm"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak/cluster-keycloak-db.yaml",
+      "digest": {
+        "sha256": "b09c5f81fab98051e832537c2b1e5d437f996b801b823c78018b837a81e7cb5c"
+      },
+      "component": "ate1:keycloak"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak/externalsecret-keycloak-admin.yaml",
+      "digest": {
+        "sha256": "1163e6a2353104ef0cc80b3fc9c811672eed5fe19bbfa8dda9419d7cfc1259e8"
+      },
+      "component": "ate1:keycloak"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak/externalsecret-keycloak-db.yaml",
+      "digest": {
+        "sha256": "1d30bd508b085280abacddeffa599b30ddfda24937e6c665e222f2286134c06f"
+      },
+      "component": "ate1:keycloak"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak/httproute-keycloak.yaml",
+      "digest": {
+        "sha256": "69d3940ae54c9682513b8aaf0633b38e28ca5d4e7b8c25fdf7366df396a6f15f"
+      },
+      "component": "ate1:keycloak"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak/keycloak-keycloak.yaml",
+      "digest": {
+        "sha256": "9b79c127ca8e603ea58031ae46e7a561c847ddd9ba2ad8063a904593d8bb74fa"
+      },
+      "component": "ate1:keycloak"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak/networkpolicy-keycloak-allow-hbone.yaml",
+      "digest": {
+        "sha256": "338b8ffbfb83f623371de02636e97a5c55c1d4adc7cd5951e11b977c4b6ca281"
+      },
+      "component": "ate1:keycloak"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak/password-keycloak-admin.yaml",
+      "digest": {
+        "sha256": "da0f499485dcb1695d5c309edf6ca0adeb9faea24ef2ac98b709d054ef8ad3fa"
+      },
+      "component": "ate1:keycloak"
+    },
+    {
+      "path": "clusters/ate1/components/keycloak/password-keycloak-db.yaml",
+      "digest": {
+        "sha256": "64fa57b7fa8f4e1087b88141ed3a2d68d2d9609d69c2901d6232cfee14cf9060"
+      },
+      "component": "ate1:keycloak"
+    },
+    {
+      "path": "clusters/ate1/components/local-path/clusterrole-local-path-provisioner-role.yaml",
+      "digest": {
+        "sha256": "041051a4efb342ce27bb737c8c43fad0dfef72f9fa431122e4c918561b0f4b3e"
+      },
+      "component": "ate1:local-path"
+    },
+    {
+      "path": "clusters/ate1/components/local-path/clusterrolebinding-local-path-provisioner-bind.yaml",
+      "digest": {
+        "sha256": "c4d6ffc5a691244cb5c857b0b702458e02a581d86e3e9d51c70a0a6fd9bf17b8"
+      },
+      "component": "ate1:local-path"
+    },
+    {
+      "path": "clusters/ate1/components/local-path/configmap-local-path-config.yaml",
+      "digest": {
+        "sha256": "c0ad3902982d32da8c016597c6bf9bee8e6be001b85c520261e45c06447e5ee2"
+      },
+      "component": "ate1:local-path"
+    },
+    {
+      "path": "clusters/ate1/components/local-path/deployment-local-path-provisioner.yaml",
+      "digest": {
+        "sha256": "a922892583b3f2ca307cf2368676ebc281da1d552cc96f536a6bb77b0b4387c2"
+      },
+      "component": "ate1:local-path"
+    },
+    {
+      "path": "clusters/ate1/components/local-path/namespace-local-path-storage.yaml",
+      "digest": {
+        "sha256": "d1cc409d560199fb80be0cc3f0a4ef720f42187c65a0b556460334a76747b930"
+      },
+      "component": "ate1:local-path"
+    },
+    {
+      "path": "clusters/ate1/components/local-path/role-local-path-provisioner-role.yaml",
+      "digest": {
+        "sha256": "544f566f9040d2c6c567097742cd7d6d951eba7e21ac8d11f251520194a31467"
+      },
+      "component": "ate1:local-path"
+    },
+    {
+      "path": "clusters/ate1/components/local-path/rolebinding-local-path-provisioner-bind.yaml",
+      "digest": {
+        "sha256": "8d5dbeb8c0c630ac4ca73d1a753ff0e91de75306db873d93d158f7bd5528cdd4"
+      },
+      "component": "ate1:local-path"
+    },
+    {
+      "path": "clusters/ate1/components/local-path/serviceaccount-local-path-provisioner-service-account.yaml",
+      "digest": {
+        "sha256": "3a4d0653f339cd21f551c6ddfd92019bf9e11400e1b168dfefe1b86adc78a9ec"
+      },
+      "component": "ate1:local-path"
+    },
+    {
+      "path": "clusters/ate1/components/local-path/storageclass-local-path.yaml",
+      "digest": {
+        "sha256": "e6d538b35f1f28e7df2c1838e0f75a1bed1ececd282a311ff3ef9a69841dc445"
+      },
+      "component": "ate1:local-path"
+    },
+    {
+      "path": "clusters/ate1/components/management-namespaces/namespace-seabank-org-platform.yaml",
+      "digest": {
+        "sha256": "0ae90b2a86bb3573cc267efff0cf437dede6de4bed7793e798fd61a59d95a4f0"
+      },
+      "component": "ate1:management-namespaces"
+    },
+    {
+      "path": "clusters/ate1/components/management-namespaces/namespace-seabank-prj-platform.yaml",
+      "digest": {
+        "sha256": "a545644aac20b2a07a2942a7c1bafbb633d4fd53be47e4f2a1e7a33c5fc068cc"
+      },
+      "component": "ate1:management-namespaces"
+    },
+    {
+      "path": "clusters/ate1/components/management-namespaces/rolebinding-secrets-manager-secrets.yaml",
+      "digest": {
+        "sha256": "58d625307a944a21a4bfd9a1df944448d933b833a55c3405ca4b0f995888b16c"
+      },
+      "component": "ate1:management-namespaces"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca-bundle/bundle-private-ca.yaml",
+      "digest": {
+        "sha256": "a166bb7f3394e5ab16b9aa29d3e2bf5f21c0a753afe314f2d062cefd033f4bf1"
+      },
+      "component": "ate1:private-ca-bundle"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/certificate-private-ca-root.yaml",
+      "digest": {
+        "sha256": "b843a7c83ed7dd25cba6ec63539cf84b6609ee71a96f8caacb129a3a68d728c1"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/certificaterequestpolicy-deny-all.yaml",
+      "digest": {
+        "sha256": "d2dfda6e8bb7636ff646eb3fc65bf754fa15828996528f895e270afb21d4d0cd"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/certificaterequestpolicy-private-ca-ate-system.yaml",
+      "digest": {
+        "sha256": "7a1f62b437a98dd5205610c6c55d1823b7d6ab982eba7190a9f3064838447261"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/certificaterequestpolicy-private-ca-cnpg-system.yaml",
+      "digest": {
+        "sha256": "73b13bcdc3e616b353cfab560d31733eae9b00081bad9c1a7de3610e682a5d40"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/certificaterequestpolicy-private-ca-external-secrets.yaml",
+      "digest": {
+        "sha256": "90e8a175a8aeb9bc0cc31e12ce04db0b3250fe64027a914519e7d7785b675180"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/certificaterequestpolicy-private-ca-istio-ingress.yaml",
+      "digest": {
+        "sha256": "fbf87faa25e0cdc055e59a2010d8279d6163ad7a80bb9753e6f517a28e2deb2b"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/certificaterequestpolicy-private-ca-root.yaml",
+      "digest": {
+        "sha256": "c164ad1b01479d040276e209b4b88d91421cd30bf10ad4052bc3b81b0f92a689"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/certificaterequestpolicy-private-ca-seabank-authenticator.yaml",
+      "digest": {
+        "sha256": "a4dd6d8e40afbf0917a11998b3eba2835d107267d4f3dcd4782994fa249112fa"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/certificaterequestpolicy-private-ca-substrate-shim.yaml",
+      "digest": {
+        "sha256": "69b48e093cf1cf2fa2cbc2a0cb299512717b0492b7e836d76d307034f053ff30"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/certificaterequestpolicy-trust-manager-webhook.yaml",
+      "digest": {
+        "sha256": "d0d95b6b52764bad5eef8ae3f6c5d47983a19d7edbb31f95679dd5d3cfb6cb73"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/clusterissuer-private-ca.yaml",
+      "digest": {
+        "sha256": "48e18fa464fd86aae6a1759c7765ee5987c849ca472809339707b717bbff93c2"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/clusterrole-approver-policy:deny-all.yaml",
+      "digest": {
+        "sha256": "ee45aac1d5e92c2d86a77b99845e3049f509ec2b3bb4397f08e2182b80d24a6a"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/clusterrole-approver-policy:platform.yaml",
+      "digest": {
+        "sha256": "356fd9aa94b8b5086ae59f52e54575beaab3598b9b96c2baeaa14a07ed1fee20"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/clusterrolebinding-approver-policy:deny-all.yaml",
+      "digest": {
+        "sha256": "af46e5701511a963e66abdaa2a26f5e118985c34cb4c744ef837f9413d367d26"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/clusterrolebinding-approver-policy:platform.yaml",
+      "digest": {
+        "sha256": "20ea820f14dca860f391135317e0818976440121bdafc8e0639830f33f4e5f67"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/private-ca/issuer-private-ca-bootstrap.yaml",
+      "digest": {
+        "sha256": "eeb631b40a0716a1a03fd3ce473f373f2a8b072efc731de58674170e39127cbb"
+      },
+      "component": "ate1:private-ca"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/application-ateone.yaml",
+      "digest": {
+        "sha256": "3ee0053a1a6dacc020c0d988ee15ef96ad7b0d403af8a9167a5c9fe89720f287"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/appproject-ateone.yaml",
+      "digest": {
+        "sha256": "e2498fbb6cc49d06816d316ea1e676a3fac41941bd28734a3363dbcd9e0b764e"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/atespace-ateone.yaml",
+      "digest": {
+        "sha256": "bdea4d02c421fabdea8924efae02fb186b3589a7686f6a365ea3614b1523164f"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/authorizationpolicy-project-ateone.yaml",
+      "digest": {
+        "sha256": "2c50cb297627636098580b2f23168b7bbf3cc980b82b6aec805dcc89755479e6"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/certificate-ateone-wildcard.yaml",
+      "digest": {
+        "sha256": "676378b7adde0b200911552f84eb8f1f6da65369fe5da7dd906be558373ccf2a"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/certificate-ingress-project-ateone.yaml",
+      "digest": {
+        "sha256": "061f1cb4bc30064e83782b686ed395c9a0abe377c5cf19895f0e27f66d9e75a4"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/certificaterequestpolicy-ingress-project-ateone.yaml",
+      "digest": {
+        "sha256": "cc5484a04090d9a1e05e5136022afd84ea88e9978bc54a95be82f81d47653e97"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/certificaterequestpolicy-project-ateone.yaml",
+      "digest": {
+        "sha256": "8c8bbb467b003934f74657f622a753da9430168b0dce71eb938cc87b17e838fa"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/clusterrole-approver-policy:ingress-project-ateone.yaml",
+      "digest": {
+        "sha256": "be84aedea889ce83598e9bbb15ebd12f8894c52bcdab5a4450743e37f0f5bc3b"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/clusterrole-approver-policy:project-ateone.yaml",
+      "digest": {
+        "sha256": "4b0e6eb5c2c5af6ed2bd2ec816bee0f4242a9598a2a6f0c7354d77d8bd7b03eb"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/clusterrole-seabank-authenticator-impersonator-project-ateone.yaml",
+      "digest": {
+        "sha256": "d915b90409a50f55fc8da22a0ae374443a6e691201dade8d32b7f5212972037c"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/clusterrolebinding-approver-policy:ingress-project-ateone.yaml",
+      "digest": {
+        "sha256": "12e1bad674c19e5d7194867ced5f7dc52233427d9642fe675af49356880a23dd"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/clusterrolebinding-approver-policy:project-ateone.yaml",
+      "digest": {
+        "sha256": "a75e3c84fea6a62e06a92864ad717c8bdd95d58e08baf8e4ce409686ae219564"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/clusterrolebinding-seabank-authenticator-impersonator-project-ateone.yaml",
+      "digest": {
+        "sha256": "4358bd8cf5e2b19ca2cfad9f14e1f0f31049cf254dff17115ffbf9dfa91ed163"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/group-ateone-roles-editor.yaml",
+      "digest": {
+        "sha256": "e8086c3b2f4d8c15f03d5d140d1f79709180ca8d1946ebb81dec8498da7c284f"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/group-ateone-roles-owner.yaml",
+      "digest": {
+        "sha256": "c29e9d78af6ef569da2dfe84caab8e81f71bdb87142fdb37b37782f9bfe239ac"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/group-ateone-roles-viewer.yaml",
+      "digest": {
+        "sha256": "454f5e225fac9117720990a46c8a06a5f0a850283498d3dd1ac9350b79917d8a"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/groupgrant-project-ateone.yaml",
+      "digest": {
+        "sha256": "979ccb8c8e33acbd352a66b2ff5ffaa57ed313775df9b5dff9846c3322e5ae2b"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/groupmembership-ateone-roles-owner.yaml",
+      "digest": {
+        "sha256": "a2e71b902c818e878195fb497a2e4e0f9554ad342d41437c5884953bf478a9b4"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/httproute-ate-ateone.yaml",
+      "digest": {
+        "sha256": "3222105ea715aadeef58befa9a447e6266f21c86a62109a09c503a58812c84a0"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/limitrange-platform-default.yaml",
+      "digest": {
+        "sha256": "45e3de86026b85c5291ed5e8b89b2e30b366e5da1f62b2876cca032cf9192c46"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/listenerset-ingress-project-ateone.yaml",
+      "digest": {
+        "sha256": "238748538888b5f70f8e52d88dfa90790dc6029a2c1703016574f1a04512dd77"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/listenerset-project-ateone.yaml",
+      "digest": {
+        "sha256": "d031a406341948f86d85597fcf9255f4f3253fe52a5e287c8974a7cdbfcaff11"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/namespace-ateone.yaml",
+      "digest": {
+        "sha256": "32c49aa20ca019e329899dd916b439db24ee3c7a6efa103bc623eeeab06f0231"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/organization-ateone.yaml",
+      "digest": {
+        "sha256": "632010b259ba4a1026ac33735eebb0f9e6af85fb3a5991a5c80706c2f6c1aa61"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/referencegrant-project-ateone.yaml",
+      "digest": {
+        "sha256": "264e077efe48c915bf579262b72b6e0a81e1aa48d597ac251fe7660d1daeb947"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/resourcequota-platform-quota-ask-site-owners.yaml",
+      "digest": {
+        "sha256": "7c5f1b956a3fb6660213423eb21d795f2660f64ed7d4cab9a6d0b9106e7b3a5e"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/rolebinding-ateone-editors.yaml",
+      "digest": {
+        "sha256": "15e15201021d89612459cc000afe0bd17dbe842a5527f30eff2861b27505abc3"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/rolebinding-ateone-owners.yaml",
+      "digest": {
+        "sha256": "f06c33944c3b6a3d6745edf6be87c6c410cf8d2a7bd8873d377cd25b0d1ae52a"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/serviceaccount-ate-client.yaml",
+      "digest": {
+        "sha256": "4d63b6845c672a9a29cbea8acd034bb3413063e2325e5ed9c0b6f131d1919f7d"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/project-ateone/user-evan.yaml",
+      "digest": {
+        "sha256": "729910d1d87a2b548282032bfc055890b247e995a1b662f910ed1714886ea87e"
+      },
+      "component": "ate1:project-ateone"
+    },
+    {
+      "path": "clusters/ate1/components/quay/authorizationpolicy-quay-redis.yaml",
+      "digest": {
+        "sha256": "4be4eddb6ac0125113b6d67de13057f6b0cd917610cd792cbc4568ac56a37a1a"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/client-quay.yaml",
+      "digest": {
+        "sha256": "d7a4e412b5b40188e28680d0604ef8b44ba394d795eceb500156822abf9322c4"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/cluster-quay-db.yaml",
+      "digest": {
+        "sha256": "f78cc8313e36402f2f314e1ccf17b3ab913b649cf697d966885aba530f10ff01"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/configmap-quay-config-template.yaml",
+      "digest": {
+        "sha256": "48b59b45d40870cc3c29da263fb239dd736e5588213cf6df463e4dedf3a8cfc0"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/deployment-quay-redis.yaml",
+      "digest": {
+        "sha256": "de4f8ba4ac3fc4ce79b7c1a7fdac0cb5f9f5860eed6133c8877ef9f379798d65"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/deployment-quay.yaml",
+      "digest": {
+        "sha256": "d9de96f765918d20b0c1479c499267917a488111f418945dd78535cc5c19ce73"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/externalsecret-quay-db.yaml",
+      "digest": {
+        "sha256": "4bc4cfafb7228609f7dde72e035541dfcf4aa0137c2c9d29e10e730cb9f5fc57"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/externalsecret-quay-secret-keys.yaml",
+      "digest": {
+        "sha256": "9be2cf7ed21083e001a6fe6b77adaf90596fbd0a25225a8e843a29f8bdaf9bbe"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/externalsecret-rustfs-quay.yaml",
+      "digest": {
+        "sha256": "93440e438b1bf028c439be49c7045846e2122181df76bc367b383de66dd3042a"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/externalsecret-seabank-controller-quay-creds.yaml",
+      "digest": {
+        "sha256": "0fbe89326779c8e91cf3785cb938b96325f925daa02d6ae493f8c56f1625abc3"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/httproute-quay.yaml",
+      "digest": {
+        "sha256": "d132c608ecd22fe8c444cea6f5bcaf520b249de3bf4946aff38bc41e650546a2"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/namespace-quay.yaml",
+      "digest": {
+        "sha256": "e2257043364c9edb267d2f0e62f6138f2150b2eddb634f4e8d724d4316345355"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/organization-demo.yaml",
+      "digest": {
+        "sha256": "8a866508ba0078d9973486b53ea18ba156bfa410689fd9a7b83ce2c40e3a4d6d"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/password-quay-db.yaml",
+      "digest": {
+        "sha256": "4d9dd833d764939458b0495fc54f822d05445837cf419b29323e866bb9abee93"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/password-quay-secret-keys.yaml",
+      "digest": {
+        "sha256": "2c37aa86a62296aa8638597059f970da45bcc6fbe0fbb9e8102bc8d37f5839a4"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/referencegrant-quay-clients.yaml",
+      "digest": {
+        "sha256": "e76d3a908f06d8fb2fef61e7c9667e559a79773bd5e92e2c17c079ea03b574b4"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/repository-demo-echo.yaml",
+      "digest": {
+        "sha256": "e40f2c923f85d15372fc1c8c1d4ad3b67b3988acab309d82009c0bb2ef214c5a"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/role-quay-rustfs-reader.yaml",
+      "digest": {
+        "sha256": "358535faf94e8ef6343dabea9e173f1e362fd16f37c6a06e385d11e0b26800e8"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/role-seabank-controller-platform-reader.yaml",
+      "digest": {
+        "sha256": "d34aa7c4bdc604204efd55834ef7deaf9853ce6fd46b2066014cfbd0fb74c270"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/rolebinding-quay-rustfs-reader.yaml",
+      "digest": {
+        "sha256": "ce865b4b3faeba27c933503415efa53ec420adcd53399eedff42fed6f5768b5f"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/rolebinding-seabank-controller-platform-reader.yaml",
+      "digest": {
+        "sha256": "415c013787eccde896626d935b160fea450f675dcaaac636070557f2a3a84575"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/secretstore-platform.yaml",
+      "digest": {
+        "sha256": "9db6329c77db5fd61fd703d59b91b2a43b07cb3369aac61c08811cf3d776f5e5"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/secretstore-rustfs.yaml",
+      "digest": {
+        "sha256": "aa3b8fab90010b4404fb9c9585386d460761434f7d5b800fec08e0d2f029515a"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/service-quay-redis.yaml",
+      "digest": {
+        "sha256": "9d6297ee315cbd1d59eacf8eba64fa2bbc49c464ff2741ca957b680e0e52fa7d"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/service-quay.yaml",
+      "digest": {
+        "sha256": "b31f3caeaf00ff5b7f797fd40f382bf4549f15196cc2a21ebbd745c13ba98ffc"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/serviceaccount-quay-rustfs-reader.yaml",
+      "digest": {
+        "sha256": "aed08106859d41a6d74a1a8ee841fbb5b7a70f50ef5000073b91674b15c33ee8"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/serviceaccount-quay.yaml",
+      "digest": {
+        "sha256": "cb088247f5c5357f0a4224204552ffc66ce31da8d9d48ee8e8fd04e40607ee7d"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/quay/serviceaccount-seabank-controller-platform-reader.yaml",
+      "digest": {
+        "sha256": "3589c552b7e997c2df0a7cc0e2e707a35f6e78f3dc085f0d6ebba735b10e3c99"
+      },
+      "component": "ate1:quay"
+    },
+    {
+      "path": "clusters/ate1/components/rustfs/configmap-rustfs-config.yaml",
+      "digest": {
+        "sha256": "299211dbe8c002c0284789aafc29903c437c7acac5aae8055773108be7702d9d"
+      },
+      "component": "ate1:rustfs"
+    },
+    {
+      "path": "clusters/ate1/components/rustfs/configmap-rustfs-register.yaml",
+      "digest": {
+        "sha256": "c7e0d5684cc1fa9822a78484ff4a40d9b62707126b2c4ecf62e8338e0b4c8c57"
+      },
+      "component": "ate1:rustfs"
+    },
+    {
+      "path": "clusters/ate1/components/rustfs/deployment-rustfs.yaml",
+      "digest": {
+        "sha256": "aa19f10ffb2ee3d9c69f707d2fdb72d5f9701eca059a83b2f90b09ffbdba8ce5"
+      },
+      "component": "ate1:rustfs"
+    },
+    {
+      "path": "clusters/ate1/components/rustfs/externalsecret-rustfs-quay.yaml",
+      "digest": {
+        "sha256": "8dd64b1c53d981fe04045426e6afca8d70bafb54abc441d05222883a91568938"
+      },
+      "component": "ate1:rustfs"
+    },
+    {
+      "path": "clusters/ate1/components/rustfs/externalsecret-rustfs-root.yaml",
+      "digest": {
+        "sha256": "7e35190232fef52949aceeadca160a3e3691fbac8397876f6019f8f6c1263395"
+      },
+      "component": "ate1:rustfs"
+    },
+    {
+      "path": "clusters/ate1/components/rustfs/externalsecret-rustfs-substrate.yaml",
+      "digest": {
+        "sha256": "3a527e10119b613f66a325401b34452ea750e8bd396c80a7561777672950a0c4"
+      },
+      "component": "ate1:rustfs"
+    },
+    {
+      "path": "clusters/ate1/components/rustfs/job-rustfs-register.yaml",
+      "digest": {
+        "sha256": "3c0be65639013ad902fe32e2477d3b1ec9b0a664abf6961630c8bde76b13fac1"
+      },
+      "component": "ate1:rustfs"
+    },
+    {
+      "path": "clusters/ate1/components/rustfs/namespace-rustfs.yaml",
+      "digest": {
+        "sha256": "0abc6a5ebdb98dc93f7b9e163c34041791699ffdf62ded28b187cb4c71026e3c"
+      },
+      "component": "ate1:rustfs"
+    },
+    {
+      "path": "clusters/ate1/components/rustfs/password-rustfs-quay.yaml",
+      "digest": {
+        "sha256": "a7c84a51b1dc63d6a5d8fcb5112d978f89acb20c2aa19c8b9e5084310f609ec9"
+      },
+      "component": "ate1:rustfs"
+    },
+    {
+      "path": "clusters/ate1/components/rustfs/password-rustfs-root.yaml",
+      "digest": {
+        "sha256": "9f162a5e8c84a01d7eb3899ebe2fc80525770d436130b94de73481ab75c6635d"
+      },
+      "component": "ate1:rustfs"
+    },
+    {
+      "path": "clusters/ate1/components/rustfs/password-rustfs-substrate.yaml",
+      "digest": {
+        "sha256": "ba8265d43519d5b9ae4219e55dece0f4dc74451dd3ddad684c94af0b5afa2f70"
+      },
+      "component": "ate1:rustfs"
+    },
+    {
+      "path": "clusters/ate1/components/rustfs/persistentvolumeclaim-rustfs-data.yaml",
+      "digest": {
+        "sha256": "92ebd42aa2b31447c9e6aafb6fefa46b5e1ab3a5939cdf5a6539bab30546a634"
+      },
+      "component": "ate1:rustfs"
+    },
+    {
+      "path": "clusters/ate1/components/rustfs/service-rustfs-svc.yaml",
+      "digest": {
+        "sha256": "72b040ec0b891c982f824bf8f767dd0f3f23e4e79a9a2e04d59c692fba82354a"
+      },
+      "component": "ate1:rustfs"
+    },
+    {
+      "path": "clusters/ate1/components/rustfs/serviceaccount-rustfs.yaml",
+      "digest": {
+        "sha256": "0a801f9ecfbe32415041c556786c7296ef869f71b9d2073c339e867ec468469e"
+      },
+      "component": "ate1:rustfs"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/authorizationpolicy-k8s.yaml",
+      "digest": {
+        "sha256": "0eb0329e16e4da4a6bfd40a2b2e2d648bd56e418ffbcf6f5482bf121bff1b767"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/authorizationpolicy-seabank-authenticator-grpc.yaml",
+      "digest": {
+        "sha256": "3565f617ba6b92fa069a64da54ba29c2f7167b53368a042c0f31a797827a4d6a"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/backend-kubernetes.yaml",
+      "digest": {
+        "sha256": "65a46ad136740986c4338954ff73c1ef430cbf7b38e059c654e35995b8fa926d"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/certificate-k8s.yaml",
+      "digest": {
+        "sha256": "2654077fb021db5f25ed57b4cd36e70461fe86c78a1997ce9d8b7965f3be44db"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/clusterrole-seabank-authenticator-impersonator.yaml",
+      "digest": {
+        "sha256": "1f719c0c087151f7f66acc73a7be80f648ca04d731ebd58f11a61acc4ffa1f7e"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/clusterrolebinding-platform-owners-cluster-admin.yaml",
+      "digest": {
+        "sha256": "a1e7f0583fd4fe4ea87f907aaa67be803895196fbe33408de623a244a442d797"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/clusterrolebinding-seabank-authenticator-impersonator.yaml",
+      "digest": {
+        "sha256": "b3b484dac0521226606134d0d5f7fa0f35716a9e46590645d374f43414541f5d"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/configmap-k8s-gateway.yaml",
+      "digest": {
+        "sha256": "324cb48211c24669c1d4afbb29f77884ae703dcf6ee5d609230b9950cc744745"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/customresourcedefinition-backends.authenticator.holos.run.yaml",
+      "digest": {
+        "sha256": "91f816054dd60fc016bf6a74d2c94deada5addc5625eab0072cb1d5e86ec6eef"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/customresourcedefinition-groupgrants.authenticator.holos.run.yaml",
+      "digest": {
+        "sha256": "98ff2a5b89646096dd44c2580fc99705b4e30e2e5b3e86ec28b6fdb4f6f7106e"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/deployment-seabank-authenticator.yaml",
+      "digest": {
+        "sha256": "e8d4951ada3683fcefe52a592c8a222de5bd9887f57984c703f9ef394a1e1ed1"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/destinationrule-kubernetes.yaml",
+      "digest": {
+        "sha256": "6d6cc57df306d9a9093cf66435843c32598a090e16b9ba07015919f0a4c56337"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/gateway-k8s.yaml",
+      "digest": {
+        "sha256": "1b2ab336fa1e756ad1b23ee5513e4dc553b2407c5fe8c0cf38876fb70c82e369"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/httproute-kubernetes.yaml",
+      "digest": {
+        "sha256": "26b9924e097cb13d4a9f0754fb3eac831b1f6b7c3389b904f3400d176b5c7483"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/namespace-seabank-authenticator.yaml",
+      "digest": {
+        "sha256": "3c68499967b32857fe270498f8e619d1702cea4e50c023e7d71bf96a9070c9dc"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/referencegrant-seabank-authenticator-kubernetes.yaml",
+      "digest": {
+        "sha256": "52acc774a36b868be0e60e3cc7fa6d1906df9a20cb86039081f5dac4ed4a1556"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/role-seabank-authenticator.yaml",
+      "digest": {
+        "sha256": "4ce086bff75edb6f669d2bf9c47821862e0fa2638e43a03b8555bf816e57906e"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/rolebinding-seabank-authenticator.yaml",
+      "digest": {
+        "sha256": "9bb14ff1917d2d3a70a05901c38b4d447d6ca610ad6d752b3d762df253b6e107"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/service-seabank-authenticator.yaml",
+      "digest": {
+        "sha256": "7795cb81a5a2f7dd5a6138c6515fa58fea69455b32cd2d1733e7cb0b7b076b4b"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/serviceaccount-seabank-authenticator-impersonator.yaml",
+      "digest": {
+        "sha256": "50169670ec12595f1ae6ce7acf1279496efa1ac45426c1d41418eb3d0ff8e86a"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/serviceaccount-seabank-authenticator.yaml",
+      "digest": {
+        "sha256": "68f65cef67456caa2cd2079cdacbca0460dd306e9ebf103a6d841c2fa53e26bc"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/tlsroute-k8s.yaml",
+      "digest": {
+        "sha256": "f38ad3297b1de7856ad8ca9738f212cc84df190de384ea580c110a0dfad837ac"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/trafficextension-impersonate-groups.yaml",
+      "digest": {
+        "sha256": "5eebdc57bf2ffd64da3c37998265b32ba955f75353b8787705455838d24773d1"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/clusterrole-groupattribute-editor-role.yaml",
+      "digest": {
+        "sha256": "c470836ab1574c842866cb667cfef9b2b0c27437e9f42659bbecac2515350ca4"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/clusterrole-groupattribute-viewer-role.yaml",
+      "digest": {
+        "sha256": "8aa596e8312396a1adfe7aa1a2e90f29740791caf989b048c3929ece72cdbc43"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/clusterrole-groupmembership-editor-role.yaml",
+      "digest": {
+        "sha256": "9719098e151e25c36183cb8f5487304ebad4439d746dde8dcf1562fb849ea56e"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/clusterrole-groupmembership-viewer-role.yaml",
+      "digest": {
+        "sha256": "f61a65052fea936b20440627c580b13fedfdc56a837d68567a177603f785310e"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/clusterrole-seabank-controller-manager-role.yaml",
+      "digest": {
+        "sha256": "e1ced5652a4a3854b46dcf539deab39fe5ce1e328fad253e5ff2c4f1d19b9704"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/clusterrole-seabank-controller-metrics-reader.yaml",
+      "digest": {
+        "sha256": "5faddb10515cd818b8bd93c0c813590f53e82599bc574ca4e11b13000b2cdea6"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/clusterrolebinding-seabank-controller-manager-rolebinding.yaml",
+      "digest": {
+        "sha256": "b704489c3ff1b47a83cb030dbc65dfb59b8efe19681b4859ca877a65c5482617"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/customresourcedefinition-atespaces.substrate.holos.run.yaml",
+      "digest": {
+        "sha256": "58848f04a2b0f15602df39d34ae4345dc2cb5a0b81142f02ef8d269cce8b3b5b"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/customresourcedefinition-clients.keycloak.holos.run.yaml",
+      "digest": {
+        "sha256": "129647509e9ee135e020fba5600b64324de81f0e56c47f2c4a7189138525a68f"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/customresourcedefinition-groupattributes.keycloak.holos.run.yaml",
+      "digest": {
+        "sha256": "27cea927616b388821744cb7a27c843cbe50f6594876a743309775e2c3446cb3"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/customresourcedefinition-groupmemberships.keycloak.holos.run.yaml",
+      "digest": {
+        "sha256": "19ce409d1d587d37e3ae1cf2464f2fb0f29f16f0bd6c2ae7477e1b43afb1d498"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/customresourcedefinition-groups.keycloak.holos.run.yaml",
+      "digest": {
+        "sha256": "2def6ee3672bf811ddca2420f5a41cdf83fb10521a83383d7fa12565212fd43c"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/customresourcedefinition-instances.keycloak.holos.run.yaml",
+      "digest": {
+        "sha256": "856aa7cb7511859118794b7052a7d885fa0650c4bc8ebd78db5ceafb4a493377"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/customresourcedefinition-organizations.quay.holos.run.yaml",
+      "digest": {
+        "sha256": "b6a10d0c14d264108e82d430c4e51427ae482816c0442dce7ec60f5531c49ef6"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/customresourcedefinition-referencegrants.security.holos.run.yaml",
+      "digest": {
+        "sha256": "688d575d9be947e336bb868db2b42cc827bf286811dacf06109ef0f50723a428"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/customresourcedefinition-repositories.quay.holos.run.yaml",
+      "digest": {
+        "sha256": "71f10d008d6b2277236624e3c16cfbd9f14101b10386b9dcb94196b80f958372"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/customresourcedefinition-users.keycloak.holos.run.yaml",
+      "digest": {
+        "sha256": "1737813f66d5c9e14258127bfba7b87280a859e4b0daf5ce8c5a90e4f216bea7"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/deployment-seabank-controller-manager.yaml",
+      "digest": {
+        "sha256": "fe9ad58c7d1288cbef698bedabddfba64b5c6dd1101bf83c71b718f7dbfd4c26"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/namespace-seabank-controller.yaml",
+      "digest": {
+        "sha256": "9328195342eb5369477fb509ed2b17f65a8629b71c93bbba3fe0fd5145f4e2ee"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/role-seabank-controller-leader-election-role.yaml",
+      "digest": {
+        "sha256": "b9a02778c7fdf0f71a8318b57564ad13345e943b8f9c179fa08d81412a672a13"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/rolebinding-seabank-controller-leader-election-rolebinding.yaml",
+      "digest": {
+        "sha256": "fdb23c74f11bb456a251446f390527213677726ae3df30302b146c57c0af3491"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/service-seabank-controller-manager-metrics-service.yaml",
+      "digest": {
+        "sha256": "e956177e6a5f01a4211e0366f9b3fa3d92c6a87828edbb54b3b9c03d27bf03cf"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-controller/serviceaccount-seabank-controller-manager.yaml",
+      "digest": {
+        "sha256": "139c4fccc6a205f9a2fdab3eb002760453be3377c2e912332e62c1dce04cee44"
+      },
+      "component": "ate1:seabank-controller"
+    },
+    {
+      "path": "clusters/ate1/components/secrets-manager/client-secrets-manager.yaml",
+      "digest": {
+        "sha256": "01cf678a4a986c0aea42fc507825452de5be3fa695e1595e023a7b2ebee0e372"
+      },
+      "component": "ate1:secrets-manager"
+    },
+    {
+      "path": "clusters/ate1/components/secrets-manager/clusterrole-secrets-manager-secrets.yaml",
+      "digest": {
+        "sha256": "93c15c88c61f5860f6337eebdf44ca4cb30341841750ec6da9a485ce65ae0638"
+      },
+      "component": "ate1:secrets-manager"
+    },
+    {
+      "path": "clusters/ate1/components/secrets-manager/clusterrole-secrets-manager.yaml",
+      "digest": {
+        "sha256": "b8e13162870b72ec8dd496afb70d798ae7447e9932ca369c82b6a9fed9448d95"
+      },
+      "component": "ate1:secrets-manager"
+    },
+    {
+      "path": "clusters/ate1/components/secrets-manager/clusterrolebinding-secrets-manager.yaml",
+      "digest": {
+        "sha256": "952fa32dcad79b32079bcaa389dacb0802f88376762260f7c6854eb9bbbb7015"
+      },
+      "component": "ate1:secrets-manager"
+    },
+    {
+      "path": "clusters/ate1/components/secrets-manager/deployment-secrets-manager.yaml",
+      "digest": {
+        "sha256": "d64b7a2d7593e35896aeb7e23d7067f49edb6b8b87458bd03dd29977a009dc03"
+      },
+      "component": "ate1:secrets-manager"
+    },
+    {
+      "path": "clusters/ate1/components/secrets-manager/httproute-secrets-manager.yaml",
+      "digest": {
+        "sha256": "37dff4da1e850f7f100ef5a7ce26485b3fc167e6cdec8f314e606fbbc76ea9dd"
+      },
+      "component": "ate1:secrets-manager"
+    },
+    {
+      "path": "clusters/ate1/components/secrets-manager/namespace-secrets-manager.yaml",
+      "digest": {
+        "sha256": "59c46b7f5a35a808e5f388cda9e8ae93ddde800b540dec9a9448acdee1965fde"
+      },
+      "component": "ate1:secrets-manager"
+    },
+    {
+      "path": "clusters/ate1/components/secrets-manager/referencegrant-secrets-manager-clients.yaml",
+      "digest": {
+        "sha256": "40a045630708b8a78d4d37f779c0996420ec9df031225ffe4e20a253e4d62138"
+      },
+      "component": "ate1:secrets-manager"
+    },
+    {
+      "path": "clusters/ate1/components/secrets-manager/service-secrets-manager.yaml",
+      "digest": {
+        "sha256": "488d58fc4d2c3245a9da5425738d868f68e2fbafe89f13b123659d2dcaa63364"
+      },
+      "component": "ate1:secrets-manager"
+    },
+    {
+      "path": "clusters/ate1/components/secrets-manager/serviceaccount-secrets-manager.yaml",
+      "digest": {
+        "sha256": "a8fef2fd7c25b546caf68ffba5efb8e9aadb5fc7d1974518b8f9c04181ef750a"
+      },
+      "component": "ate1:secrets-manager"
+    },
+    {
+      "path": "clusters/ate1/components/substrate-shim/authorizationpolicy-ate.yaml",
+      "digest": {
+        "sha256": "a127d80e621eabebbc5ba6567f628949b22c8bd89f2848fe0557fd72eefe117b"
+      },
+      "component": "ate1:substrate-shim"
+    },
+    {
+      "path": "clusters/ate1/components/substrate-shim/certificate-demo-wildcard.yaml",
+      "digest": {
+        "sha256": "d7258e9318398aee7b3847bb4a237975a2707fb1ec9e58d34feac0648af13af9"
+      },
+      "component": "ate1:substrate-shim"
+    },
+    {
+      "path": "clusters/ate1/components/substrate-shim/configmap-ate-gateway.yaml",
+      "digest": {
+        "sha256": "a100cfe24f4d66db3fa8629be5c417de851aad550ff981125db3dc685ddb6239"
+      },
+      "component": "ate1:substrate-shim"
+    },
+    {
+      "path": "clusters/ate1/components/substrate-shim/destinationrule-atenet-router.yaml",
+      "digest": {
+        "sha256": "e1cae71a4c1b861cb54360379852eda11d2e22bbcff833a11e71a31cc9a83f74"
+      },
+      "component": "ate1:substrate-shim"
+    },
+    {
+      "path": "clusters/ate1/components/substrate-shim/gateway-ate.yaml",
+      "digest": {
+        "sha256": "91f6e402c512cd642006916ee691c882d02479263bbeec2a9e347910299d9c22"
+      },
+      "component": "ate1:substrate-shim"
+    },
+    {
+      "path": "clusters/ate1/components/substrate-shim/httproute-ate-demo.yaml",
+      "digest": {
+        "sha256": "9b27a2f04f9be5d8139115c2390807e5f2ef32d4e3a48051329b64c72f217391"
+      },
+      "component": "ate1:substrate-shim"
+    },
+    {
+      "path": "clusters/ate1/components/substrate-shim/namespace-substrate-shim.yaml",
+      "digest": {
+        "sha256": "832f812db5f131f0193e5a8b42b7c0aed0b3ebffe52c23a320a99c2bcb1c0ad8"
+      },
+      "component": "ate1:substrate-shim"
+    },
+    {
+      "path": "clusters/ate1/components/substrate-shim/requestauthentication-keycloak.yaml",
+      "digest": {
+        "sha256": "f2a41a323bb23527fc13ded0786102761e9b602eae3e484adbc243025ff24bf6"
+      },
+      "component": "ate1:substrate-shim"
+    },
+    {
+      "path": "clusters/ate1/components/substrate-shim/tlsroute-ate.yaml",
+      "digest": {
+        "sha256": "fc1a5618fc98c5d6baa65b2cf9b0708dcacf91eae0dd91a46a2621960b5383b3"
+      },
+      "component": "ate1:substrate-shim"
+    },
+    {
+      "path": "clusters/ate1/components/substrate-shim/trafficextension-ate-target-actor.yaml",
+      "digest": {
+        "sha256": "95c2dbb98be3c0213198d01b6f81df810428b0be9e6240361e210a844817d7b9"
+      },
+      "component": "ate1:substrate-shim"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/certificate-substrate-db-server.yaml",
+      "digest": {
+        "sha256": "68438cff40a47b5cf5ddaeae76dc43c6130a4d890ec39ea3e05e3900b00f9563"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/cluster-substrate-db.yaml",
+      "digest": {
+        "sha256": "ad7008b8bee4808b5fd3501646b3ba87eab740369ab07e7397cdddbbab7dbedb"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/clusterrole-ate-api-server.yaml",
+      "digest": {
+        "sha256": "ad337963ffaab28ead8f40971055702af37f14d81ac0463f202153fb2a005d1e"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/clusterrole-ate-controller.yaml",
+      "digest": {
+        "sha256": "242ee4bfffeb29d4a48ab77c2d1295b7a1ebcbf6356d10e86837665fb72e3b5c"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/clusterrole-atelet.yaml",
+      "digest": {
+        "sha256": "8f6432060375a3eb2eae8ab17a3f576f20d3e0cd3a94dd4998afcd0cdaf38cd9"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/clusterrole-k8s-credential-provider-secret-reader.yaml",
+      "digest": {
+        "sha256": "1a034c3620da9a8060fb3b5959289a4e396f172ae8c1af586e14006e2e57b7de"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/clusterrole-podcert-ate-dev-signer.yaml",
+      "digest": {
+        "sha256": "8f0712dbaaad9b554d6ae889583e30258ec5d70b1e53dbb9a632c891f6c3a27d"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/clusterrolebinding-ate-api-server.yaml",
+      "digest": {
+        "sha256": "532bc49ce2b38b24b6336ce694736ada4295db749b5ba719f58f7533e6e39cfd"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/clusterrolebinding-ate-controller.yaml",
+      "digest": {
+        "sha256": "79fd74b97cbae6b11144652b25e854640921080020b78f4e88c5d42d8980e9e7"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/clusterrolebinding-atelet.yaml",
+      "digest": {
+        "sha256": "4d556e5f8e11968c4404f711eb34affa29cefecd01b4550d494bf08c78b13ee0"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/clusterrolebinding-podcert-ate-dev-signer.yaml",
+      "digest": {
+        "sha256": "b72205766aa19fbd163453124b19b00601c1a4ee337995d7f260f1e6357f050f"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/configmap-ate-api-authentication.yaml",
+      "digest": {
+        "sha256": "42a88e0f4d8a97b812e4258799f6b2a87044db6e4918c8dc01071358ee978241"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/configmap-ate-api-config.yaml",
+      "digest": {
+        "sha256": "347a15d26060a5a3d10bf6d59b1338461ee12ea3631537a8d49a1f3f6476e67a"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/configmap-ate-api-server-envvars.yaml",
+      "digest": {
+        "sha256": "a6f7f256b40486bdc5ffe52bb1ef0b907d2fea2c8fc670f22bda641903b785d5"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/configmap-ate-otel-config.yaml",
+      "digest": {
+        "sha256": "65f2ef43d5bd0e04e209ea9122014141ec1c90a1f3ab82d5cfffe52077afd8dd"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/configmap-atenet-egress.yaml",
+      "digest": {
+        "sha256": "edb8bab3dde6759930998882830bcd4a8e4c0a8599ade81fab2f6836bc821e7d"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/configmap-atenet-router-envoy-config.yaml",
+      "digest": {
+        "sha256": "81ee687bd1c23d5645eea074aaad9f4f2e024881f60c2e622ef0ed7e06e39b67"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/configmap-k8s-credential-provider-namespace-policy.yaml",
+      "digest": {
+        "sha256": "92cfc23c68077e9fd60cb283d50e44ad411507ddf4941a94bb425a7ed9caa191"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/configmap-substrate-db-setup.yaml",
+      "digest": {
+        "sha256": "7ec5fde21c5c550dace4c7e1f79713542d9f65346eb75893f8bcb70bea46aed2"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/customresourcedefinition-csidriverconfigs.ate.dev.yaml",
+      "digest": {
+        "sha256": "3b02077b1a9017148c40a3144928601f6ce2b2d4354bb971595b4baf91ec05c0"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/customresourcedefinition-sandboxconfigs.ate.dev.yaml",
+      "digest": {
+        "sha256": "f4f5ef46e4ca8a6f59b1b90d01854dafb407011d736e9510e2526fde5df0a7b3"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/customresourcedefinition-workerpools.ate.dev.yaml",
+      "digest": {
+        "sha256": "e49ffeafcbe9fc976a8c2132f2227088970374d06c1415c0b5e556681b1e8ee6"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/daemonset-atelet.yaml",
+      "digest": {
+        "sha256": "57ca8d67c498e6257112a1d2360bb5c88f92a0f016e772a29bc3cbccca82da5d"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/deployment-ate-api-server.yaml",
+      "digest": {
+        "sha256": "33ff7201828b1204818cdc3aba9be7996291c99c5bd52a07185e9602fe716107"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/deployment-ate-controller.yaml",
+      "digest": {
+        "sha256": "483aa21cc7dafb770f5d36cd0e8e1b3f41e669694c854488ed285f28bcf0d487"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/deployment-ate-idp-server.yaml",
+      "digest": {
+        "sha256": "65c486578be76499c442feb0da426e861f742e5f3c5bebdb83d8c0d2b3c4999d"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/deployment-atenet-egress.yaml",
+      "digest": {
+        "sha256": "7aa424634bb948a8a770e23c11d94eda18283c3292541cb68e7d9fb7c9da42ef"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/deployment-atenet-router.yaml",
+      "digest": {
+        "sha256": "3c51b76bfe33732df19a2ef5211d943bebf4e99b7715c69e7a464fd68b5cd1a5"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/deployment-k8s-credential-provider.yaml",
+      "digest": {
+        "sha256": "3c381ccbc5479298a667421ecb82128488e1892f924bb9844383e5396d7c0620"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/deployment-podcertificate-controller.yaml",
+      "digest": {
+        "sha256": "f58ab408e85cf37d93540995de269a42eaa8a58bda1f2d5fab8e8761bd0d22d2"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/externalsecret-ate-api-server-secret-envvars.yaml",
+      "digest": {
+        "sha256": "91a2268907a569ab11a81446de740032956f778c4f231ab98b7ff589d81164e6"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/externalsecret-rustfs-substrate.yaml",
+      "digest": {
+        "sha256": "0a377255a59abf68ac610aefb3b28645843890abb73984185fa2d522a04813d7"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/externalsecret-substrate-db-superuser.yaml",
+      "digest": {
+        "sha256": "c9ba39dcaa675e961f1972097dd335c646cc37accc2a6f12af97b33dd5ff29c4"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/externalsecret-substrate-db-users.yaml",
+      "digest": {
+        "sha256": "1c9c0e0835e16b5297a7dbf0f29425ff415fbd3b6f5c35bd7407ec54b01a1ceb"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/externalsecret-substrate-db.yaml",
+      "digest": {
+        "sha256": "895feca57d062d97b94e3dc4aaf66ffa60a45fdfb0cdc196d2c96bb160848e0a"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/job-substrate-db-setup.yaml",
+      "digest": {
+        "sha256": "4268b581c6543b0f1c4a5d2fb26a5a9a8ce4d97f5e4c8f8ec4aabade053ced43"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/namespace-ate-system.yaml",
+      "digest": {
+        "sha256": "939161fd7e26eb48ccc0b66e50efd7476de7055b739c41708972c4129a0d3e92"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/namespace-ate-workers.yaml",
+      "digest": {
+        "sha256": "ffbe996a9b9205c255c427432b33c02e2d54967b5f8b3cc5ea0b0fe138054f59"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/namespace-podcertificate-controller-system.yaml",
+      "digest": {
+        "sha256": "4e57fcb8292eb075997b440e6dfcbb5ceb9e2db56f19a686e0f282c9a512d8c0"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/networkpolicy-ate-api-server.yaml",
+      "digest": {
+        "sha256": "1214619eb91785278e0bdf56c90f7222bf60be05e6940cb5c9ade780bad22181"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/networkpolicy-ate-idp-server.yaml",
+      "digest": {
+        "sha256": "921e573fa549468bdb88091301a4a59bd59a7fc266141e1e67dc9408781689a1"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/networkpolicy-ate-system-observability.yaml",
+      "digest": {
+        "sha256": "d854fb1a00be0de1bca7e8f47fd6cf236f35e0e9037165fb40f8b3a7471bed33"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/networkpolicy-atelet.yaml",
+      "digest": {
+        "sha256": "c51495343d5b18184de503fd615a99b33157c765783cbc20b9a05b032b5364bf"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/networkpolicy-atenet-egress.yaml",
+      "digest": {
+        "sha256": "1f925e973f969d8e2c499f7549a704460a48ee631fdaae438a146c8f22f883bf"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/networkpolicy-atenet-router.yaml",
+      "digest": {
+        "sha256": "123732d326630715e42d4503411e15cb39bb038ad51cbebdd5ec9affea9fec57"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/networkpolicy-atespace-setup.yaml",
+      "digest": {
+        "sha256": "61d4a635c7c1484f36e5056bdaa03066198f9a03b4ad13811d692d1bb2779209"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/networkpolicy-default-deny-ingress.yaml",
+      "digest": {
+        "sha256": "ce6d4601ef7279a6dd1dd631be06119a89e75c9fa18a92cf78db4375b288af65"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/networkpolicy-k8s-credential-provider.yaml",
+      "digest": {
+        "sha256": "cc61aeaef0e8bcb15127d503b98ba38d4ae9254b39f9ec5ae5ca91085f3b1ef1"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/networkpolicy-substrate-db.yaml",
+      "digest": {
+        "sha256": "965a37f1a52d78bbae18c0a6ba5d87f7312918e4ebca2c2d28ad543326eb4fe5"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/password-substrate-db-superuser.yaml",
+      "digest": {
+        "sha256": "19f2ddcc8bc10250c6e7b46596a26e6de14dca24063435c063e348f594ba592e"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/password-substrate-db-users.yaml",
+      "digest": {
+        "sha256": "1d8c5da43c02e08722afe96e1a0a5c28e64c32264bb31b7015f2f5705669c21d"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/password-substrate-db.yaml",
+      "digest": {
+        "sha256": "6c7058d91dd8a6ec2ab4d97c0687445ab368c446cdd09dfd219d478d4e551023"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/poddisruptionbudget-ate-api-server.yaml",
+      "digest": {
+        "sha256": "6b635814665501b7603bb5ed34518f70e809f7ac0d962daaf9e911fa13c02e60"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/poddisruptionbudget-ate-idp-server.yaml",
+      "digest": {
+        "sha256": "09c226c38621165054fc9f0cfdbe9e23a5c3607cfcb66abddcef35108ae915bf"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/resourcequota-atelet-critical-pods.yaml",
+      "digest": {
+        "sha256": "d372dc806631b76bae802a89f76b391a5a5378b6c44b684f8267ca4eae270f38"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/role-ate-controller.yaml",
+      "digest": {
+        "sha256": "c61151479df2d5f32ebf0cbfeaacc091766a43482fa3e06ea2abfd48b326a0d8"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/role-ate-system-rustfs-reader.yaml",
+      "digest": {
+        "sha256": "ae2e2ebbdccab1e370a0cbd597ad5fcc84994c3c54598fdc0f28bda91db753fe"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/role-ate-system-substrate-db-users-reader.yaml",
+      "digest": {
+        "sha256": "e4148f33fe5f967aaa4cb29798fd6b48ac33047a70211170c49c013402120079"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/role-atelet-endpointslices.yaml",
+      "digest": {
+        "sha256": "d572ac14161ae6fa76bf7619cbeb130a0f3d6c2eb6966992212337edc081ac2c"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/role-atenet-router-endpointslices.yaml",
+      "digest": {
+        "sha256": "c7ac28020bf1b66ed4c7afa918a854644ef745834bd20175492540d47507b15a"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/role-coordinator.yaml",
+      "digest": {
+        "sha256": "6f934ea4f66d4235c8266d57be5eee5e3311bcb4f157c2da85e7dc387c230980"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/role-seabank-controller-ate-client-token.yaml",
+      "digest": {
+        "sha256": "0e755f8b9f05df57d50215fc5d92511a2bfe674902379c4ac01e9d77e53176b8"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/rolebinding-ate-controller.yaml",
+      "digest": {
+        "sha256": "e27e5edd5ad3bca6280ed832e2b3ffb67bd9f3bc127cbf90c6087cb752ffe3d4"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/rolebinding-ate-system-rustfs-reader.yaml",
+      "digest": {
+        "sha256": "91f7aab82c50e03597914c40cd028207fe5f55d7df0256f477a12cf2a6c0ebf3"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/rolebinding-ate-system-substrate-db-users-reader.yaml",
+      "digest": {
+        "sha256": "ecc4096812d9c469834b8e2373d3d1ce8b79342b252fd6d21553939c6cd6390b"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/rolebinding-atelet-endpointslices.yaml",
+      "digest": {
+        "sha256": "6e201854a12141c1c7a32a7125dc789a4eef72509720803ee2fb88f3ee5e31c1"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/rolebinding-atenet-router-endpointslices.yaml",
+      "digest": {
+        "sha256": "ea2671202e45d3df7e80f1dc9b52dbb3878643f2300e02936c0ec38f2606086e"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/rolebinding-podcertificate-controller-is-a-coordinator.yaml",
+      "digest": {
+        "sha256": "879b128715ad72f6003bd8a1a771507752556ac342ff14b24e2f996130adc1f8"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/rolebinding-seabank-controller-ate-client-token.yaml",
+      "digest": {
+        "sha256": "edc4c53366a4e13332c05668886354dd67fae4a5ee565bbf06a30d0632c296af"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/sandboxconfig-gvisor-default.yaml",
+      "digest": {
+        "sha256": "ecab96f601f7d6948617970f25a5257b5c5b3b015585f42c2b8a20113ef46705"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/secretstore-rustfs.yaml",
+      "digest": {
+        "sha256": "b171af0fb8dad52872a03cd8e9980c015047757c5fd3490ac92ef6bd1300b7d3"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/secretstore-substrate-db-users.yaml",
+      "digest": {
+        "sha256": "072eaa8c33583590936787f873330ae135540b377ddc51f4eb9b3ad9b348c1c2"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/service-api.yaml",
+      "digest": {
+        "sha256": "ebc801422b6e96209bae9d393013759326287dcaee226abad64c76aacbe93e36"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/service-ate-controller.yaml",
+      "digest": {
+        "sha256": "6cad27704cfd4daae7043802b8300a4ec6dcd388367b2b89c5a04000cd8832e9"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/service-atenet-egress.yaml",
+      "digest": {
+        "sha256": "6fd277b70b8b3b2c2da355e05c82c904275f2f34b71bb72d8c41c5d7b14e43d1"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/service-atenet-router.yaml",
+      "digest": {
+        "sha256": "6d6b274919076005b154d88ebbe2685224e98dcb9f7f0c0489c61b6731cd16f0"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/service-idp.yaml",
+      "digest": {
+        "sha256": "4997aa9d2eda61bfebb9ea2609b458670556d9f10af5b2b77b1cd4a34ffdad25"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/service-k8s-credential-provider.yaml",
+      "digest": {
+        "sha256": "1204ab1a837094b428178545c80c5c1c406504d47c0989d2615617358ab01a84"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/serviceaccount-ate-api-server.yaml",
+      "digest": {
+        "sha256": "3babc89946da86003538b58ced300de0536315073ec88c0949503994295d1f42"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/serviceaccount-ate-client.yaml",
+      "digest": {
+        "sha256": "66e415149b204685df16e5c48a50f6abe3cc4074bd83beb9d391529248ecf32c"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/serviceaccount-ate-controller.yaml",
+      "digest": {
+        "sha256": "67db4fe6b5c4286ff5e2e810ef49fe7880cc8f620e9ab5dc6198372cdcc718ad"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/serviceaccount-ate-idp-server.yaml",
+      "digest": {
+        "sha256": "d87366a79ea1520445315d5de67fd64bae787406d105775191a78f463484cbf1"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/serviceaccount-ate-system-rustfs-reader.yaml",
+      "digest": {
+        "sha256": "c78a2e9aaec9c86d1c3d0d2e024dbb95991b8deef505545e4671fe0af3aff158"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/serviceaccount-ate-system-substrate-db-users-reader.yaml",
+      "digest": {
+        "sha256": "48d6e3a48055fc3596dc65eff686fa6e929f10f4ccec0249b950e6229e92d661"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/serviceaccount-atelet.yaml",
+      "digest": {
+        "sha256": "2ab0d0b575fdbe7e57a84401ec0f3fdb30326981ad65e9944a3787d01365ddde"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/serviceaccount-atenet-egress.yaml",
+      "digest": {
+        "sha256": "ec509071c7ffdc2a3ce29daa7d487ca4689e8f8c0b65cb3f96c8f3dfb999bb23"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/serviceaccount-atenet-router.yaml",
+      "digest": {
+        "sha256": "fcf963c39c4e922c1c6fa746911fa5c211f738a5f8980aa118a4407395c89f9d"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/serviceaccount-k8s-credential-provider.yaml",
+      "digest": {
+        "sha256": "1d298bc6b4e03d9cbf0f145dfeeba7ba82715722fbf28f9b47d39e174fc8a7de"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/serviceaccount-podcertificate-controller.yaml",
+      "digest": {
+        "sha256": "e4f9918b1aa897ae0632d0cc2488d3e842a3d3a7621e98e80d717d6f60a171eb"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/validatingadmissionpolicy-sandboxconfig-assets.yaml",
+      "digest": {
+        "sha256": "9c54c6364cf5f7f5626539e5278d60a2510aa6d8b6a56dd0ebb38915b58ca519"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/validatingadmissionpolicybinding-sandboxconfig-assets.yaml",
+      "digest": {
+        "sha256": "ab52259a0e48f9387b5679690db5ec1f9be783301182a2ad898397a7a4e9ee00"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/substrate/workerpool-gvisor.yaml",
+      "digest": {
+        "sha256": "18a341ed67cade20252c643d61555a30d3a8386f9bd91336757483ec01a1dc2d"
+      },
+      "component": "ate1:substrate"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/certificate-trust-manager.yaml",
+      "digest": {
+        "sha256": "a08bff183be0e36d12b4de2b97e63590d240f6b3ad2b568d6517087b1a623a89"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/clusterrole-trust-manager-cluster-view.yaml",
+      "digest": {
+        "sha256": "c50b5ec23619ddcae657248f7d80f6483d506e8c2fba9050232a49564f6d3a8b"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/clusterrole-trust-manager.yaml",
+      "digest": {
+        "sha256": "9f88471d7004a92f9eee9d9bf0bec6b86beea17e43de2713fa369b6a6e15cc31"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/clusterrolebinding-trust-manager.yaml",
+      "digest": {
+        "sha256": "2f3c1a55998e04b8db5587f7481209b32b32873bf4900e7c2b69fb0601927630"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/customresourcedefinition-bundles.trust.cert-manager.io.yaml",
+      "digest": {
+        "sha256": "e6a87acf0d8ef5b398c6099120e08f4ae6638c28552419fdc2cf5bc3116d1d54"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/deployment-trust-manager.yaml",
+      "digest": {
+        "sha256": "688fac2c87e8f4d54b447c0da63a004a41f7f1126b73ebbd10fd701274a819ba"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/issuer-trust-manager.yaml",
+      "digest": {
+        "sha256": "4023930672c569ec2b36203559cfa4a1bc11f23261425f7192069300b153d779"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/role-trust-manager.yaml",
+      "digest": {
+        "sha256": "2f0ed57fdfd651bd08473696e9d0133208a4932438b3abde5e18196ebf704928"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/role-trust-manager:leaderelection.yaml",
+      "digest": {
+        "sha256": "210882ec9ed8b817d378a44e1e8f8d5660feaa7da72728cdd5084ddad2fbf242"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/rolebinding-trust-manager.yaml",
+      "digest": {
+        "sha256": "0ea9a9e47adecbebeb4b6da3c244f65d47c45243c8eadfdabffe2deafda6f27f"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/rolebinding-trust-manager:leaderelection.yaml",
+      "digest": {
+        "sha256": "1bdc337349eb290e26653a619238f362fb592a6db41735d98eb3ff30737be9e0"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/service-trust-manager-metrics.yaml",
+      "digest": {
+        "sha256": "a8eac3890b7a7bce285d585f8758e75459833603e70bd388bfef7ad461583a9d"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/service-trust-manager.yaml",
+      "digest": {
+        "sha256": "ff27d87fb1cd13f839811951c9c4fd02b85a727b0233f125d11648937cae864e"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/serviceaccount-trust-manager.yaml",
+      "digest": {
+        "sha256": "e4bbe2e01f958dfcf33739e82e1c5111b36ca9c8273c4822de61fb12e947bf5a"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/trust-manager/validatingwebhookconfiguration-trust-manager.yaml",
+      "digest": {
+        "sha256": "0d2d12994876f9c3bec21fa39d181e36cc708bcbb78e46ab9df5684863837c73"
+      },
+      "component": "ate1:trust-manager",
+      "task": "ate1:trust-manager:slice"
+    },
+    {
+      "path": "clusters/ate1/components/ztunnel/daemonset-ztunnel.yaml",
+      "digest": {
+        "sha256": "aa0f084e631a6929279b7e8a0c54def0628fbd3b7b52baff27edb2176b4d8696"
+      },
+      "component": "ate1:ztunnel"
+    },
+    {
+      "path": "clusters/ate1/components/ztunnel/serviceaccount-ztunnel.yaml",
+      "digest": {
+        "sha256": "b153393b8db9dab61911f1b504aeb0d66d68eb9bf93eee3a85ff0758907a2df2"
+      },
+      "component": "ate1:ztunnel"
+    },
+    {
+      "path": "clusters/ate1/projects/ateone/configmap-project.yaml",
+      "digest": {
+        "sha256": "a440a58eb9b5488a1a236d5cece85fd0d2580bb50156c29b8b773ba512ee14b6"
+      },
+      "component": "ate1:project-ateone"
+    },
     {
       "path": "clusters/cartography/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
       "digest": {
@@ -5637,7 +10407,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "76dcc5dc4e555052c7db8d0803c2a854b8e5c13b6949338faa08982b9bdc8650"
+        "sha256": "b2f04a2b3a304f0cc9564d45d1eda5f1af37b8969f9ca653e8449069b1ec3939"
       },
       "component": "marina:app-definition"
     },
@@ -13655,7 +18425,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "b27fa9616a884deed4eb7222ae3e276403e8aec638fbaa53edb7562af5917a81"
+        "sha256": "81241d8a4e2e7633ec305b0b56a848744186720cc410cc7a7ebc1330662110bd"
       },
       "component": "shipyard:app-definition"
     },

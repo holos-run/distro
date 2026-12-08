@@ -11,6 +11,7 @@ data:
     ate: the platform serves a host of that name
     ate-system: the platform uses it for a namespace or another name of its own
     ate-workers: the platform uses it for a namespace or another name of its own
+    ateone: a project claim of the platform has it
     bob: it is a person's username
     buildkit: a product of the platform has it, which answers on a host of that name
     carol: it is a person's username
@@ -26,6 +27,7 @@ data:
     coredns: a component of the platform has it
     default: the platform uses it for a namespace or another name of its own
     demo: an atespace in Substrate has it
+    evan: it is a person's username
     external-secrets: a component of the platform has it
     gateway-api: a component of the platform has it
     hello: a component of the platform has it
@@ -67,6 +69,7 @@ data:
     product-buildkit-holos-run: a component of the platform has it
     product-planboard-choria: a component of the platform has it
     product-planboard-splunk: a component of the platform has it
+    project-ateone: a component of the platform has it
     project-checkout: a component of the platform has it
     project-choria: a component of the platform has it
     project-hello-app: a component of the platform has it

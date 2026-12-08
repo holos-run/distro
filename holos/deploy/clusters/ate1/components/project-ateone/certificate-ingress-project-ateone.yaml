@@ -1,0 +1,18 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+    labels:
+        holos.run/project: ateone
+    name: ingress-project-ateone
+    namespace: istio-ingress
+spec:
+    dnsNames:
+        - '*.ateone.ate1.bank.internal'
+    issuerRef:
+        group: cert-manager.io
+        kind: ClusterIssuer
+        name: private-ca
+    privateKey:
+        algorithm: ECDSA
+        size: 256
+    secretName: ingress-project-ateone-tls

@@ -235,8 +235,8 @@ job: the Docker Compute provider publishes the ports the cluster's
 
 The garage's ingress range is <gateway address> to .49, five blocks of four
 addresses. `treasury` has the first, <gateway address> to .33, `cartography` the
-second, .34 to .37, `marina` the third, .38 to .41, and `shipyard` the fourth,
-.42 to .45. A new cluster takes the next free block, syncs `upstream`, holos-run/distro's `main` signed with either
+second, .34 to .37, `marina` the third, .38 to .41, `shipyard` the fourth,
+.42 to .45, and `ate1` the fifth, .46 to .49, so no block is free. A new cluster takes the next free block, syncs `upstream`, holos-run/distro's `main` signed with either
 key (Signed commits, below), and states its control plane's address and its
 Ceph pool and user, which have no defaults:
 
@@ -1105,7 +1105,7 @@ entries have no hand step.
    for the cluster's `talosVersion`, or a plain `talosctl` of that version, and
    refuses any other, printing the install steps, which are also under
    [Bringing a cluster up](../providers/talos/README.md#bringing-a-cluster-up).
-   Clusters can pin different versions: `marina` and `shipyard` are on v1.14.7,
+   Clusters can pin different versions: `marina`, `shipyard` and `ate1` are on v1.14.7,
    `cartography` on v1.14.5 and `treasury` on v1.14.4, so a machine that runs all
    four keeps `talosctl-v1.14.7` and `talosctl-v1.14.5` beside `talosctl`. On a cluster
    whose binary has the version in its name, every `talosctl` run by hand below

@@ -1,0 +1,16 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: User
+metadata:
+    name: svc-quay-controller
+    namespace: keycloak
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    email: svc-quay-controller@bank.internal
+    firstName: Quay
+    instanceRef:
+        name: default
+    lastName: Controller
+    passwordSecretRef:
+        name: svc-quay-controller
+    username: svc-quay-controller

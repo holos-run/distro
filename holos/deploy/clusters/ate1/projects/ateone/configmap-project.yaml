@@ -1,0 +1,12 @@
+apiVersion: v1
+data:
+    name: ateone
+    ownerAccess: admin
+    ownerGroup: /projects/ateone/roles/owner
+    owners: evan@bank.internal
+kind: ConfigMap
+metadata:
+    labels:
+        holos.run/project: ateone
+    name: project
+    namespace: ateone

@@ -1,0 +1,20 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: User
+metadata:
+    labels:
+        holos.run/project: ateone
+    name: evan
+    namespace: ateone
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    email: evan@bank.internal
+    firstName: Evan
+    instanceRef:
+        name: default
+        namespace: keycloak
+    lastName: Ateone
+    passwordSecretRef:
+        name: seabank-user-evan
+        namespace: keycloak
+    username: evan

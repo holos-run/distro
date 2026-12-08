@@ -1,0 +1,29 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    labels:
+        holos.run/project: ateone
+    name: project-ateone
+    namespace: substrate-shim
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                requestPrincipals:
+                    - https://keycloak.ate1.bank.internal/realms/default/*
+          to:
+            - operation:
+                hosts:
+                    - '*.ateone.ate.ate1.bank.internal'
+                    - '*.ateone.ate.ate1.bank.internal:443'
+          when:
+            - key: request.auth.claims[groups]
+              values:
+                - /platform/owners
+                - /projects/ateone/roles/editor
+                - /projects/ateone/roles/owner
+    targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: ate
