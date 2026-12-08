@@ -88,3 +88,24 @@ func TestCheckTemporalServerRef(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderWorkerVersion(t *testing.T) {
+	for _, v := range []string{"0.1.0", "1.20.3"} {
+		if err := checkRenderWorkerVersion(v); err != nil {
+			t.Errorf("%s: %v", v, err)
+		}
+	}
+	for _, v := range []string{"", "v0.1.0", "0.1", "0.1.0-rc.1"} {
+		if err := checkRenderWorkerVersion(v); err == nil {
+			t.Errorf("%q accepted", v)
+		}
+	}
+	env := map[string]string{"GITHUB_ACTIONS": "true", "GITHUB_REF": "refs/heads/x"}
+	if err := checkMainRef("render-worker", func(k string) string { return env[k] }); err == nil {
+		t.Error("a branch accepted")
+	}
+	env["GITHUB_REF"] = "refs/heads/main"
+	if err := checkMainRef("render-worker", func(k string) string { return env[k] }); err != nil {
+		t.Error(err)
+	}
+}

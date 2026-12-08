@@ -514,6 +514,7 @@ none of them.
 | kagent | `ghcr.io/holos-run/kagent/controller`, `ghcr.io/holos-run/kagent/ui` | the fork's `make build-controller` and `make build-ui` |
 | kagent | `oci://ghcr.io/holos-run/kagent/helm/kagent`, `oci://ghcr.io/holos-run/kagent/helm/kagent-crds` | the fork's `make helm-version`, then `helm push` |
 | none: this repository's [`images/temporal-server`](../images/temporal-server) | `ghcr.io/holos-run/temporal-server` | `docker buildx build` of the module's `Dockerfile` |
+| none: this repository's [`images/render-worker`](../images/render-worker) | `ghcr.io/holos-run/render-worker` | `docker buildx build` of the module's `Dockerfile`, from the repository's root |
 
 The Substrate images are ate-idp-server, ateapi, atecontroller, atelet,
 atenet, ateworker-gvisor, ateworker-microvm, kubernetes-secrets,
@@ -613,6 +614,16 @@ gh workflow run publish-images.yaml --repo holos-run/distro --ref main \
   -f temporal_server_version=1.32.2-holos.1
 ```
 
+The render worker image ([`docs/render-worker.md`](render-worker.md)) is
+built the same way, from `main` and a clean checkout, with the version
+`images/render-worker/VERSION` says, and pinned in shipyard's
+`renderWorker` pin:
+
+```sh
+gh workflow run publish-images.yaml --repo holos-run/distro --ref main \
+  -f render_worker_version=0.1.0
+```
+
 The Publish job pushes with the job's `GITHUB_TOKEN`, so no secret is stored
 for it. Its summary lists every reference it pushed, as
 `<name>:<tag>@<digest>`, and the Attest jobs, one per image and chart, attest
@@ -652,7 +663,7 @@ list the packages and their visibility. Listing packages needs the
 ```sh
 gh auth refresh -h github.com -s read:packages
 gh api --paginate 'orgs/holos-run/packages?package_type=container' \
-  --jq '.[] | select(.name | test("^(substrate|kagent)/|^temporal-server$")) | "\(.visibility)\t\(.name)"'
+  --jq '.[] | select(.name | test("^(substrate|kagent)/|^temporal-server$|^render-worker$")) | "\(.visibility)\t\(.name)"'
 ```
 
 Make each private one public under the package's settings, Danger Zone,

@@ -230,6 +230,53 @@ jobs:
       - name: test
         run: go test ./...
 
+  render-worker:
+    name: Render worker
+    # images/render-worker, the render worker on shipyard
+    # (docs/render-worker.md), is a module of its own, so the root module
+    # does not take the Temporal SDK and the Go job's ./... stops at it. Its
+    # tests run the workflow in the SDK's test environment. It runs where
+    # the Go job runs; see that job's comments on RUNNER_LABELS.
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS) }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: images/render-worker
+    steps:
+      - name: ran on the garage runner
+        if: contains(vars.RUNNER_LABELS, 'garage')
+        working-directory: .
+        run: |
+          echo "runner: ${RUNNER_NAME} (${RUNNER_OS}/${RUNNER_ARCH})"
+          case "${RUNNER_NAME}" in
+            garage-*) ;;
+            *) echo "::error::expected a garage-* runner, got ${RUNNER_NAME}"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: images/render-worker/go.mod
+          cache: true
+          cache-dependency-path: images/render-worker/go.sum
+
+      - name: tidy
+        run: go mod tidy -diff
+
+      - name: build
+        run: go build -o /dev/null ./...
+
+      - name: vet
+        run: go vet ./...
+
+      # The workflow's coalescing, refusals and already-promoted, and the
+      # activities against a fake git and promote.
+      - name: test
+        run: go test ./...
+
   temporal-example:
     name: Temporal example worker
     # examples/temporal-hello-worker, the sample worker of docs/temporal.md, is
