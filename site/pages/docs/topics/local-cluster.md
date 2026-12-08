@@ -9,7 +9,7 @@ have a standard Kubernetes API server with proper DNS and TLS certificates.
 You'll be able to easily reset the cluster to a known good state to iterate on
 your own Platform.
 
-The [Glossary] page defines capitalized terms such as Platform and Component.
+The [Glossary] page defines the terms of Holos, such as TaskSet and component key.
 
 ## Reset the Cluster
 
@@ -195,7 +195,8 @@ k3d cluster create workload \
   --k3s-arg "--disable=traefik@server:0"
 ```
 
-Traefik is disabled because Istio provides the same functionality.
+Traefik is disabled because Istio takes its place. The Holos Distribution
+installs Istio on the cluster later, so this guide does not.
 
 ## Setup Root CA {#setup-root-ca}
 
