@@ -31,12 +31,16 @@
 //
 //	<dir>/cue/*.cue          files of package holos, at the module's root
 //	<dir>/cue/pins/<c>.cue   a file of package pins, the pins of cluster <c>
-//	<dir>/cue/<d>/...        any other file, in the module's directory <d>
+//	<dir>/cue/<d>/.../*.cue  any other CUE file, in the module's directory <d>
 //
-// A site file adds to the module and never replaces one of its files: a site
-// file whose path the module already has is refused, and so is one under
-// deploy/ or cue.mod/. A site directory in the git checkout, or whose cue/
-// is, links resolved, is refused: a site's values are never in a checkout.
+// Only the CUE files are taken: every *.cue file under cue/, at any depth, at
+// the same path below the module's root. Any other file there, such as
+// cue/README.md, is left out, even where the module has its path. A CUE file
+// adds to the module and never replaces one of its files: a site CUE file
+// whose path the module already has is refused, and so is anything under
+// deploy/ or cue.mod/. A site with no CUE file is refused. A site directory
+// in the git checkout, or whose cue/ is, links resolved, is refused: a site's
+// values are never in a checkout.
 //
 // A site lists the clusters whose values it sets, in a file of package
 // holos, as a list of names:
@@ -48,7 +52,7 @@
 //
 // With --site-dir, render writes no file into the checkout. It copies the
 // module, every directory and file of holos/ but deploy/, to a temporary
-// directory, and adds the site's files there. The copy holds no link into
+// directory, and adds the site's CUE files there. The copy holds no link into
 // holos/, unlike holos/rendertest's module(), so nothing holos writes in it
 // reaches the checkout: a chart it pulls into a component's vendor/ for a
 // version a site pins that the module has not vendored stays in the copy. A

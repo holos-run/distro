@@ -346,8 +346,18 @@ func TestReadSite(t *testing.T) {
 	top, holos, _ := checkout(t)
 	writeFile(t, filepath.Join(holos, "clusters.cue"), "package x\n")
 	writeFile(t, filepath.Join(holos, "pins", "marina.cue"), "package x\n")
+	writeFile(t, filepath.Join(holos, "README.md"), "module\n")
+	writeFile(t, filepath.Join(holos, "pins", "README.md"), "module\n")
 
-	s, err := readSite(testSite(t, map[string]string{"site.cue": "", "pins/laptop.cue": ""}), holos, top)
+	// A file that is not CUE is left out, even where the module has its
+	// path, as a site's README.md has the module's.
+	s, err := readSite(testSite(t, map[string]string{
+		"site.cue":        "",
+		"pins/laptop.cue": "",
+		"README.md":       "site\n",
+		"pins/README.md":  "site\n",
+		"notes/plan.txt":  "site\n",
+	}), holos, top)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +381,9 @@ func TestReadSite(t *testing.T) {
 		{name: "replaces a nested file", dir: testSite(t, map[string]string{"pins/marina.cue": ""}), err: "the module has pins/marina.cue already"},
 		{name: "into deploy", dir: testSite(t, map[string]string{"deploy/x.yaml": ""}), err: "not to its deploy/"},
 		{name: "into cue.mod", dir: testSite(t, map[string]string{"cue.mod/x.cue": ""}), err: "not to its cue.mod/"},
-		{name: "empty", dir: testSite(t, map[string]string{}), err: "no file in its cue/"},
+		{name: "replaces a file beside a README", dir: testSite(t, map[string]string{"README.md": "", "pins/marina.cue": ""}), err: "the module has pins/marina.cue already"},
+		{name: "empty", dir: testSite(t, map[string]string{}), err: "no CUE file in its cue/"},
+		{name: "no CUE file", dir: testSite(t, map[string]string{"README.md": ""}), err: "no CUE file in its cue/"},
 		{name: "in the checkout", dir: inside, err: "is in the git checkout"},
 		{name: "its cue/ a link into the checkout", dir: linked, err: "is in the git checkout"},
 	} {

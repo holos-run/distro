@@ -10225,12 +10225,14 @@ go run ./cmd/render --site-dir <site> --out <dir>   # or HOLOS_SITE_DIR=<site>
 ```
 
 The site's CUE is under `<site>/cue/`, laid out as this module is: files of
-package holos at its root, a cluster's pins in `cue/pins/<cluster>.cue`. A
-site adds files and replaces none, and says which clusters it sets the
+package holos at its root, a cluster's pins in `cue/pins/<cluster>.cue`.
+cmd/render takes only the `*.cue` files under `cue/`, at any depth, and
+leaves out any other file there, such as a `README.md`. A site's CUE files
+add to the module and replace none. A site says which clusters it sets the
 values of with `site: clusters: ["<cluster>"]` in a file of package holos.
 cmd/render copies the module, all of it but `deploy/`, to a temporary
-directory, adds the site's files there and renders only those clusters, with
-`--write-to <dir>`. The copy has no link into `holos/`, so nothing holos
+directory, adds the site's CUE files there and renders only those
+clusters, with `--write-to <dir>`. The copy has no link into `holos/`, so nothing holos
 writes, not even a chart it pulls for a version a site pins, reaches the
 checkout. It refuses a site directory in the git checkout, and an `--out` in
 it, holding it, holding a link, or holding anything but a previous render.
