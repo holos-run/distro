@@ -250,6 +250,10 @@ still reads the fork anonymously over HTTPS. If rung 1's clone is in
 `distro` already, clone into another directory, or point that one at your
 fork with `git remote set-url origin` and the URL above.
 
+A public fork publishes everything committed to it. If you will run clusters
+at a site of your own, past tidepool, keep the site's addresses, domains and
+owners out of the fork, in a site directory: [A site of your own](sites.md).
+
 ### One command
 
 From the clone's root:

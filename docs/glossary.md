@@ -10,7 +10,8 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 : A place clusters run, `sites.<name>` in `holos/clusters.cue`: its private DNS zone, the domain of
   the emails the platform derives (`emailDomain`), the platform's people there (`owners`), how a
   pod resolves the zone (`dns`, forwarded to the site's resolvers or rewritten in the cluster) and
-  its Ceph cluster, if it has one ([Clusters](../holos/README.md#clusters)).
+  its Ceph cluster, if it has one ([Clusters](../holos/README.md#clusters)). A site of your own
+  keeps its real values in a private site directory ([A site of your own](sites.md)).
 
 **variant**, **a cluster's variants**
 : One of the three unions every cluster states in `holos/clusters.cue`, with no default: `storage`

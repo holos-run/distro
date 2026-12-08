@@ -454,4 +454,5 @@ start leaves it stopped; the error says to start it in Proxmox.
 ## Inventory
 
 The garage's hosts, storage, network and DNS are kept in a private repository, with the router's
-DNS runbook. A site of your own states the same facts in `sites.<name>` of `holos/clusters.cue`.
+DNS runbook. A site of your own keeps the same facts in a private site directory of its own, with
+example values in the public CUE: [A site of your own](../../docs/sites.md).
