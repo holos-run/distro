@@ -326,3 +326,11 @@ Bump `images/render-worker/VERSION`, merge, dispatch Publish images with
 lists. A workflow that runs during the rollout replays on the new worker; a
 change to the workflow's code that is not deterministic for a run in flight
 needs the run to finish first.
+
+The new worker updates each `poll-main-<cluster>` schedule when it starts,
+to its interval and action, so a change to either reaches the schedule with
+the rollout. A target removed from `RenderWorker.targets` keeps its schedule
+until it is deleted by hand with `temporal schedule delete -s
+poll-main-<cluster>`: until then its polls go on asking for renders of the
+cluster, which fail with `UnknownCluster`. The hook is the same image, so it rolls out with the
+worker.
