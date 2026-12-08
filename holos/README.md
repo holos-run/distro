@@ -28,6 +28,7 @@ holos/
 ├── substrate.cue   the names Substrate is reached by
 ├── kagent.cue      kagent's namespace and controller identity, which Substrate trusts
 ├── signing-keys/   the public keys upstream's commits on main are signed with
+├── attestation-keys/ the public keys of cmd/promote's attestations: the render worker's and break-glass's
 ├── projects/       the ProjectClaim collection: its schema, and a file per project
 ├── people/         the people collection: its schema, and a file per person
 ├── products/       the product collection: its schema, and a file per product

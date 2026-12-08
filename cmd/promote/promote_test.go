@@ -1,0 +1,599 @@
+package main
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/go-containerregistry/pkg/registry"
+	digest "github.com/opencontainers/go-digest"
+	specs "github.com/opencontainers/image-spec/specs-go"
+	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
+	"golang.org/x/crypto/nacl/secretbox"
+	"golang.org/x/crypto/scrypt"
+	"oras.land/oras-go/v2/errdef"
+	"oras.land/oras-go/v2/registry/remote"
+
+	"go.holos.run/distro/internal/verifypins"
+)
+
+// fixture is a git checkout of a small distro, signed and unsigned commits
+// in it, the keys, and a registry with candidates and trusted.
+type fixture struct {
+	t        *testing.T
+	dir      string // the checkout's root
+	gnupg    string
+	trusted  string            // the long key ID of the committed commit signing key
+	other    string            // a key that signs, not committed
+	keys     map[string]string // cosign key files: worker, breakglass, rogue
+	host     string
+	commits  map[string]string
+	pinsSeen []string
+}
+
+const password = "test-password"
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	for _, tool := range []string{"git", "gpg"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s is not on PATH", tool)
+		}
+	}
+	f := &fixture{t: t, dir: t.TempDir(), keys: map[string]string{}, commits: map[string]string{}}
+	home, err := os.MkdirTemp("", "gpg-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = exec.Command("gpgconf", "--homedir", home, "--kill", "all").Run()
+		os.RemoveAll(home)
+	})
+	os.Chmod(home, 0o700)
+	f.gnupg = home
+	f.trusted = f.genGPG("Trusted <trusted@example.com>")
+	f.other = f.genGPG("Other <other@example.com>")
+
+	// The cosign keys.
+	keyDir := t.TempDir()
+	pubs := map[string][]byte{}
+	for _, name := range []string{"worker", "breakglass", "rogue"} {
+		priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		file := filepath.Join(keyDir, name+".key")
+		if err := os.WriteFile(file, cosignKey(t, priv, []byte(password)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		f.keys[name] = file
+		der, err := x509.MarshalPKIXPublicKey(&priv.PublicKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pubs[name] = pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})
+	}
+
+	// The checkout: main is c0 to c4, and side branches off c1.
+	f.git("init", "-q", "-b", "main")
+	f.git("config", "user.name", "Test")
+	f.git("config", "user.email", "test@example.com")
+	f.git("config", "commit.gpgsign", "false")
+	f.write("holos/cue.mod/module.cue", "module: \"example.com/holos\"\n")
+	f.write("holos/pins/marina.cue", "package pins\n\npins: marina: {}\n")
+	f.write("holos/signing-keys/"+f.trusted+".asc", f.exportGPG(f.trusted))
+	f.write("holos/attestation-keys/worker.pub", string(pubs["worker"]))
+	f.write("holos/attestation-keys/breakglass.pub", string(pubs["breakglass"]))
+	f.commit("c0", f.trusted)
+	f.commit("c1", f.trusted)
+	f.git("branch", "side")
+	f.commit("c2", f.trusted)
+	f.commit("c3", f.trusted)
+	f.commit("unsigned", "")
+	f.commit("other-key", f.other)
+	f.commit("c4", f.trusted)
+	f.git("checkout", "-q", "side")
+	f.commit("off-main", f.trusted)
+	f.git("checkout", "-q", "main")
+
+	srv := httptest.NewServer(registry.New(registry.WithReferrersSupport(true), registry.Logger(nopLogger())))
+	t.Cleanup(srv.Close)
+	f.host = strings.TrimPrefix(srv.URL, "http://")
+	return f
+}
+
+func (f *fixture) env() []string {
+	return append(os.Environ(), "GNUPGHOME="+f.gnupg, "GIT_COMMITTER_DATE=", "GIT_CONFIG_NOSYSTEM=1", "HOME="+f.dir)
+}
+
+func (f *fixture) git(args ...string) string {
+	f.t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = f.dir
+	cmd.Env = f.env()
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		f.t.Fatalf("git %s: %v: %s", strings.Join(args, " "), err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func (f *fixture) gpg(args ...string) string {
+	f.t.Helper()
+	cmd := exec.Command("gpg", append([]string{"--batch"}, args...)...)
+	cmd.Env = f.env()
+	out, err := cmd.Output()
+	if err != nil {
+		f.t.Fatalf("gpg %s: %v", strings.Join(args, " "), err)
+	}
+	return string(out)
+}
+
+// genGPG makes a signing key with no passphrase and returns its long key ID.
+func (f *fixture) genGPG(uid string) string {
+	f.gpg("--pinentry-mode", "loopback", "--passphrase", "", "--quick-gen-key", uid, "ed25519", "sign", "never")
+	for _, l := range strings.Split(f.gpg("--with-colons", "--list-keys", uid), "\n") {
+		if fs := strings.Split(l, ":"); fs[0] == "fpr" {
+			return fs[9][len(fs[9])-16:]
+		}
+	}
+	f.t.Fatalf("no fingerprint for %s", uid)
+	return ""
+}
+
+func (f *fixture) exportGPG(id string) string { return f.gpg("--armor", "--export", id) }
+
+func (f *fixture) write(file, data string) {
+	f.t.Helper()
+	p := filepath.Join(f.dir, file)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(data), 0o644); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// commit commits a change, signed with key, or unsigned with none.
+func (f *fixture) commit(name, key string) {
+	f.write("holos/"+name+".txt", name+"\n")
+	f.git("add", "-A")
+	if key == "" {
+		f.git("commit", "-q", "--no-gpg-sign", "-m", name)
+	} else {
+		f.git("-c", "user.signingkey="+key, "commit", "-q", "-S", "-m", name)
+	}
+	f.commits[name] = f.git("rev-parse", "HEAD")
+}
+
+// push pushes a candidate of the commit to candidates, as cmd/render would,
+// and returns cmd/render's output for it.
+func (f *fixture) push(name string) candidate {
+	f.t.Helper()
+	ctx := context.Background()
+	rev := f.commits[name]
+	co := &checkout{top: f.dir, prefix: "holos/"}
+	tag, err := co.expectedTag(ctx, rev)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	c := candidate{Cluster: "marina", Revision: rev, Source: "https://github.com/example/distro.git", Tag: tag, Manifest: manifestDigest{SHA256: "aa", Tree: "bb"}}
+	comps := f.pushArtifact("components", rev, c.Source, tag, nil, map[string]string{
+		"components/hello/deployment.yaml": "image: ghcr.io/holos-run/holos-controller:v0.1.0@sha256:" + strings.Repeat("0", 64) + "\n# " + name + "\n",
+	})
+	c.Components = artifactRef{Repository: f.host + "/candidates/components", Digest: comps.String()}
+	apps := f.pushArtifact("apps", rev, c.Source, tag, map[string]string{componentsAnnotation: comps.String()}, map[string]string{
+		"components/argocd-apps/application-hello.yaml": "digest: " + comps.String() + "\n",
+	})
+	c.Apps = artifactRef{Repository: f.host + "/candidates/apps", Digest: apps.String()}
+	return c
+}
+
+func (f *fixture) repo(name string) *remote.Repository {
+	r, err := remote.NewRepository(f.host + "/" + name)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	r.PlainHTTP = true
+	r.SetReferrersCapability(true)
+	return r
+}
+
+func (f *fixture) pushArtifact(kind, rev, source, tag string, extra map[string]string, files map[string]string) digest.Digest {
+	f.t.Helper()
+	ctx := context.Background()
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(zw)
+	for name, data := range files {
+		tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(data)), Typeflag: tar.TypeReg})
+		tw.Write([]byte(data))
+	}
+	tw.Close()
+	zw.Close()
+	layer := buf.Bytes()
+	cfg := ocispec.Descriptor{MediaType: ocispec.MediaTypeEmptyJSON, Digest: digest.FromBytes(emptyConfig), Size: 2}
+	ld := ocispec.Descriptor{MediaType: ocispec.MediaTypeImageLayerGzip, Digest: digest.FromBytes(layer), Size: int64(len(layer))}
+	ann := map[string]string{revisionAnnotation: rev, sourceAnnotation: source, clusterAnnotation: "marina", artifactAnnotation: kind}
+	for k, v := range extra {
+		ann[k] = v
+	}
+	m, _ := json.Marshal(ocispec.Manifest{
+		Versioned: specs.Versioned{SchemaVersion: 2}, MediaType: ocispec.MediaTypeImageManifest,
+		ArtifactType: artifactType, Config: cfg, Layers: []ocispec.Descriptor{ld}, Annotations: ann,
+	})
+	md := ocispec.Descriptor{MediaType: ocispec.MediaTypeImageManifest, Digest: digest.FromBytes(m), Size: int64(len(m))}
+	r := f.repo("candidates/" + kind)
+	for _, b := range []struct {
+		d    ocispec.Descriptor
+		data []byte
+	}{{cfg, emptyConfig}, {ld, layer}, {md, m}} {
+		if err := r.Push(ctx, b.d, bytes.NewReader(b.data)); err != nil && !errors.Is(err, errdef.ErrAlreadyExists) {
+			f.t.Fatal(err)
+		}
+	}
+	if err := r.Tag(ctx, md, tag); err != nil {
+		f.t.Fatal(err)
+	}
+	return md.Digest
+}
+
+// promote runs the command on c with the named key.
+func (f *fixture) promote(c candidate, key string, pinsErr error) (*result, error) {
+	f.t.Helper()
+	data, _ := json.Marshal(c)
+	var stdout, stderr bytes.Buffer
+	f.pinsSeen = nil
+	pins := func(ctx context.Context, holosDir, deployDir string, out io.Writer) ([]verifypins.Image, error) {
+		for _, p := range []string{filepath.Join(holosDir, "pins", "marina.cue"), filepath.Join(holosDir, "cue.mod", "module.cue")} {
+			if _, err := os.Stat(p); err != nil {
+				return nil, fmt.Errorf("the pins are not there: %w", err)
+			}
+		}
+		filepath.WalkDir(deployDir, func(p string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				rel, _ := filepath.Rel(deployDir, p)
+				f.pinsSeen = append(f.pinsSeen, filepath.ToSlash(rel))
+			}
+			return nil
+		})
+		if pinsErr != nil {
+			fmt.Fprintln(out, "holosController 0.1.0 sha256:0000: FAIL: no attestation")
+			return nil, pinsErr
+		}
+		return []verifypins.Image{{Pin: "holosController", Image: "ghcr.io/holos-run/holos-controller", Version: "0.1.0", Digest: "sha256:" + strings.Repeat("0", 64), Pinned: []string{"marina"}}}, nil
+	}
+	err := run(context.Background(),
+		[]string{"--candidate", "-", "--key", f.keys[key], "--holos", filepath.Join(f.dir, "holos"), "--main", "refs/heads/main", "--invocation", "test"},
+		bytes.NewReader(data), &stdout, &stderr,
+		func(k string) string {
+			if k == "COSIGN_PASSWORD" {
+				return password
+			}
+			return ""
+		},
+		deps{pins: pins, plainHTTP: true, now: func() time.Time { return time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC) }})
+	f.t.Log(stderr.String())
+	if stdout.Len() == 0 {
+		return nil, err
+	}
+	var res result
+	if jerr := json.Unmarshal(stdout.Bytes(), &res); jerr != nil {
+		f.t.Fatalf("the result: %v: %s", jerr, stdout.String())
+	}
+	return &res, err
+}
+
+// inTrusted is the digest the tag names in trusted's repository, or "".
+func (f *fixture) inTrusted(kind, tag string) string {
+	d, err := f.repo("trusted/"+kind).Resolve(context.Background(), tag)
+	if err != nil {
+		return ""
+	}
+	return d.Digest.String()
+}
+
+// refused checks that the result refused at gate and nothing reached trusted.
+func (f *fixture) refused(res *result, err error, c candidate, gate, contains string) {
+	f.t.Helper()
+	var re refusedError
+	if !errors.As(err, &re) {
+		f.t.Fatalf("not refused: %v", err)
+	}
+	if res == nil || res.Promoted {
+		f.t.Fatalf("promoted: %+v", res)
+	}
+	found := false
+	for _, g := range res.Gates {
+		if g.Gate == gate && !g.Passed {
+			found = true
+			if !strings.Contains(g.Detail, contains) {
+				f.t.Errorf("gate %s: %q does not say %q", gate, g.Detail, contains)
+			}
+		}
+	}
+	if !found {
+		f.t.Errorf("gate %s did not fail: %+v", gate, res.Gates)
+	}
+	for _, kind := range []string{"components", "apps"} {
+		if d := f.inTrusted(kind, c.Tag); d != "" {
+			f.t.Errorf("trusted %s:%s is %s after a refusal", kind, c.Tag, d)
+		}
+	}
+}
+
+func TestPromote(t *testing.T) {
+	f := newFixture(t)
+
+	// The first promotion: c2, with the worker's key.
+	c2 := f.push("c2")
+	res, err := f.promote(c2, "worker", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Promoted || res.Builder != "worker" || res.Last != nil {
+		t.Fatalf("result: %+v", res)
+	}
+	for _, g := range res.Gates {
+		if !g.Passed {
+			t.Errorf("gate %s: %s", g.Gate, g.Detail)
+		}
+	}
+	if got := f.inTrusted("components", c2.Tag); got != c2.Components.Digest {
+		t.Errorf("trusted components:%s is %q, not %s", c2.Tag, got, c2.Components.Digest)
+	}
+	if got := f.inTrusted("apps", c2.Tag); got != c2.Apps.Digest {
+		t.Errorf("trusted apps:%s is %q", c2.Tag, got)
+	}
+	if len(f.pinsSeen) != 1 || f.pinsSeen[0] != "marina/components/hello/deployment.yaml" {
+		t.Errorf("verify-pins saw %v", f.pinsSeen)
+	}
+	// No index tag of the referrers tag schema.
+	var tags []string
+	f.repo("trusted/apps").Tags(context.Background(), "", func(ts []string) error { tags = append(tags, ts...); return nil })
+	if len(tags) != 1 || tags[0] != c2.Tag {
+		t.Errorf("trusted apps tags: %v", tags)
+	}
+	st := f.attestationOf(t, "apps", c2.Apps.Digest)
+	if st.Predicate.RunDetails.Builder.ID != "https://holos.run/distro/promote/worker" {
+		t.Errorf("builder %q", st.Predicate.RunDetails.Builder.ID)
+	}
+	deps := map[string]resourceDescriptor{}
+	for _, d := range st.Predicate.BuildDefinition.ResolvedDependencies {
+		deps[d.Name] = d
+	}
+	if deps["source"].Digest["gitCommit"] != c2.Revision || deps["components"].Digest["sha256"] != strings.TrimPrefix(c2.Components.Digest, "sha256:") ||
+		deps["pins.marina.holosController"].URI != "oci://ghcr.io/holos-run/holos-controller:v0.1.0" || deps["pins"].Digest["gitBlob"] == "" {
+		t.Errorf("resolved dependencies: %+v", deps)
+	}
+
+	// The same candidate again: already promoted, and no second attestation.
+	res, err = f.promote(c2, "worker", nil)
+	if err != nil || !res.AlreadyPromoted || !res.Promoted {
+		t.Fatalf("again: %v %+v", err, res)
+	}
+	if n := f.referrers(t, "apps", c2.Apps.Digest); n != 1 {
+		t.Errorf("%d attestations of apps after a second run", n)
+	}
+
+	t.Run("older commit", func(t *testing.T) {
+		c := f.push("c1")
+		res, err := f.promote(c, "worker", nil)
+		f.refused(res, err, c, gateNewer, "not newer than "+c2.Revision)
+		if res.Last == nil || res.Last.Revision != c2.Revision {
+			t.Errorf("last: %+v", res.Last)
+		}
+	})
+	t.Run("unsigned commit", func(t *testing.T) {
+		c := f.push("unsigned")
+		res, err := f.promote(c, "worker", nil)
+		f.refused(res, err, c, gateSigned, "not signed")
+	})
+	t.Run("commit signed by a key not committed", func(t *testing.T) {
+		c := f.push("other-key")
+		res, err := f.promote(c, "worker", nil)
+		f.refused(res, err, c, gateSigned, "not in signing-keys/")
+	})
+	t.Run("commit not on main", func(t *testing.T) {
+		c := f.push("off-main")
+		res, err := f.promote(c, "worker", nil)
+		f.refused(res, err, c, gateOnMain, "not reachable from refs/heads/main")
+	})
+	t.Run("pin without provenance", func(t *testing.T) {
+		c := f.push("c3")
+		res, err := f.promote(c, "worker", errors.New("1 check failed"))
+		f.refused(res, err, c, gatePins, "no attestation")
+	})
+	t.Run("bad attestation", func(t *testing.T) {
+		c := f.push("c3")
+		res, err := f.promote(c, "rogue", nil)
+		f.refused(res, err, c, gateAttestation, "no signature of the attestation verifies with a committed key")
+	})
+	t.Run("candidate digest is not the tag's", func(t *testing.T) {
+		c := f.push("c3")
+		c.Apps.Digest = c.Components.Digest
+		res, err := f.promote(c, "worker", nil)
+		f.refused(res, err, c, gateCandidate, "not the render's")
+	})
+	t.Run("tag is not the commit's", func(t *testing.T) {
+		c := f.push("c3")
+		other := f.push("c4")
+		c.Tag = other.Tag
+		c.Components, c.Apps = other.Components, other.Apps
+		res, err := f.promote(c, "worker", nil)
+		f.refused(res, err, c, gateCandidate, "has org.opencontainers.image.revision")
+	})
+
+	// A newer commit with the break-glass key: promoted, and recorded.
+	c4 := f.push("c4")
+	res, err = f.promote(c4, "breakglass", nil)
+	if err != nil || !res.Promoted || res.Builder != "breakglass" || res.Last == nil || res.Last.Revision != c2.Revision {
+		t.Fatalf("break-glass: %v %+v", err, res)
+	}
+	if st := f.attestationOf(t, "components", c4.Components.Digest); st.Predicate.RunDetails.Builder.ID != "https://holos.run/distro/promote/breakglass" {
+		t.Errorf("builder %q", st.Predicate.RunDetails.Builder.ID)
+	}
+	// c3 is older than c4 now.
+	c3 := f.push("c3")
+	res, err = f.promote(c3, "worker", nil)
+	f.refused(res, err, c3, gateNewer, "not newer than "+c4.Revision)
+}
+
+func (f *fixture) referrers(t *testing.T, kind, dgst string) int {
+	n := 0
+	r := f.repo("trusted/" + kind)
+	desc, err := r.Resolve(context.Background(), dgst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Referrers(context.Background(), desc, "", func(rs []ocispec.Descriptor) error { n += len(rs); return nil })
+	return n
+}
+
+func (f *fixture) attestationOf(t *testing.T, kind, dgst string) statement {
+	t.Helper()
+	r := f.repo("trusted/" + kind)
+	desc, err := r.Resolve(context.Background(), dgst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := f.keysAtMain(t)
+	v, _, skipped, err := findAttestation(context.Background(), r, desc, keys)
+	if err != nil || v == nil {
+		t.Fatalf("no attestation of %s: %v %v", dgst, err, skipped)
+	}
+	return v.statement
+}
+
+func (f *fixture) keysAtMain(t *testing.T) []committedKey {
+	co := &checkout{top: f.dir, prefix: "holos/"}
+	p := &promoter{co: co}
+	keys, err := p.committedKeys(context.Background(), "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return keys
+}
+
+func TestVerifyBundle(t *testing.T) {
+	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	other, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	keys := []committedKey{{name: "worker", builder: "https://holos.run/distro/promote/worker", path: "worker.pub", pub: &priv.PublicKey}}
+	d := digest.FromString("artifact")
+	st := statement{
+		Type: statementType, PredicateType: predicateType,
+		Subject:   []subject{{Name: "x", Digest: map[string]string{"sha256": d.Encoded()}}},
+		Predicate: provenance{RunDetails: runDetails{Builder: builder{ID: keys[0].builder}}},
+	}
+	b, err := sign(st, priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := verifyBundle(b, keys, d); err != nil {
+		t.Fatalf("good bundle: %v", err)
+	}
+	if _, err := verifyBundle(b, keys, digest.FromString("other")); err == nil {
+		t.Error("another subject verified")
+	}
+	bad, _ := sign(st, other)
+	if _, err := verifyBundle(bad, keys, d); err == nil {
+		t.Error("a bundle signed with another key verified")
+	}
+	// A payload changed after signing.
+	var bb bundle
+	json.Unmarshal(b, &bb)
+	bb.DSSEEnvelope.Payload = bytes.Replace(bb.DSSEEnvelope.Payload, []byte(d.Encoded()), []byte(digest.FromString("x").Encoded()), 1)
+	tampered, _ := json.Marshal(bb)
+	if _, err := verifyBundle(tampered, keys, digest.FromString("x")); err == nil {
+		t.Error("a tampered payload verified")
+	}
+	// The builder must be the key's.
+	st.Predicate.RunDetails.Builder.ID = "https://holos.run/distro/promote/breakglass"
+	wrong, _ := sign(st, priv)
+	if _, err := verifyBundle(wrong, keys, d); err == nil || !strings.Contains(err.Error(), "builder") {
+		t.Errorf("a bundle naming another builder: %v", err)
+	}
+}
+
+func TestParsePrivateKey(t *testing.T) {
+	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	data := cosignKey(t, priv, []byte("pw"))
+	got, err := parsePrivateKey(data, []byte("pw"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Equal(priv) {
+		t.Error("not the same key")
+	}
+	if _, err := parsePrivateKey(data, []byte("wrong")); err == nil {
+		t.Error("a wrong password decrypted")
+	}
+}
+
+func TestCheckStatus(t *testing.T) {
+	ids := []string{"7716CCA9F8F7BE25"}
+	good := "[GNUPG:] GOODSIG 7716CCA9F8F7BE25 J\n[GNUPG:] VALIDSIG AAAA 2026-12-08 1 0 4 0 1 10 00 0000000000000000000000007716CCA9F8F7BE25\n"
+	if _, err := checkStatus(good, ids, nil); err != nil {
+		t.Errorf("good: %v", err)
+	}
+	for name, status := range map[string]string{
+		"empty":     "",
+		"bad":       "[GNUPG:] BADSIG 7716CCA9F8F7BE25 J\n",
+		"expired":   good + "[GNUPG:] EXPKEYSIG 7716CCA9F8F7BE25 J\n",
+		"no pubkey": "[GNUPG:] ERRSIG 1111111111111111 22 10 00 1 9\n[GNUPG:] NO_PUBKEY 1111111111111111\n",
+		"other key": "[GNUPG:] GOODSIG 1111 J\n[GNUPG:] VALIDSIG AAAA 2026-12-08 1 0 4 0 1 10 00 0000000000000000000000001111111111111111\n",
+	} {
+		if _, err := checkStatus(status, ids, nil); err == nil {
+			t.Errorf("%s: passed", name)
+		}
+	}
+}
+
+// cosignKey encrypts priv as cosign generate-key-pair does, with a small
+// scrypt N so the test is quick.
+func cosignKey(t *testing.T, priv *ecdsa.PrivateKey, pw []byte) []byte {
+	t.Helper()
+	der, err := x509.MarshalPKCS8PrivateKey(priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ek encryptedKey
+	ek.KDF.Name = "scrypt"
+	ek.KDF.Params.N, ek.KDF.Params.R, ek.KDF.Params.P = 1024, 8, 1
+	ek.KDF.Salt = make([]byte, 32)
+	rand.Read(ek.KDF.Salt)
+	ek.Cipher.Name = "nacl/secretbox"
+	ek.Cipher.Nonce = make([]byte, 24)
+	rand.Read(ek.Cipher.Nonce)
+	k, err := scrypt.Key(pw, ek.KDF.Salt, 1024, 8, 1, 32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var key [32]byte
+	var nonce [24]byte
+	copy(key[:], k)
+	copy(nonce[:], ek.Cipher.Nonce)
+	ek.Ciphertext = secretbox.Seal(nil, der, &nonce, &key)
+	body, _ := json.Marshal(ek)
+	return pem.EncodeToMemory(&pem.Block{Type: sigstorePrivateKeyType, Bytes: body})
+}
+
+func nopLogger() *log.Logger { return log.New(io.Discard, "", 0) }

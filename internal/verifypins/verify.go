@@ -1,4 +1,4 @@
-package main
+package verifypins
 
 import (
 	"bytes"
@@ -45,6 +45,10 @@ type checker struct {
 	cmd      commander
 	tags     tagResolver
 	holosDir string
+	deploy   string // the rendered tree, a directory per cluster; holosDir/deploy/clusters when empty
+
+	// verified collects the subjects that passed, for Verify.
+	verified []Image
 }
 
 var (
@@ -55,7 +59,12 @@ var (
 	cueDefArgs = []string{"def", "./pins", "-e", "pins"}
 )
 
-func (c *checker) deployDir() string { return filepath.Join(c.holosDir, "deploy", "clusters") }
+func (c *checker) deployDir() string {
+	if c.deploy != "" {
+		return c.deploy
+	}
+	return filepath.Join(c.holosDir, "deploy", "clusters")
+}
 
 func (c *checker) load(ctx context.Context) (clusterPins, error) {
 	out, err := c.cmd.output(ctx, c.holosDir, "cue", cueExportArgs...)
@@ -124,6 +133,14 @@ func (c *checker) verifyAll(ctx context.Context, stdout io.Writer, scan bool) (i
 			continue
 		}
 		fmt.Fprintf(stdout, "%s: ok: %s:%s, attested by %s@%s\n", s, s.image, tagOf(s.version), s.signerWorkflow(), releaseRef)
+		c.verified = append(c.verified, Image{
+			Pin:      s.pin,
+			Image:    s.image,
+			Version:  s.version,
+			Digest:   s.digest,
+			Pinned:   s.pinned,
+			Rendered: s.rendered,
+		})
 	}
 	if scan {
 		fmt.Fprintf(stdout, "%d images checked, from %d clusters' pins and %d rendered references; %d failed\n", len(all), len(pins), nrefs, failed)

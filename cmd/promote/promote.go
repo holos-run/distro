@@ -1,0 +1,686 @@
+package main
+
+import (
+	"archive/tar"
+	"bytes"
+	"context"
+	"crypto/ecdsa"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	digest "github.com/opencontainers/go-digest"
+	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
+	"oras.land/oras-go/v2/content"
+
+	"go.holos.run/distro/internal/verifypins"
+)
+
+// candidate is cmd/render --cluster's output, what it pushed to candidates.
+type candidate struct {
+	Cluster  string `json:"cluster"`
+	Revision string `json:"revision"`
+	Source   string `json:"source"`
+	Site     *struct {
+		Revision string `json:"revision"`
+	} `json:"site,omitempty"`
+	Tag        string         `json:"tag"`
+	Manifest   manifestDigest `json:"manifest"`
+	Components artifactRef    `json:"components"`
+	Apps       artifactRef    `json:"apps"`
+}
+
+type manifestDigest struct {
+	SHA256 string `json:"sha256"`
+	Tree   string `json:"tree"`
+}
+
+type artifactRef struct {
+	Repository string `json:"repository"`
+	Digest     string `json:"digest"`
+	Size       int64  `json:"size"`
+	Reference  string `json:"reference"`
+}
+
+// The organizations of a cluster's Quay (Promotion, holos/components/promotion.cue).
+const (
+	candidatesOrg = "candidates"
+	trustedOrg    = "trusted"
+)
+
+// The annotations cmd/render writes on an artifact's manifest.
+const (
+	artifactType         = "application/vnd.holos.platform.v1"
+	revisionAnnotation   = ocispec.AnnotationRevision
+	sourceAnnotation     = ocispec.AnnotationSource
+	clusterAnnotation    = "run.holos.distro.cluster"
+	artifactAnnotation   = "run.holos.distro.artifact"
+	componentsAnnotation = "run.holos.distro.components"
+)
+
+// The gates, in the order they run.
+const (
+	gateCandidate   = "candidate"
+	gateSigned      = "signed-commit"
+	gateOnMain      = "on-main"
+	gateNewer       = "newer-than-last-promoted"
+	gateTrustedTag  = "trusted-tag"
+	gatePins        = "pins"
+	gateAttestation = "attestation"
+)
+
+// pinsVerifier is verify-pins over a module's pins and a rendered tree, a
+// directory per cluster.
+type pinsVerifier func(ctx context.Context, holosDir, deployDir string, stdout io.Writer) ([]verifypins.Image, error)
+
+// promoter promotes one candidate.
+type promoter struct {
+	co         *checkout
+	mainRef    string
+	key        *ecdsa.PrivateKey
+	candidates opener
+	trusted    opener
+	pins       pinsVerifier
+	stderr     io.Writer
+	now        func() time.Time
+	invocation string
+}
+
+func (p *promoter) logf(format string, args ...any) {
+	fmt.Fprintf(p.stderr, "promote: "+format+"\n", args...)
+}
+
+// result is what promote writes to stdout, as JSON, whether it promoted or
+// refused.
+type result struct {
+	Cluster         string            `json:"cluster"`
+	Revision        string            `json:"revision"`
+	Tag             string            `json:"tag"`
+	Main            string            `json:"main"`
+	Builder         string            `json:"builder,omitempty"`
+	Promoted        bool              `json:"promoted"`
+	AlreadyPromoted bool              `json:"alreadyPromoted,omitempty"`
+	Last            *lastPromoted     `json:"last"`
+	Gates           []gateResult      `json:"gates"`
+	Components      *promotedArtifact `json:"components,omitempty"`
+	Apps            *promotedArtifact `json:"apps,omitempty"`
+}
+
+type gateResult struct {
+	Gate   string `json:"gate"`
+	Passed bool   `json:"passed"`
+	Detail string `json:"detail"`
+}
+
+type promotedArtifact struct {
+	Repository  string `json:"repository"`
+	Digest      string `json:"digest"`
+	Reference   string `json:"reference"`
+	Attestation string `json:"attestation"`
+}
+
+// refusedError is promote's error when a gate failed; nothing was copied.
+type refusedError []gateResult
+
+func (r refusedError) Error() string {
+	var s []string
+	for _, g := range r {
+		s = append(s, fmt.Sprintf("%s: %s", g.Gate, g.Detail))
+	}
+	return "refused, nothing copied: " + strings.Join(s, "; ")
+}
+
+var hexRevision = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// artifactState is what the gates learn of one of the two artifacts.
+type artifactState struct {
+	kind      string
+	candRepo  string
+	trustRepo string
+	desc      ocispec.Descriptor
+	manifest  ocispec.Manifest
+	src, dst  repository
+	att       *attestation
+	statement statement
+}
+
+// promote runs the gates on c and, if every one passes, copies both
+// artifacts to trusted with their attestations. It returns the result,
+// and a refusedError if a gate failed.
+func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
+	res := &result{Cluster: c.Cluster, Revision: c.Revision, Tag: c.Tag}
+	started := p.now()
+	gate := func(name string, err error, ok string) bool {
+		g := gateResult{Gate: name, Passed: err == nil, Detail: ok}
+		if err != nil {
+			g.Detail = err.Error()
+			p.logf("gate %s: FAILED: %s", name, g.Detail)
+		} else {
+			p.logf("gate %s: passed: %s", name, ok)
+		}
+		res.Gates = append(res.Gates, g)
+		return err == nil
+	}
+	skip := func(name, why string) {
+		res.Gates = append(res.Gates, gateResult{Gate: name, Passed: false, Detail: "not run: " + why})
+		p.logf("gate %s: not run: %s", name, why)
+	}
+
+	mainRev, err := p.co.commitOf(ctx, p.mainRef)
+	if err != nil {
+		return nil, err
+	}
+	res.Main = mainRev
+	keys, err := p.committedKeys(ctx, mainRev)
+	if err != nil {
+		return nil, err
+	}
+	if k := keyFor(keys, p.key); k != nil {
+		res.Builder = k.name
+	}
+
+	// The candidate: the render's output, checked against the registry and
+	// the checkout, so nothing below trusts what a writer to candidates
+	// says.
+	arts, host, candErr := p.checkCandidate(ctx, c)
+	candOK := gate(gateCandidate, candErr, fmt.Sprintf("%s and %s at %s are the render of %s, tagged %s", arts.comps().desc.Digest, arts.apps().desc.Digest, c.Tag, c.Revision, c.Tag))
+	revKnown := hexRevision.MatchString(c.Revision)
+	if revKnown {
+		if _, err := p.co.commitOf(ctx, c.Revision); err != nil {
+			revKnown = false
+		}
+	}
+
+	// The source commit.
+	if revKnown {
+		fpr, err := p.co.verifyCommit(ctx, mainRev, c.Revision)
+		gate(gateSigned, err, fmt.Sprintf("%s is signed by %s, a key in %s%s/ at main", c.Revision, fpr, p.co.prefix, signingKeysDir))
+		on, err := p.co.isAncestor(ctx, c.Revision, mainRev)
+		if err == nil && !on {
+			err = fmt.Errorf("%s is not reachable from %s, main's head %s", c.Revision, p.mainRef, mainRev)
+		}
+		gate(gateOnMain, err, fmt.Sprintf("%s is reachable from %s, main's head %s", c.Revision, p.mainRef, mainRev))
+	} else {
+		skip(gateSigned, fmt.Sprintf("the commit %q is not in %s", c.Revision, p.co.top))
+		skip(gateOnMain, fmt.Sprintf("the commit %q is not in %s", c.Revision, p.co.top))
+	}
+
+	// The order: the last promoted, by the attestation in trusted.
+	var trustedApps repository
+	if host != "" {
+		trustedApps, err = p.trusted(host + "/" + trustedOrg + "/apps")
+		if err != nil {
+			return nil, err
+		}
+	}
+	switch {
+	case trustedApps == nil:
+		skip(gateNewer, "the candidate names no registry")
+	case !revKnown:
+		skip(gateNewer, fmt.Sprintf("the commit %q is not in %s", c.Revision, p.co.top))
+	default:
+		last, detail, err := p.checkNewer(ctx, trustedApps, keys, c, arts)
+		res.Last = last
+		if err == nil && last != nil && last.Revision == c.Revision {
+			res.AlreadyPromoted = true
+		}
+		gate(gateNewer, err, detail)
+	}
+
+	// The tag in trusted: a tag names one render, and is never moved.
+	if candOK {
+		gate(gateTrustedTag, p.checkTrustedTag(ctx, arts, c.Tag), fmt.Sprintf("%s in trusted is free or names the same artifacts", c.Tag))
+	} else {
+		skip(gateTrustedTag, "the candidate did not pass")
+	}
+
+	// The pins: verify-pins over the source commit's pins and the
+	// components artifact's files.
+	var images []verifypins.Image
+	if candOK && revKnown {
+		images, err = p.checkPins(ctx, c, arts.comps())
+		gate(gatePins, err, fmt.Sprintf("verify-pins passed on %s's pins at %s and the components artifact", c.Cluster, short(c.Revision)))
+	} else {
+		skip(gatePins, "the candidate did not pass")
+	}
+
+	// The attestations: signed with the key, and verified with a committed
+	// public key read from main.
+	if candOK && revKnown {
+		gate(gateAttestation, p.attest(ctx, c, arts, keys, images, started), fmt.Sprintf("both attestations verify with %s%s", p.co.prefix, keyPath(res.Builder)))
+	} else {
+		skip(gateAttestation, "the candidate did not pass")
+	}
+
+	var failed refusedError
+	for _, g := range res.Gates {
+		if !g.Passed {
+			failed = append(failed, g)
+		}
+	}
+	if len(failed) > 0 {
+		return res, failed
+	}
+
+	// The copy: components first, then apps, which names it, so a tag in
+	// apps always has its components in trusted.
+	for _, a := range arts {
+		existing, _, _, err := findAttestation(ctx, a.dst, a.desc, keys)
+		if err != nil && !isNotFound(err) {
+			return res, err
+		}
+		att := a.att
+		if existing != nil {
+			p.logf("%s@%s already has an attestation by the %s key; pushing no other", a.trustRepo, a.desc.Digest, existing.key.name)
+			att = nil
+		}
+		p.logf("copy %s@%s to %s:%s", a.candRepo, a.desc.Digest, a.trustRepo, c.Tag)
+		if err := copyArtifact(ctx, a.src, a.dst, a.desc, att, c.Tag); err != nil {
+			return res, fmt.Errorf("the %s artifact: %w", a.kind, err)
+		}
+	}
+	// Read back what trusted holds.
+	for _, a := range arts {
+		desc, err := a.dst.Resolve(ctx, c.Tag)
+		if err != nil {
+			return res, fmt.Errorf("resolving %s:%s after the copy: %w", a.trustRepo, c.Tag, err)
+		}
+		if desc.Digest != a.desc.Digest {
+			return res, fmt.Errorf("%s:%s names %s after the copy, not %s", a.trustRepo, c.Tag, desc.Digest, a.desc.Digest)
+		}
+		v, ref, skipped, err := findAttestation(ctx, a.dst, desc, keys)
+		if err != nil {
+			return res, err
+		}
+		if v == nil {
+			return res, fmt.Errorf("%s@%s has no attestation verified with a committed key after the copy: %s", a.trustRepo, desc.Digest, strings.Join(skipped, "; "))
+		}
+		pa := &promotedArtifact{Repository: a.trustRepo, Digest: desc.Digest.String(), Reference: a.trustRepo + "@" + desc.Digest.String(), Attestation: ref.Digest.String()}
+		if a.kind == "components" {
+			res.Components = pa
+		} else {
+			res.Apps = pa
+		}
+	}
+	res.Promoted = true
+	return res, nil
+}
+
+func keyPath(builder string) string {
+	for _, k := range attestationKeys {
+		if k.name == builder {
+			return attestationKeysDir + "/" + k.file
+		}
+	}
+	return attestationKeysDir + "/"
+}
+
+// attestationKeysDir holds the committed public keys of attestations, from
+// the module's root.
+const attestationKeysDir = "attestation-keys"
+
+// committedKeys reads the attestation public keys main holds at mainRev.
+func (p *promoter) committedKeys(ctx context.Context, mainRev string) ([]committedKey, error) {
+	var keys []committedKey
+	for _, k := range attestationKeys {
+		file := attestationKeysDir + "/" + k.file
+		data, err := p.co.show(ctx, mainRev, file)
+		if err != nil {
+			return nil, fmt.Errorf("main, at %s, has no %s%s: %w", mainRev, p.co.prefix, file, err)
+		}
+		pub, err := parsePublicKey(data)
+		if err != nil {
+			return nil, fmt.Errorf("%s%s at %s: %w", p.co.prefix, file, mainRev, err)
+		}
+		keys = append(keys, committedKey{name: k.name, builder: k.builder, path: p.co.prefix + file, pub: pub})
+	}
+	return keys, nil
+}
+
+type artifacts []*artifactState
+
+func (a artifacts) comps() *artifactState {
+	if len(a) > 0 {
+		return a[0]
+	}
+	return &artifactState{}
+}
+
+func (a artifacts) apps() *artifactState {
+	if len(a) > 1 {
+		return a[1]
+	}
+	return &artifactState{}
+}
+
+// checkCandidate checks the candidate against the registry and the
+// checkout: both repositories are <host>/candidates/<name> on one host, the
+// tag names the digests the render reported in each, each manifest is
+// cmd/render's artifact of the cluster at the revision, the apps artifact
+// names the components artifact, and the tag is the one cmd/render gives
+// the revision. It returns both artifacts, components first.
+func (p *promoter) checkCandidate(ctx context.Context, c candidate) (artifacts, string, error) {
+	arts := artifacts{
+		{kind: "components", candRepo: c.Components.Repository},
+		{kind: "apps", candRepo: c.Apps.Repository},
+	}
+	if c.Site != nil {
+		return arts, "", errors.New("the candidate is a render with a site directory, whose commit promote does not check yet")
+	}
+	if c.Cluster == "" {
+		return arts, "", errors.New("the candidate names no cluster")
+	}
+	if !hexRevision.MatchString(c.Revision) {
+		return arts, "", fmt.Errorf("the revision %q is not a full commit hash", c.Revision)
+	}
+	var host string
+	for _, a := range arts {
+		h, rest, _ := strings.Cut(a.candRepo, "/")
+		if rest != candidatesOrg+"/"+a.kind {
+			return arts, "", fmt.Errorf("the %s repository %q is not <host>/%s/%s", a.kind, a.candRepo, candidatesOrg, a.kind)
+		}
+		if host != "" && h != host {
+			return arts, "", fmt.Errorf("the two repositories are on two hosts, %s and %s", host, h)
+		}
+		host = h
+		a.trustRepo = host + "/" + trustedOrg + "/" + a.kind
+	}
+	for i, ref := range []artifactRef{c.Components, c.Apps} {
+		a := arts[i]
+		var err error
+		if a.src, err = p.candidates(a.candRepo); err != nil {
+			return arts, host, err
+		}
+		if a.dst, err = p.trusted(a.trustRepo); err != nil {
+			return arts, host, err
+		}
+		desc, err := a.src.Resolve(ctx, c.Tag)
+		if err != nil {
+			return arts, host, fmt.Errorf("resolving %s:%s: %w", a.candRepo, c.Tag, err)
+		}
+		if desc.Digest.String() != ref.Digest {
+			return arts, host, fmt.Errorf("%s:%s names %s, not the render's %s", a.candRepo, c.Tag, desc.Digest, ref.Digest)
+		}
+		if desc.MediaType != ocispec.MediaTypeImageManifest {
+			return arts, host, fmt.Errorf("%s:%s is a %s, not an image manifest", a.candRepo, c.Tag, desc.MediaType)
+		}
+		a.desc = ocispec.Descriptor{MediaType: desc.MediaType, Digest: desc.Digest, Size: desc.Size}
+		m, _, err := fetchManifest(ctx, a.src, a.desc)
+		if err != nil {
+			return arts, host, fmt.Errorf("%s@%s: %w", a.candRepo, desc.Digest, err)
+		}
+		a.manifest = m
+		want := map[string]string{
+			revisionAnnotation: c.Revision,
+			sourceAnnotation:   c.Source,
+			clusterAnnotation:  c.Cluster,
+			artifactAnnotation: a.kind,
+		}
+		if a.kind == "apps" {
+			want[componentsAnnotation] = c.Components.Digest
+		}
+		for k, v := range want {
+			if got := m.Annotations[k]; got != v {
+				return arts, host, fmt.Errorf("%s@%s has %s %q, not %q", a.candRepo, desc.Digest, k, got, v)
+			}
+		}
+		if m.ArtifactType != artifactType || len(m.Layers) != 1 || m.Layers[0].MediaType != ocispec.MediaTypeImageLayerGzip {
+			return arts, host, fmt.Errorf("%s@%s is not cmd/render's artifact: artifact type %q with %d layers", a.candRepo, desc.Digest, m.ArtifactType, len(m.Layers))
+		}
+	}
+	tag, err := p.co.expectedTag(ctx, c.Revision)
+	if err != nil {
+		return arts, host, fmt.Errorf("the commit %s: %w", c.Revision, err)
+	}
+	if tag != c.Tag {
+		return arts, host, fmt.Errorf("the tag %s is not cmd/render's tag of %s, %s", c.Tag, c.Revision, tag)
+	}
+	return arts, host, nil
+}
+
+// checkNewer passes when trusted holds no promoted artifact, when the
+// candidate's commit is a descendant of the last promoted one, or when it is
+// the same commit with the same artifacts, already promoted.
+func (p *promoter) checkNewer(ctx context.Context, apps repository, keys []committedKey, c candidate, arts artifacts) (*lastPromoted, string, error) {
+	last, err := findLastPromoted(ctx, apps, keys, p.logf)
+	if err != nil {
+		return nil, "", err
+	}
+	if last == nil {
+		return nil, "trusted holds no promoted artifact: this is the first", nil
+	}
+	if last.Revision == c.Revision {
+		if last.Tag == c.Tag && last.Digest == arts.apps().desc.Digest.String() {
+			return last, fmt.Sprintf("%s is the last promoted, %s, with the same apps artifact: already promoted", c.Revision, last.Tag), nil
+		}
+		return last, "", fmt.Errorf("%s is the commit of the last promoted, %s %s, which is not this candidate's apps artifact %s", c.Revision, last.Tag, last.Digest, arts.apps().desc.Digest)
+	}
+	if _, err := p.co.commitOf(ctx, last.Revision); err != nil {
+		return last, "", fmt.Errorf("the last promoted, %s, is of %s, which is not in %s, so the order is not known: %w", last.Tag, last.Revision, p.co.top, err)
+	}
+	ok, err := p.co.isAncestor(ctx, last.Revision, c.Revision)
+	if err != nil {
+		return last, "", err
+	}
+	if !ok {
+		return last, "", fmt.Errorf("%s is not newer than %s, the commit of the last promoted, %s: it is not a descendant of it", c.Revision, last.Revision, last.Tag)
+	}
+	return last, fmt.Sprintf("%s descends from %s, the commit of the last promoted, %s", c.Revision, last.Revision, last.Tag), nil
+}
+
+// checkTrustedTag refuses a tag in trusted that names another artifact.
+func (p *promoter) checkTrustedTag(ctx context.Context, arts artifacts, tag string) error {
+	for _, a := range arts {
+		desc, err := a.dst.Resolve(ctx, tag)
+		switch {
+		case isNotFound(err):
+		case err != nil:
+			return fmt.Errorf("resolving %s:%s: %w", a.trustRepo, tag, err)
+		case desc.Digest != a.desc.Digest:
+			return fmt.Errorf("%s:%s names %s, not %s; a tag is never moved", a.trustRepo, tag, desc.Digest, a.desc.Digest)
+		}
+	}
+	return nil
+}
+
+// checkPins runs verify-pins on the pins of the source commit, read from
+// git, not the working tree, and on the components artifact's files, the
+// render, unpacked as <cluster>/<path>.
+func (p *promoter) checkPins(ctx context.Context, c candidate, comps *artifactState) ([]verifypins.Image, error) {
+	tmp, err := os.MkdirTemp("", "promote-pins-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(tmp)
+
+	layer, err := content.FetchAll(ctx, comps.src, comps.manifest.Layers[0])
+	if err != nil {
+		return nil, fmt.Errorf("fetching the components artifact's layer: %w", err)
+	}
+	deploy := filepath.Join(tmp, "deploy")
+	if err := unpack(layer, filepath.Join(deploy, c.Cluster)); err != nil {
+		return nil, fmt.Errorf("unpacking the components artifact: %w", err)
+	}
+
+	src := filepath.Join(tmp, "src")
+	if err := os.Mkdir(src, 0o755); err != nil {
+		return nil, err
+	}
+	cmd := exec.CommandContext(ctx, "git", "archive", "--format=tar", c.Revision, "--", p.co.prefix+"cue.mod/module.cue", p.co.prefix+"pins")
+	cmd.Dir = p.co.top
+	var out, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("git archive of the pins at %s: %w: %s", c.Revision, err, strings.TrimSpace(stderr.String()))
+	}
+	if err := untar(&out, src); err != nil {
+		return nil, fmt.Errorf("the pins at %s: %w", c.Revision, err)
+	}
+	var log bytes.Buffer
+	images, err := p.pins(ctx, filepath.Join(src, filepath.FromSlash(strings.TrimSuffix(p.co.prefix, "/"))), deploy, &log)
+	for _, l := range strings.Split(strings.TrimRight(log.String(), "\n"), "\n") {
+		if l != "" {
+			p.logf("verify-pins: %s", l)
+		}
+	}
+	if err != nil {
+		var fails []string
+		for _, l := range strings.Split(log.String(), "\n") {
+			if strings.Contains(l, "FAIL") {
+				fails = append(fails, strings.TrimSpace(l))
+			}
+		}
+		if len(fails) > 0 {
+			return nil, fmt.Errorf("verify-pins: %w: %s", err, strings.Join(fails, "; "))
+		}
+		return nil, fmt.Errorf("verify-pins: %w", err)
+	}
+	return images, nil
+}
+
+// attest makes each artifact's attestation, signed with p.key, and checks
+// that it verifies with a committed key.
+func (p *promoter) attest(ctx context.Context, c candidate, arts artifacts, keys []committedKey, images []verifypins.Image, started time.Time) error {
+	builderID := "unknown: the key is not a committed key"
+	if k := keyFor(keys, p.key); k != nil {
+		builderID = k.builder
+	}
+	pinsFile := "pins/" + c.Cluster + ".cue"
+	blob, err := p.co.git(ctx, "rev-parse", c.Revision+":"+p.co.prefix+pinsFile)
+	if err != nil {
+		return fmt.Errorf("the pins file of %s at %s: %w", c.Cluster, c.Revision, err)
+	}
+	sourceURI := "git+" + c.Source
+	deps := []resourceDescriptor{
+		{Name: depSource, URI: sourceURI + "@refs/heads/main", Digest: map[string]string{"gitCommit": c.Revision}},
+		{Name: depPins, URI: sourceURI + "@" + c.Revision + "#" + p.co.prefix + pinsFile, Digest: map[string]string{"gitBlob": strings.TrimSpace(blob)}},
+	}
+	for _, im := range images {
+		if !slices.Contains(im.Pinned, c.Cluster) {
+			continue
+		}
+		d := digest.Digest(im.Digest)
+		deps = append(deps, resourceDescriptor{
+			Name:   depPins + "." + c.Cluster + "." + im.Pin,
+			URI:    "oci://" + im.Image + ":v" + im.Version,
+			Digest: map[string]string{string(d.Algorithm()): d.Encoded()},
+		})
+	}
+	for _, a := range arts {
+		ds := slices.Clone(deps)
+		if a.kind == "apps" {
+			cd := arts.comps().desc.Digest
+			ds = append(ds, resourceDescriptor{
+				Name:   depComponents,
+				URI:    "oci://" + arts.comps().trustRepo,
+				Digest: map[string]string{string(cd.Algorithm()): cd.Encoded()},
+			})
+		}
+		a.statement = statement{
+			Type:          statementType,
+			Subject:       []subject{{Name: a.trustRepo, Digest: map[string]string{"sha256": a.desc.Digest.Encoded()}}},
+			PredicateType: predicateType,
+			Predicate: provenance{
+				BuildDefinition: buildDefinition{
+					BuildType: buildType,
+					ExternalParameters: externalParameters{
+						Cluster:  c.Cluster,
+						Artifact: a.kind,
+						Tag:      c.Tag,
+						Source:   c.Source,
+						Revision: c.Revision,
+					},
+					InternalParameters: internalParameters{
+						Candidate: a.candRepo + "@" + a.desc.Digest.String(),
+						Manifest:  c.Manifest,
+					},
+					ResolvedDependencies: ds,
+				},
+				RunDetails: runDetails{
+					Builder:  builder{ID: builderID},
+					Metadata: metadata{InvocationID: p.invocation, StartedOn: started.UTC().Format(time.RFC3339)},
+				},
+			},
+		}
+		b, err := sign(a.statement, p.key)
+		if err != nil {
+			return fmt.Errorf("signing the %s attestation: %w", a.kind, err)
+		}
+		v, err := verifyBundle(b, keys, a.desc.Digest)
+		if err != nil {
+			return fmt.Errorf("the %s attestation: %w", a.kind, err)
+		}
+		if !v.key.pub.Equal(&p.key.PublicKey) {
+			return fmt.Errorf("the %s attestation verifies with %s, not the key it was signed with", a.kind, v.key.path)
+		}
+		if a.att, err = referrer(b, a.desc, p.now()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// untar writes the regular files and directories of a tar stream under dir,
+// passing over a pax global header, which git archive writes first.
+func untar(r io.Reader, dir string) error {
+	tr := tar.NewReader(r)
+	for {
+		h, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if h.Typeflag == tar.TypeXGlobalHeader {
+			continue
+		}
+		if err := writeEntry(tr, h, dir); err != nil {
+			return err
+		}
+	}
+}
+
+// writeEntry writes one tar entry under dir: a directory or a regular file
+// at a clean relative path, and nothing else.
+func writeEntry(r io.Reader, h *tar.Header, dir string) error {
+	name := strings.TrimSuffix(h.Name, "/")
+	if name == "" || path.IsAbs(name) || path.Clean(name) != name || name == ".." || strings.HasPrefix(name, "../") || strings.Contains(name, "\\") {
+		return fmt.Errorf("%q is not a clean relative path", h.Name)
+	}
+	target := filepath.Join(dir, filepath.FromSlash(name))
+	switch h.Typeflag {
+	case tar.TypeDir:
+		return os.MkdirAll(target, 0o755)
+	case tar.TypeReg:
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		f, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		if err != nil {
+			return err
+		}
+		_, err = io.Copy(f, io.LimitReader(r, maxLayer))
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		return err
+	default:
+		return fmt.Errorf("%q is of tar type %q, not a file or a directory", h.Name, h.Typeflag)
+	}
+}
+
+func short(rev string) string {
+	if len(rev) > 12 {
+		return rev[:12]
+	}
+	return rev
+}

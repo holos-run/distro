@@ -176,6 +176,55 @@ This was read from the code and the live organizations, not tried: turning
 it off restarts Quay, and nothing here needs it. It would matter once an
 organization had a superuser who is not its admin.
 
+## The promote step and its keys
+
+`cmd/promote` is the promote step: it takes what `cmd/render --cluster`
+pushed to `candidates`, checks the gates, attests both artifacts and copies
+them to `trusted`. Its package comment says what each gate checks and what
+the attestation holds. A failed gate copies nothing and names the gate.
+
+It attests with a cosign key, never with Sigstore's public log, which would
+publish every digest. Two key pairs, made with `cosign generate-key-pair`:
+
+| Key | Private key | Public key, committed |
+| --- | --- | --- |
+| The render worker's | the Secret `seabank-render/promote-worker-key` on shipyard: `cosign.key`, `cosign.password`, `cosign.pub` | `holos/attestation-keys/worker.pub` |
+| Break-glass's | on the platform owner's machine, not on any cluster | `holos/attestation-keys/breakglass.pub` |
+
+The worker's Secret was made by `cosign generate-key-pair
+k8s://seabank-render/promote-worker-key`, which creates it with no
+`last-applied-configuration`, so the private key was never on disk. promote
+reads the key's password from `COSIGN_PASSWORD`. Which committed key signed
+an attestation is its builder: `https://holos.run/distro/promote/worker` or
+`https://holos.run/distro/promote/breakglass`, so break-glass is recorded.
+promote reads both public keys, and the commit signing keys in
+`holos/signing-keys/`, from `main`'s head in git, not from the working tree.
+
+To check an artifact in `trusted` by hand, with a Docker config of a robot
+that reads `trusted`:
+
+```sh
+SSL_CERT_FILE=$root_ca cosign verify-attestation \
+  --key holos/attestation-keys/worker.pub --type slsaprovenance1 \
+  --insecure-ignore-tlog quay.$domain/trusted/apps:<tag>
+```
+
+`--insecure-ignore-tlog` is needed because no attestation is in a
+transparency log, by design.
+
+The last promoted commit, which a new one must descend from, is read from
+`trusted`: the newest tag of `trusted/apps` that has an attestation that
+verifies with a committed key, and the source commit that attestation
+names. A writer to `candidates` cannot change it. promote copies no
+referrer from `candidates`: the attestation it pushes to `trusted` is the
+only one it vouches for.
+
+To rotate the worker's key, delete the Secret, generate the pair again into
+it, and commit the new `cosign.pub` as `holos/attestation-keys/worker.pub`.
+Artifacts already in `trusted` keep attestations by the old key, which no
+longer verify, so the next promotion has no last promoted to order against
+until one is promoted with the new key: promote the newest commit first.
+
 ## Copying the worker's tokens to shipyard
 
 Run from a machine with both clusters' kubeconfigs, as a platform owner.

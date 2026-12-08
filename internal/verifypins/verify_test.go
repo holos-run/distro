@@ -1,4 +1,4 @@
-package main
+package verifypins
 
 import (
 	"bytes"
@@ -594,5 +594,33 @@ func TestRegistry(t *testing.T) {
 	}
 	if _, err := r.resolve(context.Background(), image, "v9.9.9"); err == nil || !strings.Contains(err.Error(), "no tag v9.9.9") {
 		t.Errorf("v9.9.9: got %v", err)
+	}
+}
+
+// TestVerifyDeployDir checks Verify, what cmd/promote runs: the rendered
+// tree is the directory it names, not holos/deploy/clusters, and the images
+// that passed come back.
+func TestVerifyDeployDir(t *testing.T) {
+	good := cluster{authVersion: "0.22.0", authDigest: auth0220, ctrlVersion: "0.23.1", ctrlDigest: ctrl0231}
+	dir := writeHolos(t, map[string]cluster{"marina": good})
+	// The committed tree renders a digest no one attested; the tree Verify
+	// is given renders the pins.
+	write(t, filepath.Join(dir, "deploy", "clusters", "marina", "components", "c1", "deployment.yaml"), "image: "+ctrlImage+":v0.23.1@"+unknown+"\n")
+	deploy := t.TempDir()
+	write(t, filepath.Join(deploy, "marina", "components", "c0", "deployment.yaml"), "image: "+ctrlImage+":v0.23.1@"+ctrl0231+"\n")
+	f := newFake()
+	images, err := verify(context.Background(), dir, deploy, new(bytes.Buffer), f, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(images) != 2 || images[1].Pin != "holosController" || images[1].Digest != ctrl0231 || !slices.Equal(images[1].Rendered, []string{"marina"}) {
+		t.Errorf("images: %+v", images)
+	}
+	write(t, filepath.Join(deploy, "marina", "components", "c1", "deployment.yaml"), "image: "+ctrlImage+":v0.23.1@"+unknown+"\n")
+	if _, err := verify(context.Background(), dir, deploy, new(bytes.Buffer), f, f); err == nil {
+		t.Error("a rendered digest that is not the pin passed")
+	}
+	if err := run(context.Background(), []string{"-holos", dir, "-deploy", deploy, "bump", "holosController", "0.23.1", "marina"}, new(bytes.Buffer), new(bytes.Buffer), f, f); err == nil {
+		t.Error("-deploy with bump was taken")
 	}
 }
