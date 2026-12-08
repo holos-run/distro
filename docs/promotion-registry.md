@@ -172,9 +172,21 @@ items 11 and 12), hold every `Application` in `argocd`:
   with `kyverno/trusted-sync`.
 
 Both refuse (`Deny`, and the webhook's `failurePolicy: Fail`), so an error,
-such as Quay being down, refuses too. Auto-sync, self-heal and status
-writes change no `spec`, so they do not call the webhook and go on while
-Kyverno or Quay is down; the shape policy holds then too.
+such as Quay being down or Kyverno unreachable, refuses too. Auto-sync,
+self-heal and status writes change no `spec`, so they do not call the
+webhook and go on while Kyverno is down; the shape policy holds then too.
+While Quay is down Argo CD itself stops: it resolves each `Application`'s
+digest in Quay on every refresh, so every `Application` reads `Unknown`
+and self-heal waits for Quay, with or without the policies.
+
+The webhook fails closed only while Kyverno's `Deployment` asks for
+replicas. Kyverno deletes its webhook configurations as it stops when the
+`Deployment` is scaled to zero or deleted, and writes them back when it
+starts, so a scale to zero turns the check off. That is the lift
+(`docs/bootstrap-and-break-glass.md`, Lifting the webhook), and it is open
+to whoever may scale `kyverno-admission-controller`: cluster admins and Argo
+CD's application controller, whose `kyverno` `Application` self-heals it
+back to three.
 
 So the trust set of what reaches Argo CD is:
 
@@ -197,9 +209,9 @@ So the trust set of what reaches Argo CD is:
   signs without releasing it, which leaves the policy's public key as it is.
 - **Not closed, by design:** the break-glass private key, on a platform
   owner's machine, which can attest anything; and a cluster admin, who can
-  delete the policies or Kyverno's webhook configuration (Argo CD's
-  self-heal puts the policies back, and Kyverno its configuration while it
-  runs).
+  delete the policies or Kyverno's webhook configuration, or scale Kyverno
+  to zero (Argo CD's self-heal puts the policies and the replicas back, and
+  Kyverno its configuration while it runs).
 - **Accepted:** an older attested digest. An attestation proves that the
   digest passed the gates once, not that it is the newest. Rollback, the
   direct pin (as `system:masters`) and a claim's owner can choose one.
