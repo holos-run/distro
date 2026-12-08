@@ -693,10 +693,10 @@ MachinesAPI: #MachinesAPI
 			appDomain:   "app.\(clusters[target].ingressDomain)"
 			org:         target
 			caConfigMap: "\(target)-root-ca"
-			// The previews-worker image of holos-run/previews at 8ff142b, which
-			// retries machines-api's refusals for a moment (Retry-After, from
-			// machines-api 0.38.0) rather than end a workflow on one.
-			image: "ghcr.io/holos-run/previews-worker:sha-8ff142b3e0df6d6178e7d1ec69313447b2cf7873@sha256:4d225edcb0b4a96acd59d0468bd45856e6bae3de21fe415cdb1b6069acbb4ec6"
+			// The previews-worker image of holos-run/previews at f921396, which
+			// starts a layer's background that a build's deploy left
+			// suspended, so a rebuild of a ready layer runs its setup.
+			image: "ghcr.io/holos-run/previews-worker:sha-f921396cdca3eb8d3bce85caa45bec67c267737c@sha256:08f4fd034abe1c49962f5ec710e3864eef97ed13435d5c2e92cc9a00e369ca29"
 		}
 	}
 
