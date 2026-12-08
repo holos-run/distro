@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "b1feddcefbe1b7a8a1de74148e15839f5cdfad95f8398108c30155b888e0c1b6",
+  "tree": "bd008032c92cacf499a5d54e2f9ca59b0f0ea0edb388cf1d3fd3bdffdea4639a",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -17136,7 +17136,7 @@
     {
       "path": "clusters/marina/components/seabank-controller/customresourcedefinition-organizations.quay.holos.run.yaml",
       "digest": {
-        "sha256": "b6a10d0c14d264108e82d430c4e51427ae482816c0442dce7ec60f5531c49ef6"
+        "sha256": "fed4ccd755e7c1846ef01a858c0e8bafd1229fcdbc99fcb328bfc1317898ee42"
       },
       "component": "marina:seabank-controller"
     },
@@ -17164,7 +17164,7 @@
     {
       "path": "clusters/marina/components/seabank-controller/deployment-seabank-controller-manager.yaml",
       "digest": {
-        "sha256": "fe9ad58c7d1288cbef698bedabddfba64b5c6dd1101bf83c71b718f7dbfd4c26"
+        "sha256": "2319b26fe91e157d976bf32c5f79eaee6134b3e8eb99414d5d31bb7782d50e89"
       },
       "component": "marina:seabank-controller"
     },
@@ -23670,7 +23670,7 @@
     {
       "path": "clusters/shipyard/components/seabank-controller/customresourcedefinition-organizations.quay.holos.run.yaml",
       "digest": {
-        "sha256": "b6a10d0c14d264108e82d430c4e51427ae482816c0442dce7ec60f5531c49ef6"
+        "sha256": "fed4ccd755e7c1846ef01a858c0e8bafd1229fcdbc99fcb328bfc1317898ee42"
       },
       "component": "shipyard:seabank-controller"
     },
@@ -23698,7 +23698,7 @@
     {
       "path": "clusters/shipyard/components/seabank-controller/deployment-seabank-controller-manager.yaml",
       "digest": {
-        "sha256": "fe9ad58c7d1288cbef698bedabddfba64b5c6dd1101bf83c71b718f7dbfd4c26"
+        "sha256": "2319b26fe91e157d976bf32c5f79eaee6134b3e8eb99414d5d31bb7782d50e89"
       },
       "component": "shipyard:seabank-controller"
     },

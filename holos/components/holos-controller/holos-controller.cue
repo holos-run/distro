@@ -121,6 +121,12 @@ import (
 //
 //	crd/quay.holos.run_organizations.yaml             sha256:650d3a1b0887315c5003b2dd26df92401a2afd0155d75892894c7eb7bee9c74c
 //
+// 0.32.1's are 0.32.0's but for the same file, whose spec.robots format
+// description says an Organization delivers at most one ArgoCD and one Kargo
+// Secret per namespace:
+//
+//	crd/quay.holos.run_organizations.yaml             sha256:baaa235110131c22c2aafd09766042705894e23e1265c3afa750b4fbb5efb2d4
+//
 // All eight CRDs, quay.holos.run's too: the manager starts a controller for
 // every kind it serves and needs each kind's CRD to start. From 0.25.0 the
 // ninth, Atespace's, on every cluster, though the manager starts its

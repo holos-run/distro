@@ -68,8 +68,8 @@ pins: shipyard: {
 	}
 
 	holosController: {
-		version:       "0.32.0"
-		digest:        "sha256:548f311a07c5e5d52165a082b47155ce2542b4a884502ecbca1f0ef3f99a3f2e"
+		version:       "0.32.1"
+		digest:        "sha256:4d6e07d0c5356d0d54580bdbebc2dbdd2e3dba72f4f9633b973c8931bd2ba989"
 		atespacesOnly: true
 	}
 
