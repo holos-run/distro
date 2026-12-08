@@ -7,7 +7,8 @@ docsite: false
 
 This runbook is for a platform owner. It says what the two promotion
 organizations on a cluster's own Quay hold, who can write to them, and how
-the render worker's tokens are copied to shipyard and rotated. It is part of
+the render worker's tokens are copied to shipyard and rotated.
+[`render-worker.md`](render-worker.md) is the worker's own runbook. It is part of
 the Attested_Promotion planning project: the render worker on shipyard
 pushes what it renders to `candidates` on the target cluster's Quay, and its
 promote step copies what passed the gates to `trusted`, which the target's
@@ -259,10 +260,7 @@ root_ca=$HOME/$cluster-root-ca.pem
 src=$HOME/.config/holos/talos/$cluster/kubeconfig
 dst=$HOME/.config/holos/talos/shipyard/kubeconfig
 
-# The worker's namespace, until the worker's component renders it.
-KUBECONFIG=$dst kubectl create namespace seabank-render --dry-run=client -o yaml |
-  KUBECONFIG=$dst kubectl apply -f -
-
+# The worker's namespace is the render-worker component's (docs/render-worker.md).
 for s in candidates-render candidates-promote trusted-promote; do
   # --server-side: a client-side apply would copy the whole Secret, token
   # included, into the annotation kubectl.kubernetes.io/last-applied-configuration.

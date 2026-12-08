@@ -356,6 +356,15 @@ func TestClaimTemporalRender(t *testing.T) {
 			}
 			continue
 		}
+		// The platform's workers' namespaces too (Temporal.platform): the
+		// render worker's, named for its Kubernetes namespace.
+		if worker := filepath.Join(dir, "components", "render-worker"); dirExists(worker) {
+			for _, o := range readTemporalObjects(t, worker) {
+				if o.kind() == "Namespace" {
+					opted = append(opted, o.name())
+				}
+			}
+		}
 		slices.Sort(opted)
 		checkNamespaceJob(t, cluster, readTemporalObjects(t, temporal), opted)
 	}
@@ -475,4 +484,9 @@ func TestClaimTemporal(t *testing.T) {
 			checkNamespaceJob(t, tc.cluster, readTemporalObjects(t, filepath.Join(base, "temporal")), claims)
 		})
 	}
+}
+
+func dirExists(dir string) bool {
+	st, err := os.Stat(dir)
+	return err == nil && st.IsDir()
 }

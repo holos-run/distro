@@ -84,6 +84,7 @@ data:
     project-splunk: a component of the platform has it
     project-temporal-smoke: a component of the platform has it
     quay: a component of the platform has it
+    render-worker: a component of the platform has it
     ri-pienaar: it is a person's username
     rustfs: a component of the platform has it
     sam-okafor: it is a person's username

@@ -613,6 +613,17 @@ import (
 		}
 	}
 
+	// renderWorker is the render worker's image, ghcr.io/holos-run/render-worker
+	// (components/render-worker.cue): version is images/render-worker/VERSION
+	// as the Publish images workflow built it, the image's tag, and digest
+	// its index digest from the run's summary (docs/forks.md, Images).
+	// Optional, as only a cluster that names render-worker pins it, and cue
+	// vet refuses one that names it without this pin (clusters.cue).
+	renderWorker?: {
+		version: #Version
+		digest:  #Digest
+	}
+
 	// trustManager is the chart's version, its image's, and the public CA
 	// package its Bundles can include.
 	trustManager: {

@@ -256,6 +256,13 @@ pins: shipyard: {
 	// temporal-worker-controller 1.15.0, from its two OCI charts 0.34.0,
 	// whose appVersion it is. It needs a Temporal server of 1.29.1 or later,
 	// with worker deployment versioning on (components/temporal).
+	// The render worker (components/render-worker.cue), from the Publish
+	// images workflow's run of images/render-worker at this version.
+	renderWorker: {
+		version: "0.1.0"
+		digest:  "sha256:f2c2f7ae0d4d778094c46222fe2557b4ff38a0549cb9a0af91f20491219e43c3"
+	}
+
 	temporalWorkerController: {
 		version: "1.15.0"
 		chart:   "0.34.0"
