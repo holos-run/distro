@@ -8,10 +8,11 @@ package holos
 // makes both as holos-controller Organizations with their robots, and
 // docs/promotion-registry.md is the runbook for the tokens.
 //
-// Every repository in both is private: Quay makes a repository private when
-// a push creates it (CREATE_PRIVATE_REPO_ON_PUSH, components/quay), and no
-// Repository here makes one public, so the anonymous pull that
-// FEATURE_ANONYMOUS_ACCESS allows for the demo organization is refused here.
+// Every repository in both is private: each is a Repository record with
+// visibility private (repositories, below), since a robot cannot make one by
+// pushing, so the anonymous pull that FEATURE_ANONYMOUS_ACCESS allows for the
+// demo organization is refused here. CREATE_PRIVATE_REPO_ON_PUSH
+// (components/quay) covers a repository a person makes by pushing.
 Promotion: {
 	// enabled is whether the cluster promotes from its trusted organization:
 	// it runs Quay and names kargo, which watches trusted.
@@ -41,7 +42,8 @@ Promotion: {
 	// repositories in the organization, which a robot is only through a
 	// team, and the controller puts its robots in no team, so a push robot's
 	// push to a repository that does not exist is refused. The robots get
-	// their roles on each through the organization's default permissions.
+	// their roles on each from the controller's grant on the repository and
+	// the organization's default permissions.
 	// The two are the per-cluster artifacts cmd/render pushes, the
 	// components artifact and the apps artifact that names it by digest
 	// (cmd-render-renders-two-reproducible-artifacts-per-cluster): a new
@@ -50,8 +52,12 @@ Promotion: {
 
 	// organizations are the two, by name, with their robots, each by its
 	// short name: Quay names it <organization>+<name>. Each robot holds its
-	// role on every repository in the organization, and each Secret is named
-	// <organization>-<robot>.
+	// role on every repository in the organization: the controller grants it
+	// on each repository that exists, and an organization default permission
+	// gives it on each one made later. Each Secret is named
+	// <organization>-<robot>. The controller's ownership marker,
+	// <organization>+holos-owner, is beside them, with no repository
+	// permissions.
 	//
 	//   - candidates+render pushes the render worker's artifacts.
 	//   - candidates+promote pulls them for the promote step's gates and copy.
