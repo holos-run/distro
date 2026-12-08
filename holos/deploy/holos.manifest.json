@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "3e52af848e20844136768e8813898dc84e67d45b04f0f719bc0e19309e91638e",
+  "tree": "cf5aae827a76705c0f3bc374fa6efb6b5b9eaedc55a8dfd762db38391957596e",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -23411,7 +23411,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/ciliumnetworkpolicy-render-worker-render-egress.yaml",
       "digest": {
-        "sha256": "1aa4f8321620ff9fb65f641607d37061b346a558e5af19ad5ed4d1ddc9999774"
+        "sha256": "f0f9579b0a3c2aa09224ae5af73582d1850104761ec3ca1f2ec5200d0d2042cf"
       },
       "component": "shipyard:render-worker"
     },

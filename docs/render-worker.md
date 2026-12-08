@@ -92,7 +92,12 @@ would still have kept a workspace between renders.
   attestations and Sigstore's TUF roots from, each target's Quay, the ingress
   gateway (Temporal's frontend, at `temporal-grpc.<domain>`) and the
   Kubernetes API. A render Job reaches GitHub, Go's module proxy and checksum
-  database, and each target's Quay.
+  database, `storage.googleapis.com`, where the proxy redirects the download
+  of some module zips, and each target's Quay. That host serves every
+  Cloud Storage bucket, so it widens what a render could fetch, and a lying
+  render could send data out through a signed upload URL. A render holds no
+  credential worth sending: the candidates robot can only push candidates,
+  which promote checks.
 - **Nodes.** A render Job's pod is never scheduled on the promote worker's
   node, and the promote worker never on a render's: required pod
   anti-affinity both ways.
