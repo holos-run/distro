@@ -10211,6 +10211,36 @@ render. Render one component with
 `holos render platform --selector component=cilium`, with `.tools/bin` on
 `PATH` (`PATH=$(./tools.sh bin):$PATH`).
 
+**cmd/render.** From the repository's root, `go run ./cmd/render` does what
+`render.sh` does, step for step, into `deploy/`; `render.sh` stays, and CI
+runs it. With a site directory, whose values are not in the checkout, it
+renders that site's clusters outside it:
+
+```sh
+go run ./cmd/render --site-dir <site> --out <dir>   # or HOLOS_SITE_DIR=<site>
+```
+
+The site's CUE is under `<site>/cue/`, laid out as this module is: files of
+package holos at its root, a cluster's pins in `cue/pins/<cluster>.cue`. A
+site adds files and replaces none, and says which clusters it sets the
+values of with `site: clusters: ["<cluster>"]` in a file of package holos.
+cmd/render copies the module, all of it but `deploy/`, to a temporary
+directory, adds the site's files there and renders only those clusters, with
+`--write-to <dir>`. The copy has no link into `holos/`, so nothing holos
+writes, not even a chart it pulls for a version a site pins, reaches the
+checkout. It refuses a site directory in the git checkout, and an `--out` in
+it, holding it, holding a link, or holding anything but a previous render.
+After the render it fails when a file of a site's cluster holds an example
+value, an RFC 5737 or RFC 3849 address or an RFC 2606 name, with the file and
+the line. The check depends on the module's defaults for a site's values
+being example values, such as `*"192.0.2.10" | string`, so that a value the
+site leaves out renders as the example; it cannot find a default that is
+not one. It does not read a
+CustomResourceDefinition, whose upstream descriptions name example.com, or
+names under `.invalid`, an upstream sentinel, or `.localhost`, a laptop
+site's own zone. A CUE error in a site's file names it in `<site>/cue/`. The
+header of `cmd/render/main.go` has the details.
+
 **Merge conflicts on the manifest.** Two branches that both change
 `deploy/` both change `deploy/holos.manifest.json`, and a merge or rebase
 stops on it and its `.sha256`. Never edit the manifest by hand, and never
