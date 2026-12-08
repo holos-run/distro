@@ -212,18 +212,36 @@ SSL_CERT_FILE=$root_ca cosign verify-attestation \
 `--insecure-ignore-tlog` is needed because no attestation is in a
 transparency log, by design.
 
-The last promoted commit, which a new one must descend from, is read from
-`trusted`: the newest tag of `trusted/apps` that has an attestation that
-verifies with a committed key, and the source commit that attestation
-names. A writer to `candidates` cannot change it. promote copies no
-referrer from `candidates`: the attestation it pushes to `trusted` is the
-only one it vouches for.
+The floor, the last promoted commit, which a new one must descend from, is
+read from `trusted`: the newest tag of `trusted/apps` must have an
+attestation that verifies with a committed key and names that tag, the apps
+artifact and the cluster, and its commit is the source commit that
+attestation names. A writer to `candidates` cannot change it. promote copies
+no referrer from `candidates`: the attestation it pushes to `trusted` is the
+only one it vouches for. A commit is on main only if it is on main's
+first-parent line, a merge or a direct push that was main's head; a commit
+of a branch merged into main is refused, signed or not. Main's head itself
+must be the head GitHub names now, read with `git ls-remote`, and signed by
+a key in `holos/signing-keys/`, since every key promote trusts is read from
+it.
+
+With no floor, promote refuses: when `trusted/apps` has no tag, and when its
+newest tag has no attestation that verifies. A platform owner makes the
+first promotion to a cluster by hand with `--allow-no-floor`, for the newest
+commit on main, and the worker never passes it.
+
+The candidate, `cmd/render`'s JSON, is a trusted input: the workflow passes
+it from its render step to its promote step, and break-glass from its own
+render. promote checks that the registry holds what it names, the digests
+and the tree digest of the render's `holos.manifest.json`, but does not
+render again. Run one promotion per cluster at a time: two at once can both
+pass the floor before either copies.
 
 To rotate the worker's key, delete the Secret, generate the pair again into
 it, and commit the new `cosign.pub` as `holos/attestation-keys/worker.pub`.
-Artifacts already in `trusted` keep attestations by the old key, which no
-longer verify, so the next promotion has no last promoted to order against
-until one is promoted with the new key: promote the newest commit first.
+Attestations by the old key no longer verify, so the newest tag in `trusted`
+is no floor, and promote refuses until a platform owner promotes the newest
+commit on main with the new key and `--allow-no-floor`.
 
 ## Copying the worker's tokens to shipyard
 

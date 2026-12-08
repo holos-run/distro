@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -122,6 +123,37 @@ func (c *checkout) expectedTag(ctx context.Context, rev string) (string, error) 
 	return fmt.Sprintf("%08d-%s-%s", count, time.Unix(secs, 0).UTC().Format("20060102T150405Z"), rev[:12]), nil
 }
 
+// keyID is a long key ID, or a fingerprint, as signing-keys/ names a file.
+var keyID = regexp.MustCompile(`^([0-9A-F]{16}|[0-9A-F]{40})$`)
+
+// firstParent is the commits on the first-parent line of rev: for main, the
+// commits that were main's head, each merge and each direct push, and not
+// the commits of a branch merged into it.
+func (c *checkout) firstParent(ctx context.Context, rev string) (map[string]bool, error) {
+	out, err := c.git(ctx, "rev-list", "--first-parent", rev)
+	if err != nil {
+		return nil, err
+	}
+	line := map[string]bool{}
+	for _, r := range strings.Fields(out) {
+		line[r] = true
+	}
+	return line, nil
+}
+
+// remoteMain is the commit refs/heads/main names in the repository at url.
+func (c *checkout) remoteMain(ctx context.Context, url string) (string, error) {
+	out, err := c.git(ctx, "ls-remote", "--exit-code", "--end-of-options", url, "refs/heads/main")
+	if err != nil {
+		return "", err
+	}
+	f := strings.Fields(out)
+	if len(f) != 2 || !hexRevision.MatchString(f[0]) {
+		return "", fmt.Errorf("git ls-remote %s refs/heads/main: %q", url, out)
+	}
+	return f[0], nil
+}
+
 // isAncestor reports whether a is b or one of its ancestors.
 func (c *checkout) isAncestor(ctx context.Context, a, b string) (bool, error) {
 	cmd := exec.CommandContext(ctx, "git", "merge-base", "--is-ancestor", a, b)
@@ -186,7 +218,11 @@ func (c *checkout) verifyCommit(ctx context.Context, mainRev, rev string) (strin
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return "", fmt.Errorf("importing %s%s: %w: %s", c.prefix, f, err, strings.TrimSpace(string(out)))
 		}
-		ids = append(ids, strings.ToUpper(strings.TrimSuffix(path.Base(f), ".asc")))
+		id := strings.ToUpper(strings.TrimSuffix(path.Base(f), ".asc"))
+		if !keyID.MatchString(id) {
+			return "", fmt.Errorf("%s%s is not named <long key ID>.asc", c.prefix, f)
+		}
+		ids = append(ids, id)
 	}
 	if len(ids) == 0 {
 		return "", fmt.Errorf("main, at %s, has no key in %s%s/", mainRev, c.prefix, signingKeysDir)
@@ -244,7 +280,7 @@ func checkStatus(status string, ids []string, runErr error) (string, error) {
 		return "", fmt.Errorf("no good signature: %s", strings.TrimSpace(status))
 	}
 	for _, id := range ids {
-		if strings.HasSuffix(strings.ToUpper(primary), id) {
+		if keyID.MatchString(id) && strings.HasSuffix(strings.ToUpper(primary), id) {
 			return primary, nil
 		}
 	}

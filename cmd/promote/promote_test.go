@@ -8,7 +8,9 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -48,6 +50,17 @@ type fixture struct {
 	host     string
 	commits  map[string]string
 	pinsSeen []string
+	// main is --main, refs/heads/main if empty.
+	main string
+	// wrapTrusted, if set, wraps the trusted repositories.
+	wrapTrusted func(opener) opener
+}
+
+func (f *fixture) mainRef() string {
+	if f.main != "" {
+		return f.main
+	}
+	return "refs/heads/main"
 }
 
 const password = "test-password"
@@ -113,7 +126,14 @@ func newFixture(t *testing.T) *fixture {
 	f.commit("c4", f.trusted)
 	f.git("checkout", "-q", "side")
 	f.commit("off-main", f.trusted)
+	// A pull request merged into main: its own commit is reachable from
+	// main, but was never main's head.
+	f.git("checkout", "-q", "-b", "pr", "main")
+	f.commit("pr-commit", f.trusted)
 	f.git("checkout", "-q", "main")
+	f.git("-c", "user.signingkey="+f.trusted, "merge", "-q", "--no-ff", "-S", "-m", "Merge pull request", "pr")
+	f.commits["merge"] = f.git("rev-parse", "HEAD")
+	f.git("tag", "at-c4", f.commits["c4"])
 
 	srv := httptest.NewServer(quayReferrers(registry.New(registry.WithReferrersSupport(true), registry.Logger(nopLogger()))))
 	t.Cleanup(srv.Close)
@@ -185,9 +205,17 @@ func (f *fixture) commit(name, key string) {
 	f.commits[name] = f.git("rev-parse", "HEAD")
 }
 
+// pushOpts change what push pushes.
+type pushOpts struct {
+	appsExtra       string // more content in the apps artifact's file
+	componentsAnnot string // the apps artifact's run.holos.distro.components, if not the components digest
+}
+
 // push pushes a candidate of the commit to candidates, as cmd/render would,
 // and returns cmd/render's output for it.
-func (f *fixture) push(name string) candidate {
+func (f *fixture) push(name string) candidate { return f.pushWith(name, pushOpts{}) }
+
+func (f *fixture) pushWith(name string, o pushOpts) candidate {
 	f.t.Helper()
 	ctx := context.Background()
 	rev := f.commits[name]
@@ -196,15 +224,30 @@ func (f *fixture) push(name string) candidate {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	c := candidate{Cluster: "marina", Revision: rev, Source: "https://github.com/example/distro.git", Tag: tag, Manifest: manifestDigest{SHA256: "aa", Tree: "bb"}}
-	comps := f.pushArtifact("components", rev, c.Source, tag, nil, map[string]string{
+	// The source is the fixture's checkout, where git ls-remote reads main.
+	c := candidate{Cluster: "marina", Revision: rev, Source: f.dir, Tag: tag}
+	compsFiles := map[string]string{
 		"components/hello/deployment.yaml": "image: ghcr.io/holos-run/holos-controller:v0.1.0@sha256:" + strings.Repeat("0", 64) + "\n# " + name + "\n",
-	})
+	}
+	comps := f.pushArtifact("components", rev, c.Source, tag, nil, compsFiles)
 	c.Components = artifactRef{Repository: f.host + "/candidates/components", Digest: comps.String()}
-	apps := f.pushArtifact("apps", rev, c.Source, tag, map[string]string{componentsAnnotation: comps.String()}, map[string]string{
-		"components/argocd-apps/application-hello.yaml": "digest: " + comps.String() + "\n",
-	})
+	annot := comps.String()
+	if o.componentsAnnot != "" {
+		annot = o.componentsAnnot
+	}
+	appsFiles := map[string]string{
+		"components/argocd-apps/application-hello.yaml": "digest: " + comps.String() + "\n" + o.appsExtra,
+	}
+	apps := f.pushArtifact("apps", rev, c.Source, tag, map[string]string{componentsAnnotation: annot}, appsFiles)
 	c.Apps = artifactRef{Repository: f.host + "/candidates/apps", Digest: apps.String()}
+	var entries []treeEntry
+	for _, files := range []map[string]string{compsFiles, appsFiles} {
+		for p, data := range files {
+			sum := sha256.Sum256([]byte(data))
+			entries = append(entries, treeEntry{path: "clusters/marina/" + p, sha256: hex.EncodeToString(sum[:])})
+		}
+	}
+	c.Manifest = manifestDigest{SHA256: strings.Repeat("a", 64), Tree: treeDigest(entries)}
 	return c
 }
 
@@ -257,8 +300,8 @@ func (f *fixture) pushArtifact(kind, rev, source, tag string, extra map[string]s
 	return md.Digest
 }
 
-// promote runs the command on c with the named key.
-func (f *fixture) promote(c candidate, key string, pinsErr error) (*result, error) {
+// promote runs the command on c with the named key, and extra flags.
+func (f *fixture) promote(c candidate, key string, pinsErr error, extra ...string) (*result, error) {
 	f.t.Helper()
 	data, _ := json.Marshal(c)
 	var stdout, stderr bytes.Buffer
@@ -283,7 +326,7 @@ func (f *fixture) promote(c candidate, key string, pinsErr error) (*result, erro
 		return []verifypins.Image{{Pin: "holosController", Image: "ghcr.io/holos-run/holos-controller", Version: "0.1.0", Digest: "sha256:" + strings.Repeat("0", 64), Pinned: []string{"marina"}}}, nil
 	}
 	err := run(context.Background(),
-		[]string{"--candidate", "-", "--key", f.keys[key], "--holos", filepath.Join(f.dir, "holos"), "--main", "refs/heads/main", "--invocation", "test"},
+		append([]string{"--candidate", "-", "--key", f.keys[key], "--holos", filepath.Join(f.dir, "holos"), "--main", f.mainRef(), "--invocation", "test"}, extra...),
 		bytes.NewReader(data), &stdout, &stderr,
 		func(k string) string {
 			if k == "COSIGN_PASSWORD" {
@@ -291,7 +334,7 @@ func (f *fixture) promote(c candidate, key string, pinsErr error) (*result, erro
 			}
 			return ""
 		},
-		deps{pins: pins, plainHTTP: true, now: func() time.Time { return time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC) }})
+		deps{pins: pins, plainHTTP: true, now: func() time.Time { return time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC) }, wrapTrusted: f.wrapTrusted})
 	f.t.Log(stderr.String())
 	if stdout.Len() == 0 {
 		return nil, err
@@ -344,9 +387,12 @@ func (f *fixture) refused(res *result, err error, c candidate, gate, contains st
 func TestPromote(t *testing.T) {
 	f := newFixture(t)
 
-	// The first promotion: c2, with the worker's key.
+	// The first promotion: c2, with the worker's key. With no floor, it is
+	// refused, unless given by hand.
 	c2 := f.push("c2")
 	res, err := f.promote(c2, "worker", nil)
+	f.refused(res, err, c2, gateNewer, "holds no tag")
+	res, err = f.promote(c2, "worker", nil, "--allow-no-floor")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,6 +459,23 @@ func TestPromote(t *testing.T) {
 		res, err := f.promote(c, "worker", nil)
 		f.refused(res, err, c, gateSigned, "not in signing-keys/")
 	})
+	t.Run("commit of a branch merged into main", func(t *testing.T) {
+		c := f.push("pr-commit")
+		res, err := f.promote(c, "worker", nil)
+		f.refused(res, err, c, gateOnMain, "not on its first-parent line")
+		for _, g := range res.Gates {
+			if g.Gate == gateSigned && !g.Passed {
+				t.Errorf("the merged commit's signature: %s", g.Detail)
+			}
+		}
+	})
+	t.Run("stale main", func(t *testing.T) {
+		f.main = "at-c4"
+		defer func() { f.main = "" }()
+		c := f.push("c3")
+		res, err := f.promote(c, "worker", nil)
+		f.refused(res, err, c, gateMain, "fetch it")
+	})
 	t.Run("commit not on main", func(t *testing.T) {
 		c := f.push("off-main")
 		res, err := f.promote(c, "worker", nil)
@@ -456,6 +519,237 @@ func TestPromote(t *testing.T) {
 	c3 := f.push("c3")
 	res, err = f.promote(c3, "worker", nil)
 	f.refused(res, err, c3, gateNewer, "not newer than "+c4.Revision)
+
+	// The merge of the pull request, a merge on main, is promoted.
+	m := f.push("merge")
+	res, err = f.promote(m, "worker", nil)
+	if err != nil || !res.Promoted || res.Last.Revision != c4.Revision {
+		t.Fatalf("the merge: %v %+v", err, res)
+	}
+}
+
+// failTag fails the first Tag on its repository.
+type failTag struct {
+	repository
+	fail *bool
+}
+
+func (r failTag) Tag(ctx context.Context, desc ocispec.Descriptor, ref string) error {
+	if *r.fail {
+		*r.fail = false
+		return errors.New("injected: the registry went away")
+	}
+	return r.repository.Tag(ctx, desc, ref)
+}
+
+// pushRogue pushes to trusted a referrer of the artifact dgst in repo, an
+// attestation signed with a key main does not commit, that says what st
+// says.
+func (f *fixture) pushRogue(t *testing.T, repo, dgst string, st statement) {
+	t.Helper()
+	ctx := context.Background()
+	data, _ := os.ReadFile(f.keys["rogue"])
+	key, err := parsePrivateKey(data, []byte(password))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := f.repo("trusted/" + repo)
+	desc, err := r.Resolve(ctx, dgst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := sign(st, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := referrer(b, desc, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct {
+		d    ocispec.Descriptor
+		data []byte
+	}{{a.configDesc, emptyConfig}, {a.bundleDesc, a.bundle}, {a.desc, a.manifest}} {
+		if err := r.Push(ctx, x.d, bytes.NewReader(x.data)); err != nil && !errors.Is(err, errdef.ErrAlreadyExists) {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestRefusals(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+
+	// A copy that fails after components: the second run finishes it, with
+	// one attestation of each.
+	c2 := f.push("c2")
+	fail := true
+	f.wrapTrusted = func(o opener) opener {
+		return func(name string) (repository, error) {
+			r, err := o(name)
+			if err == nil && strings.HasSuffix(name, "/apps") {
+				r = failTag{r, &fail}
+			}
+			return r, err
+		}
+	}
+	res, err := f.promote(c2, "worker", nil, "--allow-no-floor")
+	if err == nil || !strings.Contains(err.Error(), "injected") || res.Promoted {
+		t.Fatalf("the failed copy: %v %+v", err, res)
+	}
+	if f.inTrusted("components", c2.Tag) == "" || f.inTrusted("apps", c2.Tag) != "" {
+		t.Fatal("not a partial copy")
+	}
+	f.wrapTrusted = nil
+	if res, err = f.promote(c2, "worker", nil, "--allow-no-floor"); err != nil || !res.Promoted {
+		t.Fatalf("the second run: %v %+v", err, res)
+	}
+	for _, kind := range []string{"components", "apps"} {
+		d := c2.Components.Digest
+		if kind == "apps" {
+			d = c2.Apps.Digest
+		}
+		if n := f.referrers(t, kind, d); n != 1 {
+			t.Errorf("%d attestations of %s", n, kind)
+		}
+	}
+
+	t.Run("same commit, another apps artifact", func(t *testing.T) {
+		c := f.pushWith("c2", pushOpts{appsExtra: "# another render\n"})
+		res, err := f.promote(c, "worker", nil)
+		var re refusedError
+		if !errors.As(err, &re) {
+			t.Fatalf("not refused: %v", err)
+		}
+		f.gateFailed(res, gateNewer, "not this candidate's apps artifact")
+		f.gateFailed(res, gateTrustedTag, "a tag is never moved")
+		if got := f.inTrusted("apps", c.Tag); got != c2.Apps.Digest {
+			t.Errorf("trusted apps:%s moved to %s", c.Tag, got)
+		}
+		f.push("c2") // put the candidate back
+	})
+
+	// A referrer of c2's apps signed with a rogue key, saying it is c4:
+	// ignored, so c3 is newer than the floor, c2.
+	st := f.attestationOf(t, "apps", c2.Apps.Digest)
+	st.Predicate.BuildDefinition.ResolvedDependencies[0].Digest["gitCommit"] = f.commits["c4"]
+	st.Predicate.RunDetails.Builder.ID = "https://holos.run/distro/promote/worker"
+	f.pushRogue(t, "apps", c2.Apps.Digest, st)
+	c3 := f.push("c3")
+	if res, err := f.promote(c3, "worker", nil); err != nil || !res.Promoted || res.Last.Revision != c2.Revision {
+		t.Fatalf("c3 over a rogue referrer: %v %+v", err, res)
+	}
+
+	t.Run("a key only in the working tree", func(t *testing.T) {
+		file := filepath.Join(f.dir, "holos", "attestation-keys", "worker.pub")
+		orig, _ := os.ReadFile(file)
+		data, _ := os.ReadFile(f.keys["rogue"])
+		key, _ := parsePrivateKey(data, []byte(password))
+		der, _ := x509.MarshalPKIXPublicKey(&key.PublicKey)
+		os.WriteFile(file, pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}), 0o644)
+		defer os.WriteFile(file, orig, 0o644)
+		c := f.push("c4")
+		res, err := f.promote(c, "rogue", nil)
+		f.refused(res, err, c, gateAttestation, "no signature of the attestation verifies with a committed key")
+	})
+	t.Run("apps names another components artifact", func(t *testing.T) {
+		c := f.pushWith("c4", pushOpts{componentsAnnot: c2.Components.Digest})
+		res, err := f.promote(c, "worker", nil)
+		f.refused(res, err, c, gateCandidate, "run.holos.distro.components")
+	})
+	t.Run("the files are not the render's tree", func(t *testing.T) {
+		c := f.push("c4")
+		c.Manifest.Tree = strings.Repeat("b", 64)
+		res, err := f.promote(c, "worker", nil)
+		f.refused(res, err, c, gateCandidate, "tree digest")
+	})
+	t.Run("the tag names another artifact in trusted", func(t *testing.T) {
+		c := f.push("c4")
+		r := f.repo("trusted/components")
+		desc, err := r.Resolve(ctx, c3.Components.Digest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Tag(ctx, desc, c.Tag); err != nil {
+			t.Fatal(err)
+		}
+		res, err := f.promote(c, "worker", nil)
+		var re refusedError
+		if !errors.As(err, &re) {
+			t.Fatalf("not refused: %v", err)
+		}
+		f.gateFailed(res, gateTrustedTag, "a tag is never moved")
+		if got := f.inTrusted("apps", c.Tag); got != "" {
+			t.Errorf("trusted apps:%s is %s", c.Tag, got)
+		}
+	})
+	t.Run("the newest tag has no attestation of it", func(t *testing.T) {
+		// A tag that sorts last, on an artifact whose attestations are of
+		// another tag, or rogue.
+		r := f.repo("trusted/apps")
+		desc, err := r.Resolve(ctx, c2.Apps.Digest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Tag(ctx, desc, "99999999-20991231T000000Z-ffffffffffff"); err != nil {
+			t.Fatal(err)
+		}
+		m := f.push("merge")
+		res, err := f.promote(m, "worker", nil)
+		f.refused(res, err, m, gateNewer, "the newest tag, has no attestation of it")
+		res, err = f.promote(m, "worker", nil, "--allow-no-floor")
+		if err != nil || !res.Promoted || res.Last.Revision != c3.Revision {
+			t.Fatalf("with --allow-no-floor: %v %+v", err, res)
+		}
+	})
+}
+
+// gateFailed checks that gate failed and says contains.
+func (f *fixture) gateFailed(res *result, gate, contains string) {
+	f.t.Helper()
+	for _, g := range res.Gates {
+		if g.Gate == gate {
+			if g.Passed || !strings.Contains(g.Detail, contains) {
+				f.t.Errorf("gate %s: passed %v: %q does not say %q", gate, g.Passed, g.Detail, contains)
+			}
+			return
+		}
+	}
+	f.t.Errorf("no gate %s", gate)
+}
+
+func TestExpectedTag(t *testing.T) {
+	dir := t.TempDir()
+	git := func(args ...string) string {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "HOME="+dir,
+			"GIT_AUTHOR_DATE=2026-12-08T15:30:00Z", "GIT_COMMITTER_DATE=2026-12-08T15:30:00Z")
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q", "-b", "main")
+	git("config", "user.name", "T")
+	git("config", "user.email", "t@example.com")
+	for i := range 3 {
+		git("commit", "-q", "--allow-empty", "--no-gpg-sign", "-m", fmt.Sprint(i))
+	}
+	rev := git("rev-parse", "HEAD")
+	co := &checkout{top: dir}
+	got, err := co.expectedTag(context.Background(), rev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "00000003-20261208T153000Z-" + rev[:12]; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	parent, _ := co.expectedTag(context.Background(), rev+"~1")
+	if parent >= got {
+		t.Errorf("the parent's tag %s does not sort before %s", parent, got)
+	}
 }
 
 func (f *fixture) referrers(t *testing.T, kind, dgst string) int {
@@ -477,7 +771,7 @@ func (f *fixture) attestationOf(t *testing.T, kind, dgst string) statement {
 		t.Fatal(err)
 	}
 	keys := f.keysAtMain(t)
-	v, _, skipped, err := findAttestation(context.Background(), r, desc, keys)
+	v, _, skipped, err := findAttestation(context.Background(), r, desc, keys, nil)
 	if err != nil || v == nil {
 		t.Fatalf("no attestation of %s: %v %v", dgst, err, skipped)
 	}
@@ -565,6 +859,10 @@ func TestCheckStatus(t *testing.T) {
 		if _, err := checkStatus(status, ids, nil); err == nil {
 			t.Errorf("%s: passed", name)
 		}
+	}
+	// A key file whose name gives no ID matches no signature.
+	if _, err := checkStatus(good, []string{""}, nil); err == nil {
+		t.Error("an empty key ID matched")
 	}
 }
 

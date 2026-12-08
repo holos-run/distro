@@ -122,9 +122,11 @@ func unpack(layer []byte, dir string) error {
 }
 
 // findAttestation is the first referrer of desc in r that is a sigstore
-// bundle that verifies with a committed key, with desc as its subject.
-// Referrers that do not verify are skipped and named in skipped.
-func findAttestation(ctx context.Context, r repository, desc ocispec.Descriptor, keys []committedKey) (*verified, ocispec.Descriptor, []string, error) {
+// bundle that verifies with a committed key, with desc as its subject, and
+// whose statement accept, if given, takes. Referrers that do not are skipped
+// and named in skipped: a referrer anyone pushed is never trusted for being
+// there.
+func findAttestation(ctx context.Context, r repository, desc ocispec.Descriptor, keys []committedKey, accept func(statement) error) (*verified, ocispec.Descriptor, []string, error) {
 	var refs []ocispec.Descriptor
 	// Every referrer, not those of the bundle's artifact type: a registry
 	// may report a referrer's config media type as its artifact type, as
@@ -145,6 +147,9 @@ func findAttestation(ctx context.Context, r repository, desc ocispec.Descriptor,
 		b, err := readAttestation(ctx, r, ref, desc)
 		if err == nil {
 			v, err = verifyBundleOf(b, keys, desc.Digest)
+		}
+		if err == nil && accept != nil {
+			err = accept(v.statement)
 		}
 		if err != nil {
 			skipped = append(skipped, fmt.Sprintf("%s: %v", ref.Digest, err))
@@ -184,10 +189,9 @@ func verifyBundleOf(b rawBundle, keys []committedKey, want digest.Digest) (*veri
 }
 
 // lastPromoted is the artifact of the newest tag of trusted's apps
-// repository that has an attestation verified with a committed key, and the
-// source commit that attestation names. Its tag sorts last: cmd/render's
-// tags sort in commit order. A tag with no such attestation was not
-// promoted by this command, and is passed over.
+// repository, the floor a new promotion must be newer than, and the source
+// commit its attestation names. Its tag sorts last: cmd/render's tags sort in
+// commit order.
 type lastPromoted struct {
 	Tag      string `json:"tag"`
 	Revision string `json:"revision"`
@@ -195,7 +199,19 @@ type lastPromoted struct {
 	Builder  string `json:"builder"`
 }
 
-func findLastPromoted(ctx context.Context, apps repository, keys []committedKey, log func(string, ...any)) (*lastPromoted, error) {
+// errNoFloor is findLastPromoted's error when there is no floor to order
+// against: trusted's apps has no tag, or its newest tag has no attestation
+// that verifies.
+var errNoFloor = errors.New("no floor")
+
+// findLastPromoted reads the floor from trusted's apps repository: the
+// newest tag must have an attestation that verifies with a committed key and
+// names that tag, the apps artifact and the cluster, and its commit is the
+// source commit the attestation names. Without one, it fails with
+// errNoFloor, unless allowNoFloor, when it falls back to the newest tag that
+// has one, or to none: the first promotion to a cluster, and the first after
+// the worker's key is rotated, need it, given by hand.
+func findLastPromoted(ctx context.Context, apps repository, keys []committedKey, cluster string, allowNoFloor bool, log func(string, ...any)) (*lastPromoted, error) {
 	var tags []string
 	err := apps.Tags(ctx, "", func(ts []string) error {
 		tags = append(tags, ts...)
@@ -204,19 +220,36 @@ func findLastPromoted(ctx context.Context, apps repository, keys []committedKey,
 	if err != nil && !isNotFound(err) {
 		return nil, fmt.Errorf("listing the tags of trusted's apps: %w", err)
 	}
+	if len(tags) == 0 {
+		if allowNoFloor {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("%w: trusted's apps holds no tag, so nothing orders this promotion; the first promotion to a cluster is made by hand with --allow-no-floor", errNoFloor)
+	}
 	slices.Sort(tags)
 	slices.Reverse(tags)
-	for _, tag := range tags {
+	for i, tag := range tags {
 		desc, err := apps.Resolve(ctx, tag)
 		if err != nil {
 			return nil, fmt.Errorf("resolving trusted's apps:%s: %w", tag, err)
 		}
-		v, _, skipped, err := findAttestation(ctx, apps, desc, keys)
+		accept := func(st statement) error {
+			ep := st.Predicate.BuildDefinition.ExternalParameters
+			if ep.Tag != tag || ep.Artifact != "apps" || ep.Cluster != cluster {
+				return fmt.Errorf("it attests %s's %s artifact at %s, not %s's apps at %s", ep.Cluster, ep.Artifact, ep.Tag, cluster, tag)
+			}
+			return nil
+		}
+		v, _, skipped, err := findAttestation(ctx, apps, desc, keys, accept)
 		if err != nil {
 			return nil, err
 		}
 		if v == nil {
-			log("trusted apps:%s has no attestation verified with a committed key; passed over (%s)", tag, strings.Join(skipped, "; "))
+			why := fmt.Sprintf("trusted apps:%s, the newest tag, has no attestation of it that verifies with a committed key (%s)", tag, strings.Join(skipped, "; "))
+			if i == 0 && !allowNoFloor {
+				return nil, fmt.Errorf("%w: %s; with no floor, nothing orders this promotion: find who pushed it, or promote by hand with --allow-no-floor", errNoFloor, why)
+			}
+			log("%s; passed over, with --allow-no-floor", why)
 			continue
 		}
 		rev, err := v.statement.sourceRevision()

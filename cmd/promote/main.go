@@ -11,15 +11,26 @@
 // # Inputs
 //
 // --candidate is cmd/render's output, the JSON it writes to stdout, or - for
-// stdin. promote trusts none of it: it checks it against the registry and
-// the checkout (the candidate gate, below).
+// stdin. It is a trusted input: it must come straight from the render step
+// of the same workflow, or from break-glass's own render, never from the
+// registry or another party. It names what the render made: the commit, the
+// digests and the tree digest of its holos.manifest.json. promote checks
+// that the registry holds exactly that (the candidate gate, below), so a
+// writer to candidates cannot swap what is promoted, but it does not render
+// again, so it cannot tell a render step that lied.
 //
 // --holos is the CUE module, holos/ in a git checkout of the distro with its
 // whole history, not a shallow clone. Everything promote reads from git is
 // read from commits, not the working tree: the source commit, main's head,
 // and, at main's head, the keys. --main names main's head, origin/main by
-// default; fetch it first. A main that is not fetched refuses a new commit,
-// it promotes nothing old.
+// default; fetch it first. It must be the head the cluster's git source
+// names now, read with git ls-remote, so a stale fetch is refused.
+//
+// --allow-no-floor promotes with nothing to order against, which the
+// newer-than-last-promoted gate otherwise refuses: the first promotion to a
+// cluster, and the first after the worker's key is rotated, whose old
+// attestations no longer verify. A platform owner gives it by hand, for the
+// newest commit; the worker never does.
 //
 // --key is a cosign private key, as cosign generate-key-pair writes it,
 // decrypted with $COSIGN_PASSWORD (empty if unset). It must be the private
@@ -49,6 +60,9 @@
 // Every gate runs, so a refusal names each that failed and why. One that
 // failed copies nothing.
 //
+//  0. main-head: --main is main's head in the cluster's source now, and is
+//     signed by a key in holos/signing-keys/ as it holds them, as Argo CD
+//     checks a head: the keys every other gate reads come from it.
 //  1. candidate: the repositories are <host>/candidates/components and
 //     <host>/candidates/apps; the tag resolves in each to the digest the
 //     render reported; each is cmd/render's artifact, an image manifest with
@@ -56,19 +70,28 @@
 //     cluster, the revision, the source and which artifact it is, and the
 //     apps artifact names the components artifact's digest; and the tag is
 //     the one cmd/render gives the revision in this checkout: the commit
-//     count, the committer time and the hash. A candidate rendered with a
+//     count, the committer time and the hash. Each manifest has the empty
+//     config and no subject, so the copy takes nothing else, and the files
+//     of the two layers, at clusters/<cluster>/<path>, have the tree digest
+//     the render reported for its holos.manifest.json (holos's: the sha256
+//     of the lines "<sha256>  <path>\n", sorted by path). A candidate rendered with a
 //     site directory is refused: its site commit is not checked yet.
 //  2. signed-commit: git verify-commit of the revision, with a keyring of the
 //     keys in holos/signing-keys/ at main's head alone, the maintainer's and
 //     GitHub's web-flow key, so a merge in GitHub's UI passes. gpg's status
 //     must say GOODSIG and VALIDSIG by one of those keys.
-//  3. on-main: the revision is reachable from main's head.
-//  4. newer-than-last-promoted: the last promoted is the newest tag of
-//     <host>/trusted/apps that has an attestation that verifies with a key
-//     main commits, and its commit is the source commit that attestation
-//     names. A writer to candidates cannot forge it: it is read from trusted
-//     and from a signed attestation, never from an annotation or a tag. The
-//     revision must descend from that commit. The same commit passes only
+//  3. on-main: the revision is on the first-parent line of main's head: a
+//     merge or a direct push that was main's head, not a commit of a branch
+//     merged into main, which was never checked as a head.
+//  4. newer-than-last-promoted: the floor, the last promoted, is the newest
+//     tag of <host>/trusted/apps, which must have an attestation that
+//     verifies with a key main commits and names that tag, the apps
+//     artifact and the cluster; its commit is the source commit that
+//     attestation names. A writer to candidates cannot forge it: it is read
+//     from trusted and from a signed attestation, never from an annotation
+//     or a tag. No tag, or a newest tag with no such attestation, is
+//     refused but with --allow-no-floor. The floor's commit must be on
+//     main's first-parent line, and the revision must descend from it. The same commit passes only
 //     with the same tag and apps digest, and is then already promoted:
 //     nothing new is pushed.
 //  5. trusted-tag: the tag, in trusted, is free or names the same artifact.
@@ -152,7 +175,7 @@ import (
 
 const usage = `usage: promote --candidate <file|-> --key <cosign.key> [--holos <dir>] [--main <ref>]
                [--candidates-registry-config <file>] [--trusted-registry-config <file>]
-               [--invocation <id>]
+               [--invocation <id>] [--allow-no-floor]
 
 Checks the gates on the candidate cmd/render --cluster pushed, attests both
 artifacts with the key, and copies them with their attestations to the
@@ -183,6 +206,7 @@ type options struct {
 	candidatesConfig string
 	trustedConfig    string
 	invocation       string
+	allowNoFloor     bool
 }
 
 // deps are what a test replaces.
@@ -190,6 +214,8 @@ type deps struct {
 	pins      pinsVerifier
 	plainHTTP bool
 	now       func() time.Time
+	// wrapTrusted wraps the trusted repositories, to make one fail.
+	wrapTrusted func(opener) opener
 }
 
 func parse(args []string, stderr io.Writer) (options, error) {
@@ -203,6 +229,7 @@ func parse(args []string, stderr io.Writer) (options, error) {
 	fs.StringVar(&o.candidatesConfig, "candidates-registry-config", "", "a Docker config file with a credential that reads candidates")
 	fs.StringVar(&o.trustedConfig, "trusted-registry-config", "", "a Docker config file with a credential that writes trusted")
 	fs.StringVar(&o.invocation, "invocation", "", "an id of this run for the attestation, such as the workflow's run id")
+	fs.BoolVar(&o.allowNoFloor, "allow-no-floor", false, "promote with nothing in trusted to order against: the first promotion, or the first after a key rotation; by hand only")
 	fs.Usage = func() {
 		fmt.Fprint(stderr, usage)
 		fs.PrintDefaults()
@@ -259,16 +286,20 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	if err != nil {
 		return err
 	}
+	if d.wrapTrusted != nil {
+		trusted = d.wrapTrusted(trusted)
+	}
 	p := &promoter{
-		co:         co,
-		mainRef:    o.main,
-		key:        key,
-		candidates: cands,
-		trusted:    trusted,
-		pins:       d.pins,
-		stderr:     stderr,
-		now:        d.now,
-		invocation: o.invocation,
+		co:           co,
+		mainRef:      o.main,
+		key:          key,
+		candidates:   cands,
+		trusted:      trusted,
+		pins:         d.pins,
+		stderr:       stderr,
+		now:          d.now,
+		invocation:   o.invocation,
+		allowNoFloor: o.allowNoFloor,
 	}
 	if p.pins == nil {
 		p.pins = verifypins.Verify
