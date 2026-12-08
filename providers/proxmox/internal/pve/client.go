@@ -36,7 +36,7 @@ import (
 // API for the whole cluster, so one endpoint is enough.
 type Client struct {
 	// BaseURL is the scheme, host and port, for example
-	// https://r620a.lan:8006. The /api2/json prefix is added per request.
+	// https://<proxmox host>:8006. The /api2/json prefix is added per request.
 	BaseURL *url.URL
 	// TokenID is USER@REALM!TOKENID and Secret is the token's UUID. They are
 	// sent on every request as a PVEAPIToken header. Token requests need no

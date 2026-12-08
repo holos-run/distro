@@ -26,6 +26,9 @@ Pins used on 2026-10-23:
 
 ```bash
 export KUBECONFIG=~/.config/holos/talos/spike/kubeconfig
+# The issuer of the API server's service account tokens, spike-cp-1's
+# https://<control plane address>:6443, which ate-api-authentication.yaml needs.
+export SPIKE_API_SERVER=$(kubectl get --raw /.well-known/openid-configuration | jq -r .issuer)
 cd spike/substrate                      # this directory
 SPIKE=$PWD
 OCI=oci://ghcr.io/kagent-dev/substrate/helm
@@ -61,8 +64,10 @@ cd /tmp/substrate
 /tmp/ate-setup --no-dev-env create actor-id-ca-pool
 /tmp/ate-setup --no-dev-env create actor-id-ca-certs
 /tmp/ate-setup --no-dev-env create egress-mitm-ca-pool
-# Talos: replace the authentication config ate-setup wrote (see the file).
-kubectl apply -f $SPIKE/ate-api-authentication.yaml
+# Talos: replace the authentication config ate-setup wrote (see the file),
+# with the issuer from SPIKE_API_SERVER. envsubst is gettext's.
+: "${SPIKE_API_SERVER:?set SPIKE_API_SERVER}"
+envsubst '$SPIKE_API_SERVER' < $SPIKE/ate-api-authentication.yaml | kubectl apply -f -
 
 # 3. Pod certificate controller; it publishes the three trust bundles.
 helm upgrade --install substrate-podcert $OCI/substrate-podcert --version $V \

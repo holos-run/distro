@@ -111,7 +111,7 @@
 // the config file or a flag, so the secret stays out of shell history and out
 // of git:
 //
-//	PROXMOX_URL           https://r620a.lan:8006
+//	PROXMOX_URL           https://<proxmox host>:8006
 //	PROXMOX_TOKEN_ID      holos@pve!distro
 //	PROXMOX_TOKEN_SECRET  the token's secret
 package main

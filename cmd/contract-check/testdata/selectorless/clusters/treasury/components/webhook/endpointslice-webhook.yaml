@@ -7,4 +7,4 @@ metadata:
     kubernetes.io/service-name: webhook
 addressType: IPv4
 endpoints:
-- addresses: ["10.20.0.10"]
+- addresses: ["192.0.2.10"]

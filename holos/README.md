@@ -2159,7 +2159,7 @@ The rest of this section is the `ceph` arm but for local-path, at its end.
 On a `ceph` cluster Ceph RBD is the default StorageClass and the answer for
 every volume. `ceph-csi-rbd` runs ceph-csi's RBD driver against the Ceph cluster the
 Proxmox hosts already run (Tentacle, three monitors on the hosts'
-10.15.15.0/24 mesh, size-3 pools), so a volume is replicated across the
+`<ceph mesh subnet>` mesh, size-3 pools), so a volume is replicated across the
 hosts, survives losing one, and follows its pod to any worker.
 `clusters.cue` has the Ceph cluster as the site's (`ceph.fsid`,
 `ceph.monitors`) and the pool and Ceph user as the cluster's
@@ -10262,8 +10262,9 @@ treasury to pass (A claim's runtime, under Projects, above).
 `TestSiteData` adds a second site to a copy of the module, with a zone of
 `localhost`, another email domain, two owners and the `rewrite` DNS variant,
 and a cluster, a claim on it and a binding of `planboard`, and renders that
-cluster whole. It expects no file of the cluster's tree to hold the garage's
-owner, zone or resolver, each owner to be a realm user, a member of the owner
+cluster whole. It reads the garage's owner, zone, resolver and Ceph cluster
+from `sites.garage`, and expects no file of the cluster's tree to hold any of
+them. It expects each owner to be a realm user, a member of the owner
 group, a `kubectl` user and a Quay superuser, the derived emails to be in the
 site's `emailDomain`, the planning agent's among them and not in the claim's
 zone, and the Corefile to rewrite the cluster's hostnames and forward no zone.
@@ -10613,11 +10614,13 @@ refuses: move the file aside yourself first.
 
 On a cluster that has [etcd
 snapshots](../providers/talos/README.md#etcd-snapshots), stop its timer first,
-and move its snapshots aside, since none of them fits a rebuilt cluster:
+and move its snapshots aside, since none of them fits a rebuilt cluster.
+`<snapshot storage path>` is the mount the snapshots are written to,
+`ETCD_SNAPSHOT_MOUNT` of `providers/talos/etcd-snapshot.sh`:
 
 ```sh
 systemctl --user disable --now etcd-snapshot@${cluster:?set cluster first}.timer
-mv /mnt/pve/garage/backups/etcd/${cluster:?} /mnt/pve/garage/backups/etcd/$cluster.old-$(date +%FT%H%M)
+mv <snapshot storage path>/backups/etcd/${cluster:?} <snapshot storage path>/backups/etcd/$cluster.old-$(date +%FT%H%M)
 ```
 
 Destroying the VMs leaves two things behind. `talosvm gen` reuses a
