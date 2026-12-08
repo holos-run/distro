@@ -554,6 +554,7 @@ func init() {
 		"":                               {"ConfigMap", "LimitRange", "Namespace", "PersistentVolumeClaim", "ResourceQuota", "Secret", "Service", "ServiceAccount"},
 		"admissionregistration.k8s.io":   {"MutatingWebhookConfiguration", "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding", "ValidatingWebhookConfiguration"},
 		"apiextensions.k8s.io":           {"CustomResourceDefinition"},
+		"apiregistration.k8s.io":         {"APIService"},
 		"argoproj.io":                    {"AppProject", "Application"},
 		"ate.dev":                        {"SandboxConfig"},
 		"authenticator.holos.run":        {"Backend"},
