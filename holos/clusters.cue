@@ -1175,7 +1175,6 @@ clusters: shipyard: {
 clusters: ate1: {
 	site: sites.garage
 	components: [
-		"metrics-server",
 		"substrate",
 		"substrate-shim",
 	]
