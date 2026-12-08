@@ -7164,7 +7164,12 @@ promotes, one that runs Quay and names `kargo`, without it
   `kyverno-resource-validating-webhook-cfg`, which holds one webhook per
   policy, with the policy's `matchConditions` and `failurePolicy`, and the
   ones for its own kinds, which fail closed. With no policy of a kind, no
-  webhook for it matches anything else. Not the private CA's certificate:
+  webhook for it matches anything else: on marina, Kyverno's webhooks
+  reach `Application`s, Kyverno's own policy kinds, its exceptions and
+  global context entries, and its own `Lease`s (`Ignore`), and nothing
+  else. Kyverno deletes all its webhook configurations as it stops when its
+  `Deployment` asks for zero replicas or is being deleted, and writes them
+  back when it starts. Not the private CA's certificate:
   Kyverno reads the CA it writes into `caBundle` from a Secret, and the
   private root is in the cluster only as trust-manager's `ConfigMap`.
 - **The registry.** The admission controller trusts the private CA, and so

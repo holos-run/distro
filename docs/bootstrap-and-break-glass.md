@@ -475,11 +475,26 @@ without it the API server would call Kyverno on every status write.
 
 ### When Kyverno or Quay is down
 
-Every change of an `Application`'s `spec` is refused: a promotion (Kargo
-changes the root's), the root's sync of a new apps artifact into its
-children, a claim owner's source edit, and Direct pin. Status writes,
-auto-sync and self-heal at the current digests go on, and the shape policy
-holds. A `Promotion` fails at `argocd-update`; the next one tries again.
+While Kyverno's pods cannot answer and its `Deployment` still asks for
+replicas, its webhook configuration stays and fails closed: every change of
+an `Application`'s `spec` is refused, a promotion (Kargo changes the
+root's), the root's sync of a new apps artifact into its children, a claim
+owner's source edit, and Direct pin. Status writes, auto-sync and self-heal
+at the current digests go on, and the shape policy holds. A `Promotion`
+fails at `argocd-update`; the next one tries again. Nothing else is
+refused: Kyverno's webhooks reach only `Application`s and Kyverno's own
+kinds (holos/README.md, Kyverno).
+
+While Quay is down, Kyverno cannot read an attestation, so the same
+changes are refused. Argo CD stops too, with or without the policies: it
+resolves each `Application`'s digest in Quay on every refresh, so every
+`Application` reads `Unknown` with a `ComparisonError`, and self-heal waits
+until Quay is back.
+
+Scaling Kyverno to zero is different: Kyverno deletes its webhook
+configurations as it stops when its `Deployment` asks for zero replicas,
+and the check is off until it starts again. That is how the webhook is
+lifted, below.
 
 If only a promotion would fix Kyverno, that promotion is refused too,
 Kyverno's own `Application` with it. Do not exempt Kyverno's `Application`
@@ -489,8 +504,7 @@ webhook instead.
 ### Lifting the webhook
 
 1. **Pause self-heal** of the `kyverno` `Application` and of the root, whose
-   self-heal would put the child's policy back, as Break-glass, step 1, does
-   for `render-worker`:
+   sync would put the child's policy back:
 
    ```sh
    for a in argocd-apps kyverno; do
@@ -500,23 +514,21 @@ webhook instead.
    ```
 
    Each patch changes a spec, so Kyverno checks it: the digests are
-   attested, so it passes while Kyverno runs. If Kyverno is down, the call
-   fails and the patch is refused. Then delete Kyverno's webhook
-   configuration first, which nothing writes back while Kyverno is down,
-   and patch again:
+   attested, so it passes while Kyverno and Quay run. If the call fails,
+   take step 2 first, then come back: once Kyverno is at zero nothing calls
+   it. `kyverno`'s self-heal puts its replicas back until this step is
+   done, so repeat step 2 after it.
 
-   ```sh
-   kubectl delete validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg
-   ```
-
-2. **Stop Kyverno and remove its webhook.** Scale the admission controller
-   to zero, wait for its pods to go, then delete the resource webhook
-   configuration, which Kyverno would otherwise write back:
+2. **Stop Kyverno.** Scale the admission controller to zero and wait for
+   its pods to go. As it stops, Kyverno deletes its webhook configurations;
+   delete the one that matters if it is still there, as it is when the pods
+   were not running to clean up:
 
    ```sh
    kubectl -n kyverno scale deploy/kyverno-admission-controller --replicas 0
    kubectl -n kyverno wait pod -l app.kubernetes.io/component=admission-controller --for=delete --timeout=5m
-   kubectl delete validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg
+   kubectl get validatingwebhookconfiguration -o name | grep kyverno   # nothing
+   kubectl delete validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg --ignore-not-found
    ```
 
    The shape policy still holds: only trusted digests, and only Kargo,
@@ -525,18 +537,33 @@ webhook instead.
 3. **Fix:** promote (a `Promotion` by hand, Rollback, step 3), pin
    (Direct pin), or apply the fix to Kyverno by hand.
 
-4. **Start Kyverno.** Scale it back to three and check that it wrote its
+4. **Start Kyverno.** Scale it back to three, and check that it wrote its
    configuration back with the `matchCondition` (the commands at the top of
-   this section):
+   this section), which takes about a minute:
 
    ```sh
    kubectl -n kyverno scale deploy/kyverno-admission-controller --replicas 3
    until [ "$(kubectl -n kyverno get deploy kyverno-admission-controller \
      -o jsonpath='{.status.readyReplicas}')" = 3 ]; do sleep 10; done
+   until kubectl get validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg; do sleep 5; done
    ```
 
-5. **Lift the pause:** sync the root, which puts back its own automated
-   policy and `kyverno`'s, as Break-glass, step 5, does on shipyard.
+5. **Lift the pause.** An OCI root does not manage itself, so put its
+   automated policy back by hand, with a sync, whose walk of the waves puts
+   back `kyverno`'s. The patch changes the root's spec, so Kyverno checks
+   it now that it runs again:
+
+   ```sh
+   kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{
+     "spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}},
+     "operation":{"initiatedBy":{"username":"break-glass"},
+       "sync":{"prune":true,"syncOptions":["ServerSideApply=true","RespectIgnoreDifferences=true"]}}}'
+   kubectl -n argocd get applications.argoproj.io argocd-apps kyverno \
+     -o custom-columns='NAME:.metadata.name,AUTO:.spec.syncPolicy.automated,SYNC:.status.sync.status'
+   ```
+
+   Wait for the sync to end, about four minutes, and both to show
+   `prune:true selfHeal:true` and `Synced`.
 
 ### Rotating or revoking a key
 
@@ -1039,6 +1066,7 @@ What was run and what was only written:
 | Direct pin | run on marina's real root once, to the cutover's first artifact with the Kargo objects (The cutover, below) |
 | Rollback, the freeze | run on the real `Project`: the patch held against self-heal (The cutover, below) |
 | Back to git | written only |
+| The check before the sync | run on marina, the lift end to end (The check before the sync, below) |
 
 A review after the run changed some commands: Break-glass's checkout of
 `$rev`, Direct pin's own credential, the ProjectConfig patch and its
@@ -1152,3 +1180,125 @@ A Kargo promotion syncs the root, which walks every wave as the root's
 sync always does, so a promotion takes about four minutes after its
 `Freight` appears.
 
+
+### The check before the sync
+
+The two policies reached marina warning only, with #365 (`06436952`), and
+were turned to `Deny` with #367 (`d5594f6f`). #365's own `Promotion` could
+not be refused by what it delivered, and was admitted; so was #367's,
+which the policies of #365 only warned on. After #367: the binding
+`["Deny"]`, the webhook
+`ivpol.validate.kyverno.svc-fail-finegrained-trusted-artifacts-attested`
+`Fail` with the `matchCondition`, the `Stage`'s `argocd-update` at a 20
+minute timeout, and all 52 `Application`s `Synced` and `Healthy`. Both
+`Promotion`s errored at the old five minute timeout while their syncs went
+on to succeed; a `Promotion` by hand of the same `Freight` then succeeded.
+
+The tests, on 2026-12-08 from 21:25Z, numbered as in the brief of the
+build item. Each test artifact was a copy of the apps manifest of
+`00000878` with one annotation added, so a new digest with no referrer,
+pushed with `trusted+breakglass` by `oras manifest push`. A user
+`ap12-tester`, bound to a `Role` in `argocd` that may get, patch and update
+`Application`s and nothing else, stood for a non-admin with edit rights.
+
+2. **No attestation.** Tag `99999999-20991231T000000Z-000000000000` pushed
+   at 21:25:54Z. The `Warehouse` made `Freight` `e2a63ad3…` of it and the
+   `Stage` promoted it at 21:31:05Z: the `Promotion` `Errored` 4 s later at
+   `argocd-update`, `met error threshold of 1`, with the webhook's message,
+   `an OCI source in trusted has no SLSA v1 provenance attestation from a
+   key in holos/attestation-keys`, naming the digest and each attestor's
+   `no matching attestations`. The root kept `sha256:e348f90b…c108`. A
+   patch of the root to the digest was refused as `ap12-tester` by the
+   shape policy's identity rule, and as `kargo-controller` and as the
+   admin by Kyverno, with the same message; a patch of `hello` to it as
+   `ap12-tester` was refused by Kyverno.
+3. **Another key.** A second digest, attested with
+   `cosign attest --type slsaprovenance1` by a key made for the test, with
+   the worker's own predicate for `marina` and `apps`: the same three
+   patches of the root refused the same way, Kyverno's message adding
+   `accepted signatures do not match threshold, Found: 0, Expected 1`.
+4. **Another cluster.** A third digest, attested by the test key with the
+   predicate's `cluster` set to `shipyard`. A copy of the policy that also
+   trusts the test key, bound to a namespace of its own and to dry runs,
+   refused an `Application` on it with `the attestation names another
+   cluster or another artifact`, and admitted one on the second digest
+   (the test key, `marina`) and one on `00000878`'s. The copy was deleted.
+5. **The shape policy, Kyverno at zero.** With Kyverno scaled to zero and
+   its webhook configurations gone, dry-run patches of `hello` were refused
+   by `trusted-application-sources` for: the host in upper case,
+   `quay.$domain:443`, another organization, a git source, a Helm OCI
+   source (`chart` set, no `oci://`), a tag in place of a digest, an
+   operation whose source differs from the spec's, an operation whose
+   revision differs, an operation with `manifests`, a source hydrator, a
+   Helm parameter on a platform `Application`, and another destination.
+   The auto-sync form, an operation whose revision and source equal the
+   spec's, was admitted. On the root: a spec change as Argo CD's server
+   (the UI's and `argocd app set`'s identity) refused; as `kargo-controller`
+   and the admin admitted; a sync operation with no spec change as Argo
+   CD's server admitted.
+6. **Auto-sync's form.** `hello`'s automated sync at 21:51:49Z wrote an
+   operation whose `revision` was the spec's `targetRevision` and whose
+   `source` was the spec's `source`, field for field.
+7. **Self-heal.** With Kyverno's `Service` pointed at no pods, so that its
+   webhook configuration stayed and every call failed, a deleted
+   `ServiceAccount` of `hello` was put back by self-heal in 3 s, while a
+   dry-run change of `hello`'s spec failed with `failed calling webhook
+   ... no endpoints available`. With Quay scaled to zero (Kyverno up, the
+   `quay` `Application`'s automated sync paused): spec changes were
+   refused with `failed to get imagedata ... 503`, but the same deletion
+   was not healed. Argo CD resolves each `Application`'s digest in Quay on
+   every refresh, and all 52 read `Unknown` with a `ComparisonError` from
+   the `HEAD` of the manifest. Quay was scaled back to one at 21:58:18Z,
+   ready at 21:59:30Z, and `hello` healed at 22:00:23Z. So self-heal
+   survives Kyverno being down, not Quay; that is Argo CD's OCI source, not
+   the policies (When Kyverno or Quay is down, above).
+8. **A claim's owner.** As Argo CD's server, the identity the UI writes
+   with, `hello-app`'s `targetRevision` was set to an unattested digest in
+   `trusted/components` (refused by Kyverno), to `00000876`'s components
+   digest, attested by the worker (admitted), and back. The UI itself was
+   not used.
+10. **Direct pin.** At 22:14:02Z the admin's patch of the root to
+    `00000876`'s apps digest, `sha256:b1e5de49…a93c`, attested by the
+    worker, was admitted; its sync ran 22:14:29Z to 22:23:50Z, and put
+    #365's warning-only policies back with it. A `Promotion` by hand of
+    `00000878`'s `Freight` moved the root back (sync 22:24:28Z to
+    22:33:10Z), `Deny` again; the `Promotion` errored at the five minute
+    timeout of #365's `Stage`, and one more of the same `Freight`, under
+    #367's 20 minutes, succeeded at 22:36:45Z. `argocd app set` was not
+    run: the shape policy refuses its identity's change of the root's
+    spec (test 5).
+11. **The `matchCondition`.** In the webhook configuration after each start
+    of Kyverno (21:35:50Z, 22:02:45Z): `request.operation == 'CREATE' ||
+    object.spec != oldObject.spec`.
+12. **Nothing else.** Kyverno's webhooks: `cel-exception`, `exception`,
+    `global-context`, `policy-validating` and `policy-mutating` on Kyverno's
+    own kinds, `Fail`; `verify-mutating` on Kyverno's own `Lease`s,
+    `Ignore`; the resource webhook on `Application`s, `Fail`; the resource
+    mutating configuration empty. With Kyverno unreachable (test 7), a
+    `Deployment`, a `ConfigMap` and a `Lease` were created and updated, and
+    a `Freight` annotated, and none was refused; an annotation of an
+    `Application`, which changes no spec, was admitted too. With Kyverno
+    scaled to zero there were no Kyverno webhook configurations at all:
+    Kyverno deletes them as it stops when its `Deployment` asks for zero
+    replicas, which this page's first draft did not say.
+13. **The lift.** Step 1 at 21:33:27Z; step 2 at 21:33:33Z, the
+    configurations gone with the pods; step 4 at 21:34:48Z, ready and the
+    configuration back with its `matchCondition` at 21:35:50Z. Run again
+    end to end at 22:01:45Z: a dry-run spec change of `hello` admitted
+    while lifted, Kyverno back at 22:02:45Z, step 5 at 22:02:52Z, the root's
+    sync done at 22:07:07Z with `argocd-apps`, `kyverno` and `quay`
+    automated and all 52 `Synced` and `Healthy`. Step 5 first said the
+    root's sync puts its own policy back; an OCI root does not manage
+    itself, so it is patched back.
+14. **Removing a key.** A copy of the policy without `worker.pub`, bound to
+    dry runs of the root: a change of the root's `spec.info` was refused,
+    the root being on a worker-attested digest, and an annotation was
+    admitted. The copy was deleted.
+15. **The rogue tag.** At 22:08:25Z the `Stage` was frozen, and
+    `00000878`'s `Freight` promoted by hand, with no hold. The test tags,
+    `99999999-…` and two others in `trusted/apps` and one in
+    `trusted/components`, were deleted with Quay's API (204 each), the
+    rogue `Freight` deleted, and the `Stage` unfrozen at 22:13:22Z: the
+    newest `Freight` was `00000878`'s again, no holds, `Healthy`.
+
+The `Role`, its binding and the test namespaces were deleted.
