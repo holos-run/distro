@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "fcb25419e836977eabc6efc826fe882234bf5eb0c03585b62758ebb165fbff8c",
+  "tree": "4f97389394fe3666d7a69ee2db1d26dcc5ac4f26cd349a79c8acbbaaba170d16",
   "entries": [
     {
       "path": "clusters/cartography/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -6407,7 +6407,7 @@
     {
       "path": "clusters/marina/components/argocd/deployment-argocd-repo-server.yaml",
       "digest": {
-        "sha256": "7b9bbb39752232bb74642d88230b6041e1dc7098d6bd052ca65d10d3e4e8a0df"
+        "sha256": "12c76265ed6a1edccc3c8adf9f03b031b9cfd74caba2ce00d0a3a04c181b72ca"
       },
       "component": "marina:argocd"
     },

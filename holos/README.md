@@ -7016,6 +7016,15 @@ index digest, from the OCI chart `oci://ghcr.io/akuity/kargo-charts/kargo`
   root, which the namespace refuses. A `Warehouse` pulls with a credential
   `Secret` in its `Project`'s namespace, labelled
   `kargo.akuity.io/cred-type: image`.
+- **Argo CD's repo-server.** On a cluster that takes Kargo, the
+  repo-server pulls OCI sources from the cluster's Quay, and trusts the
+  private CA through the same `private-ca` mount and `SSL_CERT_DIR` as Argo
+  CD's server. Its OCI client sets no roots of its own unless
+  `argocd-tls-certs-cm` names the host, which would put the root into git.
+  An OCI repository's pull credential is a `Secret` in `argocd` labelled
+  `argocd.argoproj.io/secret-type: repository`, with `type: oci` and the
+  `url` `oci://quay.$domain/<organization>/<repository>`. After the root is
+  rotated, restart the repo-server too.
 - **The webhook.** The chart's mutating and validating webhooks for its
   kinds, `failurePolicy: Fail`, so while the webhook server is down no
   `Freight`, `Stage`, `Promotion` or `Project` can be written. Its serving
