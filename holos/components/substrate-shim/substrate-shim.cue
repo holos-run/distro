@@ -16,7 +16,7 @@ import (
 // request takes this path:
 //
 //	client
-//	  -> 10.20.0.30:443, the ingress Gateway's ate listener (TLS passthrough)
+//	  -> <gateway address>:443, the ingress Gateway's ate listener (TLS passthrough)
 //	  -> this namespace's TLSRoute, to the shim Gateway's ClusterIP Service
 //	  -> the shim Gateway's listener for the atespace, which terminates TLS
 //	     with the atespace's wildcard certificate

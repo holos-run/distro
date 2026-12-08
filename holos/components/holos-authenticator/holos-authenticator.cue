@@ -21,7 +21,7 @@ import (
 // headers to set, or 401 or 403. A request takes this path:
 //
 //	kubectl
-//	  -> 10.20.0.30:443, the ingress Gateway's k8s listener (TLS passthrough)
+//	  -> <gateway address>:443, the ingress Gateway's k8s listener (TLS passthrough)
 //	  -> this namespace's TLSRoute, to this component's Gateway's ClusterIP
 //	     Service
 //	  -> the Gateway's listener for k8s.<domain>, which terminates TLS
