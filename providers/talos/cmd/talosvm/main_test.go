@@ -252,7 +252,7 @@ func TestCommittedClusters(t *testing.T) {
 			owners[s.Address] = e.Name()
 		}
 	}
-	for _, name := range []string{"cartography", "marina", "shipyard", "tidepool", "treasury"} {
+	for _, name := range []string{"ate1", "cartography", "marina", "shipyard", "tidepool", "treasury"} {
 		if !seen[name] {
 			t.Errorf("no committed config for %s", name)
 		}

@@ -1,0 +1,28 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    labels:
+        holos.run/project: ateone
+    name: ateone
+    namespace: ateone
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+ateone@bank.internal
+    name: ateone
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin
+        - name: projectowners
+          oidcGroup: /projects/ateone/roles/owner
+          role: admin
+        - name: projecteditors
+          oidcGroup: /projects/ateone/roles/editor
+          repositoryPermission: write
+          role: creator
+        - name: projectviewers
+          oidcGroup: /projects/ateone/roles/viewer
+          repositoryPermission: read
+          role: member

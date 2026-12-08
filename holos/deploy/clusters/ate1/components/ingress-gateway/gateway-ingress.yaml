@@ -1,0 +1,79 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+    annotations:
+        gateway.istio.io/service-account: ingress-gateway
+    name: ingress
+    namespace: istio-ingress
+spec:
+    addresses:
+        - type: IPAddress
+          value: 10.20.0.46
+    allowedListeners:
+        namespaces:
+            from: Same
+    gatewayClassName: istio
+    infrastructure:
+        parametersRef:
+            group: ""
+            kind: ConfigMap
+            name: ingress-gateway
+    listeners:
+        - allowedRoutes:
+            namespaces:
+                from: Selector
+                selector:
+                    matchLabels:
+                        holos.run/ingress: platform
+          hostname: '*.ate1.bank.internal'
+          name: https
+          port: 443
+          protocol: HTTPS
+          tls:
+            certificateRefs:
+                - kind: Secret
+                  name: wildcard-tls
+            mode: Terminate
+        - allowedRoutes:
+            namespaces:
+                from: Same
+          hostname: '*.ate1.bank.internal'
+          name: http
+          port: 80
+          protocol: HTTP
+        - allowedRoutes:
+            kinds:
+                - group: gateway.networking.k8s.io
+                  kind: TLSRoute
+            namespaces:
+                from: Selector
+                selector:
+                    matchExpressions:
+                        - key: kubernetes.io/metadata.name
+                          operator: In
+                          values:
+                            - substrate-shim
+          hostname: '*.ate.ate1.bank.internal'
+          name: ate
+          port: 443
+          protocol: TLS
+          tls:
+            mode: Passthrough
+        - allowedRoutes:
+            kinds:
+                - group: gateway.networking.k8s.io
+                  kind: TLSRoute
+            namespaces:
+                from: Selector
+                selector:
+                    matchExpressions:
+                        - key: kubernetes.io/metadata.name
+                          operator: In
+                          values:
+                            - seabank-authenticator
+          hostname: k8s.ate1.bank.internal
+          name: k8s
+          port: 443
+          protocol: TLS
+          tls:
+            mode: Passthrough

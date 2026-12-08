@@ -1144,6 +1144,41 @@ clusters: shipyard: {
 	}
 }
 
+// ate1 is the fifth garage cluster, in slot 5: ate1-cp-1 at 10.20.0.100 on
+// r620b, and ate1-general-1 to -3 at .101 to .103 on the k8s vnet, one worker
+// on each R620, each 32 GiB. It takes the fifth and last block of the ingress
+// range. It is Evan's cluster for work on Substrate, so it takes Substrate and
+// its shim, runs the gVisor class alone, and takes no other optional
+// component.
+clusters: ate1: {
+	site: sites.garage
+	components: [
+		"substrate",
+		"substrate-shim",
+	]
+	// kubernetesVersion in its talosvm.json.
+	kubernetesVersion: "1.37.3"
+	// It syncs holos-run/distro's main, signed with either key.
+	source: upstream
+	// Its images are in its own Quay, and its ingress Gateway is at its
+	// block's first address.
+	registry: quay: {}
+	ingress: loadBalancer: {
+		start: "10.20.0.46"
+		stop:  "10.20.0.49"
+	}
+	// The control plane endpoint, endpoint in its talosvm.json: a name, which the
+	// router answers with ate1-cp-1's address. apiServer.address stays the
+	// address, for the NetworkPolicies that take an ipBlock.
+	serviceAccountIssuer: "https://api.ate1.bank.internal:6443"
+	apiServer: address: "10.20.0.100"
+	// Volumes are images in ate1-rbd, as client.ate1.
+	storage: ceph: {
+		pool: "ate1-rbd"
+		user: "ate1"
+	}
+}
+
 // laptop is the site of a newcomer's laptop cluster, tidepool: Talos in Docker
 // on one machine, with no resolver, no Ceph and no mail. Its zone is
 // localhost, which browsers and curl resolve to loopback themselves, and its
