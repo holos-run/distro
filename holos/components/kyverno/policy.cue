@@ -23,8 +23,10 @@ let A = Promotion.artifacts
 let RepoRE = "^oci://\(strings.Replace(Host, ".", "\\.", -1))/\(Trusted)/(\(A.apps)|\(A.components))$"
 let DigestRE = "^sha256:[0-9a-f]{64}$"
 
-// The Applications both policies match: Argo CD's, in its own namespace, the
-// one it reads (argocd-cmd-params-cm sets no application.namespaces).
+// The Applications both policies match: every one, in any namespace. Argo
+// CD reads only its own (argocd-cmd-params-cm sets no
+// application.namespaces), but if it is ever set to read others, the
+// policies already hold there.
 let Match = {
 	resourceRules: [{
 		apiGroups: ["argoproj.io"]
@@ -32,8 +34,12 @@ let Match = {
 		operations: ["CREATE", "UPDATE"]
 		resources: ["applications"]
 	}]
-	namespaceSelector: matchLabels: "kubernetes.io/metadata.name": ArgoCD.namespace
 }
+
+// Masters is whether the request is break-glass's, a cluster admin's
+// certificate in system:masters.
+let Masters = "(has(request.userInfo.groups) && 'system:masters' in request.userInfo.groups)"
+let Platform = "'\(ArgoCD.project)'"
 
 let Wave = {
 	#wave: int
@@ -86,14 +92,16 @@ PromotionPolicy: {
 					messageExpression: "\(Name) + ': its destination must be this cluster, server https://kubernetes.default.svc'"
 					reason:            "Forbidden"
 				},
-				// A platform Application renders the artifact's directory as
-				// it is: no Helm, Kustomize, plugin or Jsonnet, which could
+				// Every Application renders the artifact's directory as it
+				// is: no Helm, Kustomize, plugin or Jsonnet, which could
 				// change what syncs without changing the digest. A claim's
-				// owner keeps the Helm parameters and Kustomize patches the
-				// owner role allows (components/project/claim.cue).
+				// too: no Application on the cluster uses them, and an owner
+				// changes what their claim runs through its artifact. This is
+				// a choice that can be undone by putting back the platform
+				// project's condition here (components/project/claim.cue).
 				{
-					expression:        "object.spec.project != '\(ArgoCD.project)' || variables.sources.all(s, !has(s.helm) && !has(s.kustomize) && !has(s.plugin) && !(has(s.directory) && has(s.directory.jsonnet)))"
-					messageExpression: "\(Name) + ': a platform Application syncs its directory as it is, with no helm, kustomize, plugin or directory.jsonnet'"
+					expression:        "variables.sources.all(s, !has(s.helm) && !has(s.kustomize) && !has(s.plugin) && !(has(s.directory) && has(s.directory.jsonnet)))"
+					messageExpression: "\(Name) + ': an Application syncs its directory as it is, with no helm, kustomize, plugin or directory.jsonnet'"
 					reason:            "Forbidden"
 				},
 				// A sync operation syncs the spec and nothing else: no local
@@ -126,15 +134,21 @@ PromotionPolicy: {
 					messageExpression: "\(Name) + ': a sync operation\\'s revisions must be the targetRevisions of the Application\\'s spec.sources'"
 					reason:            "Forbidden"
 				},
-				// The root: only Kargo's controller moves it, Argo CD's
-				// application controller writes its operation and status, and
-				// system:masters is break-glass (docs/bootstrap-and-break-
-				// glass.md, Direct pin). Argo CD's server writes as its own
-				// ServiceAccount for every user, so the UI and the argocd CLI
-				// may sync the root, but not change its spec.
+				// Who may change a platform Application's spec, or make one,
+				// or move one out of the platform project: Kargo's controller
+				// the root's, which nothing else manages; Argo CD's
+				// application controller every other one's, which it syncs
+				// from the root's attested artifact; and system:masters,
+				// which is break-glass (docs/bootstrap-and-break-glass.md,
+				// Direct pin). Argo CD's server writes as its own
+				// ServiceAccount for every user, so the UI and the argocd
+				// CLI may sync a platform Application, but not change it,
+				// which would point it at an older attested digest, such as
+				// one whose policies only warn. A claim's Application, in
+				// the claim's own project, stays its owners'.
 				{
-					expression:        "object.metadata.name != '\(Promotion.root)' || (request.operation == 'UPDATE' && object.spec == oldObject.spec) || request.userInfo.username in \(json.Marshal(P.rootWriters)) || (has(request.userInfo.groups) && 'system:masters' in request.userInfo.groups)"
-					messageExpression: "'Only Kargo\\'s Stage, or a cluster admin for break-glass, may change the spec of the root Application \(Promotion.root), and ' + request.userInfo.username + ' is neither (docs/bootstrap-and-break-glass.md, Direct pin)'"
+					expression:        "!(object.spec.project == \(Platform) || (request.operation == 'UPDATE' && oldObject.spec.project == \(Platform))) || (request.operation == 'UPDATE' && object.spec == oldObject.spec) || \(Masters) || request.userInfo.username in (object.metadata.name == '\(Promotion.root)' ? \(json.Marshal(P.rootWriters)) : \(json.Marshal(P.platformWriters)))"
+					messageExpression: "'Only ' + (object.metadata.name == '\(Promotion.root)' ? 'Kargo\\'s Stage' : 'Argo CD\\'s sync of the root') + ', or a cluster admin for break-glass, may change the spec of the platform Application ' + object.metadata.name + ', and ' + request.userInfo.username + ' is neither (docs/bootstrap-and-break-glass.md, Direct pin)'"
 					reason:            "Forbidden"
 				},
 			]
@@ -144,6 +158,81 @@ PromotionPolicy: {
 		#wave: -1
 		spec: {
 			policyName: P.sources
+			if P.enforce {validationActions: ["Deny"]}
+			if !P.enforce {validationActions: ["Warn", "Audit"]}
+		}
+	}
+
+	// The guard of the check itself, at the shape rules' wave. A
+	// ValidatingAdmissionPolicy cannot match the admission objects, so
+	// RBAC alone keeps this policy, the shape policy and their bindings,
+	// and Kyverno's webhook configuration (the argocd component's
+	// argocd-server rules, holos/README.md, Kyverno). It matches by name,
+	// and never a status subresource:
+	//
+	//   - Kyverno's admission controller, and its scale: a Deployment that
+	//     asks for no replicas is how Kyverno once removed its own webhook
+	//     on the way down (its ClusterRole no longer lets it), and the
+	//     webhook fails closed with no pod to answer. Replicas stay at one
+	//     or more for everyone but system:masters.
+	//   - Kyverno's ConfigMap, whose webhooks namespaceSelector Kyverno
+	//     merges into every policy's webhook, and trusted+sync's Secret,
+	//     which the holos-controller writes.
+	//   - Every policies.kyverno.io object, the CRDs of the
+	//     ImageValidatingPolicy and the Application, the kyverno and argocd
+	//     namespaces, and the Applications argocd-apps and kyverno, whose
+	//     deletion would take the rest with them.
+	//
+	// Argo CD's application controller syncs them from the root's attested
+	// artifact; system:masters is break-glass (docs/bootstrap-and-break-
+	// glass.md, Lifting the webhook).
+	let KNS = Kyverno.namespace
+	let Guarded = strings.Join([
+		"(request.resource.group == 'apps' && request.resource.resource == 'deployments' && request.namespace == '\(KNS)' && request.name == '\(Kyverno.admission)')",
+		"(request.resource.group == '' && request.resource.resource == 'configmaps' && request.namespace == '\(KNS)' && request.name == '\(Kyverno.release)')",
+		"(request.resource.group == '' && request.resource.resource == 'secrets' && request.namespace == '\(KNS)' && request.name == '\(Trusted)-sync')",
+		"(request.resource.group == '' && request.resource.resource == 'namespaces' && request.name in ['\(KNS)', '\(ArgoCD.namespace)'])",
+		"request.resource.group == 'policies.kyverno.io'",
+		"(request.resource.group == 'apiextensions.k8s.io' && request.name in ['imagevalidatingpolicies.policies.kyverno.io', 'applications.argoproj.io'])",
+		"(request.resource.group == 'argoproj.io' && request.resource.resource == 'applications' && request.namespace == '\(ArgoCD.namespace)' && request.name in ['\(Promotion.root)', 'kyverno'])",
+	], " || ")
+	ValidatingAdmissionPolicy: (P.guard): Wave & {
+		#wave: -1
+		spec: {
+			failurePolicy: "Fail"
+			matchConstraints: resourceRules: [
+				{apiGroups: ["apps"], apiVersions: ["v1"], operations: ["UPDATE", "DELETE"], resources: ["deployments", "deployments/scale"]},
+				{apiGroups: [""], apiVersions: ["v1"], operations: ["UPDATE", "DELETE"], resources: ["configmaps", "secrets"]},
+				{apiGroups: [""], apiVersions: ["v1"], operations: ["DELETE"], resources: ["namespaces"]},
+				{apiGroups: ["policies.kyverno.io"], apiVersions: ["*"], operations: ["CREATE", "UPDATE", "DELETE"], resources: ["*"]},
+				{apiGroups: ["apiextensions.k8s.io"], apiVersions: ["v1"], operations: ["UPDATE", "DELETE"], resources: ["customresourcedefinitions"]},
+				{apiGroups: ["argoproj.io"], apiVersions: ["v1alpha1"], operations: ["DELETE"], resources: ["applications"]},
+			]
+			matchConditions: [
+				{name: "guarded", expression: Guarded},
+				{name: "not-break-glass", expression: "!\(Masters)"},
+			]
+			validations: [
+				{
+					expression:        "request.userInfo.username in (request.resource.resource == 'secrets' ? \(json.Marshal([P.robotWriter])) : \(json.Marshal(P.guardWriters)))"
+					messageExpression: "request.resource.resource + ' ' + request.name + ' keeps the check before the sync: only Argo CD\\'s sync of the root, or a cluster admin for break-glass, may change it, and ' + request.userInfo.username + ' is neither (docs/bootstrap-and-break-glass.md, Lifting the webhook)'"
+					reason:            "Forbidden"
+				},
+				{
+					// dyn: the rule is type-checked against every kind the
+					// policy matches, and only a Deployment and its Scale have
+					// spec.replicas.
+					expression: "request.resource.resource != 'deployments' || request.operation == 'DELETE' || (has(dyn(object).spec.replicas) && dyn(object).spec.replicas >= 1)"
+					message:    "Kyverno's admission controller keeps at least one replica, except by a cluster admin for break-glass (docs/bootstrap-and-break-glass.md, Lifting the webhook)"
+					reason:     "Forbidden"
+				},
+			]
+		}
+	}
+	ValidatingAdmissionPolicyBinding: (P.guard): Wave & {
+		#wave: -1
+		spec: {
+			policyName: P.guard
 			if P.enforce {validationActions: ["Deny"]}
 			if !P.enforce {validationActions: ["Warn", "Audit"]}
 		}
@@ -169,9 +258,17 @@ PromotionPolicy: {
 			webhookConfiguration: timeoutSeconds: 15
 			evaluation: background: enabled: false
 			matchConstraints: Match
+			// A dry run persists nothing, so it is not checked: Argo CD's
+			// server-side diff dry-runs every changed child on each refresh
+			// of the root while it syncs, which made most of Kyverno's calls
+			// (docs/bootstrap-and-break-glass.md, Break-glass, step 5). The
+			// write that follows is checked.
 			matchConditions: [{
 				name:       "spec-changed"
 				expression: "request.operation == 'CREATE' || object.spec != oldObject.spec"
+			}, {
+				name:       "not-dry-run"
+				expression: "!(has(request.dryRun) && request.dryRun)"
 			}]
 			// Each OCI source as an image reference, <host>/<org>/<repo>@<digest>.
 			// The shape rules above make every source one of these.
@@ -203,7 +300,7 @@ PromotionPolicy: {
 				// every attestor in the call verified.
 				{
 					expression: "images.sources.all(i, " + strings.Join([for N, _ in AttestationKeys {"verifyAttestationSignatures(i, attestations.slsa, [attestors.\(N)]) > 0"}], " || ") + ")"
-					message:    "an OCI source in \(Trusted) has no SLSA v1 provenance attestation from a key in holos/attestation-keys"
+					message: "an OCI source in \(Trusted) has no SLSA v1 provenance attestation from a key in holos/attestation-keys"
 				},
 				{
 					expression: "images.sources.all(i, extractPayload(i, attestations.slsa).predicate.buildDefinition.externalParameters.cluster == '\(Cluster.name)' && i.split('@')[0].endsWith('/' + extractPayload(i, attestations.slsa).predicate.buildDefinition.externalParameters.artifact))"

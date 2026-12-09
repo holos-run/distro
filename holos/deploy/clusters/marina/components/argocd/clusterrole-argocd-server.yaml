@@ -16,8 +16,54 @@ rules:
   resources:
   - '*'
   verbs:
-  - delete
   - get
+- apiGroups:
+  - ""
+  - apps
+  - batch
+  - autoscaling
+  - policy
+  - networking.k8s.io
+  - discovery.k8s.io
+  - coordination.k8s.io
+  - events.k8s.io
+  - storage.k8s.io
+  - scheduling.k8s.io
+  - node.k8s.io
+  - certificates.k8s.io
+  - rbac.authorization.k8s.io
+  - resource.k8s.io
+  - gateway.networking.k8s.io
+  - acme.cert-manager.io
+  - cert-manager.io
+  - policy.cert-manager.io
+  - trust.cert-manager.io
+  - networking.istio.io
+  - security.istio.io
+  - telemetry.istio.io
+  - extensions.istio.io
+  - external-secrets.io
+  - generators.external-secrets.io
+  - cilium.io
+  - postgresql.cnpg.io
+  - k8s.keycloak.org
+  - argoproj.io
+  - kargo.akuity.io
+  - kro.run
+  - internal.kro.run
+  - api.kagent.dev
+  - toolhive.stacklok.dev
+  - ate.dev
+  - authenticator.holos.run
+  - keycloak.holos.run
+  - machines.holos.run
+  - quay.holos.run
+  - security.holos.run
+  - substrate.holos.run
+  resources:
+  - '*'
+  verbs:
+  - delete
   - patch
 - apiGroups:
   - ""

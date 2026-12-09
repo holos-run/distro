@@ -148,45 +148,69 @@ nothing unless its pusher can also sign as the worker or as break-glass.
 
 ### The check before the sync
 
-Two policies, rendered by the kyverno component on a cluster that promotes
-(`Promotion.policy`, `holos/components/promotion.cue`; Attested_Promotion,
-items 11 and 12), hold every `Application` in `argocd`:
+Three policies, rendered by the kyverno component on a cluster that
+promotes (`Promotion.policy`, `holos/components/promotion.cue`;
+Attested_Promotion, items 11 and 12), hold every `Application` and the
+check itself:
 
 - **`trusted-application-sources`**, a `ValidatingAdmissionPolicy`, in the
-  API server, with no network: every source is
-  `oci://quay.$domain/trusted/apps` or `oci://quay.$domain/trusted/components`,
-  exactly, at a `sha256:` digest; no source hydrator; the cluster itself as
-  the destination; no Helm, Kustomize, plugin or Jsonnet on a platform
-  `Application`; a sync operation, when a write sets or changes it, carries
-  no manifests and names the spec's own source, sources and revisions; and
-  only Kargo's controller, Argo CD's application controller and
-  `system:masters` change the root's spec. Argo CD's server writes as its
-  own ServiceAccount for every user, so the UI and the `argocd` CLI can sync
-  the root but not move it.
+  API server, with no network, on every `Application` in any namespace:
+  every source is `oci://quay.$domain/trusted/apps` or
+  `oci://quay.$domain/trusted/components`, exactly, at a `sha256:` digest;
+  no source hydrator; the cluster itself as the destination; no Helm,
+  Kustomize, plugin or Jsonnet; a sync operation, when a write sets or
+  changes it, carries no manifests and names the spec's own source, sources
+  and revisions; and only Kargo's controller (the root's), Argo CD's
+  application controller (every other platform `Application`'s, synced from
+  the root's attested artifact) and `system:masters` create a platform
+  `Application`, change its spec or move it out of the `platform` project.
+  Argo CD's server writes as its own ServiceAccount for every user, so the
+  UI and the `argocd` CLI can sync a platform `Application` but not change
+  it: not point `kyverno` at an older attested artifact whose policies only
+  warned, say.
 - **`trusted-artifacts-attested`**, a Kyverno `ImageValidatingPolicy`, in
   Kyverno's webhook, which the API server calls only when an `Application`
-  is created or its `spec` changes (its `matchCondition`): each digest has
-  an SLSA v1 provenance attestation that verifies with
-  `holos/attestation-keys/worker.pub` or `breakglass.pub`, and that names the
-  cluster and the artifact. Kyverno reads the attestation from `trusted`
-  with `kyverno/trusted-sync`.
+  is created or its `spec` changes, and not in a dry run, which persists
+  nothing (its `matchConditions`): each digest has an SLSA v1 provenance
+  attestation that verifies with `holos/attestation-keys/worker.pub` or
+  `breakglass.pub`, and that names the cluster and the artifact. Kyverno
+  reads the attestation from `trusted` with `kyverno/trusted-sync`.
+- **`kyverno-guard`**, a `ValidatingAdmissionPolicy` that keeps the other
+  two: Kyverno's `Deployment` and its scale, its `ConfigMap`, whose
+  `webhooks` selector Kyverno merges into the policy's webhook, the
+  `trusted-sync` `Secret`, every `policies.kyverno.io` object, the CRDs of
+  the `ImageValidatingPolicy` and the `Application`, the `kyverno` and
+  `argocd` namespaces, and the `Application`s `argocd-apps` and `kyverno`
+  change only through Argo CD's application controller (the `Secret`
+  through the holos-controller, which writes it), the storage version
+  migrator of `kube-controller-manager`, which rewrites objects unchanged,
+  or `system:masters`; and
+  Kyverno's replicas stay at one or more for everyone but
+  `system:masters`.
 
-Both refuse (`Deny`, and the webhook's `failurePolicy: Fail`), so an error,
+All refuse (`Deny`, and the webhook's `failurePolicy: Fail`), so an error,
 such as Quay being down or Kyverno unreachable, refuses too. Auto-sync,
 self-heal and status writes change no `spec`, so they do not call the
-webhook and go on while Kyverno is down; the shape policy holds then too.
-While Quay is down Argo CD itself stops: it resolves each `Application`'s
-digest in Quay on every refresh, so every `Application` reads `Unknown`
-and self-heal waits for Quay, with or without the policies.
+webhook and go on while Kyverno is down; the two `ValidatingAdmissionPolicy`s
+hold then too. While Quay is down Argo CD itself stops: it resolves each
+`Application`'s digest in Quay on every refresh, so every `Application`
+reads `Unknown` and self-heal waits for Quay, with or without the policies.
 
-The webhook fails closed only while Kyverno's `Deployment` asks for
-replicas. Kyverno deletes its webhook configurations as it stops when the
-`Deployment` is scaled to zero or deleted, and writes them back when it
-starts, so a scale to zero turns the check off. That is the lift
-(`docs/bootstrap-and-break-glass.md`, Lifting the webhook), and it is open
-to whoever may scale `kyverno-admission-controller`: cluster admins and Argo
-CD's application controller, whose `kyverno` `Application` self-heals it
-back to three.
+The webhook fails closed while Kyverno is at zero, too. Kyverno 1.20.0
+deletes its webhook configurations as it stops when its `Deployment` asks
+for no replicas or is deleted, with `deletecollection`; its ClusterRole here
+leaves that verb out, which nothing else in Kyverno uses, so the
+configurations stay. Only their deletion lifts the check
+(`docs/bootstrap-and-break-glass.md`, Lifting the webhook). While Kyverno
+runs, it writes a changed or deleted configuration back within a second.
+
+Admission policies cannot guard admission objects: a
+`ValidatingAdmissionPolicy`, its binding and a webhook configuration are
+kept by RBAC alone. On a cluster that promotes, Argo CD's server deletes
+and patches only the API groups the platform and the claims run
+(`ServerActionGroups`, the argocd component), not
+`admissionregistration.k8s.io`, Kyverno's groups, the CRDs or the
+aggregated APIs, where the chart's default is every group.
 
 So the trust set of what reaches Argo CD is:
 
@@ -198,6 +222,14 @@ So the trust set of what reaches Argo CD is:
   they push becomes `Freight` (the `Warehouse` does not check), and its
   `Promotion` fails at `argocd-update` with the policy's message; the root
   keeps its digest. A hand edit of an `Application` to it is refused.
+- **Closed:** Argo CD's users, through its server, and every controller
+  but Argo CD's application controller, on the check itself. None may move
+  a platform `Application`, scale Kyverno to zero or delete it, change its
+  `ConfigMap`, the policies, the two CRDs or the `Application`s that hold
+  them, or delete the `kyverno` or `argocd` namespace. That had been open,
+  through RBAC, to Argo CD's server, KRO, istiod, CloudNativePG,
+  ate-controller, trust-manager and Kargo's management controller and
+  webhooks server, among others.
 - **Not closed: a compromise of shipyard.** The worker's private key is the
   Secret `seabank-render/promote-worker-key` on shipyard, readable by
   shipyard's cluster admins and by every ServiceAccount above that reads all
@@ -207,19 +239,41 @@ So the trust set of what reaches Argo CD is:
   promote worker's signing key": a namespace and RBAC that only the promote
   activity reads, and no wide Secret readers on shipyard, or a KMS key that
   signs without releasing it, which leaves the policy's public key as it is.
+- **Not closed: Argo CD's application controller and Kyverno.** The
+  application controller may change anything, and so may whoever can make
+  it apply something: today only the root's attested artifact. Kyverno's
+  own ServiceAccount may delete its webhook configurations one by one and
+  write `ValidatingAdmissionPolicy`s. Both are the check's own machinery.
+- **Not closed: the webhook configuration's other writers.** RBAC lets
+  cert-manager's cainjector and CloudNativePG patch any webhook
+  configuration, istiod update one, and Kubernetes' garbage collector,
+  namespace controller and storage version migrator write them. Kyverno
+  writes its own back within a second of a change, so a change holds only
+  for that second; a lasting one needs Kyverno stopped too, which the guard
+  leaves to `system:masters`.
+- **Not closed: Argo CD's local `admin`.** It is still enabled, and its
+  initial password is in `argocd/argocd-initial-admin-secret`, so every
+  reader of Secrets in `argocd` can act as an Argo CD admin. Through the
+  server that is now only what the server may do: sync, and the actions on
+  the groups above. The README's login as `admin` (holos/README.md, Argo
+  CD) still uses it.
 - **Not closed, by design:** the break-glass private key, on a platform
-  owner's machine, which can attest anything; and a cluster admin, who can
-  delete the policies or Kyverno's webhook configuration, or scale Kyverno
-  to zero (Argo CD's self-heal puts the policies and the replicas back, and
-  Kyverno its configuration while it runs).
+  owner's machine, which can attest anything; and a cluster admin,
+  `system:masters` or a member of `/platform/owners`, who can delete the
+  policies, their bindings and Kyverno's webhook configuration, or scale
+  Kyverno to zero (Argo CD's self-heal puts the policies and the replicas
+  back, and Kyverno its configuration while it runs). The guard exempts
+  `system:masters` alone; an owner through Keycloak is refused by it but
+  may delete its binding.
 - **Accepted:** an older attested digest. An attestation proves that the
   digest passed the gates once, not that it is the newest. Rollback, the
   direct pin (as `system:masters`) and a claim's owner can choose one.
 
 `PolicyException`s are off (`features.policyExceptions.enabled: false` in the
 kyverno component), and nothing is exempt but `system:masters` from the
-root's identity rule. If Argo CD ever reads `Application`s in other
-namespaces (`application.namespaces`), both policies must widen to them.
+identity rule or the guard. Both `Application` policies match every
+namespace, so they already hold if Argo CD ever reads `Application`s in
+other namespaces (`application.namespaces`).
 
 A tag of cmd/render's form with a count above the real ones, such as
 `99999999-20991231T000000Z-000000000000`, still stalls promotion, attested
@@ -233,9 +287,11 @@ The claims' owners: a bound claim's owner may edit their claim's
 `Application` (`components/project`), and its `AppProject` allows any
 revision of `trusted/components`. An unattested digest is refused; an
 older attested one is allowed, as under git they could pin an older commit
-of the same repository. It reaches only the claim's own namespace. The
-owner's Helm parameters and Kustomize patches stay allowed on a claim: the
-shape policy refuses them on platform `Application`s only.
+of the same repository. It reaches only the claim's own namespace. Helm
+parameters, Kustomize patches, plugins and Jsonnet are refused on a claim's
+`Application` too: no claim uses them, and the choice can be undone in
+`holos/components/kyverno/policy.cue` by putting back the platform
+project's condition on that rule.
 
 `trusted+sync`, `candidates+render`, `candidates+promote`, anonymous users and
 every claim's robots cannot: a push to `trusted` with `trusted+sync` or

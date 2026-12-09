@@ -21,6 +21,26 @@ let Pins = Cluster.pins.argocd
 
 let ArgoCDImage = "\(Pins.version)@\(Pins.digest)"
 
+// ServerActionGroups are the API groups whose objects the server may delete
+// and patch on a cluster that promotes (server.clusterRoleRules, below):
+// Kubernetes' own groups for workloads, and the groups of the CRDs the
+// platform's components and the claims run.
+let ServerActionGroups = [
+	"", "apps", "batch", "autoscaling", "policy", "networking.k8s.io",
+	"discovery.k8s.io", "coordination.k8s.io", "events.k8s.io",
+	"storage.k8s.io", "scheduling.k8s.io", "node.k8s.io", "certificates.k8s.io",
+	"rbac.authorization.k8s.io", "resource.k8s.io",
+	"gateway.networking.k8s.io",
+	"acme.cert-manager.io", "cert-manager.io", "policy.cert-manager.io", "trust.cert-manager.io",
+	"networking.istio.io", "security.istio.io", "telemetry.istio.io", "extensions.istio.io",
+	"external-secrets.io", "generators.external-secrets.io",
+	"cilium.io", "postgresql.cnpg.io", "k8s.keycloak.org",
+	"argoproj.io", "kargo.akuity.io", "kro.run", "internal.kro.run",
+	"api.kagent.dev", "toolhive.stacklok.dev", "ate.dev",
+	"authenticator.holos.run", "keycloak.holos.run", "machines.holos.run",
+	"quay.holos.run", "security.holos.run", "substrate.holos.run",
+]
+
 holos: spec: artifacts: [(#HelmArtifact & {
 	namespace: ArgoCD.namespace
 	chart: {
@@ -95,6 +115,32 @@ holos: spec: artifacts: [(#HelmArtifact & {
 				volumes: [{name: "private-ca", configMap: {name: PrivateCA.bundle, optional: true}}]
 				volumeMounts: [{name: "private-ca", mountPath: "/etc/ssl/private-ca", readOnly: true}]
 				env: [{name: "SSL_CERT_DIR", value: "/etc/ssl/certs:/etc/ssl/private-ca"}]
+			}
+		}
+
+		// On a cluster that promotes, the server deletes and patches live
+		// objects of the groups the platform and the claims run, for the
+		// UI's delete and its resource actions, such as a Deployment's
+		// restart, and argocd app patch; not the chart's every group. It
+		// leaves out the admission objects, which no admission policy can
+		// guard (the check before the sync's policies and bindings, and
+		// Kyverno's webhook configurations), Kyverno's own groups, the
+		// CRDs, whose deletion takes every object of their kind, and the
+		// aggregated APIs, which could send a group to another service.
+		// A group a new component brings is added here for the UI to act
+		// on it. It reads everything, to show any live object.
+		if Promotion.enabled {
+			server: clusterRoleRules: {
+				enabled: true
+				rules: [
+					{apiGroups: ["*"], resources: ["*"], verbs: ["get"]},
+					{apiGroups: ServerActionGroups, resources: ["*"], verbs: ["delete", "patch"]},
+					{apiGroups: [""], resources: ["events"], verbs: ["list", "create"]},
+					{apiGroups: [""], resources: ["pods", "pods/log"], verbs: ["get"]},
+					{apiGroups: ["argoproj.io"], resources: ["applications", "applicationsets"], verbs: ["get", "list", "update", "watch"]},
+					{apiGroups: ["batch"], resources: ["jobs"], verbs: ["create"]},
+					{apiGroups: ["argoproj.io"], resources: ["workflows"], verbs: ["create"]},
+				]
 			}
 		}
 
