@@ -705,6 +705,19 @@ promoted it and the Kargo that promotes it:
   as it is now and the floor from `trusted`, so it promotes only commits
   newer than the last one promoted.
 
+### The rehearsal
+
+The rollback of a promotion that breaks the worker was rehearsed on
+shipyard on 2026-12-09, before its cutover (Run on 2026-12-09, shipyard,
+below), on a throwaway Kargo `Project` whose `Stage` moved a test
+`Application` that synced shipyard's `trusted/apps` and applied nothing.
+With the worker and its hook scaled to zero, the `Stage` was frozen, its
+previous `Freight` promoted by hand, and then, with Kargo's controller
+scaled to zero too, the `Application` pinned by hand to the newer digest
+and back to the previous one, all within 30 seconds. Kargo's controller
+came back, and unfreezing promoted the newest `Freight` again. None of it
+needed the worker, its hook or Temporal.
+
 ### A rebuilt shipyard
 
 The worker's key, `seabank-render/promote-worker-key`, is on shipyard and
@@ -1064,15 +1077,22 @@ them.
    comparison: every child and `AppProject` `OutOfSync`, none with
    `requiresPruning`.
 
-3. **Guard the claims.** Mark each claim's `Application` and `AppProject`
-   `Prune=false`, so neither the root nor `project-<claim>` deletes one
-   while the two hand it over:
+3. **Guard the claims and the `default` `AppProject`.** Mark each claim's
+   `Application` and `AppProject` `Prune=false`, so neither the root nor
+   `project-<claim>` deletes one while the two hand it over. The `default`
+   `AppProject` moves too: under git the `argocd` `Application` manages it,
+   and under the artifacts the root does, since the apps artifact holds
+   every `AppProject`. Once `argocd` syncs the components artifact,
+   `default` is not in its directory, and its automated prune would delete
+   it; on shipyard's cutover it showed `requiresPruning` there, held by the
+   mark:
 
    ```sh
    for c in $(kubectl -n argocd get appprojects -o name | sed 's|.*/||' | grep -v -x -e platform -e default); do
      kubectl -n argocd annotate application $c argocd.argoproj.io/sync-options=Prune=false
      kubectl -n argocd annotate appproject $c argocd.argoproj.io/sync-options=Prune=false
    done
+   kubectl -n argocd annotate appproject default argocd.argoproj.io/sync-options=Prune=false
    ```
 
 4. **Sync the root, without pruning,** every `Application` and the
@@ -1096,12 +1116,20 @@ them.
      argocd.argoproj.io/tracking-id=argocd-apps:argoproj.io/AppProject:argocd/$c
    ```
 
+   Hand `default` to the root the same way as soon as `argocd` syncs the
+   artifact: the root waits on `argocd` while it is `OutOfSync`.
+
+   ```sh
+   kubectl -n argocd annotate appproject default --overwrite \
+     argocd.argoproj.io/tracking-id=argocd-apps:argoproj.io/AppProject:argocd/default
+   ```
+
 5. **Sync the root again, without pruning,** whole: the claims'
    `Application`s and `AppProject`s move to the artifact, and the platform
    `AppProject` allows `trusted` alone.
 
 6. **Hand the root to Kargo.** Put back its automated sync, with prune and
-   self-heal, and remove the `Prune=false` marks. Then the kargo
+   self-heal, and remove the `Prune=false` marks, `default`'s among them. Then the kargo
    `Application` syncs the `Project`, `Warehouse` and `Stage`, the
    `Warehouse` finds the newest tag, and the `Stage` promotes it into the
    root. Check as Bootstrap, step 9.
@@ -1201,6 +1229,9 @@ What was run and what was only written:
 | Rollback, the freeze | run on the real `Project`: the patch held against self-heal (The cutover, below) |
 | Back to git | written only |
 | The check before the sync | run on marina, the lift and a break-glass promotion end to end (The check before the sync, below) |
+| Cutover from git, on shipyard | run, steps 1 to 6, with `default` guarded and handed over (Run on 2026-12-09, shipyard, below) |
+| Break-glass with `--allow-no-floor`, the first promotion of a cluster | run on shipyard, the worker stopped (Run on 2026-12-09, shipyard) |
+| The cluster that runs the worker, the rollback | rehearsed on shipyard before its cutover, the worker, its hook and Kargo's controller stopped (Run on 2026-12-09, shipyard) |
 
 A review after the run changed some commands: Break-glass's checkout of
 `$rev`, Direct pin's own credential, the ProjectConfig patch and its
@@ -1551,3 +1582,125 @@ otherwise.
    and the webhook configuration's other writers.
 9. **Argo CD's local admin** was left enabled: `holos/README.md`'s login as
    `admin` and the bootstrap's port-forward use it.
+
+## Run on 2026-12-09, shipyard
+
+shipyard moved from git to its own trusted artifacts (Attested_Promotion,
+move-shipyard-the-way-marina-moved), in the order marina took, with the
+check before the sync warning only until a promotion had passed it.
+
+- **Kyverno and Kargo.** #373 (`97b248e9`, 03:10:34Z) gave shipyard the two
+  organizations with their robots and repositories, Kargo with the
+  `Project` `seabank-promotion`, the `Warehouse` `apps` and the `Stage`
+  `shipyard`, and Kyverno with the check, `Warn` and `Audit` alone
+  (`promotion.enforce: false`). Its git root synced it by 03:18:11Z, all 49
+  `Application`s `Synced` and `Healthy`. Kyverno and Kargo started after
+  trust-manager wrote `private-ca` into their namespaces, so neither needed
+  a restart. The `Stage` was frozen at 03:18:30Z, before anything was in
+  `trusted`, so that it would not promote into a root that still synced
+  git. The worker's three copies of shipyard's robots were made in
+  `seabank-render` at 03:18:47Z, server-side, and checked current.
+- **The worker.** #374 (`9d0f5b15`, 03:28:05Z) added shipyard to the
+  worker's targets. The worker rolled at 03:29:05Z and made
+  `poll-main-shipyard`, whose first poll started `promote-shipyard` run
+  `48208833-…` at 03:30:02Z: its render `Job` pushed tag
+  `00000893-20261209T032805Z-9d0f5b158e37` to shipyard's `candidates`
+  through the ingress gateway, and `promote` refused it, `no floor`.
+- **The first promotion, by break-glass.** The worker was stopped at
+  03:33:05Z (Break-glass, step 1), and `00000893` rendered and promoted
+  from a laptop with `--allow-no-floor`: apps `sha256:900878ce…d21b`,
+  components `sha256:051bc677…135c`, every gate passed, the attestation's
+  builder `breakglass`, naming `shipyard` and `apps`. Step 5, as now
+  written, started the worker again from 03:35:51Z to 03:37:53Z, and a
+  start by hand, run `ab9b8e6a-…`, answered `promoted: true,
+  alreadyPromoted: true`, `last` the same tag by `breakglass`. The frozen
+  `Warehouse` made `Freight` `7e534ac7…` of it.
+- **The first promotion by the worker.** #375 (`cd1f8031`, 03:49:53Z): the
+  hook started `promote-shipyard` run `f5eb8d43-…` at 03:49:55Z, which
+  promoted `00000895-20261209T034952Z-cd1f803190d8` (apps
+  `sha256:0e8214f6…768d`, components `sha256:1c81c36c…5b91`), builder
+  `worker`, by 03:52:56Z. `Freight` `660e697c…`.
+- **The rehearsal**, 03:57:47Z to 03:58:15Z, on a `Project`
+  `ap13-rehearsal` whose `Stage` had auto-promoted both `Freight` into a
+  test `Application` (The cluster that runs the worker, The rehearsal).
+  The worker and the hook were scaled to zero with their automated syncs
+  removed. Frozen at 03:57:51Z; a `Promotion` by hand of `7e534ac7…`
+  `Succeeded` at 03:57:57Z, with no hold. Kargo's controller scaled to
+  zero at 03:57:59Z; the `Application` pinned by hand to `00000895`'s
+  digest at 03:58:04Z and back to `00000893`'s at 03:58:09Z, each synced.
+  Kargo's controller back at 03:58:11Z, the `Stage` `Healthy` on
+  `7e534ac7…`; unfrozen at 03:58:12Z, and `660e697c…` promoted by
+  03:58:15Z. The root's sync put back the worker and the hook by
+  04:01:15Z, all 50 `Application`s `Synced` and `Healthy`. The `Project`,
+  the `Application`, its `AppProject` and namespace were deleted.
+- **The cutover** (Cutover from git), on `00000895`. Step 1: the apps
+  artifact held the same 48 names as the cluster but the root. Step 2 at
+  04:02:11Z; the root's comparison: 48 `Application`s and 5 `AppProject`s
+  `OutOfSync`, none with `requiresPruning`, the root not among them. Step 3
+  at 04:02:12Z, and `default` marked at 04:02:45Z. Step 4 from 04:02:51Z to
+  04:16:29Z: `argocd`, once on the artifact, listed `default` with
+  `requiresPruning`, which the mark held, and the root waited on it until
+  `default` was handed over at 04:13:11Z; `holos-run`, `previews` and
+  `temporal-smoke` were handed over at 04:15:36Z, 04:15:47Z and
+  04:16:08Z. Step 5 from 04:16:39Z to 04:19:57Z: the root `Synced` and
+  `Healthy`, the platform `AppProject` allowing only `trusted`. Step 6 at
+  04:20:02Z. Unfrozen at 04:20:45Z: the `Stage` promoted `660e697c…` into
+  the root, which already ran it, `Succeeded` at 04:23:42Z.
+- **Before and after.** Before: 49 `Application`s `Synced` and `Healthy`
+  at `cd1f8031` from git, 1,144 objects listed. After: 49 on
+  `oci://quay.$domain/trusted/`, the root on `trusted/apps` and 48 on
+  `trusted/components`, 1,143 listed. 1,140 objects kept their UIDs. The
+  other three were the `argocd` chart's `PreSync` hook objects
+  `argocd-redis-secret-init` (`ServiceAccount`, `Role`, `RoleBinding`),
+  which `BeforeHookCreation` re-creates at every sync of `argocd`, and
+  which were listed for pruning before; the fourth difference is the
+  root, which no longer lists itself. Nothing was pruned. The root lists
+  53 objects, from 47: the claims' three `Application`s and three
+  `AppProject`s and `default`; `argocd` one fewer, each `project-<claim>`
+  two fewer.
+- **Through the pipeline it runs.** #376 (`f8cd994f`, 04:32:36Z), which
+  turned the check to `Deny`: the hook signalled `promote-marina` and
+  `promote-shipyard` at 04:32:39Z, run `fed4e079-…` promoted
+  `00000897-20261209T043236Z-f8cd994f4556` (apps `sha256:6772f4dc…d308`,
+  components `sha256:a5eb8b13…9a08`) by 04:36:26Z, the `Warehouse` made
+  `Freight` `90c0ce5f…` at 04:42:55Z, and its `Promotion`, admitted by the
+  warning-only policies, `Succeeded` from 04:42:55Z to 04:46:18Z. Then both
+  bindings read `[Deny]` and the webhook `Fail`, with the `spec-changed`
+  and `not-dry-run` conditions.
+
+The `Warehouse` made `Freight` between one and six and a half minutes
+after the promote step tagged the artifact. Right after a push,
+shipyard's Quay listed the tags of `trusted/apps` without the new one for
+some minutes, while the tag itself resolved.
+
+The check, under `Deny`, from 04:46:56Z. The test artifact was a copy of
+`00000897`'s apps manifest with one annotation added, a new digest with no
+referrer, pushed with `trusted+breakglass` as
+`00000897-20261209T235959Z-ffffffffffff`, which sorts after `00000897` and
+before the next merge's tag:
+
+1. **Unattested, through Kargo.** The `Warehouse` made `Freight`
+   `5357847c…` of it at 04:47:56Z; the `Stage` promoted it, and the
+   `Promotion` `Errored` at 04:47:57Z at `argocd-update`, with Kyverno's
+   message: no SLSA v1 provenance attestation from a key in
+   `holos/attestation-keys`. The root kept `00000897`'s digest.
+2. **Unattested, by hand.** A patch of the root to the digest was refused
+   by Kyverno as the admin and as Kargo's controller, and by the shape
+   policy's identity rule as Argo CD's server.
+3. **The guard**, with `--dry-run=server`: Argo CD's server scaling Kyverno
+   to zero, and deleting the `kyverno` `Application`, refused by
+   `kyverno-guard`; the admin's scale to zero admitted. Argo CD's server
+   changing `render-worker`'s spec refused by the identity rule; its sync
+   of `render-worker` with no spec change admitted.
+4. **The rogue tag** (Rollback, A rogue tag): the `Stage` was frozen at
+   04:48:27Z, the tag deleted with Quay's API (204), and the `Freight`
+   deleted. A first deletion of the `Freight` before the tag was gone
+   would have let the `Warehouse` make it again: delete the tag first, as
+   the steps say. `oras manifest delete` with `trusted+breakglass` is
+   refused by Quay, which grants a robot no `delete` scope. Quay listed
+   the deleted tag for under two minutes more; the `Stage` was unfrozen at
+   04:50:11Z once it did not, with no `Freight` of the tag left. The
+   `Stage` read `Unknown` health after the refused `Promotion`, until a
+   `Promotion` by hand of `00000897`'s `Freight` `Succeeded` from
+   04:50:24Z to 04:53:07Z (Rollback, step 3), as the rogue tag's step 1
+   does before the deletion.
