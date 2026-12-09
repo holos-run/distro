@@ -1442,5 +1442,5 @@ otherwise.
    ServiceAccount gave the list in `promotion-registry.md`, Not closed:
    the controllers that can act as the application controller or Kyverno,
    and the webhook configuration's other writers.
-9. **Argo CD's local admin** was left enabled: this README's login as
+9. **Argo CD's local admin** was left enabled: `holos/README.md`'s login as
    `admin` and the bootstrap's port-forward use it.
