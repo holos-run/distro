@@ -222,14 +222,15 @@ So the trust set of what reaches Argo CD is:
   they push becomes `Freight` (the `Warehouse` does not check), and its
   `Promotion` fails at `argocd-update` with the policy's message; the root
   keeps its digest. A hand edit of an `Application` to it is refused.
-- **Closed:** Argo CD's users, through its server, and every controller
-  but Argo CD's application controller, on the check itself. None may move
-  a platform `Application`, scale Kyverno to zero or delete it, change its
-  `ConfigMap`, the policies, the two CRDs or the `Application`s that hold
-  them, or delete the `kyverno` or `argocd` namespace. That had been open,
-  through RBAC, to Argo CD's server, KRO, istiod, CloudNativePG,
-  ate-controller, trust-manager and Kargo's management controller and
-  webhooks server, among others.
+- **Closed, directly:** Argo CD's users, through its server, and every
+  controller but Argo CD's application controller, on the check itself.
+  None may, as itself, move a platform `Application`, scale Kyverno to
+  zero or delete it, change its `ConfigMap`, the policies, the two CRDs or
+  the `Application`s that hold them, or delete the `kyverno` or `argocd`
+  namespace. That had been open, through RBAC, to Argo CD's server, KRO,
+  istiod, CloudNativePG, ate-controller, trust-manager and Kargo's
+  management controller and webhooks server, among others. Several of
+  them can still act as another identity, which the next item lists.
 - **Not closed: a compromise of shipyard.** The worker's private key is the
   Secret `seabank-render/promote-worker-key` on shipyard, readable by
   shipyard's cluster admins and by every ServiceAccount above that reads all
@@ -244,6 +245,31 @@ So the trust set of what reaches Argo CD is:
   it apply something: today only the root's attested artifact. Kyverno's
   own ServiceAccount may delete its webhook configurations one by one and
   write `ValidatingAdmissionPolicy`s. Both are the check's own machinery.
+- **Not closed: whoever can act as the application controller or
+  Kyverno.** The guard and the identity rule trust the application
+  controller's and Kyverno's ServiceAccounts, so whoever can get a token
+  for one, impersonate it, run a pod as it, change the workload that runs
+  it, or grant itself more can do what they do. RBAC on marina, read with
+  `kubectl auth can-i` after the guard, lets these do one of those in the
+  `argocd` or `kyverno` namespace:
+  - Kargo's management controller (impersonate and token requests for
+    ServiceAccounts, `bind` and `escalate` on ClusterRoles) and its
+    webhooks server (impersonate and token requests);
+  - KRO (token requests, `bind` and `escalate`, and `patch` of
+    `Deployment`s and `StatefulSet`s in `argocd`);
+  - istiod, ate-controller and CloudNativePG (token requests and `patch`
+    of `Deployment`s in `argocd`; CloudNativePG and cert-manager create
+    pods there);
+  - Argo CD's server (`patch` of `Deployment`s and `StatefulSet`s in
+    `argocd`, the application controller's among them, which the UI's
+    restart uses), and every principal that may create `Secret`s in
+    `argocd` and read them back, which a ServiceAccount token `Secret`
+    turns into a token.
+
+  These are the charts' own grants. Closing them needs either narrower
+  RBAC for those controllers, or a wider guard: token requests, token
+  `Secret`s, pods and workload changes for the two ServiceAccounts, from
+  anyone but their own controllers and `system:masters`.
 - **Not closed: the webhook configuration's other writers.** RBAC lets
   cert-manager's cainjector and CloudNativePG patch any webhook
   configuration, istiod update one, and Kubernetes' garbage collector,

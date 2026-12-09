@@ -1367,3 +1367,80 @@ pushed with `trusted+breakglass` by `oras manifest push`. A user
 The `Role`, its binding and the test namespaces were deleted. Kyverno's
 logging went back to the chart's V(2) with #369, which break-glass
 promoted (test 9).
+
+## Run on 2026-12-09, marina: the guard
+
+The guard, the identity rule on every platform `Application`, the narrower
+RBAC of Kyverno and Argo CD's server, and the `not-dry-run` condition,
+tested before and after #371 merged. Every test ran as the admin, with
+`--as` for another identity and `--dry-run=server` unless it says
+otherwise.
+
+1. **Before the merge, as warnings.** Copies of the new
+   `trusted-application-sources` and of `kyverno-guard` were bound with
+   `Warn` and `Audit` next to the live policies. Dry runs as Argo CD's
+   server, Kargo's management controller, KRO, Kargo's controller and the
+   application controller warned on every case below that is refused, and
+   on no case that is admitted. The live policies admitted three of them
+   then: the server scaling Kyverno to zero, Kargo's management controller
+   setting Kyverno's `webhooks` selector to leave out `argocd`, and the
+   server pointing the `kyverno` `Application` at #365's components digest.
+2. **Two promotions with the copies bound.** Both `Promotion`s succeeded
+   (01:05:24Z to 01:16:53Z and 01:17:05Z to 01:29:06Z), all 52
+   `Application`s `Synced` and `Healthy`. In the API server's audit log
+   from 00:00Z to 01:31Z, every one of the copies' 17 audit annotations
+   came from the impersonated tests, and none from a real request: no
+   controller, the application controller among them, wrote anything the
+   new rules refuse, so the application controller left the root's
+   writers. The copies were deleted before the merge.
+3. **The rollout.** #371's `Freight`, `00000886`, promoted from 01:50:48Z
+   to 01:57:18Z with no step by hand: Kargo's change of the root, then the
+   application controller's sync, are the two writers the new rules keep.
+4. **The cases, under `Deny`.** Refused, by `kyverno-guard`: the server
+   scaling Kyverno to zero or deleting its `Deployment`, the `kyverno`
+   `Application` or the `argocd` namespace, or patching `trusted-sync`;
+   KRO deleting the `kyverno` namespace; Kargo's management controller
+   patching Kyverno's `ConfigMap`; the application controller scaling
+   Kyverno to zero, or updating `trusted-sync`. Refused by RBAC: the
+   server patching the `ImageValidatingPolicy` or deleting the
+   `Application` CRD. Refused by `trusted-application-sources`: the server
+   pointing `kyverno` at #365's components digest, moving it out of
+   `platform`, changing the root's spec, or adding Helm parameters to the
+   claim `Application` `hello-app`; the application controller changing
+   the root's spec; Kargo's controller changing `kyverno`'s spec.
+   Admitted: the holos-controller's update of `trusted-sync`; the
+   application controller's patch of Kyverno's `Deployment`, of the
+   `ImageValidatingPolicy` and of `kyverno`'s spec; the admin scaling
+   Kyverno to zero; the server patching another `Deployment`, syncing
+   `kyverno`, and changing `hello-app`'s spec; Kargo's controller and the
+   admin changing the root's spec (the direct pin's identity).
+5. **RBAC.** `kubectl auth can-i` as Argo CD's server: no `delete` or
+   `patch` of webhook configurations, `ValidatingAdmissionPolicy`s or
+   their bindings, `ImageValidatingPolicy`s or CRDs; still `patch` of
+   `Deployment`s and `Application`s, and `delete` of pods. As Kyverno: no
+   `deletecollection` of `validatingwebhookconfigurations`, still
+   `delete`.
+6. **The `not-dry-run` condition.** With the admin, whom the shape policy
+   admits, a change of `kyverno`'s digest to one that is not in Quay was
+   admitted as a dry run and refused when written, by Kyverno, with
+   `MANIFEST_UNKNOWN`. The API server's count of calls to the webhook
+   grew by 2,087 over the two promotions of test 2, about 1,040 each,
+   and by 594 from before #371's promotion to after it, whose sync ran
+   partly under the old condition; with nothing promoting it grew by 7 in
+   19 minutes.
+7. **The lift**, as the admin: step 1 at 01:58:12Z; step 2's scale at
+   01:58:17Z, the pods gone at 01:58:19Z, and 15 seconds later the
+   configuration still there with `failurePolicy: Fail`, refusing a
+   change of `kyverno`'s spec with "failed calling webhook" while an
+   annotation was admitted. The configuration deleted at 01:58:34Z; then
+   the server's scale back to three refused by the guard, and the
+   admin's admitted at 01:58:35Z; Kyverno ready, its configuration back
+   with `spec-changed` and `not-dry-run`, at 01:59:36Z. Step 5 at
+   01:59:41Z; the root's sync done by 02:03:29Z, both `Application`s
+   automated and all 52 `Synced` and `Healthy`.
+8. **Who is left.** A `kubectl auth can-i` sweep of every
+   ServiceAccount gave the list in `promotion-registry.md`, Not closed:
+   the controllers that can act as the application controller or Kyverno,
+   and the webhook configuration's other writers.
+9. **Argo CD's local admin** was left enabled: this README's login as
+   `admin` and the bootstrap's port-forward use it.
