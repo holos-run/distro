@@ -60,6 +60,7 @@ rules:
   - quay.holos.run
   - security.holos.run
   - substrate.holos.run
+  - temporal.io
   resources:
   - '*'
   verbs:

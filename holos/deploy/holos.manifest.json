@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "b6e07ed58e6a83e12fad86c68944350071b1941dcfb32e1eb2d8c2ee683d5967",
+  "tree": "742021f097c67af4233b61de0f7ad9cc082b4a0b59d92ea4e3a3ef429bf32135",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -11226,7 +11226,7 @@
     {
       "path": "clusters/marina/components/argocd/clusterrole-argocd-server.yaml",
       "digest": {
-        "sha256": "7d1f763a99590a89fdc87bb35cbced7b401e2a027f01baa9e3a4ceb8761a2330"
+        "sha256": "5ddb83d3755daffd643ccdcc219bc21aa5a8a7b710fda869a82490e3934be9d5"
       },
       "component": "marina:argocd"
     },
@@ -19426,7 +19426,7 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "bc1173b4bd63075703cc576dee747f7318b43395fa3e557548c48259baf94e94"
+        "sha256": "00399dbb7cb1ed9f881ddfc8361c8f041eca9b9485ac97a14ed020ba1a451c07"
       },
       "component": "shipyard:argocd-apps"
     },
@@ -19529,6 +19529,13 @@
       "component": "shipyard:argocd-apps"
     },
     {
+      "path": "clusters/shipyard/components/argocd-apps/application-kargo.yaml",
+      "digest": {
+        "sha256": "4a72e53cdb0a8c69987cae1ed79ceafd1d8ddd8955d480e39620782c47c9a7f1"
+      },
+      "component": "shipyard:argocd-apps"
+    },
+    {
       "path": "clusters/shipyard/components/argocd-apps/application-keycloak-operator.yaml",
       "digest": {
         "sha256": "9ea8327359e5f25378d3697dd204118ed4c017928329f5a014ace56310ae677d"
@@ -19553,6 +19560,13 @@
       "path": "clusters/shipyard/components/argocd-apps/application-kro.yaml",
       "digest": {
         "sha256": "c20cd7cfcdf66bdeb318547f29fca518bc7cf415bb96ed8483895a216461e855"
+      },
+      "component": "shipyard:argocd-apps"
+    },
+    {
+      "path": "clusters/shipyard/components/argocd-apps/application-kyverno.yaml",
+      "digest": {
+        "sha256": "450f8be801fccc952b46f9490f3556d42d6f31537b78583d7036802db1811c0c"
       },
       "component": "shipyard:argocd-apps"
     },
@@ -19601,28 +19615,28 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-product-buildkit-holos-run.yaml",
       "digest": {
-        "sha256": "a340984e4fd2f2bbe9eb6f6e76102327dd529f3d4253ee1f48c3a1b0670cad1e"
+        "sha256": "7a4a8ae65369aab38f7e854eba8aafc8dd49930ddfddb97853d0c4ff62835d02"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-project-holos-run.yaml",
       "digest": {
-        "sha256": "17fa668be4eb5bc6c047daa2bf8440531e56ff6e694c4d6070f38678931258cf"
+        "sha256": "6709eb31cee76c6d6bbf05f177049b09fbacbbf67ebbe706bbd3f2d0a0a76320"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-project-previews.yaml",
       "digest": {
-        "sha256": "1bc5ed37586aa4679337f58145d0c2325bb15eff81699f8150f3cc3bcae4f636"
+        "sha256": "d38816c99f830c6224dabe452f264f7013edd7488cf8307554b8a631f7ea591d"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-project-temporal-smoke.yaml",
       "digest": {
-        "sha256": "ca4a934181daac37cda14ac405d20ec8eefd63f04fdabd6721db29e58ed4ad91"
+        "sha256": "6ca52ba6db4d3f44d1969325413214cfb6e56a5969381044c8e6f8ceca56f219"
       },
       "component": "shipyard:argocd-apps"
     },
@@ -19748,7 +19762,7 @@
     {
       "path": "clusters/shipyard/components/argocd/clusterrole-argocd-server.yaml",
       "digest": {
-        "sha256": "6bdbcf5ce2e793e207db722b38d2e16db5e5eeadb453ef1526813d030240c4ec"
+        "sha256": "5ddb83d3755daffd643ccdcc219bc21aa5a8a7b710fda869a82490e3934be9d5"
       },
       "component": "shipyard:argocd"
     },
@@ -19874,7 +19888,7 @@
     {
       "path": "clusters/shipyard/components/argocd/deployment-argocd-repo-server.yaml",
       "digest": {
-        "sha256": "b109a46cd5eac65099fc7a36130c5272607a260f56364b04c0435350eabe1b1b"
+        "sha256": "b667167e0b339fbcf2cb0da659170b81a6790fa6173abd3f0cdf7b70ed1f6ade"
       },
       "component": "shipyard:argocd"
     },
@@ -21876,6 +21890,461 @@
       "component": "shipyard:istiod"
     },
     {
+      "path": "clusters/shipyard/components/kargo/certificate-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "7e101bc0b56e62d41b76494bdb59fe15ffcce0b5df0330b54d4943b8fc5a8e92"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrole-kargo-controller-read-secrets.yaml",
+      "digest": {
+        "sha256": "71c1771b586955aa25b5e087e9be53bf06c35df9a0a1b742b9be70b2c86a7942"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrole-kargo-controller.yaml",
+      "digest": {
+        "sha256": "f5351368b6d97792a3aac5198596a37cc3515bb06763dd9143a4d4f06b407b8f"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrole-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "528f2e5edc91f4fef30f061d5cc497d3cf19050fde8a8eb5aa3333040a01514d"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrole-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "44776b93528a769e2797c244f7a97ab2d5bbbd09fcfd2c0ebe1c5afc9e007955"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrole-kargo-project-admin.yaml",
+      "digest": {
+        "sha256": "8718de96aeee30fac2168f9bfcf12e2a6951705149422e019afc8a1d3f7242ba"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrole-kargo-project-secrets-reader.yaml",
+      "digest": {
+        "sha256": "6ca7aa089075ad2b5295fd53613e9b4b86bebcd2d247957d1aad95fb91d09c8f"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrole-kargo-webhooks-server-generic-gc.yaml",
+      "digest": {
+        "sha256": "94bfc94e8581fc756c73c080106216131513903a7ade73aa056cdb9325f3ecdb"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrole-kargo-webhooks-server-ns-controller.yaml",
+      "digest": {
+        "sha256": "d81af3c0dc49087967b20269f8fbf4f6904f3f13616fe32176740e674733d22b"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrole-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "fdd25fa83484692ccde01520b47332742578fb32bdd12d4c58a56ba9095a8815"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrolebinding-kargo-controller.yaml",
+      "digest": {
+        "sha256": "232e47d4efdae7807316c16be79b788e0704c619ec5841ff5d70b57087beadeb"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrolebinding-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "89fbe0844e0127a5428c0f353ced23543865d6b80cee2068c0fafb94c8a37bb4"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrolebinding-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "5c76ba63c544e7b96a24c0c3f85a3b19847c8fcf439d41dbb9ef24013d6d921a"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrolebinding-kargo-webhooks-server-generic-gc.yaml",
+      "digest": {
+        "sha256": "4091c29b9c434b3e8c930750efb5c298ceaa52b6381c7cf51ea5cd335a22da3e"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrolebinding-kargo-webhooks-server-ns-controller.yaml",
+      "digest": {
+        "sha256": "1340e601ee995386d48e906c340442c60ff8f0f4474109ff8c4064dd02ae6a21"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/clusterrolebinding-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "e24c0ec3ed3d6d2efc37f1a5b9844d97f94546819a590efa50f02995c159cd5d"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/configmap-kargo-controller.yaml",
+      "digest": {
+        "sha256": "b6170afcd7cccbfba1dd6527f38a80d1875c11e8e56ff4f1413f1afe7c99aedb"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/configmap-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "243b209ba1f8496fafda1f06d4f015816b47fda4745684192e1e74ff7ecc5ead"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/configmap-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "5a11429c70f1ac596c738006eddf97a92f4bfe73586b8e297cdde0c8259444fb"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/configmap-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "d8ebe1b49a3df1485a3c3e2438242c1dc0791c80c956ba85bbac05efc5d842bc"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/cronjob-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "75b631f1c1cc42c10eb8e1b5ae2276adb2f074f9a2cad620bf663b181147c93c"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/customresourcedefinition-clusterconfigs.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "be88ebb24497ad6778af29d2092b383add921c7380a78d1ed7e95453df8f9591"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/customresourcedefinition-clusterpromotiontasks.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "bf20418afb5fc0cc466bb6befcf8bfb18818a26cfc114465cd8304498a9ac30b"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/customresourcedefinition-freights.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "2e2654e9af56389cb7a3b0bff8c30ef939d0aec7a135291bfc3a30169d8caa7f"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/customresourcedefinition-projectconfigs.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "01ee3acdd5ece58797d0855c8f783f0f33433f7891277366ff3878eaaa02d659"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/customresourcedefinition-projects.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "fe54a40193d94d6ba472c2a1112811876a8131b8f7328685185ee6a877a0ba89"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/customresourcedefinition-promotionrequests.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "133aaedf4e473838d82cf79e68b04d5fc92076510f059e7ad871d4cb09d75c3e"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/customresourcedefinition-promotions.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "7fedcc89aff6bb057337ef0ad325fff5763a91191a7956192751465d9eda3ade"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/customresourcedefinition-promotiontasks.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "8f4248c63d322a1dce3db41a507457d3c37c1819211c15f56f6be9c740431cdb"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/customresourcedefinition-stages.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "fee521bb10f8ae26f056bfd6e119389576cbc1ce64a021e6560afac426ab5f74"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/customresourcedefinition-targets.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "e48aa035d7b102def5eb704d65a289fe18308efc89435d90dc26da7084ab041a"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/customresourcedefinition-warehouses.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "4f87b1c4805387f6c669a557161d5824da5eb3dae350fd7b6739eacf4dcc6ecc"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/deployment-kargo-controller.yaml",
+      "digest": {
+        "sha256": "8601d06d190546728e1b015883a45ef1dcc7076d21c3b73ad42e249de977d873"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/deployment-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "8d28af92ba6583a25928d6bef2a3b05426c9f6cb9cc49f55861c883e2949632f"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/deployment-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "0323eb79d73ba30d79148a09ee4ca72a42111384db52932994e61588e53aaa3d"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/mutatingwebhookconfiguration-kargo.yaml",
+      "digest": {
+        "sha256": "198f701715d8e3b7990786b440f83d3d9fa9dfd4a31a2001889b41d4e6faf36b"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/namespace-kargo-shared-resources.yaml",
+      "digest": {
+        "sha256": "849440ed1402b4fd205d259a8d55eb9ba6b920cc47ce07dd4e3c58e85107153d"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/namespace-kargo-system-resources.yaml",
+      "digest": {
+        "sha256": "d81b39b01ca180ff40f726765da13583dee63d78262fbeba1ce42ae1f4e8ef59"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/namespace-kargo.yaml",
+      "digest": {
+        "sha256": "5a66c4a7b4e90bee7285a66408c934237cb111617892c2af689337863f6230bd"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/namespace-seabank-promotion.yaml",
+      "digest": {
+        "sha256": "980ada6f9d473f113485061ed0181410f259e9c84445b29b3958d3a092fecb0d"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/project-seabank-promotion.yaml",
+      "digest": {
+        "sha256": "507dbf94e178dd2f9490d3e0283ff9217a2d054dc23530eecb7bcb50d744ce09"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/projectconfig-seabank-promotion.yaml",
+      "digest": {
+        "sha256": "5a5912ff5660176abecf92b83e47e4f857345e98b63485072bdacf7907a9b296"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/referencegrant-trusted-sync.yaml",
+      "digest": {
+        "sha256": "b8ef2324dc1a5bfe3cfa64448c641b1fdaeb4f95e6fc54b7000401d7b196642e"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/role-kargo-admin.yaml",
+      "digest": {
+        "sha256": "426854471a2e32251cd960e6d66d9d56733605c903cea9730fe79ed3b6a5f010"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/role-kargo-controller.yaml",
+      "digest": {
+        "sha256": "867a4cbde82662f159668e923a41ae7f93d41310661a283d2df7d50860350adf"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/role-kargo-shared-resources-admin.yaml",
+      "digest": {
+        "sha256": "d8c2d4f3ffe3f17dc7f0bb91d6614565900074fc49c26de80edafef636884779"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/role-kargo-shared-resources-controller-reader.yaml",
+      "digest": {
+        "sha256": "cb1ba4d38c335969ea95804cdd2a31244a42af692c6332a218d8c8fd0ec5e5bc"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/role-kargo-shared-resources-reader.yaml",
+      "digest": {
+        "sha256": "ddef3f9c20fc4d63521b3675dde41d140671d17e8085af5acedb92f76dfe3a8f"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/role-kargo-system-resources-admin.yaml",
+      "digest": {
+        "sha256": "1155fda2ddcd884162c105f88f61d28c2cfb96f10e553a772b0268840aecd7e4"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/role-kargo-system-resources-reader.yaml",
+      "digest": {
+        "sha256": "7648e1d0bb2fc7adc9ed5238ef907096b84d691e40800cce00251fa7c621c6e7"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/rolebinding-kargo-admin.yaml",
+      "digest": {
+        "sha256": "ccc9c80f776f06c4a77492eb28e3514d4518efc4c0cabf9c1ffab543214b0e69"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/rolebinding-kargo-controller-shared-resources-reader.yaml",
+      "digest": {
+        "sha256": "0e2972d495fdc73a28ff2cca7f9d946b1e5b9b3bbdf3ef15ab70d42e11db9585"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/rolebinding-kargo-controller-system-resources-reader.yaml",
+      "digest": {
+        "sha256": "7f52e3cec1864e771643cac1d7ba8bcc2e1bcc7648668fe1f3b5819b674bdbed"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/rolebinding-kargo-controller.yaml",
+      "digest": {
+        "sha256": "3a6d01320656820df948e23b5736ccfd13805d8102590cbcc0d8059a8d3bb8e7"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/rolebinding-kargo-shared-resources-admin.yaml",
+      "digest": {
+        "sha256": "1fe250a7c9e706b47b7d387c60ec41ddcd45bf117bdf4368161a0ba1683b672a"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/rolebinding-kargo-shared-resources-reader.yaml",
+      "digest": {
+        "sha256": "9bdf153ca595f488593f61f4ef63b03553234262fe188d1701f56374cbd9f58a"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/rolebinding-kargo-system-resources-admin.yaml",
+      "digest": {
+        "sha256": "d9f142669b12d07e24c06255dc2d93446876dc6dc74c1ccc7d7cef289424548b"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/service-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "df96448c9615e55d2c89e24d8f351921cc3d7a755da856d1f5116b4a91bb5835"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/serviceaccount-kargo-controller.yaml",
+      "digest": {
+        "sha256": "b13b0e7271fc809fa4ebf3b51830350a05366018f36b675e9c7c0085634b29c1"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/serviceaccount-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "f7c779e527a9389b9f11bf9a1d5b348ddac9c55ef8ab7d392293dd6387f73e38"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/serviceaccount-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "1341c2db914a952598de71539c306ea90e81b02bcfe238206fd5042c132230a3"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/serviceaccount-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "73fb853da608f7a7494ddf5dc3e9ef9dd65d1ed221f7a584e326194bd1798d43"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/stage-shipyard.yaml",
+      "digest": {
+        "sha256": "1854e690c193bcb6efc3d5f44fe9102adafc8e11c9e9c166dae4da9ee7369e27"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/validatingwebhookconfiguration-kargo.yaml",
+      "digest": {
+        "sha256": "58cbb27d3438c1c9f79a74ead504cc2917ad4a1bb45a01bfee3a3aec5a13190d"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
+      "path": "clusters/shipyard/components/kargo/warehouse-apps.yaml",
+      "digest": {
+        "sha256": "89eff50c3b5202eac9171171452586ef366efa7898a8ca579fa5b12b1217d74e"
+      },
+      "component": "shipyard:kargo"
+    },
+    {
       "path": "clusters/shipyard/components/keycloak-operator/clusterrole-keycloak-operator-clusterrole.yaml",
       "digest": {
         "sha256": "e9619f9c6f763ae4afe29c5a464e78acce86f07b50037d4589378f97d6ee09fa"
@@ -22415,6 +22884,356 @@
       "component": "shipyard:kro"
     },
     {
+      "path": "clusters/shipyard/components/kyverno/clusterrole-kyverno:admission-controller.yaml",
+      "digest": {
+        "sha256": "15ca36f86307c197fd4230044d12f72b589e5fc6a8333637568abef27ece8eec"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/clusterrole-kyverno:admission-controller:core.yaml",
+      "digest": {
+        "sha256": "0ec2037773ae503b05e9fbff1e232aa37445a201addccfe787d74ee6c8271da2"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/clusterrole-kyverno:rbac:admin:policies.yaml",
+      "digest": {
+        "sha256": "0b07c8f7651534bc19e67f12fbe267184ed734d24428f819d0ac095e04086bc3"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/clusterrole-kyverno:rbac:admin:policyreports.yaml",
+      "digest": {
+        "sha256": "369b8e5aab1fccd3733f3d832e7a5c9a968271a5406f98766bf2363894c4ceff"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/clusterrole-kyverno:rbac:admin:reports.yaml",
+      "digest": {
+        "sha256": "19c99ff7c6e73f2b32db27e771ace5fc52b0fc185862ecd901aa43d0dc5bf3ec"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/clusterrole-kyverno:rbac:admin:updaterequests.yaml",
+      "digest": {
+        "sha256": "2809e7824a18af6e85da8ece5a4f187c64ea0914297ab61be30975039fbfefd0"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/clusterrole-kyverno:rbac:view:policies.yaml",
+      "digest": {
+        "sha256": "8eb4a65ab34b8a994ec92e683ff53aef0646a25e8987a8129089dd69fed4878f"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/clusterrole-kyverno:rbac:view:policyreports.yaml",
+      "digest": {
+        "sha256": "a4b6a48ebd22538fc96c2e364e45fccf003a4cf355656f7bc7e6af440838eb38"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/clusterrole-kyverno:rbac:view:reports.yaml",
+      "digest": {
+        "sha256": "72bc2d085f732627b7ffe4b371d31b25b65c746a69114f3a8a9d091331042a95"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/clusterrole-kyverno:rbac:view:updaterequests.yaml",
+      "digest": {
+        "sha256": "a92fb5ed7d303a5615d20d8ceb20762046fc9bed59f63a888c14a797373671ee"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/clusterrolebinding-kyverno:admission-controller.yaml",
+      "digest": {
+        "sha256": "81f28d12ca0a68745174ca91a91ede22d92775855a8100452fe9e430ed1f0fd9"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/clusterrolebinding-kyverno:admission-controller:view.yaml",
+      "digest": {
+        "sha256": "52c977daedc563e537635289e513d2f0ae0e13a5beaa2c01aa48aeadaa766867"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/configmap-kyverno-metrics.yaml",
+      "digest": {
+        "sha256": "3a1ab0336722343d703a22f6aed5865c00e64bb50bc4bf98e80372758bd075f1"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/configmap-kyverno.yaml",
+      "digest": {
+        "sha256": "58c27fc050c8bac666f7609ba801d16e2a7c4f772f5f5cd8eced01ca8fb6f310"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-cleanuppolicies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "222b8603097d3baa4dacb746446d81599f9cdef9c6804e11c4de66349be3e66d"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-clustercleanuppolicies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "aeff336c9306743f6b65cb855c2c678d42dd4cf29d602a59b560bff3db4bed44"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-clusterephemeralreports.reports.kyverno.io.yaml",
+      "digest": {
+        "sha256": "966c3adbc5b6f88194cef0442b6b138fc23898c8f75adea2180ea212a523fe19"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-clusterpolicies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "42ab9350beba98ac774a36125e225453772d96bc869b2f2bf247d83ab02baa8d"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-clusterpolicyreports.wgpolicyk8s.io.yaml",
+      "digest": {
+        "sha256": "2d7c185aa4e5fd8aa6e77c120b686151ae27e436031f04858d0a4598e247c38f"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-deletingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "3b15ba26a6f98e67963d67697a49ea02f0cb05fdcfb6b16276bd612be642f1a3"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-ephemeralreports.reports.kyverno.io.yaml",
+      "digest": {
+        "sha256": "4ff25168c24b8a591e60bf9cece9bf4000100cefe7a15223c741c4df85475004"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-generatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "cc1144dbd9caec0bef2ad93c12fb4c1d9494d1597a19376cbe712c736865c1d5"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-globalcontextentries.kyverno.io.yaml",
+      "digest": {
+        "sha256": "12e6db8adaa89bb8e840fab89619516c20fb1d6f557ca3847016cfec328d04fa"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-imagevalidatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "6f1d100df3b4f3b6acaad98e3cd516c4ae828895b2ee1050c7a2308822f933bf"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-mutatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "a7b62dc015967a47ccbb06c8d27af1eb57977e07553d6e314d7a4644ae518f1c"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-namespaceddeletingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "5c49a934d70a535c8395eb604f28415da2b8530bc4486e7acccaf96038ad11aa"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-namespacedgeneratingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "ea81e51392d332753b978eac0ade8435ea42afe064573aaefaafe2e19acd765b"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-namespacedimagevalidatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "19ee24aa6fb2d98f305a8f3356a3f199cb747aa727efabe2f7ddc69a358029d3"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-namespacedmutatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "893050be7b297ae94f5882d0c39487c1e1ad8a575c6954ead9e0f38e19c2d9cd"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-namespacedvalidatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "5d163e53379084df4d335ece3776fed50703d9456d1601735925d6a283462b46"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "01760483c8e0effdbb6ac3166fd06fb909dbacb2ca6e867b23344b36dbc3d283"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-policyexceptions.kyverno.io.yaml",
+      "digest": {
+        "sha256": "1752952da8835ac9144f852feb8db90fb03e3d9c5469a7215b0ec7b95cf8ef07"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-policyexceptions.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "55445032be2648c445da951930b9bf61827b36396b72e5e8ad8b1e8af5feb51b"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-policyreports.wgpolicyk8s.io.yaml",
+      "digest": {
+        "sha256": "a55a53c0d6028ae86234c8931c56887c98c588971a1d7794541d214df40b3075"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-updaterequests.kyverno.io.yaml",
+      "digest": {
+        "sha256": "b39c3dd82dd327429b93eee4a2eba72302d4c382906997f0e0e518cfaffe0880"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/customresourcedefinition-validatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "1a29482544c22ef6f3114795a6264d4fea02cf7144d2ea5f10f48902fce6ad0a"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/deployment-kyverno-admission-controller.yaml",
+      "digest": {
+        "sha256": "7d5649da44cc53ca31cd0c933c08c076f5976f53246de0bc5d0c08b6cbc9f558"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/imagevalidatingpolicy-trusted-artifacts-attested.yaml",
+      "digest": {
+        "sha256": "c57a4c4f1ba20c8df5bfb858162e5f3391dae61d893ed4332bbc69dff93f281b"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/namespace-kyverno.yaml",
+      "digest": {
+        "sha256": "a5287213c66a2ac9e9c3ede656389bbc8eb3a88bebfea0fcad3fb7f30c438bb2"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/poddisruptionbudget-kyverno-admission-controller.yaml",
+      "digest": {
+        "sha256": "ca723568e3b6ffdd19cbede8182718d4c32a65261ab1ec9edb8984f7e925ca15"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/referencegrant-trusted-sync.yaml",
+      "digest": {
+        "sha256": "3a7bff12284f774748b77bc1b95be7e40190e251b4d5a1387f418a1264482a55"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/role-kyverno:admission-controller.yaml",
+      "digest": {
+        "sha256": "11804d3bbc7ac4c802760bc57ce738b6f14249ce080cad52001a0e79996b676e"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/rolebinding-kyverno:admission-controller.yaml",
+      "digest": {
+        "sha256": "812057866f3a9b7466820ff83380933b2f365b68b9d18934ee611c26e0883f8b"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/service-kyverno-svc-metrics.yaml",
+      "digest": {
+        "sha256": "9dd564ecd1f128e76c8396a71c313823d0b4bc314a9d303af1e261b8a8a38ac0"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/service-kyverno-svc.yaml",
+      "digest": {
+        "sha256": "9ab0d7c550e706a05354b8b3408ff7158374c94ca9b552f22a944b3fee5c7ce0"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/serviceaccount-kyverno-admission-controller.yaml",
+      "digest": {
+        "sha256": "3e39ecfe92b99a379fe4e200c2caf52aa612e83d0174ef80f11f20419b080288"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/validatingadmissionpolicy-kyverno-guard.yaml",
+      "digest": {
+        "sha256": "24d7e9037600465324d48852eb3d3039f79759557b48939439323567b15bf164"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/validatingadmissionpolicy-trusted-application-sources.yaml",
+      "digest": {
+        "sha256": "3ded722009cf570b73ea3a2873ccf95b9919711456ad361e9cb88a61b240bed2"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/validatingadmissionpolicybinding-kyverno-guard.yaml",
+      "digest": {
+        "sha256": "432cb4da903762023353914fcc1c1af90be3f59d0dbdaa9baf4c3c5394015469"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
+      "path": "clusters/shipyard/components/kyverno/validatingadmissionpolicybinding-trusted-application-sources.yaml",
+      "digest": {
+        "sha256": "038b81cd8de993b0029969d64618820a1328b14170b75bf61f3265b00881fe02"
+      },
+      "component": "shipyard:kyverno"
+    },
+    {
       "path": "clusters/shipyard/components/local-path/clusterrole-local-path-provisioner-role.yaml",
       "digest": {
         "sha256": "041051a4efb342ce27bb737c8c43fad0dfef72f9fa431122e4c918561b0f4b3e"
@@ -22877,6 +23696,13 @@
       "component": "shipyard:private-ca"
     },
     {
+      "path": "clusters/shipyard/components/private-ca/certificaterequestpolicy-private-ca-kargo.yaml",
+      "digest": {
+        "sha256": "88c7e2603a31a77cd63dda16c9321a2f90ff351f3b622aa640341ed7f3e2de20"
+      },
+      "component": "shipyard:private-ca"
+    },
+    {
       "path": "clusters/shipyard/components/private-ca/certificaterequestpolicy-private-ca-root.yaml",
       "digest": {
         "sha256": "c60803d366271d555817efa76719520c94824addb9fa8d5d93072ba0a9e491a1"
@@ -22928,7 +23754,7 @@
     {
       "path": "clusters/shipyard/components/private-ca/clusterrole-approver-policy:platform.yaml",
       "digest": {
-        "sha256": "dabc632bfb9a1929e7c8bd8d1817887fc8a903d05efa6afeab3b2b3a90e2abbc"
+        "sha256": "9313e263df3ba7f14e691e15a04f805dd6b0b4f4c06aa81ee60c104e58d90c96"
       },
       "component": "shipyard:private-ca"
     },
@@ -22984,14 +23810,14 @@
     {
       "path": "clusters/shipyard/components/project-holos-run/application-holos-run.yaml",
       "digest": {
-        "sha256": "9656087d0e5e8af30a99424afe52383fd38a826566697350ca13b8bbaa03dea2"
+        "sha256": "f16bbfb754c544257e97f1195f9fba7bcc46a17aaa55ebc466fa1a78152e0c6c"
       },
       "component": "shipyard:project-holos-run"
     },
     {
       "path": "clusters/shipyard/components/project-holos-run/appproject-holos-run.yaml",
       "digest": {
-        "sha256": "c5b2d37f165cbd591d5ea209c2fe9bf939a358475bab62616883916d601cbba5"
+        "sha256": "816e6ff4a129b08d073e174be0a9e240f9ac8aa74ffa1200e5666f2b8dcd647e"
       },
       "component": "shipyard:project-holos-run"
     },
@@ -23201,14 +24027,14 @@
     {
       "path": "clusters/shipyard/components/project-previews/application-previews.yaml",
       "digest": {
-        "sha256": "cd3b2c808e0e87fc1184b2713d5ab9013f098713cfa6f33c1a2ebe02d6d2da8d"
+        "sha256": "bd2db473d4051bf3c324f7edce7f075863e464097d0af472ee8d22fd8a9315a2"
       },
       "component": "shipyard:project-previews"
     },
     {
       "path": "clusters/shipyard/components/project-previews/appproject-previews.yaml",
       "digest": {
-        "sha256": "766112f6fcf0033c775b4130c810aaec28c43676966e9e7670810ff380a04de5"
+        "sha256": "817b2d048ca8aad224b8d030904c55b141c46bd76ae87e350e0011db9e800e31"
       },
       "component": "shipyard:project-previews"
     },
@@ -23551,14 +24377,14 @@
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/application-temporal-smoke.yaml",
       "digest": {
-        "sha256": "ddc37ae15d2187a080a7251b74aa99b3c4eae6dfebb74c7e96dcaf1f98d471d5"
+        "sha256": "e94478a7549abbeaa514d4b86acb360c961d230a8aee370bce1778e73e085210"
       },
       "component": "shipyard:project-temporal-smoke"
     },
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/appproject-temporal-smoke.yaml",
       "digest": {
-        "sha256": "1bd8586c66b4fad1ab6b054bd53b3059e697cc06332ebb008ae3947c4f74ff09"
+        "sha256": "ad4555aa92de18e41eae2c8d779e9efe68b228cca92fa632ba38a0e664664aee"
       },
       "component": "shipyard:project-temporal-smoke"
     },
@@ -23990,9 +24816,23 @@
       "component": "shipyard:quay"
     },
     {
+      "path": "clusters/shipyard/components/quay/organization-candidates.yaml",
+      "digest": {
+        "sha256": "2c4c43c1e80d45704dbfc1c68271cb987404c963469cf685989787c921111959"
+      },
+      "component": "shipyard:quay"
+    },
+    {
       "path": "clusters/shipyard/components/quay/organization-demo.yaml",
       "digest": {
         "sha256": "8a866508ba0078d9973486b53ea18ba156bfa410689fd9a7b83ce2c40e3a4d6d"
+      },
+      "component": "shipyard:quay"
+    },
+    {
+      "path": "clusters/shipyard/components/quay/organization-trusted.yaml",
+      "digest": {
+        "sha256": "5d35ff08ba37fb1c99232816899cf0decc2261998971bbc13a337bc2ec577291"
       },
       "component": "shipyard:quay"
     },
@@ -24011,6 +24851,27 @@
       "component": "shipyard:quay"
     },
     {
+      "path": "clusters/shipyard/components/quay/referencegrant-candidates-breakglass.yaml",
+      "digest": {
+        "sha256": "db86f47d609b01d70b307adf23a753f3d2d19ff459aafc16b7b93b0385f50e9e"
+      },
+      "component": "shipyard:quay"
+    },
+    {
+      "path": "clusters/shipyard/components/quay/referencegrant-candidates-promote.yaml",
+      "digest": {
+        "sha256": "678292022bf476ec582c7d53f35ddc38bbbe2723d7fa7db68a3d67617085d105"
+      },
+      "component": "shipyard:quay"
+    },
+    {
+      "path": "clusters/shipyard/components/quay/referencegrant-candidates-render.yaml",
+      "digest": {
+        "sha256": "5011236324af6128c1533e73326653b003f0d05e1bc601134d4eb095579b4a58"
+      },
+      "component": "shipyard:quay"
+    },
+    {
       "path": "clusters/shipyard/components/quay/referencegrant-quay-clients.yaml",
       "digest": {
         "sha256": "e76d3a908f06d8fb2fef61e7c9667e559a79773bd5e92e2c17c079ea03b574b4"
@@ -24018,9 +24879,58 @@
       "component": "shipyard:quay"
     },
     {
+      "path": "clusters/shipyard/components/quay/referencegrant-trusted-breakglass.yaml",
+      "digest": {
+        "sha256": "16ea0827015c0fdd3d5294494ed76086bd6da90da4793af29c2fa26c91c24afd"
+      },
+      "component": "shipyard:quay"
+    },
+    {
+      "path": "clusters/shipyard/components/quay/referencegrant-trusted-promote.yaml",
+      "digest": {
+        "sha256": "4faa91f31c5b2028d58cdcf75cd7d055d9cb04a094b6a0bdb00d76c302076a5b"
+      },
+      "component": "shipyard:quay"
+    },
+    {
+      "path": "clusters/shipyard/components/quay/referencegrant-trusted-sync.yaml",
+      "digest": {
+        "sha256": "55a5b106436255005b834c2ef5931857781dcc9c0169f2790f0471effec67772"
+      },
+      "component": "shipyard:quay"
+    },
+    {
+      "path": "clusters/shipyard/components/quay/repository-candidates-apps.yaml",
+      "digest": {
+        "sha256": "ad9129073557826fda51e9be3a1af34a177fb2dd9e77047c6ba505fae3e20ed1"
+      },
+      "component": "shipyard:quay"
+    },
+    {
+      "path": "clusters/shipyard/components/quay/repository-candidates-components.yaml",
+      "digest": {
+        "sha256": "f702df77587a1254878e94d29d9971c440c83f963c0970860afa510d52d61719"
+      },
+      "component": "shipyard:quay"
+    },
+    {
       "path": "clusters/shipyard/components/quay/repository-demo-echo.yaml",
       "digest": {
         "sha256": "e40f2c923f85d15372fc1c8c1d4ad3b67b3988acab309d82009c0bb2ef214c5a"
+      },
+      "component": "shipyard:quay"
+    },
+    {
+      "path": "clusters/shipyard/components/quay/repository-trusted-apps.yaml",
+      "digest": {
+        "sha256": "03ffc62e0221648e2493def78a8968de85af846be1d6ff03d0295a2a85399a24"
+      },
+      "component": "shipyard:quay"
+    },
+    {
+      "path": "clusters/shipyard/components/quay/repository-trusted-components.yaml",
+      "digest": {
+        "sha256": "b25b93bf41c193c698b00d39c80798245ef1aaa052129c45c552c24546c7a6db"
       },
       "component": "shipyard:quay"
     },

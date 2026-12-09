@@ -1,0 +1,17 @@
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  name: apps
+  namespace: seabank-promotion
+spec:
+  freightCreationPolicy: Automatic
+  interval: 1m
+  subscriptions:
+  - image:
+      allowTagsRegexes:
+      - ^[0-9]{8}-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$
+      discoveryLimit: 5
+      imageSelectionStrategy: Lexical
+      repoURL: quay.shipyard.bank.internal/trusted/apps

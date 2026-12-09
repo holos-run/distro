@@ -1,0 +1,12 @@
+apiVersion: kargo.akuity.io/v1alpha1
+kind: ProjectConfig
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  name: seabank-promotion
+  namespace: seabank-promotion
+spec:
+  promotionPolicies:
+  - autoPromotionEnabled: true
+    stageSelector:
+      name: shipyard

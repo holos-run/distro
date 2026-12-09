@@ -126,11 +126,12 @@ Promotion: {
 	// when it fails). They were first rolled out with false, so that the
 	// promotion that delivered them could not be refused by them, and
 	// turned to true once a promotion had passed them (distro #365 and the
-	// change after it).
+	// change after it). Each cluster sets it (#Cluster.promotion), so a
+	// cluster that starts to promote later takes the check the same way.
 	policy: {
 		sources:  "trusted-application-sources"
 		attested: "trusted-artifacts-attested"
-		enforce:  true
+		enforce:  Cluster.promotion.enforce
 		guard:    "kyverno-guard"
 		// The writers the identity rule admits to a platform Application's
 		// spec, by user name, beside system:masters, which is break-glass:
