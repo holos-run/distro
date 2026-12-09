@@ -428,11 +428,52 @@ and the tree digest of the render's `holos.manifest.json`, but does not
 render again. Run one promotion per cluster at a time: two at once can both
 pass the floor before either copies.
 
-To rotate the worker's key, delete the Secret, generate the pair again into
-it, and commit the new `cosign.pub` as `holos/attestation-keys/worker.pub`.
-Attestations by the old key no longer verify, so the newest tag in `trusted`
-is no floor, and promote refuses until a platform owner promotes the newest
-commit on main with the new key and `--allow-no-floor`.
+### Rotating a key
+
+A worker key changes when the Secret is lost, as when shipyard is rebuilt,
+or when it is rotated on purpose. The private key never leaves the cluster,
+so the old public key is kept instead, for verification only:
+
+1. Move `holos/attestation-keys/worker.pub` to
+   `holos/attestation-keys/retired/worker-<date>.pub`, the date of the
+   rotation, with `git mv`.
+2. Delete the Secret, generate the pair again into it, and commit the new
+   `cosign.pub` as `holos/attestation-keys/worker.pub`, in the same commit
+   as step 1.
+3. Merge it. Each cluster's policy renders an attestor for every key in
+   both directories, one per call, and promote verifies with all of them,
+   but signs only with a current key: a retired key's private half, if it
+   still exists, is refused.
+
+Attestations by the retired key still verify, so the newest tag in `trusted`
+is still the floor, the next promotion needs no `--allow-no-floor`, and
+Freight the old key attested can still be promoted again in a rollback.
+Break-glass's key rotates the same way, into `retired/breakglass-<date>.pub`.
+
+Remove a retired key only when it was stolen, and then on purpose: every
+artifact it attested stops verifying on every cluster, so the rollback
+horizon becomes the first promotion by the current key. Promote the newest
+commit at once after the removal, with `--allow-no-floor` if the floor was
+the removed key's, and do not roll back below it.
+
+### Reaching shipyard's own Quay
+
+On shipyard the promote worker and a render Job reach shipyard's own Quay
+through the ingress gateway, since Cilium sends a connection to the
+gateway's load balancer address from inside the cluster to its pods, which a
+rule on a name does not match. Their rules admit the gateway's pods on 443
+by TLS server name alone: `quay.<domain>` for a render Job, and that and
+`temporal-grpc.<domain>` for the promote worker.
+
+The gap: Cilium checks the server name in the ClientHello, not the HTTP
+host inside the TLS session, and the gateway's HTTPS listener is a wildcard
+for `*.<domain>` with one certificate, so it routes by the host a request
+names. A render Job, which runs the render of any commit on main, could
+open a session as `quay.<domain>` and send requests for another name on the
+gateway, such as Keycloak's. It holds no credential but the candidates robot
+for that, and the worker runs only code in its image. Closing it needs a
+listener of its own for each name, or a check of the host against the server
+name at the gateway; neither is simple, so it is open.
 
 ## Copying the worker's tokens to shipyard
 

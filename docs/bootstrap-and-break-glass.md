@@ -182,7 +182,8 @@ against, with the builder that promoted it. A
 refusal names its gates; `render-worker.md`, A refused promotion, says
 what fixes each. Add `--allow-no-floor` only where `trusted/apps` has no
 tag yet, or no tag whose attestation verifies, which is Bootstrap, below,
-or the first promotion after the worker's key is rotated.
+or the first promotion after a worker key is removed rather than retired
+(`promotion-registry.md`, Rotating a key).
 
 Check the attestation in `trusted` from the apps artifact's referrers, as
 anyone with a read credential can:

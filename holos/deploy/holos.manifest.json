@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "bc3aa49e68a1c4b1c91d4b0cac13a409bb791250616f15eec3874cd4ca6ca324",
+  "tree": "2a63a36b5d3ad222bce63762b48e358ae0c8b2bbb8beebafedfa458792511940",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -14189,7 +14189,7 @@
     {
       "path": "clusters/marina/components/kargo/warehouse-apps.yaml",
       "digest": {
-        "sha256": "98ad3a88396edb46d4a00e2d28543500681ebd49a062191294c3d0631c8d6006"
+        "sha256": "8d8fa69c0a330204457623acf0d727b81a56bed4b76522b4f02e277c99934ea6"
       },
       "component": "marina:kargo"
     },
@@ -22340,7 +22340,7 @@
     {
       "path": "clusters/shipyard/components/kargo/warehouse-apps.yaml",
       "digest": {
-        "sha256": "89eff50c3b5202eac9171171452586ef366efa7898a8ca579fa5b12b1217d74e"
+        "sha256": "357d98e77c396a3f712ebde7a8ce9a094f878e6ca691b7a7cd6f30de0bac049f"
       },
       "component": "shipyard:kargo"
     },
@@ -25021,7 +25021,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/ciliumnetworkpolicy-render-worker-promote-egress.yaml",
       "digest": {
-        "sha256": "80b8cb8783f1b292ef3dcbca82908575971ab33af93b22ced1bf6e19cffa067b"
+        "sha256": "1a5924aa1c7e960cc853d5dfbc24f1c14e6228d820b21d236c6c50edc5754b77"
       },
       "component": "shipyard:render-worker"
     },

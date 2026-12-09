@@ -134,6 +134,10 @@ type committedKey struct {
 	builder string // the SLSA builder.id an attestation signed with it names
 	path    string // its path in the checkout, from the repository's root
 	pub     *ecdsa.PublicKey
+	// retired is a key in attestation-keys/retired/: it verifies what it
+	// signed before a rotation, so a rollback to that Freight stays
+	// possible, but it signs nothing new.
+	retired bool
 }
 
 // The committed keys, in holos/attestation-keys/, beside the commit signing
@@ -143,10 +147,11 @@ var attestationKeys = []struct{ name, file, builder string }{
 	{"breakglass", "breakglass.pub", "https://holos.run/distro/promote/breakglass"},
 }
 
-// keyFor is the committed key that is priv's public key, or nil.
+// keyFor is the current committed key that is priv's public key, or nil: a
+// retired key signs nothing.
 func keyFor(keys []committedKey, priv *ecdsa.PrivateKey) *committedKey {
 	for i := range keys {
-		if keys[i].pub.Equal(&priv.PublicKey) {
+		if !keys[i].retired && keys[i].pub.Equal(&priv.PublicKey) {
 			return &keys[i]
 		}
 	}

@@ -354,7 +354,12 @@ func keyPath(builder string) string {
 // the module's root.
 const attestationKeysDir = "attestation-keys"
 
-// committedKeys reads the attestation public keys main holds at mainRev.
+// retiredKeysDir holds the retired attestation keys, each named
+// <builder>-<date>.pub, which verify and never sign.
+const retiredKeysDir = attestationKeysDir + "/retired"
+
+// committedKeys reads the attestation public keys main holds at mainRev: the
+// current key of each builder, then every retired key.
 func (p *promoter) committedKeys(ctx context.Context, mainRev string) ([]committedKey, error) {
 	var keys []committedKey
 	for _, k := range attestationKeys {
@@ -368,6 +373,33 @@ func (p *promoter) committedKeys(ctx context.Context, mainRev string) ([]committ
 			return nil, fmt.Errorf("%s%s at %s: %w", p.co.prefix, file, mainRev, err)
 		}
 		keys = append(keys, committedKey{name: k.name, builder: k.builder, path: p.co.prefix + file, pub: pub})
+	}
+	files, err := p.co.list(ctx, mainRev, retiredKeysDir)
+	if err != nil {
+		return nil, fmt.Errorf("listing %s%s at %s: %w", p.co.prefix, retiredKeysDir, mainRev, err)
+	}
+	for _, file := range files {
+		base := path.Base(file)
+		if !strings.HasSuffix(base, ".pub") {
+			continue
+		}
+		var k *committedKey
+		for _, a := range attestationKeys {
+			if strings.HasPrefix(base, a.name+"-") {
+				k = &committedKey{name: a.name, builder: a.builder, path: p.co.prefix + file, retired: true}
+			}
+		}
+		if k == nil {
+			return nil, fmt.Errorf("%s%s at %s is not named <builder>-<date>.pub, with builder worker or breakglass", p.co.prefix, file, mainRev)
+		}
+		data, err := p.co.show(ctx, mainRev, file)
+		if err != nil {
+			return nil, fmt.Errorf("reading %s%s at %s: %w", p.co.prefix, file, mainRev, err)
+		}
+		if k.pub, err = parsePublicKey(data); err != nil {
+			return nil, fmt.Errorf("%s%s at %s: %w", p.co.prefix, file, mainRev, err)
+		}
+		keys = append(keys, *k)
 	}
 	return keys, nil
 }

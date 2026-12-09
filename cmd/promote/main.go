@@ -41,8 +41,9 @@
 //
 // --allow-no-floor promotes with nothing to order against, which the
 // newer-than-last-promoted gate otherwise refuses: the first promotion to a
-// cluster, and the first after the worker's key is rotated, whose old
-// attestations no longer verify. A platform owner gives it by hand, for the
+// cluster, and the first after a worker key is removed rather than retired
+// (holos/attestation-keys/retired/), whose attestations no longer verify. A
+// platform owner gives it by hand, for the
 // newest commit; the worker never does.
 //
 // --key is a cosign private key, as cosign generate-key-pair writes it,
@@ -53,7 +54,11 @@
 //	holos/attestation-keys/breakglass.pub   break-glass's, builder https://holos.run/distro/promote/breakglass
 //
 // The key decides the builder the attestation names, so break-glass is
-// recorded as break-glass. Nothing is logged to a transparency log.
+// recorded as break-glass. Nothing is logged to a transparency log. A key
+// retired by a rotation moves to holos/attestation-keys/retired/, as
+// <builder>-<date>.pub: it still verifies the floor and the attestations it
+// made, so a rotation needs no --allow-no-floor and Freight it attested can
+// still be promoted again, but it no longer signs.
 //
 // --candidates-registry-config and --trusted-registry-config are Docker
 // config files of the robot that reads candidates, candidates+promote, and

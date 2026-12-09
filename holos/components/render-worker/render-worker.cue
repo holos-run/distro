@@ -195,8 +195,10 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 
 	CiliumNetworkPolicy: {
 		// The promote worker: its names, Temporal's frontend through the
-		// ingress gateway, which it dials at temporal-grpc's name, and the
-		// Kubernetes API, for the render Jobs.
+		// ingress gateway, which it dials at temporal-grpc's name, and,
+		// where a target is the cluster itself, its own Quay there too, by
+		// those TLS server names alone, and the Kubernetes API, for the
+		// render Jobs.
 		"\(P.name)-egress": (#Egress & {
 			app:   P.name
 			names: R.egress.promote
@@ -206,7 +208,10 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 						"k8s:io.kubernetes.pod.namespace":        IngressGateway.namespace
 						"gateway.networking.k8s.io/gateway-name": IngressGateway.name
 					}}]
-					toPorts: [{ports: [{port: "443", protocol: "TCP"}]}]
+					toPorts: [{
+						ports: [{port: "443", protocol: "TCP"}]
+						serverNames: [IngressGateway.hosts["temporal-grpc"], if R.registries[Cluster.name] != _|_ {R.registries[Cluster.name]}]
+					}]
 				},
 				{toEntities: ["kube-apiserver"]},
 			]
