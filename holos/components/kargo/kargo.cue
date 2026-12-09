@@ -57,11 +57,6 @@ holos: spec: artifacts: [if Cluster.pins.kargo != _|_ {(#HelmArtifact & {
 		externalWebhooksServer: enabled: false
 
 		controller: {
-			// A mark on the pod template alone, which the self-hosting
-			// rollback rehearsal on shipyard promotes and rolls back
-			// (docs/bootstrap-and-break-glass.md, The rehearsal). Harmless:
-			// it only replaces the pod.
-			podAnnotations: "holos.run/rehearsal": "2026-12-09"
 			// Argo CD's Applications are in its own namespace alone, so the
 			// controller watches and patches them there, with a Role, and
 			// not with a ClusterRole over every namespace's.
