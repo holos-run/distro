@@ -234,6 +234,17 @@ The worker then runs what waited for it. For the commit break-glass
 promoted, `promote` answers `alreadyPromoted: true` and copies nothing
 (`render-worker.md`, Reading what it did).
 
+On a cluster with the check before the sync, the sync of a break-glass
+artifact is slow: Kyverno caches a verification only when it succeeds, and
+the policy tries the worker's key first, so every check of a break-glass
+digest verifies and fails the worker's key again before the break-glass
+key's cached result answers. Argo CD's server-side diff checks each changed
+child `Application` on every refresh of the root, so the root's sync moves
+about one wave a minute: on marina, 56 minutes, against five for a worker
+artifact. The `Promotion` errors at the `Stage`'s 20 minute timeout while
+the sync goes on; once the root is `Synced`, promote the same `Freight` by
+hand (Rollback, step 3), which then succeeds within minutes.
+
 ## Direct pin
 
 Use it when Kargo cannot promote: its controller or webhook is down, or a
@@ -1066,7 +1077,7 @@ What was run and what was only written:
 | Direct pin | run on marina's real root once, to the cutover's first artifact with the Kargo objects (The cutover, below) |
 | Rollback, the freeze | run on the real `Project`: the patch held against self-heal (The cutover, below) |
 | Back to git | written only |
-| The check before the sync | run on marina, the lift end to end (The check before the sync, below) |
+| The check before the sync | run on marina, the lift and a break-glass promotion end to end (The check before the sync, below) |
 
 A review after the run changed some commands: Break-glass's checkout of
 `$rev`, Direct pin's own credential, the ProjectConfig patch and its
@@ -1269,6 +1280,23 @@ pushed with `trusted+breakglass` by `oras manifest push`. A user
    `trusted/components` (refused by Kyverno), to `00000876`'s components
    digest, attested by the worker (admitted), and back. The UI itself was
    not used.
+9. **Break-glass.** #369's merge, `7977c2c5`, promoted with the worker
+   stopped on shipyard (23:08:48Z to 23:13:34Z): render and promote by
+   break-glass from 23:09:19Z to 23:11:05Z, tag
+   `00000882-20261208T230856Z-7977c2c59b8f`, apps `sha256:611f6401…0067`,
+   components `sha256:386a55ac…038f`, every gate passed, `builder`
+   `breakglass`, `last` `00000880` by the worker; `cosign
+   verify-attestation` with `breakglass.pub` passed. The worker, started
+   again, found both attestations by the break-glass key and pushed no
+   other. The `Warehouse` made `Freight` `8ab971b5…` at 23:13:55Z, and its
+   `Promotion` passed both policies: Kargo moved the root, and the root's
+   sync changed every child to the break-glass components digest. The sync
+   ran from 23:15:06Z to 00:10:46Z, so the `Promotion` errored at 20
+   minutes; one by hand of the same `Freight` succeeded at 00:14:36Z
+   (Break-glass, step 5, says why the sync is slow). In three minutes of
+   it, Kyverno logged 246 failed verifications of the components digest
+   with the worker's key and 246 cache hits with the break-glass key.
+   Kyverno was back at V(2), all 52 `Application`s `Synced` and `Healthy`.
 10. **Direct pin.** At 22:14:02Z the admin's patch of the root to
     `00000876`'s apps digest, `sha256:b1e5de49…a93c`, attested by the
     worker, was admitted; its sync ran 22:14:29Z to 22:23:50Z, and put
@@ -1305,7 +1333,9 @@ pushed with `trusted+breakglass` by `oras manifest push`. A user
 14. **Removing a key.** A copy of the policy without `worker.pub`, bound to
     dry runs of the root: a change of the root's `spec.info` was refused,
     the root being on a worker-attested digest, and an annotation was
-    admitted. The copy was deleted.
+    admitted. After test 9, with the root on the break-glass artifact, a
+    copy without `breakglass.pub` refused the same change, which the real
+    policy admitted. Each copy was deleted.
 15. **The rogue tag.** At 22:08:25Z the `Stage` was frozen, and
     `00000878`'s `Freight` promoted by hand, with no hold. The test tags,
     `99999999-…` and two others in `trusted/apps` and one in
@@ -1313,6 +1343,11 @@ pushed with `trusted+breakglass` by `oras manifest push`. A user
     rogue `Freight` deleted, and the `Stage` unfrozen at 22:13:22Z: the
     newest `Freight` was `00000878`'s again, no holds, `Healthy`.
 
+16. **The contract and CI.** `go run ./cmd/contract-check holos/deploy`
+    found no violation on any cluster after each change of the run, and
+    the `Render` check passed on #365, #367, #368, #369 and the pull
+    request that recorded this.
+
 The `Role`, its binding and the test namespaces were deleted. Kyverno's
-logging went back to the chart's V(2) with the next change, which
-break-glass promoted (test 9).
+logging went back to the chart's V(2) with #369, which break-glass
+promoted (test 9).
