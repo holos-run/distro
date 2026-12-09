@@ -14,9 +14,12 @@ pushes what it renders to `candidates` on the target cluster's Quay, and its
 promote step copies what passed the gates to `trusted`, which the target's
 Kargo and Argo CD read.
 
-Only marina has them: they render where the cluster runs Quay and names
-`kargo` (`Promotion`, `holos/components/promotion.cue`). The names are
-reserved wherever Quay runs, so no claim can take them.
+marina and shipyard have them: they render where the cluster runs Quay and
+names `kargo` (`Promotion`, `holos/components/promotion.cue`). The names are
+reserved wherever Quay runs, so no claim can take them. shipyard's are made
+the same way, and the worker that runs on shipyard renders and promotes
+shipyard too, so its copies of shipyard's robots are copied within the one
+cluster.
 
 ## What is there
 
@@ -438,7 +441,11 @@ Run from a machine with both clusters' kubeconfigs, as a platform owner.
 runs the worker. `domain` and `root_ca` are as in `holos/README.md`, Before
 you start: the cluster's ingress domain, and the file its private root is
 exported to (`holos/README.md`, The private CA). The copies are made by hand, not in git: each cluster keeps
-its own secrets (Attested_Promotion, interview Q17).
+its own secrets (Attested_Promotion, interview Q17). With `cluster=shipyard`,
+`src` and `dst` are the same kubeconfig, and the copy goes from
+`seabank-prj-platform` to `seabank-render` within shipyard. Copy a new
+target's tokens before the change that adds it to `RenderWorker.targets`
+merges: the worker's pods mount them, and do not start without them.
 
 ```sh
 cluster=marina
