@@ -64,8 +64,12 @@ RenderWorker: {
 	// targets are the clusters the worker renders and promotes, each a
 	// cluster that promotes (Promotion.enabled there) and whose robots'
 	// tokens are copied here by hand. A target's private root, from
-	// ClusterRoots, is trusted for its Quay alone.
-	targets: ["marina"]
+	// ClusterRoots, is trusted for its Quay alone. shipyard is one: the
+	// worker renders and promotes the cluster it runs on, whose Kargo then
+	// promotes the worker itself, Temporal and Kargo like any other
+	// component (docs/bootstrap-and-break-glass.md, The cluster that runs
+	// the worker).
+	targets: ["marina", "shipyard"]
 
 	// registries is each target's Quay host, which promote's --registry
 	// names: the worker's, never the candidate's.

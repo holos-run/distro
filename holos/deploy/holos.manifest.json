@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "742021f097c67af4233b61de0f7ad9cc082b4a0b59d92ea4e3a3ef429bf32135",
+  "tree": "22cec4654331678fcea335ac2eaa39ff737a3028a1c262c454cfa6521551edac",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -25021,14 +25021,14 @@
     {
       "path": "clusters/shipyard/components/render-worker/ciliumnetworkpolicy-render-worker-promote-egress.yaml",
       "digest": {
-        "sha256": "2e552c8c5d0d0971377bf1b6094c90d4e3d044a342311b849cec57a7e816e2a4"
+        "sha256": "80b8cb8783f1b292ef3dcbca82908575971ab33af93b22ced1bf6e19cffa067b"
       },
       "component": "shipyard:render-worker"
     },
     {
       "path": "clusters/shipyard/components/render-worker/ciliumnetworkpolicy-render-worker-render-egress.yaml",
       "digest": {
-        "sha256": "f0f9579b0a3c2aa09224ae5af73582d1850104761ec3ca1f2ec5200d0d2042cf"
+        "sha256": "d6ce5c46cb83c24c3aac6560d4c206e5ee146519afdabc24deb938714923e4c7"
       },
       "component": "shipyard:render-worker"
     },
@@ -25049,7 +25049,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/configmap-render-worker-job.yaml",
       "digest": {
-        "sha256": "43f359b770c1a93f08bbe5849eea57bb4c7c6bdcc4aa7de9fa5d822f63b32294"
+        "sha256": "c881e1d8da6db0dd2d7e22737e4c8513e4fe0517bf866ed1fbe8815ef1386002"
       },
       "component": "shipyard:render-worker"
     },
@@ -25063,14 +25063,14 @@
     {
       "path": "clusters/shipyard/components/render-worker/deployment-render-hook.yaml",
       "digest": {
-        "sha256": "e0b00498188809033fa2e5509b335376aca2f0060a119516881b4fed9eed9342"
+        "sha256": "df74854ecf1a5307443cd6a18bddd9dd2db0db457317e0061ef49121d958b157"
       },
       "component": "shipyard:render-worker"
     },
     {
       "path": "clusters/shipyard/components/render-worker/deployment-render-worker-promote.yaml",
       "digest": {
-        "sha256": "ae5945cd3cae3860719c95a03ae3677f26232b9696140173f9311dad87d6bf31"
+        "sha256": "38464cf22771603407fe1c60c16032a3707aa0d1637b3de8e5f9e95e4bb7c7f8"
       },
       "component": "shipyard:render-worker"
     },

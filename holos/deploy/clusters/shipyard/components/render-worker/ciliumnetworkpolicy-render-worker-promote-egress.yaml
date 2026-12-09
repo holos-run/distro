@@ -22,6 +22,7 @@ spec:
                     - matchPattern: '*'
         - toFQDNs:
             - matchName: quay.marina.bank.internal
+            - matchName: quay.shipyard.bank.internal
             - matchName: github.com
             - matchName: api.github.com
             - matchName: ghcr.io

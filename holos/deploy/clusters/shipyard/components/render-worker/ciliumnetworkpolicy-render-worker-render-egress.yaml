@@ -22,6 +22,7 @@ spec:
                     - matchPattern: '*'
         - toFQDNs:
             - matchName: quay.marina.bank.internal
+            - matchName: quay.shipyard.bank.internal
             - matchName: github.com
             - matchName: proxy.golang.org
             - matchName: storage.googleapis.com
@@ -30,6 +31,16 @@ spec:
             - ports:
                 - port: "443"
                   protocol: TCP
+        - toEndpoints:
+            - matchLabels:
+                gateway.networking.k8s.io/gateway-name: ingress
+                k8s:io.kubernetes.pod.namespace: istio-ingress
+          toPorts:
+            - ports:
+                - port: "443"
+                  protocol: TCP
+              serverNames:
+                - quay.shipyard.bank.internal
     endpointSelector:
         matchLabels:
             app: render-worker-render

@@ -36,7 +36,7 @@ spec:
                     - name: RENDER_HOOK_REPOSITORY
                       value: holos-run/distro
                     - name: RENDER_HOOK_CLUSTERS
-                      value: marina
+                      value: marina,shipyard
                     - name: RENDER_HOOK_ADDRESS
                       value: :8080
                   image: ghcr.io/holos-run/render-worker:0.3.1@sha256:58f89ddd0dc528180016b4607c28e8bd16517af30cd673f40eed2684dc36a75a
