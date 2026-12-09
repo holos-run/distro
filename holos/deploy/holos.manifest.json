@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "e196bc86983c56c626d5eefbeadf50eed22f458fbb48971327b71c9f274a2349",
+  "tree": "2a63a36b5d3ad222bce63762b48e358ae0c8b2bbb8beebafedfa458792511940",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -13965,7 +13965,7 @@
     {
       "path": "clusters/marina/components/kargo/deployment-kargo-controller.yaml",
       "digest": {
-        "sha256": "6888fad113159020dbbdd56769d5215ec3f55c01b7e2676d282e332c3edc5a94"
+        "sha256": "8601d06d190546728e1b015883a45ef1dcc7076d21c3b73ad42e249de977d873"
       },
       "component": "marina:kargo"
     },
@@ -22116,7 +22116,7 @@
     {
       "path": "clusters/shipyard/components/kargo/deployment-kargo-controller.yaml",
       "digest": {
-        "sha256": "6888fad113159020dbbdd56769d5215ec3f55c01b7e2676d282e332c3edc5a94"
+        "sha256": "8601d06d190546728e1b015883a45ef1dcc7076d21c3b73ad42e249de977d873"
       },
       "component": "shipyard:kargo"
     },
@@ -25070,7 +25070,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/deployment-render-worker-promote.yaml",
       "digest": {
-        "sha256": "56bd3c06db26522b6ba743740537f733fa85e73ef99551e55c0c59d69e0d431d"
+        "sha256": "38464cf22771603407fe1c60c16032a3707aa0d1637b3de8e5f9e95e4bb7c7f8"
       },
       "component": "shipyard:render-worker"
     },

@@ -14,8 +14,6 @@ spec:
         type: Recreate
     template:
         metadata:
-            annotations:
-                holos.run/rehearsal: "2026-12-09"
             labels:
                 app: render-worker-promote
                 app.kubernetes.io/part-of: render-worker

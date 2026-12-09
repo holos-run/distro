@@ -270,7 +270,8 @@ so the pin chooses among artifacts that were promoted, and adds none.
 
 It runs in a shell of its own, with a read credential for `trusted` in a
 temporary directory its trap removes. List what `trusted` holds, newest
-last, and pick the apps tag:
+last, and pick the apps tag, never one below the cluster's floor (Rollback,
+Never below the Deny floor):
 
 ```sh
 cluster=marina
@@ -346,6 +347,28 @@ cluster=marina
 project=seabank-promotion
 stage=$cluster
 export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+```
+
+### Never below the Deny floor
+
+A cluster's floor, `promotion.floor` in its entry in `holos/clusters.cue`,
+is the commit count of the change that turned its check before the sync
+to refuse: `00000878` on marina, `00000897` on shipyard. An artifact
+rendered below it was rendered with the check warning only, or with no
+check, and is attested all the same, so promoting it again would turn the
+check back to `Warn` without a word. Each `Warehouse` ignores every tag
+below the floor (`ignoreTagsRegexes`, `Promotion.kargo.below`), and the
+`Freight` below it was deleted on 2026-12-09. Do not roll back below the
+floor, by a `Promotion`, a direct pin or Bootstrap: a fix that needs older
+content is a new commit, promoted with the check refusing. A cluster that
+moves its floor up, as a change that turns enforce on does, deletes its
+`Freight` below the new floor in the same way:
+
+```sh
+floor=00000897
+kubectl -n $project get freight -o json |
+  jq -r --arg f $floor '.items[] | select(.images[0].tag < $f) | .metadata.name' |
+  xargs -r kubectl -n $project delete freight
 ```
 
 ### Freeze, then promote the older Freight
@@ -605,7 +628,12 @@ webhook instead.
 ### Rotating or revoking a key
 
 Commit the new public key in `holos/attestation-keys/` (both the policy and
-`cmd/promote` read it from there), or remove the revoked one. The policy
+`cmd/promote` read it from there), and move the old one to
+`holos/attestation-keys/retired/` (`promotion-registry.md`, Rotating a
+key), where it still verifies what it attested, so a rotation changes
+nothing that runs and needs nothing below. Remove a key only to revoke it,
+when it was stolen: every artifact it attested stops verifying, which ends
+the rollback horizon at the first promotion by a current key. After a revocation: the policy
 checks an `Application` only when its `spec` changes, so the change does not
 re-check what runs. Re-admit each `Application` by changing its `spec`: an
 annotation does not; a no-op field such as `spec.info` does:
@@ -644,23 +672,66 @@ export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
 
 ### What each fix needs
 
-| Broken by the promotion | Promotes a new commit | Freeze and promote the previous Freight | Direct pin | Break-glass from a laptop |
-| --- | --- | --- | --- | --- |
-| The worker or its hook | no | yes | yes | yes |
-| Temporal | no | yes | yes | yes |
-| Kargo | no | no | yes | renders and promotes; then pin |
-| Kyverno | no, while it refuses | after Lifting the webhook | after Lifting the webhook | after Lifting the webhook |
-| Argo CD | no | no | no | no: apply the committed render of `argocd` by hand |
-| Quay | no | no | no | no: apply the committed render of `quay` by hand |
+| Broken by the promotion | Promotes a new commit | Freeze and promote the previous Freight | Direct pin | Break-glass from a laptop | The procedure |
+| --- | --- | --- | --- | --- | --- |
+| The worker or its hook | no | yes | yes | yes | Rollback |
+| Temporal | no | yes | yes | yes | Rollback; Forward-only migrations |
+| Kargo | no | no | yes | renders and promotes; then pin | When Kargo is broken |
+| Kyverno | no, while it refuses | after Lifting the webhook | after Lifting the webhook | after Lifting the webhook | Lifting the webhook |
+| Argo CD | no | no | no | no | When Argo CD is broken |
+| Quay, or what it stands on | no | no | no | no | When Quay is broken |
+
+What Quay stands on, for Argo CD, Kargo and Kyverno to read `trusted`:
+`rustfs`, its object storage; `cloudnative-pg`, its database; the ingress
+gateway (`ingress-gateway`) and `istiod`, `ztunnel` and `istio-cni`, the
+mesh it is served through; `cilium` and `cilium-resources`, the network and
+the gateway's address; `coredns`; and `cert-manager`, `private-ca`,
+`private-ca-bundle` and `trust-manager`, which issue Quay's certificate and
+put the private root in front of every reader of `trusted`. A promotion
+that breaks any of them breaks Quay for this purpose, and takes the Quay
+procedure, with that component in place of `quay`.
+
+Two rules hold for every row:
+
+- **The fix source is the committed render.** What to apply by hand is the
+  render of the component at the last good commit, the commit of the
+  `Freight` the `Stage` ran before the bad one, in
+  `holos/deploy/clusters/shipyard/components/<component>/`, from a clone
+  checked out at that commit. It is what the last good artifact holds: the
+  artifact is that directory's render, and its tree digest is checked
+  against it at promotion (`promotion-registry.md`, The promote step and
+  its keys).
+- **Back to git does not help.** The shape policy,
+  `trusted-application-sources`, refuses any source but `trusted`, and it is
+  a ValidatingAdmissionPolicy in the API server, so it holds with Kyverno,
+  Quay and Argo CD all down and Lifting the webhook does not lift it. Back
+  to git is a planned change, below, not a way out of an outage.
+
+### The worker, its hook or Temporal
 
 The worker, its hook and Temporal only make new artifacts. Nothing that
 deploys what `trusted` already holds runs through them: Kargo's
 `Warehouse` and `Stage`, Argo CD and Kyverno read `trusted` themselves. So
 a promotion that breaks the worker or Temporal leaves every older `Freight`
 promotable, and the fix is the rollback (Rollback, Freeze, then promote the
-older Freight), exactly as on marina, with the variables above. The worker
-and Temporal come back with the older artifact; then merge the fix, let
-the worker, now running again, promote it, and unfreeze.
+older Freight), exactly as on marina, with the variables above. Stop the
+worker first, as Break-glass, step 1, does, and its hook the same way
+(`deploy/render-hook` in `seabank-render-hook`), so the broken worker
+cannot promote while you work. The rollback's sync of the root puts
+`render-worker`'s automated policy back, as every sync of the root does
+for every child, and its self-heal brings the worker and the hook back on
+the older artifact. If `render-worker` still reads `OutOfSync` after the
+`Promotion`, sync it by hand:
+
+```sh
+kubectl -n argocd patch applications.argoproj.io render-worker --type merge -p '{
+  "operation":{"initiatedBy":{"username":"break-glass"},
+    "sync":{"prune":true,"syncOptions":["ServerSideApply=true","RespectIgnoreDifferences=true"]}}}'
+```
+
+Then merge the fix, let the worker, now running again, promote it,
+unfreeze, and put the root's automated policy back (Break-glass, step 5).
+A Temporal pin bump is the exception: see Forward-only migrations.
 
 A fix that must be a new commit while the worker cannot promote is
 Break-glass, from a platform owner's machine, with `cluster=shipyard`: its
@@ -671,20 +742,165 @@ and its `Stage` promotes it unless frozen. Break-glass needs GitHub,
 shipyard's API server and shipyard's Quay; it needs no Temporal and no
 worker.
 
-When Kargo is broken, it cannot promote even the previous `Freight`: pin
-the root to the previous digest by hand (Direct pin, with the variables
-above). Kargo then reports the `Stage` `Unhealthy` until it is fixed;
-freeze it before anything new reaches `trusted`, as Direct pin says.
+### When Kargo is broken
 
-Argo CD and Quay are below every other fix. A promotion that breaks
-Argo CD's sync leaves the root unable to move; one that breaks Quay leaves
-every `Application` `Unknown`, its own `quay` among them, since Argo CD
-reads each digest from Quay on every refresh (When Kyverno or Quay is
-down). Apply the committed render of the component at the last good commit
-by hand, with Argo CD's field manager, as Bootstrap, step 2, applies a
-component, from a clone checked out at that commit; Argo CD adopts it at
-its next sync once it can read `trusted` again. Then freeze, promote the
-last good `Freight`, and merge the fix.
+Kargo cannot promote even the previous `Freight` when its own promotion
+broke it. Three things make the order matter. Its validating webhooks fail
+closed and its webhook server runs one replica, so while that server is
+down or restarting every change to a Kargo object, a freeze among them, is
+refused. An older Kargo, once pinned, still sees the bad `Freight` as the
+newest, and auto-promotes it again unless the `Stage` is frozen. And a sync
+of the root puts every child's automated policy back, `kargo`'s with it,
+even while the root's own is off: the pin is such a sync, so a controller
+scaled to zero before the pin comes back during it, on the older artifact
+(seen in the rehearsal, below). So the `Stage` is frozen before the pin:
+
+1. **Stop the controller.** Remove the automated policy of the root and of
+   `kargo`, so neither puts the controller back before the pin, and scale
+   the controller to zero:
+
+   ```sh
+   for a in argocd-apps kargo; do
+     kubectl -n argocd patch applications.argoproj.io $a --type json \
+       -p '[{"op":"remove","path":"/spec/syncPolicy/automated"}]'
+   done
+   kubectl -n kargo scale deploy/kargo-controller --replicas 0
+   kubectl -n kargo wait pod -l app.kubernetes.io/component=controller --for=delete --timeout=5m
+   ```
+
+2. **Freeze** the `Stage` (Rollback, step 1). If the patch is refused
+   because Kargo's webhook server does not answer, delete Kargo's webhook
+   configurations, as a platform owner, and freeze again; the pin's sync
+   writes them back from the older artifact:
+
+   ```sh
+   kubectl delete validatingwebhookconfiguration kargo
+   kubectl delete mutatingwebhookconfiguration kargo
+   ```
+
+3. **Pin** the root to the last good digest (Direct pin, with the variables
+   above). Its sync applies the older Kargo: its webhook server, its webhook
+   configurations, and, since it puts `kargo`'s automated policy back, its
+   controller, which finds the `Stage` frozen.
+4. **Wait for the webhook server and the controller:**
+
+   ```sh
+   kubectl -n kargo rollout status deploy/kargo-webhooks-server --timeout=5m
+   kubectl -n kargo rollout status deploy/kargo-controller --timeout=5m
+   kubectl -n argocd get applications.argoproj.io kargo \
+     -o custom-columns='NAME:.metadata.name,AUTO:.spec.syncPolicy.automated,SYNC:.status.sync.status'
+   ```
+
+5. **Line the Stage up and put the root's policy back.** Promote the pinned
+   digest's `Freight` by hand (Rollback, step 3), so the `Stage` reads
+   `Healthy` again, and put the root's automated policy back (Break-glass,
+   step 5). Unfreeze once a fix is the newest `Freight`.
+
+### When Argo CD is broken
+
+A promotion that breaks Argo CD's sync leaves the root unable to move, and
+self-heal is the trap: fix the broken component by hand while the root
+still names the bad digest, and the children re-apply the broken render as
+soon as Argo CD works again. So the root moves to the last good digest
+before self-heal comes back, in this order:
+
+1. **Pause** the automated policy of the root and of the broken child,
+   `argocd` here (When Kargo is broken, step 1, with `argocd` in place of
+   `kargo`, and without the scale). Each patch changes a spec, so Kyverno
+   checks it; Quay and Kyverno are up, so it passes.
+2. **Apply the last good committed render** of the component by hand, with
+   Argo CD's field manager, as Bootstrap, step 2, applies a component (the
+   rules above):
+
+   ```bash
+   git -C "$work/distro" checkout --detach <last good commit>
+   cd "$work/distro/holos"
+   d=deploy/clusters/shipyard/components
+   apply argocd   # Bootstrap, step 2's function
+   ```
+
+3. **Move the root to the last good digest:** freeze and promote the last
+   good `Freight` (Rollback, steps 1 to 3) now that Argo CD syncs again, or
+   pin it (Direct pin) if Kargo cannot.
+4. **Restore the automated policies last**, the root's with a sync, as
+   Break-glass, step 5, does; its walk of the waves puts the child's back.
+
+### When Quay is broken
+
+A promotion that breaks Quay, or anything it stands on (What each fix
+needs, above), leaves every `Application` `Unknown`, `quay` among them,
+since Argo CD reads each digest from Quay on every refresh (When Kyverno or
+Quay is down). And with Quay down Kyverno cannot read an attestation, so it
+refuses every change of a spec: the pause of an automated policy and a
+direct pin among them. Self-heal is the same trap as for Argo CD, and a
+loop here: once Quay is back, the children read the bad digest again and
+re-apply the render that breaks Quay. So:
+
+1. **Lift the webhook** (Lifting the webhook, steps 1 and 2): with Quay down
+   the patches of step 1 are refused, so take step 2 first, then step 1.
+2. **Pause** the automated policy of `quay`, or of the component that
+   broke it; step 1 paused the root's:
+
+   ```sh
+   kubectl -n argocd patch applications.argoproj.io quay --type json \
+     -p '[{"op":"remove","path":"/spec/syncPolicy/automated"}]'
+   ```
+
+3. **Apply the last good committed render** of that component by hand (When
+   Argo CD is broken, step 2, with `quay` in place of `argocd`), and its
+   hooks as Bootstrap, step 2, says.
+4. **Wait for Quay** to answer for `trusted`:
+
+   ```sh
+   kubectl -n quay rollout status deploy/quay --timeout=10m
+   oras resolve --registry-config "$pin/trusted.json" quay.$domain/trusted/apps:<last good tag>
+   ```
+
+   (`$pin/trusted.json` as Direct pin makes it.)
+5. **Start Kyverno** (Lifting the webhook, step 4).
+6. **Freeze and promote the last good `Freight`** (Rollback, steps 1 to 3).
+   Kargo's change of the root is checked, and passes: the last good digest
+   is attested, and Quay serves the attestation again.
+7. **Lift the pause** (Lifting the webhook, step 5), which puts the root's
+   policy back with a sync, whose walk of the waves puts back `quay`'s and
+   `kyverno`'s.
+
+The pause of step 2 and the hand apply of step 3 were run as a dry run on
+shipyard on 2026-12-09 (Run on 2026-12-09, shipyard: the review's
+rehearsal, below); Quay was not broken for it.
+
+### Forward-only migrations
+
+A rollback moves a component's pin back, and some components change their
+data as they start, so an older version cannot run on the newer data:
+
+- **Temporal**: its schema, which the server's schema job upgrades.
+- **Quay**: its database, which Quay migrates as it starts.
+- **cloudnative-pg**, at a PostgreSQL major version: a major upgrade is not
+  reversible.
+- **Keycloak**: its database, which it migrates as it starts.
+
+Rolling such a pin back after the new version has run does not restore the
+old state: fix forward instead, by a new commit, through Break-glass if
+the worker cannot promote it, or restore the database and then roll back.
+So before merging a change that bumps one of their pins in
+`holos/pins/shipyard.cue`, take a logical backup of each database it
+migrates, from its primary, to a platform owner's machine. They hold
+credentials and every claim's data: keep them as the cluster's secrets are
+kept, and delete them once the promotion is good.
+
+```sh
+for c in quay/quay-db/quay temporal/temporal-db/temporal temporal/temporal-db/temporal_visibility keycloak/keycloak-db/keycloak; do
+  IFS=/ read -r ns cl db <<<"$c"
+  p=$(kubectl -n $ns get pods -l cnpg.io/cluster=$cl,role=primary -o jsonpath='{.items[0].metadata.name}')
+  (umask 077; kubectl -n $ns exec $p -c postgres -- pg_dump -Fc -d $db > "$backups/$cl-$db.dump")
+done
+```
+
+shipyard's `cloudnative-pg` clusters have no object store and no volume
+snapshots, so a `Backup` object cannot be made; the dump is the backup. To
+restore one, stop what writes the database, and `pg_restore --clean -d
+<db>` the dump in the primary through `kubectl exec -i`.
 
 ### What is promoted with what
 
@@ -695,7 +911,9 @@ promoted it and the Kargo that promotes it:
   restarts Kargo's controller, or Argo CD's, can leave the `Promotion`
   `Errored` while the sync goes on to succeed, as an `argocd-cm` change
   does on marina. Once the root is `Synced`, promote the same `Freight` by
-  hand (Rollback, step 3).
+  hand (Rollback, step 3). On 2026-12-09 a promotion that replaced Kargo's
+  controller pod (distro #379) succeeded all the same, in about four
+  minutes.
 - The worker's pod is replaced when its `Deployment` changes. A
   `promote-<cluster>` run in flight replays on the new pod, and a render
   `Job` it started finishes or is retried by the activity; the workflow
@@ -705,33 +923,63 @@ promoted it and the Kargo that promotes it:
   runs the `promote` built into its older image, whose gates read `main`
   as it is now and the floor from `trusted`, so it promotes only commits
   newer than the last one promoted.
+- Every sync of the root puts each child's automated policy back, even
+  while the root's own is off, so a pause of a child holds only until the
+  next promotion or pin. Break-glass's stop of the worker, step 1, ends at
+  the `Stage`'s promotion of the break-glass `Freight`, which is when it
+  is no longer needed; a pause that must outlast a sync is a freeze.
+- A rollback never goes below the cluster's Deny floor (Rollback, Never
+  below the Deny floor).
 
 ### The rehearsal
 
-The rollback of a promotion that breaks the worker was rehearsed on
-shipyard on 2026-12-09, before its cutover (Run on 2026-12-09, shipyard,
-below), on a throwaway Kargo `Project` whose `Stage` moved a test
-`Application` that synced shipyard's `trusted/apps` and applied nothing.
-With the worker and its hook scaled to zero, the `Stage` was frozen, its
-previous `Freight` promoted by hand, and then, with Kargo's controller
-scaled to zero too, the `Application` pinned by hand to the newer digest
-and back to the previous one, all within 30 seconds. Kargo's controller
-came back, and unfreezing promoted the newest `Freight` again. None of it
-needed the worker, its hook or Temporal.
+The self-hosting rollback was rehearsed twice on shipyard on 2026-12-09.
+Before the cutover, on a throwaway Kargo `Project` that moved a test
+`Application` (Run on 2026-12-09, shipyard). After a review, on the real
+`Stage` `shipyard`, under `Deny`, with a change that moved the worker and
+Kargo themselves (Run on 2026-12-09, shipyard: the review's rehearsal):
+
+1. distro #379 added an annotation to the pod templates of
+   `render-worker-promote` and `kargo-controller`, and the worker promoted
+   it: the `Promotion` that replaced Kargo's own controller succeeded, in
+   about four minutes.
+2. With the worker and its hook stopped (Break-glass, step 1) and the
+   `Stage` frozen, a `Promotion` by hand of the previous `Freight`, #378's,
+   succeeded in 3 min 38 s. Kargo's controller went back to its old
+   template during that promotion, and the worker to its own with
+   `render-worker`'s sync.
+3. With `kargo`'s automated policy off and its controller at zero, the root
+   was pinned by `system:masters` to the newer digest and back, each in
+   about 3 min 20 s, the check refusing throughout. The pin's sync put
+   `kargo`'s automated policy back, and with it the controller, during the
+   pin: which is why When Kargo is broken freezes before it pins.
+4. Unfrozen, the `Stage` promoted #379's `Freight` again in 3 min 33 s, and
+   the root's policy went back with a sync: 49 `Application`s `Synced` and
+   `Healthy`, both pods on the new template.
+5. Lifting the webhook, end to end, with the Quay procedure's pause of
+   `quay` and a server-side dry run of its hand apply from the committed
+   render: the check was off for about a minute, and the webhook came back
+   `Fail` with both `matchConditions`.
+
+None of it needed Temporal, and only step 4 needed the worker.
 
 ### A rebuilt shipyard
 
 The worker's key, `seabank-render/promote-worker-key`, is on shipyard and
-nowhere else, so a rebuilt shipyard has none: make a new one and commit
-its `cosign.pub` as `holos/attestation-keys/worker.pub` (Rotating or
-revoking a key; `promotion-registry.md`, The promote step and its keys).
-Every cluster that promotes then has no floor: promote each by
-break-glass with `--allow-no-floor` once the new key is on `main`. Then
-bootstrap shipyard as Bootstrap says, by break-glass from a laptop, since
-no worker runs until shipyard's own Argo CD has synced it from shipyard's
-`trusted`; copy the worker's tokens of every target into its
-`seabank-render` again (`promotion-registry.md`, Copying the worker's
-tokens to shipyard), shipyard's own among them, and its hook's secret.
+nowhere else, and never leaves it, so a rebuilt shipyard has none. Retire
+the old public key and commit the new one (`promotion-registry.md`,
+Rotating a key): the old key moves to
+`holos/attestation-keys/retired/worker-<date>.pub`, where every cluster's
+policy and `promote` still verify what it attested, so each cluster keeps
+its floor and its rollback horizon, and the first promotion with the new
+key needs no `--allow-no-floor`. Then bootstrap shipyard as Bootstrap
+says, by break-glass from a laptop, since no worker runs until shipyard's
+own Argo CD has synced it from shipyard's `trusted`; copy the worker's
+tokens of every target into its `seabank-render` again
+(`promotion-registry.md`, Copying the worker's tokens to shipyard),
+shipyard's own among them, and its hook's secret. A rebuilt shipyard's own
+`trusted` is empty, so its first promotion is with `--allow-no-floor`
+(Bootstrap).
 
 ## Bootstrap
 
@@ -1705,3 +1953,33 @@ before the next merge's tag:
    `Promotion` by hand of `00000897`'s `Freight` `Succeeded` from
    04:50:24Z to 04:53:07Z (Rollback, step 3), as the rogue tag's step 1
    does before the deletion.
+
+## Run on 2026-12-09, shipyard: the review's rehearsal
+
+A read-only review of shipyard's cutover found the case of the cluster
+that runs the worker weak and its rehearsal light. This run answered it,
+on shipyard, with marina left promoting. Times are UTC.
+
+| Time | Step | Result |
+| --- | --- | --- |
+| 05:45 | distro #378 merged: retired keys, the Deny floor, the rendertest over every promoting cluster, the promote worker's server names | promoted to both clusters; each `Warehouse` ignores the tags below its floor |
+| after both `Stage`s took #378 | `Freight` below the floor deleted: two on shipyard (`00000893`, `00000895`), eight on marina (`00000860` to `00000876`) | none made again |
+| 05:59 | distro #379 merged: the rehearsal's annotation on `render-worker-promote` and `kargo-controller` | promoted 06:06:38 to 06:10:35, Kargo's controller replaced during its own `Promotion`, which succeeded |
+| 06:11:33 | worker and hook at zero, root and `render-worker` paused, `Stage` frozen | |
+| 06:11:34 | `Promotion` by hand of `602e219c` (#378) | `Succeeded` 06:15:12; root `Synced`, `Stage` `Healthy`; `kargo-controller` back on its old `ReplicaSet` |
+| 06:15:21 | `render-worker` synced by hand | worker and hook back on the old template; the pins that followed moved them with the root, self-heal on |
+| 06:15:26 | `kargo` paused, `kargo-controller` at zero | |
+| 06:18:41 | root pinned by `system:masters` to #379's digest | `Succeeded`, under `Deny` |
+| 06:21:30 | | the pin back's sync put `kargo`'s automated policy back, and it started the controller |
+| 06:22:10 | root pinned back to #378's digest | `Succeeded`; `Stage` `Healthy` on `602e219c` |
+| 06:22:17 | unfrozen | `Stage` on `9f2a691d` (#379) at 06:25:50 |
+| 06:25 to 06:28 | root's automated policy back, with a sync | 49/49 `Synced` and `Healthy`, both pods annotated again |
+| 06:29:08 | Lifting the webhook, steps 1 and 2; `quay` paused | webhook configuration gone at 06:29:13, both bindings still `Deny` |
+| 06:29:21 | `quay`'s committed render at `706a68e`, 41 files, applied with `--dry-run=server` and Argo CD's field manager; `trusted/apps` resolved | admitted; Quay answered |
+| 06:30:18 | Kyverno at three | webhook back, `Fail`, `spec-changed` and `not-dry-run` |
+| 06:33:04 | the pause lifted with the root's sync | root, `kyverno` and `quay` automated again |
+
+The rehearsal rolled back to #378's `Freight`, the one before the change it
+moved, rather than to `7a4f694`, so the `Warehouse`'s floor stayed in
+place throughout.
+
