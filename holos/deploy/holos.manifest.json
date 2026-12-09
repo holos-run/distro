@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "2a63a36b5d3ad222bce63762b48e358ae0c8b2bbb8beebafedfa458792511940",
+  "tree": "1b3c8097e92d166d22fb6d111c7ce7dc814cc20b70e75b2787a09d9ef47e07a0",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -12985,7 +12985,7 @@
     {
       "path": "clusters/marina/components/hello/service-hello.yaml",
       "digest": {
-        "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
+        "sha256": "6356998ab412553b471e5ece5b4d25246ae9406d8e945e70ba6729a3e80b6d7e"
       },
       "component": "marina:hello"
     },
@@ -21521,7 +21521,7 @@
     {
       "path": "clusters/shipyard/components/hello/service-hello.yaml",
       "digest": {
-        "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
+        "sha256": "6356998ab412553b471e5ece5b4d25246ae9406d8e945e70ba6729a3e80b6d7e"
       },
       "component": "shipyard:hello"
     },
