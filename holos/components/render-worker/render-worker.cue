@@ -211,10 +211,26 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 				{toEntities: ["kube-apiserver"]},
 			]
 		}).out
-		// A render Job's pod: its names alone.
+		// A render Job's pod: its names, and, where a target is the
+		// cluster itself, its own Quay through the ingress gateway, by the
+		// TLS server name alone. Cilium sends a connection to the gateway's
+		// load balancer address from inside the cluster to the gateway's
+		// pods, so a name's rule, which matches addresses outside the
+		// cluster, does not admit it: the promote worker reaches the
+		// gateway by identity for the same reason.
 		"\(J.name)-egress": (#Egress & {
 			app:   J.name
 			names: R.egress.render
+			also: [if R.registries[Cluster.name] != _|_ {
+				toEndpoints: [{matchLabels: {
+					"k8s:io.kubernetes.pod.namespace":        IngressGateway.namespace
+					"gateway.networking.k8s.io/gateway-name": IngressGateway.name
+				}}]
+				toPorts: [{
+					ports: [{port: "443", protocol: "TCP"}]
+					serverNames: [R.registries[Cluster.name]]
+				}]
+			}]
 		}).out
 	}
 
@@ -428,13 +444,16 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 		}
 	}
 
-	// The targets' private roots, beside the cluster's own.
+	// The targets' private roots, beside the cluster's own, which the
+	// roots volume projects from trust-manager's bundle under the cluster's
+	// name: a target that is the cluster itself is left out here, so the
+	// two sources never name the same file.
 	ConfigMap: (R.roots): {
 		metadata: {
 			namespace: NS
 			labels:    Labels
 		}
-		data: {for T in R.targets {"\(T).crt": ClusterRoots[T]}}
+		data: {for T in R.targets if T != Cluster.name {"\(T).crt": ClusterRoots[T]}}
 	}
 
 	// The render Job's template, which the promote worker reads.
