@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "22cec4654331678fcea335ac2eaa39ff737a3028a1c262c454cfa6521551edac",
+  "tree": "bc3aa49e68a1c4b1c91d4b0cac13a409bb791250616f15eec3874cd4ca6ca324",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -23145,7 +23145,7 @@
     {
       "path": "clusters/shipyard/components/kyverno/imagevalidatingpolicy-trusted-artifacts-attested.yaml",
       "digest": {
-        "sha256": "c57a4c4f1ba20c8df5bfb858162e5f3391dae61d893ed4332bbc69dff93f281b"
+        "sha256": "f19f21b9649170a434ce165e598b32e486a39bdb0c4793df9995968f2ce61c6b"
       },
       "component": "shipyard:kyverno"
     },
@@ -23222,14 +23222,14 @@
     {
       "path": "clusters/shipyard/components/kyverno/validatingadmissionpolicybinding-kyverno-guard.yaml",
       "digest": {
-        "sha256": "432cb4da903762023353914fcc1c1af90be3f59d0dbdaa9baf4c3c5394015469"
+        "sha256": "7ef4d59ff549b48227c1aee6e6d641c5e661c7b9162e51efc2f95139154d96f9"
       },
       "component": "shipyard:kyverno"
     },
     {
       "path": "clusters/shipyard/components/kyverno/validatingadmissionpolicybinding-trusted-application-sources.yaml",
       "digest": {
-        "sha256": "038b81cd8de993b0029969d64618820a1328b14170b75bf61f3265b00881fe02"
+        "sha256": "714f0f19c7b24f6544ae60a5ad9e915354ed7b87517ef498cfee6cd126721847"
       },
       "component": "shipyard:kyverno"
     },
