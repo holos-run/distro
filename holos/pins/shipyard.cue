@@ -243,6 +243,25 @@ pins: shipyard: {
 		postgresql: "18.6-system-trixie"
 	}
 
+	// Kargo 1.12.8 and Kyverno 1.20.0 with its chart 3.10.0, as marina has
+	// run them since 2026-12-08: shipyard promotes its own artifacts through
+	// them (the Attested_Promotion planning project).
+	kargo: {
+		version: "1.12.8"
+		digest:  "sha256:dabac45522c7ff54fdf18bb984e3c0b107044b5259fed09be0c066999933a46f"
+		chart:   "sha256:1ff8384afc5799bc915cdf2fb097263407580013ebb16d087ccad6879ffe1da3"
+	}
+
+	kyverno: {
+		version: "1.20.0"
+		digest:  "sha256:9de49c5416ea536f00a205527197ac048abdf32c5a75d633cd9afff8928f359d"
+		pre:     "sha256:339067e083430e0c97007541bef9cfdbac89bee13f7228772c77ae8aead14b8b"
+		chart: {
+			version: "3.10.0"
+			digest:  "sha256:290ff54d4b7d015ce2ffe5be84b60e2db5a59d8c5dcea772a8f6e32475c2eba2"
+		}
+	}
+
 	// Temporal server 1.32.2, from temporalio's temporal chart 1.8.0, whose
 	// appVersion it is, with the admin tools of the same release, and the
 	// web UI 2.56.1, the chart's web.image.tag.

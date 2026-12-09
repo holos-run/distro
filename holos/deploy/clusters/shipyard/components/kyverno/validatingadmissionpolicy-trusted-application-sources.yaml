@@ -1,0 +1,86 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: trusted-application-sources
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - argoproj.io
+      apiVersions:
+      - v1alpha1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - applications
+  validations:
+  - expression: size(variables.sources) > 0 && variables.sources.all(s, s.repoURL.matches(r'^oci://quay\.shipyard\.bank\.internal/trusted/(apps|components)$')
+      && !has(s.chart) && has(s.targetRevision) && s.targetRevision.matches(r'^sha256:[0-9a-f]{64}$'))
+    messageExpression: '''Application '' + object.metadata.name + '': every source
+      must be oci://quay.shipyard.bank.internal/trusted/apps or oci://quay.shipyard.bank.internal/trusted/components,
+      exactly, at a digest sha256:<64 hex>, which the check before the sync verifies
+      (docs/promotion-registry.md)'''
+    reason: Forbidden
+  - expression: '!has(object.spec.sourceHydrator)'
+    messageExpression: '''Application '' + object.metadata.name + '': no source hydrator:
+      an Application on this cluster syncs a trusted artifact at a digest'''
+    reason: Forbidden
+  - expression: has(object.spec.destination.server) && object.spec.destination.server
+      == 'https://kubernetes.default.svc' && !has(object.spec.destination.name)
+    messageExpression: '''Application '' + object.metadata.name + '': its destination
+      must be this cluster, server https://kubernetes.default.svc'''
+    reason: Forbidden
+  - expression: variables.sources.all(s, !has(s.helm) && !has(s.kustomize) && !has(s.plugin)
+      && !(has(s.directory) && has(s.directory.jsonnet)))
+    messageExpression: '''Application '' + object.metadata.name + '': an Application
+      syncs its directory as it is, with no helm, kustomize, plugin or directory.jsonnet'''
+    reason: Forbidden
+  - expression: '!variables.opChanged || !has(object.operation.sync.manifests) ||
+      size(object.operation.sync.manifests) == 0'
+    messageExpression: '''Application '' + object.metadata.name + '': a sync operation
+      may not carry manifests'''
+    reason: Forbidden
+  - expression: '!variables.opChanged || !has(object.operation.sync.source) || (has(object.spec.source)
+      && dyn(object.operation.sync.source) == dyn(object.spec.source))'
+    messageExpression: '''Application '' + object.metadata.name + '': a sync operation\''s
+      source must be the Application\''s spec.source'''
+    reason: Forbidden
+  - expression: '!variables.opChanged || !has(object.operation.sync.sources) || size(object.operation.sync.sources)
+      == 0 || (has(object.spec.sources) && dyn(object.operation.sync.sources) == dyn(object.spec.sources))'
+    messageExpression: '''Application '' + object.metadata.name + '': a sync operation\''s
+      sources must be the Application\''s spec.sources'''
+    reason: Forbidden
+  - expression: '!variables.opChanged || !has(object.operation.sync.revision) || object.operation.sync.revision
+      == '''' || (has(object.spec.source) && object.operation.sync.revision == object.spec.source.targetRevision)'
+    messageExpression: '''Application '' + object.metadata.name + '': a sync operation\''s
+      revision '' + object.operation.sync.revision + '' must be the Application\''s
+      targetRevision'''
+    reason: Forbidden
+  - expression: '!variables.opChanged || !has(object.operation.sync.revisions) ||
+      size(object.operation.sync.revisions) == 0 || (has(object.spec.sources) && object.operation.sync.revisions
+      == object.spec.sources.map(s, s.targetRevision))'
+    messageExpression: '''Application '' + object.metadata.name + '': a sync operation\''s
+      revisions must be the targetRevisions of the Application\''s spec.sources'''
+    reason: Forbidden
+  - expression: '!(object.spec.project == ''platform'' || (request.operation == ''UPDATE''
+      && oldObject.spec.project == ''platform'')) || (request.operation == ''UPDATE''
+      && object.spec == oldObject.spec) || (has(request.userInfo.groups) && ''system:masters''
+      in request.userInfo.groups) || request.userInfo.username in (object.metadata.name
+      == ''argocd-apps'' ? ["system:serviceaccount:kargo:kargo-controller"] : ["system:serviceaccount:argocd:argocd-application-controller"])'
+    messageExpression: '''Only '' + (object.metadata.name == ''argocd-apps'' ? ''Kargo\''s
+      Stage'' : ''Argo CD\''s sync of the root'') + '', or a cluster admin for break-glass,
+      may change the spec of the platform Application '' + object.metadata.name +
+      '', and '' + request.userInfo.username + '' is neither (docs/bootstrap-and-break-glass.md,
+      Direct pin)'''
+    reason: Forbidden
+  variables:
+  - expression: '(has(object.spec.source) ? [object.spec.source] : []) + (has(object.spec.sources)
+      ? object.spec.sources : [])'
+    name: sources
+  - expression: has(object.operation) && has(object.operation.sync) && !(request.operation
+      == 'UPDATE' && has(oldObject.operation) && object.operation == oldObject.operation)
+    name: opChanged

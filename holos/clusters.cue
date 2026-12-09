@@ -153,6 +153,17 @@ import (
 	// is never loosened by leaving the field out.
 	production: bool | *true
 
+	// promotion.enforce is whether the check before the sync refuses on a
+	// cluster that promotes (Promotion.policy, components/promotion.cue), or
+	// only warns and records. A cluster that starts to promote takes the
+	// check warning only, so the promotion that delivers it, and the
+	// cutover from git, whose sources the check would refuse, cannot be
+	// refused by it; a later change turns it on once a promotion has passed
+	// it, as marina did with distro #365 and #367. It has no effect on a
+	// cluster that does not promote. Refusing unless a cluster says
+	// otherwise, so the check is never loosened by leaving the field out.
+	promotion: enforce: bool | *true
+
 	// providers are the cluster's settings of each deployment provider the
 	// distro defines, by the provider's name (AllProviders,
 	// components/providers.cue; providers/apps), each read by that provider
@@ -1128,7 +1139,8 @@ clusters: marina: {
 // them (pins/shipyard.cue).
 // It takes Substrate, machines-api, KRO, Temporal and Temporal's worker
 // controller, and the render worker, which renders and promotes marina's
-// artifacts (the Attested_Promotion planning project), and no kagent and no
+// artifacts and its own (the Attested_Promotion planning project), with
+// Kyverno and Kargo, through which it promotes its own, and no kagent and no
 // ToolHive.
 clusters: shipyard: {
 	site: sites.garage
@@ -1142,7 +1154,13 @@ clusters: shipyard: {
 		"temporal-worker-controller-crds",
 		"temporal-worker-controller",
 		"render-worker",
+		"kyverno",
+		"kargo",
 	]
+	// It promotes from its own trusted organization, the way marina does
+	// (Attested_Promotion, move-shipyard-the-way-marina-moved), with the
+	// check before the sync warning only until a promotion has passed it.
+	promotion: enforce: false
 	// The microvm pool's nodes run the microVM class beside gVisor. A claim
 	// that builds there names sandboxClass: microvm itself: the class is not
 	// a cluster default.

@@ -1,0 +1,79 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  labels:
+    app.kubernetes.io/component: garbage-collector
+    app.kubernetes.io/instance: kargo
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kargo
+    app.kubernetes.io/version: v1.12.8
+    helm.sh/chart: kargo-1.12.8
+  name: kargo-garbage-collector
+  namespace: kargo
+spec:
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    metadata:
+      annotations:
+        configmap/checksum: eea07d3c017153fc1b36fc5b43135fef4ffe7c823a97272db3404a662ab4844a
+      labels:
+        app.kubernetes.io/component: garbage-collector
+        app.kubernetes.io/instance: kargo
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: kargo
+        app.kubernetes.io/version: v1.12.8
+        helm.sh/chart: kargo-1.12.8
+    spec:
+      template:
+        metadata:
+          annotations:
+            configmap/checksum: eea07d3c017153fc1b36fc5b43135fef4ffe7c823a97272db3404a662ab4844a
+          labels:
+            app.kubernetes.io/component: garbage-collector
+            app.kubernetes.io/instance: kargo
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/name: kargo
+            app.kubernetes.io/version: v1.12.8
+            helm.sh/chart: kargo-1.12.8
+        spec:
+          containers:
+          - args:
+            - garbage-collector
+            command:
+            - /sbin/tini
+            - --
+            - /usr/local/bin/kargo
+            env:
+            - name: GOMEMLIMIT
+              valueFrom:
+                resourceFieldRef:
+                  containerName: garbage-collector
+                  divisor: "1"
+                  resource: limits.memory
+            - name: GOMAXPROCS
+              valueFrom:
+                resourceFieldRef:
+                  containerName: garbage-collector
+                  divisor: "1"
+                  resource: limits.cpu
+            envFrom:
+            - configMapRef:
+                name: kargo-garbage-collector
+            image: ghcr.io/akuity/kargo:v1.12.8@sha256:dabac45522c7ff54fdf18bb984e3c0b107044b5259fed09be0c066999933a46f
+            imagePullPolicy: IfNotPresent
+            name: garbage-collector
+            resources: {}
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                - ALL
+              readOnlyRootFilesystem: true
+              runAsNonRoot: true
+              seccompProfile:
+                type: RuntimeDefault
+          restartPolicy: Never
+          serviceAccountName: kargo-garbage-collector
+  schedule: 0 * * * *
+  successfulJobsHistoryLimit: 3

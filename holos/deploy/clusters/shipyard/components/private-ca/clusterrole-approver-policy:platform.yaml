@@ -10,6 +10,7 @@ rules:
         - private-ca-cnpg-system
         - private-ca-external-secrets
         - private-ca-istio-ingress
+        - private-ca-kargo
         - private-ca-root
         - private-ca-seabank-authenticator
         - private-ca-substrate-shim
