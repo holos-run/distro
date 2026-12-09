@@ -167,7 +167,8 @@ holos: spec: artifacts: [if Cluster.pins.kargo != _|_ {(#HelmArtifact & {
 			}
 			// A Warehouse makes Freight of the newest tag it finds. Tags sort
 			// lexically, in commit order (cmd/render), and only cmd/render's
-			// are considered (Promotion.kargo.tags). It polls every minute,
+			// are considered (Promotion.kargo.tags), none below the cluster's
+			// floor (Promotion.kargo.below). It polls every minute,
 			// since no registry webhook reaches Kargo.
 			Warehouse: (P.warehouse): Wave & {
 				#wave:      2
@@ -180,6 +181,9 @@ holos: spec: artifacts: [if Cluster.pins.kargo != _|_ {(#HelmArtifact & {
 						repoURL:                P.image
 						imageSelectionStrategy: "Lexical"
 						allowTagsRegexes: [P.tags]
+						if P.below != _|_ {
+							ignoreTagsRegexes: [P.below]
+						}
 						discoveryLimit: 5
 					}}]
 				}

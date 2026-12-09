@@ -210,7 +210,7 @@ var errNoFloor = errors.New("no floor")
 // source commit the attestation names. Without one, it fails with
 // errNoFloor, unless allowNoFloor, when it falls back to the newest tag that
 // has one, or to none: the first promotion to a cluster, and the first after
-// the worker's key is rotated, need it, given by hand.
+// a worker key is removed rather than retired, need it, given by hand.
 func findLastPromoted(ctx context.Context, apps repository, keys []committedKey, cluster string, allowNoFloor bool, log func(string, ...any)) (*lastPromoted, error) {
 	var tags []string
 	err := apps.Tags(ctx, "", func(ts []string) error {

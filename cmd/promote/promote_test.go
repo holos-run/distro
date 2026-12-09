@@ -1132,3 +1132,56 @@ func TestCheckSource(t *testing.T) {
 		t.Errorf("a stale main: %v %+v", err, res)
 	}
 }
+
+// TestRetiredKey rotates the worker's key: the old key moves to
+// attestation-keys/retired/, where it still verifies the floor it attested,
+// so the next promotion needs no --allow-no-floor, but it signs nothing new.
+func TestRetiredKey(t *testing.T) {
+	f := newFixture(t)
+	c2 := f.push("c2")
+	if res, err := f.promote(c2, "worker", nil, "--allow-no-floor"); err != nil || !res.Promoted {
+		t.Fatalf("c2: %v %+v", err, res)
+	}
+
+	// The rotation: rogue's key is the worker's new key.
+	dir := filepath.Join(f.dir, "holos", "attestation-keys")
+	old, err := os.ReadFile(filepath.Join(dir, "worker.pub"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.write("holos/attestation-keys/retired/worker-20261209.pub", string(old))
+	data, _ := os.ReadFile(f.keys["rogue"])
+	key, err := parsePrivateKey(data, []byte(password))
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, _ := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	f.write("holos/attestation-keys/worker.pub", string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})))
+	f.commit("rotate", f.trusted)
+
+	keys := f.keysAtMain(t)
+	if len(keys) != 3 || !keys[2].retired || keys[2].name != "worker" || keys[2].path != "holos/attestation-keys/retired/worker-20261209.pub" {
+		t.Fatalf("keys: %+v", keys)
+	}
+
+	t.Run("the retired key signs nothing", func(t *testing.T) {
+		c := f.push("rotate")
+		res, err := f.promote(c, "worker", nil)
+		f.refused(res, err, c, gateAttestation, "")
+	})
+	t.Run("the new key promotes over the retired key's floor", func(t *testing.T) {
+		c := f.push("rotate")
+		res, err := f.promote(c, "rogue", nil)
+		if err != nil || !res.Promoted || res.Builder != "worker" || res.Last == nil || res.Last.Revision != c2.Revision {
+			t.Fatalf("rotate: %v %+v", err, res)
+		}
+	})
+	t.Run("a retired key named for no builder", func(t *testing.T) {
+		f.write("holos/attestation-keys/retired/other-20261209.pub", string(old))
+		f.commit("misnamed", f.trusted)
+		p := &promoter{co: &checkout{top: f.dir, prefix: "holos/"}}
+		if _, err := p.committedKeys(context.Background(), "main"); err == nil || !strings.Contains(err.Error(), "<builder>-<date>.pub") {
+			t.Errorf("misnamed: %v", err)
+		}
+	})
+}

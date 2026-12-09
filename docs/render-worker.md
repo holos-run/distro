@@ -102,12 +102,15 @@ would still have kept a workspace between renders.
   worker reaches GitHub, its API, `ghcr.io` and the hosts verify-pins reads
   attestations and Sigstore's TUF roots from, each target's Quay, the ingress
   gateway (Temporal's frontend, at `temporal-grpc.<domain>`, and
-  shipyard's own Quay) and the Kubernetes API. A render Job reaches GitHub, Go's module proxy and checksum
+  shipyard's own Quay, by those TLS server names alone) and the Kubernetes
+  API. A render Job reaches GitHub, Go's module proxy and checksum
   database, `storage.googleapis.com`, where the proxy redirects the download
   of some module zips, and each target's Quay: shipyard's own through the
   ingress gateway, by its TLS server name alone, since Cilium sends a
   connection to the gateway's load balancer address from inside the cluster
-  to the gateway's pods, which a rule on a name does not match. That host serves every
+  to the gateway's pods, which a rule on a name does not match
+  (`promotion-registry.md`, Reaching shipyard's own Quay, names the gap
+  this leaves). `storage.googleapis.com` serves every
   Cloud Storage bucket, so it widens what a render could fetch, and a lying
   render could send data out through a signed upload URL. A render holds no
   credential worth sending: the candidates robot can only push candidates,
@@ -360,7 +363,7 @@ has closed, whatever its end. What fixes each gate:
 | `candidate` | The registry does not hold what the render reported, or the candidate names another source or registry. Start again, which renders again. |
 | `committed-render` | A file of the candidates is not the committed render of the cluster at the commit: the render lied, or the committed `holos/deploy/` is not what the CUE renders. Find out which before anything else; the detail names the files. |
 | `signed-commit`, `on-main` | The commit is not one Argo CD would sync. Promote a later commit on `main`. |
-| `newer-than-last-promoted` | The commit is not newer than what `trusted` holds. Promote a later commit. With no floor, after a key rotation, a platform owner promotes by hand with `--allow-no-floor` (`promotion-registry.md`). |
+| `newer-than-last-promoted` | The commit is not newer than what `trusted` holds. Promote a later commit. With no floor, after a key is removed rather than retired, a platform owner promotes by hand with `--allow-no-floor` (`promotion-registry.md`). |
 | `trusted-tag` | The tag in `trusted` names other artifacts. A tag is never moved: find out why before anything else. |
 | `pins` | A pin is not an attested release. Fix the pin on `main` and promote the fix. |
 | `attestation` | The worker's key is not the committed `worker.pub`. Rotate as `promotion-registry.md` says. |

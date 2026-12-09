@@ -92,6 +92,18 @@ Promotion: {
 		// tag becomes Freight whose Promotion is refused
 		// (docs/promotion-registry.md).
 		tags: "^[0-9]{8}-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$"
+		// below is every tag whose commit count is below the cluster's
+		// floor (#Cluster.promotion.floor), rendered before the check
+		// refused, which the Warehouse ignores: one alternative for each
+		// nonzero digit of the floor, the floor's digits before it, a smaller
+		// digit there, and any digits after. With no floor, none.
+		if Cluster.promotion.floor != _|_ {
+			let F = Cluster.promotion.floor
+			let Smaller = {"1": "0", "2": "[01]", "3": "[0-2]", "4": "[0-3]", "5": "[0-4]", "6": "[0-5]", "7": "[0-6]", "8": "[0-7]", "9": "[0-8]"}
+			below: "^(" + strings.Join([for i, D in strings.Split(F, "") if D != "0" {
+				strings.SliceRunes(F, 0, i) + Smaller[D] + "[0-9]{\(7-i)}"
+			}], "|") + ")-"
+		}
 		authorized: "kargo.akuity.io/authorized-stage": "\(project):\(stage)"
 	}
 

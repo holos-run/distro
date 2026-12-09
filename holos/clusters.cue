@@ -155,14 +155,30 @@ import (
 
 	// promotion.enforce is whether the check before the sync refuses on a
 	// cluster that promotes (Promotion.policy, components/promotion.cue), or
-	// only warns and records. A cluster that starts to promote takes the
-	// check warning only, so the promotion that delivers it, and the
-	// cutover from git, whose sources the check would refuse, cannot be
-	// refused by it; a later change turns it on once a promotion has passed
-	// it, as marina did with distro #365 and #367. It has no effect on a
-	// cluster that does not promote. Refusing unless a cluster says
-	// otherwise, so the check is never loosened by leaving the field out.
+	// only warns and records. It defaults to refusing, so the check is never
+	// loosened by leaving the field out, and that default is wrong for a
+	// cluster that starts to promote: the policy renders as soon as the
+	// cluster takes kyverno and kargo with Quay (Promotion.enabled), while
+	// its Applications still sync git, whose sources the shape rule refuses.
+	// Such a cluster must set enforce false on purpose, in the same change
+	// that adds kyverno and kargo, so neither the promotion that delivers the
+	// check nor the cutover from git is refused by it; a later change removes
+	// the setting once a promotion has passed the check, as marina did with
+	// distro #365 and #367 and shipyard with #373 and #376. It has no effect
+	// on a cluster that does not promote.
 	promotion: enforce: bool | *true
+
+	// promotion.floor is the commit count, cmd/render's 8-digit tag prefix,
+	// of the first render on which the cluster's check before the sync
+	// refused: the change that turned enforce on. A render below it was
+	// made with the check warning only, or with no check, and is attested
+	// all the same, so promoting it again would turn the check off without
+	// a word. The cluster's Warehouse ignores every tag below it, and its
+	// Freight is deleted (docs/bootstrap-and-break-glass.md, Rollback:
+	// never below the Deny floor). Set it in the change that removes
+	// enforce false, to that change's own commit count plus one, the
+	// count of its merge commit.
+	promotion: floor?: =~"^[0-9]{8}$"
 
 	// providers are the cluster's settings of each deployment provider the
 	// distro defines, by the provider's name (AllProviders,
@@ -1039,6 +1055,9 @@ clusters: cartography: {
 // Attested_Promotion planning project).
 clusters: marina: {
 	site: sites.garage
+	// The check before the sync refuses from 00000878, the merge of distro
+	// #367, which turned it on.
+	promotion: floor: "00000878"
 	components: [
 		"substrate",
 		"substrate-shim",
@@ -1161,7 +1180,9 @@ clusters: shipyard: {
 	// (Attested_Promotion, move-shipyard-the-way-marina-moved). The check
 	// before the sync warned only until its cutover on 2026-12-09 and a
 	// promotion had passed it (distro #373), and refuses since, as
-	// promotion.enforce does unless a cluster says otherwise.
+	// promotion.enforce does unless a cluster says otherwise: from
+	// 00000897, the merge of #376, its floor.
+	promotion: floor: "00000897"
 	// The microvm pool's nodes run the microVM class beside gVisor. A claim
 	// that builds there names sandboxClass: microvm itself: the class is not
 	// a cluster default.
