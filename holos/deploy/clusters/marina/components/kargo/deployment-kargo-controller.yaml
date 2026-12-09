@@ -24,6 +24,7 @@ spec:
     metadata:
       annotations:
         configmap/checksum: 98d2e451bc1ddc63f80857c084ca43b195bfd3fa85a8d55dd2cc77c32e7eda45
+        holos.run/rehearsal: "2026-12-09"
       labels:
         app.kubernetes.io/component: controller
         app.kubernetes.io/instance: kargo

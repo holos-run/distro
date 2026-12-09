@@ -525,6 +525,9 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 			selector: matchLabels: app: P.name
 			template: {
 				metadata: labels: Labels & {app: P.name}
+				// The rehearsal's mark, as on Kargo's controller
+				// (components/kargo/kargo.cue).
+				metadata: annotations: "holos.run/rehearsal": "2026-12-09"
 				spec: {
 					serviceAccountName: P.name
 					// Its token, for the render Jobs, is mounted alone.
