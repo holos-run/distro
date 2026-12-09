@@ -525,10 +525,6 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 			selector: matchLabels: app: P.name
 			template: {
 				metadata: labels: Labels & {app: P.name}
-				// The Attested_Promotion hand-test's mark: a change to the
-				// worker's own pod template, which shipyard promotes with
-				// the worker it replaces. A later change removes it.
-				metadata: annotations: "holos.run/hand-test": "worker-rollout"
 				spec: {
 					serviceAccountName: P.name
 					// Its token, for the render Jobs, is mounted alone.
