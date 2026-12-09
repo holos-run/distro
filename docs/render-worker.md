@@ -24,7 +24,12 @@ The `render-worker` component renders it on shipyard
 (`holos/components/render-worker.cue`, `RenderWorker`), from the image
 `ghcr.io/holos-run/render-worker` pinned by digest in `pins.renderWorker`
 of `holos/pins/shipyard.cue`. The source is
-[`images/render-worker`](../images/render-worker).
+[`images/render-worker`](../images/render-worker). Its targets,
+`RenderWorker.targets`, are marina and shipyard itself: the worker renders
+and promotes the cluster it runs on, whose Kargo then promotes the worker
+like every other component
+([`bootstrap-and-break-glass.md`](bootstrap-and-break-glass.md), The
+cluster that runs the worker).
 
 | What | Name |
 | --- | --- |
@@ -96,10 +101,13 @@ would still have kept a workspace between renders.
   CoreDNS, through Cilium's DNS proxy, then by name on 443 alone. The promote
   worker reaches GitHub, its API, `ghcr.io` and the hosts verify-pins reads
   attestations and Sigstore's TUF roots from, each target's Quay, the ingress
-  gateway (Temporal's frontend, at `temporal-grpc.<domain>`) and the
-  Kubernetes API. A render Job reaches GitHub, Go's module proxy and checksum
+  gateway (Temporal's frontend, at `temporal-grpc.<domain>`, and
+  shipyard's own Quay) and the Kubernetes API. A render Job reaches GitHub, Go's module proxy and checksum
   database, `storage.googleapis.com`, where the proxy redirects the download
-  of some module zips, and each target's Quay. That host serves every
+  of some module zips, and each target's Quay: shipyard's own through the
+  ingress gateway, by its TLS server name alone, since Cilium sends a
+  connection to the gateway's load balancer address from inside the cluster
+  to the gateway's pods, which a rule on a name does not match. That host serves every
   Cloud Storage bucket, so it widens what a render could fetch, and a lying
   render could send data out through a signed upload URL. A render holds no
   credential worth sending: the candidates robot can only push candidates,

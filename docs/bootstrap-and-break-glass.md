@@ -6,9 +6,12 @@ docsite: false
 # Bootstrap and break-glass for a cluster that promotes
 
 This runbook is for a platform owner. It covers a cluster whose Argo CD
-syncs its own `trusted` organization and not git: today only marina, cut
-over on 2026-12-08 (the Attested_Promotion planning project, its item
-cut-marina-over-to-its-trusted-artifact; Cutover from git, below). It says:
+syncs its own `trusted` organization and not git: marina, cut over on
+2026-12-08 (the Attested_Promotion planning project, its item
+cut-marina-over-to-its-trusted-artifact; Cutover from git, below), and
+shipyard, which runs the render worker that promotes it (its item
+move-shipyard-the-way-marina-moved; The cluster that runs the worker,
+below). It says:
 
 - how a fix reaches the cluster when shipyard, Temporal or the render worker
   is down (Break-glass);
@@ -20,7 +23,9 @@ cut-marina-over-to-its-trusted-artifact; Cutover from git, below). It says:
 - how a cluster that syncs git moves to its trusted artifacts, and back
   (Cutover from git, Back to git);
 - what to do when a bound claim lands (A bound claim on a promoting
-  cluster).
+  cluster);
+- what is different on shipyard, where a promotion can break the worker,
+  Temporal or Kargo that promote it (The cluster that runs the worker).
 
 The cluster's Kargo makes `Freight` of any tag of cmd/render's form in
 `trusted/apps`, attested or not, but the check before the sync
@@ -212,11 +217,14 @@ it open: Bootstrap's steps 5 to 8 run in it.
 
 ```sh
 export KUBECONFIG=$HOME/.config/holos/talos/shipyard/kubeconfig
-# A sync of the root puts back its own automated policy and render-worker's,
-# whose self-heal scales the worker to the rendered one replica.
-kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{"operation":{
-  "initiatedBy":{"username":"break-glass"},
-  "sync":{"prune":true,"syncOptions":["ServerSideApply=true"]}}}'
+# shipyard's root syncs its own trusted apps artifact and does not manage
+# itself, so put its automated policy back by hand, with a sync, whose walk
+# of the waves puts back render-worker's, whose self-heal scales the worker
+# to the rendered one replica.
+kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{
+  "spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}},
+  "operation":{"initiatedBy":{"username":"break-glass"},
+    "sync":{"prune":true,"syncOptions":["ServerSideApply=true","RespectIgnoreDifferences=true"]}}}'
 # rollout status returns at once while the Deployment still asks for 0
 # replicas, so wait for the replica the root's sync puts back to be ready.
 until [ "$(kubectl -n seabank-render get deploy render-worker-promote \
@@ -226,9 +234,10 @@ kubectl -n argocd get applications.argoproj.io argocd-apps render-worker \
 ```
 
 The root's sync walks every wave, so `render-worker` is back within a few
-minutes, and the root's own policy only when the sync reaches the root's
-wave, the last: wait until both show `prune:true selfHeal:true` and
-`Synced`.
+minutes: wait until both show `prune:true selfHeal:true` and `Synced`.
+Before shipyard's cutover its root synced git and managed itself, and the
+sync alone put its policy back; the patch of the policy above is harmless
+there too.
 
 The worker then runs what waited for it. For the commit break-glass
 promoted, `promote` answers `alreadyPromoted: true` and copies nothing
@@ -611,6 +620,104 @@ The root's identity rule admits the admin. An `Application` that is refused
 syncs a digest the remaining keys do not vouch for: promote a new commit
 with a current key first. Remove the `info` entries afterwards the same way
 (`"spec":{"info":null}`), which re-admits each once more.
+
+## The cluster that runs the worker
+
+shipyard promotes from its own `trusted` organization like marina, and it
+also runs what promotes it: Temporal, the render worker and its hook, its
+own Quay, Kargo, Argo CD and Kyverno. Each of them is a component like any
+other, rendered into shipyard's artifacts and promoted by the worker and
+shipyard's `Stage` `shipyard` in the `Project` `seabank-promotion`. So a
+change to any of them reaches shipyard through the pipeline it changes,
+and a bad one can stop that pipeline. This section says what still works
+then, and what to reach for.
+
+```sh
+cluster=shipyard
+domain=$cluster.bank.internal
+root_ca=$HOME/$cluster-root-ca.pem
+project=seabank-promotion
+stage=$cluster
+export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+```
+
+### What each fix needs
+
+| Broken by the promotion | Promotes a new commit | Freeze and promote the previous Freight | Direct pin | Break-glass from a laptop |
+| --- | --- | --- | --- | --- |
+| The worker or its hook | no | yes | yes | yes |
+| Temporal | no | yes | yes | yes |
+| Kargo | no | no | yes | renders and promotes; then pin |
+| Kyverno | no, while it refuses | after Lifting the webhook | after Lifting the webhook | after Lifting the webhook |
+| Argo CD | no | no | no | no: apply the committed render of `argocd` by hand |
+| Quay | no | no | no | no: apply the committed render of `quay` by hand |
+
+The worker, its hook and Temporal only make new artifacts. Nothing that
+deploys what `trusted` already holds runs through them: Kargo's
+`Warehouse` and `Stage`, Argo CD and Kyverno read `trusted` themselves. So
+a promotion that breaks the worker or Temporal leaves every older `Freight`
+promotable, and the fix is the rollback (Rollback, Freeze, then promote the
+older Freight), exactly as on marina, with the variables above. The worker
+and Temporal come back with the older artifact; then merge the fix, let
+the worker, now running again, promote it, and unfreeze.
+
+A fix that must be a new commit while the worker cannot promote is
+Break-glass, from a platform owner's machine, with `cluster=shipyard`: its
+step 1 stops the worker on shipyard, which is the target here too, and its
+steps 3 and 4 render and promote with shipyard's break-glass robots and
+the break-glass key. shipyard's `Warehouse` makes `Freight` of the tag,
+and its `Stage` promotes it unless frozen. Break-glass needs GitHub,
+shipyard's API server and shipyard's Quay; it needs no Temporal and no
+worker.
+
+When Kargo is broken, it cannot promote even the previous `Freight`: pin
+the root to the previous digest by hand (Direct pin, with the variables
+above). Kargo then reports the `Stage` `Unhealthy` until it is fixed;
+freeze it before anything new reaches `trusted`, as Direct pin says.
+
+Argo CD and Quay are below every other fix. A promotion that breaks
+Argo CD's sync leaves the root unable to move; one that breaks Quay leaves
+every `Application` `Unknown`, its own `quay` among them, since Argo CD
+reads each digest from Quay on every refresh (When Kyverno or Quay is
+down). Apply the committed render of the component at the last good commit
+by hand, with Argo CD's field manager, as Bootstrap, step 2, applies a
+component, from a clone checked out at that commit; Argo CD adopts it at
+its next sync once it can read `trusted` again. Then freeze, promote the
+last good `Freight`, and merge the fix.
+
+### What is promoted with what
+
+A promotion of shipyard changes, in one sync of the root, the worker that
+promoted it and the Kargo that promotes it:
+
+- Kargo's `argocd-update` step waits for the root's sync. A sync that
+  restarts Kargo's controller, or Argo CD's, can leave the `Promotion`
+  `Errored` while the sync goes on to succeed, as an `argocd-cm` change
+  does on marina. Once the root is `Synced`, promote the same `Freight` by
+  hand (Rollback, step 3).
+- The worker's pod is replaced when its `Deployment` changes. A
+  `promote-<cluster>` run in flight replays on the new pod, and a render
+  `Job` it started finishes or is retried by the activity; the workflow
+  joins every request made meanwhile (`render-worker.md`, The workflow).
+- A rollback that moves the root back to an older `Freight` moves the
+  worker, Temporal and Kargo back with everything else. An older worker
+  runs the `promote` built into its older image, whose gates read `main`
+  as it is now and the floor from `trusted`, so it promotes only commits
+  newer than the last one promoted.
+
+### A rebuilt shipyard
+
+The worker's key, `seabank-render/promote-worker-key`, is on shipyard and
+nowhere else, so a rebuilt shipyard has none: make a new one and commit
+its `cosign.pub` as `holos/attestation-keys/worker.pub` (Rotating or
+revoking a key; `promotion-registry.md`, The promote step and its keys).
+Every cluster that promotes then has no floor: promote each by
+break-glass with `--allow-no-floor` once the new key is on `main`. Then
+bootstrap shipyard as Bootstrap says, by break-glass from a laptop, since
+no worker runs until shipyard's own Argo CD has synced it from shipyard's
+`trusted`; copy the worker's tokens of every target into its
+`seabank-render` again (`promotion-registry.md`, Copying the worker's
+tokens to shipyard), shipyard's own among them, and its hook's secret.
 
 ## Bootstrap
 
