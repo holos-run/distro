@@ -5,6 +5,7 @@ metadata:
         promotion.holos.run/hand-test: break-glass
     labels:
         promotion.holos.run/hand-test: push
+        promotion.holos.run/hand-test-clusters: each-its-own
     name: hello
     namespace: hello
 spec:
