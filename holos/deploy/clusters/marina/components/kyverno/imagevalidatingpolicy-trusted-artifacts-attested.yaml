@@ -47,10 +47,9 @@ spec:
   matchConditions:
   - expression: request.operation == 'CREATE' || object.spec != oldObject.spec
     name: spec-changed
+  - expression: '!(has(request.dryRun) && request.dryRun)'
+    name: not-dry-run
   matchConstraints:
-    namespaceSelector:
-      matchLabels:
-        kubernetes.io/metadata.name: argocd
     resourceRules:
     - apiGroups:
       - argoproj.io

@@ -7167,9 +7167,11 @@ promotes, one that runs Quay and names `kargo`, without it
   webhook for it matches anything else: on marina, Kyverno's webhooks
   reach `Application`s, Kyverno's own policy kinds, its exceptions and
   global context entries, and its own `Lease`s (`Ignore`), and nothing
-  else. Kyverno deletes all its webhook configurations as it stops when its
-  `Deployment` asks for zero replicas or is being deleted, and writes them
-  back when it starts. Not the private CA's certificate:
+  else. Kyverno 1.20.0 deletes all its webhook configurations as it stops
+  when its `Deployment` asks for zero replicas or is being deleted, unless,
+  as here, its ClusterRole leaves out `deletecollection` on them: then they
+  stay, failing closed, and it writes them back when it starts. Not the
+  private CA's certificate:
   Kyverno reads the CA it writes into `caBundle` from a Secret, and the
   private root is in the cluster only as trust-manager's `ConfigMap`.
 - **The registry.** The admission controller trusts the private CA, and so
@@ -7181,18 +7183,29 @@ promotes, one that runs Quay and names `kargo`, without it
   ([docs/promotion-registry.md](../docs/promotion-registry.md)).
 - **The check before the sync.** On a cluster that promotes
   (`Promotion.policy`, `components/promotion.cue`), the kyverno component
-  renders two policies on the `Application`s in `argocd`. The
-  `ValidatingAdmissionPolicy` `trusted-application-sources`, at wave -1, in
-  the API server: every source is `oci://quay.$domain/trusted/apps` or
+  renders three policies. The `ValidatingAdmissionPolicy`
+  `trusted-application-sources`, at wave -1, in the API server, on every
+  `Application`: every source is `oci://quay.$domain/trusted/apps` or
   `.../trusted/components`, exactly, at a digest; no source hydrator; the
-  cluster itself as destination; no Helm, Kustomize, plugin or Jsonnet on a
-  platform `Application`; a sync operation that sets no manifests and names
-  the spec's own source and revision; and only Kargo's controller, Argo
-  CD's application controller and `system:masters` may change the root's
-  spec. The `ImageValidatingPolicy` `trusted-artifacts-attested`, at wave 1,
-  in Kyverno's webhook, called only when an `Application` is created or its
-  `spec` changes: each digest has an SLSA v1 provenance attestation from a
-  key in `attestation-keys/` that names the cluster and the artifact.
+  cluster itself as destination; no Helm, Kustomize, plugin or Jsonnet; a
+  sync operation that sets no manifests and names the spec's own source and
+  revision; and only Kargo's controller (the root), Argo CD's application
+  controller (every other platform `Application`) and `system:masters` may
+  change a platform `Application`'s spec. The `ImageValidatingPolicy`
+  `trusted-artifacts-attested`, at wave 1, in Kyverno's webhook, called
+  only when an `Application` is created or its `spec` changes, and not in a
+  dry run: each digest has an SLSA v1 provenance attestation from a key in
+  `attestation-keys/` that names the cluster and the artifact. The
+  `ValidatingAdmissionPolicy` `kyverno-guard`, at wave -1, keeps the check
+  itself: Kyverno's `Deployment` at one replica or more, its `ConfigMap`, the
+  `trusted-sync` `Secret`, every `policies.kyverno.io` object, the two CRDs,
+  the `kyverno` and `argocd` namespaces and the `Application`s `argocd-apps`
+  and `kyverno` change only through Argo CD's application controller (the
+  `Secret` through the holos-controller) or `system:masters`. Kyverno's
+  ClusterRole loses `deletecollection` on webhook configurations, which it
+  used only to delete them all on its way down, and the argocd component
+  narrows Argo CD's server to deleting and patching the groups the platform
+  runs, not the admission objects no policy can guard.
   [docs/promotion-registry.md](../docs/promotion-registry.md), Who can push
   to trusted, says what they close;
   [docs/bootstrap-and-break-glass.md](../docs/bootstrap-and-break-glass.md)
@@ -7210,7 +7223,10 @@ kubectl get imagevalidatingpolicy trusted-artifacts-attested \
 kubectl get validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg -o json |
   jq '.webhooks[] | {name, failurePolicy, matchConditions}'
 # ivpol.validate.kyverno.svc-fail-finegrained-trusted-artifacts-attested, with the
-# matchCondition spec-changed
+# matchConditions spec-changed and not-dry-run
+kubectl get validatingadmissionpolicybinding trusted-application-sources kyverno-guard \
+  -o custom-columns='NAME:.metadata.name,ACTIONS:.spec.validationActions'
+# both [Deny]
 ```
 
 ## Projects
@@ -7432,7 +7448,11 @@ the delete cascades to everything in `<name>` it synced.
 `update` lets an owner point the `Application` at another path in the
 cluster's repository, at another commit, with Helm parameters or Kustomize
 patches of their own: a vendored chart, say, with only the objects they
-choose. So the `AppProject` is what bounds it: the cluster's repository,
+choose. On a cluster that promotes, the check before the sync refuses Helm,
+Kustomize, plugins and Jsonnet on every `Application`, a claim's included,
+and every source but a trusted digest (Kyverno, below); no claim uses them,
+and the choice can be undone in `components/kyverno/policy.cue`. So the
+`AppProject` is what bounds it: the cluster's repository,
 commits signed with the cluster's keys where it has any (Signed commits,
 above), the namespace `<name>`, no cluster-scoped kind, and only the kinds on
 its list: the same for every claim, but for the kinds a bound product's

@@ -211,8 +211,51 @@ func TestPromotionRender(t *testing.T) {
 		t.Errorf("the attestation policy is at wave %q, want 1, after the chart", w)
 	}
 	conds, _ := pfield(ivpol, "spec", "matchConditions").([]any)
-	if len(conds) != 1 || pfield(conds[0], "expression") != "request.operation == 'CREATE' || object.spec != oldObject.spec" {
-		t.Errorf("the attestation policy's matchConditions are %v, want the one on a change of spec", conds)
+	if len(conds) != 2 || pfield(conds[0], "expression") != "request.operation == 'CREATE' || object.spec != oldObject.spec" ||
+		pfield(conds[1], "expression") != "!(has(request.dryRun) && request.dryRun)" {
+		t.Errorf("the attestation policy's matchConditions are %v, want a change of spec, not in a dry run", conds)
+	}
+	for _, p := range []any{vap, ivpol} {
+		if ns := pfield(p, "spec", "matchConstraints", "namespaceSelector"); ns != nil {
+			t.Errorf("a policy matches only the namespaces %v, want every Application", ns)
+		}
+	}
+	if v, _ := json.Marshal(pfield(vap, "spec", "validations")); !strings.Contains(string(v), `oldObject.spec.project == 'platform'`) {
+		t.Errorf("the shape policy's identity rule does not hold every platform Application: %s", v)
+	}
+
+	// The guard of the check: Kyverno at one replica or more, its
+	// configuration and the policies changed only by Argo CD's sync of the
+	// root, and Kyverno unable to delete its webhook configurations on the
+	// way down.
+	guard := one("kyverno/validatingadmissionpolicy-kyverno-guard.yaml")
+	guardb := one("kyverno/validatingadmissionpolicybinding-kyverno-guard.yaml")
+	if w, _ := pfield(guard, "metadata", "annotations", "argocd.argoproj.io/sync-wave").(string); w != "-1" ||
+		pfield(guardb, "spec", "policyName") != "kyverno-guard" || fmt.Sprint(pfield(guardb, "spec", "validationActions")) != "[Deny]" {
+		t.Errorf("the guard is at wave %q, binding %v", w, pfield(guardb, "spec"))
+	}
+	if v, _ := json.Marshal(guard); !strings.Contains(string(v), `dyn(object).spec.replicas \u003e= 1`) ||
+		!strings.Contains(string(v), `deployments/scale`) || strings.Contains(string(v), `deployments/status`) {
+		t.Errorf("the guard does not keep Kyverno's replicas: %s", v)
+	}
+	core := one("kyverno/clusterrole-kyverno:admission-controller:core.yaml")
+	rules, _ := pfield(core, "rules").([]any)
+	for _, r := range rules {
+		if v, _ := json.Marshal(r); strings.Contains(string(v), "webhookconfigurations") && strings.Contains(string(v), "deletecollection") {
+			t.Errorf("Kyverno may still delete its webhook configurations on the way down: %s", v)
+		}
+	}
+	server := one("argocd/clusterrole-argocd-server.yaml")
+	srules, _ := pfield(server, "rules").([]any)
+	for _, r := range srules {
+		g, _ := pfield(r, "apiGroups").([]any)
+		v, _ := json.Marshal(pfield(r, "verbs"))
+		for _, x := range g {
+			if (x == "*" || x == "admissionregistration.k8s.io" || x == "policies.kyverno.io") &&
+				(strings.Contains(string(v), "delete") || strings.Contains(string(v), "patch")) {
+				t.Errorf("Argo CD's server may change %v: %s", x, v)
+			}
+		}
 	}
 	if pfield(ivpol, "spec", "validationConfigurations", "mutateDigest") != false ||
 		pfield(ivpol, "spec", "evaluation", "background", "enabled") != false {

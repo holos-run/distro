@@ -7,9 +7,6 @@ metadata:
 spec:
   failurePolicy: Fail
   matchConstraints:
-    namespaceSelector:
-      matchLabels:
-        kubernetes.io/metadata.name: argocd
     resourceRules:
     - apiGroups:
       - argoproj.io
@@ -37,9 +34,9 @@ spec:
     messageExpression: '''Application '' + object.metadata.name + '': its destination
       must be this cluster, server https://kubernetes.default.svc'''
     reason: Forbidden
-  - expression: object.spec.project != 'platform' || variables.sources.all(s, !has(s.helm)
-      && !has(s.kustomize) && !has(s.plugin) && !(has(s.directory) && has(s.directory.jsonnet)))
-    messageExpression: '''Application '' + object.metadata.name + '': a platform Application
+  - expression: variables.sources.all(s, !has(s.helm) && !has(s.kustomize) && !has(s.plugin)
+      && !(has(s.directory) && has(s.directory.jsonnet)))
+    messageExpression: '''Application '' + object.metadata.name + '': an Application
       syncs its directory as it is, with no helm, kustomize, plugin or directory.jsonnet'''
     reason: Forbidden
   - expression: '!variables.opChanged || !has(object.operation.sync.manifests) ||
@@ -69,12 +66,16 @@ spec:
     messageExpression: '''Application '' + object.metadata.name + '': a sync operation\''s
       revisions must be the targetRevisions of the Application\''s spec.sources'''
     reason: Forbidden
-  - expression: object.metadata.name != 'argocd-apps' || (request.operation == 'UPDATE'
-      && object.spec == oldObject.spec) || request.userInfo.username in ["system:serviceaccount:kargo:kargo-controller","system:serviceaccount:argocd:argocd-application-controller"]
-      || (has(request.userInfo.groups) && 'system:masters' in request.userInfo.groups)
-    messageExpression: '''Only Kargo\''s Stage, or a cluster admin for break-glass,
-      may change the spec of the root Application argocd-apps, and '' + request.userInfo.username
-      + '' is neither (docs/bootstrap-and-break-glass.md, Direct pin)'''
+  - expression: '!(object.spec.project == ''platform'' || (request.operation == ''UPDATE''
+      && oldObject.spec.project == ''platform'')) || (request.operation == ''UPDATE''
+      && object.spec == oldObject.spec) || (has(request.userInfo.groups) && ''system:masters''
+      in request.userInfo.groups) || request.userInfo.username in (object.metadata.name
+      == ''argocd-apps'' ? ["system:serviceaccount:kargo:kargo-controller"] : ["system:serviceaccount:argocd:argocd-application-controller"])'
+    messageExpression: '''Only '' + (object.metadata.name == ''argocd-apps'' ? ''Kargo\''s
+      Stage'' : ''Argo CD\''s sync of the root'') + '', or a cluster admin for break-glass,
+      may change the spec of the platform Application '' + object.metadata.name +
+      '', and '' + request.userInfo.username + '' is neither (docs/bootstrap-and-break-glass.md,
+      Direct pin)'''
     reason: Forbidden
   variables:
   - expression: '(has(object.spec.source) ? [object.spec.source] : []) + (has(object.spec.sources)

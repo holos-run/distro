@@ -238,12 +238,18 @@ On a cluster with the check before the sync, the sync of a break-glass
 artifact is slow: Kyverno caches a verification only when it succeeds, and
 the policy tries the worker's key first, so every check of a break-glass
 digest verifies and fails the worker's key again before the break-glass
-key's cached result answers. Argo CD's server-side diff checks each changed
-child `Application` on every refresh of the root, so the root's sync moves
-about one wave a minute: on marina, 56 minutes, against five for a worker
-artifact. The `Promotion` errors at the `Stage`'s 20 minute timeout while
-the sync goes on; once the root is `Synced`, promote the same `Freight` by
-hand (Rollback, step 3), which then succeeds within minutes.
+key's cached result answers. Argo CD's server-side diff dry-runs each
+changed child `Application` on every refresh of the root, and before the
+`not-dry-run` condition each of those dry runs was checked too, so the
+root's sync moved about one wave a minute: on marina, 56 minutes, against
+five for a worker artifact. The check now skips dry runs, which write
+nothing, and checks only the write the sync makes, so most of that time
+should be gone; a dry run is admitted by the check but the same change is
+refused when it is written. The `Stage`'s timeout stays at 20 minutes
+rather than 60, so a promotion that stalls for another reason still shows
+as an error soon: if a break-glass sync outlasts it, the `Promotion`
+errors while the sync goes on; once the root is `Synced`, promote the same
+`Freight` by hand (Rollback, step 3), which then succeeds within minutes.
 
 ## Direct pin
 
@@ -462,15 +468,15 @@ after it, and promotion stalls until it is removed. Run on marina on
 
 ## The check before the sync
 
-`promotion-registry.md`, The check before the sync, says what the two
+`promotion-registry.md`, The check before the sync, says what the three
 policies check and what they close. This is what a platform owner does
 with them. On marina:
 
 ```sh
 cluster=marina
 export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
-kubectl get validatingadmissionpolicybinding trusted-application-sources \
-  -o jsonpath='{.spec.validationActions}{"\n"}'                 # ["Deny"]
+kubectl get validatingadmissionpolicybinding trusted-application-sources kyverno-guard \
+  -o custom-columns='NAME:.metadata.name,ACTIONS:.spec.validationActions'   # both [Deny]
 kubectl get imagevalidatingpolicy trusted-artifacts-attested \
   -o jsonpath='{.status.conditionStatus.ready}{"\n"}'           # true
 kubectl get validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg -o json |
@@ -479,10 +485,17 @@ kubectl get validatingwebhookconfiguration kyverno-resource-validating-webhook-c
 
 The last must show the webhook
 `ivpol.validate.kyverno.svc-fail-finegrained-trusted-artifacts-attested`,
-`failurePolicy: Fail`, with the `matchCondition` `spec-changed`,
-`request.operation == 'CREATE' || object.spec != oldObject.spec`. Kyverno
-copies a policy's conditions into its webhook only if every one compiles;
-without it the API server would call Kyverno on every status write.
+`failurePolicy: Fail`, with the `matchConditions` `spec-changed`,
+`request.operation == 'CREATE' || object.spec != oldObject.spec`, and
+`not-dry-run`, `!(has(request.dryRun) && request.dryRun)`. Kyverno copies a
+policy's conditions into its webhook only if every one compiles; without
+them the API server would call Kyverno on every status write and every dry
+run of Argo CD's server-side diff.
+
+The changes below are a platform owner's, as `system:masters`: the guard,
+`kyverno-guard`, refuses them to anyone else, Argo CD's sync of the root
+aside, and keeps Kyverno at one replica or more for everyone but
+`system:masters`.
 
 ### When Kyverno or Quay is down
 
@@ -502,10 +515,13 @@ resolves each `Application`'s digest in Quay on every refresh, so every
 `Application` reads `Unknown` with a `ComparisonError`, and self-heal waits
 until Quay is back.
 
-Scaling Kyverno to zero is different: Kyverno deletes its webhook
-configurations as it stops when its `Deployment` asks for zero replicas,
-and the check is off until it starts again. That is how the webhook is
-lifted, below.
+Scaling Kyverno to zero is the same: its webhook configuration stays, and
+fails closed, with no pod to answer. Kyverno 1.20.0 deletes its webhook
+configurations as it stops when its `Deployment` asks for zero replicas, but
+its ClusterRole here leaves out the `deletecollection` it does that with, so
+the deletion fails and is logged. Only a platform owner's deletion of the
+configuration lifts the check, below. While Kyverno runs, it writes its
+configuration back within a second of a change or a deletion.
 
 If only a promotion would fix Kyverno, that promotion is refused too,
 Kyverno's own `Application` with it. Do not exempt Kyverno's `Application`
@@ -526,24 +542,24 @@ webhook instead.
 
    Each patch changes a spec, so Kyverno checks it: the digests are
    attested, so it passes while Kyverno and Quay run. If the call fails,
-   take step 2 first, then come back: once Kyverno is at zero nothing calls
-   it. `kyverno`'s self-heal puts its replicas back until this step is
-   done, so repeat step 2 after it.
+   take step 2 first, then come back: once the configuration is gone
+   nothing calls Kyverno. `kyverno`'s self-heal puts its replicas back
+   until this step is done, so repeat step 2 after it.
 
-2. **Stop Kyverno.** Scale the admission controller to zero and wait for
-   its pods to go. As it stops, Kyverno deletes its webhook configurations;
-   delete the one that matters if it is still there, as it is when the pods
-   were not running to clean up:
+2. **Stop Kyverno and delete its webhook configuration.** Scale the
+   admission controller to zero, wait for its pods to go, and delete the
+   configuration, which stays, failing closed, and which Kyverno would
+   write back while a pod ran:
 
    ```sh
    kubectl -n kyverno scale deploy/kyverno-admission-controller --replicas 0
    kubectl -n kyverno wait pod -l app.kubernetes.io/component=admission-controller --for=delete --timeout=5m
-   kubectl get validatingwebhookconfiguration -o name | grep kyverno   # nothing
-   kubectl delete validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg --ignore-not-found
+   kubectl delete validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg
    ```
 
-   The shape policy still holds: only trusted digests, and only Kargo,
-   Argo CD and `system:masters` move the root.
+   The shape policy and the guard still hold: only trusted digests, only
+   Kargo, Argo CD's sync of the root and `system:masters` change a platform
+   `Application`, and only `system:masters` keeps Kyverno at zero.
 
 3. **Fix:** promote (a `Promotion` by hand, Rollback, step 3), pin
    (Direct pin), or apply the fix to Kyverno by hand.

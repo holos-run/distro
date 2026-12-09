@@ -1,6 +1,9 @@
 package holos
 
-import "encoding/yaml"
+import (
+	"encoding/json"
+	"encoding/yaml"
+)
 
 // kyverno is Kyverno (Kyverno, components/kyverno.cue): its chart's CRDs and
 // admission controller, three replicas with a PodDisruptionBudget, and beside
@@ -104,10 +107,30 @@ holos: spec: artifacts: [if Cluster.pins.kyverno != _|_ {(#HelmArtifact & {
 		}
 	}
 
-	// Argo CD neither prunes nor deletes a CRD. Deleting one deletes every
-	// object of its kind, so removing or renaming this component would
-	// otherwise delete the policies.
+	// No deletecollection of webhook configurations. Kyverno 1.20.0 uses it
+	// only in its shutdown cleanup (pkg/webhooks/server.go, cleanup), which
+	// deletes every webhook configuration it manages when its Deployment
+	// asks for no replicas or is deleted: a scale to zero turned the check
+	// before the sync off. Without it the configuration stays, failing
+	// closed with no pod to answer, until a platform owner deletes it
+	// (docs/bootstrap-and-break-glass.md, Lifting the webhook). The
+	// cleanup's error is logged and nothing else needs the verb. The test
+	// ops fail the render if the chart moves the rule.
 	patches: [{
+		target: {
+			group: "rbac.authorization.k8s.io"
+			kind:  "ClusterRole"
+			name:  "kyverno:admission-controller:core"
+		}
+		patch: json.Marshal([
+			{op: "test", path: "/rules/1/apiGroups", value: ["admissionregistration.k8s.io"]},
+			{op: "test", path: "/rules/1/verbs/7", value: "deletecollection"},
+			{op: "remove", path: "/rules/1/verbs/7"},
+		])
+	}, {
+		// Argo CD neither prunes nor deletes a CRD. Deleting one deletes every
+		// object of its kind, so removing or renaming this component would
+		// otherwise delete the policies.
 		target: {
 			group: "apiextensions.k8s.io"
 			kind:  "CustomResourceDefinition"

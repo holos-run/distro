@@ -103,16 +103,23 @@ Promotion: {
 	// trusted).
 	//
 	//   - sources, a ValidatingAdmissionPolicy, in the API server, with no
-	//     network: every source of every Application in Argo CD's
-	//     namespace is one of the two trusted repositories at a digest, an
-	//     operation syncs nothing else, and only Kargo's controller, Argo
-	//     CD's application controller and system:masters change the root's
-	//     spec. It holds when Kyverno and Quay are down.
+	//     network: every source of every Application is one of the two
+	//     trusted repositories at a digest, an operation syncs nothing else,
+	//     and only Kargo's controller (the root) or Argo CD's application
+	//     controller (every other platform Application), and
+	//     system:masters, change a platform Application's spec. It holds
+	//     when Kyverno and Quay are down.
 	//   - attested, a Kyverno ImageValidatingPolicy, in Kyverno's webhook,
 	//     which the API server calls only when an Application is created or
 	//     its spec changes: each digest has an SLSA v1 provenance
 	//     attestation from a key in AttestationKeys that names the cluster
 	//     and the artifact.
+	//   - guard, a ValidatingAdmissionPolicy that keeps the check itself:
+	//     Kyverno's Deployment, its configuration and credential, the
+	//     policies.kyverno.io objects, the two CRDs, the kyverno and argocd
+	//     namespaces, and the Applications argocd-apps and kyverno change
+	//     only through Argo CD's application controller, which syncs attested
+	//     content, or system:masters; Kyverno's replicas stay at one or more.
 	//
 	// enforce is whether both refuse (Deny, and the webhook fails closed),
 	// or only warn and record (Warn and Audit, and the webhook is ignored
@@ -124,12 +131,22 @@ Promotion: {
 		sources:  "trusted-application-sources"
 		attested: "trusted-artifacts-attested"
 		enforce:  true
-		// The writers the root's identity rule admits, by user name, beside
-		// system:masters, which is break-glass.
-		rootWriters: [
-			Kargo.controller.user,
-			"system:serviceaccount:\(ArgoCD.namespace):argocd-application-controller",
-		]
+		guard:    "kyverno-guard"
+		// The writers the identity rule admits to a platform Application's
+		// spec, by user name, beside system:masters, which is break-glass:
+		// Kargo's controller to the root, which nothing else manages, and
+		// Argo CD's application controller to every other one, which it
+		// syncs from the root's attested artifact.
+		rootWriters: [Kargo.controller.user]
+		applicationController: "system:serviceaccount:\(ArgoCD.namespace):argocd-application-controller"
+		platformWriters: [applicationController]
+		// The writers the guard admits beside them: Kubernetes' storage
+		// version migrator, which rewrites an object unchanged when a
+		// StorageVersionMigration asks it to.
+		guardWriters: [for W in platformWriters {W}, "system:serviceaccount:kube-system:storage-version-migrator-controller"]
+		// The holos-controller writes trusted+sync's credential into
+		// Kyverno's namespace (organizations, below).
+		robotWriter: "system:serviceaccount:\(PlatformController.namespace):\(PlatformController.name)-manager"
 	}
 
 	// organizations are the two, by name, with their robots, each by its

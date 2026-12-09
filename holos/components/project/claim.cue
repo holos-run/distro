@@ -1986,7 +1986,11 @@ import (
 		// Kustomize patches of their own, such as a vendored chart's with
 		// only the objects they choose, so this AppProject is all that
 		// bounds what the owner can sync: any namespaced object of a kind
-		// it allows. A Helm value file by URL would get past the signed
+		// it allows. On a cluster that promotes, the check before the sync
+		// refuses Helm, Kustomize, plugins and Jsonnet on every Application,
+		// a claim's too, and only a trusted digest (components/kyverno,
+		// policy.cue): a choice that can be undone there, as no claim's
+		// Application uses them. A Helm value file by URL would get past the signed
 		// commits, so on a cluster with a binding Argo CD allows none
 		// (components/argocd). Where the claim is bound to Planboard, its
 		// AuthorizationPolicy and RequestAuthentication are on the list: the two
