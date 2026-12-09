@@ -1158,9 +1158,10 @@ clusters: shipyard: {
 		"kargo",
 	]
 	// It promotes from its own trusted organization, the way marina does
-	// (Attested_Promotion, move-shipyard-the-way-marina-moved), with the
-	// check before the sync warning only until a promotion has passed it.
-	promotion: enforce: false
+	// (Attested_Promotion, move-shipyard-the-way-marina-moved). The check
+	// before the sync warned only until its cutover on 2026-12-09 and a
+	// promotion had passed it (distro #373), and refuses since, as
+	// promotion.enforce does unless a cluster says otherwise.
 	// The microvm pool's nodes run the microVM class beside gVisor. A claim
 	// that builds there names sandboxClass: microvm itself: the class is not
 	// a cluster default.

@@ -38,7 +38,7 @@ spec:
   evaluation:
     background:
       enabled: false
-  failurePolicy: Ignore
+  failurePolicy: Fail
   images:
   - expression: '((has(object.spec.source) ? [object.spec.source] : []) + (has(object.spec.sources)
       ? object.spec.sources : [])).filter(s, s.repoURL.startsWith(''oci://'')).map(s,
@@ -63,8 +63,7 @@ spec:
   matchImageReferences:
   - glob: quay.shipyard.bank.internal/trusted/*
   validationActions:
-  - Audit
-  - Warn
+  - Deny
   validationConfigurations:
     mutateDigest: false
   validations:
