@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "5e25b63e1d241226e99e3351b11c2fdee08b71b6f53cb125290a24753f799636",
+  "tree": "01c7b602f551d443f4eff1c566ca166060436536a1c53ce19e73a22db476c382",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -15267,7 +15267,7 @@
     {
       "path": "clusters/marina/components/machines-api/customresourcedefinition-appkinds.machines.holos.run.yaml",
       "digest": {
-        "sha256": "ef462227e29bc640e547eaa430c4997ce4354dc7573ef653e6091085ba96a814"
+        "sha256": "c4189e9576eb9d88beaf5675dc7b396d3adcb843f99230acaf7e787703180b6d"
       },
       "component": "marina:machines-api"
     },
@@ -15288,7 +15288,7 @@
     {
       "path": "clusters/marina/components/machines-api/deployment-machines-api.yaml",
       "digest": {
-        "sha256": "ecec7c5ad4cc0618ee1750bb25bac7c1d42aa4b58de07dbd4d6e4b10f333f6f9"
+        "sha256": "ed1ddb12b4d908d10002b29490f0b132dcfcee831b96d5a9653d4204a4a1b833"
       },
       "component": "marina:machines-api"
     },
@@ -23376,7 +23376,7 @@
     {
       "path": "clusters/shipyard/components/machines-api/customresourcedefinition-appkinds.machines.holos.run.yaml",
       "digest": {
-        "sha256": "ef462227e29bc640e547eaa430c4997ce4354dc7573ef653e6091085ba96a814"
+        "sha256": "c4189e9576eb9d88beaf5675dc7b396d3adcb843f99230acaf7e787703180b6d"
       },
       "component": "shipyard:machines-api"
     },
@@ -23397,7 +23397,7 @@
     {
       "path": "clusters/shipyard/components/machines-api/deployment-machines-api.yaml",
       "digest": {
-        "sha256": "68f948c575d928b0cf6b82026119a266d1967f3b96232e5f891c17df2f009750"
+        "sha256": "e3aefd6d68e4be260b7b0434eb5e8a9d02478631d36e5f332853c45e44c44b9b"
       },
       "component": "shipyard:machines-api"
     },
