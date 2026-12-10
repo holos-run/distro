@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "4fd892f15f5798cfd1507a72d7eb0273f73ff0a9be62029c4b66cc532b035141",
+  "tree": "f9a6617ec3c66942aeb304ab5a71e0dab80a270f929d414ba92bda251105379b",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -15134,35 +15134,35 @@
     {
       "path": "clusters/marina/components/machines-api/appkind-app.yaml",
       "digest": {
-        "sha256": "f2c1c1a087c7c1d8e004258d2c7de861e30106ed653e6b971d56c1a247595e01"
+        "sha256": "e97a6daaf0d3ea9dba9d8d923db7b15c7dbc385603c59363b6b6c996cc93bcf1"
       },
       "component": "marina:machines-api"
     },
     {
       "path": "clusters/marina/components/machines-api/appkind-onyx-app.yaml",
       "digest": {
-        "sha256": "08741186d9d9ce99497bf7403322e7e7b7ce55cdc1cb231d55f5a86aecf6cb4e"
+        "sha256": "e9ecf168511aacb0ef8ac0cf79361604b581c43925935692be656e90aa27971b"
       },
       "component": "marina:machines-api"
     },
     {
       "path": "clusters/marina/components/machines-api/appkind-onyx-data.yaml",
       "digest": {
-        "sha256": "8642bd692c286e8a3210e7c9729c1a1d7806a8fd18a040996dfc7bcbe2da92c2"
+        "sha256": "5bb767c85400922f74d4592ea3e8a017eacb990fa9e339c1a85425da3195f4d6"
       },
       "component": "marina:machines-api"
     },
     {
       "path": "clusters/marina/components/machines-api/appkind-onyx-root.yaml",
       "digest": {
-        "sha256": "01eb823d6b790030af486f9efaa6ab3ac7b437b4955799dc04ddbbd659bbfa0f"
+        "sha256": "98eceb28741cac32663332c0a2b375fd465ef6ac3d930e1dfb1987eef72fa2a7"
       },
       "component": "marina:machines-api"
     },
     {
       "path": "clusters/marina/components/machines-api/appkind-onyx-standalone.yaml",
       "digest": {
-        "sha256": "d329f75a2f456e7f06a9b8ef2c4628269209f6705d8ff6cc8bd7fd81b8641314"
+        "sha256": "cc9d5dbea900e00a1ca43a39974dcbd7f69906f44659b90352003cb181fce258"
       },
       "component": "marina:machines-api"
     },
@@ -15211,7 +15211,7 @@
     {
       "path": "clusters/marina/components/machines-api/clusterrole-machines-api-app-kinds.yaml",
       "digest": {
-        "sha256": "bf3f3738f916a618ef714964ef87346a81b4330a23122287cb487576c1c11dfa"
+        "sha256": "290bda958dc70f2a0ef6393cb38791662bd49cc7f5cfd846c2f44675911004e8"
       },
       "component": "marina:machines-api"
     },
@@ -15267,7 +15267,7 @@
     {
       "path": "clusters/marina/components/machines-api/customresourcedefinition-appkinds.machines.holos.run.yaml",
       "digest": {
-        "sha256": "c4189e9576eb9d88beaf5675dc7b396d3adcb843f99230acaf7e787703180b6d"
+        "sha256": "1544d3afdc7543ec8ca6453ffad1ebfa01c3eea88821814dc34052f94bb11bb1"
       },
       "component": "marina:machines-api"
     },
@@ -15288,7 +15288,7 @@
     {
       "path": "clusters/marina/components/machines-api/deployment-machines-api.yaml",
       "digest": {
-        "sha256": "ed1ddb12b4d908d10002b29490f0b132dcfcee831b96d5a9653d4204a4a1b833"
+        "sha256": "132fb5e29ebdcd69125aed1aafc89b93a63fbbf4ee14c55c8dcd283c05212cd5"
       },
       "component": "marina:machines-api"
     },
@@ -15356,6 +15356,13 @@
       "component": "marina:machines-api"
     },
     {
+      "path": "clusters/marina/components/machines-api/role-machines-api-app-kinds.yaml",
+      "digest": {
+        "sha256": "9f8e084b5dcca52f4f057dc96fea1f01e2661a2a16f304d615bfd9c67ea350c3"
+      },
+      "component": "marina:machines-api"
+    },
+    {
       "path": "clusters/marina/components/machines-api/role-machines-api-credentials.yaml",
       "digest": {
         "sha256": "4c9786c01b62cee74da7693bbed1cd39d535e848fb103ff886a5fa27ef3a829c"
@@ -15380,6 +15387,13 @@
       "path": "clusters/marina/components/machines-api/role-machines-api-worker-logs.yaml",
       "digest": {
         "sha256": "b72571a2d475f9b210d860cd230047682beda3dfbb97bb9c8af57cadbe7d3670"
+      },
+      "component": "marina:machines-api"
+    },
+    {
+      "path": "clusters/marina/components/machines-api/rolebinding-machines-api-app-kinds.yaml",
+      "digest": {
+        "sha256": "ac5ca6323872b61a22a30a62bbaa785aa1fe004a69fcedc6819ae3a01cf872c0"
       },
       "component": "marina:machines-api"
     },

@@ -37,8 +37,8 @@ import (
 // nothing to check. Each is vendored with the sha256 the release's
 // `checksums` lists for it, which the Holos project co-signing key signs in
 // `checksums.asc` (holos-run/machines-api-release, README, Verify). Marina
-// pins v0.43.0 and shipyard v0.44.0, whose AppKind is namespaced and has the
-// same fields. The CRDs of v0.43.0 are v0.42.0's but for an example in a message, and v0.42.0's AppKind adds sets.secrets (member or
+// and shipyard, which render them, pin v0.44.0, whose AppKind is namespaced and
+// has the fields of v0.43.0's, which stays vendored so that a revert renders. The CRDs of v0.43.0 are v0.42.0's but for an example in a message, and v0.42.0's AppKind adds sets.secrets (member or
 // owner) to the CRDs of v0.36.0 through v0.41.0 (whose AppKind added
 // sets.runsWithMembers to v0.35.0's sets.serves and egress); from v0.24.0 they differ in the AppKind's
 // registries, which must be dotted public DNS names and add to the cluster's

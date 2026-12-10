@@ -11,6 +11,7 @@ metadata:
     capability.holos.run/sleep-wake: "true"
     provider.holos.run/name: machinesAPI
   name: onyx-data
+  namespace: machines-api
 spec:
   creators:
   - previews-worker
