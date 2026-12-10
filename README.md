@@ -153,5 +153,6 @@ The platform, its components and the rendered manifests live under
   the runbook of the garage's clusters.
 - [docs/glossary.md](docs/glossary.md), the distro's own terms, such as
   atespace, ksa and ate-client ksa token.
-- [docs/forks.md](docs/forks.md), the Substrate and kagent forks.
+- [docs/forks.md](docs/forks.md), the Substrate, kagent, flyctl and onyx-foss
+  forks: their pins, their patches and how to rebase them.
 - [docs/adr/](docs/adr/README.md), architecture decision records.

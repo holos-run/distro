@@ -28,7 +28,7 @@ The forks are public, since a fork of a public repository cannot be private.
 | --- | --- | --- |
 | holos-run/substrate | `holos-2026-11-25` | `daccfce39ca75573b9433a405de6f81204ac1f3f` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
-| holos-run/flyctl | `holos-2026-12-03` | `341b16d40a0403f04b2a440db9e7f44631dfe7f6` |
+| holos-run/flyctl | `holos-2026-12-09`, and `holos` | `850cf45c2de921936718fac51127ee0993d35148` |
 | holos-run/onyx-foss | `holos-2026-12-04` | `8f58b08a7d6d56bf30aa0225e977d430561f7f6b` |
 
 No cluster pins flyctl or onyx-foss. The flyctl row names the commit a person
@@ -171,9 +171,10 @@ The kagent fork carries one commit on top of upstream:
   insecure mode for local clusters. kagent's code uses none of them, and the
   distro runs without them.
 
-The flyctl fork carries three commits on top of upstream's tag v0.5.19,
-`4a98c6abedda3906ae7c6c772e581a787028d260`, the release machines-api's tests
-pin:
+The flyctl fork carries five commits on top of upstream `master` as of
+2026-12-09, `6b82b844086af9a3b8f0d62046e28e21328c5a98`, 10 commits past the tag
+v0.5.30. machines-api's tests pin a stock v0.5.19, so they do not cover this
+base:
 
 - **flyctl reads the app domain from `FLY_APP_DOMAIN`.** Upstream prints an
   app's host as `<app>.fly.dev` wherever it names one: the `Hostname:` line
@@ -212,20 +213,34 @@ pin:
   `fly apps list` decodes `ListApps` itself, with flaps' retries, only when
   `FLY_FLAPS_BASE_URL` or `FLY_APP_DOMAIN` is set, and the lines, columns
   and keys appear only when the answer carries them. It stays in the fork.
+- **fly kinds list selects kinds by label.** `--selector`, or `-l`, takes a
+  Kubernetes label selector, such as `capability.holos.run/sets`, and the
+  table gets a Capabilities column. It stays in the fork.
+- **flyctl does not communicate with LaunchDarkly.** Upstream asks
+  LaunchDarkly for Fly.io's feature flags when a command runs, polls it every
+  30 seconds after that, and asks again when the agent builds a tunnel. Each
+  request carries the organization's and the user's numeric ids. The commit
+  leaves `evalURL` in `internal/launchdarkly/launchdarkly.go` empty, and
+  `updateFeatureFlags`, which every client goes through, sends nothing while
+  it is. Each flag then reads as the default its caller gives, as it does
+  upstream when LaunchDarkly is unreachable. `TestNoCommunicationByDefault`
+  fails if a rebase brings the URL back. It stays in the fork.
 
-Unlike the Substrate and kagent forks, its `master` is kept as upstream's mirror, and the
-dated branch is cut from an upstream release tag. Build it as upstream's
+The fork's `master` has no commits of its own. A rebase reads upstream's
+`master` directly, so the fork's can be behind it. Build the fork as upstream's
 release does:
 
 ```sh
-git clone -b holos-2026-12-03 https://github.com/holos-run/flyctl
+git clone https://github.com/holos-run/flyctl  # checks out holos
 cd flyctl
 b=github.com/superfly/flyctl/internal/buildinfo
 CGO_ENABLED=0 go build -tags production -o ~/.local/bin/fly \
-  -ldflags "-X $b.buildVersion=0.5.19-holos.3 -X $b.commit=$(git rev-parse --short HEAD) -X $b.buildDate=$(git log -1 --format=%cI)" .
+  -ldflags "-X $b.buildVersion=0.5.30-holos.1 -X $b.commit=$(git rev-parse --short HEAD) -X $b.buildDate=$(git log -1 --format=%cI)" .
 ```
 
-`fly version` then prints `v0.5.19-holos-3` and the fork's commit.
+`fly version` then prints `v0.5.30-holos-1` and the fork's commit. The version
+is the newest upstream tag the branch contains, and the number of the fork's
+build on it.
 
 The two trees' `api/` are no longer identical, as they were at the last pin.
 Compared with kagent-dev's v1.0.0, the pin's adds two optional fields,
@@ -366,9 +381,19 @@ and carries the distro's commits on top. Once pushed, it is never rewritten,
 force pushed or deleted, and no tag is moved to it. A rebase makes a new
 dated branch instead.
 
-The newest dated branch is the fork's default branch, so a clone of the fork
-checks out what the distro builds. There is no separate moving `holos` branch,
-because it would have to be rewritten at each rebase.
+In every fork but flyctl, the newest dated branch is the default branch, so a
+clone of the fork checks out what the distro builds. Those forks have no
+separate moving `holos` branch, because it would have to be rewritten at each
+rebase.
+
+The flyctl fork has one. Its default branch is `holos`, which always points at
+the same commit as the newest dated branch, so a person who builds `fly` uses
+one branch name across rebases. A rebase pushes the new dated branch first and
+then resets `holos` to it with a force push. The dated branches keep every
+commit `holos` pointed at from 2026-12-09 on. Pin a commit of a dated branch,
+never `holos`. After a rebase, update a clone with `git fetch` and
+`git reset --hard origin/holos`, which discards local changes, not with
+`git pull`.
 
 ## Protection
 
@@ -382,6 +407,10 @@ has a repository ruleset on `refs/heads/holos-*` that:
 
 Pull requests are not required. Creating a new `holos-*` branch is allowed,
 which is how a rebase lands.
+
+The pattern does not match flyctl's `holos` branch, which a rebase has to force
+push. Nothing on GitHub requires its commits to be signed. Push to it only a
+commit that is already on a dated branch, where the ruleset checked it.
 
 The signed commit rule applies to commits new to the fork, which for a
 rebase are the upstream commits since the last one as well as the distro's
@@ -414,6 +443,8 @@ EOF
 ```
 
 ## Rebasing on upstream
+
+### Substrate and kagent
 
 A rebase moves both forks to the upstream heads of the day, or to the newest
 commits that build together ([Pins](#pins)). Substrate goes first, since
@@ -496,6 +527,66 @@ Commits are signed and carry a DCO sign-off (`git commit -s`).
 
 The old dated branches stay as they are, so a pin to an older commit can
 still be fetched and rebuilt.
+
+### flyctl
+
+The fork's changes are a stack of patches on upstream's head: one signed commit
+per change, with a DCO sign-off and no merge commits. Each rebase carries the
+whole stack to a new dated branch, and `holos` follows it ([Branches](#branches)).
+
+1. Fetch both remotes, and cut the new dated branch from upstream's head:
+
+   ```sh
+   git remote add upstream https://github.com/superfly/flyctl  # once per clone
+   git fetch origin
+   git fetch upstream
+   git switch --no-track -c holos-<date> upstream/master
+   ```
+
+2. Bring the patches over, oldest first, and drop any upstream has since taken:
+
+   ```sh
+   git cherry-pick -S upstream/master..origin/holos
+   ```
+
+   When upstream's head breaks a patch, fix it in that patch's commit, not in a
+   new one. Upstream's own tests can do this: `internal/command/root` checks the
+   help of every command, the fork's included.
+
+3. Add a new patch, if there is one, on top with `git commit -s -S`. Keep its
+   hooks in upstream's files small, and give it a test that fails if a later
+   rebase loses it.
+
+4. Compare the old stack with the new one, check the signatures, then build and
+   test:
+
+   ```sh
+   git range-diff $(git merge-base upstream/master origin/holos)..origin/holos upstream/master..HEAD
+   git log --format='%h %G? %s' upstream/master..HEAD
+   go build ./...
+   go test ./...
+   ```
+
+   Some of the Rails tests in `scanner` fail on a machine without `rake`, on
+   upstream's head too.
+
+5. Push the dated branch, then reset `holos` to it. The lease refuses the push
+   if someone moved `holos` since the fetch in step 1:
+
+   ```sh
+   git push origin holos-<date>
+   git push --force-with-lease=holos:$(git rev-parse origin/holos) origin holos-<date>:holos
+   ```
+
+   The default branch stays `holos`.
+
+6. Update this document: the pin, the base and the patches in
+   [What each fork carries](#what-each-fork-carries), and the build's version.
+
+To add a patch between rebases, commit it on top of the newest dated branch and
+push that commit to the dated branch and then to `holos`. Both are fast
+forwards. Do not merge a pull request with a merge commit: step 2 cannot
+cherry-pick one.
 
 ## Images
 
