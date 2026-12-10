@@ -9,4 +9,4 @@ spec:
     replicas: 0
     sandboxClasses:
         - name: gvisor
-    workerImage: ghcr.io/holos-run/substrate/ateworker-gvisor:v0.0.0-holos.20261210.cb1f8d5@sha256:f3c9680d83a1ace9b1be449550cf3f62ac7645f258dfcb851bc92d605b29bca8
+    workerImage: ghcr.io/holos-run/substrate/ateworker-gvisor:v0.0.0-holos.20261210.3cf0b79@sha256:e057c392a0f45b3cfef78dc4658dc0ea4b65b34cf3a6c1deec7d832f0283cbc0

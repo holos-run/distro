@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/holos-run/substrate",
-  "commit": "cb1f8d5113d10557639cee052adf2054072ec0c3",
-  "archive": "https://codeload.github.com/holos-run/substrate/tar.gz/cb1f8d5113d10557639cee052adf2054072ec0c3",
+  "commit": "3cf0b79945ac16e1c7eb1e76ac3946149707efcc",
+  "archive": "https://codeload.github.com/holos-run/substrate/tar.gz/3cf0b79945ac16e1c7eb1e76ac3946149707efcc",
   "files": [
     {
       "path": "LICENSE",
@@ -81,7 +81,7 @@
     },
     {
       "path": "manifests/ate-install/components/agentgateway-egress/kustomization.yaml",
-      "sha256": "676949a7ac27f00a46b7ca27b3ef4dd0d5f381ebcc93526634cab7a37192d94b"
+      "sha256": "9f3cdb977e7f8aea7e73389b421c53885b46b6b10d10994c3b52e2a5d48376f3"
     },
     {
       "path": "manifests/ate-install/components/agentgateway-static-mtls/configmap.yaml",
@@ -93,11 +93,11 @@
     },
     {
       "path": "manifests/ate-install/components/agentgateway/configmap.yaml",
-      "sha256": "ee9cb4ca6083929464c6b6937bb9a2c74b47c26ab24c908c98aba54c7dccc02a"
+      "sha256": "c4b552f661e7f8be1c619ab8c94655c076f52bc5a964d265c53890f45810abbc"
     },
     {
       "path": "manifests/ate-install/components/agentgateway/kustomization.yaml",
-      "sha256": "268e44ccad1843fb205c54e4d884c94878a01fec024208b81533c808959fa616"
+      "sha256": "253716ad7f2edf63d63826c0fc16710b7699998b0397c1bfd499655bcc1c555f"
     },
     {
       "path": "manifests/ate-install/components/cordon-system-infra-components/kustomization.yaml",

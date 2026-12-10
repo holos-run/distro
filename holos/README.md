@@ -4389,6 +4389,10 @@ export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 kubectl -n ate-system exec substrate-db-1 -c postgres -- pg_dump -Fc -d substrate > $cluster.dump
 ```
 
+The 2026-12-10 bump, to v1.1.0-rc.2, changes only images: no SandboxConfig,
+CRD, migration or template changes, so it stages no microVM assets and every
+pool rolls once. Suspend the running actors first, as for any bump.
+
 On a cluster that Kargo promotes to, pausing the root is not enough: Kargo
 starts the root's syncs itself. Turn auto-promotion off as well
 ([docs/bootstrap-and-break-glass.md](../docs/bootstrap-and-break-glass.md),

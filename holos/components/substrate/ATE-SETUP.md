@@ -12,7 +12,7 @@ pin every cluster shares, `pins.substrate.commit` (`holos/pins/<cluster>.cue`),
 and `steps/` is `cmd/ate-setup/internal/steps/`. `holos/vendor/substrate/`
 holds only the files the platform reads, `manifests/` among them, so read the
 rest of the source at the pin on GitHub or in a clone of the fork. The pin
-this table was read against is `cb1f8d5113d10557639cee052adf2054072ec0c3`.
+this table was read against is `3cf0b79945ac16e1c7eb1e76ac3946149707efcc`.
 
 **Re-read this table against the new ate-setup on every bump.** Walk
 `DeployAteSystem` in `steps/deploy.go` from the top, and the functions it
