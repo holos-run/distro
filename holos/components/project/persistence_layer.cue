@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// The persistence-layer and onyx-preview kinds' own resources
-// (PersistenceLayer, components/persistence-layer.cue). layer-app has none:
+// The onyx-root and onyx-app kinds' own resources
+// (PersistenceLayer, components/persistence-layer.cue). onyx-data has none:
 // its apps' data lives in their Machines' DurableDirs, and its connection
 // comes from the layer's set secrets.
 if PersistenceLayer.enabled {
@@ -577,7 +577,7 @@ if PersistenceLayer.enabled {
 			setData: SetData
 			setRefs: SetRefs
 		}).out,
-		// The owner set secrets, which layer-app's members alone are given:
+		// The owner set secrets, which onyx-data's members alone are given:
 		// the owner-level credentials and the members' passwords, from which
 		// the background makes the members' users.
 		if MachinesAPI.ownerSetSecrets.enabled {

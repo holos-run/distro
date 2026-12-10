@@ -7,14 +7,13 @@ metadata:
     capability.holos.run/creator-clients: "true"
     capability.holos.run/sets: "true"
     provider.holos.run/name: machinesAPI
-  name: persistence-layer
+  name: onyx-root
 spec:
   creators:
   - previews-worker
   definition: persistence-layer
-  description: 'A persistence layer of Onyx previews for one alembic revision, made
-    by the layer workflow: PostgreSQL, Valkey and the layer''s apps, which onyx-preview
-    apps join.'
+  description: Root container for a set of applications that share a schema version.
+    Runs PostgreSQL and Valkey as pods, since Substrate does not support TCP well.
   machines:
     count: 2
     cpus: 1

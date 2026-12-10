@@ -7,7 +7,7 @@ import "list"
 // the-persistence-layer-and-onyx-preview-kinds): three kinds that make a
 // set of related claims (MachinesAPI.sets).
 //
-//   - persistence-layer, a root kind the layer workflow alone creates
+//   - onyx-root, a root kind the layer workflow alone creates
 //     (MachinesAPI.creatorClient), one for each alembic revision, its
 //     schema parameter, and named after it, such as onyx-layer-3f9a. Its
 //     record, a PersistenceLayer, nests the Claim and the MachinesAPI an App
@@ -19,7 +19,7 @@ import "list"
 //     (MachinesAPI.setApps.setSecret), which machines-api gives every live
 //     member's Machines at boot, beside the member's own. It runs no
 //     Machine of its own.
-//   - layer-app, a member kind the workflow alone creates, which joins a
+//   - onyx-data, a member kind the workflow alone creates, which joins a
 //     persistence layer and serves its other members (sets.serves): the
 //     layer's apps, <layer>-rustfs, <layer>-opensearch and
 //     <layer>-background, deployed with fly deploy from the holos-run fork
@@ -27,14 +27,14 @@ import "list"
 //     rustfs and opensearch at their own set names,
 //     set-<layer>-<app>.<machines-api>.svc.<cluster domain>, on the app
 //     plane's port, with its actor JWT, which machines-api checks.
-//   - onyx-preview, a member kind people create with fly launch --kind
-//     onyx-preview --root <layer>: an Onyx preview that holds no data. Its
+//   - onyx-app, a member kind people create with fly launch --kind
+//     onyx-app --root <layer>: an Onyx preview that holds no data. Its
 //     record nests the Claim and the MachinesAPI and adds WEB_DOMAIN, its own
 //     URL, to its own fly secrets.
 //
 // The set's secrets come in two (MachinesAPI.ownerSetSecrets, the item
 // previews-get-scoped-credentials-to-their-layer). The layer's own apps,
-// layer-app, get its owner-level credentials: PostgreSQL's owner, RustFS's
+// onyx-data, get its owner-level credentials: PostgreSQL's owner, RustFS's
 // root key, OpenSearch's admin, and the members' passwords, from which the
 // background makes the members' users at each start. Every other member, each
 // preview, gets credentials scoped to the layer's data (members): DML on
@@ -75,27 +75,31 @@ PersistenceLayer: {
 	}
 
 	// The three kinds: the AppKind's name, the record's kind and plural,
-	// and the definition, in KRO.app's group and version.
+	// and the definition, in KRO.app's group and version. The name is what
+	// fly shows and takes (fly apps list, --kind). It differs from the
+	// record's kind and the definition, which keep the names the live
+	// records were made with: another record kind would replace every one
+	// of them, and the layer's data with it.
 	layer: {
-		name:       "persistence-layer"
+		name:       "onyx-root"
 		kind:       "PersistenceLayer"
 		plural:     "persistencelayers"
 		definition: "persistence-layer"
 	}
 	layerApp: {
-		name:       "layer-app"
+		name:       "onyx-data"
 		kind:       "LayerApp"
 		plural:     "layerapps"
 		definition: "layer-app"
 	}
 	preview: {
-		name:       "onyx-preview"
+		name:       "onyx-app"
 		kind:       "OnyxPreview"
 		plural:     "onyxpreviews"
 		definition: "onyx-preview"
 	}
 
-	// apps are the layer's apps, each a layer-app named <layer>-<app>, which
+	// apps are the layer's apps, each an onyx-data app named <layer>-<app>, which
 	// the layer workflow creates and deploys, and the set's secrets name.
 	apps: {
 		rustfs:     "rustfs"
@@ -233,7 +237,7 @@ PersistenceLayer: {
 	// previews (deployment/fly/README.md).
 	setSecrets: "layer-set-secrets"
 	// ownerSetSecrets is the ExternalSecret that writes the owner set
-	// secrets, MachinesAPI.ownerSetSecrets.ownerSecret, which layer-app's
+	// secrets, MachinesAPI.ownerSetSecrets.ownerSecret, which onyx-data's
 	// members alone are given.
 	ownerSetSecrets: "layer-set-owner-secrets"
 
@@ -249,13 +253,13 @@ PersistenceLayer: {
 }
 
 if PersistenceLayer.enabled {
-	// persistence-layer: the root. Its records are the workflow's, one for
+	// onyx-root: the root. Its records are the workflow's, one for
 	// each schema revision, and count toward no member's cap, so the
 	// kind's own cap bounds them: two layers at once, the newest and the
 	// one its last previews still use.
 	AppKinds: (PersistenceLayer.layer.name): {
 		provider:    "machinesAPI"
-		description: "A persistence layer of Onyx previews for one alembic revision, made by the layer workflow: PostgreSQL, Valkey and the layer's apps, which onyx-preview apps join."
+		description: "Root container for a set of applications that share a schema version. Runs PostgreSQL and Valkey as pods, since Substrate does not support TCP well."
 		definition:  PersistenceLayer.layer.definition
 		record: {
 			apiVersion: "\(KRO.app.group)/\(KRO.app.version)"
@@ -275,7 +279,7 @@ if PersistenceLayer.enabled {
 			"capability.holos.run/creator-clients": "true"
 		}
 		providers: machinesAPI: {
-			// It runs no Machine: its apps are layer-app members. The caps
+			// It runs no Machine: its apps are onyx-data members. The caps
 			// are the least a kind may have.
 			runsMachines: false
 			machines: {
@@ -300,7 +304,7 @@ if PersistenceLayer.enabled {
 		}
 	}
 
-	// layer-app: the layer's apps, which serve the layer's other members.
+	// onyx-data: the layer's apps, which serve the layer's other members.
 	// RustFS and OpenSearch each keep their data on a DurableDir, which
 	// under gVisor is a tmpfs counted against the Machine's memory
 	// (mounts-as-durabledir), so each fork toml sizes its Machine for the
@@ -312,7 +316,7 @@ if PersistenceLayer.enabled {
 	// general worker holds (OnyxStandalone).
 	AppKinds: (PersistenceLayer.layerApp.name): {
 		provider:    "machinesAPI"
-		description: "An app of a persistence layer, <layer>-rustfs, <layer>-opensearch or <layer>-background, made and deployed by the layer workflow from the holos-run/onyx-foss fork's fly.layer-*.toml."
+		description: "Stateful HTTP app or background worker that serves a root layer, which it joins."
 		definition:  PersistenceLayer.layerApp.definition
 		record: {
 			apiVersion: "\(KRO.app.group)/\(KRO.app.version)"
@@ -382,11 +386,11 @@ if PersistenceLayer.enabled {
 		}
 	}
 
-	// onyx-preview: a preview that holds no data, which joins a layer.
+	// onyx-app: a preview that holds no data, which joins a layer.
 	// People make it; it counts toward its creator's cap.
 	AppKinds: (PersistenceLayer.preview.name): {
 		provider:    "machinesAPI"
-		description: "An Onyx preview that holds no data and joins a persistence layer, from the holos-run/onyx-foss fork's fly.preview.toml: fly launch --kind onyx-preview --root <layer>."
+		description: "Stateless HTTP app, joins a root layer. Substrate supports HTTP well."
 		definition:  PersistenceLayer.preview.definition
 		record: {
 			apiVersion: "\(KRO.app.group)/\(KRO.app.version)"

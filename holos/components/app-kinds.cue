@@ -278,7 +278,7 @@ _appKindOneDefinition: len(AppKindOf) & len([for _, K in AppKinds if K.definitio
 	// runsMachines is whether a record of the kind runs Machines of its
 	// own, which machines-api suspends when idle and wakes on a request
 	// where it is on the apps' request path: false for a kind whose apps
-	// are other kinds' records, such as persistence-layer's. It is read in
+	// are other kinds' records, such as onyx-root's. It is read in
 	// CUE alone, for the kind's sleep-wake label, and is not in the AppKind.
 	runsMachines: bool | *true
 	sets: {

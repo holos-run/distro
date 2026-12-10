@@ -5857,14 +5857,15 @@ the rest, in the Secrets Manager's shape.
   `TestOnyxStandaloneDefinition`, `TestOnyxStandaloneGuards` and
   `TestOnyxStandaloneGuardCEL` check it.
 
-- **The persistence-layer, layer-app and onyx-preview kinds**
-  (`PersistenceLayer`, `components/persistence-layer.cue`). The shared
+- **The onyx-root, onyx-data and onyx-app kinds**
+  (`PersistenceLayer`, `components/persistence-layer.cue`), whose records
+  are `PersistenceLayer`, `LayerApp` and `OnyxPreview`. The shared
   model of Onyx previews: a set of related claims whose root is a
   persistence layer, one for each alembic revision, its `schema`
-  parameter. `persistence-layer` and `layer-app` are made by the creator
+  parameter. `onyx-root` and `onyx-data` are made by the creator
   client `previews-worker` alone and count toward no person's cap;
-  `onyx-preview` is made by people with
-  `fly launch --kind onyx-preview --root <layer>`. The layer's definition
+  `onyx-app` is made by people with
+  `fly launch --kind onyx-app --root <layer>`. The layer's definition
   (`components/project/persistence_layer.cue`) adds, in its namespace:
   a CloudNativePG `Cluster` `db` as onyx-standalone's, with `db-rw` the
   data service; a Valkey `StatefulSet` with TLS alone on 6379, its
@@ -5891,7 +5892,7 @@ the rest, in the Secrets Manager's shape.
   layer's data, other previews' among it. That is accepted for the preview
   demo, whose previews share the layer's data by design and run the
   customer's own engineers' branches; credentials scoped to each preview are
-  not built. `layer-app`
+  not built. `onyx-data`
   is the layer's apps, `<layer>-rustfs`, `<layer>-opensearch` and
   `<layer>-background`, deployed from the fork's
   `deployment/fly/layer-*` files; its AppKind sets `sets.serves`, so each
@@ -5913,8 +5914,8 @@ the rest, in the Secrets Manager's shape.
   `machines-api-sets` admits a serving member's Service, labelled
   `machines.holos.run/set-app` with its own name `<root>-<suffix>`, and a
   member's actor rule to the hosts of its root's serving members. An
-  `onyx-preview` writes its own `WEB_DOMAIN`. gutenberg-mcp and its egress
-  to `gutendex.com` and `www.gutenberg.org` are deferred for `onyx-preview`
+  `onyx-app` writes its own `WEB_DOMAIN`. gutenberg-mcp and its egress
+  to `gutendex.com` and `www.gutenberg.org` are deferred for `onyx-app`
   as for onyx-standalone: no image of it is in an allowed registry. The
   caps: 3 CPUs on each Machine, not the plan's 4 for a preview, since a
   Machine runs on one of marina's general workers, which have 3950m each;
@@ -5980,7 +5981,7 @@ a creator: `MACHINES_API_CREATOR_CLIENT` (`previews-worker`),
   `azp`, and refuses an ID token issued to the client.
 - **What it creates.** Only the records of a kind whose `AppKind` names it
   in `creators` (`AppKinds`, `components/app-kinds.cue`), and a person none
-  of those. No kind names it yet: `persistence-layer` is the first. A kind
+  of those. `onyx-root` and `onyx-data` name it. A kind
   with creators is never the default, sets `records.max`, and names only
   the cluster's creator client; the render fails otherwise. Its records
   carry the label `machines.holos.run/creator-client`, name its service
@@ -6005,7 +6006,7 @@ a creator: `MACHINES_API_CREATOR_CLIENT` (`previews-worker`),
   client's people reach it through `previews-team`. The `ClusterRole` names
   a user no person signs in as, and the ConfigMap is information. The
   MachinesAPI composition reads no creator. So a kind the client creates,
-  `persistence-layer` first, gets every child Ready, an empty owner group,
+  such as `onyx-root`, gets every child Ready, an empty owner group,
   and no person with a role in its namespace through the record.
 - **Where it is.** The project component renders the confidential `Client`
   `previews-worker` in the namespace of the workflows' static claim
