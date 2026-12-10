@@ -9,7 +9,7 @@ import "list"
 //
 //   - onyx-root, a root kind the layer workflow alone creates
 //     (MachinesAPI.creatorClient), one for each alembic revision, its
-//     schema parameter, and named after it, such as onyx-layer-3f9a. Its
+//     schema parameter, and named after it, such as onyx-3f9a. Its
 //     record, a PersistenceLayer, nests the Claim and the MachinesAPI an App
 //     nests (components/project/app.cue) and adds, in the Claim's namespace
 //     (components/project/persistence_layer.cue): a CloudNativePG Cluster,

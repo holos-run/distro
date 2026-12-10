@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "f1a1d36a8e951edd94b52d5cafbd59a63952446ac53b80c8d94335ba3389d570",
+  "tree": "5e25b63e1d241226e99e3351b11c2fdee08b71b6f53cb125290a24753f799636",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -24349,7 +24349,7 @@
     {
       "path": "clusters/shipyard/components/project-previews/workerdeployment-previews-worker.yaml",
       "digest": {
-        "sha256": "9a44e3b337a41f2a94860c22a3886017aeee8307a69f816197611f15374e525e"
+        "sha256": "73f1ef34e4b2c43b392f00a1b3ef1e0077768469625ce18c83e4a2fbf91812f1"
       },
       "component": "shipyard:project-previews"
     },
