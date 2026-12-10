@@ -42,7 +42,7 @@ spec:
               fieldPath: metadata.uid
         - name: WORKERS_PER_SIGNER
           value: "1"
-        image: ghcr.io/holos-run/substrate/podcertcontroller@sha256:96612fce13bd520c41b189a690277eba8aea78ba2befe732405fc0d81a12472f
+        image: ghcr.io/holos-run/substrate/podcertcontroller@sha256:4908dbc7262601d2d92d9249f05378138d85c1a1285d587495bde9b64a8d1aa4
         name: controller
         securityContext:
           allowPrivilegeEscalation: false

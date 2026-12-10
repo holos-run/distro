@@ -26,7 +26,7 @@ The forks are public, since a fork of a public repository cannot be private.
 
 | Fork | Branch | Commit |
 | --- | --- | --- |
-| holos-run/substrate | `holos-2026-12-09` | `cb1f8d5113d10557639cee052adf2054072ec0c3` |
+| holos-run/substrate | `holos-2026-12-10` | `3cf0b79945ac16e1c7eb1e76ac3946149707efcc` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/flyctl | `holos-2026-12-09`, and `holos` | `850cf45c2de921936718fac51127ee0993d35148` |
 | holos-run/onyx-foss | `holos-2026-12-04` | `8f58b08a7d6d56bf30aa0225e977d430561f7f6b` |
@@ -35,9 +35,10 @@ No cluster pins flyctl or onyx-foss. The flyctl row names the commit a person
 builds the demo's `fly` from, and the onyx-foss row the branch a person deploys
 the demo's Onyx from, as What each fork carries says.
 
-The Substrate pin is upstream's release candidate v1.1.0-rc.1, `9b84e8b4`, of
-2026-12-08, on its `release-1.1` branch, with the two commits below. The last
-pin's base was upstream `main` at `e54c359a`. The platform vendors the install
+The Substrate pin is upstream's release candidate v1.1.0-rc.2, `0442f697`, of
+2026-12-10, on its `release-1.1` branch, with the two commits below. The last
+pin's base was upstream's v1.1.0-rc.1, `9b84e8b4`, and the one before it
+upstream `main` at `e54c359a`. The platform vendors the install
 tree and the few source files it reads from that commit into
 `holos/vendor/substrate/`, which `go generate ./...` writes
 (`cmd/vendor-substrate`).
@@ -74,12 +75,12 @@ branch moves and a tag can be moved, so neither says what was built.
 
 ## What each fork carries
 
-The Substrate fork carries two commits on top of upstream's v1.1.0-rc.1, on
-`holos-2026-12-09`. It is the place for a patch Substrate needs, such as a
+The Substrate fork carries two commits on top of upstream's v1.1.0-rc.2, on
+`holos-2026-12-10`. It is the place for a patch Substrate needs, such as a
 `certificates.k8s.io/v1beta1` fallback or an optional credential provider
 mount, and the branch a pull request to upstream starts from.
 
-- **A DurableDir has a size.** `1dfde24a`. `DurableDirVolumeSource` gets `size_bytes`.
+- **A DurableDir has a size.** `a91d26ce`. `DurableDirVolumeSource` gets `size_bytes`.
   On gVisor, each DurableDir is a tmpfs inside the sandbox, which runsc sizes
   at half the node's memory when the mount names no size. The commit passes
   `size=` in the volume's `dev.gvisor.spec.mount.<name>.options` annotation:
@@ -120,7 +121,7 @@ mount, and the branch a pull request to upstream starts from.
     design, so it needs headroom of twice the booked memory, and then it
     bounds nothing tighter than the per-actor sizes already do.
 
-- **Egress sets a header.** `cb1f8d51`, on top of `1dfde24a`.
+- **Egress sets a header.** `3cf0b799`, on top of `a91d26ce`.
   `HttpRuleEffects` gets `set_headers`, beside `replace_headers`, with the
   same `CredentialHeader` entries: an `actor_jwt` or a `credential_uri`. The
   egress gateway sets each one on every request its rule decides, whether or
@@ -650,7 +651,7 @@ Each fork's images and charts are tagged
 `0.0.0-holos.<YYYYMMDD>.<7-character SHA>`, with a `v` in front for
 Substrate, whose publish command accepts only a `vMAJOR.MINOR.PATCH[-PRERELEASE]`
 tag. Helm wants a chart version without the `v`. At the pins above they are
-`v0.0.0-holos.20261210.cb1f8d5` for Substrate and
+`v0.0.0-holos.20261210.3cf0b79` for Substrate and
 `0.0.0-holos.20261125.c1dbae1` for kagent.
 
 The Temporal server image is tagged `<upstream>-holos.<n>`, such as
@@ -683,7 +684,7 @@ branch of its fork:
 
 ```sh
 gh workflow run publish-images.yaml --repo holos-run/distro \
-  -f substrate_sha=cb1f8d5113d10557639cee052adf2054072ec0c3 \
+  -f substrate_sha=3cf0b79945ac16e1c7eb1e76ac3946149707efcc \
   -f kagent_sha=c1dbae1b45eefc7d9f8872e660bc5eec6612f09f
 gh run watch --repo holos-run/distro \
   "$(gh run list --repo holos-run/distro --workflow publish-images.yaml --limit 1 --json databaseId --jq '.[0].databaseId')"
