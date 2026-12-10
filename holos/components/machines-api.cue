@@ -693,11 +693,12 @@ MachinesAPI: #MachinesAPI
 			appDomain:   "app.\(clusters[target].ingressDomain)"
 			org:         target
 			caConfigMap: "\(target)-root-ca"
-			// The previews-worker image of holos-run/previews at 3ad161c, which
-			// names the layer's kinds onyx-root and onyx-data, as
-			// PersistenceLayer does: the two change together, since a worker
-			// with other names finds no layer and creates none.
-			image: "ghcr.io/holos-run/previews-worker:sha-3ad161ce32db7d22d3b023b869158ed5f435f46b@sha256:e87964014fc6c02f722ecd9a02c455b5f263202bb547a1712a831147fd8ff28d"
+			// The previews-worker image of holos-run/previews at 6a3f9bf, which
+			// names a layer onyx-<first four hex digits of its schema>. It names
+			// the layer's kinds onyx-root and onyx-data, as PersistenceLayer
+			// does: a kind's name changes in both together, since a worker with
+			// other names finds no layer and creates none.
+			image: "ghcr.io/holos-run/previews-worker:sha-6a3f9bf0aa291fe37c161a789e31c9f4cce4b37c@sha256:acacfd615242202b3c6c8599b6eee699861db20286ed95863d4c53e8c67a86f4"
 		}
 	}
 
