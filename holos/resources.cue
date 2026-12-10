@@ -211,8 +211,10 @@ import (
 	ResourceGraphDefinition?: [_]: {apiVersion: "kro.run/v1alpha1", metadata: {...}, ...}
 
 	// machines-api's AppKind, v1alpha1, from 0.24.0, which registers a kind
-	// of app (AppKinds, components/app-kinds.cue). Cluster-scoped; metadata
-	// is opened for its sync option.
+	// of app (AppKinds, components/app-kinds.cue). Namespaced from 0.44.0,
+	// and cluster-scoped before it (MachinesAPI.appKinds.namespaced), so the
+	// object names its namespace itself; metadata is opened for that and for
+	// its sync option.
 	AppKind?: [_]: {apiVersion: "machines.holos.run/v1alpha1", metadata: {...}, ...}
 
 	// The Gateway API's ListenerSet has no generated CUE schema here; this

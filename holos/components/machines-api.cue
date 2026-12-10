@@ -860,11 +860,28 @@ MachinesAPI: #MachinesAPI
 	// AppKind, and only the server its status (app-kind-writers,
 	// components/project/app_admission.cue, which renders whatever the
 	// release, since it matches no object until the CRD exists).
+	//
+	// namespaced is whether the AppKinds are in the server's own namespace,
+	// from 0.44.0, whose AppKind CRD is namespaced, and cluster-scoped before
+	// it. Each AppKind then names the namespace, the server reads that one
+	// alone (MACHINES_API_KINDS_NAMESPACE), and its grant of the AppKinds and
+	// their status is the Role role there, not the ClusterRole, which keeps
+	// the definitions and the records, both cluster-scoped. With the variable
+	// set the server takes a cluster with no AppKinds for a fault and refuses
+	// its calls, so a cluster that renders none, without the App records,
+	// leaves it unset and keeps the grant in the ClusterRole.
+	//
+	// The scope of a CRD never changes in place: Kubernetes refuses the new
+	// one over the old. A cluster that moves its pin past 0.44.0, in either
+	// direction, deletes the CRD, and every AppKind with it, while the server
+	// is stopped (holos/README.md, The AppKinds' namespace).
 	appKinds: {
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
 		released:    strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 24
 		enabled:     released && appRecords.enabled
+		namespaced:  enabled && (strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 44)
 		clusterRole: "\(server)-app-kinds"
+		role:        clusterRole
 		// writesRecords is whether the pinned release creates a record of
 		// the kind fly names with --kind, and destroys it, 0.25.0 (the
 		// Preview_Environments planning project, fly-chooses-a-kind): it then

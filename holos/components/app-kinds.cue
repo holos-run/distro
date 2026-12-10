@@ -20,10 +20,12 @@ import (
 // providers.machinesAPI, is #MachinesAPI.#Kind, below.
 //
 // The machines-api component renders each of machines-api's kinds as an
-// AppKind record of machines.holos.run, cluster-scoped, whose kind and CRD are
-// holos-run/machines-api's (api/v1alpha1, vendored with the release's CRDs in
-// components/machines-api/vendor), from the release that reads them
-// (MachinesAPI.appKinds), beside its CRD: the core and the part together, in
+// AppKind record of machines.holos.run, in machines-api's own namespace from
+// 0.44.0 and cluster-scoped before it (MachinesAPI.appKinds.namespaced), whose
+// kind and CRD are holos-run/machines-api's (api/v1alpha1, vendored with the
+// release's CRDs in components/machines-api/vendor), from the release that
+// reads them (MachinesAPI.appKinds), beside its CRD: the core and the part
+// together, in
 // the AppKind's spec as before the split (MachinesAPIKinds, below), and the
 // kind's labels on its metadata. Only Argo CD writes one (app-kind-writers,
 // components/project/app_admission.cue), and the server writes its status
@@ -517,6 +519,10 @@ _appKindOneDefinition: len(AppKindOf) & len([for _, K in AppKinds if K.definitio
 		kind:       "AppKind"
 		metadata: {
 			name: K.n
+			// The server's own namespace, the one it reads them from, where
+			// the release's AppKind is namespaced.
+			if MachinesAPI.appKinds.namespaced {namespace: MachinesAPI.namespace}
+
 			// The kind's capability labels and its provider label
 			// (interview Q10c): machines-api lists every AppKind with no
 			// selector, and Argo CD tracks the object by annotation, so

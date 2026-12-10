@@ -573,11 +573,13 @@ jobs:
       # whose component the cluster does not name.
       # TestAppKindLabels checks the label keys of every AppKind the fresh
       # render holds: each kind's capability labels and its provider label
-      # (holos/components/app-kinds.cue).
+      # (holos/components/app-kinds.cue). TestMachinesAPIKindsNamespace
+      # renders the AppKinds in machines-api's namespace and cluster-scoped,
+      # whichever the pinned release takes.
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels|TestPromotionRender' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels|TestMachinesAPIKindsNamespace|TestPromotionRender' ./holos/rendertest
 
       # cmd/render's TestSiteRender renders a site directory of its own, a
       # test cluster whose values are RFC 5737 and RFC 2606 defaults the site
@@ -620,7 +622,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestAppKindScopeReplaced' ./holos/rendertest
 
       # The gate on a change to the App's definition (holos/README.md,
       # Changing the App definition), against the definition in force: main

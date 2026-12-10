@@ -5936,6 +5936,76 @@ app answers in a zone of its own, `<app>.app.<ingress domain>`
 is reserved too, as every deployment provider's zone label and namespace
 are, read from its `#Platform` (`Projects.reserved`).
 
+#### The AppKinds' namespace
+
+Up to machines-api 0.43.0 an `AppKind` is cluster-scoped. From 0.44.0 it is
+namespaced, and every one is in the server's own namespace, `machines-api`
+(`MachinesAPI.appKinds.namespaced`, from the release in the cluster's pins):
+
+- Each `AppKind` names the namespace, and the server gets it as
+  `MACHINES_API_KINDS_NAMESPACE` and reads no other.
+- The server's `get`, `list` and `watch` on `appkinds`, and the write of
+  `appkinds/status`, are in the Role `machines-api-app-kinds` there. The
+  ClusterRole of the same name keeps the KRO definitions and the records of
+  the kinds, which are cluster-scoped still.
+- With the variable set the server takes a cluster that serves no `AppKind`,
+  or a namespace that holds none, for a fault: it refuses the calls that need
+  a kind until they are back, and changes nothing in the background. A server
+  before 0.44.0 takes the same for a cluster that registers no kinds, does
+  not find the apps of any kind but `app`, and refuses their credentials.
+- `app-kind-writers` holds an `AppKind` in any namespace to Argo CD, as it
+  held the cluster-scoped one.
+
+Kubernetes refuses a change of a CRD's scope, so moving a cluster's pin
+across 0.44.0, in either direction, is not a sync. Argo CD compares
+server-side (`controller.diff.server.side`), and the API server refuses that
+comparison's dry run of the new CRD over the old one. `machines-api` then has
+a `ComparisonError`, its sync status is `Unknown`, and it does not sync: the
+old server goes on over the old CRD and the old kinds. But the root's sync
+waits at `machines-api`'s wave, so no later wave moves, and the `Promotion`
+times out, for this commit and each one after it. `machines-api` does not heal
+itself either. So hold the cluster and replace the CRD by hand. Vendor the
+release's CRDs beside the old ones
+(`components/machines-api/vendor/<version>/`) and move one cluster in a pull
+request of its own, shipyard before marina this once, since it has one kind
+and no app. On that cluster:
+
+1. Before the merge, turn auto-promotion off
+   ([docs/bootstrap-and-break-glass.md](../docs/bootstrap-and-break-glass.md),
+   Freeze), then stop the automated sync of the root, `argocd-apps`, and of
+   `machines-api`, in that order, since the root puts its child's back. On
+   marina also pause whatever reads its apps, such as the previews worker's
+   Schedule `poll-schema`, which an editor of its claim does. From the merge
+   on, the newest `Freight` has the new CRD. To give up before step 3, keep
+   the hold, revert the pin, and go to step 5 with the revert's `Freight`.
+2. Save the `AppKind`s and the CRD, and the UIDs of the records. No record or
+   `ResourceGraphDefinition` may have an owner reference to an `AppKind`,
+   which the garbage collector would follow.
+3. Scale the server to zero, and wait for its pod to go. Then delete the CRD,
+   which deletes every `AppKind`: the API server removes them itself, past
+   `app-kind-writers`.
+4. Set `machines-api`'s `targetRevision` to the new components digest, which
+   the new `Freight` names in its annotation `run.holos.distro.components`,
+   and sync the CRD alone. Then delete the pod
+   `argocd-application-controller-0` and wait for the new one. The controller
+   keeps what it learned of the API, each kind's scope too, for up to six
+   hours on the pod's own disk (`KUBECACHEDIR`), and a sync of the `AppKind`s
+   with the old scope fails. Then sync the whole `Application`, which brings
+   the kinds, the Role and the new server.
+5. When every `AppKind` is Ready, promote the `Freight` by hand, and only once
+   the root is on it put back the root's automated sync: a root that heals
+   itself on the old digest would put back the old release. Turn
+   auto-promotion on last.
+
+The way back is the same with the releases exchanged, but sync the `AppKind`s
+before the rest, since a server before 0.44.0 must never start without them.
+Only Argo CD writes an `AppKind`, so put saved ones back through a sync. The
+admin can also write them as Argo CD's account (`--as`), which goes around
+`app-kind-writers`: it is break-glass, for when Argo CD cannot sync, and a
+platform owner decides it each time. `TestAppKindScopeReplaced`
+(`holos/rendertest`) runs the replacement, both ways, under the committed
+policy.
+
 #### A person's sign-in
 
 This is `MachinesAPI.login`. With `machinesAPI.login: true` in the
