@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "01c7b602f551d443f4eff1c566ca166060436536a1c53ce19e73a22db476c382",
+  "tree": "4fd892f15f5798cfd1507a72d7eb0273f73ff0a9be62029c4b66cc532b035141",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -23278,7 +23278,7 @@
     {
       "path": "clusters/shipyard/components/machines-api/appkind-app.yaml",
       "digest": {
-        "sha256": "f2c1c1a087c7c1d8e004258d2c7de861e30106ed653e6b971d56c1a247595e01"
+        "sha256": "e97a6daaf0d3ea9dba9d8d923db7b15c7dbc385603c59363b6b6c996cc93bcf1"
       },
       "component": "shipyard:machines-api"
     },
@@ -23327,7 +23327,7 @@
     {
       "path": "clusters/shipyard/components/machines-api/clusterrole-machines-api-app-kinds.yaml",
       "digest": {
-        "sha256": "738412c2c315e5afaeb08f1022f4e48a972a44e45d95add9dd0beadfc12829a6"
+        "sha256": "f92b27fbafb6ce569beb6865cbb15a7e30d5d8efefdb22a7634dd1f084330a78"
       },
       "component": "shipyard:machines-api"
     },
@@ -23376,7 +23376,7 @@
     {
       "path": "clusters/shipyard/components/machines-api/customresourcedefinition-appkinds.machines.holos.run.yaml",
       "digest": {
-        "sha256": "c4189e9576eb9d88beaf5675dc7b396d3adcb843f99230acaf7e787703180b6d"
+        "sha256": "1544d3afdc7543ec8ca6453ffad1ebfa01c3eea88821814dc34052f94bb11bb1"
       },
       "component": "shipyard:machines-api"
     },
@@ -23397,7 +23397,7 @@
     {
       "path": "clusters/shipyard/components/machines-api/deployment-machines-api.yaml",
       "digest": {
-        "sha256": "e3aefd6d68e4be260b7b0434eb5e8a9d02478631d36e5f332853c45e44c44b9b"
+        "sha256": "c989c38da18c901e5e4a995da9fe77ee29a0eb0764472335a66018cabd40cba6"
       },
       "component": "shipyard:machines-api"
     },
@@ -23458,6 +23458,13 @@
       "component": "shipyard:machines-api"
     },
     {
+      "path": "clusters/shipyard/components/machines-api/role-machines-api-app-kinds.yaml",
+      "digest": {
+        "sha256": "9f8e084b5dcca52f4f057dc96fea1f01e2661a2a16f304d615bfd9c67ea350c3"
+      },
+      "component": "shipyard:machines-api"
+    },
+    {
       "path": "clusters/shipyard/components/machines-api/role-machines-api-sets.yaml",
       "digest": {
         "sha256": "e69ef9a48bf13c92a14139c3c80d6e3072e440bb2f2e6687e62b646727c2fb43"
@@ -23468,6 +23475,13 @@
       "path": "clusters/shipyard/components/machines-api/role-machines-api-worker-logs.yaml",
       "digest": {
         "sha256": "b72571a2d475f9b210d860cd230047682beda3dfbb97bb9c8af57cadbe7d3670"
+      },
+      "component": "shipyard:machines-api"
+    },
+    {
+      "path": "clusters/shipyard/components/machines-api/rolebinding-machines-api-app-kinds.yaml",
+      "digest": {
+        "sha256": "ac5ca6323872b61a22a30a62bbaa785aa1fe004a69fcedc6819ae3a01cf872c0"
       },
       "component": "shipyard:machines-api"
     },

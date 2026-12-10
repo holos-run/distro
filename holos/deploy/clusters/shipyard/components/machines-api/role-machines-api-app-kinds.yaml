@@ -1,0 +1,22 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: machines-api-app-kinds
+  namespace: machines-api
+rules:
+- apiGroups:
+  - machines.holos.run
+  resources:
+  - appkinds
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - machines.holos.run
+  resources:
+  - appkinds/status
+  verbs:
+  - get
+  - update
+  - patch
