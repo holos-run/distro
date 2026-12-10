@@ -14,7 +14,7 @@ spec:
     listKind: AppKindList
     plural: appkinds
     singular: appkind
-  scope: Cluster
+  scope: Namespaced
   versions:
   - additionalPrinterColumns:
     - jsonPath: .spec.record.kind
@@ -41,12 +41,17 @@ spec:
           and which roots it may join, the registries its images may come from, and
           the credentials the egress gateway puts into its Machines' requests.
 
-          An AppKind is cluster-scoped and named for the kind, such as app, the
-          name fly's --kind takes. The platform writes it in CUE and Argo CD applies
-          it: the platform's admission refuses every other writer, of the AppKind
-          and of its definition. The service reads it, and writes its status alone:
-          the Ready condition, true while the definition exists and KRO reports it
-          Active, so that a kind that is not ready is offered to no one.
+          An AppKind is named for the kind, such as app, the name fly's --kind
+          takes, and lives in the platform's namespace of the service, the one the
+          service reads the kinds from (its -kinds-namespace). One in any other
+          namespace registers nothing. The platform writes it in CUE and Argo CD
+          applies it: the platform's admission refuses every other writer, of the
+          AppKind and of its definition. The service reads it, and writes its status
+          alone: the Ready condition, true while the definition exists and KRO
+          reports it Active, so that a kind that is not ready is offered to no one.
+
+          The definition and the records it makes are cluster-scoped, so a kind's
+          name and its record kind are the cluster's, not the namespace's.
         properties:
           apiVersion:
             description: |-

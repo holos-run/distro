@@ -7,6 +7,7 @@ metadata:
     capability.holos.run/sleep-wake: "true"
     provider.holos.run/name: machinesAPI
   name: app
+  namespace: machines-api
 spec:
   default: true
   definition: app
