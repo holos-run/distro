@@ -37,8 +37,8 @@ import (
 // nothing to check. Each is vendored with the sha256 the release's
 // `checksums` lists for it, which the Holos project co-signing key signs in
 // `checksums.asc` (holos-run/machines-api-release, README, Verify). Marina
-// and shipyard, which render them, pin v0.43.0. Its CRDs are v0.42.0's but for
-// an example in a message, and v0.42.0's AppKind adds sets.secrets (member or
+// pins v0.43.0 and shipyard v0.44.0, whose AppKind is namespaced and has the
+// same fields. The CRDs of v0.43.0 are v0.42.0's but for an example in a message, and v0.42.0's AppKind adds sets.secrets (member or
 // owner) to the CRDs of v0.36.0 through v0.41.0 (whose AppKind added
 // sets.runsWithMembers to v0.35.0's sets.serves and egress); from v0.24.0 they differ in the AppKind's
 // registries, which must be dotted public DNS names and add to the cluster's
@@ -46,6 +46,8 @@ import (
 // releases from v0.24.0 are published in holos-run/machines-api-release:
 // https://github.com/holos-run/machines-api-release/releases/download/v0.43.0/machines-api-crds-v0.43.0.yaml
 // sha256:1beb9def6d25b7b1ef96c6e09facbb36874a74488fb94097557c1321dc999ff9
+// https://github.com/holos-run/machines-api-release/releases/download/v0.44.0/machines-api-crds-v0.44.0.yaml
+// sha256:434912b9358bcc1488d11daf395dd6a11b62df3c92c332af5f64698941609081
 //
 // From v0.24.0 the asset also holds the AppKind's CRD (MachinesAPI.appKinds):
 // the release that reads the kinds of app. Its
