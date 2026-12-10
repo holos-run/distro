@@ -26,7 +26,7 @@ Kagent: {
 
 	// commit is the fork's: an upstream release with the fork's one change on
 	// top, the build against the holos-run Substrate fork at e54c359a, which
-	// Substrate.commit is two commits on top of, where upstream builds against
+	// Substrate.commit is past, where upstream builds against
 	// kagent-dev/substrate (docs/forks.md).
 	commit: Pins.commit
 	// version is the tag publish-images.yaml published the images and the

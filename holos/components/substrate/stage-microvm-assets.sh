@@ -8,11 +8,11 @@
 # The SandboxConfig microvm (components/substrate) names four files for each
 # architecture, at s3://<bucket>/microvm-assets/<arch>/<sha256>. Their digests
 # are not of the release archives but of the files upstream takes out of them:
-# vmlinux, the root image and virtiofsd from the Kata static archive, and the
-# Cloud Hypervisor static binary. For each architecture, amd64 and arm64 unless
-# named, this
+# vmlinux and the root image from Kata's kata-static-substrate archive,
+# virtiofsd from its kata-static archive, and the Cloud Hypervisor static
+# binary. For each architecture, amd64 and arm64 unless named, this
 #
-#  1. downloads both releases from GitHub, at the versions ate-setup's
+#  1. downloads the three from GitHub, at the versions ate-setup's
 #     microvm.go pins at the cluster's Substrate commit;
 #  2. assembles the four files as microvm.go does, and checks each sha256
 #     against upstream's template at that commit,
@@ -125,26 +125,31 @@ assemble() {
     *) die "unsupported arch $arch" ;;
   esac
   mkdir -p "$dir"
-  local kurl=https://github.com/kata-containers/kata-containers/releases/download/$kata/kata-static-$kata-$arch.tar.zst
+  local krel=https://github.com/kata-containers/kata-containers/releases/download/$kata
+  local guest=kata-static-substrate-$kata-$arch.tar.zst static=kata-static-$kata-$arch.tar.zst
   local churl=https://github.com/cloud-hypervisor/cloud-hypervisor/releases/download/$ch/$chname
-  for u in "$kurl" "$churl"; do
+  for u in "$krel/$guest" "$krel/$static" "$churl"; do
     if [[ ! -f $dir/${u##*/} ]]; then
       log "downloading $u"
       curl -fsSL --retry 3 -o "$dir/${u##*/}.part" "$u"
       mv "$dir/${u##*/}.part" "$dir/${u##*/}"
     fi
   done
-  # Only the guest's files and virtiofsd, as extractKataTarZst takes. GNU tar
-  # strips leading slashes and refuses members that climb out with ..; each
+  # Only the guest's files from the one archive and virtiofsd from the other, as
+  # microvm.go takes: the static archive has a vmlinux.container of its own, so
+  # it must not write over the guest's. GNU tar strips leading slashes and refuses members that climb out with ..; each
   # file is resolved below and must stay inside the extraction.
   rm -rf -- "$dir/x" "$dir/assets"
   mkdir -p "$dir/x" "$dir/assets"
-  zstd -dc "$dir/kata-static-$kata-$arch.tar.zst" |
+  zstd -dc "$dir/$guest" |
     tar -x -C "$dir/x" --no-same-owner --no-same-permissions --wildcards \
-      '*opt/kata/share/kata-containers/*' '*opt/kata/libexec/virtiofsd'
+      '*opt/kata/share/kata-containers/*'
+  zstd -dc "$dir/$static" |
+    tar -x -C "$dir/x" --no-same-owner --no-same-permissions --wildcards \
+      '*opt/kata/libexec/virtiofsd'
   for pair in \
     opt/kata/share/kata-containers/vmlinux.container:vmlinux \
-    opt/kata/share/kata-containers/kata-containers.img:rootfs.img \
+    opt/kata/share/kata-containers/kata-containers-substrate.img:rootfs.img \
     opt/kata/libexec/virtiofsd:virtiofsd; do
     src=$(realpath -e "$dir/x/${pair%%:*}") || die "${pair%%:*} is not in the $arch archive"
     case $src in "$dir/x/"*) ;; *) die "${pair%%:*} resolves outside the archive: $src" ;; esac

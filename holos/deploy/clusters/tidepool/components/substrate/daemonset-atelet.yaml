@@ -18,6 +18,7 @@ spec:
       labels:
         app: atelet
     spec:
+      automountServiceAccountToken: false
       containers:
       - args:
         - --grpc-server-cred-bundle=/run/podidentity.podcert.ate.dev/credential-bundle.pem
@@ -51,7 +52,7 @@ spec:
         envFrom:
         - configMapRef:
             name: ate-otel-config
-        image: ghcr.io/holos-run/substrate/atelet@sha256:555599f2b9264ffe62e3597a6a1cdfdf4e82575bae623f17f025ddfe3b262a09
+        image: ghcr.io/holos-run/substrate/atelet@sha256:c61463c390a194c826ee93b1934fafcc1fd496d47abf72e2ca4d4af5766d6f05
         livenessProbe:
           httpGet:
             path: /healthz
@@ -98,6 +99,8 @@ spec:
         - mountPath: /var/lib/ate
           mountPropagation: HostToContainer
           name: ate-base
+        - mountPath: /var/lib/atelet
+          name: atelet-base
         - mountPath: /run/objectstore-plugin
           name: objectstore-plugin
         - mountPath: /run/podidentity.podcert.ate.dev
@@ -111,6 +114,9 @@ spec:
           name: device-plugins
         - mountPath: /host/dev
           name: host-dev
+          readOnly: true
+        - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+          name: kube-api-access
           readOnly: true
       initContainers:
       - args:
@@ -145,7 +151,7 @@ spec:
         envFrom:
         - configMapRef:
             name: ate-otel-config
-        image: ghcr.io/holos-run/substrate/objectstore-plugin@sha256:7fbd447f2a495bd12e4b38592e90e0a03040c706d12975c5a507082473078bce
+        image: ghcr.io/holos-run/substrate/objectstore-plugin@sha256:f46e5592654fca022abf34916c405c812c84d147389b35aaff67ef6adec3e799
         name: objectstore-plugin
         resources:
           requests:
@@ -201,6 +207,10 @@ spec:
           type: DirectoryOrCreate
         name: ate-base
       - hostPath:
+          path: /var/lib/atelet
+          type: DirectoryOrCreate
+        name: atelet-base
+      - hostPath:
           path: /var/lib/kubelet/plugins
           type: DirectoryOrCreate
         name: kubelet-plugins
@@ -234,3 +244,18 @@ spec:
                   podcert.ate.dev/canarying: live
               path: trust-bundle.pem
               signerName: servicedns.podcert.ate.dev/identity
+      - name: kube-api-access
+        projected:
+          sources:
+          - serviceAccountToken:
+              path: token
+          - configMap:
+              items:
+              - key: ca.crt
+                path: ca.crt
+              name: kube-root-ca.crt
+          - downwardAPI:
+              items:
+              - fieldRef:
+                  fieldPath: metadata.namespace
+                path: namespace

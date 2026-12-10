@@ -19,6 +19,7 @@ spec:
       labels:
         app: atenet-router
     spec:
+      automountServiceAccountToken: false
       containers:
       - args:
         - router
@@ -55,7 +56,7 @@ spec:
         envFrom:
         - configMapRef:
             name: ate-otel-config
-        image: ghcr.io/holos-run/substrate/atenet@sha256:7664ae382a3b52c4ab6a89f7c4eefcbc7d40be119f194739544981e27f71818c
+        image: ghcr.io/holos-run/substrate/atenet@sha256:ca9e61a92ad4abcdbf75fb9543937b6f5cac52504e2612eba02948cfdece6fbb
         livenessProbe:
           httpGet:
             path: /healthz
@@ -90,11 +91,14 @@ spec:
           name: servicedns-ca
         - mountPath: /var/run/atenet
           name: drain-signal
+        - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+          name: kube-api-access
+          readOnly: true
       - command:
         - /usr/local/bin/envoy
         - -c
         - /etc/envoy/envoy.yaml
-        image: ghcr.io/holos-run/substrate/envoy-dataplane@sha256:d3d384b70e71e929fef913ac58db28046e60940cd3bf75dc3ce691dc8da5c2e5
+        image: ghcr.io/holos-run/substrate/envoy-dataplane@sha256:2403b66ef96b7bb63745024d486892e9d314d8f752aa0866bfe08cdc0f4dfdf6
         lifecycle:
           preStop:
             exec:
@@ -169,3 +173,18 @@ spec:
                   podcert.ate.dev/canarying: live
               path: trust-bundle.pem
               signerName: servicedns.podcert.ate.dev/identity
+      - name: kube-api-access
+        projected:
+          sources:
+          - serviceAccountToken:
+              path: token
+          - configMap:
+              items:
+              - key: ca.crt
+                path: ca.crt
+              name: kube-root-ca.crt
+          - downwardAPI:
+              items:
+              - fieldRef:
+                  fieldPath: metadata.namespace
+                path: namespace
