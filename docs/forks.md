@@ -276,7 +276,7 @@ top. It carries:
 
 - **A compose and a fly.toml for fly**, in `deployment/fly/`: one for a
   preview that holds its own data (kind `onyx-standalone`, Onyx Lite) and one
-  for a preview that joins a persistence layer (kind `onyx-preview`). They keep
+  for a preview that joins a persistence layer (kind `onyx-app`). They keep
   the limits flyctl and machines-api set: one service with `build`, nginx named
   `app` on port 80, upstreams on `127.0.0.1`, no files, healthchecks,
   `depends_on`, `user` or interpolation, and at most 32 env entries a
@@ -358,14 +358,14 @@ allowed registry. An AppKind lists plain egress from machines-api 0.35.0
 
 A preview that joins a persistence layer deploys from the same directory
 with `--config ../deployment/fly/fly.preview.toml`, after
-`fly apps create <app> --kind onyx-preview --root <layer>`. The layer's
+`fly apps create <app> --kind onyx-app --root <layer>`. The layer's
 three apps, `<layer>-rustfs`, `<layer>-opensearch` and
-`<layer>-background`, are the layer workflow's, of kind `layer-app`, and
+`<layer>-background`, are the layer workflow's, of kind `onyx-data`, and
 deploy from `deployment/fly/layer-rustfs/`, `deployment/fly/layer-opensearch/`
 and `fly.layer-background.toml`, before any preview. Every member gets the
 layer's connection settings at boot from its `machines-api-set-secrets`,
 so none is set by hand. machines-api runs `<layer>-background` exactly while the layer has
-previews (`sets.runsWithMembers` on `layer-app`, machines-api 0.36.0): it is
+previews (`sets.runsWithMembers` on `onyx-data`, machines-api 0.36.0): it is
 suspended once the last preview has been gone for the idle window, five
 minutes, and resumed when a preview is created. `fly machine stop` holds it
 down for 30 minutes or until its next deploy.

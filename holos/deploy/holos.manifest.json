@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "9aafc490e55f0a7b2bbd503a32dff2e10935395413bbf46263da3821028ec791",
+  "tree": "f1a1d36a8e951edd94b52d5cafbd59a63952446ac53b80c8d94335ba3389d570",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -15139,16 +15139,23 @@
       "component": "marina:machines-api"
     },
     {
-      "path": "clusters/marina/components/machines-api/appkind-layer-app.yaml",
+      "path": "clusters/marina/components/machines-api/appkind-onyx-app.yaml",
       "digest": {
-        "sha256": "d77f717d1e7a256e744294a992a25e59a83e6755b5f17c45d0e5b26f25e3e7c4"
+        "sha256": "08741186d9d9ce99497bf7403322e7e7b7ce55cdc1cb231d55f5a86aecf6cb4e"
       },
       "component": "marina:machines-api"
     },
     {
-      "path": "clusters/marina/components/machines-api/appkind-onyx-preview.yaml",
+      "path": "clusters/marina/components/machines-api/appkind-onyx-data.yaml",
       "digest": {
-        "sha256": "d207e65284be6715cb0a18c40411314049f644fab3db6151c51dcaaa6114c32e"
+        "sha256": "8642bd692c286e8a3210e7c9729c1a1d7806a8fd18a040996dfc7bcbe2da92c2"
+      },
+      "component": "marina:machines-api"
+    },
+    {
+      "path": "clusters/marina/components/machines-api/appkind-onyx-root.yaml",
+      "digest": {
+        "sha256": "01eb823d6b790030af486f9efaa6ab3ac7b437b4955799dc04ddbbd659bbfa0f"
       },
       "component": "marina:machines-api"
     },
@@ -15156,13 +15163,6 @@
       "path": "clusters/marina/components/machines-api/appkind-onyx-standalone.yaml",
       "digest": {
         "sha256": "d329f75a2f456e7f06a9b8ef2c4628269209f6705d8ff6cc8bd7fd81b8641314"
-      },
-      "component": "marina:machines-api"
-    },
-    {
-      "path": "clusters/marina/components/machines-api/appkind-persistence-layer.yaml",
-      "digest": {
-        "sha256": "3bf50322a405b69af83dbef9546ac80575faf13c776a84a857fcfe635add9639"
       },
       "component": "marina:machines-api"
     },
@@ -24349,7 +24349,7 @@
     {
       "path": "clusters/shipyard/components/project-previews/workerdeployment-previews-worker.yaml",
       "digest": {
-        "sha256": "589c85415f9822c1a2c3b14fb6cad51b41bb134b479406e12f273465707ef840"
+        "sha256": "9a44e3b337a41f2a94860c22a3886017aeee8307a69f816197611f15374e525e"
       },
       "component": "shipyard:project-previews"
     },

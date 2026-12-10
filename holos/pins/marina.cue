@@ -190,7 +190,7 @@ pins: marina: {
 		creatorClient: true
 		// Members that serve their root's other members, the root's set
 		// secrets at boot and the kinds' egress (MachinesAPI.setApps), from
-		// 0.35.0: the persistence-layer, layer-app and onyx-preview kinds.
+		// 0.35.0: the onyx-root, onyx-data and onyx-app kinds.
 		setApps: true
 		// A persistence layer's previews get credentials scoped to its
 		// data, and only its own apps the owner's

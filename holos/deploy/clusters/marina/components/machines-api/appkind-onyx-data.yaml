@@ -10,7 +10,7 @@ metadata:
     capability.holos.run/sets: "true"
     capability.holos.run/sleep-wake: "true"
     provider.holos.run/name: machinesAPI
-  name: layer-app
+  name: onyx-data
 spec:
   creators:
   - previews-worker
@@ -21,9 +21,8 @@ spec:
     name: anthropic
     secret: anthropic-api-key
   definition: layer-app
-  description: An app of a persistence layer, <layer>-rustfs, <layer>-opensearch or
-    <layer>-background, made and deployed by the layer workflow from the holos-run/onyx-foss
-    fork's fly.layer-*.toml.
+  description: Stateful HTTP app or background worker that serves a root layer, which
+    it joins.
   egress:
   - holos.run
   machines:
@@ -47,7 +46,7 @@ spec:
   - docker.io/opensearchproject
   sets:
     joins:
-    - persistence-layer
+    - onyx-root
     runsWithMembers:
     - background
     secrets: owner

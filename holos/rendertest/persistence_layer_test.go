@@ -11,17 +11,22 @@ import (
 	"testing"
 )
 
-// The persistence-layer, layer-app and onyx-preview kinds (PersistenceLayer,
+// The onyx-root, onyx-data and onyx-app kinds (PersistenceLayer,
 // components/persistence-layer.cue): their AppKinds in the machines-api
 // component, their definitions in the app-definition component, and the
-// approval of a layer's Valkey certificates in the private-ca component.
+// approval of a layer's Valkey certificates in the private-ca component. An
+// AppKind's name differs from its record's kind and its definition, which the
+// live records are made from.
 const (
-	layerKind        = "persistence-layer"
+	layerKind        = "onyx-root"
 	layerRecordKind  = "PersistenceLayer"
-	layerAppKind     = "layer-app"
+	layerDef         = "persistence-layer"
+	layerAppKind     = "onyx-data"
 	layerAppRecord   = "LayerApp"
-	previewKind      = "onyx-preview"
+	layerAppDef      = "layer-app"
+	previewKind      = "onyx-app"
 	previewRecord    = "OnyxPreview"
+	previewDef       = "onyx-preview"
 	setSecretName    = "machines-api-set-secrets"
 	ownerSecretName  = "machines-api-set-owner-secrets"
 	valkeyCAPolicy   = "persistence-layer-valkey-ca"
@@ -74,10 +79,10 @@ func TestPersistenceLayerRendered(t *testing.T) {
 			filepath.Join("private-ca", "certificaterequestpolicy-"+valkeyCAPolicy+".yaml"),
 			filepath.Join("private-ca", "certificaterequestpolicy-"+valkeyTLSPolicy+".yaml"),
 		}
-		for _, k := range []string{layerKind, layerAppKind, previewKind} {
+		for k, def := range map[string]string{layerKind: layerDef, layerAppKind: layerAppDef, previewKind: previewDef} {
 			files = append(files,
 				filepath.Join("machines-api", "appkind-"+k+".yaml"),
-				filepath.Join("app-definition", "resourcegraphdefinition-"+k+".yaml"))
+				filepath.Join("app-definition", "resourcegraphdefinition-"+def+".yaml"))
 		}
 		for _, f := range files {
 			_, err := os.Stat(filepath.Join(components, f))
@@ -109,7 +114,8 @@ func TestPersistenceLayerRendered(t *testing.T) {
 	}
 }
 
-// TestPersistenceLayerKinds checks marina's three AppKinds: who creates
+// TestPersistenceLayerKinds checks marina's three AppKinds: the definition
+// and record each registers and the description fly kinds prints, who creates
 // them, the set each takes part in, the caps, the schema parameter, the
 // registries, the credential and the layer apps' egress.
 func TestPersistenceLayerKinds(t *testing.T) {
@@ -118,6 +124,25 @@ func TestPersistenceLayerKinds(t *testing.T) {
 		return kind["spec"].(map[string]any)
 	}
 	layer, app, preview := read(layerKind), read(layerAppKind), read(previewKind)
+
+	for name, c := range map[string]struct {
+		spec                     map[string]any
+		record, def, description string
+	}{
+		layerKind:    {layer, layerRecordKind, layerDef, "Root container for a set of applications that share a schema version. Runs PostgreSQL and Valkey as pods, since Substrate does not support TCP well."},
+		layerAppKind: {app, layerAppRecord, layerAppDef, "Stateful HTTP app or background worker that serves a root layer, which it joins."},
+		previewKind:  {preview, previewRecord, previewDef, "Stateless HTTP app, joins a root layer. Substrate supports HTTP well."},
+	} {
+		if got := c.spec["record"].(map[string]any)["kind"]; got != c.record {
+			t.Errorf("%s: record kind %v, want %s, the live records' kind", name, got, c.record)
+		}
+		if got := c.spec["definition"]; got != c.def {
+			t.Errorf("%s: definition %v, want %s", name, got, c.def)
+		}
+		if got := c.spec["description"]; got != c.description {
+			t.Errorf("%s: description %q, want %q", name, got, c.description)
+		}
+	}
 
 	for name, spec := range map[string]map[string]any{layerKind: layer, layerAppKind: app} {
 		if fmt.Sprint(spec["creators"]) != "[previews-worker]" {
@@ -226,7 +251,7 @@ func TestPersistenceLayerDefinition(t *testing.T) {
 	read := func(k string) map[string]any {
 		return readYAMLMap(t, filepath.Join(dir, "resourcegraphdefinition-"+k+".yaml"))
 	}
-	layer, app, preview := read(layerKind), read(layerAppKind), read(previewKind)
+	layer, app, preview := read(layerDef), read(layerAppDef), read(previewDef)
 
 	specOf := func(rgd map[string]any) map[string]any {
 		return rgd["spec"].(map[string]any)["schema"].(map[string]any)["spec"].(map[string]any)
@@ -463,10 +488,10 @@ func TestPersistenceLayerGuardCEL(t *testing.T) {
 		return asChild(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": name, "labels": map[string]any{rootKindLabel: kind}}}, "Claim", group, name)
 	}
 	layerObjs := map[string]map[string]any{}
-	for kind, record := range map[string]string{layerKind: layerRecordKind, layerAppKind: layerAppRecord, previewKind: previewRecord} {
-		rgd := readYAMLMap(t, filepath.Join(dir, "resourcegraphdefinition-"+kind+".yaml"))
+	for def, record := range map[string]string{layerDef: layerRecordKind, layerAppDef: layerAppRecord, previewDef: previewRecord} {
+		rgd := readYAMLMap(t, filepath.Join(dir, "resourcegraphdefinition-"+def+".yaml"))
 		objs, ids := rootObjects(t, rgd, fixtureName)
-		if kind == layerKind {
+		if def == layerDef {
 			layerObjs = objs
 		}
 		guard.namespaceObject = claimNS(fixtureName, record)
@@ -479,7 +504,7 @@ func TestPersistenceLayerGuardCEL(t *testing.T) {
 				}
 				matched, failed := guard.admit(t, kroRequest(op, o), obj, old)
 				if !matched || len(failed) > 0 {
-					t.Errorf("%s %s %s: matched %v, refused %v; want admitted", kind, op, id, matched, failed)
+					t.Errorf("%s %s %s: matched %v, refused %v; want admitted", def, op, id, matched, failed)
 				}
 			}
 		}

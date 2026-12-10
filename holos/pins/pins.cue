@@ -360,7 +360,7 @@ import (
 		// valkey is docker.io/valkey/valkey, the Valkey the persistence
 		// layer's StatefulSet runs (PersistenceLayer,
 		// components/persistence-layer.cue): its tag and its index digest.
-		// A cluster that sets none registers no persistence-layer kind.
+		// A cluster that sets none registers no onyx-root kind.
 		valkey?: #Image
 		// sets, from the release that admits members of a set of related
 		// claims (Preview_Environments, sets-of-related-claims, 0.33.0),
@@ -384,8 +384,8 @@ import (
 		// members' Machines at boot, and give a kind's Machines the egress
 		// its AppKind lists (Preview_Environments,
 		// the-persistence-layer-and-onyx-preview-kinds, 0.35.0), lets the
-		// platform register the persistence-layer, layer-app and
-		// onyx-preview kinds (PersistenceLayer, components/persistence-layer.cue).
+		// platform register the onyx-root, onyx-data and
+		// onyx-app kinds (PersistenceLayer, components/persistence-layer.cue).
 		// It needs sets.
 		setApps?: bool
 		// memberWorkers, from the release that keeps a serving member
