@@ -164,9 +164,8 @@ import (
 
 	// kagent is the holos-run fork's commit, the version its charts and images
 	// are published under, and their digests, which components read as Kagent.
-	// The fork builds against Substrate e54c359a, which substrate.commit is
-	// two commits on top of, so it does not move with substrate's commit
-	// (docs/forks.md).
+	// The fork builds against Substrate e54c359a, the newest commit it builds
+	// against, so it does not move with substrate's commit (docs/forks.md).
 	kagent: {
 		commit:  #Commit
 		version: #Version

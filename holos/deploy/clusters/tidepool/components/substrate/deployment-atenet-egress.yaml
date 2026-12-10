@@ -26,7 +26,7 @@ spec:
         - atenet-egress
         - --service-cluster
         - atenet-egress
-        image: ghcr.io/holos-run/substrate/envoy-dataplane@sha256:d3d384b70e71e929fef913ac58db28046e60940cd3bf75dc3ce691dc8da5c2e5
+        image: ghcr.io/holos-run/substrate/envoy-dataplane@sha256:2403b66ef96b7bb63745024d486892e9d314d8f752aa0866bfe08cdc0f4dfdf6
         lifecycle:
           preStop:
             exec:
@@ -76,6 +76,8 @@ spec:
           readOnly: true
         - mountPath: /var/run/sdsmint
           name: sdsmint-sock
+        - mountPath: /var/run/client-cert-sds
+          name: client-cert-sds
       - args:
         - router
         - --mode=egress
@@ -88,6 +90,8 @@ spec:
         - --actor-identity-ca-file=/run/actor-id-ca-certs/ca.crt
         - --otlp-collector-address=
         - --envoy-admin-address=127.0.0.1:15000
+        - --client-cert-sds-uds-path=/var/run/client-cert-sds/sds.sock
+        - --token-exchange-ca-file=/run/token-exchange-ca/ca.crt
         - --credential-provider-name=k8s.io
         - --credential-provider-address=k8s-credential-provider.ate-system.svc:50051
         - --credential-provider-server-name=k8s-credential-provider.ate-system.svc
@@ -111,7 +115,7 @@ spec:
         envFrom:
         - configMapRef:
             name: ate-otel-config
-        image: ghcr.io/holos-run/substrate/atenet@sha256:7664ae382a3b52c4ab6a89f7c4eefcbc7d40be119f194739544981e27f71818c
+        image: ghcr.io/holos-run/substrate/atenet@sha256:ca9e61a92ad4abcdbf75fb9543937b6f5cac52504e2612eba02948cfdece6fbb
         name: ext-proc
         ports:
         - containerPort: 50051
@@ -144,6 +148,11 @@ spec:
           readOnly: true
         - mountPath: /var/run/atenet
           name: drain-signal
+        - mountPath: /run/token-exchange-ca
+          name: token-exchange-ca
+          readOnly: true
+        - mountPath: /var/run/client-cert-sds
+          name: client-cert-sds
       initContainers:
       - args:
         - sdsmint
@@ -154,7 +163,7 @@ spec:
         env:
         - name: GOMEMLIMIT
           value: 640MiB
-        image: ghcr.io/holos-run/substrate/atenet@sha256:7664ae382a3b52c4ab6a89f7c4eefcbc7d40be119f194739544981e27f71818c
+        image: ghcr.io/holos-run/substrate/atenet@sha256:ca9e61a92ad4abcdbf75fb9543937b6f5cac52504e2612eba02948cfdece6fbb
         name: sdsmint
         resources:
           limits:
@@ -193,6 +202,8 @@ spec:
         name: drain-signal
       - emptyDir: {}
         name: sdsmint-sock
+      - emptyDir: {}
+        name: client-cert-sds
       - name: servicedns
         projected:
           sources:
@@ -230,3 +241,10 @@ spec:
               - key: pool
                 path: mitm-pool.json
               name: egress-mitm-ca-pool
+      - name: token-exchange-ca
+        projected:
+          sources:
+          - clusterTrustBundle:
+              name: atenet-token-exchange-ca
+              optional: true
+              path: ca.crt

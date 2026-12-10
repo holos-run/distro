@@ -4125,12 +4125,12 @@ then puts its agent and its board on a pool of the class, `microvm-<claim>`
 **The assets** are staged by hand, from a checkout, once per cluster, again
 after a rebuild that lost the bucket, and after a bump whose template names
 new digests, before it is applied. Nothing in the cluster reaches GitHub or
-holds the key that writes the bucket. The script downloads Kata's static
-archive and Cloud Hypervisor's static binary at the versions ate-setup's
+holds the key that writes the bucket. The script downloads Kata's two
+static archives and Cloud Hypervisor's static binary at the versions ate-setup's
 `steps/microvm.go` names at the cluster's commit, takes the four files out as
 ate-setup does, checks each sha256 against the template, uploads what the
 bucket lacks through a port-forward to RustFS with `rustfs-substrate-assets`'s
-key, and reads each back. It downloads about 1.7 GB for both architectures;
+key, and reads each back. It downloads about 1.8 GB for both architectures;
 `-w <dir>` keeps them for another run. It needs curl 8, zstd, GNU tar, jq, cue
 and kubectl.
 
@@ -4199,7 +4199,7 @@ Then, from the `router-test` pod of Checking Substrate, below, with `$c` and
 ```sh
 get() { kubectl -n substrate-shim exec router-test -- sh -c \
   "curl -sS $c $id -H 'ate-target-actor: microvm-test/$1' https://atenet-router.ate-system.svc/cgi-bin/info"; }
-get uname-seeded                     # Linux actor 6.18.56, Kata's kernel, not the node's 6.18.65-talos
+get uname-seeded                     # Linux actor 6.18.62, Kata's kernel, not the node's 6.18.65-talos
 kubectl ate suspend actor uname-seeded -a microvm-test --mode sync
 kubectl ate resume actor uname-seeded -a microvm-test
 get uname-seeded                     # requests served: one more than before, and one for the probe
@@ -4314,10 +4314,10 @@ root `argocd-apps` **and** on `substrate`, `kagent-crds`, `kagent` and each
 claim's `product-planboard-<claim>`, whose render has the claim's pools, and
 keep the root paused until the merge: the root renders the children's
 `syncPolicy`, so restoring it alone re-applies `automated` to them and
-`selfHeal` puts the old pins back within a poll. A merge reaches `$cluster`
-alone, whose tree is the only one the bump changes (Versions, above), so the
-others need no pausing: their sync sees a new commit and no difference. A bump of
-a second cluster is a pull request of its own. If `$cluster` is not paused, it
+`selfHeal` puts the old pins back within a poll. A merge of a kagent
+bump reaches `$cluster` alone, whose tree is the only one it changes (Versions,
+above), so the others need no pausing. A Substrate bump changes every cluster's
+tree, so pause them all before the merge and roll them one at a time. If `$cluster` is not paused, it
 gets the whole bump in one unordered sync. The same goes for merging a revert.
 An edit of the component beside the pins reaches every cluster that takes it,
 so `git status deploy/` names the cluster alone, or each cluster it names is
@@ -4338,7 +4338,8 @@ has an older one refuse a field it does not know; the code at `94e0a26a` ignores
 it. A CRD gets no tracking id: Argo CD leaves every CRD without one, and one
 added by hand reads `OutOfSync` until the first sync takes it off, as
 `workerpools`, `sandboxconfigs` and `csidriverconfigs` did on the 2026-11-06
-bump. The role Jobs, and `product-planboard-<claim>`'s Job, are Sync hooks, so a
+bump. For the same reason a CRD that a bump drops, as the 2026-12-09 bump drops
+`csidriverconfigs`, stays on the cluster until someone deletes it. The role Jobs, and `product-planboard-<claim>`'s Job, are Sync hooks, so a
 hand apply leaves them out and they run at the first sync after the merge. While it is paused,
 each Application reads `OutOfSync`. One whose last sync operation failed reads
 `Degraded` as well, and the root with it, however long ago that failure was:
@@ -4373,6 +4374,26 @@ bump that keeps
 old snapshots restorable, `kubectl ate revert actor <name> -a <atespace>` puts
 it back to its latest snapshot, suspended, and the next request resumes it, so
 suspend what matters first.
+
+The 2026-12-09 bump, to v1.1.0-rc.1, keeps gVisor's: `v7` stays Enabled, and
+on shipyard the demo actors, suspended before the workers rolled, resumed after
+it. It drops the microVM SandboxConfig's `v2` for `v3` (Kata 4.4.0, Cloud
+Hypervisor v53.1), so an actor suspended on `v2` resumes without its memory: it
+starts again, with its files. Tell the owners first. Only the microVM pools roll
+a second time on it, since `MKNOD` leaves their template. ate-api-server adds
+three migrations, which a move back leaves, so dump the database before that
+step:
+
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+kubectl -n ate-system exec substrate-db-1 -c postgres -- pg_dump -Fc -d substrate > $cluster.dump
+```
+
+On a cluster that Kargo promotes to, pausing the root is not enough: Kargo
+starts the root's syncs itself. Turn auto-promotion off as well
+([docs/bootstrap-and-break-glass.md](../docs/bootstrap-and-break-glass.md),
+Freeze), before the root, and back on last. A bump now reaches every cluster at
+the merge, so pause each one that syncs by itself before it.
 
 The 2026-11-25 bump keeps them, as far as the source says: no gVisor version,
 OCI spec, snapshot manifest or image cache layout changes, and no gVisor change

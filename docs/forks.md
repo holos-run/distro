@@ -26,7 +26,7 @@ The forks are public, since a fork of a public repository cannot be private.
 
 | Fork | Branch | Commit |
 | --- | --- | --- |
-| holos-run/substrate | `holos-2026-11-25` | `daccfce39ca75573b9433a405de6f81204ac1f3f` |
+| holos-run/substrate | `holos-2026-12-09` | `cb1f8d5113d10557639cee052adf2054072ec0c3` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/flyctl | `holos-2026-12-09`, and `holos` | `850cf45c2de921936718fac51127ee0993d35148` |
 | holos-run/onyx-foss | `holos-2026-12-04` | `8f58b08a7d6d56bf30aa0225e977d430561f7f6b` |
@@ -35,33 +35,32 @@ No cluster pins flyctl or onyx-foss. The flyctl row names the commit a person
 builds the demo's `fly` from, and the onyx-foss row the branch a person deploys
 the demo's Onyx from, as What each fork carries says.
 
-The Substrate pin is upstream `main` as of 2026-11-24, `e54c359a`, 84
-commits past the last pin, `94e0a26a`, with the two commits below. The
-platform vendors the install tree and the few source files it reads from
-that commit into `holos/vendor/substrate/`, which `go generate ./...` writes
+The Substrate pin is upstream's release candidate v1.1.0-rc.1, `9b84e8b4`, of
+2026-12-08, on its `release-1.1` branch, with the two commits below. The last
+pin's base was upstream `main` at `e54c359a`. The platform vendors the install
+tree and the few source files it reads from that commit into
+`holos/vendor/substrate/`, which `go generate ./...` writes
 (`cmd/vendor-substrate`).
 
 Each cluster pins its commits in `pins.substrate` and `pins.kagent` of
 `holos/pins/<cluster>.cue`, but every cluster pins the same Substrate commit,
 since there is one vendored tree: `go generate ./...` refuses pins that
 differ, and the render fails when a pin differs from the vendored commit.
-kagent stays on its pin everywhere: its replace names `e54c359a`, and the
-two commits only add fields kagent does not use.
 
-It is not upstream's head. The next commit, `17fbd12f` (upstream #4053), moves
-Substrate to Kubernetes v0.38.0-beta.0, whose apimachinery and client-go use
-structured-merge-diff v7. Go's version selection carries that into kagent,
-whose other dependencies are on v6: controller-runtime v0.25.2 and
-apiextensions-apiserver v0.37.2 do not compile against it, and neither do
-gateway-api v1.6.1 and gateway-api-inference-extension v1.6.0. Holding the
-Kubernetes modules back with replaces does not work either, since Substrate's
-generated clientset from `17fbd12f` on uses types v0.37 lacks. So `e54c359a`
-is the newest commit of `main` that kagent builds against, and a later pin
-waits for kagent's dependencies to support Kubernetes 0.38.
-
-It is not a release tag either. The release tags sit on upstream's
-`release-1.0` branch, most of whose commits are unsigned, which the ruleset
-below refuses.
+kagent stays on its pin everywhere, and its replace stays on `e54c359a`, so its
+ate-api client is older than the Substrate it talks to. `e54c359a` is the
+newest commit of `main` that kagent builds against. The next one, `17fbd12f`
+(upstream #4053), which v1.1.0-rc.1 has, moves Substrate to Kubernetes
+v0.38.0-beta.0, whose apimachinery and client-go use structured-merge-diff v7.
+Go's version selection carries that into kagent, whose other dependencies are
+on v6: controller-runtime v0.25.2 and apiextensions-apiserver v0.37.2 do not
+compile against it, and neither do gateway-api v1.6.1 and
+gateway-api-inference-extension v1.6.0. Holding the Kubernetes modules back
+with replaces does not work either, since Substrate's generated clientset from
+`17fbd12f` on uses types v0.37 lacks. So kagent's replace moves once its
+dependencies support Kubernetes 0.38. Until then, read the changes to
+`api/ateapi/v1` on each Substrate bump: the two must stay compatible on the
+wire.
 
 The kagent pin is the commit kagent's images are built from. It is upstream's
 tag v1.0.1, `558e3d761d8ed2b0d23bfef1867a9d1915210121`, with the one commit
@@ -75,12 +74,12 @@ branch moves and a tag can be moved, so neither says what was built.
 
 ## What each fork carries
 
-The Substrate fork carries two commits on top of upstream's `e54c359a`, on
-`holos-2026-11-25`. It is the place for a patch Substrate needs, such as a
+The Substrate fork carries two commits on top of upstream's v1.1.0-rc.1, on
+`holos-2026-12-09`. It is the place for a patch Substrate needs, such as a
 `certificates.k8s.io/v1beta1` fallback or an optional credential provider
 mount, and the branch a pull request to upstream starts from.
 
-- **A DurableDir has a size.** `DurableDirVolumeSource` gets `size_bytes`.
+- **A DurableDir has a size.** `1dfde24a`. `DurableDirVolumeSource` gets `size_bytes`.
   On gVisor, each DurableDir is a tmpfs inside the sandbox, which runsc sizes
   at half the node's memory when the mount names no size. The commit passes
   `size=` in the volume's `dev.gvisor.spec.mount.<name>.options` annotation:
@@ -121,7 +120,7 @@ mount, and the branch a pull request to upstream starts from.
     design, so it needs headroom of twice the booked memory, and then it
     bounds nothing tighter than the per-actor sizes already do.
 
-- **Egress sets a header.** `daccfce3`, on top of `57685934`.
+- **Egress sets a header.** `cb1f8d51`, on top of `1dfde24a`.
   `HttpRuleEffects` gets `set_headers`, beside `replace_headers`, with the
   same `CredentialHeader` entries: an `actor_jwt` or a `credential_uri`. The
   egress gateway sets each one on every request its rule decides, whether or
@@ -149,8 +148,8 @@ mount, and the branch a pull request to upstream starts from.
   change is proposed upstream; the fork drops the commit once upstream takes
   it, and carries it through each rebase until then.
 
-  machines-api copies the proto from this commit from `v0.32.0`
-  on. A cluster takes the two together. An older ateapi refuses a rule
+  machines-api copies the proto from this commit, as `daccfce3` had it, from
+  `v0.32.0` on. A cluster takes the two together. An older ateapi refuses a rule
   whose only effect is `set_headers`, and an older gateway ignores the field,
   so a member's requests would go out with whatever value the actor sent. An
   older machines-api's copy of the API reads the field as unknown and fails
@@ -475,7 +474,10 @@ Commits are signed and carry a DCO sign-off (`git commit -s`).
    git cherry-pick upstream/main..holos-<previous date>
    ```
 
-   For Substrate, while it carries nothing, there is nothing to pick.
+   To cut Substrate's branch from a release candidate instead, fetch the tag
+   and start from it in step 2, and pick the commits after the old base:
+   `git cherry-pick <old base>..holos-<previous date>`. Run
+   `hack/update/codegen.sh` after a conflict in generated code.
 
 4. In kagent, point the replace at the new Substrate pin. Given a commit SHA,
    `go mod tidy` writes the matching pseudo-version:
@@ -648,7 +650,7 @@ Each fork's images and charts are tagged
 `0.0.0-holos.<YYYYMMDD>.<7-character SHA>`, with a `v` in front for
 Substrate, whose publish command accepts only a `vMAJOR.MINOR.PATCH[-PRERELEASE]`
 tag. Helm wants a chart version without the `v`. At the pins above they are
-`v0.0.0-holos.20261205.daccfce` for Substrate and
+`v0.0.0-holos.20261210.cb1f8d5` for Substrate and
 `0.0.0-holos.20261125.c1dbae1` for kagent.
 
 The Temporal server image is tagged `<upstream>-holos.<n>`, such as
@@ -681,7 +683,7 @@ branch of its fork:
 
 ```sh
 gh workflow run publish-images.yaml --repo holos-run/distro \
-  -f substrate_sha=daccfce39ca75573b9433a405de6f81204ac1f3f \
+  -f substrate_sha=cb1f8d5113d10557639cee052adf2054072ec0c3 \
   -f kagent_sha=c1dbae1b45eefc7d9f8872e660bc5eec6612f09f
 gh run watch --repo holos-run/distro \
   "$(gh run list --repo holos-run/distro --workflow publish-images.yaml --limit 1 --json databaseId --jq '.[0].databaseId')"

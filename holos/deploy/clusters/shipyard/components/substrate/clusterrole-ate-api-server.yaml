@@ -21,6 +21,13 @@ rules:
   - ate.dev
   resources:
   - workerpools
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - ate.dev
+  resources:
   - csidriverconfigs
   verbs:
   - get

@@ -21,6 +21,7 @@ spec:
       labels:
         app: ate-api-server
     spec:
+      automountServiceAccountToken: false
       containers:
       - args:
         - --grpc-server-cred-bundle=/run/servicedns.podcert.ate.dev/credential-bundle.pem
@@ -67,7 +68,7 @@ spec:
         - secretRef:
             name: ate-api-server-secret-envvars
             optional: true
-        image: ghcr.io/holos-run/substrate/ateapi@sha256:0869eb9326fe8cd85973007a248635cf547c84dcec0d3d4b2a1ab08ed4cc302f
+        image: ghcr.io/holos-run/substrate/ateapi@sha256:05bd9fd28f3e9ba7e5d93f1541794c29047e93e212e73000d6a4395ca54dc99d
         livenessProbe:
           httpGet:
             path: /healthz
@@ -126,6 +127,9 @@ spec:
         - mountPath: /run/postgres-server-ca
           name: postgres-server-ca
           readOnly: true
+        - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+          name: kube-api-access
+          readOnly: true
       initContainers:
       - args:
         - control
@@ -169,7 +173,7 @@ spec:
         envFrom:
         - configMapRef:
             name: ate-otel-config
-        image: ghcr.io/holos-run/substrate/objectstore-plugin@sha256:7fbd447f2a495bd12e4b38592e90e0a03040c706d12975c5a507082473078bce
+        image: ghcr.io/holos-run/substrate/objectstore-plugin@sha256:f46e5592654fca022abf34916c405c812c84d147389b35aaff67ef6adec3e799
         name: objectstore-plugin
         ports:
         - containerPort: 8445
@@ -272,3 +276,18 @@ spec:
       - configMap:
           name: ate-api-authentication
         name: authentication-config
+      - name: kube-api-access
+        projected:
+          sources:
+          - serviceAccountToken:
+              path: token
+          - configMap:
+              items:
+              - key: ca.crt
+                path: ca.crt
+              name: kube-root-ca.crt
+          - downwardAPI:
+              items:
+              - fieldRef:
+                  fieldPath: metadata.namespace
+                path: namespace
