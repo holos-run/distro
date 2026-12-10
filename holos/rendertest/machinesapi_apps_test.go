@@ -29,23 +29,35 @@ var appsRoleRules = map[string][]string{
 // cluster's components, and appKindsRoleRules its rules: the AppKinds,
 // their status alone, and the KRO definitions they name. App's records'
 // grant is appsRole's; a cluster that registers another kind adds get,
-// list, create and delete on its records (wantKindRules).
+// list, create and delete on its records (wantKindRules). From 0.44.0 the
+// AppKinds are in machines-api's namespace, and their rules,
+// appKindObjectRules, are in a Role there of the same name instead
+// (TestMachinesAPIKindsNamespace).
 const appKindsRole = "machines-api-app-kinds"
 
 var appKindsRoleRules = map[string][]string{
-	"machines.holos.run/appkinds":        {"get", "list", "watch"},
-	"machines.holos.run/appkinds/status": {"get", "update", "patch"},
-	"kro.run/resourcegraphdefinitions":   {"get"},
+	"kro.run/resourcegraphdefinitions": {"get"},
 }
 
-// wantKindRules is appKindsRoleRules with the records of the other kinds a
+var appKindObjectRules = map[string][]string{
+	"machines.holos.run/appkinds":        {"get", "list", "watch"},
+	"machines.holos.run/appkinds/status": {"get", "update", "patch"},
+}
+
+// wantKindRules is appKindsRoleRules, with appKindObjectRules unless the
+// AppKinds are namespaced, and with the records of the other kinds a
 // cluster registers, by their plurals, which the release that writes them
 // creates and deletes, and, from 0.37.0 (marks), patches with a root's
 // ready mark (MachinesAPI.appKinds.marksReady).
-func wantKindRules(marks bool, plurals ...string) map[string][]string {
+func wantKindRules(namespaced, marks bool, plurals ...string) map[string][]string {
 	want := map[string][]string{}
 	for k, v := range appKindsRoleRules {
 		want[k] = slices.Clone(v)
+	}
+	if !namespaced {
+		for k, v := range appKindObjectRules {
+			want[k] = slices.Clone(v)
+		}
 	}
 	for _, p := range plurals {
 		want["machines.holos.run/"+p] = []string{"get", "list", "create", "delete"}
@@ -172,10 +184,11 @@ func pinnedAtLeast(t *testing.T, pins string, minor int) bool {
 // perMember (wantPerMember, else 3) and 25, from 0.18.0, and the
 // ClusterRole, bound to the server, from 0.18.0 on a cluster that names
 // app-definition, with delete on Apps from 0.20.0; and appKindsRole from
-// 0.24.0, on every cluster.
-func checkAppRecords(t *testing.T, cluster string, got appRecordsRender, release, destroys, kinds, definition, marks bool, otherRecords ...string) {
+// 0.24.0, on every cluster, without the AppKinds' own rules where they are
+// namespaced.
+func checkAppRecords(t *testing.T, cluster string, got appRecordsRender, release, destroys, kinds, namespaced, definition, marks bool, otherRecords ...string) {
 	t.Helper()
-	wantKinds := wantKindRules(marks, otherRecords...)
+	wantKinds := wantKindRules(namespaced, marks, otherRecords...)
 	switch {
 	case kinds && (!got.kindsBound || !reflect.DeepEqual(got.kindRules, wantKinds)):
 		t.Errorf("%s: %s = %v, bound %v; want %v, bound to machines-api alone", cluster, appKindsRole, got.kindRules, got.kindsBound, wantKinds)
@@ -252,7 +265,7 @@ func TestMachinesAPIAppRecords(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, "appkind-"+layerKind+".yaml")); err == nil {
 			others = append(others, "persistencelayers", "layerapps", "onyxpreviews")
 		}
-		checkAppRecords(t, cluster, readAppRecords(t, readRenderedObjects(t, dir)), release, destroysApps(t, string(pins)), readsKinds(t, string(pins)), definition, pinnedAtLeast(t, string(pins), 37), others...)
+		checkAppRecords(t, cluster, readAppRecords(t, readRenderedObjects(t, dir)), release, destroysApps(t, string(pins)), readsKinds(t, string(pins)), definition && namespacesKinds(t, string(pins)), definition, pinnedAtLeast(t, string(pins), 37), others...)
 	}
 	if !seen["marina"] {
 		t.Errorf("marina does not both pin machines-api 0.18.0 or later and name app-definition")
@@ -288,7 +301,7 @@ func TestMachinesAPIAppRecords(t *testing.T) {
 		t.Fatalf("holos render component machines-api: %v:\n%s", err, out)
 	}
 	got := readAppRecords(t, readRenderedObjects(t, filepath.Join(dir, "rendered-shipyard", "clusters", "shipyard", "components", "machines-api")))
-	checkAppRecords(t, "shipyard", got, true, destroysApps(t, string(marina)), readsKinds(t, string(marina)), false, pinnedAtLeast(t, string(marina), 37))
+	checkAppRecords(t, "shipyard", got, true, destroysApps(t, string(marina)), readsKinds(t, string(marina)), false, false, pinnedAtLeast(t, string(marina), 37))
 }
 
 // deref is *p, or -1 for nil.

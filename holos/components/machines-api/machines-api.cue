@@ -47,11 +47,15 @@ import (
 // https://github.com/holos-run/machines-api-release/releases/download/v0.43.0/machines-api-crds-v0.43.0.yaml
 // sha256:1beb9def6d25b7b1ef96c6e09facbb36874a74488fb94097557c1321dc999ff9
 //
-// From v0.24.0 the asset also holds the cluster-scoped AppKind's CRD
-// (MachinesAPI.appKinds): the release that reads the kinds of app. Its
+// From v0.24.0 the asset also holds the AppKind's CRD (MachinesAPI.appKinds):
+// the release that reads the kinds of app. Its
 // Machine and Release CRDs are v0.23.0's, byte for byte. A cluster whose
 // pin names it renders an AppKind for each kind (AppKinds,
-// components/app-kinds.cue), in the same sync as the CRD.
+// components/app-kinds.cue), in the same sync as the CRD. The AppKind is
+// cluster-scoped up to v0.43.0 and namespaced from v0.44.0, and the API
+// server refuses the one CRD over the other, so Argo CD cannot compare or
+// sync this component across v0.44.0 until the old CRD is deleted by hand,
+// with the server stopped (holos/README.md, The AppKinds' namespace).
 //
 // They render in this component, beside the server, and Argo CD applies a
 // CustomResourceDefinition before the other kinds of the same sync, as it
@@ -306,8 +310,9 @@ holos: spec: artifacts: [(#FileArtifact & {
 
 		// The server's read of the kinds of app, from the release that
 		// reads them (MachinesAPI.appKinds), on every cluster that runs it,
-		// with App records or not: get, list and watch on the AppKinds, the
-		// write of their status alone, the Ready condition, get on the KRO
+		// with App records or not: get, list and watch on the AppKinds and the
+		// write of their status alone, the Ready condition, in a Role of this
+		// namespace where they are in it (appKinds.namespaced); get on the KRO
 		// definitions they name, and get and list on the records of every
 		// kind but App, whose grant is above, with create and delete from
 		// the release that writes them (appKinds.writesRecords), and patch
@@ -316,7 +321,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 		if MA.appKinds.released {
 			let R = MA.appKinds.clusterRole
 			let Others = [for P in MA.appKinds.recordPlurals if P != KRO.app.plural {P}]
-			ClusterRole: (R): rules: list.Concat([[{
+			let KindRules = [{
 				apiGroups: [MA.group]
 				resources: ["appkinds"]
 				verbs: ["get", "list", "watch"]
@@ -324,7 +329,24 @@ holos: spec: artifacts: [(#FileArtifact & {
 				apiGroups: [MA.group]
 				resources: ["appkinds/status"]
 				verbs: ["get", "update", "patch"]
-			}, {
+			}]
+			if MA.appKinds.namespaced {
+				let L = MA.appKinds.role
+				Role: (L): {
+					metadata: namespace: NS
+					rules: KindRules
+				}
+				RoleBinding: (L): {
+					metadata: namespace: NS
+					roleRef: {
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "Role"
+						name:     L
+					}
+					subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
+				}
+			}
+			ClusterRole: (R): rules: list.Concat([[if !MA.appKinds.namespaced for K in KindRules {K}], [{
 				apiGroups: ["kro.run"]
 				resources: ["resourcegraphdefinitions"]
 				verbs: ["get"]
@@ -1039,7 +1061,7 @@ let OnAppRoles = {
 //   - MACHINES_API_RULES_FILE, the guard rails' JSON from the ConfigMap
 //     MachinesAPI.rulesConfigMap, mounted read-only at
 //     MachinesAPI.rulesDir. Releases before the one that reads it ignore it.
-let Env = list.Concat([Base, OnRegion.env, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnDataServices.env, OnCredentials.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env, OnSets.env, OnCreatorClient.env])
+let Env = list.Concat([Base, OnRegion.env, OnSubstrate.env, OnRequestPath.env, OnWorkerLogs.env, OnSecrets.env, OnDataServices.env, OnKinds.env, OnCredentials.env, OnRegistryFront.env, OnAppRoles.env, OnLogin.env, OnSets.env, OnCreatorClient.env])
 
 // OnRegion is the cluster's one region (MachinesAPI.region), when it has
 // one; empty otherwise: MACHINES_API_REGION, the code, which every release
@@ -1212,6 +1234,15 @@ let OnDataServices = {
 		]
 	}
 	env: [if MA.dataServices.enabled for X in Set.env {X}]
+}
+
+// OnKinds is the server's namespace of the AppKinds, its own, where they are
+// in it (MachinesAPI.appKinds.namespaced); empty otherwise:
+// MACHINES_API_KINDS_NAMESPACE, the one namespace it reads them from. While
+// that has none, or the cluster serves no AppKind there, the server refuses
+// every call that needs a kind.
+let OnKinds = {
+	env: [if MA.appKinds.namespaced {name: "MACHINES_API_KINDS_NAMESPACE", value: NS}]
 }
 
 // OnCredentials is the server's credential provider (MachinesAPI.credentials),
