@@ -43,13 +43,13 @@ spec:
                 name: ${schema.spec.postgres}
           id: postgresService
           readyWhen:
-            - ${postgresService.?status.?namespace.orValue('') != ''}
+            - ${postgresService.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
         - externalRef:
             apiVersion: v1
             kind: Secret
             metadata:
                 name: postgres-credentials
-                namespace: ${postgresService.status.namespace}
+                namespace: ${postgresService.metadata.name}
           id: postgresOwner
           includeWhen:
             - ${postgresService.spec.creator.issuer == schema.spec.creator.issuer && postgresService.spec.creator.subject == schema.spec.creator.subject}
@@ -60,7 +60,7 @@ spec:
             kind: Secret
             metadata:
                 name: postgres-user-member
-                namespace: ${postgresService.status.namespace}
+                namespace: ${postgresService.metadata.name}
           id: postgresMember
           includeWhen:
             - ${postgresService.spec.creator.issuer == schema.spec.creator.issuer && postgresService.spec.creator.subject == schema.spec.creator.subject && postgresService.spec.?postgres.?users.orValue([]).exists(u, u.name == 'member' && u.role == 'writer')}
@@ -71,7 +71,7 @@ spec:
             kind: Secret
             metadata:
                 name: postgres-server-ca
-                namespace: ${postgresService.status.namespace}
+                namespace: ${postgresService.metadata.name}
           id: postgresCA
           includeWhen:
             - ${postgresService.spec.creator.issuer == schema.spec.creator.issuer && postgresService.spec.creator.subject == schema.spec.creator.subject}
@@ -84,13 +84,13 @@ spec:
                 name: ${schema.spec.valkey}
           id: valkeyService
           readyWhen:
-            - ${valkeyService.?status.?namespace.orValue('') != ''}
+            - ${valkeyService.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
         - externalRef:
             apiVersion: v1
             kind: Secret
             metadata:
                 name: valkey-credentials
-                namespace: ${valkeyService.status.namespace}
+                namespace: ${valkeyService.metadata.name}
           id: valkeyCredentials
           includeWhen:
             - ${valkeyService.spec.creator.issuer == schema.spec.creator.issuer && valkeyService.spec.creator.subject == schema.spec.creator.subject}
@@ -101,7 +101,7 @@ spec:
             kind: Secret
             metadata:
                 name: valkey-server-ca
-                namespace: ${valkeyService.status.namespace}
+                namespace: ${valkeyService.metadata.name}
           id: valkeyCA
           includeWhen:
             - ${valkeyService.spec.creator.issuer == schema.spec.creator.issuer && valkeyService.spec.creator.subject == schema.spec.creator.subject}
@@ -111,14 +111,23 @@ spec:
           template:
             apiVersion: v1
             data:
-                postgresCA: ${postgresCA.data['ca.crt']}
-                postgresMemberURL: ${postgresMember.data.uri}
-                postgresOwnerURL: ${postgresOwner.data.uri}
-                redisCA: ${valkeyCA.data['ca.crt']}
-                redisURL: ${valkeyCredentials.data.uri}
+                postgresCA: ${dyn(base64.encode(postgresCA.data['ca.crt']))}
+                postgresOwnerURL: ${dyn(base64.encode(postgresOwner.data['uri']))}
+                redisCA: ${dyn(base64.encode(valkeyCA.data['ca.crt']))}
+                redisURL: ${dyn(base64.encode(valkeyCredentials.data['uri']))}
             kind: Secret
             metadata:
                 name: layer-managed-services
+                namespace: ${claim.status.namespace}
+            type: Opaque
+        - id: secretManagedMember
+          template:
+            apiVersion: v1
+            data:
+                postgresMemberURL: ${dyn(base64.encode(postgresMember.data['uri']))}
+            kind: Secret
+            metadata:
+                name: layer-managed-member
                 namespace: ${claim.status.namespace}
             type: Opaque
         - id: passwordOnyxUserAuth
@@ -352,6 +361,7 @@ spec:
                     - ""
                   resourceNames:
                     - layer-managed-services
+                    - layer-managed-member
                     - onyx-user-auth
                     - layer-s3-access-key
                     - layer-s3-secret-key
@@ -412,13 +422,14 @@ spec:
                     machines.holos.run/after-externalSecretS3AccessKey: ${externalSecretS3AccessKey.metadata.name}
                     machines.holos.run/after-externalSecretS3MemberSecretKey: ${externalSecretS3MemberSecretKey.metadata.name}
                     machines.holos.run/after-externalSecretS3SecretKey: ${externalSecretS3SecretKey.metadata.name}
+                    machines.holos.run/after-secretManagedMember: ${secretManagedMember.metadata.name}
                     machines.holos.run/after-secretManagedServices: ${secretManagedServices.metadata.name}
                 name: layer-set-secrets
                 namespace: ${claim.status.namespace}
             spec:
                 data:
                     - remoteRef:
-                        key: layer-managed-services
+                        key: layer-managed-member
                         property: postgresMemberURL
                       secretKey: postgresMemberURL
                     - remoteRef:
@@ -492,6 +503,10 @@ spec:
                         property: postgresOwnerURL
                       secretKey: postgresOwnerURL
                     - remoteRef:
+                        key: layer-managed-member
+                        property: postgresMemberURL
+                      secretKey: postgresMemberURL
+                    - remoteRef:
                         key: layer-managed-services
                         property: postgresCA
                       secretKey: postgresCA
@@ -539,6 +554,7 @@ spec:
                         data:
                             DATABASE_CA_PEM: '{{ .postgresCA }}'
                             DATABASE_URL: '{{ .postgresOwnerURL }}'
+                            HOLOS_MEMBER_DATABASE_URL: '{{ .postgresMemberURL }}'
                             HOLOS_MEMBER_OPENSEARCH_PASSWORD: '{{ .opensearchMember }}'
                             HOLOS_MEMBER_OPENSEARCH_USERNAME: onyx_member
                             HOLOS_MEMBER_S3_ACCESS_KEY_ID: onyx-member

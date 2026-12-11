@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "b4ae15d6aa669b6e90bccb7530f25cba98573bdd4142da290cb2bae170df2c80",
+  "tree": "5fa5d2986964eef6616ce028d35b78de96b0744dfc04a2c9283ca1ea1d6ad4e0",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -10715,7 +10715,7 @@
     {
       "path": "clusters/marina/components/app-definition/resourcegraphdefinition-persistence-layer-v2.yaml",
       "digest": {
-        "sha256": "88067e971cb9d32d34a115f08c92d1411dfd4e6d1b42bda2a30665e8f8a81482"
+        "sha256": "2368449c55f8cc98098abb634b108246012960741c896f537a2b28982b73999f"
       },
       "component": "marina:app-definition"
     },
@@ -10806,7 +10806,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-kro-app-guard.yaml",
       "digest": {
-        "sha256": "e3ad48c4af2622979f16b8dddcbe5d0184d7dfedecd4f00e50aa11120d1678da"
+        "sha256": "fb5150528dac92253887c7e6cddafce2384547323f2a58925e59b0c95ee8f58d"
       },
       "component": "marina:app-definition"
     },
@@ -10814,6 +10814,13 @@
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-kro-app-kinds-guard.yaml",
       "digest": {
         "sha256": "cb81f3f8ea288eba32c91f8d149a4737b97ba674355039ab3fa1e12732a96a03"
+      },
+      "component": "marina:app-definition"
+    },
+    {
+      "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-machines-api-set-secret-writers.yaml",
+      "digest": {
+        "sha256": "9147806d5eacf1afcfe81035428fc46ae490f1bb4ed0c34228255c51ca5ebe4c"
       },
       "component": "marina:app-definition"
     },
@@ -10905,6 +10912,13 @@
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicybinding-kro-app-kinds-guard.yaml",
       "digest": {
         "sha256": "3021d3e43abf730b6358455049bcdc1ab36f66a9e2a8a704aabf990ad951c338"
+      },
+      "component": "marina:app-definition"
+    },
+    {
+      "path": "clusters/marina/components/app-definition/validatingadmissionpolicybinding-machines-api-set-secret-writers.yaml",
+      "digest": {
+        "sha256": "3debf87fe5dd3d4bba2a24a82ba4644c441f327d8ee9e0115804c55fd0faa929"
       },
       "component": "marina:app-definition"
     },
