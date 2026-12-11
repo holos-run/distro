@@ -177,11 +177,13 @@ pins: marina: {
 	// Attachments), with the patch on their records that distro #399 granted. 0.47.0 serves
 	// fly mpg users and fly mpg databases through a managed Postgres's spec.postgres.users and
 	// spec.postgres.databases (holos-run/machines-api, README Users and databases), which the
-	// managed-postgres definition makes, grants and reports on in the same change.
+	// managed-postgres definition makes, grants and reports on in the same change. 0.48.0 answers
+	// stock fly redis with a managed Valkey (holos-run/machines-api, README fly redis), and reads
+	// the platform's reserved names from the policy app-record, granted in the same change.
 	machinesAPI: {
-		version:       "0.47.0"
-		digest:        "sha256:06bbdee40f35254cc4e5c0c95a2fac390c9a7e128892d9bb84e9996888c00807"
-		initDigest:    "sha256:9bb6602da93f5b29fa0c6eaddcd2d92a33d9ea16e0e26b264333e1911cf90378"
+		version:       "0.48.0"
+		digest:        "sha256:4f3de8a3af76274472cee914120a317cd5a06492db9168020da3f1bfc261a2a5"
+		initDigest:    "sha256:5d334cf0465db3aac20fccd93ab03b41b137c4b5d1ccecc33ff0eac212b6a143"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true

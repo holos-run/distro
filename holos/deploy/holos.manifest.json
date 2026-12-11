@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "c27adcd1e55e77ce6b2f9469a86f9bfca938948e0f0255a349e1eda1e75eeb57",
+  "tree": "74cbcbc773d899af0665b6cb18cdc3e638be474ac88e800703a3ee1a2cd08c74",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -15384,6 +15384,13 @@
       "component": "marina:machines-api"
     },
     {
+      "path": "clusters/marina/components/machines-api/clusterrole-machines-api-platform-names.yaml",
+      "digest": {
+        "sha256": "3e419daaa1254fb17f220a676d84d0586c2fb271ba3dcfa4255cf5abb43cda10"
+      },
+      "component": "marina:machines-api"
+    },
+    {
       "path": "clusters/marina/components/machines-api/clusterrolebinding-machines-api-app-kinds.yaml",
       "digest": {
         "sha256": "e87d274feacd9399cd6221d29e5e8c5408194871637459a3a325434686a471a5"
@@ -15408,6 +15415,13 @@
       "path": "clusters/marina/components/machines-api/clusterrolebinding-machines-api-data-services.yaml",
       "digest": {
         "sha256": "95aa43581a5f9ba8d3cdf28e25c07733917fe6a1978c2b15fc8cc0090133730f"
+      },
+      "component": "marina:machines-api"
+    },
+    {
+      "path": "clusters/marina/components/machines-api/clusterrolebinding-machines-api-platform-names.yaml",
+      "digest": {
+        "sha256": "e8c8a045c76f12ea6089002ca2508e5f69795df82a206a3ce8ca55bdb184715b"
       },
       "component": "marina:machines-api"
     },
@@ -15470,7 +15484,7 @@
     {
       "path": "clusters/marina/components/machines-api/deployment-machines-api.yaml",
       "digest": {
-        "sha256": "01b94ba7636c1dbaf0b268e28189d861c09fc98132a94b57e6464f611449cfef"
+        "sha256": "858995efb6480919ed0045c9baf0289d0851290e025b7e1f43c9dbe40352e08b"
       },
       "component": "marina:machines-api"
     },
@@ -15552,6 +15566,13 @@
       "component": "marina:machines-api"
     },
     {
+      "path": "clusters/marina/components/machines-api/role-machines-api-platform-names.yaml",
+      "digest": {
+        "sha256": "c4689b3ed9e5cac3140e38789a8ee40db487546609225862fa74f7ff8c891129"
+      },
+      "component": "marina:machines-api"
+    },
+    {
       "path": "clusters/marina/components/machines-api/role-machines-api-platform-reader.yaml",
       "digest": {
         "sha256": "8275994cb80d6b09614fa934a7238163b55bceeb843b47f5edc98a2c7833fd00"
@@ -15583,6 +15604,13 @@
       "path": "clusters/marina/components/machines-api/rolebinding-machines-api-credentials.yaml",
       "digest": {
         "sha256": "c7429e1ca3f2d252162fe1189ce6a995aea3b9a98c9e07649fefae4c7faafa17"
+      },
+      "component": "marina:machines-api"
+    },
+    {
+      "path": "clusters/marina/components/machines-api/rolebinding-machines-api-platform-names.yaml",
+      "digest": {
+        "sha256": "3838ad54497a32403582f3750213cc4140e754e75b86ea09bdf2828a2d97ba3b"
       },
       "component": "marina:machines-api"
     },
