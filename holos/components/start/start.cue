@@ -1,0 +1,255 @@
+package holos
+
+import (
+	"encoding/yaml"
+	"list"
+	"strings"
+)
+
+// start is the cluster's start page, at start.<ingressDomain>: one page of
+// links to what runs on the cluster, the platform's own services and the
+// live app, served by ghcr.io/holos-run/start (Cluster.pins.start) from
+// holos-run/container-builder. It is laid out as hello is: an ambient
+// namespace, its own ServiceAccount, a Deployment and a Service, and a route
+// on the ingress Gateway's https listener.
+//
+// The page's data file is the ConfigMap start, rendered here from the
+// platform's own facts, the ingress Gateway's hosts (IngressGateway.hosts)
+// and the cluster's live layer (Cluster.liveLayer), so the page never names
+// a service the cluster does not route. The server reads the file again
+// every few seconds, so a change to the ConfigMap needs no restart of the
+// pod. The page is behind no sign-in, as the hostnames themselves are not:
+// it lists nothing a person on the network could not find from DNS, and no
+// address and no credential.
+
+let Pins = Cluster.pins.start
+let Name = "start"
+let Port = 8080
+let Labels = {"app.kubernetes.io/name": Name}
+let ConfigDir = "/etc/start"
+let ConfigFile = "start.yaml"
+
+// StartPage is the page's data, start.yaml, in the image's schema
+// (container-builder's start/README.md, Data file).
+StartPage: {
+	// groups are the page's sections, in order.
+	groups: {
+		apps:     "Apps"
+		platform: "Platform"
+	}
+
+	// hosts is a title and a one-line description for each host of the
+	// ingress Gateway's (IngressGateway.hosts), and component, the registry
+	// entry that serves it, which the cluster must take for the page to
+	// link it: a host is reserved on every cluster, but only routed where
+	// its component renders. listed false marks a host that is no page a
+	// person opens. A host with no entry here still gets a link, under its
+	// own name and with no description, so a new service shows up at once;
+	// holos/rendertest's TestStartPage fails until it has an entry.
+	hosts: [HOST=string]: {
+		title:       string
+		description: string
+		component:   string | *HOST
+		listed:      bool | *true
+	}
+	hosts: {
+		argocd: {
+			title:       "Argo CD"
+			description: "The platform's Applications and their sync status"
+		}
+		hello: {
+			title:       "Hello"
+			description: "An echo service, to check the path through the ingress gateway"
+		}
+		kagent: {
+			title:       "kagent"
+			description: "Agents that run on Agent Substrate"
+		}
+		keycloak: {
+			title:       "Keycloak"
+			description: "Sign-in: the realm's people, groups and clients"
+		}
+		"machines-api": {
+			title:       "Machines API"
+			description: "The API the fly CLI talks to; not a web page"
+		}
+		quay: {
+			title:       "Quay"
+			description: "The cluster's container registry"
+		}
+		secrets: {
+			title:       "Secrets Manager"
+			description: "The platform's secrets and who may read them"
+			component:   "secrets-manager"
+		}
+		temporal: {
+			title:       "Temporal"
+			description: "Workflows and their history"
+		}
+		toolhive: {
+			title:       "ToolHive"
+			description: "The MCP server for agents, at /mcp; not a web page"
+		}
+		// Not pages: Temporal's frontend gRPC, the render worker's push
+		// webhook, and this page itself.
+		"temporal-grpc": {
+			title:       "Temporal gRPC"
+			description: "Temporal's frontend, for SDKs and the CLI"
+			component:   "temporal"
+			listed:      false
+		}
+		"render-worker": {
+			title:       "Render worker"
+			description: "The render worker's push webhook"
+			listed:      false
+		}
+		start: {
+			title:       "Start"
+			description: "This page"
+			listed:      false
+		}
+	}
+
+	// taken are the registry entries this cluster takes, and tabled the
+	// hosts with an entry in hosts.
+	let Taken = [for C in clusterRegistry[Cluster.name] {C.name}]
+	let Tabled = [for HOST, _ in hosts {HOST}]
+
+	// platform are the links to the platform's services: each host with an
+	// entry that is listed and whose component the cluster takes, and each
+	// host with none, under its own name.
+	let Platform = list.Concat([
+		[for HOST, URL in IngressGateway.hosts if list.Contains(Tabled, HOST)
+			let T = hosts[HOST] if T.listed && list.Contains(Taken, T.component) {
+				title:       T.title
+				description: T.description
+				url:         "https://\(URL)/"
+				group:       groups.platform
+			}],
+		[for HOST, URL in IngressGateway.hosts if !list.Contains(Tabled, HOST) {
+			title: HOST
+			url:   "https://\(URL)/"
+			group: groups.platform
+		}],
+	])
+
+	// live is the link to the live Onyx app, <layer>-live, the
+	// onyx-live app of the cluster's live layer, in the apps' zone
+	// (MachinesAPI.appDomain), on a cluster that sets Cluster.liveLayer and
+	// runs the preview kinds (PersistenceLayer.enabled). Where it does not
+	// run them, the layer's live app cannot exist, so there is no link.
+	let Live = [if Cluster.liveLayer != _|_ if PersistenceLayer.enabled {
+		title:       "Onyx (live)"
+		description: "The live Onyx app, from the fork's default branch"
+		url:         "https://\(Cluster.liveLayer)-live.\(MachinesAPI.appDomain)/"
+		group:       groups.apps
+	}]
+
+	data: {
+		cluster: Cluster.name
+		domain:  IngressGateway.domain
+		"groups": [groups.apps, groups.platform]
+		links: [for L in list.Concat([Live, list.Sort(Platform, {
+			x:    _
+			y:    _
+			less: strings.ToLower(x.title) < strings.ToLower(y.title)
+		})]) {
+			// Each field in a conditional, as CUE puts the fields of a
+			// conditional before the others, and the file reads best in
+			// the schema's order.
+			if L.description != _|_ {title: L.title, url: L.url, description: L.description, group: L.group}
+			if L.description == _|_ {title: L.title, url: L.url, group: L.group}
+		}]
+	}
+}
+
+holos: spec: artifacts: [(#ResourcesArtifact & {
+	resources: {
+		// Its route is on the ingress Gateway's shared listener, which
+		// admits the platform's namespaces alone (IngressGateway.routes).
+		Namespace: (Name): metadata: labels: Istio.ambient & IngressGateway.routes
+
+		// Its own ServiceAccount, so its mesh identity is its own.
+		ServiceAccount: (Name): metadata: namespace: Name
+
+		ConfigMap: (Name): {
+			metadata: namespace: Name
+			data: (ConfigFile):  yaml.Marshal(StartPage.data)
+		}
+
+		Deployment: (Name): {
+			metadata: namespace: Name
+			spec: {
+				selector: matchLabels: Labels
+				template: {
+					metadata: labels: Labels
+					spec: {
+						serviceAccountName:           Name
+						automountServiceAccountToken: false
+						securityContext: {
+							runAsNonRoot: true
+							runAsUser:    65532
+							runAsGroup:   65532
+							seccompProfile: type: "RuntimeDefault"
+						}
+						containers: [{
+							name:  Name
+							image: "ghcr.io/holos-run/start:\(Pins.version)@\(Pins.digest)"
+							args: ["-listen", ":\(Port)", "-config", "\(ConfigDir)/\(ConfigFile)"]
+							ports: [{name: "http", containerPort: Port}]
+							// The kubelet's probe reaches an ambient pod from
+							// 169.254.7.127, which cilium-resources' policy
+							// admits.
+							livenessProbe: httpGet: {
+								path: "/healthz"
+								port: "http"
+							}
+							readinessProbe: httpGet: {
+								path: "/healthz"
+								port: "http"
+							}
+							resources: {
+								requests: {cpu: "10m", memory: "16Mi"}
+								limits: memory: "64Mi"
+							}
+							securityContext: {
+								allowPrivilegeEscalation: false
+								readOnlyRootFilesystem:   true
+								capabilities: drop: ["ALL"]
+							}
+							// The ConfigMap as a directory, not a subPath, so
+							// the kubelet updates the file when the ConfigMap
+							// changes and the server reads it again.
+							volumeMounts: [{
+								name:      "config"
+								mountPath: ConfigDir
+								readOnly:  true
+							}]
+						}]
+						volumes: [{
+							name: "config"
+							configMap: name: Name
+						}]
+					}
+				}
+			}
+		}
+
+		Service: (Name): {
+			metadata: namespace: Name
+			spec: {
+				selector: Labels
+				ports: [{name: "http", port: 80, targetPort: "http"}]
+			}
+		}
+
+		HTTPRoute: (Name): {
+			metadata: namespace: Name
+			spec: {
+				parentRefs: [IngressGateway.parentRef]
+				hostnames: [IngressGateway.hosts[Name]]
+				rules: [{backendRefs: [{name: Name, port: 80}]}]
+			}
+		}
+	}
+}).artifact]

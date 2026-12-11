@@ -1503,6 +1503,7 @@ func (u *up) ending(ctx context.Context) error {
 	b.WriteString(u.trustStep(ctx, domain))
 	fmt.Fprintf(&b, "Then, in a browser on this machine:\n\n")
 	for _, s := range []struct{ host, what string }{
+		{"start", "the start page: a link to each of the cluster's services"},
 		{"argocd", "Argo CD: Log in via Keycloak"},
 		{"keycloak", "Keycloak"},
 		{"hello", "a sample page behind the gateway"},

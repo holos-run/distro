@@ -1214,6 +1214,7 @@ entries have no hand step.
 | `management-namespaces` | The Secrets Manager's management organization `seabank-org-platform` and project `seabank-prj-platform`, and the `RoleBinding` granting the server its `secrets` verbs in the project |
 | `ingress-gateway` | The `ingress` `Gateway` in `istio-ingress` at the pinned address, its `*.treasury.bank.internal` certificate, the HTTP to HTTPS redirect, Argo CD's `HTTPRoute`, the `ate` passthrough listener for `*.ate.treasury.bank.internal` on a cluster that names `substrate-shim`, the `k8s` passthrough listener for `k8s.treasury.bank.internal`, and the `apps` listener for the fly apps' zone, `*.app.<cluster>.bank.internal`, with its own certificate, on a cluster that names `machines-api` |
 | `hello` | An echo service in the ambient namespace `hello`, at `hello.treasury.bank.internal` |
+| `start` | The cluster's start page, `ghcr.io/holos-run/start` by digest, in the ambient namespace `start`, at `start.treasury.bank.internal`, behind no sign-in: a link to each host of the ingress Gateway whose component the cluster takes, but those that are no page, and on a cluster that sets `liveLayer`, to its live Onyx app, from the ConfigMap `start` the component renders (`components/start`) |
 | `ceph-csi-rbd` | ceph-csi 3.17.2's RBD driver from its `ceph-csi-rbd` chart, in `ceph-csi-rbd` (privileged), against the hosts' Ceph, and the default StorageClass `ceph-rbd` |
 | `local-path` | local-path-provisioner v0.0.37 from its release manifest, in `local-path-storage` (privileged), and the `local-path` StorageClass, not the default |
 | `metrics-server` | metrics-server 0.9.0 from its `metrics-server` chart 3.14.0, image by digest, on every cluster, in `kube-system`: the resource metrics API, the `APIService` `v1beta1.metrics.k8s.io` that `kubectl top` and the HorizontalPodAutoscaler read (metrics-server, below) |
@@ -2141,7 +2142,7 @@ is `hostPort` (Variants, above).
   does not answer. The label is on each `Namespace` whose component renders a
   route there: `argocd`, `hello`, `kagent`, `keycloak`, `machines-api` (its
   API's route; every app's, `signin-<app>`, is on `apps`), `quay`, `secrets-manager`,
-  `temporal` and `toolhive`, where the cluster takes them. A component that adds a route on
+  `start`, `temporal` and `toolhive`, where the cluster takes them. A component that adds a route on
   `https` labels its namespace with `IngressGateway.routes`, and
   holos/rendertest's `TestSharedListenerNamespaces` fails the render of a
   route on the listener in a namespace without it, and a claim's namespace
@@ -8143,8 +8144,8 @@ secret and so decrypt the session of another of the claim's people, whose
 tokens are for the claim's client and open nothing else, or put a pod of
 theirs behind the proxy's `Service`. A viewer's trust in the route is trust in
 the claim's owners and editors.
-`hello` is a platform component and stays open to anyone who reaches the
-gateway.
+`hello` and `start`, the start page, are platform components and stay open,
+on purpose, to anyone who reaches the gateway.
 
 **Checking it.** With the admin kubeconfig, as a platform owner, or as the
 claim's owner in its namespace:

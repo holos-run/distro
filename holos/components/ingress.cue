@@ -66,7 +66,10 @@ IngressGateway: {
 		keycloak:       _
 		"machines-api": _
 		if Quay.enabled {quay: _}
-		secrets:  _
+		secrets: _
+		// The cluster's start page, a link to each of the others
+		// (components/start).
+		start: _
 		// Temporal's web UI and its frontend's gRPC, where the cluster
 		// names temporal (components/temporal.cue).
 		if Takes.temporal {

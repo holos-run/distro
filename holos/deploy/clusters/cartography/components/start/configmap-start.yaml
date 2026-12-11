@@ -1,0 +1,41 @@
+apiVersion: v1
+data:
+    start.yaml: |
+        cluster: cartography
+        domain: cartography.bank.internal
+        groups:
+          - Apps
+          - Platform
+        links:
+          - title: Argo CD
+            url: https://argocd.cartography.bank.internal/
+            description: The platform's Applications and their sync status
+            group: Platform
+          - title: Hello
+            url: https://hello.cartography.bank.internal/
+            description: An echo service, to check the path through the ingress gateway
+            group: Platform
+          - title: kagent
+            url: https://kagent.cartography.bank.internal/
+            description: Agents that run on Agent Substrate
+            group: Platform
+          - title: Keycloak
+            url: https://keycloak.cartography.bank.internal/
+            description: 'Sign-in: the realm''s people, groups and clients'
+            group: Platform
+          - title: Quay
+            url: https://quay.cartography.bank.internal/
+            description: The cluster's container registry
+            group: Platform
+          - title: Secrets Manager
+            url: https://secrets.cartography.bank.internal/
+            description: The platform's secrets and who may read them
+            group: Platform
+          - title: ToolHive
+            url: https://toolhive.cartography.bank.internal/
+            description: The MCP server for agents, at /mcp; not a web page
+            group: Platform
+kind: ConfigMap
+metadata:
+    name: start
+    namespace: start

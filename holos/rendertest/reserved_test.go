@@ -45,6 +45,7 @@ func TestClaimReservedNames(t *testing.T) {
 	}{
 		{name: "secrets", fails: true},
 		{name: "hello", fails: true},
+		{name: "start", fails: true},
 		{name: "machines-api", fails: true},
 		{name: "k8s", fails: true},
 		{name: "api", fails: true},

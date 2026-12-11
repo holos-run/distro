@@ -96,6 +96,7 @@ data:
     secrets: the platform serves a host of that name
     secrets-manager: a component of the platform has it
     splunk: a project claim of the platform has it
+    start: a component of the platform has it
     substrate: a component of the platform has it
     substrate-shim: a component of the platform has it
     svc-quay-controller: it is a person's username

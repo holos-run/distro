@@ -1,0 +1,49 @@
+apiVersion: v1
+data:
+    start.yaml: |
+        cluster: marina
+        domain: marina.bank.internal
+        groups:
+          - Apps
+          - Platform
+        links:
+          - title: Onyx (live)
+            url: https://onyx-6fb7-live.app.marina.bank.internal/
+            description: The live Onyx app, from the fork's default branch
+            group: Apps
+          - title: Argo CD
+            url: https://argocd.marina.bank.internal/
+            description: The platform's Applications and their sync status
+            group: Platform
+          - title: Hello
+            url: https://hello.marina.bank.internal/
+            description: An echo service, to check the path through the ingress gateway
+            group: Platform
+          - title: kagent
+            url: https://kagent.marina.bank.internal/
+            description: Agents that run on Agent Substrate
+            group: Platform
+          - title: Keycloak
+            url: https://keycloak.marina.bank.internal/
+            description: 'Sign-in: the realm''s people, groups and clients'
+            group: Platform
+          - title: Machines API
+            url: https://machines-api.marina.bank.internal/
+            description: The API the fly CLI talks to; not a web page
+            group: Platform
+          - title: Quay
+            url: https://quay.marina.bank.internal/
+            description: The cluster's container registry
+            group: Platform
+          - title: Secrets Manager
+            url: https://secrets.marina.bank.internal/
+            description: The platform's secrets and who may read them
+            group: Platform
+          - title: ToolHive
+            url: https://toolhive.marina.bank.internal/
+            description: The MCP server for agents, at /mcp; not a web page
+            group: Platform
+kind: ConfigMap
+metadata:
+    name: start
+    namespace: start

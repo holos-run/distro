@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "636281ae8691e8b4c09d11ccffd302519c9e6050bebee2730e20bc653fb0e03b",
+  "tree": "cf64a80d70e34c02725fc62532369b03ac9e13dbf1f80356e42b7219e8d49c7f",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -90,7 +90,7 @@
     {
       "path": "clusters/ate1/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "2580b9184d1bdb1bbaea4c22db7c4c2fc98414def5d523a364c635ce99445d46"
+        "sha256": "7877cc4604fc03510b6de145cc5d5a5df810972655368b04e6040f67d18b12e2"
       },
       "component": "ate1:argocd-apps"
     },
@@ -104,7 +104,7 @@
     {
       "path": "clusters/ate1/components/argocd-apps/application-ceph-csi-rbd.yaml",
       "digest": {
-        "sha256": "40c93874398e948d31a8b37a535d8197be2c44302f72e90b476bac01f06d8b5d"
+        "sha256": "97b8753b8237abf960ba68e2aa1890532827aea34fea243555fbd7231b6eb08e"
       },
       "component": "ate1:argocd-apps"
     },
@@ -195,28 +195,28 @@
     {
       "path": "clusters/ate1/components/argocd-apps/application-keycloak-operator.yaml",
       "digest": {
-        "sha256": "a2263950796751eb40b2cd37125240356cfa780eaa9e2f92ec164c4e07310b3e"
+        "sha256": "7620a444015ba20d424ee332934d01fc0021a4b80a315361bea5b243f007e5ac"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-keycloak-realm.yaml",
       "digest": {
-        "sha256": "1215f3c6dd16ddc4ba815c78a797ce23e176ecb066d0acdbfd3b3dddb5d43017"
+        "sha256": "54585481fb2ddb8b28bf17b37bad0de2cc41cd13857f2a83fc8525d5971b7538"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-keycloak.yaml",
       "digest": {
-        "sha256": "ab9811a55f990bb739c6f95cffbb3575f724171d3ea3b3aef9ae4bc352069c54"
+        "sha256": "ac6fe44b6a4a23f799f58fbe0097887d7ae918ecdb78371f6e6b814b698ab449"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-local-path.yaml",
       "digest": {
-        "sha256": "c41376452e957ec0f28722210d301e5f1258c35d447435fdfe0fb52d1f53c760"
+        "sha256": "d5345a92c3836b334a15778d2534e48c1bd3343feb2d47be3c09410e67443d5c"
       },
       "component": "ate1:argocd-apps"
     },
@@ -230,7 +230,7 @@
     {
       "path": "clusters/ate1/components/argocd-apps/application-metrics-server.yaml",
       "digest": {
-        "sha256": "e300f5b68d495263f0f2d4c7e698aa4cfa1e923d49f3d7824918ea74640c9c93"
+        "sha256": "e9ca1037f70e9ccff021811a6322ba01a96f6e61b60583f1139ea656e4d52ec7"
       },
       "component": "ate1:argocd-apps"
     },
@@ -251,56 +251,63 @@
     {
       "path": "clusters/ate1/components/argocd-apps/application-project-ateone.yaml",
       "digest": {
-        "sha256": "d859b1d841bae2ccf508237634dd64dfb55bac1444f4faac8757408d0456fcba"
+        "sha256": "a8c90aa196b3cf921b3970e82a055264e79fdb5f59e376bacf45ff9b12060000"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-quay.yaml",
       "digest": {
-        "sha256": "9b902e065ac796746bde4aaf610feb104f323b3a7b5bfe148f42e5a5aa19d1f1"
+        "sha256": "4e52d925d27a3ad494c6ad1074c2c8a8a144cf49a0565efe0b142a4053efad32"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-rustfs.yaml",
       "digest": {
-        "sha256": "9cd655c52482f480dbb4ed810c2dafa82e339df587d775f036e93946db7d228d"
+        "sha256": "6dc1e7167e393b6e4a2aa6b87f2ccb9defb8fb3f65493b91e154b313e57d9b69"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "49abfc405d1239286a3f6e70303530c09ba2ee0692f2a581d48828a20663614f"
+        "sha256": "e2cc0b2501cc2a67896927cde9f8998bf970ea31c050f203dcb96b8ab47932af"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-seabank-controller.yaml",
       "digest": {
-        "sha256": "4763de511b143471ee0903c75fdc0304d0554ec2b093b7f529bfec16edfb0b23"
+        "sha256": "e39e96a827d96e19a5150076886a3e5e8f37654d008b4f70474f37e01f06aeb2"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-secrets-manager.yaml",
       "digest": {
-        "sha256": "71ce613f91d729a41a48e2b02d97ffd895afc4dd23af6ad0051f98367584a50c"
+        "sha256": "d688c14409bc8a91a46fe67442113459d06971cb2a22c3800c84e27978337444"
+      },
+      "component": "ate1:argocd-apps"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-start.yaml",
+      "digest": {
+        "sha256": "f73e9b7773dc66606805757d77e314f8fadf90814db71ccf4f93e979097ab041"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-substrate-shim.yaml",
       "digest": {
-        "sha256": "768f5476eb170a184bae130e37d9d26a5dcc22195297981ef204f5cdf29f4618"
+        "sha256": "c74e76c69eeadc37319c50e09b8c9032572aa41bc47757cb23358025fa5acd23"
       },
       "component": "ate1:argocd-apps"
     },
     {
       "path": "clusters/ate1/components/argocd-apps/application-substrate.yaml",
       "digest": {
-        "sha256": "9a97f1a331f4d38601db4f44e566fb38796ff5ad0f0299276e41cdcb4b049bcc"
+        "sha256": "426a140d4ba7c9e4c2387e68cba80a7714f057b3ea47482a7cb60992485e4ad8"
       },
       "component": "ate1:argocd-apps"
     },
@@ -3095,14 +3102,14 @@
     {
       "path": "clusters/ate1/components/project-ateone/application-ateone.yaml",
       "digest": {
-        "sha256": "2a6a67842c8a66f053b53bc3f658683e5d448dbc0bd4ff72576820af3500f991"
+        "sha256": "63dabadbed71cfb4b6dc88c342e54de75503e0d14d8bed3e53fb535f791ff30d"
       },
       "component": "ate1:project-ateone"
     },
     {
       "path": "clusters/ate1/components/project-ateone/appproject-ateone.yaml",
       "digest": {
-        "sha256": "dce2a75f9ed3acafbbf2713076a937b77ae18f664d825c0d008373fc578447fa"
+        "sha256": "2c843de096bef80ff579a01fbe52dc98a4e2f89dfb652dc7b95ab72765e22292"
       },
       "component": "ate1:project-ateone"
     },
@@ -3994,6 +4001,48 @@
         "sha256": "a8fef2fd7c25b546caf68ffba5efb8e9aadb5fc7d1974518b8f9c04181ef750a"
       },
       "component": "ate1:secrets-manager"
+    },
+    {
+      "path": "clusters/ate1/components/start/configmap-start.yaml",
+      "digest": {
+        "sha256": "01ad37c331746f7a1e00aa27f7de04fb2e3c31f51ecfd3d94c91919f4b68b847"
+      },
+      "component": "ate1:start"
+    },
+    {
+      "path": "clusters/ate1/components/start/deployment-start.yaml",
+      "digest": {
+        "sha256": "58747b811234f2c20939baeb2b0d8ffe1f56256d202497cd570a872a7030e740"
+      },
+      "component": "ate1:start"
+    },
+    {
+      "path": "clusters/ate1/components/start/httproute-start.yaml",
+      "digest": {
+        "sha256": "a3a3c009b4f5d8a42a162ceea0ce54bb0e77c81b6dab1931289ce19615c3b6d9"
+      },
+      "component": "ate1:start"
+    },
+    {
+      "path": "clusters/ate1/components/start/namespace-start.yaml",
+      "digest": {
+        "sha256": "65a60d08056583709ea93a4cbbf41bebff92ad0a07a42f483949c99afb4f6b7a"
+      },
+      "component": "ate1:start"
+    },
+    {
+      "path": "clusters/ate1/components/start/service-start.yaml",
+      "digest": {
+        "sha256": "f6fd38c92b6f60f27455042b4d5364e2a3e5c60313843f5b67f5ea92bc074e33"
+      },
+      "component": "ate1:start"
+    },
+    {
+      "path": "clusters/ate1/components/start/serviceaccount-start.yaml",
+      "digest": {
+        "sha256": "600c77aa479da63be1b0e09375061d28ac33d18c7c452560c2d12dbe8190d7e5"
+      },
+      "component": "ate1:start"
     },
     {
       "path": "clusters/ate1/components/substrate-shim/authorizationpolicy-ate.yaml",
@@ -4930,7 +4979,7 @@
     {
       "path": "clusters/cartography/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "1a672cb4f7ef3dd202abb6e823dbfbef9a7ca1c6aa7a36dc6ccb63dbe72d3850"
+        "sha256": "4f8b394a6f449bbbefa4c3f3f35b5a02cd13642e7dba93f36be2a16fad0186e6"
       },
       "component": "cartography:argocd-apps"
     },
@@ -4944,7 +4993,7 @@
     {
       "path": "clusters/cartography/components/argocd-apps/application-ceph-csi-rbd.yaml",
       "digest": {
-        "sha256": "b18cc9dfb5cd73ac0adf4cf8e45ecaeeec4a056e5fa547cf06aca8c9a0c99bfb"
+        "sha256": "13fc4c699efb4ec2fcf58e11d05cdd1e93f283c4dcd22f3f746800c7a66801dc"
       },
       "component": "cartography:argocd-apps"
     },
@@ -5035,42 +5084,42 @@
     {
       "path": "clusters/cartography/components/argocd-apps/application-kagent-crds.yaml",
       "digest": {
-        "sha256": "56d43bac18559b951ef87897e1b682d5da0389140dc495189366a3dcbfccc2c9"
+        "sha256": "0f820ad2e10f778d4f9963fcd1425a999a8ae296d9e2d6785a6902bd5ed9c15f"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-kagent.yaml",
       "digest": {
-        "sha256": "75dd8bf64064e86cc4d4e926a20423c273e2474907c021e0c949cf85aa29ea0a"
+        "sha256": "2e2f67f6f8832726e555b051ece921c5a279adedf11c47ebf60915488daa78d6"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-keycloak-operator.yaml",
       "digest": {
-        "sha256": "d3f595b2fc7d7c259373d490ce9b29c5be4d2a41ecc5fe163620b242225dbd85"
+        "sha256": "de602818d9d67251886a7c7cc6abcfba5c64faf529b5f563ab458cbc3a7203e6"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-keycloak-realm.yaml",
       "digest": {
-        "sha256": "3b125cac658bb4ae1b2730caff33a51677a181d409a91f32ad307261b4dd1838"
+        "sha256": "fff892515a512678cc0bef41d4007c8e00020f26d32f2348833cf22b0649fc2a"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-keycloak.yaml",
       "digest": {
-        "sha256": "3fb297c350ce3b16e56ed0abfc16e4a3fde509ce66455f444bfc9f93d3ae6991"
+        "sha256": "e347709fb135b187779747369ad8e0af10a3b804883198580effb080875d81f3"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-local-path.yaml",
       "digest": {
-        "sha256": "042d5ac69ed3c76be87d894a6a2ad1d6ec620dcebf980736ea88836a5d00c26d"
+        "sha256": "e8f0de9b2b8378efe65c1e0989f2f3edbcab558b66604f460b80d439dc334fe2"
       },
       "component": "cartography:argocd-apps"
     },
@@ -5084,7 +5133,7 @@
     {
       "path": "clusters/cartography/components/argocd-apps/application-metrics-server.yaml",
       "digest": {
-        "sha256": "9c50daf84d2a438895e0a461bbb5ae71fff1f2401fd788fb66bd3fb2e3aa963d"
+        "sha256": "6a2f6c207bdab1595e7613f6f40ca20bb0b0aeb30af2ccd34a9a56f17f6304f6"
       },
       "component": "cartography:argocd-apps"
     },
@@ -5105,84 +5154,91 @@
     {
       "path": "clusters/cartography/components/argocd-apps/application-product-planboard-splunk.yaml",
       "digest": {
-        "sha256": "61e71eebaebf0529cdb5c1e8ae35e65b06830def39962a70bf79dc91e8484b44"
+        "sha256": "820dca086b8b56bfd6539d80abdfb51f0fa0cf352f6b634384dc6d3acb0c697a"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-project-splunk.yaml",
       "digest": {
-        "sha256": "0b044488fd164808d2dad7a5baac6cb81c99bd9db0d3c033ad7bd970da629853"
+        "sha256": "d293d3cfbe766407ca81f58cceeeaf612a0fdb2f72911820ba6d3a73504a85db"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-quay.yaml",
       "digest": {
-        "sha256": "64374d89619074d61d82a4015095f521ea7ae1860bb583d3e85ffbb2dd86b46a"
+        "sha256": "37445b33479ea198edcf5351766eb6043e35cfa073305fdcddd6ed5660732362"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-rustfs.yaml",
       "digest": {
-        "sha256": "92482973d3cf077176fa3fc6ef01f331db4190d16e2940acfbb74173e77dda4f"
+        "sha256": "d849110f5da784c7b3fdf8496f0214270190d2e7a1c334d270b8d83286f6374d"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "cda569db5802435c4dc0be37f15e3b53a759d5273913d36f212b505d36179d25"
+        "sha256": "1c6a538bcf3d182f3a8bfba6338d3f7a64baeab1aea3e57ac536867a0a727e0b"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-seabank-controller.yaml",
       "digest": {
-        "sha256": "2bb69bebec3b611ebdcc155e4d3bf0caff94a9b6053dc395185a747e47692b0b"
+        "sha256": "69da617770f87c2f7c5b5751df1dc629550bf28095e41162d58e2b60c5677bc4"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-secrets-manager.yaml",
       "digest": {
-        "sha256": "1484a911090d4502a0c276b5a799193c394961bfb912f1291f94c05f18315025"
+        "sha256": "df3c8208b5025598057e444753e727f2d369a06897851b0d862dfe7aa81c157e"
+      },
+      "component": "cartography:argocd-apps"
+    },
+    {
+      "path": "clusters/cartography/components/argocd-apps/application-start.yaml",
+      "digest": {
+        "sha256": "6f8fa494b976c27c8dae6ae037452ea3559db4f90b8a503067123849d47e156c"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-substrate-shim.yaml",
       "digest": {
-        "sha256": "5645971690d3af8d64b8bdd6e895358494e52486db620df5807c7b2cb5400c2c"
+        "sha256": "3a897bd0eae3c6f07dc57f29aaba9affdf548dc82dd261c5476341f8a6a7df39"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-substrate.yaml",
       "digest": {
-        "sha256": "57db4fe06d1e1ee22483f2f3c81833b7cb8b9fd0ce72c17e52f569e2a2bd2fe5"
+        "sha256": "ca95fd3fb76d2cd85bf276cb18d2f42de1460708fe0bc6d9214c496250bbc2e6"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-toolhive-crds.yaml",
       "digest": {
-        "sha256": "621e8e782b8b91f32c95343d1e7f1d83d15620c23791769acc8a5c2756b50b27"
+        "sha256": "c7d7093cc9b2be49eb12c1e1506bee8f82afd375892d256a4ae3f2e579ea18cb"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-toolhive-operator.yaml",
       "digest": {
-        "sha256": "305ee387ad3b63581801926a0889840d744b2007297d953835133138219bdd93"
+        "sha256": "095d3a595e3d0e2e0b3fb981e2f88e55dbea8ffcf262683874658087946975c2"
       },
       "component": "cartography:argocd-apps"
     },
     {
       "path": "clusters/cartography/components/argocd-apps/application-toolhive.yaml",
       "digest": {
-        "sha256": "83a1a70994a26f729b2c6177533218517171b3fd7b97dc126d57b9329a97a2ac"
+        "sha256": "dd9c0056050d6be1adffda98d3fe32facb04b8bbb7676a7c6454fc8784870b97"
       },
       "component": "cartography:argocd-apps"
     },
@@ -8614,14 +8670,14 @@
     {
       "path": "clusters/cartography/components/project-splunk/application-splunk.yaml",
       "digest": {
-        "sha256": "0a360730f48d8148527f40552633532695487a6d2e278efda7cc8ec2e1c1a267"
+        "sha256": "8e2e30d5465a2b60bd59c2a2dae359bc136a22aca7581924faf45329087e8927"
       },
       "component": "cartography:project-splunk"
     },
     {
       "path": "clusters/cartography/components/project-splunk/appproject-splunk.yaml",
       "digest": {
-        "sha256": "8b232875f26e9b7dad7b7788be7184a70d694dab556c353656018915149b214a"
+        "sha256": "28ebe561ba1ad0ca665302b1337ae87c496da3b0445b6b0a48a0dbe091068f18"
       },
       "component": "cartography:project-splunk"
     },
@@ -9464,6 +9520,48 @@
         "sha256": "a8fef2fd7c25b546caf68ffba5efb8e9aadb5fc7d1974518b8f9c04181ef750a"
       },
       "component": "cartography:secrets-manager"
+    },
+    {
+      "path": "clusters/cartography/components/start/configmap-start.yaml",
+      "digest": {
+        "sha256": "d9e4bca31d393b221001633b7037c6774c418c1e10611694597a6ee1231e8aff"
+      },
+      "component": "cartography:start"
+    },
+    {
+      "path": "clusters/cartography/components/start/deployment-start.yaml",
+      "digest": {
+        "sha256": "58747b811234f2c20939baeb2b0d8ffe1f56256d202497cd570a872a7030e740"
+      },
+      "component": "cartography:start"
+    },
+    {
+      "path": "clusters/cartography/components/start/httproute-start.yaml",
+      "digest": {
+        "sha256": "4cbd33599ac3688e7f7b718bd54b1557d550e6bfe1a744d7ed946b11951a4442"
+      },
+      "component": "cartography:start"
+    },
+    {
+      "path": "clusters/cartography/components/start/namespace-start.yaml",
+      "digest": {
+        "sha256": "65a60d08056583709ea93a4cbbf41bebff92ad0a07a42f483949c99afb4f6b7a"
+      },
+      "component": "cartography:start"
+    },
+    {
+      "path": "clusters/cartography/components/start/service-start.yaml",
+      "digest": {
+        "sha256": "f6fd38c92b6f60f27455042b4d5364e2a3e5c60313843f5b67f5ea92bc074e33"
+      },
+      "component": "cartography:start"
+    },
+    {
+      "path": "clusters/cartography/components/start/serviceaccount-start.yaml",
+      "digest": {
+        "sha256": "600c77aa479da63be1b0e09375061d28ac33d18c7c452560c2d12dbe8190d7e5"
+      },
+      "component": "cartography:start"
     },
     {
       "path": "clusters/cartography/components/substrate-shim/authorizationpolicy-ate.yaml",
@@ -10547,7 +10645,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "f0b0df1fb9921ca3fc8f9b800d236de6e70387511a8801df6970ff2d38c62800"
+        "sha256": "e57c06bdfb74e5d0c225156ea962f8f24e69f4ae63578e3a5a8f5b22aac7e1a8"
       },
       "component": "marina:app-definition"
     },
@@ -10855,7 +10953,7 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-app-definition.yaml",
       "digest": {
-        "sha256": "70e65312c811651a2764fbf9942d3fbfb785ad7c3fe7e51ca2071668b2373b08"
+        "sha256": "3e51bd9328e8bdd407ac4d5c5d6bc77ad15e791b2ca34fd6e6291387b8b00d4e"
       },
       "component": "marina:argocd-apps"
     },
@@ -10869,7 +10967,7 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "b6f579088de2abd06b11f97866c386154b04bffab558285d25c9e6553af80c08"
+        "sha256": "8455a78029ce626fc9db4de2189b374a319ecf7112dee2a2f687db854c001745"
       },
       "component": "marina:argocd-apps"
     },
@@ -10883,7 +10981,7 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-ceph-csi-rbd.yaml",
       "digest": {
-        "sha256": "050d8ce0622050517c768498e9d11141f8281e3f0d756c9dfd1410c59626da1e"
+        "sha256": "7c7718fb40fb4e41006c77526b02db9e0dad01d4006c7dfecc17d5817fbf42e6"
       },
       "component": "marina:argocd-apps"
     },
@@ -10974,70 +11072,70 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-kagent-crds.yaml",
       "digest": {
-        "sha256": "45a149585b82942d52b2101ef8022997cd21b191165b8581e8caa6209ff7a1af"
+        "sha256": "35f48bef870f0a5543d5986531de037577b04930e678d4d9e870189ecf5c1129"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-kagent.yaml",
       "digest": {
-        "sha256": "f74dee48941bc6641923dcfdc724c2113d78892c516bfe9611eef945e70e4dd2"
+        "sha256": "b0e11019b8a103a33fc6c98d6b9afce91ab5a8202a19bf46accb4df599a6bd57"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-kargo.yaml",
       "digest": {
-        "sha256": "5933d49497dbb8d1fa9028ae2bc5024a4604af5a124a23e205f8f78eb4df0fe8"
+        "sha256": "d74d3aa697471417ebd13062842ab60178c24188fdccaff72b65b85f6c2ea15f"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-keycloak-operator.yaml",
       "digest": {
-        "sha256": "64796e449194f4df278631a0b429202d174b9068f7317b0ecc70a4dd935d200b"
+        "sha256": "3694074e236e21f758f6a502151e55196f886b64464385d9083e0f45bcbf3512"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-keycloak-realm.yaml",
       "digest": {
-        "sha256": "f19e65879572a55fce7052bc13eca5d17bae8d488dea55b692dda8cf12bf0675"
+        "sha256": "85b3ad426cccbf3169ad3ff621567584dcc58105b17a72cb88888c1c770ca4b1"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-keycloak.yaml",
       "digest": {
-        "sha256": "7e16f6bcaaf23c1023b9d692c6358a5b5be5a0f2f0a6e27496d426c4892efd46"
+        "sha256": "8808b4065aed51c7ae04253ba743dc843f33bb733e21b8ea687de4a0172186ae"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-kro.yaml",
       "digest": {
-        "sha256": "647084a2262ebf77c3714777190ce5374e1302f44a9467afac6e7c8aa10ee31e"
+        "sha256": "b256856c9533780f6317b8b54cdbb7baa16754bf8e0f441e8488462c569c5d99"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-kyverno.yaml",
       "digest": {
-        "sha256": "28fc1c66ca62ebdcce997ff03b6080a362d7897a4c2b77f98bff06722021c177"
+        "sha256": "873449b2dc85780706ae5b61b66def0b8d2045990f7793d8cd7088432eefc634"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-local-path.yaml",
       "digest": {
-        "sha256": "7df62d15e2c269ff4cf6b0be25216920c82f9b9da8f19ad004332ec804abb3da"
+        "sha256": "8f23a1b9eb6a89573526ec3a187a4584c64483aa2e7961007b9cbe1a9eb03707"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-machines-api.yaml",
       "digest": {
-        "sha256": "12105a630315de1523a78c9c5b3f53ca555cf6079577f5c1799bf4e57e344f27"
+        "sha256": "7a9387fed1fc21b9b5a2ead25942c6cf1de4b0d123c1868a0cf1acd9c9b46063"
       },
       "component": "marina:argocd-apps"
     },
@@ -11051,7 +11149,7 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-metrics-server.yaml",
       "digest": {
-        "sha256": "42a8ec7a448d40348992ca3cb1b971f1ae3b42eb1d8f24f9664ff804f12e450d"
+        "sha256": "5e51ac9fdcb1f91a7683bfe6074027f393bcee517ac4d246cf23063a3a56c8a4"
       },
       "component": "marina:argocd-apps"
     },
@@ -11072,105 +11170,112 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-product-planboard-choria.yaml",
       "digest": {
-        "sha256": "70d8ae071cfa7d0cf1e9aaee2de29bf0702fbc51ac9e16817a124a2cfdf07b28"
+        "sha256": "a4ff5d8ea23020bd4dc959ccae46b0208676f2f38885fcaf07766fc7768f526e"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-choria.yaml",
       "digest": {
-        "sha256": "c49a0225afaef9e21682a61f5770082fba65b7d3ebd9de743af5d5531a4b9e67"
+        "sha256": "ad1ecf75220eace71e78789f30f742b214287447755c29b40d23a64d744f6b1e"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-hello-app.yaml",
       "digest": {
-        "sha256": "b4361887b6d4526df077184866fb234ec7267aee05e92410a163e36a3bd6359e"
+        "sha256": "35b6bbdddcacd67a8b30aadf9002aebec6f9e66f80d06fac286e3ac27f882241"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-hello-two.yaml",
       "digest": {
-        "sha256": "fb047c49da43a55efc24422666109a3d665e32f9e2ae042023588bcdc09486ef"
+        "sha256": "e02dc76197842fdb7d8a28fcb7dcefd8efd115f06bf5a71efd7c0285ddd5c89f"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-previews-team.yaml",
       "digest": {
-        "sha256": "d6b2e29ece96d0dc0a83f49676984b309ec9160c72e00b264a41df0033ef3aec"
+        "sha256": "9c737bcfb163237f45018c9ad3e272a36205af7897fc361b1e7a64404d08b033"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-quay.yaml",
       "digest": {
-        "sha256": "6ff2f3c297ce10af253b5f838c5424f1a5de8bcb8834fe8e17f708ba0daf5b3c"
+        "sha256": "857fb5d47e2bf6dddae5e858b5e015124c29728f606a20f0dad90b16a8d54cda"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-rustfs.yaml",
       "digest": {
-        "sha256": "7c018d6ee65265faef32a9fa03424e91026257c3dfe36cfeab8a0100fd4988e4"
+        "sha256": "9bc7109afc8c04ebc130dc76b95d29daf5f7f8e4734125d9c7283edc887dea68"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "6e5b694f49fee2ffb3e6ebb07415c9762156b19734d0096462b980bf3c9c1fd4"
+        "sha256": "1211abd52f529add4240c0bf949b03cf62c4747f4879abbf456a1d7e43439a5c"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-seabank-controller.yaml",
       "digest": {
-        "sha256": "90e65403d35779bcef2821b484bdf63bf6cc38e3ce2954f0e9cdf408608971e7"
+        "sha256": "e959f620907297c8efc9b3c26a85de5a2a6affcce1ec375fff540e852bc9f2ea"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-secrets-manager.yaml",
       "digest": {
-        "sha256": "7da8aafebd002208309ef34467d4f560da8da91871fa48a537a9d4fc3bd3cc69"
+        "sha256": "d288e43602c3937456dde6a88186c18108f044064f2d5530c835ff78ab65a4d6"
+      },
+      "component": "marina:argocd-apps"
+    },
+    {
+      "path": "clusters/marina/components/argocd-apps/application-start.yaml",
+      "digest": {
+        "sha256": "a730cb95b4e779191304ce4bdf8776cf0c20540744ec42f5ebc0636da0ac887e"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-substrate-shim.yaml",
       "digest": {
-        "sha256": "b64e50feb239a58acf29a9988910befb1a9d2a700570135c522dec8794dfd390"
+        "sha256": "cf7edd8eec4e5e6a6880aa2518e955225ddbbc03dcf95e1643d6f2bf937997a5"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-substrate.yaml",
       "digest": {
-        "sha256": "e3c7011df465c2f1456ee23284713fc5d41b7fd6173550c9681623adedcb3002"
+        "sha256": "ebe2b775e54ceb17fe35b200298987527c4542a44cf358784e82aaf628440c34"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-toolhive-crds.yaml",
       "digest": {
-        "sha256": "1181c60aecb581dcfeac238ef42febcfccfad4ba9b6cf682a0bf8d5ae5c6e54a"
+        "sha256": "122d4bba1ebf3f051ba5ee80170b0d8affc9a2e07826a272a4702fc224e853a9"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-toolhive-operator.yaml",
       "digest": {
-        "sha256": "708ea44193d6b9ec01d09ce97e941e0ce3292a5186d822d0ca74476261d7c26e"
+        "sha256": "37928321b2825e7616e5e85c711b0b8704da4de0f35a9a971730500e902c5209"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-toolhive.yaml",
       "digest": {
-        "sha256": "eb3c8eb45399fdc19d3d98fc4bb57ed0d61a36b4e997af000765d380b567af28"
+        "sha256": "ae7aa25ea099a7d01c9a87d1ffc3c80bd0affcc07bccb4d25e681687fa93b163"
       },
       "component": "marina:argocd-apps"
     },
@@ -15960,14 +16065,14 @@
     {
       "path": "clusters/marina/components/project-choria/application-choria.yaml",
       "digest": {
-        "sha256": "b6e76ff18055783faf00c993fa935420d6c31eee99375e1217f23f0540c7aa2b"
+        "sha256": "02c090de36572afb67981c638523a21f2020134a0fd9fbf1d4d86d2f0deb1661"
       },
       "component": "marina:project-choria"
     },
     {
       "path": "clusters/marina/components/project-choria/appproject-choria.yaml",
       "digest": {
-        "sha256": "e5146f57faf5c34d3774a18f259b1b9aaf82d7caf31f2fd2b501062272d764b1"
+        "sha256": "b611e2dc3f536918857a7419c5d12a3ea3262a6aab61ff8b2fbd84b5d888bdea"
       },
       "component": "marina:project-choria"
     },
@@ -16191,14 +16296,14 @@
     {
       "path": "clusters/marina/components/project-hello-app/application-hello-app.yaml",
       "digest": {
-        "sha256": "2995602c64447f1ac090ca5ac0a13ed91150decf39a0d8a5e47ae3bb26662839"
+        "sha256": "795c13aac18a2f08fc95885fb825874606ec8ccac28cb509c423d5607ad20303"
       },
       "component": "marina:project-hello-app"
     },
     {
       "path": "clusters/marina/components/project-hello-app/appproject-hello-app.yaml",
       "digest": {
-        "sha256": "86dcc8785abdbbdfe769633f25d92b3cbfbd00f9fbcb6de8c33939a3eb2d0366"
+        "sha256": "5ffdfb2f0d4e97d6d5d393b36a31b9b972633f4dd82bac066deb3fa688eb0d6f"
       },
       "component": "marina:project-hello-app"
     },
@@ -16569,14 +16674,14 @@
     {
       "path": "clusters/marina/components/project-hello-two/application-hello-two.yaml",
       "digest": {
-        "sha256": "4aca52b8fce20edfe702245eca901f28ff5a69511eff29301ff0bb021c662fc4"
+        "sha256": "5fe434aba8035870df527f27ff1e17e3127b1bc4c15ebbff4b3e75e3cc1223ec"
       },
       "component": "marina:project-hello-two"
     },
     {
       "path": "clusters/marina/components/project-hello-two/appproject-hello-two.yaml",
       "digest": {
-        "sha256": "811a886f0827e567f7113eea508b7ff2f9704b4079ed82f2366510087a32669a"
+        "sha256": "99b5146d9e0463b7afa65641a6ffcbe51cf274211d4be4f0e28322405d20f920"
       },
       "component": "marina:project-hello-two"
     },
@@ -16982,14 +17087,14 @@
     {
       "path": "clusters/marina/components/project-previews-team/application-previews-team.yaml",
       "digest": {
-        "sha256": "c03aa02542d674cc411876740a3cdf4aab463795c4cac6f669e24022722590b0"
+        "sha256": "2e670fe88d8f3d67f0a6a298bacf922a6cf292d077968d1ce74bbf071672202a"
       },
       "component": "marina:project-previews-team"
     },
     {
       "path": "clusters/marina/components/project-previews-team/appproject-previews-team.yaml",
       "digest": {
-        "sha256": "4b2b4c5ee0616158dec53cca30ffba20564b90c4ea7a804e5dea435b2d435a6f"
+        "sha256": "eec87fce47d8173c971faa2e8936f8f0ea9faaae3b065f742eac370727e78714"
       },
       "component": "marina:project-previews-team"
     },
@@ -18000,6 +18105,48 @@
         "sha256": "a8fef2fd7c25b546caf68ffba5efb8e9aadb5fc7d1974518b8f9c04181ef750a"
       },
       "component": "marina:secrets-manager"
+    },
+    {
+      "path": "clusters/marina/components/start/configmap-start.yaml",
+      "digest": {
+        "sha256": "c29fd87224c2e184d2145cf2724237ef3e096e363c22604c3dc664922cff36d9"
+      },
+      "component": "marina:start"
+    },
+    {
+      "path": "clusters/marina/components/start/deployment-start.yaml",
+      "digest": {
+        "sha256": "58747b811234f2c20939baeb2b0d8ffe1f56256d202497cd570a872a7030e740"
+      },
+      "component": "marina:start"
+    },
+    {
+      "path": "clusters/marina/components/start/httproute-start.yaml",
+      "digest": {
+        "sha256": "332d0bfdb4dc396742e4f1c71a6de181d0b9f791db071127528fb509ec524a28"
+      },
+      "component": "marina:start"
+    },
+    {
+      "path": "clusters/marina/components/start/namespace-start.yaml",
+      "digest": {
+        "sha256": "65a60d08056583709ea93a4cbbf41bebff92ad0a07a42f483949c99afb4f6b7a"
+      },
+      "component": "marina:start"
+    },
+    {
+      "path": "clusters/marina/components/start/service-start.yaml",
+      "digest": {
+        "sha256": "f6fd38c92b6f60f27455042b4d5364e2a3e5c60313843f5b67f5ea92bc074e33"
+      },
+      "component": "marina:start"
+    },
+    {
+      "path": "clusters/marina/components/start/serviceaccount-start.yaml",
+      "digest": {
+        "sha256": "600c77aa479da63be1b0e09375061d28ac33d18c7c452560c2d12dbe8190d7e5"
+      },
+      "component": "marina:start"
     },
     {
       "path": "clusters/marina/components/substrate-shim/authorizationpolicy-ate.yaml",
@@ -19146,7 +19293,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "ed115de0d91142350560b0324bfa32bf8ca62b741154a6c39d215b18dd4996ba"
+        "sha256": "541c8f8ef8a79179394e9b864ba9b4b9a3258aa5d7e3d00d75c48c410342592a"
       },
       "component": "shipyard:app-definition"
     },
@@ -19419,7 +19566,7 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-app-definition.yaml",
       "digest": {
-        "sha256": "18b0815c97b4b287d5f3dfdc91ac4e43c926e3b5a0fc55ee302646d1f1da6910"
+        "sha256": "a66a007ea81a0676769da5c0ff1bfdce3783edbe5d0c15a9a26d94d168ce397d"
       },
       "component": "shipyard:argocd-apps"
     },
@@ -19433,7 +19580,7 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "00399dbb7cb1ed9f881ddfc8361c8f041eca9b9485ac97a14ed020ba1a451c07"
+        "sha256": "7de06146cb31465fd79484c8232d1c25d84284ab3870366cf4e71f84bf8a045b"
       },
       "component": "shipyard:argocd-apps"
     },
@@ -19447,7 +19594,7 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-ceph-csi-rbd.yaml",
       "digest": {
-        "sha256": "de80581d1b97793f940b7147bffec80d9a7befa1ce2ea894074c1f84aa1a4f53"
+        "sha256": "06a6de38cb0aeb1b710eb5d25837272763aae9af704d47fb6da44be82c47a80f"
       },
       "component": "shipyard:argocd-apps"
     },
@@ -19538,56 +19685,56 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-kargo.yaml",
       "digest": {
-        "sha256": "4a72e53cdb0a8c69987cae1ed79ceafd1d8ddd8955d480e39620782c47c9a7f1"
+        "sha256": "9aef53b5b2c224ebfcd69d40f99fceb68e9b88bac023011ca8aafd91898bb338"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-keycloak-operator.yaml",
       "digest": {
-        "sha256": "9ea8327359e5f25378d3697dd204118ed4c017928329f5a014ace56310ae677d"
+        "sha256": "7076f78136d2c4d100e334e5decd8640a4f1f7e12517cc80902b7dbe0bf6aaa7"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-keycloak-realm.yaml",
       "digest": {
-        "sha256": "c281a8ba9da25d64d82edd4bf13f8cd42f71389c96c932bc562df08eff238595"
+        "sha256": "93090f09a00a2328e41f19dc31535876569ee981619f79abcbe654fa2b5621df"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-keycloak.yaml",
       "digest": {
-        "sha256": "dd1f8faf174e2589857ce295d6f1bd36f056449db2491064c4fd37bb244ed771"
+        "sha256": "85a0c5e333b8bffeb572be49c1d0fa70b11b17ddb8ae728f2e6779ead8048fe5"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-kro.yaml",
       "digest": {
-        "sha256": "c20cd7cfcdf66bdeb318547f29fca518bc7cf415bb96ed8483895a216461e855"
+        "sha256": "68fa06861a87d0bc9343ee0ed9c550449f878f00949a1b151d200ead06da09e8"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-kyverno.yaml",
       "digest": {
-        "sha256": "450f8be801fccc952b46f9490f3556d42d6f31537b78583d7036802db1811c0c"
+        "sha256": "0a6c6c5e432ab76c524971ef5c29ae2fe4c52e6cee7289cd420d08f4b3b000e2"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-local-path.yaml",
       "digest": {
-        "sha256": "a5a368627b35133572d1a5d247454a4af0e6990c2638360152fbd36ce6ec5ed1"
+        "sha256": "aae88655962327c1f0586998ad8db2c3d7762b346b118ce776b276ac02f1cc1c"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-machines-api.yaml",
       "digest": {
-        "sha256": "1051dc7564de4ae53badb44b9e4e71bc95b1000602dccebfc031fc9513cab88c"
+        "sha256": "bba47665851f724c0090084b5da1733a0f892601355b8ae819244c0dddefd7e5"
       },
       "component": "shipyard:argocd-apps"
     },
@@ -19601,7 +19748,7 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-metrics-server.yaml",
       "digest": {
-        "sha256": "5bcefce66b66da34b18d4b024babb3f093c872e3471279142c77a531c7ecc1cf"
+        "sha256": "e47647edf9ad224cb5c5c3a5fe5be6c391f779f6ba9f960bfd479f9fcf60bf45"
       },
       "component": "shipyard:argocd-apps"
     },
@@ -19622,105 +19769,112 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-product-buildkit-holos-run.yaml",
       "digest": {
-        "sha256": "7a4a8ae65369aab38f7e854eba8aafc8dd49930ddfddb97853d0c4ff62835d02"
+        "sha256": "33007064b326528a73ec0faf8d7eddbd096c9cf2865e0eb0381a69f66fb5e4b2"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-project-holos-run.yaml",
       "digest": {
-        "sha256": "6709eb31cee76c6d6bbf05f177049b09fbacbbf67ebbe706bbd3f2d0a0a76320"
+        "sha256": "971a6c3dea515280bd525d7c62f3e2b74834f4ac550797d35dbad1da7a726ff6"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-project-previews.yaml",
       "digest": {
-        "sha256": "d38816c99f830c6224dabe452f264f7013edd7488cf8307554b8a631f7ea591d"
+        "sha256": "1fee0a4c7a6d45adbf72f44105b2f7eb9345f810e954eec2e2ac2b7dba1f855a"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-project-temporal-smoke.yaml",
       "digest": {
-        "sha256": "6ca52ba6db4d3f44d1969325413214cfb6e56a5969381044c8e6f8ceca56f219"
+        "sha256": "6f1a3003f7e3cc088ba0e881b81081976de1141fcc9e1cbd39f7091948be2d46"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-quay.yaml",
       "digest": {
-        "sha256": "d5cb5239da8a0594eb85bbabc7fdb94bb2de29328c68c5d130ee782f06a7e568"
+        "sha256": "c8fb4804aa340a8520f4cee4c7767f2b48cca224e24d4f13176ef8d8c3ee567d"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-render-worker.yaml",
       "digest": {
-        "sha256": "56433c677f395f2e0bf19d98cf1bb23d24af1f45d60545323b263840dac2e325"
+        "sha256": "3e4f62788d4996fdfd9a5fc74b609b7269dbcc1515a685fa2d68e822bf855ef6"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-rustfs.yaml",
       "digest": {
-        "sha256": "585dbfbbc1f0ead456b09b05094dfa26bd2ec47df9543be6c886217bd8af78f4"
+        "sha256": "23f3a6d32e14cc677c5e79a055a719a65f39e12de74e6828d5b484316a9e538b"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "bddbbf8529a39ae7d93487d1be91e2872913818468466f337503d710eecd7c48"
+        "sha256": "01b660be0362c5c03e8b163ce2231b033e17b7d35fa2c6069cca7c20bc75a676"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-seabank-controller.yaml",
       "digest": {
-        "sha256": "1703c2469ba446af1688da9c3881c7fb976313c7301bcd7b7027413f65212563"
+        "sha256": "de5726a66efd387b254b81cc2b2b09c4bff2d46667b9392b0a2fbfec85652c20"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-secrets-manager.yaml",
       "digest": {
-        "sha256": "9757b039fbb635a70281dd1504718227a0b39036b0eefbec1007c7c6c29f1e96"
+        "sha256": "66c62bc7d96b6692024a09153e90220fdc9bf20301769294486a716aae115124"
+      },
+      "component": "shipyard:argocd-apps"
+    },
+    {
+      "path": "clusters/shipyard/components/argocd-apps/application-start.yaml",
+      "digest": {
+        "sha256": "e57af406ec23a86490924f07ca6a4b61196e598c91cb82317f86dc8a71a8b1c8"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-substrate-shim.yaml",
       "digest": {
-        "sha256": "c696b4e57bf43a011ca6a222a525c73d033521599ee1111ab1cb9797578d9d2e"
+        "sha256": "c51447985bf25a73957502ab6fdee73a690ea10aa62a8ae0fd9cc32a9fb35984"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-substrate.yaml",
       "digest": {
-        "sha256": "4e603914f0555597b81b944c4ab4c85439df655cba3ddf9f42cdf4c108753a81"
+        "sha256": "dd944754364d67fa70ac6ceff4fc60b27b4be5a2197905e86516eff9646ca8ca"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-temporal-worker-controller-crds.yaml",
       "digest": {
-        "sha256": "0895042873f07f4411419ebae4a13b567a5f53bfd35e3704c481468e210464a9"
+        "sha256": "0b3d0ea48a4d78ed87cee5ea55ef05f8cd39c90d6032de13b946d7eabb1407dc"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-temporal-worker-controller.yaml",
       "digest": {
-        "sha256": "c815144d0ba41f8c8b01f1d4e19597522f1f409d7c7bee435e22c11976354e77"
+        "sha256": "ca6bce15bf98b37264d1e00cc99ba51fa28f2402475718c91411a2d7e8b43d37"
       },
       "component": "shipyard:argocd-apps"
     },
     {
       "path": "clusters/shipyard/components/argocd-apps/application-temporal.yaml",
       "digest": {
-        "sha256": "38d8217a47fb9d143c147ef306b92b15ff9ed73916ef04695f0f12017a4796fd"
+        "sha256": "726e18c279d6354c745d0e2499a365b0901b59dfd0e87aac9dac1ceb659a18df"
       },
       "component": "shipyard:argocd-apps"
     },
@@ -23831,14 +23985,14 @@
     {
       "path": "clusters/shipyard/components/project-holos-run/application-holos-run.yaml",
       "digest": {
-        "sha256": "f16bbfb754c544257e97f1195f9fba7bcc46a17aaa55ebc466fa1a78152e0c6c"
+        "sha256": "271dd43c4fdc23a1eaac3a90b13208672e9423f219307fbfc8a6a4268510b831"
       },
       "component": "shipyard:project-holos-run"
     },
     {
       "path": "clusters/shipyard/components/project-holos-run/appproject-holos-run.yaml",
       "digest": {
-        "sha256": "816e6ff4a129b08d073e174be0a9e240f9ac8aa74ffa1200e5666f2b8dcd647e"
+        "sha256": "3895336cd9956b327cea6265f05a4e5e6b75a1c43ce56671b27bcfbd076dc622"
       },
       "component": "shipyard:project-holos-run"
     },
@@ -24048,14 +24202,14 @@
     {
       "path": "clusters/shipyard/components/project-previews/application-previews.yaml",
       "digest": {
-        "sha256": "bd2db473d4051bf3c324f7edce7f075863e464097d0af472ee8d22fd8a9315a2"
+        "sha256": "729cad14499d9ec975edf6ad0f1aa79a9e4cfaeeaac35805920bee135c9472e3"
       },
       "component": "shipyard:project-previews"
     },
     {
       "path": "clusters/shipyard/components/project-previews/appproject-previews.yaml",
       "digest": {
-        "sha256": "817b2d048ca8aad224b8d030904c55b141c46bd76ae87e350e0011db9e800e31"
+        "sha256": "012513911faa21599d9e21e3707bb5420c5a0f7ef6464e3127479c592789100d"
       },
       "component": "shipyard:project-previews"
     },
@@ -24398,14 +24552,14 @@
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/application-temporal-smoke.yaml",
       "digest": {
-        "sha256": "e94478a7549abbeaa514d4b86acb360c961d230a8aee370bce1778e73e085210"
+        "sha256": "7adc1f0e818e67e058322de6587cea580bdfebeaff674d0a7dfadd197309db79"
       },
       "component": "shipyard:project-temporal-smoke"
     },
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/appproject-temporal-smoke.yaml",
       "digest": {
-        "sha256": "ad4555aa92de18e41eae2c8d779e9efe68b228cca92fa632ba38a0e664664aee"
+        "sha256": "2782e5920b3dbf8ce2f8391ee8ed7f594e09ad4467dd226073b596733952486c"
       },
       "component": "shipyard:project-temporal-smoke"
     },
@@ -25836,6 +25990,48 @@
         "sha256": "a8fef2fd7c25b546caf68ffba5efb8e9aadb5fc7d1974518b8f9c04181ef750a"
       },
       "component": "shipyard:secrets-manager"
+    },
+    {
+      "path": "clusters/shipyard/components/start/configmap-start.yaml",
+      "digest": {
+        "sha256": "e3a5d91144881bff8d67685a60cb8dfa167f2fd10b71f61fa5f170453ab3a699"
+      },
+      "component": "shipyard:start"
+    },
+    {
+      "path": "clusters/shipyard/components/start/deployment-start.yaml",
+      "digest": {
+        "sha256": "58747b811234f2c20939baeb2b0d8ffe1f56256d202497cd570a872a7030e740"
+      },
+      "component": "shipyard:start"
+    },
+    {
+      "path": "clusters/shipyard/components/start/httproute-start.yaml",
+      "digest": {
+        "sha256": "fb347206c216775522e28667fdb080ee903f207a3598bdbb3550e195002c3c5a"
+      },
+      "component": "shipyard:start"
+    },
+    {
+      "path": "clusters/shipyard/components/start/namespace-start.yaml",
+      "digest": {
+        "sha256": "65a60d08056583709ea93a4cbbf41bebff92ad0a07a42f483949c99afb4f6b7a"
+      },
+      "component": "shipyard:start"
+    },
+    {
+      "path": "clusters/shipyard/components/start/service-start.yaml",
+      "digest": {
+        "sha256": "f6fd38c92b6f60f27455042b4d5364e2a3e5c60313843f5b67f5ea92bc074e33"
+      },
+      "component": "shipyard:start"
+    },
+    {
+      "path": "clusters/shipyard/components/start/serviceaccount-start.yaml",
+      "digest": {
+        "sha256": "600c77aa479da63be1b0e09375061d28ac33d18c7c452560c2d12dbe8190d7e5"
+      },
+      "component": "shipyard:start"
     },
     {
       "path": "clusters/shipyard/components/substrate-shim/authorizationpolicy-ate.yaml",
@@ -27304,7 +27500,7 @@
     {
       "path": "clusters/tidepool/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "afcec33bf8d924583857318fb41dc068566a7d359e1cfb8d3004b9bcdb33cd87"
+        "sha256": "b814cd475ef75fd23301eb028c600ffb3fef194dc216372cbc02cf4b3c8860f9"
       },
       "component": "tidepool:argocd-apps"
     },
@@ -27402,28 +27598,28 @@
     {
       "path": "clusters/tidepool/components/argocd-apps/application-keycloak-operator.yaml",
       "digest": {
-        "sha256": "17ad00458754f2dfafd1f0fd4f4918c9d1761cdb54826ce86b4a3b3d6affd835"
+        "sha256": "fb2bc6e4fc13264a681c14079c58d4b8b23e2ee259c818e150f111be59d24c8f"
       },
       "component": "tidepool:argocd-apps"
     },
     {
       "path": "clusters/tidepool/components/argocd-apps/application-keycloak-realm.yaml",
       "digest": {
-        "sha256": "0cfd2c8886b11a38497e291493c4fe9c42b1d3da1e820c810802971647032a4b"
+        "sha256": "d8bee55d4b63e8ca26005980fcc803249d3083290a9ca869a0dd81893b2bcc25"
       },
       "component": "tidepool:argocd-apps"
     },
     {
       "path": "clusters/tidepool/components/argocd-apps/application-keycloak.yaml",
       "digest": {
-        "sha256": "6d93b4efb71b98f48e57b9ac0f15845c076a46b8dabd1e4c8d0adedd6677dd70"
+        "sha256": "0d26acfab31f6431cc3608750c25c6f052ab049a1b01d3b3cac1221e90ba8028"
       },
       "component": "tidepool:argocd-apps"
     },
     {
       "path": "clusters/tidepool/components/argocd-apps/application-local-path.yaml",
       "digest": {
-        "sha256": "b4d38887d30a44d76759d6d6eb702cb7c26eca2dd6414964c919a3bda7b42e1a"
+        "sha256": "e230cf6fa5d9a01006678ed52c7376d9902cdf4022e8fec418922765af918371"
       },
       "component": "tidepool:argocd-apps"
     },
@@ -27437,7 +27633,7 @@
     {
       "path": "clusters/tidepool/components/argocd-apps/application-metrics-server.yaml",
       "digest": {
-        "sha256": "28a9c7395b130f23c127806f23dc7ad3cc4da653a4d4b0fee8f5043136ae296a"
+        "sha256": "3e5ee9c78acfb4227467d68fc6c36688b2a5433e2d373143c568d6270a48983b"
       },
       "component": "tidepool:argocd-apps"
     },
@@ -27458,49 +27654,56 @@
     {
       "path": "clusters/tidepool/components/argocd-apps/application-project-sample.yaml",
       "digest": {
-        "sha256": "9901ad8dbb52f6871794de46165a42f45961564f9bb5fd3464c339a91dc94fa1"
+        "sha256": "fb90107a0c10d5df16ae9717a4efe00bbb6b9079baf5423fbe68685cd5706d2b"
       },
       "component": "tidepool:argocd-apps"
     },
     {
       "path": "clusters/tidepool/components/argocd-apps/application-rustfs.yaml",
       "digest": {
-        "sha256": "a0359229d48fca8283b1456b5f29e910e24653ccd0affc147808428266a31605"
+        "sha256": "acd0b60a16f51d9b255cc9fbbbcc3e18d5c6c823dff72af5684b7c41bb922da8"
       },
       "component": "tidepool:argocd-apps"
     },
     {
       "path": "clusters/tidepool/components/argocd-apps/application-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "a1c49ce022471e21bed95cbacd07b5159f9d20f0fd22e6ed4c0176c71b550b53"
+        "sha256": "f326489e8e59c879a15f2948ddd5b23711be37b2c1efbe5e8e0a47dfe6a5cd05"
       },
       "component": "tidepool:argocd-apps"
     },
     {
       "path": "clusters/tidepool/components/argocd-apps/application-seabank-controller.yaml",
       "digest": {
-        "sha256": "0cabe2aaa2cdee5540ee511153dbd6b9ad18be5074fa5233acd3a55b92c74c7e"
+        "sha256": "f44c755c639dfddf0561be3a2034750914ccce57aa0599c32af2dcca67892365"
       },
       "component": "tidepool:argocd-apps"
     },
     {
       "path": "clusters/tidepool/components/argocd-apps/application-secrets-manager.yaml",
       "digest": {
-        "sha256": "c455835a89cef3a048b7febe0fc9d034f2cca9790b755fd3e6d02e91c1e33475"
+        "sha256": "312b3060e5e3bf674f925ee2ae4a99a2f619ed7d02d2ab7bd10a115b9c8e6579"
+      },
+      "component": "tidepool:argocd-apps"
+    },
+    {
+      "path": "clusters/tidepool/components/argocd-apps/application-start.yaml",
+      "digest": {
+        "sha256": "d9d950bc060d1bb044495323d4578d2660b311791077a0b9d0f66ef64d9e17ae"
       },
       "component": "tidepool:argocd-apps"
     },
     {
       "path": "clusters/tidepool/components/argocd-apps/application-substrate-shim.yaml",
       "digest": {
-        "sha256": "20b812f2488afdcfbbcf567bec389da21a3902106c209d5f5f72e3706f0450c0"
+        "sha256": "9f91618485cbd9e6608d9b5de29e8a8c74635114b89809a22f5fd58bfb4d3ebb"
       },
       "component": "tidepool:argocd-apps"
     },
     {
       "path": "clusters/tidepool/components/argocd-apps/application-substrate.yaml",
       "digest": {
-        "sha256": "da740dba77a32787f2ec92937cbc0ffce7a876a85c2d4bcd9c85568cc17160f0"
+        "sha256": "8aa971753a46cf1425f5a4af8d4ce062619126957980406acd782e728155f5d1"
       },
       "component": "tidepool:argocd-apps"
     },
@@ -30078,14 +30281,14 @@
     {
       "path": "clusters/tidepool/components/project-sample/application-sample.yaml",
       "digest": {
-        "sha256": "6d5b130bb9e5fd821be771b9626fce0043d62e36f363da903b0dda46d6f34402"
+        "sha256": "8536f97171cb0cc031379111f68ee95a931461ba7d549d59732cd78dc1cc5718"
       },
       "component": "tidepool:project-sample"
     },
     {
       "path": "clusters/tidepool/components/project-sample/appproject-sample.yaml",
       "digest": {
-        "sha256": "e4ea5ed6800658dd4eac8464cf95cb6830b1b9913963946f0fe263ea7b2cae45"
+        "sha256": "6dc61093502c46b4c484c1fbd6e83df0a33f97a41c526d7a41d851b0975f1e25"
       },
       "component": "tidepool:project-sample"
     },
@@ -30760,6 +30963,48 @@
         "sha256": "a8fef2fd7c25b546caf68ffba5efb8e9aadb5fc7d1974518b8f9c04181ef750a"
       },
       "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/start/configmap-start.yaml",
+      "digest": {
+        "sha256": "b3e0f7542849e8f99b551261065a3896d70747128417aa30f5f2f4ea883477d5"
+      },
+      "component": "tidepool:start"
+    },
+    {
+      "path": "clusters/tidepool/components/start/deployment-start.yaml",
+      "digest": {
+        "sha256": "58747b811234f2c20939baeb2b0d8ffe1f56256d202497cd570a872a7030e740"
+      },
+      "component": "tidepool:start"
+    },
+    {
+      "path": "clusters/tidepool/components/start/httproute-start.yaml",
+      "digest": {
+        "sha256": "c8179cc20e00d5259f0dd68af9245f00b316dd529970238c9a4ec91ab56ce179"
+      },
+      "component": "tidepool:start"
+    },
+    {
+      "path": "clusters/tidepool/components/start/namespace-start.yaml",
+      "digest": {
+        "sha256": "65a60d08056583709ea93a4cbbf41bebff92ad0a07a42f483949c99afb4f6b7a"
+      },
+      "component": "tidepool:start"
+    },
+    {
+      "path": "clusters/tidepool/components/start/service-start.yaml",
+      "digest": {
+        "sha256": "f6fd38c92b6f60f27455042b4d5364e2a3e5c60313843f5b67f5ea92bc074e33"
+      },
+      "component": "tidepool:start"
+    },
+    {
+      "path": "clusters/tidepool/components/start/serviceaccount-start.yaml",
+      "digest": {
+        "sha256": "600c77aa479da63be1b0e09375061d28ac33d18c7c452560c2d12dbe8190d7e5"
+      },
+      "component": "tidepool:start"
     },
     {
       "path": "clusters/tidepool/components/substrate-shim/authorizationpolicy-ate.yaml",
@@ -31696,7 +31941,7 @@
     {
       "path": "clusters/treasury/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "f5bcb6579159530ee2bd7b2e4ac7798781d58ce883afbd5be8b6507e341e6af3"
+        "sha256": "98a054cd08af34c48d6acc4f0962e47cbcbb54efd883f827d57cf98d9d2d2616"
       },
       "component": "treasury:argocd-apps"
     },
@@ -31710,7 +31955,7 @@
     {
       "path": "clusters/treasury/components/argocd-apps/application-ceph-csi-rbd.yaml",
       "digest": {
-        "sha256": "11655cdd34219f6a6c93b4f16f84c50051a2adb1557b4dafb7c6cfaa8c15f9f7"
+        "sha256": "40a1a28fc9dca3ad96f3bd44a6b76f2dfb8ca5e133fcd55a3e7c0732803a66f3"
       },
       "component": "treasury:argocd-apps"
     },
@@ -31801,42 +32046,42 @@
     {
       "path": "clusters/treasury/components/argocd-apps/application-kagent-crds.yaml",
       "digest": {
-        "sha256": "7b90b3c1436c65516178b84b44f0793c2067c05fa4b2d43426acc352117ae889"
+        "sha256": "1659be5d7fcacf6cc68b349df28fd95e247e376f5c6cf863209dd12e9bdc792e"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-kagent.yaml",
       "digest": {
-        "sha256": "03e154efea2778ff8be717a8d618611d516f0be4ef2e3a3de5a533ec8ce4e611"
+        "sha256": "821a4cd552d313dc0c33006d0e35c8aae8878e1a451ed53157050174ef28b806"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-keycloak-operator.yaml",
       "digest": {
-        "sha256": "b393ba3db82c635f702c2aebcc2efa21a285c1ddff00ef3bcf033cbe930e1669"
+        "sha256": "e94334e3320e3c560a9dc7717057d12eb36325490b9939c92439752c6f93e8b2"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-keycloak-realm.yaml",
       "digest": {
-        "sha256": "a4f333c8301eba9e2ea5e13902aafd524bb445fa8b97c7db9a69831272dee575"
+        "sha256": "6cd88f4f4e82ef55877dfaac8a9e4c80d21ed8adee74dbc13e3965262b815b4e"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-keycloak.yaml",
       "digest": {
-        "sha256": "fa58f9b12ee0db22be4356daf19ba3cf82a56503d5d0852b919e58a4519d44f8"
+        "sha256": "396cf5bde7dc5ba1e14f6e3c5901cfd38a7a7e5a645e3d5aa65b1d3f27260a18"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-local-path.yaml",
       "digest": {
-        "sha256": "cce2571361bd60d388bd4d6f2bbfe415f2c429671a873c147a6364accdda9b5f"
+        "sha256": "0d252c616873ce79535bac73735658e74fa36dc07410cec378b7fb853ae7dc08"
       },
       "component": "treasury:argocd-apps"
     },
@@ -31850,7 +32095,7 @@
     {
       "path": "clusters/treasury/components/argocd-apps/application-metrics-server.yaml",
       "digest": {
-        "sha256": "6a7d540698845e62096db1366ccbaacb35ebf5a09527647d7bd7bb78fc8e51a5"
+        "sha256": "d65bc9abe2d1dace84cb4bf3837aefd73380667b306161e49dcf9004238f3ff5"
       },
       "component": "treasury:argocd-apps"
     },
@@ -31871,91 +32116,98 @@
     {
       "path": "clusters/treasury/components/argocd-apps/application-project-checkout.yaml",
       "digest": {
-        "sha256": "be36bc7e30cca4fc2e74505df8fa307952c4b8f07f187ea6e097ca96d6227b0c"
+        "sha256": "c79071d6b21873a485ff52b0ebcbf7a6f4c654cb714383f3cf793e26dbca0211"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-project-ledger.yaml",
       "digest": {
-        "sha256": "1d5b28541721f714e9079f499b42d63568eb77a6969c7550620ad5d8428924db"
+        "sha256": "9b4bc561290e3488a0c18bbff48d9ec008e1f229b83f29bd244f666421fcf799"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-project-payments.yaml",
       "digest": {
-        "sha256": "7cb7e2157c939523d1a95d877d5dfb2c3c0ae2850ff6e119f231b7e355f09f22"
+        "sha256": "c6ad89a381367dee39a6f75adea4026ab9f9b32347c27433ba605c90393b2053"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-quay.yaml",
       "digest": {
-        "sha256": "b370ead0deb8755423d6a0448bc0ac4d66e6a1cdde43f2668c3759355da96e06"
+        "sha256": "76faa1b9f796d061783ad2992519cf0401c807c54843a70993e3b89dfa4afd5d"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-rustfs.yaml",
       "digest": {
-        "sha256": "d1f9bda03cae82f216c226601c0363f62e4b604694f5c9d6d1d6acc5444043ef"
+        "sha256": "a50aa41a301d51ac0028fe0a6a782cc977a03eefe7bd92c77507ac19ea4427b1"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "a827d5cab122a3b972e08e75cc0f380b749a46d75105e9ef85e662349ef16bf4"
+        "sha256": "cab01139b27a188175644593e1291670d317e772bd278bcd12ce4ff928cb25e2"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-seabank-controller.yaml",
       "digest": {
-        "sha256": "f81c7d047b8bb0aebc37ee79f9b84b3cfafadad6573bdb78349004cea7657144"
+        "sha256": "ea38e37dbd3dd68fdc75eeb577227628b738749d00c2c395e9566a6fbba03c5a"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-secrets-manager.yaml",
       "digest": {
-        "sha256": "b8bd45be6bb3e8ee81d9389e37446cdbb2106464a8fc08fcc9017e14400b768d"
+        "sha256": "ecb97c883e03c39456d6aac031a1b0b2977c88d2c7d121c666cd516f62c4e6be"
+      },
+      "component": "treasury:argocd-apps"
+    },
+    {
+      "path": "clusters/treasury/components/argocd-apps/application-start.yaml",
+      "digest": {
+        "sha256": "7f094eb3b750c7f8c1623159dc405b4c285cfbdd082001a3d4ebca7360309159"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-substrate-shim.yaml",
       "digest": {
-        "sha256": "4686f6dc64e16d666fb873888b41f0ceb98156ccc309f10dccd7e2835d50c693"
+        "sha256": "02ed112710ee6862e5366110e15cd73ccd6fdeb9874dd4befed6248beb91b9e0"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-substrate.yaml",
       "digest": {
-        "sha256": "74d883125fdf0c26f75dfb09803500773a2e751c4c70e83cde79849da3462228"
+        "sha256": "edbc5f1f44d5ee79577f1e5b63e5e95f0ea358ce1289cec206f4eb56529d6536"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-toolhive-crds.yaml",
       "digest": {
-        "sha256": "b39b5fee4c8002684325877bf720c617ddfbc78d9afaccf33952a72253c74196"
+        "sha256": "e94a48b7bfb880a7c453ec43f3dc805313b307e52e162c785d476f74db282ab5"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-toolhive-operator.yaml",
       "digest": {
-        "sha256": "e7c259b95bcafdba97ee0e6c735869a7ae4e613583070443882fea341063f019"
+        "sha256": "5b79217b09394f78ca733c0de522a7380abeb3b55dd42f2aaeac733f656a0dd0"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-toolhive.yaml",
       "digest": {
-        "sha256": "6ec547954342e3659ada0c851b4b20d5f3dd14e21bb6d305bd9485036b5d6038"
+        "sha256": "3aab8395c22d9ec6f39c4f34e835b0204c39548d633ddea054f1358e57d89c84"
       },
       "component": "treasury:argocd-apps"
     },
@@ -35282,14 +35534,14 @@
     {
       "path": "clusters/treasury/components/project-checkout/application-checkout.yaml",
       "digest": {
-        "sha256": "9595a242d91fa96ffdc4b17551f9305ece56f078e902d89b921611bb5c32b30c"
+        "sha256": "9aea6a924e7248b5c3f64c15dee288934bb5847bc4e80d434b0e0f935d8b43b4"
       },
       "component": "treasury:project-checkout"
     },
     {
       "path": "clusters/treasury/components/project-checkout/appproject-checkout.yaml",
       "digest": {
-        "sha256": "275bc8c5a85b52fdfff8b2f6773722a16dd724df26510ff2701c894c7ccc3ffe"
+        "sha256": "84df8dddb6fb9f10893e5ed13cb1ed77e5dc911d0fafeef2100dbd481b0fa5f2"
       },
       "component": "treasury:project-checkout"
     },
@@ -35478,14 +35730,14 @@
     {
       "path": "clusters/treasury/components/project-ledger/application-ledger.yaml",
       "digest": {
-        "sha256": "f1508f75bbe639e06992135e10b7728971b5e9a91f7e5895641036a3ac7422f5"
+        "sha256": "2feb32c47a879923f65a283b8b8f9b362321ae2afc150c50b5fa550e9373de57"
       },
       "component": "treasury:project-ledger"
     },
     {
       "path": "clusters/treasury/components/project-ledger/appproject-ledger.yaml",
       "digest": {
-        "sha256": "2798ebba996fa29f596138bee99340f92e794c8e823cd20f140d43c8d4082ce1"
+        "sha256": "be78aefb791640fa7cd4dab11a87c673878f547c927ce90e980e0b4c5ad24dcb"
       },
       "component": "treasury:project-ledger"
     },
@@ -35674,14 +35926,14 @@
     {
       "path": "clusters/treasury/components/project-payments/application-payments.yaml",
       "digest": {
-        "sha256": "6c09e26dc3e3902c7e7813bda94d5d485b9fdd45254dbc4658f914e656a167c8"
+        "sha256": "bcd0ab3d27a537e9f4a44a7da9d9f931430e2a28e8d3c6bf9af780406b3dfd0e"
       },
       "component": "treasury:project-payments"
     },
     {
       "path": "clusters/treasury/components/project-payments/appproject-payments.yaml",
       "digest": {
-        "sha256": "98ea5b7d04b617ac249b642834bf60d6757abac05e5eb1edc3b2afca5e36c4d7"
+        "sha256": "5a0cf4fff85bc9cc73a5048ae6372e245f9331a5b28665194655109a0ab010b5"
       },
       "component": "treasury:project-payments"
     },
@@ -36517,6 +36769,48 @@
         "sha256": "a8fef2fd7c25b546caf68ffba5efb8e9aadb5fc7d1974518b8f9c04181ef750a"
       },
       "component": "treasury:secrets-manager"
+    },
+    {
+      "path": "clusters/treasury/components/start/configmap-start.yaml",
+      "digest": {
+        "sha256": "bf1bb7574ceb682d854b9492d1e510fb1e8c8e85a60e9a11652a937155422d17"
+      },
+      "component": "treasury:start"
+    },
+    {
+      "path": "clusters/treasury/components/start/deployment-start.yaml",
+      "digest": {
+        "sha256": "58747b811234f2c20939baeb2b0d8ffe1f56256d202497cd570a872a7030e740"
+      },
+      "component": "treasury:start"
+    },
+    {
+      "path": "clusters/treasury/components/start/httproute-start.yaml",
+      "digest": {
+        "sha256": "2cfef785e30e441e44b58f3f418ba2a2450323a12446fd78b372e929ff6f0a66"
+      },
+      "component": "treasury:start"
+    },
+    {
+      "path": "clusters/treasury/components/start/namespace-start.yaml",
+      "digest": {
+        "sha256": "65a60d08056583709ea93a4cbbf41bebff92ad0a07a42f483949c99afb4f6b7a"
+      },
+      "component": "treasury:start"
+    },
+    {
+      "path": "clusters/treasury/components/start/service-start.yaml",
+      "digest": {
+        "sha256": "f6fd38c92b6f60f27455042b4d5364e2a3e5c60313843f5b67f5ea92bc074e33"
+      },
+      "component": "treasury:start"
+    },
+    {
+      "path": "clusters/treasury/components/start/serviceaccount-start.yaml",
+      "digest": {
+        "sha256": "600c77aa479da63be1b0e09375061d28ac33d18c7c452560c2d12dbe8190d7e5"
+      },
+      "component": "treasury:start"
     },
     {
       "path": "clusters/treasury/components/substrate-shim/authorizationpolicy-ate.yaml",
