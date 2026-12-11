@@ -29,7 +29,7 @@ The forks are public, since a fork of a public repository cannot be private.
 | holos-run/substrate | `holos-2026-12-10` | `3cf0b79945ac16e1c7eb1e76ac3946149707efcc` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/flyctl | `holos-2026-12-09`, and `holos` | `0ada45179918cfe14513be3deb41046d738fb397` |
-| holos-run/onyx-foss | `holos` | `d73952bfafcc1ba2b949e4e854f8ce0e63ff45bb` |
+| holos-run/onyx-foss | `holos` | `34bc14633795d55003027362b458554b7c81a477` |
 
 No cluster pins flyctl or onyx-foss. The flyctl row names the commit a person
 builds the demo's `fly` from, and the onyx-foss row the branch a person deploys
@@ -310,8 +310,15 @@ and carries the fork's commits on top. It carries:
   `setup_onyx` at start, so previews that share a persistence layer do not
   race on its writes. The default is unchanged.
 - **PostgreSQL over direct TLS**, the only way an actor reaches it:
-  psycopg2-binary 2.9.11, whose libpq 17 reads `PGSSLNEGOTIATION=direct`, and
-  ALPN `postgresql` on the SSLContext asyncpg gets.
+  psycopg2-binary 2.9.11, whose libpq 17 takes `sslnegotiation=direct`, and
+  ALPN `postgresql` on the SSLContext asyncpg gets with `direct_tls`.
+- **`DATABASE_URL` and `REDIS_URL`**, which `fly mpg attach`, `fly launch
+  --db=mpg` and `fly redis` give an app, read in `backend/onyx/configs/`
+  before the split settings. A URL with no TLS settings and a CA in
+  `DATABASE_CA_PEM` (or the older `POSTGRES_CA_PEM`) gets `verify-full`, the
+  CA written to a file and `sslnegotiation=direct`; `rediss://` with
+  `REDIS_CA_PEM` verifies against that CA. machines-api sets the CAs when an
+  app's secrets name a managed service.
 
 **The web image.** Holos does not build or publish the web image. A deploy names
 DanswerAI's `onyxdotapp/onyx-web-server` by digest, and machines-api copies it
