@@ -11,7 +11,7 @@ guide, and this file routes to it.
 
 The docs in `docs/` publish on holos.run at `/docs/distro/`, from the latest
 distro release, under the
-[docsite contract](https://holos.run/docs/contract/). A page publishes when
+[docsite contract](https://github.com/holos-run/holos.run/blob/main/docs/contract.md). A page publishes when
 its front matter, or an `_index.md` above it, says `docsite: true`
 (`docs/_index.md`); this file and `README.md` never publish. The front matter
 of each capability page in `docs/capabilities/` is generated from

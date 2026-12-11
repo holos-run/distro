@@ -23,7 +23,7 @@ page lists the components that deliver it.
 Each capability has one page in this directory, named by its slug, such as
 [`identity.md`](identity.md). holos.run publishes it at
 `/capabilities/<slug>/` under the
-[docsite contract](https://holos.run/docs/contract/). The front matter of the
+[docsite contract](https://github.com/holos-run/holos.run/blob/main/docs/contract.md). The front matter of the
 page is made from the CUE by `go generate ./...`
 ([`cmd/capability-pages`](../../cmd/capability-pages/)), and is committed. Do
 not edit it by hand. The prose below it is written by hand, in three sections,
