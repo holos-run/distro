@@ -698,15 +698,19 @@ MachinesAPI: #MachinesAPI
 			appDomain:   "app.\(clusters[target].ingressDomain)"
 			org:         target
 			caConfigMap: "\(target)-root-ca"
-			// The previews-worker image of holos-run/previews at 32f0965, which
+			// The previews-worker image of holos-run/previews at 57a5019, which
 			// names a layer onyx-<first four hex digits of its schema> and
 			// deploys each layer's live Onyx app, <layer>-live, of kind
 			// onyx-live (PersistenceLayer.live). It deploys a commit of the
-			// Onyx fork's default branch holos, or of a holos-* branch. It names the layer's kinds
-			// onyx-root, onyx-data and onyx-live, as PersistenceLayer does: a
-			// kind's name changes in both together, since a worker with other
-			// names finds no layer and creates none.
-			image: "ghcr.io/holos-run/previews-worker:sha-32f0965db8deffeea94fc7165beacbc0cdde3b21@sha256:7da73d58a0fb87dbc7b58829a5ecde9a6c3c01db16fc51a9be3f089f5821d79f"
+			// Onyx fork's default branch holos, or of a holos-* branch. It
+			// makes a new layer's Postgres and Valkey as managed services
+			// through the Fly API, <layer>-postgres with the user member of
+			// role writer and <layer>-valkey, and the layer as onyx-root-v2
+			// (PersistenceLayer.managed); it still finds and retires the
+			// layers of onyx-root. It names the layer's kinds as
+			// PersistenceLayer does: a kind's name changes in both together,
+			// since a worker with other names finds no layer and creates none.
+			image: "ghcr.io/holos-run/previews-worker:sha-57a50197c87c15889842c4f0f03f9dcc2a9294e3@sha256:65be950735876759b75ada0ad0f9344019f895a050a85ad1880ca4f60aae1f0c"
 		}
 	}
 
