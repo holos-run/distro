@@ -9,7 +9,7 @@
 // cue export ./capabilities -e pages in holos/, and writes it above the prose
 // of the page, which it keeps as it is. holos.run publishes each page at
 // /capabilities/<slug>/ under the docsite contract
-// (https://holos.run/docs/contract/), which names the keys a capability page
+// (https://github.com/holos-run/holos.run/blob/main/docs/contract.md), which names the keys a capability page
 // must have.
 //
 // A capability with no page is an error, and so is a page with no
