@@ -28,7 +28,7 @@ The forks are public, since a fork of a public repository cannot be private.
 | --- | --- | --- |
 | holos-run/substrate | `holos-2026-12-10` | `3cf0b79945ac16e1c7eb1e76ac3946149707efcc` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
-| holos-run/flyctl | `holos-2026-12-09`, and `holos` | `850cf45c2de921936718fac51127ee0993d35148` |
+| holos-run/flyctl | `holos-2026-12-09`, and `holos` | `0ada45179918cfe14513be3deb41046d738fb397` |
 | holos-run/onyx-foss | `holos` | `d73952bfafcc1ba2b949e4e854f8ce0e63ff45bb` |
 
 No cluster pins flyctl or onyx-foss. The flyctl row names the commit a person
@@ -171,7 +171,7 @@ The kagent fork carries one commit on top of upstream:
   insecure mode for local clusters. kagent's code uses none of them, and the
   distro runs without them.
 
-The flyctl fork carries five commits on top of upstream `master` as of
+The flyctl fork carries eight commits on top of upstream `master` as of
 2026-12-09, `6b82b844086af9a3b8f0d62046e28e21328c5a98`, 10 commits past the tag
 v0.5.30. machines-api's tests pin a stock v0.5.19, so they do not cover this
 base:
@@ -225,6 +225,23 @@ base:
   it is. Each flag then reads as the default its caller gives, as it does
   upstream when LaunchDarkly is unreachable. `TestNoCommunicationByDefault`
   fails if a rebase brings the URL back. It stays in the fork.
+- **fly mpg takes a Holos token on a Holos platform.** Every `fly mpg`
+  subcommand runs `requireMacaroonToken`, which refuses a token that is not a
+  Fly.io macaroon, so a Holos token stopped every one before it called
+  machines-api. The commit returns early from that check when
+  `holos.OnHolosPlatform()` is true, as the fork's other Holos changes test,
+  and refuses `fly mpg connect` and `fly mpg proxy` up front there, with a
+  sentence to attach the cluster to an app instead, since both need a
+  WireGuard network the platform does not offer. Against Fly.io the check is
+  unchanged. The code is in `internal/command/mpg/holos.go`, with a three-line
+  hook in `mpg.go` and one preparer added in `connect.go` and `proxy.go`.
+  `TestHolosTokenListsClusters` runs `fly mpg list` with a JWT against a test
+  server and fails if a rebase loses the hook. It is the first Holos change
+  that refuses something rather than adds it: a Fly.io user who sets
+  `FLY_FLAPS_BASE_URL` or `FLY_APP_DOMAIN` for another reason gets the
+  connect and proxy refusal. It stays in the fork.
+- Two small commits fix `fly kinds show`, which padded lines past the
+  terminal, and use the Onyx kinds' current names in examples and tests.
 
 The fork's `master` has no commits of its own. A rebase reads upstream's
 `master` directly, so the fork's can be behind it. Build the fork as upstream's
@@ -235,10 +252,10 @@ git clone https://github.com/holos-run/flyctl  # checks out holos
 cd flyctl
 b=github.com/superfly/flyctl/internal/buildinfo
 CGO_ENABLED=0 go build -tags production -o ~/.local/bin/fly \
-  -ldflags "-X $b.buildVersion=0.5.30-holos.1 -X $b.commit=$(git rev-parse --short HEAD) -X $b.buildDate=$(git log -1 --format=%cI)" .
+  -ldflags "-X $b.buildVersion=0.5.30-holos.2 -X $b.commit=$(git rev-parse --short HEAD) -X $b.buildDate=$(git log -1 --format=%cI)" .
 ```
 
-`fly version` then prints `v0.5.30-holos-1` and the fork's commit. The version
+`fly version` then prints `v0.5.30-holos-2` and the fork's commit. The version
 is the newest upstream tag the branch contains, and the number of the fork's
 build on it.
 
