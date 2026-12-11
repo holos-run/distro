@@ -162,6 +162,28 @@ func TestDataServiceDefinitions(t *testing.T) {
 				t.Errorf("%s: the schema has no spec.%s", name, f)
 			}
 		}
+		if got := dig(rgd, "metadata", "annotations", "argocd.argoproj.io/sync-wave"); got != "1" {
+			t.Errorf("%s: sync wave %v, want 1, after the App's", name, got)
+		}
+		// The copy of the CA is never <cluster>-ca, CloudNativePG's own
+		// client CA with its key.
+		for _, r := range rgd["spec"].(map[string]any)["resources"].([]any) {
+			tpl := r.(map[string]any)["template"].(map[string]any)
+			if tpl["kind"] == "ExternalSecret" && dig(tpl, "spec", "target", "name") == name+"-ca" {
+				t.Errorf("%s: an ExternalSecret writes %s-ca", name, name)
+			}
+		}
+		// The data waits for the data-port DENY.
+		resources := rgd["spec"].(map[string]any)["resources"].([]any)
+		for _, r := range resources {
+			id := fmt.Sprint(r.(map[string]any)["id"])
+			if id != "postgresCluster" && id != "valkeyStatefulSet" && id != "valkeyService" {
+				continue
+			}
+			if got := dig(r, "template", "metadata", "annotations", "machines.holos.run/after-authorizationPolicyDataServices"); got != "${authorizationPolicyDataServices.metadata.name}" {
+				t.Errorf("%s: %s does not wait for the data-port DENY: %v", name, id, got)
+			}
+		}
 		objs, _ := rootObjects(t, rgd, dataServiceFixture)
 		host := k.service + "." + dataServiceFixture + ".svc.cluster.local"
 
@@ -184,7 +206,7 @@ func TestDataServiceDefinitions(t *testing.T) {
 			t.Errorf("%s: the data-port DENY %v", name, ap)
 		}
 		role := objs["roleMachinesAPI"]
-		if got := rulesString(role["rules"].([]any)); got != "|services|get,list||;security.istio.io|authorizationpolicies|get|data-services|;|secrets|get|"+name+"-credentials,"+name+"-ca|" {
+		if got := rulesString(role["rules"].([]any)); got != "|services|get,list||;security.istio.io|authorizationpolicies|get|data-services|;|secrets|get|"+name+"-credentials,"+name+"-server-ca|" {
 			t.Errorf("%s: machines-api's Role %s", name, got)
 		}
 		binding := objs["roleBindingMachinesAPI"]
@@ -248,6 +270,10 @@ func TestDataServiceDefinitions(t *testing.T) {
 			}
 			if got := fmt.Sprint(dig(s, "spec", "template", "spec", "containers")); !strings.Contains(got, "docker.io/valkey/valkey:") {
 				t.Errorf("valkey: image in %s", got)
+			}
+			// The pod rolls when cert-manager renews the certificate.
+			if got := fmt.Sprint(dig(s, "spec", "template", "metadata", "annotations", "machines.holos.run/tls-revision")); !strings.Contains(got, "certificateTLS.?status.?revision") {
+				t.Errorf("valkey: the pod template does not follow the certificate's revision: %s", got)
 			}
 			svc := objs["valkeyService"]
 			if dig(svc, "metadata", "labels", passthrough) != "true" {

@@ -528,7 +528,7 @@ if DataServices.enabled {
 				types: {
 					User: {
 						name: #"string | required=true maxLength=40 pattern="^[a-z]([-a-z0-9]*[a-z0-9])?$" description="The user's name, a role of the cluster.""#
-						role: #"string | required=true enum="\#(R.schema_admin),\#(R.writer),\#(R.reader)" description="The user's role: schema_admin creates in the databases, writer reads and writes fly-user's tables, reader reads them.""#
+						role: #"string | required=true enum="\#(R.schema_admin),\#(R.writer),\#(R.reader)" description="The user's role. schema_admin may create in the public schema of fly-db; writer may read and write, and reader read, the tables and sequences fly-user makes in fly-db's public schema, by fly-user's default privileges there. Another database's public schema belongs to fly-user, its owner, and the roles get nothing in it.""#
 					}
 					Database: name: #"string | required=true maxLength=40 pattern="^[a-z]([-a-z0-9]*[a-z0-9])?$" description="The database's name.""#
 				}
@@ -557,6 +557,8 @@ if DataServices.enabled {
 						metadata: {
 							name:      P.cluster
 							namespace: NS
+							// The data-port DENY is there before any data pod.
+							annotations: "\(After)authorizationPolicyDataServices": "${authorizationPolicyDataServices.metadata.name}"
 						}
 						spec: {
 							instances: 1
@@ -665,8 +667,9 @@ if DataServices.enabled {
 							name:      V.service
 							namespace: NS
 							annotations: {
-								"\(After)certificateTLS":            "${certificateTLS.metadata.name}"
-								"\(After)externalSecretCredentials": "${externalSecretCredentials.metadata.name}"
+								"\(After)certificateTLS":                  "${certificateTLS.metadata.name}"
+								"\(After)externalSecretCredentials":       "${externalSecretCredentials.metadata.name}"
+								"\(After)authorizationPolicyDataServices": "${authorizationPolicyDataServices.metadata.name}"
 							}
 						}
 						spec: {
@@ -685,7 +688,17 @@ if DataServices.enabled {
 								}
 							}]
 							template: {
-								metadata: labels: "app.kubernetes.io/name": V.service
+								metadata: {
+									labels: "app.kubernetes.io/name": V.service
+									// Valkey 8.1 reads its certificate only at its
+									// start, and has no tls-auto-reload-interval
+									// (Valkey 9.1). The certificate's revision,
+									// which cert-manager raises at each renewal,
+									// changes the pod template, so KRO's next
+									// reconcile rolls the pod onto the renewed
+									// certificate, with its data on the volume.
+									annotations: "machines.holos.run/tls-revision": "${string(certificateTLS.?status.?revision.orValue(0))}"
+								}
 								spec: {
 									automountServiceAccountToken: false
 									enableServiceLinks:           false
@@ -767,6 +780,7 @@ if DataServices.enabled {
 							name:      V.service
 							namespace: NS
 							labels: (MA.dataServices.label): "true"
+							annotations: "\(After)authorizationPolicyDataServices": "${authorizationPolicyDataServices.metadata.name}"
 						}
 						spec: {
 							type: "ClusterIP"

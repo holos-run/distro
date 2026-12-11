@@ -59,7 +59,7 @@ import (
 //     postgresql://fly-user:<password>@<host>/fly-db, as flyctl builds it,
 //     or rediss://default:<password>@<host>:6379. Its type is basic-auth,
 //     which CloudNativePG reads the owner's password from.
-//   - <product>-ca: ca.crt, the service's CA certificate, the
+//   - <product>-server-ca: ca.crt, the service's CA certificate, the
 //     DATABASE_CA_PEM or REDIS_CA_PEM an attached app trusts. The CA's key
 //     stays in <product>-signing-ca, which only cert-manager reads.
 //   - postgres-user-<user>: the same keys for each user of
@@ -229,9 +229,12 @@ DataServices: {
 	// and machines-api's egress rule matches.
 	host: "\(service).${schema.metadata.name}.svc.\(Cluster.network.dnsDomain)"
 	secrets: {
-		// credentials and ca are the Secrets a later item reads.
+		// credentials and ca are the Secrets a later item reads. ca is
+		// <product>-server-ca, not <product>-ca: CloudNativePG makes the
+		// client CA of a Cluster that names no clientCASecret as
+		// <cluster>-ca, with its key, which is postgres-ca here.
 		credentials: "\(product)-credentials"
-		ca:          "\(product)-ca"
+		ca:          "\(product)-server-ca"
 		// tls is the server certificate's, signingCA the CA's, with its
 		// key, which only cert-manager reads.
 		tls:       "\(product)-tls"
@@ -254,7 +257,7 @@ DataServices: {
 	// SecretStore through which the CA certificate is copied.
 	generator: "\(product)-password"
 	reader:    "\(product)-ca-reader"
-	store:     "\(product)-ca"
+	store:     "\(product)-server-ca"
 	// grant is machines-api's Role and RoleBinding in the namespace.
 	grant: "machines-api-data-service"
 	// Durations: the CA outlives the service, the server certificate is

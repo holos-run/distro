@@ -959,7 +959,11 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			// label folds in the kinds' checks (DataServicesOK).
 			for _, DD in DataServiceDefinitions {
 				ResourceGraphDefinition: (DD.definition): {
-					metadata: labels: "holos.run/component": [if DataServicesOK {"app-definition"}][0]
+					metadata: {
+						labels: "holos.run/component": [if DataServicesOK {"app-definition"}][0]
+						// After the App's, as the other roots' definitions.
+						annotations: "argocd.argoproj.io/sync-wave": "1"
+					}
 					spec: {
 						schema: DD.schema & {
 							kind:   DD.kind

@@ -6071,7 +6071,7 @@ in it:
 - the data-port DENY `data-services`, as an opted-in claim's namespace has;
 - machines-api's Role and RoleBinding `machines-api-data-service`: `get` and
   `list` on Services, `get` on the AuthorizationPolicy `data-services`, and
-  `get` on the Secrets `<product>-credentials` and `<product>-ca`;
+  `get` on the Secrets `<product>-credentials` and `<product>-server-ca`;
 - a CA of the service's own: a self-signed Issuer `<product>-selfsigned`
   makes the CA `<product>-signing-ca`, whose name constraints permit the data
   Service's full name alone and no IP address, and the CA Issuer
@@ -6093,13 +6093,32 @@ in it:
   makes in `fly-db` by `fly-user`'s default privileges. The group roles,
   `fly-user` and each user of the spec are managed roles, and each database
   of the spec a CloudNativePG `Database` `postgres-db-<name>` owned by
-  `fly-user`, so KRO keeps them as the record says. Default privileges are
-  set in `fly-db` alone: a later item grants the roles in another database.
+  `fly-user`, so KRO keeps them as the record says. A known limit: the
+  grants and default privileges are in `fly-db` alone. `schema_admin` may
+  create in `fly-db`'s `public` schema, and `writer` and `reader` reach only
+  the tables and sequences `fly-user` makes there. Another database's
+  `public` schema belongs to `fly-user`, its owner, and the three roles get
+  nothing in it until a later item grants them. The Cluster names the
+  service's certificate as its server CA and no client CA, so CloudNativePG
+  makes its own client CA, with its key, as `postgres-ca`: the copy of the
+  service's CA is `postgres-server-ca` for that reason, and machines-api's
+  Role never names `postgres-ca`. CloudNativePG reloads the server
+  certificate when cert-manager renews it.
 - for valkey, a StatefulSet `valkey` of one replica, TLS alone on 6379, its
   `maxmemory` two thirds of the plan's memory, the persistence layer's
   restricted ACL on `default`, `appendonly yes` on a volume of the plan's size
   that a destroy deletes (`whenDeleted: Delete`), and its Service `valkey`,
-  labelled for passthrough.
+  labelled for passthrough. Valkey 8.1, the pinned image, reads its
+  certificate only at its start; `tls-auto-reload-interval` came in Valkey
+  9.1. So the pod template carries `machines.holos.run/tls-revision`, the
+  server certificate's `status.revision`, which cert-manager raises at each
+  renewal, a month before the certificate's year ends: KRO's next reconcile
+  changes the template and the StatefulSet rolls the pod onto the renewed
+  certificate, with its data on the volume, and no one has to restart it.
+
+The data-port DENY is there before the data: the CloudNativePG `Cluster`,
+the Valkey StatefulSet and its Service each wait for it
+(`machines.holos.run/after-authorizationPolicyDataServices`).
 
 The Secrets a later item reads, in the service's namespace, the same names
 for every service of the product:
@@ -6109,7 +6128,7 @@ for every service of the product:
 | `postgres-credentials` | `username` (`fly-user`), `password`, `host` (`postgres-rw.<id>.svc.cluster.local`), `port` (5432), `database` (`fly-db`), `uri` (`postgresql://fly-user:<password>@<host>/fly-db`) |
 | `postgres-user-<name>` | the same keys for each user of `spec.postgres.users` |
 | `valkey-credentials` | `username` (`default`), `password`, `host` (`valkey.<id>.svc.cluster.local`), `port` (6379), `uri` (`rediss://default:<password>@<host>:6379`) |
-| `postgres-ca`, `valkey-ca` | `ca.crt`, the service's CA, for `DATABASE_CA_PEM` or `REDIS_CA_PEM` |
+| `postgres-server-ca`, `valkey-server-ca` | `ca.crt`, the service's CA, for `DATABASE_CA_PEM` or `REDIS_CA_PEM`; never `postgres-ca`, CloudNativePG's own client CA |
 
 Only machines-api writes a record, and KRO its children, as for an app
 record: `app-writers`, `app-record`, `app-record-root` and `app-record-ready`
@@ -6128,7 +6147,8 @@ the records in the ClusterRole `machines-api-data-services`.
 `TestDataServiceRecordCEL` check them.
 
 At rollout, Argo CD applies the `DataServiceKind` CRD before the kinds in
-machines-api's sync, and the two definitions in app-definition's wave 1;
+machines-api's sync, and the two definitions in app-definition's wave 1,
+after the App's, as the other roots' definitions (`argocd.argoproj.io/sync-wave: "1"`);
 machines-api reports a kind Ready once KRO reports its definition Active.
 Check that both ResourceGraphDefinitions are Active
 (`kubectl get rgd managed-postgres managed-valkey`) before a record is made.

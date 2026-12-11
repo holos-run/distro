@@ -1,6 +1,8 @@
 apiVersion: kro.run/v1alpha1
 kind: ResourceGraphDefinition
 metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "1"
     labels:
         holos.run/component: app-definition
     name: managed-valkey
@@ -102,7 +104,7 @@ spec:
                     - ""
                   resourceNames:
                     - valkey-credentials
-                    - valkey-ca
+                    - valkey-server-ca
                   resources:
                     - secrets
                   verbs:
@@ -292,7 +294,7 @@ spec:
             metadata:
                 annotations:
                     machines.holos.run/after-roleBindingCAReader: ${roleBindingCAReader.metadata.name}
-                name: valkey-ca
+                name: valkey-server-ca
                 namespace: ${namespaceService.metadata.name}
             spec:
                 provider:
@@ -315,7 +317,7 @@ spec:
             metadata:
                 annotations:
                     machines.holos.run/after-certificateTLS: ${certificateTLS.metadata.name}
-                name: valkey-ca
+                name: valkey-server-ca
                 namespace: ${namespaceService.metadata.name}
             spec:
                 data:
@@ -330,7 +332,7 @@ spec:
                 target:
                     creationPolicy: Owner
                     deletionPolicy: Delete
-                    name: valkey-ca
+                    name: valkey-server-ca
                     template:
                         data:
                             ca.crt: '{{ .ca }}'
@@ -344,6 +346,7 @@ spec:
             kind: StatefulSet
             metadata:
                 annotations:
+                    machines.holos.run/after-authorizationPolicyDataServices: ${authorizationPolicyDataServices.metadata.name}
                     machines.holos.run/after-certificateTLS: ${certificateTLS.metadata.name}
                     machines.holos.run/after-externalSecretCredentials: ${externalSecretCredentials.metadata.name}
                 name: valkey
@@ -359,6 +362,8 @@ spec:
                 serviceName: valkey
                 template:
                     metadata:
+                        annotations:
+                            machines.holos.run/tls-revision: ${string(certificateTLS.?status.?revision.orValue(0))}
                         labels:
                             app.kubernetes.io/name: valkey
                     spec:
@@ -453,6 +458,8 @@ spec:
             apiVersion: v1
             kind: Service
             metadata:
+                annotations:
+                    machines.holos.run/after-authorizationPolicyDataServices: ${authorizationPolicyDataServices.metadata.name}
                 labels:
                     machines.holos.run/tls-passthrough: "true"
                 name: valkey

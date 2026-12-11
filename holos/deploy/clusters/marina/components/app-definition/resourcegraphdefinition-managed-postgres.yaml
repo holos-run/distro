@@ -1,6 +1,8 @@
 apiVersion: kro.run/v1alpha1
 kind: ResourceGraphDefinition
 metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "1"
     labels:
         holos.run/component: app-definition
     name: managed-postgres
@@ -102,7 +104,7 @@ spec:
                     - ""
                   resourceNames:
                     - postgres-credentials
-                    - postgres-ca
+                    - postgres-server-ca
                   resources:
                     - secrets
                   verbs:
@@ -293,7 +295,7 @@ spec:
             metadata:
                 annotations:
                     machines.holos.run/after-roleBindingCAReader: ${roleBindingCAReader.metadata.name}
-                name: postgres-ca
+                name: postgres-server-ca
                 namespace: ${namespaceService.metadata.name}
             spec:
                 provider:
@@ -316,7 +318,7 @@ spec:
             metadata:
                 annotations:
                     machines.holos.run/after-certificateTLS: ${certificateTLS.metadata.name}
-                name: postgres-ca
+                name: postgres-server-ca
                 namespace: ${namespaceService.metadata.name}
             spec:
                 data:
@@ -331,7 +333,7 @@ spec:
                 target:
                     creationPolicy: Owner
                     deletionPolicy: Delete
-                    name: postgres-ca
+                    name: postgres-server-ca
                     template:
                         data:
                             ca.crt: '{{ .ca }}'
@@ -344,6 +346,8 @@ spec:
             apiVersion: postgresql.cnpg.io/v1
             kind: Cluster
             metadata:
+                annotations:
+                    machines.holos.run/after-authorizationPolicyDataServices: ${authorizationPolicyDataServices.metadata.name}
                 name: postgres
                 namespace: ${namespaceService.metadata.name}
             spec:
@@ -491,4 +495,4 @@ spec:
                 memoryMB: integer | required=true minimum=64 maximum=262144 description="The memory of the service's pod, in MiB, the plan's."
             User:
                 name: string | required=true maxLength=40 pattern="^[a-z]([-a-z0-9]*[a-z0-9])?$" description="The user's name, a role of the cluster."
-                role: 'string | required=true enum="schema_admin,writer,reader" description="The user''s role: schema_admin creates in the databases, writer reads and writes fly-user''s tables, reader reads them."'
+                role: string | required=true enum="schema_admin,writer,reader" description="The user's role. schema_admin may create in the public schema of fly-db; writer may read and write, and reader read, the tables and sequences fly-user makes in fly-db's public schema, by fly-user's default privileges there. Another database's public schema belongs to fly-user, its owner, and the roles get nothing in it."
