@@ -37,6 +37,10 @@ import (
 //   - An AppKind, which registers a kind of app and its caps: only Argo CD
 //     (app-kind-writers); the garbage collector may change its finalizers,
 //     and only the Machines service writes its status.
+//   - A root's set secrets, machines-api-set-secrets and
+//     machines-api-set-owner-secrets, in any namespace: only the External
+//     Secrets controller creates or changes one, from the ExternalSecret
+//     the root's definition writes (machines-api-set-secret-writers).
 //   - An Atespace or a GroupGrant: only Argo CD, for a CUE claim, and KRO, for
 //     an App. The reconciler of each, holos-controller and holos-authenticator,
 //     and the garbage collector may change finalizers and status alone; a
@@ -94,7 +98,15 @@ AppAdmission: {
 		machinesAPI:   "system:serviceaccount:\(MachinesAPI.namespace):\(MachinesAPI.server)"
 		controller:    "system:serviceaccount:\(PlatformController.namespace):\(PlatformController.name)-manager"
 		authenticator: "system:serviceaccount:\(PlatformAuthenticator.namespace):\(PlatformAuthenticator.name)"
+		// externalSecrets is the External Secrets controller, the chart's
+		// ServiceAccount of its release (components/external-secrets), which
+		// writes the target of every ExternalSecret.
+		externalSecrets: "system:serviceaccount:external-secrets:external-secrets"
 	}
+
+	// setSecretWriters is the policy that holds who writes a root's set
+	// secrets (MachinesAPI.setApps, MachinesAPI.ownerSetSecrets).
+	setSecretWriters: "machines-api-set-secret-writers"
 
 	// writers are who create and change an App: the Machines service alone,
 	// until extraction adds Argo CD.
@@ -894,6 +906,82 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 				spec: {
 					policyName: "data-service-record"
+					validationActions: ["Deny"]
+				}
+			}
+		}
+
+		// machines-api-set-secret-writers holds who writes a root's set
+		// secrets, machines-api-set-secrets and
+		// machines-api-set-owner-secrets, in any namespace (MachinesAPI.setApps,
+		// components/machines-api.cue). machines-api gives their keys to a
+		// root's members at boot, and lets a member attach a managed service
+		// with no root that the set secret names when the root's creator
+		// made it (machines-api, attachments.go), so what they say must be
+		// the platform's: a root's definition writes an ExternalSecret,
+		// whose controller writes the Secret. A Claim binds the root's
+		// editors to the ClusterRole edit in its namespace, which may write
+		// Secrets; those groups are empty for a client's root, and this
+		// policy holds even when they are not.
+		//
+		// Only the External Secrets controller creates or changes one; the
+		// garbage collector may change its finalizers and owner references
+		// alone, and delete it once its ExternalSecret is gone, as the
+		// namespace controller may with its namespace; and the site's
+		// owners and system:masters may delete one by hand. The first
+		// version of a layer, onyx-root, and onyx-root-v2 write them the
+		// same way.
+		if MachinesAPI.setApps.enabled {
+			let Names = [
+				MachinesAPI.setApps.setSecret,
+				if MachinesAPI.ownerSetSecrets.enabled {MachinesAPI.ownerSetSecrets.ownerSecret},
+			]
+			let Deleters = [U.externalSecrets, U.garbageCollector, U.namespaceController]
+			ValidatingAdmissionPolicy: (A.setSecretWriters): {
+				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+				spec: {
+					failurePolicy: "Fail"
+					matchConstraints: resourceRules: [{
+						apiGroups: [""]
+						apiVersions: ["v1"]
+						operations: ["CREATE", "UPDATE", "DELETE"]
+						resources: ["secrets"]
+					}]
+					matchConditions: [{
+						name:       "set-secret"
+						expression: "request.name in \(json.Marshal(Names))"
+					}]
+					variables: [
+						{name: "user", expression: "request.userInfo.username"},
+						// metadataOnly is an update that changes neither the
+						// Secret's data nor its type, labels or annotations:
+						// what the garbage collector does to its finalizers
+						// and owner references.
+						{name: "metadataOnly", expression: strings.Join([
+							"request.operation == 'UPDATE'",
+							"!has(object.stringData)",
+							"object.?data.orValue({}) == oldObject.?data.orValue({})",
+							"object.?type.orValue('') == oldObject.?type.orValue('')",
+							"object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({})",
+							"object.metadata.?annotations.orValue({}) == oldObject.metadata.?annotations.orValue({})",
+						], " && ")},
+					]
+					validations: [{
+						expression: strings.Join([
+							"variables.user == '\(U.externalSecrets)'",
+							"(variables.user == '\(U.garbageCollector)' && variables.metadataOnly)",
+							"(request.operation == 'DELETE' && (variables.user in \(json.Marshal(Deleters)) || request.userInfo.?groups.orValue([]).exists(g, g in \(json.Marshal(A.deleters)))))",
+						], " || ")
+						message:           "Only the External Secrets controller may write a root's set secrets."
+						messageExpression: "'Only the External Secrets controller may write Secret ' + request.namespace + '/' + request.name + ', a root\\'s set secrets, which machines-api gives its members and attaches their managed services from, and ' + variables.user + ' may not ' + request.operation.lowerAscii() + ' it.'"
+						reason:            "Forbidden"
+					}]
+				}
+			}
+			ValidatingAdmissionPolicyBinding: (A.setSecretWriters): {
+				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+				spec: {
+					policyName: A.setSecretWriters
 					validationActions: ["Deny"]
 				}
 			}

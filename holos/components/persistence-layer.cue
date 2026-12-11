@@ -305,15 +305,20 @@ PersistenceLayer: {
 	//
 	// The owner set secrets hold no HOLOS_MEMBER_POSTGRES_*: the service
 	// makes the members' Postgres user, and the fork's background refuses to
-	// start with both DATABASE_URL and HOLOS_MEMBER_POSTGRES_USER. It still
-	// makes the members' RustFS and OpenSearch users from their passwords.
+	// start with both DATABASE_URL and HOLOS_MEMBER_POSTGRES_USER. They hold
+	// memberUser's URL as HOLOS_MEMBER_DATABASE_URL instead, so the
+	// background runs its Celery workers, which take tasks from the Valkey
+	// every member writes to, with the members' rights, not the owner's.
+	// The background still makes the members' RustFS and OpenSearch users
+	// from their passwords.
 	//
-	// The layer reads a service's Secrets only once its record says the
-	// layer's creator made it, by issuer and subject, as machines-api's
-	// sameCreator does, and the Postgres user's Secret only while the
-	// record's spec gives memberUser the role writer. A layer that names a
-	// service of another creator gets no set secrets, and its members no
-	// connection.
+	// The layer reads a service's Secrets only once KRO reports its record
+	// Ready and the record says the layer's creator made it, by issuer and
+	// subject, as machines-api's sameCreator does, and the Postgres user's
+	// Secret only while the record's spec gives memberUser the role writer.
+	// A layer that names a service of another creator gets no set secrets,
+	// and its members no connection. A memberUser without the role writer
+	// takes the members' set secrets away and leaves the owner's.
 	//
 	// enabled is where a cluster can run it: the first version's, the
 	// managed data services, and the owner set secrets.
@@ -329,8 +334,11 @@ PersistenceLayer: {
 			definition: "persistence-layer-v2"
 		}
 		// The two parameters, each the name of a record of the kind's,
-		// which is its namespace's, and so a DNS label: the 16 characters
-		// of a Postgres id, or a Valkey add-on's name, which is an app's.
+		// which is its namespace's: a Postgres id, 16 characters, or a
+		// Valkey add-on's name, which is an app's. The pattern is a DNS
+		// label of at most 54 characters, the longest name of a record
+		// (#Name, projects/projects.cue); the record the name finds is the
+		// real check.
 		postgres: {
 			name:    "postgres"
 			field:   "spec.postgres"
@@ -346,15 +354,21 @@ PersistenceLayer: {
 		// (DataServices.postgres.reservedUsers).
 		memberUser: "member"
 		memberRole: DataServices.postgres.roles.writer
-		// copy is the Secret of the layer's namespace that the definition
-		// writes the services' URLs and CAs into, from the references, and
-		// the set secrets are read from, through the layer's store.
-		copy: "layer-managed-services"
+		// copies are the Secrets of the layer's namespace that the
+		// definition writes the services' URLs and CAs into, from the
+		// references, and the set secrets are read from, through the
+		// layer's store: owner, fly-user's and Valkey's URLs and both CAs,
+		// which every set secret reads, and member, memberUser's URL, which
+		// the members' alone read.
+		copies: {
+			owner:  "layer-managed-services"
+			member: "layer-managed-member"
+		}
 		// generated are the credentials of the first version's the layer
 		// still makes: those of RustFS, OpenSearch and Onyx's own.
 		let P = PersistenceLayer
 		generated: [for N, _ in P.generated if N != P.valkey.password && N != P.members.postgresSecret {N}]
-		readable: list.Concat([[copy], generated])
+		readable: list.Concat([[copies.owner, copies.member], generated])
 	}
 
 	// webDomain is the ExternalSecret that writes a preview's WEB_DOMAIN,
@@ -634,7 +648,7 @@ if PersistenceLayer.enabled {
 				max:                2
 				countsTowardMember: false
 			}
-			quota: Preview.providers.machinesAPI.quota
+			quota:       Preview.providers.machinesAPI.quota
 			sets: joins: Preview.providers.machinesAPI.sets.joins
 			registries:  Preview.providers.machinesAPI.registries
 			credentials: Preview.providers.machinesAPI.credentials

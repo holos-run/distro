@@ -723,9 +723,9 @@ if PersistenceLayer.enabled {
 	// its own. It reads the credentials and CA Secrets of the ManagedPostgres
 	// and the ManagedValkey its parameters name (AppRootRefs), in the
 	// namespaces their records made, copies what the set secrets need into
-	// one Secret of its own namespace, and writes the set secrets from it
-	// and the credentials it still makes, through the same store and grant
-	// as the first version.
+	// two Secrets of its own namespace, the owner's and the members', and
+	// writes the set secrets from them and the credentials it still makes,
+	// through the same store and grant as the first version.
 	if P.managed.enabled {
 		let M = P.managed
 		let DS = DataServices
@@ -747,7 +747,8 @@ if PersistenceLayer.enabled {
 		}
 
 		// ServiceRef is a service's record, by the parameter that names it,
-		// ready once its definition made its namespace.
+		// ready once KRO reports it Ready, so a service still being made, or
+		// one that is not well, is not copied.
 		let ServiceRef = {
 			id:    string
 			kind:  string
@@ -759,12 +760,15 @@ if PersistenceLayer.enabled {
 					"kind":     kind
 					metadata: name: "${schema.\(field)}"
 				}
-				readyWhen: ["${\(id).?status.?namespace.orValue('') != ''}"]
+				readyWhen: ["${\(id).?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}"]
 			}
 		}
 
 		// SecretRef is a Secret of a service's namespace, read only once the
-		// service's record says the layer's creator made it, and when.
+		// service's record says the layer's creator made it, and when. The
+		// namespace is the record's name, which the service's definition
+		// names its namespace after and kro-app-guard holds its children to
+		// (#ServiceMade), never a field of its status.
 		let SecretRef = {
 			id:      string
 			service: string
@@ -778,7 +782,7 @@ if PersistenceLayer.enabled {
 					kind:       "Secret"
 					metadata: {
 						"name":    name
-						namespace: "${\(service).status.namespace}"
+						namespace: "${\(service).metadata.name}"
 					}
 				}
 				includeWhen: ["${" + strings.Join(list.Concat([[(MadeBy & {"id": service}).out], when]), " && ") + "}"]
@@ -815,8 +819,13 @@ if PersistenceLayer.enabled {
 			REDIS_CA_PEM:    "{{ .redisCA }}"
 			DATABASE_CA_PEM: "{{ .postgresCA }}"
 		}
+		// The owner set secrets also hold the members' URL, as
+		// HOLOS_MEMBER_DATABASE_URL, so the background runs its Celery
+		// workers, which take tasks from the Valkey every member writes to,
+		// as memberUser rather than as fly-user, and checks sign-up as it.
 		let OwnerV2 = {
-			DATABASE_URL: "{{ .postgresOwnerURL }}"
+			DATABASE_URL:              "{{ .postgresOwnerURL }}"
+			HOLOS_MEMBER_DATABASE_URL: "{{ .postgresMemberURL }}"
 			Services
 			for K, X in OwnerData if !strings.HasPrefix(K, "POSTGRES_") && !strings.HasPrefix(K, "REDIS_") && !strings.HasPrefix(K, "HOLOS_MEMBER_POSTGRES_") {(K): X}
 		}
@@ -826,60 +835,107 @@ if PersistenceLayer.enabled {
 			for K, X in MemberData if !strings.HasPrefix(K, "POSTGRES_") && !strings.HasPrefix(K, "REDIS_") {(K): X}
 		}
 		let CopyRef = {
-			key: string
-			out: (Ref & {"key": key, secret: M.copy, property: key}).out
+			secret: string
+			key:    string
+			out: (Ref & {"key": key, "secret": secret, property: key}).out
 		}
-		let ServiceRefs = [for K in ["postgresCA", "redisURL", "redisCA"] {(CopyRef & {key: K}).out}]
+		let ServiceRefs = [for K in ["postgresCA", "redisURL", "redisCA"] {(CopyRef & {secret: M.copies.owner, key: K}).out}]
 		let OwnerRefsV2 = list.Concat([
-			[(CopyRef & {key: "postgresOwnerURL"}).out],
+			[(CopyRef & {secret: M.copies.owner, key: "postgresOwnerURL"}).out],
+			[(CopyRef & {secret: M.copies.member, key: "postgresMemberURL"}).out],
 			ServiceRefs,
 			[for R in OwnerRefs if list.Contains(M.generated, R.remoteRef.key) && R.secretKey != "postgresMember" {R}],
 		])
 		let MemberRefsV2 = list.Concat([
-			[(CopyRef & {key: "postgresMemberURL"}).out],
+			[(CopyRef & {secret: M.copies.member, key: "postgresMemberURL"}).out],
 			ServiceRefs,
 			[for R in MemberRefs if list.Contains(M.generated, R.remoteRef.key) && R.secretKey != "postgresMember" {R}],
 		])
 
-		// The set secrets wait for the copy and the generated credentials.
-		let AfterV2 = {
-			"\(After)secretManagedServices": "${secretManagedServices.metadata.name}"
+		// The set secrets wait for the copies they read and the generated
+		// credentials. The owner set secrets read the members' copy for
+		// HOLOS_MEMBER_DATABASE_URL alone, and do not wait for it: when the
+		// members' user loses the role writer, KRO removes the members'
+		// copy and the members' set secrets with their ExternalSecret,
+		// while the owner set secrets' ExternalSecret stays, reports the
+		// missing key and keeps the Secret as it last wrote it until the
+		// user is a writer again.
+		let AfterGenerated = {
 			for N in M.generated {
 				"\(After)\(Generated[N].externalSecret)": "${\(Generated[N].externalSecret).metadata.name}"
 			}
 		}
+		let AfterOwner = {
+			"\(After)secretManagedServices": "${secretManagedServices.metadata.name}"
+			AfterGenerated
+		}
+		let AfterMember = {
+			"\(After)secretManagedServices": "${secretManagedServices.metadata.name}"
+			"\(After)secretManagedMember":   "${secretManagedMember.metadata.name}"
+			AfterGenerated
+		}
+
+		// CopyData is a key of a copy: the bytes of a key of a reference's
+		// data, base64, as a Secret's data holds it. KRO 0.10 types a
+		// Secret's data as CEL bytes, both the reference's and the
+		// template's, but writes no bytes into a template
+		// (conversion.EnsureJSONSafe): base64.encode gives the string the
+		// API takes for a value of data, and dyn lets that string stand
+		// where the template's schema says bytes. stringData is never
+		// read back, so KRO would see a difference at every reconcile.
+		let CopyData = {
+			id:  string
+			key: string
+			out: "${dyn(base64.encode(\(id).data['\(key)']))}"
+		}
 
 		AppRootExtras: (M.layer.kind): [
-			// The copy of what the set secrets read of the services, data
-			// as KRO reads it from the references, in the layer's own
-			// namespace, where the layer's store reads it. KRO writes it
+			// The copies of what the set secrets read of the services, as
+			// KRO reads them from the references, in the layer's own
+			// namespace, where the layer's store reads them. KRO writes them
 			// again when a reference changes, such as at a rotation of the
 			// members' password, and the set secrets follow at their next
-			// refresh.
+			// refresh. The owner's, the services' URLs as fly-user and
+			// default and both CAs, and the members', the members' URL
+			// alone, are apart, so that a members' user that loses the role
+			// writer takes the members' set secrets away and leaves the
+			// owner's (AfterOwner).
 			{
 				id: "secretManagedServices"
 				template: {
 					apiVersion: "v1"
 					kind:       "Secret"
 					metadata: {
-						name:      M.copy
+						name:      M.copies.owner
 						namespace: NS
 					}
 					type: "Opaque"
 					data: {
-						postgresOwnerURL:  "${postgresOwner.data.uri}"
-						postgresMemberURL: "${postgresMember.data.uri}"
-						postgresCA:        "${postgresCA.data['ca.crt']}"
-						redisURL:          "${valkeyCredentials.data.uri}"
-						redisCA:           "${valkeyCA.data['ca.crt']}"
+						postgresOwnerURL: (CopyData & {id: "postgresOwner", key: "uri"}).out
+						postgresCA:       (CopyData & {id: "postgresCA", key: "ca.crt"}).out
+						redisURL:         (CopyData & {id: "valkeyCredentials", key: "uri"}).out
+						redisCA:          (CopyData & {id: "valkeyCA", key: "ca.crt"}).out
 					}
+				}
+			},
+			{
+				id: "secretManagedMember"
+				template: {
+					apiVersion: "v1"
+					kind:       "Secret"
+					metadata: {
+						name:      M.copies.member
+						namespace: NS
+					}
+					type: "Opaque"
+					data: postgresMemberURL: (CopyData & {id: "postgresMember", key: "uri"}).out
 				}
 			},
 
 			// The credentials the layer still makes.
 			for N in M.generated for X in Generated[N].resources {X},
 
-			// The store, which reads the copy and those credentials alone.
+			// The store, which reads the copies and those credentials alone.
 			for X in (LayerStore & {readable: M.readable}).out {X},
 
 			(LayerSetSecrets & {
@@ -888,7 +944,7 @@ if PersistenceLayer.enabled {
 				secret:  MachinesAPI.setApps.setSecret
 				setData: MemberV2
 				setRefs: MemberRefsV2
-				after:   AfterV2
+				after:   AfterMember
 			}).out,
 			(LayerSetSecrets & {
 				esID:    "externalSecretLayerSetOwnerSecrets"
@@ -896,7 +952,7 @@ if PersistenceLayer.enabled {
 				secret:  MachinesAPI.ownerSetSecrets.ownerSecret
 				setData: OwnerV2
 				setRefs: OwnerRefsV2
-				after:   AfterV2
+				after:   AfterOwner
 			}).out,
 
 			// machines-api may get the two set secrets alone.

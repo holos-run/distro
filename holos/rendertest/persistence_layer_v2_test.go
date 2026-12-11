@@ -22,6 +22,7 @@ const (
 	layerV2Def    = "persistence-layer-v2"
 	layerV2Plural = "persistencelayerv2s"
 	layerV2Copy   = "layer-managed-services"
+	layerV2MCopy  = "layer-managed-member"
 	layerV2Member = "member"
 )
 
@@ -36,10 +37,12 @@ var layerV2SetSecrets = []string{
 	"USER_AUTH_SECRET",
 }
 
-// layerV2OwnerOnly are the owner set secrets' keys beside them: the RustFS
-// and OpenSearch members' users and passwords, and no Postgres member, which
-// the service makes.
+// layerV2OwnerOnly are the owner set secrets' keys beside them: the
+// members' URL, as which the background runs its workers, and the RustFS and
+// OpenSearch members' users and passwords, and no HOLOS_MEMBER_POSTGRES_*,
+// since the service makes the members' Postgres user.
 var layerV2OwnerOnly = []string{
+	"HOLOS_MEMBER_DATABASE_URL",
 	"HOLOS_MEMBER_OPENSEARCH_PASSWORD", "HOLOS_MEMBER_OPENSEARCH_USERNAME",
 	"HOLOS_MEMBER_S3_ACCESS_KEY_ID", "HOLOS_MEMBER_S3_SECRET_ACCESS_KEY",
 }
@@ -187,12 +190,12 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 	type ref struct{ kind, name, namespace string }
 	want := map[string]ref{
 		"postgresService":   {"ManagedPostgres", "${schema.spec.postgres}", ""},
-		"postgresOwner":     {"Secret", "postgres-credentials", "${postgresService.status.namespace}"},
-		"postgresMember":    {"Secret", "postgres-user-" + layerV2Member, "${postgresService.status.namespace}"},
-		"postgresCA":        {"Secret", "postgres-server-ca", "${postgresService.status.namespace}"},
+		"postgresOwner":     {"Secret", "postgres-credentials", "${postgresService.metadata.name}"},
+		"postgresMember":    {"Secret", "postgres-user-" + layerV2Member, "${postgresService.metadata.name}"},
+		"postgresCA":        {"Secret", "postgres-server-ca", "${postgresService.metadata.name}"},
 		"valkeyService":     {"ManagedValkey", "${schema.spec.valkey}", ""},
-		"valkeyCredentials": {"Secret", "valkey-credentials", "${valkeyService.status.namespace}"},
-		"valkeyCA":          {"Secret", "valkey-server-ca", "${valkeyService.status.namespace}"},
+		"valkeyCredentials": {"Secret", "valkey-credentials", "${valkeyService.metadata.name}"},
+		"valkeyCA":          {"Secret", "valkey-server-ca", "${valkeyService.metadata.name}"},
 	}
 	got := map[string]ref{}
 	for id, r := range byID {
@@ -254,14 +257,37 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 		t.Error("postgresMember: read for a user without the role writer")
 	}
 
-	// The copy, from the references alone.
-	objs, _ := rootObjects(t, rgd, layerFixtureName)
-	copySecret := objs["secretManagedServices"]
-	if meta(copySecret)["name"] != layerV2Copy || copySecret["kind"] != "Secret" {
-		t.Errorf("copy %v", meta(copySecret))
+	// The services' records are ready on KRO's Ready condition.
+	for _, id := range []string{"postgresService", "valkeyService"} {
+		if got := fmt.Sprint(byID[id]["readyWhen"]); !strings.Contains(got, "c.type == 'Ready' && c.status == 'True'") {
+			t.Errorf("%s: readyWhen %s, want the record's Ready condition", id, got)
+		}
 	}
-	if got := fmt.Sprint(copySecret["data"]); got != "map[postgresCA:${postgresCA.data['ca.crt']} postgresMemberURL:${postgresMember.data.uri} postgresOwnerURL:${postgresOwner.data.uri} redisCA:${valkeyCA.data['ca.crt']} redisURL:${valkeyCredentials.data.uri}]" {
-		t.Errorf("copy data %s", got)
+
+	// The copies, from the references alone: the owner's, which every set
+	// secret reads, and the members', which the members' alone read.
+	objs, _ := rootObjects(t, rgd, layerFixtureName)
+	for id, c := range map[string]struct{ name, data string }{
+		"secretManagedServices": {layerV2Copy, "map[postgresCA:${dyn(base64.encode(postgresCA.data['ca.crt']))} postgresOwnerURL:${dyn(base64.encode(postgresOwner.data['uri']))} redisCA:${dyn(base64.encode(valkeyCA.data['ca.crt']))} redisURL:${dyn(base64.encode(valkeyCredentials.data['uri']))}]"},
+		"secretManagedMember":   {layerV2MCopy, "map[postgresMemberURL:${dyn(base64.encode(postgresMember.data['uri']))}]"},
+	} {
+		o := objs[id]
+		if meta(o)["name"] != c.name || o["kind"] != "Secret" {
+			t.Errorf("%s: %v, want the Secret %s", id, meta(o), c.name)
+		}
+		if got := fmt.Sprint(o["data"]); got != c.data {
+			t.Errorf("%s data %s, want %s", id, got, c.data)
+		}
+		// Each key evaluates to a string, the base64 of the reference's
+		// bytes, which KRO's template takes; bytes it refuses.
+		for k, e := range o["data"].(map[string]any) {
+			expr := strings.TrimSuffix(strings.TrimPrefix(fmt.Sprint(e), "${"), "}")
+			id := strings.SplitN(strings.TrimPrefix(expr, "dyn(base64.encode("), ".", 2)[0]
+			out := evalKRO(t, expr, map[string]any{id: map[string]any{"data": map[string]any{"uri": []byte("rediss://u:p@h:1"), "ca.crt": []byte("PEM")}}})
+			if s, ok := out.(string); !ok || (s != "cmVkaXNzOi8vdTpwQGg6MQ==" && s != "UEVN") {
+				t.Errorf("%s %s = %#v, want the base64 of the reference's bytes", id, k, out)
+			}
+		}
 	}
 
 	// The set secrets.
@@ -277,8 +303,13 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 			rr := d.(map[string]any)["remoteRef"].(map[string]any)
 			refs = append(refs, fmt.Sprint(rr["key"], "/", rr["property"]))
 		}
-		if a := meta(objs[id])["annotations"].(map[string]any); a["machines.holos.run/after-secretManagedServices"] != layerV2Copy {
-			t.Errorf("%s: does not wait for the copy: %v", id, a)
+		a := meta(objs[id])["annotations"].(map[string]any)
+		if a["machines.holos.run/after-secretManagedServices"] != layerV2Copy {
+			t.Errorf("%s: does not wait for the owner's copy: %v", id, a)
+		}
+		// The owner set secrets never wait for the members' copy.
+		if _, waits := a["machines.holos.run/after-secretManagedMember"]; waits != (name == setSecretName) {
+			t.Errorf("%s: waits for the members' copy: %v, want %v", id, waits, name == setSecretName)
 		}
 		return target["template"].(map[string]any)["data"].(map[string]any), refs
 	}
@@ -315,6 +346,7 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 	}
 	for k, w := range map[string]string{
 		"DATABASE_URL":                     "{{ .postgresOwnerURL }}",
+		"HOLOS_MEMBER_DATABASE_URL":        "{{ .postgresMemberURL }}",
 		"OPENSEARCH_ADMIN_USERNAME":        "admin",
 		"HOLOS_MEMBER_S3_ACCESS_KEY_ID":    memberS3,
 		"HOLOS_MEMBER_OPENSEARCH_USERNAME": memberOpenSearch,
@@ -322,6 +354,16 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 		if odata[k] != w {
 			t.Errorf("owner set secret %s = %v, want %s", k, odata[k], w)
 		}
+	}
+	// The owner set secrets read the members' copy for the members' URL
+	// alone, and the members' set secrets do not hold it twice.
+	for _, r := range orefs {
+		if strings.HasPrefix(r, layerV2MCopy+"/") && r != layerV2MCopy+"/postgresMemberURL" {
+			t.Errorf("the owner set secrets read the members' copy: %s", r)
+		}
+	}
+	if _, ok := data["HOLOS_MEMBER_DATABASE_URL"]; ok {
+		t.Error("the members' set secrets hold HOLOS_MEMBER_DATABASE_URL")
 	}
 	// The members read none of the owner's credentials.
 	for _, r := range refs {
@@ -385,5 +427,76 @@ func TestPersistenceLayerV2GuardCEL(t *testing.T) {
 	matched, failed := guard.admit(t, kroRequest("CREATE", o), o, nil)
 	if !matched || !strings.Contains(strings.Join(failed, "; "), "only where that Claim is of a root of the same kind") {
 		t.Errorf("the copy in a first version's namespace: matched %v, refused %v", matched, failed)
+	}
+}
+
+// TestSetSecretWriters evaluates marina's machines-api-set-secret-writers:
+// the External Secrets controller writes a root's set secrets in any
+// namespace; KRO, machines-api, Argo CD and a root's editor may not; the
+// garbage collector may change only finalizers and owner references, and
+// delete one, as the namespace controller and the site's owners may; and
+// any other Secret is not matched.
+func TestSetSecretWriters(t *testing.T) {
+	policy := readYAMLMap(t, filepath.Join(repoRoot(t), marinaComponent("app-definition"), "validatingadmissionpolicy-machines-api-set-secret-writers.yaml"))
+	p := newPolicyEval(t, policy)
+	const (
+		eso = "system:serviceaccount:external-secrets:external-secrets"
+		gc  = "system:serviceaccount:kube-system:generic-garbage-collector"
+		nsc = "system:serviceaccount:kube-system:namespace-controller"
+	)
+	secret := func(name string, data map[string]any, finalizers ...any) map[string]any {
+		md := map[string]any{"name": name, "namespace": layerFixtureName}
+		if len(finalizers) > 0 {
+			md["finalizers"] = finalizers
+		}
+		return map[string]any{"apiVersion": "v1", "kind": "Secret", "metadata": md, "type": "Opaque", "data": data}
+	}
+	write := func(op, user string, groups []any, obj, old map[string]any) (bool, []string) {
+		t.Helper()
+		o := obj
+		if o == nil {
+			o = old
+		}
+		md := o["metadata"].(map[string]any)
+		req := map[string]any{"operation": op, "namespace": md["namespace"], "name": md["name"],
+			"resource": map[string]any{"group": "", "resource": "secrets"},
+			"userInfo": map[string]any{"username": user, "groups": groups}}
+		return p.admit(t, req, obj, old)
+	}
+	a := map[string]any{"DATABASE_URL": "YQ=="}
+	b := map[string]any{"DATABASE_URL": "Yg=="}
+	for _, name := range []string{setSecretName, ownerSecretName} {
+		for _, c := range []struct {
+			what, op, user string
+			groups         []any
+			obj, old       map[string]any
+			admit          bool
+		}{
+			{"the controller creates", "CREATE", eso, nil, secret(name, a), nil, true},
+			{"the controller changes", "UPDATE", eso, nil, secret(name, b), secret(name, a), true},
+			{"the controller deletes", "DELETE", eso, nil, nil, secret(name, a), true},
+			{"the garbage collector changes finalizers", "UPDATE", gc, nil, secret(name, a, "foregroundDeletion"), secret(name, a), true},
+			{"the garbage collector changes data", "UPDATE", gc, nil, secret(name, b), secret(name, a), false},
+			{"the garbage collector deletes", "DELETE", gc, nil, nil, secret(name, a), true},
+			{"the namespace controller deletes", "DELETE", nsc, nil, nil, secret(name, a), true},
+			{"a site owner deletes", "DELETE", "oidc:jeff", []any{"/platform/owners"}, nil, secret(name, a), true},
+			{"KRO creates", "CREATE", "system:serviceaccount:kro:kro", nil, secret(name, a), nil, false},
+			{"machines-api changes", "UPDATE", "system:serviceaccount:machines-api:machines-api", nil, secret(name, b), secret(name, a), false},
+			{"Argo CD creates", "CREATE", "system:serviceaccount:argocd:argocd-application-controller", nil, secret(name, a), nil, false},
+			{"a root's editor creates", "CREATE", "oidc:someone", []any{"/projects/" + layerFixtureName + "/roles/editor"}, secret(name, a), nil, false},
+			{"a root's editor deletes", "DELETE", "oidc:someone", []any{"/projects/" + layerFixtureName + "/roles/editor"}, nil, secret(name, a), false},
+		} {
+			matched, failed := write(c.op, c.user, c.groups, c.obj, c.old)
+			if !matched {
+				t.Errorf("%s %s: the policy does not match", c.what, name)
+				continue
+			}
+			if got := len(failed) == 0; got != c.admit {
+				t.Errorf("%s %s: admitted %v, want %v (%v)", c.what, name, got, c.admit, failed)
+			}
+		}
+	}
+	if matched, _ := write("CREATE", "oidc:someone", nil, secret("machines-api-secrets", a), nil); matched {
+		t.Error("the policy matches another Secret")
 	}
 }

@@ -744,14 +744,16 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		}
 		// A root's own resources hold no ${ but the root's name, the
 		// namespace its Claim made, another child's name, and the data of
-		// one of the objects the root reads (AppRootRefs), a key of it alone.
+		// one of the objects the root reads (AppRootRefs), a key of it alone,
+		// base64 as a Secret's data holds it, and dyn, since KRO types a
+		// Secret's data as bytes and writes none.
 		_extraExpressions: [
 			for RK, XS in Extras
 			let Refs = strings.Join([if AppRootRefs[RK] != _|_ for X in AppRootRefs[RK] {X.id}], "|")
 			for X in XS
 			for EX in regexp.FindAll(#"\$\{[^}]*\}"#, json.Marshal(X.template), -1)
 			if EX !~ #"^\$\{(schema\.metadata\.name|claim\.status\.namespace|[a-z][a-zA-Z0-9]*\.metadata\.name)\}$"#
-			if Refs == "" || EX !~ "^\\$\\{(\(Refs))\\.data(\\.[a-zA-Z0-9_]+|\\['[-._a-zA-Z0-9]+'\\])\\}$" {"\(X.id) holds \(EX)"},
+			if Refs == "" || EX !~ "^\\$\\{dyn\\(base64\\.encode\\((\(Refs))\\.data\\['[-._a-zA-Z0-9]+'\\]\\)\\)\\}$" {"\(X.id) holds \(EX)"},
 		] & []
 
 		// GuardChildren are each composition's children as the guard matches

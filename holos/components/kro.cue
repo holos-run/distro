@@ -398,7 +398,6 @@ KRO: {
 	omitEmpty: {[string]: _}
 	let OldSpec = "dyn(oldObject.spec)"
 	let NewSpec = "dyn(object.spec)"
-
 	// Dropped is true of a key k of the old spec that the typed client may
 	// have dropped: one of omitEmpty that held its zero value. One clause a
 	// key, since CEL refuses a map literal of values of more than one type.

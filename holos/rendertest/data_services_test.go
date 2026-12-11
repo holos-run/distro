@@ -518,12 +518,12 @@ func TestDataServiceAttachmentsCEL(t *testing.T) {
 
 // evalKRO evaluates a KRO expression, without its ${ and }, with vars, in
 // an environment close enough to KRO 0.10's for the definitions' own
-// expressions: optional types, and the strings, lists, bindings and
-// two-variable comprehension extensions. kro validate rgd type-checks them
+// expressions: optional types, and the strings, lists, bindings,
+// two-variable comprehension and encoders (base64) extensions. kro validate rgd type-checks them
 // against the cluster's schemas; this checks what they give.
 func evalKRO(t *testing.T, expr string, vars map[string]any) any {
 	t.Helper()
-	opts := []cel.EnvOption{cel.OptionalTypes(), ext.Strings(), ext.Lists(), ext.Bindings(), ext.TwoVarComprehensions()}
+	opts := []cel.EnvOption{cel.OptionalTypes(), ext.Strings(), ext.Lists(), ext.Bindings(), ext.TwoVarComprehensions(), ext.Encoders()}
 	for name := range vars {
 		opts = append(opts, cel.Variable(name, cel.DynType))
 	}
