@@ -41,3 +41,4 @@ spec:
   sets:
     joins:
     - onyx-root
+    - onyx-root-v2

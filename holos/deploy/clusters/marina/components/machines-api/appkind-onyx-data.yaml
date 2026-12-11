@@ -48,6 +48,7 @@ spec:
   sets:
     joins:
     - onyx-root
+    - onyx-root-v2
     runsWithMembers:
     - background
     secrets: owner
