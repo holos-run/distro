@@ -111,7 +111,8 @@ AppAdmission: {
 	// created.
 	rootPolicy: "app-record-root"
 	// readyPolicy is the policy that holds what machines-api may change in
-	// a record it updates: the ready mark alone.
+	// a record it updates: the ready mark, a service's attachments, and a
+	// managed Postgres's users and databases.
 	readyPolicy: "app-record-ready"
 	// readyAnnotation is the mark machines-api writes on a client-made root
 	// once the layer workflow has built it (the item
@@ -456,12 +457,18 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		// app-record-ready holds what the Machines service changes when it
 		// updates a root's record (the item
 		// workflows-build-and-retire-a-persistence-layer): the ready mark,
-		// readyAnnotation, and nothing else. It creates and deletes records,
-		// and patches one only to mark a client-made root ready or not, from
-		// 0.37.0, which needs patch on the records (appKinds.marksReady). So
-		// its spec, labels, other annotations, finalizers and owners stay as
-		// they were, whatever its grant. KRO's writes and the status
-		// subresource are other users' or not matched.
+		// readyAnnotation, on any record; the attachments,
+		// attachmentsAnnotation, on a managed data service's; and
+		// spec.postgres.users and spec.postgres.databases on a managed
+		// Postgres's, which fly mpg users and fly mpg databases change
+		// (machines-api 0.47.0, README Users and databases), and which
+		// data-service-record checks. It creates and deletes records, and
+		// patches one only for these, from 0.37.0, which needs patch on the
+		// records (appKinds.marksReady). So the rest of its spec, its labels,
+		// other annotations, finalizers and owners stay as they were,
+		// whatever its grant. KRO's writes and the status subresource are
+		// other users' or not matched.
+		let PGPlurals = [for _, DK in DataServices.kinds if DK.product == "postgres" {DK.record.plural}]
 		ValidatingAdmissionPolicy: (A.readyPolicy): spec: {
 			failurePolicy: "Fail"
 			matchConstraints: resourceRules: [{
@@ -481,18 +488,30 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				// the ready mark on any record, and the attachments on a
 				// managed data service's.
 				{name: "mine", expression: "['\(A.readyAnnotation)'] + (request.resource.resource in \(json.Marshal([for S in K.app.services {S.plural}])) ? ['\(A.attachmentsAnnotation)'] : [])"},
+				// pg is whether the record is a managed Postgres's, whose
+				// spec.postgres users and databases machines-api changes:
+				// pgKeys, and no other key of the spec or of spec.postgres.
+				{name: "pg", expression: "request.resource.resource in \(json.Marshal(PGPlurals))"},
+				{name: "oldSpec", expression: "oldObject.?spec.orValue({})"},
+				{name: "newSpec", expression: "object.?spec.orValue({})"},
+				{name: "oldPG", expression: "variables.oldSpec.?postgres.orValue({})"},
+				{name: "newPG", expression: "variables.newSpec.?postgres.orValue({})"},
+				{name: "pgKeys", expression: "variables.pg ? ['users', 'databases'] : []"},
 			]
 			validations: [{
 				expression: strings.Join([
-					"object.?spec.orValue({}) == oldObject.?spec.orValue({})",
+					"variables.newSpec.all(k, (variables.pg && k == 'postgres') || (k in variables.oldSpec && variables.newSpec[k] == variables.oldSpec[k]))",
+					"variables.oldSpec.all(k, (variables.pg && k == 'postgres') || k in variables.newSpec)",
+					"variables.newPG.all(k, k in variables.pgKeys || (k in variables.oldPG && variables.newPG[k] == variables.oldPG[k]))",
+					"variables.oldPG.all(k, k in variables.pgKeys || k in variables.newPG)",
 					"object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({})",
 					"object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([])",
 					"object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([])",
 					"variables.newAnn.all(k, k in variables.mine || (k in variables.oldAnn && variables.oldAnn[k] == variables.newAnn[k]))",
 					"variables.oldAnn.all(k, k in variables.mine || k in variables.newAnn)",
 				], " && ")
-				message:           "The Machines service may change only an app record's ready mark, and a managed data service's attachments."
-				messageExpression: "'The Machines service may change only the annotations ' + variables.mine.join(', ') + ' of ' + request.kind.kind + ' ' + request.name + '; its spec, labels, other annotations, finalizers and owners stay as they were.'"
+				message:           "The Machines service may change only an app record's ready mark, a managed data service's attachments, and a managed Postgres's users and databases."
+				messageExpression: "'The Machines service may change only the annotations ' + variables.mine.join(', ') + (variables.pg ? ' and spec.postgres.users and spec.postgres.databases' : '') + ' of ' + request.kind.kind + ' ' + request.name + '; the rest of its spec, its labels, other annotations, finalizers and owners stay as they were.'"
 				reason:            "Forbidden"
 			}]
 		}

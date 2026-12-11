@@ -410,8 +410,56 @@ func rootObjects(t *testing.T, rgd map[string]any, app string) (map[string]map[s
 			md := out[id]["metadata"].(map[string]any)
 			md["name"] = collectionName.ReplaceAllString(fmt.Sprint(md["name"]), "*")
 		}
+		// A rule whose resourceNames are an expression names them for a
+		// record with no users of its spec.
+		rules, _ := out[id]["rules"].([]any)
+		for _, r := range rules {
+			m := r.(map[string]any)
+			if e, ok := m["resourceNames"].(string); ok {
+				m["resourceNames"] = toAnyList(ruleNames(t, strings.TrimSuffix(strings.TrimPrefix(e, "${"), "}"), app))
+			}
+		}
 	}
 	return out, ids
+}
+
+// ruleNames evaluates expr, a rule's resourceNames as a KRO expression, for
+// a record named app whose spec.postgres.users are users.
+func ruleNames(t *testing.T, expr, app string, users ...string) []string {
+	t.Helper()
+	us := []any{}
+	for _, u := range users {
+		us = append(us, map[string]any{"name": u, "role": "writer"})
+	}
+	out := evalKRO(t, expr, map[string]any{"schema": map[string]any{
+		"metadata": map[string]any{"name": app},
+		"spec":     map[string]any{"postgres": map[string]any{"users": us}},
+	}})
+	var names []string
+	for _, n := range out.([]any) {
+		names = append(names, fmt.Sprint(n))
+	}
+	return names
+}
+
+// rulePrefix is the prefix of the names a rule's resourceNames expression
+// gives beside its fixed ones: the name of a user's, less the user.
+func rulePrefix(t *testing.T, expr string) string {
+	t.Helper()
+	fixed := ruleNames(t, expr, "x")
+	more := ruleNames(t, expr, "x", "zz9")
+	if len(more) != len(fixed)+1 || !strings.HasSuffix(more[len(more)-1], "zz9") {
+		t.Fatalf("%s names %v for one user and %v for none", expr, more, fixed)
+	}
+	return strings.TrimSuffix(more[len(more)-1], "zz9")
+}
+
+func toAnyList(ss []string) []any {
+	out := make([]any, len(ss))
+	for i, s := range ss {
+		out[i] = s
+	}
+	return out
 }
 
 // collectionName is the expression at the end of a collection child's name.
@@ -422,9 +470,26 @@ var collectionName = regexp.MustCompile(`\$\{[^}]*\}$`)
 func rootEntries(t *testing.T, rgd map[string]any, app string) []string {
 	t.Helper()
 	objs, ids := rootObjects(t, rgd, app)
+	byID, _ := onyxResources(t, rgd)
 	var out []string
 	for _, id := range ids {
-		out = append(out, childEntry(objs[id], app))
+		e := childEntry(objs[id], app)
+		// A Role whose rule names a Secret of each user by an expression
+		// carries the prefix of those names, which the guard admits.
+		tpl := byID[id]["template"].(map[string]any)
+		rules, _ := tpl["rules"].([]any)
+		for _, r := range rules {
+			if x, ok := r.(map[string]any)["resourceNames"].(string); ok {
+				var g guardEntry
+				if err := json.Unmarshal([]byte(e), &g); err != nil {
+					t.Fatal(err)
+				}
+				g.NamePrefix = rulePrefix(t, strings.TrimSuffix(strings.TrimPrefix(x, "${"), "}"))
+				b, _ := json.Marshal(g)
+				e = string(b)
+			}
+		}
+		out = append(out, e)
 	}
 	sort.Strings(out)
 	return out

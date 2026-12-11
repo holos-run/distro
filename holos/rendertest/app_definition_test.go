@@ -831,6 +831,12 @@ func evalChildren(t *testing.T, rgd map[string]any, schema map[string]string) (m
 // App's children are.
 func plural(kind string) string {
 	k := strings.ToLower(kind)
+	switch {
+	case strings.HasSuffix(k, "s"):
+		return k + "es"
+	case strings.HasSuffix(k, "ey"):
+		return k + "s"
+	}
 	if strings.HasSuffix(k, "y") {
 		return strings.TrimSuffix(k, "y") + "ies"
 	}
@@ -872,6 +878,10 @@ type guardEntry struct {
 	RoleRef   string `json:"roleRef"`
 	Subjects  string `json:"subjects"`
 	Rules     string `json:"rules"`
+	// NamePrefix is the prefix of the names a Role's rule on secrets may
+	// have beside its rules', each the prefix and a DNS label
+	// (#DataServiceChild).
+	NamePrefix string `json:"namePrefix,omitempty"`
 }
 
 // guardVariable is the CEL expression of a policy's variable.

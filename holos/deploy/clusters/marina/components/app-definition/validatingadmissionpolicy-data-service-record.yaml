@@ -43,8 +43,8 @@ spec:
         - expression: variables.users.all(x, variables.users.filter(y, y.name == x.name).size() == 1)
           messageExpression: request.kind.kind + ' ' + request.name + ' names a user twice.'
           reason: Invalid
-        - expression: variables.users.all(x, !(x.name in ["fly-user","postgres","streaming_replica","public","schema_admin","writer","reader"]))
-          messageExpression: 'request.kind.kind + '' '' + request.name + '' names the user '' + variables.users.filter(x, x.name in ["fly-user","postgres","streaming_replica","public","schema_admin","writer","reader"])[0].name + '', which the service keeps for its own: fly-user, postgres, streaming_replica, public, schema_admin, writer, reader.'''
+        - expression: variables.users.all(x, !(x.name in ["fly-user","postgres","streaming_replica","public","none","schema_admin","writer","reader"]))
+          messageExpression: 'request.kind.kind + '' '' + request.name + '' names the user '' + variables.users.filter(x, x.name in ["fly-user","postgres","streaming_replica","public","none","schema_admin","writer","reader"])[0].name + '', which the service keeps for its own: fly-user, postgres, streaming_replica, public, none, schema_admin, writer, reader.'''
           reason: Invalid
         - expression: size(variables.databases) <= 16
           messageExpression: request.kind.kind + ' ' + request.name + ' has ' + string(size(variables.databases)) + ' databases, and a service has at most 16.'

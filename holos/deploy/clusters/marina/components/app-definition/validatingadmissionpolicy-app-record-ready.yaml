@@ -27,9 +27,9 @@ spec:
                 - managedpostgreses
                 - managedvalkeys
     validations:
-        - expression: object.?spec.orValue({}) == oldObject.?spec.orValue({}) && object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({}) && object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([]) && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) && variables.newAnn.all(k, k in variables.mine || (k in variables.oldAnn && variables.oldAnn[k] == variables.newAnn[k])) && variables.oldAnn.all(k, k in variables.mine || k in variables.newAnn)
-          message: The Machines service may change only an app record's ready mark, and a managed data service's attachments.
-          messageExpression: '''The Machines service may change only the annotations '' + variables.mine.join('', '') + '' of '' + request.kind.kind + '' '' + request.name + ''; its spec, labels, other annotations, finalizers and owners stay as they were.'''
+        - expression: variables.newSpec.all(k, (variables.pg && k == 'postgres') || (k in variables.oldSpec && variables.newSpec[k] == variables.oldSpec[k])) && variables.oldSpec.all(k, (variables.pg && k == 'postgres') || k in variables.newSpec) && variables.newPG.all(k, k in variables.pgKeys || (k in variables.oldPG && variables.newPG[k] == variables.oldPG[k])) && variables.oldPG.all(k, k in variables.pgKeys || k in variables.newPG) && object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({}) && object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([]) && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) && variables.newAnn.all(k, k in variables.mine || (k in variables.oldAnn && variables.oldAnn[k] == variables.newAnn[k])) && variables.oldAnn.all(k, k in variables.mine || k in variables.newAnn)
+          message: The Machines service may change only an app record's ready mark, a managed data service's attachments, and a managed Postgres's users and databases.
+          messageExpression: '''The Machines service may change only the annotations '' + variables.mine.join('', '') + (variables.pg ? '' and spec.postgres.users and spec.postgres.databases'' : '''') + '' of '' + request.kind.kind + '' '' + request.name + ''; the rest of its spec, its labels, other annotations, finalizers and owners stay as they were.'''
           reason: Forbidden
     variables:
         - expression: oldObject.metadata.?annotations.orValue({})
@@ -38,3 +38,15 @@ spec:
           name: newAnn
         - expression: '[''machines.holos.run/ready-at''] + (request.resource.resource in ["managedpostgreses","managedvalkeys"] ? [''machines.holos.run/attachments''] : [])'
           name: mine
+        - expression: request.resource.resource in ["managedpostgreses"]
+          name: pg
+        - expression: oldObject.?spec.orValue({})
+          name: oldSpec
+        - expression: object.?spec.orValue({})
+          name: newSpec
+        - expression: variables.oldSpec.?postgres.orValue({})
+          name: oldPG
+        - expression: variables.newSpec.?postgres.orValue({})
+          name: newPG
+        - expression: 'variables.pg ? [''users'', ''databases''] : []'
+          name: pgKeys

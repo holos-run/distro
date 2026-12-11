@@ -4,9 +4,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/google/cel-go/cel"
+	"github.com/google/cel-go/ext"
 )
 
 // The managed data services (DataServices, components/data-services.cue):
@@ -209,6 +213,28 @@ func TestDataServiceDefinitions(t *testing.T) {
 		if got := rulesString(role["rules"].([]any)); got != "|services|get,list||;security.istio.io|authorizationpolicies|get|data-services|;|secrets|get|"+name+"-credentials,"+name+"-server-ca|" {
 			t.Errorf("%s: machines-api's Role %s", name, got)
 		}
+		// For postgres, the Role names the Secret of each user of the spec
+		// too, by an expression KRO keeps in step with it.
+		byID, _ := onyxResources(t, rgd)
+		names := dig(byID["roleMachinesAPI"], "template", "rules").([]any)[2].(map[string]any)["resourceNames"]
+		switch k.product {
+		case "postgres":
+			expr, ok := names.(string)
+			if !ok || !strings.HasPrefix(expr, "${") {
+				t.Fatalf("postgres: machines-api's Role names %v, want an expression", names)
+			}
+			expr = strings.TrimSuffix(strings.TrimPrefix(expr, "${"), "}")
+			if got := fmt.Sprint(ruleNames(t, expr, dataServiceFixture, "alice", "bob")); got != "[postgres-credentials postgres-server-ca postgres-user-alice postgres-user-bob]" {
+				t.Errorf("postgres: machines-api's Role for users alice and bob names %s", got)
+			}
+			if got := rulePrefix(t, expr); got != "postgres-user-" {
+				t.Errorf("postgres: machines-api's Role names a user's Secret as %s<user>, want postgres-user-<user>", got)
+			}
+		default:
+			if _, ok := names.([]any); !ok {
+				t.Errorf("%s: machines-api's Role names %v, want a list", name, names)
+			}
+		}
 		binding := objs["roleBindingMachinesAPI"]
 		if got := childEntry(binding, dataServiceFixture); !strings.Contains(got, `"roleRef":"Role/machines-api-data-service","subjects":"ServiceAccount/machines-api/machines-api"`) {
 			t.Errorf("%s: machines-api's RoleBinding %s", name, got)
@@ -345,6 +371,30 @@ func TestDataServiceGuardCEL(t *testing.T) {
 	rgd := readYAMLMap(t, filepath.Join(dir, "resourcegraphdefinition-managed-postgres.yaml"))
 	objs, _ := rootObjects(t, rgd, dataServiceFixture)
 	guard.namespaceObject = madeBy("ManagedPostgres")
+	// machines-api's Role names the Secret of each user of the spec: KRO
+	// writes it with those names, and with no other.
+	withNames := func(rule int, names ...string) map[string]any {
+		role := asChild(objs["roleMachinesAPI"], "ManagedPostgres", group, dataServiceFixture)
+		r := role["rules"].([]any)[rule].(map[string]any)
+		r["resourceNames"] = append(r["resourceNames"].([]any), toAnyList(names)...)
+		return role
+	}
+	for _, op := range []string{"CREATE", "UPDATE"} {
+		role := withNames(2, "postgres-user-alice", "postgres-user-a-1")
+		if matched, failed := guard.admit(t, kroRequest(op, role), role, role); !matched || len(failed) > 0 {
+			t.Errorf("%s of machines-api's Role with two users' Secrets: matched %v, refused %v; want admitted", op, matched, failed)
+		}
+	}
+	refused("machines-api's Role with a user's Secret whose name is no DNS label", withNames(2, "postgres-user-Alice_1"), "its rules are not the ones")
+	refused("machines-api's Role with another Secret", withNames(2, "postgres-userx"), "its rules are not the ones")
+	refused("machines-api's Role with the prefix alone", withNames(2, "postgres-user-"), "its rules are not the ones")
+	refused("machines-api's Role with a user's name on the DENY's rule", withNames(1, "postgres-user-alice"), "its rules are not the ones")
+	valkeyRole := asChild(objs["roleMachinesAPI"], "ManagedValkey", group, dataServiceFixture)
+	vr := valkeyRole["rules"].([]any)[2].(map[string]any)
+	vr["resourceNames"] = []any{"valkey-credentials", "valkey-server-ca", "postgres-user-alice"}
+	guard.namespaceObject = madeBy("ManagedValkey")
+	refused("a Valkey's Role with a user's Secret", valkeyRole, "its rules are not the ones")
+	guard.namespaceObject = madeBy("ManagedPostgres")
 	user := asChild(objs["userCredentials"], "ManagedPostgres", group, dataServiceFixture)
 	meta(user)["name"] = "postgres-user-Alice_1"
 	refused("a user's credentials whose name is no DNS label", user, "renders no such child")
@@ -401,6 +451,9 @@ func TestDataServiceRecordCEL(t *testing.T) {
 		{"a user named twice", func(s map[string]any) {
 			s["postgres"].(map[string]any)["users"] = []any{map[string]any{"name": "a", "role": "reader"}, map[string]any{"name": "a", "role": "writer"}}
 		}, "names a user twice"},
+		{"the user none, which PostgreSQL keeps", func(s map[string]any) {
+			s["postgres"].(map[string]any)["users"] = []any{map[string]any{"name": "none", "role": "reader"}}
+		}, "names the user none, which the service keeps for its own"},
 		{"a reserved database", func(s map[string]any) {
 			s["postgres"].(map[string]any)["databases"] = []any{map[string]any{"name": "fly-db"}}
 		}, "which the service keeps for its own"},
@@ -448,9 +501,266 @@ func TestDataServiceAttachmentsCEL(t *testing.T) {
 		{"attachments on a service's record", "managedpostgreses", map[string]any{"example.com/kept": "x", "machines.holos.run/attachments": `[{"app":"a","uid":"u"}]`}, ""},
 		{"attachments on a Valkey's record", "managedvalkeys", map[string]any{"example.com/kept": "x", "machines.holos.run/attachments": `[]`}, ""},
 		{"attachments on an app's record", "apps", map[string]any{"example.com/kept": "x", "machines.holos.run/attachments": `[]`}, "may change only the annotations machines.holos.run/ready-at of"},
-		{"another annotation on a service's record", "managedpostgreses", map[string]any{"example.com/kept": "y"}, "may change only the annotations machines.holos.run/ready-at, machines.holos.run/attachments of"},
+		{"another annotation on a service's record", "managedpostgreses", map[string]any{"example.com/kept": "y"}, "may change only the annotations machines.holos.run/ready-at, machines.holos.run/attachments and spec.postgres.users and spec.postgres.databases of"},
+		{"another annotation on a Valkey's record", "managedvalkeys", map[string]any{"example.com/kept": "y"}, "may change only the annotations machines.holos.run/ready-at, machines.holos.run/attachments of"},
 	} {
 		matched, failed := policy.admit(t, request(c.resource), record(c.ann), old)
+		switch {
+		case !matched:
+			t.Errorf("%s: the policy did not match", c.name)
+		case c.want == "" && len(failed) > 0:
+			t.Errorf("%s: refused %v, want admitted", c.name, failed)
+		case c.want != "" && !strings.Contains(strings.Join(failed, "; "), c.want):
+			t.Errorf("%s: refused %v, want %q", c.name, failed, c.want)
+		}
+	}
+}
+
+// evalKRO evaluates a KRO expression, without its ${ and }, with vars, in
+// an environment close enough to KRO 0.10's for the definitions' own
+// expressions: optional types, and the strings, lists, bindings and
+// two-variable comprehension extensions. kro validate rgd type-checks them
+// against the cluster's schemas; this checks what they give.
+func evalKRO(t *testing.T, expr string, vars map[string]any) any {
+	t.Helper()
+	opts := []cel.EnvOption{cel.OptionalTypes(), ext.Strings(), ext.Lists(), ext.Bindings(), ext.TwoVarComprehensions()}
+	for name := range vars {
+		opts = append(opts, cel.Variable(name, cel.DynType))
+	}
+	env, err := cel.NewEnv(opts...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ast, iss := env.Compile(expr)
+	if iss.Err() != nil {
+		t.Fatalf("compiling %q: %v", expr, iss.Err())
+	}
+	prg, err := env.Program(ast)
+	if err != nil {
+		t.Fatalf("program %q: %v", expr, err)
+	}
+	out, _, err := prg.Eval(vars)
+	if err != nil {
+		t.Fatalf("evaluating %q: %v", expr, err)
+	}
+	// A list, as []any, and anything else as CEL gives it.
+	if v, err := out.ConvertToNative(reflect.TypeOf([]any{})); err == nil {
+		return v
+	}
+	return out.Value()
+}
+
+// TestDataServicePostgresUsers checks marina's managed-postgres definition
+// for the users machines-api 0.47.0 manages (README Users and databases):
+//
+//   - the schema's user has passwordGeneration, an integer from 0;
+//   - each generation of a user's password is an ExternalSecret of its own,
+//     postgres-user-<user>-<generation>, written once, into the Secret
+//     postgres-user-<user>, which it does not own, annotated with the
+//     generation and labelled cnpg.io/reload, so a raise of the generation
+//     alone makes a new password;
+//   - the status says, as machines-api reads it, the roles whose password
+//     CloudNativePG has put in force, as <role>=<the Secret's
+//     resourceVersion>, sorted and without a role that has no Secret, and
+//     the Databases CloudNativePG has applied, sorted.
+func TestDataServicePostgresUsers(t *testing.T) {
+	dir := filepath.Join(repoRoot(t), marinaComponent("app-definition"))
+	rgd := readYAMLMap(t, filepath.Join(dir, "resourcegraphdefinition-managed-postgres.yaml"))
+	schema := rgd["spec"].(map[string]any)["schema"].(map[string]any)
+	if got := fmt.Sprint(dig(schema, "types", "User", "passwordGeneration")); !strings.HasPrefix(got, "integer | default=0 minimum=0 ") {
+		t.Errorf("the user's passwordGeneration is %q, want an integer with default=0 minimum=0", got)
+	}
+
+	byID, _ := onyxResources(t, rgd)
+	u := byID["userCredentials"]
+	es := u["template"].(map[string]any)
+	if got := fmt.Sprint(dig(u, "forEach")); got != "[map[user:${schema.spec.?postgres.?users.orValue([])}]]" {
+		t.Errorf("userCredentials iterates %s", got)
+	}
+	nameExpr := strings.TrimSuffix(strings.TrimPrefix(fmt.Sprint(dig(es, "metadata", "name")), "postgres-user-${"), "}")
+	genExpr := strings.TrimSuffix(strings.TrimPrefix(fmt.Sprint(dig(es, "spec", "target", "template", "metadata", "annotations", "machines.holos.run/password-generation")), "${"), "}")
+	for _, c := range []struct {
+		user      map[string]any
+		name, gen string
+	}{
+		{map[string]any{"name": "alice", "role": "writer"}, "alice-0", "0"},
+		{map[string]any{"name": "alice", "role": "writer", "passwordGeneration": int64(0)}, "alice-0", "0"},
+		{map[string]any{"name": "alice", "role": "reader", "passwordGeneration": int64(3)}, "alice-3", "3"},
+		{map[string]any{"name": "a-1", "role": "writer", "passwordGeneration": int64(0)}, "a-1-0", "0"},
+	} {
+		vars := map[string]any{"user": c.user}
+		if got := fmt.Sprint(evalKRO(t, nameExpr, vars)); got != c.name {
+			t.Errorf("the ExternalSecret of %v is postgres-user-%s, want postgres-user-%s", c.user, got, c.name)
+		}
+		if got := fmt.Sprint(evalKRO(t, genExpr, vars)); got != c.gen {
+			t.Errorf("the Secret of %v is annotated with generation %s, want %s", c.user, got, c.gen)
+		}
+	}
+	for path, want := range map[string]string{
+		"spec.refreshPolicy":                                  "CreatedOnce",
+		"spec.target.name":                                    "postgres-user-${user.name}",
+		"spec.target.creationPolicy":                          "Orphan",
+		"spec.target.deletionPolicy":                          "Retain",
+		"spec.target.template.mergePolicy":                    "Replace",
+		"spec.target.template.type":                           "kubernetes.io/basic-auth",
+		"spec.target.template.metadata.labels.cnpg.io/reload": "true",
+		"spec.dataFrom.0.sourceRef.generatorRef.kind":         "Password",
+		"spec.target.template.data.username":                  "${user.name}",
+		"spec.target.template.data.password":                  "{{ .password }}",
+		"spec.target.template.metadata.annotations.machines.holos.run/password-generation": "${string(user.?passwordGeneration.orValue(0))}",
+	} {
+		if got := fmt.Sprint(digPath(es, path)); got != want {
+			t.Errorf("userCredentials %s is %s, want %s", path, got, want)
+		}
+	}
+	// Nothing refers to a user's ExternalSecret, so KRO's apply order
+	// annotation on it stays 1 as the definition changes, and a later
+	// change of the template rotates no password: it is written once.
+	for id, r := range byID {
+		if id != "userCredentials" && strings.Contains(fmt.Sprint(r), "userCredentials") {
+			t.Errorf("%s refers to userCredentials", id)
+		}
+	}
+	// fly-user's credentials stay written once into a Secret they own.
+	cred := byID["externalSecretCredentials"]["template"].(map[string]any)
+	if digPath(cred, "spec.refreshPolicy") != "CreatedOnce" || digPath(cred, "spec.target.creationPolicy") != "Owner" || digPath(cred, "spec.target.deletionPolicy") != "Delete" || digPath(cred, "spec.target.template.metadata") != nil {
+		t.Errorf("fly-user's credentials %v", cred["spec"])
+	}
+
+	status := schema["status"].(map[string]any)["postgres"].(map[string]any)
+	expr := func(k string) string {
+		return strings.TrimSuffix(strings.TrimPrefix(fmt.Sprint(status[k]), "${"), "}")
+	}
+	cluster := map[string]any{"status": map[string]any{"managedRolesStatus": map[string]any{"passwordStatus": map[string]any{
+		"writer":   map[string]any{"transactionID": int64(700)},
+		"fly-user": map[string]any{"resourceVersion": "101", "transactionID": int64(701)},
+		"bob":      map[string]any{"resourceVersion": "205", "transactionID": int64(703)},
+		"alice":    map[string]any{"resourceVersion": "203", "transactionID": int64(702)},
+	}}}}
+	if got := fmt.Sprint(evalKRO(t, expr("rolePasswords"), map[string]any{"postgresCluster": cluster})); got != "[alice=203 bob=205 fly-user=101]" {
+		t.Errorf("status.postgres.rolePasswords is %s", got)
+	}
+	if got := fmt.Sprint(evalKRO(t, expr("rolePasswords"), map[string]any{"postgresCluster": map[string]any{"metadata": map[string]any{"name": "postgres"}}})); got != "[]" {
+		t.Errorf("status.postgres.rolePasswords before CloudNativePG reports is %s", got)
+	}
+	dbs := []any{
+		map[string]any{"spec": map[string]any{"name": "zeta"}, "status": map[string]any{"applied": true}},
+		map[string]any{"spec": map[string]any{"name": "app"}, "status": map[string]any{"applied": true}},
+		map[string]any{"spec": map[string]any{"name": "pending"}, "status": map[string]any{"applied": false}},
+		map[string]any{"spec": map[string]any{"name": "new"}},
+	}
+	if got := fmt.Sprint(evalKRO(t, expr("databases"), map[string]any{"postgresDatabases": dbs})); got != "[app zeta]" {
+		t.Errorf("status.postgres.databases is %s", got)
+	}
+}
+
+// digPath is dig along a dotted path, whose parts are map keys or list
+// indexes; a key with dots in it (a label's) is the rest of the path once
+// no shorter key is there.
+func digPath(v any, path string) any {
+	if path == "" {
+		return v
+	}
+	switch x := v.(type) {
+	case map[string]any:
+		parts := strings.Split(path, ".")
+		for i := 1; i <= len(parts); i++ {
+			if next, ok := x[strings.Join(parts[:i], ".")]; ok {
+				if out := digPath(next, strings.Join(parts[i:], ".")); out != nil || i == len(parts) {
+					return out
+				}
+			}
+		}
+		return nil
+	case []any:
+		head, rest, _ := strings.Cut(path, ".")
+		var i int
+		if _, err := fmt.Sscan(head, &i); err != nil || i < 0 || i >= len(x) {
+			return nil
+		}
+		return digPath(x[i], rest)
+	}
+	return nil
+}
+
+// TestDataServiceUsersCEL checks that app-record-ready lets machines-api
+// change spec.postgres.users and spec.postgres.databases of a managed
+// Postgres's record, as fly mpg users and fly mpg databases do, and no other
+// key of its spec or of spec.postgres, and nothing of the spec of a Valkey's
+// record or an app's.
+func TestDataServiceUsersCEL(t *testing.T) {
+	dir := filepath.Join(repoRoot(t), marinaComponent("app-definition"))
+	policy := newPolicyEval(t, readYAMLMap(t, filepath.Join(dir, "validatingadmissionpolicy-app-record-ready.yaml")))
+	record := func(kind string, change func(spec map[string]any)) map[string]any {
+		spec := map[string]any{"product": "postgres", "plan": "basic", "name": "shop-db"}
+		if kind == "ManagedPostgres" {
+			spec["postgres"] = map[string]any{
+				"majorVersion": int64(18),
+				"users":        []any{map[string]any{"name": "app", "role": "writer", "passwordGeneration": int64(0)}},
+			}
+		}
+		if change != nil {
+			change(spec)
+		}
+		return map[string]any{
+			"apiVersion": "machines.holos.run/v1alpha1",
+			"kind":       kind,
+			"metadata":   map[string]any{"name": dataServiceFixture},
+			"spec":       spec,
+		}
+	}
+	request := func(kind, resource string) map[string]any {
+		return map[string]any{
+			"operation": "UPDATE",
+			"name":      dataServiceFixture,
+			"kind":      map[string]any{"kind": kind},
+			"resource":  map[string]any{"group": "machines.holos.run", "resource": resource},
+			"userInfo":  map[string]any{"username": "system:serviceaccount:machines-api:machines-api"},
+		}
+	}
+	pg := func(s map[string]any) map[string]any { return s["postgres"].(map[string]any) }
+	const pgRefusal = "may change only the annotations machines.holos.run/ready-at, machines.holos.run/attachments and spec.postgres.users and spec.postgres.databases of ManagedPostgres"
+	for _, c := range []struct {
+		name, kind, resource string
+		change               func(spec map[string]any)
+		want                 string
+	}{
+		{"a user added", "ManagedPostgres", "managedpostgreses", func(s map[string]any) {
+			pg(s)["users"] = append(pg(s)["users"].([]any), map[string]any{"name": "ro", "role": "reader"})
+		}, ""},
+		{"a user's role changed", "ManagedPostgres", "managedpostgreses", func(s map[string]any) {
+			pg(s)["users"].([]any)[0].(map[string]any)["role"] = "schema_admin"
+		}, ""},
+		{"a password's generation raised", "ManagedPostgres", "managedpostgreses", func(s map[string]any) {
+			pg(s)["users"].([]any)[0].(map[string]any)["passwordGeneration"] = int64(1)
+		}, ""},
+		{"the first database", "ManagedPostgres", "managedpostgreses", func(s map[string]any) {
+			pg(s)["databases"] = []any{map[string]any{"name": "app"}}
+		}, ""},
+		{"the users removed", "ManagedPostgres", "managedpostgreses", func(s map[string]any) { delete(pg(s), "users") }, ""},
+		{"the first spec.postgres", "ManagedPostgres", "managedpostgreses", func(s map[string]any) { delete(pg(s), "majorVersion") }, ""},
+		{"the first spec.postgres with a major version", "ManagedPostgres", "managedpostgreses", nil, pgRefusal},
+		{"the major version", "ManagedPostgres", "managedpostgreses", func(s map[string]any) { pg(s)["majorVersion"] = int64(17) }, pgRefusal},
+		{"the major version removed", "ManagedPostgres", "managedpostgreses", func(s map[string]any) { delete(pg(s), "majorVersion") }, pgRefusal},
+		{"another key of spec.postgres", "ManagedPostgres", "managedpostgreses", func(s map[string]any) { pg(s)["extensions"] = []any{"pgvector"} }, pgRefusal},
+		{"the plan", "ManagedPostgres", "managedpostgreses", func(s map[string]any) { s["plan"] = "starter" }, pgRefusal},
+		{"the name and a user", "ManagedPostgres", "managedpostgreses", func(s map[string]any) {
+			s["name"] = "other"
+			pg(s)["users"] = []any{}
+		}, pgRefusal},
+		{"spec.postgres removed", "ManagedPostgres", "managedpostgreses", func(s map[string]any) { delete(s, "postgres") }, pgRefusal},
+		{"users on a Valkey's record", "ManagedValkey", "managedvalkeys", func(s map[string]any) {
+			s["postgres"] = map[string]any{"users": []any{map[string]any{"name": "app", "role": "writer"}}}
+		}, "may change only the annotations machines.holos.run/ready-at, machines.holos.run/attachments of ManagedValkey"},
+		{"users on an app's record", "App", "apps", func(s map[string]any) {
+			s["postgres"] = map[string]any{"users": []any{map[string]any{"name": "app", "role": "writer"}}}
+		}, "may change only the annotations machines.holos.run/ready-at of App"},
+	} {
+		old := record(c.kind, nil)
+		if strings.HasPrefix(c.name, "the first spec.postgres") {
+			old = record(c.kind, func(s map[string]any) { delete(s, "postgres") })
+		}
+		matched, failed := policy.admit(t, request(c.kind, c.resource), record(c.kind, c.change), old)
 		switch {
 		case !matched:
 			t.Errorf("%s: the policy did not match", c.name)

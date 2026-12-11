@@ -102,9 +102,7 @@ spec:
                     - get
                 - apiGroups:
                     - ""
-                  resourceNames:
-                    - postgres-credentials
-                    - postgres-server-ca
+                  resourceNames: ${['postgres-credentials', 'postgres-server-ca'] + schema.spec.?postgres.?users.orValue([]).map(u, 'postgres-user-' + u.name)}
                   resources:
                     - secrets
                   verbs:
@@ -404,7 +402,7 @@ spec:
             apiVersion: external-secrets.io/v1
             kind: ExternalSecret
             metadata:
-                name: postgres-user-${user.name}
+                name: postgres-user-${user.name + '-' + string(user.?passwordGeneration.orValue(0))}
                 namespace: ${namespaceService.metadata.name}
             spec:
                 dataFrom:
@@ -415,8 +413,8 @@ spec:
                             name: ${passwordGenerator.metadata.name}
                 refreshPolicy: CreatedOnce
                 target:
-                    creationPolicy: Owner
-                    deletionPolicy: Delete
+                    creationPolicy: Orphan
+                    deletionPolicy: Retain
                     name: postgres-user-${user.name}
                     template:
                         data:
@@ -428,6 +426,11 @@ spec:
                             username: ${user.name}
                         engineVersion: v2
                         mergePolicy: Replace
+                        metadata:
+                            annotations:
+                                machines.holos.run/password-generation: ${string(user.?passwordGeneration.orValue(0))}
+                            labels:
+                                cnpg.io/reload: "true"
                         type: kubernetes.io/basic-auth
         - forEach:
             - database: ${schema.spec.?postgres.?databases.orValue([])}
@@ -481,6 +484,9 @@ spec:
             root: string | immutable=true description="The root, an app record, whose set the service belongs to."
         status:
             namespace: ${namespaceService.metadata.name}
+            postgres:
+                databases: ${postgresDatabases.filter(d, d.?status.?applied.orValue(false)).map(d, d.spec.name).sort()}
+                rolePasswords: ${postgresCluster.?status.?managedRolesStatus.?passwordStatus.orValue({}).transformList(r, s, s.?resourceVersion.orValue('') != '', r + '=' + s.?resourceVersion.orValue('')).sort()}
         types:
             Creator:
                 email: string | required=true immutable=true pattern="^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$" description="The creator's email."
@@ -495,4 +501,5 @@ spec:
                 memoryMB: integer | required=true minimum=64 maximum=262144 description="The memory of the service's pod, in MiB, the plan's."
             User:
                 name: string | required=true maxLength=40 pattern="^[a-z]([-a-z0-9]*[a-z0-9])?$" description="The user's name, a role of the cluster."
+                passwordGeneration: integer | default=0 minimum=0 description="The generation of the user's password; each raise makes a new one, and nothing else does."
                 role: string | required=true enum="schema_admin,writer,reader" description="The user's role. schema_admin may create in the public schema of fly-db; writer may read and write, and reader read, the tables and sequences fly-user makes in fly-db's public schema, by fly-user's default privileges there. Another database's public schema belongs to fly-user, its owner, and the roles get nothing in it."

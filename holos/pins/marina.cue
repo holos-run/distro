@@ -174,11 +174,14 @@ pins: marina: {
 	// the managed Postgres and Valkey (DataServices, components/data-services.cue), which marina
 	// registers first; shipyard stays on 0.44.0. 0.46.0 attaches an app to the managed services
 	// its secrets name: their CA secrets and egress rules (holos-run/machines-api, README
-	// Attachments), with the patch on their records that distro #399 granted.
+	// Attachments), with the patch on their records that distro #399 granted. 0.47.0 serves
+	// fly mpg users and fly mpg databases through a managed Postgres's spec.postgres.users and
+	// spec.postgres.databases (holos-run/machines-api, README Users and databases), which the
+	// managed-postgres definition makes, grants and reports on in the same change.
 	machinesAPI: {
-		version:       "0.46.0"
-		digest:        "sha256:c2a0b6237a4eca7a5b9c9ff38daa9d2019341c1aa2c16a18a48ec7f9696d312b"
-		initDigest:    "sha256:5b0dfcb7db2a679935d596d8e19c035db8ab4ca784d498f0e788c25e3c8f0bcf"
+		version:       "0.47.0"
+		digest:        "sha256:06bbdee40f35254cc4e5c0c95a2fac390c9a7e128892d9bb84e9996888c00807"
+		initDigest:    "sha256:9bb6602da93f5b29fa0c6eaddcd2d92a33d9ea16e0e26b264333e1911cf90378"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true

@@ -110,3 +110,10 @@ removals:
     reason: *split
   - id: serviceSigninApp
     reason: *split
+  # A managed Postgres user's ExternalSecret is named for the generation of
+  # its password, postgres-user-<user>-<generation>, so that a raise of the
+  # generation alone makes a new password (mpg-users, machines-api 0.47.0).
+  # The Secret postgres-user-<user> keeps its name. No record on marina has a
+  # user when it lands.
+  - id: userCredentials
+    reason: A user's ExternalSecret is renamed postgres-user-<user>-<generation>, one for each password generation; its Secret keeps its name, and no record has a user yet.

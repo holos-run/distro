@@ -6028,11 +6028,11 @@ policy.
 From machines-api 0.45.0 the platform registers managed Postgres, for stock
 `fly mpg`, and managed Valkey, for stock `fly redis`, as two
 `DataServiceKind`s (`DataServices`, `components/data-services.cue`), in the
-server's own namespace beside the `AppKind`s. Marina pins 0.45.0 and renders
-them; shipyard stays on 0.44.0, which has no `DataServiceKind` CRD. The
-release serves no Fly API for them yet: later items make machines-api create
-records from `fly mpg create` and `fly redis create`, attach them to apps and
-manage their users.
+server's own namespace beside the `AppKind`s. Marina pins 0.47.0 and renders
+them; shipyard stays on 0.44.0, which has no `DataServiceKind` CRD.
+0.47.0 creates records from `fly mpg create` and `fly redis create`,
+attaches them to apps (its README, Attachments), and manages a managed
+Postgres's users and databases (its README, Users and databases).
 
 | Kind | Record | Definition | Plans |
 | --- | --- | --- | --- |
@@ -6058,8 +6058,11 @@ with `spec.creator` (`issuer`, `subject`, `username`, `email`), `spec.org`,
 defaults, `spec.postgres.majorVersion` (18, the pinned image's) or
 `spec.valkey.maxmemoryPolicy` (`noeviction`), and `spec.root` for a service of
 a set. A `ManagedPostgres` also takes `spec.postgres.users[]`, each
-`{name, role}` with `role` one of `schema_admin`, `writer` and `reader`, and
-`spec.postgres.databases[]`, each `{name}`; nothing writes them yet.
+`{name, role, passwordGeneration}` with `role` one of `schema_admin`,
+`writer` and `reader` and `passwordGeneration` an integer from 0, and
+`spec.postgres.databases[]`, each `{name}`, which machines-api 0.47.0
+writes for `fly mpg users` and `fly mpg databases`, and raises a user's
+`passwordGeneration` for `fly mpg users rotate-password`.
 
 KRO expands a record, as it expands an `App`, but with no `Claim` and no
 `MachinesAPI`: the definition (`components/project/data_services.cue`) makes
@@ -6071,7 +6074,9 @@ in it:
 - the data-port DENY `data-services`, as an opted-in claim's namespace has;
 - machines-api's Role and RoleBinding `machines-api-data-service`: `get` and
   `list` on Services, `get` on the AuthorizationPolicy `data-services`, and
-  `get` on the Secrets `<product>-credentials` and `<product>-server-ca`;
+  `get` on the Secrets `<product>-credentials` and `<product>-server-ca`, and
+  for postgres on `postgres-user-<name>` of each user of the spec, by an
+  expression, so KRO keeps the names in step with the spec;
 - a CA of the service's own: a self-signed Issuer `<product>-selfsigned`
   makes the CA `<product>-signing-ca`, whose name constraints permit the data
   Service's full name alone and no IP address, and the CA Issuer
@@ -6083,7 +6088,21 @@ in it:
   on a Namespace the record made;
 - the credentials, from a Password generator `<product>-password`, each
   written once (`refreshPolicy: CreatedOnce`), so none rotates under an
-  attached app;
+  attached app. A user's password is written by an ExternalSecret of its
+  generation, `postgres-user-<name>-<passwordGeneration>`, once, into the
+  Secret `postgres-user-<name>`, which it does not own
+  (`creationPolicy: Orphan`, `deletionPolicy: Retain`), annotated
+  `machines.holos.run/password-generation` and labelled `cnpg.io/reload`. A
+  raise of the generation makes a new ExternalSecret, which writes a new
+  password over the Secret, and KRO prunes the old one; CloudNativePG puts
+  the new password in force at once. Nothing else rotates it: External
+  Secrets makes a new password at every refresh, and `refreshPolicy:
+  OnChange` would refresh at any change of the ExternalSecret's labels and
+  annotations, among them KRO's version at an upgrade and a collection
+  item's index and size when another user is added. The Secret of a user
+  stays until the namespace goes. External Secrets takes a Secret it does not
+  own as valid, so it does not write one deleted by hand again: `fly mpg
+  users rotate-password` makes a new one;
 - for postgres, a CloudNativePG `Cluster` `postgres`, one instance of the
   plan's size, `enableSuperuserAccess: false`, TLS with the service's
   certificate, and `postgres-rw` the one Service, labelled for passthrough.
@@ -6126,25 +6145,38 @@ for every service of the product:
 | Secret | Keys |
 | --- | --- |
 | `postgres-credentials` | `username` (`fly-user`), `password`, `host` (`postgres-rw.<id>.svc.cluster.local`), `port` (5432), `database` (`fly-db`), `uri` (`postgresql://fly-user:<password>@<host>/fly-db`) |
-| `postgres-user-<name>` | the same keys for each user of `spec.postgres.users` |
+| `postgres-user-<name>` | the same keys for each user of `spec.postgres.users`, annotated `machines.holos.run/password-generation` with the generation of its password |
 | `valkey-credentials` | `username` (`default`), `password`, `host` (`valkey.<id>.svc.cluster.local`), `port` (6379), `uri` (`rediss://default:<password>@<host>:6379`) |
 | `postgres-server-ca`, `valkey-server-ca` | `ca.crt`, the service's CA, for `DATABASE_CA_PEM` or `REDIS_CA_PEM`; never `postgres-ca`, CloudNativePG's own client CA |
 
+A `ManagedPostgres`'s status says what machines-api waits for, each list
+sorted: `status.postgres.rolePasswords`, each role whose password
+CloudNativePG has put in force as `<role>=<the resourceVersion of the Secret
+it applied>`, from the Cluster's `status.managedRolesStatus.passwordStatus`,
+and `status.postgres.databases`, the names of the `Database`s whose
+`status.applied` is true.
+
 Only machines-api writes a record, and KRO its children, as for an app
 record: `app-writers`, `app-record`, `app-record-root` and `app-record-ready`
-hold the record kinds as they hold the roots, `data-service-record` holds a
+hold the record kinds as they hold the roots, `app-record-ready` letting
+machines-api change, beside its annotations, a `ManagedPostgres`'s
+`spec.postgres.users` and `spec.postgres.databases` and no other key of its
+spec or of `spec.postgres`, `data-service-record` holds a
 record to its kind's label, product, plans and their sizes, the pinned major
 version and the user and database names the definition keeps, and
 `app-kind-writers` holds a `DataServiceKind` to Argo CD and its status to
 machines-api. kro-app-guard admits a service's child only in the Namespace
-the record of the same kind and name made, and a child of a collection by its
-prefix and a DNS label. The server's grant is `get`, `list` and `watch` on
+the record of the same kind and name made, a child of a collection by its
+prefix and a DNS label, and machines-api's Role with, beside its fixed
+names, only `postgres-user-<DNS label>` in its rule on Secrets. The server's grant is `get`, `list` and `watch` on
 `dataservicekinds` and the write of their status in the Role
 `machines-api-app-kinds`, and `create`, `get`, `list`, `watch` and `delete` on
 the records in the ClusterRole `machines-api-data-services`.
 `TestDataServicesRendered`, `TestDataServiceKinds`,
-`TestDataServiceDefinitions`, `TestDataServiceGuardCEL` and
-`TestDataServiceRecordCEL` check them.
+`TestDataServiceDefinitions`, `TestDataServiceGuardCEL`,
+`TestDataServiceRecordCEL`, `TestDataServicePostgresUsers` and
+`TestDataServiceUsersCEL` check them, and `TestAdmissionPolicies` in a real
+API server.
 
 At rollout, Argo CD applies the `DataServiceKind` CRD before the kinds in
 machines-api's sync, and the two definitions in app-definition's wave 1,
