@@ -29,7 +29,7 @@ The forks are public, since a fork of a public repository cannot be private.
 | holos-run/substrate | `holos-2026-12-10` | `3cf0b79945ac16e1c7eb1e76ac3946149707efcc` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/flyctl | `holos-2026-12-09`, and `holos` | `850cf45c2de921936718fac51127ee0993d35148` |
-| holos-run/onyx-foss | `holos-2026-12-04` | `8f58b08a7d6d56bf30aa0225e977d430561f7f6b` |
+| holos-run/onyx-foss | `holos` | `8f58b08a7d6d56bf30aa0225e977d430561f7f6b` |
 
 No cluster pins flyctl or onyx-foss. The flyctl row names the commit a person
 builds the demo's `fly` from, and the onyx-foss row the branch a person deploys
@@ -271,9 +271,9 @@ rather than through `kagent install`.
 The onyx-foss fork is the demo's stand-in for a customer's stack: Onyx, an AI
 assistant on FastAPI, PostgreSQL, Valkey and OpenSearch, from the
 `onyx-dot-app/onyx-foss` mirror, whose top-level `LICENSE` is MIT only. Its
-`main` is upstream's mirror. `holos-2026-12-04` was cut from upstream `main` at
-`8ccd034b9413ee95d2769b7b0e3ecc86cbc4e13e` and carries the fork's commits on
-top. It carries:
+`main` is upstream's mirror. `holos`, first pushed as `holos-2026-12-04`,
+was cut from upstream `main` at `8ccd034b9413ee95d2769b7b0e3ecc86cbc4e13e`
+and carries the fork's commits on top. It carries:
 
 - **A compose and a fly.toml for fly**, in `deployment/fly/`: one for a
   preview that holds its own data (kind `onyx-standalone`, Onyx Lite) and one
@@ -284,8 +284,8 @@ top. It carries:
   container. `deployment/fly/README.md` counts the entries and lists the fly
   secrets each preview needs.
 - **A workflow that builds two images**, `.github/workflows/holos-images.yml`,
-  on a push to a `holos-*` branch: `ghcr.io/holos-run/onyx-nginx`, nginx with
-  Onyx's config rendered for `127.0.0.1`, and
+  on a push to `holos` or a `holos-*` branch: `ghcr.io/holos-run/onyx-nginx`,
+  nginx with Onyx's config rendered for `127.0.0.1`, and
   `ghcr.io/holos-run/onyx-model-server`, the model server with CPU torch and
   the default embedding model baked in. Each is tagged with the branch name and
   `sha-<long sha>`. machines-api copies both into the app's Quay organization.
@@ -310,8 +310,8 @@ strips and what the fork adds, and each rebase brings a new skew to check. If
 DanswerAI asks, the fork strips the remaining Enterprise pieces from what it
 ships.
 
-**The workflow.** It runs on a push to a `holos-*` branch. It also takes a
-manual run, but its job runs only when the ref is a `holos-*` branch, so a
+**The workflow.** It runs on a push to `holos` or a `holos-*` branch. It also
+takes a manual run, but its job runs only when the ref is one of those, so a
 manual run from another branch builds nothing. The images have no attestations,
 unlike the [Images](#images) of the other forks.
 
@@ -330,19 +330,20 @@ gh workflow list -R holos-run/onyx-foss --all --json name,state \
 ```
 
 A workflow that upstream adds arrives enabled. Run the same commands after each
-new dated branch is pushed, and check that `gh workflow list` shows only Holos
-images active.
+rebase of `holos`, and check that `gh workflow list` shows only Holos images
+active.
 
-**Rebasing.** `holos-2026-12-04` was pushed before the fork's ruleset existed.
-Upstream's commits are unsigned, so a later dated branch brings unsigned
-commits, which the ruleset's signed-commit rule refuses. Pushing it needs an
-organization owner's bypass of the ruleset, or the rule revisited for this
+**Rebasing.** `holos` was first pushed, as `holos-2026-12-04`, before the
+fork's ruleset existed. Upstream's commits are unsigned, so a rebase brings
+unsigned commits, which the ruleset's signed-commit rule refuses, and moves
+`holos` by force, which its force-push rule refuses. Pushing it needs an
+organization owner's bypass of the ruleset, or the rules revisited for this
 fork.
 
 A person deploys it with the fork's `fly`, from `backend/`, the build context:
 
 ```sh
-git clone -b holos-2026-12-04 https://github.com/holos-run/onyx-foss
+git clone -b holos https://github.com/holos-run/onyx-foss
 cd onyx-foss/backend
 fly deploy -a <app> --config ../deployment/fly/fly.standalone.toml
 ```
@@ -381,10 +382,10 @@ and carries the distro's commits on top. Once pushed, it is never rewritten,
 force pushed or deleted, and no tag is moved to it. A rebase makes a new
 dated branch instead.
 
-In every fork but flyctl, the newest dated branch is the default branch, so a
-clone of the fork checks out what the distro builds. Those forks have no
-separate moving `holos` branch, because it would have to be rewritten at each
-rebase.
+In every fork but flyctl and onyx-foss, the newest dated branch is the
+default branch, so a clone of the fork checks out what the distro builds.
+Those forks have no separate moving `holos` branch, because it would have to
+be rewritten at each rebase.
 
 The flyctl fork has one. Its default branch is `holos`, which always points at
 the same commit as the newest dated branch, so a person who builds `fly` uses
@@ -394,6 +395,12 @@ commit `holos` pointed at from 2026-12-09 on. Pin a commit of a dated branch,
 never `holos`. After a rebase, update a clone with `git fetch` and
 `git reset --hard origin/holos`, which discards local changes, not with
 `git pull`.
+
+The onyx-foss fork's default branch is `holos` too, and it has no dated
+branch: on 2026-12-11 its one dated branch, `holos-2026-12-04`, was renamed
+to `holos`, since the work on the demo runs over several days and the date
+read as stale. No cluster pins onyx-foss, and the layer workflow in
+holos-run/previews deploys by commit, so a commit of `holos` is the pin.
 
 ## Protection
 
@@ -411,6 +418,10 @@ which is how a rebase lands.
 The pattern does not match flyctl's `holos` branch, which a rebase has to force
 push. Nothing on GitHub requires its commits to be signed. Push to it only a
 commit that is already on a dated branch, where the ruleset checked it.
+
+onyx-foss's ruleset also names `refs/heads/holos`, its default branch, so
+`holos` there is protected like a dated branch, and a rebase of it needs a
+bypass ([onyx-foss](#onyx-foss), Rebasing).
 
 The signed commit rule applies to commits new to the fork, which for a
 rebase are the upstream commits since the last one as well as the distro's
