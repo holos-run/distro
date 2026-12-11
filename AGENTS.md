@@ -9,6 +9,17 @@ The commands are not here. They are in
 [`docs/getting-started.md`](docs/getting-started.md), the getting-started
 guide, and this file routes to it.
 
+The docs in `docs/` publish on holos.run at `/docs/distro/`, from the latest
+distro release, under the
+[docsite contract](https://holos.run/docs/contract/). A page publishes when
+its front matter, or an `_index.md` above it, says `docsite: true`
+(`docs/_index.md`); this file and `README.md` never publish. The front matter
+of each capability page in `docs/capabilities/` is generated from
+`holos/capabilities/` by `go generate ./...`. CI's Docs job runs
+`go tool docsite check docs` and fails when `go generate ./...` changes a
+page (`.github/workflows/ci.yaml`). The website itself is in
+holos-run/holos.run.
+
 ## What this is, and how mature
 
 This repository is the Holos distro: a Kubernetes platform written in CUE in
@@ -91,8 +102,8 @@ host:
   reboots.
 - Rootful Docker Engine 28 or later, with cgroup v2 and buildx. Not Docker
   Desktop, not rootless.
-- Ports 443, 80 and 5001 free on the host's loopback, and the subnet
-  10.213.17.0/24 free.
+- Ports 443, 80 and 5001 free on the host's loopback, and tidepool's subnet
+  free: `subnet` in `providers/talos/clusters/tidepool/talosvm.json`.
 - Go at the version `go.mod` asks for, or the Substrate fork's,
   `holos/vendor/substrate/go.mod`, if that is newer (`tidepool.sh`). An older
   Go fetches it itself under `GOTOOLCHAIN=auto`; `tidepool.sh` says which.
@@ -374,6 +385,6 @@ AWS account. Side by side, the maintainer's sketch of that last part:
 
 The platform renders none of the AWS parts today, and no cluster's issuer
 could serve one: every `serviceAccountIssuer` in `holos/clusters.cue` is
-private. tidepool's is `https://10.213.17.10:6443`, treasury's and
+private. tidepool's is an address in its Docker subnet, treasury's and
 cartography's are addresses in the node network, and marina's, shipyard's and ate1's are
 under `bank.internal`. A cloud cluster would need an issuer AWS can reach.

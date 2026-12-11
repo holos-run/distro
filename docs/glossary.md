@@ -1,3 +1,7 @@
+---
+weight: 50
+---
+
 # Glossary
 
 Terms the distro's documents use with a meaning of their own: the garage's names, the platform's,

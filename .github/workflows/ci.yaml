@@ -25,8 +25,8 @@ jobs:
     # nobody chose: on the garage, where a public repository's jobs queue
     # forever, or on hosted runners, which bill a private repository.
     #
-    # For a new private repository, run it in the garage, the JIT runners on
-    # runner.lan, with exactly the labels they register:
+    # For a new private repository, run it in the garage, on its JIT
+    # runners, with exactly the labels they register:
     #
     #   ["self-hosted","garage","proxmox"]
     #
@@ -150,8 +150,7 @@ jobs:
       - name: vet
         run: go vet ./...
 
-      # The tests need nothing but the checkout and Go, and tutorial-test's
-      # holos and helm, installed below: the HTTP servers,
+      # The tests need nothing but the checkout and Go: the HTTP servers,
       # kubectl and talosctl they talk to are fakes in the tests, and
       # contract-check's test and holos/rendertest's committed-tree tests,
       # TestTidepoolWorkerMemoryRequests among them, read holos/deploy as
@@ -166,15 +165,6 @@ jobs:
       # so it is skipped here too and runs in the Render job's rendertest step.
       # cmd/render's TestSiteRender renders with the tools too, and is
       # skipped here; it runs in the Render job's site render step.
-      # tools/tutorial-test runs the holos release that holos/tools.sh pins,
-      # and helm, against the v1beta1 tutorial scripts, and fails when holos
-      # is not installed in .tools/bin. Install the tools there, checked
-      # against their SHA-256, but leave .tools/bin off PATH: the test puts it
-      # first itself, and the other tests must not find cue, which would run
-      # the ones that this job skips for lack of it.
-      - name: install holos and helm
-        run: holos/tools.sh
-
       - name: test
         run: go test ./...
 
@@ -385,8 +375,11 @@ jobs:
       # (holos/generate.go, cmd/vendor-substrate): it downloads the fork's
       # archive at the commit, so a tree edited by hand, or left behind by a
       # pin moved without it, shows as a change here. The render checks the
-      # tree's recorded commit against each pin as well.
-      - name: holos/vendor/substrate is the pinned commit
+      # tree's recorded commit against each pin as well. go generate ./...
+      # also writes the front matter of docs/capabilities/<slug>.md from
+      # holos/capabilities (cmd/capability-pages), so a page out of step with
+      # the CUE shows as a change here too.
+      - name: go generate ./... changes nothing
         run: |
           go generate ./...
           changes="$(git status --porcelain)"
@@ -681,3 +674,58 @@ jobs:
       # fails. README.md, Render, runs the same check by hand.
       - name: contract-check
         run: go run ./cmd/contract-check holos/deploy
+
+  docs:
+    name: Docs
+    # holos.run publishes docs/ at the latest release, under the docsite
+    # contract (https://holos.run/docs/contract/). docsite check reads docs/
+    # as the site will and fails on a page the site would refuse, such as a
+    # capability page without one of its keys or sections, or a relative
+    # link to a file that does not exist. It writes nothing, but it downloads
+    # the docsite module and cue. The tool's version is the tool line in
+    # go.mod.
+    #
+    # The capability pages' front matter is made from holos/capabilities by
+    # cmd/capability-pages, which needs cue. This job runs it alone and
+    # fails when it changes a page; the Render job runs all of
+    # go generate ./... the same way.
+    #
+    # It runs where the Go job runs; see that job's comments on
+    # RUNNER_LABELS, which apply here unchanged.
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS) }}
+    timeout-minutes: 10
+    steps:
+      - name: ran on the garage runner
+        if: contains(vars.RUNNER_LABELS, 'garage')
+        run: |
+          echo "runner: ${RUNNER_NAME} (${RUNNER_OS}/${RUNNER_ARCH})"
+          case "${RUNNER_NAME}" in
+            garage-*) ;;
+            *) echo "::error::expected a garage-* runner, got ${RUNNER_NAME}"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: install cue
+        run: holos/tools.sh cue
+
+      - name: the capability pages are generated
+        run: |
+          go run ./cmd/capability-pages
+          changes="$(git status --porcelain)"
+          if [ -n "${changes}" ]; then
+            echo "::error::go generate ./... changed the capability pages; run it and commit the result:"
+            echo "${changes}"
+            git diff
+            exit 1
+          fi
+
+      - name: docsite check
+        run: go tool docsite check docs

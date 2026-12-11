@@ -1,8 +1,0 @@
-{{/* Cloudflare Web Analytics: cookieless, so no consent banner. Left out
-     unless params.cloudflare_analytics_token is set, and outside production
-     builds, so local and preview traffic is not counted. */ -}}
-{{ with site.Params.cloudflare_analytics_token -}}
-{{ if hugo.IsProduction -}}
-<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{ dict "token" . | jsonify }}'></script>
-{{ end -}}
-{{ end -}}

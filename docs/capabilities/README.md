@@ -1,3 +1,7 @@
+---
+weight: 30
+---
+
 # Capabilities
 
 A capability is what the distribution does for a platform, such as identity
@@ -16,18 +20,22 @@ those projects, each with the URL of that offer.
 The data carries no status. The site says what each capability does, and its
 page lists the components that deliver it.
 
-The prose of each capability's page is in this directory, one file per
-capability named by its slug, such as [`identity.md`](identity.md). Each has
-three sections, `## What it does`, `## How Holos delivers it` and
-`## Evidence`, which the page places around what it renders from the CUE:
-the projects and vendors after the first, the components after the second. The
-files carry `docsite: false`, so the docs do not publish them a second time; the site mounts them for the capability
-pages (`site/pages/capabilities/_content.gotmpl`), and a build fails when a
-capability has no file or a file lacks a section. The lists of projects,
-vendors and components come from the CUE alone, and the prose does not list them
-again.
+Each capability has one page in this directory, named by its slug, such as
+[`identity.md`](identity.md). holos.run publishes it at
+`/capabilities/<slug>/` under the
+[docsite contract](https://holos.run/docs/contract/). The front matter of the
+page is made from the CUE by `go generate ./...`
+([`cmd/capability-pages`](../../cmd/capability-pages/)), and is committed. Do
+not edit it by hand. The prose below it is written by hand, in three sections,
+`## What it does`, `## How Holos delivers it` and `## Evidence`. The site
+places the projects and vendors after the first section and the components
+after the second. The prose does not list them again.
 
-To change a capability, edit `holos/capabilities/capabilities.cue` and run
-`cue vet -c ./capabilities` in `holos/`. It fails when a vendor has no offer URL,
-when a component is not one the registry knows, or when a capability that is
-not planned names no component. `hack/site.sh` exports the data for the site.
+To change a capability, edit `holos/capabilities/capabilities.cue`, run
+`cue vet -c ./capabilities` in `holos/`, then `go generate ./...` at the root.
+The vet fails when a vendor has no offer URL, when a component is not one the
+registry knows, or when a capability that is not planned names no component.
+To add a capability, write its page first, with the three sections, since
+`go generate ./...` fails for a capability with no page. CI fails when
+`go generate ./...` changes a page, and `go tool docsite check docs` checks
+each page against the contract.

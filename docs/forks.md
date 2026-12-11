@@ -1,5 +1,5 @@
 ---
-# A maintainer page: kept off holos.run (tools/site-content).
+# A maintainer page: kept off holos.run (the docsite contract).
 docsite: false
 ---
 

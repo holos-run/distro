@@ -1,9 +1,0 @@
-{{/* A site page outside docs/ and blog/, such as /post-quantum/: the title,
-     the description as a lead and the content, without a sidebar. */ -}}
-{{ define "main" -}}
-<div class="container hr-page td-content">
-  <h1>{{ .Title }}</h1>
-  {{ with .Params.description }}<p class="lead">{{ . | markdownify }}</p>{{ end }}
-  {{ .Content }}
-</div>
-{{ end }}

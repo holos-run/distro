@@ -1,12 +1,8 @@
 # Makefile of the Holos distro, in the form of holos-run/holos. Run `make help`
 # to list the targets.
 #
-# Tools follow the Go tools pattern: tools/tools.go imports each tool behind
-# the `tools` build tag, so go.mod pins its version, and `make tools` installs
-# it with `go install` into the directory `go env GOBIN` names, or
-# `$(go env GOPATH)/bin` when GOBIN is unset. Put that directory on PATH.
-
-GOBIN := $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
+# Go tools, such as docsite, are tool lines in go.mod: `go tool <name>` runs
+# one at the version go.mod pins, with nothing to install.
 
 .PHONY: default
 default: test
@@ -27,24 +23,13 @@ vet: ## Vet Go code.
 test: ## Run Go tests.
 	go test ./...
 
-.PHONY: tools
-tools: go-deps ## Install tool dependencies.
+.PHONY: generate
+generate: ## Generate the vendored Substrate tree and the capability pages.
+	go generate ./...
 
-.PHONY: go-deps
-go-deps: hugo ## Install the tools pinned in tools/tools.go.
-
-.PHONY: hugo
-hugo: ## Install Hugo extended, at the version go.mod pins, into GOBIN.
-	CGO_ENABLED=1 go install -tags extended github.com/gohugoio/hugo
-	@$(GOBIN)/hugo version
-
-.PHONY: site
-site: ## Build the website into site/public.
-	hack/site.sh build
-
-.PHONY: site-serve
-site-serve: ## Serve the website at http://localhost:1313/.
-	hack/site.sh serve
+.PHONY: docs
+docs: ## Check the docs against the holos.run docsite contract.
+	go tool docsite check docs
 
 .PHONY: help
 help:  ## Display this help menu.

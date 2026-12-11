@@ -1,3 +1,7 @@
+---
+weight: 10
+---
+
 # Getting started
 
 The distro is climbed in three rungs, each a choice to go further: look at a
@@ -185,8 +189,10 @@ This guide forks, because its goal is your own workload.
   user can reach.
 - git, Go (any version that fetches a newer toolchain itself, as Debian 13's
   does), and `certutil` for the browser's trust.
-- Ports 443, 80 and 5001 free on the loopback, and the subnet 10.213.17.0/24
-  free.
+- Ports 443, 80 and 5001 free on the loopback, and tidepool's subnet free:
+  `subnet` in
+  [`providers/talos/clusters/tidepool/talosvm.json`](../providers/talos/clusters/tidepool/talosvm.json)
+  names it.
 - A GitHub account, and a way to push to your fork from this machine: an SSH
   key or a token.
 

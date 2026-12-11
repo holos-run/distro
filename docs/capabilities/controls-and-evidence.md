@@ -1,5 +1,15 @@
 ---
-docsite: false
+# Generated from holos/capabilities by go generate ./... (cmd/capability-pages).
+# Edit the CUE, not this front matter. The prose below is written by hand.
+type: capabilities
+title: Controls contract and evidence
+group: evaluate
+weight: 10
+outcome: 'Planned: a contract stating each control the platform claims, and one schema for the evidence that it holds.'
+planned: true
+components: []
+projects: []
+vendors: []
 ---
 
 ## What it does

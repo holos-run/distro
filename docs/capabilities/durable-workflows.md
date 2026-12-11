@@ -1,5 +1,26 @@
 ---
-docsite: false
+# Generated from holos/capabilities by go generate ./... (cmd/capability-pages).
+# Edit the CUE, not this front matter. The prose below is written by hand.
+type: capabilities
+title: Durable workflows
+group: platform
+weight: 20
+outcome: Teams run long-lived workflows that survive restarts, with each team's namespace and workers kept apart.
+planned: false
+components:
+  - temporal
+  - temporal-worker-controller-crds
+  - temporal-worker-controller
+projects:
+  - name: Temporal
+    url: https://temporal.io/
+  - name: Temporal Worker Controller
+    url: https://github.com/temporalio/temporal-worker-controller
+vendors:
+  - name: Temporal Technologies
+    offer: Temporal Cloud
+    project: Temporal
+    url: https://temporal.io/cloud
 ---
 
 ## What it does

@@ -1,5 +1,33 @@
 ---
-docsite: false
+# Generated from holos/capabilities by go generate ./... (cmd/capability-pages).
+# Edit the CUE, not this front matter. The prose below is written by hand.
+type: capabilities
+title: Identity for people and agents
+group: secure
+weight: 10
+outcome: People sign in through one identity provider that federates to your existing enterprise SSO provider, so no users are migrated. Product engineering and platform teams keep authorization and RBAC, with their groups in git and enforced at the Kubernetes API; security teams keep authentication and can revoke credentials quickly. Agents and workloads carry identities of their own.
+planned: false
+components:
+  - keycloak-operator
+  - keycloak
+  - keycloak-realm
+  - holos-controller
+  - holos-authenticator
+projects:
+  - name: Keycloak
+    url: https://www.keycloak.org/
+  - name: holos-controller
+    url: https://github.com/holos-run/controller
+  - name: holos-authenticator
+    url: https://github.com/holos-run/authenticator
+  - name: OAuth2 Proxy
+    url: https://oauth2-proxy.github.io/oauth2-proxy/
+    note: A helper the components that need a login in front of them render, not a component of its own.
+vendors:
+  - name: Red Hat
+    offer: Red Hat build of Keycloak
+    project: Keycloak
+    url: https://access.redhat.com/products/red-hat-build-keycloak/
 ---
 
 ## What it does

@@ -1,5 +1,19 @@
 ---
-docsite: false
+# Generated from holos/capabilities by go generate ./... (cmd/capability-pages).
+# Edit the CUE, not this front matter. The prose below is written by hand.
+type: capabilities
+title: Developer delivery
+group: platform
+weight: 10
+outcome: A developer deploys an app and its previews with a stock command-line tool, inside the platform's guard rails.
+planned: false
+components:
+  - machines-api
+projects:
+  - name: flyctl
+    url: https://github.com/holos-run/flyctl
+    note: The holos-run fork of the command-line tool, which talks to the platform's machines-api.
+vendors: []
 ---
 
 ## What it does

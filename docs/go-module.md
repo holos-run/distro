@@ -1,3 +1,7 @@
+---
+weight: 70
+---
+
 # The Go module
 
 The distro is the Go module `go.holos.run/distro`. Its programs run from a

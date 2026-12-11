@@ -1,11 +1,12 @@
 // Package capabilities is the capability data of the holos.run website: what
 // the distribution does for a platform, the distro components that deliver
-// it, the upstream projects and the vendors who build it. site, in site.cue,
-// is what hack/site.sh exports as site/data/capabilities.json, which Hugo
-// renders (site/README.md, Capabilities).
+// it, the upstream projects and the vendors who build it. pages, in
+// pages.cue, is the front matter of each docs/capabilities/<slug>.md, which
+// go generate ./... writes (cmd/capability-pages) and holos.run publishes at
+// /capabilities/<slug>/ under the docsite contract.
 //
 //	cd holos && cue vet -c ./capabilities
-//	cd holos && cue export ./capabilities -e site --out json
+//	cd holos && cue export ./capabilities -e pages --out json
 //
 // cue vet -c fails when a vendor has no offer URL, when a component is not a
 // component the registry knows, or when a capability that is not planned
@@ -25,18 +26,8 @@ import (
 #Verb: "secure" | "contain" | "control" | "monitor" | "evaluate"
 
 // #Group is where the landing page lists a capability: under its verb, or in
-// the platform group, after the verbs.
+// the platform group. holos.run keeps the order and the titles of the groups.
 #Group: #Verb | "platform"
-
-// groups is the order the site lists the groups in, with their titles.
-groups: [
-	{slug: "secure", title: "Secure"},
-	{slug: "contain", title: "Contain"},
-	{slug: "control", title: "Control"},
-	{slug: "monitor", title: "Monitor"},
-	{slug: "evaluate", title: "Evaluate"},
-	{slug: "platform", title: "Platform"},
-]
 
 // #URL is a public web address.
 #URL: =~"^https://[^ ]+$"
