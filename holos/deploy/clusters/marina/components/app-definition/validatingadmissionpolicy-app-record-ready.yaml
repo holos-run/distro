@@ -27,12 +27,14 @@ spec:
                 - managedpostgreses
                 - managedvalkeys
     validations:
-        - expression: object.?spec.orValue({}) == oldObject.?spec.orValue({}) && object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({}) && object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([]) && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) && variables.newAnn.all(k, k == 'machines.holos.run/ready-at' || (k in variables.oldAnn && variables.oldAnn[k] == variables.newAnn[k])) && variables.oldAnn.all(k, k == 'machines.holos.run/ready-at' || k in variables.newAnn)
-          message: The Machines service may change only an app record's ready mark.
-          messageExpression: '''The Machines service may change only the annotation machines.holos.run/ready-at of '' + request.kind.kind + '' '' + request.name + ''; its spec, labels, other annotations, finalizers and owners stay as they were.'''
+        - expression: object.?spec.orValue({}) == oldObject.?spec.orValue({}) && object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({}) && object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([]) && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) && variables.newAnn.all(k, k in variables.mine || (k in variables.oldAnn && variables.oldAnn[k] == variables.newAnn[k])) && variables.oldAnn.all(k, k in variables.mine || k in variables.newAnn)
+          message: The Machines service may change only an app record's ready mark, and a managed data service's attachments.
+          messageExpression: '''The Machines service may change only the annotations '' + variables.mine.join('', '') + '' of '' + request.kind.kind + '' '' + request.name + ''; its spec, labels, other annotations, finalizers and owners stay as they were.'''
           reason: Forbidden
     variables:
         - expression: oldObject.metadata.?annotations.orValue({})
           name: oldAnn
         - expression: object.metadata.?annotations.orValue({})
           name: newAnn
+        - expression: '[''machines.holos.run/ready-at''] + (request.resource.resource in ["managedpostgreses","managedvalkeys"] ? [''machines.holos.run/attachments''] : [])'
+          name: mine

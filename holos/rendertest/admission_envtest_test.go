@@ -640,16 +640,21 @@ func TestAdmissionPolicies(t *testing.T) {
 	check(write{name: "the Machines service marks a root ready", as: asMachinesAPI, method: "PUT", obj: upd})
 	upd = current(seeded)
 	setLabel(upd, "machines.holos.run/creator-client", "previews-worker")
-	check(write{name: "the Machines service sets a label on a record", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotation machines.holos.run/ready-at of App seeded"})
+	check(write{name: "the Machines service sets a label on a record", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotations machines.holos.run/ready-at of App seeded"})
 	upd = current(seeded)
 	setAnnotation(upd, "example.com/note", "x")
-	check(write{name: "the Machines service sets another annotation on a record", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotation machines.holos.run/ready-at"})
+	check(write{name: "the Machines service sets another annotation on a record", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotations machines.holos.run/ready-at of"})
+	// The attachments annotation is a managed data service's alone: on an
+	// app's record it is another annotation.
+	upd = current(seeded)
+	setAnnotation(upd, "machines.holos.run/attachments", `[{"app":"x","uid":"y"}]`)
+	check(write{name: "the Machines service sets the attachments annotation on an App", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotations machines.holos.run/ready-at of App seeded"})
 	upd = current(seeded)
 	upd["spec"].(map[string]any)["creator"].(map[string]any)["subject"] = "someone-else"
-	check(write{name: "the Machines service changes a record's spec", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotation machines.holos.run/ready-at"})
+	check(write{name: "the Machines service changes a record's spec", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotations machines.holos.run/ready-at of"})
 	upd = current(seeded)
 	meta(upd)["finalizers"] = []any{"example.com/hold"}
-	check(write{name: "the Machines service adds a finalizer to a record", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotation machines.holos.run/ready-at"})
+	check(write{name: "the Machines service adds a finalizer to a record", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotations machines.holos.run/ready-at of"})
 	st := current(seeded)
 	st["status"] = map[string]any{"state": "ACTIVE"}
 	check(write{name: "KRO writes an App's status", as: asKRO, method: "PUT", obj: st, path: statusPath(seeded)})

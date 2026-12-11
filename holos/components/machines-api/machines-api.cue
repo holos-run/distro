@@ -394,7 +394,9 @@ holos: spec: artifacts: [(#FileArtifact & {
 			ClusterRole: (D.clusterRole): rules: [{
 				apiGroups: [MA.group]
 				resources: D.recordPlurals
-				verbs: ["create", "get", "list", "watch", "delete"]
+				// patch writes a service's attachments annotation
+				// (A.attachmentsAnnotation, app_admission.cue), from 0.46.0.
+				verbs: ["create", "get", "list", "watch", "patch", "delete"]
 			}]
 			ClusterRoleBinding: (D.clusterRole): {
 				roleRef: {
