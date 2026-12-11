@@ -15,3 +15,4 @@
 package holos
 
 //go:generate go run ../cmd/vendor-substrate
+//go:generate go run ../cmd/capability-pages

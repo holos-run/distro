@@ -1,1 +1,0 @@
-cat <<'EOF' > values.patch

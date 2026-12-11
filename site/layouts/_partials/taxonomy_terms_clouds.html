@@ -1,6 +1,0 @@
-{{/* The tag cloud in the right-hand column, only on blog pages: the tags
-     are the blog's alone, and the docs have none. Docsy's version shows it
-     on every page. */ -}}
-{{ if or (eq .Section "blog") (eq .Section "tags") -}}
-  {{ partial "taxonomy_terms_cloud.html" (dict "context" . "taxo" "tags" "title" (T "ui_tags" | default "Tags")) -}}
-{{ end -}}

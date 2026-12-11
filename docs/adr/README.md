@@ -1,3 +1,7 @@
+---
+weight: 40
+---
+
 # Architecture decision records
 
 Short records of decisions that shape this repository. Add a new numbered

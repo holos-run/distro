@@ -1,3 +1,0 @@
-[main bb2374f] add blackbox configuration
- 1 file changed, 15 insertions(+)
- create mode 100644 config/prometheus/blackbox.cue

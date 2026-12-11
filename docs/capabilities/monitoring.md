@@ -1,5 +1,15 @@
 ---
-docsite: false
+# Generated from holos/capabilities by go generate ./... (cmd/capability-pages).
+# Edit the CUE, not this front matter. The prose below is written by hand.
+type: capabilities
+title: Monitoring
+group: monitor
+weight: 10
+outcome: Holos offers a robust configuration layer that lets your existing SRE, platform and product teams add the dashboards and alerts they need most.
+planned: true
+components: []
+projects: []
+vendors: []
 ---
 
 ## What it does

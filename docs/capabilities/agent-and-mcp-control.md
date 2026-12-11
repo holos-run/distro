@@ -1,5 +1,39 @@
 ---
-docsite: false
+# Generated from holos/capabilities by go generate ./... (cmd/capability-pages).
+# Edit the CUE, not this front matter. The prose below is written by hand.
+type: capabilities
+title: Agent and MCP control
+group: control
+weight: 10
+outcome: Agents run in sandboxes, and the MCP tools they call sit behind a proxy that checks who is calling and what they may do. Holos incorporates the cross vendor Agent Substrate project for robust sandboxing.
+planned: false
+components:
+  - toolhive-crds
+  - toolhive-operator
+  - toolhive
+  - kagent-crds
+  - kagent
+  - substrate
+  - substrate-shim
+projects:
+  - name: ToolHive
+    url: https://github.com/stacklok/toolhive
+  - name: kagent
+    url: https://kagent.dev/
+  - name: Agent Substrate
+    url: https://ate.dev/
+  - name: agentgateway
+    url: https://agentgateway.dev/
+    note: 'Bundled with istiod, not deployed: istiod ships its templates, and no Gateway uses them yet.'
+vendors:
+  - name: Stacklok
+    offer: Stacklok platform
+    project: ToolHive
+    url: https://stacklok.com/platform/
+  - name: Solo.io
+    offer: Solo Enterprise for Agent Substrate and kagent
+    project: kagent
+    url: https://www.solo.io/products/kagent-enterprise
 ---
 
 ## What it does

@@ -1,8 +1,0 @@
-{{/* The capability data hack/site.sh exports from holos/capabilities, as
-     site/data/capabilities.json. A build without it fails, rather than
-     showing an empty list. */ -}}
-{{ $data := hugo.Data.capabilities -}}
-{{ if not $data -}}
-  {{ errorf "site/data/capabilities.json is missing: run hack/site.sh, which exports it from holos/capabilities" -}}
-{{ end -}}
-{{ return $data -}}
