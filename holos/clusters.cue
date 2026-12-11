@@ -239,6 +239,16 @@ import (
 		}
 	}
 
+	// liveLayer is the persistence layer whose live Onyx app,
+	// <layer>-live, the cluster's start page links to (components/start),
+	// such as onyx-6fb7: the layer the previews' workflow made last, whose
+	// live app runs Onyx from the head of the fork's default branch
+	// (PersistenceLayer.live). The page links it only where the cluster
+	// runs the preview kinds (PersistenceLayer.enabled). When a new layer
+	// replaces the old, a pull request moves it. Unset, the start page has
+	// no live app.
+	liveLayer?: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$" & strings.MaxRunes(58)
+
 	// sandboxClasses are the Substrate sandbox classes the cluster runs, ate-setup's
 	// --sandbox-classes, on a cluster that names substrate. gvisor is always one:
 	// the platform's pool is gVisor (Substrate.workerPool), and so is every
@@ -1107,6 +1117,9 @@ clusters: marina: {
 	// The platform project holds the Anthropic key, which the preview kinds'
 	// credential names (Preview_Environments, egress-injects-the-anthropic-key).
 	providers: machinesAPI: apps: platformSecrets: ["anthropic-api-key"]
+	// The persistence layer whose live Onyx app the start page links to:
+	// onyx-6fb7-live (components/start).
+	liveLayer: "onyx-6fb7"
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}

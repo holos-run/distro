@@ -549,6 +549,14 @@ import (
 	// secretsManager is the holos-run/secrets-manager release.
 	secretsManager: #Image
 
+	// start is ghcr.io/holos-run/start's, the start page's server
+	// (components/start), a release of holos-run/container-builder. Its
+	// release is not a GitHub attestation, so cmd/verify-pins does not check
+	// it: a bump checks the release's digests and their signature by the
+	// Holos project co-signing key, digests.asc, and the image's cosign
+	// signature at the digest, as that repository's README.md, Verify, says.
+	start: #Image
+
 	// substrate is the holos-run fork's commit, the same on every cluster,
 	// whose files vendor/substrate holds (go generate ./...,
 	// cmd/vendor-substrate) and the substrate component renders from, the

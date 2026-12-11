@@ -293,7 +293,8 @@ in all from the clone. It ends by printing:
 - three `export` lines, `PATH` with the clone's tools, and the cluster's
   `KUBECONFIG` and `TALOSCONFIG`, for the shell you use with tidepool;
 - the trust step, a `talosvm root` command;
-- the URLs of Argo CD, Keycloak and `hello`, a sample page;
+- the URLs of the start page (`start`), Argo CD, Keycloak and `hello`, a
+  sample page;
 - the sample admin to sign in as, `admin` (`admin@example.com`), and the
   command that prints its password.
 

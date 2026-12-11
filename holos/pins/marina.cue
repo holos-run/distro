@@ -249,6 +249,11 @@ pins: marina: {
 		digest:  "sha256:e33d995aa4f21d4861b5e7715e9674f8bf305278cf359ad32f9ea55d38272d5c"
 	}
 
+	start: {
+		version: "v0.1.0"
+		digest:  "sha256:e841079fed209921d13b709dbbded44850148bb945c18a00a078e678ffd5645d"
+	}
+
 	// The fork's holos-2026-12-10 branch: upstream's v1.1.0-rc.2, the commit
 	// that sizes a DurableDir and the one that lets an egress rule set a header
 	// (docs/forks.md). kagent's replace stays on e54c359a, the newest commit it

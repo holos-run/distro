@@ -202,6 +202,11 @@ registry: [
 	// hello is the ambient echo service behind the gateway. It needs the node
 	// agents and the Gateway.
 	{name: "hello", priority: "standard"},
+	// start is the cluster's start page behind the gateway, a link to each
+	// host of the gateway's (components/start). It needs what hello needs,
+	// the node agents and the Gateway, and nothing of the services it links
+	// to, whose hosts it reads from the CUE alone.
+	{name: "start", priority: "standard"},
 	// ceph-csi-rbd is the Ceph RBD driver and the default StorageClass,
 	// ceph-rbd, on a cluster whose storage is ceph. It needs pod networking,
 	// the CRDs of external-secrets and the management namespace, where

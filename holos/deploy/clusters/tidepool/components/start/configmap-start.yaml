@@ -1,0 +1,29 @@
+apiVersion: v1
+data:
+    start.yaml: |
+        cluster: tidepool
+        domain: tidepool.localhost
+        groups:
+          - Apps
+          - Platform
+        links:
+          - title: Argo CD
+            url: https://argocd.tidepool.localhost/
+            description: The platform's Applications and their sync status
+            group: Platform
+          - title: Hello
+            url: https://hello.tidepool.localhost/
+            description: An echo service, to check the path through the ingress gateway
+            group: Platform
+          - title: Keycloak
+            url: https://keycloak.tidepool.localhost/
+            description: 'Sign-in: the realm''s people, groups and clients'
+            group: Platform
+          - title: Secrets Manager
+            url: https://secrets.tidepool.localhost/
+            description: The platform's secrets and who may read them
+            group: Platform
+kind: ConfigMap
+metadata:
+    name: start
+    namespace: start
