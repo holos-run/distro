@@ -172,11 +172,13 @@ pins: marina: {
 	// apply, and 0.32.0 copies the API of daccfce3, which adds set_headers, so a cluster
 	// takes each together with its commit (docs/forks.md). 0.45.0 reads the DataServiceKinds,
 	// the managed Postgres and Valkey (DataServices, components/data-services.cue), which marina
-	// registers first; shipyard stays on 0.44.0.
+	// registers first; shipyard stays on 0.44.0. 0.46.0 attaches an app to the managed services
+	// its secrets name: their CA secrets and egress rules (holos-run/machines-api, README
+	// Attachments), with the patch on their records that distro #399 granted.
 	machinesAPI: {
-		version:       "0.45.0"
-		digest:        "sha256:7fd616d1e08d5ff199112cf7a4f9214a79cbdccc9bf0d03df47d28da7d893ae3"
-		initDigest:    "sha256:4b84d5294336bf7882f12cd9d3c27e663eff576ad1a20c069b33ab849f420396"
+		version:       "0.46.0"
+		digest:        "sha256:c2a0b6237a4eca7a5b9c9ff38daa9d2019341c1aa2c16a18a48ec7f9696d312b"
+		initDigest:    "sha256:5b0dfcb7db2a679935d596d8e19c035db8ab4ca784d498f0e788c25e3c8f0bcf"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true

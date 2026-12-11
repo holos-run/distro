@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "677e3c765a91135014d42d1c86470ac8e90bdcac681ae665be80bb88d25c1d6c",
+  "tree": "3ede6ab206184816825ed984ebccf8af40f6512da98d34ed671bc6956b75dc49",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -15470,7 +15470,7 @@
     {
       "path": "clusters/marina/components/machines-api/deployment-machines-api.yaml",
       "digest": {
-        "sha256": "734cec3ddd501975694f8270e16fe4c5be619b126822773ccc6c5192a54c092c"
+        "sha256": "a80c455c7a6de4fbe00cf0616e8b39e1544c298c7521d83cfd9f539811ae7952"
       },
       "component": "marina:machines-api"
     },
