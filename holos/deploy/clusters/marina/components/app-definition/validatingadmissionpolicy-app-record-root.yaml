@@ -20,6 +20,7 @@ spec:
                 - persistencelayers
                 - layerapps
                 - onyxpreviews
+                - onyxlives
     validations:
         - expression: variables.hadRoot == variables.hasRoot && (!variables.hasRoot || object.spec.root == oldObject.spec.root)
           message: An app record's root cannot change once it is created.

@@ -22,6 +22,8 @@ rules:
         - layerapps/status
         - onyxpreviews
         - onyxpreviews/status
+        - onyxlives
+        - onyxlives/status
       verbs:
         - get
         - list

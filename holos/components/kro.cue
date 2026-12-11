@@ -263,7 +263,7 @@ KRO: {
 			kind:       OnyxStandalone.kind
 			plural:     OnyxStandalone.plural
 			definition: OnyxStandalone.definition
-		}], [if PersistenceLayer.enabled for K in [PersistenceLayer.layer, PersistenceLayer.layerApp, PersistenceLayer.preview] {
+		}], [if PersistenceLayer.enabled for K in [PersistenceLayer.layer, PersistenceLayer.layerApp, PersistenceLayer.preview, PersistenceLayer.live] {
 			kind:       K.kind
 			plural:     K.plural
 			definition: K.definition

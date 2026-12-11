@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "5938899bfcd6858b5ddd925473d2390633b629be95ca4a2079ff03f648185521",
+  "tree": "ac9877ca86104d98184c6082629894482345993fba44169289dc0e4fd4849b45",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -10526,7 +10526,7 @@
     {
       "path": "clusters/marina/components/app-definition/clusterrole-kro:app.yaml",
       "digest": {
-        "sha256": "e39af9971190192ef0e968dd6cd8fcdf2251fafa4f2831d0707d4ac676ecc7c2"
+        "sha256": "f19929d33a37408c9e8b8c598646a191359aee9f3e86e5683caa9244da89d831"
       },
       "component": "marina:app-definition"
     },
@@ -10580,6 +10580,13 @@
       "component": "marina:app-definition"
     },
     {
+      "path": "clusters/marina/components/app-definition/resourcegraphdefinition-onyx-live.yaml",
+      "digest": {
+        "sha256": "493cce8f3522630c03ba8d1bc91687cd7d17d130c5b9fdd47f9a3b042771e0fc"
+      },
+      "component": "marina:app-definition"
+    },
+    {
       "path": "clusters/marina/components/app-definition/resourcegraphdefinition-onyx-preview.yaml",
       "digest": {
         "sha256": "f83ab5bf520137f7cfae9718f3aeed2fcb26b3a5829e080b1bda19727e963b2a"
@@ -10603,14 +10610,14 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-argocd-guard.yaml",
       "digest": {
-        "sha256": "dd093b7d307b606a9f7467548f692e5b2458dfcde4ec63ef010ad37a7e26874b"
+        "sha256": "17b0ca7b26c47f6d61456f0f2825c1818fb5276cc2408a05478e1b56a1424b6f"
       },
       "component": "marina:app-definition"
     },
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-argocd-namespace-guard.yaml",
       "digest": {
-        "sha256": "9ddd937e3db630d2e5c6ffc09680abce86878f6bb23db336bd18cf38b981f47f"
+        "sha256": "152c31963b82dd017ab19b2008ad27d841f33abf4b1405ed44564688d32d4806"
       },
       "component": "marina:app-definition"
     },
@@ -10645,42 +10652,42 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-record-ready.yaml",
       "digest": {
-        "sha256": "ebe935bc75dfb384b80b4b802786647760840ba6c1bc5d0001b8cfcbe81b9104"
+        "sha256": "8e45125e9df59812e9a0a39a45c18f0fc0e76a1be90a8874d777803864bce809"
       },
       "component": "marina:app-definition"
     },
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-record-root.yaml",
       "digest": {
-        "sha256": "e92be3a24eaf27a5ad559e0a8b399a1d25bc4dec9e511be80231ab42a9be14b5"
+        "sha256": "6e14a5380d12fa3f1ffcea567b328f3d05ff62d48f53fc4984ece29cdfc52881"
       },
       "component": "marina:app-definition"
     },
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-record.yaml",
       "digest": {
-        "sha256": "dae352ca8c26a43ce232013b2eea4b7597acb664284e7a3094afd2213d5a0af9"
+        "sha256": "83d4c557c4e7ec9cc632d6b51cf65b02bdc3129f1f13d9e2520d44b0b20a2fb8"
       },
       "component": "marina:app-definition"
     },
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-writers.yaml",
       "digest": {
-        "sha256": "f7324108a25344694b6a0d784adba9036d1e6fe03b7c9bba7fc7cb42166b49b6"
+        "sha256": "628c40af595719fbd64b8acedbfcc3e76b17a7b625523bfe7ead7c8cee2f43aa"
       },
       "component": "marina:app-definition"
     },
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-kro-app-guard.yaml",
       "digest": {
-        "sha256": "d3475f208936bf3ba587b8e5df18bac001b8227f331cf5f801947d3dfa5d8aff"
+        "sha256": "1511b51603adcef5526d5a3b016a8f3c1db443950aa8b0f239f34b5c1529a138"
       },
       "component": "marina:app-definition"
     },
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-kro-app-kinds-guard.yaml",
       "digest": {
-        "sha256": "5a5fd9aafafc0fb3b6254475545f3e4ce02cf89c1827f9ff3bf8a0871eb6d9f9"
+        "sha256": "eef774075994935497d41de94d421b1ce882b982e0d94b73515fd427ae5824cb"
       },
       "component": "marina:app-definition"
     },
@@ -14651,7 +14658,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "b1d63ebe6246d383ae2100d0a2200e587602376ad1f356f98748620b086dd453"
+        "sha256": "e21ec09eb5d00e1296440a8ab64e7a3f8cc7c1916fa0237617ea18cd8907be26"
       },
       "component": "marina:kro"
     },
@@ -14665,7 +14672,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-crd-guard.yaml",
       "digest": {
-        "sha256": "fe9e86e99d8ef1cb40d96e5ee654b8ef65e23133bae11443b093273fe5a4a97c"
+        "sha256": "62ea6e5265202ce1d2d47e29c1b7a9b9182d45ed6579d2b1c50f7dd5445cf747"
       },
       "component": "marina:kro"
     },
@@ -15153,6 +15160,13 @@
       "component": "marina:machines-api"
     },
     {
+      "path": "clusters/marina/components/machines-api/appkind-onyx-live.yaml",
+      "digest": {
+        "sha256": "2202eba6e2490f6e187222b9acc05388329842c52d4ed78c039a91c6556c35a4"
+      },
+      "component": "marina:machines-api"
+    },
+    {
       "path": "clusters/marina/components/machines-api/appkind-onyx-root.yaml",
       "digest": {
         "sha256": "98eceb28741cac32663332c0a2b375fd465ef6ac3d930e1dfb1987eef72fa2a7"
@@ -15211,7 +15225,7 @@
     {
       "path": "clusters/marina/components/machines-api/clusterrole-machines-api-app-kinds.yaml",
       "digest": {
-        "sha256": "290bda958dc70f2a0ef6393cb38791662bd49cc7f5cfd846c2f44675911004e8"
+        "sha256": "ccf8abd800265700b5c173cbd63e08745edc2d6d149bbe6a0d9aedbf84949aab"
       },
       "component": "marina:machines-api"
     },
