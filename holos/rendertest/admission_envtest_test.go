@@ -367,6 +367,8 @@ func kindCRD(kind, plural string) map[string]any {
 var (
 	appCRD     = kindCRD("App", "apps")
 	nestedCRDs = []map[string]any{kindCRD("Claim", "claims"), kindCRD("MachinesAPI", "machinesapis")}
+	// serviceCRDs are the managed data services' record kinds.
+	serviceCRDs = []map[string]any{kindCRD("ManagedPostgres", "managedpostgreses"), kindCRD("ManagedValkey", "managedvalkeys")}
 	// appKindCRD stands for machines-api's AppKind CRD, which is the
 	// release's and not KRO's (components/machines-api/vendor).
 	appKindCRD = func() map[string]any {
@@ -405,6 +407,32 @@ func nestedInstance(kind, app string) map[string]any {
 		o["spec"].(map[string]any)["namespace"] = app
 	}
 	return asChild(o, "App", "machines.holos.run", app)
+}
+
+// serviceRecord is a managed data service's record of kind, ManagedPostgres
+// or ManagedValkey, named name, as machines-api creates one on marina: its
+// kind's label, product, default plan and the plan's resources, and the
+// kind's defaults.
+func serviceRecord(kind, name string) map[string]any {
+	o := app(name)
+	o["kind"] = kind
+	spec := o["spec"].(map[string]any)
+	spec["name"] = name
+	switch kind {
+	case "ManagedPostgres":
+		meta(o)["labels"] = map[string]any{"machines.holos.run/data-service-kind": "postgres"}
+		spec["product"] = "postgres"
+		spec["plan"] = "basic"
+		spec["resources"] = map[string]any{"cpu": "500m", "memoryMB": int64(1024), "diskGB": int64(10)}
+		spec["postgres"] = map[string]any{"majorVersion": int64(18)}
+	case "ManagedValkey":
+		meta(o)["labels"] = map[string]any{"machines.holos.run/data-service-kind": "valkey"}
+		spec["product"] = "valkey"
+		spec["plan"] = "ekQ85Yjkw155ohQ5ALYq0M"
+		spec["resources"] = map[string]any{"cpu": "100m", "memoryMB": int64(384), "diskGB": int64(1)}
+		spec["valkey"] = map[string]any{"maxmemoryPolicy": "noeviction"}
+	}
+	return o
 }
 
 func app(name string) map[string]any {
@@ -456,11 +484,11 @@ func TestAdmissionPolicies(t *testing.T) {
 	}
 	s.create(appCRD)
 	s.create(appKindCRD)
-	for _, o := range nestedCRDs {
+	for _, o := range append(append([]map[string]any{}, nestedCRDs...), serviceCRDs...) {
 		s.create(o)
 	}
 	waitFor(t, "the CRDs to be served", func() bool {
-		for _, p := range []string{"/apis/machines.holos.run/v1alpha1/apps", "/apis/machines.holos.run/v1alpha1/claims", "/apis/machines.holos.run/v1alpha1/machinesapis", "/apis/machines.holos.run/v1alpha1/appkinds", "/apis/substrate.holos.run/v1alpha1/atespaces", "/apis/authenticator.holos.run/v1alpha1/groupgrants", "/apis/kro.run/v1alpha1/resourcegraphdefinitions"} {
+		for _, p := range []string{"/apis/machines.holos.run/v1alpha1/apps", "/apis/machines.holos.run/v1alpha1/claims", "/apis/machines.holos.run/v1alpha1/machinesapis", "/apis/machines.holos.run/v1alpha1/appkinds", "/apis/machines.holos.run/v1alpha1/managedpostgreses", "/apis/machines.holos.run/v1alpha1/managedvalkeys", "/apis/substrate.holos.run/v1alpha1/atespaces", "/apis/authenticator.holos.run/v1alpha1/groupgrants", "/apis/kro.run/v1alpha1/resourcegraphdefinitions"} {
 			if code, _ := s.call("GET", p, nil, nil, false); code != 200 {
 				return false
 			}
@@ -511,6 +539,13 @@ func TestAdmissionPolicies(t *testing.T) {
 	// An AppKind, as Argo CD applied it.
 	seededKind := appKind("app")
 	s.create(seededKind)
+
+	// A managed Postgres's record and a managed Valkey's, as machines-api
+	// creates them.
+	seededPG := serviceRecord("ManagedPostgres", "pg-seeded")
+	s.create(seededPG)
+	seededValkey := serviceRecord("ManagedValkey", "valkey-seeded")
+	s.create(seededValkey)
 
 	// The policies, their bindings and the parameter object.
 	for _, o := range append(append([]map[string]any{}, appDefinition...), kro...) {
@@ -652,6 +687,33 @@ func TestAdmissionPolicies(t *testing.T) {
 	upd = current(seeded)
 	upd["spec"].(map[string]any)["creator"].(map[string]any)["subject"] = "someone-else"
 	check(write{name: "the Machines service changes a record's spec", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotations machines.holos.run/ready-at of"})
+	upd = current(seeded)
+	upd["spec"].(map[string]any)["postgres"] = map[string]any{"users": []any{map[string]any{"name": "app", "role": "writer"}}}
+	check(write{name: "the Machines service gives an App Postgres users", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotations machines.holos.run/ready-at of App seeded"})
+	// fly mpg users and fly mpg databases: the Machines service changes a
+	// managed Postgres's spec.postgres.users and spec.postgres.databases,
+	// and no other key of its spec (app-record-ready), which
+	// data-service-record checks.
+	pgSpec := func(o map[string]any) map[string]any { return o["spec"].(map[string]any)["postgres"].(map[string]any) }
+	upd = current(seededPG)
+	pgSpec(upd)["users"] = []any{map[string]any{"name": "app", "role": "writer"}}
+	pgSpec(upd)["databases"] = []any{map[string]any{"name": "shop"}}
+	check(write{name: "the Machines service adds a managed Postgres's user and database", as: asMachinesAPI, method: "PUT", obj: upd})
+	upd = current(seededPG)
+	pgSpec(upd)["users"] = []any{map[string]any{"name": "app", "role": "reader", "passwordGeneration": int64(1)}}
+	check(write{name: "the Machines service raises a user's password generation and changes its role", as: asMachinesAPI, method: "PUT", obj: upd})
+	upd = current(seededPG)
+	pgSpec(upd)["users"] = []any{map[string]any{"name": "app", "role": "reader", "passwordGeneration": int64(1)}, map[string]any{"name": "none", "role": "reader"}}
+	check(write{name: "the Machines service adds the user none", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "names the user none, which the service keeps for its own"})
+	upd = current(seededPG)
+	pgSpec(upd)["majorVersion"] = int64(17)
+	check(write{name: "the Machines service changes a managed Postgres's major version", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotations machines.holos.run/ready-at, machines.holos.run/attachments and spec.postgres.users and spec.postgres.databases of ManagedPostgres pg-seeded"})
+	upd = current(seededPG)
+	upd["spec"].(map[string]any)["name"] = "renamed"
+	check(write{name: "the Machines service renames a managed Postgres", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotations machines.holos.run/ready-at, machines.holos.run/attachments and spec.postgres.users and spec.postgres.databases of ManagedPostgres pg-seeded"})
+	upd = current(seededValkey)
+	upd["spec"].(map[string]any)["postgres"] = map[string]any{"users": []any{map[string]any{"name": "app", "role": "writer"}}}
+	check(write{name: "the Machines service gives a managed Valkey Postgres users", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotations machines.holos.run/ready-at, machines.holos.run/attachments of ManagedValkey valkey-seeded"})
 	upd = current(seeded)
 	meta(upd)["finalizers"] = []any{"example.com/hold"}
 	check(write{name: "the Machines service adds a finalizer to a record", as: asMachinesAPI, method: "PUT", obj: upd, refuse: "may change only the annotations machines.holos.run/ready-at of"})

@@ -35,7 +35,8 @@ import (
 //     egress gateway and the namespace's own pods reach the data port;
 //   - machines-api's Role there: get and list on Services, get on the
 //     AuthorizationPolicy data-services, and get on the service's
-//     credentials and CA Secrets, by name;
+//     credentials and CA Secrets, by name, and for postgres on each spec
+//     user's Secret, by name, which KRO keeps in step with the spec;
 //   - a CA of the service's own: a self-signed Issuer makes a CA
 //     certificate whose name constraints permit the service's one host
 //     alone, a CA Issuer signs the server certificate for that host, and two
@@ -63,7 +64,9 @@ import (
 //     DATABASE_CA_PEM or REDIS_CA_PEM an attached app trusts. The CA's key
 //     stays in <product>-signing-ca, which only cert-manager reads.
 //   - postgres-user-<user>: the same keys for each user of
-//     spec.postgres.users, whose password is a generator's too.
+//     spec.postgres.users, whose password is a generator's too, made
+//     again at each raise of the user's passwordGeneration alone, and
+//     annotated with that generation.
 //
 // enabled is where a cluster can run them: KRO's App definitions, a
 // machines-api that reads DataServiceKinds (0.45.0) from its namespace, its
@@ -191,13 +194,21 @@ DataServices: {
 		}
 		// userSecretPrefix and databasePrefix name the objects of each user
 		// and database of the record's spec: the Secret postgres-user-<user>
-		// and the CloudNativePG Database postgres-db-<database>.
+		// and the CloudNativePG Database postgres-db-<database>. A user's
+		// ExternalSecret is postgres-user-<user>-<generation>, one for each
+		// passwordGeneration (#DataServiceCredentials).
 		userSecretPrefix: "postgres-user-"
 		databasePrefix:   "postgres-db-"
+		// passwordGenerationAnnotation is the annotation of a user's Secret
+		// that holds the passwordGeneration its password was made for,
+		// which machines-api reads (PasswordGenerationAnnotation,
+		// holos-run/machines-api 0.47.0).
+		passwordGenerationAnnotation: "machines.holos.run/password-generation"
 		// reserved are the names no user or database of the spec may take:
 		// the owner's, the database's, the group roles', and
-		// PostgreSQL's own.
-		reservedUsers: list.Concat([[owner, "postgres", "streaming_replica", "public"], [for _, R in roles {R}]])
+		// PostgreSQL's own. PostgreSQL refuses a role named public or none,
+		// quoted or not, so CloudNativePG would never make such a user.
+		reservedUsers: list.Concat([[owner, "postgres", "streaming_replica", "public", "none"], [for _, R in roles {R}]])
 		reservedDatabases: [database, "postgres", "template0", "template1"]
 		// maxUsers and maxDatabases cap the lists.
 		maxUsers:     16

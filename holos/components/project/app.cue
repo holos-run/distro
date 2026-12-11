@@ -1293,7 +1293,10 @@ let What = #"request.resource.resource + ' ' + (variables.ns != '' ? variables.n
 // list joined by commas, the five joined by |, and the rules by ;.
 // #AppRulesCEL spells the rules of the object written the same way, with each
 // resourceName that is the authenticator's username prefix and a username of
-// a creator's shape as that prefix and %u.
+// a creator's shape as that prefix and %u, and, where the child the write
+// matches has a namePrefix (#DataServiceChild), without each name of a rule
+// on secrets alone that is that prefix and a DNS label: the Secrets of a
+// collection's items, which the definition names by an expression.
 #AppRules: {
 	in: [...{...}]
 	out: strings.Join([for R in in {
@@ -1305,7 +1308,9 @@ let What = #"request.resource.resource + ' ' + (variables.ns != '' ? variables.n
 #AppRuleFields: ["apiGroups", "resources", "verbs", "resourceNames", "nonResourceURLs"]
 #AppRulesCEL: {
 	let P = PlatformAuthenticator.usernamePrefix
-	let Names = "r.?resourceNames.orValue([]).map(n, n.startsWith('\(P)') && n.substring(\(len(P))).matches('\(#AppUsernamePattern)') ? '\(P)%u' : n)"
+	let NP = "variables.match[0].?namePrefix.orValue('')"
+	let Item = "(\(NP) != '' && r.?resources.orValue([]) == ['secrets'] && n.startsWith(\(NP)) && n.substring(size(\(NP))).matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'))"
+	let Names = "r.?resourceNames.orValue([]).filter(n, !\(Item)).map(n, n.startsWith('\(P)') && n.substring(\(len(P))).matches('\(#AppUsernamePattern)') ? '\(P)%u' : n)"
 	"object.?rules.orValue([]).map(r, r.?apiGroups.orValue([]).join(',') + '|' + r.?resources.orValue([]).join(',') + '|' + r.?verbs.orValue([]).join(',') + '|' + \(Names).join(',') + '|' + r.?nonResourceURLs.orValue([]).join(',')).join(';')"
 }
 

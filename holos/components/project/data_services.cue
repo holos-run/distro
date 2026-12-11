@@ -46,6 +46,14 @@ DataServiceDefinitions: [string]: #DataServiceDefinition
 	}
 	readyWhen?: [...string]
 	forEach?: [...{[string]: string}]
+	// guardRules and namePrefix are for a Role one of whose rules names, by
+	// an expression, a Secret of each item of a collection beside fixed
+	// names: guardRules are its rules with the fixed names alone, which the
+	// guard compares, and namePrefix the prefix of the names beside them,
+	// which the guard admits in a rule on secrets alone as the prefix and
+	// a DNS label (#DataServiceGuard, #AppRulesCEL).
+	guardRules?: [...{...}]
+	namePrefix?: string
 }
 
 if DataServices.enabled {
@@ -72,6 +80,25 @@ if DataServices.enabled {
 		let K = kind
 		let D = DS[K.product]
 		let CQ = Cluster.claimQuota
+		let MARules = [
+			{
+				apiGroups: [""]
+				resources: ["services"]
+				verbs: ["get", "list"]
+			},
+			{
+				apiGroups: ["security.istio.io"]
+				resources: ["authorizationpolicies"]
+				resourceNames: [MA.dataServices.policy]
+				verbs: ["get"]
+			},
+			{
+				apiGroups: [""]
+				resources: ["secrets"]
+				resourceNames: [D.secrets.credentials, D.secrets.ca]
+				verbs: ["get"]
+			},
+		]
 		out: [
 			{
 				id: "namespaceService"
@@ -157,7 +184,10 @@ if DataServices.enabled {
 				}
 			},
 			// machines-api's Role: the Services, which an attachment reads,
-			// the DENY, which it waits for, and the two Secrets it reads.
+			// the DENY, which it waits for, and the two Secrets it reads,
+			// and for postgres the Secret of each user of the spec, whose
+			// credentials fly mpg reads, by an expression, so KRO keeps
+			// the names in step with the spec.
 			{
 				id: "roleMachinesAPI"
 				template: {
@@ -167,25 +197,20 @@ if DataServices.enabled {
 						name:      D.grant
 						namespace: NS
 					}
-					rules: [
-						{
-							apiGroups: [""]
-							resources: ["services"]
-							verbs: ["get", "list"]
-						},
-						{
-							apiGroups: ["security.istio.io"]
-							resources: ["authorizationpolicies"]
-							resourceNames: [MA.dataServices.policy]
-							verbs: ["get"]
-						},
-						{
-							apiGroups: [""]
-							resources: ["secrets"]
-							resourceNames: [D.secrets.credentials, D.secrets.ca]
-							verbs: ["get"]
-						},
-					]
+					if K.product != "postgres" {rules: MARules}
+					if K.product == "postgres" {
+						let Fixed = strings.Join([for N in MARules[2].resourceNames {"'\(N)'"}], ", ")
+						rules: [MARules[0], MARules[1], {
+							apiGroups:     MARules[2].apiGroups
+							resources:     MARules[2].resources
+							resourceNames: "${[\(Fixed)] + schema.spec.?postgres.?users.orValue([]).map(u, '\(D.userSecretPrefix)' + u.name)}"
+							verbs:         MARules[2].verbs
+						}]
+					}
+				}
+				if K.product == "postgres" {
+					guardRules: MARules
+					namePrefix: D.userSecretPrefix
 				}
 			},
 			{
@@ -529,6 +554,9 @@ if DataServices.enabled {
 					User: {
 						name: #"string | required=true maxLength=40 pattern="^[a-z]([-a-z0-9]*[a-z0-9])?$" description="The user's name, a role of the cluster.""#
 						role: #"string | required=true enum="\#(R.schema_admin),\#(R.writer),\#(R.reader)" description="The user's role. schema_admin may create in the public schema of fly-db; writer may read and write, and reader read, the tables and sequences fly-user makes in fly-db's public schema, by fly-user's default privileges there. Another database's public schema belongs to fly-user, its owner, and the roles get nothing in it.""#
+						// machines-api raises it to rotate the user's password (fly mpg
+						// users rotate-password).
+						passwordGeneration: #"integer | default=0 minimum=0 description="The generation of the user's password; each raise makes a new one, and nothing else does.""#
 					}
 					Database: name: #"string | required=true maxLength=40 pattern="^[a-z]([-a-z0-9]*[a-z0-9])?$" description="The database's name.""#
 				}
@@ -539,6 +567,17 @@ if DataServices.enabled {
 					majorVersion: #"integer | default=\#(DS.majorVersion) minimum=14 immutable=true description="The PostgreSQL major version, the pinned image's.""#
 					users:        #"[]User | description="The users beside fly-user, each a managed role with a password of its own in the Secret \#(P.userSecretPrefix)<name>.""#
 					databases:    #"[]Database | description="The databases beside fly-db, each owned by fly-user.""#
+				}
+				// What machines-api reads to know a user or a database is made
+				// (holos-run/machines-api 0.47.0, README Users and databases):
+				// each role whose password CloudNativePG has put in force, as
+				// <role>=<the resourceVersion of the Secret it applied>, from
+				// the Cluster's managedRolesStatus, and the names of the
+				// Databases CloudNativePG has applied. Each list is sorted, so
+				// the status changes only when they do.
+				status: postgres: {
+					rolePasswords: "${postgresCluster.?status.?managedRolesStatus.?passwordStatus.orValue({}).transformList(r, s, s.?resourceVersion.orValue('') != '', r + '=' + s.?resourceVersion.orValue('')).sort()}"
+					databases:     "${postgresDatabases.filter(d, d.?status.?applied.orValue(false)).map(d, d.spec.name).sort()}"
 				}
 			}
 			resources: list.Concat([(Common & {kind: K}).out, [
@@ -603,17 +642,27 @@ if DataServices.enabled {
 					readyWhen: [(Ready & {id: "postgresCluster"}).out]
 				},
 				// A password of its own for each user of the spec, in the
-				// basic-auth Secret its managed role names.
+				// basic-auth Secret its managed role names: one
+				// ExternalSecret for each generation of the user's
+				// password, postgres-user-<user>-<generation>, written once,
+				// into the Secret postgres-user-<user>. A raise of the
+				// generation makes a new one, which writes a new password
+				// over the Secret, and KRO prunes the old, which leaves the
+				// Secret; nothing else rotates it (#DataServiceCredentials).
+				// Nothing refers to it, so its place in KRO's apply order,
+				// which KRO writes on it, stays as it is.
 				{
 					id: "userCredentials"
 					forEach: [{user: "${\(Users)}"}]
 					template: (#DataServiceCredentials & {
-						names:     P
-						name:      "\(P.userSecretPrefix)${user.name}"
-						namespace: NS
-						generator: "${passwordGenerator.metadata.name}"
-						username:  "${user.name}"
-						database:  P.database
+						names:      P
+						name:       "\(P.userSecretPrefix)${user.name + '-' + string(user.?passwordGeneration.orValue(0))}"
+						secret:     "\(P.userSecretPrefix)${user.name}"
+						namespace:  NS
+						generator:  "${passwordGenerator.metadata.name}"
+						username:   "${user.name}"
+						database:   P.database
+						generation: "${string(user.?passwordGeneration.orValue(0))}"
 					}).out
 					readyWhen: ["${each.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}"]
 				},
@@ -796,16 +845,33 @@ if DataServices.enabled {
 
 // #DataServiceCredentials is the ExternalSecret that writes a service's
 // credentials once, from its Password generator, into a basic-auth Secret
-// of name: username, password, host, port, uri, and for postgres database.
+// of secret: username, password, host, port, uri, and for postgres database.
 // CloudNativePG reads a role's password from such a Secret. Its template has
-// no metadata, so no label or annotation of KRO's reaches the Secret.
+// metadata of its own or none, so no label or annotation of KRO's reaches
+// the Secret.
+//
+// It is written once (refreshPolicy CreatedOnce): External Secrets makes a
+// new password at every refresh, and refreshPolicy OnChange refreshes at any
+// change of the ExternalSecret's labels and annotations, KRO's among them:
+// its version at an upgrade, and a collection item's index and size when
+// another user is added. So the password of a generation is made once, and
+// a rotation is a new ExternalSecret.
+//
+// With a generation, it is one generation of a postgres user's password:
+// it writes the Secret secret, which the next generation's writes over, so
+// it does not own it (creationPolicy Orphan, and deletionPolicy Retain, as
+// External Secrets deletes only a Secret it owns), annotates it with the
+// generation, which machines-api reads, and labels it cnpg.io/reload, so
+// CloudNativePG puts a new password in force at once.
 #DataServiceCredentials: {
 	names: #DataServiceNames
-	name:      string
-	namespace: string
-	generator: string
-	username:  string
-	database?: string
+	name:        string
+	secret:      string | *name
+	namespace:   string
+	generator:   string
+	username:    string
+	database?:   string
+	generation?: string
 	let N = names
 	let H = N.host
 	out: {
@@ -818,13 +884,25 @@ if DataServices.enabled {
 		spec: {
 			refreshPolicy: "CreatedOnce"
 			target: {
-				"name":         name
-				creationPolicy: "Owner"
-				deletionPolicy: "Delete"
+				"name": secret
+				if generation == _|_ {
+					creationPolicy: "Owner"
+					deletionPolicy: "Delete"
+				}
+				if generation != _|_ {
+					creationPolicy: "Orphan"
+					deletionPolicy: "Retain"
+				}
 				template: {
 					engineVersion: "v2"
 					mergePolicy:   "Replace"
 					type:          "kubernetes.io/basic-auth"
+					if generation != _|_ {
+						metadata: {
+							annotations: (N.passwordGenerationAnnotation): generation
+							labels: "cnpg.io/reload":                      "true"
+						}
+					}
 					data: {
 						"username": username
 						password:   "{{ .password }}"
@@ -860,6 +938,7 @@ if DataServices.enabled {
 	definition: #DataServiceDefinition
 	in:         #DataServiceChild
 	let T = in.template
+	let GuardRules = in.guardRules
 	let ById = {for X in definition.resources {(X.id): X}}
 	let Resolve = {
 		in: string
@@ -892,6 +971,11 @@ if DataServices.enabled {
 			}], ",")},
 			"",
 		][0]
-		rules: [if T.rules != _|_ {(#AppRules & {in: T.rules}).out}, ""][0]
+		rules: [
+			if in.guardRules != _|_ {(#AppRules & {in: GuardRules}).out},
+			if T.rules != _|_ {(#AppRules & {in: T.rules}).out},
+			"",
+		][0]
+		if in.namePrefix != _|_ {namePrefix: in.namePrefix}
 	}
 }
