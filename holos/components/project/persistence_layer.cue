@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// The onyx-root and onyx-app kinds' own resources
+// The onyx-root, onyx-app and onyx-live kinds' own resources
 // (PersistenceLayer, components/persistence-layer.cue). onyx-data has none:
 // its apps' data lives in their Machines' DurableDirs, and its connection
 // comes from the layer's set secrets.
@@ -690,6 +690,9 @@ if PersistenceLayer.enabled {
 			readyWhen: [(Ready & {id: "externalSecretOnyxWebDomain"}).out]
 		},
 	]
+
+	// The live app's WEB_DOMAIN, its own URL, as a preview's.
+	AppRootExtras: (P.live.kind): AppRootExtras[P.preview.kind]
 
 	// The Secrets the store reads are the ones the template reads.
 	_layerStoreSecrets: P.readable & [for X in AppRootExtras[P.layer.kind] if X.id == "roleLayerSecretsReader" for R in X.template.rules for N in R.resourceNames {N}]

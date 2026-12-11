@@ -31,6 +31,14 @@ var appKindLabelKeys = map[string]map[string][]string{
 			"capability.holos.run/sleep-wake",
 			"provider.holos.run/name",
 		},
+		"onyx-live": {
+			"capability.holos.run/compose-containers",
+			"capability.holos.run/creator-clients",
+			"capability.holos.run/egress-credentials",
+			"capability.holos.run/sets",
+			"capability.holos.run/sleep-wake",
+			"provider.holos.run/name",
+		},
 		"onyx-root": {
 			"capability.holos.run/creator-clients",
 			"capability.holos.run/sets",

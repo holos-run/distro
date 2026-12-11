@@ -31,6 +31,12 @@ import "list"
 //     onyx-app --root <layer>: an Onyx preview that holds no data. Its
 //     record nests the Claim and the MachinesAPI and adds WEB_DOMAIN, its own
 //     URL, to its own fly secrets.
+//   - onyx-live, a member kind the workflow alone creates: the layer's live
+//     app, <layer>-live, Onyx at the head of the fork's default branch,
+//     which the previews come from. It is onyx-app made by the client:
+//     machines-api lets a kind be created by people or by the clients its
+//     AppKind names, never both, and people make onyx-app. Its record adds
+//     WEB_DOMAIN as a preview's does.
 //
 // The set's secrets come in two (MachinesAPI.ownerSetSecrets, the item
 // previews-get-scoped-credentials-to-their-layer). The layer's own apps,
@@ -47,6 +53,8 @@ import "list"
 // stop it, and USER_AUTH_SECRET stays shared: the previews share the layer's
 // users, whose rows a preview can already change. Before ownerSetSecrets,
 // every member gets the owner-level credentials.
+//
+// The kinds are four: onyx-root, onyx-data, onyx-app and onyx-live.
 //
 // What a member gets of its root is what membership gives
 // (sets-of-related-claims) and the set's secrets: the connection to the
@@ -98,9 +106,18 @@ PersistenceLayer: {
 		plural:     "onyxpreviews"
 		definition: "onyx-preview"
 	}
+	// live is the layer's live app. Its record kind and definition are its
+	// own, since machines-api tells an app's kind by its record's kind.
+	live: {
+		name:       "onyx-live"
+		kind:       "OnyxLive"
+		plural:     "onyxlives"
+		definition: "onyx-live"
+	}
 
 	// apps are the layer's apps, each an onyx-data app named <layer>-<app>, which
-	// the layer workflow creates and deploys, and the set's secrets name.
+	// the layer workflow creates and deploys, and the set's secrets name. The
+	// live app, <layer>-live, is an onyx-live app, not one of them.
 	apps: {
 		rustfs:     "rustfs"
 		opensearch: "opensearch"
@@ -428,6 +445,45 @@ if PersistenceLayer.enabled {
 				OnyxStandalone.credential
 				key: MachinesAPI.credentials.platformSecrets[OnyxStandalone.credential.secret].key
 			}]
+		}
+	}
+	// onyx-live: the layer's live app, <layer>-live, which the layer
+	// workflow creates and deploys at the head of the fork's default branch
+	// (holos-run/previews, DeployLive), so the demo shows the version the
+	// previews come from beside them. It is onyx-app's Machine, quota,
+	// registries and credential, made by the client in place of people: a
+	// person's apps would count toward their cap of 3, which a run of the
+	// demo's previews fills. It sleeps when idle, as a preview does. A
+	// client's records count toward no member's cap, so the kind's own cap
+	// bounds them: two, so that a new layer's live app is made beside the
+	// old layer's until that layer is retired. As a member of a kind that
+	// does not serve, it keeps the layer's background running
+	// (MachinesAPI.memberWorkers), which does its indexing.
+	AppKinds: (PersistenceLayer.live.name): {
+		let Preview = AppKinds[PersistenceLayer.preview.name]
+		provider:    "machinesAPI"
+		description: "Stateless HTTP app at the head of a root layer's branch, joins a root layer. Made by the layer workflow."
+		definition:  PersistenceLayer.live.definition
+		record: {
+			apiVersion: "\(KRO.app.group)/\(KRO.app.version)"
+			kind:       PersistenceLayer.live.kind
+			plural:     PersistenceLayer.live.plural
+		}
+		creators: [MachinesAPI.creatorClient.name]
+		labels: {
+			Preview.labels
+			"capability.holos.run/creator-clients": "true"
+		}
+		providers: machinesAPI: {
+			machines: Preview.providers.machinesAPI.machines
+			records: {
+				max:                2
+				countsTowardMember: false
+			}
+			quota:       Preview.providers.machinesAPI.quota
+			sets: joins: Preview.providers.machinesAPI.sets.joins
+			registries:  Preview.providers.machinesAPI.registries
+			credentials: Preview.providers.machinesAPI.credentials
 		}
 	}
 }

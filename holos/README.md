@@ -5864,15 +5864,24 @@ the rest, in the Secrets Manager's shape.
   `TestOnyxStandaloneDefinition`, `TestOnyxStandaloneGuards` and
   `TestOnyxStandaloneGuardCEL` check it.
 
-- **The onyx-root, onyx-data and onyx-app kinds**
+- **The onyx-root, onyx-data, onyx-app and onyx-live kinds**
   (`PersistenceLayer`, `components/persistence-layer.cue`), whose records
-  are `PersistenceLayer`, `LayerApp` and `OnyxPreview`. The shared
+  are `PersistenceLayer`, `LayerApp`, `OnyxPreview` and `OnyxLive`. The shared
   model of Onyx previews: a set of related claims whose root is a
   persistence layer, one for each alembic revision, its `schema`
   parameter. `onyx-root` and `onyx-data` are made by the creator
   client `previews-worker` alone and count toward no person's cap;
   `onyx-app` is made by people with
-  `fly launch --kind onyx-app --root <layer>`. The layer's definition
+  `fly launch --kind onyx-app --root <layer>`. `onyx-live` is the layer's
+  live app, `<layer>-live`: onyx-app's Machine, quota, set, registries and
+  credential, made by `previews-worker` alone, which deploys it at the head
+  of the fork's default branch (holos-run/previews, `DeployLive`), so the
+  demo shows the version the previews come from. It is a kind of its own
+  since machines-api lets a kind be made by people or by the clients its
+  AppKind names, never both; its `records.max` is 2, one for each of two
+  layers, and it writes its own `WEB_DOMAIN` as a preview does. As a member
+  of a kind that does not serve, it keeps its layer's background running.
+  The layer's definition
   (`components/project/persistence_layer.cue`) adds, in its namespace:
   a CloudNativePG `Cluster` `db` as onyx-standalone's, with `db-rw` the
   data service; a Valkey `StatefulSet` with TLS alone on 6379, its
@@ -5926,8 +5935,8 @@ the rest, in the Secrets Manager's shape.
   as for onyx-standalone: no image of it is in an allowed registry. The
   caps: 3 CPUs on each Machine, not the plan's 4 for a preview, since a
   Machine runs on one of marina's general workers, which have 3950m each;
-  6144 MB for a layer app and 8192 MB for a preview; two layers, six layer
-  apps and four previews on the cluster. It renders only where
+  6144 MB for a layer app and 8192 MB for a preview or a live app; two
+  layers, six layer apps, four previews and two live apps on the cluster. It renders only where
   onyx-standalone can, with sets, the creator client, `setApps` and
   `pins.machinesAPI.valkey`; today that is marina alone.
   `TestPersistenceLayerRendered`, `TestPersistenceLayerKinds`,
@@ -6058,7 +6067,7 @@ a creator: `MACHINES_API_CREATOR_CLIENT` (`previews-worker`),
   `azp`, and refuses an ID token issued to the client.
 - **What it creates.** Only the records of a kind whose `AppKind` names it
   in `creators` (`AppKinds`, `components/app-kinds.cue`), and a person none
-  of those. `onyx-root` and `onyx-data` name it. A kind
+  of those. `onyx-root`, `onyx-data` and `onyx-live` name it. A kind
   with creators is never the default, sets `records.max`, and names only
   the cluster's creator client; the render fails otherwise. Its records
   carry the label `machines.holos.run/creator-client`, name its service
