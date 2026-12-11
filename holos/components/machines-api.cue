@@ -693,14 +693,15 @@ MachinesAPI: #MachinesAPI
 			appDomain:   "app.\(clusters[target].ingressDomain)"
 			org:         target
 			caConfigMap: "\(target)-root-ca"
-			// The previews-worker image of holos-run/previews at db131da, which
+			// The previews-worker image of holos-run/previews at 32f0965, which
 			// names a layer onyx-<first four hex digits of its schema> and
 			// deploys each layer's live Onyx app, <layer>-live, of kind
-			// onyx-live (PersistenceLayer.live). It names the layer's kinds
+			// onyx-live (PersistenceLayer.live). It deploys a commit of the
+			// Onyx fork's default branch holos, or of a holos-* branch. It names the layer's kinds
 			// onyx-root, onyx-data and onyx-live, as PersistenceLayer does: a
 			// kind's name changes in both together, since a worker with other
 			// names finds no layer and creates none.
-			image: "ghcr.io/holos-run/previews-worker:sha-db131daa562e237196fccacd0ece81e0688165a0@sha256:4d8da06c03b8f4fa828dc934290fc788d54f1bfddc4870674c60bc85e9bbf25c"
+			image: "ghcr.io/holos-run/previews-worker:sha-32f0965db8deffeea94fc7165beacbc0cdde3b21@sha256:7da73d58a0fb87dbc7b58829a5ecde9a6c3c01db16fc51a9be3f089f5821d79f"
 		}
 	}
 
