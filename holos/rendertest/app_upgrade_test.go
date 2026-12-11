@@ -88,7 +88,7 @@ func childKinds(rgds ...map[string]any) map[string]bool {
 	out := map[string]bool{}
 	for _, rgd := range rgds {
 		for _, r := range rgd["spec"].(map[string]any)["resources"].([]any) {
-			tpl := r.(map[string]any)["template"].(map[string]any)
+			tpl := resourceObject(r)
 			gv := fmt.Sprint(tpl["apiVersion"])
 			g := ""
 			if i := strings.LastIndex(gv, "/"); i >= 0 {
@@ -100,6 +100,17 @@ func childKinds(rgds ...map[string]any) map[string]bool {
 		}
 	}
 	return out
+}
+
+// resourceObject is a definition's resource's object: its template, or the
+// object an external reference reads, whose kind KRO needs the CRD of too.
+func resourceObject(r any) map[string]any {
+	m := r.(map[string]any)
+	if tpl, ok := m["template"].(map[string]any); ok {
+		return tpl
+	}
+	ref, _ := m["externalRef"].(map[string]any)
+	return ref
 }
 
 // definitions are the ResourceGraphDefinitions of the app-definition
@@ -131,7 +142,7 @@ func definitions(t *testing.T, objects []map[string]any) []map[string]any {
 	needs := func(rgd map[string]any) []string {
 		var out []string
 		for _, r := range rgd["spec"].(map[string]any)["resources"].([]any) {
-			tpl := r.(map[string]any)["template"].(map[string]any)
+			tpl := resourceObject(r)
 			gv := fmt.Sprint(tpl["apiVersion"])
 			g := ""
 			if i := strings.LastIndex(gv, "/"); i >= 0 {
@@ -744,7 +755,7 @@ func TestAppDefinitionUpgrade(t *testing.T) {
 	for _, w := range []world{base, next} {
 		for _, rgd := range w.defs {
 			for _, r := range rgd["spec"].(map[string]any)["resources"].([]any) {
-				md, _ := r.(map[string]any)["template"].(map[string]any)["metadata"].(map[string]any)
+				md, _ := resourceObject(r)["metadata"].(map[string]any)
 				if ns, ok := md["namespace"].(string); ok && !strings.Contains(ns, "${") {
 					namespaces[ns] = true
 				}
@@ -1209,7 +1220,7 @@ func TestDefinitionsOrder(t *testing.T) {
 	for _, rgd := range defs {
 		schema := rgd["spec"].(map[string]any)["schema"].(map[string]any)
 		for _, r := range rgd["spec"].(map[string]any)["resources"].([]any) {
-			tpl := r.(map[string]any)["template"].(map[string]any)
+			tpl := resourceObject(r)
 			k := fmt.Sprint(tpl["apiVersion"]) + "/" + fmt.Sprint(tpl["kind"])
 			for _, other := range defs {
 				sch := other["spec"].(map[string]any)["schema"].(map[string]any)

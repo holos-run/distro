@@ -1025,7 +1025,11 @@ func TestAppDefinitionRBACAndGuards(t *testing.T) {
 		fromRGD[kind] = rootEntries(t, rgd, fixtureName)
 		others += len(fromRGD[kind])
 		for _, r := range rgd["spec"].(map[string]any)["resources"].([]any) {
-			tpl := r.(map[string]any)["template"].(map[string]any)
+			// An external reference is read, never written.
+			tpl, ok := r.(map[string]any)["template"].(map[string]any)
+			if !ok {
+				continue
+			}
 			group, _, found := strings.Cut(fmt.Sprint(tpl["apiVersion"]), "/")
 			if !found {
 				group = ""

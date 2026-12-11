@@ -267,6 +267,10 @@ KRO: {
 			kind:       K.kind
 			plural:     K.plural
 			definition: K.definition
+		}], [if PersistenceLayer.managed.enabled {
+			kind:       PersistenceLayer.managed.layer.kind
+			plural:     PersistenceLayer.managed.layer.plural
+			definition: PersistenceLayer.managed.layer.definition
 		}]])
 		// services are the record kinds of the managed data services
 		// (DataServices, components/data-services.cue): top-level records

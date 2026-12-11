@@ -179,11 +179,14 @@ pins: marina: {
 	// spec.postgres.databases (holos-run/machines-api, README Users and databases), which the
 	// managed-postgres definition makes, grants and reports on in the same change. 0.48.0 answers
 	// stock fly redis with a managed Valkey (holos-run/machines-api, README fly redis), and reads
-	// the platform's reserved names from the policy app-record, granted in the same change.
+	// the platform's reserved names from the policy app-record, granted in the same change. 0.49.0
+	// lets a set member attach the root-less managed services its root's set secret names, when the
+	// root's creator made them (holos-run/machines-api, README Attachments), as the members of
+	// onyx-root-v2 need, and answers an add-on's password only to a query that selects it.
 	machinesAPI: {
-		version:       "0.48.0"
-		digest:        "sha256:4f3de8a3af76274472cee914120a317cd5a06492db9168020da3f1bfc261a2a5"
-		initDigest:    "sha256:5d334cf0465db3aac20fccd93ab03b41b137c4b5d1ccecc33ff0eac212b6a143"
+		version:       "0.49.0"
+		digest:        "sha256:5aa490faac0156a406cce4358fd673e1d94d42cad531c43e93450b710becb62f"
+		initDigest:    "sha256:cc529b4fdb511b7ed56402f4f1542090f515303ee5ff7ea348d1fd8dc31b0335"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true

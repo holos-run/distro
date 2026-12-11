@@ -28,6 +28,39 @@ AppRootExtras: [string]: [...#AppRootExtra]
 	readyWhen?: [...string]
 }
 
+// AppRootRefs are, by the root kind, the objects outside the root that its
+// definition reads and never writes: KRO external references, which the
+// root's own resources (AppRootExtras) may read the data of, as
+// ${dyn(base64.encode(<id>.data['<key>']))}: KRO types a Secret's data as
+// CEL bytes and writes no bytes into a template, so the value is the base64
+// string the API takes, as dyn where the template's schema says bytes. KRO
+// reads them with its own cluster-wide reads
+// (components/kro.cue), so a reference reads only a managed data service's
+// record (KRO.app.services) or a Secret, and the definition names which
+// with an expression of the record's spec, held by the record's schema. The
+// write guard sees none of them, since KRO writes none.
+AppRootRefs: [string]: [...#AppRootRef]
+
+// #AppRootRef is one of them: its resource id, the object it reads, and
+// when it is read (includeWhen) and ready (readyWhen).
+#AppRootRef: {
+	id: =~"^[a-z][a-zA-Z0-9]*$" & !="namespace" & !="claim" & !="machinesAPI" & !="schema"
+	externalRef: {
+		// A core Secret, or a record of a managed data service's kind in
+		// the compositions' group and version.
+		{apiVersion: "v1", kind: "Secret"} | {
+			apiVersion: "\(KRO.app.group)/\(KRO.app.version)"
+			kind:       or([for S in KRO.app.services {S.kind}])
+		}
+		metadata: {
+			name:       string
+			namespace?: string
+		}
+	}
+	includeWhen?: [...string]
+	readyWhen?: [...string]
+}
+
 // The onyx-standalone kind's own resources (OnyxStandalone,
 // components/onyx-standalone.cue): the database and the fly secrets.
 if OnyxStandalone.enabled {

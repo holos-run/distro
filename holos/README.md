@@ -5945,6 +5945,46 @@ the rest, in the Secrets Manager's shape.
   `TestValkeyCertificatePolicies` and `TestSetsPolicyServingMembers` check
   it.
 
+- **The onyx-root-v2 kind** (`PersistenceLayer.managed`), the layer's
+  second version, whose record is `PersistenceLayerV2` and definition
+  `persistence-layer-v2`. It makes no database, no Valkey and no CA. The
+  `previews-worker` makes a `ManagedPostgres`, with a user `member` of the
+  role `writer` in its spec, and a `ManagedValkey` through the Fly API,
+  waits for both, and makes the layer with the parameters `schema`,
+  `postgres` (the Postgres id) and `valkey` (the Valkey name), each held to
+  a pattern by the record's schema. The definition reads each service's
+  record, once KRO reports it Ready, and, in the namespace named for the
+  record, its credentials and CA Secrets as KRO external references
+  (`AppRootRefs`), only when the record says the layer's creator made it,
+  and the `postgres-user-member` Secret only while `member` has the role
+  `writer`. KRO types a Secret's data as bytes and writes no bytes into a
+  template, so each copied key is `dyn(base64.encode(...))` of the
+  reference's: the base64 string the API takes for a value of `data`.
+  It copies `fly-user`'s URL, the Valkey URL and both CAs into
+  `layer-managed-services`, and `member`'s URL into `layer-managed-member`,
+  in the layer's namespace, and writes the set secrets from them through
+  the first version's store and grant: the members get `member`'s
+  `DATABASE_URL`, `onyx-data`'s apps `fly-user`'s, and all of them
+  `REDIS_URL`, `DATABASE_CA_PEM` and `REDIS_CA_PEM`. The owner set secrets
+  hold no `HOLOS_MEMBER_POSTGRES_*`; they hold `member`'s URL as
+  `HOLOS_MEMBER_DATABASE_URL`, so the background runs its Celery workers,
+  which take tasks from the Valkey every member writes to, with `member`'s
+  rights. A `member` that loses the role `writer` takes the members' copy
+  and set secrets away; the owner set secrets' ExternalSecret stays and
+  keeps the Secret as it last wrote it, reporting the missing key, until
+  `member` is a writer again. Only the External Secrets controller may
+  write either set secret, in any namespace
+  (`machines-api-set-secret-writers`), since machines-api attaches a
+  member to a root-less service the set secret names. `onyx-data`, `onyx-app` and `onyx-live` join either
+  root kind. The first version stays until no layer of it is left, since
+  KRO would prune its database and Valkey from the live layers. It renders
+  where the first version, the managed data services and the owner set
+  secrets (`MachinesAPI.ownerSetSecrets`) all do; today that is marina
+  alone.
+  `TestPersistenceLayerV2Rendered`, `TestPersistenceLayerV2Kind`,
+  `TestPersistenceLayerV2Definition` and `TestPersistenceLayerV2GuardCEL`
+  check it.
+
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
 `api` on marina, is a name no claim may take (Adding a project, below). An
@@ -6028,7 +6068,7 @@ policy.
 From machines-api 0.45.0 the platform registers managed Postgres, for stock
 `fly mpg`, and managed Valkey, for stock `fly redis`, as two
 `DataServiceKind`s (`DataServices`, `components/data-services.cue`), in the
-server's own namespace beside the `AppKind`s. Marina pins 0.48.0 and renders
+server's own namespace beside the `AppKind`s. Marina pins 0.49.0 and renders
 them; shipyard stays on 0.44.0, which has no `DataServiceKind` CRD.
 0.48.0 creates records from `fly mpg create` and `fly redis create`,
 attaches them to apps (its README, Attachments), and manages a managed
@@ -6036,7 +6076,10 @@ Postgres's users and databases (its README, Users and databases). A person
 names a Valkey with `fly redis create --name`, and the name becomes its
 namespace, so the server refuses the prefixes and names no app may take: it
 reads them from the policy `app-record`, its binding and the ConfigMap
-`kro/app-admission`, by name (`machines-api-platform-names`).
+`kro/app-admission`, by name (`machines-api-platform-names`). From 0.49.0 a set member
+attaches the managed services, with no root, that its root's set secret
+names when the root's creator made them, as the members of `onyx-root-v2`
+do.
 
 | Kind | Record | Definition | Plans |
 | --- | --- | --- | --- |

@@ -17,6 +17,7 @@ rules:
   - onyxpreviews
   - onyxstandalones
   - persistencelayers
+  - persistencelayerv2s
   verbs:
   - get
   - list

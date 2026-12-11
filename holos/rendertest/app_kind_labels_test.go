@@ -44,6 +44,11 @@ var appKindLabelKeys = map[string]map[string][]string{
 			"capability.holos.run/sets",
 			"provider.holos.run/name",
 		},
+		"onyx-root-v2": {
+			"capability.holos.run/creator-clients",
+			"capability.holos.run/sets",
+			"provider.holos.run/name",
+		},
 		"onyx-standalone": {
 			"capability.holos.run/compose-containers",
 			"capability.holos.run/egress-credentials",

@@ -379,7 +379,14 @@ func TestOnyxStandaloneGuards(t *testing.T) {
 // no expression. It also returns the ids in order.
 func rootObjects(t *testing.T, rgd map[string]any, app string) (map[string]map[string]any, []string) {
 	t.Helper()
-	byID, ids := onyxResources(t, rgd)
+	byID, all := onyxResources(t, rgd)
+	// An external reference is read, never written: the guard sees none.
+	var ids []string
+	for _, id := range all {
+		if _, ok := byID[id]["template"]; ok {
+			ids = append(ids, id)
+		}
+	}
 	names := map[string]string{}
 	for _, id := range ids {
 		// A managed data service's Namespace is named for the record.

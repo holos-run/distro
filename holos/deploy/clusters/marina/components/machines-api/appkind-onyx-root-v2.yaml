@@ -1,0 +1,53 @@
+apiVersion: machines.holos.run/v1alpha1
+kind: AppKind
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  labels:
+    capability.holos.run/creator-clients: "true"
+    capability.holos.run/sets: "true"
+    provider.holos.run/name: machinesAPI
+  name: onyx-root-v2
+  namespace: machines-api
+spec:
+  creators:
+  - previews-worker
+  definition: persistence-layer-v2
+  description: Root container for a set of applications that share a schema version,
+    on a managed Postgres and a managed Valkey made with the Fly API.
+  machines:
+    count: 2
+    cpus: 1
+    memoryMB: 256
+  parameters:
+  - description: The alembic revision whose schema the layer holds, twelve hex digits,
+      such as 6fb778103ec0.
+    field: spec.schema
+    name: schema
+    required: true
+    type: string
+  - description: The id of the layer's ManagedPostgres, which the layer's creator
+      made with a user member of the role writer.
+    field: spec.postgres
+    name: postgres
+    required: true
+    type: string
+  - description: The name of the layer's ManagedValkey, which the layer's creator
+      made.
+    field: spec.valkey
+    name: valkey
+    required: true
+    type: string
+  quota:
+    limitsMemory: 256Mi
+    requestsCPU: "1"
+    requestsMemory: 256Mi
+  record:
+    apiVersion: machines.holos.run/v1alpha1
+    kind: PersistenceLayerV2
+    plural: persistencelayerv2s
+  records:
+    countsTowardMember: false
+    max: 2
+  sets:
+    root: true

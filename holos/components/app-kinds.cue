@@ -216,6 +216,13 @@ MachinesAPIKinds: {
 				if PA.enum != _|_ {enum: PA.enum}
 				field: P.fields[PA.name]
 			}]
+			// Every pattern is a string parameter's.
+			checks: patterns: [
+				for F, _ in P.patterns if len([for PA in K.parameters if PA.name == F && PA.type == "string" {F}]) == 0 {
+					"kind \(N) has a pattern for \(F), which is none of its string parameters (AppKinds, components/app-kinds.cue)"
+				},
+				true,
+			][0]
 			// Every field the part maps is a parameter's.
 			checks: fields: [
 				for F, _ in P.fields if len([for PA in K.parameters if PA.name == F {F}]) == 0 {
@@ -277,6 +284,13 @@ _appKindOneDefinition: len(AppKindOf) & len([for _, K in AppKinds if K.definitio
 		limitsMemory:   =~"^[1-9][0-9]*(Mi|Gi)$"
 	}
 	fields: [string]: =~"^spec(\\.[a-z][a-zA-Z0-9]*)+$"
+	// patterns are the RE2 patterns of string parameters, by name, that the
+	// record's schema holds each value to, so the API server refuses a
+	// create whose value does not match before KRO reads it, and
+	// machines-api answers with its refusal. They are read in CUE alone, as
+	// runsMachines is, for the record's schema in the kind's definition
+	// (components/project/app.cue): the AppKind does not carry them.
+	patterns: [string]: string
 	// runsMachines is whether a record of the kind runs Machines of its
 	// own, which machines-api suspends when idle and wakes on a request
 	// where it is on the apps' request path: false for a kind whose apps
