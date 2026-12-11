@@ -29,7 +29,7 @@ The forks are public, since a fork of a public repository cannot be private.
 | holos-run/substrate | `holos-2026-12-10` | `3cf0b79945ac16e1c7eb1e76ac3946149707efcc` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/flyctl | `holos-2026-12-09`, and `holos` | `850cf45c2de921936718fac51127ee0993d35148` |
-| holos-run/onyx-foss | `holos` | `8f58b08a7d6d56bf30aa0225e977d430561f7f6b` |
+| holos-run/onyx-foss | `holos` | `d73952bfafcc1ba2b949e4e854f8ce0e63ff45bb` |
 
 No cluster pins flyctl or onyx-foss. The flyctl row names the commit a person
 builds the demo's `fly` from, and the onyx-foss row the branch a person deploys
@@ -336,9 +336,9 @@ active.
 **Rebasing.** `holos` was first pushed, as `holos-2026-12-04`, before the
 fork's ruleset existed. Upstream's commits are unsigned, so a rebase brings
 unsigned commits, which the ruleset's signed-commit rule refuses, and moves
-`holos` by force, which its force-push rule refuses. Pushing it needs an
-organization owner's bypass of the ruleset, or the rules revisited for this
-fork.
+`holos` by force, which its force-push rule refuses. The ruleset has no
+bypass actor, so pushing it needs an organization owner to add one, or to lift
+those two rules, for the push alone, or the rules revisited for this fork.
 
 A person deploys it with the fork's `fly`, from `backend/`, the build context:
 
@@ -413,7 +413,10 @@ has a repository ruleset on `refs/heads/holos-*` that:
 - requires signed commits.
 
 Pull requests are not required. Creating a new `holos-*` branch is allowed,
-which is how a rebase lands.
+which is how a rebase lands. Name a pull request's branch so that it does not
+start with `holos-`: the ruleset then refuses to delete it after the merge, a
+fork's images workflow builds it, and holos-run/previews accepts its commits as
+the onyx-foss fork's own.
 
 The pattern does not match flyctl's `holos` branch, which a rebase has to force
 push. Nothing on GitHub requires its commits to be signed. Push to it only a
@@ -421,7 +424,8 @@ commit that is already on a dated branch, where the ruleset checked it.
 
 onyx-foss's ruleset also names `refs/heads/holos`, its default branch, so
 `holos` there is protected like a dated branch, and a rebase of it needs a
-bypass ([onyx-foss](#onyx-foss), Rebasing).
+bypass ([onyx-foss](#onyx-foss), Rebasing). For onyx-foss, the ruleset below
+includes `refs/heads/holos` beside `refs/heads/holos-*`.
 
 The signed commit rule applies to commits new to the fork, which for a
 rebase are the upstream commits since the last one as well as the distro's
