@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "5fa5d2986964eef6616ce028d35b78de96b0744dfc04a2c9283ca1ea1d6ad4e0",
+  "tree": "20575e3bf85c54a80fa7fd1ef3bed28d9746e575051735047630c72fc0b24a76",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -15512,7 +15512,7 @@
     {
       "path": "clusters/marina/components/machines-api/deployment-machines-api.yaml",
       "digest": {
-        "sha256": "858995efb6480919ed0045c9baf0289d0851290e025b7e1f43c9dbe40352e08b"
+        "sha256": "bf941f464f06244998746316eec3d845aa2bead711f33f21156826a2bbd8eb01"
       },
       "component": "marina:machines-api"
     },
@@ -24692,7 +24692,7 @@
     {
       "path": "clusters/shipyard/components/project-previews/workerdeployment-previews-worker.yaml",
       "digest": {
-        "sha256": "61b92950aa49e6058f81eba184f9e61553888d35011bba1480a8c41e27f33653"
+        "sha256": "d47b58c3a27f46bec275dbf34d71f0df2cb5922c02a7acddb41b6cab89c19053"
       },
       "component": "shipyard:project-previews"
     },
