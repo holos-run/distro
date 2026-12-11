@@ -1,0 +1,68 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: data-service-record
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.operation == 'CREATE' || !has(object.spec) || !has(oldObject.spec) || object.spec != oldObject.spec
+          name: spec-written
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - machines.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - managedpostgreses
+                - managedvalkeys
+    validations:
+        - expression: object.metadata.?labels[?'machines.holos.run/data-service-kind'].orValue('') == variables.kind['name']
+          messageExpression: 'request.kind.kind + '' '' + request.name + '' is not labelled machines.holos.run/data-service-kind: '' + variables.kind[''name''] + '', its DataServiceKind.'''
+          reason: Invalid
+        - expression: object.?spec.?product.orValue('') == variables.kind['product']
+          messageExpression: request.kind.kind + ' ' + request.name + ' is not of the product ' + variables.kind['product'] + ', its kind\'s.'
+          reason: Invalid
+        - expression: ('plan:' + variables.plan) in variables.kind
+          messageExpression: request.kind.kind + ' ' + request.name + ' names the plan ' + variables.plan + ', which kind ' + variables.kind['name'] + ' does not offer.'
+          reason: Invalid
+        - expression: '!((''plan:'' + variables.plan) in variables.kind) || object.?spec.?resources.?cpu.orValue('''') + ''|'' + string(object.?spec.?resources.?memoryMB.orValue(0)) + ''|'' + string(object.?spec.?resources.?diskGB.orValue(0)) == variables.kind[''plan:'' + variables.plan]'
+          messageExpression: request.kind.kind + ' ' + request.name + '\'s resources are not those of its plan ' + variables.plan + '.'
+          reason: Invalid
+        - expression: request.operation != 'CREATE' || variables.kind['product'] != 'postgres' || object.?spec.?postgres.?majorVersion.orValue(18) == 18
+          messageExpression: request.kind.kind + ' ' + request.name + ' asks for PostgreSQL ' + string(object.?spec.?postgres.?majorVersion.orValue(0)) + ', and the platform runs PostgreSQL 18 alone.'
+          reason: Invalid
+        - expression: size(variables.users) <= 16
+          messageExpression: request.kind.kind + ' ' + request.name + ' has ' + string(size(variables.users)) + ' users, and a service has at most 16.'
+          reason: Invalid
+        - expression: variables.users.all(x, variables.users.filter(y, y.name == x.name).size() == 1)
+          messageExpression: request.kind.kind + ' ' + request.name + ' names a user twice.'
+          reason: Invalid
+        - expression: variables.users.all(x, !(x.name in ["fly-user","postgres","streaming_replica","public","schema_admin","writer","reader"]))
+          messageExpression: 'request.kind.kind + '' '' + request.name + '' names the user '' + variables.users.filter(x, x.name in ["fly-user","postgres","streaming_replica","public","schema_admin","writer","reader"])[0].name + '', which the service keeps for its own: fly-user, postgres, streaming_replica, public, schema_admin, writer, reader.'''
+          reason: Invalid
+        - expression: size(variables.databases) <= 16
+          messageExpression: request.kind.kind + ' ' + request.name + ' has ' + string(size(variables.databases)) + ' databases, and a service has at most 16.'
+          reason: Invalid
+        - expression: variables.databases.all(x, variables.databases.filter(y, y.name == x.name).size() == 1)
+          messageExpression: request.kind.kind + ' ' + request.name + ' names a database twice.'
+          reason: Invalid
+        - expression: variables.databases.all(x, !(x.name in ["fly-db","postgres","template0","template1"]))
+          messageExpression: 'request.kind.kind + '' '' + request.name + '' names the database '' + variables.databases.filter(x, x.name in ["fly-db","postgres","template0","template1"])[0].name + '', which the service keeps for its own: fly-db, postgres, template0, template1.'''
+          reason: Invalid
+    variables:
+        - expression: '{"managedpostgreses":{"name":"postgres","product":"postgres","plan:dev-256":"250m|256|1","plan:basic":"500m|1024|10","plan:starter":"1|2048|20"},"managedvalkeys":{"name":"valkey","product":"valkey","plan:ekQ85Yjkw155ohQ5ALYq0M":"100m|384|1","plan:valkey-1gb":"250m|1536|4"}}'
+          name: kinds
+        - expression: variables.kinds[request.resource.resource]
+          name: kind
+        - expression: object.?spec.?plan.orValue('')
+          name: plan
+        - expression: object.?spec.?postgres.?users.orValue([])
+          name: users
+        - expression: object.?spec.?postgres.?databases.orValue([])
+          name: databases

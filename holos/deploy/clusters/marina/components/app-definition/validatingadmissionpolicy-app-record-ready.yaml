@@ -24,6 +24,8 @@ spec:
                 - layerapps
                 - onyxpreviews
                 - onyxlives
+                - managedpostgreses
+                - managedvalkeys
     validations:
         - expression: object.?spec.orValue({}) == oldObject.?spec.orValue({}) && object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({}) && object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([]) && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) && variables.newAnn.all(k, k == 'machines.holos.run/ready-at' || (k in variables.oldAnn && variables.oldAnn[k] == variables.newAnn[k])) && variables.oldAnn.all(k, k == 'machines.holos.run/ready-at' || k in variables.newAnn)
           message: The Machines service may change only an app record's ready mark.

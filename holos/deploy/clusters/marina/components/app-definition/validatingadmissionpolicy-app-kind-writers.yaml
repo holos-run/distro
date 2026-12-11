@@ -19,14 +19,16 @@ spec:
               resources:
                 - appkinds
                 - appkinds/status
+                - dataservicekinds
+                - dataservicekinds/status
     validations:
         - expression: variables.status || variables.user == 'system:serviceaccount:argocd:argocd-application-controller' || (variables.user == 'system:serviceaccount:kube-system:generic-garbage-collector' && variables.finalizersOnly)
-          message: Only Argo CD may write an AppKind.
-          messageExpression: '''Only Argo CD may write an AppKind, and '' + variables.user + '' may not '' + request.operation.lowerAscii() + '' '' + request.name + '': a kind sets the caps of every app made from it, so it is the platform\''s render alone.'''
+          message: Only Argo CD may write an AppKind or a DataServiceKind.
+          messageExpression: '''Only Argo CD may write '' + (request.kind.kind == ''AppKind'' ? ''an AppKind'' : ''a '' + request.kind.kind) + '', and '' + variables.user + '' may not '' + request.operation.lowerAscii() + '' '' + request.name + '': a kind sets the caps of every record made from it, so it is the platform\''s render alone.'''
           reason: Forbidden
         - expression: '!variables.status || variables.user == ''system:serviceaccount:machines-api:machines-api'''
-          message: Only the Machines service may write the status of an AppKind.
-          messageExpression: '''Only the Machines service may write the status of AppKind '' + request.name + '', and '' + variables.user + '' is not it.'''
+          message: Only the Machines service may write the status of an AppKind or a DataServiceKind.
+          messageExpression: '''Only the Machines service may write the status of '' + request.kind.kind + '' '' + request.name + '', and '' + variables.user + '' is not it.'''
           reason: Forbidden
     variables:
         - expression: request.userInfo.username

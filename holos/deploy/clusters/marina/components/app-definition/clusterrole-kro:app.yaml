@@ -24,6 +24,10 @@ rules:
         - onyxpreviews/status
         - onyxlives
         - onyxlives/status
+        - managedpostgreses
+        - managedpostgreses/status
+        - managedvalkeys
+        - managedvalkeys/status
       verbs:
         - get
         - list

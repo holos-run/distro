@@ -6023,6 +6023,136 @@ platform owner decides it each time. `TestAppKindScopeReplaced`
 (`holos/rendertest`) runs the replacement, both ways, under the committed
 policy.
 
+#### Managed data services
+
+From machines-api 0.45.0 the platform registers managed Postgres, for stock
+`fly mpg`, and managed Valkey, for stock `fly redis`, as two
+`DataServiceKind`s (`DataServices`, `components/data-services.cue`), in the
+server's own namespace beside the `AppKind`s. Marina pins 0.45.0 and renders
+them; shipyard stays on 0.44.0, which has no `DataServiceKind` CRD. The
+release serves no Fly API for them yet: later items make machines-api create
+records from `fly mpg create` and `fly redis create`, attach them to apps and
+manage their users.
+
+| Kind | Record | Definition | Plans |
+| --- | --- | --- | --- |
+| `postgres` | `ManagedPostgres` (`managedpostgreses`) | `managed-postgres` | `dev-256` (250m, 256 MiB, 1 GiB), `basic` (500m, 1 GiB, 10 GiB, the default), `starter` (1 CPU, 2 GiB, 20 GiB) |
+| `valkey` | `ManagedValkey` (`managedvalkeys`) | `managed-valkey` | `ekQ85Yjkw155ohQ5ALYq0M`, "Valkey on Holos, 256 MB" (100m, 384 MiB, 1 GiB, the default), `valkey-1gb`, "Valkey on Holos, 1 GB" (250m, 1536 MiB, 4 GiB) |
+
+A postgres plan id is a key of flyctl's `MPGPlans`, and `basic`, which
+`fly mpg create` sends with no `--plan`, is one of them; the valkey default
+is the id `fly redis create` sends with no `--plan`. The sizes are marina's:
+the services run on its general nodes beside the gVisor workers, so there is
+no `launch`, `scale` or `Performance`. Each kind caps its records at 4 on the
+cluster and 2 a creator, and names the creator client `previews-worker`
+beside people. A record's namespace has a ResourceQuota of the kind's
+`quota` (postgres 2 CPUs, 4Gi, 25Gi of volumes; valkey 1 CPU, 2Gi, 5Gi) and
+the claims' LimitRange.
+
+A record is what machines-api writes for a service: cluster-scoped, named
+for the service's id, labelled `machines.holos.run/creator`,
+`machines.holos.run/creator-client` and `machines.holos.run/data-service-kind`,
+with `spec.creator` (`issuer`, `subject`, `username`, `email`), `spec.org`,
+`spec.name` (the name the creator gave it), `spec.product`, `spec.plan`,
+`spec.resources` (`cpu`, `memoryMB`, `diskGB`, the plan's), the kind's
+defaults, `spec.postgres.majorVersion` (18, the pinned image's) or
+`spec.valkey.maxmemoryPolicy` (`noeviction`), and `spec.root` for a service of
+a set. A `ManagedPostgres` also takes `spec.postgres.users[]`, each
+`{name, role}` with `role` one of `schema_admin`, `writer` and `reader`, and
+`spec.postgres.databases[]`, each `{name}`; nothing writes them yet.
+
+KRO expands a record, as it expands an `App`, but with no `Claim` and no
+`MachinesAPI`: the definition (`components/project/data_services.cue`) makes
+the Namespace of the record's name itself, the service's own project,
+labelled `holos.run/project`, `machines.holos.run/managed-service: <product>`
+and `istio.io/dataplane-mode: ambient`, never `machines.holos.run/app`, and
+in it:
+
+- the data-port DENY `data-services`, as an opted-in claim's namespace has;
+- machines-api's Role and RoleBinding `machines-api-data-service`: `get` and
+  `list` on Services, `get` on the AuthorizationPolicy `data-services`, and
+  `get` on the Secrets `<product>-credentials` and `<product>-server-ca`;
+- a CA of the service's own: a self-signed Issuer `<product>-selfsigned`
+  makes the CA `<product>-signing-ca`, whose name constraints permit the data
+  Service's full name alone and no IP address, and the CA Issuer
+  `<product>-ca-issuer` signs the server certificate `<product>-tls` for that
+  one name. The platform's CertificateRequestPolicies
+  `managed-<product>-ca` and `managed-<product>-server` (`components/private-ca`)
+  approve exactly those two requests, only from those Issuers, and only in a
+  namespace labelled with the product and with the instance kind KRO stamps
+  on a Namespace the record made;
+- the credentials, from a Password generator `<product>-password`, each
+  written once (`refreshPolicy: CreatedOnce`), so none rotates under an
+  attached app;
+- for postgres, a CloudNativePG `Cluster` `postgres`, one instance of the
+  plan's size, `enableSuperuserAccess: false`, TLS with the service's
+  certificate, and `postgres-rw` the one Service, labelled for passthrough.
+  It bootstraps `fly-db` owned by `fly-user`, which is in `schema_admin`, as
+  flyctl's URL names them, makes the group roles `schema_admin`, `writer` and
+  `reader`, and gives `writer` DML and `reader` `SELECT` on what `fly-user`
+  makes in `fly-db` by `fly-user`'s default privileges. The group roles,
+  `fly-user` and each user of the spec are managed roles, and each database
+  of the spec a CloudNativePG `Database` `postgres-db-<name>` owned by
+  `fly-user`, so KRO keeps them as the record says. A known limit: the
+  grants and default privileges are in `fly-db` alone. `schema_admin` may
+  create in `fly-db`'s `public` schema, and `writer` and `reader` reach only
+  the tables and sequences `fly-user` makes there. Another database's
+  `public` schema belongs to `fly-user`, its owner, and the three roles get
+  nothing in it until a later item grants them. The Cluster names the
+  service's certificate as its server CA and no client CA, so CloudNativePG
+  makes its own client CA, with its key, as `postgres-ca`: the copy of the
+  service's CA is `postgres-server-ca` for that reason, and machines-api's
+  Role never names `postgres-ca`. CloudNativePG reloads the server
+  certificate when cert-manager renews it.
+- for valkey, a StatefulSet `valkey` of one replica, TLS alone on 6379, its
+  `maxmemory` two thirds of the plan's memory, the persistence layer's
+  restricted ACL on `default`, `appendonly yes` on a volume of the plan's size
+  that a destroy deletes (`whenDeleted: Delete`), and its Service `valkey`,
+  labelled for passthrough. Valkey 8.1, the pinned image, reads its
+  certificate only at its start; `tls-auto-reload-interval` came in Valkey
+  9.1. So the pod template carries `machines.holos.run/tls-revision`, the
+  server certificate's `status.revision`, which cert-manager raises at each
+  renewal, a month before the certificate's year ends: KRO's next reconcile
+  changes the template and the StatefulSet rolls the pod onto the renewed
+  certificate, with its data on the volume, and no one has to restart it.
+
+The data-port DENY is there before the data: the CloudNativePG `Cluster`,
+the Valkey StatefulSet and its Service each wait for it
+(`machines.holos.run/after-authorizationPolicyDataServices`).
+
+The Secrets a later item reads, in the service's namespace, the same names
+for every service of the product:
+
+| Secret | Keys |
+| --- | --- |
+| `postgres-credentials` | `username` (`fly-user`), `password`, `host` (`postgres-rw.<id>.svc.cluster.local`), `port` (5432), `database` (`fly-db`), `uri` (`postgresql://fly-user:<password>@<host>/fly-db`) |
+| `postgres-user-<name>` | the same keys for each user of `spec.postgres.users` |
+| `valkey-credentials` | `username` (`default`), `password`, `host` (`valkey.<id>.svc.cluster.local`), `port` (6379), `uri` (`rediss://default:<password>@<host>:6379`) |
+| `postgres-server-ca`, `valkey-server-ca` | `ca.crt`, the service's CA, for `DATABASE_CA_PEM` or `REDIS_CA_PEM`; never `postgres-ca`, CloudNativePG's own client CA |
+
+Only machines-api writes a record, and KRO its children, as for an app
+record: `app-writers`, `app-record`, `app-record-root` and `app-record-ready`
+hold the record kinds as they hold the roots, `data-service-record` holds a
+record to its kind's label, product, plans and their sizes, the pinned major
+version and the user and database names the definition keeps, and
+`app-kind-writers` holds a `DataServiceKind` to Argo CD and its status to
+machines-api. kro-app-guard admits a service's child only in the Namespace
+the record of the same kind and name made, and a child of a collection by its
+prefix and a DNS label. The server's grant is `get`, `list` and `watch` on
+`dataservicekinds` and the write of their status in the Role
+`machines-api-app-kinds`, and `create`, `get`, `list`, `watch` and `delete` on
+the records in the ClusterRole `machines-api-data-services`.
+`TestDataServicesRendered`, `TestDataServiceKinds`,
+`TestDataServiceDefinitions`, `TestDataServiceGuardCEL` and
+`TestDataServiceRecordCEL` check them.
+
+At rollout, Argo CD applies the `DataServiceKind` CRD before the kinds in
+machines-api's sync, and the two definitions in app-definition's wave 1,
+after the App's, as the other roots' definitions (`argocd.argoproj.io/sync-wave: "1"`);
+machines-api reports a kind Ready once KRO reports its definition Active.
+Check that both ResourceGraphDefinitions are Active
+(`kubectl get rgd managed-postgres managed-valkey`) before a record is made.
+
 #### A person's sign-in
 
 This is `MachinesAPI.login`. With `machinesAPI.login: true` in the

@@ -57,6 +57,18 @@ func checkKindsNamespace(t *testing.T, cluster, dir string, namespaced bool) {
 		wantNS = kindsNS
 	}
 	var role, binding bool
+	// From the release that reads the DataServiceKinds, whose CRD the
+	// cluster then renders, the Role holds them beside the AppKinds.
+	wantRules := appKindObjectRules
+	if _, err := os.Stat(filepath.Join(dir, "customresourcedefinition-dataservicekinds.machines.holos.run.yaml")); err == nil {
+		wantRules = map[string][]string{}
+		for k, v := range appKindObjectRules {
+			wantRules[k] = v
+		}
+		for k, v := range dataServiceKindObjectRules {
+			wantRules[k] = v
+		}
+	}
 	for _, o := range readRenderedObjects(t, dir) {
 		switch {
 		case o.Kind == "AppKind":
@@ -66,15 +78,15 @@ func checkKindsNamespace(t *testing.T, cluster, dir string, namespaced bool) {
 			}
 		case o.Kind == "Role" && o.Metadata.Name == appKindsRole:
 			role = true
-			if got := rulesOf(o); o.Metadata.Namespace != kindsNS || !reflect.DeepEqual(got, appKindObjectRules) {
-				t.Errorf("%s: Role %s/%s = %v, want %v in %s", cluster, o.Metadata.Namespace, appKindsRole, got, appKindObjectRules, kindsNS)
+			if got := rulesOf(o); o.Metadata.Namespace != kindsNS || !reflect.DeepEqual(got, wantRules) {
+				t.Errorf("%s: Role %s/%s = %v, want %v in %s", cluster, o.Metadata.Namespace, appKindsRole, got, wantRules, kindsNS)
 			}
 		case o.Kind == "RoleBinding" && o.Metadata.Name == appKindsRole:
 			binding = o.Metadata.Namespace == kindsNS && o.RoleRef.Kind == "Role" && o.RoleRef.Name == appKindsRole && len(o.Subjects) == 1 &&
 				o.Subjects[0].Kind == "ServiceAccount" && o.Subjects[0].Name == "machines-api" && o.Subjects[0].Namespace == "machines-api"
 		case o.Kind == "ClusterRole" && namespaced:
 			for key := range rulesOf(o) {
-				if strings.HasPrefix(key, "machines.holos.run/appkinds") {
+				if strings.HasPrefix(key, "machines.holos.run/appkinds") || strings.HasPrefix(key, "machines.holos.run/dataservicekinds") {
 					t.Errorf("%s: ClusterRole %s reaches %s in every namespace", cluster, o.Metadata.Name, key)
 				}
 			}

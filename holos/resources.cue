@@ -217,6 +217,12 @@ import (
 	// its sync option.
 	AppKind?: [_]: {apiVersion: "machines.holos.run/v1alpha1", metadata: {...}, ...}
 
+	// machines-api's DataServiceKind, v1alpha1, from 0.45.0, which registers
+	// a kind of managed data service (DataServices,
+	// components/data-services.cue). Namespaced, in the server's own
+	// namespace; metadata is opened for that and for its sync option.
+	DataServiceKind?: [_]: {apiVersion: "machines.holos.run/v1alpha1", metadata: {...}, ...}
+
 	// The Gateway API's ListenerSet has no generated CUE schema here; this
 	// entry pins the version the v1.6.3 CRD serves (components/gateway-api)
 	// and leaves the rest to the API server's validation. Namespaced, so

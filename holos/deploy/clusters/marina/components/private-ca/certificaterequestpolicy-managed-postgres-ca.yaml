@@ -1,0 +1,19 @@
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+    name: managed-postgres-ca
+spec:
+    allowed:
+        commonName:
+            required: true
+            value: postgres-ca
+        isCA: true
+    selector:
+        issuerRef:
+            group: cert-manager.io
+            kind: Issuer
+            name: postgres-selfsigned
+        namespace:
+            matchLabels:
+                kro.run/instance-kind: ManagedPostgres
+                machines.holos.run/managed-service: postgres

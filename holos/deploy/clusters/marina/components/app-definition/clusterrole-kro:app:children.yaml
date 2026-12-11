@@ -142,6 +142,7 @@ rules:
         - postgresql.cnpg.io
       resources:
         - clusters
+        - databases
       verbs:
         - get
         - list

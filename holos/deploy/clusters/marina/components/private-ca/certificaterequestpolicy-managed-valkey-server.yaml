@@ -1,0 +1,27 @@
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+    name: managed-valkey-server
+spec:
+    allowed:
+        dnsNames:
+            required: true
+            validations:
+                - message: must be the valkey Service's full name in the request's own namespace
+                  rule: self == 'valkey.' + cr.namespace + '.svc.cluster.local'
+            values:
+                - valkey.*.svc.cluster.local
+        isCA: false
+        usages:
+            - digital signature
+            - key encipherment
+            - server auth
+    selector:
+        issuerRef:
+            group: cert-manager.io
+            kind: Issuer
+            name: valkey-ca-issuer
+        namespace:
+            matchLabels:
+                kro.run/instance-kind: ManagedValkey
+                machines.holos.run/managed-service: valkey

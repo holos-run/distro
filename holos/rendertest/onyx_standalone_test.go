@@ -382,7 +382,8 @@ func rootObjects(t *testing.T, rgd map[string]any, app string) (map[string]map[s
 	byID, ids := onyxResources(t, rgd)
 	names := map[string]string{}
 	for _, id := range ids {
-		names[id] = fmt.Sprint(byID[id]["template"].(map[string]any)["metadata"].(map[string]any)["name"])
+		// A managed data service's Namespace is named for the record.
+		names[id] = strings.ReplaceAll(fmt.Sprint(byID[id]["template"].(map[string]any)["metadata"].(map[string]any)["name"]), "${schema.metadata.name}", app)
 	}
 	expr := regexp.MustCompile(`\$\{([a-zA-Z0-9]+)\.(metadata\.name|status\.namespace)\}`)
 	out := map[string]map[string]any{}
@@ -403,9 +404,18 @@ func rootObjects(t *testing.T, rgd map[string]any, app string) (map[string]map[s
 				return e
 			})
 		}).(map[string]any)
+		// A child of a collection (forEach) is named by a prefix and the
+		// item's name, which the guard holds as the prefix and *.
+		if _, ok := byID[id]["forEach"]; ok {
+			md := out[id]["metadata"].(map[string]any)
+			md["name"] = collectionName.ReplaceAllString(fmt.Sprint(md["name"]), "*")
+		}
 	}
 	return out, ids
 }
+
+// collectionName is the expression at the end of a collection child's name.
+var collectionName = regexp.MustCompile(`\$\{[^}]*\}$`)
 
 // rootEntries are a root definition's children as kro-app-guard's children
 // variable holds them (childEntry), evaluated for a root named app.

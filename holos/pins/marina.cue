@@ -170,11 +170,13 @@ pins: marina: {
 	// and points it at Substrate's actor JWT issuer; cue vet refuses it on an older release.
 	// 0.31.0 sizes each [mounts] DurableDir, which only substrate.commit 5768593 and later
 	// apply, and 0.32.0 copies the API of daccfce3, which adds set_headers, so a cluster
-	// takes each together with its commit (docs/forks.md).
+	// takes each together with its commit (docs/forks.md). 0.45.0 reads the DataServiceKinds,
+	// the managed Postgres and Valkey (DataServices, components/data-services.cue), which marina
+	// registers first; shipyard stays on 0.44.0.
 	machinesAPI: {
-		version:       "0.44.0"
-		digest:        "sha256:8d64d63e3ed023a42219d9364fe3bca4144efda5d280f9561655c54581b01ddd"
-		initDigest:    "sha256:b8d4dc1ec9313e4b7bdd75de03a1dfb9f1365c44d7262fb44b5ade6c564cded3"
+		version:       "0.45.0"
+		digest:        "sha256:7fd616d1e08d5ff199112cf7a4f9214a79cbdccc9bf0d03df47d28da7d893ae3"
+		initDigest:    "sha256:4b84d5294336bf7882f12cd9d3c27e663eff576ad1a20c069b33ab849f420396"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true

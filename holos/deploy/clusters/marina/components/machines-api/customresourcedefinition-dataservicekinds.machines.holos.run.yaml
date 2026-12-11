@@ -1,0 +1,404 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    controller-gen.kubebuilder.io/version: v0.18.0
+  name: dataservicekinds.machines.holos.run
+spec:
+  group: machines.holos.run
+  names:
+    categories:
+    - machines-api
+    kind: DataServiceKind
+    listKind: DataServiceKindList
+    plural: dataservicekinds
+    singular: dataservicekind
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.product
+      name: Product
+      type: string
+    - jsonPath: .spec.record.kind
+      name: Record
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          DataServiceKind registers a kind of managed data service (the
+          Bigger changes to the preview environments demo planning project,
+          interview Q5 and Q23): the KRO ResourceGraphDefinition that makes its
+          records, the kind of those records, the Fly API that serves it, its plans,
+          how many of its records there may be, the ResourceQuota of a record's
+          namespace, which named clients create it beside people, and the defaults
+          a record gets. Postgres and Valkey are data the platform defines here, not
+          code in the service.
+
+          A DataServiceKind is named for the kind, such as postgres or valkey, and
+          lives in the platform's namespace of the service, with the AppKinds, the
+          one the service reads the kinds from (its -kinds-namespace). One in any
+          other namespace registers nothing. The platform writes it in CUE and Argo
+          CD applies it: the platform's admission refuses every other writer. The
+          service reads it, and writes its status alone: the Ready condition, true
+          while the definition exists and KRO reports it Active, so that a kind that
+          is not ready is offered to no one.
+
+          A record of the kind is cluster-scoped, as an App is, and named for the
+          service's id, the cluster id fly mpg status and fly mpg destroy take: the
+          definition expands it into a namespace of the same name, its own project
+          claim, with the platform's data-port DENY policy, ambient enrollment and
+          the service's Role, as an App's.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: DataServiceKindSpec is what the platform says of a kind of
+              data service.
+            properties:
+              creators:
+                description: |-
+                  Creators are the named platform clients, by client ID, such as
+                  previews-worker, that create the kind's records beside people. Unlike
+                  an AppKind's, they do not keep people out: one kind serves fly mpg
+                  create, fly launch --db=mpg and the client. A client the list does not
+                  name creates none. The service accepts a client's token only when it
+                  is started with that client (-creator-client).
+                items:
+                  maxLength: 63
+                  pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                  type: string
+                maxItems: 8
+                type: array
+                x-kubernetes-list-type: set
+              defaults:
+                description: |-
+                  Defaults are what a record of the kind gets when its create does not
+                  say.
+                properties:
+                  maxmemoryPolicy:
+                    description: |-
+                      MaxmemoryPolicy is a valkey kind's maxmemory-policy, such as
+                      noeviction, which keeps queued tasks rather than evict them.
+                    enum:
+                    - noeviction
+                    - allkeys-lru
+                    - allkeys-lfu
+                    - allkeys-random
+                    - volatile-lru
+                    - volatile-lfu
+                    - volatile-random
+                    - volatile-ttl
+                    type: string
+                  postgresMajorVersion:
+                    description: |-
+                      PostgresMajorVersion is the major version of a postgres kind's
+                      records.
+                    format: int32
+                    maximum: 18
+                    minimum: 14
+                    type: integer
+                type: object
+              definition:
+                description: |-
+                  Definition is the name of the cluster's KRO ResourceGraphDefinition
+                  that makes the kind's records. The kind is Ready while it exists and
+                  KRO reports it Active.
+                maxLength: 253
+                minLength: 1
+                type: string
+              description:
+                description: Description is one line about the kind.
+                maxLength: 256
+                type: string
+              plans:
+                description: |-
+                  Plans are the sizes a record of the kind may take, each named by the
+                  plan id the Fly API takes. Two kinds of one product never offer the
+                  same plan id: a plan id names its kind. So the cluster holds one
+                  valkey kind at most, since every valkey kind's default plan carries
+                  the id fly redis create sends, and a second is a PlanConflict. A
+                  postgres kind offers basic, which fly mpg create sends with no
+                  --plan, and is the interactive default of its prompt. Within a kind no
+                  two plans share a display name, and no display name is another plan's
+                  id, since fly redis create --plan takes either.
+                items:
+                  description: DataServicePlan is a size a record of a kind may take.
+                  properties:
+                    cpu:
+                      description: |-
+                        CPU is the CPU the service's pod requests, whole cores or millicores,
+                        as a ResourceQuota writes them.
+                      pattern: ^[1-9][0-9]*m?$
+                      type: string
+                    default:
+                      description: |-
+                        Default marks the plan a create that names none gets: for valkey the
+                        plan fly redis create takes with no --plan, which must be
+                        ekQ85Yjkw155ohQ5ALYq0M. flyctl never sends a postgres create with no
+                        plan, so a postgres plan's default serves only a platform client that
+                        names none, such as the previews-worker.
+                      type: boolean
+                    diskGB:
+                      description: DiskGB is the size of the service's volume, in
+                        GB.
+                      format: int32
+                      maximum: 4096
+                      minimum: 1
+                      type: integer
+                    displayName:
+                      description: |-
+                        DisplayName is the plan's name as fly prints it, such as "Valkey on
+                        Holos, 256 MB".
+                      maxLength: 64
+                      minLength: 1
+                      pattern: ^[ -~]+$
+                      type: string
+                    id:
+                      description: |-
+                        ID is the plan's id, as the Fly API takes it: for postgres a key of
+                        flyctl's MPGPlans, such as basic; for valkey any id, such as
+                        ekQ85Yjkw155ohQ5ALYq0M, the one fly redis create sends with no plan.
+                      maxLength: 63
+                      pattern: ^[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?$
+                      type: string
+                    memoryMB:
+                      description: MemoryMB is the memory of the service's pod, in
+                        MB.
+                      format: int32
+                      maximum: 262144
+                      minimum: 64
+                      type: integer
+                  required:
+                  - cpu
+                  - diskGB
+                  - displayName
+                  - id
+                  - memoryMB
+                  type: object
+                maxItems: 16
+                minItems: 1
+                type: array
+                x-kubernetes-list-map-keys:
+                - id
+                x-kubernetes-list-type: map
+                x-kubernetes-validations:
+                - message: at most one plan of a kind is its default
+                  rule: self.filter(p, has(p.default) && p.default).size() <= 1
+                - message: no two plans of a kind share a display name
+                  rule: self.all(a, self.exists_one(b, b.displayName == a.displayName))
+                - message: a plan's display name is no other plan's id
+                  rule: self.all(a, !self.exists(b, b.id != a.id && b.id == a.displayName))
+              product:
+                description: |-
+                  Product is the Fly product that serves the kind: postgres, which fly
+                  mpg reaches on /v1/postgres, or valkey, which fly redis reaches
+                  through the GraphQL add-on operations.
+                enum:
+                - postgres
+                - valkey
+                type: string
+              quota:
+                description: |-
+                  Quota is the ResourceQuota of a record's namespace, which the
+                  definition renders.
+                properties:
+                  limitsMemory:
+                    description: LimitsMemory is the quota's limits.memory.
+                    pattern: ^[1-9][0-9]*(Mi|Gi)$
+                    type: string
+                  requestsCPU:
+                    description: RequestsCPU is the quota's requests.cpu.
+                    pattern: ^[1-9][0-9]*m?$
+                    type: string
+                  requestsMemory:
+                    description: RequestsMemory is the quota's requests.memory.
+                    pattern: ^[1-9][0-9]*(Mi|Gi)$
+                    type: string
+                  requestsStorage:
+                    description: |-
+                      RequestsStorage is the quota's requests.storage, the volumes of the
+                      namespace together.
+                    pattern: ^[1-9][0-9]*(Mi|Gi|Ti)$
+                    type: string
+                required:
+                - limitsMemory
+                - requestsCPU
+                - requestsMemory
+                type: object
+              record:
+                description: |-
+                  Record is the kind of the records the definition makes, such as
+                  ManagedPostgres or ManagedValkey: a cluster-scoped kind of the group
+                  machines.holos.run, never one an AppKind names, nor App.
+                properties:
+                  apiVersion:
+                    description: |-
+                      APIVersion is the record's group and version, such as
+                      machines.holos.run/v1alpha1.
+                    maxLength: 128
+                    type: string
+                    x-kubernetes-validations:
+                    - message: a record's apiVersion is machines.holos.run and a version,
+                        such as machines.holos.run/v1alpha1
+                      rule: self.matches('^machines[.]holos[.]run/v[1-9][0-9]*((alpha|beta)[1-9][0-9]*)?$')
+                  kind:
+                    description: Kind is the record's kind, such as App.
+                    maxLength: 63
+                    pattern: ^[A-Z][A-Za-z0-9]*$
+                    type: string
+                  plural:
+                    description: Plural is the record's resource, such as apps.
+                    maxLength: 63
+                    pattern: ^[a-z][a-z0-9]*$
+                    type: string
+                required:
+                - apiVersion
+                - kind
+                - plural
+                type: object
+              records:
+                description: Records caps the records of the kind.
+                properties:
+                  max:
+                    description: |-
+                      Max caps the records of the kind on the cluster, a record being
+                      deleted among them until it is gone. Unset, the kind has no cap of its
+                      own.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  maxPerCreator:
+                    description: |-
+                      MaxPerCreator caps the records of the kind one creator, a person or a
+                      named client, may have, a record being deleted among them until it is
+                      gone. Unset, a creator has no cap of their own.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                type: object
+            required:
+            - definition
+            - plans
+            - product
+            - record
+            type: object
+            x-kubernetes-validations:
+            - message: 'a postgres kind''s plan ids are keys of flyctl''s MPGPlans:
+                dev-256, basic, starter, launch, scale or Performance'
+              rule: self.product != 'postgres' || self.plans.all(p, p.id in ['dev-256',
+                'basic', 'starter', 'launch', 'scale', 'Performance'])
+            - message: a postgres kind offers the plan basic, which fly mpg create
+                sends when it is given no plan
+              rule: self.product != 'postgres' || self.plans.exists(p, p.id == 'basic')
+            - message: a valkey kind's default plan has the id ekQ85Yjkw155ohQ5ALYq0M,
+                which fly redis create sends when it is given no plan
+              rule: self.product != 'valkey' || self.plans.exists(p, p.id == 'ekQ85Yjkw155ohQ5ALYq0M'
+                && has(p.default) && p.default)
+            - message: a valkey plan's display name says Valkey on Holos
+              rule: self.product != 'valkey' || self.plans.all(p, p.displayName.contains('Valkey
+                on Holos'))
+            - message: only a postgres kind has a Postgres major version
+              rule: '!has(self.defaults) || !has(self.defaults.postgresMajorVersion)
+                || self.product == ''postgres'''
+            - message: only a valkey kind has a maxmemory-policy
+              rule: '!has(self.defaults) || !has(self.defaults.maxmemoryPolicy) ||
+                self.product == ''valkey'''
+          status:
+            description: DataServiceKindStatus is what the service found of the kind.
+            properties:
+              conditions:
+                description: 'Conditions are the kind''s conditions: Ready.'
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                maxItems: 8
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+            type: object
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: a DataServiceKind is named by a DNS label, such as postgres or
+            valkey
+          rule: self.metadata.name.matches('^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$')
+    served: true
+    storage: true
+    subresources:
+      status: {}

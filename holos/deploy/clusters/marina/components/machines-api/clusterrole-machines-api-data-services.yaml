@@ -1,0 +1,16 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: machines-api-data-services
+rules:
+- apiGroups:
+  - machines.holos.run
+  resources:
+  - managedpostgreses
+  - managedvalkeys
+  verbs:
+  - create
+  - get
+  - list
+  - watch
+  - delete

@@ -765,6 +765,11 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				}], [for X in Extras[R.kind] {(ExtraGuard & {kind: R.kind, in: X}).out}]])
 			}
 			for N, X in Nested {(X.kind.kind): [for C in X.children {C.guard}]}
+			// The managed data services' children (DataServiceDefinitions,
+			// data_services.cue), by the record's kind.
+			for _, DD in DataServiceDefinitions {
+				(DD.kind): [for X in DD.resources {(#DataServiceGuard & {definition: DD, in: X}).out}]
+			}
 		}
 
 		// ByGroup are the children's resources by API group, for the roles and
@@ -773,6 +778,9 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			for C in Children {(C.group): (C.resource): true}
 			for _, C in AppChildren {(C.group): (C.resource): true}
 			for _, XS in Extras for X in XS {
+				((GroupOf & {apiVersion: X.template.apiVersion}).group): (#AppResources[X.template.kind]): true
+			}
+			for _, DD in DataServiceDefinitions for X in DD.resources {
 				((GroupOf & {apiVersion: X.template.apiVersion}).group): (#AppResources[X.template.kind]): true
 			}
 		}
@@ -945,6 +953,32 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				}
 			}
 
+			// The managed data services (DataServiceDefinitions,
+			// data_services.cue): each record kind's definition, which makes
+			// the Namespace of the record's name and the service in it. The
+			// label folds in the kinds' checks (DataServicesOK).
+			for _, DD in DataServiceDefinitions {
+				ResourceGraphDefinition: (DD.definition): {
+					metadata: {
+						labels: "holos.run/component": [if DataServicesOK {"app-definition"}][0]
+						// After the App's, as the other roots' definitions.
+						annotations: "argocd.argoproj.io/sync-wave": "1"
+					}
+					spec: {
+						schema: DD.schema & {
+							kind:   DD.kind
+							plural: DD.plural
+						}
+						resources: [for X in DD.resources {
+							id: X.id
+							if X.forEach != _|_ {forEach: X.forEach}
+							template: X.template
+							if X.readyWhen != _|_ {readyWhen: X.readyWhen}
+						}]
+					}
+				}
+			}
+
 			// KRO's own access to the three kinds and their status, which it
 			// does not hold in the chart's aggregation mode. No
 			// aggregate-to-admin or aggregate-to-edit label, as Release and
@@ -953,7 +987,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				metadata: labels: (K.aggregateLabel): "true"
 				rules: [{
 					apiGroups: [KA.group]
-					resources: list.Concat([for P in list.Concat([[KA.plural, KA.claim.plural, KA.machinesAPI.plural], [for R in K.app.others {R.plural}]]) {[P, "\(P)/status"]}])
+					resources: list.Concat([for P in list.Concat([[KA.plural, KA.claim.plural, KA.machinesAPI.plural], [for R in K.app.others {R.plural}], [for S in K.app.services {S.plural}]]) {[P, "\(P)/status"]}])
 					verbs: ["get", "list", "watch", "update", "patch"]
 				}]
 			}
@@ -1058,7 +1092,14 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						},
 						{
 							name:       "match"
-							expression: "(variables.kind in variables.children ? variables.children[variables.kind] : []).filter(c, c.group == request.resource.group && c.resource == request.resource.resource && c.namespace.replace('%s', variables.app) == variables.ns && c.name.replace('%s', variables.app) == request.name)"
+							// A child of a collection (forEach), whose name is a
+							// prefix and *, matches the prefix and a DNS label.
+							// Only where a managed service's definition has one.
+							let Name = [
+								if len(K.app.services) > 0 {"(c.name.endsWith('*') ? (request.name.startsWith(c.name.replace('*', '')) && request.name.substring(size(c.name) - 1).matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')) : c.name.replace('%s', variables.app) == request.name)"},
+								"c.name.replace('%s', variables.app) == request.name",
+							][0]
+							expression: "(variables.kind in variables.children ? variables.children[variables.kind] : []).filter(c, c.group == request.resource.group && c.resource == request.resource.resource && c.namespace.replace('%s', variables.app) == variables.ns && \(Name))"
 						},
 					]
 					validations: [
@@ -1116,8 +1157,15 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						// namespace is a field of its spec but is admitted here
 						// for who made it alone.
 						{
-							expression:        "request.operation == 'DELETE' || variables.ns == '' || variables.ns.matches('^(\(strings.Join(Namespaces, "|")))$') || (variables.app != '' && variables.ns == variables.app && \((#ClaimMade & {labels: "variables.obj.metadata.?labels.orValue({})"}).out) && (!(variables.kind in \(json.Marshal(K.app.roots))) || namespaceObject.metadata.?labels[?'\(KA.claim.rootKindLabel)'].orValue('') == variables.kind))"
-							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': a child of an app record, a Claim or a MachinesAPI is in the namespace the Claim of its own record made, the own child of a root only where that Claim is of a root of the same kind, or in one of \#(strings.Join(Namespaces, ", ")) alone'"#
+							let Claimed = "\((#ClaimMade & {labels: "variables.obj.metadata.?labels.orValue({})"}).out) && (!(variables.kind in \(json.Marshal(K.app.roots))) || namespaceObject.metadata.?labels[?'\(KA.claim.rootKindLabel)'].orValue('') == variables.kind)"
+							let Services = json.Marshal(K.app.serviceKinds)
+							let Own = [
+								if len(K.app.services) > 0 {"(variables.app != '' && variables.ns == variables.app && !(variables.kind in \(Services)) && \(Claimed)) || (variables.app != '' && variables.ns == variables.app && variables.kind in \(Services) && \((#ServiceMade & {kind: "variables.kind", labels: "variables.obj.metadata.?labels.orValue({})"}).out))"},
+								"(variables.app != '' && variables.ns == variables.app && \(Claimed))",
+							][0]
+							let Service = [if len(K.app.services) > 0 {"; a child of a managed service is only in the namespace the record of its own kind and name made"}, ""][0]
+							expression:        "request.operation == 'DELETE' || variables.ns == '' || variables.ns.matches('^(\(strings.Join(Namespaces, "|")))$') || \(Own)"
+							messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': a child of an app record, a Claim or a MachinesAPI is in the namespace the Claim of its own record made, the own child of a root only where that Claim is of a root of the same kind, or in one of \#(strings.Join(Namespaces, ", ")) alone\#(Service)'"#
 							reason:            "Forbidden"
 						},
 						{
@@ -1236,6 +1284,8 @@ let What = #"request.resource.resource + ' ' + (variables.ns != '' ? variables.n
 	SecretStore: "secretstores"
 	Issuer:      "issuers"
 	StatefulSet: "statefulsets"
+	// A managed data service's (DataServiceDefinitions, data_services.cue).
+	Database: "databases"
 }
 
 // #AppRules are RBAC rules as one string, as the guard compares them: each

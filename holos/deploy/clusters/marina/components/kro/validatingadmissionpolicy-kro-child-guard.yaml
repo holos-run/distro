@@ -10,7 +10,7 @@ spec:
   - expression: request.userInfo.username == 'system:serviceaccount:kro:kro'
     name: kro
   - expression: '!((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
-      in ["App","OnyxStandalone","PersistenceLayer","LayerApp","OnyxPreview","OnyxLive","Claim","MachinesAPI"]
+      in ["App","OnyxStandalone","PersistenceLayer","LayerApp","OnyxPreview","OnyxLive","Claim","MachinesAPI","ManagedPostgres","ManagedValkey"]
       && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
       == ''machines.holos.run'')'
     name: not-an-app-child
