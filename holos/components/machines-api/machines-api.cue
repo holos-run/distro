@@ -37,7 +37,7 @@ import (
 // nothing to check. Each is vendored with the sha256 the release's
 // `checksums` lists for it, which the Holos project co-signing key signs in
 // `checksums.asc` (holos-run/machines-api-release, README, Verify). Marina
-// pins v0.47.0, whose CRDs are v0.45.0's byte for byte: v0.44.0's and the
+// pins v0.48.0, whose CRDs are v0.45.0's byte for byte: v0.44.0's and the
 // namespaced DataServiceKind's (MachinesAPI.dataServiceKinds), and shipyard v0.44.0, whose AppKind is
 // namespaced and has the fields of v0.43.0's, which stays vendored so that a
 // revert renders. The CRDs of v0.43.0 are v0.42.0's but for an example in a message, and v0.42.0's AppKind adds sets.secrets (member or
@@ -55,6 +55,8 @@ import (
 // https://github.com/holos-run/machines-api-release/releases/download/v0.46.0/machines-api-crds-v0.46.0.yaml
 // sha256:9344cb94927ff505f584ad80149146f0f89f51cde3312d1f931a873914bb213a
 // https://github.com/holos-run/machines-api-release/releases/download/v0.47.0/machines-api-crds-v0.47.0.yaml
+// sha256:9344cb94927ff505f584ad80149146f0f89f51cde3312d1f931a873914bb213a
+// https://github.com/holos-run/machines-api-release/releases/download/v0.48.0/machines-api-crds-v0.48.0.yaml
 // sha256:9344cb94927ff505f584ad80149146f0f89f51cde3312d1f931a873914bb213a
 //
 // From v0.24.0 the asset also holds the AppKind's CRD (MachinesAPI.appKinds):
@@ -407,6 +409,47 @@ holos: spec: artifacts: [(#FileArtifact & {
 					apiGroup: "rbac.authorization.k8s.io"
 					kind:     "ClusterRole"
 					name:     D.clusterRole
+				}
+				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
+			}
+
+			// The platform's names, from 0.48.0: a person chooses a Valkey's
+			// name, which becomes a namespace, so the server refuses the
+			// prefixes and names no app may take itself, read from the policy
+			// app-record (its prefixes), its binding (the params) and the
+			// ConfigMap the binding names in KRO's namespace (the reserved
+			// names, AppAdmission.params, project/app_admission.cue). Get by
+			// name only; without it the server checks only kube- and project-.
+			let Names = "\(Name)-platform-names"
+			ClusterRole: (Names): rules: [{
+				apiGroups: ["admissionregistration.k8s.io"]
+				resources: ["validatingadmissionpolicies", "validatingadmissionpolicybindings"]
+				resourceNames: ["app-record"]
+				verbs: ["get"]
+			}]
+			ClusterRoleBinding: (Names): {
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     Names
+				}
+				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
+			}
+			Role: (Names): {
+				metadata: namespace: KRO.namespace
+				rules: [{
+					apiGroups: [""]
+					resources: ["configmaps"]
+					resourceNames: ["app-admission"]
+					verbs: ["get"]
+				}]
+			}
+			RoleBinding: (Names): {
+				metadata: namespace: KRO.namespace
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "Role"
+					name:     Names
 				}
 				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
 			}
