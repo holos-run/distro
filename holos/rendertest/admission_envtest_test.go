@@ -984,7 +984,7 @@ func TestAdmissionPolicies(t *testing.T) {
 	meta(widget)["name"] = "widgets.example.com"
 	widget["spec"].(map[string]any)["group"] = "example.com"
 	widget["spec"].(map[string]any)["names"] = map[string]any{"kind": "Widget", "plural": "widgets", "singular": "widget", "listKind": "WidgetList"}
-	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRDs of the kinds of app and the compositions they nest, and of the kinds of managed data service, apps.machines.holos.run, claims.machines.holos.run, machinesapis.machines.holos.run, onyxstandalones.machines.holos.run, persistencelayers.machines.holos.run, layerapps.machines.holos.run, onyxpreviews.machines.holos.run, onyxlives.machines.holos.run, managedpostgreses.machines.holos.run, managedvalkeys.machines.holos.run, and no other"})
+	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRDs of the kinds of app and the compositions they nest, and of the kinds of managed data service, apps.machines.holos.run, claims.machines.holos.run, machinesapis.machines.holos.run, onyxstandalones.machines.holos.run, persistencelayers.machines.holos.run, layerapps.machines.holos.run, onyxpreviews.machines.holos.run, onyxlives.machines.holos.run, persistencelayerv2s.machines.holos.run, managedpostgreses.machines.holos.run, managedvalkeys.machines.holos.run, and no other"})
 	for _, o := range nestedCRDs {
 		upd = current(o)
 		meta(upd)["annotations"] = map[string]any{"kro.run/touched": "yes"}

@@ -197,30 +197,35 @@ if PersistenceLayer.enabled {
 	let SetData = [if MachinesAPI.ownerSetSecrets.enabled {MemberData}, OwnerData][0]
 	let SetRefs = [if MachinesAPI.ownerSetSecrets.enabled {MemberRefs}, OwnerRefs][0]
 
+	// LayerAfter are the annotations that make a set secret wait for the
+	// database, Valkey's certificate and the generated credentials.
+	let LayerAfter = {
+		"\(After)database":             "${database.metadata.name}"
+		"\(After)certificateValkeyTLS": "${certificateValkeyTLS.metadata.name}"
+		for N, _ in P.generated {
+			"\(After)\(Generated[N].externalSecret)": "${\(Generated[N].externalSecret).metadata.name}"
+		}
+	}
+
 	// LayerSetSecrets is an ExternalSecret that writes a set secret, secret,
-	// from setData and setRefs, which it owns, once the database, Valkey's
-	// certificate and the generated credentials are made.
+	// from setData and setRefs, which it owns, once what the annotations
+	// after name are made.
 	let LayerSetSecrets = {
 		esID:   string
 		esName: string
 		secret: string
 		setData: {...}
 		setRefs: [...]
+		after: {[string]: string}
 		out: {
 			"id": esID
 			template: {
 				apiVersion: "external-secrets.io/v1"
 				kind:       "ExternalSecret"
 				metadata: {
-					name:      esName
-					namespace: NS
-					annotations: {
-						"\(After)database":             "${database.metadata.name}"
-						"\(After)certificateValkeyTLS": "${certificateValkeyTLS.metadata.name}"
-						for N, _ in P.generated {
-							"\(After)\(Generated[N].externalSecret)": "${\(Generated[N].externalSecret).metadata.name}"
-						}
-					}
+					name:        esName
+					namespace:   NS
+					annotations: after
 				}
 				spec: {
 					refreshInterval: "1h"
@@ -244,6 +249,132 @@ if PersistenceLayer.enabled {
 			readyWhen: [(Ready & {"id": esID}).out]
 		}
 	}
+
+	// LayerStore is the store the set's secrets are read through, which
+	// reads the layer's own namespace, and the Secrets readable alone: a
+	// ServiceAccount, a Role that may get those Secrets, its RoleBinding and
+	// the SecretStore.
+	let LayerStore = {
+		readable: [...string]
+		out: [
+			{
+				id: "serviceAccountLayerSecretsReader"
+				template: {
+					apiVersion: "v1"
+					kind:       "ServiceAccount"
+					metadata: {
+						name:      P.reader
+						namespace: NS
+					}
+				}
+			},
+			{
+				id: "roleLayerSecretsReader"
+				template: {
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "Role"
+					metadata: {
+						name:      P.reader
+						namespace: NS
+					}
+					rules: [{
+						apiGroups: [""]
+						resources: ["secrets"]
+						resourceNames: readable
+						verbs: ["get"]
+					}]
+				}
+			},
+			{
+				id: "roleBindingLayerSecretsReader"
+				template: {
+					apiVersion: "rbac.authorization.k8s.io/v1"
+					kind:       "RoleBinding"
+					metadata: {
+						name:      P.reader
+						namespace: NS
+					}
+					roleRef: {
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "Role"
+						name:     "${roleLayerSecretsReader.metadata.name}"
+					}
+					subjects: [{
+						kind:      "ServiceAccount"
+						name:      "${serviceAccountLayerSecretsReader.metadata.name}"
+						namespace: NS
+					}]
+				}
+			},
+			{
+				id: "secretStoreLayerSecrets"
+				template: {
+					apiVersion: "external-secrets.io/v1"
+					kind:       "SecretStore"
+					metadata: {
+						name:      P.store
+						namespace: NS
+						annotations: "\(After)roleBindingLayerSecretsReader": "${roleBindingLayerSecretsReader.metadata.name}"
+					}
+					spec: provider: kubernetes: {
+						remoteNamespace: NS
+						server: caProvider: {
+							type: "ConfigMap"
+							name: "kube-root-ca.crt"
+							key:  "ca.crt"
+						}
+						auth: serviceAccount: name: "${serviceAccountLayerSecretsReader.metadata.name}"
+					}
+				}
+			},
+		]
+	}
+
+	// LayerGrant is the Role and RoleBinding that let machines-api get the
+	// set's secrets in the layer's namespace, and those Secrets alone.
+	let LayerGrant = [
+		{
+			id: "roleMachinesAPISetSecrets"
+			template: {
+				apiVersion: "rbac.authorization.k8s.io/v1"
+				kind:       "Role"
+				metadata: {
+					name:      P.grant
+					namespace: NS
+				}
+				rules: [{
+					apiGroups: [""]
+					resources: ["secrets"]
+					resourceNames: [
+						MachinesAPI.setApps.setSecret,
+						if MachinesAPI.ownerSetSecrets.enabled {MachinesAPI.ownerSetSecrets.ownerSecret},
+					]
+					verbs: ["get"]
+				}]
+			}
+		},
+		{
+			id: "roleBindingMachinesAPISetSecrets"
+			template: {
+				apiVersion: "rbac.authorization.k8s.io/v1"
+				kind:       "RoleBinding"
+				metadata: {
+					name:      P.grant
+					namespace: NS
+				}
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "Role"
+					name:     "${roleMachinesAPISetSecrets.metadata.name}"
+				}
+				subjects: [{
+					kind:      "ServiceAccount"
+					name:      MachinesAPI.server
+					namespace: MachinesAPI.namespace
+				}]
+			}
+		},
+	]
 
 	AppRootExtras: (P.layer.kind): [
 		// The database, as onyx-standalone's (onyx_standalone.cue): one
@@ -492,76 +623,7 @@ if PersistenceLayer.enabled {
 
 		// The store the set's secrets are read through: the layer's own
 		// namespace, and the Secrets PersistenceLayer.readable alone.
-		{
-			id: "serviceAccountLayerSecretsReader"
-			template: {
-				apiVersion: "v1"
-				kind:       "ServiceAccount"
-				metadata: {
-					name:      P.reader
-					namespace: NS
-				}
-			}
-		},
-		{
-			id: "roleLayerSecretsReader"
-			template: {
-				apiVersion: "rbac.authorization.k8s.io/v1"
-				kind:       "Role"
-				metadata: {
-					name:      P.reader
-					namespace: NS
-				}
-				rules: [{
-					apiGroups: [""]
-					resources: ["secrets"]
-					resourceNames: P.readable
-					verbs: ["get"]
-				}]
-			}
-		},
-		{
-			id: "roleBindingLayerSecretsReader"
-			template: {
-				apiVersion: "rbac.authorization.k8s.io/v1"
-				kind:       "RoleBinding"
-				metadata: {
-					name:      P.reader
-					namespace: NS
-				}
-				roleRef: {
-					apiGroup: "rbac.authorization.k8s.io"
-					kind:     "Role"
-					name:     "${roleLayerSecretsReader.metadata.name}"
-				}
-				subjects: [{
-					kind:      "ServiceAccount"
-					name:      "${serviceAccountLayerSecretsReader.metadata.name}"
-					namespace: NS
-				}]
-			}
-		},
-		{
-			id: "secretStoreLayerSecrets"
-			template: {
-				apiVersion: "external-secrets.io/v1"
-				kind:       "SecretStore"
-				metadata: {
-					name:      P.store
-					namespace: NS
-					annotations: "\(After)roleBindingLayerSecretsReader": "${roleBindingLayerSecretsReader.metadata.name}"
-				}
-				spec: provider: kubernetes: {
-					remoteNamespace: NS
-					server: caProvider: {
-						type: "ConfigMap"
-						name: "kube-root-ca.crt"
-						key:  "ca.crt"
-					}
-					auth: serviceAccount: name: "${serviceAccountLayerSecretsReader.metadata.name}"
-				}
-			}
-		},
+		for X in (LayerStore & {readable: P.readable}).out {X},
 
 		// The set's secrets: the connection of every member to the layer's
 		// data services and apps (the holos-run/onyx-foss fork's
@@ -576,6 +638,7 @@ if PersistenceLayer.enabled {
 			secret:  MachinesAPI.setApps.setSecret
 			setData: SetData
 			setRefs: SetRefs
+			after:   LayerAfter
 		}).out,
 		// The owner set secrets, which onyx-data's members alone are given:
 		// the owner-level credentials and the members' passwords, from which
@@ -587,52 +650,13 @@ if PersistenceLayer.enabled {
 				secret:  MachinesAPI.ownerSetSecrets.ownerSecret
 				setData: OwnerData
 				setRefs: OwnerRefs
+				after:   LayerAfter
 			}).out
 		},
 
 		// machines-api may get the set's secrets in the layer's namespace,
 		// that one Secret alone, to give the layer's members at boot.
-		{
-			id: "roleMachinesAPISetSecrets"
-			template: {
-				apiVersion: "rbac.authorization.k8s.io/v1"
-				kind:       "Role"
-				metadata: {
-					name:      P.grant
-					namespace: NS
-				}
-				rules: [{
-					apiGroups: [""]
-					resources: ["secrets"]
-					resourceNames: [
-						MachinesAPI.setApps.setSecret,
-						if MachinesAPI.ownerSetSecrets.enabled {MachinesAPI.ownerSetSecrets.ownerSecret},
-					]
-					verbs: ["get"]
-				}]
-			}
-		},
-		{
-			id: "roleBindingMachinesAPISetSecrets"
-			template: {
-				apiVersion: "rbac.authorization.k8s.io/v1"
-				kind:       "RoleBinding"
-				metadata: {
-					name:      P.grant
-					namespace: NS
-				}
-				roleRef: {
-					apiGroup: "rbac.authorization.k8s.io"
-					kind:     "Role"
-					name:     "${roleMachinesAPISetSecrets.metadata.name}"
-				}
-				subjects: [{
-					kind:      "ServiceAccount"
-					name:      MachinesAPI.server
-					namespace: MachinesAPI.namespace
-				}]
-			}
-		},
+		for X in LayerGrant {X},
 	]
 
 	// A preview's WEB_DOMAIN, its own URL, merged into its own Secret once
@@ -693,6 +717,195 @@ if PersistenceLayer.enabled {
 
 	// The live app's WEB_DOMAIN, its own URL, as a preview's.
 	AppRootExtras: (P.live.kind): AppRootExtras[P.preview.kind]
+
+	// onyx-root-v2, the layer's second version (PersistenceLayer.managed,
+	// components/persistence-layer.cue): no database, no Valkey and no CA of
+	// its own. It reads the credentials and CA Secrets of the ManagedPostgres
+	// and the ManagedValkey its parameters name (AppRootRefs), in the
+	// namespaces their records made, copies what the set secrets need into
+	// one Secret of its own namespace, and writes the set secrets from it
+	// and the credentials it still makes, through the same store and grant
+	// as the first version.
+	if P.managed.enabled {
+		let M = P.managed
+		let DS = DataServices
+		let Service = KRO.app.group + "/" + KRO.app.version
+
+		// MadeBy is true of a service's record that the layer's creator made,
+		// by issuer and subject, as machines-api's sameCreator holds an
+		// attachment.
+		let MadeBy = {
+			id:  string
+			out: "\(id).spec.creator.issuer == schema.spec.creator.issuer && \(id).spec.creator.subject == schema.spec.creator.subject"
+		}
+
+		// HasKey is true of a Secret that holds key.
+		let HasKey = {
+			id:  string
+			key: string
+			out: "${'\(key)' in \(id).?data.orValue({})}"
+		}
+
+		// ServiceRef is a service's record, by the parameter that names it,
+		// ready once its definition made its namespace.
+		let ServiceRef = {
+			id:    string
+			kind:  string
+			field: string
+			out: {
+				"id": id
+				externalRef: {
+					apiVersion: Service
+					"kind":     kind
+					metadata: name: "${schema.\(field)}"
+				}
+				readyWhen: ["${\(id).?status.?namespace.orValue('') != ''}"]
+			}
+		}
+
+		// SecretRef is a Secret of a service's namespace, read only once the
+		// service's record says the layer's creator made it, and when.
+		let SecretRef = {
+			id:      string
+			service: string
+			name:    string
+			key:     string
+			when: [...string]
+			out: {
+				"id": id
+				externalRef: {
+					apiVersion: "v1"
+					kind:       "Secret"
+					metadata: {
+						"name":    name
+						namespace: "${\(service).status.namespace}"
+					}
+				}
+				includeWhen: ["${" + strings.Join(list.Concat([[(MadeBy & {"id": service}).out], when]), " && ") + "}"]
+				readyWhen: [(HasKey & {"id": id, "key": key}).out]
+			}
+		}
+
+		AppRootRefs: (M.layer.kind): [
+			(ServiceRef & {id: "postgresService", kind: DS.kinds.postgres.record.kind, field: M.postgres.field}).out,
+			(SecretRef & {id: "postgresOwner", service: "postgresService", name: DS.postgres.secrets.credentials, key: "uri"}).out,
+			// The members' user, only while the record's spec gives it the
+			// role writer: a role the service keeps in step with the spec.
+			(SecretRef & {
+				id:      "postgresMember"
+				service: "postgresService"
+				name:    DS.postgres.userSecretPrefix + M.memberUser
+				key:     "uri"
+				when: ["postgresService.spec.?postgres.?users.orValue([]).exists(u, u.name == '\(M.memberUser)' && u.role == '\(M.memberRole)')"]
+			}).out,
+			(SecretRef & {id: "postgresCA", service: "postgresService", name: DS.postgres.secrets.ca, key: "ca.crt"}).out,
+			(ServiceRef & {id: "valkeyService", kind: DS.kinds.valkey.record.kind, field: M.valkey.field}).out,
+			(SecretRef & {id: "valkeyCredentials", service: "valkeyService", name: DS.valkey.secrets.credentials, key: "uri"}).out,
+			(SecretRef & {id: "valkeyCA", service: "valkeyService", name: DS.valkey.secrets.ca, key: "ca.crt"}).out,
+		]
+
+		// The set secrets: the first version's keys of the layer's apps
+		// and Onyx's own, with each service's URL and CA in place of its
+		// split settings. The members' set secrets hold memberUser's URL and
+		// the scoped credentials; the owner set secrets fly-user's URL, the
+		// owner's credentials and the RustFS and OpenSearch members'
+		// passwords, from which the background makes those users.
+		let Services = {
+			REDIS_URL:       "{{ .redisURL }}"
+			REDIS_CA_PEM:    "{{ .redisCA }}"
+			DATABASE_CA_PEM: "{{ .postgresCA }}"
+		}
+		let OwnerV2 = {
+			DATABASE_URL: "{{ .postgresOwnerURL }}"
+			Services
+			for K, X in OwnerData if !strings.HasPrefix(K, "POSTGRES_") && !strings.HasPrefix(K, "REDIS_") && !strings.HasPrefix(K, "HOLOS_MEMBER_POSTGRES_") {(K): X}
+		}
+		let MemberV2 = {
+			DATABASE_URL: "{{ .postgresMemberURL }}"
+			Services
+			for K, X in MemberData if !strings.HasPrefix(K, "POSTGRES_") && !strings.HasPrefix(K, "REDIS_") {(K): X}
+		}
+		let CopyRef = {
+			key: string
+			out: (Ref & {"key": key, secret: M.copy, property: key}).out
+		}
+		let ServiceRefs = [for K in ["postgresCA", "redisURL", "redisCA"] {(CopyRef & {key: K}).out}]
+		let OwnerRefsV2 = list.Concat([
+			[(CopyRef & {key: "postgresOwnerURL"}).out],
+			ServiceRefs,
+			[for R in OwnerRefs if list.Contains(M.generated, R.remoteRef.key) && R.secretKey != "postgresMember" {R}],
+		])
+		let MemberRefsV2 = list.Concat([
+			[(CopyRef & {key: "postgresMemberURL"}).out],
+			ServiceRefs,
+			[for R in MemberRefs if list.Contains(M.generated, R.remoteRef.key) && R.secretKey != "postgresMember" {R}],
+		])
+
+		// The set secrets wait for the copy and the generated credentials.
+		let AfterV2 = {
+			"\(After)secretManagedServices": "${secretManagedServices.metadata.name}"
+			for N in M.generated {
+				"\(After)\(Generated[N].externalSecret)": "${\(Generated[N].externalSecret).metadata.name}"
+			}
+		}
+
+		AppRootExtras: (M.layer.kind): [
+			// The copy of what the set secrets read of the services, data
+			// as KRO reads it from the references, in the layer's own
+			// namespace, where the layer's store reads it. KRO writes it
+			// again when a reference changes, such as at a rotation of the
+			// members' password, and the set secrets follow at their next
+			// refresh.
+			{
+				id: "secretManagedServices"
+				template: {
+					apiVersion: "v1"
+					kind:       "Secret"
+					metadata: {
+						name:      M.copy
+						namespace: NS
+					}
+					type: "Opaque"
+					data: {
+						postgresOwnerURL:  "${postgresOwner.data.uri}"
+						postgresMemberURL: "${postgresMember.data.uri}"
+						postgresCA:        "${postgresCA.data['ca.crt']}"
+						redisURL:          "${valkeyCredentials.data.uri}"
+						redisCA:           "${valkeyCA.data['ca.crt']}"
+					}
+				}
+			},
+
+			// The credentials the layer still makes.
+			for N in M.generated for X in Generated[N].resources {X},
+
+			// The store, which reads the copy and those credentials alone.
+			for X in (LayerStore & {readable: M.readable}).out {X},
+
+			(LayerSetSecrets & {
+				esID:    "externalSecretLayerSetSecrets"
+				esName:  P.setSecrets
+				secret:  MachinesAPI.setApps.setSecret
+				setData: MemberV2
+				setRefs: MemberRefsV2
+				after:   AfterV2
+			}).out,
+			(LayerSetSecrets & {
+				esID:    "externalSecretLayerSetOwnerSecrets"
+				esName:  P.ownerSetSecrets
+				secret:  MachinesAPI.ownerSetSecrets.ownerSecret
+				setData: OwnerV2
+				setRefs: OwnerRefsV2
+				after:   AfterV2
+			}).out,
+
+			// machines-api may get the two set secrets alone.
+			for X in LayerGrant {X},
+		]
+
+		// The Secrets the store reads are the ones the set secrets read.
+		_layerStoreSecretsV2: list.SortStrings(M.readable) & list.SortStrings([for N, _ in {for R in list.Concat([OwnerRefsV2, MemberRefsV2]) {(R.remoteRef.key): true}} {N}])
+	}
 
 	// The Secrets the store reads are the ones the template reads.
 	_layerStoreSecrets: P.readable & [for X in AppRootExtras[P.layer.kind] if X.id == "roleLayerSecretsReader" for R in X.template.rules for N in R.resourceNames {N}]

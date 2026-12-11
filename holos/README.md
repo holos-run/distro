@@ -5945,6 +5945,31 @@ the rest, in the Secrets Manager's shape.
   `TestValkeyCertificatePolicies` and `TestSetsPolicyServingMembers` check
   it.
 
+- **The onyx-root-v2 kind** (`PersistenceLayer.managed`), the layer's
+  second version, whose record is `PersistenceLayerV2` and definition
+  `persistence-layer-v2`. It makes no database, no Valkey and no CA. The
+  `previews-worker` makes a `ManagedPostgres`, with a user `member` of the
+  role `writer` in its spec, and a `ManagedValkey` through the Fly API,
+  waits for both, and makes the layer with the parameters `schema`,
+  `postgres` (the Postgres id) and `valkey` (the Valkey name), each held to
+  a pattern by the record's schema. The definition reads each service's
+  record and, in the namespace the record made, its credentials and CA
+  Secrets as KRO external references (`AppRootRefs`), only when the record
+  says the layer's creator made it, and the `postgres-user-member` Secret
+  only while `member` has the role `writer`. It copies the two URLs, the
+  Valkey URL and both CAs into `layer-managed-services` in the layer's
+  namespace, and writes the set secrets from it through the first version's
+  store and grant: the members get `member`'s `DATABASE_URL`, `onyx-data`'s
+  apps `fly-user`'s, and all of them `REDIS_URL`, `DATABASE_CA_PEM` and
+  `REDIS_CA_PEM`. The owner set secrets hold no `HOLOS_MEMBER_POSTGRES_*`.
+  `onyx-data`, `onyx-app` and `onyx-live` join either root kind. The first
+  version stays until no layer of it is left, since KRO would prune its
+  database and Valkey from the live layers. It renders where the first
+  version and the managed data services do; today that is marina alone.
+  `TestPersistenceLayerV2Rendered`, `TestPersistenceLayerV2Kind`,
+  `TestPersistenceLayerV2Definition` and `TestPersistenceLayerV2GuardCEL`
+  check it.
+
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
 `api` on marina, is a name no claim may take (Adding a project, below). An

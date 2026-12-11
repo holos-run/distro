@@ -743,11 +743,15 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			}
 		}
 		// A root's own resources hold no ${ but the root's name, the
-		// namespace its Claim made and another child's name.
+		// namespace its Claim made, another child's name, and the data of
+		// one of the objects the root reads (AppRootRefs), a key of it alone.
 		_extraExpressions: [
-			for _, XS in Extras for X in XS
+			for RK, XS in Extras
+			let Refs = strings.Join([if AppRootRefs[RK] != _|_ for X in AppRootRefs[RK] {X.id}], "|")
+			for X in XS
 			for EX in regexp.FindAll(#"\$\{[^}]*\}"#, json.Marshal(X.template), -1)
-			if EX !~ #"^\$\{(schema\.metadata\.name|claim\.status\.namespace|[a-z][a-zA-Z0-9]*\.metadata\.name)\}$"# {"\(X.id) holds \(EX)"},
+			if EX !~ #"^\$\{(schema\.metadata\.name|claim\.status\.namespace|[a-z][a-zA-Z0-9]*\.metadata\.name)\}$"#
+			if Refs == "" || EX !~ "^\\$\\{(\(Refs))\\.data(\\.[a-zA-Z0-9_]+|\\['[-._a-zA-Z0-9]+'\\])\\}$" {"\(X.id) holds \(EX)"},
 		] & []
 
 		// GuardChildren are each composition's children as the guard matches
@@ -930,7 +934,10 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 								for PA in AK.parameters {
 									let F = strings.TrimPrefix(PA.field, "spec.")
 									let T = {string: "string", integer: "integer", boolean: "boolean"}[PA.type]
-									(F): "\(T) | \([if PA.required {"required=true "}, ""][0])immutable=true\([if PA.default != _|_ {" default=\"\(PA.default)\""}, ""][0]) description=\"\(PA.description)\""
+									// A pattern the kind holds the value to
+									// (patterns, components/app-kinds.cue).
+									let Pattern = [if AK.patterns[PA.name] != _|_ {" pattern=\"\(AK.patterns[PA.name])\""}, ""][0]
+									(F): "\(T) | \([if PA.required {"required=true "}, ""][0])immutable=true\([if PA.default != _|_ {" default=\"\(PA.default)\""}, ""][0])\(Pattern) description=\"\(PA.description)\""
 								}
 							}
 							status: namespace: "${claim.status.namespace}"
@@ -944,6 +951,11 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 							id:       Children.out[N].id
 							template: Children.out[N].template
 							readyWhen: [(Ready & {id: Children.out[N].id}).out]
+						}], [if AppRootRefs[R.kind] != _|_ for X in AppRootRefs[R.kind] {
+							id:          X.id
+							externalRef: X.externalRef
+							if X.includeWhen != _|_ {includeWhen: X.includeWhen}
+							if X.readyWhen != _|_ {readyWhen: X.readyWhen}
 						}], [for X in Own {
 							id:       X.id
 							template: X.template

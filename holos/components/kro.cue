@@ -267,6 +267,10 @@ KRO: {
 			kind:       K.kind
 			plural:     K.plural
 			definition: K.definition
+		}], [if PersistenceLayer.managed.enabled {
+			kind:       PersistenceLayer.managed.layer.kind
+			plural:     PersistenceLayer.managed.layer.plural
+			definition: PersistenceLayer.managed.layer.definition
 		}]])
 		// services are the record kinds of the managed data services
 		// (DataServices, components/data-services.cue): top-level records
@@ -394,6 +398,7 @@ KRO: {
 	omitEmpty: {[string]: _}
 	let OldSpec = "dyn(oldObject.spec)"
 	let NewSpec = "dyn(object.spec)"
+
 	// Dropped is true of a key k of the old spec that the typed client may
 	// have dropped: one of omitEmpty that held its zero value. One clause a
 	// key, since CEL refuses a map literal of values of more than one type.
