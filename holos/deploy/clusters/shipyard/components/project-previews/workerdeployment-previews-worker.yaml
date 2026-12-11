@@ -36,7 +36,7 @@ spec:
                       value: /etc/previews/oidc/client-secret
                     - name: PREVIEWS_WORK_DIR
                       value: /tmp/previews
-                  image: ghcr.io/holos-run/previews-worker:sha-6a3f9bf0aa291fe37c161a789e31c9f4cce4b37c@sha256:acacfd615242202b3c6c8599b6eee699861db20286ed95863d4c53e8c67a86f4
+                  image: ghcr.io/holos-run/previews-worker:sha-db131daa562e237196fccacd0ece81e0688165a0@sha256:4d8da06c03b8f4fa828dc934290fc788d54f1bfddc4870674c60bc85e9bbf25c
                   name: worker
                   resources:
                     limits:
