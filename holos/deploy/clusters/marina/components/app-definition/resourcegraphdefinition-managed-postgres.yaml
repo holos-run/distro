@@ -1,0 +1,494 @@
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+    labels:
+        holos.run/component: app-definition
+    name: managed-postgres
+spec:
+    resources:
+        - id: namespaceService
+          template:
+            apiVersion: v1
+            kind: Namespace
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                    istio.io/dataplane-mode: ambient
+                    machines.holos.run/managed-service: postgres
+                name: ${schema.metadata.name}
+        - id: resourceQuotaService
+          template:
+            apiVersion: v1
+            kind: ResourceQuota
+            metadata:
+                annotations:
+                    holos.run/description: The quota of a managed postgres service, the postgres kind's (DataServices, components/data-services.cue).
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: platform-quota
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                hard:
+                    limits.memory: 4Gi
+                    pods: "10"
+                    requests.cpu: "2"
+                    requests.memory: 4Gi
+                    requests.storage: 25Gi
+        - id: limitRangePlatformDefault
+          template:
+            apiVersion: v1
+            kind: LimitRange
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: platform-default
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                limits:
+                    - default:
+                        memory: 512Mi
+                      defaultRequest:
+                        cpu: 100m
+                        memory: 128Mi
+                      type: Container
+        - id: authorizationPolicyDataServices
+          template:
+            apiVersion: security.istio.io/v1
+            kind: AuthorizationPolicy
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: data-services
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                action: DENY
+                rules:
+                    - from:
+                        - source:
+                            notNamespaces:
+                                - ${schema.metadata.name}
+                            notPrincipals:
+                                - cluster.local/ns/ate-system/sa/atenet-egress
+                      to:
+                        - operation:
+                            ports:
+                                - "5432"
+                                - "6379"
+                                - "6432"
+        - id: roleMachinesAPI
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata:
+                name: machines-api-data-service
+                namespace: ${namespaceService.metadata.name}
+            rules:
+                - apiGroups:
+                    - ""
+                  resources:
+                    - services
+                  verbs:
+                    - get
+                    - list
+                - apiGroups:
+                    - security.istio.io
+                  resourceNames:
+                    - data-services
+                  resources:
+                    - authorizationpolicies
+                  verbs:
+                    - get
+                - apiGroups:
+                    - ""
+                  resourceNames:
+                    - postgres-credentials
+                    - postgres-ca
+                  resources:
+                    - secrets
+                  verbs:
+                    - get
+        - id: roleBindingMachinesAPI
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                name: machines-api-data-service
+                namespace: ${namespaceService.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: Role
+                name: ${roleMachinesAPI.metadata.name}
+            subjects:
+                - kind: ServiceAccount
+                  name: machines-api
+                  namespace: machines-api
+        - id: issuerSelfSigned
+          readyWhen:
+            - ${issuerSelfSigned.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: cert-manager.io/v1
+            kind: Issuer
+            metadata:
+                name: postgres-selfsigned
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                selfSigned: {}
+        - id: certificateSigningCA
+          readyWhen:
+            - ${certificateSigningCA.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: cert-manager.io/v1
+            kind: Certificate
+            metadata:
+                name: postgres-signing-ca
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                commonName: postgres-ca
+                duration: 87600h
+                isCA: true
+                issuerRef:
+                    group: cert-manager.io
+                    kind: Issuer
+                    name: ${issuerSelfSigned.metadata.name}
+                nameConstraints:
+                    critical: true
+                    excluded:
+                        ipRanges:
+                            - 0.0.0.0/0
+                            - ::/0
+                    permitted:
+                        dnsDomains:
+                            - postgres-rw.${schema.metadata.name}.svc.cluster.local
+                privateKey:
+                    algorithm: ECDSA
+                    size: 256
+                secretName: postgres-signing-ca
+        - id: issuerCA
+          readyWhen:
+            - ${issuerCA.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: cert-manager.io/v1
+            kind: Issuer
+            metadata:
+                name: postgres-ca-issuer
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                ca:
+                    secretName: ${certificateSigningCA.spec.secretName}
+        - id: certificateTLS
+          readyWhen:
+            - ${certificateTLS.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: cert-manager.io/v1
+            kind: Certificate
+            metadata:
+                name: postgres-tls
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                dnsNames:
+                    - postgres-rw.${schema.metadata.name}.svc.cluster.local
+                duration: 8760h
+                issuerRef:
+                    group: cert-manager.io
+                    kind: Issuer
+                    name: ${issuerCA.metadata.name}
+                privateKey:
+                    algorithm: ECDSA
+                    rotationPolicy: Always
+                    size: 256
+                renewBefore: 720h
+                secretName: postgres-tls
+                usages:
+                    - server auth
+                    - digital signature
+                    - key encipherment
+        - id: passwordGenerator
+          template:
+            apiVersion: generators.external-secrets.io/v1alpha1
+            kind: Password
+            metadata:
+                name: postgres-password
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                allowRepeat: true
+                length: 32
+                noUpper: false
+                symbols: 0
+        - id: externalSecretCredentials
+          readyWhen:
+            - ${externalSecretCredentials.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: external-secrets.io/v1
+            kind: ExternalSecret
+            metadata:
+                name: postgres-credentials
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                dataFrom:
+                    - sourceRef:
+                        generatorRef:
+                            apiVersion: generators.external-secrets.io/v1alpha1
+                            kind: Password
+                            name: ${passwordGenerator.metadata.name}
+                refreshPolicy: CreatedOnce
+                target:
+                    creationPolicy: Owner
+                    deletionPolicy: Delete
+                    name: postgres-credentials
+                    template:
+                        data:
+                            database: fly-db
+                            host: postgres-rw.${schema.metadata.name}.svc.cluster.local
+                            password: '{{ .password }}'
+                            port: "5432"
+                            uri: postgresql://fly-user:{{ .password }}@postgres-rw.${schema.metadata.name}.svc.cluster.local/fly-db
+                            username: fly-user
+                        engineVersion: v2
+                        mergePolicy: Replace
+                        type: kubernetes.io/basic-auth
+        - id: serviceAccountCAReader
+          template:
+            apiVersion: v1
+            kind: ServiceAccount
+            metadata:
+                name: postgres-ca-reader
+                namespace: ${namespaceService.metadata.name}
+        - id: roleCAReader
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata:
+                name: postgres-ca-reader
+                namespace: ${namespaceService.metadata.name}
+            rules:
+                - apiGroups:
+                    - ""
+                  resourceNames:
+                    - postgres-tls
+                  resources:
+                    - secrets
+                  verbs:
+                    - get
+        - id: roleBindingCAReader
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                name: postgres-ca-reader
+                namespace: ${namespaceService.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: Role
+                name: ${roleCAReader.metadata.name}
+            subjects:
+                - kind: ServiceAccount
+                  name: ${serviceAccountCAReader.metadata.name}
+                  namespace: ${namespaceService.metadata.name}
+        - id: secretStoreCA
+          readyWhen:
+            - ${secretStoreCA.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: external-secrets.io/v1
+            kind: SecretStore
+            metadata:
+                annotations:
+                    machines.holos.run/after-roleBindingCAReader: ${roleBindingCAReader.metadata.name}
+                name: postgres-ca
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                provider:
+                    kubernetes:
+                        auth:
+                            serviceAccount:
+                                name: ${serviceAccountCAReader.metadata.name}
+                        remoteNamespace: ${namespaceService.metadata.name}
+                        server:
+                            caProvider:
+                                key: ca.crt
+                                name: kube-root-ca.crt
+                                type: ConfigMap
+        - id: externalSecretCA
+          readyWhen:
+            - ${externalSecretCA.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: external-secrets.io/v1
+            kind: ExternalSecret
+            metadata:
+                annotations:
+                    machines.holos.run/after-certificateTLS: ${certificateTLS.metadata.name}
+                name: postgres-ca
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                data:
+                    - remoteRef:
+                        key: postgres-tls
+                        property: ca.crt
+                      secretKey: ca
+                refreshInterval: 1h
+                secretStoreRef:
+                    kind: SecretStore
+                    name: ${secretStoreCA.metadata.name}
+                target:
+                    creationPolicy: Owner
+                    deletionPolicy: Delete
+                    name: postgres-ca
+                    template:
+                        data:
+                            ca.crt: '{{ .ca }}'
+                        engineVersion: v2
+                        mergePolicy: Replace
+        - id: postgresCluster
+          readyWhen:
+            - ${postgresCluster.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: postgresql.cnpg.io/v1
+            kind: Cluster
+            metadata:
+                name: postgres
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                bootstrap:
+                    initdb:
+                        database: fly-db
+                        owner: fly-user
+                        postInitApplicationSQL:
+                            - CREATE ROLE schema_admin NOLOGIN
+                            - CREATE ROLE writer NOLOGIN
+                            - CREATE ROLE reader NOLOGIN
+                            - GRANT schema_admin TO "fly-user"
+                            - GRANT USAGE, CREATE ON SCHEMA public TO schema_admin
+                            - GRANT USAGE ON SCHEMA public TO writer, reader
+                            - ALTER DEFAULT PRIVILEGES FOR ROLE "fly-user" IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO writer
+                            - ALTER DEFAULT PRIVILEGES FOR ROLE "fly-user" IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO writer
+                            - ALTER DEFAULT PRIVILEGES FOR ROLE "fly-user" IN SCHEMA public GRANT SELECT ON TABLES TO reader
+                            - ALTER DEFAULT PRIVILEGES FOR ROLE "fly-user" IN SCHEMA public GRANT SELECT ON SEQUENCES TO reader
+                        secret:
+                            name: ${externalSecretCredentials.spec.target.name}
+                certificates:
+                    serverCASecret: ${certificateTLS.spec.secretName}
+                    serverTLSSecret: ${certificateTLS.spec.secretName}
+                enablePDB: false
+                enableSuperuserAccess: false
+                imageName: ghcr.io/cloudnative-pg/postgresql:18.6-system-trixie
+                inheritedMetadata:
+                    labels:
+                        machines.holos.run/tls-passthrough: "true"
+                instances: 1
+                managed:
+                    roles: '${[{''name'': ''schema_admin'', ''ensure'': ''present'', ''login'': false, ''inherit'': true, ''superuser'': false, ''createdb'': false, ''createrole'': false, ''replication'': false, ''bypassrls'': false}, {''name'': ''writer'', ''ensure'': ''present'', ''login'': false, ''inherit'': true, ''superuser'': false, ''createdb'': false, ''createrole'': false, ''replication'': false, ''bypassrls'': false}, {''name'': ''reader'', ''ensure'': ''present'', ''login'': false, ''inherit'': true, ''superuser'': false, ''createdb'': false, ''createrole'': false, ''replication'': false, ''bypassrls'': false}, {''name'': ''fly-user'', ''ensure'': ''present'', ''login'': true, ''inherit'': true, ''superuser'': false, ''createdb'': false, ''createrole'': false, ''replication'': false, ''bypassrls'': false, ''inRoles'': [''schema_admin''], ''passwordSecret'': {''name'': ''postgres-credentials''}}] + schema.spec.?postgres.?users.orValue([]).map(u, {''name'': u.name, ''ensure'': ''present'', ''login'': true, ''inherit'': true, ''superuser'': false, ''createdb'': false, ''createrole'': false, ''replication'': false, ''bypassrls'': false, ''inRoles'': [u.role], ''passwordSecret'': {''name'': ''postgres-user-'' + u.name}})}'
+                    services:
+                        disabledDefaultServices:
+                            - r
+                            - ro
+                postgresql:
+                    parameters:
+                        shared_buffers: ${string(schema.spec.resources.memoryMB / 4) + 'MB'}
+                resources:
+                    limits:
+                        memory: ${string(schema.spec.resources.memoryMB) + 'Mi'}
+                    requests:
+                        cpu: ${schema.spec.resources.cpu}
+                        memory: ${string(schema.spec.resources.memoryMB) + 'Mi'}
+                storage:
+                    size: ${string(schema.spec.resources.diskGB) + 'Gi'}
+        - forEach:
+            - user: ${schema.spec.?postgres.?users.orValue([])}
+          id: userCredentials
+          readyWhen:
+            - ${each.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: external-secrets.io/v1
+            kind: ExternalSecret
+            metadata:
+                name: postgres-user-${user.name}
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                dataFrom:
+                    - sourceRef:
+                        generatorRef:
+                            apiVersion: generators.external-secrets.io/v1alpha1
+                            kind: Password
+                            name: ${passwordGenerator.metadata.name}
+                refreshPolicy: CreatedOnce
+                target:
+                    creationPolicy: Owner
+                    deletionPolicy: Delete
+                    name: postgres-user-${user.name}
+                    template:
+                        data:
+                            database: fly-db
+                            host: postgres-rw.${schema.metadata.name}.svc.cluster.local
+                            password: '{{ .password }}'
+                            port: "5432"
+                            uri: postgresql://${user.name}:{{ .password }}@postgres-rw.${schema.metadata.name}.svc.cluster.local/fly-db
+                            username: ${user.name}
+                        engineVersion: v2
+                        mergePolicy: Replace
+                        type: kubernetes.io/basic-auth
+        - forEach:
+            - database: ${schema.spec.?postgres.?databases.orValue([])}
+          id: postgresDatabases
+          readyWhen:
+            - ${each.?status.?applied.orValue(false)}
+          template:
+            apiVersion: postgresql.cnpg.io/v1
+            kind: Database
+            metadata:
+                name: postgres-db-${database.name}
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                cluster:
+                    name: ${postgresCluster.metadata.name}
+                ensure: present
+                name: ${database.name}
+                owner: fly-user
+    schema:
+        additionalPrinterColumns:
+            - jsonPath: .spec.creator.username
+              name: Creator
+              type: string
+            - jsonPath: .spec.plan
+              name: Plan
+              type: string
+            - jsonPath: .status.state
+              name: State
+              type: string
+            - jsonPath: .metadata.creationTimestamp
+              name: Age
+              type: date
+        apiVersion: v1alpha1
+        categories:
+            - machines-api
+        group: machines.holos.run
+        kind: ManagedPostgres
+        plural: managedpostgreses
+        scope: Cluster
+        spec:
+            creator: Creator | required=true immutable=true description="Who created the service, a person or the creator client."
+            name: string | required=true maxLength=63 pattern="^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$" description="The name the creator gave the service."
+            org: string | required=true immutable=true enum="marina" description="The Machines service's organization the service is in."
+            plan: string | required=true maxLength=63 pattern="^[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?$" description="The plan the service was made with, one of its kind's."
+            postgres:
+                databases: '[]Database | description="The databases beside fly-db, each owned by fly-user."'
+                majorVersion: integer | default=18 minimum=14 immutable=true description="The PostgreSQL major version, the pinned image's."
+                users: '[]User | description="The users beside fly-user, each a managed role with a password of its own in the Secret postgres-user-<name>."'
+            product: string | required=true immutable=true enum="postgres" description="The Fly product that serves the service."
+            resources: Resources | required=true description="The plan's size."
+            root: string | immutable=true description="The root, an app record, whose set the service belongs to."
+        status:
+            namespace: ${namespaceService.metadata.name}
+        types:
+            Creator:
+                email: string | required=true immutable=true pattern="^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$" description="The creator's email."
+                issuer: string | required=true immutable=true description="The issuer of the creator's OIDC token."
+                subject: string | required=true immutable=true description="The subject of the creator's OIDC token."
+                username: string | required=true immutable=true maxLength=253 pattern="^[a-z0-9]+([-.][a-z0-9]+)*$" description="The creator's Keycloak username."
+            Database:
+                name: string | required=true maxLength=40 pattern="^[a-z]([-a-z0-9]*[a-z0-9])?$" description="The database's name."
+            Resources:
+                cpu: string | required=true pattern="^[1-9][0-9]*m?$" description="The CPU the service's pod requests, the plan's."
+                diskGB: integer | required=true minimum=1 maximum=4096 description="The size of the service's volume, in GiB, the plan's."
+                memoryMB: integer | required=true minimum=64 maximum=262144 description="The memory of the service's pod, in MiB, the plan's."
+            User:
+                name: string | required=true maxLength=40 pattern="^[a-z]([-a-z0-9]*[a-z0-9])?$" description="The user's name, a role of the cluster."
+                role: 'string | required=true enum="schema_admin,writer,reader" description="The user''s role: schema_admin creates in the databases, writer reads and writes fly-user''s tables, reader reads them."'

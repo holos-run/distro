@@ -37,8 +37,10 @@ import (
 // nothing to check. Each is vendored with the sha256 the release's
 // `checksums` lists for it, which the Holos project co-signing key signs in
 // `checksums.asc` (holos-run/machines-api-release, README, Verify). Marina
-// and shipyard, which render them, pin v0.44.0, whose AppKind is namespaced and
-// has the fields of v0.43.0's, which stays vendored so that a revert renders. The CRDs of v0.43.0 are v0.42.0's but for an example in a message, and v0.42.0's AppKind adds sets.secrets (member or
+// pins v0.45.0, whose CRDs are v0.44.0's and the namespaced DataServiceKind's
+// (MachinesAPI.dataServiceKinds), and shipyard v0.44.0, whose AppKind is
+// namespaced and has the fields of v0.43.0's, which stays vendored so that a
+// revert renders. The CRDs of v0.43.0 are v0.42.0's but for an example in a message, and v0.42.0's AppKind adds sets.secrets (member or
 // owner) to the CRDs of v0.36.0 through v0.41.0 (whose AppKind added
 // sets.runsWithMembers to v0.35.0's sets.serves and egress); from v0.24.0 they differ in the AppKind's
 // registries, which must be dotted public DNS names and add to the cluster's
@@ -48,6 +50,8 @@ import (
 // sha256:1beb9def6d25b7b1ef96c6e09facbb36874a74488fb94097557c1321dc999ff9
 // https://github.com/holos-run/machines-api-release/releases/download/v0.44.0/machines-api-crds-v0.44.0.yaml
 // sha256:434912b9358bcc1488d11daf395dd6a11b62df3c92c332af5f64698941609081
+// https://github.com/holos-run/machines-api-release/releases/download/v0.45.0/machines-api-crds-v0.45.0.yaml
+// sha256:9344cb94927ff505f584ad80149146f0f89f51cde3312d1f931a873914bb213a
 //
 // From v0.24.0 the asset also holds the AppKind's CRD (MachinesAPI.appKinds):
 // the release that reads the kinds of app. Its
@@ -323,13 +327,17 @@ holos: spec: artifacts: [(#FileArtifact & {
 		if MA.appKinds.released {
 			let R = MA.appKinds.clusterRole
 			let Others = [for P in MA.appKinds.recordPlurals if P != KRO.app.plural {P}]
+			// From the release that reads the kinds of managed data service
+			// (MachinesAPI.dataServiceKinds), the DataServiceKinds beside the
+			// AppKinds, in the same change that installs their CRD.
+			let DS = MA.dataServiceKinds.released
 			let KindRules = [{
 				apiGroups: [MA.group]
-				resources: ["appkinds"]
+				resources: ["appkinds", if DS {"dataservicekinds"}]
 				verbs: ["get", "list", "watch"]
 			}, {
 				apiGroups: [MA.group]
-				resources: ["appkinds/status"]
+				resources: ["appkinds/status", if DS {"dataservicekinds/status"}]
 				verbs: ["get", "update", "patch"]
 			}]
 			if MA.appKinds.namespaced {
@@ -362,6 +370,37 @@ holos: spec: artifacts: [(#FileArtifact & {
 					apiGroup: "rbac.authorization.k8s.io"
 					kind:     "ClusterRole"
 					name:     R
+				}
+				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
+			}
+		}
+
+		// The kinds of managed data service (MachinesAPI.dataServiceKinds,
+		// DataServices, components/data-services.cue): a DataServiceKind for
+		// each, in the server's namespace beside the AppKinds, which Argo CD
+		// applies after the CRD in the same sync, and the server's create,
+		// get, list, watch and delete on each kind's records, cluster-scoped,
+		// which the platform's admission lets it alone write
+		// (components/project/app_admission.cue). The label folds in the
+		// kinds' checks (DataServicesOK): a kind that fails one fails the
+		// render.
+		if MA.dataServiceKinds.enabled && DataServices.enabled {
+			let D = MA.dataServiceKinds
+			for _, K in DataServices.kinds {
+				DataServiceKind: (K.name): K.object & {
+					metadata: labels: "app.kubernetes.io/name": [if DataServicesOK {Name}][0]
+				}
+			}
+			ClusterRole: (D.clusterRole): rules: [{
+				apiGroups: [MA.group]
+				resources: D.recordPlurals
+				verbs: ["create", "get", "list", "watch", "delete"]
+			}]
+			ClusterRoleBinding: (D.clusterRole): {
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     D.clusterRole
 				}
 				subjects: [{kind: "ServiceAccount", name: Name, namespace: NS}]
 			}

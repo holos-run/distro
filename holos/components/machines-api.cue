@@ -657,7 +657,12 @@ MachinesAPI: #MachinesAPI
 		// kinds are the record plurals of the kinds whose creators name the
 		// client, the only records app-record takes with its issuer
 		// (components/project/app_admission.cue).
-		kinds: [for _, K in AppKinds if K.provider == "machinesAPI" if list.Contains(K.creators, name) {K.record.plural}]
+		// The kinds of managed data service whose creators name it
+		// (DataServices, components/data-services.cue) are among them.
+		kinds: list.Concat([
+			[for _, K in AppKinds if K.provider == "machinesAPI" if list.Contains(K.creators, name) {K.record.plural}],
+			[for _, K in DataServices.kinds if list.Contains(K.creators, name) {K.record.plural}],
+		])
 		// username is the client's service account user in the realm,
 		// whom the client's records name as their creator.
 		username: "service-account-\(name)"
@@ -901,6 +906,33 @@ MachinesAPI: #MachinesAPI
 		// recordPlurals are the resources of every kind's records, which
 		// the server counts, and, from writesRecords, creates and deletes.
 		recordPlurals: list.SortStrings([for P, _ in {for _, K in AppKinds if K.provider == "machinesAPI" {(K.record.plural): true}} {P}])
+	}
+	// dataServiceKinds are the kinds of managed data service the platform
+	// registers (DataServices, components/data-services.cue), from the
+	// release that reads them, 0.45.0: the DataServiceKind CRD among the
+	// release's CRDs, namespaced, which the server lists from the kinds'
+	// namespace, beside the AppKinds, and whose status it writes
+	// (holos-run/machines-api, internal/server/servicekinds.go).
+	//
+	// released is whether the pinned release reads them: the server then
+	// gets get, list and watch on dataservicekinds and the write of their
+	// status, beside the AppKinds' in the same Role or ClusterRole
+	// (appKinds), in the same change that installs the CRD. The server
+	// takes a cluster whose grant refuses the list for one with no managed
+	// services, and any other failed read for a fault. enabled is released
+	// with the AppKinds in the server's namespace, where the
+	// DataServiceKinds are rendered: this component then renders one for
+	// each kind beside the AppKinds, and clusterRole, which lets the server
+	// create, read and delete the records of every kind (recordPlurals).
+	// Only Argo CD writes a DataServiceKind and only the server its status
+	// (app-kind-writers), and only the server writes a record (app-writers,
+	// components/project/app_admission.cue).
+	dataServiceKinds: {
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
+		released:    strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 45
+		enabled:     released && appKinds.namespaced
+		clusterRole: "\(server)-data-services"
+		recordPlurals: list.SortStrings([for _, K in DataServices.kinds {K.record.plural}])
 	}
 	// imageCopy is the copy of a compose container's image into the app's
 	// own Quay organization, from the release that copies, 0.27.0 (the

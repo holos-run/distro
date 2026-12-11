@@ -44,6 +44,14 @@ var appKindObjectRules = map[string][]string{
 	"machines.holos.run/appkinds/status": {"get", "update", "patch"},
 }
 
+// dataServiceKindObjectRules are the server's grant of the DataServiceKinds,
+// from the release that reads them (MachinesAPI.dataServiceKinds), beside
+// appKindObjectRules.
+var dataServiceKindObjectRules = map[string][]string{
+	"machines.holos.run/dataservicekinds":        {"get", "list", "watch"},
+	"machines.holos.run/dataservicekinds/status": {"get", "update", "patch"},
+}
+
 // wantKindRules is appKindsRoleRules, with appKindObjectRules unless the
 // AppKinds are namespaced, and with the records of the other kinds a
 // cluster registers, by their plurals, which the release that writes them

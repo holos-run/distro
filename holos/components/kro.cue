@@ -268,18 +268,37 @@ KRO: {
 			plural:     K.plural
 			definition: K.definition
 		}]])
+		// services are the record kinds of the managed data services
+		// (DataServices, components/data-services.cue): top-level records
+		// the Machines service writes, as a root is, which nest no Claim and
+		// no MachinesAPI. A service's definition makes the Namespace of the
+		// record's name itself, and kro-app-guard admits a service's
+		// children only in the Namespace a record of the same kind and name
+		// made (#ServiceMade). A service takes its names from App's space
+		// too: app-record holds every record to the same name rules, and
+		// machines-api makes one record, app or service, a name.
+		services: [...{kind: string, plural: string, definition: string}]
+		services: [if DataServices.enabled for K in DataServices.kinds {
+			kind:       K.record.kind
+			plural:     K.record.plural
+			definition: K.definition
+		}]
+		serviceKinds: [for S in services {S.kind}]
 		// kinds are every composition's kind, and nested the ones KRO writes
 		// as a root's children.
 		nested: [claim.kind, machinesAPI.kind]
-		kinds: list.Concat([roots, nested])
-		// rootPlurals are the resources of the roots.
+		kinds: list.Concat([roots, nested, serviceKinds])
+		// rootPlurals are the resources of the roots, and recordPlurals
+		// those of every record the Machines service writes: the roots' and
+		// the services'.
 		rootPlurals: [plural, for R in others {R.plural}]
+		recordPlurals: list.Concat([rootPlurals, [for S in services {S.plural}]])
 		// crds are the CRDs KRO generates for the definitions: App's and the
-		// two it nests, then the other roots'. app-writers holds every one
-		// of them: the roots', to the Machines service, and any other to
-		// KRO's writes of a root's child of its own name, so a kind added
-		// here is never one anyone else may write.
-		crds: [for P in list.Concat([[plural, claim.plural, machinesAPI.plural], [for R in others {R.plural}]]) {"\(P).\(group)"}]
+		// two it nests, then the other roots' and the services'. app-writers
+		// holds every one of them: the records', to the Machines service,
+		// and any other to KRO's writes of a root's child of its own name,
+		// so a kind added here is never one anyone else may write.
+		crds: [for P in list.Concat([[plural, claim.plural, machinesAPI.plural], [for R in others {R.plural}], [for S in services {S.plural}]]) {"\(P).\(group)"}]
 	}
 }
 
@@ -323,6 +342,28 @@ KRO: {
 	out: "(" + strings.Join([
 		"\(NS)[?'\(KRO.applysetLabel)'].orValue('') != ''",
 		"\(NS)[?'\(KRO.instanceKindLabel)'].orValue('') == '\(KRO.app.claim.kind)'",
+		"\(NS)[?'\(KRO.instanceGroupLabel)'].orValue('') == '\(KRO.app.group)'",
+		"\(labels)[?'\(KRO.instanceGroupLabel)'].orValue('') == '\(KRO.app.group)'",
+		"\(labels)[?'\(KRO.instanceNamespaceLabel)'].orValue('') == ''",
+		"\(labels)[?'\(KRO.instanceNameLabel)'].orValue('') != ''",
+		"\(NS)[?'\(KRO.instanceNameLabel)'].orValue('') == \(labels)[?'\(KRO.instanceNameLabel)'].orValue('')",
+	], " && ") + ")"
+}
+
+// #ServiceMade is CEL that is true of a write in a namespace that the
+// writer itself made, a record of a managed data service (KRO.app.services),
+// which makes the Namespace of its own name: the Namespace carries KRO's
+// applyset label and the instance labels of the writer's own kind and name,
+// which KRO stamps after the template and no definition can set, and the
+// writer is a cluster-scoped instance of the compositions' group. kind is
+// CEL of the writer's kind, labels of its labels, as for #ClaimMade.
+#ServiceMade: {
+	kind:   string
+	labels: string
+	let NS = "namespaceObject.metadata.?labels"
+	out: "(" + strings.Join([
+		"\(NS)[?'\(KRO.applysetLabel)'].orValue('') != ''",
+		"\(NS)[?'\(KRO.instanceKindLabel)'].orValue('') == \(kind)",
 		"\(NS)[?'\(KRO.instanceGroupLabel)'].orValue('') == '\(KRO.app.group)'",
 		"\(labels)[?'\(KRO.instanceGroupLabel)'].orValue('') == '\(KRO.app.group)'",
 		"\(labels)[?'\(KRO.instanceNamespaceLabel)'].orValue('') == ''",

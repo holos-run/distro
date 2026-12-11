@@ -33,6 +33,10 @@ spec:
                 - onyxpreviews/status
                 - onyxlives
                 - onyxlives/status
+                - managedpostgreses
+                - managedpostgreses/status
+                - managedvalkeys
+                - managedvalkeys/status
     validations:
         - expression: request.operation != 'CREATE' || variables.nested || variables.writer
           message: Only the Machines service may create an app record.

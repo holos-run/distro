@@ -1,0 +1,42 @@
+apiVersion: machines.holos.run/v1alpha1
+kind: DataServiceKind
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  labels:
+    app.kubernetes.io/name: machines-api
+  name: valkey
+  namespace: machines-api
+spec:
+  creators:
+  - previews-worker
+  defaults:
+    maxmemoryPolicy: noeviction
+  definition: managed-valkey
+  description: 'Managed Valkey for fly redis: one replica with TLS alone, append-only
+    persistence and a CA of its own.'
+  plans:
+  - cpu: 100m
+    default: true
+    diskGB: 1
+    displayName: Valkey on Holos, 256 MB
+    id: ekQ85Yjkw155ohQ5ALYq0M
+    memoryMB: 384
+  - cpu: 250m
+    diskGB: 4
+    displayName: Valkey on Holos, 1 GB
+    id: valkey-1gb
+    memoryMB: 1536
+  product: valkey
+  quota:
+    limitsMemory: 2Gi
+    requestsCPU: "1"
+    requestsMemory: 2Gi
+    requestsStorage: 5Gi
+  record:
+    apiVersion: machines.holos.run/v1alpha1
+    kind: ManagedValkey
+    plural: managedvalkeys
+  records:
+    max: 4
+    maxPerCreator: 2

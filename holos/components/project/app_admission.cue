@@ -222,7 +222,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		// (KRO.app.crds): the roots', which the Machines service writes, and
 		// the rest, which only KRO writes, as a root's children.
 		let Plurals = [for C in K.app.crds {strings.Split(C, ".")[0]}]
-		let Nested = [for P in Plurals if !list.Contains(K.app.rootPlurals, P) {P}]
+		let Nested = [for P in Plurals if !list.Contains(K.app.recordPlurals, P) {P}]
 		// CreatorIssuer widens app-record's issuer check, where the
 		// creator client is on, to a record of the client's: a record of a
 		// kind whose creators name the client, its issuer the client's
@@ -333,7 +333,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				apiGroups: [AppGroup]
 				apiVersions: ["*"]
 				operations: ["CREATE", "UPDATE"]
-				resources: K.app.rootPlurals
+				resources: K.app.recordPlurals
 			}]
 			variables: [
 				{name: "name", expression: "object.metadata.name"},
@@ -421,7 +421,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				apiGroups: [AppGroup]
 				apiVersions: ["*"]
 				operations: ["UPDATE"]
-				resources: K.app.rootPlurals
+				resources: K.app.recordPlurals
 			}]
 			variables: [
 				{name: "hadRoot", expression: "has(oldObject.spec) && has(oldObject.spec.root)"},
@@ -462,7 +462,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				apiGroups: [AppGroup]
 				apiVersions: ["*"]
 				operations: ["UPDATE"]
-				resources: K.app.rootPlurals
+				resources: K.app.recordPlurals
 			}]
 			matchConditions: [{
 				name:       "machines-api"
@@ -727,7 +727,10 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				apiGroups: [AppGroup]
 				apiVersions: ["*"]
 				operations: ["CREATE", "UPDATE", "DELETE"]
-				resources: ["appkinds", "appkinds/status"]
+				// A DataServiceKind, which registers a kind of managed data
+				// service (DataServices, components/data-services.cue), the
+				// same, from the release that serves it.
+				resources: ["appkinds", "appkinds/status", if MachinesAPI.dataServiceKinds.released for R in ["dataservicekinds", "dataservicekinds/status"] {R}]
 			}]
 			variables: list.Concat([[
 				{name: "user", expression: "request.userInfo.username"},
@@ -736,17 +739,135 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			validations: [
 				{
 					expression:        "variables.status || variables.user == '\(U.argoCD)' || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
-					message:           "Only Argo CD may write an AppKind."
-					messageExpression: "'Only Argo CD may write an AppKind, and ' + variables.user + ' may not ' + request.operation.lowerAscii() + ' ' + request.name + ': a kind sets the caps of every app made from it, so it is the platform\\'s render alone.'"
+					if !MachinesAPI.dataServiceKinds.released {
+						message:           "Only Argo CD may write an AppKind."
+						messageExpression: "'Only Argo CD may write an AppKind, and ' + variables.user + ' may not ' + request.operation.lowerAscii() + ' ' + request.name + ': a kind sets the caps of every app made from it, so it is the platform\\'s render alone.'"
+					}
+					if MachinesAPI.dataServiceKinds.released {
+						message:           "Only Argo CD may write an AppKind or a DataServiceKind."
+						messageExpression: "'Only Argo CD may write ' + (request.kind.kind == 'AppKind' ? 'an AppKind' : 'a ' + request.kind.kind) + ', and ' + variables.user + ' may not ' + request.operation.lowerAscii() + ' ' + request.name + ': a kind sets the caps of every record made from it, so it is the platform\\'s render alone.'"
+					}
 					reason:            "Forbidden"
 				},
 				{
 					expression:        "!variables.status || variables.user == '\(U.machinesAPI)'"
-					message:           "Only the Machines service may write the status of an AppKind."
-					messageExpression: "'Only the Machines service may write the status of AppKind ' + request.name + ', and ' + variables.user + ' is not it.'"
+					if !MachinesAPI.dataServiceKinds.released {
+						message:           "Only the Machines service may write the status of an AppKind."
+						messageExpression: "'Only the Machines service may write the status of AppKind ' + request.name + ', and ' + variables.user + ' is not it.'"
+					}
+					if MachinesAPI.dataServiceKinds.released {
+						message:           "Only the Machines service may write the status of an AppKind or a DataServiceKind."
+						messageExpression: "'Only the Machines service may write the status of ' + request.kind.kind + ' ' + request.name + ', and ' + variables.user + ' is not it.'"
+					}
 					reason:            "Forbidden"
 				},
 			]
+		}
+
+		// data-service-record holds what a managed data service's record
+		// says beside what app-record holds (DataServices,
+		// components/data-services.cue): its kind's label, product and
+		// plan, the plan's resources, which size its pods and volume, and,
+		// for postgres, at most maxUsers users and maxDatabases databases,
+		// each named once and none of the names the definition keeps. Only
+		// the Machines service writes a record (app-writers), and it writes
+		// these from the kind; the policy keeps a record to the kind the
+		// platform rendered. It checks a create and an update that changes
+		// the spec, so KRO's writes of finalizers and status pass on a
+		// record made before a plan was dropped.
+		if len(K.app.services) > 0 {
+			let DS = DataServices
+			let PG = DS.postgres
+			// Kinds are the kinds by their record plural, each a map of
+			// strings alone, as the API server's CEL takes a literal: its
+			// name, its product, and each plan as plan:<id>, its cpu,
+			// memoryMB and diskGB joined by |.
+			let Kinds = {
+				for _, DK in DS.kinds {
+					(DK.record.plural): {
+						name:    DK.name
+						product: DK.product
+						for PL in DK.plans {"plan:\(PL.id)": "\(PL.cpu)|\(PL.memoryMB)|\(PL.diskGB)"}
+					}
+				}
+			}
+			let Names = {
+				what: string
+				list: string
+				reserved: [...string]
+				max: int
+				out: [
+					{
+						expression:        "size(\(list)) <= \(max)"
+						messageExpression: "request.kind.kind + ' ' + request.name + ' has ' + string(size(\(list))) + ' \(what)s, and a service has at most \(max).'"
+					},
+					{
+						expression:        "\(list).all(x, \(list).filter(y, y.name == x.name).size() == 1)"
+						messageExpression: "request.kind.kind + ' ' + request.name + ' names a \(what) twice.'"
+					},
+					{
+						expression:        "\(list).all(x, !(x.name in \(json.Marshal(reserved))))"
+						messageExpression: "request.kind.kind + ' ' + request.name + ' names the \(what) ' + \(list).filter(x, x.name in \(json.Marshal(reserved)))[0].name + ', which the service keeps for its own: \(strings.Join(reserved, ", ")).'"
+					},
+				]
+			}
+			ValidatingAdmissionPolicy: "data-service-record": spec: {
+				failurePolicy: "Fail"
+				matchConstraints: resourceRules: [{
+					apiGroups: [AppGroup]
+					apiVersions: ["*"]
+					operations: ["CREATE", "UPDATE"]
+					resources: [for S in K.app.services {S.plural}]
+				}]
+				matchConditions: [{
+					name:       "spec-written"
+					expression: "request.operation == 'CREATE' || !has(object.spec) || !has(oldObject.spec) || object.spec != oldObject.spec"
+				}]
+				variables: [
+					{name: "kinds", expression: json.Marshal(Kinds)},
+					{name: "kind", expression: "variables.kinds[request.resource.resource]"},
+					{name: "plan", expression: "object.?spec.?plan.orValue('')"},
+					{name: "users", expression: "object.?spec.?postgres.?users.orValue([])"},
+					{name: "databases", expression: "object.?spec.?postgres.?databases.orValue([])"},
+				]
+				validations: [for X in list.Concat([[
+					{
+						expression:        "object.metadata.?labels[?'\(DS.kindLabel)'].orValue('') == variables.kind['name']"
+						messageExpression: "request.kind.kind + ' ' + request.name + ' is not labelled \(DS.kindLabel): ' + variables.kind['name'] + ', its DataServiceKind.'"
+					},
+					{
+						expression:        "object.?spec.?product.orValue('') == variables.kind['product']"
+						messageExpression: "request.kind.kind + ' ' + request.name + ' is not of the product ' + variables.kind['product'] + ', its kind\\'s.'"
+					},
+					{
+						expression:        "('plan:' + variables.plan) in variables.kind"
+						messageExpression: "request.kind.kind + ' ' + request.name + ' names the plan ' + variables.plan + ', which kind ' + variables.kind['name'] + ' does not offer.'"
+					},
+					{
+						expression:        "!(('plan:' + variables.plan) in variables.kind) || object.?spec.?resources.?cpu.orValue('') + '|' + string(object.?spec.?resources.?memoryMB.orValue(0)) + '|' + string(object.?spec.?resources.?diskGB.orValue(0)) == variables.kind['plan:' + variables.plan]"
+						messageExpression: "request.kind.kind + ' ' + request.name + '\\'s resources are not those of its plan ' + variables.plan + '.'"
+					},
+					// A postgres record's major version is the pinned image's,
+					// the one its definition runs, at the create.
+					{
+						expression:        "request.operation != 'CREATE' || variables.kind['product'] != 'postgres' || object.?spec.?postgres.?majorVersion.orValue(\(DS.majorVersion)) == \(DS.majorVersion)"
+						messageExpression: "request.kind.kind + ' ' + request.name + ' asks for PostgreSQL ' + string(object.?spec.?postgres.?majorVersion.orValue(0)) + ', and the platform runs PostgreSQL \(DS.majorVersion) alone.'"
+					},
+				], (Names & {what: "user", list: "variables.users", reserved: PG.reservedUsers, max: PG.maxUsers}).out,
+					(Names & {what: "database", list: "variables.databases", reserved: PG.reservedDatabases, max: PG.maxDatabases}).out,
+				]) {
+					X
+					reason: "Invalid"
+				}]
+			}
+			ValidatingAdmissionPolicy: "data-service-record": metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+			ValidatingAdmissionPolicyBinding: "data-service-record": {
+				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+				spec: {
+					policyName: "data-service-record"
+					validationActions: ["Deny"]
+				}
+			}
 		}
 
 		for P in ["app-writers", "app-record", "app-atespaces", "app-groupgrants", "app-backend-impersonation", "app-kind-writers", A.rootPolicy, A.readyPolicy, A.argoCDGuard, A.argoCDNamespaceGuard] {

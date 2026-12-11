@@ -256,6 +256,72 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 		}
 
+		// A managed data service's CA and server certificate (DataServices,
+		// components/data-services.cue): the CA from the self-signed Issuer
+		// of the service's own namespace, by its common name, and the server
+		// certificate from the CA Issuer of the same namespace, for the data
+		// Service's full name in that namespace alone. Only in a namespace of
+		// the kind, labelled with its product and with the instance kind KRO
+		// stamps on the Namespace a record of the kind made, which no
+		// definition can set and Argo CD may not write (app-argocd-guard),
+		// and only from those two namespaced Issuers. The CA's name
+		// constraints, which permit the service's host alone, are the
+		// definition's: approver-policy has no allowed field for them
+		// (above), so only the Certificate the definition renders sets
+		// them.
+		if DataServices.enabled {
+			for _, K in DataServices.kinds {
+				let D = DataServices[K.product]
+				let Selector = {
+					group: "cert-manager.io"
+					kind:  "Issuer"
+					namespace: matchLabels: {
+						(DataServices.label):  K.product
+						(KRO.instanceKindLabel): K.record.kind
+					}
+				}
+				CertificateRequestPolicy: (D.policies.ca): spec: {
+					allowed: {
+						commonName: {
+							required: true
+							value:    D.commonName
+						}
+						isCA: true
+					}
+					selector: {
+						issuerRef: {
+							group: Selector.group
+							kind:  Selector.kind
+							name:  D.issuers.selfSigned
+						}
+						namespace: Selector.namespace
+					}
+				}
+				CertificateRequestPolicy: (D.policies.server): spec: {
+					allowed: {
+						dnsNames: {
+							required: true
+							values: ["\(D.service).*.svc.\(Cluster.network.dnsDomain)"]
+							validations: [{
+								rule:    "self == '\(D.service).' + cr.namespace + '.svc.\(Cluster.network.dnsDomain)'"
+								message: "must be the \(D.service) Service's full name in the request's own namespace"
+							}]
+						}
+						usages: ["digital signature", "key encipherment", "server auth"]
+						isCA: false
+					}
+					selector: {
+						issuerRef: {
+							group: Selector.group
+							kind:  Selector.kind
+							name:  D.issuers.ca
+						}
+						namespace: Selector.namespace
+					}
+				}
+			}
+		}
+
 		// One policy per namespace in PrivateCA.requesters with an entry this
 		// cluster renders, from the ClusterIssuer: every name, usage and
 		// common name those entries list, and no CA. A field the policy leaves

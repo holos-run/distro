@@ -1,0 +1,511 @@
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+    labels:
+        holos.run/component: app-definition
+    name: managed-valkey
+spec:
+    resources:
+        - id: namespaceService
+          template:
+            apiVersion: v1
+            kind: Namespace
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                    istio.io/dataplane-mode: ambient
+                    machines.holos.run/managed-service: valkey
+                name: ${schema.metadata.name}
+        - id: resourceQuotaService
+          template:
+            apiVersion: v1
+            kind: ResourceQuota
+            metadata:
+                annotations:
+                    holos.run/description: The quota of a managed valkey service, the valkey kind's (DataServices, components/data-services.cue).
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: platform-quota
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                hard:
+                    limits.memory: 2Gi
+                    pods: "10"
+                    requests.cpu: "1"
+                    requests.memory: 2Gi
+                    requests.storage: 5Gi
+        - id: limitRangePlatformDefault
+          template:
+            apiVersion: v1
+            kind: LimitRange
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: platform-default
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                limits:
+                    - default:
+                        memory: 512Mi
+                      defaultRequest:
+                        cpu: 100m
+                        memory: 128Mi
+                      type: Container
+        - id: authorizationPolicyDataServices
+          template:
+            apiVersion: security.istio.io/v1
+            kind: AuthorizationPolicy
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: data-services
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                action: DENY
+                rules:
+                    - from:
+                        - source:
+                            notNamespaces:
+                                - ${schema.metadata.name}
+                            notPrincipals:
+                                - cluster.local/ns/ate-system/sa/atenet-egress
+                      to:
+                        - operation:
+                            ports:
+                                - "5432"
+                                - "6379"
+                                - "6432"
+        - id: roleMachinesAPI
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata:
+                name: machines-api-data-service
+                namespace: ${namespaceService.metadata.name}
+            rules:
+                - apiGroups:
+                    - ""
+                  resources:
+                    - services
+                  verbs:
+                    - get
+                    - list
+                - apiGroups:
+                    - security.istio.io
+                  resourceNames:
+                    - data-services
+                  resources:
+                    - authorizationpolicies
+                  verbs:
+                    - get
+                - apiGroups:
+                    - ""
+                  resourceNames:
+                    - valkey-credentials
+                    - valkey-ca
+                  resources:
+                    - secrets
+                  verbs:
+                    - get
+        - id: roleBindingMachinesAPI
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                name: machines-api-data-service
+                namespace: ${namespaceService.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: Role
+                name: ${roleMachinesAPI.metadata.name}
+            subjects:
+                - kind: ServiceAccount
+                  name: machines-api
+                  namespace: machines-api
+        - id: issuerSelfSigned
+          readyWhen:
+            - ${issuerSelfSigned.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: cert-manager.io/v1
+            kind: Issuer
+            metadata:
+                name: valkey-selfsigned
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                selfSigned: {}
+        - id: certificateSigningCA
+          readyWhen:
+            - ${certificateSigningCA.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: cert-manager.io/v1
+            kind: Certificate
+            metadata:
+                name: valkey-signing-ca
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                commonName: valkey-ca
+                duration: 87600h
+                isCA: true
+                issuerRef:
+                    group: cert-manager.io
+                    kind: Issuer
+                    name: ${issuerSelfSigned.metadata.name}
+                nameConstraints:
+                    critical: true
+                    excluded:
+                        ipRanges:
+                            - 0.0.0.0/0
+                            - ::/0
+                    permitted:
+                        dnsDomains:
+                            - valkey.${schema.metadata.name}.svc.cluster.local
+                privateKey:
+                    algorithm: ECDSA
+                    size: 256
+                secretName: valkey-signing-ca
+        - id: issuerCA
+          readyWhen:
+            - ${issuerCA.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: cert-manager.io/v1
+            kind: Issuer
+            metadata:
+                name: valkey-ca-issuer
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                ca:
+                    secretName: ${certificateSigningCA.spec.secretName}
+        - id: certificateTLS
+          readyWhen:
+            - ${certificateTLS.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: cert-manager.io/v1
+            kind: Certificate
+            metadata:
+                name: valkey-tls
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                dnsNames:
+                    - valkey.${schema.metadata.name}.svc.cluster.local
+                duration: 8760h
+                issuerRef:
+                    group: cert-manager.io
+                    kind: Issuer
+                    name: ${issuerCA.metadata.name}
+                privateKey:
+                    algorithm: ECDSA
+                    rotationPolicy: Always
+                    size: 256
+                renewBefore: 720h
+                secretName: valkey-tls
+                usages:
+                    - server auth
+                    - digital signature
+                    - key encipherment
+        - id: passwordGenerator
+          template:
+            apiVersion: generators.external-secrets.io/v1alpha1
+            kind: Password
+            metadata:
+                name: valkey-password
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                allowRepeat: true
+                length: 32
+                noUpper: false
+                symbols: 0
+        - id: externalSecretCredentials
+          readyWhen:
+            - ${externalSecretCredentials.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: external-secrets.io/v1
+            kind: ExternalSecret
+            metadata:
+                name: valkey-credentials
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                dataFrom:
+                    - sourceRef:
+                        generatorRef:
+                            apiVersion: generators.external-secrets.io/v1alpha1
+                            kind: Password
+                            name: ${passwordGenerator.metadata.name}
+                refreshPolicy: CreatedOnce
+                target:
+                    creationPolicy: Owner
+                    deletionPolicy: Delete
+                    name: valkey-credentials
+                    template:
+                        data:
+                            host: valkey.${schema.metadata.name}.svc.cluster.local
+                            password: '{{ .password }}'
+                            port: "6379"
+                            uri: rediss://default:{{ .password }}@valkey.${schema.metadata.name}.svc.cluster.local:6379
+                            username: default
+                        engineVersion: v2
+                        mergePolicy: Replace
+                        type: kubernetes.io/basic-auth
+        - id: serviceAccountCAReader
+          template:
+            apiVersion: v1
+            kind: ServiceAccount
+            metadata:
+                name: valkey-ca-reader
+                namespace: ${namespaceService.metadata.name}
+        - id: roleCAReader
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata:
+                name: valkey-ca-reader
+                namespace: ${namespaceService.metadata.name}
+            rules:
+                - apiGroups:
+                    - ""
+                  resourceNames:
+                    - valkey-tls
+                  resources:
+                    - secrets
+                  verbs:
+                    - get
+        - id: roleBindingCAReader
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                name: valkey-ca-reader
+                namespace: ${namespaceService.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: Role
+                name: ${roleCAReader.metadata.name}
+            subjects:
+                - kind: ServiceAccount
+                  name: ${serviceAccountCAReader.metadata.name}
+                  namespace: ${namespaceService.metadata.name}
+        - id: secretStoreCA
+          readyWhen:
+            - ${secretStoreCA.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: external-secrets.io/v1
+            kind: SecretStore
+            metadata:
+                annotations:
+                    machines.holos.run/after-roleBindingCAReader: ${roleBindingCAReader.metadata.name}
+                name: valkey-ca
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                provider:
+                    kubernetes:
+                        auth:
+                            serviceAccount:
+                                name: ${serviceAccountCAReader.metadata.name}
+                        remoteNamespace: ${namespaceService.metadata.name}
+                        server:
+                            caProvider:
+                                key: ca.crt
+                                name: kube-root-ca.crt
+                                type: ConfigMap
+        - id: externalSecretCA
+          readyWhen:
+            - ${externalSecretCA.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True')}
+          template:
+            apiVersion: external-secrets.io/v1
+            kind: ExternalSecret
+            metadata:
+                annotations:
+                    machines.holos.run/after-certificateTLS: ${certificateTLS.metadata.name}
+                name: valkey-ca
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                data:
+                    - remoteRef:
+                        key: valkey-tls
+                        property: ca.crt
+                      secretKey: ca
+                refreshInterval: 1h
+                secretStoreRef:
+                    kind: SecretStore
+                    name: ${secretStoreCA.metadata.name}
+                target:
+                    creationPolicy: Owner
+                    deletionPolicy: Delete
+                    name: valkey-ca
+                    template:
+                        data:
+                            ca.crt: '{{ .ca }}'
+                        engineVersion: v2
+                        mergePolicy: Replace
+        - id: valkeyStatefulSet
+          readyWhen:
+            - ${valkeyStatefulSet.?status.?readyReplicas.orValue(0) == 1}
+          template:
+            apiVersion: apps/v1
+            kind: StatefulSet
+            metadata:
+                annotations:
+                    machines.holos.run/after-certificateTLS: ${certificateTLS.metadata.name}
+                    machines.holos.run/after-externalSecretCredentials: ${externalSecretCredentials.metadata.name}
+                name: valkey
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                persistentVolumeClaimRetentionPolicy:
+                    whenDeleted: Delete
+                    whenScaled: Retain
+                replicas: 1
+                selector:
+                    matchLabels:
+                        app.kubernetes.io/name: valkey
+                serviceName: valkey
+                template:
+                    metadata:
+                        labels:
+                            app.kubernetes.io/name: valkey
+                    spec:
+                        automountServiceAccountToken: false
+                        containers:
+                            - command:
+                                - /bin/sh
+                                - -c
+                                - |-
+                                  set -eu
+                                  umask 077
+                                  cat > /tmp/valkey.conf <<EOF
+                                  port 0
+                                  tls-port 6379
+                                  tls-cert-file /tls/tls.crt
+                                  tls-key-file /tls/tls.key
+                                  tls-ca-cert-file /tls/ca.crt
+                                  tls-auth-clients no
+                                  save ""
+                                  appendonly yes
+                                  appendfsync everysec
+                                  dir /data
+                                  maxmemory ${string(schema.spec.resources.memoryMB * 2 / 3)}mb
+                                  maxmemory-policy ${schema.spec.?valkey.?maxmemoryPolicy.orValue('noeviction')}
+                                  sanitize-dump-payload yes
+                                  user default on >$VALKEY_PASSWORD ~* &* +@all -@admin -flushall -flushdb -swapdb -keys -restore -restore-asking -migrate -script|flush -script|kill -function|flush -function|delete -function|kill -function|restore
+                                  EOF
+                                  exec valkey-server /tmp/valkey.conf
+                              env:
+                                - name: VALKEY_PASSWORD
+                                  valueFrom:
+                                    secretKeyRef:
+                                        key: password
+                                        name: valkey-credentials
+                              image: docker.io/valkey/valkey:8.1.12-alpine@sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7
+                              name: valkey
+                              ports:
+                                - containerPort: 6379
+                                  name: valkey
+                              readinessProbe:
+                                periodSeconds: 10
+                                tcpSocket:
+                                    port: valkey
+                              resources:
+                                limits:
+                                    memory: ${string(schema.spec.resources.memoryMB) + 'Mi'}
+                                requests:
+                                    cpu: ${schema.spec.resources.cpu}
+                                    memory: ${string(schema.spec.resources.memoryMB) + 'Mi'}
+                              securityContext:
+                                allowPrivilegeEscalation: false
+                                capabilities:
+                                    drop:
+                                        - ALL
+                                readOnlyRootFilesystem: true
+                              volumeMounts:
+                                - mountPath: /tls
+                                  name: tls
+                                  readOnly: true
+                                - mountPath: /tmp
+                                  name: tmp
+                                - mountPath: /data
+                                  name: data
+                        enableServiceLinks: false
+                        securityContext:
+                            fsGroup: 999
+                            fsGroupChangePolicy: OnRootMismatch
+                            runAsGroup: 999
+                            runAsNonRoot: true
+                            runAsUser: 999
+                            seccompProfile:
+                                type: RuntimeDefault
+                        volumes:
+                            - name: tls
+                              secret:
+                                defaultMode: 288
+                                secretName: valkey-tls
+                            - emptyDir:
+                                medium: Memory
+                              name: tmp
+                volumeClaimTemplates:
+                    - metadata:
+                        name: data
+                      spec:
+                        accessModes:
+                            - ReadWriteOnce
+                        resources:
+                            requests:
+                                storage: ${string(schema.spec.resources.diskGB) + 'Gi'}
+        - id: valkeyService
+          template:
+            apiVersion: v1
+            kind: Service
+            metadata:
+                labels:
+                    machines.holos.run/tls-passthrough: "true"
+                name: valkey
+                namespace: ${namespaceService.metadata.name}
+            spec:
+                ports:
+                    - name: tls-valkey
+                      port: 6379
+                      protocol: TCP
+                      targetPort: valkey
+                selector:
+                    app.kubernetes.io/name: valkey
+                type: ClusterIP
+    schema:
+        additionalPrinterColumns:
+            - jsonPath: .spec.creator.username
+              name: Creator
+              type: string
+            - jsonPath: .spec.plan
+              name: Plan
+              type: string
+            - jsonPath: .status.state
+              name: State
+              type: string
+            - jsonPath: .metadata.creationTimestamp
+              name: Age
+              type: date
+        apiVersion: v1alpha1
+        categories:
+            - machines-api
+        group: machines.holos.run
+        kind: ManagedValkey
+        plural: managedvalkeys
+        scope: Cluster
+        spec:
+            creator: Creator | required=true immutable=true description="Who created the service, a person or the creator client."
+            name: string | required=true maxLength=63 pattern="^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$" description="The name the creator gave the service."
+            org: string | required=true immutable=true enum="marina" description="The Machines service's organization the service is in."
+            plan: string | required=true maxLength=63 pattern="^[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?$" description="The plan the service was made with, one of its kind's."
+            product: string | required=true immutable=true enum="valkey" description="The Fly product that serves the service."
+            resources: Resources | required=true description="The plan's size."
+            root: string | immutable=true description="The root, an app record, whose set the service belongs to."
+            valkey:
+                maxmemoryPolicy: string | default="noeviction" enum="noeviction,allkeys-lru,allkeys-lfu,allkeys-random,volatile-lru,volatile-lfu,volatile-random,volatile-ttl" description="Valkey's maxmemory-policy."
+        status:
+            namespace: ${namespaceService.metadata.name}
+        types:
+            Creator:
+                email: string | required=true immutable=true pattern="^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$" description="The creator's email."
+                issuer: string | required=true immutable=true description="The issuer of the creator's OIDC token."
+                subject: string | required=true immutable=true description="The subject of the creator's OIDC token."
+                username: string | required=true immutable=true maxLength=253 pattern="^[a-z0-9]+([-.][a-z0-9]+)*$" description="The creator's Keycloak username."
+            Resources:
+                cpu: string | required=true pattern="^[1-9][0-9]*m?$" description="The CPU the service's pod requests, the plan's."
+                diskGB: integer | required=true minimum=1 maximum=4096 description="The size of the service's volume, in GiB, the plan's."
+                memoryMB: integer | required=true minimum=64 maximum=262144 description="The memory of the service's pod, in MiB, the plan's."
