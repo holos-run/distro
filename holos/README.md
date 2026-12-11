@@ -6068,7 +6068,7 @@ policy.
 From machines-api 0.45.0 the platform registers managed Postgres, for stock
 `fly mpg`, and managed Valkey, for stock `fly redis`, as two
 `DataServiceKind`s (`DataServices`, `components/data-services.cue`), in the
-server's own namespace beside the `AppKind`s. Marina pins 0.48.0 and renders
+server's own namespace beside the `AppKind`s. Marina pins 0.49.0 and renders
 them; shipyard stays on 0.44.0, which has no `DataServiceKind` CRD.
 0.48.0 creates records from `fly mpg create` and `fly redis create`,
 attaches them to apps (its README, Attachments), and manages a managed
@@ -6076,7 +6076,10 @@ Postgres's users and databases (its README, Users and databases). A person
 names a Valkey with `fly redis create --name`, and the name becomes its
 namespace, so the server refuses the prefixes and names no app may take: it
 reads them from the policy `app-record`, its binding and the ConfigMap
-`kro/app-admission`, by name (`machines-api-platform-names`).
+`kro/app-admission`, by name (`machines-api-platform-names`). From 0.49.0 a set member
+attaches the managed services, with no root, that its root's set secret
+names when the root's creator made them, as the members of `onyx-root-v2`
+do.
 
 | Kind | Record | Definition | Plans |
 | --- | --- | --- | --- |
