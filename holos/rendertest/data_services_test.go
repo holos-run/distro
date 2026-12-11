@@ -130,7 +130,7 @@ func TestDataServiceKinds(t *testing.T) {
 	}
 	role := rulesOf(find("ClusterRole", "machines-api-data-services"))
 	for _, k := range dataServiceKinds {
-		if got := fmt.Sprint(role["machines.holos.run/"+k.plural]); got != "[create get list watch delete]" {
+		if got := fmt.Sprint(role["machines.holos.run/"+k.plural]); got != "[create get list watch patch delete]" {
 			t.Errorf("machines-api-data-services on %s: %s", k.plural, got)
 		}
 	}
@@ -411,6 +411,53 @@ func TestDataServiceRecordCEL(t *testing.T) {
 		matched, failed := policy.admit(t, request, o, nil)
 		if !matched || !strings.Contains(strings.Join(failed, "; "), c.want) {
 			t.Errorf("%s: matched %v, refused %v, want %q", c.name, matched, failed, c.want)
+		}
+	}
+}
+
+// TestDataServiceAttachmentsCEL checks that app-record-ready lets
+// machines-api change a managed data service's attachments annotation and
+// the ready mark, and nothing else of the record.
+func TestDataServiceAttachmentsCEL(t *testing.T) {
+	dir := filepath.Join(repoRoot(t), marinaComponent("app-definition"))
+	policy := newPolicyEval(t, readYAMLMap(t, filepath.Join(dir, "validatingadmissionpolicy-app-record-ready.yaml")))
+	record := func(ann map[string]any) map[string]any {
+		return map[string]any{
+			"apiVersion": "machines.holos.run/v1alpha1",
+			"kind":       "ManagedPostgres",
+			"metadata":   map[string]any{"name": dataServiceFixture, "annotations": ann, "labels": map[string]any{"machines.holos.run/data-service-kind": "postgres"}},
+			"spec":       map[string]any{"product": "postgres", "plan": "basic"},
+		}
+	}
+	request := func(resource string) map[string]any {
+		return map[string]any{
+			"operation": "UPDATE",
+			"name":      dataServiceFixture,
+			"kind":      map[string]any{"kind": "ManagedPostgres"},
+			"resource":  map[string]any{"group": "machines.holos.run", "resource": resource},
+			"userInfo":  map[string]any{"username": "system:serviceaccount:machines-api:machines-api"},
+		}
+	}
+	old := record(map[string]any{"example.com/kept": "x"})
+	for _, c := range []struct {
+		name     string
+		resource string
+		ann      map[string]any
+		want     string
+	}{
+		{"attachments on a service's record", "managedpostgreses", map[string]any{"example.com/kept": "x", "machines.holos.run/attachments": `[{"app":"a","uid":"u"}]`}, ""},
+		{"attachments on a Valkey's record", "managedvalkeys", map[string]any{"example.com/kept": "x", "machines.holos.run/attachments": `[]`}, ""},
+		{"attachments on an app's record", "apps", map[string]any{"example.com/kept": "x", "machines.holos.run/attachments": `[]`}, "may change only the annotations machines.holos.run/ready-at of"},
+		{"another annotation on a service's record", "managedpostgreses", map[string]any{"example.com/kept": "y"}, "may change only the annotations machines.holos.run/ready-at, machines.holos.run/attachments of"},
+	} {
+		matched, failed := policy.admit(t, request(c.resource), record(c.ann), old)
+		switch {
+		case !matched:
+			t.Errorf("%s: the policy did not match", c.name)
+		case c.want == "" && len(failed) > 0:
+			t.Errorf("%s: refused %v, want admitted", c.name, failed)
+		case c.want != "" && !strings.Contains(strings.Join(failed, "; "), c.want):
+			t.Errorf("%s: refused %v, want %q", c.name, failed, c.want)
 		}
 	}
 }

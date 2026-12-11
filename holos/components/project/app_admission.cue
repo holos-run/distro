@@ -117,6 +117,12 @@ AppAdmission: {
 	// once the layer workflow has built it (the item
 	// workflows-build-and-retire-a-persistence-layer; machines-api 0.37.0).
 	readyAnnotation: "machines.holos.run/ready-at"
+	// attachmentsAnnotation is the list of apps attached to a managed data
+	// service, which machines-api writes on the service's record from the
+	// secrets that name its host (machines-api 0.46.0, README Attachments).
+	// app-record-ready lets it change this annotation on a service's record
+	// alone.
+	attachmentsAnnotation: "machines.holos.run/attachments"
 	// argoCDNamespaceGuard is the one that refuses Argo CD's write of any
 	// object in an App's Namespace.
 	argoCDNamespaceGuard: "app-argocd-namespace-guard"
@@ -471,6 +477,10 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			variables: [
 				{name: "oldAnn", expression: "oldObject.metadata.?annotations.orValue({})"},
 				{name: "newAnn", expression: "object.metadata.?annotations.orValue({})"},
+				// mine is an annotation machines-api may change on this record:
+				// the ready mark on any record, and the attachments on a
+				// managed data service's.
+				{name: "mine", expression: "['\(A.readyAnnotation)'] + (request.resource.resource in \(json.Marshal([for S in K.app.services {S.plural}])) ? ['\(A.attachmentsAnnotation)'] : [])"},
 			]
 			validations: [{
 				expression: strings.Join([
@@ -478,11 +488,11 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					"object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({})",
 					"object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([])",
 					"object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([])",
-					"variables.newAnn.all(k, k == '\(A.readyAnnotation)' || (k in variables.oldAnn && variables.oldAnn[k] == variables.newAnn[k]))",
-					"variables.oldAnn.all(k, k == '\(A.readyAnnotation)' || k in variables.newAnn)",
+					"variables.newAnn.all(k, k in variables.mine || (k in variables.oldAnn && variables.oldAnn[k] == variables.newAnn[k]))",
+					"variables.oldAnn.all(k, k in variables.mine || k in variables.newAnn)",
 				], " && ")
-				message:           "The Machines service may change only an app record's ready mark."
-				messageExpression: "'The Machines service may change only the annotation \(A.readyAnnotation) of ' + request.kind.kind + ' ' + request.name + '; its spec, labels, other annotations, finalizers and owners stay as they were.'"
+				message:           "The Machines service may change only an app record's ready mark, and a managed data service's attachments."
+				messageExpression: "'The Machines service may change only the annotations ' + variables.mine.join(', ') + ' of ' + request.kind.kind + ' ' + request.name + '; its spec, labels, other annotations, finalizers and owners stay as they were.'"
 				reason:            "Forbidden"
 			}]
 		}
