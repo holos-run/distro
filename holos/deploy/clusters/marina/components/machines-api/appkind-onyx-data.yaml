@@ -47,7 +47,6 @@ spec:
   - docker.io/opensearchproject
   sets:
     joins:
-    - onyx-root
     - onyx-root-v2
     runsWithMembers:
     - background

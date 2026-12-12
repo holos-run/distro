@@ -263,22 +263,15 @@ func TestMachinesAPIAppRecords(t *testing.T) {
 		_, err = os.Stat(filepath.Join(filepath.Dir(dir), "app-definition"))
 		release, definition := writesAppRecords(t, string(pins)), err == nil
 		seen[cluster] = release && definition
-		// The onyx-standalone kind, where the cluster registers it
-		// (TestOnyxStandaloneRendered).
+		// The persistence layer's kinds, where the cluster registers them
+		// (TestPersistenceLayerRendered), and the onyx-standalone-v2 kind
+		// (TestOnyxStandaloneV2Rendered).
 		var others []string
+		if _, err := os.Stat(filepath.Join(dir, "appkind-"+layerV2Kind+".yaml")); err == nil {
+			others = append(others, "layerapps", "onyxpreviews", "onyxlives", layerV2Plural)
+		}
 		if _, err := os.Stat(filepath.Join(dir, "appkind-"+onyxKind+".yaml")); err == nil {
 			others = append(others, onyxPlural)
-		}
-		// The persistence layer's kinds, where the cluster registers them
-		// (TestPersistenceLayerRendered).
-		if _, err := os.Stat(filepath.Join(dir, "appkind-"+layerKind+".yaml")); err == nil {
-			others = append(others, "persistencelayers", "layerapps", "onyxpreviews", "onyxlives")
-		}
-		if _, err := os.Stat(filepath.Join(dir, "appkind-"+layerV2Kind+".yaml")); err == nil {
-			others = append(others, layerV2Plural)
-		}
-		if _, err := os.Stat(filepath.Join(dir, "appkind-"+onyxV2Kind+".yaml")); err == nil {
-			others = append(others, onyxV2Plural)
 		}
 		checkAppRecords(t, cluster, readAppRecords(t, readRenderedObjects(t, dir)), release, destroysApps(t, string(pins)), readsKinds(t, string(pins)), definition && namespacesKinds(t, string(pins)), definition, pinnedAtLeast(t, string(pins), 37), others...)
 	}

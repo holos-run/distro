@@ -12,10 +12,9 @@ import (
 	"testing"
 )
 
-// The layer's second version, onyx-root-v2 (PersistenceLayer.managed,
-// components/persistence-layer.cue): a root kind of its own, whose record
-// kind and definition are new, so that onyx-root's live layers keep their
-// own database and Valkey.
+// The layer's root kind, onyx-root-v2 (PersistenceLayer,
+// components/persistence-layer.cue): the second version, whose record kind
+// and definition were new beside onyx-root's, which is removed.
 const (
 	layerV2Kind   = "onyx-root-v2"
 	layerV2Record = "PersistenceLayerV2"
@@ -24,9 +23,8 @@ const (
 	layerV2Copy   = "layer-managed-services"
 )
 
-// layerV2SetSecrets are the keys of the members' set secrets: the first
-// version's keys of the layer's apps and Onyx's own, with each service's URL
-// and CA in place of its split settings.
+// layerV2SetSecrets are the keys of the members' set secrets: the keys of
+// the layer's apps and Onyx's own, with each service's URL and CA.
 var layerV2SetSecrets = []string{
 	"DATABASE_CA_PEM", "DATABASE_URL",
 	"OPENSEARCH_ADMIN_PASSWORD", "OPENSEARCH_ADMIN_USERNAME", "OPENSEARCH_HOST",
@@ -43,8 +41,8 @@ var layerV2OwnerOnly = []string{
 	"HOLOS_MEMBER_S3_ACCESS_KEY_ID", "HOLOS_MEMBER_S3_SECRET_ACCESS_KEY",
 }
 
-// TestPersistenceLayerV2Rendered checks that the second version renders on
-// the demo clusters alone, which have the managed data services, beside the first.
+// TestPersistenceLayerV2Rendered checks that the root kind renders on the
+// demo clusters alone, which have the managed data services.
 func TestPersistenceLayerV2Rendered(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
 	if err != nil || len(dirs) == 0 {
@@ -56,8 +54,6 @@ func TestPersistenceLayerV2Rendered(t *testing.T) {
 		for _, f := range []string{
 			filepath.Join("machines-api", "appkind-"+layerV2Kind+".yaml"),
 			filepath.Join("app-definition", "resourcegraphdefinition-"+layerV2Def+".yaml"),
-			filepath.Join("machines-api", "appkind-"+layerKind+".yaml"),
-			filepath.Join("app-definition", "resourcegraphdefinition-"+layerDef+".yaml"),
 		} {
 			_, err := os.Stat(filepath.Join(dir, "components", f))
 			if got := err == nil; got != want {
@@ -74,7 +70,6 @@ func TestPersistenceLayerV2Rendered(t *testing.T) {
 func TestPersistenceLayerV2Kind(t *testing.T) {
 	dir := filepath.Join(repoRoot(t), marinaComponent("machines-api"))
 	spec := readYAMLMap(t, filepath.Join(dir, "appkind-"+layerV2Kind+".yaml"))["spec"].(map[string]any)
-	old := readYAMLMap(t, filepath.Join(dir, "appkind-"+layerKind+".yaml"))["spec"].(map[string]any)
 
 	if r := spec["record"].(map[string]any); r["kind"] != layerV2Record || r["plural"] != layerV2Plural {
 		t.Errorf("record %v, want %s, %s", r, layerV2Record, layerV2Plural)
@@ -85,9 +80,13 @@ func TestPersistenceLayerV2Kind(t *testing.T) {
 	if fmt.Sprint(spec["creators"]) != "[previews-worker]" {
 		t.Errorf("creators %v, want previews-worker alone", spec["creators"])
 	}
-	for _, k := range []string{"sets", "records", "machines"} {
-		if !reflect.DeepEqual(spec[k], old[k]) {
-			t.Errorf("%s %v, want onyx-root's %v", k, spec[k], old[k])
+	for k, want := range map[string]string{
+		"sets":     "map[root:true]",
+		"records":  "map[countsTowardMember:false max:2]",
+		"machines": "map[count:2 cpus:1 memoryMB:256]",
+	} {
+		if got := fmt.Sprint(spec[k]); got != want {
+			t.Errorf("%s %s, want %s", k, got, want)
 		}
 	}
 	if got := fmt.Sprint(spec["quota"]); got != "map[limitsMemory:256Mi requestsCPU:1 requestsMemory:256Mi]" {
@@ -110,7 +109,7 @@ func TestPersistenceLayerV2Kind(t *testing.T) {
 //
 //   - its schema holds the parameters to their patterns;
 //   - it makes no CloudNativePG Cluster, no StatefulSet, no Service, no
-//     Issuer and no Certificate, while the first version still does;
+//     Issuer and no Certificate;
 //   - it reads the services' records by the parameters, and their Secrets
 //     in the namespaces the records made, only for a service the layer's
 //     creator made;
@@ -124,7 +123,6 @@ func TestPersistenceLayerV2Kind(t *testing.T) {
 func TestPersistenceLayerV2Definition(t *testing.T) {
 	dir := filepath.Join(repoRoot(t), marinaComponent("app-definition"))
 	rgd := readYAMLMap(t, filepath.Join(dir, "resourcegraphdefinition-"+layerV2Def+".yaml"))
-	old := readYAMLMap(t, filepath.Join(dir, "resourcegraphdefinition-"+layerDef+".yaml"))
 
 	// The schema's parameters and their patterns.
 	spec := rgd["spec"].(map[string]any)["schema"].(map[string]any)["spec"].(map[string]any)
@@ -156,7 +154,7 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 		}
 	}
 
-	// No data service of its own, while the first version keeps its own.
+	// No data service of its own.
 	byID, ids := onyxResources(t, rgd)
 	if len(ids) < 2 || ids[0] != "claim" || ids[1] != "machinesAPI" {
 		t.Errorf("resources start %v, want claim and machinesAPI", ids)
@@ -169,17 +167,6 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 		switch k := fmt.Sprint(tpl["kind"]); k {
 		case "Cluster", "StatefulSet", "Service", "Issuer", "Certificate", "Database":
 			t.Errorf("%s: a %s, want no data service, CA or certificate of the layer's own", id, k)
-		}
-	}
-	oldByID, _ := onyxResources(t, old)
-	for _, id := range []string{"database", "statefulSetValkey", "serviceValkey", "certificateValkeyCA", "certificateValkeyTLS"} {
-		if oldByID[id] == nil {
-			t.Errorf("%s: the first version no longer has %s, which KRO would prune from the live layers", layerDef, id)
-		}
-	}
-	for id, r := range oldByID {
-		if r["externalRef"] != nil {
-			t.Errorf("%s: %s is an external reference", layerDef, id)
 		}
 	}
 
@@ -368,7 +355,7 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 		t.Errorf("the store reads %v, the set secrets read %v", granted, sources)
 	}
 
-	// machines-api's grant, as the first version's.
+	// machines-api's grant.
 	if got := fmt.Sprint(objs["roleMachinesAPISetSecrets"]["rules"]); got != "[map[apiGroups:[] resourceNames:["+setSecretName+" "+ownerSecretName+"] resources:[secrets] verbs:[get]]]" {
 		t.Errorf("machines-api's Role %s", got)
 	}
@@ -376,8 +363,8 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 
 // TestPersistenceLayerV2GuardCEL evaluates marina's kro-app-guard against
 // the writes KRO makes for an onyx-root-v2 layer: each child admitted in the
-// namespace its own Claim made, and refused in a namespace of the first
-// version's.
+// namespace its own Claim made, and refused in a namespace of another root
+// kind's.
 func TestPersistenceLayerV2GuardCEL(t *testing.T) {
 	dir := filepath.Join(repoRoot(t), marinaComponent("app-definition"))
 	const group = "machines.holos.run"
@@ -401,11 +388,11 @@ func TestPersistenceLayerV2GuardCEL(t *testing.T) {
 			}
 		}
 	}
-	guard.namespaceObject = claimNS(layerRecordKind)
+	guard.namespaceObject = claimNS(onyxRecordKind)
 	o := asChild(objs["secretManagedServices"], layerV2Record, group, fixtureName)
 	matched, failed := guard.admit(t, kroRequest("CREATE", o), o, nil)
 	if !matched || !strings.Contains(strings.Join(failed, "; "), "only where that Claim is of a root of the same kind") {
-		t.Errorf("the copy in a first version's namespace: matched %v, refused %v", matched, failed)
+		t.Errorf("the copy in an %s's namespace: matched %v, refused %v", onyxRecordKind, matched, failed)
 	}
 }
 

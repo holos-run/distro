@@ -94,10 +94,12 @@ func decodeBytes(t *testing.T, name string, data []byte) []map[string]any {
 }
 
 // removal is an entry of app_removals.yaml: a child of the definition on
-// main, by its id, that a change removes or renames on purpose.
+// main, by its id, that a change removes or renames on purpose, or a whole
+// definition on main, by its name, that a change removes with every child.
 type removal struct {
-	ID     string `yaml:"id"`
-	Reason string `yaml:"reason"`
+	ID         string `yaml:"id"`
+	Definition string `yaml:"definition"`
+	Reason     string `yaml:"reason"`
 }
 
 func readRemovals(t *testing.T, data []byte) []removal {
@@ -275,12 +277,23 @@ func definitionGate(base, next map[string]map[string]any, removals, baseRemovals
 		}
 	}
 	listed := map[string]removal{}
+	listedDefs := map[string]removal{}
 	for _, r := range added {
-		if r.ID == "" || strings.TrimSpace(r.Reason) == "" {
+		if (r.ID == "") == (r.Definition == "") || strings.TrimSpace(r.Reason) == "" {
 			problems = append(problems, fmt.Sprintf("%s: an entry needs an id and a reason: %+v", appRemovalsFile, r))
 			continue
 		}
+		if r.Definition != "" {
+			listedDefs[r.Definition] = r
+			continue
+		}
 		listed[r.ID] = r
+	}
+	// A definition the list names must be one the change removes whole.
+	for name := range listedDefs {
+		if base[name] == nil || next[name] != nil {
+			problems = append(problems, fmt.Sprintf("%s names definition %s, which this change does not remove: list only a definition the change removes", appRemovalsFile, name))
+		}
 	}
 
 	before, after := definitionChildren(base), definitionChildren(next)
@@ -300,6 +313,13 @@ func definitionGate(base, next map[string]map[string]any, removals, baseRemovals
 	for _, key := range keys {
 		id := childID(key)
 		object := before[key]
+		// A child of a definition the change removes whole, as the list
+		// names it, goes with it.
+		if def, _, _ := strings.Cut(key, "/"); next[def] == nil {
+			if _, ok := listedDefs[def]; ok {
+				continue
+			}
+		}
 		now, ok := after[key]
 		if !ok && len(afterByID[id]) == 1 {
 			now, ok = after[afterByID[id][0]]
@@ -486,6 +506,17 @@ func TestAppDefinitionGateCatches(t *testing.T) {
 	claimWithout := func(id string) func() map[string]map[string]any {
 		return func() map[string]map[string]any { return defs(base, without(claimDef, id)) }
 	}
+	// withoutDef is the committed definitions but the one named.
+	withoutDef := func(name string) func() map[string]map[string]any {
+		return func() map[string]map[string]any {
+			out := defs(base, claimDef)
+			if out[name] == nil {
+				t.Fatalf("the committed render has no definition %s", name)
+			}
+			delete(out, name)
+			return out
+		}
+	}
 
 	cases := []struct {
 		name      string
@@ -550,6 +581,10 @@ func TestAppDefinitionGateCatches(t *testing.T) {
 		{"another kind", appChange(func(o map[string]any) {
 			schema(o)["kind"] = "Application"
 		}), nil, nil, "schema.kind changes from App to Application"},
+		{"a removed definition", withoutDef("onyx-preview"), nil, nil, "child passwordOnyxWebDomain is renamed: onyx-preview: "},
+		{"a removed definition the list names", withoutDef("onyx-preview"), []removal{{Definition: "onyx-preview", Reason: "test"}}, nil, ""},
+		{"a listed definition the change does not remove", claimChange(func(map[string]any) {}), []removal{{Definition: "onyx-preview", Reason: "test"}}, nil, "names definition onyx-preview, which this change does not remove"},
+		{"an entry with both an id and a definition", withoutDef("onyx-preview"), []removal{{ID: "configMapProject", Definition: "onyx-preview", Reason: "test"}}, nil, "an entry needs an id and a reason"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

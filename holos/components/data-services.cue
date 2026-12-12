@@ -71,7 +71,7 @@ import (
 // enabled is where a cluster can run them: KRO's App definitions, a
 // machines-api that reads DataServiceKinds (0.45.0) from its namespace, its
 // data services in the mesh, and the pinned PostgreSQL and Valkey images the
-// persistence layer runs.
+// services run.
 DataServices: {
 	enabled: *false | bool
 	if KRO.app.enabled && Cluster.pins.machinesAPI.postgresql != _|_ && Cluster.pins.machinesAPI.valkey != _|_ {
@@ -219,12 +219,22 @@ DataServices: {
 		service: "valkey"
 		port:    6379
 		if Cluster.pins.machinesAPI.valkey != _|_ {
-			image: PersistenceLayer.valkey.image
+			image: "docker.io/valkey/valkey:\(Cluster.pins.machinesAPI.valkey.version)@\(Cluster.pins.machinesAPI.valkey.digest)"
 		}
-		// username is Valkey's one user, held to the persistence layer's
-		// ACL (PersistenceLayer.members.valkeyACL).
+		// username is Valkey's one user, held to acl.
 		username: "default"
-		uid:      PersistenceLayer.valkey.uid
+		// The valkey user of the alpine image.
+		uid: 999
+		// acl is the ACL of username, which every app attached to the
+		// service uses, since Onyx sends no user name: every command but
+		// the server's administration (@admin: CONFIG, SHUTDOWN, ACL
+		// SETUSER, REPLICAOF, CLIENT KILL, DEBUG, MONITOR and the rest),
+		// the three that empty a database at once, KEYS, which blocks the
+		// server on a large keyspace, RESTORE and MIGRATE, which take or
+		// send a serialized key, and the subcommands that flush, delete,
+		// kill or restore scripts and functions. Valkey also checks the
+		// payload of any DUMP format it reads (sanitize-dump-payload).
+		acl: "~* &* +@all -@admin -flushall -flushdb -swapdb -keys -restore -restore-asking -migrate -script|flush -script|kill -function|flush -function|delete -function|kill -function|restore"
 	}
 }
 

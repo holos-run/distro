@@ -233,7 +233,7 @@ KRO: {
 			// (rootKindExpression), which no definition can set, so that
 			// kro-app-guard admits a root's own child in a namespace only a
 			// Claim of a root of the same kind made: an App and an
-			// OnyxStandalone of one name never write into each other's
+			// OnyxStandaloneV2 of one name never write into each other's
 			// namespace.
 			rootKindLabel:      "machines.holos.run/root-kind"
 			rootKindExpression: "${schema.metadata.labels['\(instanceKindLabel)']}"
@@ -254,27 +254,24 @@ KRO: {
 		// others are the root kinds beside App, each a kind of app with a
 		// definition of its own that nests a Claim and a MachinesAPI of the
 		// record's name beside resources of its own (AppKinds,
-		// components/app-kinds.cue): onyx-standalone, where a cluster can
-		// run it (OnyxStandalone, components/onyx-standalone.cue). Each
+		// components/app-kinds.cue): onyx-standalone-v2, where a cluster can
+		// run it (OnyxStandalone, components/onyx-standalone.cue), and the
+		// persistence layer's kinds (PersistenceLayer). Each
 		// takes its names from App's space: app-record holds every root to
 		// the same name rules, and machines-api makes one record a name.
 		others: [...{kind: string, plural: string, definition: string}]
-		others: list.Concat([[if OnyxStandalone.enabled {
-			kind:       OnyxStandalone.kind
-			plural:     OnyxStandalone.plural
-			definition: OnyxStandalone.definition
-		}], [if PersistenceLayer.enabled for K in [PersistenceLayer.layer, PersistenceLayer.layerApp, PersistenceLayer.preview, PersistenceLayer.live] {
+		others: list.Concat([[if PersistenceLayer.enabled for K in [PersistenceLayer.layerApp, PersistenceLayer.preview, PersistenceLayer.live] {
 			kind:       K.kind
 			plural:     K.plural
 			definition: K.definition
-		}], [if OnyxStandalone.managed.enabled {
-			kind:       OnyxStandalone.managed.kind
-			plural:     OnyxStandalone.managed.plural
-			definition: OnyxStandalone.managed.definition
-		}], [if PersistenceLayer.managed.enabled {
-			kind:       PersistenceLayer.managed.layer.kind
-			plural:     PersistenceLayer.managed.layer.plural
-			definition: PersistenceLayer.managed.layer.definition
+		}], [if OnyxStandalone.enabled {
+			kind:       OnyxStandalone.kind
+			plural:     OnyxStandalone.plural
+			definition: OnyxStandalone.definition
+		}], [if PersistenceLayer.enabled {
+			kind:       PersistenceLayer.layer.kind
+			plural:     PersistenceLayer.layer.plural
+			definition: PersistenceLayer.layer.definition
 		}]])
 		// services are the record kinds of the managed data services
 		// (DataServices, components/data-services.cue): top-level records

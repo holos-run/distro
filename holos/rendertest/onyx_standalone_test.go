@@ -14,30 +14,30 @@ import (
 	"testing"
 )
 
-// The onyx-standalone kind (OnyxStandalone, components/onyx-standalone.cue):
-// its AppKind in the machines-api component and its definition in the
-// app-definition component.
+// The onyx-standalone-v2 kind (OnyxStandalone,
+// components/onyx-standalone.cue): its AppKind in the machines-api component
+// and its definition in the app-definition component. A person gets its
+// database with fly launch --db=mpg.
 const (
-	onyxKind       = "onyx-standalone"
-	onyxRecordKind = "OnyxStandalone"
-	onyxPlural     = "onyxstandalones"
-	onyxDefinition = "onyx-standalone"
+	onyxKind       = "onyx-standalone-v2"
+	onyxRecordKind = "OnyxStandaloneV2"
+	onyxPlural     = "onyxstandalonev2s"
+	onyxDefinition = "onyx-standalone-v2"
 	passthrough    = "machines.holos.run/tls-passthrough"
 	appSecretName  = "machines-api-secrets"
 	rootKindLabel  = "machines.holos.run/root-kind"
 )
 
-// onyxFlySecrets are the fly secrets the onyx-foss fork's
-// compose.standalone.yaml needs (deployment/fly/README.md), which the kind's
-// definition writes into the app's one Secret.
-var onyxFlySecrets = []string{
-	"POSTGRES_CA_PEM", "POSTGRES_DB", "POSTGRES_HOST", "POSTGRES_PASSWORD",
-	"POSTGRES_USER", "USER_AUTH_SECRET", "WEB_DOMAIN",
-}
+// onyxFlySecrets are the fly secrets the kind's definition writes into the
+// app's one Secret: those of the onyx-foss fork's compose.standalone.yaml
+// (deployment/fly/README.md) that are no database's. DATABASE_URL comes from
+// fly launch --db=mpg, and DATABASE_CA_PEM from machines-api's attachment at
+// the deploy.
+var onyxFlySecrets = []string{"USER_AUTH_SECRET", "WEB_DOMAIN"}
 
-// TestOnyxStandaloneRendered checks where the kind renders: on marina, which
-// holds the Anthropic key and pins the kind's PostgreSQL, its AppKind and its
-// definition; on every other cluster, neither, and no grant, guard entry or
+// TestOnyxStandaloneRendered checks where the kind renders: on the demo
+// clusters, which hold the Anthropic key and run the managed data services,
+// its AppKind and its definition; on every other cluster, neither, and no grant, guard entry or
 // CRD of its record.
 func TestOnyxStandaloneRendered(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
@@ -80,8 +80,9 @@ func TestOnyxStandaloneRendered(t *testing.T) {
 }
 
 // TestOnyxStandaloneKind checks marina's AppKind: the definition and record,
-// the caps, the registries the fork's compose copies from, and the
-// Anthropic credential, the first a kind lists.
+// the caps, a description that tells a person to launch it with --db=mpg,
+// the registries the fork's compose copies from, and the Anthropic
+// credential.
 func TestOnyxStandaloneKind(t *testing.T) {
 	kind := readYAMLMap(t, filepath.Join(repoRoot(t), marinaComponent("machines-api"), "appkind-"+onyxKind+".yaml"))
 	spec, _ := kind["spec"].(map[string]any)
@@ -110,8 +111,11 @@ func TestOnyxStandaloneKind(t *testing.T) {
 	if records["countsTowardMember"] != true || records["max"] != 1 {
 		t.Errorf("records %v, want one on the cluster, counted toward the member", records)
 	}
-	if d := fmt.Sprint(spec["description"]); !strings.Contains(d, "one Machine") || !strings.Contains(d, "--ha=false") {
-		t.Errorf("description %q does not say it runs one Machine, deployed with --ha=false", d)
+	d := fmt.Sprint(spec["description"])
+	for _, s := range []string{"fly launch --kind " + onyxKind, "--db=mpg", "--ha=false", "one Machine"} {
+		if !strings.Contains(d, s) {
+			t.Errorf("description %q does not say %q", d, s)
+		}
 	}
 	if regs := fmt.Sprint(spec["registries"]); regs != "[ghcr.io/holos-run docker.io/onyxdotapp]" {
 		t.Errorf("registries %s", regs)
@@ -143,11 +147,10 @@ func onyxResources(t *testing.T, rgd map[string]any) (map[string]map[string]any,
 
 // TestOnyxStandaloneDefinition checks marina's definition of the kind: it
 // nests a Claim and a MachinesAPI exactly as the App's does, but for the
-// Claim's quota, which is the kind's; its schema is App's; its database is
-// one CNPG instance whose -rw Service alone is a data service; and the fly
-// secrets the fork's compose needs are written into the app's one Secret,
-// read through a store that may read the Secrets they come from and no
-// other.
+// Claim's quota, which is the kind's; its schema is App's; it makes no
+// database of its own; and the fly secrets that are no database's are
+// written into the app's one Secret, read through a store that may read the
+// Secret they come from and no other.
 func TestOnyxStandaloneDefinition(t *testing.T) {
 	dir := filepath.Join(repoRoot(t), marinaComponent("app-definition"))
 	rgd := readYAMLMap(t, filepath.Join(dir, "resourcegraphdefinition-"+onyxDefinition+".yaml"))
@@ -208,40 +211,11 @@ func TestOnyxStandaloneDefinition(t *testing.T) {
 		}
 	}
 
-	// The database.
-	var db map[string]any
+	// No database of its own: a person gets one with fly launch --db=mpg.
 	for _, id := range ids {
-		if tpl := byID[id]["template"].(map[string]any); tpl["kind"] == "Cluster" && tpl["apiVersion"] == "postgresql.cnpg.io/v1" {
-			if db != nil {
-				t.Errorf("more than one CNPG Cluster")
-			}
-			db = tpl
-			if len(byID[id]["readyWhen"].([]any)) == 0 {
-				t.Errorf("the Cluster has no readyWhen")
-			}
+		if tpl := byID[id]["template"].(map[string]any); tpl["apiVersion"] == "postgresql.cnpg.io/v1" {
+			t.Errorf("%s is a CloudNativePG %v", id, tpl["kind"])
 		}
-	}
-	if db == nil {
-		t.Fatalf("no CNPG Cluster among %v", ids)
-	}
-	dbName := fmt.Sprint(db["metadata"].(map[string]any)["name"])
-	dbSpec := db["spec"].(map[string]any)
-	if dbSpec["instances"] != 1 {
-		t.Errorf("instances %v, want 1", dbSpec["instances"])
-	}
-	m := regexp.MustCompile(`^ghcr\.io/cloudnative-pg/postgresql:([0-9]+)\.`).FindStringSubmatch(fmt.Sprint(dbSpec["imageName"]))
-	if m == nil {
-		t.Errorf("imageName %v is not a pinned CNPG PostgreSQL", dbSpec["imageName"])
-	} else if major, _ := strconv.Atoi(m[1]); major < 17 {
-		t.Errorf("PostgreSQL %d: direct TLS needs 17 or later", major)
-	}
-	labels, _ := dbSpec["inheritedMetadata"].(map[string]any)["labels"].(map[string]any)
-	if labels[passthrough] != "true" {
-		t.Errorf("inheritedMetadata.labels %v, want %s: \"true\" on the Services CNPG makes", labels, passthrough)
-	}
-	disabled := fmt.Sprint(dbSpec["managed"].(map[string]any)["services"].(map[string]any)["disabledDefaultServices"])
-	if disabled != "[r ro]" {
-		t.Errorf("disabledDefaultServices %s, want [r ro]: -rw is the one data service", disabled)
 	}
 
 	// The fly secrets.
@@ -283,9 +257,6 @@ func TestOnyxStandaloneDefinition(t *testing.T) {
 	if !slices.Equal(keys, onyxFlySecrets) {
 		t.Errorf("fly secrets %v, want %v", keys, onyxFlySecrets)
 	}
-	if want := dbName + "-rw.${claim.status.namespace}.svc.cluster.local"; data["POSTGRES_HOST"] != want {
-		t.Errorf("POSTGRES_HOST %v, want %s, the name the server certificate holds", data["POSTGRES_HOST"], want)
-	}
 	if web := fmt.Sprint(data["WEB_DOMAIN"]); !regexp.MustCompile(`^https://\$\{schema\.metadata\.name\}\.app\.marina\.bank\.internal$`).MatchString(web) {
 		t.Errorf("WEB_DOMAIN %s", web)
 	}
@@ -307,8 +278,8 @@ func TestOnyxStandaloneDefinition(t *testing.T) {
 	if len(rules) != 1 || !slices.Equal(names, read) || fmt.Sprint(rules[0].(map[string]any)["verbs"]) != "[get]" {
 		t.Errorf("the store's Role %v, want get on exactly %v", rules, read)
 	}
-	if !slices.Contains(read, dbName+"-app") || !slices.Contains(read, dbName+"-ca") {
-		t.Errorf("the fly secrets read %v, want CNPG's %s-app and %s-ca", read, dbName, dbName)
+	if !slices.Equal(read, []string{"onyx-user-auth"}) {
+		t.Errorf("the fly secrets read %v, want onyx-user-auth alone", read)
 	}
 	kube := store["spec"].(map[string]any)["provider"].(map[string]any)["kubernetes"].(map[string]any)
 	if kube["remoteNamespace"] != "${claim.status.namespace}" {
@@ -318,6 +289,9 @@ func TestOnyxStandaloneDefinition(t *testing.T) {
 	// Secret it merges into.
 	if !strings.Contains(mustJSON(t, fly), "${machinesAPI.metadata.name}") {
 		t.Errorf("the fly secrets' ExternalSecret does not refer to the MachinesAPI, so KRO may make it before the Secret")
+	}
+	if strings.Contains(mustJSON(t, fly), "after-database") {
+		t.Errorf("the fly secrets' ExternalSecret waits for a database the kind does not make")
 	}
 }
 
@@ -332,7 +306,7 @@ func TestOnyxStandaloneGuards(t *testing.T) {
 	_, ids := onyxResources(t, rgd)
 
 	writers := readYAMLMap(t, filepath.Join(dir, "validatingadmissionpolicy-app-writers.yaml"))
-	if !strings.Contains(guardVariable(t, writers, "rooted"), `["App","`+onyxRecordKind+`"`) {
+	if !strings.Contains(guardVariable(t, writers, "rooted"), `"`+onyxRecordKind+`"`) {
 		t.Errorf("app-writers' rooted does not take an %s as a root", onyxRecordKind)
 	}
 	if rules := resourceRules(t, writers["spec"].(map[string]any)["matchConstraints"].(map[string]any)["resourceRules"]); !rules["machines.holos.run/"+onyxPlural] {
@@ -544,14 +518,14 @@ func TestOnyxStandaloneGuardCEL(t *testing.T) {
 			t.Errorf("%s: refused with %v, want %q", name, failed, want)
 		}
 	}
-	db := asChild(objs["database"], onyxRecordKind, group, fixtureName)
-	db["metadata"].(map[string]any)["name"] = "other"
-	refused("a database of another name", db, "renders no such child")
-	refused("the database written by an App", asChild(objs["database"], "App", group, fixtureName), "the definition of App renders no such child")
-	elsewhere := asChild(objs["database"], onyxRecordKind, group, fixtureName)
+	gen := asChild(objs["passwordOnyxUserAuth"], onyxRecordKind, group, fixtureName)
+	gen["metadata"].(map[string]any)["name"] = "other"
+	refused("a generator of another name", gen, "renders no such child")
+	refused("the generator written by an App", asChild(objs["passwordOnyxUserAuth"], "App", group, fixtureName), "the definition of App renders no such child")
+	elsewhere := asChild(objs["passwordOnyxUserAuth"], onyxRecordKind, group, fixtureName)
 	elsewhere["metadata"].(map[string]any)["namespace"] = "other-app"
 	guard.namespaceObject = claimNS("other-app")
-	refused("the database in another root's namespace", elsewhere, "renders no such child")
+	refused("the generator in another root's namespace", elsewhere, "renders no such child")
 	guard.namespaceObject = claimNS(fixtureName)
 	role := asChild(objs["roleOnyxSecretsReader"], onyxRecordKind, group, fixtureName)
 	rule := role["rules"].([]any)[0].(map[string]any)
@@ -561,8 +535,8 @@ func TestOnyxStandaloneGuardCEL(t *testing.T) {
 	binding["subjects"].([]any)[0].(map[string]any)["name"] = "default"
 	refused("the store's RoleBinding to another ServiceAccount", binding, "its roleRef and subjects are not")
 
-	// An App and an OnyxStandalone of one name: the namespace an App's
-	// Claim made, labelled for App, takes none of an OnyxStandalone's
+	// An App and an OnyxStandaloneV2 of one name: the namespace an App's
+	// Claim made, labelled for App, takes none of an OnyxStandaloneV2's
 	// children, and one with no root-kind label neither.
 	for _, rk := range []string{"App", ""} {
 		ns := claimNS(fixtureName)
@@ -572,11 +546,11 @@ func TestOnyxStandaloneGuardCEL(t *testing.T) {
 			labels[rootKindLabel] = rk
 		}
 		guard.namespaceObject = ns
-		refused("the database in the namespace of an App's Claim, root-kind "+rk, asChild(objs["database"], onyxRecordKind, group, fixtureName), "only where that Claim is of a root of the same kind")
+		refused("the generator in the namespace of an App's Claim, root-kind "+rk, asChild(objs["passwordOnyxUserAuth"], onyxRecordKind, group, fixtureName), "only where that Claim is of a root of the same kind")
 	}
 	guard.namespaceObject = claimNS(fixtureName)
 
-	// app-writers: KRO creates the Claim an OnyxStandalone of the same name
+	// app-writers: KRO creates the Claim an OnyxStandaloneV2 of the same name
 	// nests.
 	wp := readYAMLMap(t, filepath.Join(dir, "validatingadmissionpolicy-app-writers.yaml"))
 	if _, ok := wp["spec"].(map[string]any)["matchConditions"]; !ok {
@@ -587,7 +561,7 @@ func TestOnyxStandaloneGuardCEL(t *testing.T) {
 	req := kroRequest("CREATE", claim)
 	req["kind"] = map[string]any{"group": group, "version": "v1alpha1", "kind": "Claim"}
 	if matched, failed := writers.admit(t, req, claim, nil); !matched || len(failed) > 0 {
-		t.Errorf("app-writers on KRO's create of an OnyxStandalone's Claim: matched %v, refused %v", matched, failed)
+		t.Errorf("app-writers on KRO's create of an OnyxStandaloneV2's Claim: matched %v, refused %v", matched, failed)
 	}
 
 	// The Claim's Namespace names its root's kind from the instance kind
