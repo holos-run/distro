@@ -516,6 +516,37 @@ func TestDataServiceAttachmentsCEL(t *testing.T) {
 	}
 }
 
+// TestReadyMarkOnALayerWithAPostgresParameter checks that app-record-ready
+// lets machines-api write the ready mark of an onyx-root-v2 layer, whose
+// spec.postgres is its managed Postgres's id, a string, not the users and
+// databases of a managed Postgres's spec.postgres.
+func TestReadyMarkOnALayerWithAPostgresParameter(t *testing.T) {
+	dir := filepath.Join(repoRoot(t), marinaComponent("app-definition"))
+	policy := newPolicyEval(t, readYAMLMap(t, filepath.Join(dir, "validatingadmissionpolicy-app-record-ready.yaml")))
+	record := func(ann map[string]any, pg string) map[string]any {
+		return map[string]any{
+			"apiVersion": "machines.holos.run/v1alpha1",
+			"kind":       "PersistenceLayerV2",
+			"metadata":   map[string]any{"name": "onyx-v2", "annotations": ann},
+			"spec":       map[string]any{"schema": "6fb778103ec0", "postgres": pg, "valkey": "onyx-v2-valkey"},
+		}
+	}
+	request := map[string]any{
+		"operation": "UPDATE",
+		"name":      "onyx-v2",
+		"kind":      map[string]any{"kind": "PersistenceLayerV2"},
+		"resource":  map[string]any{"group": "machines.holos.run", "resource": "persistencelayerv2s"},
+		"userInfo":  map[string]any{"username": "system:serviceaccount:machines-api:machines-api"},
+	}
+	old := record(map[string]any{}, "j8xm9c7jbr26hmd2")
+	if matched, failed := policy.admit(t, request, record(map[string]any{"machines.holos.run/ready-at": "2026-12-12T04:26:00Z"}, "j8xm9c7jbr26hmd2"), old); !matched || len(failed) > 0 {
+		t.Errorf("the ready mark: matched %v, refused %v", matched, failed)
+	}
+	if _, failed := policy.admit(t, request, record(map[string]any{}, "aaaaaaaaaaaaaaaa"), old); len(failed) == 0 {
+		t.Error("a changed spec.postgres was admitted")
+	}
+}
+
 // evalKRO evaluates a KRO expression, without its ${ and }, with vars, in
 // an environment close enough to KRO 0.10's for the definitions' own
 // expressions: optional types, and the strings, lists, bindings,
