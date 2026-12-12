@@ -267,6 +267,10 @@ KRO: {
 			kind:       K.kind
 			plural:     K.plural
 			definition: K.definition
+		}], [if OnyxStandalone.managed.enabled {
+			kind:       OnyxStandalone.managed.kind
+			plural:     OnyxStandalone.managed.plural
+			definition: OnyxStandalone.managed.definition
 		}], [if PersistenceLayer.managed.enabled {
 			kind:       PersistenceLayer.managed.layer.kind
 			plural:     PersistenceLayer.managed.layer.plural

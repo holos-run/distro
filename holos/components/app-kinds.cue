@@ -79,7 +79,8 @@ import (
 // app is machines-api's default kind: the App definition (KRO.app), with the
 // caps every app had before kinds. onyx-standalone, where a cluster can run
 // it, is the first kind of a definition of its own (OnyxStandalone,
-// components/onyx-standalone.cue), and the first that lists a credential.
+// components/onyx-standalone.cue), and the first that lists a credential;
+// onyx-standalone-v2 is its second version, on a Managed Postgres.
 AppKinds: [NAME=string]: apps.#AppKind & {
 	name: NAME
 	// A kind's provider is one the distro defines, enabled here or not, so
@@ -187,6 +188,30 @@ if OnyxStandalone.enabled {
 				key: MachinesAPI.credentials.platformSecrets[OnyxStandalone.credential.secret].key
 			}]
 		}
+	}
+}
+
+// onyx-standalone-v2 is the kind's second version (OnyxStandalone.managed,
+// components/onyx-standalone.cue): an Onyx preview on a Managed Postgres
+// that fly launch --db=mpg makes, as on Fly.io. It is onyx-standalone's but
+// for the definition, the record and the description, which tells a person
+// how to launch it: its Machine, quota, registries and credential are the
+// same. Its namespace runs no pod, and the quota still admits one of its
+// Machines, as every kind's must.
+if OnyxStandalone.managed.enabled {
+	let M = OnyxStandalone.managed
+	AppKinds: (M.name): {
+		let Old = AppKinds["onyx-standalone"]
+		provider:    "machinesAPI"
+		description: "An Onyx preview on a Managed Postgres, from the holos-run/onyx-foss fork's fly.standalone.toml. Launch it with fly launch --kind \(M.name) --db=mpg --ha=false: it runs one Machine, since two would race alembic on the one database."
+		definition:  M.definition
+		record: {
+			apiVersion: "\(KRO.app.group)/\(KRO.app.version)"
+			kind:       M.kind
+			plural:     M.plural
+		}
+		labels: Old.labels
+		providers: machinesAPI: Old.providers.machinesAPI
 	}
 }
 

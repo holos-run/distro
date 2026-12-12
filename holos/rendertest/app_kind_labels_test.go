@@ -64,6 +64,12 @@ var demoKindLabelKeys = map[string][]string{
 		"capability.holos.run/sleep-wake",
 		"provider.holos.run/name",
 	},
+	"onyx-standalone-v2": {
+		"capability.holos.run/compose-containers",
+		"capability.holos.run/egress-credentials",
+		"capability.holos.run/sleep-wake",
+		"provider.holos.run/name",
+	},
 }
 
 // TestAppKindLabels checks the label keys of every AppKind the committed
