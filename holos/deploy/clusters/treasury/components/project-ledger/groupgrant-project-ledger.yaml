@@ -1,0 +1,13 @@
+apiVersion: authenticator.holos.run/v1alpha1
+kind: GroupGrant
+metadata:
+    labels:
+        holos.run/project: ledger
+    name: project-ledger
+    namespace: seabank-authenticator
+spec:
+    backendRef:
+        name: kubernetes
+    groups:
+        - /projects/ledger/roles/editor
+        - /projects/ledger/roles/owner

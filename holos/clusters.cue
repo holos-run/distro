@@ -497,8 +497,7 @@ import (
 	// once per cluster at bootstrap from ceph auth get-key, and an
 	// ExternalSecret copies it into the driver's namespace under the same name
 	// (README.md, "Storage"). Each cluster on the site takes a pool and a user
-	// of its own, <cluster>-rbd and <cluster>; treasury's are the exception
-	// recorded on its entry. The cluster takes ceph-csi-rbd, whose ceph-rbd is
+	// of its own, <cluster>-rbd and <cluster>. The cluster takes ceph-csi-rbd, whose ceph-rbd is
 	// the default class, and the site must have a Ceph cluster for the pool to
 	// be in (cephCluster, below).
 	//
@@ -983,8 +982,13 @@ sites: garage: {
 
 // treasury is the first garage cluster, in slot 1, its nodes on the k8s vnet
 // from its apiServer address, the slot's first: treasury-cp-1 there and
-// treasury-general-1 to -3 on the next three. It takes the first four
-// addresses of the ingress range, and every optional component.
+// treasury-general-1 to -3 on the next three, one worker on each R620. It
+// takes the first block of the ingress range. It was rebuilt on 2026-12-12
+// for the demos: its nodes' disks are on each host's SSD pool, not the
+// spinning disks under every other cluster's (diskStorage in its
+// talosvm.json), and it takes marina's demo stack, Substrate, kagent,
+// ToolHive, machines-api and KRO, but not Kyverno and Kargo: it syncs git
+// and does not promote.
 clusters: treasury: {
 	site: sites.garage
 	components: [
@@ -995,9 +999,33 @@ clusters: treasury: {
 		"toolhive-crds",
 		"toolhive-operator",
 		"toolhive",
+		"machines-api",
+		"kro",
+		"app-definition",
 	]
+	// kubernetesVersion in its talosvm.json.
+	kubernetesVersion: "1.37.2"
 	// It syncs holos-run/distro's main, signed with either key.
 	source: upstream
+	// It is not a production landing zone: machines-api admits the guard
+	// rails marked to admit and writes their findings on the Release.
+	production: false
+	// Its one region, which machines-api serves: tre, a code of its own,
+	// which is no Fly.io region.
+	region: {
+		code: "tre"
+		name: "Treasury, garage"
+	}
+	// The site's owner is the one member of machines-api's organization
+	// until the demos move here.
+	providers: machinesAPI: organizationMembers: "jeff@bank.internal": {}
+	// marina's caps, so the demos fit when they move here: a plain app, a
+	// standalone preview, a persistence layer, two previews of it and the
+	// layer's three apps, with room for the next layer.
+	providers: machinesAPI: apps: perMember: 10
+	// The platform project holds the Anthropic key, which the preview kinds'
+	// credential names.
+	providers: machinesAPI: apps: platformSecrets: ["anthropic-api-key"]
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.
 	registry: quay: {}
@@ -1005,16 +1033,21 @@ clusters: treasury: {
 		start: "10.20.0.30"
 		stop:  "10.20.0.33"
 	}
-	// The control plane endpoint, treasury-cp-1.
-	serviceAccountIssuer: "https://10.20.0.50:6443"
+	// The control plane endpoint, endpoint in its talosvm.json: a name, which
+	// the router answers with treasury-cp-1's address. apiServer.address stays
+	// the address, since ToolHive's NetworkPolicy takes an ipBlock.
+	serviceAccountIssuer: "https://api.treasury.bank.internal:6443"
 	apiServer: address: "10.20.0.50"
-	// Volumes are images in k8s-rbd, as client.k8s. These names are a recorded
-	// exception to <cluster>-rbd and <cluster>: they came first, and the rename
-	// planned in the Talos_Kubernetes_Layer planning project died with it.
+	// Volumes are images in treasury-rbd, as client.treasury, on Ceph's SSDs.
 	storage: ceph: {
-		pool: "k8s-rbd"
-		user: "k8s"
+		pool: "treasury-rbd"
+		user: "treasury"
 	}
+	// marina's sizing, on the same 4-CPU, 32 GiB general nodes: each gVisor
+	// worker books its node's 4 CPUs and 16448Mi of its memory, so a
+	// persistence layer and two Onyx previews fit the three workers.
+	sizing: gvisorWorkerCPU:    "4"
+	sizing: gvisorWorkerMemory: "16448Mi"
 }
 
 // cartography is the second garage cluster, in slot 2, its nodes on the k8s

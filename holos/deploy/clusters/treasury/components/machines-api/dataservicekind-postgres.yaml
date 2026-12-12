@@ -1,0 +1,47 @@
+apiVersion: machines.holos.run/v1alpha1
+kind: DataServiceKind
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  labels:
+    app.kubernetes.io/name: machines-api
+  name: postgres
+  namespace: machines-api
+spec:
+  creators:
+  - previews-worker
+  defaults:
+    postgresMajorVersion: 18
+  definition: managed-postgres
+  description: 'Managed PostgreSQL for fly mpg: one CloudNativePG instance of the
+    plan''s size, with TLS alone and a CA of its own.'
+  plans:
+  - cpu: 250m
+    diskGB: 1
+    displayName: Development, 256 MB
+    id: dev-256
+    memoryMB: 256
+  - cpu: 500m
+    default: true
+    diskGB: 10
+    displayName: Basic, 1 GB
+    id: basic
+    memoryMB: 1024
+  - cpu: "1"
+    diskGB: 20
+    displayName: Starter, 2 GB
+    id: starter
+    memoryMB: 2048
+  product: postgres
+  quota:
+    limitsMemory: 4Gi
+    requestsCPU: "2"
+    requestsMemory: 4Gi
+    requestsStorage: 25Gi
+  record:
+    apiVersion: machines.holos.run/v1alpha1
+    kind: ManagedPostgres
+    plural: managedpostgreses
+  records:
+    max: 4
+    maxPerCreator: 2

@@ -1,0 +1,87 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: app-writers
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - machines.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - apps
+                - apps/status
+                - claims
+                - claims/status
+                - machinesapis
+                - machinesapis/status
+                - onyxstandalones
+                - onyxstandalones/status
+                - persistencelayers
+                - persistencelayers/status
+                - layerapps
+                - layerapps/status
+                - onyxpreviews
+                - onyxpreviews/status
+                - onyxlives
+                - onyxlives/status
+                - persistencelayerv2s
+                - persistencelayerv2s/status
+                - managedpostgreses
+                - managedpostgreses/status
+                - managedvalkeys
+                - managedvalkeys/status
+    validations:
+        - expression: request.operation != 'CREATE' || variables.nested || variables.writer
+          message: Only the Machines service may create an app record.
+          messageExpression: '''Only the Machines service may create '' + variables.what + '', and '' + variables.user + '' is not it: create the app through the Machines service.'''
+          reason: Forbidden
+        - expression: request.operation != 'CREATE' || !variables.nested || (variables.user == 'system:serviceaccount:kro:kro' && variables.rooted)
+          message: Only KRO may create a Claim or a MachinesAPI, as the child of an app record of the same name.
+          messageExpression: 'variables.user == ''system:serviceaccount:kro:kro'' ? ''KRO may create '' + variables.what + '' only as the child of an app record named '' + request.name + '', whose applyset and instance labels it carries.'' : ''Only KRO may create '' + variables.what + '', as the child of an app record of the same name, and '' + variables.user + '' is not KRO.'''
+          reason: Forbidden
+        - expression: request.operation != 'UPDATE' || !variables.status || variables.user == 'system:serviceaccount:kro:kro'
+          message: Only KRO may write the status of an app record, a Claim or a MachinesAPI.
+          messageExpression: '''Only KRO may write the status of '' + variables.what + '', and '' + variables.user + '' is not KRO.'''
+          reason: Forbidden
+        - expression: request.operation != 'UPDATE' || variables.status || variables.nested || variables.writer || (variables.user == 'system:serviceaccount:kro:kro' && variables.metadataOnly) || (variables.user == 'system:serviceaccount:kube-system:generic-garbage-collector' && variables.finalizersOnly)
+          message: Only the Machines service may change an app record.
+          messageExpression: 'variables.user == ''system:serviceaccount:kro:kro'' ? ''KRO may change only the finalizers, the status and its own labels and annotations of '' + variables.what + '', not its spec or other metadata.'' : ''Only the Machines service may change '' + variables.what + '', and '' + variables.user + '' is not it.'''
+          reason: Forbidden
+        - expression: request.operation != 'UPDATE' || variables.status || !variables.nested || (variables.user == 'system:serviceaccount:kro:kro' && variables.rooted) || (variables.user == 'system:serviceaccount:kube-system:generic-garbage-collector' && variables.finalizersOnly)
+          message: Only KRO may change a Claim or a MachinesAPI, which stays the child of the app record of its name.
+          messageExpression: 'variables.user == ''system:serviceaccount:kro:kro'' ? ''KRO may change '' + variables.what + '' only as the child of the app record named '' + request.name + '', whose applyset and instance labels it keeps.'' : ''Only KRO may change '' + variables.what + '', and '' + variables.user + '' is not KRO.'''
+          reason: Forbidden
+        - expression: request.operation != 'DELETE' || variables.nested || variables.writer || request.userInfo.?groups.orValue([]).exists(g, g in ["/platform/owners","system:masters"])
+          message: Only the Machines service and the platform's owners may delete an app record.
+          messageExpression: '''Only the Machines service and the platform\''s owners may delete '' + variables.what + '', and '' + variables.user + '' is neither.'''
+          reason: Forbidden
+        - expression: request.operation != 'DELETE' || !variables.nested || variables.user == 'system:serviceaccount:kro:kro' || request.userInfo.?groups.orValue([]).exists(g, g in ["/platform/owners","system:masters"])
+          message: 'Only KRO and the platform''s owners may delete a Claim or a MachinesAPI: delete the app record that nests it. Deleting either deletes what it made, the app''s namespace or its Quay organization and images.'
+          messageExpression: '''Only KRO and the platform\''s owners may delete '' + variables.what + '', and '' + variables.user + '' is neither: delete the app record '' + request.name + '', which nests it. Deleting either deletes what it made, the app\''s namespace or its Quay organization and images.'''
+          reason: Forbidden
+    variables:
+        - expression: request.userInfo.username
+          name: user
+        - expression: request.userInfo.username in ["system:serviceaccount:machines-api:machines-api"]
+          name: writer
+        - expression: has(request.subResource) && request.subResource == 'status'
+          name: status
+        - expression: request.resource.resource in ["claims","machinesapis"]
+          name: nested
+        - expression: request.kind.kind + ' ' + request.name
+          name: what
+        - expression: object.metadata.?labels[?'applyset.kubernetes.io/part-of'].orValue('') != '' && object.metadata.?labels[?'kro.run/instance-kind'].orValue('') in ["App","OnyxStandalone","PersistenceLayer","LayerApp","OnyxPreview","OnyxLive","PersistenceLayerV2"] && object.metadata.?labels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run' && object.metadata.?labels[?'kro.run/instance-name'].orValue('') == object.metadata.name
+          name: rooted
+        - expression: request.operation == 'UPDATE' && has(object.spec) == has(oldObject.spec) && (!has(object.spec) || object.spec == oldObject.spec) && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) && (object.metadata.?labels.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || (k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.?labels.orValue({})[k] == object.metadata.?labels.orValue({})[k])) && oldObject.metadata.?labels.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || k in object.metadata.?labels.orValue({}))) && (object.metadata.?annotations.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || (k in oldObject.metadata.?annotations.orValue({}) && oldObject.metadata.?annotations.orValue({})[k] == object.metadata.?annotations.orValue({})[k])) && oldObject.metadata.?annotations.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || k in object.metadata.?annotations.orValue({})))
+          name: metadataOnly
+        - expression: request.operation == 'UPDATE' && has(object.spec) == has(oldObject.spec) && (!has(object.spec) || object.spec == oldObject.spec) && (object.metadata.?labels.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || (k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.?labels.orValue({})[k] == object.metadata.?labels.orValue({})[k])) && oldObject.metadata.?labels.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || k in object.metadata.?labels.orValue({}))) && (object.metadata.?annotations.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || (k in oldObject.metadata.?annotations.orValue({}) && oldObject.metadata.?annotations.orValue({})[k] == object.metadata.?annotations.orValue({})[k])) && oldObject.metadata.?annotations.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || k in object.metadata.?annotations.orValue({})))
+          name: finalizersOnly

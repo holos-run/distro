@@ -2,7 +2,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
     annotations:
-        argocd.argoproj.io/sync-wave: "36"
+        argocd.argoproj.io/sync-wave: "39"
     name: project-checkout
     namespace: argocd
 spec:
@@ -25,3 +25,4 @@ spec:
             limit: 10
         syncOptions:
             - ServerSideApply=true
+            - SkipDryRunOnMissingResource=true

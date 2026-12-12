@@ -1,0 +1,64 @@
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "1"
+    labels:
+        holos.run/component: app-definition
+    name: app
+spec:
+    resources:
+        - id: claim
+          readyWhen:
+            - ${claim.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == claim.metadata.generation)}
+          template:
+            apiVersion: machines.holos.run/v1alpha1
+            kind: Claim
+            metadata:
+                name: ${schema.metadata.name}
+            spec:
+                creator:
+                    email: ${schema.spec.creator.email}
+                    username: ${schema.spec.creator.username}
+        - id: machinesAPI
+          readyWhen:
+            - ${machinesAPI.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == machinesAPI.metadata.generation)}
+          template:
+            apiVersion: machines.holos.run/v1alpha1
+            kind: MachinesAPI
+            metadata:
+                name: ${schema.metadata.name}
+            spec:
+                creator:
+                    email: ${schema.spec.creator.email}
+                    username: ${schema.spec.creator.username}
+                namespace: ${claim.status.namespace}
+    schema:
+        additionalPrinterColumns:
+            - jsonPath: .spec.creator.username
+              name: Creator
+              type: string
+            - jsonPath: .status.state
+              name: State
+              type: string
+            - jsonPath: .metadata.creationTimestamp
+              name: Age
+              type: date
+        apiVersion: v1alpha1
+        categories:
+            - machines-api
+        group: machines.holos.run
+        kind: App
+        plural: apps
+        scope: Cluster
+        spec:
+            creator: Creator | required=true immutable=true description="Who created the App."
+            org: string | required=true immutable=true enum="treasury" description="The Machines service's organization the App is in."
+        status:
+            namespace: ${claim.status.namespace}
+        types:
+            Creator:
+                email: string | required=true immutable=true pattern="^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$" description="The creator's email, by which holos-controller finds them in the realm."
+                issuer: string | required=true immutable=true description="The issuer of the creator's OIDC token."
+                subject: string | required=true immutable=true description="The subject of the creator's OIDC token."
+                username: string | required=true immutable=true maxLength=253 pattern="^[a-z0-9]+([-.][a-z0-9]+)*$" description="The creator's Keycloak username, the App's owner."

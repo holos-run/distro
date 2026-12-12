@@ -62,6 +62,27 @@ spec:
         - allowedRoutes:
             kinds:
                 - group: gateway.networking.k8s.io
+                  kind: HTTPRoute
+            namespaces:
+                from: Selector
+                selector:
+                    matchExpressions:
+                        - key: kubernetes.io/metadata.name
+                          operator: In
+                          values:
+                            - machines-api
+          hostname: '*.app.treasury.bank.internal'
+          name: apps
+          port: 443
+          protocol: HTTPS
+          tls:
+            certificateRefs:
+                - kind: Secret
+                  name: apps-wildcard-tls
+            mode: Terminate
+        - allowedRoutes:
+            kinds:
+                - group: gateway.networking.k8s.io
                   kind: TLSRoute
             namespaces:
                 from: Selector

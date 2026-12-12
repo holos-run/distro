@@ -147,7 +147,7 @@ func run(dir string, args ...string) (string, error) {
 
 // TestClaimSandboxClass checks that a claim may ask only for a sandbox class
 // each of its clusters runs (claimSandboxClasses, collections.cue): microvm on
-// treasury, which runs gVisor alone, fails cue vet at the root, which CI's
+// cartography, which runs gVisor alone, fails cue vet at the root, which CI's
 // Render job runs first, and holos's render of the claim's own component,
 // project-<claim>, and of its binding's, product-planboard-<claim>, each with
 // the claim, the class and the cluster in the message. The product's matters
@@ -157,7 +157,7 @@ func run(dir string, args ...string) (string, error) {
 // on an error anywhere in the instance, holos only on one in what it renders,
 // so only holos shows that each component folds the check into what it
 // renders. On marina, which runs the class, all three pass, as they do for a
-// claim on treasury that says nothing and so takes gvisor.
+// claim on cartography that says nothing and so takes gvisor.
 //
 // It runs only with RENDERTEST_TOOLS=1, which CI's Render job sets, and then
 // fails without cue or holos; without the
@@ -167,16 +167,16 @@ func TestClaimSandboxClass(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
-	const message = `claim sandbox-class-test asks for sandbox class microvm, which cluster treasury does not run: its sandboxClasses are gvisor (clusters.cue)`
+	const message = `claim sandbox-class-test asks for sandbox class microvm, which cluster cartography does not run: its sandboxClasses are gvisor (clusters.cue)`
 	for _, tc := range []struct {
 		name    string
 		cluster string
 		runtime string
 		fails   bool
 	}{
-		{name: "microvm on treasury", cluster: "treasury", runtime: `runtime: sandboxClass: "microvm"`, fails: true},
+		{name: "microvm on cartography", cluster: "cartography", runtime: `runtime: sandboxClass: "microvm"`, fails: true},
 		{name: "microvm on marina", cluster: "marina", runtime: `runtime: sandboxClass: "microvm"`},
-		{name: "default on treasury", cluster: "treasury"},
+		{name: "default on cartography", cluster: "cartography"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := module(t, map[string]string{

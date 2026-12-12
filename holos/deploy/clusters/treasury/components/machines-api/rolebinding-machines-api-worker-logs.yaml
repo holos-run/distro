@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: machines-api-worker-logs
+  namespace: ate-workers
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: machines-api-worker-logs
+subjects:
+- kind: ServiceAccount
+  name: machines-api
+  namespace: machines-api

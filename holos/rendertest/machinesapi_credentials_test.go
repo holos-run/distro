@@ -93,7 +93,7 @@ func egressProviderArgs(t *testing.T, substrate string) []string {
 // heldSecrets are the clusters whose providers.machinesAPI.apps.platformSecrets
 // (clusters.cue) lists the Anthropic key, as the platform project holds it
 // there.
-var heldSecrets = map[string]bool{"marina": true}
+var heldSecrets = demoClusters
 
 // TestMachinesAPICredentials checks the committed render: the credentials
 // follow the pinned release, so a cluster before 0.29.0 has no provider

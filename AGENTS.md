@@ -81,7 +81,7 @@ being useful to read about at the point where the next one starts.
 | --- | --- | --- |
 | 1. Look | Clone, render, read the manifests. Change the brand or add a claim and see the diff. | Linux (x86_64 or arm64) or macOS (arm64); git, curl, tar, gzip, bash, and sha256sum or shasum; about 500 MB of disk. Under 275 MB downloaded: the clone and the tools with talosctl came to 275 MB (`holos/README.md`, One command, the table), and rung 1 does not need talosctl. The tools and the render take about a minute: on a 16-core Linux machine on 2026-12-05, 26 s for the vet, 25 s for the render and 53 s for `render.sh` in all; on a fresh Debian 13 VM with 8 vCPUs and 16 GiB on 2026-11-30, before holos v0.107.0, 43 s for the tools and the render together (`docs/getting-started.md`, Rung 1: look). No cluster, no sudo, nothing written outside the clone. |
 | 2. Build | `tidepool`, a cluster of your own, with your workload deployed through a claim behind sign-in. | See below. |
-| 3. Run it for real | Talos on Proxmox as the garage runs it, then a cloud. | The garage: three Proxmox hosts, each with 2 Xeon E5-2670 (16 cores) and 251 GiB, running Ceph (`providers/proxmox/README.md`, Inventory). A cluster like `treasury` is one control plane VM of 2 cores, 8 GiB and 32 GiB of disk, and three workers of 4 cores, 16 GiB and 64 GiB each: 14 cores, 56 GiB of memory and 224 GiB of disk (`Default` in `providers/talos/config.go`, the sizes treasury keeps; its own `talosvm.json` is in the garage's site directory, which is private). Its time and downloads were not measured. A cloud's cost is unknown: it has not been built. |
+| 3. Run it for real | Talos on Proxmox as the garage runs it, then a cloud. | The garage: three Proxmox hosts, each with 2 Xeon E5-2670 (16 cores) and 251 GiB, running Ceph (`providers/proxmox/README.md`, Inventory). The smallest garage cluster is one control plane VM of 2 cores, 8 GiB and 32 GiB of disk, and three workers of 4 cores, 16 GiB and 64 GiB each: 14 cores, 56 GiB of memory and 224 GiB of disk (`Default` in `providers/talos/config.go`; each cluster's own `talosvm.json` is in the garage's site directory, which is private). Its time and downloads were not measured. A cloud's cost is unknown: it has not been built. |
 
 Rung 1's commands are in `docs/getting-started.md`, Rung 1: look. Rung 2's are
 in `docs/getting-started.md`, Rung 2: tidepool on your machine, from the
@@ -385,6 +385,6 @@ AWS account. Side by side, the maintainer's sketch of that last part:
 
 The platform renders none of the AWS parts today, and no cluster's issuer
 could serve one: every `serviceAccountIssuer` in `holos/clusters.cue` is
-private. tidepool's is an address in its Docker subnet, treasury's and
-cartography's are addresses in the node network, and marina's, shipyard's and ate1's are
+private. tidepool's is an address in its Docker subnet, cartography's is an
+address in the node network, and treasury's, marina's, shipyard's and ate1's are
 under `bank.internal`. A cloud cluster would need an issuer AWS can reach.

@@ -1,0 +1,40 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: kro-crd-guard
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: request.userInfo.username == 'system:serviceaccount:kro:kro'
+    name: kro
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - apiextensions.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - customresourcedefinitions
+  validations:
+  - expression: (request.operation == 'DELETE' || object.metadata.?labels[?'kro.run/owned'].orValue('')
+      == 'true') && (request.operation == 'CREATE' || oldObject.metadata.?labels[?'kro.run/owned'].orValue('')
+      == 'true')
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' CustomResourceDefinition
+      '' + request.name + '': KRO writes only the CRDs it generates, labelled kro.run/owned'''
+    reason: Forbidden
+  - expression: request.name in ["apps.machines.holos.run","claims.machines.holos.run","machinesapis.machines.holos.run","onyxstandalones.machines.holos.run","persistencelayers.machines.holos.run","layerapps.machines.holos.run","onyxpreviews.machines.holos.run","onyxlives.machines.holos.run","persistencelayerv2s.machines.holos.run","managedpostgreses.machines.holos.run","managedvalkeys.machines.holos.run"]
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' CustomResourceDefinition
+      '' + request.name + '': on this cluster KRO generates the CRDs of the kinds
+      of app and the compositions they nest, and of the kinds of managed data service,
+      apps.machines.holos.run, claims.machines.holos.run, machinesapis.machines.holos.run,
+      onyxstandalones.machines.holos.run, persistencelayers.machines.holos.run, layerapps.machines.holos.run,
+      onyxpreviews.machines.holos.run, onyxlives.machines.holos.run, persistencelayerv2s.machines.holos.run,
+      managedpostgreses.machines.holos.run, managedvalkeys.machines.holos.run, and
+      no other'''
+    reason: Forbidden

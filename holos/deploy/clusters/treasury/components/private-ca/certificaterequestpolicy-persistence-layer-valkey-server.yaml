@@ -1,0 +1,26 @@
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+    name: persistence-layer-valkey-server
+spec:
+    allowed:
+        dnsNames:
+            required: true
+            validations:
+                - message: must be the valkey Service's full name in the request's own namespace
+                  rule: self == 'valkey.' + cr.namespace + '.svc.cluster.local'
+            values:
+                - valkey.*.svc.cluster.local
+        isCA: false
+        usages:
+            - digital signature
+            - key encipherment
+            - server auth
+    selector:
+        issuerRef:
+            group: cert-manager.io
+            kind: Issuer
+            name: valkey-ca
+        namespace:
+            matchLabels:
+                machines.holos.run/root-kind: PersistenceLayer

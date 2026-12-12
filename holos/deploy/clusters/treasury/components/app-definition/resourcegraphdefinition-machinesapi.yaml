@@ -1,0 +1,608 @@
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+    labels:
+        holos.run/component: app-definition
+    name: machinesapi
+spec:
+    resources:
+        - id: authorizationPolicyAppApp
+          template:
+            apiVersion: security.istio.io/v1
+            kind: AuthorizationPolicy
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: app-${schema.metadata.name}
+                namespace: machines-api
+            spec:
+                action: ALLOW
+                rules:
+                    - from:
+                        - source:
+                            principals:
+                                - cluster.local/ns/machines-api/sa/signin-${schema.metadata.name}
+                            requestPrincipals:
+                                - https://keycloak.treasury.bank.internal/realms/default/*
+                      to:
+                        - operation:
+                            hosts:
+                                - ${schema.metadata.name}.app.treasury.bank.internal
+                                - ${schema.metadata.name}.app.treasury.bank.internal:443
+                            methods:
+                                - GET
+                                - HEAD
+                                - OPTIONS
+                      when:
+                        - key: request.auth.audiences
+                          values:
+                            - machines-api-${schema.metadata.name}
+                            - kubectl
+                        - key: request.auth.claims[groups]
+                          values:
+                            - /projects/${schema.metadata.name}/roles/editor
+                            - /projects/${schema.metadata.name}/roles/owner
+                            - /projects/${schema.metadata.name}/roles/viewer
+                    - from:
+                        - source:
+                            principals:
+                                - cluster.local/ns/machines-api/sa/signin-${schema.metadata.name}
+                            requestPrincipals:
+                                - https://keycloak.treasury.bank.internal/realms/default/*
+                      to:
+                        - operation:
+                            hosts:
+                                - ${schema.metadata.name}.app.treasury.bank.internal
+                                - ${schema.metadata.name}.app.treasury.bank.internal:443
+                            notMethods:
+                                - GET
+                                - HEAD
+                                - OPTIONS
+                      when:
+                        - key: request.auth.audiences
+                          values:
+                            - machines-api-${schema.metadata.name}
+                            - kubectl
+                        - key: request.auth.claims[groups]
+                          values:
+                            - /projects/${schema.metadata.name}/roles/editor
+                            - /projects/${schema.metadata.name}/roles/owner
+                targetRefs:
+                    - group: gateway.networking.k8s.io
+                      kind: Gateway
+                      name: machines-api-waypoint
+        - id: authorizationPolicyDataServices
+          template:
+            apiVersion: security.istio.io/v1
+            kind: AuthorizationPolicy
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: data-services
+                namespace: ${schema.spec.namespace}
+            spec:
+                action: DENY
+                rules:
+                    - from:
+                        - source:
+                            notNamespaces:
+                                - ${schema.metadata.name}
+                            notPrincipals:
+                                - cluster.local/ns/ate-system/sa/atenet-egress
+                      to:
+                        - operation:
+                            ports:
+                                - "5432"
+                                - "6379"
+                                - "6432"
+        - id: clientMachinesApiApp
+          readyWhen:
+            - ${clientMachinesApiApp.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == clientMachinesApiApp.metadata.generation)}
+          template:
+            apiVersion: keycloak.holos.run/v1alpha1
+            kind: Client
+            metadata:
+                name: machines-api-${schema.metadata.name}
+                namespace: machines-api
+            spec:
+                clientId: machines-api-${schema.metadata.name}
+                description: App ${schema.metadata.name} on the Machines API
+                instanceRef:
+                    name: default
+                    namespace: keycloak
+                redirectUris:
+                    - https://${schema.metadata.name}.app.treasury.bank.internal/oauth2/callback
+                type: public
+        - id: deploymentSigninApp
+          template:
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+                name: signin-${schema.metadata.name}
+                namespace: machines-api
+            spec:
+                replicas: 1
+                selector:
+                    matchLabels:
+                        app.kubernetes.io/instance: signin-${schema.metadata.name}
+                        app.kubernetes.io/name: oauth2-proxy
+                        app.kubernetes.io/part-of: machines-api
+                template:
+                    metadata:
+                        labels:
+                            app.kubernetes.io/instance: signin-${schema.metadata.name}
+                            app.kubernetes.io/name: oauth2-proxy
+                            app.kubernetes.io/part-of: machines-api
+                    spec:
+                        automountServiceAccountToken: false
+                        containers:
+                            - args:
+                                - --http-address=0.0.0.0:4180
+                                - --provider=oidc
+                                - --oidc-issuer-url=https://keycloak.treasury.bank.internal/realms/default
+                                - --client-id=machines-api-${schema.metadata.name}
+                                - --client-secret-file=/dev/null
+                                - --code-challenge-method=S256
+                                - --scope=openid profile email groups
+                                - --redirect-url=https://${schema.metadata.name}.app.treasury.bank.internal/oauth2/callback
+                                - --upstream=http://machines-api-apps.machines-api.svc.cluster.local:8082
+                                - --pass-host-header=true
+                                - --pass-authorization-header=true
+                                - --set-authorization-header=false
+                                - --pass-access-token=false
+                                - --pass-user-headers=true
+                                - --pass-basic-auth=false
+                                - --skip-jwt-bearer-tokens=true
+                                - --extra-jwt-issuers=https://keycloak.treasury.bank.internal/realms/default=kubectl
+                                - --cookie-refresh=1m
+                                - --cookie-secure=true
+                                - --cookie-samesite=lax
+                                - --email-domain=*
+                                - --skip-provider-button=true
+                              env:
+                                - name: OAUTH2_PROXY_COOKIE_SECRET
+                                  valueFrom:
+                                    secretKeyRef:
+                                        key: cookie-secret
+                                        name: signin-${schema.metadata.name}-cookie
+                                - name: SSL_CERT_FILE
+                                  value: /etc/private-ca/ca.crt
+                              image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
+                              livenessProbe:
+                                httpGet:
+                                    path: /ping
+                                    port: http
+                              name: oauth2-proxy
+                              ports:
+                                - containerPort: 4180
+                                  name: http
+                                  protocol: TCP
+                              readinessProbe:
+                                httpGet:
+                                    path: /ready
+                                    port: http
+                              resources:
+                                limits:
+                                    memory: 128Mi
+                                requests:
+                                    cpu: 10m
+                                    memory: 32Mi
+                              securityContext:
+                                allowPrivilegeEscalation: false
+                                capabilities:
+                                    drop:
+                                        - ALL
+                                readOnlyRootFilesystem: true
+                              volumeMounts:
+                                - mountPath: /etc/private-ca
+                                  name: private-ca
+                                  readOnly: true
+                        securityContext:
+                            runAsGroup: 2000
+                            runAsNonRoot: true
+                            runAsUser: 2000
+                            seccompProfile:
+                                type: RuntimeDefault
+                        serviceAccountName: signin-${schema.metadata.name}
+                        volumes:
+                            - configMap:
+                                name: private-ca
+                              name: private-ca
+        - id: externalSecretSigninAppCookie
+          template:
+            apiVersion: external-secrets.io/v1
+            kind: ExternalSecret
+            metadata:
+                name: signin-${schema.metadata.name}-cookie
+                namespace: machines-api
+            spec:
+                dataFrom:
+                    - sourceRef:
+                        generatorRef:
+                            apiVersion: generators.external-secrets.io/v1alpha1
+                            kind: Password
+                            name: signin-${schema.metadata.name}-cookie
+                refreshPolicy: CreatedOnce
+                target:
+                    creationPolicy: Owner
+                    immutable: true
+                    name: signin-${schema.metadata.name}-cookie
+                    template:
+                        engineVersion: v2
+                        mergePolicy: Merge
+        - id: httpRouteSigninApp
+          template:
+            apiVersion: gateway.networking.k8s.io/v1
+            kind: HTTPRoute
+            metadata:
+                name: signin-${schema.metadata.name}
+                namespace: machines-api
+            spec:
+                hostnames:
+                    - ${schema.metadata.name}.app.treasury.bank.internal
+                parentRefs:
+                    - group: gateway.networking.k8s.io
+                      kind: Gateway
+                      name: ingress
+                      namespace: istio-ingress
+                      sectionName: apps
+                rules:
+                    - backendRefs:
+                        - name: signin-${schema.metadata.name}
+                          port: 4180
+                      filters:
+                        - requestHeaderModifier:
+                            remove:
+                                - X-Forwarded-User
+                                - X-Forwarded-Email
+                                - X-Forwarded-Groups
+                                - X-Forwarded-Preferred-Username
+                                - X-Auth-Request-User
+                                - X-Auth-Request-Email
+                                - X-Auth-Request-Groups
+                                - X-Auth-Request-Preferred-Username
+                                - X-Auth-Request-Access-Token
+                                - X-Forwarded-Access-Token
+                                - X_Forwarded_User
+                                - X_Forwarded_Email
+                                - X_Forwarded_Groups
+                                - X_Forwarded_Preferred_Username
+                          type: RequestHeaderModifier
+        - id: organizationApp
+          readyWhen:
+            - ${organizationApp.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == organizationApp.metadata.generation)}
+          template:
+            apiVersion: quay.holos.run/v1alpha1
+            kind: Organization
+            metadata:
+                annotations:
+                    machines.holos.run/after-referenceGrantRobotApp: ${referenceGrantRobotApp.metadata.name}
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: ${schema.metadata.name}
+                namespace: ${schema.spec.namespace}
+            spec:
+                credentialsSecretRef:
+                    name: seabank-controller-quay-creds
+                deletionPolicy: Delete
+                email: quay+${schema.metadata.name}@bank.internal
+                name: ${schema.metadata.name}
+                robot:
+                    name: machines_api
+                    role: write
+                    secretRef:
+                        name: robot-${schema.metadata.name}
+                        namespace: machines-api
+                syncedTeams:
+                    - name: platformowners
+                      oidcGroup: /platform/owners
+                      role: admin
+                    - name: projectowners
+                      oidcGroup: /projects/${schema.metadata.name}/roles/owner
+                      role: admin
+                    - name: projecteditors
+                      oidcGroup: /projects/${schema.metadata.name}/roles/editor
+                      repositoryPermission: write
+                      role: creator
+                    - name: projectviewers
+                      oidcGroup: /projects/${schema.metadata.name}/roles/viewer
+                      repositoryPermission: read
+                      role: member
+        - id: passwordSigninAppCookie
+          template:
+            apiVersion: generators.external-secrets.io/v1alpha1
+            kind: Password
+            metadata:
+                name: signin-${schema.metadata.name}-cookie
+                namespace: machines-api
+            spec:
+                allowRepeat: true
+                length: 32
+                noUpper: false
+                secretKeys:
+                    - cookie-secret
+                symbols: 0
+        - id: referenceGrantRobotApp
+          template:
+            apiVersion: security.holos.run/v1alpha1
+            kind: ReferenceGrant
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: robot-${schema.metadata.name}
+                namespace: machines-api
+            spec:
+                from:
+                    - group: quay.holos.run
+                      kind: Organization
+                      namespace: ${schema.spec.namespace}
+                to:
+                    - group: ""
+                      kind: Secret
+                      name: robot-${schema.metadata.name}
+        - id: repositoryApp
+          readyWhen:
+            - ${repositoryApp.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status == 'True' && c.?observedGeneration.orValue(0) == repositoryApp.metadata.generation)}
+          template:
+            apiVersion: quay.holos.run/v1alpha1
+            kind: Repository
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: ${schema.metadata.name}
+                namespace: ${schema.spec.namespace}
+            spec:
+                credentialsSecretRef:
+                    name: seabank-controller-quay-creds
+                deletionPolicy: Delete
+                description: The app ${schema.metadata.name}, which machines-api deploys.
+                name: ${schema.metadata.name}
+                organizationRef: ${organizationApp.spec.name}
+                visibility: public
+        - id: requestAuthenticationAppApp
+          template:
+            apiVersion: security.istio.io/v1
+            kind: RequestAuthentication
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: app-${schema.metadata.name}
+                namespace: machines-api
+            spec:
+                jwtRules:
+                    - audiences:
+                        - machines-api-${schema.metadata.name}
+                        - kubectl
+                      forwardOriginalToken: false
+                      fromHeaders:
+                        - name: Authorization
+                          prefix: 'Bearer '
+                      issuer: https://keycloak.treasury.bank.internal/realms/default
+                targetRefs:
+                    - group: gateway.networking.k8s.io
+                      kind: Gateway
+                      name: machines-api-waypoint
+        - id: roleBindingMachinesApi
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: machines-api
+                namespace: ${schema.spec.namespace}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: Role
+                name: ${roleMachinesApi.metadata.name}
+            subjects:
+                - kind: ServiceAccount
+                  name: machines-api
+                  namespace: machines-api
+        - id: roleBindingMachinesApiRobotsApp
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: machines-api-robots-${schema.metadata.name}
+                namespace: machines-api
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: Role
+                name: ${roleMachinesApiRobotsApp.metadata.name}
+            subjects:
+                - kind: ServiceAccount
+                  name: machines-api
+                  namespace: machines-api
+        - id: roleBindingMachinesApiToken
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: machines-api-token
+                namespace: ${schema.spec.namespace}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: Role
+                name: ${roleMachinesApiToken.metadata.name}
+            subjects:
+                - apiGroup: rbac.authorization.k8s.io
+                  kind: Group
+                  name: /projects/${schema.metadata.name}/roles/owner
+        - id: roleMachinesApi
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: machines-api
+                namespace: ${schema.spec.namespace}
+            rules:
+                - apiGroups:
+                    - machines.holos.run
+                  resources:
+                    - releases
+                    - machines
+                  verbs:
+                    - get
+                    - list
+                    - watch
+                    - create
+                    - update
+                    - patch
+                    - delete
+                - apiGroups:
+                    - machines.holos.run
+                  resources:
+                    - releases/status
+                    - machines/status
+                  verbs:
+                    - get
+                    - update
+                    - patch
+                - apiGroups:
+                    - ""
+                  resourceNames:
+                    - machines-api-secrets
+                  resources:
+                    - secrets
+                  verbs:
+                    - get
+                    - update
+                    - patch
+                - apiGroups:
+                    - ""
+                  resourceNames:
+                    - machines-api-app
+                  resources:
+                    - serviceaccounts
+                  verbs:
+                    - get
+                - apiGroups:
+                    - quay.holos.run
+                  resources:
+                    - repositories
+                  verbs:
+                    - get
+                    - create
+                - apiGroups:
+                    - ""
+                  resources:
+                    - services
+                  verbs:
+                    - get
+                    - list
+                - apiGroups:
+                    - discovery.k8s.io
+                  resources:
+                    - endpointslices
+                  verbs:
+                    - list
+        - id: roleMachinesApiRobotsApp
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: machines-api-robots-${schema.metadata.name}
+                namespace: machines-api
+            rules:
+                - apiGroups:
+                    - ""
+                  resourceNames:
+                    - robot-${schema.metadata.name}
+                  resources:
+                    - secrets
+                  verbs:
+                    - get
+        - id: roleMachinesApiToken
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: machines-api-token
+                namespace: ${schema.spec.namespace}
+            rules:
+                - apiGroups:
+                    - ""
+                  resourceNames:
+                    - machines-api-app
+                  resources:
+                    - serviceaccounts/token
+                  verbs:
+                    - create
+        - id: secretMachinesApiSecrets
+          template:
+            apiVersion: v1
+            kind: Secret
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: machines-api-secrets
+                namespace: ${schema.spec.namespace}
+            type: Opaque
+        - id: serviceAccountMachinesApiApp
+          template:
+            apiVersion: v1
+            kind: ServiceAccount
+            metadata:
+                labels:
+                    holos.run/project: ${schema.metadata.name}
+                name: machines-api-app
+                namespace: ${schema.spec.namespace}
+        - id: serviceAccountSigninApp
+          template:
+            apiVersion: v1
+            automountServiceAccountToken: false
+            kind: ServiceAccount
+            metadata:
+                name: signin-${schema.metadata.name}
+                namespace: machines-api
+        - id: serviceSigninApp
+          template:
+            apiVersion: v1
+            kind: Service
+            metadata:
+                name: signin-${schema.metadata.name}
+                namespace: machines-api
+            spec:
+                ports:
+                    - name: http
+                      port: 4180
+                      protocol: TCP
+                      targetPort: 4180
+                selector:
+                    app.kubernetes.io/instance: signin-${schema.metadata.name}
+                    app.kubernetes.io/name: oauth2-proxy
+                    app.kubernetes.io/part-of: machines-api
+    schema:
+        additionalPrinterColumns:
+            - jsonPath: .spec.creator.username
+              name: Creator
+              type: string
+            - jsonPath: .status.state
+              name: State
+              type: string
+            - jsonPath: .metadata.creationTimestamp
+              name: Age
+              type: date
+        apiVersion: v1alpha1
+        group: machines.holos.run
+        kind: MachinesAPI
+        plural: machinesapis
+        scope: Cluster
+        spec:
+            creator: Creator | required=true immutable=true description="Who created the root this MachinesAPI serves."
+            namespace: string | required=true immutable=true description="The namespace the Claim of the same root made, from its status."
+        types:
+            Creator:
+                email: string | required=true immutable=true pattern="^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$" description="The creator's email, by which holos-controller finds them in the realm."
+                username: string | required=true immutable=true maxLength=253 pattern="^[a-z0-9]+([-.][a-z0-9]+)*$" description="The creator's Keycloak username, the owner."

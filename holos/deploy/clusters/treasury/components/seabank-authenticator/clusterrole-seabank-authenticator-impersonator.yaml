@@ -7,9 +7,6 @@ rules:
   - ""
   resourceNames:
   - oidc:jeff
-  - oidc:alice
-  - oidc:bob
-  - oidc:carol
   resources:
   - users
   verbs:
@@ -18,12 +15,6 @@ rules:
   - ""
   resourceNames:
   - /platform/owners
-  - /projects/checkout/roles/editor
-  - /projects/checkout/roles/owner
-  - /projects/ledger/roles/editor
-  - /projects/ledger/roles/owner
-  - /projects/payments/roles/editor
-  - /projects/payments/roles/owner
   resources:
   - groups
   verbs:
