@@ -117,3 +117,13 @@ removals:
   # user when it lands.
   - id: userCredentials
     reason: A user's ExternalSecret is renamed postgres-user-<user>-<generation>, one for each password generation; its Secret keeps its name, and no record has a user yet.
+  # Every app of an onyx-root-v2 layer gets fly-user's DATABASE_URL, as one
+  # fly mpg attach gives a Fly customer's app (Bigger changes to the preview
+  # environments demo: Onyx's least privilege is out of the demo's scope), so
+  # the layer no longer reads the members' Postgres user nor copies its URL.
+  # KRO deletes the copy from each live layer; the set secrets read the
+  # owner's copy instead.
+  - id: postgresMember
+    reason: &ownerurl An onyx-root-v2 layer gives every app fly-user's URL; it reads no members' Postgres user and copies none.
+  - id: secretManagedMember
+    reason: *ownerurl
