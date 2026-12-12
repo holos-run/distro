@@ -66,8 +66,7 @@ Post-quantum: Holos sets no post-quantum option for the mesh today. The
 Istio version the distribution pins already offers a post-quantum key
 exchange as a setting you opt in to. Turning it on is one reviewed change,
 rendered and synced as one signed commit, and a later release of Istio, or
-of Solo.io's enterprise build of it, arrives the same way. See
-[Post-quantum](/post-quantum/).
+of Solo.io's enterprise build of it, arrives the same way.
 
 ## Evidence
 

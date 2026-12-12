@@ -57,8 +57,7 @@ Argo CD syncs to each cluster only when a trusted key signed it.
 Post-quantum: the private root is an ECDSA P-256 key today, and Holos sets
 no post-quantum option. When a cert-manager release brings support for
 post-quantum keys, it reaches a cluster as a version change in that
-cluster's pins, rendered and synced as one signed commit. See
-[Post-quantum](/post-quantum/).
+cluster's pins, rendered and synced as one signed commit.
 
 ## Evidence
 
