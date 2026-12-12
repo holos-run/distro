@@ -45,9 +45,9 @@ spec:
           name: oldSpec
         - expression: object.?spec.orValue({})
           name: newSpec
-        - expression: variables.oldSpec.?postgres.orValue({})
+        - expression: 'variables.pg ? variables.oldSpec.?postgres.orValue({}) : {}'
           name: oldPG
-        - expression: variables.newSpec.?postgres.orValue({})
+        - expression: 'variables.pg ? variables.newSpec.?postgres.orValue({}) : {}'
           name: newPG
         - expression: 'variables.pg ? [''users'', ''databases''] : []'
           name: pgKeys
