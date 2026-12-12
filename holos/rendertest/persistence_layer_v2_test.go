@@ -478,4 +478,13 @@ func TestSetSecretWriters(t *testing.T) {
 	if matched, _ := write("CREATE", "oidc:someone", nil, secret("machines-api-secrets", a), nil); matched {
 		t.Error("the policy matches another Secret")
 	}
+	// The namespace controller deletes a going namespace's Secrets as a
+	// collection, a request with no name, which must not match: an error in
+	// the match condition would fail it and keep the namespace terminating.
+	collection := map[string]any{"operation": "DELETE", "namespace": layerFixtureName,
+		"resource": map[string]any{"group": "", "resource": "secrets"},
+		"userInfo": map[string]any{"username": nsc}}
+	if matched, failed := p.admit(t, collection, nil, nil); matched || len(failed) > 0 {
+		t.Errorf("a DELETE of the Secrets collection: matched %v, failed %v", matched, failed)
+	}
 }

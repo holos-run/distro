@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "228313274b597063ae2e51e73a948fcd18cfb02b216e14f1e639c84ee0d6148b",
+  "tree": "b116b4058433fb1fa778df7d2b45c879e843dc97b5b093f545b2de2bd6160b10",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -10771,7 +10771,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-record-ready.yaml",
       "digest": {
-        "sha256": "4bd9eb29ecb4c0e4a7ae8c21439add6298f4808cd18b574fef2794378f97ddbc"
+        "sha256": "b9538b830c844e608f87e56509ee18a2f83d5ad6bf288a633257da8af912a710"
       },
       "component": "marina:app-definition"
     },
@@ -10820,7 +10820,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-machines-api-set-secret-writers.yaml",
       "digest": {
-        "sha256": "9147806d5eacf1afcfe81035428fc46ae490f1bb4ed0c34228255c51ca5ebe4c"
+        "sha256": "869e8c2e59fcd22d5e801165670fe2a533e98a15ca13c0b5cde41170e57801fd"
       },
       "component": "marina:app-definition"
     },
@@ -19510,7 +19510,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/validatingadmissionpolicy-app-record-ready.yaml",
       "digest": {
-        "sha256": "32aee78279b578602b1bd418c5fece4921ff06994db7629bb3ea5e59355395e3"
+        "sha256": "bb29580209e2a5db95490dd2374ae31d62b59d5278568b893485d79397ab75a4"
       },
       "component": "shipyard:app-definition"
     },

@@ -506,8 +506,12 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				{name: "pg", expression: "request.resource.resource in \(json.Marshal(PGPlurals))"},
 				{name: "oldSpec", expression: "oldObject.?spec.orValue({})"},
 				{name: "newSpec", expression: "object.?spec.orValue({})"},
-				{name: "oldPG", expression: "variables.oldSpec.?postgres.orValue({})"},
-				{name: "newPG", expression: "variables.newSpec.?postgres.orValue({})"},
+				// Only a managed Postgres's spec.postgres is its users and
+				// databases; another kind's, such as onyx-root-v2's
+				// parameter, is a string, compared with the rest of the
+				// spec.
+				{name: "oldPG", expression: "variables.pg ? variables.oldSpec.?postgres.orValue({}) : {}"},
+				{name: "newPG", expression: "variables.pg ? variables.newSpec.?postgres.orValue({}) : {}"},
 				{name: "pgKeys", expression: "variables.pg ? ['users', 'databases'] : []"},
 			]
 			validations: [{
@@ -947,9 +951,12 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						operations: ["CREATE", "UPDATE", "DELETE"]
 						resources: ["secrets"]
 					}]
+					// A DELETE of a collection, as the namespace controller
+					// sends when a namespace goes, has no name: it matches
+					// nothing, rather than fail the request.
 					matchConditions: [{
 						name:       "set-secret"
-						expression: "request.name in \(json.Marshal(Names))"
+						expression: "has(request.name) && request.name in \(json.Marshal(Names))"
 					}]
 					variables: [
 						{name: "user", expression: "request.userInfo.username"},
