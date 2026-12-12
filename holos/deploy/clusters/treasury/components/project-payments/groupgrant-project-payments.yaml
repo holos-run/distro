@@ -1,0 +1,13 @@
+apiVersion: authenticator.holos.run/v1alpha1
+kind: GroupGrant
+metadata:
+    labels:
+        holos.run/project: payments
+    name: project-payments
+    namespace: seabank-authenticator
+spec:
+    backendRef:
+        name: kubernetes
+    groups:
+        - /projects/payments/roles/editor
+        - /projects/payments/roles/owner

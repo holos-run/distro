@@ -3,7 +3,7 @@ data:
   authentication.yaml: |
     jwtProviders:
       - name: kubernetes
-        issuer: https://10.20.0.50:6443
+        issuer: https://api.treasury.bank.internal:6443
         audiences:
           - api.ate-system.svc
         certificateAuthorityFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt

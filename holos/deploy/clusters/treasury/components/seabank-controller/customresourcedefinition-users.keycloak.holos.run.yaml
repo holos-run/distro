@@ -112,10 +112,12 @@ spec:
                   corrected to this value. Omitted or removed, the controller leaves the
                   Keycloak first name as it is and never clears it, so a name the user
                   entered on the profile form is kept. It may not start or end with
-                  whitespace. A name Keycloak refuses on an existing user, for example one
-                  its user profile does not allow, sets Ready=False with reason
-                  NamesRejected after the identity provider link and the password are
-                  applied, and is tried again at the next resync.
+                  whitespace. A name Keycloak refuses, for example one its user profile
+                  does not allow, sets Ready=False with reason NamesRejected after the
+                  identity provider link and the password are applied, and is tried again
+                  at the next resync. When Keycloak refuses the names in the create, the
+                  controller creates the user without them, so the user can still sign
+                  in.
                 maxLength: 255
                 type: string
                 x-kubernetes-validations:
@@ -195,9 +197,12 @@ spec:
                   set by this resource, when the value in the Secret changes, when
                   passwordTemporary changes, or when the Keycloak user is created anew. A
                   password the user changes in Keycloak is left alone until the Secret
-                  changes, so users can still change their own. The controller does not
-                  watch Secrets: a rotated Secret is picked up on the User's next resync,
-                  within an hour, or sooner when the User itself changes. While the Secret,
+                  changes, so users can still change their own. Label the Secret
+                  keycloak.holos.run/user-password=true and the controller watches it, so a
+                  rotation is applied within seconds, and the Secret's data is never
+                  cached. Without the label the controller does not watch the Secret: a
+                  rotation is picked up on the User's next resync, within an hour, or
+                  sooner when the User itself changes. While the Secret,
                   its key or a needed ReferenceGrant is missing, the user is not created or
                   updated in Keycloak; the User stays Ready=False until they appear. A
                   password Keycloak refuses, for example under the realm's password policy,
@@ -352,7 +357,15 @@ spec:
                   Created records whether this CR created the Keycloak user (true) versus
                   adopted a pre-existing record of the same email (false). It is the
                   controller-managed owner record persisted on status; the finalizer deletes
-                  the Keycloak user only when Created is true.
+                  the Keycloak user only when Created is true. A user this resource creates
+                  also carries the attribute holos.run/owner-uid set to this resource's UID,
+                  where the realm's user profile keeps unmanaged attributes, so the record of
+                  the create survives a lost status write: a user with that attribute is
+                  treated as created by this resource, including by the finalizer, and one
+                  carrying another UID is not.
+                  A realm whose user profile neither declares holos.run/owner-uid nor
+                  enables unmanaged attributes (the Keycloak default) drops it; the record of
+                  the create then rests on this status alone.
                 type: boolean
               lastDriftTime:
                 description: |-

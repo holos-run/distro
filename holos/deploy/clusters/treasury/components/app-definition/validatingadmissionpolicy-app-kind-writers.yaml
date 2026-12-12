@@ -1,0 +1,39 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: app-kind-writers
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - machines.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - appkinds
+                - appkinds/status
+                - dataservicekinds
+                - dataservicekinds/status
+    validations:
+        - expression: variables.status || variables.user == 'system:serviceaccount:argocd:argocd-application-controller' || (variables.user == 'system:serviceaccount:kube-system:generic-garbage-collector' && variables.finalizersOnly)
+          message: Only Argo CD may write an AppKind or a DataServiceKind.
+          messageExpression: '''Only Argo CD may write '' + (request.kind.kind == ''AppKind'' ? ''an AppKind'' : ''a '' + request.kind.kind) + '', and '' + variables.user + '' may not '' + request.operation.lowerAscii() + '' '' + request.name + '': a kind sets the caps of every record made from it, so it is the platform\''s render alone.'''
+          reason: Forbidden
+        - expression: '!variables.status || variables.user == ''system:serviceaccount:machines-api:machines-api'''
+          message: Only the Machines service may write the status of an AppKind or a DataServiceKind.
+          messageExpression: '''Only the Machines service may write the status of '' + request.kind.kind + '' '' + request.name + '', and '' + variables.user + '' is not it.'''
+          reason: Forbidden
+    variables:
+        - expression: request.userInfo.username
+          name: user
+        - expression: has(request.subResource) && request.subResource == 'status'
+          name: status
+        - expression: request.operation == 'UPDATE' && has(object.spec) == has(oldObject.spec) && (!has(object.spec) || object.spec == oldObject.spec) && (object.metadata.?labels.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || (k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.?labels.orValue({})[k] == object.metadata.?labels.orValue({})[k])) && oldObject.metadata.?labels.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || k in object.metadata.?labels.orValue({}))) && (object.metadata.?annotations.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || (k in oldObject.metadata.?annotations.orValue({}) && oldObject.metadata.?annotations.orValue({})[k] == object.metadata.?annotations.orValue({})[k])) && oldObject.metadata.?annotations.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || k in object.metadata.?annotations.orValue({})))
+          name: finalizersOnly

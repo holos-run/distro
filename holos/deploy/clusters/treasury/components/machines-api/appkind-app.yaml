@@ -1,0 +1,29 @@
+apiVersion: machines.holos.run/v1alpha1
+kind: AppKind
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  labels:
+    capability.holos.run/sleep-wake: "true"
+    provider.holos.run/name: machinesAPI
+  name: app
+  namespace: machines-api
+spec:
+  default: true
+  definition: app
+  description: An app of one image from its own repository in the cluster's registry,
+    deployed with fly deploy.
+  machines:
+    count: 4
+    cpus: 2
+    memoryMB: 2048
+  quota:
+    limitsMemory: 8Gi
+    requestsCPU: "2"
+    requestsMemory: 4Gi
+  record:
+    apiVersion: machines.holos.run/v1alpha1
+    kind: App
+    plural: apps
+  records:
+    countsTowardMember: true

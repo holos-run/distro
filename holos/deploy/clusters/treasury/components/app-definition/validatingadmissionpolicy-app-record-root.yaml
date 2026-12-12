@@ -1,0 +1,44 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: app-record-root
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - machines.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - UPDATE
+              resources:
+                - apps
+                - onyxstandalones
+                - persistencelayers
+                - layerapps
+                - onyxpreviews
+                - onyxlives
+                - persistencelayerv2s
+                - managedpostgreses
+                - managedvalkeys
+    validations:
+        - expression: variables.hadRoot == variables.hasRoot && (!variables.hasRoot || object.spec.root == oldObject.spec.root)
+          message: An app record's root cannot change once it is created.
+          messageExpression: '''The root of '' + request.kind.kind + '' '' + request.name + '' cannot change once it is created: destroy the app and create it again with the root it needs.'''
+          reason: Invalid
+        - expression: variables.oldRootUID == variables.newRootUID
+          message: An app record's root UID cannot change once it is created.
+          messageExpression: '''The root UID of '' + request.kind.kind + '' '' + request.name + '' cannot change once it is created: destroy the app and create it again under the root it needs.'''
+          reason: Invalid
+    variables:
+        - expression: has(oldObject.spec) && has(oldObject.spec.root)
+          name: hadRoot
+        - expression: has(object.spec) && has(object.spec.root)
+          name: hasRoot
+        - expression: oldObject.metadata.?annotations[?'machines.holos.run/root-uid'].orValue('')
+          name: oldRootUID
+        - expression: object.metadata.?annotations[?'machines.holos.run/root-uid'].orValue('')
+          name: newRootUID

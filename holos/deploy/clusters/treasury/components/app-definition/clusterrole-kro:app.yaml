@@ -1,0 +1,38 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    labels:
+        rbac.kro.run/aggregate-to-controller: "true"
+    name: kro:app
+rules:
+    - apiGroups:
+        - machines.holos.run
+      resources:
+        - apps
+        - apps/status
+        - claims
+        - claims/status
+        - machinesapis
+        - machinesapis/status
+        - onyxstandalones
+        - onyxstandalones/status
+        - persistencelayers
+        - persistencelayers/status
+        - layerapps
+        - layerapps/status
+        - onyxpreviews
+        - onyxpreviews/status
+        - onyxlives
+        - onyxlives/status
+        - persistencelayerv2s
+        - persistencelayerv2s/status
+        - managedpostgreses
+        - managedpostgreses/status
+        - managedvalkeys
+        - managedvalkeys/status
+      verbs:
+        - get
+        - list
+        - watch
+        - update
+        - patch

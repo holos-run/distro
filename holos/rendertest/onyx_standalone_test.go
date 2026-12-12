@@ -49,7 +49,7 @@ func TestOnyxStandaloneRendered(t *testing.T) {
 		components := filepath.Join(dir, "components")
 		_, errKind := os.Stat(filepath.Join(components, "machines-api", "appkind-"+onyxKind+".yaml"))
 		_, errRGD := os.Stat(filepath.Join(components, "app-definition", "resourcegraphdefinition-"+onyxDefinition+".yaml"))
-		want := cluster == "marina"
+		want := demoClusters[cluster]
 		if got := errKind == nil; got != want {
 			t.Errorf("%s: AppKind %s rendered: %v, want %v", cluster, onyxKind, got, want)
 		}

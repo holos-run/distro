@@ -1,0 +1,56 @@
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: machines-api-waypoint-local-reply
+  namespace: machines-api
+spec:
+  configPatches:
+  - applyTo: NETWORK_FILTER
+    match:
+      listener:
+        filterChain:
+          filter:
+            name: envoy.filters.network.http_connection_manager
+    patch:
+      operation: MERGE
+      value:
+        typed_config:
+          '@type': type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          access_log:
+          - filter:
+              status_code_filter:
+                comparison:
+                  op: GE
+                  value:
+                    default_value: 400
+                    runtime_key: machines_api.status_ge_400
+            name: envoy.access_loggers.stdout
+            typed_config:
+              '@type': type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog
+              log_format:
+                text_format_source:
+                  inline_string: |
+                    [%START_TIME%] request_id=%REQ(X-REQUEST-ID)% host=%REQ(:AUTHORITY)% method=%REQ(:METHOD)% status=%RESPONSE_CODE% details=%RESPONSE_CODE_DETAILS%
+          local_reply_config:
+            mappers:
+            - body_format_override:
+                content_type: text/plain; charset=utf-8
+                text_format_source:
+                  inline_string: |
+                    %LOCAL_REPLY_BODY%. Request ID: %REQ(X-REQUEST-ID)%
+              filter:
+                status_code_filter:
+                  comparison:
+                    op: GE
+                    value:
+                      default_value: 400
+                      runtime_key: machines_api.status_ge_400
+              headers_to_add:
+              - append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                header:
+                  key: x-request-id
+                  value: '%REQ(X-REQUEST-ID)%'
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: machines-api-waypoint

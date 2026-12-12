@@ -1,0 +1,12 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: GroupMembership
+metadata:
+  name: platform-members
+  namespace: keycloak
+spec:
+  groupRef:
+    name: platform-members
+  instanceRef:
+    name: default
+  members:
+  - email: jeff@bank.internal

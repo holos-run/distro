@@ -7,7 +7,7 @@ rules:
 - apiGroups:
   - ""
   resourceNames:
-  - ceph-client-k8s
+  - ceph-client-treasury
   resources:
   - secrets
   verbs:

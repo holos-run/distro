@@ -1,0 +1,155 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: machines-api-sets
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: request.userInfo.username == 'system:serviceaccount:machines-api:machines-api'
+    name: machines-api
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ""
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - services
+    - apiGroups:
+      - security.istio.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - authorizationpolicies
+  validations:
+  - expression: 'request.namespace == ''machines-api'' && (variables.svc ? variables.root
+      != '''' : variables.member != '''')'
+    message: The Machines service may write only a Service set-<root> and an AuthorizationPolicy
+      member-<member> in machines-api.
+    messageExpression: '''The Machines service may write in machines-api only a Service
+      set-<root> for a set\''s root and an AuthorizationPolicy member-<member> for
+      a member, each in its one shape, and '' + ''may not '' + variables.what + ''.'''
+    reason: Forbidden
+  - expression: '!variables.write || (size(variables.owners) == 1 && variables.owners[0].apiVersion.startsWith(''machines.holos.run/'')
+      && variables.owners[0].name == variables.owner && !variables.owners[0].?blockOwnerDeletion.orValue(false)
+      && !variables.owners[0].?controller.orValue(false))'
+    message: The Machines service may write a set's Service or policy only owned by
+      the one record it is for, with no blockOwnerDeletion.
+    messageExpression: '''The Machines service may write in machines-api only a Service
+      set-<root> for a set\''s root and an AuthorizationPolicy member-<member> for
+      a member, each in its one shape, and '' + variables.name + '' is not owned by
+      the record '' + variables.owner + '' alone, or blocks its deletion.'''
+    reason: Forbidden
+  - expression: '!variables.write || !variables.svc || (variables.served && variables.labels[?''istio.io/use-waypoint''].orValue('''')
+      == ''machines-api-waypoint'' && variables.obj.spec.?type.orValue(''ClusterIP'')
+      == ''ClusterIP'' && variables.obj.spec.?selector.orValue({}) == {"app.kubernetes.io/name":"machines-api"}
+      && !has(variables.obj.spec.externalIPs) && !has(variables.obj.spec.externalName)
+      && !has(variables.obj.spec.loadBalancerIP) && !has(variables.obj.spec.loadBalancerSourceRanges)
+      && size(variables.obj.spec.?ports.orValue([])) == 1 && variables.obj.spec.ports[0].port
+      == 8082 && variables.obj.spec.ports[0].?targetPort.orValue('''') == ''apps''
+      && variables.obj.spec.ports[0].?protocol.orValue(''TCP'') == ''TCP'' && !has(variables.obj.spec.ports[0].nodePort))'
+    message: 'A set''s Service must be the app plane''s Service again: ClusterIP,
+      the server''s pods, port 8082 to apps, on the waypoint and labelled with its
+      root.'
+    messageExpression: '''The Machines service may write in machines-api only a Service
+      set-<root> for a set\''s root and an AuthorizationPolicy member-<member> for
+      a member, each in its one shape, and '' + ''the Service '' + variables.name
+      + '' is not the app plane\''s Service again: ClusterIP, the server\''s pods,
+      port 8082 to apps, on the waypoint machines-api-waypoint and labelled machines.holos.run/set-root=''
+      + variables.root + ''.'''
+    reason: Forbidden
+  - expression: '!variables.write || variables.svc || (variables.labels[?''machines.holos.run/set-member''].orValue('''')
+      == variables.member && variables.setRoot != '''' && variables.obj.spec.all(k,
+      k in [''targetRefs'', ''action'', ''rules'']) && variables.obj.spec.?action.orValue(''ALLOW'')
+      == ''ALLOW'' && variables.obj.spec.?targetRefs.orValue([]) == [{"group":"gateway.networking.k8s.io","kind":"Gateway","name":"machines-api-waypoint"}])'
+    message: A member's policy must be an ALLOW on the waypoint alone, labelled with
+      its member and its root.
+    messageExpression: '''The Machines service may write in machines-api only a Service
+      set-<root> for a set\''s root and an AuthorizationPolicy member-<member> for
+      a member, each in its one shape, and '' + ''the AuthorizationPolicy '' + variables.name
+      + '' is not an ALLOW on the waypoint machines-api-waypoint alone, labelled machines.holos.run/set-member=''
+      + variables.member + '' and with a root.'''
+    reason: Forbidden
+  - expression: '!variables.write || variables.svc || variables.obj.spec.?rules.orValue([]).all(r,
+      r.all(k, k in [''from'', ''to'', ''when'']) && size(r.?from.orValue([])) ==
+      1 && size(r.?to.orValue([])) > 0 && r.from[0].all(k, k == ''source'') && r.to.all(t,
+      t.all(k, k == ''operation'')) && ((r.from[0].source == {''principals'': [''cluster.local/ns/ate-system/sa/atenet-egress'']}
+      && r.to.all(t, t.operation.all(k, k == ''hosts'') && size(t.operation.?hosts.orValue([]))
+      > 0 && t.operation.hosts.all(h, h in variables.setHosts || (variables.setRoot
+      != '''' && h.startsWith(''set-'' + variables.setRoot) && h.substring(size(''set-''
+      + variables.setRoot)).matches(variables.setHostTail)))) && r.?when.orValue([]).exists(w,
+      w.key == ''request.headers[x-holos-actor]'' && size(w.?values.orValue([])) >
+      0)) || (r.from[0].source == {''principals'': [variables.signin], ''requestPrincipals'':
+      [''https://keycloak.treasury.bank.internal/realms/default/*'']} && r.to.all(t,
+      t.operation.all(k, k in [''hosts'', ''methods'', ''notMethods'']) && size(t.operation.?hosts.orValue([]))
+      > 0 && t.operation.hosts.all(h, h in variables.memberHosts)) && r.?when.orValue([]).all(w,
+      w.all(k, k in [''key'', ''values''])) && r.?when.orValue([]).exists(w, w.key
+      == ''request.auth.claims[groups]'' && size(w.?values.orValue([])) > 0 && w.values.all(v,
+      v.startsWith(variables.rootGroups) || v.startsWith(variables.creatorGroups)))
+      && r.when.all(w, w.key != ''request.auth.claims[groups]'' || w.?values.orValue([]).all(v,
+      v.startsWith(variables.rootGroups) || v.startsWith(variables.creatorGroups))))))'
+    message: A member's policy may hold only the actor rule, the egress gateway to
+      its root's Service with the actor header, and the member's own sign-in rules
+      to its own host for the root's role groups alone.
+    messageExpression: '''The Machines service may write in machines-api only a Service
+      set-<root> for a set\''s root and an AuthorizationPolicy member-<member> for
+      a member, each in its one shape, and '' + ''a rule of the AuthorizationPolicy
+      '' + variables.name + '' is neither the egress gateway to the hosts of set-''
+      + variables.setRoot + '' with the x-holos-actor header, nor the sign-in proxy
+      of '' + variables.member + '' with a realm token to its own host for the role
+      groups of '' + variables.setRoot + '' alone.'''
+    reason: Forbidden
+  variables:
+  - expression: request.resource.resource == 'services'
+    name: svc
+  - expression: request.operation != 'DELETE'
+    name: write
+  - expression: 'request.operation == ''DELETE'' ? oldObject : object'
+    name: obj
+  - expression: variables.obj.metadata.name
+    name: name
+  - expression: variables.obj.metadata.?labels.orValue({})
+    name: labels
+  - expression: variables.obj.metadata.?ownerReferences.orValue([])
+    name: owners
+  - expression: 'variables.svc && variables.name.startsWith(''set-'') ? variables.name.substring(4)
+      : '''''
+    name: root
+  - expression: '!variables.svc && variables.name.startsWith(''member-'') ? variables.name.substring(7)
+      : '''''
+    name: member
+  - expression: variables.labels[?'machines.holos.run/set-root'].orValue('')
+    name: setRoot
+  - expression: 'variables.svc ? variables.root : variables.member'
+    name: owner
+  - expression: '[''set-'' + variables.setRoot + ''.machines-api.svc.cluster.local'',
+      ''set-'' + variables.setRoot + ''.machines-api.svc.cluster.local:8082'']'
+    name: setHosts
+  - expression: variables.labels[?'machines.holos.run/set-app'].orValue('')
+    name: setApp
+  - expression: (variables.setApp == '' && variables.setRoot == variables.root) ||
+      (variables.setApp == variables.root && variables.setRoot != '' && variables.root.startsWith(variables.setRoot
+      + '-') && size(variables.root) > size(variables.setRoot) + 1)
+    name: served
+  - expression: '''^(-[a-z0-9]([-a-z0-9]*[a-z0-9])?)?[.]machines-api[.]svc[.]cluster[.]local(:8082)?$'''
+    name: setHostTail
+  - expression: '[variables.member + ''.app.treasury.bank.internal'', variables.member
+      + ''.app.treasury.bank.internal:443'']'
+    name: memberHosts
+  - expression: '''cluster.local/ns/machines-api/sa/signin-'' + variables.member'
+    name: signin
+  - expression: '"/projects/" + variables.setRoot + "/roles/"'
+    name: rootGroups
+  - expression: '"/projects/previews-team/roles/"'
+    name: creatorGroups
+  - expression: request.operation.lowerAscii() + ' ' + request.resource.resource +
+      ' ' + request.namespace + '/' + variables.name
+    name: what

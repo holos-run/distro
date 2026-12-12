@@ -14,50 +14,55 @@ import (
 // request path on marina and shipyard, so every kind that runs a Machine
 // carries sleep-wake there; onyx-root runs none.
 var appKindLabelKeys = map[string]map[string][]string{
-	"marina": {
-		"app": {"capability.holos.run/sleep-wake", "provider.holos.run/name"},
-		"onyx-app": {
-			"capability.holos.run/compose-containers",
-			"capability.holos.run/egress-credentials",
-			"capability.holos.run/sets",
-			"capability.holos.run/sleep-wake",
-			"provider.holos.run/name",
-		},
-		"onyx-data": {
-			"capability.holos.run/compose-containers",
-			"capability.holos.run/creator-clients",
-			"capability.holos.run/egress-credentials",
-			"capability.holos.run/sets",
-			"capability.holos.run/sleep-wake",
-			"provider.holos.run/name",
-		},
-		"onyx-live": {
-			"capability.holos.run/compose-containers",
-			"capability.holos.run/creator-clients",
-			"capability.holos.run/egress-credentials",
-			"capability.holos.run/sets",
-			"capability.holos.run/sleep-wake",
-			"provider.holos.run/name",
-		},
-		"onyx-root": {
-			"capability.holos.run/creator-clients",
-			"capability.holos.run/sets",
-			"provider.holos.run/name",
-		},
-		"onyx-root-v2": {
-			"capability.holos.run/creator-clients",
-			"capability.holos.run/sets",
-			"provider.holos.run/name",
-		},
-		"onyx-standalone": {
-			"capability.holos.run/compose-containers",
-			"capability.holos.run/egress-credentials",
-			"capability.holos.run/sleep-wake",
-			"provider.holos.run/name",
-		},
-	},
+	"marina":   demoKindLabelKeys,
+	"treasury": demoKindLabelKeys,
 	"shipyard": {
 		"app": {"capability.holos.run/sleep-wake", "provider.holos.run/name"},
+	},
+}
+
+// demoKindLabelKeys are the label keys of the kinds the demo clusters,
+// demoClusters, render.
+var demoKindLabelKeys = map[string][]string{
+	"app": {"capability.holos.run/sleep-wake", "provider.holos.run/name"},
+	"onyx-app": {
+		"capability.holos.run/compose-containers",
+		"capability.holos.run/egress-credentials",
+		"capability.holos.run/sets",
+		"capability.holos.run/sleep-wake",
+		"provider.holos.run/name",
+	},
+	"onyx-data": {
+		"capability.holos.run/compose-containers",
+		"capability.holos.run/creator-clients",
+		"capability.holos.run/egress-credentials",
+		"capability.holos.run/sets",
+		"capability.holos.run/sleep-wake",
+		"provider.holos.run/name",
+	},
+	"onyx-live": {
+		"capability.holos.run/compose-containers",
+		"capability.holos.run/creator-clients",
+		"capability.holos.run/egress-credentials",
+		"capability.holos.run/sets",
+		"capability.holos.run/sleep-wake",
+		"provider.holos.run/name",
+	},
+	"onyx-root": {
+		"capability.holos.run/creator-clients",
+		"capability.holos.run/sets",
+		"provider.holos.run/name",
+	},
+	"onyx-root-v2": {
+		"capability.holos.run/creator-clients",
+		"capability.holos.run/sets",
+		"provider.holos.run/name",
+	},
+	"onyx-standalone": {
+		"capability.holos.run/compose-containers",
+		"capability.holos.run/egress-credentials",
+		"capability.holos.run/sleep-wake",
+		"provider.holos.run/name",
 	},
 }
 

@@ -44,7 +44,7 @@ var layerV2OwnerOnly = []string{
 }
 
 // TestPersistenceLayerV2Rendered checks that the second version renders on
-// marina alone, the cluster with the managed data services, beside the first.
+// the demo clusters alone, which have the managed data services, beside the first.
 func TestPersistenceLayerV2Rendered(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
 	if err != nil || len(dirs) == 0 {
@@ -52,7 +52,7 @@ func TestPersistenceLayerV2Rendered(t *testing.T) {
 	}
 	for _, dir := range dirs {
 		cluster := filepath.Base(dir)
-		want := cluster == "marina"
+		want := demoClusters[cluster]
 		for _, f := range []string{
 			filepath.Join("machines-api", "appkind-"+layerV2Kind+".yaml"),
 			filepath.Join("app-definition", "resourcegraphdefinition-"+layerV2Def+".yaml"),

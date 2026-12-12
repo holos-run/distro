@@ -1,0 +1,7 @@
+apiVersion: v1
+data:
+  rules.json: '{"production":false,"maxCPUs":2,"maxMemoryMB":2048,"maxMachines":4,"appRepositories":["quay.treasury.bank.internal/{app}/{app}"],"admit":["machine-size","machine-count"],"maxAppsPerMember":10,"maxApps":25,"copyFrom":["ghcr.io/holos-run","docker.io/onyxdotapp"],"copyMaxMB":4096,"copyTimeoutSeconds":600}'
+kind: ConfigMap
+metadata:
+  name: machines-api-rules
+  namespace: machines-api

@@ -1,0 +1,49 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: app-atespaces
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - substrate.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - atespaces
+                - atespaces/status
+    validations:
+        - expression: request.operation != 'UPDATE' || !variables.status || variables.user == 'system:serviceaccount:seabank-controller:seabank-controller-manager'
+          message: Only its reconciler may write the status of an Atespace.
+          messageExpression: '''Only '' + ''system:serviceaccount:seabank-controller:seabank-controller-manager'' + '' may write the status of Atespace '' + request.name + '', and '' + variables.user + '' is not it.'''
+          reason: Forbidden
+        - expression: variables.status || variables.writer || (request.operation == 'UPDATE' && variables.user in ["system:serviceaccount:seabank-controller:seabank-controller-manager","system:serviceaccount:kube-system:generic-garbage-collector"] && variables.finalizersOnly) || (request.operation == 'DELETE' && variables.user in ["system:serviceaccount:kube-system:generic-garbage-collector","system:serviceaccount:kube-system:namespace-controller"])
+          message: Only Argo CD and KRO may write an Atespace, and its reconciler may change only its finalizers and status.
+          messageExpression: 'variables.user == ''system:serviceaccount:seabank-controller:seabank-controller-manager'' && request.operation == ''UPDATE'' ? ''The reconciler may change only the finalizers and the status of Atespace '' + request.name + ''.'' : ''Only Argo CD and KRO may '' + request.operation.lowerAscii() + '' Atespace '' + request.name + '', and '' + variables.user + '' is neither.'''
+          reason: Forbidden
+        - expression: request.operation == 'DELETE' || variables.status || (object.spec.?owners.orValue([]).all(p, (p.startsWith(variables.own) && p.substring(size(variables.own)).matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'))) && object.spec.?editors.orValue([]).all(p, (p == 'user:system:serviceaccount:machines-api:machines-api' || (p.startsWith(variables.own) && p.substring(size(variables.own)).matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')))))
+          message: An Atespace's owners are ServiceAccounts in the namespace of its name, and its editors those and the Machines service.
+          messageExpression: '''Atespace '' + request.name + '' may name as owners only the ServiceAccounts of namespace '' + object.metadata.name + '', and as editors those and user:system:serviceaccount:machines-api:machines-api; '' + object.spec.?owners.orValue([]).filter(p, !(p.startsWith(variables.own) && p.substring(size(variables.own)).matches(''^[a-z0-9]([-a-z0-9]*[a-z0-9])?$''))).map(p, p + '' is an owner'').join('', '') + (object.spec.?owners.orValue([]).exists(p, !(p.startsWith(variables.own) && p.substring(size(variables.own)).matches(''^[a-z0-9]([-a-z0-9]*[a-z0-9])?$''))) && object.spec.?editors.orValue([]).exists(p, !(p == ''user:system:serviceaccount:machines-api:machines-api'' || (p.startsWith(variables.own) && p.substring(size(variables.own)).matches(''^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'')))) ? '', '' : '''') + object.spec.?editors.orValue([]).filter(p, !(p == ''user:system:serviceaccount:machines-api:machines-api'' || (p.startsWith(variables.own) && p.substring(size(variables.own)).matches(''^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'')))).map(p, p + '' is an editor'').join('', '') + ''.'''
+          reason: Invalid
+        - expression: request.operation == 'DELETE' || variables.status || (variables.user != 'system:serviceaccount:kro:kro' || !object.spec.?adopt.orValue(false))
+          message: 'KRO may not write an Atespace with spec.adopt: an App never takes over an atespace it did not make.'
+          messageExpression: '''KRO may not write Atespace '' + request.name + '' with spec.adopt: an App never takes over an atespace it did not make.'''
+          reason: Invalid
+    variables:
+        - expression: request.userInfo.username
+          name: user
+        - expression: has(request.subResource) && request.subResource == 'status'
+          name: status
+        - expression: request.userInfo.username in ["system:serviceaccount:argocd:argocd-application-controller","system:serviceaccount:kro:kro"]
+          name: writer
+        - expression: request.operation == 'UPDATE' && has(object.spec) == has(oldObject.spec) && (!has(object.spec) || (object.spec == oldObject.spec || (dyn(object.spec).all(k, k in dyn(oldObject.spec) && dyn(oldObject.spec)[k] == dyn(object.spec)[k]) && dyn(oldObject.spec).all(k, k in dyn(object.spec) || ((k == 'adopt' && dyn(oldObject.spec)[k] == false) || (k == 'editors' && dyn(oldObject.spec)[k] == [])))))) && (object.metadata.?labels.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || (k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.?labels.orValue({})[k] == object.metadata.?labels.orValue({})[k])) && oldObject.metadata.?labels.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || k in object.metadata.?labels.orValue({}))) && (object.metadata.?annotations.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || (k in oldObject.metadata.?annotations.orValue({}) && oldObject.metadata.?annotations.orValue({})[k] == object.metadata.?annotations.orValue({})[k])) && oldObject.metadata.?annotations.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || k in object.metadata.?annotations.orValue({})))
+          name: finalizersOnly
+        - expression: '''user:system:serviceaccount:'' + object.metadata.name + '':'''
+          name: own

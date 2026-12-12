@@ -92,6 +92,27 @@ data:
     hs.status = "Progressing"
     hs.message = state
     return hs
+  resource.customizations.health.authenticator.holos.run_GroupGrant: |-
+    local hs = {}
+    if obj.status == nil or obj.status.observedGeneration == nil or obj.status.observedGeneration ~= obj.metadata.generation or obj.status.conditions == nil then
+      hs.status = "Progressing"
+      hs.message = "Waiting for holos-authenticator"
+      return hs
+    end
+    for i, condition in ipairs(obj.status.conditions) do
+      if condition.type == "Ready" then
+        hs.message = condition.message
+        if condition.status == "True" then
+          hs.status = "Healthy"
+        else
+          hs.status = "Degraded"
+        end
+        return hs
+      end
+    end
+    hs.status = "Progressing"
+    hs.message = "Waiting for holos-authenticator"
+    return hs
   resource.customizations.health.external-secrets.io_ExternalSecret: |-
     local hs = {}
     local target = obj.metadata.name
@@ -141,6 +162,29 @@ data:
     end
     hs.status = "Progressing"
     hs.message = "Waiting for approver-policy"
+    return hs
+  resource.customizations.health.substrate.holos.run_Atespace: |-
+    local hs = {}
+    if obj.status == nil or obj.status.observedGeneration == nil or obj.status.observedGeneration ~= obj.metadata.generation or obj.status.conditions == nil then
+      hs.status = "Progressing"
+      hs.message = "Waiting for holos-controller"
+      return hs
+    end
+    for i, condition in ipairs(obj.status.conditions) do
+      if condition.type == "Ready" then
+        hs.message = condition.message
+        if condition.status == "True" then
+          hs.status = "Healthy"
+        elseif condition.reason == "Deleting" then
+          hs.status = "Progressing"
+        else
+          hs.status = "Degraded"
+        end
+        return hs
+      end
+    end
+    hs.status = "Progressing"
+    hs.message = "Waiting for holos-controller"
     return hs
   resource.customizations.health.toolhive.stacklok.dev_MCPServer: |-
     local hs = {}

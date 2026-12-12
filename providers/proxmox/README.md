@@ -46,7 +46,7 @@ the
 | CPU | `host`, 1 socket | Passes the host's `vmx` flag through, so Kata gets `/dev/kvm`, and meets Talos's x86-64-v2 requirement. |
 | Memory | fixed, ballooning off; 8 GiB for a control plane, 16 GiB for a worker | The guide disables ballooning; memory a balloon takes back is memory the kubelet has promised to pods. Because nothing reports the guest's use to Proxmox, it shows these VMs at 99% used; [Control plane memory](../talos/docs/control-plane-memory.md) explains why that is not a problem and how the control plane's size was chosen. Workers were 8 GiB, which left about 7.2 GiB to the kubelet; Quay alone uses 3.6 to 3.8 GiB, and its node reached 98% of its memory requests before Substrate and kagent. 16 GiB also leaves two workers room for a third's pods while it restarts. |
 | Firmware | OVMF on q35, 4m EFI disk without pre-enrolled keys | The guide's recommendation. Enrolled keys would turn on Secure Boot, which the plain ISO is not signed for. |
-| Disk | `scsi0` on `local-zfs`, `discard=on`, `ssd=1` | |
+| Disk | `scsi0` on `diskStorage`, by default `local-zfs`, `discard=on`, `ssd=1` | A cluster's `talosvm.json` can name another storage. treasury names each host's single-SSD pool, which is faster than the spinning disks under `local-zfs` and has no redundancy: a lost disk loses that host's node, which `talosvm` rebuilds. Volumes are on Ceph either way. |
 | CD-ROM | `ide0`, the Talos ISO from the shared `garage` storage | |
 | Cloud-init | `ide2` on `local-zfs`, `citype=nocloud`, `cicustom=network=garage:snippets/talosvm_<cluster>_<vm>-net.yaml` | The drive where the garage's other VMs keep it; the network config is the VM's snippet. |
 | Address | a /32 from the node network, on-link default route via its gateway, the site's nameserver, search `lan`, all in the snippet | See [Node network](#node-network). |
@@ -362,7 +362,7 @@ user, so these commands make them, once per cluster, before its bootstrap reads
 the key. They run as root on any one host, with `ceph_pool` and
 `ceph_user` set as in [Before you
 start](../../holos/README.md#before-you-start). The names are `<cluster>-rbd`
-and `<cluster>`; treasury's, `k8s-rbd` and `k8s`, are a recorded exception.
+and `<cluster>`.
 
 ```sh
 ssh root@$CEPH_HOST ceph osd pool create $ceph_pool
@@ -395,8 +395,8 @@ ssh root@$CEPH_HOST ceph auth get client.$ceph_user | grep caps
 	caps osd = "profile rbd pool=cartography-rbd"
 ```
 
-Cartography's pool and user were made with these commands. Treasury's were made
-before any README recorded how.
+Every cluster's pool and user since cartography's were made with these commands,
+treasury's again when it was rebuilt on 2026-12-12.
 
 ## What talosvm sends
 

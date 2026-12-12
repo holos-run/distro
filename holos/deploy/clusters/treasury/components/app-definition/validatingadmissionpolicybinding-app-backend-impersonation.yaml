@@ -1,0 +1,10 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: app-backend-impersonation
+spec:
+    policyName: app-backend-impersonation
+    validationActions:
+        - Deny

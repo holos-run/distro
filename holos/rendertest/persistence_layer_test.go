@@ -77,7 +77,7 @@ func TestPersistenceLayerRendered(t *testing.T) {
 	for _, dir := range dirs {
 		cluster := filepath.Base(dir)
 		components := filepath.Join(dir, "components")
-		want := cluster == "marina"
+		want := demoClusters[cluster]
 		files := []string{
 			filepath.Join("private-ca", "certificaterequestpolicy-"+valkeyCAPolicy+".yaml"),
 			filepath.Join("private-ca", "certificaterequestpolicy-"+valkeyTLSPolicy+".yaml"),

@@ -1,0 +1,48 @@
+apiVersion: machines.holos.run/v1alpha1
+kind: AppKind
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  labels:
+    capability.holos.run/compose-containers: "true"
+    capability.holos.run/creator-clients: "true"
+    capability.holos.run/egress-credentials: "true"
+    capability.holos.run/sets: "true"
+    capability.holos.run/sleep-wake: "true"
+    provider.holos.run/name: machinesAPI
+  name: onyx-live
+  namespace: machines-api
+spec:
+  creators:
+  - previews-worker
+  credentials:
+  - header: x-api-key
+    host: api.anthropic.com
+    key: ANTHROPIC_API_KEY
+    name: anthropic
+    secret: anthropic-api-key
+  definition: onyx-live
+  description: Stateless HTTP app at the head of a root layer's branch, joins a root
+    layer. Made by the layer workflow.
+  machines:
+    count: 2
+    cpus: 3
+    memoryMB: 8192
+  quota:
+    limitsMemory: 8Gi
+    requestsCPU: "3"
+    requestsMemory: 4Gi
+  record:
+    apiVersion: machines.holos.run/v1alpha1
+    kind: OnyxLive
+    plural: onyxlives
+  records:
+    countsTowardMember: false
+    max: 2
+  registries:
+  - ghcr.io/holos-run
+  - docker.io/onyxdotapp
+  sets:
+    joins:
+    - onyx-root
+    - onyx-root-v2

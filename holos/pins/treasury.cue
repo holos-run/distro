@@ -1,6 +1,6 @@
 package pins
 
-// treasury's versions.
+// treasury's versions, copied from marina's when it was rebuilt on 2026-12-12.
 pins: treasury: {
 	approverPolicy: {
 		version: "v0.29.0"
@@ -50,14 +50,20 @@ pins: treasury: {
 		digest:  "sha256:200689790a0a0ea48ca45992e0450bc26ccab5307375b41c84dfc4f2475937ab"
 	}
 
+	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
+	// ClusterRole and Atespace were verified Ready here on 2026-11-30, so the
+	// shared lists drop the claims' entries and the claims drop the atespace
+	// hook Job (pins.cue).
 	holosAuthenticator: {
-		version: "0.22.0"
-		digest:  "sha256:9501a38c3a1ade0d0824cdc0c52f18123038cac67e0e11a394d9f3262ee07d06"
+		version:         "0.23.0"
+		digest:          "sha256:fec5bd3fc3f81ff3e841cea75a0d37e1647e0b57dfae44d35faf6b91e1fc2994"
+		groupGrantsOnly: true
 	}
 
 	holosController: {
-		version: "0.24.2"
-		digest:  "sha256:ff370ab032809c68ef272af6a32115778f00b5ed184c0ef43cbb4b702ef25b77"
+		version:       "0.32.1"
+		digest:        "sha256:4d6e07d0c5356d0d54580bdbebc2dbdd2e3dba72f4f9633b973c8931bd2ba989"
+		atespacesOnly: true
 	}
 
 	istio: {
@@ -108,6 +114,35 @@ pins: treasury: {
 		postgresql: "18.6-system-trixie"
 	}
 
+	// Kargo 1.12.8, ghcr.io/akuity/kargo and its chart
+	// oci://ghcr.io/akuity/kargo-charts/kargo, the first cluster to run it
+	// (the Attested_Promotion planning project).
+	kargo: {
+		version: "1.12.8"
+		digest:  "sha256:dabac45522c7ff54fdf18bb984e3c0b107044b5259fed09be0c066999933a46f"
+		chart:   "sha256:1ff8384afc5799bc915cdf2fb097263407580013ebb16d087ccad6879ffe1da3"
+	}
+
+	// Kyverno 1.20.0, ghcr.io/kyverno/kyverno and ghcr.io/kyverno/kyvernopre,
+	// from its chart oci://ghcr.io/kyverno/charts/kyverno 3.10.0: the engine
+	// of the check before the sync (the Attested_Promotion planning project).
+	kyverno: {
+		version: "1.20.0"
+		digest:  "sha256:9de49c5416ea536f00a205527197ac048abdf32c5a75d633cd9afff8928f359d"
+		pre:     "sha256:339067e083430e0c97007541bef9cfdbac89bee13f7228772c77ae8aead14b8b"
+		chart: {
+			version: "3.10.0"
+			digest:  "sha256:290ff54d4b7d015ce2ffe5be84b60e2db5a59d8c5dcea772a8f6e32475c2eba2"
+		}
+	}
+
+	// KRO v0.10.0, registry.k8s.io/kro/kro, which the kro component runs
+	// with aggregated roles for its children's kinds alone (pins.cue).
+	kro: {
+		version: "0.10.0"
+		digest:  "sha256:ec329ba111448553ca9f77f020c875a6348caa0382de79620414bb14a227395e"
+	}
+
 	kubectl: {
 		version: "1.37.1"
 		digest:  "sha256:a5d0fbecab3f7b6c2ab7398f1daa73a3e0ed6ece18556d21698233e9e3759cc7"
@@ -121,11 +156,76 @@ pins: treasury: {
 		digest:  "sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0"
 	}
 
-	// The machines-api release that version names maps each Machine onto a Substrate actor. This
-	// cluster does not take the component, so nothing renders it.
+	// The machines-api release that version names maps each Machine onto a Substrate actor, and the
+	// machines-api component runs it here. initDigest is the index digest of the same release's
+	// machines-init image, which every actor mounts; with it the server answers the Machine calls
+	// on Substrate. The release that answers each app's own name takes requestPath: true with
+	// its version, which puts the server on the apps' request path (pins.cue). The release that
+	// answers fly logs takes workerLogs: true with its version, which points the server at the
+	// worker pods' logs; the grant to read them is already rendered. From 0.8.0, which follows
+	// only the pools the Machines' worker selector matches, the version takes workerPools: true,
+	// which narrows the grant and drops the pod selector; cue vet refuses either without the
+	// other (pins.cue). The release that stores and delivers secrets (0.9.0) takes
+	// secrets: true with its version and initDigest, which opens the server's secrets listener
+	// and points it at Substrate's actor JWT issuer; cue vet refuses it on an older release.
+	// 0.31.0 sizes each [mounts] DurableDir, which only substrate.commit 5768593 and later
+	// apply, and 0.32.0 copies the API of daccfce3, which adds set_headers, so a cluster
+	// takes each together with its commit (docs/forks.md). 0.45.0 reads the DataServiceKinds,
+	// the managed Postgres and Valkey (DataServices, components/data-services.cue), which marina
+	// registers first; shipyard stays on 0.44.0. 0.46.0 attaches an app to the managed services
+	// its secrets name: their CA secrets and egress rules (holos-run/machines-api, README
+	// Attachments), with the patch on their records that distro #399 granted. 0.47.0 serves
+	// fly mpg users and fly mpg databases through a managed Postgres's spec.postgres.users and
+	// spec.postgres.databases (holos-run/machines-api, README Users and databases), which the
+	// managed-postgres definition makes, grants and reports on in the same change. 0.48.0 answers
+	// stock fly redis with a managed Valkey (holos-run/machines-api, README fly redis), and reads
+	// the platform's reserved names from the policy app-record, granted in the same change. 0.49.0
+	// lets a set member attach the root-less managed services its root's set secret names, when the
+	// root's creator made them (holos-run/machines-api, README Attachments), as the members of
+	// onyx-root-v2 need, and answers an add-on's password only to a query that selects it.
 	machinesAPI: {
-		version: "0.42.0"
-		digest:  "sha256:ebba52a27f992f3333a3a2b67b8f4d543fdf623a0c37f070dcc56ff2019e0f45"
+		version:       "0.49.0"
+		digest:        "sha256:5aa490faac0156a406cce4358fd673e1d94d42cad531c43e93450b710becb62f"
+		initDigest:    "sha256:cc529b4fdb511b7ed56402f4f1542090f515303ee5ff7ea348d1fd8dc31b0335"
+		requestPath:   true
+		workerLogs:    true
+		workerPools:   true
+		secrets:       true
+		registryFront: true
+		login:         true
+		appRoles:      true
+		// Sets of related claims (MachinesAPI.sets): the set's Service and
+		// each member's policy on the waypoint, from 0.33.0.
+		sets: true
+		// The creator client previews-worker of shipyard's realm, the layer
+		// workflow's identity (MachinesAPI.creatorClient), from 0.34.0.
+		creatorClient: true
+		// Members that serve their root's other members, the root's set
+		// secrets at boot and the kinds' egress (MachinesAPI.setApps), from
+		// 0.35.0: the onyx-root, onyx-data and onyx-app kinds.
+		setApps: true
+		// A persistence layer's previews get credentials scoped to its
+		// data, and only its own apps the owner's
+		// (MachinesAPI.ownerSetSecrets), from 0.42.0.
+		ownerSetSecrets: true
+		// The layer's background runs exactly while the layer has
+		// previews (MachinesAPI.memberWorkers), from 0.36.0.
+		memberWorkers: true
+		// The claims' own objects were verified here on 2026-11-30, so the
+		// shared entries and MACHINES_API_APPS go (pins.cue).
+		claimObjectsOnly: true
+		// The database of onyx-standalone (components/onyx-standalone.cue):
+		// CloudNativePG 1.30.1's default, PostgreSQL 18.6, as keycloak's,
+		// quay's and substrate's here, which the onyx-foss fork's drivers
+		// reach with direct TLS (Preview_Environments, the-onyx-standalone-kind).
+		postgresql: "18.6-system-trixie"
+		// The persistence layer's Valkey (components/persistence-layer.cue):
+		// 8.1, which the TLS passthrough proof ran (Preview_Environments,
+		// actors-reach-postgresql-and-valkey-through-tls-passthrough).
+		valkey: {
+			version: "8.1.12-alpine"
+			digest:  "sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7"
+		}
 	}
 
 	oauth2Proxy: {

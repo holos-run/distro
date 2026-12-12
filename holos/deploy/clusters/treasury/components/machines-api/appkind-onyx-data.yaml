@@ -1,0 +1,55 @@
+apiVersion: machines.holos.run/v1alpha1
+kind: AppKind
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  labels:
+    capability.holos.run/compose-containers: "true"
+    capability.holos.run/creator-clients: "true"
+    capability.holos.run/egress-credentials: "true"
+    capability.holos.run/sets: "true"
+    capability.holos.run/sleep-wake: "true"
+    provider.holos.run/name: machinesAPI
+  name: onyx-data
+  namespace: machines-api
+spec:
+  creators:
+  - previews-worker
+  credentials:
+  - header: x-api-key
+    host: api.anthropic.com
+    key: ANTHROPIC_API_KEY
+    name: anthropic
+    secret: anthropic-api-key
+  definition: layer-app
+  description: Stateful HTTP app or background worker that serves a root layer, which
+    it joins.
+  egress:
+  - holos.run
+  machines:
+    count: 2
+    cpus: 3
+    memoryMB: 6144
+  quota:
+    limitsMemory: 8Gi
+    requestsCPU: "3"
+    requestsMemory: 4Gi
+  record:
+    apiVersion: machines.holos.run/v1alpha1
+    kind: LayerApp
+    plural: layerapps
+  records:
+    countsTowardMember: false
+    max: 6
+  registries:
+  - ghcr.io/holos-run
+  - docker.io/rustfs
+  - docker.io/opensearchproject
+  sets:
+    joins:
+    - onyx-root
+    - onyx-root-v2
+    runsWithMembers:
+    - background
+    secrets: owner
+    serves: true

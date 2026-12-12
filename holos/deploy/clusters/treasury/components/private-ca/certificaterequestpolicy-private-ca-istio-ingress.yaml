@@ -7,9 +7,10 @@ spec:
         dnsNames:
             required: true
             validations:
-                - message: 'must be one of these exactly, * included: *.treasury.bank.internal'
-                  rule: self in ["*.treasury.bank.internal"]
+                - message: 'must be one of these exactly, * included: *.app.treasury.bank.internal, *.treasury.bank.internal'
+                  rule: self in ["*.app.treasury.bank.internal","*.treasury.bank.internal"]
             values:
+                - '*.app.treasury.bank.internal'
                 - '*.treasury.bank.internal'
         isCA: false
     selector:

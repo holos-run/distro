@@ -58,8 +58,8 @@ variables. Set them first, in every shell the commands run in:
 cluster=treasury
 domain=$cluster.bank.internal
 root_ca=$HOME/$cluster-root-ca.pem
-ceph_pool=k8s-rbd
-ceph_user=k8s
+ceph_pool=$cluster-rbd
+ceph_user=$cluster
 ```
 
 `cluster` is the cluster the commands act on. `domain` is its
@@ -71,20 +71,9 @@ as the Secret's `userID` holds it: `cartography`, not `client.cartography`.
 The commands add `client.` where Ceph wants the full name, and the Secret is
 `ceph-client-$ceph_user`.
 
-Another cluster changes `cluster=`, `ceph_pool=` and `ceph_user=`.
-Cartography's are:
-
-```sh
-cluster=cartography
-domain=$cluster.bank.internal
-root_ca=$HOME/$cluster-root-ca.pem
-ceph_pool=cartography-rbd
-ceph_user=cartography
-```
-
-The Ceph names do not follow from `$cluster`, because treasury's do not:
-`k8s-rbd` and `k8s` are a recorded exception to `<cluster>-rbd` and
-`<cluster>`. A pool or user left over from another cluster would act on that
+Another cluster changes `cluster=`. Every garage cluster's Ceph names are
+`<cluster>-rbd` and `<cluster>`, since treasury was rebuilt on 2026-12-12
+with them in place of its old `k8s-rbd` and `k8s`. A pool or user left over from another cluster would act on that
 cluster's volumes or key, so check them against the render, from this
 directory:
 
@@ -2211,7 +2200,7 @@ hosts, survives losing one, and follows its pod to any worker.
 `ceph.monitors`) and the pool and Ceph user as the cluster's
 (`storage.ceph.pool`, `storage.ceph.user`). `cartography` uses pool `cartography-rbd` as
 `client.cartography`, `marina` uses `marina-rbd` as `client.marina`, `shipyard`
-uses `shipyard-rbd` as `client.shipyard`, and `treasury` uses `k8s-rbd` as `client.k8s`, a recorded exception to those names.
+uses `shipyard-rbd` as `client.shipyard`, and `treasury` uses `treasury-rbd` as `client.treasury`.
 A user's caps are `profile rbd`, limited to its own pool on the OSDs and the
 manager. The driver creates no pool and no user, so both are made by hand, once
 per cluster ([Ceph pool and

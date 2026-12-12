@@ -23,6 +23,10 @@ data:
             url: https://keycloak.treasury.bank.internal/
             description: 'Sign-in: the realm''s people, groups and clients'
             group: Platform
+          - title: Machines API
+            url: https://machines-api.treasury.bank.internal/
+            description: The API the fly CLI talks to; not a web page
+            group: Platform
           - title: Quay
             url: https://quay.treasury.bank.internal/
             description: The cluster's container registry
