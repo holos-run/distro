@@ -10,8 +10,6 @@ rules:
         - managed-postgres-server
         - managed-valkey-ca
         - managed-valkey-server
-        - persistence-layer-valkey-ca
-        - persistence-layer-valkey-server
         - private-ca-ate-system
         - private-ca-cnpg-system
         - private-ca-external-secrets

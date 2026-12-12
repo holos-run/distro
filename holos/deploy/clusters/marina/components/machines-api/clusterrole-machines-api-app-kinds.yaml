@@ -15,9 +15,7 @@ rules:
   - layerapps
   - onyxlives
   - onyxpreviews
-  - onyxstandalones
   - onyxstandalonev2s
-  - persistencelayers
   - persistencelayerv2s
   verbs:
   - get
