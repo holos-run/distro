@@ -6074,7 +6074,7 @@ policy.
 From machines-api 0.45.0 the platform registers managed Postgres, for stock
 `fly mpg`, and managed Valkey, for stock `fly redis`, as two
 `DataServiceKind`s (`DataServices`, `components/data-services.cue`), in the
-server's own namespace beside the `AppKind`s. Marina pins 0.49.0 and renders
+server's own namespace beside the `AppKind`s. Marina pins 0.49.1 and renders
 them; shipyard stays on 0.44.0, which has no `DataServiceKind` CRD.
 0.48.0 creates records from `fly mpg create` and `fly redis create`,
 attaches them to apps (its README, Attachments), and manages a managed

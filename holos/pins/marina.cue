@@ -182,11 +182,12 @@ pins: marina: {
 	// the platform's reserved names from the policy app-record, granted in the same change. 0.49.0
 	// lets a set member attach the root-less managed services its root's set secret names, when the
 	// root's creator made them (holos-run/machines-api, README Attachments), as the members of
-	// onyx-root-v2 need, and answers an add-on's password only to a query that selects it.
+	// onyx-root-v2 need, and answers an add-on's password only to a query that selects it. 0.49.1 holds a new app's create
+	// for up to five minutes, since KRO takes 2 to 2.5 minutes to make one on marina.
 	machinesAPI: {
-		version:       "0.49.0"
-		digest:        "sha256:5aa490faac0156a406cce4358fd673e1d94d42cad531c43e93450b710becb62f"
-		initDigest:    "sha256:cc529b4fdb511b7ed56402f4f1542090f515303ee5ff7ea348d1fd8dc31b0335"
+		version:       "0.49.1"
+		digest:        "sha256:5655000ef2a0caf30edc56090bf6cb3a97657fdb58fac5c403ee3f36c5fc7118"
+		initDigest:    "sha256:327ee83bab4d8239c993ecf267a4170c7816b2ec490de1c0589ac91d34d18dd7"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true
