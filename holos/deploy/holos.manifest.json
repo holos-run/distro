@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "084062d29700325e9072cf279da745a698b958a86a7934e1cd23cd37553b7aad",
+  "tree": "a2f74c463900d5d1cced29a5edc1cb14b0033b608471df597ca9ca07e2053dd4",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -11170,7 +11170,7 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-kro.yaml",
       "digest": {
-        "sha256": "b256856c9533780f6317b8b54cdbb7baa16754bf8e0f441e8488462c569c5d99"
+        "sha256": "647084a2262ebf77c3714777190ce5374e1302f44a9467afac6e7c8aa10ee31e"
       },
       "component": "marina:argocd-apps"
     },
@@ -11191,7 +11191,7 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-machines-api.yaml",
       "digest": {
-        "sha256": "7a9387fed1fc21b9b5a2ead25942c6cf1de4b0d123c1868a0cf1acd9c9b46063"
+        "sha256": "6b017d8c4e6845ce5be3d076ae7fd5a70b1a226511d50f7ff10c6826a8f16087"
       },
       "component": "marina:argocd-apps"
     },
@@ -19874,7 +19874,7 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-kro.yaml",
       "digest": {
-        "sha256": "68fa06861a87d0bc9343ee0ed9c550449f878f00949a1b151d200ead06da09e8"
+        "sha256": "c20cd7cfcdf66bdeb318547f29fca518bc7cf415bb96ed8483895a216461e855"
       },
       "component": "shipyard:argocd-apps"
     },
@@ -19895,7 +19895,7 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-machines-api.yaml",
       "digest": {
-        "sha256": "bba47665851f724c0090084b5da1733a0f892601355b8ae819244c0dddefd7e5"
+        "sha256": "e910f06ed11f21760549fe3dfa6f1b3f47e2672a2ee266f9d4334d25240cb056"
       },
       "component": "shipyard:argocd-apps"
     },
@@ -32557,7 +32557,7 @@
     {
       "path": "clusters/treasury/components/argocd-apps/application-kro.yaml",
       "digest": {
-        "sha256": "29283b100a3cefcaf947d4d962aa48b3451e05b1ba53bfb030e1421961f98b44"
+        "sha256": "e786f795a41875e7d46f906c68551f0357db8e9a2bb7b79614c90ed0317fdb15"
       },
       "component": "treasury:argocd-apps"
     },
@@ -32571,7 +32571,7 @@
     {
       "path": "clusters/treasury/components/argocd-apps/application-machines-api.yaml",
       "digest": {
-        "sha256": "32097ff76e426d21215e5ff72a26a52f16243fab5b7cf6deb60692449e722d7b"
+        "sha256": "a3007fd9d7be4a1883566c5f01307d0b3b9753eaf9e4e1899da96c8b6bec8ae7"
       },
       "component": "treasury:argocd-apps"
     },
