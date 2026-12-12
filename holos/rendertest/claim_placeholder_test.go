@@ -383,7 +383,7 @@ projects: "placeholder-username-test": {
 
 // TestClaimPlaceholderNeedsMachinesAPI checks that the placeholder, which opts
 // in to the Machines API, refuses to render on a cluster that cannot run it,
-// treasury, with claimMachinesAPI's sentence (#ClaimMachinesAPI,
+// ate1, with claimMachinesAPI's sentence (#ClaimMachinesAPI,
 // collections.cue).
 //
 // It runs only with RENDERTEST_TOOLS=1.
@@ -394,9 +394,9 @@ func TestClaimPlaceholderNeedsMachinesAPI(t *testing.T) {
 	requireTools(t)
 	dir := module(t, nil)
 	out, err := run(dir, "holos", "render", "component", "./components/project",
-		"-t", "placeholder=true", "-t", "clusterName=treasury", "--write-to", "rendered")
-	message := "claim " + placeholderName + " opts in to the Machines API, which needs ownerAccess admin and Substrate, the shim, machines-api and Quay on each of its clusters: cluster treasury does not take"
+		"-t", "placeholder=true", "-t", "clusterName=ate1", "--write-to", "rendered")
+	message := "claim " + placeholderName + " opts in to the Machines API, which needs ownerAccess admin and Substrate, the shim, machines-api and Quay on each of its clusters: cluster ate1 does not take"
 	if err == nil || !strings.Contains(out, message) {
-		t.Errorf("the placeholder on treasury: err %v, want it refused with %q:\n%s", err, message, out)
+		t.Errorf("the placeholder on ate1: err %v, want it refused with %q:\n%s", err, message, out)
 	}
 }

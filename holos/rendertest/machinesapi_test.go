@@ -470,14 +470,14 @@ func TestClaimMachinesAPI(t *testing.T) {
 		extra   string
 		message string
 	}{
-		{name: "opted in on treasury", cluster: "treasury", optIn: true,
-			message: prefix + `cluster treasury does not take machines-api (clusters.cue, projects/)`},
+		{name: "opted in on ate1", cluster: "ate1", optIn: true,
+			message: prefix + `cluster ate1 does not take machines-api (clusters.cue, projects/)`},
 		{name: "opted in on tidepool", cluster: "tidepool", optIn: true,
 			message: prefix + `cluster tidepool does not take machines-api; cluster tidepool runs no Quay, its registry is plain (clusters.cue, projects/)`},
 		{name: "opted in with ownerAccess edit", cluster: "marina", optIn: true, extra: `ownerAccess: "edit"`,
 			message: prefix + `its ownerAccess is edit, not admin (clusters.cue, projects/)`},
 		{name: "opted in on marina", cluster: "marina", optIn: true},
-		{name: "not opted in on treasury", cluster: "treasury"},
+		{name: "not opted in on ate1", cluster: "ate1"},
 		{name: "not opted in with ownerAccess edit", cluster: "marina", extra: `ownerAccess: "edit"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
