@@ -22,8 +22,6 @@ const (
 	layerV2Def    = "persistence-layer-v2"
 	layerV2Plural = "persistencelayerv2s"
 	layerV2Copy   = "layer-managed-services"
-	layerV2MCopy  = "layer-managed-member"
-	layerV2Member = "member"
 )
 
 // layerV2SetSecrets are the keys of the members' set secrets: the first
@@ -37,12 +35,10 @@ var layerV2SetSecrets = []string{
 	"USER_AUTH_SECRET",
 }
 
-// layerV2OwnerOnly are the owner set secrets' keys beside them: the
-// members' URL, as which the background runs its workers, and the RustFS and
-// OpenSearch members' users and passwords, and no HOLOS_MEMBER_POSTGRES_*,
-// since the service makes the members' Postgres user.
+// layerV2OwnerOnly are the owner set secrets' keys beside them: the RustFS
+// and OpenSearch members' users and passwords, and no HOLOS_MEMBER_POSTGRES_*
+// or other Postgres member, since every app gets fly-user's URL.
 var layerV2OwnerOnly = []string{
-	"HOLOS_MEMBER_DATABASE_URL",
 	"HOLOS_MEMBER_OPENSEARCH_PASSWORD", "HOLOS_MEMBER_OPENSEARCH_USERNAME",
 	"HOLOS_MEMBER_S3_ACCESS_KEY_ID", "HOLOS_MEMBER_S3_SECRET_ACCESS_KEY",
 }
@@ -117,11 +113,12 @@ func TestPersistenceLayerV2Kind(t *testing.T) {
 //     Issuer and no Certificate, while the first version still does;
 //   - it reads the services' records by the parameters, and their Secrets
 //     in the namespaces the records made, only for a service the layer's
-//     creator made, and the members' user only while it has the role writer;
+//     creator made;
 //   - it copies the services' URLs and CAs into one Secret of its own;
-//   - the set secrets hold exactly the keys the fork reads, the members'
-//     with the member's URL and scoped credentials, the owner's with
-//     fly-user's URL and no Postgres member;
+//   - the set secrets hold exactly the keys the fork reads, both with
+//     fly-user's URL, as one fly mpg attach gives, the members' with the
+//     scoped RustFS and OpenSearch credentials, the owner's with no
+//     Postgres member;
 //   - the store reads exactly the Secrets the set secrets read, and
 //     machines-api may get the two set secrets alone.
 func TestPersistenceLayerV2Definition(t *testing.T) {
@@ -191,7 +188,6 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 	want := map[string]ref{
 		"postgresService":   {"ManagedPostgres", "${schema.spec.postgres}", ""},
 		"postgresOwner":     {"Secret", "postgres-credentials", "${postgresService.metadata.name}"},
-		"postgresMember":    {"Secret", "postgres-user-" + layerV2Member, "${postgresService.metadata.name}"},
 		"postgresCA":        {"Secret", "postgres-server-ca", "${postgresService.metadata.name}"},
 		"valkeyService":     {"ManagedValkey", "${schema.spec.valkey}", ""},
 		"valkeyCredentials": {"Secret", "valkey-credentials", "${valkeyService.metadata.name}"},
@@ -211,8 +207,8 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 		t.Errorf("references %v, want %v", got, want)
 	}
 
-	// A Secret is read only for a service the layer's creator made, and
-	// the members' user only with the role writer.
+	// A Secret is read only for a service the layer's creator made, whatever
+	// users its spec has.
 	creator := map[string]any{"issuer": "https://keycloak.shipyard.bank.internal/realms/default", "subject": "client-previews-worker"}
 	include := func(id string, svc map[string]any) bool {
 		t.Helper()
@@ -237,8 +233,7 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 			"postgres": map[string]any{"users": us},
 		}}
 	}
-	writer := map[string]any{"name": layerV2Member, "role": "writer"}
-	reader := map[string]any{"name": layerV2Member, "role": "reader"}
+	writer := map[string]any{"name": "member", "role": "writer"}
 	for id := range want {
 		if strings.HasSuffix(id, "Service") {
 			if byID[id]["includeWhen"] != nil {
@@ -246,15 +241,12 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 			}
 			continue
 		}
-		if !include(id, service("client-previews-worker", writer)) {
+		if !include(id, service("client-previews-worker", writer)) || !include(id, service("client-previews-worker")) {
 			t.Errorf("%s: not read for a service the layer's creator made", id)
 		}
 		if include(id, service("someone-else", writer)) {
 			t.Errorf("%s: read for a service another creator made", id)
 		}
-	}
-	if include("postgresMember", service("client-previews-worker", reader)) || include("postgresMember", service("client-previews-worker")) {
-		t.Error("postgresMember: read for a user without the role writer")
 	}
 
 	// The services' records are ready on KRO's Ready condition.
@@ -264,12 +256,10 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 		}
 	}
 
-	// The copies, from the references alone: the owner's, which every set
-	// secret reads, and the members', which the members' alone read.
+	// The copy, from the references alone, and no other.
 	objs, _ := rootObjects(t, rgd, layerFixtureName)
 	for id, c := range map[string]struct{ name, data string }{
 		"secretManagedServices": {layerV2Copy, "map[postgresCA:${dyn(base64.encode(postgresCA.data['ca.crt']))} postgresOwnerURL:${dyn(base64.encode(postgresOwner.data['uri']))} redisCA:${dyn(base64.encode(valkeyCA.data['ca.crt']))} redisURL:${dyn(base64.encode(valkeyCredentials.data['uri']))}]"},
-		"secretManagedMember":   {layerV2MCopy, "map[postgresMemberURL:${dyn(base64.encode(postgresMember.data['uri']))}]"},
 	} {
 		o := objs[id]
 		if meta(o)["name"] != c.name || o["kind"] != "Secret" {
@@ -307,10 +297,6 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 		if a["machines.holos.run/after-secretManagedServices"] != layerV2Copy {
 			t.Errorf("%s: does not wait for the owner's copy: %v", id, a)
 		}
-		// The owner set secrets never wait for the members' copy.
-		if _, waits := a["machines.holos.run/after-secretManagedMember"]; waits != (name == setSecretName) {
-			t.Errorf("%s: waits for the members' copy: %v, want %v", id, waits, name == setSecretName)
-		}
 		return target["template"].(map[string]any)["data"].(map[string]any), refs
 	}
 	keysOf := func(m map[string]any) []string {
@@ -332,7 +318,7 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 		t.Errorf("owner set secrets keys %v, want %v", keysOf(odata), wantOwner)
 	}
 	for k, w := range map[string]string{
-		"DATABASE_URL":              "{{ .postgresMemberURL }}",
+		"DATABASE_URL":              "{{ .postgresOwnerURL }}",
 		"DATABASE_CA_PEM":           "{{ .postgresCA }}",
 		"REDIS_URL":                 "{{ .redisURL }}",
 		"REDIS_CA_PEM":              "{{ .redisCA }}",
@@ -346,7 +332,6 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 	}
 	for k, w := range map[string]string{
 		"DATABASE_URL":                     "{{ .postgresOwnerURL }}",
-		"HOLOS_MEMBER_DATABASE_URL":        "{{ .postgresMemberURL }}",
 		"OPENSEARCH_ADMIN_USERNAME":        "admin",
 		"HOLOS_MEMBER_S3_ACCESS_KEY_ID":    memberS3,
 		"HOLOS_MEMBER_OPENSEARCH_USERNAME": memberOpenSearch,
@@ -355,20 +340,14 @@ func TestPersistenceLayerV2Definition(t *testing.T) {
 			t.Errorf("owner set secret %s = %v, want %s", k, odata[k], w)
 		}
 	}
-	// The owner set secrets read the members' copy for the members' URL
-	// alone, and the members' set secrets do not hold it twice.
-	for _, r := range orefs {
-		if strings.HasPrefix(r, layerV2MCopy+"/") && r != layerV2MCopy+"/postgresMemberURL" {
-			t.Errorf("the owner set secrets read the members' copy: %s", r)
-		}
+	// The members read fly-user's URL, and none of the owner's RustFS
+	// and OpenSearch credentials.
+	if !slices.Contains(refs, layerV2Copy+"/postgresOwnerURL") {
+		t.Errorf("the members' set secrets do not read fly-user's URL: %v", refs)
 	}
-	if _, ok := data["HOLOS_MEMBER_DATABASE_URL"]; ok {
-		t.Error("the members' set secrets hold HOLOS_MEMBER_DATABASE_URL")
-	}
-	// The members read none of the owner's credentials.
 	for _, r := range refs {
 		switch r {
-		case layerV2Copy + "/postgresOwnerURL", "layer-s3-access-key/password", "layer-s3-secret-key/password", "layer-opensearch-admin/password":
+		case "layer-s3-access-key/password", "layer-s3-secret-key/password", "layer-opensearch-admin/password":
 			t.Errorf("the members' set secrets read the owner's %s", r)
 		}
 	}

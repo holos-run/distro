@@ -5948,32 +5948,26 @@ the rest, in the Secrets Manager's shape.
 - **The onyx-root-v2 kind** (`PersistenceLayer.managed`), the layer's
   second version, whose record is `PersistenceLayerV2` and definition
   `persistence-layer-v2`. It makes no database, no Valkey and no CA. The
-  `previews-worker` makes a `ManagedPostgres`, with a user `member` of the
-  role `writer` in its spec, and a `ManagedValkey` through the Fly API,
-  waits for both, and makes the layer with the parameters `schema`,
-  `postgres` (the Postgres id) and `valkey` (the Valkey name), each held to
-  a pattern by the record's schema. The definition reads each service's
-  record, once KRO reports it Ready, and, in the namespace named for the
-  record, its credentials and CA Secrets as KRO external references
-  (`AppRootRefs`), only when the record says the layer's creator made it,
-  and the `postgres-user-member` Secret only while `member` has the role
-  `writer`. KRO types a Secret's data as bytes and writes no bytes into a
-  template, so each copied key is `dyn(base64.encode(...))` of the
-  reference's: the base64 string the API takes for a value of `data`.
-  It copies `fly-user`'s URL, the Valkey URL and both CAs into
-  `layer-managed-services`, and `member`'s URL into `layer-managed-member`,
-  in the layer's namespace, and writes the set secrets from them through
-  the first version's store and grant: the members get `member`'s
-  `DATABASE_URL`, `onyx-data`'s apps `fly-user`'s, and all of them
-  `REDIS_URL`, `DATABASE_CA_PEM` and `REDIS_CA_PEM`. The owner set secrets
-  hold no `HOLOS_MEMBER_POSTGRES_*`; they hold `member`'s URL as
-  `HOLOS_MEMBER_DATABASE_URL`, so the background runs its Celery workers,
-  which take tasks from the Valkey every member writes to, with `member`'s
-  rights. A `member` that loses the role `writer` takes the members' copy
-  and set secrets away; the owner set secrets' ExternalSecret stays and
-  keeps the Secret as it last wrote it, reporting the missing key, until
-  `member` is a writer again. Only the External Secrets controller may
-  write either set secret, in any namespace
+  `previews-worker` makes a `ManagedPostgres` and a `ManagedValkey`
+  through the Fly API, waits for both, and makes the layer with the
+  parameters `schema`, `postgres` (the Postgres id) and `valkey` (the
+  Valkey name), each held to a pattern by the record's schema. The
+  definition reads each service's record, once KRO reports it Ready, and,
+  in the namespace named for the record, its credentials and CA Secrets as
+  KRO external references (`AppRootRefs`), only when the record says the
+  layer's creator made it. KRO types a Secret's data as bytes and writes no
+  bytes into a template, so each copied key is `dyn(base64.encode(...))`
+  of the reference's: the base64 string the API takes for a value of
+  `data`. It copies `fly-user`'s URL, the Valkey URL and both CAs into
+  `layer-managed-services` in the layer's namespace, and writes the set
+  secrets from it through the first version's store and grant: every app
+  of the layer, the members and `onyx-data`'s apps alike, gets `fly-user`'s
+  `DATABASE_URL`, as one `fly mpg attach` gives a Fly customer's app, with
+  `REDIS_URL`, `DATABASE_CA_PEM` and `REDIS_CA_PEM`; least privilege in
+  Onyx's database is out of the demo's scope. The members' set secrets
+  keep the scoped RustFS and OpenSearch credentials, and the owner set
+  secrets hold no `HOLOS_MEMBER_POSTGRES_*`. Only the External Secrets
+  controller may write either set secret, in any namespace
   (`machines-api-set-secret-writers`), since machines-api attaches a
   member to a root-less service the set secret names. `onyx-data`, `onyx-app` and `onyx-live` join either
   root kind. The first version stays until no layer of it is left, since

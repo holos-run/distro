@@ -59,17 +59,6 @@ spec:
             apiVersion: v1
             kind: Secret
             metadata:
-                name: postgres-user-member
-                namespace: ${postgresService.metadata.name}
-          id: postgresMember
-          includeWhen:
-            - ${postgresService.spec.creator.issuer == schema.spec.creator.issuer && postgresService.spec.creator.subject == schema.spec.creator.subject && postgresService.spec.?postgres.?users.orValue([]).exists(u, u.name == 'member' && u.role == 'writer')}
-          readyWhen:
-            - ${'uri' in postgresMember.?data.orValue({})}
-        - externalRef:
-            apiVersion: v1
-            kind: Secret
-            metadata:
                 name: postgres-server-ca
                 namespace: ${postgresService.metadata.name}
           id: postgresCA
@@ -118,16 +107,6 @@ spec:
             kind: Secret
             metadata:
                 name: layer-managed-services
-                namespace: ${claim.status.namespace}
-            type: Opaque
-        - id: secretManagedMember
-          template:
-            apiVersion: v1
-            data:
-                postgresMemberURL: ${dyn(base64.encode(postgresMember.data['uri']))}
-            kind: Secret
-            metadata:
-                name: layer-managed-member
                 namespace: ${claim.status.namespace}
             type: Opaque
         - id: passwordOnyxUserAuth
@@ -361,7 +340,6 @@ spec:
                     - ""
                   resourceNames:
                     - layer-managed-services
-                    - layer-managed-member
                     - onyx-user-auth
                     - layer-s3-access-key
                     - layer-s3-secret-key
@@ -422,16 +400,15 @@ spec:
                     machines.holos.run/after-externalSecretS3AccessKey: ${externalSecretS3AccessKey.metadata.name}
                     machines.holos.run/after-externalSecretS3MemberSecretKey: ${externalSecretS3MemberSecretKey.metadata.name}
                     machines.holos.run/after-externalSecretS3SecretKey: ${externalSecretS3SecretKey.metadata.name}
-                    machines.holos.run/after-secretManagedMember: ${secretManagedMember.metadata.name}
                     machines.holos.run/after-secretManagedServices: ${secretManagedServices.metadata.name}
                 name: layer-set-secrets
                 namespace: ${claim.status.namespace}
             spec:
                 data:
                     - remoteRef:
-                        key: layer-managed-member
-                        property: postgresMemberURL
-                      secretKey: postgresMemberURL
+                        key: layer-managed-services
+                        property: postgresOwnerURL
+                      secretKey: postgresOwnerURL
                     - remoteRef:
                         key: layer-managed-services
                         property: postgresCA
@@ -467,7 +444,7 @@ spec:
                     template:
                         data:
                             DATABASE_CA_PEM: '{{ .postgresCA }}'
-                            DATABASE_URL: '{{ .postgresMemberURL }}'
+                            DATABASE_URL: '{{ .postgresOwnerURL }}'
                             OPENSEARCH_ADMIN_PASSWORD: '{{ .opensearchMember }}'
                             OPENSEARCH_ADMIN_USERNAME: onyx_member
                             OPENSEARCH_HOST: set-${schema.metadata.name}-opensearch.machines-api.svc.cluster.local
@@ -502,10 +479,6 @@ spec:
                         key: layer-managed-services
                         property: postgresOwnerURL
                       secretKey: postgresOwnerURL
-                    - remoteRef:
-                        key: layer-managed-member
-                        property: postgresMemberURL
-                      secretKey: postgresMemberURL
                     - remoteRef:
                         key: layer-managed-services
                         property: postgresCA
@@ -554,7 +527,6 @@ spec:
                         data:
                             DATABASE_CA_PEM: '{{ .postgresCA }}'
                             DATABASE_URL: '{{ .postgresOwnerURL }}'
-                            HOLOS_MEMBER_DATABASE_URL: '{{ .postgresMemberURL }}'
                             HOLOS_MEMBER_OPENSEARCH_PASSWORD: '{{ .opensearchMember }}'
                             HOLOS_MEMBER_OPENSEARCH_USERNAME: onyx_member
                             HOLOS_MEMBER_S3_ACCESS_KEY_ID: onyx-member
@@ -623,7 +595,7 @@ spec:
         spec:
             creator: Creator | required=true immutable=true description="Who created the app."
             org: string | required=true immutable=true enum="marina" description="The Machines service's organization the app is in."
-            postgres: string | required=true immutable=true pattern="^[a-z]([-a-z0-9]{0,52}[a-z0-9])?$" description="The id of the layer's ManagedPostgres, which the layer's creator made with a user member of the role writer."
+            postgres: string | required=true immutable=true pattern="^[a-z]([-a-z0-9]{0,52}[a-z0-9])?$" description="The id of the layer's ManagedPostgres, which the layer's creator made."
             schema: string | required=true immutable=true pattern="^[0-9a-f]{12}$" description="The alembic revision whose schema the layer holds, twelve hex digits, such as 6fb778103ec0."
             valkey: string | required=true immutable=true pattern="^[a-z]([-a-z0-9]{0,52}[a-z0-9])?$" description="The name of the layer's ManagedValkey, which the layer's creator made."
         status:

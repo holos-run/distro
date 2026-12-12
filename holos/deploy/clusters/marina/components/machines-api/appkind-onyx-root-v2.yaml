@@ -27,7 +27,7 @@ spec:
     required: true
     type: string
   - description: The id of the layer's ManagedPostgres, which the layer's creator
-      made with a user member of the role writer.
+      made.
     field: spec.postgres
     name: postgres
     required: true
