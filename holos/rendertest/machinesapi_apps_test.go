@@ -277,6 +277,9 @@ func TestMachinesAPIAppRecords(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, "appkind-"+layerV2Kind+".yaml")); err == nil {
 			others = append(others, layerV2Plural)
 		}
+		if _, err := os.Stat(filepath.Join(dir, "appkind-"+onyxV2Kind+".yaml")); err == nil {
+			others = append(others, onyxV2Plural)
+		}
 		checkAppRecords(t, cluster, readAppRecords(t, readRenderedObjects(t, dir)), release, destroysApps(t, string(pins)), readsKinds(t, string(pins)), definition && namespacesKinds(t, string(pins)), definition, pinnedAtLeast(t, string(pins), 37), others...)
 	}
 	if !seen["marina"] {

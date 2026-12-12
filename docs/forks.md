@@ -382,6 +382,19 @@ both migrate the app's one database. gutenberg-mcp and its egress to
 allowed registry. An AppKind lists plain egress from machines-api 0.35.0
 (`egress`), so the hosts can follow the image.
 
+On a cluster with the `onyx-standalone-v2` kind, the preview gets its
+PostgreSQL as a Fly.io app does, from fly launch's Managed Postgres path:
+
+```sh
+fly launch --kind onyx-standalone-v2 --db=mpg --ha=false --copy-config \
+  --config ../deployment/fly/fly.standalone.toml --name <app>
+```
+
+Launch makes a Managed Postgres on the basic plan and sets `DATABASE_URL`;
+machines-api attaches it at the deploy and sets `DATABASE_CA_PEM`, from which
+the fork adds the TLS settings the URL lacks. The kind writes
+`USER_AUTH_SECRET` and `WEB_DOMAIN`, and no `POSTGRES_*`.
+
 A preview that joins a persistence layer deploys from the same directory
 with `--config ../deployment/fly/fly.preview.toml`, after
 `fly apps create <app> --kind onyx-app --root <layer>`. The layer's

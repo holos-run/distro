@@ -33,6 +33,8 @@ spec:
                 - onyxpreviews/status
                 - onyxlives
                 - onyxlives/status
+                - onyxstandalonev2s
+                - onyxstandalonev2s/status
                 - persistencelayerv2s
                 - persistencelayerv2s/status
                 - managedpostgreses
@@ -79,7 +81,7 @@ spec:
           name: nested
         - expression: request.kind.kind + ' ' + request.name
           name: what
-        - expression: object.metadata.?labels[?'applyset.kubernetes.io/part-of'].orValue('') != '' && object.metadata.?labels[?'kro.run/instance-kind'].orValue('') in ["App","OnyxStandalone","PersistenceLayer","LayerApp","OnyxPreview","OnyxLive","PersistenceLayerV2"] && object.metadata.?labels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run' && object.metadata.?labels[?'kro.run/instance-name'].orValue('') == object.metadata.name
+        - expression: object.metadata.?labels[?'applyset.kubernetes.io/part-of'].orValue('') != '' && object.metadata.?labels[?'kro.run/instance-kind'].orValue('') in ["App","OnyxStandalone","PersistenceLayer","LayerApp","OnyxPreview","OnyxLive","OnyxStandaloneV2","PersistenceLayerV2"] && object.metadata.?labels[?'kro.run/instance-group'].orValue('') == 'machines.holos.run' && object.metadata.?labels[?'kro.run/instance-name'].orValue('') == object.metadata.name
           name: rooted
         - expression: request.operation == 'UPDATE' && has(object.spec) == has(oldObject.spec) && (!has(object.spec) || object.spec == oldObject.spec) && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) && (object.metadata.?labels.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || (k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.?labels.orValue({})[k] == object.metadata.?labels.orValue({})[k])) && oldObject.metadata.?labels.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || k in object.metadata.?labels.orValue({}))) && (object.metadata.?annotations.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || (k in oldObject.metadata.?annotations.orValue({}) && oldObject.metadata.?annotations.orValue({})[k] == object.metadata.?annotations.orValue({})[k])) && oldObject.metadata.?annotations.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || k in object.metadata.?annotations.orValue({})))
           name: metadataOnly
