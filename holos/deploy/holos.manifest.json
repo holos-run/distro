@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "20575e3bf85c54a80fa7fd1ef3bed28d9746e575051735047630c72fc0b24a76",
+  "tree": "228313274b597063ae2e51e73a948fcd18cfb02b216e14f1e639c84ee0d6148b",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -10715,7 +10715,7 @@
     {
       "path": "clusters/marina/components/app-definition/resourcegraphdefinition-persistence-layer-v2.yaml",
       "digest": {
-        "sha256": "2368449c55f8cc98098abb634b108246012960741c896f537a2b28982b73999f"
+        "sha256": "21d20ad241e1ea1d52f442d00ede70674047daf192ebf497290a06712132eedc"
       },
       "component": "marina:app-definition"
     },
@@ -10806,7 +10806,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-kro-app-guard.yaml",
       "digest": {
-        "sha256": "fb5150528dac92253887c7e6cddafce2384547323f2a58925e59b0c95ee8f58d"
+        "sha256": "e3ad48c4af2622979f16b8dddcbe5d0184d7dfedecd4f00e50aa11120d1678da"
       },
       "component": "marina:app-definition"
     },
@@ -15323,7 +15323,7 @@
     {
       "path": "clusters/marina/components/machines-api/appkind-onyx-root-v2.yaml",
       "digest": {
-        "sha256": "7edc8bd219cfba52fc918bee0a51665624e4f40e5f368019aaa08abbe6af19af"
+        "sha256": "ca8c834271c3507d799f59a89f320e7230be26410b2a19e5306eedfc79620902"
       },
       "component": "marina:machines-api"
     },
