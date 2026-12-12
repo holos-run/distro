@@ -5801,129 +5801,118 @@ the rest, in the Secrets Manager's shape.
   `TestMachinesAPISetsEnabled` and `TestMachinesAPISetsAdmission` render
   and load this path with `RENDERTEST_TOOLS=1`.
 
-- **The onyx-standalone kind** (`OnyxStandalone`,
+- **The onyx-standalone-v2 kind** (`OnyxStandalone`,
   `components/onyx-standalone.cue`). An Onyx preview that holds its own
   data, from the holos-run/onyx-foss fork's `compose.standalone.yaml`
-  (`docs/forks.md`). Its record, an `OnyxStandalone`, is a root beside
-  `App` (`KRO.app.others`): its definition, `onyx-standalone`, nests the
-  same Claim and MachinesAPI as an App's, with the kind's quota, and adds
-  resources of its own (`AppRootExtras`,
-  `components/project/onyx_standalone.cue`) in the namespace the Claim
-  made. A CloudNativePG `Cluster` `db` of one instance, PostgreSQL at
-  `pins.machinesAPI.postgresql`, whose `inheritedMetadata` labels `db-rw`
-  `machines.holos.run/tls-passthrough: "true"`, and with the `-r` and
-  `-ro` Services off, so `db-rw` is the app's one data service. And the
-  fly secrets the compose reads, merged by an `ExternalSecret` into the
-  app's one Secret, `machines-api-secrets`: `POSTGRES_HOST`
-  (`db-rw.<app>.svc.cluster.local`), `POSTGRES_USER`,
-  `POSTGRES_PASSWORD` and `POSTGRES_DB` from CNPG's `db-app`,
-  `POSTGRES_CA_PEM` from `db-ca`, `USER_AUTH_SECRET` from a Password
-  generator's Secret `onyx-user-auth`, and `WEB_DOMAIN`, the app's URL,
-  read through a SecretStore whose ServiceAccount may get those three
-  Secrets in the app's namespace and no other. A person's own
-  `fly secrets set` keys stay. External Secrets adds its managed label and
-  data-hash annotation to the Secret and watches it, so one of these seven
-  that a person changes or removes is put back at once. kro-app-guard holds
-  KRO's writes of these to exactly the definition's, by the
-  `OnyxStandalone` kind, and admits a root's own child only in a namespace
-  whose Claim is of a root of the same kind: a Claim's Namespace carries
-  `machines.holos.run/root-kind` from the instance kind label KRO stamps on
-  the Claim, its root's kind, which no definition can set. So an `App` and
-  an `OnyxStandalone` of one
-  name never write into each other's namespace. app-writers and app-record
-  hold an `OnyxStandalone` as they hold an App, and name the record's kind
-  in their refusals. The AppKind caps a Machine at 3 CPUs and 6144 MB
-  (marina's gVisor workers have 3950m each, and Substrate refuses an actor
-  larger than every worker), one record on the cluster (one 3-CPU actor
-  fits on marina's general workers today), the registries
-  `ghcr.io/holos-run` and `docker.io/onyxdotapp`, and the Anthropic
-  credential. Its Machine count cap is two, the least a kind may have, but
-  a preview runs one Machine, deployed with `--ha=false`: two would both
-  run `alembic upgrade head` on the one database. The namespace's quota,
-  `requests.cpu` 3 for the kind's Machine, holds only the database, 250m,
-  so the app's owner, admin of the namespace, may run about 2.75 CPUs of
-  pods of their own there. The database has no backup: a preview's data is
-  disposable, and goes with the app. gutenberg-mcp, which the plan named,
-  and its egress to `gutendex.com` and `www.gutenberg.org` are deferred:
-  no image of it is in an allowed registry (an AppKind lists plain egress
-  from machines-api 0.35.0, `egress`, so the hosts can follow it). It renders only where all of that
-  can run: machines-api 0.29.0 with App records, image copy, data services
-  and credentials, the cluster holding `anthropic-api-key`, and
-  `pins.machinesAPI.postgresql` set; today that is marina alone.
-  `TestOnyxStandaloneRendered`, `TestOnyxStandaloneKind`,
-  `TestOnyxStandaloneDefinition`, `TestOnyxStandaloneGuards` and
-  `TestOnyxStandaloneGuardCEL` check it.
-
-- **The onyx-standalone-v2 kind** (`OnyxStandalone.managed`), the
-  kind's second version, whose record is `OnyxStandaloneV2` and definition
-  `onyx-standalone-v2`. It makes no database. A person launches it as a
+  (`docs/forks.md`), on a Managed Postgres. Its record, an
+  `OnyxStandaloneV2`, is a root beside `App` (`KRO.app.others`): its
+  definition, `onyx-standalone-v2`, nests the same Claim and MachinesAPI as
+  an App's, with the kind's quota, and adds resources of its own
+  (`AppRootExtras`, `components/project/onyx_standalone.cue`) in the
+  namespace the Claim made. It makes no database. A person launches it as a
   Fly.io customer gets a database, from `backend/` of the onyx-foss fork:
   `fly launch --kind onyx-standalone-v2 --db=mpg --ha=false --config
   ../deployment/fly/fly.standalone.toml`. Launch's stock Managed Postgres
   path makes a `ManagedPostgres` on the basic plan, waits for it, reads
   `fly-user`'s password and sets `DATABASE_URL`; at the deploy,
   machines-api attaches the service, whose host the URL names, and sets
-  `DATABASE_CA_PEM`. The definition writes the two fly secrets that are no
-  database's, `USER_AUTH_SECRET` and `WEB_DOMAIN`, as the first version
-  does, through a store that may get `onyx-user-auth` alone. Its AppKind
-  is onyx-standalone's but for the definition, the record and the
-  description, which says to pass `--db=mpg`. The first version keeps the
-  name `onyx-standalone` and stays until no app of it is left: KRO would
-  prune the live apps' databases if its definition dropped them, and
-  machines-api names a kind's credentials by the kind's name, so a live app
-  whose kind changed name would lose the Anthropic key until its next
-  deploy. It renders where the first version and the managed data services
-  do; today that is marina and treasury. `TestOnyxStandaloneV2Rendered`,
-  `TestOnyxStandaloneV2Kind`, `TestOnyxStandaloneV2Definition`,
-  `TestOnyxStandaloneV2Guards` and `TestOnyxStandaloneV2GuardCEL` check it.
+  `DATABASE_CA_PEM`. The definition merges the two fly secrets that are no
+  database's into the app's one Secret, `machines-api-secrets`, by an
+  `ExternalSecret`: `USER_AUTH_SECRET` from a Password generator's Secret
+  `onyx-user-auth`, and `WEB_DOMAIN`, the app's URL, read through a
+  SecretStore whose ServiceAccount may get `onyx-user-auth` in the app's
+  namespace and no other. A person's own `fly secrets set` keys stay.
+  External Secrets adds its managed label and data-hash annotation to the
+  Secret and watches it, so one of these two that a person changes or
+  removes is put back at once. kro-app-guard holds KRO's writes of these to
+  exactly the definition's, by the `OnyxStandaloneV2` kind, and admits a
+  root's own child only in a namespace whose Claim is of a root of the same
+  kind: a Claim's Namespace carries `machines.holos.run/root-kind` from the
+  instance kind label KRO stamps on the Claim, its root's kind, which no
+  definition can set. So an `App` and an `OnyxStandaloneV2` of one name
+  never write into each other's namespace. app-writers and app-record hold
+  an `OnyxStandaloneV2` as they hold an App, and name the record's kind in
+  their refusals. The AppKind caps a Machine at 3 CPUs and 6144 MB
+  (marina's gVisor workers have 3950m each, and Substrate refuses an actor
+  larger than every worker), one record on the cluster (one 3-CPU actor
+  fits on marina's general workers today), the registries
+  `ghcr.io/holos-run` and `docker.io/onyxdotapp`, and the Anthropic
+  credential. Its Machine count cap is two, the least a kind may have, but
+  a preview runs one Machine, deployed with `--ha=false`: two would both
+  run `alembic upgrade head` on the one database. gutenberg-mcp, which the
+  plan named, and its egress to `gutendex.com` and `www.gutenberg.org` are
+  deferred: no image of it is in an allowed registry (an AppKind lists
+  plain egress from machines-api 0.35.0, `egress`, so the hosts can follow
+  it). The kind's first version, `onyx-standalone`, ran a CloudNativePG
+  `Cluster` of its own in the app's namespace; the item
+  remove-the-old-onyx-graph-versions removed it once no app of it was left.
+  The second keeps its name, since machines-api names a kind's credentials
+  by the kind's name. It renders only where all of that can run: App
+  records, image copy, credentials, the managed data services and the
+  cluster holding `anthropic-api-key`; today that is marina and treasury.
+  `TestOnyxStandaloneRendered`, `TestOnyxStandaloneKind`,
+  `TestOnyxStandaloneDefinition`, `TestOnyxStandaloneGuards` and
+  `TestOnyxStandaloneGuardCEL` check it.
 
-- **The onyx-root, onyx-data, onyx-app and onyx-live kinds**
+- **The onyx-root-v2, onyx-data, onyx-app and onyx-live kinds**
   (`PersistenceLayer`, `components/persistence-layer.cue`), whose records
-  are `PersistenceLayer`, `LayerApp`, `OnyxPreview` and `OnyxLive`. The shared
-  model of Onyx previews: a set of related claims whose root is a
+  are `PersistenceLayerV2`, `LayerApp`, `OnyxPreview` and `OnyxLive`. The
+  shared model of Onyx previews: a set of related claims whose root is a
   persistence layer, one for each alembic revision, its `schema`
-  parameter. `onyx-root` and `onyx-data` are made by the creator
-  client `previews-worker` alone and count toward no person's cap;
-  `onyx-app` is made by people with
-  `fly launch --kind onyx-app --root <layer>`. `onyx-live` is the layer's
-  live app, `<layer>-live`: onyx-app's Machine, quota, set, registries and
-  credential, made by `previews-worker` alone, which deploys it at the head
-  of the fork's default branch (holos-run/previews, `DeployLive`), so the
-  demo shows the version the previews come from. It is a kind of its own
-  since machines-api lets a kind be made by people or by the clients its
-  AppKind names, never both; its `records.max` is 2, one for each of two
-  layers, and it writes its own `WEB_DOMAIN` as a preview does. As a member
-  of a kind that does not serve, it keeps its layer's background running.
-  The layer's definition
-  (`components/project/persistence_layer.cue`) adds, in its namespace:
-  a CloudNativePG `Cluster` `db` as onyx-standalone's, with `db-rw` the
-  data service; a Valkey `StatefulSet` with TLS alone on 6379, its
-  password from a Password generator, read from a file the command writes,
-  never an argument, and its `valkey` Service labelled for passthrough;
-  Valkey's server certificate from a CA of the layer's own, a self-signed
-  cert-manager `Issuer` and a CA `Issuer` in the namespace, which the
-  platform CertificateRequestPolicies `persistence-layer-valkey-ca` and
-  `persistence-layer-valkey-server` approve only from those two Issuers,
-  only in a namespace labelled `machines.holos.run/root-kind:
-  PersistenceLayer`, and for the server only `valkey.<namespace>.svc.<cluster
-  domain>`; the generated S3, OpenSearch and `USER_AUTH_SECRET`
-  credentials; and the set's secrets, `machines-api-set-secrets`, written by
-  an `ExternalSecret` through a store that reads exactly the Secrets they
-  come from. machines-api, granted `get` on that one Secret in the layer's
-  namespace by a Role the definition writes, gives its keys to every live
-  member's Machines at boot beside the member's own
-  (`MachinesAPI.setApps`, machines-api 0.35.0): the database, Valkey, the
-  layer apps' set names (`S3_ENDPOINT_URL`, `OPENSEARCH_HOST`) and their
-  credentials. A member never reads the layer's other Secrets. A known
-  limit: those are the layer's owner-level credentials, the database's
-  owner, Valkey's password, RustFS's root keys and OpenSearch's `admin`, the
-  same for every member, so every preview can read and change all of the
-  layer's data, other previews' among it. That is accepted for the preview
-  demo, whose previews share the layer's data by design and run the
-  customer's own engineers' branches; credentials scoped to each preview are
-  not built. `onyx-data`
-  is the layer's apps, `<layer>-rustfs`, `<layer>-opensearch` and
-  `<layer>-background`, deployed from the fork's
+  parameter. `onyx-root-v2` and `onyx-data` are made by the creator client
+  `previews-worker` alone and count toward no person's cap; `onyx-app` is
+  made by people with `fly launch --kind onyx-app --root <layer>`.
+  `onyx-live` is the layer's live app, `<layer>-live`: onyx-app's Machine,
+  quota, set, registries and credential, made by `previews-worker` alone,
+  which deploys it at the head of the fork's default branch
+  (holos-run/previews, `DeployLive`), so the demo shows the version the
+  previews come from. It is a kind of its own since machines-api lets a
+  kind be made by people or by the clients its AppKind names, never both;
+  its `records.max` is 2, one for each of two layers, and it writes its own
+  `WEB_DOMAIN` as a preview does. As a member of a kind that does not serve,
+  it keeps its layer's background running.
+
+  The root, `onyx-root-v2`, whose definition is `persistence-layer-v2`,
+  makes no database, no Valkey and no CA. The `previews-worker` makes a
+  `ManagedPostgres` and a `ManagedValkey` through the Fly API, waits for
+  both, and makes the layer with the parameters `schema`, `postgres` (the
+  Postgres id) and `valkey` (the Valkey name), each held to a pattern by
+  the record's schema. The definition
+  (`components/project/persistence_layer.cue`) reads each service's
+  record, once KRO reports it Ready, and, in the namespace named for the
+  record, its credentials and CA Secrets as KRO external references
+  (`AppRootRefs`), only when the record says the layer's creator made it.
+  KRO types a Secret's data as bytes and writes no bytes into a template,
+  so each copied key is `dyn(base64.encode(...))` of the reference's: the
+  base64 string the API takes for a value of `data`. It copies `fly-user`'s
+  URL, the Valkey URL and both CAs into `layer-managed-services` in the
+  layer's namespace, generates the S3, OpenSearch and `USER_AUTH_SECRET`
+  credentials, and writes the set's secrets, `machines-api-set-secrets` and
+  `machines-api-set-owner-secrets`, each by an `ExternalSecret` through a
+  store that reads exactly the Secrets they come from. machines-api,
+  granted `get` on those two Secrets in the layer's namespace by a Role the
+  definition writes, gives their keys to every live member's Machines at
+  boot beside the member's own (`MachinesAPI.setApps`, machines-api
+  0.35.0). Every app of the layer, the members and `onyx-data`'s apps
+  alike, gets `fly-user`'s `DATABASE_URL`, as one `fly mpg attach` gives a
+  Fly customer's app, with `REDIS_URL`, `DATABASE_CA_PEM` and
+  `REDIS_CA_PEM`, and the layer apps' set names (`S3_ENDPOINT_URL`,
+  `OPENSEARCH_HOST`); least privilege in Onyx's database is out of the
+  demo's scope. The members' set secrets hold RustFS and OpenSearch
+  credentials scoped to the layer's data; the owner set secrets, which
+  `onyx-data`'s apps alone get, the owner's, and the members' passwords as
+  `HOLOS_MEMBER_*`, from which the background makes those users, and no
+  `HOLOS_MEMBER_POSTGRES_*`. Only the External Secrets controller may write
+  either set secret, in any namespace (`machines-api-set-secret-writers`),
+  since machines-api attaches a member to a root-less service the set
+  secret names. A member never reads the layer's other Secrets. The
+  layer's first version, `onyx-root`, ran a CloudNativePG `Cluster`, a
+  Valkey `StatefulSet` and a CA of its own in the layer's namespace; the
+  item remove-the-old-onyx-graph-versions removed it, with its
+  CertificateRequestPolicies, once no layer of it was left.
+
+  `onyx-data` is the layer's apps, `<layer>-rustfs`, `<layer>-opensearch`
+  and `<layer>-background`, deployed from the fork's
   `deployment/fly/layer-*` files; its AppKind sets `sets.serves`, so each
   answers the layer's other members on its own set name,
   `set-<layer>-<app>.machines-api.svc.cluster.local:8082`, where
@@ -5945,51 +5934,19 @@ the rest, in the Secrets Manager's shape.
   member's actor rule to the hosts of its root's serving members. An
   `onyx-app` writes its own `WEB_DOMAIN`. gutenberg-mcp and its egress
   to `gutendex.com` and `www.gutenberg.org` are deferred for `onyx-app`
-  as for onyx-standalone: no image of it is in an allowed registry. The
+  as for onyx-standalone-v2: no image of it is in an allowed registry. The
   caps: 3 CPUs on each Machine, not the plan's 4 for a preview, since a
   Machine runs on one of marina's general workers, which have 3950m each;
   6144 MB for a layer app and 8192 MB for a preview or a live app; two
-  layers, six layer apps, four previews and two live apps on the cluster. It renders only where
-  onyx-standalone can, with sets, the creator client, `setApps` and
-  `pins.machinesAPI.valkey`; today that is marina alone.
+  layers, six layer apps, four previews and two live apps on the cluster.
+  It renders only where onyx-standalone-v2 can, with sets, the creator
+  client, `setApps` and the owner set secrets
+  (`MachinesAPI.ownerSetSecrets`); today that is marina and treasury.
   `TestPersistenceLayerRendered`, `TestPersistenceLayerKinds`,
   `TestPersistenceLayerDefinition`, `TestPersistenceLayerGuardCEL`,
-  `TestValkeyCertificatePolicies` and `TestSetsPolicyServingMembers` check
-  it.
-
-- **The onyx-root-v2 kind** (`PersistenceLayer.managed`), the layer's
-  second version, whose record is `PersistenceLayerV2` and definition
-  `persistence-layer-v2`. It makes no database, no Valkey and no CA. The
-  `previews-worker` makes a `ManagedPostgres` and a `ManagedValkey`
-  through the Fly API, waits for both, and makes the layer with the
-  parameters `schema`, `postgres` (the Postgres id) and `valkey` (the
-  Valkey name), each held to a pattern by the record's schema. The
-  definition reads each service's record, once KRO reports it Ready, and,
-  in the namespace named for the record, its credentials and CA Secrets as
-  KRO external references (`AppRootRefs`), only when the record says the
-  layer's creator made it. KRO types a Secret's data as bytes and writes no
-  bytes into a template, so each copied key is `dyn(base64.encode(...))`
-  of the reference's: the base64 string the API takes for a value of
-  `data`. It copies `fly-user`'s URL, the Valkey URL and both CAs into
-  `layer-managed-services` in the layer's namespace, and writes the set
-  secrets from it through the first version's store and grant: every app
-  of the layer, the members and `onyx-data`'s apps alike, gets `fly-user`'s
-  `DATABASE_URL`, as one `fly mpg attach` gives a Fly customer's app, with
-  `REDIS_URL`, `DATABASE_CA_PEM` and `REDIS_CA_PEM`; least privilege in
-  Onyx's database is out of the demo's scope. The members' set secrets
-  keep the scoped RustFS and OpenSearch credentials, and the owner set
-  secrets hold no `HOLOS_MEMBER_POSTGRES_*`. Only the External Secrets
-  controller may write either set secret, in any namespace
-  (`machines-api-set-secret-writers`), since machines-api attaches a
-  member to a root-less service the set secret names. `onyx-data`, `onyx-app` and `onyx-live` join either
-  root kind. The first version stays until no layer of it is left, since
-  KRO would prune its database and Valkey from the live layers. It renders
-  where the first version, the managed data services and the owner set
-  secrets (`MachinesAPI.ownerSetSecrets`) all do; today that is marina
-  alone.
   `TestPersistenceLayerV2Rendered`, `TestPersistenceLayerV2Kind`,
-  `TestPersistenceLayerV2Definition` and `TestPersistenceLayerV2GuardCEL`
-  check it.
+  `TestPersistenceLayerV2Definition`, `TestPersistenceLayerV2GuardCEL` and
+  `TestSetsPolicyServingMembers` check them.
 
 The host is one of `IngressGateway.hosts`, and every key there, with `k8s`
 and the label of a cluster's named API endpoint under its ingress domain,
@@ -6283,7 +6240,7 @@ a creator: `MACHINES_API_CREATOR_CLIENT` (`previews-worker`),
   `azp`, and refuses an ID token issued to the client.
 - **What it creates.** Only the records of a kind whose `AppKind` names it
   in `creators` (`AppKinds`, `components/app-kinds.cue`), and a person none
-  of those. `onyx-root`, `onyx-data` and `onyx-live` name it. A kind
+  of those. `onyx-root-v2`, `onyx-data` and `onyx-live` name it. A kind
   with creators is never the default, sets `records.max`, and names only
   the cluster's creator client; the render fails otherwise. Its records
   carry the label `machines.holos.run/creator-client`, name its service
@@ -6308,7 +6265,7 @@ a creator: `MACHINES_API_CREATOR_CLIENT` (`previews-worker`),
   client's people reach it through `previews-team`. The `ClusterRole` names
   a user no person signs in as, and the ConfigMap is information. The
   MachinesAPI composition reads no creator. So a kind the client creates,
-  such as `onyx-root`, gets every child Ready, an empty owner group,
+  such as `onyx-root-v2`, gets every child Ready, an empty owner group,
   and no person with a role in its namespace through the record.
 - **Where it is.** The project component renders the confidential `Client`
   `previews-worker` in the namespace of the workflows' static claim
@@ -6642,7 +6599,9 @@ App definition gate and upgrade), against the definition in force, main's
   which KRO deletes from every App, with what it holds, such as an
   Atespace's sandboxes or an Organization's images. A removal on purpose
   names main's id, with the reason, in
-  `components/project/app_removals.yaml`, which the reviewer reads. The list
+  `components/project/app_removals.yaml`, which the reviewer reads. A
+  definition removed whole, once no record of its kind is left, is named
+  there by its name (`definition:`) in place of each child's id. The list
   counts only the entries a change adds to main's: each must be a removal
   the change makes, and an entry an earlier change left is ignored, so the
   list may be emptied at any time.

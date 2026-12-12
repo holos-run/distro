@@ -12,7 +12,7 @@ import (
 // (AppKinds, components/app-kinds.cue; the Deployment_Provider_Interface
 // planning project, interview Q10c and Q15). machines-api is on the apps'
 // request path on marina and shipyard, so every kind that runs a Machine
-// carries sleep-wake there; onyx-root runs none.
+// carries sleep-wake there; onyx-root-v2 runs none.
 var appKindLabelKeys = map[string]map[string][]string{
 	"marina":   demoKindLabelKeys,
 	"treasury": demoKindLabelKeys,
@@ -48,20 +48,9 @@ var demoKindLabelKeys = map[string][]string{
 		"capability.holos.run/sleep-wake",
 		"provider.holos.run/name",
 	},
-	"onyx-root": {
-		"capability.holos.run/creator-clients",
-		"capability.holos.run/sets",
-		"provider.holos.run/name",
-	},
 	"onyx-root-v2": {
 		"capability.holos.run/creator-clients",
 		"capability.holos.run/sets",
-		"provider.holos.run/name",
-	},
-	"onyx-standalone": {
-		"capability.holos.run/compose-containers",
-		"capability.holos.run/egress-credentials",
-		"capability.holos.run/sleep-wake",
 		"provider.holos.run/name",
 	},
 	"onyx-standalone-v2": {

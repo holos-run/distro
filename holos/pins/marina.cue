@@ -203,7 +203,7 @@ pins: marina: {
 		creatorClient: true
 		// Members that serve their root's other members, the root's set
 		// secrets at boot and the kinds' egress (MachinesAPI.setApps), from
-		// 0.35.0: the onyx-root, onyx-data and onyx-app kinds.
+		// 0.35.0: the onyx-root-v2, onyx-data and onyx-app kinds.
 		setApps: true
 		// A persistence layer's previews get credentials scoped to its
 		// data, and only its own apps the owner's
@@ -215,13 +215,15 @@ pins: marina: {
 		// The claims' own objects were verified here on 2026-11-30, so the
 		// shared entries and MACHINES_API_APPS go (pins.cue).
 		claimObjectsOnly: true
-		// The database of onyx-standalone (components/onyx-standalone.cue):
-		// CloudNativePG 1.30.1's default, PostgreSQL 18.6, as keycloak's,
-		// quay's and substrate's here, which the onyx-foss fork's drivers
-		// reach with direct TLS (Preview_Environments, the-onyx-standalone-kind).
+		// The managed Postgres's image (DataServices.postgres,
+		// components/data-services.cue): CloudNativePG 1.30.1's default,
+		// PostgreSQL 18.6, as keycloak's, quay's and substrate's here, which
+		// the onyx-foss fork's drivers reach with direct TLS
+		// (Preview_Environments, the-onyx-standalone-kind).
 		postgresql: "18.6-system-trixie"
-		// The persistence layer's Valkey (components/persistence-layer.cue):
-		// 8.1, which the TLS passthrough proof ran (Preview_Environments,
+		// The managed Valkey's image (DataServices.valkey,
+		// components/data-services.cue): 8.1, which the TLS passthrough
+		// proof ran (Preview_Environments,
 		// actors-reach-postgresql-and-valkey-through-tls-passthrough).
 		valkey: {
 			version: "8.1.12-alpine"

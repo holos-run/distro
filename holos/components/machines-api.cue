@@ -706,10 +706,11 @@ MachinesAPI: #MachinesAPI
 			// makes a new layer's Postgres and Valkey as managed services
 			// through the Fly API, <layer>-postgres with the user member of
 			// role writer and <layer>-valkey, and the layer as onyx-root-v2
-			// (PersistenceLayer.managed); it still finds and retires the
-			// layers of onyx-root. It names the layer's kinds as
-			// PersistenceLayer does: a kind's name changes in both together,
-			// since a worker with other names finds no layer and creates none.
+			// (PersistenceLayer.layer); it would still find and retire a
+			// layer of onyx-root, of which none is left. It names the
+			// layer's kinds as PersistenceLayer does: a kind's name changes
+			// in both together, since a worker with other names finds no
+			// layer and creates none.
 			image: "ghcr.io/holos-run/previews-worker:sha-57a50197c87c15889842c4f0f03f9dcc2a9294e3@sha256:65be950735876759b75ada0ad0f9344019f895a050a85ad1880ca4f60aae1f0c"
 		}
 	}

@@ -77,10 +77,9 @@ import (
 // read these.
 //
 // app is machines-api's default kind: the App definition (KRO.app), with the
-// caps every app had before kinds. onyx-standalone, where a cluster can run
-// it, is the first kind of a definition of its own (OnyxStandalone,
-// components/onyx-standalone.cue), and the first that lists a credential;
-// onyx-standalone-v2 is its second version, on a Managed Postgres.
+// caps every app had before kinds. onyx-standalone-v2, where a cluster can
+// run it, is a kind of a definition of its own (OnyxStandalone,
+// components/onyx-standalone.cue), which lists a credential.
 AppKinds: [NAME=string]: apps.#AppKind & {
 	name: NAME
 	// A kind's provider is one the distro defines, enabled here or not, so
@@ -121,19 +120,21 @@ AppKinds: app: {
 	}
 }
 
-// onyx-standalone is an Onyx preview that holds its own data (OnyxStandalone,
-// components/onyx-standalone.cue), where a cluster can run it: the
-// OnyxStandalone definition, which nests the Claim and the MachinesAPI and
-// adds the database and the fly secrets.
+// onyx-standalone-v2 is an Onyx preview that holds its own data
+// (OnyxStandalone, components/onyx-standalone.cue), on a Managed Postgres
+// that fly launch --db=mpg makes, as on Fly.io, where a cluster can run it:
+// the OnyxStandaloneV2 definition, which nests the Claim and the MachinesAPI
+// and adds the fly secrets. The description tells a person how to launch it.
 if OnyxStandalone.enabled {
-	AppKinds: "onyx-standalone": {
+	let O = OnyxStandalone
+	AppKinds: (O.name): {
 		provider:    "machinesAPI"
-		description: "An Onyx preview on its own PostgreSQL, from the holos-run/onyx-foss fork's fly.standalone.toml. It runs one Machine: deploy with --ha=false, since two would race alembic on the one database."
-		definition:  OnyxStandalone.definition
+		description: "An Onyx preview on a Managed Postgres, from the holos-run/onyx-foss fork's fly.standalone.toml. Launch it with fly launch --kind \(O.name) --db=mpg --ha=false: it runs one Machine, since two would race alembic on the one database."
+		definition:  O.definition
 		record: {
 			apiVersion: "\(KRO.app.group)/\(KRO.app.version)"
-			kind:       OnyxStandalone.kind
-			plural:     OnyxStandalone.plural
+			kind:       O.kind
+			plural:     O.plural
 		}
 		labels: {
 			if MachinesAPI.requestPath {"capability.holos.run/sleep-wake": "true"}
@@ -166,14 +167,13 @@ if OnyxStandalone.enabled {
 				max:                1
 				countsTowardMember: true
 			}
-			// The namespace runs the database, not the Machine, which runs
-			// in a worker pool's namespace, nor the sign-in proxy, which runs
-			// in machines-api's; the quota still admits one Machine of the
-			// kind's size, as every kind's does (checks). requests.cpu is the
-			// Machine's 3 CPUs, which holds the database's 250m with room,
-			// and leaves the owner, admin of the namespace, about 2.75 CPUs
-			// of their own pods; the memory figures are the claim's default,
-			// whose limits.memory, 8Gi, holds the Machine's 6144 MB.
+			// The namespace runs no pod of the kind's: the Machine runs in a
+			// worker pool's namespace, the sign-in proxy in machines-api's,
+			// and the database is a Managed Postgres of its own. The quota
+			// still admits one Machine of the kind's size, as every kind's
+			// does (checks): requests.cpu is the Machine's 3 CPUs, and the
+			// memory figures are the claim's default, whose limits.memory,
+			// 8Gi, holds the Machine's 6144 MB.
 			quota: {
 				requestsCPU:    "3"
 				requestsMemory: Cluster.claimQuota.default["requests.memory"]
@@ -184,34 +184,10 @@ if OnyxStandalone.enabled {
 			// cluster's imageCopy.from may also list.
 			registries: ["ghcr.io/holos-run", "docker.io/onyxdotapp"]
 			credentials: [{
-				OnyxStandalone.credential
-				key: MachinesAPI.credentials.platformSecrets[OnyxStandalone.credential.secret].key
+				O.credential
+				key: MachinesAPI.credentials.platformSecrets[O.credential.secret].key
 			}]
 		}
-	}
-}
-
-// onyx-standalone-v2 is the kind's second version (OnyxStandalone.managed,
-// components/onyx-standalone.cue): an Onyx preview on a Managed Postgres
-// that fly launch --db=mpg makes, as on Fly.io. It is onyx-standalone's but
-// for the definition, the record and the description, which tells a person
-// how to launch it: its Machine, quota, registries and credential are the
-// same. Its namespace runs no pod, and the quota still admits one of its
-// Machines, as every kind's must.
-if OnyxStandalone.managed.enabled {
-	let M = OnyxStandalone.managed
-	AppKinds: (M.name): {
-		let Old = AppKinds["onyx-standalone"]
-		provider:    "machinesAPI"
-		description: "An Onyx preview on a Managed Postgres, from the holos-run/onyx-foss fork's fly.standalone.toml. Launch it with fly launch --kind \(M.name) --db=mpg --ha=false: it runs one Machine, since two would race alembic on the one database."
-		definition:  M.definition
-		record: {
-			apiVersion: "\(KRO.app.group)/\(KRO.app.version)"
-			kind:       M.kind
-			plural:     M.plural
-		}
-		labels: Old.labels
-		providers: machinesAPI: Old.providers.machinesAPI
 	}
 }
 
@@ -319,7 +295,7 @@ _appKindOneDefinition: len(AppKindOf) & len([for _, K in AppKinds if K.definitio
 	// runsMachines is whether a record of the kind runs Machines of its
 	// own, which machines-api suspends when idle and wakes on a request
 	// where it is on the apps' request path: false for a kind whose apps
-	// are other kinds' records, such as onyx-root's. It is read in
+	// are other kinds' records, such as onyx-root-v2's. It is read in
 	// CUE alone, for the kind's sleep-wake label, and is not in the AppKind.
 	runsMachines: bool | *true
 	sets: {

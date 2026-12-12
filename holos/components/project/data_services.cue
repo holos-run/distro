@@ -779,7 +779,7 @@ if DataServices.enabled {
 											maxmemory ${string(schema.spec.resources.memoryMB * 2 / 3)}mb
 											maxmemory-policy ${schema.spec.?valkey.?maxmemoryPolicy.orValue('\(K.defaults.maxmemoryPolicy)')}
 											sanitize-dump-payload yes
-											user \(V.username) on >$VALKEY_PASSWORD \(PersistenceLayer.members.valkeyACL)
+											user \(V.username) on >$VALKEY_PASSWORD \(V.acl)
 											EOF
 											exec valkey-server /tmp/valkey.conf
 											"""]

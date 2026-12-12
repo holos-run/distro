@@ -5,7 +5,7 @@ package projects
 // workflows-build-and-retire-a-persistence-layer): it opts in to Temporal,
 // so it gets a Temporal namespace of its own name and a worker identity, and
 // it holds the Keycloak client previews-worker, the creator client
-// machines-api on marina takes for the onyx-root and onyx-data kinds
+// machines-api on marina takes for the onyx-root-v2 and onyx-data kinds
 // (MachinesAPI.creatorClient). holos-controller delivers the client's secret
 // to previews-worker-oidc in this namespace, so this claim's workers alone
 // mint its token. ownerAccess is view, which the render requires: no person
