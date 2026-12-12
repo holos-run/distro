@@ -947,9 +947,12 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						operations: ["CREATE", "UPDATE", "DELETE"]
 						resources: ["secrets"]
 					}]
+					// A DELETE of a collection, as the namespace controller
+					// sends when a namespace goes, has no name: it matches
+					// nothing, rather than fail the request.
 					matchConditions: [{
 						name:       "set-secret"
-						expression: "request.name in \(json.Marshal(Names))"
+						expression: "has(request.name) && request.name in \(json.Marshal(Names))"
 					}]
 					variables: [
 						{name: "user", expression: "request.userInfo.username"},
