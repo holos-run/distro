@@ -182,11 +182,12 @@ pins: marina: {
 	// the platform's reserved names from the policy app-record, granted in the same change. 0.49.0
 	// lets a set member attach the root-less managed services its root's set secret names, when the
 	// root's creator made them (holos-run/machines-api, README Attachments), as the members of
-	// onyx-root-v2 need, and answers an add-on's password only to a query that selects it.
+	// onyx-root-v2 need, and answers an add-on's password only to a query that selects it. 0.49.1 holds a new app's create
+	// for up to five minutes, since KRO takes 2 to 2.5 minutes to make one on marina.
 	machinesAPI: {
-		version:       "0.49.0"
-		digest:        "sha256:5aa490faac0156a406cce4358fd673e1d94d42cad531c43e93450b710becb62f"
-		initDigest:    "sha256:cc529b4fdb511b7ed56402f4f1542090f515303ee5ff7ea348d1fd8dc31b0335"
+		version:       "0.49.1"
+		digest:        "sha256:5655000ef2a0caf30edc56090bf6cb3a97657fdb58fac5c403ee3f36c5fc7118"
+		initDigest:    "sha256:327ee83bab4d8239c993ecf267a4170c7816b2ec490de1c0589ac91d34d18dd7"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true
@@ -202,7 +203,7 @@ pins: marina: {
 		creatorClient: true
 		// Members that serve their root's other members, the root's set
 		// secrets at boot and the kinds' egress (MachinesAPI.setApps), from
-		// 0.35.0: the onyx-root, onyx-data and onyx-app kinds.
+		// 0.35.0: the onyx-root-v2, onyx-data and onyx-app kinds.
 		setApps: true
 		// A persistence layer's previews get credentials scoped to its
 		// data, and only its own apps the owner's
@@ -214,13 +215,15 @@ pins: marina: {
 		// The claims' own objects were verified here on 2026-11-30, so the
 		// shared entries and MACHINES_API_APPS go (pins.cue).
 		claimObjectsOnly: true
-		// The database of onyx-standalone (components/onyx-standalone.cue):
-		// CloudNativePG 1.30.1's default, PostgreSQL 18.6, as keycloak's,
-		// quay's and substrate's here, which the onyx-foss fork's drivers
-		// reach with direct TLS (Preview_Environments, the-onyx-standalone-kind).
+		// The managed Postgres's image (DataServices.postgres,
+		// components/data-services.cue): CloudNativePG 1.30.1's default,
+		// PostgreSQL 18.6, as keycloak's, quay's and substrate's here, which
+		// the onyx-foss fork's drivers reach with direct TLS
+		// (Preview_Environments, the-onyx-standalone-kind).
 		postgresql: "18.6-system-trixie"
-		// The persistence layer's Valkey (components/persistence-layer.cue):
-		// 8.1, which the TLS passthrough proof ran (Preview_Environments,
+		// The managed Valkey's image (DataServices.valkey,
+		// components/data-services.cue): 8.1, which the TLS passthrough
+		// proof ran (Preview_Environments,
 		// actors-reach-postgresql-and-valkey-through-tls-passthrough).
 		valkey: {
 			version: "8.1.12-alpine"

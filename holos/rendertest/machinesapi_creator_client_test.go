@@ -84,10 +84,9 @@ func exists(path string) bool {
 }
 
 // creatorClientModule is a copy of the module in which marina pins
-// machines-api 0.34.0 with the creator client, the claim previews lands on
-// shipyard with Temporal and claim (its ownerAccess line), and kind
-// onyx-standalone names the client among its creators, with kinds, if not
-// empty, in place of that kind's change.
+// machines-api version with the creator client, the claim previews lands on
+// shipyard with Temporal and claim (its ownerAccess line), and kinds, if not
+// empty, is a file of the root package.
 func creatorClientModule(t *testing.T, version, claim, kinds string) string {
 	t.Helper()
 	name := filepath.Join("pins", "marina.cue")
@@ -119,15 +118,7 @@ func creatorClientModule(t *testing.T, version, claim, kinds string) string {
 	// vendored release's, under version's name.
 	crds := vendoredCRDs(t)
 	if kinds == "" {
-		kinds = `package holos
-
-if OnyxStandalone.enabled {
-	AppKinds: "onyx-standalone": {
-		creators: ["` + creatorClient + `"]
-		labels: "capability.holos.run/creator-clients": "true"
-	}
-}
-`
+		kinds = "package holos\n"
 	}
 	return module(t, map[string]string{
 		name: pins,
@@ -164,7 +155,17 @@ func TestMachinesAPICreatorClientEnabled(t *testing.T) {
 		t.Skipf("set %s=1 to render the creator client's enabled path", toolsVar)
 	}
 	requireTools(t)
-	dir := creatorClientModule(t, "0.34.0", `ownerAccess: "view"`, "")
+	// marina's pinned release, whose layer kinds name the client among
+	// their creators (PersistenceLayer).
+	pins, err := os.ReadFile(filepath.Join("..", "pins", "marina.cue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`machinesAPI: \{\n\t\tversion: +"([^"]+)"`).FindStringSubmatch(string(pins))
+	if m == nil {
+		t.Fatal("marina pins no machines-api version")
+	}
+	dir := creatorClientModule(t, m[1], `ownerAccess: "view"`, "")
 	out := "rendered"
 	render := func(cluster, path, component string, tags ...string) {
 		t.Helper()
@@ -217,9 +218,9 @@ func TestMachinesAPICreatorClientEnabled(t *testing.T) {
 			t.Errorf("the Deployment has no %s", want)
 		}
 	}
-	k := findKind(t, ma, "AppKind", "onyx-standalone")
+	k := findKind(t, ma, "AppKind", "onyx-data")
 	if kb, _ := json.Marshal(dig(k, "spec", "creators")); string(kb) != `["`+creatorClient+`"]` {
-		t.Errorf("AppKind onyx-standalone creators = %s", kb)
+		t.Errorf("AppKind onyx-data creators = %s", kb)
 	}
 
 	// The sets policy admits a member's sign-in rule for the creator
@@ -280,12 +281,6 @@ func TestMachinesAPICreatorClientEnabled(t *testing.T) {
 		{"the pin before 0.34.0", "0.33.0", `ownerAccess: "view"`, "", "before 0.34.0, which takes a named client as a creator"},
 		{"a kind with no cap", "0.34.0", `ownerAccess: "view"`, `package holos
 
-if OnyxStandalone.enabled {
-	AppKinds: "onyx-standalone": {
-		creators: ["` + creatorClient + `"]
-		labels: "capability.holos.run/creator-clients": "true"
-	}
-}
 AppKinds: layer: {
 	provider:    "machinesAPI"
 	description: "A test root kind the client creates."
@@ -331,16 +326,16 @@ func creatorClientAdmission(t *testing.T, definition []map[string]any) {
 	}
 	policy := findKind(t, definition, "ValidatingAdmissionPolicy", "app-record")
 	b, _ := json.Marshal(policy)
-	for _, want := range []string{creatorIssuer, creatorUsername, creatorLabel, `[\"onyxstandalones\"]`} {
+	for _, want := range []string{creatorIssuer, creatorUsername, creatorLabel, `\"layerapps\"`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("app-record holds no %s", want)
 		}
 	}
 	s := startAPIServer(t, assets)
 	s.create(appCRD)
-	s.create(kindCRD("OnyxStandalone", "onyxstandalones"))
+	s.create(kindCRD("LayerApp", "layerapps"))
 	waitFor(t, "the CRDs to be served", func() bool {
-		for _, p := range []string{"/apis/machines.holos.run/v1alpha1/apps", "/apis/machines.holos.run/v1alpha1/onyxstandalones"} {
+		for _, p := range []string{"/apis/machines.holos.run/v1alpha1/apps", "/apis/machines.holos.run/v1alpha1/layerapps"} {
 			if code, _ := s.call("GET", p, nil, nil, false); code != 200 {
 				return false
 			}
@@ -387,12 +382,12 @@ func creatorClientAdmission(t *testing.T, definition []map[string]any) {
 		o    map[string]any
 		ok   bool
 	}{
-		{"the client's record of a kind that names it", record("OnyxStandalone", "onyx-layer-3f9a", creatorIssuer, creatorUsername, true), true},
+		{"the client's record of a kind that names it", record("LayerApp", "onyx-layer-3f9a", creatorIssuer, creatorUsername, true), true},
 		{"the client's record of a kind that does not name it", record("App", "onyx-layer-3f9a", creatorIssuer, creatorUsername, true), false},
-		{"a record of shipyard's realm with no label", record("OnyxStandalone", "onyx-layer-3f9a", creatorIssuer, creatorUsername, false), false},
-		{"a person of shipyard's realm with the label", record("OnyxStandalone", "onyx-layer-3f9a", creatorIssuer, "jeff", true), false},
-		{"another client of shipyard's realm", record("OnyxStandalone", "onyx-layer-3f9a", creatorIssuer, "service-account-other", true), false},
-		{"a person of marina's realm", record("OnyxStandalone", "pr-12", marinaIssuer, "jeff", false), true},
+		{"a record of shipyard's realm with no label", record("LayerApp", "onyx-layer-3f9a", creatorIssuer, creatorUsername, false), false},
+		{"a person of shipyard's realm with the label", record("LayerApp", "onyx-layer-3f9a", creatorIssuer, "jeff", true), false},
+		{"another client of shipyard's realm", record("LayerApp", "onyx-layer-3f9a", creatorIssuer, "service-account-other", true), false},
+		{"a person of marina's realm", record("LayerApp", "pr-12", marinaIssuer, "jeff", false), true},
 	} {
 		code, msg := s.call("POST", objectPath(c.o, false), c.o, &asMachinesAPI, true)
 		if ok := code == 201 || code == 200; ok != c.ok {

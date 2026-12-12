@@ -49,7 +49,7 @@ spec:
         - name: MACHINES_API_SUBSTRATE_TOKEN_FILE
           value: /var/run/ate/api/token
         - name: MACHINES_API_INIT_IMAGE
-          value: ghcr.io/holos-run/machines-init:v0.49.0@sha256:cc529b4fdb511b7ed56402f4f1542090f515303ee5ff7ea348d1fd8dc31b0335
+          value: ghcr.io/holos-run/machines-init:v0.49.1@sha256:327ee83bab4d8239c993ecf267a4170c7816b2ec490de1c0589ac91d34d18dd7
         - name: MACHINES_API_REGISTRIES
           value: quay.marina.bank.internal
         - name: MACHINES_API_REGISTRY_CA_FILE
@@ -136,7 +136,7 @@ spec:
           value: previews-team
         - name: MACHINES_API_CREATOR_CLIENT_TITLE
           value: the layer workflow
-        image: ghcr.io/holos-run/machines-api:v0.49.0@sha256:5aa490faac0156a406cce4358fd673e1d94d42cad531c43e93450b710becb62f
+        image: ghcr.io/holos-run/machines-api:v0.49.1@sha256:5655000ef2a0caf30edc56090bf6cb3a97657fdb58fac5c403ee3f36c5fc7118
         livenessProbe:
           httpGet:
             path: /healthz

@@ -932,9 +932,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		// garbage collector may change its finalizers and owner references
 		// alone, and delete it once its ExternalSecret is gone, as the
 		// namespace controller may with its namespace; and the site's
-		// owners and system:masters may delete one by hand. The first
-		// version of a layer, onyx-root, and onyx-root-v2 write them the
-		// same way.
+		// owners and system:masters may delete one by hand.
 		if MachinesAPI.setApps.enabled {
 			let Names = [
 				MachinesAPI.setApps.setSecret,

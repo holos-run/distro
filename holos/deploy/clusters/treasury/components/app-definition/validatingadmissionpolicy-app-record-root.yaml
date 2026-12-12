@@ -16,8 +16,6 @@ spec:
                 - UPDATE
               resources:
                 - apps
-                - onyxstandalones
-                - persistencelayers
                 - layerapps
                 - onyxpreviews
                 - onyxlives

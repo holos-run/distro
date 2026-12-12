@@ -40,5 +40,4 @@ spec:
   - docker.io/onyxdotapp
   sets:
     joins:
-    - onyx-root
     - onyx-root-v2

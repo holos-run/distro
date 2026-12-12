@@ -352,15 +352,15 @@ import (
 		// whose private root the server trusts the realm with.
 		login?: bool
 		// postgresql is the tag of ghcr.io/cloudnative-pg/postgresql that
-		// the database of a kind of app that holds its own data runs, such
-		// as onyx-standalone's (OnyxStandalone, components/onyx-standalone.cue),
+		// a managed Postgres runs (DataServices, components/data-services.cue),
 		// pinned so an operator upgrade does not move it to a new major
-		// version by itself. A cluster that sets none registers no such kind.
+		// version by itself. A cluster that sets none registers no managed
+		// data service kind.
 		postgresql?: string
-		// valkey is docker.io/valkey/valkey, the Valkey the persistence
-		// layer's StatefulSet runs (PersistenceLayer,
-		// components/persistence-layer.cue): its tag and its index digest.
-		// A cluster that sets none registers no onyx-root kind.
+		// valkey is docker.io/valkey/valkey, the Valkey a managed Valkey
+		// runs (DataServices, components/data-services.cue): its tag and its
+		// index digest. A cluster that sets none registers no managed data
+		// service kind.
 		valkey?: #Image
 		// sets, from the release that admits members of a set of related
 		// claims (Preview_Environments, sets-of-related-claims, 0.33.0),
@@ -384,7 +384,7 @@ import (
 		// members' Machines at boot, and give a kind's Machines the egress
 		// its AppKind lists (Preview_Environments,
 		// the-persistence-layer-and-onyx-preview-kinds, 0.35.0), lets the
-		// platform register the onyx-root, onyx-data and
+		// platform register the onyx-root-v2, onyx-data and
 		// onyx-app kinds (PersistenceLayer, components/persistence-layer.cue).
 		// It needs sets.
 		setApps?: bool

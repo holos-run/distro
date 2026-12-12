@@ -293,7 +293,7 @@ was cut from upstream `main` at `8ccd034b9413ee95d2769b7b0e3ecc86cbc4e13e`
 and carries the fork's commits on top. It carries:
 
 - **A compose and a fly.toml for fly**, in `deployment/fly/`: one for a
-  preview that holds its own data (kind `onyx-standalone`, Onyx Lite) and one
+  preview that holds its own data (kind `onyx-standalone-v2`, Onyx Lite) and one
   for a preview that joins a persistence layer (kind `onyx-app`). They keep
   the limits flyctl and machines-api set: one service with `build`, nginx named
   `app` on port 80, upstreams on `127.0.0.1`, no files, healthchecks,
@@ -364,28 +364,13 @@ unsigned commits, which the ruleset's signed-commit rule refuses, and moves
 bypass actor, so pushing it needs an organization owner to add one, or to lift
 those two rules, for the push alone, or the rules revisited for this fork.
 
-A person deploys it with the fork's `fly`, from `backend/`, the build context:
-
-```sh
-git clone -b holos https://github.com/holos-run/onyx-foss
-cd onyx-foss/backend
-fly deploy -a <app> --config ../deployment/fly/fly.standalone.toml
-```
-
-On a cluster with the `onyx-standalone` kind (marina), create the app with
-`fly apps create <app> --kind onyx-standalone` first. The kind's definition
-makes the app's PostgreSQL and writes the fly secrets the README lists, so
-none is set by hand. A preview runs one Machine of 3 CPUs, the kind's cap
-and what the toml asks for, so deploy with `--ha=false`: two Machines would
-both migrate the app's one database. gutenberg-mcp and its egress to
-`gutendex.com` and `www.gutenberg.org` are deferred: no image of it is in an
-allowed registry. An AppKind lists plain egress from machines-api 0.35.0
-(`egress`), so the hosts can follow the image.
-
+A person deploys it with the fork's `fly`, from `backend/`, the build context.
 On a cluster with the `onyx-standalone-v2` kind, the preview gets its
 PostgreSQL as a Fly.io app does, from fly launch's Managed Postgres path:
 
 ```sh
+git clone -b holos https://github.com/holos-run/onyx-foss
+cd onyx-foss/backend
 fly launch --kind onyx-standalone-v2 --db=mpg --ha=false --copy-config \
   --config ../deployment/fly/fly.standalone.toml --name <app>
 ```
@@ -393,7 +378,13 @@ fly launch --kind onyx-standalone-v2 --db=mpg --ha=false --copy-config \
 Launch makes a Managed Postgres on the basic plan and sets `DATABASE_URL`;
 machines-api attaches it at the deploy and sets `DATABASE_CA_PEM`, from which
 the fork adds the TLS settings the URL lacks. The kind writes
-`USER_AUTH_SECRET` and `WEB_DOMAIN`, and no `POSTGRES_*`.
+`USER_AUTH_SECRET` and `WEB_DOMAIN`, and no `POSTGRES_*`, so none is set by
+hand. A preview runs one Machine of 3 CPUs, the kind's cap and what the toml
+asks for, so deploy with `--ha=false`: two Machines would both migrate the
+app's one database. gutenberg-mcp and its egress to `gutendex.com` and
+`www.gutenberg.org` are deferred: no image of it is in an allowed registry.
+An AppKind lists plain egress from machines-api 0.35.0 (`egress`), so the
+hosts can follow the image.
 
 A preview that joins a persistence layer deploys from the same directory
 with `--config ../deployment/fly/fly.preview.toml`, after

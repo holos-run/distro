@@ -15,9 +15,14 @@
 # left is ignored, so the list may be emptied at any time (holos/README.md,
 # Changing the App definition).
 #
+# An entry may name a whole definition in place of a child, by its name, which
+# a change removes with every child, as when no record of the kind is left.
+#
 # removals:
 #   - id: configMapProject
 #     reason: The project ConfigMap moves to the machines-api namespace.
+#   - definition: onyx-standalone
+#     reason: The kind is removed; no record of it is left.
 removals:
   # The App splits into the Claim and MachinesAPI compositions it nests
   # (Preview_Environments, the item claim-and-machinesapi-compositions): each
@@ -127,3 +132,11 @@ removals:
     reason: &ownerurl An onyx-root-v2 layer gives every app fly-user's URL; it reads no members' Postgres user and copies none.
   - id: secretManagedMember
     reason: *ownerurl
+  # The first versions of the layer and the standalone kind, onyx-root and
+  # onyx-standalone, go with their definitions (Bigger changes to the preview
+  # environments demo, the item remove-the-old-onyx-graph-versions): no record
+  # of either is left on marina or treasury, so KRO deletes nothing.
+  - definition: persistence-layer
+    reason: &oldonyx The first version of the kind is removed, with no record of it left.
+  - definition: onyx-standalone
+    reason: *oldonyx
