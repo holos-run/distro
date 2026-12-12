@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "fa4570f789542e74e799594972a93993bdd09b09318f4c61338b90ca2097ce99",
+  "tree": "87c957a30811b9c933d297548d180833527d1970a738a3a8599ca10274a4d30a",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -36143,7 +36143,7 @@
     {
       "path": "clusters/treasury/components/machines-api/deployment-machines-api.yaml",
       "digest": {
-        "sha256": "65a47e3f36b75d79a958686137cacbee98b07e01a763d578d4f820f5b191c7c5"
+        "sha256": "908044a65729e3cd7b465026e1e5fc51b2547f3e19ae7b653cc49faabb4e4c2d"
       },
       "component": "treasury:machines-api"
     },
