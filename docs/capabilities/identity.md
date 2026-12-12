@@ -66,7 +66,7 @@ that commit to each cluster only when a trusted key signed it.
 Post-quantum: Holos sets no post-quantum option today. When a Keycloak
 release brings post-quantum support for its tokens, it reaches a cluster as
 a version change in that cluster's pins, rendered and synced as one signed
-commit. See [Post-quantum](/post-quantum/).
+commit.
 
 ## Evidence
 
