@@ -5854,6 +5854,29 @@ the rest, in the Secrets Manager's shape.
   `TestOnyxStandaloneDefinition`, `TestOnyxStandaloneGuards` and
   `TestOnyxStandaloneGuardCEL` check it.
 
+- **The onyx-standalone-v2 kind** (`OnyxStandalone.managed`), the
+  kind's second version, whose record is `OnyxStandaloneV2` and definition
+  `onyx-standalone-v2`. It makes no database. A person launches it as a
+  Fly.io customer gets a database, from `backend/` of the onyx-foss fork:
+  `fly launch --kind onyx-standalone-v2 --db=mpg --ha=false --config
+  ../deployment/fly/fly.standalone.toml`. Launch's stock Managed Postgres
+  path makes a `ManagedPostgres` on the basic plan, waits for it, reads
+  `fly-user`'s password and sets `DATABASE_URL`; at the deploy,
+  machines-api attaches the service, whose host the URL names, and sets
+  `DATABASE_CA_PEM`. The definition writes the two fly secrets that are no
+  database's, `USER_AUTH_SECRET` and `WEB_DOMAIN`, as the first version
+  does, through a store that may get `onyx-user-auth` alone. Its AppKind
+  is onyx-standalone's but for the definition, the record and the
+  description, which says to pass `--db=mpg`. The first version keeps the
+  name `onyx-standalone` and stays until no app of it is left: KRO would
+  prune the live apps' databases if its definition dropped them, and
+  machines-api names a kind's credentials by the kind's name, so a live app
+  whose kind changed name would lose the Anthropic key until its next
+  deploy. It renders where the first version and the managed data services
+  do; today that is marina and treasury. `TestOnyxStandaloneV2Rendered`,
+  `TestOnyxStandaloneV2Kind`, `TestOnyxStandaloneV2Definition`,
+  `TestOnyxStandaloneV2Guards` and `TestOnyxStandaloneV2GuardCEL` check it.
+
 - **The onyx-root, onyx-data, onyx-app and onyx-live kinds**
   (`PersistenceLayer`, `components/persistence-layer.cue`), whose records
   are `PersistenceLayer`, `LayerApp`, `OnyxPreview` and `OnyxLive`. The shared

@@ -21,6 +21,7 @@ spec:
                 - layerapps
                 - onyxpreviews
                 - onyxlives
+                - onyxstandalonev2s
                 - persistencelayerv2s
                 - managedpostgreses
                 - managedvalkeys

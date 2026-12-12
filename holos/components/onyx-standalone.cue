@@ -112,4 +112,42 @@ OnyxStandalone: {
 	// watches the Secret, so a key of its own that a person changes or
 	// removes is put back at once, not at the next refresh.
 	flySecrets: "onyx-fly-secrets"
+
+	// managed is the kind's second version (the Bigger changes to the
+	// preview environments demo planning project, the item
+	// the-onyx-standalone-kind-uses-fly-mpg, interview Q12 and Q17): the
+	// kind onyx-standalone-v2, whose record kind and definition are new, so
+	// that the live apps of onyx-standalone keep the CloudNativePG Cluster
+	// their definition makes. KRO would prune it from every live app if that
+	// definition dropped it. The name onyx-standalone stays the first
+	// version's: machines-api names a kind's credentials by the kind's name
+	// (ate-secret://machines.holos.run/<kind>/<name>), so a live app whose
+	// kind changed name would lose the Anthropic key until its next deploy.
+	// The item remove-the-old-onyx-graph-versions removes onyx-standalone
+	// once no app of it is left.
+	//
+	// An onyx-standalone-v2 app runs no database of its own. A person gets
+	// one as a Fly.io customer does, with fly launch's stock --db=mpg:
+	// launch makes a ManagedPostgres on the basic plan (DataServices,
+	// components/data-services.cue), waits for it, reads fly-user's password
+	// and sets DATABASE_URL, postgresql://fly-user:<password>@<host>/fly-db.
+	// At the deploy, machines-api finds the service's host in the secret,
+	// attaches it and sets DATABASE_CA_PEM (secrets-are-attachments), from
+	// which the holos-run/onyx-foss fork adds the TLS settings the URL lacks.
+	// Onyx runs as fly-user, the database's owner, as one fly mpg attach
+	// gives a Fly app. The definition writes the fly secrets that are no
+	// database's alone: USER_AUTH_SECRET and WEB_DOMAIN.
+	//
+	// enabled is where a cluster can run it: the first version's, and the
+	// managed data services.
+	managed: {
+		enabled: *false | bool
+		if OnyxStandalone.enabled && DataServices.enabled {
+			enabled: true
+		}
+		name:       "onyx-standalone-v2"
+		kind:       "OnyxStandaloneV2"
+		plural:     "onyxstandalonev2s"
+		definition: "onyx-standalone-v2"
+	}
 }

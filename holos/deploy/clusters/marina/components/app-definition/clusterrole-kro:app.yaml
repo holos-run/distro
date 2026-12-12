@@ -24,6 +24,8 @@ rules:
         - onyxpreviews/status
         - onyxlives
         - onyxlives/status
+        - onyxstandalonev2s
+        - onyxstandalonev2s/status
         - persistencelayerv2s
         - persistencelayerv2s/status
         - managedpostgreses
