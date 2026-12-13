@@ -4,7 +4,8 @@ import "encoding/yaml"
 
 // headlamp is Headlamp, the Kubernetes SIG UI project's web UI, at
 // https://headlamp.<domain>, a link on the start page. Headlamp
-// (components/headlamp.cue) holds the release, the names and the URL.
+// (components/headlamp.cue) holds the release, the names, the URL and the
+// mode.
 //
 // A person signs in through Keycloak, with the public client headlamp and
 // PKCE, and Headlamp keeps their tokens in an HTTP-only cookie. Every
@@ -18,7 +19,8 @@ import "encoding/yaml"
 //     what the claim's RoleBindings grant them. Who may use Headlamp at all
 //     is who may use kubectl: the people PlatformAuthenticator.users names.
 //   - Headlamp's ServiceAccount has no RBAC and no token: the pod does not
-//     mount one. Nothing a person does in Headlamp acts as Headlamp.
+//     mount one, and the token in-cluster mode reads is empty (APIMount).
+//     Nothing a person does in Headlamp acts as Headlamp.
 //   - The audit log names the person, oidc:<username>, as for kubectl.
 //
 // The access token is sent rather than the ID token because Keycloak's
@@ -27,6 +29,17 @@ import "encoding/yaml"
 // for Headlamp's own check of the token and the second for the
 // authenticator's Backend (oidc.clientID, Keycloak.clients.kubectl). The ID
 // token's aud is headlamp alone, which the authenticator refuses.
+//
+// Headlamp.inCluster picks between two ways of reaching the authenticator,
+// which differ only before sign-in:
+//
+//   - In-cluster mode, with the in-cluster API server's address replaced by
+//     the authenticator's. A visit with no session gets 401, and the page
+//     sends the browser to Keycloak and back (-oidc-auto-login).
+//   - Out of cluster mode, with a kubeconfig whose one cluster is the
+//     authenticator and whose user is an oidc auth-provider. A visit with no
+//     session gets 502 from the auth-provider, and Headlamp shows its error
+//     page with a sign-in button.
 //
 // Every kind's CRD comes from an earlier component: Client and the
 // security.holos.run ReferenceGrant from the platform controller, HTTPRoute
@@ -39,20 +52,29 @@ let Labels = {"app.kubernetes.io/name": Name}
 
 // CAMount is where trust-manager's private-ca ConfigMap is mounted, and
 // CACert the private root's path in it: the issuer of the certificates on
-// keycloak.<domain> and k8s.<domain>, which the kubeconfig names for both.
+// keycloak.<domain> and k8s.<domain>.
 let CAMount = "/etc/ssl/private-ca"
 let CACert = "\(CAMount)/\(PrivateCA.bundleKey)"
 
-// KubeconfigMount is where the kubeconfig ConfigMap is mounted.
-let KubeconfigMount = "/etc/headlamp"
-let Kubeconfig = "\(KubeconfigMount)/kubeconfig"
+// Scopes are the scopes Headlamp asks for: the groups scope beside its
+// default two, so the token carries the groups the authenticator forwards.
+let Scopes = "profile,email,\(Keycloak.groupsClaim)"
 
-// KubeconfigData is the kubeconfig Headlamp reads: one cluster, the
+// APIMount is where in-cluster mode finds the API server's root and a token,
+// client-go's rest.InClusterConfig paths. The root is the private one, which
+// issued k8s.<domain>'s certificate. The token is empty: in-cluster mode
+// sends a person's own token and never this one
+// (-unsafe-use-service-account-token is off), but rest.InClusterConfig
+// refuses to start without the file.
+let APIMount = "/var/run/secrets/kubernetes.io/serviceaccount"
+
+// KubeconfigMount is where out of cluster mode's kubeconfig is mounted.
+let KubeconfigMount = "/etc/headlamp"
+
+// KubeconfigData is out of cluster mode's kubeconfig: one cluster, the
 // authenticator's host, and one user, an oidc auth-provider with the public
 // client and no secret. Headlamp reads the auth-provider's client-id,
-// idp-issuer-url, idp-certificate-authority and scope (comma-separated) to
-// run the login; client-go's oidc auth-provider, which kubectl removed, is
-// never loaded.
+// idp-issuer-url, idp-certificate-authority and scope to run the login.
 let KubeconfigData = {
 	apiVersion: "v1"
 	kind:       "Config"
@@ -71,7 +93,7 @@ let KubeconfigData = {
 				"client-id":                 H.clientId
 				"idp-issuer-url":            Keycloak.issuer
 				"idp-certificate-authority": CACert
-				scope:                       "profile,email,\(Keycloak.groupsClaim)"
+				scope:                       Scopes
 			}
 		}
 	}]
@@ -84,6 +106,51 @@ let KubeconfigData = {
 	}]
 	"current-context": H.context
 }
+
+// Args are the server's flags (backend/pkg/config/config.go at the
+// release). Both modes:
+//
+//   - -oidc-use-pkce, since the client is public.
+//   - -oidc-use-access-token, the token with both audiences (above).
+//   - -oidc-callback-url, the Client's one redirect URI, rather than one
+//     derived from the request's Host.
+//
+// In-cluster mode:
+//
+//   - -in-cluster, with -in-cluster-context-name, so Headlamp does not read
+//     kube-system's kubeadm-config for a name. Its API server is the
+//     authenticator (the env, below).
+//   - -oidc-client-id, -oidc-idp-issuer-url, -oidc-ca-file and
+//     -oidc-scopes, the public client, the realm, the private root and
+//     Scopes; no client secret.
+//   - -oidc-auto-login, so a visit with no session goes to Keycloak at once
+//     rather than to Headlamp's sign-in button.
+//
+// Out of cluster mode:
+//
+//   - -kubeconfig, KubeconfigData, which holds the OIDC settings.
+//   - -oidc-use-cookie, so the tokens stay in an HTTP-only cookie, as
+//     in-cluster mode keeps them, and never in the browser's storage.
+//
+// Never -insecure-ssl or -oidc-skip-tls-verify: the private root is mounted
+// for the issuer and for the authenticator alike. Never
+// -unsafe-use-service-account-token, -enable-helm,
+// -enable-dynamic-clusters or -allow-kubeconfig-changes.
+let Args = [
+	"-port=\(H.port)",
+	if H.inCluster {"-in-cluster"},
+	if H.inCluster {"-in-cluster-context-name=\(H.context)"},
+	if H.inCluster {"-oidc-client-id=\(H.clientId)"},
+	if H.inCluster {"-oidc-idp-issuer-url=\(Keycloak.issuer)"},
+	if H.inCluster {"-oidc-ca-file=\(CACert)"},
+	if H.inCluster {"-oidc-scopes=\(Scopes)"},
+	if !H.inCluster {"-kubeconfig=\(KubeconfigMount)/kubeconfig"},
+	"-oidc-use-pkce",
+	"-oidc-use-access-token",
+	if !H.inCluster {"-oidc-use-cookie"},
+	"-oidc-callback-url=\(H.callback)",
+	if H.inCluster {"-oidc-auto-login"},
+]
 
 holos: spec: artifacts: [(#ResourcesArtifact & {
 	resources: {
@@ -98,9 +165,19 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			automountServiceAccountToken: false
 		}
 
-		ConfigMap: "\(Name)-kubeconfig": {
-			metadata: namespace: NS
-			data: kubeconfig:    yaml.Marshal(KubeconfigData)
+		// In-cluster mode's empty token (APIMount), or out of cluster
+		// mode's kubeconfig.
+		if H.inCluster {
+			ConfigMap: "\(Name)-api": {
+				metadata: namespace: NS
+				data: token:         ""
+			}
+		}
+		if !H.inCluster {
+			ConfigMap: "\(Name)-kubeconfig": {
+				metadata: namespace: NS
+				data: kubeconfig:    yaml.Marshal(KubeconfigData)
+			}
 		}
 
 		Deployment: (Name): {
@@ -147,13 +224,22 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 							}
 							volumeMounts: [
 								{name: "private-ca", mountPath: CAMount, readOnly: true},
-								{name: "kubeconfig", mountPath: KubeconfigMount, readOnly: true},
+								if H.inCluster {{name: "api", mountPath: APIMount, readOnly: true}},
+								if !H.inCluster {{name: "kubeconfig", mountPath: KubeconfigMount, readOnly: true}},
 								// The server writes nothing it must keep,
 								// but plugins and Go's caches want a home.
 								{name: "home", mountPath: "/home/headlamp"},
 								{name: "tmp", mountPath: "/tmp"},
 							]
-							env: [{name: "HOME", value: "/home/headlamp"}]
+							// In-cluster mode's API server, which the
+							// kubelet sets to the kubernetes Service's, is
+							// the authenticator, so every request Headlamp
+							// makes goes as the person signed in.
+							env: [
+								{name: "HOME", value: "/home/headlamp"},
+								if H.inCluster {{name: "KUBERNETES_SERVICE_HOST", value: PlatformAuthenticator.host}},
+								if H.inCluster {{name: "KUBERNETES_SERVICE_PORT", value: "443"}},
+							]
 							resources: {
 								requests: {cpu: "10m", memory: "64Mi"}
 								limits: memory: "256Mi"
@@ -169,7 +255,17 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 							// cannot reach the issuer or the
 							// authenticator, so the pod waits for it.
 							{name: "private-ca", configMap: name: PrivateCA.bundle},
-							{name: "kubeconfig", configMap: name: "\(Name)-kubeconfig"},
+							if H.inCluster {{name: "api", projected: sources: [
+								{configMap: {
+									name: PrivateCA.bundle
+									items: [{key: PrivateCA.bundleKey, path: "ca.crt"}]
+								}},
+								{configMap: {
+									name: "\(Name)-api"
+									items: [{key: "token", path: "token"}]
+								}},
+							]}},
+							if !H.inCluster {{name: "kubeconfig", configMap: name: "\(Name)-kubeconfig"}},
 							{name: "home", emptyDir: {}},
 							{name: "tmp", emptyDir: {}},
 						]
@@ -235,27 +331,3 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		}
 	}
 }).artifact]
-
-// Args are the server's flags (backend/pkg/config/config.go at the
-// release):
-//
-//   - -kubeconfig, the one context above, and no -in-cluster.
-//   - -oidc-use-pkce, since the client is public.
-//   - -oidc-use-access-token, the token with both audiences (above).
-//   - -oidc-use-cookie, so the tokens stay in an HTTP-only cookie, as
-//     in-cluster mode keeps them, and never in the browser's storage.
-//   - -oidc-callback-url, the Client's one redirect URI, rather than one
-//     derived from the request's Host.
-//
-// Never -insecure-ssl or -oidc-skip-tls-verify: the private root is in the
-// kubeconfig, for the issuer and for the authenticator alike. Never
-// -enable-helm or -allow-kubeconfig-changes: the one cluster is the
-// kubeconfig's.
-let Args = [
-	"-port=\(H.port)",
-	"-kubeconfig=\(Kubeconfig)",
-	"-oidc-use-pkce",
-	"-oidc-use-access-token",
-	"-oidc-use-cookie",
-	"-oidc-callback-url=\(H.callback)",
-]
