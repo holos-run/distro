@@ -40,7 +40,7 @@ data:
                 | decode \
                 | jq .password -r
           - title: Get the Keycloak admin password
-            description: The password of admin, in the master realm, on ate1
+            description: Sign in as admin at https://keycloak.ate1.bank.internal/admin/master/console/ with this password
             command: |
               kubectl --kubeconfig ~/.config/holos/talos/ate1/kubeconfig \
                 --namespace keycloak get secret keycloak-admin -o json \

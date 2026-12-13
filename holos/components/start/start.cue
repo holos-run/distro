@@ -180,7 +180,7 @@ StartPage: {
 		// (components/keycloak, bootstrapAdmin).
 		[{
 			title:       "Get the Keycloak admin password"
-			description: "The password of admin, in the master realm, on \(Cluster.name)"
+			description: "Sign in as admin at https://\(IngressGateway.hosts.keycloak)/admin/master/console/ with this password"
 			command:     """
 				kubectl --kubeconfig \(Kubeconfig) \\
 				  --namespace \(Keycloak.namespace) get secret keycloak-admin -o json \\

@@ -56,7 +56,7 @@ data:
                 | decode \
                 | jq .password -r
           - title: Get the Keycloak admin password
-            description: The password of admin, in the master realm, on marina
+            description: Sign in as admin at https://keycloak.marina.bank.internal/admin/master/console/ with this password
             command: |
               kubectl --kubeconfig ~/.config/holos/talos/marina/kubeconfig \
                 --namespace keycloak get secret keycloak-admin -o json \
