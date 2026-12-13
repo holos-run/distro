@@ -20,7 +20,8 @@ import (
 // every few seconds, so a change to the ConfigMap needs no restart of the
 // pod. The page is behind no sign-in, as the hostnames themselves are not:
 // it lists nothing a person on the network could not find from DNS, and no
-// address and no credential.
+// address and no credential. Its certificate is the cluster's public root,
+// which is no secret either.
 //
 // Its commands are how a site owner gets the password they sign in to the
 // realm with: the rsync of the site's cluster state from its credentialHost,
@@ -36,6 +37,11 @@ let Port = 8080
 let Labels = {"app.kubernetes.io/name": Name}
 let ConfigDir = "/etc/start"
 let ConfigFile = "start.yaml"
+
+// CADir is where trust-manager's copy of the private root (PrivateCA.bundle),
+// which every namespace has, is mounted, for the page's certificate
+// downloads.
+let CADir = "/etc/private-ca"
 
 // StartPage is the page's data, start.yaml, in the image's schema
 // (container-builder's start/README.md, Data file).
@@ -240,6 +246,14 @@ StartPage: {
 			if L.description == _|_ {title: L.title, url: L.url, group: L.group}
 		}]
 		commands: Commands
+		// The cluster's private root, which every site of the cluster
+		// chains to, offered for download in PEM and as a profile Safari
+		// on iPhone and iPad installs.
+		certificate: {
+			title:       "\(Cluster.name) root CA"
+			description: "The root certificate the cluster's sites chain to. Trust it to open them without a warning."
+			file:        "\(CADir)/\(PrivateCA.bundleKey)"
+		}
 	}
 }
 
@@ -304,11 +318,18 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 								name:      "config"
 								mountPath: ConfigDir
 								readOnly:  true
+							}, {
+								name:      "private-ca"
+								mountPath: CADir
+								readOnly:  true
 							}]
 						}]
 						volumes: [{
 							name: "config"
 							configMap: name: Name
+						}, {
+							name: "private-ca"
+							configMap: name: PrivateCA.bundle
 						}]
 					}
 				}
