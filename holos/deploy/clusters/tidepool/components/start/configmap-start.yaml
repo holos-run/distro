@@ -15,9 +15,13 @@ data:
             url: https://hello.tidepool.localhost/
             description: An echo service, to check the path through the ingress gateway
             group: Platform
-          - title: Keycloak
-            url: https://keycloak.tidepool.localhost/
-            description: 'Sign-in: the realm''s people, groups and clients'
+          - title: 'Keycloak: Bank of the Salish Sea'
+            url: https://keycloak.tidepool.localhost/realms/default/account/
+            description: 'Your own account in the platform''s realm, which Argo CD, the apps and kubectl sign in to: sign in as yourself'
+            group: Platform
+          - title: 'Keycloak: master realm'
+            url: https://keycloak.tidepool.localhost/admin/master/console/
+            description: 'Keycloak''s own administration, every realm, client and user: sign in as admin with the Keycloak admin password below'
             group: Platform
           - title: Secrets Manager
             url: https://secrets.tidepool.localhost/
@@ -32,7 +36,7 @@ data:
                 | decode \
                 | jq .password -r
           - title: Get the Keycloak admin password
-            description: Sign in as admin at https://keycloak.tidepool.localhost/admin/master/console/ with this password
+            description: 'The password admin signs in to Keycloak: master realm with, linked above'
             command: |
               kubectl --kubeconfig ~/.config/holos/talos/tidepool/kubeconfig \
                 --namespace keycloak get secret keycloak-admin -o json \
