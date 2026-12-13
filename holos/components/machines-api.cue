@@ -559,8 +559,9 @@ MachinesAPI: #MachinesAPI
 	//
 	//   - client is the realm's public client machines-api, the service's own,
 	//     so the service never receives a token the Kubernetes API accepts
-	//     (kubectl's). The device grant alone: no standard flow and no
-	//     redirect. PKCE S256, as on every public client the controller makes,
+	//     (kubectl's). The device grant, and the standard flow with one
+	//     redirect, the web view's callback, only where webView is set.
+	//     PKCE S256, as on every public client the controller makes,
 	//     which Keycloak applies to the device grant too, and the plugin
 	//     sends. Full scope off, so the realm's roles scope adds no other
 	//     client, account among them, to aud, and the audience mapper puts
@@ -594,6 +595,17 @@ MachinesAPI: #MachinesAPI
 		caFile: registryCAFile
 		group:  Keycloak.groups.members
 		member: "has(claims.groups) && \"\(group.path)\" in claims.groups"
+		// webView is whether the server serves a person's apps and
+		// Machines in a browser at /ui/, behind the realm's sign-in with
+		// client by the authorization code grant with PKCE: the client then
+		// takes the standard flow, with callback its one redirect URI, and
+		// the server -web-redirect-url. A browser that opens the service's
+		// root with no token is sent there.
+		webView: bool | *false
+		if Cluster.pins.machinesAPI.webView != _|_ {
+			webView: Cluster.pins.machinesAPI.webView
+		}
+		callback: "\(url)/ui/callback"
 		// members are the group's members, by email, each a person with a
 		// login on the cluster: an email that is not one fails here.
 		let ByEmail = {for _, A in Projects.accounts {(A.email): A}}
@@ -1019,10 +1031,10 @@ MachinesAPI: #MachinesAPI
 	// its namespace.
 	dataServices: {
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
-		released:        strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 28
-		enabled:         released && secrets.egressInMesh
-		label:           "machines.holos.run/tls-passthrough"
-		ports:           [...int & >=1 & <=65535] | *[5432, 6379, 6432]
+		released: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 28
+		enabled:  released && secrets.egressInMesh
+		label:    "machines.holos.run/tls-passthrough"
+		ports: [...int & >=1 & <=65535] | *[5432, 6379, 6432]
 		policy:          "data-services"
 		egressPrincipal: secrets.egressPrincipal
 	}
@@ -1171,7 +1183,7 @@ MachinesAPI: #MachinesAPI
 		// (setApps).
 		appLabel:    "machines.holos.run/set-app"
 		memberLabel: "machines.holos.run/set-member"
-		header:        "x-holos-actor"
+		header:      "x-holos-actor"
 		// rootUIDAnnotation holds, on a member's record, the UID of the
 		// root it joined, which machines-api writes at the create and
 		// app-record-root keeps (components/project/app_admission.cue).
@@ -1237,9 +1249,9 @@ MachinesAPI: #MachinesAPI
 		}
 		ownerSecret: "machines-api-set-owner-secrets"
 	}
-	rulesDir:       "/etc/machines-api"
-	rulesKey:       "rules.json"
-	rulesFile:      "\(rulesDir)/\(rulesKey)"
+	rulesDir:  "/etc/machines-api"
+	rulesKey:  "rules.json"
+	rulesFile: "\(rulesDir)/\(rulesKey)"
 
 	// apps are the claims on the cluster that opt in, each with its own
 	// sign-in and waypoint rules (appRoles.claims). Before the release that
