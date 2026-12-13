@@ -41,7 +41,7 @@ data:
             group: Platform
           - title: ToolHive
             url: https://toolhive.treasury.bank.internal/
-            description: The MCP server for agents, at /mcp; not a web page
+            description: The MCP servers for agents, and the commands that connect a client to one
             group: Platform
         commands:
           - title: Copy the cluster credentials

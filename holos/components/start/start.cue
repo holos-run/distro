@@ -117,7 +117,7 @@ StartPage: {
 		}
 		toolhive: {
 			title:       "ToolHive"
-			description: "The MCP server for agents, at /mcp; not a web page"
+			description: "The MCP servers for agents, and the commands that connect a client to one"
 		}
 		// Not pages: Temporal's frontend gRPC, the render worker's push
 		// webhook, and this page itself.
