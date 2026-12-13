@@ -19,9 +19,9 @@ import (
 // file). The server refuses a field it does not know, so the test decodes
 // with KnownFields, as it does.
 type startPage struct {
-	Cluster string      `yaml:"cluster"`
-	Domain  string      `yaml:"domain"`
-	Groups  []string    `yaml:"groups"`
+	Cluster  string         `yaml:"cluster"`
+	Domain   string         `yaml:"domain"`
+	Groups   []string       `yaml:"groups"`
 	Links    []startLink    `yaml:"links"`
 	Commands []startCommand `yaml:"commands"`
 }
