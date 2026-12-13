@@ -561,6 +561,11 @@ import (
 		rc:      #Version
 	}
 
+	// headlamp is ghcr.io/headlamp-k8s/headlamp's, a release of
+	// kubernetes-sigs/headlamp (components/headlamp.cue). Its version keeps
+	// the tag's v.
+	headlamp: #Image
+
 	// secretsManager is the holos-run/secrets-manager release.
 	secretsManager: #Image
 

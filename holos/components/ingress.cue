@@ -61,6 +61,7 @@ IngressGateway: {
 	hosts: [NAME=string]: "\(NAME).\(domain)"
 	hosts: {
 		argocd:         _
+		headlamp:       _
 		hello:          _
 		kagent:         _
 		keycloak:       _
