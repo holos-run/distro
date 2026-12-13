@@ -217,8 +217,8 @@ pins: shipyard: {
 	}
 
 	start: {
-		version: "v0.1.0"
-		digest:  "sha256:e841079fed209921d13b709dbbded44850148bb945c18a00a078e678ffd5645d"
+		version: "v0.2.0"
+		digest:  "sha256:4ca91527522880c95b9bb7451208e12170ea0667cb29aae988afd142c8f2025e"
 	}
 
 	// The fork's holos-2026-12-10 branch: upstream's v1.1.0-rc.2, the commit

@@ -19,7 +19,7 @@ spec:
                     - :8080
                     - -config
                     - /etc/start/start.yaml
-                  image: ghcr.io/holos-run/start:v0.1.0@sha256:e841079fed209921d13b709dbbded44850148bb945c18a00a078e678ffd5645d
+                  image: ghcr.io/holos-run/start:v0.2.0@sha256:4ca91527522880c95b9bb7451208e12170ea0667cb29aae988afd142c8f2025e
                   livenessProbe:
                     httpGet:
                         path: /healthz
