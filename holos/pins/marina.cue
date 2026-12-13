@@ -185,15 +185,17 @@ pins: marina: {
 	// onyx-root-v2 need, and answers an add-on's password only to a query that selects it. 0.49.1 holds a new app's create
 	// for up to five minutes, since KRO takes 2 to 2.5 minutes to make one on marina.
 	machinesAPI: {
-		version:       "0.49.1"
-		digest:        "sha256:5655000ef2a0caf30edc56090bf6cb3a97657fdb58fac5c403ee3f36c5fc7118"
-		initDigest:    "sha256:327ee83bab4d8239c993ecf267a4170c7816b2ec490de1c0589ac91d34d18dd7"
+		version:       "0.50.0"
+		digest:        "sha256:8e96517fcfb150939dbbeb93bab507fd6e1b001e1cc18f1e9e4b55b992ee95dd"
+		initDigest:    "sha256:b9c2ab70015d941414e28ebc9fb902ffe21a1aee6a46f8fb0c0d54b950b11a9e"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true
 		secrets:       true
 		registryFront: true
 		login:         true
+		// The web view at /ui/ (MachinesAPI.login.webView), from 0.50.0.
+		webView:       true
 		appRoles:      true
 		// Sets of related claims (MachinesAPI.sets): the set's Service and
 		// each member's policy on the waypoint, from 0.33.0.
