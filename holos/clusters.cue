@@ -56,6 +56,12 @@ import (
 	owners: [EMAIL=string]: #SiteOwner & {email: EMAIL}
 	owners: struct.MinFields(1)
 
+	// credentialHost, if set, is the ssh host whose ~/.config/holos holds
+	// the site's cluster state, each cluster's kubeconfig in
+	// talos/<cluster>/. The start page shows the rsync that copies it,
+	// before the command that gets an owner's password (components/start).
+	credentialHost?: =~"^[A-Za-z0-9]([-A-Za-z0-9.@]*[A-Za-z0-9])?$"
+
 	// dns is how a pod resolves the names under privateDomain, where the
 	// ingress Gateway's hostnames are, and a site states which of the two: it
 	// has no default.
@@ -969,6 +975,7 @@ sites: garage: {
 		firstName: "Jeff"
 		lastName:  "McCune"
 	}
+	credentialHost: "claude"
 	// The router, an OpenWRT dnsmasq at <resolver address>, serves the zone
 	// (providers/proxmox/README.md, "DNS").
 	dns: forward: resolvers: ["192.168.2.1"]

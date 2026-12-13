@@ -27,6 +27,25 @@ data:
             url: https://secrets.ate1.bank.internal/
             description: The platform's secrets and who may read them
             group: Platform
+        commands:
+          - title: Copy the cluster credentials
+            description: From claude, before the commands below
+            command: |
+              rsync -avxHP claude:.config/holos/ ~/.config/holos/ --delete
+          - title: Get jeff's password
+            description: The password jeff signs in to Keycloak with on ate1
+            command: |
+              kubectl --kubeconfig ~/.config/holos/talos/ate1/kubeconfig \
+                --namespace keycloak get secret seabank-user-jeff -o json \
+                | decode \
+                | jq .password -r
+          - title: Get the Keycloak admin password
+            description: The password of admin, in the master realm, on ate1
+            command: |
+              kubectl --kubeconfig ~/.config/holos/talos/ate1/kubeconfig \
+                --namespace keycloak get secret keycloak-admin -o json \
+                | decode \
+                | jq .password -r
 kind: ConfigMap
 metadata:
     name: start

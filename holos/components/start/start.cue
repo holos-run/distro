@@ -21,6 +21,14 @@ import (
 // pod. The page is behind no sign-in, as the hostnames themselves are not:
 // it lists nothing a person on the network could not find from DNS, and no
 // address and no credential.
+//
+// Its commands are how a site owner gets the password they sign in to the
+// realm with: the rsync of the site's cluster state from its credentialHost,
+// where the site sets one, then for each owner the kubectl that reads their
+// Secret <slug>-user-<username> in keycloak with the cluster's admin
+// kubeconfig, and the one that reads the master realm's admin password.
+// They name a Secret and a path, and no credential: only the
+// holder of the cluster's admin kubeconfig can run them.
 
 let Pins = Cluster.pins.start
 let Name = "start"
@@ -145,6 +153,44 @@ StartPage: {
 		group:       groups.apps
 	}]
 
+	// commands get each owner's password on this cluster (Keycloak.users,
+	// components/keycloak.cue), each in a code block of its own on the page.
+	// decode is a site owner's helper that base64-decodes each value of a
+	// Secret's data in the JSON it reads.
+	let Kubeconfig = "~/.config/holos/talos/\(Cluster.name)/kubeconfig"
+	let Commands = list.Concat([
+		[if Cluster.site.credentialHost != _|_ {
+			title:       "Copy the cluster credentials"
+			description: "From \(Cluster.site.credentialHost), before the commands below"
+			command:     "rsync -avxHP \(Cluster.site.credentialHost):.config/holos/ ~/.config/holos/ --delete\n"
+		}],
+		[for U in list.Sort([for _, V in Keycloak.users {V}], {x: _, y: _, less: x.username < y.username}) {
+			title:       "Get \(U.username)'s password"
+			description: "The password \(U.username) signs in to Keycloak with on \(Cluster.name)"
+			command:     """
+				kubectl --kubeconfig \(Kubeconfig) \\
+				  --namespace \(Keycloak.namespace) get secret \(Brand.slug)-user-\(U.username) -o json \\
+				  | decode \\
+				  | jq .password -r
+
+				"""
+		}],
+		// The master realm's bootstrap admin, admin, whose password is the
+		// Secret keycloak-admin that the keycloak component renders
+		// (components/keycloak, bootstrapAdmin).
+		[{
+			title:       "Get the Keycloak admin password"
+			description: "The password of admin, in the master realm, on \(Cluster.name)"
+			command:     """
+				kubectl --kubeconfig \(Kubeconfig) \\
+				  --namespace \(Keycloak.namespace) get secret keycloak-admin -o json \\
+				  | decode \\
+				  | jq .password -r
+
+				"""
+		}],
+	])
+
 	data: {
 		cluster: Cluster.name
 		domain:  IngressGateway.domain
@@ -160,6 +206,7 @@ StartPage: {
 			if L.description != _|_ {title: L.title, url: L.url, description: L.description, group: L.group}
 			if L.description == _|_ {title: L.title, url: L.url, group: L.group}
 		}]
+		commands: Commands
 	}
 }
 

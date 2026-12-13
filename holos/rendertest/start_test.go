@@ -22,7 +22,14 @@ type startPage struct {
 	Cluster string      `yaml:"cluster"`
 	Domain  string      `yaml:"domain"`
 	Groups  []string    `yaml:"groups"`
-	Links   []startLink `yaml:"links"`
+	Links    []startLink    `yaml:"links"`
+	Commands []startCommand `yaml:"commands"`
+}
+
+type startCommand struct {
+	Title       string `yaml:"title"`
+	Description string `yaml:"description"`
+	Command     string `yaml:"command"`
 }
 
 type startLink struct {
@@ -161,6 +168,39 @@ func TestStartPage(t *testing.T) {
 					apps = append(apps, l)
 				default:
 					t.Errorf("link %q: group %q, want Apps or Platform", l.Title, l.Group)
+				}
+			}
+
+			// The last command gets an owner's password with the cluster's
+			// own kubeconfig, from the Secret keycloak-realm renders for
+			// them, each in a block of its own.
+			if len(page.Commands) == 0 {
+				t.Errorf("no commands: want one that gets each owner's password")
+			}
+			kubeconfig := "--kubeconfig ~/.config/holos/talos/" + cluster + "/kubeconfig "
+			for _, c := range page.Commands {
+				if c.Title == "" || c.Description == "" || strings.TrimSpace(c.Command) == "" {
+					t.Errorf("command %+v: a title, a description and a command are required", c)
+				}
+				if !strings.HasPrefix(c.Command, "kubectl ") {
+					continue
+				}
+				if !strings.Contains(c.Command, kubeconfig) {
+					t.Errorf("command %q: does not use %s's kubeconfig", c.Title, cluster)
+				}
+				m := regexp.MustCompile(`--namespace keycloak get secret (\S+) `).FindStringSubmatch(c.Command)
+				if m == nil {
+					t.Errorf("command %q: reads no Secret in keycloak:\n%s", c.Title, c.Command)
+					continue
+				}
+				if m[1] == "keycloak-admin" {
+					if !fileExists(filepath.Join(dir, "components", "keycloak", "externalsecret-keycloak-admin.yaml")) {
+						t.Errorf("command %q: keycloak renders no Secret keycloak-admin in %s's render", c.Title, cluster)
+					}
+					continue
+				}
+				if !fileExists(filepath.Join(dir, "components", "keycloak-realm", "password-"+m[1]+".yaml")) {
+					t.Errorf("command %q: keycloak-realm renders no password %s in %s's render", c.Title, m[1], cluster)
 				}
 			}
 

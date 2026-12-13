@@ -23,6 +23,21 @@ data:
             url: https://secrets.tidepool.localhost/
             description: The platform's secrets and who may read them
             group: Platform
+        commands:
+          - title: Get admin's password
+            description: The password admin signs in to Keycloak with on tidepool
+            command: |
+              kubectl --kubeconfig ~/.config/holos/talos/tidepool/kubeconfig \
+                --namespace keycloak get secret seabank-user-admin -o json \
+                | decode \
+                | jq .password -r
+          - title: Get the Keycloak admin password
+            description: The password of admin, in the master realm, on tidepool
+            command: |
+              kubectl --kubeconfig ~/.config/holos/talos/tidepool/kubeconfig \
+                --namespace keycloak get secret keycloak-admin -o json \
+                | decode \
+                | jq .password -r
 kind: ConfigMap
 metadata:
     name: start

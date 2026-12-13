@@ -35,6 +35,25 @@ data:
             url: https://toolhive.cartography.bank.internal/
             description: The MCP server for agents, at /mcp; not a web page
             group: Platform
+        commands:
+          - title: Copy the cluster credentials
+            description: From claude, before the commands below
+            command: |
+              rsync -avxHP claude:.config/holos/ ~/.config/holos/ --delete
+          - title: Get jeff's password
+            description: The password jeff signs in to Keycloak with on cartography
+            command: |
+              kubectl --kubeconfig ~/.config/holos/talos/cartography/kubeconfig \
+                --namespace keycloak get secret seabank-user-jeff -o json \
+                | decode \
+                | jq .password -r
+          - title: Get the Keycloak admin password
+            description: The password of admin, in the master realm, on cartography
+            command: |
+              kubectl --kubeconfig ~/.config/holos/talos/cartography/kubeconfig \
+                --namespace keycloak get secret keycloak-admin -o json \
+                | decode \
+                | jq .password -r
 kind: ConfigMap
 metadata:
     name: start
