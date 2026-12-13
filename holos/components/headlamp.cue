@@ -2,8 +2,7 @@ package holos
 
 // Headlamp names Headlamp, the Kubernetes SIG UI project's web UI for a
 // cluster (kubernetes-sigs/headlamp): the release the headlamp component
-// runs, its namespace, host and URL, its Keycloak client, and the
-// kubeconfig it reads.
+// runs, its namespace, host and URL, and its Keycloak client.
 //
 // Headlamp holds no credential of its own for the cluster. A person signs
 // in through Keycloak, and Headlamp sends their access token with every
@@ -13,12 +12,10 @@ package holos
 // log names them, and there is no authorization of Headlamp's own to keep
 // in step with it.
 //
-// It runs out of cluster mode, reading a kubeconfig with one context whose
-// cluster is k8s.<domain> and whose user is an oidc auth-provider, rather
-// than in-cluster mode, which sends the token to the in-cluster API server.
-// The Talos API server is not configured for Keycloak, so a token sent
-// there is refused; the authenticator is the cluster's one door for a
-// person's token.
+// It runs in in-cluster mode where the authenticator routes a Host with the
+// default port (inCluster, below), and out of cluster mode elsewhere. The
+// Talos API server is not configured for Keycloak, so a token sent there is
+// refused; the authenticator is the cluster's one door for a person's token.
 Headlamp: {
 	// version is the Headlamp release, and image its image, the tag kept
 	// for the reader and the index digest the tag pointed to.
@@ -47,7 +44,18 @@ Headlamp: {
 	// Backend requires (Keycloak.clients.kubectl).
 	clientId: "headlamp"
 
-	// context is the name of the kubeconfig's one context, which Headlamp
-	// shows as the cluster's name and puts in its URLs.
+	// inCluster is whether Headlamp runs in in-cluster mode, with the
+	// in-cluster API server's address replaced by the authenticator's
+	// (components/headlamp). In that mode Headlamp answers a visit with no
+	// session with 401, which sends the browser to Keycloak and back
+	// (-oidc-auto-login); out of cluster mode answers it with 502, and the
+	// person sees an error page with a sign-in button. client-go's
+	// in-cluster configuration sends Host k8s.<domain>:443, which only an
+	// authenticator that routes the default port matches
+	// (PlatformAuthenticator.defaultPort).
+	inCluster: PlatformAuthenticator.defaultPort.released
+
+	// context is the name of the in-cluster context, which Headlamp shows
+	// as the cluster's name and puts in its URLs.
 	context: Cluster.name
 }

@@ -3762,16 +3762,21 @@ holos-authenticator, so Kubernetes RBAC is the only authorization.
   release's image pinned by digest, restricted: non-root, a read-only root,
   all capabilities dropped. It serves plain HTTP on 4466 behind the gateway.
   Its ServiceAccount has no RBAC and its token is not mounted.
-- **Its kubeconfig.** Headlamp runs out of cluster mode, with `-kubeconfig`
-  naming one context: the cluster `https://k8s.treasury.bank.internal`, the
-  authenticator, and a user that is an `oidc` auth-provider with the public
-  client `headlamp`, the realm's issuer and the private root. In-cluster mode
-  would send a person's token to the in-cluster API server, which does not
-  accept Keycloak tokens.
+- **Its API server.** Either way it is the authenticator, and
+  `Headlamp.inCluster` picks the way. Where the pinned authenticator routes
+  a Host with the default port, 0.24.4 and later, Headlamp runs in
+  in-cluster mode with `KUBERNETES_SERVICE_HOST` set to
+  `k8s.treasury.bank.internal`, and the private root and an empty token
+  mounted where client-go's in-cluster configuration reads them. A visit
+  with no session gets 401, and the page goes to Keycloak at once
+  (`-oidc-auto-login`). Elsewhere it runs out of cluster mode with
+  `-kubeconfig` naming one context, the authenticator's host and an `oidc`
+  auth-provider; a visit with no session gets 502 and Headlamp's sign-in
+  button. The in-cluster API server itself does not accept Keycloak tokens.
 - **Sign-in.** The platform controller `Client` `headlamp` is public, with
   the standard flow to `/oidc-callback` alone; Headlamp's server makes the
   exchange with PKCE (`-oidc-use-pkce`) and keeps the tokens in an HTTP-only
-  cookie (`-oidc-use-cookie`). The `Client` sets `ownAudience` and
+  cookie in either mode. The `Client` sets `ownAudience` and
   `audiences: [kubectl]`, which Keycloak writes into the access token alone,
   so Headlamp sends the access token (`-oidc-use-access-token`): its `aud`
   holds `headlamp`, which Headlamp checks, and `kubectl`, which the

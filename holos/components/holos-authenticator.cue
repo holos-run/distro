@@ -133,6 +133,18 @@ PlatformAuthenticator: {
 	// which a claim's GroupGrant names.
 	backend: "kubernetes"
 
+	// defaultPort is the pin gate for routing a Host with its scheme's
+	// default port, k8s.<domain>:443, to the Backend for k8s.<domain>, as
+	// client-go's in-cluster configuration sends it. released is whether the
+	// pinned release does, 0.24.4 and later; before it such a request is
+	// denied as an unknown host. Headlamp's in-cluster mode needs it
+	// (Headlamp.inCluster).
+	defaultPort: {
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\.([0-9]+)"#, version)
+		let Minor = strconv.Atoi(V[2])
+		released: strconv.Atoi(V[1]) > 0 || Minor > 24 || (Minor == 24 && strconv.Atoi(V[3]) >= 4)
+	}
+
 	// groupGrants is the pin gate for authenticator.holos.run's GroupGrant,
 	// the kind that adds a group to the Backend's groupMapping.anyOf with an
 	// object of its own, in place of an entry in groups, above (the
