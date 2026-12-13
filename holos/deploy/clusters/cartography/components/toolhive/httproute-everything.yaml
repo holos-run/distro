@@ -16,3 +16,13 @@ spec:
         - backendRefs:
             - name: mcp-everything-proxy
               port: 8080
+          matches:
+            - path:
+                type: PathPrefix
+                value: /mcp
+            - path:
+                type: PathPrefix
+                value: /.well-known/
+        - backendRefs:
+            - name: toolhive-ui
+              port: 4180
