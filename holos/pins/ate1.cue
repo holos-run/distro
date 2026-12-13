@@ -182,8 +182,8 @@ pins: ate1: {
 	}
 
 	start: {
-		version: "v0.2.0"
-		digest:  "sha256:4ca91527522880c95b9bb7451208e12170ea0667cb29aae988afd142c8f2025e"
+		version: "v0.3.0"
+		digest:  "sha256:279c0268ded2d4eb0b3e94f73f345a3d84239e68ee3c147a4dd4a035b4549491"
 	}
 
 	// The fork's holos-2026-12-10 branch: upstream's v1.1.0-rc.2, the commit

@@ -62,6 +62,10 @@ data:
                 --namespace keycloak get secret keycloak-admin -o json \
                 | decode \
                 | jq .password -r
+        certificate:
+          title: shipyard root CA
+          description: The root certificate the cluster's sites chain to. Trust it to open them without a warning.
+          file: /etc/private-ca/ca.crt
 kind: ConfigMap
 metadata:
     name: start

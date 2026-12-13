@@ -19,11 +19,18 @@ import (
 // file). The server refuses a field it does not know, so the test decodes
 // with KnownFields, as it does.
 type startPage struct {
-	Cluster  string         `yaml:"cluster"`
-	Domain   string         `yaml:"domain"`
-	Groups   []string       `yaml:"groups"`
-	Links    []startLink    `yaml:"links"`
-	Commands []startCommand `yaml:"commands"`
+	Cluster     string            `yaml:"cluster"`
+	Domain      string            `yaml:"domain"`
+	Groups      []string          `yaml:"groups"`
+	Links       []startLink       `yaml:"links"`
+	Commands    []startCommand    `yaml:"commands"`
+	Certificate *startCertificate `yaml:"certificate"`
+}
+
+type startCertificate struct {
+	Title       string `yaml:"title"`
+	Description string `yaml:"description"`
+	File        string `yaml:"file"`
 }
 
 type startCommand struct {
@@ -169,6 +176,10 @@ func TestStartPage(t *testing.T) {
 				default:
 					t.Errorf("link %q: group %q, want Apps or Platform", l.Title, l.Group)
 				}
+			}
+
+			if c := page.Certificate; c == nil || c.Title == "" || c.File != "/etc/private-ca/ca.crt" {
+				t.Errorf("certificate = %+v, want the private root at /etc/private-ca/ca.crt", c)
 			}
 
 			// Keycloak is two links, one for each realm a person signs in
