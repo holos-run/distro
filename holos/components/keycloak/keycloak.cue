@@ -53,6 +53,38 @@ let Owner = "keycloak"
 // admin console; the flag changes nothing else.
 let Admin = "admin"
 
+// AdminReconcileScript is the keycloak-admin CronJob's: it makes the master
+// realm's admin log in with keycloak-admin's password, and changes nothing
+// when it already does.
+let AdminReconcileScript = #"""
+#!/bin/bash
+set -euo pipefail
+KCADM=/opt/keycloak/bin/kcadm.sh
+CFG=/tmp/kcadm.config
+login() { $KCADM config credentials --config "$CFG" --server "$SERVER" --realm master --user "$1" --password "$2" >/dev/null 2>&1; }
+if login "$ADMIN_USERNAME" "$ADMIN_PASSWORD"; then
+  echo "admin logs in with keycloak-admin; nothing to do"; exit 0
+fi
+echo "admin does not log in with keycloak-admin; recovering"
+export RECOVERY_USERNAME="recovery-$(date +%s)"
+export RECOVERY_PASSWORD="$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
+/opt/keycloak/bin/kc.sh bootstrap-admin user --username:env RECOVERY_USERNAME --password:env RECOVERY_PASSWORD --no-prompt
+login "$RECOVERY_USERNAME" "$RECOVERY_PASSWORD"
+k() { $KCADM "$@" --config "$CFG"; }
+id=$(k get users -r master -q username="$ADMIN_USERNAME" -q exact=true --fields id --format csv --noquotes)
+if [ -z "$id" ]; then
+  k create users -r master -s username="$ADMIN_USERNAME" -s enabled=true
+fi
+k update users/$(k get users -r master -q username="$ADMIN_USERNAME" -q exact=true --fields id --format csv --noquotes) -r master -s enabled=true
+k add-roles -r master --uusername "$ADMIN_USERNAME" --rolename admin
+k set-password -r master --username "$ADMIN_USERNAME" --new-password "$ADMIN_PASSWORD"
+rid=$(k get users -r master -q username="$RECOVERY_USERNAME" -q exact=true --fields id --format csv --noquotes)
+k delete users/$rid -r master
+rm -f "$CFG"
+login "$ADMIN_USERNAME" "$ADMIN_PASSWORD"
+echo "admin's password set from keycloak-admin"
+"""#
+
 // PostgreSQLImage is the image CloudNativePG 1.30.1 runs by default,
 // PostgreSQL 18.6, pinned by tag (Cluster.pins.keycloak.postgresql) so an
 // operator upgrade does not move the database to a new major version by itself.
@@ -218,6 +250,83 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 				}
 				policyTypes: ["Ingress"]
 				ingress: [{ports: [{protocol: "TCP", port: 15008}]}]
+			}
+		}
+
+		// The admin's credential, kept in step with keycloak-admin. The
+		// server reads keycloak-admin only to create the admin in an empty
+		// master realm, so without this a Secret made again, a password set
+		// by hand, or a database restored under a new Secret leaves the
+		// admin with a password no Secret holds. Each hour, and at once by
+		// kubectl create job --from=cronjob/keycloak-admin, the job logs in
+		// as admin with the Secret. When that fails it makes a temporary
+		// admin of its own, with kc.sh bootstrap-admin against the database,
+		// uses it to create or enable admin, give it the master realm's
+		// admin role and set its password to the Secret's, and then deletes
+		// it. So keycloak-admin is always the master realm's credential,
+		// and a kubeconfig that reads the Secret can log in.
+		ConfigMap: "keycloak-admin": {
+			metadata: namespace: Namespace
+			data: "reconcile.sh": AdminReconcileScript
+		}
+
+		CronJob: "keycloak-admin": {
+			metadata: namespace: Namespace
+			spec: {
+				schedule:                   "17 * * * *"
+				concurrencyPolicy:          "Forbid"
+				successfulJobsHistoryLimit: 1
+				failedJobsHistoryLimit:     1
+				jobTemplate: spec: {
+					backoffLimit:            2
+					ttlSecondsAfterFinished: 86400
+					template: spec: {
+						restartPolicy:                "Never"
+						automountServiceAccountToken: false
+						securityContext: {
+							runAsNonRoot: true
+							runAsUser:    1000
+							runAsGroup:   0
+							seccompProfile: type: "RuntimeDefault"
+						}
+						containers: [{
+							name:  "reconcile"
+							image: KC.images.server
+							command: ["/bin/bash", "/scripts/reconcile.sh"]
+							env: [
+								{name: "SERVER", value: "http://\(KC.service):\(KC.port)"},
+								{name: "ADMIN_USERNAME", valueFrom: secretKeyRef: {name: "keycloak-admin", key: "username"}},
+								{name: "ADMIN_PASSWORD", valueFrom: secretKeyRef: {name: "keycloak-admin", key: "password"}},
+								// The server's database settings, as the
+								// operator gives them to the server, for
+								// kc.sh bootstrap-admin. The cache is local,
+								// so the job never joins the server's
+								// cluster.
+								{name: "KC_DB", value: "postgres"},
+								{name: "KC_DB_URL_HOST", value: "\(DB)-rw"},
+								{name: "KC_DB_URL_PORT", value: "5432"},
+								{name: "KC_DB_URL_DATABASE", value: Database},
+								{name: "KC_DB_USERNAME", valueFrom: secretKeyRef: {name: DB, key: "username"}},
+								{name: "KC_DB_PASSWORD", valueFrom: secretKeyRef: {name: DB, key: "password"}},
+								{name: "KC_CACHE", value: "local"},
+								{name: "KC_HOSTNAME", value: KC.url},
+								{name: "KC_HTTP_ENABLED", value: "true"},
+							]
+							// kc.sh builds the server before bootstrap-admin
+							// runs, and writes the build under /opt/keycloak.
+							securityContext: {
+								allowPrivilegeEscalation: false
+								capabilities: drop: ["ALL"]
+							}
+							resources: {
+								requests: {cpu: "100m", memory: "512Mi"}
+								limits: memory: "1Gi"
+							}
+							volumeMounts: [{name: "scripts", mountPath: "/scripts"}]
+						}]
+						volumes: [{name: "scripts", configMap: name: "keycloak-admin"}]
+					}
+				}
 			}
 		}
 
