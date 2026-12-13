@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "3b8c7376d40f1e153c0be8ecb6ed78b2a4b59830008aef40e9a7b27a7e87b0bd",
+  "tree": "c6008fc84649d860213a1b8263caa76e869f58306d810b2668894328c60469b0",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -4089,7 +4089,7 @@
     {
       "path": "clusters/ate1/components/start/deployment-start.yaml",
       "digest": {
-        "sha256": "12d21fbe0eb5112af6c7e3c8b6206315b66e80b98bf398afe392b96c44e9529e"
+        "sha256": "036d8a5960403b4a30bf4189d133e0885f605de1341bf0521f3a2effbed47fb8"
       },
       "component": "ate1:start"
     },
@@ -9685,7 +9685,7 @@
     {
       "path": "clusters/cartography/components/start/deployment-start.yaml",
       "digest": {
-        "sha256": "12d21fbe0eb5112af6c7e3c8b6206315b66e80b98bf398afe392b96c44e9529e"
+        "sha256": "036d8a5960403b4a30bf4189d133e0885f605de1341bf0521f3a2effbed47fb8"
       },
       "component": "cartography:start"
     },
@@ -10595,7 +10595,7 @@
     {
       "path": "clusters/cartography/components/toolhive/deployment-toolhive-ui.yaml",
       "digest": {
-        "sha256": "869b0e9d8dad0ed77c49133ab8cd7214bba17c58cf83aab33ad7a8f29d57f1b1"
+        "sha256": "fb5899011b083b55b7a9f8c60aab432693a9e33ba312afb6c13034e7629ee1dd"
       },
       "component": "cartography:toolhive"
     },
@@ -18522,14 +18522,14 @@
     {
       "path": "clusters/marina/components/start/configmap-start.yaml",
       "digest": {
-        "sha256": "4081e4fc0b0454290f303a4bffc691067e972f354172845e2134d89b2b930b42"
+        "sha256": "77b0cbe41c9ad3f28c434c6780531b44a5a2b7560be6bc0ba955c3a35332dc42"
       },
       "component": "marina:start"
     },
     {
       "path": "clusters/marina/components/start/deployment-start.yaml",
       "digest": {
-        "sha256": "12d21fbe0eb5112af6c7e3c8b6206315b66e80b98bf398afe392b96c44e9529e"
+        "sha256": "036d8a5960403b4a30bf4189d133e0885f605de1341bf0521f3a2effbed47fb8"
       },
       "component": "marina:start"
     },
@@ -19467,7 +19467,7 @@
     {
       "path": "clusters/marina/components/toolhive/deployment-toolhive-ui.yaml",
       "digest": {
-        "sha256": "336c43a84345de2621d5d0592b446dbfcedf078f00366d5a94271b47bd80f804"
+        "sha256": "ec8ad091635c69d2acfd7689503cbef13ade3f0eec403746080d4afc133fe00a"
       },
       "component": "marina:toolhive"
     },
@@ -26554,14 +26554,14 @@
     {
       "path": "clusters/shipyard/components/start/configmap-start.yaml",
       "digest": {
-        "sha256": "024e8cfd48f8f3b5f9eb5a77c96a9ce7edebf8cfad1d061e919ba93c9e169607"
+        "sha256": "0fda45a8f83727094c50e18b67a6dc510dc49eef81d1c7729f03d9d0bec9272e"
       },
       "component": "shipyard:start"
     },
     {
       "path": "clusters/shipyard/components/start/deployment-start.yaml",
       "digest": {
-        "sha256": "12d21fbe0eb5112af6c7e3c8b6206315b66e80b98bf398afe392b96c44e9529e"
+        "sha256": "036d8a5960403b4a30bf4189d133e0885f605de1341bf0521f3a2effbed47fb8"
       },
       "component": "shipyard:start"
     },
@@ -31611,7 +31611,7 @@
     {
       "path": "clusters/tidepool/components/start/deployment-start.yaml",
       "digest": {
-        "sha256": "12d21fbe0eb5112af6c7e3c8b6206315b66e80b98bf398afe392b96c44e9529e"
+        "sha256": "036d8a5960403b4a30bf4189d133e0885f605de1341bf0521f3a2effbed47fb8"
       },
       "component": "tidepool:start"
     },
@@ -38803,14 +38803,14 @@
     {
       "path": "clusters/treasury/components/start/configmap-start.yaml",
       "digest": {
-        "sha256": "9b85ee29c5f4a895625fe39ffd58656058ffba7d5d88ae9c2eeeeab2d1489f82"
+        "sha256": "34f37bcf475ad3d0d73cae241473080b918b94c9ae57b5cc0d7ff56bd5c5a482"
       },
       "component": "treasury:start"
     },
     {
       "path": "clusters/treasury/components/start/deployment-start.yaml",
       "digest": {
-        "sha256": "12d21fbe0eb5112af6c7e3c8b6206315b66e80b98bf398afe392b96c44e9529e"
+        "sha256": "036d8a5960403b4a30bf4189d133e0885f605de1341bf0521f3a2effbed47fb8"
       },
       "component": "treasury:start"
     },
@@ -39734,7 +39734,7 @@
     {
       "path": "clusters/treasury/components/toolhive/deployment-toolhive-ui.yaml",
       "digest": {
-        "sha256": "3c29aacd35a0e0e8b9d81081d1cfbbf67dffeb55a0a7bb8d4ae56974b816b5e6"
+        "sha256": "0201c9646bcfa4d709f4c9544e668cf01519704868e048dad3f5c461fa27c3cd"
       },
       "component": "treasury:toolhive"
     },

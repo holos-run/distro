@@ -272,8 +272,8 @@ pins: marina: {
 	}
 
 	start: {
-		version: "v0.3.0"
-		digest:  "sha256:279c0268ded2d4eb0b3e94f73f345a3d84239e68ee3c147a4dd4a035b4549491"
+		version: "v0.3.1"
+		digest:  "sha256:73ebaf16b8e2ec101c3ae3ae4bc3e62392db3a97b9d553468364cdaf058d0afd"
 	}
 
 	// The fork's holos-2026-12-10 branch: upstream's v1.1.0-rc.2, the commit

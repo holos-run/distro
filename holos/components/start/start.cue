@@ -110,7 +110,7 @@ StartPage: {
 		}
 		"machines-api": {
 			title:       "Machines API"
-			description: "The API the fly CLI talks to; not a web page"
+			description: "Your apps and their Machines, after the realm's sign-in; also the API the fly CLI talks to"
 		}
 		quay: {
 			title:       "Quay"

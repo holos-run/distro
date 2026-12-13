@@ -29,7 +29,7 @@ data:
             group: Platform
           - title: Machines API
             url: https://machines-api.shipyard.bank.internal/
-            description: The API the fly CLI talks to; not a web page
+            description: Your apps and their Machines, after the realm's sign-in; also the API the fly CLI talks to
             group: Platform
           - title: Quay
             url: https://quay.shipyard.bank.internal/
