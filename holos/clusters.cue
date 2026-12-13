@@ -1016,9 +1016,13 @@ clusters: treasury: {
 		code: "tre"
 		name: "Treasury, garage"
 	}
-	// The site's owner is the one member of machines-api's organization
-	// until the demos move here.
-	providers: machinesAPI: organizationMembers: "jeff@bank.internal": {}
+	// The members of machines-api's organization: the site's owner and the
+	// people of previews-team, who join the layer the previews-worker makes.
+	providers: machinesAPI: organizationMembers: {
+		"jeff@bank.internal": {}
+		"ri.pienaar@bank.internal": {}
+		"sam.okafor@bank.internal": {}
+	}
 	// marina's caps, so the demos fit when they move here: a plain app, a
 	// standalone preview, a persistence layer, two previews of it and the
 	// layer's three apps, with room for the next layer.

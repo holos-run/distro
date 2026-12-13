@@ -58,8 +58,10 @@ func TestCreatorClientCommitted(t *testing.T) {
 			}
 		}
 		_, has := os.Stat(filepath.Join(dir, "components", "project-"+creatorProject))
-		if (has == nil) != (cluster == "marina") {
-			t.Errorf("%s: project %s rendered %v, want on marina alone", cluster, creatorProject, has == nil)
+		// The project lands on the demo clusters, where people join the
+		// client's layers.
+		if want := cluster == "marina" || cluster == "treasury"; (has == nil) != want {
+			t.Errorf("%s: project %s rendered %v, want %v", cluster, creatorProject, has == nil, want)
 		}
 	}
 	p := findKind(t, decodeAll(t, filepath.Join("..", "deploy", "clusters", "marina", "projects", creatorProject)), "ConfigMap", "project")
