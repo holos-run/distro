@@ -1,0 +1,33 @@
+apiVersion: v1
+data:
+    reconcile.sh: |-
+        #!/bin/bash
+        set -euo pipefail
+        KCADM=/opt/keycloak/bin/kcadm.sh
+        CFG=/tmp/kcadm.config
+        login() { $KCADM config credentials --config "$CFG" --server "$SERVER" --realm master --user "$1" --password "$2" >/dev/null 2>&1; }
+        if login "$ADMIN_USERNAME" "$ADMIN_PASSWORD"; then
+          echo "admin logs in with keycloak-admin; nothing to do"; exit 0
+        fi
+        echo "admin does not log in with keycloak-admin; recovering"
+        export RECOVERY_USERNAME="recovery-$(date +%s)"
+        export RECOVERY_PASSWORD="$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
+        /opt/keycloak/bin/kc.sh bootstrap-admin user --username:env RECOVERY_USERNAME --password:env RECOVERY_PASSWORD --no-prompt
+        login "$RECOVERY_USERNAME" "$RECOVERY_PASSWORD"
+        k() { $KCADM "$@" --config "$CFG"; }
+        id=$(k get users -r master -q username="$ADMIN_USERNAME" -q exact=true --fields id --format csv --noquotes)
+        if [ -z "$id" ]; then
+          k create users -r master -s username="$ADMIN_USERNAME" -s enabled=true
+        fi
+        k update users/$(k get users -r master -q username="$ADMIN_USERNAME" -q exact=true --fields id --format csv --noquotes) -r master -s enabled=true
+        k add-roles -r master --uusername "$ADMIN_USERNAME" --rolename admin
+        k set-password -r master --username "$ADMIN_USERNAME" --new-password "$ADMIN_PASSWORD"
+        rid=$(k get users -r master -q username="$RECOVERY_USERNAME" -q exact=true --fields id --format csv --noquotes)
+        k delete users/$rid -r master
+        rm -f "$CFG"
+        login "$ADMIN_USERNAME" "$ADMIN_PASSWORD"
+        echo "admin's password set from keycloak-admin"
+kind: ConfigMap
+metadata:
+    name: keycloak-admin
+    namespace: keycloak
