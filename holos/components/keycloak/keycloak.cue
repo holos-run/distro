@@ -318,8 +318,13 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 								allowPrivilegeEscalation: false
 								capabilities: drop: ["ALL"]
 							}
+							// A small request: most runs only log in with
+							// kcadm. The recovery path starts the server's
+							// JVM, which the 1Gi limit leaves room for. The
+							// request counts on tidepool's one worker
+							// (holos/rendertest, TestTidepoolWorkerMemoryRequests).
 							resources: {
-								requests: {cpu: "100m", memory: "512Mi"}
+								requests: {cpu: "100m", memory: "128Mi"}
 								limits: memory: "1Gi"
 							}
 							volumeMounts: [{name: "scripts", mountPath: "/scripts"}]
