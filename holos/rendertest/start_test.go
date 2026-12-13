@@ -147,8 +147,8 @@ func TestStartPage(t *testing.T) {
 					t.Errorf("link %q to %s: a title and a description are required; give its host an entry in StartPage.hosts (components/start)", l.Title, l.URL)
 				}
 				u, err := url.Parse(l.URL)
-				if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "/" {
-					t.Errorf("link %q: url %q is not https://<host>/", l.Title, l.URL)
+				if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || !strings.HasPrefix(u.Path, "/") {
+					t.Errorf("link %q: url %q is not https://<host>/<path>", l.Title, l.URL)
 					continue
 				}
 				if seen[l.URL] {
@@ -168,6 +168,20 @@ func TestStartPage(t *testing.T) {
 					apps = append(apps, l)
 				default:
 					t.Errorf("link %q: group %q, want Apps or Platform", l.Title, l.Group)
+				}
+			}
+
+			// Keycloak is two links, one for each realm a person signs in
+			// to: the platform's, as themselves, and master, as admin.
+			if platform["keycloak."+page.Domain] {
+				var paths []string
+				for _, l := range page.Links {
+					if u, err := url.Parse(l.URL); err == nil && u.Host == "keycloak."+page.Domain {
+						paths = append(paths, u.Path)
+					}
+				}
+				if !slices.Equal(paths, []string{"/realms/default/account/", "/admin/master/console/"}) {
+					t.Errorf("Keycloak links to %v, want the default realm's account console, then the master realm's admin console", paths)
 				}
 			}
 

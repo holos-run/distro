@@ -54,11 +54,21 @@ StartPage: {
 	// person opens. A host with no entry here still gets a link, under its
 	// own name and with no description, so a new service shows up at once;
 	// holos/rendertest's TestStartPage fails until it has an entry.
+	//
+	// pages, if set, are the host's links in place of the one to its root:
+	// each a title, a description and a path on the host, for a host that
+	// serves more than one page a person opens, such as Keycloak's two
+	// realms.
 	hosts: [HOST=string]: {
 		title:       string
 		description: string
 		component:   string | *HOST
 		listed:      bool | *true
+		pages?: [...{
+			title:       string
+			description: string
+			path:        =~"^/"
+		}]
 	}
 	hosts: {
 		argocd: {
@@ -76,6 +86,17 @@ StartPage: {
 		keycloak: {
 			title:       "Keycloak"
 			description: "Sign-in: the realm's people, groups and clients"
+			// The realm people sign in to, and the master realm Keycloak
+			// itself is administered in, each with its own sign-in.
+			pages: [{
+				title:       "Keycloak: \(Brand.name)"
+				description: "Your own account in the platform's realm, which Argo CD, the apps and kubectl sign in to: sign in as yourself"
+				path:        "/realms/\(Keycloak.realm)/account/"
+			}, {
+				title:       "Keycloak: master realm"
+				description: "Keycloak's own administration, every realm, client and user: sign in as admin with the Keycloak admin password below"
+				path:        "/admin/master/console/"
+			}]
 		}
 		"machines-api": {
 			title:       "Machines API"
@@ -128,10 +149,18 @@ StartPage: {
 	// host with none, under its own name.
 	let Platform = list.Concat([
 		[for HOST, URL in IngressGateway.hosts if list.Contains(Tabled, HOST)
-			let T = hosts[HOST] if T.listed && list.Contains(Taken, T.component) {
+			let T = hosts[HOST] if T.listed && list.Contains(Taken, T.component) && T.pages == _|_ {
 				title:       T.title
 				description: T.description
 				url:         "https://\(URL)/"
+				group:       groups.platform
+			}],
+		[for HOST, URL in IngressGateway.hosts if list.Contains(Tabled, HOST)
+			let T = hosts[HOST] if T.listed && list.Contains(Taken, T.component) && T.pages != _|_
+			for P in T.pages {
+				title:       P.title
+				description: P.description
+				url:         "https://\(URL)\(P.path)"
 				group:       groups.platform
 			}],
 		[for HOST, URL in IngressGateway.hosts if !list.Contains(Tabled, HOST) {
@@ -180,7 +209,7 @@ StartPage: {
 		// (components/keycloak, bootstrapAdmin).
 		[{
 			title:       "Get the Keycloak admin password"
-			description: "Sign in as admin at https://\(IngressGateway.hosts.keycloak)/admin/master/console/ with this password"
+			description: "The password admin signs in to Keycloak: master realm with, linked above"
 			command:     """
 				kubectl --kubeconfig \(Kubeconfig) \\
 				  --namespace \(Keycloak.namespace) get secret keycloak-admin -o json \\
