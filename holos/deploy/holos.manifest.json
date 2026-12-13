@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "af476317efa8c877d58578cf0d672f2ec51fb93498907744e774bc795787a407",
+  "tree": "008bd470acd7cbf7eb0a023684d1508d343bf5e2431924e228d92e68408b390b",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -9678,7 +9678,7 @@
     {
       "path": "clusters/cartography/components/start/configmap-start.yaml",
       "digest": {
-        "sha256": "621de98737cc6a17794f8b2f89b0dd2e339900a968109b55c73b8b98089de678"
+        "sha256": "97234808add20543e56eee8df6b39b954c5bbd783adbeec9615e4f92e2de1b13"
       },
       "component": "cartography:start"
     },
@@ -10579,9 +10579,37 @@
       "component": "cartography:toolhive-operator"
     },
     {
+      "path": "clusters/cartography/components/toolhive/client-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "37145ddf9499167f0585f2c4107971528b240282653be17bc69871a0298fe93c"
+      },
+      "component": "cartography:toolhive"
+    },
+    {
+      "path": "clusters/cartography/components/toolhive/configmap-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "74b91e7a724ef9a8a4528e2bf3460169f65dba2d5985c37783c8b1df3f3a7a31"
+      },
+      "component": "cartography:toolhive"
+    },
+    {
+      "path": "clusters/cartography/components/toolhive/deployment-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "19177752e3fd9a6d334a477ca657ec09d8ef864d1553a15ab1adad227f164c21"
+      },
+      "component": "cartography:toolhive"
+    },
+    {
+      "path": "clusters/cartography/components/toolhive/externalsecret-toolhive-ui-cookie.yaml",
+      "digest": {
+        "sha256": "5ea1b7785afcf3d4b711c7425b87520d4e1998a5d0ab05d704e96eab8b9d9cd0"
+      },
+      "component": "cartography:toolhive"
+    },
+    {
       "path": "clusters/cartography/components/toolhive/httproute-everything.yaml",
       "digest": {
-        "sha256": "51a448dc19ff75c912bc6d061e2f2c87e75b459a7deecbd211aaf8c50c3021b8"
+        "sha256": "a3206549fcdfe62794be5344ff0d676e1c927798413238090667ad6a565efd06"
       },
       "component": "cartography:toolhive"
     },
@@ -10617,6 +10645,41 @@
       "path": "clusters/cartography/components/toolhive/networkpolicy-everything-server.yaml",
       "digest": {
         "sha256": "65b32c01102151aa1bc93aa78155130a5d3deca2e5a2f342f33b1375aa4f2d38"
+      },
+      "component": "cartography:toolhive"
+    },
+    {
+      "path": "clusters/cartography/components/toolhive/networkpolicy-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "656b7f3224cec01666e686d509480fe126a71843c2b4b5643b8258f960141074"
+      },
+      "component": "cartography:toolhive"
+    },
+    {
+      "path": "clusters/cartography/components/toolhive/password-toolhive-ui-cookie.yaml",
+      "digest": {
+        "sha256": "56d96de67e147d755afcde23bcd17288be6ba4967e260b16c757a562cf8f0ed0"
+      },
+      "component": "cartography:toolhive"
+    },
+    {
+      "path": "clusters/cartography/components/toolhive/referencegrant-toolhive-ui-clients.yaml",
+      "digest": {
+        "sha256": "dd9113fce04c2d9662b2c5e8c846c669f33b9d9cff342dc9e151060ef552267a"
+      },
+      "component": "cartography:toolhive"
+    },
+    {
+      "path": "clusters/cartography/components/toolhive/service-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "030d88323b6aa3b073a152cfdf198e8d37b56b041f298b728f5c2b3ce66ad17f"
+      },
+      "component": "cartography:toolhive"
+    },
+    {
+      "path": "clusters/cartography/components/toolhive/serviceaccount-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "6626bb69e39accb691eaae703e95c39d782003b187c171f25ec1756bc2247d36"
       },
       "component": "cartography:toolhive"
     },
@@ -18459,7 +18522,7 @@
     {
       "path": "clusters/marina/components/start/configmap-start.yaml",
       "digest": {
-        "sha256": "4a2639c2b8b30d6b93adefaf659447fa92009db3121d74680c3907e464c9a9be"
+        "sha256": "368f62153579da42e47d199ea87565aea22bfbe89a9f6c39fb373640102de51b"
       },
       "component": "marina:start"
     },
@@ -19388,9 +19451,37 @@
       "component": "marina:toolhive-operator"
     },
     {
+      "path": "clusters/marina/components/toolhive/client-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "43b368cdea00a1db766bf6df3dcfddc8eefd62ea28c075996479cddd6c724540"
+      },
+      "component": "marina:toolhive"
+    },
+    {
+      "path": "clusters/marina/components/toolhive/configmap-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "3932708290a01943b48340bf444afe63666cc8186e8a0223a6737f5275e26b8b"
+      },
+      "component": "marina:toolhive"
+    },
+    {
+      "path": "clusters/marina/components/toolhive/deployment-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "303a841839ae0dad223d69e7415b9b5b13f0d37fd3cf1c48358883d4488db4c4"
+      },
+      "component": "marina:toolhive"
+    },
+    {
+      "path": "clusters/marina/components/toolhive/externalsecret-toolhive-ui-cookie.yaml",
+      "digest": {
+        "sha256": "5ea1b7785afcf3d4b711c7425b87520d4e1998a5d0ab05d704e96eab8b9d9cd0"
+      },
+      "component": "marina:toolhive"
+    },
+    {
       "path": "clusters/marina/components/toolhive/httproute-everything.yaml",
       "digest": {
-        "sha256": "17075b8ebf5afa7147590cdae3e6ccff834bffc7a9cd5b79eaea1e7bf8340369"
+        "sha256": "081ae7b81efeb31a41f0353dcf7e23cad6dc784d2dd80647de235823b5c161de"
       },
       "component": "marina:toolhive"
     },
@@ -19426,6 +19517,41 @@
       "path": "clusters/marina/components/toolhive/networkpolicy-everything-server.yaml",
       "digest": {
         "sha256": "65b32c01102151aa1bc93aa78155130a5d3deca2e5a2f342f33b1375aa4f2d38"
+      },
+      "component": "marina:toolhive"
+    },
+    {
+      "path": "clusters/marina/components/toolhive/networkpolicy-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "656b7f3224cec01666e686d509480fe126a71843c2b4b5643b8258f960141074"
+      },
+      "component": "marina:toolhive"
+    },
+    {
+      "path": "clusters/marina/components/toolhive/password-toolhive-ui-cookie.yaml",
+      "digest": {
+        "sha256": "56d96de67e147d755afcde23bcd17288be6ba4967e260b16c757a562cf8f0ed0"
+      },
+      "component": "marina:toolhive"
+    },
+    {
+      "path": "clusters/marina/components/toolhive/referencegrant-toolhive-ui-clients.yaml",
+      "digest": {
+        "sha256": "dd9113fce04c2d9662b2c5e8c846c669f33b9d9cff342dc9e151060ef552267a"
+      },
+      "component": "marina:toolhive"
+    },
+    {
+      "path": "clusters/marina/components/toolhive/service-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "030d88323b6aa3b073a152cfdf198e8d37b56b041f298b728f5c2b3ce66ad17f"
+      },
+      "component": "marina:toolhive"
+    },
+    {
+      "path": "clusters/marina/components/toolhive/serviceaccount-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "6626bb69e39accb691eaae703e95c39d782003b187c171f25ec1756bc2247d36"
       },
       "component": "marina:toolhive"
     },
@@ -38670,7 +38796,7 @@
     {
       "path": "clusters/treasury/components/start/configmap-start.yaml",
       "digest": {
-        "sha256": "a64956a0a9ea4a5251b69f32bc614224682202b9da557832501ad671b15e46c2"
+        "sha256": "1c17d997a956e15fd45159e317c6ac8ecb807ada9c618b5f8f1b17c1b4028fbf"
       },
       "component": "treasury:start"
     },
@@ -39585,9 +39711,37 @@
       "component": "treasury:toolhive-operator"
     },
     {
+      "path": "clusters/treasury/components/toolhive/client-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "f9fbfaa8d4842b104b460ac149f952da4c049a8583ecb656648fa7d9c825bbe0"
+      },
+      "component": "treasury:toolhive"
+    },
+    {
+      "path": "clusters/treasury/components/toolhive/configmap-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "826d35bb5e54a38bc1d111cda6f69d1f231556f4644831bcbaee1b8f2bc7cfed"
+      },
+      "component": "treasury:toolhive"
+    },
+    {
+      "path": "clusters/treasury/components/toolhive/deployment-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "506f560aed84515be51496ef4c19dda22b034f4ce2dd56180bd31927404dbaf1"
+      },
+      "component": "treasury:toolhive"
+    },
+    {
+      "path": "clusters/treasury/components/toolhive/externalsecret-toolhive-ui-cookie.yaml",
+      "digest": {
+        "sha256": "5ea1b7785afcf3d4b711c7425b87520d4e1998a5d0ab05d704e96eab8b9d9cd0"
+      },
+      "component": "treasury:toolhive"
+    },
+    {
       "path": "clusters/treasury/components/toolhive/httproute-everything.yaml",
       "digest": {
-        "sha256": "6695b849c415c99545634a3ced9a1860f76966364246b5eff0acbcf28413bd28"
+        "sha256": "f869d65a166d860024b7f40a30abf11a6d8a1ce1e966fbf741416ddd1cb53dea"
       },
       "component": "treasury:toolhive"
     },
@@ -39623,6 +39777,41 @@
       "path": "clusters/treasury/components/toolhive/networkpolicy-everything-server.yaml",
       "digest": {
         "sha256": "65b32c01102151aa1bc93aa78155130a5d3deca2e5a2f342f33b1375aa4f2d38"
+      },
+      "component": "treasury:toolhive"
+    },
+    {
+      "path": "clusters/treasury/components/toolhive/networkpolicy-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "656b7f3224cec01666e686d509480fe126a71843c2b4b5643b8258f960141074"
+      },
+      "component": "treasury:toolhive"
+    },
+    {
+      "path": "clusters/treasury/components/toolhive/password-toolhive-ui-cookie.yaml",
+      "digest": {
+        "sha256": "56d96de67e147d755afcde23bcd17288be6ba4967e260b16c757a562cf8f0ed0"
+      },
+      "component": "treasury:toolhive"
+    },
+    {
+      "path": "clusters/treasury/components/toolhive/referencegrant-toolhive-ui-clients.yaml",
+      "digest": {
+        "sha256": "dd9113fce04c2d9662b2c5e8c846c669f33b9d9cff342dc9e151060ef552267a"
+      },
+      "component": "treasury:toolhive"
+    },
+    {
+      "path": "clusters/treasury/components/toolhive/service-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "030d88323b6aa3b073a152cfdf198e8d37b56b041f298b728f5c2b3ce66ad17f"
+      },
+      "component": "treasury:toolhive"
+    },
+    {
+      "path": "clusters/treasury/components/toolhive/serviceaccount-toolhive-ui.yaml",
+      "digest": {
+        "sha256": "6626bb69e39accb691eaae703e95c39d782003b187c171f25ec1756bc2247d36"
       },
       "component": "treasury:toolhive"
     },
