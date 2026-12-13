@@ -11,6 +11,10 @@ data:
             url: https://argocd.treasury.bank.internal/
             description: The platform's Applications and their sync status
             group: Platform
+          - title: Headlamp
+            url: https://headlamp.treasury.bank.internal/
+            description: The cluster's workloads and resources, as the RBAC of the person signed in allows
+            group: Platform
           - title: Hello
             url: https://hello.treasury.bank.internal/
             description: An echo service, to check the path through the ingress gateway

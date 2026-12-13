@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: headlamp
+    namespace: headlamp
+spec:
+    replicas: 1
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: headlamp
+    template:
+        metadata:
+            labels:
+                app.kubernetes.io/name: headlamp
+        spec:
+            automountServiceAccountToken: false
+            containers:
+                - args:
+                    - -port=4466
+                    - -kubeconfig=/etc/headlamp/kubeconfig
+                    - -oidc-use-pkce
+                    - -oidc-use-access-token
+                    - -oidc-use-cookie
+                    - -oidc-callback-url=https://headlamp.treasury.bank.internal/oidc-callback
+                  env:
+                    - name: HOME
+                      value: /home/headlamp
+                  image: ghcr.io/headlamp-k8s/headlamp:v0.46.0@sha256:8a0ef97527544baa2b35825940ddf4db6e2d09c30cd5aa31fd269ff604cc8b75
+                  livenessProbe:
+                    httpGet:
+                        path: /
+                        port: http
+                  name: headlamp
+                  ports:
+                    - containerPort: 4466
+                      name: http
+                  readinessProbe:
+                    httpGet:
+                        path: /
+                        port: http
+                  resources:
+                    limits:
+                        memory: 256Mi
+                    requests:
+                        cpu: 10m
+                        memory: 64Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /etc/ssl/private-ca
+                      name: private-ca
+                      readOnly: true
+                    - mountPath: /etc/headlamp
+                      name: kubeconfig
+                      readOnly: true
+                    - mountPath: /home/headlamp
+                      name: home
+                    - mountPath: /tmp
+                      name: tmp
+            securityContext:
+                fsGroup: 65532
+                runAsGroup: 65532
+                runAsNonRoot: true
+                runAsUser: 65532
+                seccompProfile:
+                    type: RuntimeDefault
+            serviceAccountName: headlamp
+            volumes:
+                - configMap:
+                    name: private-ca
+                  name: private-ca
+                - configMap:
+                    name: headlamp-kubeconfig
+                  name: kubeconfig
+                - emptyDir: {}
+                  name: home
+                - emptyDir: {}
+                  name: tmp

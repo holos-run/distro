@@ -156,6 +156,11 @@ pins: tidepool: {
 		rc:      "v0.1.36"
 	}
 
+	headlamp: {
+		version: "v0.46.0"
+		digest:  "sha256:8a0ef97527544baa2b35825940ddf4db6e2d09c30cd5aa31fd269ff604cc8b75"
+	}
+
 	secretsManager: {
 		version: "0.20.0"
 		digest:  "sha256:e33d995aa4f21d4861b5e7715e9674f8bf305278cf359ad32f9ea55d38272d5c"

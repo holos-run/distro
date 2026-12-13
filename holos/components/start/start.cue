@@ -75,6 +75,10 @@ StartPage: {
 			title:       "Argo CD"
 			description: "The platform's Applications and their sync status"
 		}
+		headlamp: {
+			title:       "Headlamp"
+			description: "The cluster's workloads and resources, as the RBAC of the person signed in allows"
+		}
 		hello: {
 			title:       "Hello"
 			description: "An echo service, to check the path through the ingress gateway"

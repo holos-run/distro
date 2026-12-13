@@ -298,6 +298,14 @@ registry: [
 	// cannot get a platform secret by itself. The Ceph key is the exception:
 	// bootstrap writes it with kubectl, before Argo CD.
 	{name: "secrets-manager", priority: "standard"},
+	// headlamp is Headlamp, the cluster's web UI (components/headlamp.cue):
+	// its Deployment, kubeconfig and route, and the platform controller
+	// Client it logs in through, with the ReferenceGrant that lets the
+	// Client name the Instance in keycloak. It needs the Client CRD from the
+	// platform controller and the Instance from keycloak-realm, and sends
+	// every request through the authenticator, so it comes after all three.
+	// Nothing needs it.
+	{name: "headlamp", priority: "standard"},
 	// toolhive-crds is ToolHive's CRDs, from its toolhive-operator-crds
 	// chart, which Argo CD neither prunes nor deletes; toolhive-operator is
 	// its operator, which watches them, in toolhive-system; and toolhive is

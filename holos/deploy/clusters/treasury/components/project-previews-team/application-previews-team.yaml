@@ -2,7 +2,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
     annotations:
-        argocd.argoproj.io/sync-wave: "47"
+        argocd.argoproj.io/sync-wave: "48"
     labels:
         holos.run/project: previews-team
     name: previews-team
