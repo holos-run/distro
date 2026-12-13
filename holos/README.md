@@ -2764,10 +2764,17 @@ Both credentials are generated in the cluster with `#GeneratedSecret`
 (Generated secrets, above), with a fixed username, so each is a
 `kubernetes.io/basic-auth` Secret with `username` and `password`:
 
-- `keycloak-admin`, username `admin`, the bootstrap admin. The operator
+- `keycloak-admin`, username `admin`, the master realm's admin. The operator
   gives it to the server, which creates the user in the master realm on its
   first start, against an empty database. Keycloak marks a bootstrap admin
   temporary and says so in the admin console; the mark changes nothing else.
+  After the first start the server ignores the Secret, so CronJob
+  `keycloak-admin` keeps the two in step: each hour it logs in as `admin`
+  with the Secret's password, and when that fails it makes a temporary admin
+  with `kc.sh bootstrap-admin`, creates or enables `admin`, gives it the
+  `admin` role, sets its password to the Secret's and deletes the temporary
+  admin. The Secret is therefore always the credential, after a rebuild, a
+  restored database or a password set by hand.
 - `keycloak-db`, username `keycloak`, the database's owner, which `initdb`
   creates and Keycloak connects as.
 
@@ -2790,13 +2797,14 @@ it to 1 again. Each Secret then needs one more thing:
   reads the `initdb` Secret through the API, not a mount, and sets the
   owner's password in PostgreSQL to the new one when the Secret changes, so
   the database needs no restart; Keycloak, stopped, starts with the new one.
-- `keycloak-admin`: the server reads it only to create the admin in an
-  empty master realm, so a new Secret changes nothing in Keycloak by
-  itself. Read the old password before deleting the Secret, and once the
-  server is back, log in with it and set the admin's password to the new
-  Secret's.
+- `keycloak-admin`: delete the Secret and let the `ExternalSecret` make a
+  new one, then run the CronJob at once, which sets the admin's password to
+  the new Secret's:
+  `kubectl -n keycloak create job --from=cronjob/keycloak-admin keycloak-admin-now`.
 
-Neither rotation has been exercised on a cluster yet.
+The `keycloak-db` rotation has not been exercised on a cluster yet. The
+CronJob's recovery was exercised on treasury on 2026-12-13: with the admin's
+password set to another value, one run made the Secret's log in again.
 
 Check the server, the route and the admin, from the claude VM and from a
 pod, without printing a credential:
