@@ -157,15 +157,17 @@ pins: shipyard: {
 	// apply, and 0.32.0 copies the API of daccfce3, which adds set_headers, so a cluster
 	// takes each together with its commit (docs/forks.md).
 	machinesAPI: {
-		version:       "0.44.0"
-		digest:        "sha256:8d64d63e3ed023a42219d9364fe3bca4144efda5d280f9561655c54581b01ddd"
-		initDigest:    "sha256:b8d4dc1ec9313e4b7bdd75de03a1dfb9f1365c44d7262fb44b5ade6c564cded3"
+		version:       "0.50.0"
+		digest:        "sha256:8e96517fcfb150939dbbeb93bab507fd6e1b001e1cc18f1e9e4b55b992ee95dd"
+		initDigest:    "sha256:b9c2ab70015d941414e28ebc9fb902ffe21a1aee6a46f8fb0c0d54b950b11a9e"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true
 		secrets:       true
 		registryFront: true
 		login:         true
+		// The web view at /ui/ (MachinesAPI.login.webView), from 0.50.0.
+		webView:       true
 		appRoles:      true
 		// Sets of related claims (MachinesAPI.sets): the set's Service and
 		// each member's policy on the waypoint, from 0.33.0.

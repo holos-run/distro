@@ -13,5 +13,7 @@ spec:
     name: default
     namespace: keycloak
   ownAudience: true
-  standardFlow: false
+  redirectUris:
+  - https://machines-api.shipyard.bank.internal/ui/callback
+  standardFlow: true
   type: public
