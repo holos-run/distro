@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "c6008fc84649d860213a1b8263caa76e869f58306d810b2668894328c60469b0",
+  "tree": "3d1b7a0f79947d4047991d7da1767b2d378d34c47cb4f95919c48d516231e25d",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -2106,16 +2106,16 @@
       "component": "ate1:headlamp"
     },
     {
-      "path": "clusters/ate1/components/headlamp/configmap-headlamp-kubeconfig.yaml",
+      "path": "clusters/ate1/components/headlamp/configmap-headlamp-api.yaml",
       "digest": {
-        "sha256": "61917bbc5ad387ef3fb76cce3e7557490bae38d5bc95c0673905448bb977fc4b"
+        "sha256": "b941623c500aba5881bb1f6d0b49f8d27fcb982c2f0b1920a5918a0e731c34d4"
       },
       "component": "ate1:headlamp"
     },
     {
       "path": "clusters/ate1/components/headlamp/deployment-headlamp.yaml",
       "digest": {
-        "sha256": "4471a840d0bd25b5e13abdfc83ab065bb74528b7b134971a7dca0fb77b2d8e51"
+        "sha256": "a2398eeb5f927e6bad4aa7ba5ebe3feb18ffd20e790dc99a0b98b807f7a1ae7a"
       },
       "component": "ate1:headlamp"
     },
@@ -3746,7 +3746,7 @@
     {
       "path": "clusters/ate1/components/seabank-authenticator/customresourcedefinition-backends.authenticator.holos.run.yaml",
       "digest": {
-        "sha256": "91f816054dd60fc016bf6a74d2c94deada5addc5625eab0072cb1d5e86ec6eef"
+        "sha256": "3258194f16085ca172efd3ccd8947d0340ad872e29ad6faf0a80cceb1af7f37a"
       },
       "component": "ate1:seabank-authenticator"
     },
@@ -3760,7 +3760,7 @@
     {
       "path": "clusters/ate1/components/seabank-authenticator/deployment-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "e8d4951ada3683fcefe52a592c8a222de5bd9887f57984c703f9ef394a1e1ed1"
+        "sha256": "0e98d4a37b3abf596dfc5de0486e6af4eb62b6906cf0cbd20c79fec4b1f4e37d"
       },
       "component": "ate1:seabank-authenticator"
     },
@@ -13333,16 +13333,16 @@
       "component": "marina:headlamp"
     },
     {
-      "path": "clusters/marina/components/headlamp/configmap-headlamp-kubeconfig.yaml",
+      "path": "clusters/marina/components/headlamp/configmap-headlamp-api.yaml",
       "digest": {
-        "sha256": "634fada2ecf58a30b7c74cfaea5ed04e5ee4604bdd841e7c466e764cb8e6cdc1"
+        "sha256": "b941623c500aba5881bb1f6d0b49f8d27fcb982c2f0b1920a5918a0e731c34d4"
       },
       "component": "marina:headlamp"
     },
     {
       "path": "clusters/marina/components/headlamp/deployment-headlamp.yaml",
       "digest": {
-        "sha256": "b908cbcb759afe88a443f5d256818b103a1253630f984388f75dbe9f4f609642"
+        "sha256": "4bf02b1b6519bf70cf08743f10f489be65921f10b82cf4d1e11be5e22043adcf"
       },
       "component": "marina:headlamp"
     },
@@ -18186,7 +18186,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/customresourcedefinition-backends.authenticator.holos.run.yaml",
       "digest": {
-        "sha256": "91f816054dd60fc016bf6a74d2c94deada5addc5625eab0072cb1d5e86ec6eef"
+        "sha256": "3258194f16085ca172efd3ccd8947d0340ad872e29ad6faf0a80cceb1af7f37a"
       },
       "component": "marina:seabank-authenticator"
     },
@@ -18200,7 +18200,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/deployment-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "e8d4951ada3683fcefe52a592c8a222de5bd9887f57984c703f9ef394a1e1ed1"
+        "sha256": "0e98d4a37b3abf596dfc5de0486e6af4eb62b6906cf0cbd20c79fec4b1f4e37d"
       },
       "component": "marina:seabank-authenticator"
     },
@@ -22149,16 +22149,16 @@
       "component": "shipyard:headlamp"
     },
     {
-      "path": "clusters/shipyard/components/headlamp/configmap-headlamp-kubeconfig.yaml",
+      "path": "clusters/shipyard/components/headlamp/configmap-headlamp-api.yaml",
       "digest": {
-        "sha256": "fe97ff3d88bd8c25d13727498d91a005cda8c6ecb3c3f70fdf373045a44c73a1"
+        "sha256": "b941623c500aba5881bb1f6d0b49f8d27fcb982c2f0b1920a5918a0e731c34d4"
       },
       "component": "shipyard:headlamp"
     },
     {
       "path": "clusters/shipyard/components/headlamp/deployment-headlamp.yaml",
       "digest": {
-        "sha256": "616668f20ba1598f6e67f8091b6c688aa32269c49df812dba532f9b49eb2549a"
+        "sha256": "bf62fa6586b9bec3c6852c1d8a0692caaec7de4f141ec9879968b3527b65a49d"
       },
       "component": "shipyard:headlamp"
     },
@@ -26218,7 +26218,7 @@
     {
       "path": "clusters/shipyard/components/seabank-authenticator/customresourcedefinition-backends.authenticator.holos.run.yaml",
       "digest": {
-        "sha256": "91f816054dd60fc016bf6a74d2c94deada5addc5625eab0072cb1d5e86ec6eef"
+        "sha256": "3258194f16085ca172efd3ccd8947d0340ad872e29ad6faf0a80cceb1af7f37a"
       },
       "component": "shipyard:seabank-authenticator"
     },
@@ -26232,7 +26232,7 @@
     {
       "path": "clusters/shipyard/components/seabank-authenticator/deployment-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "e8d4951ada3683fcefe52a592c8a222de5bd9887f57984c703f9ef394a1e1ed1"
+        "sha256": "0e98d4a37b3abf596dfc5de0486e6af4eb62b6906cf0cbd20c79fec4b1f4e37d"
       },
       "component": "shipyard:seabank-authenticator"
     },
@@ -34965,16 +34965,16 @@
       "component": "treasury:headlamp"
     },
     {
-      "path": "clusters/treasury/components/headlamp/configmap-headlamp-kubeconfig.yaml",
+      "path": "clusters/treasury/components/headlamp/configmap-headlamp-api.yaml",
       "digest": {
-        "sha256": "e203948c1df1283a5aac771ff7cbe1b6caf235c31527f41dcc0a5926674b7e0e"
+        "sha256": "b941623c500aba5881bb1f6d0b49f8d27fcb982c2f0b1920a5918a0e731c34d4"
       },
       "component": "treasury:headlamp"
     },
     {
       "path": "clusters/treasury/components/headlamp/deployment-headlamp.yaml",
       "digest": {
-        "sha256": "2c3d2e9193d54883a337c327a25797ebfde2b9ef5f4c02dc2adf4bd290c48c49"
+        "sha256": "5e2afbdb5138a6ddea0ebba3ea89835b36d6b9f5678c7f4de95c2518643532b5"
       },
       "component": "treasury:headlamp"
     },
@@ -38467,7 +38467,7 @@
     {
       "path": "clusters/treasury/components/seabank-authenticator/customresourcedefinition-backends.authenticator.holos.run.yaml",
       "digest": {
-        "sha256": "91f816054dd60fc016bf6a74d2c94deada5addc5625eab0072cb1d5e86ec6eef"
+        "sha256": "3258194f16085ca172efd3ccd8947d0340ad872e29ad6faf0a80cceb1af7f37a"
       },
       "component": "treasury:seabank-authenticator"
     },
@@ -38481,7 +38481,7 @@
     {
       "path": "clusters/treasury/components/seabank-authenticator/deployment-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "e8d4951ada3683fcefe52a592c8a222de5bd9887f57984c703f9ef394a1e1ed1"
+        "sha256": "0e98d4a37b3abf596dfc5de0486e6af4eb62b6906cf0cbd20c79fec4b1f4e37d"
       },
       "component": "treasury:seabank-authenticator"
     },
