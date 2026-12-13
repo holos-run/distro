@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "87c957a30811b9c933d297548d180833527d1970a738a3a8599ca10274a4d30a",
+  "tree": "a40a7fa3b3df6e59c6289b8416a8d7c158d546fcad240de3cb3440c921999b9f",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -32361,7 +32361,7 @@
     {
       "path": "clusters/treasury/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "cdeb175db0b49b405d020446e76f43eec579c60ba56d9fd4722608979bcb3acc"
+        "sha256": "5ed068aa3341514d4059bbf795f6e069cd12bdbfaa3d38624777547c53434c99"
       },
       "component": "treasury:argocd-apps"
     },
@@ -32466,14 +32466,14 @@
     {
       "path": "clusters/treasury/components/argocd-apps/application-kagent-crds.yaml",
       "digest": {
-        "sha256": "95b7750a6a2cea3787c1d1fcee66029dcde93b60a20640345ec3ef51c53c6425"
+        "sha256": "9c4496426db6dbf3350c164fef2dfa959d6be20e45528370e85545a76029681e"
       },
       "component": "treasury:argocd-apps"
     },
     {
       "path": "clusters/treasury/components/argocd-apps/application-kagent.yaml",
       "digest": {
-        "sha256": "f9db11b995c76abe6ccea77e655165ac758045b121952d7db43f3953be66be81"
+        "sha256": "f255c7dece56fdedc2c8256f08667eb985162ff4aa2f52618cf4d2b37ed148ab"
       },
       "component": "treasury:argocd-apps"
     },
@@ -32565,6 +32565,13 @@
       "path": "clusters/treasury/components/argocd-apps/application-project-payments.yaml",
       "digest": {
         "sha256": "d11e37013dc32b0eb3197a7122d3a659850ac32d41afaba85c7a50c67dcbf210"
+      },
+      "component": "treasury:argocd-apps"
+    },
+    {
+      "path": "clusters/treasury/components/argocd-apps/application-project-previews-team.yaml",
+      "digest": {
+        "sha256": "cf2646e199943a0f9892193a5bcfbdf16a8aefd7cc13d1ed1fc39a84a18a5362"
       },
       "component": "treasury:argocd-apps"
     },
@@ -35490,6 +35497,20 @@
       "component": "treasury:keycloak-realm"
     },
     {
+      "path": "clusters/treasury/components/keycloak-realm/externalsecret-seabank-user-ri-pienaar.yaml",
+      "digest": {
+        "sha256": "2c5335527caf06069f3405e482df5a003f9f450b9664f0bac9b1c56466e9b2d8"
+      },
+      "component": "treasury:keycloak-realm"
+    },
+    {
+      "path": "clusters/treasury/components/keycloak-realm/externalsecret-seabank-user-sam-okafor.yaml",
+      "digest": {
+        "sha256": "7a4d252059046475ee81c3533489f5a0f9ba5ba5385ff4c7c92aa8bf64962e53"
+      },
+      "component": "treasury:keycloak-realm"
+    },
+    {
       "path": "clusters/treasury/components/keycloak-realm/externalsecret-svc-quay-controller.yaml",
       "digest": {
         "sha256": "b38a42c21965e25bfc6a50c790c6c0476fb893979d85ba85db0cd2975432d3ff"
@@ -35570,6 +35591,20 @@
       "path": "clusters/treasury/components/keycloak-realm/password-seabank-user-jeff.yaml",
       "digest": {
         "sha256": "199604e3abb505945a681e28e5bfdbfbc5490a4ed62edd0a678515845d169a0e"
+      },
+      "component": "treasury:keycloak-realm"
+    },
+    {
+      "path": "clusters/treasury/components/keycloak-realm/password-seabank-user-ri-pienaar.yaml",
+      "digest": {
+        "sha256": "7973ba27f147bd691d74966e6b599850a72d3f20f1b3c0b74ee27b66ca5dc2ae"
+      },
+      "component": "treasury:keycloak-realm"
+    },
+    {
+      "path": "clusters/treasury/components/keycloak-realm/password-seabank-user-sam-okafor.yaml",
+      "digest": {
+        "sha256": "3475eb009f1310f957630eeaa0ccfad8ccafb52318c31d12966837afdd36ba8a"
       },
       "component": "treasury:keycloak-realm"
     },
@@ -36178,7 +36213,7 @@
     {
       "path": "clusters/treasury/components/machines-api/groupmembership-platform-members.yaml",
       "digest": {
-        "sha256": "e011f6df1005d778e65ae630a991aacae11e11d3a4a455741c43adb1a5736e39"
+        "sha256": "17ea0a0e5ba36cea920e97470cd5a2c2ad1ff3c9993b8ccd76813fc416efadea"
       },
       "component": "treasury:machines-api"
     },
@@ -36598,14 +36633,14 @@
     {
       "path": "clusters/treasury/components/project-checkout/application-checkout.yaml",
       "digest": {
-        "sha256": "ef693160c69b64d925d13819033553cfb32daa568ed1171ae31684b1273cd023"
+        "sha256": "67b22c606e11c423530a3d3216685e8b767c8941f9dbda29dc25f8c47c684758"
       },
       "component": "treasury:project-checkout"
     },
     {
       "path": "clusters/treasury/components/project-checkout/appproject-checkout.yaml",
       "digest": {
-        "sha256": "6d27e234bf0923e654c128e01b80ec2c262e399d73559eb78638fbeb92a2ec8d"
+        "sha256": "b2c55f37d8b9d206287427e076a7da4dccfe87ff9c1b53658eb7bc1a668e8e41"
       },
       "component": "treasury:project-checkout"
     },
@@ -36815,14 +36850,14 @@
     {
       "path": "clusters/treasury/components/project-ledger/application-ledger.yaml",
       "digest": {
-        "sha256": "1fec81e6ea59f1c5cd7c6244ec8b574ba2d8186a2e184546fa33d980e80bf657"
+        "sha256": "c7a0234c129654fa1250914e918bfa10e4f6245f5cb9ed978b53d23c9bbaca66"
       },
       "component": "treasury:project-ledger"
     },
     {
       "path": "clusters/treasury/components/project-ledger/appproject-ledger.yaml",
       "digest": {
-        "sha256": "ccdd6901a8a806b1e4716be4da73e74d339bd906a715fe2640f32159884cedd5"
+        "sha256": "96262130329689198d6f379ebd945d589c721cf9652c1a0b481b9b292d78f55e"
       },
       "component": "treasury:project-ledger"
     },
@@ -37032,14 +37067,14 @@
     {
       "path": "clusters/treasury/components/project-payments/application-payments.yaml",
       "digest": {
-        "sha256": "d6713934739ce448dc936b2db81c930da1245fc03e71cd5b4343c831aba5163c"
+        "sha256": "93fb801e4352260faf2272c4c15872fe624023d39a3efab89eb5e674d47c4bf2"
       },
       "component": "treasury:project-payments"
     },
     {
       "path": "clusters/treasury/components/project-payments/appproject-payments.yaml",
       "digest": {
-        "sha256": "c55ff802298a9e8e7ef09be7b64b2f06a55efd4f7be34f03aee711ef0a36dd7f"
+        "sha256": "5c00fb3e5936469dcd4cc38673f47a2e637971444b8d31b317a98953ed2ef656"
       },
       "component": "treasury:project-payments"
     },
@@ -37245,6 +37280,244 @@
         "sha256": "2672a1d51448f582105135ac7dc74004f1edce0de1052756a7e7e8e4924de4ca"
       },
       "component": "treasury:project-payments"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/application-previews-team.yaml",
+      "digest": {
+        "sha256": "3632d75582b4d467b03cc48646ced3ef8f09bbe9c3d55e7695778ba47a2b4ff7"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/appproject-previews-team.yaml",
+      "digest": {
+        "sha256": "f071b18564ab904713c8bcd5d08f526a68c738bfb7ec461c39de48567cae7571"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/atespace-previews-team.yaml",
+      "digest": {
+        "sha256": "130b1a8558c40815f12b23e397769d29068c532d3d5540570da97c4bc099d1b3"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/authorizationpolicy-project-previews-team.yaml",
+      "digest": {
+        "sha256": "608d91c8e60a6fc55fea3f2ca4fb6075e2984bc55b7f51cb88d484024759d0f7"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/certificate-ingress-project-previews-team.yaml",
+      "digest": {
+        "sha256": "52a090adb61bf796c9c4e3a135da99cfc5c4b91f9f3cf00a8a02d93d01a18ec7"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/certificate-previews-team-wildcard.yaml",
+      "digest": {
+        "sha256": "87cb49d3e74f8cf589ebfad98e3e8a73306616cc226e9c6b4b9d964e369354e3"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/certificaterequestpolicy-ingress-project-previews-team.yaml",
+      "digest": {
+        "sha256": "852bf4f288b2924457f216a25557fac70c259511e2ad6c5ad949473b1ee938ea"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/certificaterequestpolicy-project-previews-team.yaml",
+      "digest": {
+        "sha256": "332aed86a8689dce8581cf4f8eae475f6c0f5fe048ee61fa876335727fe478c5"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/clusterrole-approver-policy:ingress-project-previews-team.yaml",
+      "digest": {
+        "sha256": "708f0f15be8d8cad88923d5f3522072c63a0e2246f7362f69a64429164abfca1"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/clusterrole-approver-policy:project-previews-team.yaml",
+      "digest": {
+        "sha256": "4a2e299c7ae5d0d2e024246fa3eda3d756237a47c3041e1f523cdebd5be41ba5"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/clusterrole-seabank-authenticator-impersonator-project-previews-team.yaml",
+      "digest": {
+        "sha256": "23c2d34eaeae433446d8061d2164de48348ff18088ee20cf11da0a541df54ed6"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/clusterrolebinding-approver-policy:ingress-project-previews-team.yaml",
+      "digest": {
+        "sha256": "d1219de9cf12405475cd57899dcdb6827c65413db7e42814aea814a2fd7bb635"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/clusterrolebinding-approver-policy:project-previews-team.yaml",
+      "digest": {
+        "sha256": "030182bd32d95d44f32989f13b65c81709ab38213da8372c43ad4e7648fdd001"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/clusterrolebinding-seabank-authenticator-impersonator-project-previews-team.yaml",
+      "digest": {
+        "sha256": "b788445368d28e9d2d9400a62325d3f650f321067aae06de584f780cef8ae9e9"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/group-previews-team-roles-editor.yaml",
+      "digest": {
+        "sha256": "b8dd624f77ae2358804064de92e992060cdceeb59b0febc0d5dbacf8293f058b"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/group-previews-team-roles-owner.yaml",
+      "digest": {
+        "sha256": "6c1290f882540e8802aa0d27213c183e18ad9d27020793ead728932d4ae59be5"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/group-previews-team-roles-viewer.yaml",
+      "digest": {
+        "sha256": "6d58685f22bc74d9950cc301c0bf0a1f4b9803197547eb04e6b79b7a53d2a419"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/groupgrant-project-previews-team.yaml",
+      "digest": {
+        "sha256": "378106168b63c0ce211c01d63b299b3839ae13046805a5685a598b84b72b0a43"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/groupmembership-previews-team-roles-editor.yaml",
+      "digest": {
+        "sha256": "97b9c1e264e9f1b582be154eef2a49d31a1186d7a8fca049204c20818c1fb3eb"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/groupmembership-previews-team-roles-owner.yaml",
+      "digest": {
+        "sha256": "ec6836bdd330391a5a4dc2e17e8dfacd6e95bf7a5bb046501f99385acc42dec7"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/groupmembership-previews-team-roles-viewer.yaml",
+      "digest": {
+        "sha256": "a0e922408e7cb2754f81afeb5c652219f49b5f5ac407ead046b7496be60a1b5d"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/httproute-ate-previews-team.yaml",
+      "digest": {
+        "sha256": "9247f3f0a558cda44b8732b14045003427d1ad2f78d543854e098512e081c297"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/limitrange-platform-default.yaml",
+      "digest": {
+        "sha256": "5087b69d854f76a6c7affa52bae03b50a8e017d0093ed63777812bbf686938cd"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/listenerset-ingress-project-previews-team.yaml",
+      "digest": {
+        "sha256": "0ac193b2151186aa1ba510918a2407c993715bb90c202ebdf408c8822acdff11"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/listenerset-project-previews-team.yaml",
+      "digest": {
+        "sha256": "157252fd97d40cba716c9f5f8746e864f9d45e83ccfa68401d31f2c9cc73095a"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/namespace-previews-team.yaml",
+      "digest": {
+        "sha256": "d1ce76d8db07a0065d9f8a6332097f2fb93c03ea880d77df280f7513ba1e45d9"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/organization-previews-team.yaml",
+      "digest": {
+        "sha256": "9870aac5503c0009bc2360b81aa340f5f9d6721f247ce16ff71a06c946208dc8"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/referencegrant-project-previews-team.yaml",
+      "digest": {
+        "sha256": "71d9b854bb3e1a963760c3c72e24be61b305609f8f9bd07ce2dfd0da10b5f648"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/resourcequota-platform-quota-ask-site-owners.yaml",
+      "digest": {
+        "sha256": "082a28469c1c3260746b4b7149869f5a2393ff6d76633a86bd22825eaa15a893"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/rolebinding-previews-team-editors.yaml",
+      "digest": {
+        "sha256": "6a42157c4027ef3431fa57600d7aa3225a28c23601dd4d7ef6a52abe3812b99d"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/rolebinding-previews-team-owners.yaml",
+      "digest": {
+        "sha256": "1ecf21653384b57796627990084168ebb6dd896c153d56b7d90a57e5a08e1176"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/serviceaccount-ate-client.yaml",
+      "digest": {
+        "sha256": "c3eef154c09528ec9b7f7c9e911c215c655866b1c05ca2fe3ec66b9172dbedba"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/user-ri-pienaar.yaml",
+      "digest": {
+        "sha256": "483d557f33db9dc213d8dff5af34196e4ed7c03d7041b499928d654fa2679924"
+      },
+      "component": "treasury:project-previews-team"
+    },
+    {
+      "path": "clusters/treasury/components/project-previews-team/user-sam-okafor.yaml",
+      "digest": {
+        "sha256": "90d12376f49cc3375ea9a8c485f6665d5a3a601c3a1c08287accbf0f44649083"
+      },
+      "component": "treasury:project-previews-team"
     },
     {
       "path": "clusters/treasury/components/quay/authorizationpolicy-quay-redis.yaml",
@@ -39045,6 +39318,13 @@
         "sha256": "d75a019fb625e62802eb06b67f64f076b31eef73d232ce71309406785f7b1fa5"
       },
       "component": "treasury:project-payments"
+    },
+    {
+      "path": "clusters/treasury/projects/previews-team/configmap-project.yaml",
+      "digest": {
+        "sha256": "7acd055c76f108a6f8faebeb2bf4f1ae90407e2a7f7927f29d12edca9730ff5a"
+      },
+      "component": "treasury:project-previews-team"
     }
   ]
 }
