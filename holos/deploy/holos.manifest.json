@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "19dcf44537cad92a5bb00f96bf0dfd266d1b2f195b7f876399da5cc15b12040a",
+  "tree": "5c8bd23fdcc674f6442ec40481bb39c1e1dc92a2d6a6a29dde63e74cfa81c7af",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -2794,7 +2794,7 @@
     {
       "path": "clusters/ate1/components/keycloak/cronjob-keycloak-admin.yaml",
       "digest": {
-        "sha256": "562f385981513d7d5fa24ac96b61cf8aa3f960fa3b474a63b6dfecf975da9ae5"
+        "sha256": "bd1d5d14ce5470fa76fe1f4f683712e6e37c2db84ac6d1561837ce62ab68c1ce"
       },
       "component": "ate1:keycloak"
     },
@@ -8152,7 +8152,7 @@
     {
       "path": "clusters/cartography/components/keycloak/cronjob-keycloak-admin.yaml",
       "digest": {
-        "sha256": "f8d2cd6e951cd78cddad33f9660e92c5592ca924a6b86ea92391c69123cb138d"
+        "sha256": "02530855d804fb53184c32421b04dde9332e7f37d401044b83014565b9e6801d"
       },
       "component": "cartography:keycloak"
     },
@@ -14700,7 +14700,7 @@
     {
       "path": "clusters/marina/components/keycloak/cronjob-keycloak-admin.yaml",
       "digest": {
-        "sha256": "5a323cac5d619683acf3fd13bf6a1bbece8bf24b62753ca0ba436a190ed949df"
+        "sha256": "e32b22443dada8a180ec5dcceca24343392503722e82dd29fd902ac2ee2611d1"
       },
       "component": "marina:keycloak"
     },
@@ -23005,7 +23005,7 @@
     {
       "path": "clusters/shipyard/components/keycloak/cronjob-keycloak-admin.yaml",
       "digest": {
-        "sha256": "d5493db0b3f4ffa94a083f8a050fabccfe207f2dde83ca3f1a0ca3503b39fe76"
+        "sha256": "e37e9c65164983594bc2e3ed39d68966dc3d186a82aff5ef0d926db37e929ad4"
       },
       "component": "shipyard:keycloak"
     },
@@ -30148,7 +30148,7 @@
     {
       "path": "clusters/tidepool/components/keycloak/cronjob-keycloak-admin.yaml",
       "digest": {
-        "sha256": "84fc514dc601e5924c1b5c0061215572efb3449eb85bdb66254cb1c86726f220"
+        "sha256": "c034036d24e00611f45143571bc18aa9fb0d75792348bdc9467ce899ce3bac85"
       },
       "component": "tidepool:keycloak"
     },
@@ -35772,7 +35772,7 @@
     {
       "path": "clusters/treasury/components/keycloak/cronjob-keycloak-admin.yaml",
       "digest": {
-        "sha256": "95005c2523420242c39161c9085fb1ed93baeffc6bd440cde3de7722876ca8de"
+        "sha256": "9f14fba9f3abd2fa5e6f32f558bf26b60cbab8277934ada8fb1f20f4cc2ada90"
       },
       "component": "treasury:keycloak"
     },
