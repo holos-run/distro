@@ -3749,6 +3749,43 @@ kubectl delete -f store.yaml   # its Role and RoleBinding in seabank-prj-platfor
 kubectl delete ns sm-test
 ```
 
+### Headlamp
+
+Headlamp (kubernetes-sigs/headlamp) is the cluster's web UI, at
+`https://headlamp.treasury.bank.internal`, a link on the start page.
+`Headlamp` (`components/headlamp.cue`) holds the release, the names and the
+URL; the `headlamp` component renders the rest. It holds no credential of its
+own for the cluster: every request goes, as the person signed in, through
+holos-authenticator, so Kubernetes RBAC is the only authorization.
+
+- **The server.** One Deployment in the ambient namespace `headlamp`, the
+  release's image pinned by digest, restricted: non-root, a read-only root,
+  all capabilities dropped. It serves plain HTTP on 4466 behind the gateway.
+  Its ServiceAccount has no RBAC and its token is not mounted.
+- **Its kubeconfig.** Headlamp runs out of cluster mode, with `-kubeconfig`
+  naming one context: the cluster `https://k8s.treasury.bank.internal`, the
+  authenticator, and a user that is an `oidc` auth-provider with the public
+  client `headlamp`, the realm's issuer and the private root. In-cluster mode
+  would send a person's token to the in-cluster API server, which does not
+  accept Keycloak tokens.
+- **Sign-in.** The platform controller `Client` `headlamp` is public, with
+  the standard flow to `/oidc-callback` alone; Headlamp's server makes the
+  exchange with PKCE (`-oidc-use-pkce`) and keeps the tokens in an HTTP-only
+  cookie (`-oidc-use-cookie`). The `Client` sets `ownAudience` and
+  `audiences: [kubectl]`, which Keycloak writes into the access token alone,
+  so Headlamp sends the access token (`-oidc-use-access-token`): its `aud`
+  holds `headlamp`, which Headlamp checks, and `kubectl`, which the
+  authenticator's `Backend` requires.
+- **Who may use it.** Whoever may use kubectl: the users and groups
+  `PlatformAuthenticator` lets the impersonator impersonate. A site owner is
+  cluster-admin through `/platform/owners`; a claim's owner or editor sees
+  what the claim's RoleBindings grant. Anyone else signs in and is refused
+  by the API server.
+
+Checking it, as a site owner: open the start page's Headlamp link, sign in
+through Keycloak, and see the cluster's namespaces. The API server's audit
+log, and `kubectl auth whoami` beside it, name the same `oidc:<username>`.
+
 ### Substrate
 
 `substrate` is Agent Substrate's control plane, from the holos-run fork

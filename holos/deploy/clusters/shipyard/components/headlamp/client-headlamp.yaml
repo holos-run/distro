@@ -1,0 +1,17 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+    name: headlamp
+    namespace: headlamp
+spec:
+    audiences:
+        - kubectl
+    clientId: headlamp
+    description: Headlamp
+    instanceRef:
+        name: default
+        namespace: keycloak
+    ownAudience: true
+    redirectUris:
+        - https://headlamp.shipyard.bank.internal/oidc-callback
+    type: public
