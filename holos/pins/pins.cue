@@ -351,6 +351,13 @@ import (
 		// server's -oidc- flags (MachinesAPI.login). It needs initDigest,
 		// whose private root the server trusts the realm with.
 		login?: bool
+		// webView, from the release that serves a person's apps and
+		// Machines in a browser at /ui/ (0.50.0), behind the realm's
+		// sign-in with the login client, lets the login client take the
+		// authorization code grant with the page's callback as its one
+		// redirect URI and sets the server's -web-redirect-url
+		// (MachinesAPI.login.webView). It needs login.
+		webView?: bool
 		// postgresql is the tag of ghcr.io/cloudnative-pg/postgresql that
 		// a managed Postgres runs (DataServices, components/data-services.cue),
 		// pinned so an operator upgrade does not move it to a new major
@@ -467,6 +474,14 @@ import (
 		}
 		if Login && MA.initDigest == _|_ {
 			_login: "machinesAPI.login needs initDigest: the server trusts the realm with the private root it mounts with it (pins.cue)"
+		}
+		let Web = [if MA.webView != _|_ {MA.webView}, false][0]
+		_webView: "agrees with the version"
+		if Web && !(strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 50) {
+			_webView: "machinesAPI.webView is set, but machines-api \(MA.version) is before 0.50.0, which serves the web view: unset it, or set it with version 0.50.0 or later (pins.cue)"
+		}
+		if Web && !Login {
+			_webView: "machinesAPI.webView needs login: the page signs a person in with the login client (pins.cue)"
 		}
 		let Sets = [if MA.sets != _|_ {MA.sets}, false][0]
 		let AdmitsMembers = strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 33

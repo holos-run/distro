@@ -62,6 +62,8 @@ import (
 // sha256:9344cb94927ff505f584ad80149146f0f89f51cde3312d1f931a873914bb213a
 // https://github.com/holos-run/machines-api-release/releases/download/v0.49.1/machines-api-crds-v0.49.1.yaml
 // sha256:9344cb94927ff505f584ad80149146f0f89f51cde3312d1f931a873914bb213a
+// https://github.com/holos-run/machines-api-release/releases/download/v0.50.0/machines-api-crds-v0.50.0.yaml
+// sha256:9344cb94927ff505f584ad80149146f0f89f51cde3312d1f931a873914bb213a
 //
 // From v0.24.0 the asset also holds the AppKind's CRD (MachinesAPI.appKinds):
 // the release that reads the kinds of app. Its
@@ -337,6 +339,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 		if MA.appKinds.released {
 			let R = MA.appKinds.clusterRole
 			let Others = [for P in MA.appKinds.recordPlurals if P != KRO.app.plural {P}]
+
 			// From the release that reads the kinds of managed data service
 			// (MachinesAPI.dataServiceKinds), the DataServiceKinds beside the
 			// AppKinds, in the same change that installs their CRD.
@@ -782,11 +785,16 @@ let Login = {
 	Client: (L.client): {
 		metadata: namespace: NS
 		spec: {
-			clientId:                 L.client
-			type:                     "public"
-			description:              "kubectl machines login: a person's sign-in to machines-api"
-			instanceRef:              PlatformController.instance
-			standardFlow:             false
+			clientId:    L.client
+			type:        "public"
+			description: "kubectl machines login: a person's sign-in to machines-api"
+			instanceRef: PlatformController.instance
+			// The standard flow only for the web view, whose callback
+			// is the one redirect URI (MachinesAPI.login.webView).
+			standardFlow: L.webView
+			if L.webView {
+				redirectUris: [L.callback]
+			}
 			deviceAuthorizationGrant: true
 			accessTokenLifespan:      L.lifespan
 			fullScopeAllowed:         false
@@ -821,6 +829,7 @@ let OnLogin = {
 		{name: "MACHINES_API_OIDC_AUDIENCE", value: L.client},
 		{name: "MACHINES_API_OIDC_AUTHORIZED_PARTY", value: L.client},
 		{name: "MACHINES_API_OIDC_MEMBER", value: L.member},
+		if L.webView {{name: "MACHINES_API_WEB_REDIRECT_URL", value: L.callback}},
 	]
 	env: [if L.enabled for X in Set {X}]
 }
