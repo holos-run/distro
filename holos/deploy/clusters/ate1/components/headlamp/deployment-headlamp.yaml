@@ -17,14 +17,23 @@ spec:
             containers:
                 - args:
                     - -port=4466
-                    - -kubeconfig=/etc/headlamp/kubeconfig
+                    - -in-cluster
+                    - -in-cluster-context-name=ate1
+                    - -oidc-client-id=headlamp
+                    - -oidc-idp-issuer-url=https://keycloak.ate1.bank.internal/realms/default
+                    - -oidc-ca-file=/etc/ssl/private-ca/ca.crt
+                    - -oidc-scopes=profile,email,groups
                     - -oidc-use-pkce
                     - -oidc-use-access-token
-                    - -oidc-use-cookie
                     - -oidc-callback-url=https://headlamp.ate1.bank.internal/oidc-callback
+                    - -oidc-auto-login
                   env:
                     - name: HOME
                       value: /home/headlamp
+                    - name: KUBERNETES_SERVICE_HOST
+                      value: k8s.ate1.bank.internal
+                    - name: KUBERNETES_SERVICE_PORT
+                      value: "443"
                   image: ghcr.io/headlamp-k8s/headlamp:v0.46.0@sha256:8a0ef97527544baa2b35825940ddf4db6e2d09c30cd5aa31fd269ff604cc8b75
                   livenessProbe:
                     httpGet:
@@ -54,8 +63,8 @@ spec:
                     - mountPath: /etc/ssl/private-ca
                       name: private-ca
                       readOnly: true
-                    - mountPath: /etc/headlamp
-                      name: kubeconfig
+                    - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+                      name: api
                       readOnly: true
                     - mountPath: /home/headlamp
                       name: home
@@ -73,9 +82,19 @@ spec:
                 - configMap:
                     name: private-ca
                   name: private-ca
-                - configMap:
-                    name: headlamp-kubeconfig
-                  name: kubeconfig
+                - name: api
+                  projected:
+                    sources:
+                        - configMap:
+                            items:
+                                - key: ca.crt
+                                  path: ca.crt
+                            name: private-ca
+                        - configMap:
+                            items:
+                                - key: token
+                                  path: token
+                            name: headlamp-api
                 - emptyDir: {}
                   name: home
                 - emptyDir: {}

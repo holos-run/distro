@@ -55,8 +55,8 @@ pins: treasury: {
 	// shared lists drop the claims' entries and the claims drop the atespace
 	// hook Job (pins.cue).
 	holosAuthenticator: {
-		version:         "0.23.0"
-		digest:          "sha256:fec5bd3fc3f81ff3e841cea75a0d37e1647e0b57dfae44d35faf6b91e1fc2994"
+		version:         "0.24.4"
+		digest:          "sha256:fb60e1a1f33bca6c106dba6ee9428741a7338086290e0d10a74e2dad03498198"
 		groupGrantsOnly: true
 	}
 
