@@ -670,6 +670,11 @@ the site's, in `network.json`. The example's address is RFC 5737's.
   minimums of 2 cores, 2048 MiB and 10 GiB. `diskGiB` asks compute for a disk,
   which needs a provider with disks; `0` asks for none, which a provider whose
   machines install Talos to their disk, as Proxmox's do, refuses.
+- `controlPlane` and each pool take `diskStorage`, where compute keeps that
+  group's disk in place of its default, such as a Proxmox storage, beside a
+  `diskGiB`. It keeps a control plane's etcd off a pool that is fast for
+  workers but slow to sync, such as one consumer SSD without power-loss
+  protection.
 - `controlPlane` and each pool take `publishedPorts`, a list of
   `{"hostAddress", "hostPort", "port", "protocol"}` that maps a port of the
   host the machines run on to a port of the group's one machine, for a

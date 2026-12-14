@@ -450,3 +450,26 @@ func TestAllocateVMIDs(t *testing.T) {
 		t.Errorf("AllocateVMIDs = %v", got)
 	}
 }
+
+// A disk that names its own storage puts the VM's disks there, its EFI vars
+// and cloud-init drive with it, and the config's DiskStorage stays the
+// default for the rest.
+func TestCreateParamsDiskStorage(t *testing.T) {
+	s := treasury()[0]
+	s.Options = []infra.Option{diskOption{{SizeGiB: 32, Storage: "fast"}}}
+	p := CreateParams(Default(), "treasury", s, MACFor("treasury", s.Name, 0), 104)
+	for k, v := range map[string]string{
+		"scsi0":    "fast:32,discard=on,ssd=1",
+		"efidisk0": "fast:1,efitype=4m,pre-enrolled-keys=0",
+		"ide2":     "fast:cloudinit",
+	} {
+		if got := p.Get(k); got != v {
+			t.Errorf("%s = %q, want %q", k, got, v)
+		}
+	}
+	s.Options = []infra.Option{diskOption{{SizeGiB: 32, Storage: "a,b"}}}
+	s.Image = infra.Image{Kind: infra.ImageBootISO, Name: "talos.iso", URL: "https://example.com/talos.iso"}
+	if err := checkSpecs(siteNetwork, "treasury", []infra.MachineSpec{s}); err == nil || !strings.Contains(err.Error(), `disk storage "a,b"`) {
+		t.Errorf("checkSpecs = %v, want the disk storage refused", err)
+	}
+}

@@ -108,6 +108,8 @@ func checkSpecs(network Network, cluster string, specs []infra.MachineSpec) erro
 			add("VM %s: %w", s.Name, err)
 		} else if len(disks) != 1 || disks[0].SizeGiB < 1 {
 			add("VM %s: want exactly one disk, the system disk, of at least 1 GiB", s.Name)
+		} else if st := disks[0].Storage; st != "" && !plainName(st) {
+			add("VM %s: disk storage %q: want a plain name", s.Name, st)
 		}
 		if err := network.CheckNodeAddress(s.Address); err != nil {
 			add("VM %s: %w", s.Name, err)
@@ -170,7 +172,8 @@ func place(specs []infra.MachineSpec, nodes []string) ([]string, error) {
 //     and the task still ends well, so the plan starts it with a call of its
 //     own, whose failure is an error.
 func CreateParams(c Config, cluster string, s infra.MachineSpec, mac string, vmid int) url.Values {
-	disk := fmt.Sprintf("%s:%d,discard=on", c.DiskStorage, systemDiskGiB(s))
+	storage := diskStorage(c, s)
+	disk := fmt.Sprintf("%s:%d,discard=on", storage, systemDiskGiB(s))
 	if c.DiskSSD {
 		disk += ",ssd=1"
 	}
@@ -182,7 +185,7 @@ func CreateParams(c Config, cluster string, s infra.MachineSpec, mac string, vmi
 		"ostype":      {"l26"},
 		"machine":     {"q35"},
 		"bios":        {"ovmf"},
-		"efidisk0":    {c.DiskStorage + ":1,efitype=4m,pre-enrolled-keys=0"},
+		"efidisk0":    {storage + ":1,efitype=4m,pre-enrolled-keys=0"},
 		"cpu":         {"host"},
 		"sockets":     {"1"},
 		"cores":       {strconv.Itoa(s.Cores)},
@@ -191,7 +194,7 @@ func CreateParams(c Config, cluster string, s infra.MachineSpec, mac string, vmi
 		"scsihw":      {"virtio-scsi-pci"},
 		"scsi0":       {disk},
 		"ide0":        {isoVolID(c.ISOStorage, s.Image) + ",media=cdrom"},
-		"ide2":        {c.DiskStorage + ":cloudinit"},
+		"ide2":        {storage + ":cloudinit"},
 		"citype":      {"nocloud"},
 		"cicustom":    {"network=" + SnippetVolume(c.SnippetStorage, SnippetName(cluster, s.Name))},
 		"net0":        {"virtio=" + mac + ",bridge=" + s.Network + ",mtu=1"},
@@ -209,6 +212,16 @@ func systemDiskGiB(s infra.MachineSpec) int {
 		return disks[0].SizeGiB
 	}
 	return 0
+}
+
+// diskStorage is the storage of a spec's disks, its EFI vars and its
+// cloud-init drive: the system disk's own, or the config's DiskStorage when
+// the disk names none.
+func diskStorage(c Config, s infra.MachineSpec) string {
+	if disks, err := specDisks(s); err == nil && len(disks) > 0 && disks[0].Storage != "" {
+		return disks[0].Storage
+	}
+	return c.DiskStorage
 }
 
 // isoVolID is an image's volume ID in the ISO storage.
