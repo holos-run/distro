@@ -17,6 +17,9 @@ package holos
 //   - marina: the layer workflows' worker on shipyard calls marina's
 //     machines-api as the creator client, and deploys with fly through it
 //     (MachinesAPI.creatorClient.worker). Valid until 2036-11-22.
+//   - treasury: the same worker calls treasury's machines-api, since the
+//     demo's layer and previews moved there (MachinesAPI.creatorClient.worker
+//     target). Valid until 2036-12-09.
 ClusterRoots: [string]: =~"^-----BEGIN CERTIFICATE-----\n"
 ClusterRoots: shipyard: """
 	-----BEGIN CERTIFICATE-----
@@ -53,5 +56,24 @@ ClusterRoots: marina: """
 	ZXIubG9jYWyhMDAKhwgAAAAAAAAAADAihyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 	AAAAAAAAAAAAADAKBggqhkjOPQQDAgNIADBFAiBe6t2O2CsUjoGuqFD2rbnxQvqz
 	lcuSrEMOwwkEpnfaRgIhALKwNKWpBFmX/MhAnl1aeKu7C6TlOoPRk7TdKIPesw/G
+	-----END CERTIFICATE-----
+	"""
+ClusterRoots: treasury: """
+	-----BEGIN CERTIFICATE-----
+	MIICpjCCAkygAwIBAgIUCDBLuS27VTqRm3AGc6UsDHpWJoAwCgYIKoZIzj0EAwIw
+	dDEfMB0GA1UEChMWQmFuayBvZiB0aGUgU2FsaXNoIFNlYTEfMB0GA1UECxMWdHJl
+	YXN1cnkuYmFuay5pbnRlcm5hbDEwMC4GA1UEAxMnQmFuayBvZiB0aGUgU2FsaXNo
+	IFNlYSB0cmVhc3VyeSByb290IENBMB4XDTI2MTIxMjA2MzQ0NVoXDTM2MTIwOTA2
+	MzQ0NVowdDEfMB0GA1UEChMWQmFuayBvZiB0aGUgU2FsaXNoIFNlYTEfMB0GA1UE
+	CxMWdHJlYXN1cnkuYmFuay5pbnRlcm5hbDEwMC4GA1UEAxMnQmFuayBvZiB0aGUg
+	U2FsaXNoIFNlYSB0cmVhc3VyeSByb290IENBMFkwEwYHKoZIzj0CAQYIKoZIzj0D
+	AQcDQgAE6VGLipej86Aqt0StVE1viR4DjzSD+oqFB9p8x3M97GDydMVeRgHVu2st
+	Y4UdRwhj4w00qbaVkGO7Zesb3WHMMaOBuzCBuDAOBgNVHQ8BAf8EBAMCAqQwDwYD
+	VR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUYZIIwqiqrzfDJDmF7EmvRD23xNwwdgYD
+	VR0eAQH/BGwwaqA2MBiCFnRyZWFzdXJ5LmJhbmsuaW50ZXJuYWwwBYIDc3ZjMBOC
+	EXN2Yy5jbHVzdGVyLmxvY2FsoTAwCocIAAAAAAAAAAAwIocgAAAAAAAAAAAAAAAA
+	AAAAAAAAAAAAAAAAAAAAAAAAAAAwCgYIKoZIzj0EAwIDSAAwRQIhAN+qoA5Emw9/
+	CAHQT5YZR6v3Zt7LQlB9aJz7lZmAUjWmAiA6V9rlEt2qRhN5GqESeZ2GiTvvAwVX
+	mlrlQurWTM1WCw==
 	-----END CERTIFICATE-----
 	"""
