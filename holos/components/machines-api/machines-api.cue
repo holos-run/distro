@@ -64,6 +64,8 @@ import (
 // sha256:9344cb94927ff505f584ad80149146f0f89f51cde3312d1f931a873914bb213a
 // https://github.com/holos-run/machines-api-release/releases/download/v0.50.0/machines-api-crds-v0.50.0.yaml
 // sha256:9344cb94927ff505f584ad80149146f0f89f51cde3312d1f931a873914bb213a
+// https://github.com/holos-run/machines-api-release/releases/download/v0.51.0/machines-api-crds-v0.51.0.yaml
+// sha256:9344cb94927ff505f584ad80149146f0f89f51cde3312d1f931a873914bb213a
 //
 // From v0.24.0 the asset also holds the AppKind's CRD (MachinesAPI.appKinds):
 // the release that reads the kinds of app. Its
