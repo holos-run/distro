@@ -710,7 +710,8 @@ MachinesAPI: #MachinesAPI
 			appDomain:   "app.\(clusters[target].ingressDomain)"
 			org:         target
 			caConfigMap: "\(target)-root-ca"
-			// The previews-worker image of holos-run/previews at 57a5019, which
+			// The previews-worker image of holos-run/previews at 84b4423, which
+			// deploys the live app with the fork's slim onyx-app image, and
 			// names a layer onyx-<first four hex digits of its schema> and
 			// deploys each layer's live Onyx app, <layer>-live, of kind
 			// onyx-live (PersistenceLayer.live). It deploys a commit of the
@@ -723,7 +724,7 @@ MachinesAPI: #MachinesAPI
 			// layer's kinds as PersistenceLayer does: a kind's name changes
 			// in both together, since a worker with other names finds no
 			// layer and creates none.
-			image: "ghcr.io/holos-run/previews-worker:sha-57a50197c87c15889842c4f0f03f9dcc2a9294e3@sha256:65be950735876759b75ada0ad0f9344019f895a050a85ad1880ca4f60aae1f0c"
+			image: "ghcr.io/holos-run/previews-worker:sha-84b4423299b2721321848a579d5c19a73564417d@sha256:e663436040ca374b8b7d56f44cb57b4ca1d1bbf2a00405504509b1a273e71161"
 		}
 	}
 
