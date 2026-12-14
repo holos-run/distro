@@ -183,11 +183,14 @@ pins: marina: {
 	// lets a set member attach the root-less managed services its root's set secret names, when the
 	// root's creator made them (holos-run/machines-api, README Attachments), as the members of
 	// onyx-root-v2 need, and answers an add-on's password only to a query that selects it. 0.49.1 holds a new app's create
-	// for up to five minutes, since KRO takes 2 to 2.5 minutes to make one on marina.
+	// for up to five minutes, since KRO takes 2 to 2.5 minutes to make one on marina. 0.51.0
+	// copies a set member's compose images once into its live root's organization, which the
+	// layer's members share, so a preview's first deploy finds them there (Thomson_Reuters_Demo,
+	// copy-a-preview-kinds-images-once-for-each-layer). Marina takes it before treasury.
 	machinesAPI: {
-		version:       "0.50.0"
-		digest:        "sha256:8e96517fcfb150939dbbeb93bab507fd6e1b001e1cc18f1e9e4b55b992ee95dd"
-		initDigest:    "sha256:b9c2ab70015d941414e28ebc9fb902ffe21a1aee6a46f8fb0c0d54b950b11a9e"
+		version:       "0.51.0"
+		digest:        "sha256:35b0197adc0cda54135d4e111d5aba5f58fc6a4ddce5c12c4a65841deba4bdfc"
+		initDigest:    "sha256:d5650cccb517a4c19645b67dc4a3422b2cb4725608d387a65529de54fc32cc40"
 		requestPath:   true
 		workerLogs:    true
 		workerPools:   true
