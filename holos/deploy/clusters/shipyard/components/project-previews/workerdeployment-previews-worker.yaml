@@ -21,13 +21,13 @@ spec:
             containers:
                 - env:
                     - name: PREVIEWS_MACHINES_API
-                      value: https://machines-api.marina.bank.internal
+                      value: https://machines-api.treasury.bank.internal
                     - name: PREVIEWS_MACHINES_CA_FILE
-                      value: /etc/previews/marina-ca/ca.crt
+                      value: /etc/previews/treasury-ca/ca.crt
                     - name: PREVIEWS_ORG
-                      value: marina
+                      value: treasury
                     - name: PREVIEWS_APP_DOMAIN
-                      value: app.marina.bank.internal
+                      value: app.treasury.bank.internal
                     - name: PREVIEWS_TOKEN_URL
                       value: https://keycloak.shipyard.bank.internal/realms/default/protocol/openid-connect/token
                     - name: PREVIEWS_CLIENT_ID
@@ -56,7 +56,7 @@ spec:
                     - mountPath: /etc/previews/oidc
                       name: oidc
                       readOnly: true
-                    - mountPath: /etc/previews/marina-ca
+                    - mountPath: /etc/previews/treasury-ca
                       name: target-ca
                       readOnly: true
                     - mountPath: /tmp
@@ -76,7 +76,7 @@ spec:
                           path: client-secret
                     secretName: previews-worker-oidc
                 - configMap:
-                    name: marina-root-ca
+                    name: treasury-root-ca
                   name: target-ca
                 - emptyDir:
                     sizeLimit: 2Gi

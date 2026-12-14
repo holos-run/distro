@@ -1,0 +1,26 @@
+apiVersion: v1
+data:
+    ca.crt: |-
+        -----BEGIN CERTIFICATE-----
+        MIICpjCCAkygAwIBAgIUCDBLuS27VTqRm3AGc6UsDHpWJoAwCgYIKoZIzj0EAwIw
+        dDEfMB0GA1UEChMWQmFuayBvZiB0aGUgU2FsaXNoIFNlYTEfMB0GA1UECxMWdHJl
+        YXN1cnkuYmFuay5pbnRlcm5hbDEwMC4GA1UEAxMnQmFuayBvZiB0aGUgU2FsaXNo
+        IFNlYSB0cmVhc3VyeSByb290IENBMB4XDTI2MTIxMjA2MzQ0NVoXDTM2MTIwOTA2
+        MzQ0NVowdDEfMB0GA1UEChMWQmFuayBvZiB0aGUgU2FsaXNoIFNlYTEfMB0GA1UE
+        CxMWdHJlYXN1cnkuYmFuay5pbnRlcm5hbDEwMC4GA1UEAxMnQmFuayBvZiB0aGUg
+        U2FsaXNoIFNlYSB0cmVhc3VyeSByb290IENBMFkwEwYHKoZIzj0CAQYIKoZIzj0D
+        AQcDQgAE6VGLipej86Aqt0StVE1viR4DjzSD+oqFB9p8x3M97GDydMVeRgHVu2st
+        Y4UdRwhj4w00qbaVkGO7Zesb3WHMMaOBuzCBuDAOBgNVHQ8BAf8EBAMCAqQwDwYD
+        VR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUYZIIwqiqrzfDJDmF7EmvRD23xNwwdgYD
+        VR0eAQH/BGwwaqA2MBiCFnRyZWFzdXJ5LmJhbmsuaW50ZXJuYWwwBYIDc3ZjMBOC
+        EXN2Yy5jbHVzdGVyLmxvY2FsoTAwCocIAAAAAAAAAAAwIocgAAAAAAAAAAAAAAAA
+        AAAAAAAAAAAAAAAAAAAAAAAAAAAwCgYIKoZIzj0EAwIDSAAwRQIhAN+qoA5Emw9/
+        CAHQT5YZR6v3Zt7LQlB9aJz7lZmAUjWmAiA6V9rlEt2qRhN5GqESeZ2GiTvvAwVX
+        mlrlQurWTM1WCw==
+        -----END CERTIFICATE-----
+kind: ConfigMap
+metadata:
+    labels:
+        holos.run/project: previews
+    name: treasury-root-ca
+    namespace: previews

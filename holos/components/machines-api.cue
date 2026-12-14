@@ -691,7 +691,7 @@ MachinesAPI: #MachinesAPI
 		// hold one: the platform renders it.
 		//
 		//   - target is the cluster whose machines-api takes the client,
-		//     marina, where the layers and previews are. The worker calls its
+		//     treasury, where the demo's layer and previews are. The worker calls its
 		//     machines-api at host over the LAN, through its ingress, and
 		//     trusts its private root, which ClusterRoots holds and the
 		//     ConfigMap caConfigMap carries into the claim's namespace.
@@ -705,7 +705,7 @@ MachinesAPI: #MachinesAPI
 		worker: {
 			name:        "previews-worker"
 			taskQueue:   "previews"
-			target:      "marina"
+			target:      "treasury"
 			host:        "machines-api.\(clusters[target].ingressDomain)"
 			appDomain:   "app.\(clusters[target].ingressDomain)"
 			org:         target
