@@ -337,6 +337,18 @@ func (c *Compute) Create(ctx context.Context, plan infra.Plan) error {
 		if err != nil {
 			return err
 		}
+		// A disk that names its own storage needs it on its VM's node.
+		for _, i := range p.create {
+			st := diskStorage(c.Config, p.specs[i])
+			if st == c.Config.DiskStorage {
+				continue
+			}
+			cc := c.Config
+			cc.DiskStorage = st
+			if _, err := CheckStorages(cc, []string{p.vms[i].Zone}, storages); err != nil {
+				return err
+			}
+		}
 		// Each image once per node its new VMs go to. A shared storage
 		// shows a file fetched through one node on every node, so it
 		// needs one download; a local one needs one per node.

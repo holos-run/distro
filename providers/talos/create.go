@@ -127,7 +127,7 @@ func (r *Runner) options() ([][]infra.Option, error) {
 				errs = append(errs, err)
 				break
 			}
-			opts = append(opts, d.WithDisks([]infra.Disk{{SizeGiB: g.DiskGiB}}))
+			opts = append(opts, d.WithDisks([]infra.Disk{{SizeGiB: g.DiskGiB, Storage: g.DiskStorage}}))
 		case installs:
 			errs = append(errs, fmt.Errorf("%s.diskGiB 0: a machine of %s installs Talos to its disk, which needs at least 10", g.where, r.Compute))
 		}

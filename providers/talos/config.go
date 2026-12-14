@@ -17,11 +17,14 @@ const DefaultTalosVersion = "v1.14.4"
 
 // Size is the shape of one machine. DiskGiB is its system disk, which needs
 // a compute provider with disks; zero asks for none, as on a provider whose
-// machines run from their image.
+// machines run from their image. DiskStorage, when set, is where compute
+// keeps that disk instead of its default, such as a Proxmox storage, so a
+// control plane's etcd can sit on other disks than its workers'.
 type Size struct {
-	Cores     int `json:"cores"`
-	MemoryMiB int `json:"memoryMiB"`
-	DiskGiB   int `json:"diskGiB"`
+	Cores       int    `json:"cores"`
+	MemoryMiB   int    `json:"memoryMiB"`
+	DiskGiB     int    `json:"diskGiB"`
+	DiskStorage string `json:"diskStorage,omitempty"`
 }
 
 // PublishedPort is one port of a machine reachable at an address and port of
@@ -354,6 +357,9 @@ func (s Size) validate(where string) []error {
 	// are: a machine that installs Talos to its disk needs one.
 	if s.DiskGiB != 0 && s.DiskGiB < 10 {
 		errs = append(errs, fmt.Errorf("%s.diskGiB %d: Talos needs at least 10", where, s.DiskGiB))
+	}
+	if s.DiskStorage != "" && s.DiskGiB == 0 {
+		errs = append(errs, fmt.Errorf("%s.diskStorage %q: needs a diskGiB, the disk it places", where, s.DiskStorage))
 	}
 	return errs
 }

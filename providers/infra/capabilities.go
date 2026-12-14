@@ -96,6 +96,9 @@ type Disks interface {
 // Disk is one disk of a machine.
 type Disk struct {
 	SizeGiB int
+	// Storage is where the provider keeps the disk, in the provider's own
+	// terms, such as a Proxmox storage. Empty is the provider's default.
+	Storage string
 }
 
 // InstallableImage is a provider whose machines install their system to a

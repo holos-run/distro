@@ -42,12 +42,14 @@ func TestValidateReportsEverything(t *testing.T) {
 	c.ControlPlane.Count = 2
 	c.ControlPlane.MemoryMiB = 1024
 	c.Network = "k8s,mtu=1500"
+	c.Pools[0].DiskGiB = 0
+	c.Pools[0].DiskStorage = "ssd"
 	c.Pools = append(c.Pools, Pool{Name: "cp", Count: 1, Size: c.Pools[0].Size}, c.Pools[0])
 	err := c.Validate(check)
 	if err == nil {
 		t.Fatal("Validate accepted a bad config")
 	}
-	for _, want := range []string{"cluster", "talosVersion", "endpoint", "kubernetesVersion", "controlPlane.count", "controlPlane.memoryMiB", "bridge", "reserved", "used twice"} {
+	for _, want := range []string{"cluster", "talosVersion", "endpoint", "kubernetesVersion", "controlPlane.count", "controlPlane.memoryMiB", "bridge", "reserved", "used twice", "pools[0].diskStorage"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error does not mention %s:\n%v", want, err)
 		}
