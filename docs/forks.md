@@ -26,7 +26,7 @@ The forks are public, since a fork of a public repository cannot be private.
 
 | Fork | Branch | Commit |
 | --- | --- | --- |
-| holos-run/substrate | `holos-2026-12-10` | `3cf0b79945ac16e1c7eb1e76ac3946149707efcc` |
+| holos-run/substrate | `holos-2026-12-10` | `93bc4641f4c4ac45a1cf64d4bbcd74c8c04f1cca` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/flyctl | `holos-2026-12-09`, and `holos` | `0ada45179918cfe14513be3deb41046d738fb397` |
 | holos-run/onyx-foss | `holos` | `34bc14633795d55003027362b458554b7c81a477` |
@@ -36,7 +36,7 @@ builds the demo's `fly` from, and the onyx-foss row the branch a person deploys
 the demo's Onyx from, as What each fork carries says.
 
 The Substrate pin is upstream's release candidate v1.1.0-rc.2, `0442f697`, of
-2026-12-10, on its `release-1.1` branch, with the two commits below. The last
+2026-12-10, on its `release-1.1` branch, with the three commits below. The last
 pin's base was upstream's v1.1.0-rc.1, `9b84e8b4`, and the one before it
 upstream `main` at `e54c359a`. The platform vendors the install
 tree and the few source files it reads from that commit into
@@ -75,7 +75,7 @@ branch moves and a tag can be moved, so neither says what was built.
 
 ## What each fork carries
 
-The Substrate fork carries two commits on top of upstream's v1.1.0-rc.2, on
+The Substrate fork carries three commits on top of upstream's v1.1.0-rc.2, on
 `holos-2026-12-10`. It is the place for a patch Substrate needs, such as a
 `certificates.k8s.io/v1beta1` fallback or an optional credential provider
 mount, and the branch a pull request to upstream starts from.
@@ -157,6 +157,18 @@ mount, and the branch a pull request to upstream starts from.
   its credential check closed on any policy that has it. Rolling Substrate
   back while policies hold `set_headers` has the same effects, so remove
   those rules first.
+
+- **The wakeup probe backs off.** `93bc4641`, on top of `3cf0b799`
+  ([holos-run/substrate#1](https://github.com/holos-run/substrate/pull/1)).
+  The worker polls a container's wakeup probe every millisecond, which finds
+  a server the moment it binds its port. A server that answers, but not with
+  200, such as nginx in front of an Onyx api that still boots, then took
+  about 185 requests a second, each with two lines in its access log, inside
+  the sandbox it shares with the api. While the server answers with another
+  status, the wait between polls now doubles up to one second; a refused
+  connection goes back to one millisecond. Nothing else changes, and nothing
+  else in the platform depends on it. The fork drops the commit once
+  upstream takes it.
 
 The kagent fork carries one commit on top of upstream:
 
@@ -694,7 +706,7 @@ Each fork's images and charts are tagged
 `0.0.0-holos.<YYYYMMDD>.<7-character SHA>`, with a `v` in front for
 Substrate, whose publish command accepts only a `vMAJOR.MINOR.PATCH[-PRERELEASE]`
 tag. Helm wants a chart version without the `v`. At the pins above they are
-`v0.0.0-holos.20261210.3cf0b79` for Substrate and
+`v0.0.0-holos.20261214.93bc464` for Substrate and
 `0.0.0-holos.20261125.c1dbae1` for kagent.
 
 The Temporal server image is tagged `<upstream>-holos.<n>`, such as
@@ -727,7 +739,7 @@ branch of its fork:
 
 ```sh
 gh workflow run publish-images.yaml --repo holos-run/distro \
-  -f substrate_sha=3cf0b79945ac16e1c7eb1e76ac3946149707efcc \
+  -f substrate_sha=93bc4641f4c4ac45a1cf64d4bbcd74c8c04f1cca \
   -f kagent_sha=c1dbae1b45eefc7d9f8872e660bc5eec6612f09f
 gh run watch --repo holos-run/distro \
   "$(gh run list --repo holos-run/distro --workflow publish-images.yaml --limit 1 --json databaseId --jq '.[0].databaseId')"

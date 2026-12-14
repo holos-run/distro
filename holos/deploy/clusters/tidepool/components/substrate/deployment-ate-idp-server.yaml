@@ -23,7 +23,7 @@ spec:
         - --actor-id-jwt-pool=/run/actor-id-jwt-pool/pool.json
         - --server-cred-bundle=/run/servicedns.podcert.ate.dev/credential-bundle.pem
         - --issuer=https://idp.ate-system.svc
-        image: ghcr.io/holos-run/substrate/ate-idp-server@sha256:8eba815c72d812cb0c1623a388186439fddfeca1883f636cf723d256b6c7d85a
+        image: ghcr.io/holos-run/substrate/ate-idp-server@sha256:9f638bd8a01633e64c0ee2aa4fb6c2df50f315405dae00d0d091db8139781294
         livenessProbe:
           httpGet:
             path: /healthz

@@ -52,7 +52,7 @@ spec:
         envFrom:
         - configMapRef:
             name: ate-otel-config
-        image: ghcr.io/holos-run/substrate/atelet@sha256:85c625d78fdf38b8866ca11ad60c8d9560d360c6d23af2760afeac546c5bf47f
+        image: ghcr.io/holos-run/substrate/atelet@sha256:f46a1933a47a76cd04ed627688db97879c0c9b18145109fbaadcb869ef7c0aa4
         livenessProbe:
           httpGet:
             path: /healthz
@@ -151,7 +151,7 @@ spec:
         envFrom:
         - configMapRef:
             name: ate-otel-config
-        image: ghcr.io/holos-run/substrate/objectstore-plugin@sha256:31195ed53106f1a35d94c741c821f4aeacc14375276a585ef632863bbdab7fd9
+        image: ghcr.io/holos-run/substrate/objectstore-plugin@sha256:a7a0189f2607c0325f64bd3e418347e917df8d5cc97ccaa8f2f31d4ccf8d7006
         name: objectstore-plugin
         resources:
           requests:

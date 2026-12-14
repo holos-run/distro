@@ -14,4 +14,4 @@ spec:
     template:
         nodeSelector:
             node-restriction.kubernetes.io/sandbox-class: microvm
-    workerImage: ghcr.io/holos-run/substrate/ateworker-microvm:v0.0.0-holos.20261210.3cf0b79@sha256:c6b16fb6397bf8795003e5ff3376bcd758af5e4f88ee269623e4bd9de7884c3d
+    workerImage: ghcr.io/holos-run/substrate/ateworker-microvm:v0.0.0-holos.20261214.93bc464@sha256:ec3ddc8202c45691d5c48762ca5d698a35b225c73063bf8f49f233091e335f19

@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/holos-run/substrate",
-  "commit": "3cf0b79945ac16e1c7eb1e76ac3946149707efcc",
-  "archive": "https://codeload.github.com/holos-run/substrate/tar.gz/3cf0b79945ac16e1c7eb1e76ac3946149707efcc",
+  "commit": "93bc4641f4c4ac45a1cf64d4bbcd74c8c04f1cca",
+  "archive": "https://codeload.github.com/holos-run/substrate/tar.gz/93bc4641f4c4ac45a1cf64d4bbcd74c8c04f1cca",
   "files": [
     {
       "path": "LICENSE",
