@@ -3930,7 +3930,15 @@ and the component is as above.
   console and the controller are written in CUE, with the distribution's
   names, as the console always was. The policies' bindings select
   organizations and projects by labels in `holos.run`, which the
-  distribution keeps as the metadata domain (Brand, above).
+  distribution keeps as the metadata domain (Brand, above). The rendered
+  objects are the vendored ones but for the CRD's sync options and the
+  white space kustomize adds inside three policies' folded CEL expressions,
+  a blank line that changes no expression. `TestSecretsManagerVendor`
+  (`holos/rendertest`) holds each vendored file to its checksum in the
+  component, and `TestSecretsManagerRBACRender` renders the gated objects in
+  each mode, which no cluster pins yet. 0.22.0's files are from commit `c4a8e49`, before its tag: diff
+  `vendor/0.22.0/` against the `v0.22.0` tag, and vendor the tag's files
+  with their checksums if they differ, before any cluster pins 0.22.0.
 - **The param.** `ConfigMap` `secrets-manager-policy` in `secrets-manager`,
   the param of every policy, from the console's own values:
   `namespacePrefix: seabank-`, `organizationPrefix: org-`,
@@ -4010,10 +4018,15 @@ and the component is as above.
   claim's own namespace, to its owners and editors (Adding a project), and a
   claim's name, its namespace, may not start with `seabank-`
   (`Projects.#Unreserved`), so no such binding lands in an organization or
-  project Namespace, `seabank-org-*` or `seabank-prj-*`. The site's owners
-  are `cluster-admin` everywhere (holos-authenticator, above), so they hold
-  every Secret of every project whatever its grants; that is by design, and
-  the Secrets Manager's grants decide for everyone else.
+  project Namespace, `seabank-org-*` or `seabank-prj-*`. Neither do the
+  `admin` and `edit` `RoleBinding`s of an App's own Namespace, which the
+  `Claim` of the `app-definition` component
+  (`resourcegraphdefinition-claim`) makes through KRO: that Namespace is the
+  App's name, which may not start with `seabank-` either
+  (`AppAdmission.prefixes`), and carries no `holos.run` resource type. The
+  site's owners are `cluster-admin` everywhere (holos-authenticator, above),
+  so they hold every Secret of every project whatever its grants; that is
+  by design, and the Secrets Manager's grants decide for everyone else.
 - **The management namespaces under the policies.** Argo CD writes
   `seabank-org-platform` and `seabank-prj-platform` (The management
   namespaces, above) as the param's platform ServiceAccount in its
@@ -4226,13 +4239,20 @@ runs Talos's default, `Metadata` for every request
 (`providers/talos/docs/control-plane-memory.md` on the audit log): put the
 fragment's rules in front of it in the control plane's machine
 configuration (`cluster.apiServer.auditPolicy`), and they take effect when
-that configuration is next applied to the control plane.
+that configuration is next applied to the control plane. The review rule
+logs every `SelfSubjectAccessReview` at `Request`: in the shadow mode one
+beside each of the console's decisions, and in the kubernetes mode one for
+each membership and role the console asks about, each answer kept 30
+seconds. The audit log already charges the API server's cgroup about 1 GiB
+of page cache (`providers/talos/docs/control-plane-memory.md`), so watch its
+rate after the move to shadow.
 
 Check the controller and the policies, on a cluster that pins 0.22.0:
 
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
-kubectl -n secrets-manager get deploy,lease,configmap secrets-manager-policy   # both Deployments ready; the controller's Lease held
+kubectl -n secrets-manager get deploy,lease   # both Deployments ready; the controller's Lease held
+kubectl -n secrets-manager get configmap secrets-manager-policy
 kubectl -n secrets-manager get configmap secrets-manager-policy \
   -o jsonpath='{.metadata.annotations.holos\.run/authorization-mode}{"\n"}'   # annotations
 kubectl -n secrets-manager get configmap secrets-manager-policy \
