@@ -1,5 +1,11 @@
 package holos
 
+import (
+	"encoding/yaml"
+	"list"
+	"strings"
+)
+
 // secrets-manager is the Bank of the Salish Sea Secrets Manager (interview
 // Q18, SecretsManager.appName), at
 // https://secrets.treasury.bank.internal: a Go server with a web UI that
@@ -42,6 +48,16 @@ let NS = SM.namespace
 let Name = SM.name
 let Labels = SM.labels
 
+// CAMount is where trust-manager's private-ca ConfigMap is mounted, and
+// CACert the private root's path in it. The server adds the root to the
+// system pool for its calls to the issuer, discovery and JWKS, through the
+// gateway, whose certificate the private CA issues.
+let CAMount = "/etc/ssl/private-ca"
+let CACert = "\(CAMount)/\(PrivateCA.bundleKey)"
+
+let RBAC = SM.rbac
+let SMB = PlatformAuthenticator.secretsManager
+
 // The vendored release (vendor/<version>), for each version a cluster pins
 // from 0.22.0 (SecretsManager.rbac): the kustomize bases of
 // holos-run/secrets-manager, unmodified, each base's resource files without
@@ -71,15 +87,53 @@ let Labels = SM.labels
 //	policy/scheduledgrant.yaml                   sha256:454edb766df3a2892f2dc6f6cce77485632f130ca4fb992aa72354fd2170213c
 //	policy/secret.yaml                           sha256:ac92453ed05fd3fe5a6dda37ebdb8aa6e25f9bb54072c41cfc5282d2964c9f09
 //	policy/secret_delete.yaml                    sha256:5e19d7518b7003dd3e578b2f872daaccf65a6e1b17606924606d62db7f97a0f1
+let Vendor = "vendor/\(SM.version)"
 
-// CAMount is where trust-manager's private-ca ConfigMap is mounted, and
-// CACert the private root's path in it. The server adds the root to the
-// system pool for its calls to the issuer, discovery and JWKS, through the
-// gateway, whose certificate the private CA issues.
-let CAMount = "/etc/ssl/private-ca"
-let CACert = "\(CAMount)/\(PrivateCA.bundleKey)"
+// Before 0.22.0 (SecretsManager.rbac) the component is CUE resources alone.
+// From it, the vendored files are rendered beside them, and Argo CD does not
+// prune the CRD: deleting it deletes every ScheduledGrant, and with them the
+// grants that start later.
+holos: spec: artifacts: [
+	if RBAC.released {Files.artifact},
+	if !RBAC.released {(#ResourcesArtifact & Artifact).artifact},
+]
 
-holos: spec: artifacts: [(#ResourcesArtifact & {
+let Files = #FileArtifact & Artifact & {
+	files: [for F in [
+		"crd/secrets.holos.run_scheduledgrants",
+		"rbac/project_roles",
+		"rbac/organization_roles",
+		"rbac/creator_roles",
+		"policy/param_guard",
+		"policy/namespace_create",
+		"policy/namespace_unmanaged",
+		"policy/namespace_update",
+		"policy/secret",
+		"policy/secret_delete",
+		"policy/scheduledgrant",
+		"policy/controller_rbac",
+		"policy/rolebinding_provenance",
+		"policy/rolebinding_subjects",
+		"policy/rolebinding_update",
+	] {"\(Vendor)/\(F).yaml"}]
+
+	patches: [{
+		target: {
+			group: "apiextensions.k8s.io"
+			kind:  "CustomResourceDefinition"
+		}
+		patch: yaml.Marshal({
+			apiVersion: "apiextensions.k8s.io/v1"
+			kind:       "CustomResourceDefinition"
+			metadata: {
+				name: "any"
+				annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
+			}
+		})
+	}]
+}
+
+let Artifact = {
 	resources: {
 		// Its route is on the ingress Gateway's shared listener, which
 		// admits the platform's namespaces alone (IngressGateway.routes).
@@ -111,17 +165,36 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		// ValidatingAdmissionPolicy holding its namespace writes to
 		// SM.namespacePrefix namespaces with the server's labels is open
 		// hardening.
+		//
+		// From 0.22.0 (SecretsManager.rbac) the ServiceAccount's rights
+		// follow the mode, as the release's console overlays do
+		// (config/deploy/console/<mode>). In annotations and shadow it keeps
+		// these, with patch, which migrate --reverse writes the share
+		// annotations with, impersonating it. In kubernetes the console
+		// calls the API as the person, so the ServiceAccount only lists
+		// namespaces, to find organizations and projects, and SM.secretsRole
+		// and its RoleBindings are not rendered. In every mode it reads the
+		// param, below.
 		ServiceAccount: (Name): metadata: namespace: NS
 		ClusterRole: (Name): rules: [{
 			apiGroups: [""]
 			resources: ["namespaces"]
-			verbs: ["get", "list", "create", "update", "delete"]
+			verbs: [
+				if !RBAC.released {["get", "list", "create", "update", "delete"]},
+				if RBAC.asServiceAccount {["get", "list", "create", "update", "patch", "delete"]},
+				["list"],
+			][0]
 		}]
-		ClusterRole: (SM.secretsRole): rules: [{
-			apiGroups: [""]
-			resources: ["secrets"]
-			verbs: ["get", "list", "create", "update", "delete"]
-		}]
+		if RBAC.asServiceAccount {
+			ClusterRole: (SM.secretsRole): rules: [{
+				apiGroups: [""]
+				resources: ["secrets"]
+				verbs: [
+					if !RBAC.released {["get", "list", "create", "update", "delete"]},
+					["get", "list", "create", "update", "patch", "delete"],
+				][0]
+			}]
+		}
 		ClusterRoleBinding: (Name): {
 			roleRef: {
 				apiGroup: "rbac.authorization.k8s.io"
@@ -262,8 +335,64 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 				}]
 			}
 		}
+
+		// The admission policies' param (SecretsManager.rbac.param), one
+		// per install, from the values the console and the controller run
+		// with: the namespace prefixes, the metadata domain, the prefix of
+		// every person and group, the two ServiceAccounts the policies
+		// exempt, and the mode marker. Every binding with a param refuses
+		// what it matches while the param is missing, and Argo CD applies a
+		// ConfigMap before the policies and their bindings. The param guard
+		// lets only cluster administrators and holders of
+		// policyparams.secrets.holos.run write it: Argo CD's application
+		// controller holds every verb on every resource, so it may.
+		if RBAC.released {
+			ConfigMap: (RBAC.param.name): {
+				metadata: {
+					namespace: RBAC.param.namespace
+					labels: {
+						"app.kubernetes.io/name":      Name
+						"app.kubernetes.io/component": "policy"
+					}
+					annotations: (RBAC.param.marker): RBAC.mode
+				}
+				data: {
+					namespacePrefix:          SM.namespacePrefix
+					organizationPrefix:       SM.organizationPrefix
+					projectPrefix:            SM.projectPrefix
+					metadataDomain:           SM.metadataDomain
+					subjectPrefix:            RBAC.subjectPrefix
+					consoleServiceAccount:    RBAC.console.user
+					controllerServiceAccount: RBAC.controller.user
+				}
+			}
+
+			// The console reads the marker on the param, in every mode.
+			Role: (Name): {
+				metadata: namespace: NS
+				rules: [{
+					apiGroups: [""]
+					resources: ["configmaps"]
+					resourceNames: [RBAC.param.name]
+					verbs: ["get", "list", "watch"]
+				}]
+			}
+			RoleBinding: (Name): {
+				metadata: namespace: NS
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "Role"
+					name:     Name
+				}
+				subjects: [{
+					kind:      "ServiceAccount"
+					name:      Name
+					namespace: NS
+				}]
+			}
+		}
 	}
-}).artifact]
+}
 
 // Args are the server's flags (cli/cli.go at the release):
 //
@@ -286,11 +415,32 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 //   - --roles-claim, the claim a person's roles, their groups by full path,
 //     are read from.
 //   - --disable-org-creation with --org-creator-roles: only platform owners
-//     create organizations (Q55). Without the first, anyone who logs in may.
+//     create organizations (Q55), SecretsManager.orgCreators. Without the
+//     first, anyone who logs in may.
+//
+// From 0.22.0 (SecretsManager.rbac), the flags of the authorization modes:
+//
+//   - --organization-prefix, --project-prefix and --metadata-domain, the
+//     release's defaults, set as the param carries them, which the
+//     controller runs with too.
+//   - --authorization-mode, the ceiling, SecretsManager.rbac.mode, which the
+//     marker on the param moves with.
+//   - --policy-namespace and --policy-param, the param the console reads
+//     the marker from, their defaults.
+//   - --subject-prefix, the prefix of every person and group,
+//     PlatformAuthenticator's, which the kubernetes mode binds a new
+//     Secret's grants with.
+//   - Where the authenticator has a Backend for the console
+//     (PlatformAuthenticator.secretsManager): --kubernetes-backend-url, its
+//     URL, which the shadow and kubernetes modes call the Kubernetes API
+//     through as the person; --kubernetes-backend-ca-file, the private root,
+//     which issues the Backend's certificate, the file --ca-cert names; and
+//     --require-email-verified, true, as the Backend's
+//     oidc.requireEmailVerified is.
 //
 // Never --enable-insecure-dex, the embedded identity provider with
 // auto-login, which is for local development alone.
-let Args = [
+let Args = list.Concat([[
 	"--plain-http",
 	"--listen=:\(SM.port)",
 	"--app-name=\(SM.appName)",
@@ -300,6 +450,23 @@ let Args = [
 	"--ca-cert=\(CACert)",
 	"--roles-claim=\(SM.rolesClaim)",
 	"--disable-org-creation",
-	"--org-creator-roles=\(SM.owners)",
+	"--org-creator-roles=\(strings.Join(SM.orgCreators, ","))",
 	"--namespace-prefix=\(SM.namespacePrefix)",
+], RBACArgs])
+
+let RBACArgs = [
+	if RBAC.released for A in [
+		"--organization-prefix=\(SM.organizationPrefix)",
+		"--project-prefix=\(SM.projectPrefix)",
+		"--metadata-domain=\(SM.metadataDomain)",
+		"--authorization-mode=\(RBAC.mode)",
+		"--policy-namespace=\(RBAC.param.namespace)",
+		"--policy-param=\(RBAC.param.name)",
+		"--subject-prefix=\(RBAC.subjectPrefix)",
+	] {A},
+	if RBAC.released && SMB.enabled for A in [
+		"--kubernetes-backend-url=\(SMB.url)",
+		"--kubernetes-backend-ca-file=\(CACert)",
+		"--require-email-verified=true",
+	] {A},
 ]

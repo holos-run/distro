@@ -576,7 +576,30 @@ import (
 	headlamp: #Image
 
 	// secretsManager is the holos-run/secrets-manager release.
-	secretsManager: #Image
+	//
+	// authorizationMode is the install's authorization mode from 0.22.0
+	// (SecretsManager.rbac, components/secrets-manager.cue): annotations,
+	// shadow or kubernetes, annotations where it is unset. It moves one step
+	// at a time, in a change of its own (README.md, Secrets Manager RBAC,
+	// Moving the mode). cue vet refuses any but annotations on a release
+	// before 0.22.0, which has no modes, and shadow or kubernetes on a
+	// holos-authenticator before 0.25.0, which has no Backend for the
+	// console (PlatformAuthenticator.secretsManager).
+	SM=secretsManager: {
+		#Image
+		authorizationMode?: "annotations" | "shadow" | "kubernetes"
+
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, SM.version)
+		let A = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, HA.version)
+		let Mode = [if SM.authorizationMode != _|_ {SM.authorizationMode}, "annotations"][0]
+		_authorizationMode: "agrees with the versions"
+		if Mode != "annotations" && !(strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 22) {
+			_authorizationMode: "secretsManager.authorizationMode is \(Mode), but secrets-manager \(SM.version) is before 0.22.0, which has no authorization modes: unset it (pins.cue)"
+		}
+		if Mode != "annotations" && !(strconv.Atoi(A[1]) > 0 || strconv.Atoi(A[2]) >= 25) {
+			_authorizationMode: "secretsManager.authorizationMode is \(Mode), but holos-authenticator \(HA.version) is before 0.25.0, which has no Backend for the console to call the Kubernetes API through as the person: unset it, or set it once 0.25.0 has synced (pins.cue)"
+		}
+	}
 
 	// start is ghcr.io/holos-run/start's, the start page's server
 	// (components/start), a release of holos-run/container-builder. Its

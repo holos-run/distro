@@ -1,5 +1,10 @@
 package holos
 
+import (
+	"regexp"
+	"strconv"
+)
+
 // SecretsManager names the Bank of the Salish Sea Secrets Manager (interview
 // Q18), titled from Brand.name: the release the secrets-manager component
 // runs, its namespace and URL, its Keycloak client, and the management
@@ -59,6 +64,15 @@ SecretsManager: {
 	// organization and project. keycloak-realm makes it.
 	owners: Keycloak.groups.owners.path
 
+	// orgCreators are the groups, by full path, that may create
+	// organizations: the server's --org-creator-roles, beside
+	// --disable-org-creation, which takes the grant from everyone else, and
+	// from 0.22.0 (rbac) the Kubernetes groups (PlatformAuthenticator.#Group)
+	// the holos-org-creator and holos-namespace-creator ClusterRoles are
+	// bound to. Empty, no one may: the flag is set empty, and nothing is
+	// bound.
+	orgCreators: [owners]
+
 	// secretsRole is the ClusterRole holding the server's secrets verbs,
 	// which a RoleBinding in each project namespace git renders grants it
 	// there: the management project's alone, in management-namespaces. A
@@ -74,6 +88,17 @@ SecretsManager: {
 	// <slug>-prj-<name>.
 	namespacePrefix: "\(Brand.slug)-"
 
+	// organizationPrefix and projectPrefix are the server's
+	// --organization-prefix and --project-prefix defaults, org- and prj-,
+	// kept, and metadataDomain its --metadata-domain default, holos.run, the
+	// domain of the server's label and annotation keys, kept: it is the
+	// software's, as the holos.run/* keys management-namespaces renders are,
+	// and the admission policies' bindings select organizations and projects
+	// by labels in it (rbac).
+	organizationPrefix: "org-"
+	projectPrefix:      "prj-"
+	metadataDomain:     "holos.run"
+
 	// platform is the management organization and project (Q54), under the
 	// server's prefixes, namespacePrefix with org- or prj-:
 	// seabank-org-platform and seabank-prj-platform. The SPA
@@ -86,8 +111,68 @@ SecretsManager: {
 	// out by per-namespace stores.
 	platform: {
 		organization: "platform"
-		orgNamespace: "\(namespacePrefix)org-\(organization)"
+		orgNamespace: "\(namespacePrefix)\(organizationPrefix)\(organization)"
 		project:      "platform"
-		namespace:    "\(namespacePrefix)prj-\(project)"
+		namespace:    "\(namespacePrefix)\(projectPrefix)\(project)"
+	}
+
+	// rbac is the pin gate for the Secrets Manager's move from its own
+	// access control, the share annotations, to Kubernetes RBAC
+	// (holos-run/secrets-manager docs/authorization-modes.md,
+	// docs/controller.md, docs/migration.md). released is whether the pinned
+	// release has it, 0.22.0 and later. Where it is on, the component
+	// vendors the release's ScheduledGrant CRD, holos ClusterRoles and
+	// admission policies, writes their param, runs the controller, binds the
+	// org creators, and gives the console the flags of the modes; everywhere
+	// else the pin is all that moves, and nothing renders differently.
+	rbac: {
+		let Self = SecretsManager
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
+		released: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 22
+
+		// mode is the install's authorization mode, the cluster's pin
+		// secretsManager.authorizationMode, annotations where it is unset:
+		// the console's --authorization-mode and the mode marker on the
+		// param, which move together. In annotations and shadow the share
+		// annotations decide and the console calls the API as its own
+		// ServiceAccount (asServiceAccount); in kubernetes the API server
+		// decides and the console calls it as the person, through the
+		// authenticator's Backend for it (PlatformAuthenticator.secretsManager).
+		let P = Cluster.pins.secretsManager
+		mode: [if P.authorizationMode != _|_ {P.authorizationMode}, "annotations"][0]
+		asServiceAccount: mode != "kubernetes"
+
+		// param is the admission policies' param, a ConfigMap every
+		// binding with a param names, and the console and the controller
+		// read the mode marker from, the annotation marker. The policies'
+		// bindings name secrets-manager/secrets-manager-policy themselves, so
+		// the server's namespace is theirs.
+		param: {
+			namespace: Self.namespace & "secrets-manager"
+			name:      "secrets-manager-policy"
+			marker:    "\(metadataDomain)/authorization-mode"
+		}
+
+		// subjectPrefix is what the name of every person and group starts
+		// with, the authenticator's prefixes (PlatformAuthenticator.#User and
+		// #Group), which must be one: the param's subjectPrefix, which the
+		// policies hold every RoleBinding to a holos role and every
+		// ScheduledGrant to, and the console's and the controller's
+		// --subject-prefix.
+		subjectPrefix: PlatformAuthenticator.usernamePrefix & PlatformAuthenticator.groupsPrefix
+
+		// console and controller are the users the API server knows the
+		// console's and the controller's ServiceAccounts by, which the param
+		// names and the policies exempt. The controller's name is the
+		// release's: the controller fence policy names its user itself. Its
+		// labels are its own, so neither the console's Service, nor the
+		// NetworkPolicy that admits the console's pods to the
+		// authenticator's listener for it, selects the controller's pods.
+		console: user: "system:serviceaccount:\(Self.namespace):\(Self.name)"
+		controller: {
+			name: "\(Self.name)-controller"
+			user: "system:serviceaccount:\(Self.namespace):\(name)"
+			labels: "app.kubernetes.io/name": name
+		}
 	}
 }

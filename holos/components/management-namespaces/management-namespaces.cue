@@ -103,19 +103,23 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		// The server's secrets verbs in this project, and in no other
 		// namespace (components/secrets-manager). Every project namespace
 		// git renders gets one of these beside it; a project made in the UI
-		// gets none until git adds it.
-		RoleBinding: (SM.secretsRole): {
-			metadata: namespace: P.namespace
-			roleRef: {
-				apiGroup: "rbac.authorization.k8s.io"
-				kind:     "ClusterRole"
-				name:     SM.secretsRole
+		// gets none until git adds it. Not in the kubernetes authorization
+		// mode (SecretsManager.rbac), where the server calls the API as the
+		// person and holds nothing on Secrets.
+		if SM.rbac.asServiceAccount {
+			RoleBinding: (SM.secretsRole): {
+				metadata: namespace: P.namespace
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     SM.secretsRole
+				}
+				subjects: [{
+					kind:      "ServiceAccount"
+					name:      SM.name
+					namespace: SM.namespace
+				}]
 			}
-			subjects: [{
-				kind:      "ServiceAccount"
-				name:      SM.name
-				namespace: SM.namespace
-			}]
 		}
 	}
 }).artifact]
