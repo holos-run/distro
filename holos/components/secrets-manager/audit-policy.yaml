@@ -1,0 +1,41 @@
+# The Secrets Manager's audit policy fragment (README.md, Secrets Manager
+# RBAC, The audit fragment). Nothing renders or applies this file: the API
+# server's audit policy is the control plane's machine configuration, which
+# the distro leaves at Talos's default, one rule, Metadata for every request.
+# Put these rules in front of that rule, in the order here, since the first
+# rule a request matches decides its level, and the change takes effect when
+# the machine configuration is next applied to the control plane.
+#
+#   - Secrets at Metadata, first, so no later rule ever logs a Secret's data:
+#     who read or wrote which Secret, never what it holds.
+#   - The reviews at Request: each SubjectAccessReview the controller makes
+#     when a ScheduledGrant starts, and each SelfSubjectAccessReview the
+#     console makes as the person, with the user, the groups and the
+#     permission asked about.
+#   - Writes of RBAC objects and of ScheduledGrants at Request: who granted
+#     or revoked what, with the binding's subjects and role. Reads stay at
+#     Metadata: the controller lists and watches every RoleBinding.
+apiVersion: audit.k8s.io/v1
+kind: Policy
+rules:
+  - level: Metadata
+    resources:
+      - group: ""
+        resources: ["secrets"]
+  - level: Request
+    resources:
+      - group: authorization.k8s.io
+        resources:
+          - subjectaccessreviews
+          - selfsubjectaccessreviews
+          - localsubjectaccessreviews
+          - selfsubjectrulesreviews
+  - level: Request
+    verbs: ["create", "update", "patch", "delete", "deletecollection"]
+    resources:
+      - group: rbac.authorization.k8s.io
+        resources: ["roles", "rolebindings", "clusterroles", "clusterrolebindings"]
+      - group: secrets.holos.run
+        resources: ["scheduledgrants", "scheduledgrants/status"]
+  # Talos's default rule, which these go in front of.
+  - level: Metadata
