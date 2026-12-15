@@ -649,37 +649,13 @@ let Artifact = {
 				}
 			}
 
-			// The Namespace admission policy refuses, from anyone but the
-			// control plane and cluster administrators, a Namespace that is
-			// not an organization or project unless they hold
-			// create unmanagednamespaces.secrets.holos.run: RBAC cannot limit
-			// create namespaces by name, so holos-namespace-creator would
-			// otherwise squat names. Argo CD's application controller holds
-			// it through its wildcard rules; the controllers that create
-			// Namespaces of their own get holos-unmanaged-namespace-creator,
-			// on a cluster that takes them: KRO, whose children include a
-			// claim's app Namespaces, and Kargo's management controller and
-			// webhook server, which create a Project's Namespace. Each holds
-			// create namespaces already; this adds the virtual permission
-			// alone.
-			let NamespaceCreators = [
-				if Takes.kro {{name: KRO.serviceAccount, namespace: KRO.namespace}},
-				if Takes.kargo for SA in ["kargo-management-controller", "kargo-webhooks-server"] {{name: SA, namespace: Kargo.namespace}},
-			]
-			if len(NamespaceCreators) > 0 {
-				ClusterRoleBinding: "holos-unmanaged-namespace-creator": {
-					roleRef: {
-						apiGroup: "rbac.authorization.k8s.io"
-						kind:     "ClusterRole"
-						name:     "holos-unmanaged-namespace-creator"
-					}
-					subjects: [for SA in NamespaceCreators {
-						kind:      "ServiceAccount"
-						name:      SA.name
-						namespace: SA.namespace
-					}]
-				}
-			}
+			// holos-unmanaged-namespace-creator, create
+			// unmanagednamespaces.secrets.holos.run, which the policy
+			// holos-secrets-manager-namespace-unmanaged requires of a user who
+			// creates a Namespace that is not an organization or project, is
+			// bound to no one: the policy leaves ServiceAccounts, Argo CD,
+			// KRO and Kargo among them, to RBAC alone, and the people who
+			// create Namespaces, the site's owners, hold it as cluster-admin.
 		}
 	}
 }
