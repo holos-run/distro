@@ -3762,10 +3762,13 @@ as Platform. Their annotations are the server's grants, JSON lists:
 - `holos.run/share-roles`, on both:
   `[{"principal":"/platform/owners","role":"owner"}]`. On the organization
   it lets owners see it and make projects in it. On the project, owners may
-  list, create, update and delete its secrets and change its grants. A
-  project grant never lets anyone read a secret's data by itself, but an
-  owner may share a secret to themselves, as a secret admin, and then read
-  it.
+  list, create, update and delete its secrets and change its grants. In
+  the annotations and shadow modes a project grant never lets anyone read a
+  secret's data by itself, but an owner may share a secret to themselves,
+  as a secret admin, and then read it. In the kubernetes mode Kubernetes
+  has no write without read: a project grant is a RoleBinding to
+  `holos-project-viewer`, `-editor` or `-owner`, each of which may `get`
+  every Secret in the project.
 - `holos.run/default-share-roles`, on the project, the same list, which the
   server puts on every secret made in the project, so platform owners may
   read and share each one. The person who makes a secret is always its
@@ -4219,7 +4222,12 @@ for a in argocd-apps secrets-manager; do
   kubectl -n argocd patch application $a --type merge -p '{"spec":{"syncPolicy":{"automated":null}}}'
 done
 kubectl -n secrets-manager scale deploy/secrets-manager --replicas=0
-sm="go run github.com/holos-run/secrets-manager/cmd@v$version"   # $version: the cluster's secretsManager.version
+# The binary from the release image: go run of the module does not build,
+# since the binary embeds the console's web UI, which only the image holds.
+id=$(docker create ghcr.io/holos-run/secrets-manager:v$version)   # $version: the cluster's secretsManager.version
+docker cp "$id":/bin/secrets-manager ./secrets-manager
+docker rm "$id"
+sm=./secrets-manager
 $sm migrate --reverse --dry-run
 $sm migrate --reverse
 $sm migrate --dry-run
