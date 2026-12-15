@@ -70,7 +70,11 @@ let SMB = PlatformAuthenticator.secretsManager
 // Prometheus Operator.
 //
 // 0.22.0's, from commit c4a8e49, vendored before the tag is pushed and as
-// the release ships it:
+// the release ships it. Diff vendor/0.22.0 against the v0.22.0 tag, and
+// vendor the tag's files with their checksums if they differ, before any
+// cluster pins 0.22.0. TestSecretsManagerVendor (holos/rendertest) holds
+// every file of vendor/<version> to its checksum here, and every checksum to
+// a file:
 //
 //	crd/secrets.holos.run_scheduledgrants.yaml   sha256:e6aa2a4daf527ee923b1cbe77227908512864ddc80d9caab5c8db39410dafcf9
 //	rbac/creator_roles.yaml                      sha256:acc5909f0256c2395282dd44e70b153089a1aecff37d198317280fb96d0435f4
