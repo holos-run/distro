@@ -44,11 +44,11 @@ spec:
           message: Only KRO may change a Claim or a MachinesAPI, which stays the child of the app record of its name.
           messageExpression: 'variables.user == ''system:serviceaccount:kro:kro'' ? ''KRO may change '' + variables.what + '' only as the child of the app record named '' + request.name + '', whose applyset and instance labels it keeps.'' : ''Only KRO may change '' + variables.what + '', and '' + variables.user + '' is not KRO.'''
           reason: Forbidden
-        - expression: request.operation != 'DELETE' || variables.nested || variables.writer || request.userInfo.?groups.orValue([]).exists(g, g in ["/platform/owners","system:masters"])
+        - expression: request.operation != 'DELETE' || variables.nested || variables.writer || request.userInfo.?groups.orValue([]).exists(g, g in ["oidc:/platform/owners","system:masters"])
           message: Only the Machines service and the platform's owners may delete an app record.
           messageExpression: '''Only the Machines service and the platform\''s owners may delete '' + variables.what + '', and '' + variables.user + '' is neither.'''
           reason: Forbidden
-        - expression: request.operation != 'DELETE' || !variables.nested || variables.user == 'system:serviceaccount:kro:kro' || request.userInfo.?groups.orValue([]).exists(g, g in ["/platform/owners","system:masters"])
+        - expression: request.operation != 'DELETE' || !variables.nested || variables.user == 'system:serviceaccount:kro:kro' || request.userInfo.?groups.orValue([]).exists(g, g in ["oidc:/platform/owners","system:masters"])
           message: 'Only KRO and the platform''s owners may delete a Claim or a MachinesAPI: delete the app record that nests it. Deleting either deletes what it made, the app''s namespace or its Quay organization and images.'
           messageExpression: '''Only KRO and the platform\''s owners may delete '' + variables.what + '', and '' + variables.user + '' is neither: delete the app record '' + request.name + '', which nests it. Deleting either deletes what it made, the app\''s namespace or its Quay organization and images.'''
           reason: Forbidden

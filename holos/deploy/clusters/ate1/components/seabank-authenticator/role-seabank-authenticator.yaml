@@ -65,6 +65,7 @@ rules:
   - ""
   resourceNames:
   - seabank-authenticator-impersonator
+  - seabank-authenticator-secrets-manager-impersonator
   resources:
   - serviceaccounts/token
   verbs:

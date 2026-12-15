@@ -12,4 +12,4 @@ roleRef:
 subjects:
     - apiGroup: rbac.authorization.k8s.io
       kind: Group
-      name: /projects/choria/roles/editor
+      name: oidc:/projects/choria/roles/editor

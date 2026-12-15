@@ -9,5 +9,5 @@ spec:
     backendRef:
         name: kubernetes
     groups:
-        - /projects/previews/roles/editor
-        - /projects/previews/roles/owner
+        - oidc:/projects/previews/roles/editor
+        - oidc:/projects/previews/roles/owner

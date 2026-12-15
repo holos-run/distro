@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "ac820708587869026692de065a12162ebb48744358e13e9795bea6f389c5e4a3",
+  "tree": "8b9557d9ae344554854e9bec8bb802bbe57bbc20a0b4e5920e98d762cc259c23",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -3116,7 +3116,7 @@
     {
       "path": "clusters/ate1/components/private-ca/certificaterequestpolicy-private-ca-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "a4dd6d8e40afbf0917a11998b3eba2835d107267d4f3dcd4782994fa249112fa"
+        "sha256": "c95fc73e075465e66fe764bb502b6a03afd22a4366d08090c4e4686afbb814d7"
       },
       "component": "ate1:private-ca"
     },
@@ -3249,7 +3249,7 @@
     {
       "path": "clusters/ate1/components/project-ateone/clusterrole-seabank-authenticator-impersonator-project-ateone.yaml",
       "digest": {
-        "sha256": "d915b90409a50f55fc8da22a0ae374443a6e691201dade8d32b7f5212972037c"
+        "sha256": "8b5b30fe2be7e21a93cfc9718bbc09571f68f3524ca5b33440d40f099cc8a5bf"
       },
       "component": "ate1:project-ateone"
     },
@@ -3298,7 +3298,7 @@
     {
       "path": "clusters/ate1/components/project-ateone/groupgrant-project-ateone.yaml",
       "digest": {
-        "sha256": "979ccb8c8e33acbd352a66b2ff5ffaa57ed313775df9b5dff9846c3322e5ae2b"
+        "sha256": "245a1a7f6c07ef87a3b749c000e90e2de0fd6cabc69d01bc1c0cb3dafb96f457"
       },
       "component": "ate1:project-ateone"
     },
@@ -3368,14 +3368,14 @@
     {
       "path": "clusters/ate1/components/project-ateone/rolebinding-ateone-editors.yaml",
       "digest": {
-        "sha256": "15e15201021d89612459cc000afe0bd17dbe842a5527f30eff2861b27505abc3"
+        "sha256": "dc59f296d01cc73ce6ca6e3e54e0fd70c65fe8656d4ad70bd385a0c99d950b1c"
       },
       "component": "ate1:project-ateone"
     },
     {
       "path": "clusters/ate1/components/project-ateone/rolebinding-ateone-owners.yaml",
       "digest": {
-        "sha256": "f06c33944c3b6a3d6745edf6be87c6c410cf8d2a7bd8873d377cd25b0d1ae52a"
+        "sha256": "b8e0c8ec09832cea87ae486a5e67e9f73dde81de11e08056611a291f065156e8"
       },
       "component": "ate1:project-ateone"
     },
@@ -3702,9 +3702,30 @@
       "component": "ate1:seabank-authenticator"
     },
     {
+      "path": "clusters/ate1/components/seabank-authenticator/authorizationpolicy-secrets-manager.yaml",
+      "digest": {
+        "sha256": "44be4c3f16f6664fb024423fc389c3567007cc85a7f9f8bcb77b34354e092390"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
       "path": "clusters/ate1/components/seabank-authenticator/backend-kubernetes.yaml",
       "digest": {
-        "sha256": "65a46ad136740986c4338954ff73c1ef430cbf7b38e059c654e35995b8fa926d"
+        "sha256": "9256a1135e1cf2e8862f2e0a20e89a70778cbbdcf1ef8f1f35bc722e2f451251"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/backend-secrets-manager.yaml",
+      "digest": {
+        "sha256": "04673d3d76091a3cb46d2c007b2377582bc2f3dbe7d6b5fb7652182df0b60b0c"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/certificate-k8s-secrets-manager.yaml",
+      "digest": {
+        "sha256": "cbee3015f80fbf10147d1f9f88aff967c79f3b2062c091295d47df90a441e01b"
       },
       "component": "ate1:seabank-authenticator"
     },
@@ -3718,14 +3739,21 @@
     {
       "path": "clusters/ate1/components/seabank-authenticator/clusterrole-seabank-authenticator-impersonator.yaml",
       "digest": {
-        "sha256": "1f719c0c087151f7f66acc73a7be80f648ca04d731ebd58f11a61acc4ffa1f7e"
+        "sha256": "8ef715a4276914c5c42de306ecdcc216b98ad50d9b4ed9bbed58100b68f7cd50"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/clusterrole-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "14ba1027ff99c81c91a9369f4c5ecd134ec4edd71c5bba4ec9945b306aa325f1"
       },
       "component": "ate1:seabank-authenticator"
     },
     {
       "path": "clusters/ate1/components/seabank-authenticator/clusterrolebinding-platform-owners-cluster-admin.yaml",
       "digest": {
-        "sha256": "a1e7f0583fd4fe4ea87f907aaa67be803895196fbe33408de623a244a442d797"
+        "sha256": "9e9cccf506c2815b125dc94d1530f4766ce42417b24c5211c49cd59199d1525f"
       },
       "component": "ate1:seabank-authenticator"
     },
@@ -3733,6 +3761,13 @@
       "path": "clusters/ate1/components/seabank-authenticator/clusterrolebinding-seabank-authenticator-impersonator.yaml",
       "digest": {
         "sha256": "b3b484dac0521226606134d0d5f7fa0f35716a9e46590645d374f43414541f5d"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/clusterrolebinding-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "123b5d83f002eca9ddff3959ff3ea56b120e4ea420f6683115d6e41f8777d8f2"
       },
       "component": "ate1:seabank-authenticator"
     },
@@ -3746,7 +3781,7 @@
     {
       "path": "clusters/ate1/components/seabank-authenticator/customresourcedefinition-backends.authenticator.holos.run.yaml",
       "digest": {
-        "sha256": "3258194f16085ca172efd3ccd8947d0340ad872e29ad6faf0a80cceb1af7f37a"
+        "sha256": "ff4325acbabb58783de80611f8f520b7eb0ae804e0220e86e9f8d1153b5612e6"
       },
       "component": "ate1:seabank-authenticator"
     },
@@ -3760,7 +3795,7 @@
     {
       "path": "clusters/ate1/components/seabank-authenticator/deployment-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "0e98d4a37b3abf596dfc5de0486e6af4eb62b6906cf0cbd20c79fec4b1f4e37d"
+        "sha256": "d71c4565f0205d9064e04c8a4f532bb0073511a5058f84e1c8cc3e0c75ef97a2"
       },
       "component": "ate1:seabank-authenticator"
     },
@@ -3774,14 +3809,14 @@
     {
       "path": "clusters/ate1/components/seabank-authenticator/gateway-k8s.yaml",
       "digest": {
-        "sha256": "1b2ab336fa1e756ad1b23ee5513e4dc553b2407c5fe8c0cf38876fb70c82e369"
+        "sha256": "bb3dac4d6da68dfbb5a6f80d166998006c92315ff77fc7ca929d679db19bc88d"
       },
       "component": "ate1:seabank-authenticator"
     },
     {
       "path": "clusters/ate1/components/seabank-authenticator/httproute-kubernetes.yaml",
       "digest": {
-        "sha256": "26b9924e097cb13d4a9f0754fb3eac831b1f6b7c3389b904f3400d176b5c7483"
+        "sha256": "9757b236705bcb184a51bd1b196440a2898ab320a2b36fec2753e0c40293612f"
       },
       "component": "ate1:seabank-authenticator"
     },
@@ -3789,6 +3824,13 @@
       "path": "clusters/ate1/components/seabank-authenticator/namespace-seabank-authenticator.yaml",
       "digest": {
         "sha256": "3c68499967b32857fe270498f8e619d1702cea4e50c023e7d71bf96a9070c9dc"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/networkpolicy-secrets-manager.yaml",
+      "digest": {
+        "sha256": "1da6fbada32fe511b670354bcd0d5ea39e101fbc3761fc5a6802251df82a1e06"
       },
       "component": "ate1:seabank-authenticator"
     },
@@ -3802,7 +3844,7 @@
     {
       "path": "clusters/ate1/components/seabank-authenticator/role-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "4ce086bff75edb6f669d2bf9c47821862e0fa2638e43a03b8555bf816e57906e"
+        "sha256": "1dfd73b96639d392a4c5132f288c0cd8903b76671fe56fae8cadd2823fa62476"
       },
       "component": "ate1:seabank-authenticator"
     },
@@ -3810,6 +3852,13 @@
       "path": "clusters/ate1/components/seabank-authenticator/rolebinding-seabank-authenticator.yaml",
       "digest": {
         "sha256": "9bb14ff1917d2d3a70a05901c38b4d447d6ca610ad6d752b3d762df253b6e107"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/service-k8s-secrets-manager.yaml",
+      "digest": {
+        "sha256": "c13a507aaca8db9e191c74ce50da4135e7ed769093391449b3c8bcbca2628abd"
       },
       "component": "ate1:seabank-authenticator"
     },
@@ -3824,6 +3873,13 @@
       "path": "clusters/ate1/components/seabank-authenticator/serviceaccount-seabank-authenticator-impersonator.yaml",
       "digest": {
         "sha256": "50169670ec12595f1ae6ce7acf1279496efa1ac45426c1d41418eb3d0ff8e86a"
+      },
+      "component": "ate1:seabank-authenticator"
+    },
+    {
+      "path": "clusters/ate1/components/seabank-authenticator/serviceaccount-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "0832d8533db24c54736fee6a17584eba773748da0c4121e9d5850f4518d683c4"
       },
       "component": "ate1:seabank-authenticator"
     },
@@ -5245,7 +5301,7 @@
     {
       "path": "clusters/cartography/components/argocd-apps/application-project-splunk.yaml",
       "digest": {
-        "sha256": "ef292439020177d5a87ade3a3444db249031282538f6a1808e60691d8848fd8c"
+        "sha256": "ee4b8a2742c8715e4d6554dcd5834dc86d1afe021e7067c2d1c0486167133f18"
       },
       "component": "cartography:argocd-apps"
     },
@@ -5399,7 +5455,7 @@
     {
       "path": "clusters/cartography/components/argocd/configmap-argocd-cm.yaml",
       "digest": {
-        "sha256": "ad3932471871d175b206ce0b08824f9e26873fe705eae9ef37ec2958009b10a0"
+        "sha256": "ef80fcfc8a053bab7f342cef98931c42aacae16c3124624fc5cdf157cb6360cc"
       },
       "component": "cartography:argocd"
     },
@@ -5497,14 +5553,14 @@
     {
       "path": "clusters/cartography/components/argocd/deployment-argocd-repo-server.yaml",
       "digest": {
-        "sha256": "bb5c57e1fbac8bd7550c89084ff09e6027cc8d654efe2685ea4dae301a189d6c"
+        "sha256": "6ccaf13b3725948bdfa778d82d33e0d600ccf219419eb3da5e799d4dd0f07971"
       },
       "component": "cartography:argocd"
     },
     {
       "path": "clusters/cartography/components/argocd/deployment-argocd-server.yaml",
       "digest": {
-        "sha256": "a940cedbbbcc7061caa3fcb55d5f285bc1c45f0339ca017ac64b719def4a4a23"
+        "sha256": "5924612b3d218d851b4f355b2912cad9756a5881a296d49716835e861135bfb1"
       },
       "component": "cartography:argocd"
     },
@@ -5728,7 +5784,7 @@
     {
       "path": "clusters/cartography/components/argocd/statefulset-argocd-application-controller.yaml",
       "digest": {
-        "sha256": "69dbc4b652f109e08b6c0049682892be066519b8bf7baafd19f32e26b305c464"
+        "sha256": "0e6bb4166a7ec79bb249cc5754febd81d27f548ec7ce1dcc8034edfed45fb445"
       },
       "component": "cartography:argocd"
     },
@@ -7114,16 +7170,16 @@
       "component": "cartography:headlamp"
     },
     {
-      "path": "clusters/cartography/components/headlamp/configmap-headlamp-kubeconfig.yaml",
+      "path": "clusters/cartography/components/headlamp/configmap-headlamp-api.yaml",
       "digest": {
-        "sha256": "710ad423e8bea69d149bbaf07f14ee7a74aca89c43e9dc06db9dcd0cfb3f4e3f"
+        "sha256": "b941623c500aba5881bb1f6d0b49f8d27fcb982c2f0b1920a5918a0e731c34d4"
       },
       "component": "cartography:headlamp"
     },
     {
       "path": "clusters/cartography/components/headlamp/deployment-headlamp.yaml",
       "digest": {
-        "sha256": "3c2786fbc321e0cc3d29574c756d810cf8a088617ef448629c2211354eb8fb90"
+        "sha256": "ed8ff0f645f2c5794b64d5874fd0b32ac8f5d125a78be31d931896a7a3f14914"
       },
       "component": "cartography:headlamp"
     },
@@ -8537,7 +8593,7 @@
     {
       "path": "clusters/cartography/components/private-ca/certificaterequestpolicy-private-ca-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "6a1fdcfe067600c3f5b16e0014451ab724f7c974d890333659d45d9ad7e0f6f7"
+        "sha256": "a64c2236705a6c179a096b6a9fccfb34c36cc785e8de4e3df3ede70b3ff0676c"
       },
       "component": "cartography:private-ca"
     },
@@ -8885,6 +8941,13 @@
       "component": "cartography:project-splunk"
     },
     {
+      "path": "clusters/cartography/components/project-splunk/clusterrole-seabank-authenticator-impersonator-project-splunk.yaml",
+      "digest": {
+        "sha256": "18e3270ff9cf0fb8e97049b951a63d7f12b1b7bba6b219e9f05c34e14597e51d"
+      },
+      "component": "cartography:project-splunk"
+    },
+    {
       "path": "clusters/cartography/components/project-splunk/clusterrolebinding-approver-policy:ingress-project-splunk.yaml",
       "digest": {
         "sha256": "fa0b3521d2b20964820d3325667ad74a2c7ad2a81c3f57533512102422799011"
@@ -8895,6 +8958,13 @@
       "path": "clusters/cartography/components/project-splunk/clusterrolebinding-approver-policy:project-splunk.yaml",
       "digest": {
         "sha256": "331df4c4bbf8a51c80566280c855b90d31aae8d0124936c4ab19460669e812ba"
+      },
+      "component": "cartography:project-splunk"
+    },
+    {
+      "path": "clusters/cartography/components/project-splunk/clusterrolebinding-seabank-authenticator-impersonator-project-splunk.yaml",
+      "digest": {
+        "sha256": "f70a5b430263cd0e4cd75b6954144653a5c84f17fae8f80ffc86087f8ee133b7"
       },
       "component": "cartography:project-splunk"
     },
@@ -8916,6 +8986,13 @@
       "path": "clusters/cartography/components/project-splunk/group-splunk-roles-viewer.yaml",
       "digest": {
         "sha256": "d7998ba86181fb03e4a39df6299d3de65ae515ad9335643b83fb1ca7b5de0a47"
+      },
+      "component": "cartography:project-splunk"
+    },
+    {
+      "path": "clusters/cartography/components/project-splunk/groupgrant-project-splunk.yaml",
+      "digest": {
+        "sha256": "19f6eec17cbd6f519ccd9149cd9aa14ebc48defd81823c64d283a59b02ec7189"
       },
       "component": "cartography:project-splunk"
     },
@@ -8999,14 +9076,14 @@
     {
       "path": "clusters/cartography/components/project-splunk/rolebinding-splunk-editors.yaml",
       "digest": {
-        "sha256": "f9bc0c00950efa5524f81ba3f37c8fa36c8b78d7a7372f9ac855c1aed8139e52"
+        "sha256": "f261abda9543a48d52acf873d095f63685607abe5040e128314bbcd1e25eba44"
       },
       "component": "cartography:project-splunk"
     },
     {
       "path": "clusters/cartography/components/project-splunk/rolebinding-splunk-owners.yaml",
       "digest": {
-        "sha256": "e718c6982b2289e0e4642732d1e12bbfd10ac3b3f77556221162c81a4bbaaaf4"
+        "sha256": "10b8bd536f2c6bed06804c4abc03e4c5276e0698f6cb802449f684006dd8d4d1"
       },
       "component": "cartography:project-splunk"
     },
@@ -9333,9 +9410,30 @@
       "component": "cartography:seabank-authenticator"
     },
     {
+      "path": "clusters/cartography/components/seabank-authenticator/authorizationpolicy-secrets-manager.yaml",
+      "digest": {
+        "sha256": "44be4c3f16f6664fb024423fc389c3567007cc85a7f9f8bcb77b34354e092390"
+      },
+      "component": "cartography:seabank-authenticator"
+    },
+    {
       "path": "clusters/cartography/components/seabank-authenticator/backend-kubernetes.yaml",
       "digest": {
-        "sha256": "a4d7ec9830eb5d5734aadcbf1af13bd88a38e3635556fd5518ffcf22f4f81fcc"
+        "sha256": "1f32acc4798f4ecc85650918caddff5f5d592a0b632de54043d54be41a073646"
+      },
+      "component": "cartography:seabank-authenticator"
+    },
+    {
+      "path": "clusters/cartography/components/seabank-authenticator/backend-secrets-manager.yaml",
+      "digest": {
+        "sha256": "46eb1010696a163905fc9167d72322ee066f7e8e8b8efcc93945df3b8e2cf8f2"
+      },
+      "component": "cartography:seabank-authenticator"
+    },
+    {
+      "path": "clusters/cartography/components/seabank-authenticator/certificate-k8s-secrets-manager.yaml",
+      "digest": {
+        "sha256": "cbee3015f80fbf10147d1f9f88aff967c79f3b2062c091295d47df90a441e01b"
       },
       "component": "cartography:seabank-authenticator"
     },
@@ -9349,14 +9447,21 @@
     {
       "path": "clusters/cartography/components/seabank-authenticator/clusterrole-seabank-authenticator-impersonator.yaml",
       "digest": {
-        "sha256": "77c10cf4af53862c4ae13e3f5fa593b248a15080d2822a800b60ecfcc7864545"
+        "sha256": "b8be1a5d3f3f5e3c3d80b0131849dca5bd88f45458b3705c5af348d2ee487a4a"
+      },
+      "component": "cartography:seabank-authenticator"
+    },
+    {
+      "path": "clusters/cartography/components/seabank-authenticator/clusterrole-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "14ba1027ff99c81c91a9369f4c5ecd134ec4edd71c5bba4ec9945b306aa325f1"
       },
       "component": "cartography:seabank-authenticator"
     },
     {
       "path": "clusters/cartography/components/seabank-authenticator/clusterrolebinding-platform-owners-cluster-admin.yaml",
       "digest": {
-        "sha256": "a1e7f0583fd4fe4ea87f907aaa67be803895196fbe33408de623a244a442d797"
+        "sha256": "9e9cccf506c2815b125dc94d1530f4766ce42417b24c5211c49cd59199d1525f"
       },
       "component": "cartography:seabank-authenticator"
     },
@@ -9364,6 +9469,13 @@
       "path": "clusters/cartography/components/seabank-authenticator/clusterrolebinding-seabank-authenticator-impersonator.yaml",
       "digest": {
         "sha256": "b3b484dac0521226606134d0d5f7fa0f35716a9e46590645d374f43414541f5d"
+      },
+      "component": "cartography:seabank-authenticator"
+    },
+    {
+      "path": "clusters/cartography/components/seabank-authenticator/clusterrolebinding-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "123b5d83f002eca9ddff3959ff3ea56b120e4ea420f6683115d6e41f8777d8f2"
       },
       "component": "cartography:seabank-authenticator"
     },
@@ -9377,14 +9489,21 @@
     {
       "path": "clusters/cartography/components/seabank-authenticator/customresourcedefinition-backends.authenticator.holos.run.yaml",
       "digest": {
-        "sha256": "d2ce0d638d3b5fa37aae1a569f66e4e8f89f56d72705cadbdf5ce546633c632a"
+        "sha256": "ff4325acbabb58783de80611f8f520b7eb0ae804e0220e86e9f8d1153b5612e6"
+      },
+      "component": "cartography:seabank-authenticator"
+    },
+    {
+      "path": "clusters/cartography/components/seabank-authenticator/customresourcedefinition-groupgrants.authenticator.holos.run.yaml",
+      "digest": {
+        "sha256": "98ff2a5b89646096dd44c2580fc99705b4e30e2e5b3e86ec28b6fdb4f6f7106e"
       },
       "component": "cartography:seabank-authenticator"
     },
     {
       "path": "clusters/cartography/components/seabank-authenticator/deployment-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "c2060db3a15b17b3316525f18c82a9c0baf8199b90bdd0ab5f3640bf68151c0f"
+        "sha256": "d71c4565f0205d9064e04c8a4f532bb0073511a5058f84e1c8cc3e0c75ef97a2"
       },
       "component": "cartography:seabank-authenticator"
     },
@@ -9398,14 +9517,14 @@
     {
       "path": "clusters/cartography/components/seabank-authenticator/gateway-k8s.yaml",
       "digest": {
-        "sha256": "91e661c08fce6cd172ea9e344bf4b3c57f6af26cbb990b14713640f087eaf8aa"
+        "sha256": "979d06691adb6a7d9c1b48bd1fab75115aeb8a8d20356f629407b5daad6f76b7"
       },
       "component": "cartography:seabank-authenticator"
     },
     {
       "path": "clusters/cartography/components/seabank-authenticator/httproute-kubernetes.yaml",
       "digest": {
-        "sha256": "c52c50bf59fbe9683243878fce677ff00d0343d0b5a06284747af326f7a26f0f"
+        "sha256": "e62dede2db05ea0417329dad35418137283e42e268bb41c5fed7563c52bbebb9"
       },
       "component": "cartography:seabank-authenticator"
     },
@@ -9413,6 +9532,13 @@
       "path": "clusters/cartography/components/seabank-authenticator/namespace-seabank-authenticator.yaml",
       "digest": {
         "sha256": "3c68499967b32857fe270498f8e619d1702cea4e50c023e7d71bf96a9070c9dc"
+      },
+      "component": "cartography:seabank-authenticator"
+    },
+    {
+      "path": "clusters/cartography/components/seabank-authenticator/networkpolicy-secrets-manager.yaml",
+      "digest": {
+        "sha256": "1da6fbada32fe511b670354bcd0d5ea39e101fbc3761fc5a6802251df82a1e06"
       },
       "component": "cartography:seabank-authenticator"
     },
@@ -9426,7 +9552,7 @@
     {
       "path": "clusters/cartography/components/seabank-authenticator/role-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "e90f5dfdba5860847bf99f1d769336a5dff922a8b68dd59d739f25ba1e0ddb7a"
+        "sha256": "1dfd73b96639d392a4c5132f288c0cd8903b76671fe56fae8cadd2823fa62476"
       },
       "component": "cartography:seabank-authenticator"
     },
@@ -9434,6 +9560,13 @@
       "path": "clusters/cartography/components/seabank-authenticator/rolebinding-seabank-authenticator.yaml",
       "digest": {
         "sha256": "9bb14ff1917d2d3a70a05901c38b4d447d6ca610ad6d752b3d762df253b6e107"
+      },
+      "component": "cartography:seabank-authenticator"
+    },
+    {
+      "path": "clusters/cartography/components/seabank-authenticator/service-k8s-secrets-manager.yaml",
+      "digest": {
+        "sha256": "c13a507aaca8db9e191c74ce50da4135e7ed769093391449b3c8bcbca2628abd"
       },
       "component": "cartography:seabank-authenticator"
     },
@@ -9448,6 +9581,13 @@
       "path": "clusters/cartography/components/seabank-authenticator/serviceaccount-seabank-authenticator-impersonator.yaml",
       "digest": {
         "sha256": "50169670ec12595f1ae6ce7acf1279496efa1ac45426c1d41418eb3d0ff8e86a"
+      },
+      "component": "cartography:seabank-authenticator"
+    },
+    {
+      "path": "clusters/cartography/components/seabank-authenticator/serviceaccount-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "0832d8533db24c54736fee6a17584eba773748da0c4121e9d5850f4518d683c4"
       },
       "component": "cartography:seabank-authenticator"
     },
@@ -10876,7 +11016,7 @@
     {
       "path": "clusters/marina/components/app-definition/resourcegraphdefinition-claim.yaml",
       "digest": {
-        "sha256": "06d0f4d006fbe2ac708ad7367473196272d31626cf77b80e0be9ee48a3204e3f"
+        "sha256": "628035b2eca100de1d862d090722e1c19f9122e74ced30408595e3e08f959f5e"
       },
       "component": "marina:app-definition"
     },
@@ -10890,7 +11030,7 @@
     {
       "path": "clusters/marina/components/app-definition/resourcegraphdefinition-machinesapi.yaml",
       "digest": {
-        "sha256": "3acee8db6305a453715873b2ad3a7c4bad4e2d7023830a3cf62a6d574695ef79"
+        "sha256": "e11d7779348de8eb0517aa66ef7716af546fe43cc20e932678647121d84c25b4"
       },
       "component": "marina:app-definition"
     },
@@ -10967,7 +11107,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-groupgrants.yaml",
       "digest": {
-        "sha256": "ea6bbf9694301de4ddb60419af9234e5939ebe8a7fbb7f73fe0e68b48e09842d"
+        "sha256": "6821c9b1d6a6fe4f9bddb1d456fce7955192375b446db62dd5ff74476bc42ab4"
       },
       "component": "marina:app-definition"
     },
@@ -11002,7 +11142,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-writers.yaml",
       "digest": {
-        "sha256": "4cd6c4c66b9890f0960f4e7435ef3373f016d7b49b70e0472745b2c2ade774cc"
+        "sha256": "03b706986681fc0495b90b143139c852c4e3a3f96be11d45168eada605e64006"
       },
       "component": "marina:app-definition"
     },
@@ -11016,7 +11156,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-kro-app-guard.yaml",
       "digest": {
-        "sha256": "afc193fea6868ec116f4c63ae0ab28ea640375bc3aa2f02c404133f37cb2c65d"
+        "sha256": "cbfa3e4fdb542bf91bc7400ee28d179cc2fe3c1cb2dff3d27aa3885119588cf8"
       },
       "component": "marina:app-definition"
     },
@@ -11030,7 +11170,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-machines-api-set-secret-writers.yaml",
       "digest": {
-        "sha256": "869e8c2e59fcd22d5e801165670fe2a533e98a15ca13c0b5cde41170e57801fd"
+        "sha256": "3255174e850ff101b7952f5eb636f19bde9ccbcac69e99c926505e15065eaa20"
       },
       "component": "marina:app-definition"
     },
@@ -16191,7 +16331,7 @@
     {
       "path": "clusters/marina/components/private-ca/certificaterequestpolicy-private-ca-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "f4140f887af097dc2e5dfda9212d22689e659cfb1e5d28654c0c22f977ef2a51"
+        "sha256": "4cd1ef10538b053f1ab5d6d91d2e7259d513defac417cd4c68bb89da97c0cc17"
       },
       "component": "marina:private-ca"
     },
@@ -16548,7 +16688,7 @@
     {
       "path": "clusters/marina/components/project-choria/clusterrole-seabank-authenticator-impersonator-project-choria.yaml",
       "digest": {
-        "sha256": "c8ba05c527ed321e1396987c5954e7a376e9557ae58199f4aef96127005f7034"
+        "sha256": "feae30d2866cee9d0ed7290fa90b26c07c21119fa21bc92fe8f3f38a94fa8dd9"
       },
       "component": "marina:project-choria"
     },
@@ -16597,7 +16737,7 @@
     {
       "path": "clusters/marina/components/project-choria/groupgrant-project-choria.yaml",
       "digest": {
-        "sha256": "160d0a22eb87f6097fe1cec562f71153cfacd15e003940f0760a3de9daf096ef"
+        "sha256": "b37ae12c16ce4a97feb61fb7efa5f04759b8f587f49a2de1c2896194edc8971f"
       },
       "component": "marina:project-choria"
     },
@@ -16674,14 +16814,14 @@
     {
       "path": "clusters/marina/components/project-choria/rolebinding-choria-editors.yaml",
       "digest": {
-        "sha256": "97144c42c83469629d7a8ab4d50478613ae0f23097b9210b9f5640371e5f0492"
+        "sha256": "c26eb6cc898c83861a82fdf9f722efab54f0eb6ed1f11eb92dd2b07249e36104"
       },
       "component": "marina:project-choria"
     },
     {
       "path": "clusters/marina/components/project-choria/rolebinding-choria-owners.yaml",
       "digest": {
-        "sha256": "de85ddcd7e56bc85d855fbee3f8b5e06c0bfbb91fef8274881556c763caa1ad0"
+        "sha256": "af017b1089ad04d2a0b66889dc756c0eb82741136d83e883da36057f74368d45"
       },
       "component": "marina:project-choria"
     },
@@ -16800,7 +16940,7 @@
     {
       "path": "clusters/marina/components/project-hello-app/clusterrole-seabank-authenticator-impersonator-project-hello-app.yaml",
       "digest": {
-        "sha256": "674a4e5164aea2230c375195ab2d0a54dbe533fe18c75a165ade023edda8386a"
+        "sha256": "9c9a166622ecbbb06dcace7ed6da9d3698b8872be154f12607dc5f50c062b3a9"
       },
       "component": "marina:project-hello-app"
     },
@@ -16863,7 +17003,7 @@
     {
       "path": "clusters/marina/components/project-hello-app/groupgrant-project-hello-app.yaml",
       "digest": {
-        "sha256": "66b76063854a8c66ec0295c047f1687805ca47b698490d16c7f519aae22e82a1"
+        "sha256": "b43fdcc4ff722c4d0f16168da5ca40334e1c40f1223dd5dd486ee14d50156fba"
       },
       "component": "marina:project-hello-app"
     },
@@ -17003,14 +17143,14 @@
     {
       "path": "clusters/marina/components/project-hello-app/rolebinding-hello-app-editors.yaml",
       "digest": {
-        "sha256": "010c38c753c0ed5b4fc10c37c5baa2aec3373ac5597900943ee833f2032a201b"
+        "sha256": "7d35e346bdd3bfd0986cded3073f93b26f1ffc2fbb88dddd8099f8eb150deee2"
       },
       "component": "marina:project-hello-app"
     },
     {
       "path": "clusters/marina/components/project-hello-app/rolebinding-hello-app-owners.yaml",
       "digest": {
-        "sha256": "36aee2ddf8f550f04bce3cb3c0d95c875535819d5e9890a81752896fac17f3a8"
+        "sha256": "69dcb421c7df314fa9526c8c37c7b0082f1c58ff262a362e3eeeb2e99cdca5bb"
       },
       "component": "marina:project-hello-app"
     },
@@ -17024,7 +17164,7 @@
     {
       "path": "clusters/marina/components/project-hello-app/rolebinding-machines-api-token.yaml",
       "digest": {
-        "sha256": "2c53b8dd25a50a230dd3a17011e6c51be5fd1b21bc46e9230bfb44f536e71a37"
+        "sha256": "207a9743e681bb21adc3184d58f4a6790270c2ac1e1492fdd32d5aa447add6d9"
       },
       "component": "marina:project-hello-app"
     },
@@ -17199,7 +17339,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/clusterrole-seabank-authenticator-impersonator-project-hello-two.yaml",
       "digest": {
-        "sha256": "08405122095afa01b86c4d143ae876b403148bea7e2b01d6190a40dec546bb0d"
+        "sha256": "4295c8a16847c3364ca4563b3ba05dbd33a63fc09ef14ac1c08794a993939048"
       },
       "component": "marina:project-hello-two"
     },
@@ -17276,7 +17416,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/groupgrant-project-hello-two.yaml",
       "digest": {
-        "sha256": "d2b519d5d401b3719787fba53d8258831536182799c8d9f98fbc600b84b019a6"
+        "sha256": "8183e54879cf4d0f817bc73fd2e6e9d892da820f005980ef84809567a7a6ec87"
       },
       "component": "marina:project-hello-two"
     },
@@ -17416,14 +17556,14 @@
     {
       "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-editors.yaml",
       "digest": {
-        "sha256": "35a6af20e58ef45b11e91d25e915866cac031db26f18eaadfbfc4249cde2d349"
+        "sha256": "4be3b07218b2dc07cdb0a01edece5dbf34c4cc397669017dfc9ceb81c3a8d289"
       },
       "component": "marina:project-hello-two"
     },
     {
       "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-owners.yaml",
       "digest": {
-        "sha256": "bc595c8ff3822c8236e299af770b449364bd7b06c68013403316f24638e175ec"
+        "sha256": "1200255fe407ab42b56f7e33d6182730b37280da67230a2ffb06485e8152e114"
       },
       "component": "marina:project-hello-two"
     },
@@ -17437,7 +17577,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/rolebinding-machines-api-token.yaml",
       "digest": {
-        "sha256": "2783c6725725af9bb2af815cb81bf904ecd32756d8f268e149cf91a748de2c97"
+        "sha256": "9c23a095221f8ef1f5b7e9a226b999d501d3fa3b62bbf53cb0e84513e986d549"
       },
       "component": "marina:project-hello-two"
     },
@@ -17570,7 +17710,7 @@
     {
       "path": "clusters/marina/components/project-previews-team/clusterrole-seabank-authenticator-impersonator-project-previews-team.yaml",
       "digest": {
-        "sha256": "23c2d34eaeae433446d8061d2164de48348ff18088ee20cf11da0a541df54ed6"
+        "sha256": "e8abfb7e58641dfa7a99a0ffce14a320cb3efd3204f2fbccaa3dc4ca0d1ec64e"
       },
       "component": "marina:project-previews-team"
     },
@@ -17619,7 +17759,7 @@
     {
       "path": "clusters/marina/components/project-previews-team/groupgrant-project-previews-team.yaml",
       "digest": {
-        "sha256": "378106168b63c0ce211c01d63b299b3839ae13046805a5685a598b84b72b0a43"
+        "sha256": "9f9c3c29b9236fcd8184d8907187f64c0c5827cfbd9e10592984c3374ab44040"
       },
       "component": "marina:project-previews-team"
     },
@@ -17703,14 +17843,14 @@
     {
       "path": "clusters/marina/components/project-previews-team/rolebinding-previews-team-editors.yaml",
       "digest": {
-        "sha256": "6a42157c4027ef3431fa57600d7aa3225a28c23601dd4d7ef6a52abe3812b99d"
+        "sha256": "f7eeb6cb4b0716cf12d1dfd20ab8a93393bf13965cd47681ea9e63e4091c6593"
       },
       "component": "marina:project-previews-team"
     },
     {
       "path": "clusters/marina/components/project-previews-team/rolebinding-previews-team-owners.yaml",
       "digest": {
-        "sha256": "1ecf21653384b57796627990084168ebb6dd896c153d56b7d90a57e5a08e1176"
+        "sha256": "8b9bf9d2430c46eeadc7c3baff26e56388c24654fe5ac45b0c347e410c0ca48e"
       },
       "component": "marina:project-previews-team"
     },
@@ -18142,9 +18282,30 @@
       "component": "marina:seabank-authenticator"
     },
     {
+      "path": "clusters/marina/components/seabank-authenticator/authorizationpolicy-secrets-manager.yaml",
+      "digest": {
+        "sha256": "44be4c3f16f6664fb024423fc389c3567007cc85a7f9f8bcb77b34354e092390"
+      },
+      "component": "marina:seabank-authenticator"
+    },
+    {
       "path": "clusters/marina/components/seabank-authenticator/backend-kubernetes.yaml",
       "digest": {
-        "sha256": "f788307058f26588b58465ac82a25da9641133b0abaacd3bb453976a8a0232f2"
+        "sha256": "88a75402801363b4d07dfe32de91404cf95154c8ceb79bed12144b3fd2794a11"
+      },
+      "component": "marina:seabank-authenticator"
+    },
+    {
+      "path": "clusters/marina/components/seabank-authenticator/backend-secrets-manager.yaml",
+      "digest": {
+        "sha256": "46f97390eb1e557b8d691f6b1389aa76bd50563aa66415e771b13390c6a4cc5e"
+      },
+      "component": "marina:seabank-authenticator"
+    },
+    {
+      "path": "clusters/marina/components/seabank-authenticator/certificate-k8s-secrets-manager.yaml",
+      "digest": {
+        "sha256": "cbee3015f80fbf10147d1f9f88aff967c79f3b2062c091295d47df90a441e01b"
       },
       "component": "marina:seabank-authenticator"
     },
@@ -18158,14 +18319,21 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/clusterrole-seabank-authenticator-impersonator.yaml",
       "digest": {
-        "sha256": "1f719c0c087151f7f66acc73a7be80f648ca04d731ebd58f11a61acc4ffa1f7e"
+        "sha256": "8ef715a4276914c5c42de306ecdcc216b98ad50d9b4ed9bbed58100b68f7cd50"
+      },
+      "component": "marina:seabank-authenticator"
+    },
+    {
+      "path": "clusters/marina/components/seabank-authenticator/clusterrole-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "14ba1027ff99c81c91a9369f4c5ecd134ec4edd71c5bba4ec9945b306aa325f1"
       },
       "component": "marina:seabank-authenticator"
     },
     {
       "path": "clusters/marina/components/seabank-authenticator/clusterrolebinding-platform-owners-cluster-admin.yaml",
       "digest": {
-        "sha256": "a1e7f0583fd4fe4ea87f907aaa67be803895196fbe33408de623a244a442d797"
+        "sha256": "9e9cccf506c2815b125dc94d1530f4766ce42417b24c5211c49cd59199d1525f"
       },
       "component": "marina:seabank-authenticator"
     },
@@ -18173,6 +18341,13 @@
       "path": "clusters/marina/components/seabank-authenticator/clusterrolebinding-seabank-authenticator-impersonator.yaml",
       "digest": {
         "sha256": "b3b484dac0521226606134d0d5f7fa0f35716a9e46590645d374f43414541f5d"
+      },
+      "component": "marina:seabank-authenticator"
+    },
+    {
+      "path": "clusters/marina/components/seabank-authenticator/clusterrolebinding-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "123b5d83f002eca9ddff3959ff3ea56b120e4ea420f6683115d6e41f8777d8f2"
       },
       "component": "marina:seabank-authenticator"
     },
@@ -18186,7 +18361,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/customresourcedefinition-backends.authenticator.holos.run.yaml",
       "digest": {
-        "sha256": "3258194f16085ca172efd3ccd8947d0340ad872e29ad6faf0a80cceb1af7f37a"
+        "sha256": "ff4325acbabb58783de80611f8f520b7eb0ae804e0220e86e9f8d1153b5612e6"
       },
       "component": "marina:seabank-authenticator"
     },
@@ -18200,7 +18375,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/deployment-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "0e98d4a37b3abf596dfc5de0486e6af4eb62b6906cf0cbd20c79fec4b1f4e37d"
+        "sha256": "d71c4565f0205d9064e04c8a4f532bb0073511a5058f84e1c8cc3e0c75ef97a2"
       },
       "component": "marina:seabank-authenticator"
     },
@@ -18214,14 +18389,14 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/gateway-k8s.yaml",
       "digest": {
-        "sha256": "6cd1f22ada76f42730ac0ff31966e6dfe9e661fc9536f0d0d5210aecccebd41d"
+        "sha256": "e1430f1d177f92cdcc3e4a6a359fc1b4ffd7b31443ac597295cdd5ff5994b396"
       },
       "component": "marina:seabank-authenticator"
     },
     {
       "path": "clusters/marina/components/seabank-authenticator/httproute-kubernetes.yaml",
       "digest": {
-        "sha256": "45fce47bfdd1d096ada2d75a8a62a2f1d03dfb96a6550b2a48e375b934c76213"
+        "sha256": "ce787ed2dd17efc0333823876296e42cca6b2e50d49b370eabb5f5cd9e17f1d1"
       },
       "component": "marina:seabank-authenticator"
     },
@@ -18229,6 +18404,13 @@
       "path": "clusters/marina/components/seabank-authenticator/namespace-seabank-authenticator.yaml",
       "digest": {
         "sha256": "3c68499967b32857fe270498f8e619d1702cea4e50c023e7d71bf96a9070c9dc"
+      },
+      "component": "marina:seabank-authenticator"
+    },
+    {
+      "path": "clusters/marina/components/seabank-authenticator/networkpolicy-secrets-manager.yaml",
+      "digest": {
+        "sha256": "1da6fbada32fe511b670354bcd0d5ea39e101fbc3761fc5a6802251df82a1e06"
       },
       "component": "marina:seabank-authenticator"
     },
@@ -18242,7 +18424,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/role-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "4ce086bff75edb6f669d2bf9c47821862e0fa2638e43a03b8555bf816e57906e"
+        "sha256": "1dfd73b96639d392a4c5132f288c0cd8903b76671fe56fae8cadd2823fa62476"
       },
       "component": "marina:seabank-authenticator"
     },
@@ -18250,6 +18432,13 @@
       "path": "clusters/marina/components/seabank-authenticator/rolebinding-seabank-authenticator.yaml",
       "digest": {
         "sha256": "9bb14ff1917d2d3a70a05901c38b4d447d6ca610ad6d752b3d762df253b6e107"
+      },
+      "component": "marina:seabank-authenticator"
+    },
+    {
+      "path": "clusters/marina/components/seabank-authenticator/service-k8s-secrets-manager.yaml",
+      "digest": {
+        "sha256": "c13a507aaca8db9e191c74ce50da4135e7ed769093391449b3c8bcbca2628abd"
       },
       "component": "marina:seabank-authenticator"
     },
@@ -18264,6 +18453,13 @@
       "path": "clusters/marina/components/seabank-authenticator/serviceaccount-seabank-authenticator-impersonator.yaml",
       "digest": {
         "sha256": "50169670ec12595f1ae6ce7acf1279496efa1ac45426c1d41418eb3d0ff8e86a"
+      },
+      "component": "marina:seabank-authenticator"
+    },
+    {
+      "path": "clusters/marina/components/seabank-authenticator/serviceaccount-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "0832d8533db24c54736fee6a17584eba773748da0c4121e9d5850f4518d683c4"
       },
       "component": "marina:seabank-authenticator"
     },
@@ -19783,14 +19979,14 @@
     {
       "path": "clusters/shipyard/components/app-definition/resourcegraphdefinition-claim.yaml",
       "digest": {
-        "sha256": "48cff9786c0b25678034b86ace220fc0a90cac07322cfbec74994052f0d88a58"
+        "sha256": "5c2f38bb977d2c65a1647be4adac79b00c7035f6666a16f6fb07cb371b065b54"
       },
       "component": "shipyard:app-definition"
     },
     {
       "path": "clusters/shipyard/components/app-definition/resourcegraphdefinition-machinesapi.yaml",
       "digest": {
-        "sha256": "adc5a113dfc1bc84631010d8261bd905a296b014b7342014a689594d6d123d14"
+        "sha256": "2c0d76e595cb5670792678fb691067876bfb7867788482db1abbe909aa969b31"
       },
       "component": "shipyard:app-definition"
     },
@@ -19825,7 +20021,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/validatingadmissionpolicy-app-groupgrants.yaml",
       "digest": {
-        "sha256": "ea6bbf9694301de4ddb60419af9234e5939ebe8a7fbb7f73fe0e68b48e09842d"
+        "sha256": "6821c9b1d6a6fe4f9bddb1d456fce7955192375b446db62dd5ff74476bc42ab4"
       },
       "component": "shipyard:app-definition"
     },
@@ -19860,14 +20056,14 @@
     {
       "path": "clusters/shipyard/components/app-definition/validatingadmissionpolicy-app-writers.yaml",
       "digest": {
-        "sha256": "563d6dba0f652ecebb2146a424525161920e4fe7e53c9aec8e976b35f8f54892"
+        "sha256": "b80f4af10eae2e8fdb532ae5dcb64c9d254bc923bfb5eae1a5bd30a9f9d4e5cd"
       },
       "component": "shipyard:app-definition"
     },
     {
       "path": "clusters/shipyard/components/app-definition/validatingadmissionpolicy-kro-app-guard.yaml",
       "digest": {
-        "sha256": "18eabc2c23761ed2bbb9ce97cf1417629beb085d700f2aa68597a913c40fcfdc"
+        "sha256": "709f927ffb0537588200c6d0e034f2a37ba36bff215b7de5e0747486347b61b3"
       },
       "component": "shipyard:app-definition"
     },
@@ -24447,7 +24643,7 @@
     {
       "path": "clusters/shipyard/components/private-ca/certificaterequestpolicy-private-ca-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "a17b52ab8b98d72b23d0f74b1fcdd7cdcbfc4a2c6ca194f8bdd04a942eac09fe"
+        "sha256": "b4c701f92c6b28b1cb7916cdacfbf0d568aa2e7ff0b1d7596c114c07505d1841"
       },
       "component": "shipyard:private-ca"
     },
@@ -24615,7 +24811,7 @@
     {
       "path": "clusters/shipyard/components/project-holos-run/clusterrole-seabank-authenticator-impersonator-project-holos-run.yaml",
       "digest": {
-        "sha256": "6f487bb8e6a56ff909a75d43df679d9c99ffa80ddc9154fb526b536f516f6e6f"
+        "sha256": "13f3175a080382c91b32873f44c046e2d43ebb6a3160debc2dc282de2a386f07"
       },
       "component": "shipyard:project-holos-run"
     },
@@ -24664,7 +24860,7 @@
     {
       "path": "clusters/shipyard/components/project-holos-run/groupgrant-project-holos-run.yaml",
       "digest": {
-        "sha256": "f2d06b82086337f89a3d7293d15615ba3bd79f6239b0da5c2427bdb774fa3f33"
+        "sha256": "7fb37ac423a89e9e43821e21b9674018cb3c7b12888247988bf9cf36b33cca77"
       },
       "component": "shipyard:project-holos-run"
     },
@@ -24741,14 +24937,14 @@
     {
       "path": "clusters/shipyard/components/project-holos-run/rolebinding-holos-run-editors.yaml",
       "digest": {
-        "sha256": "fc0bba39f370a983623f551d85f8392bc93b639fa272e3821d21556f0fd2821e"
+        "sha256": "bf8d4a9657fde1d59be78b4b15cbf52baa33a20538874baab00f157d49a845c9"
       },
       "component": "shipyard:project-holos-run"
     },
     {
       "path": "clusters/shipyard/components/project-holos-run/rolebinding-holos-run-owners.yaml",
       "digest": {
-        "sha256": "fd0d3064c7f1fd60ce12cf0fafa4a0ea201382ffd072807fd567e344a910ef8e"
+        "sha256": "466c21517a20c7c4126522acfad1068422d7ba8af4a25423f7d4eb8402d3c204"
       },
       "component": "shipyard:project-holos-run"
     },
@@ -24846,7 +25042,7 @@
     {
       "path": "clusters/shipyard/components/project-previews/clusterrole-seabank-authenticator-impersonator-project-previews.yaml",
       "digest": {
-        "sha256": "b869d323d42ed9ccbc98e47ff1d057f2b120dbb916a80d55f99e05451ea8b111"
+        "sha256": "fba32a25098e7deaa33875c145a9f927a3267e04c80357ad93399d4071ce42ea"
       },
       "component": "shipyard:project-previews"
     },
@@ -24972,7 +25168,7 @@
     {
       "path": "clusters/shipyard/components/project-previews/groupgrant-project-previews.yaml",
       "digest": {
-        "sha256": "5609e8442deee8fb00594e56a7a0a41e402a2c239863c6495f7fa7a0d28ddfe6"
+        "sha256": "8b995dc8dda14c635fb9d1f82afb9a59217bd3409d1a0d4bdcaa4bda776aff40"
       },
       "component": "shipyard:project-previews"
     },
@@ -25056,14 +25252,14 @@
     {
       "path": "clusters/shipyard/components/project-previews/rolebinding-previews-editors.yaml",
       "digest": {
-        "sha256": "a10becd6ac887a7f29eabf3f9e09004517be9e8ff15f78d4c273e3d9f7183a5f"
+        "sha256": "aa6f6db799363267937b4d146a99d93c7d4feda5b3c22dc3e327c51f394340e3"
       },
       "component": "shipyard:project-previews"
     },
     {
       "path": "clusters/shipyard/components/project-previews/rolebinding-previews-owners.yaml",
       "digest": {
-        "sha256": "1664f7038127036e3bec726c76512c1d18457dd6fcd4075127424b11cf6370e1"
+        "sha256": "91149d791d8600751c75cc76d57e152d826dc322ad2aeb58ebfa0c94fdf3279b"
       },
       "component": "shipyard:project-previews"
     },
@@ -25189,7 +25385,7 @@
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/clusterrole-seabank-authenticator-impersonator-project-temporal-smoke.yaml",
       "digest": {
-        "sha256": "a83e28978f84db5c9b56853f008bd425af34e4d91a69e5f718ebd9bd58b02179"
+        "sha256": "61cb707f1d4e079558688a6b237b58601132f22d16656386396f29a08e5786e2"
       },
       "component": "shipyard:project-temporal-smoke"
     },
@@ -25308,7 +25504,7 @@
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/groupgrant-project-temporal-smoke.yaml",
       "digest": {
-        "sha256": "1a9b4ae7e4e8681ecb41614ed7e6b93918602df336b33a52e8e783e62f59b584"
+        "sha256": "aa2e9444853af3341e7aadb2ee79298f850b6b3ff382c1048785cf8b8f041d24"
       },
       "component": "shipyard:project-temporal-smoke"
     },
@@ -25406,14 +25602,14 @@
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/rolebinding-temporal-smoke-editors.yaml",
       "digest": {
-        "sha256": "6e1e23941a0fe96bc6b59c2c47dd2324100461637a2b68a4747015563cd83790"
+        "sha256": "323790eb73ab457fe3334f4055a574f96a100542265a69fc21f94571db32ba0b"
       },
       "component": "shipyard:project-temporal-smoke"
     },
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/rolebinding-temporal-smoke-owners.yaml",
       "digest": {
-        "sha256": "10b1857d10845f37e90bddc7518707c4fda080ef94ba1f590412eb358cc65aec"
+        "sha256": "fc7a6b9d31f8e380a7150c7d4469961460b6b80010622423845ebdcb3e5909f4"
       },
       "component": "shipyard:project-temporal-smoke"
     },
@@ -26174,9 +26370,30 @@
       "component": "shipyard:seabank-authenticator"
     },
     {
+      "path": "clusters/shipyard/components/seabank-authenticator/authorizationpolicy-secrets-manager.yaml",
+      "digest": {
+        "sha256": "44be4c3f16f6664fb024423fc389c3567007cc85a7f9f8bcb77b34354e092390"
+      },
+      "component": "shipyard:seabank-authenticator"
+    },
+    {
       "path": "clusters/shipyard/components/seabank-authenticator/backend-kubernetes.yaml",
       "digest": {
-        "sha256": "7dac966ae8642b27c81c150421761fe1c18b9f96155cd4d7a2fde493afe6f05d"
+        "sha256": "60d5c69f55346b3abe6e3e426129725973c7929cb7203a78ba6b507ba9d3ea63"
+      },
+      "component": "shipyard:seabank-authenticator"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/backend-secrets-manager.yaml",
+      "digest": {
+        "sha256": "e56a1e86a630b46bfebafcaea8f19177f730876b79079b7157929bc90eef9942"
+      },
+      "component": "shipyard:seabank-authenticator"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/certificate-k8s-secrets-manager.yaml",
+      "digest": {
+        "sha256": "cbee3015f80fbf10147d1f9f88aff967c79f3b2062c091295d47df90a441e01b"
       },
       "component": "shipyard:seabank-authenticator"
     },
@@ -26190,14 +26407,21 @@
     {
       "path": "clusters/shipyard/components/seabank-authenticator/clusterrole-seabank-authenticator-impersonator.yaml",
       "digest": {
-        "sha256": "1f719c0c087151f7f66acc73a7be80f648ca04d731ebd58f11a61acc4ffa1f7e"
+        "sha256": "8ef715a4276914c5c42de306ecdcc216b98ad50d9b4ed9bbed58100b68f7cd50"
+      },
+      "component": "shipyard:seabank-authenticator"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/clusterrole-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "14ba1027ff99c81c91a9369f4c5ecd134ec4edd71c5bba4ec9945b306aa325f1"
       },
       "component": "shipyard:seabank-authenticator"
     },
     {
       "path": "clusters/shipyard/components/seabank-authenticator/clusterrolebinding-platform-owners-cluster-admin.yaml",
       "digest": {
-        "sha256": "a1e7f0583fd4fe4ea87f907aaa67be803895196fbe33408de623a244a442d797"
+        "sha256": "9e9cccf506c2815b125dc94d1530f4766ce42417b24c5211c49cd59199d1525f"
       },
       "component": "shipyard:seabank-authenticator"
     },
@@ -26205,6 +26429,13 @@
       "path": "clusters/shipyard/components/seabank-authenticator/clusterrolebinding-seabank-authenticator-impersonator.yaml",
       "digest": {
         "sha256": "b3b484dac0521226606134d0d5f7fa0f35716a9e46590645d374f43414541f5d"
+      },
+      "component": "shipyard:seabank-authenticator"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/clusterrolebinding-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "123b5d83f002eca9ddff3959ff3ea56b120e4ea420f6683115d6e41f8777d8f2"
       },
       "component": "shipyard:seabank-authenticator"
     },
@@ -26218,7 +26449,7 @@
     {
       "path": "clusters/shipyard/components/seabank-authenticator/customresourcedefinition-backends.authenticator.holos.run.yaml",
       "digest": {
-        "sha256": "3258194f16085ca172efd3ccd8947d0340ad872e29ad6faf0a80cceb1af7f37a"
+        "sha256": "ff4325acbabb58783de80611f8f520b7eb0ae804e0220e86e9f8d1153b5612e6"
       },
       "component": "shipyard:seabank-authenticator"
     },
@@ -26232,7 +26463,7 @@
     {
       "path": "clusters/shipyard/components/seabank-authenticator/deployment-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "0e98d4a37b3abf596dfc5de0486e6af4eb62b6906cf0cbd20c79fec4b1f4e37d"
+        "sha256": "d71c4565f0205d9064e04c8a4f532bb0073511a5058f84e1c8cc3e0c75ef97a2"
       },
       "component": "shipyard:seabank-authenticator"
     },
@@ -26246,14 +26477,14 @@
     {
       "path": "clusters/shipyard/components/seabank-authenticator/gateway-k8s.yaml",
       "digest": {
-        "sha256": "28e0b155d6d45e85a10266cb2df7e90f3f4a539f8f6c853229c6baec99de06e0"
+        "sha256": "91855756327641c58247f15d3ce8934f521c501cdfe50a985ba927b7dc4aaa91"
       },
       "component": "shipyard:seabank-authenticator"
     },
     {
       "path": "clusters/shipyard/components/seabank-authenticator/httproute-kubernetes.yaml",
       "digest": {
-        "sha256": "d8758df6485a6c1daf8f49e2c3bdc12256b9b25333547de0795d53b0f0502a54"
+        "sha256": "9b610869a693a4de3d782703b67be879dae5a0fe87b1b57df071034ef1731c18"
       },
       "component": "shipyard:seabank-authenticator"
     },
@@ -26261,6 +26492,13 @@
       "path": "clusters/shipyard/components/seabank-authenticator/namespace-seabank-authenticator.yaml",
       "digest": {
         "sha256": "3c68499967b32857fe270498f8e619d1702cea4e50c023e7d71bf96a9070c9dc"
+      },
+      "component": "shipyard:seabank-authenticator"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/networkpolicy-secrets-manager.yaml",
+      "digest": {
+        "sha256": "1da6fbada32fe511b670354bcd0d5ea39e101fbc3761fc5a6802251df82a1e06"
       },
       "component": "shipyard:seabank-authenticator"
     },
@@ -26274,7 +26512,7 @@
     {
       "path": "clusters/shipyard/components/seabank-authenticator/role-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "4ce086bff75edb6f669d2bf9c47821862e0fa2638e43a03b8555bf816e57906e"
+        "sha256": "1dfd73b96639d392a4c5132f288c0cd8903b76671fe56fae8cadd2823fa62476"
       },
       "component": "shipyard:seabank-authenticator"
     },
@@ -26282,6 +26520,13 @@
       "path": "clusters/shipyard/components/seabank-authenticator/rolebinding-seabank-authenticator.yaml",
       "digest": {
         "sha256": "9bb14ff1917d2d3a70a05901c38b4d447d6ca610ad6d752b3d762df253b6e107"
+      },
+      "component": "shipyard:seabank-authenticator"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/service-k8s-secrets-manager.yaml",
+      "digest": {
+        "sha256": "c13a507aaca8db9e191c74ce50da4135e7ed769093391449b3c8bcbca2628abd"
       },
       "component": "shipyard:seabank-authenticator"
     },
@@ -26296,6 +26541,13 @@
       "path": "clusters/shipyard/components/seabank-authenticator/serviceaccount-seabank-authenticator-impersonator.yaml",
       "digest": {
         "sha256": "50169670ec12595f1ae6ce7acf1279496efa1ac45426c1d41418eb3d0ff8e86a"
+      },
+      "component": "shipyard:seabank-authenticator"
+    },
+    {
+      "path": "clusters/shipyard/components/seabank-authenticator/serviceaccount-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "0832d8533db24c54736fee6a17584eba773748da0c4121e9d5850f4518d683c4"
       },
       "component": "shipyard:seabank-authenticator"
     },
@@ -28221,7 +28473,7 @@
     {
       "path": "clusters/tidepool/components/argocd-apps/application-project-sample.yaml",
       "digest": {
-        "sha256": "0e1e98c163edc71557152c91b49d54e40bbd65d0d915377d37c441453ac9b073"
+        "sha256": "ba857b568977c7471d10cd3cd638cf69e63f37378829427e68fec34c1a771ab6"
       },
       "component": "tidepool:argocd-apps"
     },
@@ -28347,7 +28599,7 @@
     {
       "path": "clusters/tidepool/components/argocd/configmap-argocd-cm.yaml",
       "digest": {
-        "sha256": "d6b51141217267a923b7115434cbb4d0f0df98cd20ce129a4e7333fa2ae595aa"
+        "sha256": "2d88da177304f8ae9c94fa76f9ccd454d67694bb58ff3813addbd84673f84874"
       },
       "component": "tidepool:argocd"
     },
@@ -28445,14 +28697,14 @@
     {
       "path": "clusters/tidepool/components/argocd/deployment-argocd-repo-server.yaml",
       "digest": {
-        "sha256": "70e9582b96df326fb00a3eee0ede57b6d35e734948dff4afe5d1d48f56b4dfde"
+        "sha256": "4cf5d3622be34dfa5e44e9b19897474e89ffe2e5570909ed934a331af348af4f"
       },
       "component": "tidepool:argocd"
     },
     {
       "path": "clusters/tidepool/components/argocd/deployment-argocd-server.yaml",
       "digest": {
-        "sha256": "86df4ab90b58d80637ab02e3c0a0a3832593facdaab222215cec8587f957dfd9"
+        "sha256": "29271bd520ce19c43199df767ad1e26244e0e3514ec658208e621abd6eaf4e7a"
       },
       "component": "tidepool:argocd"
     },
@@ -28676,7 +28928,7 @@
     {
       "path": "clusters/tidepool/components/argocd/statefulset-argocd-application-controller.yaml",
       "digest": {
-        "sha256": "30434945c216b612ba41c28c65c5c0c7f7a8608e59f6f3a568bb4e470d0d4b2a"
+        "sha256": "dffa0bab806c1b3941c6a26f0328dff1b5e3185aa0baabee0ee409b6febfc9d3"
       },
       "component": "tidepool:argocd"
     },
@@ -29880,16 +30132,16 @@
       "component": "tidepool:headlamp"
     },
     {
-      "path": "clusters/tidepool/components/headlamp/configmap-headlamp-kubeconfig.yaml",
+      "path": "clusters/tidepool/components/headlamp/configmap-headlamp-api.yaml",
       "digest": {
-        "sha256": "e3815c64dd42fd520f9c0a20c5b6dd674d571d41c4f5dec747b3f64c8beb6bdb"
+        "sha256": "b941623c500aba5881bb1f6d0b49f8d27fcb982c2f0b1920a5918a0e731c34d4"
       },
       "component": "tidepool:headlamp"
     },
     {
       "path": "clusters/tidepool/components/headlamp/deployment-headlamp.yaml",
       "digest": {
-        "sha256": "1a3fbb45671c0d6b3eaf4222ef79446759b958680c254bad7a29cee5b5589120"
+        "sha256": "ed1141ba736522e8e036dc8c13ceedc7dc4a2a61c9cc060a5c82c331f35eb745"
       },
       "component": "tidepool:headlamp"
     },
@@ -30855,7 +31107,7 @@
     {
       "path": "clusters/tidepool/components/private-ca/certificaterequestpolicy-private-ca-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "b464daa30b5e95fef9184fb9a0c63f9cebfd63fba91084ed9e2c5023b290744a"
+        "sha256": "9e1943b3e217cae1449c94385dad32d1f1af5ebf5b5ae133545285eb283023e9"
       },
       "component": "tidepool:private-ca"
     },
@@ -31000,6 +31252,13 @@
       "component": "tidepool:project-sample"
     },
     {
+      "path": "clusters/tidepool/components/project-sample/clusterrole-seabank-authenticator-impersonator-project-sample.yaml",
+      "digest": {
+        "sha256": "0b206c98bce2056175206ee56fce7a324b1609f82b11aceff97b33c0033100bd"
+      },
+      "component": "tidepool:project-sample"
+    },
+    {
       "path": "clusters/tidepool/components/project-sample/clusterrolebinding-approver-policy:ingress-project-sample.yaml",
       "digest": {
         "sha256": "662bfb73e82fb0c323f5dc10b66d04d1944be1800419c24ccd60ea399ea3517e"
@@ -31010,6 +31269,13 @@
       "path": "clusters/tidepool/components/project-sample/clusterrolebinding-approver-policy:project-sample.yaml",
       "digest": {
         "sha256": "5f3ad74c39f7dad41a533fc98dde12ee55e11cb580e5f45bf51b6761c1f8c9bb"
+      },
+      "component": "tidepool:project-sample"
+    },
+    {
+      "path": "clusters/tidepool/components/project-sample/clusterrolebinding-seabank-authenticator-impersonator-project-sample.yaml",
+      "digest": {
+        "sha256": "e3f4ccb85e4d5597987fd9892754e9d08bce4a56d2d7271580743bd2a0c93ece"
       },
       "component": "tidepool:project-sample"
     },
@@ -31045,6 +31311,13 @@
       "path": "clusters/tidepool/components/project-sample/group-sample-roles-viewer.yaml",
       "digest": {
         "sha256": "0405e38e66a28724a099a86dac2d5a2334b9a23fe4c38ed31a7ae9dcac75b5e8"
+      },
+      "component": "tidepool:project-sample"
+    },
+    {
+      "path": "clusters/tidepool/components/project-sample/groupgrant-project-sample.yaml",
+      "digest": {
+        "sha256": "b68a759d1b2a827a6abac17497a8219284d146be966762fbcdecef50a0dca71e"
       },
       "component": "tidepool:project-sample"
     },
@@ -31128,14 +31401,14 @@
     {
       "path": "clusters/tidepool/components/project-sample/rolebinding-sample-editors.yaml",
       "digest": {
-        "sha256": "46a82c2b31249105d667ceac75c83548e36395e1f34aa65039c8349fb24a4fd0"
+        "sha256": "df8419c6f3720ba69f1f5c515d6e3bbd4090e8e3d8b0776fe39dec0dd18dd581"
       },
       "component": "tidepool:project-sample"
     },
     {
       "path": "clusters/tidepool/components/project-sample/rolebinding-sample-owners.yaml",
       "digest": {
-        "sha256": "6dc0aabc6754e00fa97822bb77785c95595d84e45661270f119c51407a009fcf"
+        "sha256": "963d7a8041ca95bde1d4be95ef0afca6a1ee8f4f87b4b738edea070e9cff29e8"
       },
       "component": "tidepool:project-sample"
     },
@@ -31259,9 +31532,30 @@
       "component": "tidepool:seabank-authenticator"
     },
     {
+      "path": "clusters/tidepool/components/seabank-authenticator/authorizationpolicy-secrets-manager.yaml",
+      "digest": {
+        "sha256": "44be4c3f16f6664fb024423fc389c3567007cc85a7f9f8bcb77b34354e092390"
+      },
+      "component": "tidepool:seabank-authenticator"
+    },
+    {
       "path": "clusters/tidepool/components/seabank-authenticator/backend-kubernetes.yaml",
       "digest": {
-        "sha256": "7a6128d796ea8de91d0463ada3192c856c019094c835816954ae3cdd6c96782d"
+        "sha256": "29495c0f8554d14ec784d5254f2a3b077d3816973712d5e9f27477b11db9a27c"
+      },
+      "component": "tidepool:seabank-authenticator"
+    },
+    {
+      "path": "clusters/tidepool/components/seabank-authenticator/backend-secrets-manager.yaml",
+      "digest": {
+        "sha256": "db124b4081708ba38382f4425f04ba2c26455b7ccf076a9a71f77904f9a6b051"
+      },
+      "component": "tidepool:seabank-authenticator"
+    },
+    {
+      "path": "clusters/tidepool/components/seabank-authenticator/certificate-k8s-secrets-manager.yaml",
+      "digest": {
+        "sha256": "cbee3015f80fbf10147d1f9f88aff967c79f3b2062c091295d47df90a441e01b"
       },
       "component": "tidepool:seabank-authenticator"
     },
@@ -31275,14 +31569,21 @@
     {
       "path": "clusters/tidepool/components/seabank-authenticator/clusterrole-seabank-authenticator-impersonator.yaml",
       "digest": {
-        "sha256": "97129f8fa01e82db1f832c96fd3cff44308c0d233bccbe8c718d082e8f490b11"
+        "sha256": "b9abb6ddfecc52528ab1a3271f0dd7518ea2cade7f93849980d3cac8d347d523"
+      },
+      "component": "tidepool:seabank-authenticator"
+    },
+    {
+      "path": "clusters/tidepool/components/seabank-authenticator/clusterrole-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "14ba1027ff99c81c91a9369f4c5ecd134ec4edd71c5bba4ec9945b306aa325f1"
       },
       "component": "tidepool:seabank-authenticator"
     },
     {
       "path": "clusters/tidepool/components/seabank-authenticator/clusterrolebinding-platform-owners-cluster-admin.yaml",
       "digest": {
-        "sha256": "a1e7f0583fd4fe4ea87f907aaa67be803895196fbe33408de623a244a442d797"
+        "sha256": "9e9cccf506c2815b125dc94d1530f4766ce42417b24c5211c49cd59199d1525f"
       },
       "component": "tidepool:seabank-authenticator"
     },
@@ -31290,6 +31591,13 @@
       "path": "clusters/tidepool/components/seabank-authenticator/clusterrolebinding-seabank-authenticator-impersonator.yaml",
       "digest": {
         "sha256": "b3b484dac0521226606134d0d5f7fa0f35716a9e46590645d374f43414541f5d"
+      },
+      "component": "tidepool:seabank-authenticator"
+    },
+    {
+      "path": "clusters/tidepool/components/seabank-authenticator/clusterrolebinding-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "123b5d83f002eca9ddff3959ff3ea56b120e4ea420f6683115d6e41f8777d8f2"
       },
       "component": "tidepool:seabank-authenticator"
     },
@@ -31303,14 +31611,21 @@
     {
       "path": "clusters/tidepool/components/seabank-authenticator/customresourcedefinition-backends.authenticator.holos.run.yaml",
       "digest": {
-        "sha256": "d2ce0d638d3b5fa37aae1a569f66e4e8f89f56d72705cadbdf5ce546633c632a"
+        "sha256": "ff4325acbabb58783de80611f8f520b7eb0ae804e0220e86e9f8d1153b5612e6"
+      },
+      "component": "tidepool:seabank-authenticator"
+    },
+    {
+      "path": "clusters/tidepool/components/seabank-authenticator/customresourcedefinition-groupgrants.authenticator.holos.run.yaml",
+      "digest": {
+        "sha256": "98ff2a5b89646096dd44c2580fc99705b4e30e2e5b3e86ec28b6fdb4f6f7106e"
       },
       "component": "tidepool:seabank-authenticator"
     },
     {
       "path": "clusters/tidepool/components/seabank-authenticator/deployment-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "64c3673be48f67e6d7a706855ec5e18fb8ad9d0a6ad3c4bd73741c4b1d402f34"
+        "sha256": "09ac22d242ef882e5ed467c95c9dea6d00ad825e9a366a3b79e09cb3f77a298f"
       },
       "component": "tidepool:seabank-authenticator"
     },
@@ -31324,14 +31639,14 @@
     {
       "path": "clusters/tidepool/components/seabank-authenticator/gateway-k8s.yaml",
       "digest": {
-        "sha256": "c17fa50af7767b1844c54dff8405b53cb78baf4bbfd649224df5484925228244"
+        "sha256": "63fbbe56157f6891110278417b85449a380e2974d0b9ff867df4d8ebff0e2c36"
       },
       "component": "tidepool:seabank-authenticator"
     },
     {
       "path": "clusters/tidepool/components/seabank-authenticator/httproute-kubernetes.yaml",
       "digest": {
-        "sha256": "f1c7cfdd6e5eedd569ee973247ecd126b676dda88982468eb79810f7712f241a"
+        "sha256": "16d790511f54633f4cc0cbd8836bc8526ad771223edab5c025ee7c6f2d752519"
       },
       "component": "tidepool:seabank-authenticator"
     },
@@ -31339,6 +31654,13 @@
       "path": "clusters/tidepool/components/seabank-authenticator/namespace-seabank-authenticator.yaml",
       "digest": {
         "sha256": "3c68499967b32857fe270498f8e619d1702cea4e50c023e7d71bf96a9070c9dc"
+      },
+      "component": "tidepool:seabank-authenticator"
+    },
+    {
+      "path": "clusters/tidepool/components/seabank-authenticator/networkpolicy-secrets-manager.yaml",
+      "digest": {
+        "sha256": "1da6fbada32fe511b670354bcd0d5ea39e101fbc3761fc5a6802251df82a1e06"
       },
       "component": "tidepool:seabank-authenticator"
     },
@@ -31352,7 +31674,7 @@
     {
       "path": "clusters/tidepool/components/seabank-authenticator/role-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "e90f5dfdba5860847bf99f1d769336a5dff922a8b68dd59d739f25ba1e0ddb7a"
+        "sha256": "1dfd73b96639d392a4c5132f288c0cd8903b76671fe56fae8cadd2823fa62476"
       },
       "component": "tidepool:seabank-authenticator"
     },
@@ -31360,6 +31682,13 @@
       "path": "clusters/tidepool/components/seabank-authenticator/rolebinding-seabank-authenticator.yaml",
       "digest": {
         "sha256": "9bb14ff1917d2d3a70a05901c38b4d447d6ca610ad6d752b3d762df253b6e107"
+      },
+      "component": "tidepool:seabank-authenticator"
+    },
+    {
+      "path": "clusters/tidepool/components/seabank-authenticator/service-k8s-secrets-manager.yaml",
+      "digest": {
+        "sha256": "c13a507aaca8db9e191c74ce50da4135e7ed769093391449b3c8bcbca2628abd"
       },
       "component": "tidepool:seabank-authenticator"
     },
@@ -31374,6 +31703,13 @@
       "path": "clusters/tidepool/components/seabank-authenticator/serviceaccount-seabank-authenticator-impersonator.yaml",
       "digest": {
         "sha256": "50169670ec12595f1ae6ce7acf1279496efa1ac45426c1d41418eb3d0ff8e86a"
+      },
+      "component": "tidepool:seabank-authenticator"
+    },
+    {
+      "path": "clusters/tidepool/components/seabank-authenticator/serviceaccount-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "0832d8533db24c54736fee6a17584eba773748da0c4121e9d5850f4518d683c4"
       },
       "component": "tidepool:seabank-authenticator"
     },
@@ -32529,7 +32865,7 @@
     {
       "path": "clusters/treasury/components/app-definition/resourcegraphdefinition-claim.yaml",
       "digest": {
-        "sha256": "2570990c5fc49c83c3a7a9fb5dd1ebd6478475cd36a02e0df19ea2a82bfbadcc"
+        "sha256": "f3d0b56ca7d00d93104da203e6b3e68079000eed3240880482a6def0c4f0d742"
       },
       "component": "treasury:app-definition"
     },
@@ -32543,7 +32879,7 @@
     {
       "path": "clusters/treasury/components/app-definition/resourcegraphdefinition-machinesapi.yaml",
       "digest": {
-        "sha256": "a80f1c34b068f333f6f7f2eb97d64de2eb94b21b689701afd95a0f3cb0e6872a"
+        "sha256": "9ca987b8d113483183aefaff8da5ffb4e810c3bacd578bdf5af68ba83f4bf715"
       },
       "component": "treasury:app-definition"
     },
@@ -32620,7 +32956,7 @@
     {
       "path": "clusters/treasury/components/app-definition/validatingadmissionpolicy-app-groupgrants.yaml",
       "digest": {
-        "sha256": "ea6bbf9694301de4ddb60419af9234e5939ebe8a7fbb7f73fe0e68b48e09842d"
+        "sha256": "6821c9b1d6a6fe4f9bddb1d456fce7955192375b446db62dd5ff74476bc42ab4"
       },
       "component": "treasury:app-definition"
     },
@@ -32655,7 +32991,7 @@
     {
       "path": "clusters/treasury/components/app-definition/validatingadmissionpolicy-app-writers.yaml",
       "digest": {
-        "sha256": "4cd6c4c66b9890f0960f4e7435ef3373f016d7b49b70e0472745b2c2ade774cc"
+        "sha256": "03b706986681fc0495b90b143139c852c4e3a3f96be11d45168eada605e64006"
       },
       "component": "treasury:app-definition"
     },
@@ -32669,7 +33005,7 @@
     {
       "path": "clusters/treasury/components/app-definition/validatingadmissionpolicy-kro-app-guard.yaml",
       "digest": {
-        "sha256": "afc193fea6868ec116f4c63ae0ab28ea640375bc3aa2f02c404133f37cb2c65d"
+        "sha256": "cbfa3e4fdb542bf91bc7400ee28d179cc2fe3c1cb2dff3d27aa3885119588cf8"
       },
       "component": "treasury:app-definition"
     },
@@ -32683,7 +33019,7 @@
     {
       "path": "clusters/treasury/components/app-definition/validatingadmissionpolicy-machines-api-set-secret-writers.yaml",
       "digest": {
-        "sha256": "869e8c2e59fcd22d5e801165670fe2a533e98a15ca13c0b5cde41170e57801fd"
+        "sha256": "3255174e850ff101b7952f5eb636f19bde9ccbcac69e99c926505e15065eaa20"
       },
       "component": "treasury:app-definition"
     },
@@ -37165,7 +37501,7 @@
     {
       "path": "clusters/treasury/components/private-ca/certificaterequestpolicy-private-ca-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "3fe0fe813c08b098cb16e2cd3b4e182de3759494138eea388d05b82d2f092fb7"
+        "sha256": "d071f5c9ff0adf2ed9fda7eba9c6d92197b434b782dd54743937ebd2767671f1"
       },
       "component": "treasury:private-ca"
     },
@@ -37298,7 +37634,7 @@
     {
       "path": "clusters/treasury/components/project-checkout/clusterrole-seabank-authenticator-impersonator-project-checkout.yaml",
       "digest": {
-        "sha256": "d66c1f29bb3a0d703e7598e297ae4f3c95a93de852c714d5b1b7abbe611915b9"
+        "sha256": "272bd9d7e4907863b19086cdaa792325dab05727db7e0fd4086f992a68a0540e"
       },
       "component": "treasury:project-checkout"
     },
@@ -37347,7 +37683,7 @@
     {
       "path": "clusters/treasury/components/project-checkout/groupgrant-project-checkout.yaml",
       "digest": {
-        "sha256": "267075bdd152fb049818691a5695c36d0a2d97bb2136765532ab4facc3079e91"
+        "sha256": "2bacc51d50a89f2147b1337b25d41e379881ba28568acb7806967446b518becd"
       },
       "component": "treasury:project-checkout"
     },
@@ -37417,14 +37753,14 @@
     {
       "path": "clusters/treasury/components/project-checkout/rolebinding-checkout-editors.yaml",
       "digest": {
-        "sha256": "b6444efee2792ffca500943435067f0ccdf58328c7cd159b1d6c78c4f0cd7d6d"
+        "sha256": "60605b0ff8bd2e8a662b761d1c3d9fa9d8625dc6f5d71c18df8a11fcf2b2dfdf"
       },
       "component": "treasury:project-checkout"
     },
     {
       "path": "clusters/treasury/components/project-checkout/rolebinding-checkout-owners.yaml",
       "digest": {
-        "sha256": "2e7f2bbed163310293d0acc229eb2a6eb3cca438ead85564e383015e702366a0"
+        "sha256": "774cf98c21f99203a156b9df3c0beb18b8ffa1f0185b98d72c5ddc613e57f602"
       },
       "component": "treasury:project-checkout"
     },
@@ -37515,7 +37851,7 @@
     {
       "path": "clusters/treasury/components/project-ledger/clusterrole-seabank-authenticator-impersonator-project-ledger.yaml",
       "digest": {
-        "sha256": "23f8158478aea52fce50a713a5967612018555dcb5db989aa4582f55beb2d917"
+        "sha256": "38a72e4f6966985346971b941a615c5d5485d85447389000bbfeff1c830ddc80"
       },
       "component": "treasury:project-ledger"
     },
@@ -37564,7 +37900,7 @@
     {
       "path": "clusters/treasury/components/project-ledger/groupgrant-project-ledger.yaml",
       "digest": {
-        "sha256": "8ec38381c2b149934af293c9cb02538706eed0033ddf501c1fba7992547c04f7"
+        "sha256": "9a9f983cee5bf3b62735e21ac41668b100a0be9a71fd5f692bb6679fb7fb37e1"
       },
       "component": "treasury:project-ledger"
     },
@@ -37634,14 +37970,14 @@
     {
       "path": "clusters/treasury/components/project-ledger/rolebinding-ledger-editors.yaml",
       "digest": {
-        "sha256": "cf51ce55b0d44e9396dfad5faab7e4f14abaa65c273083b065ea677b7362dcf0"
+        "sha256": "5645754adc9c95f6c55b28028f57182d2703651600d76885ba46a7a8849e0946"
       },
       "component": "treasury:project-ledger"
     },
     {
       "path": "clusters/treasury/components/project-ledger/rolebinding-ledger-owners.yaml",
       "digest": {
-        "sha256": "ac2cc1665932b6fb861dca4c6f7996dc191b54eae9d7c7dfbb0bad80fa9f8c2d"
+        "sha256": "0154ec88b47596a3fe6f08ad2551508f730cfeadadc7ed91d64d670bedcf1d2f"
       },
       "component": "treasury:project-ledger"
     },
@@ -37732,7 +38068,7 @@
     {
       "path": "clusters/treasury/components/project-payments/clusterrole-seabank-authenticator-impersonator-project-payments.yaml",
       "digest": {
-        "sha256": "e805176388b6d1c34b33055d9a550c01be01028ea4099c15946ce22a522ff828"
+        "sha256": "336c101a4be8b9ff4c33d3f4be0388962e91e0fe68ca0414d94decb460a51a5e"
       },
       "component": "treasury:project-payments"
     },
@@ -37781,7 +38117,7 @@
     {
       "path": "clusters/treasury/components/project-payments/groupgrant-project-payments.yaml",
       "digest": {
-        "sha256": "947ea0fac5877c3dd3590bdaa896c44fe4f69b7f846640972f9d4ebd3708ff91"
+        "sha256": "21a5734693bbcdf65660810a040d23c9b16ecf57b8876126f605fc6aac62b540"
       },
       "component": "treasury:project-payments"
     },
@@ -37851,14 +38187,14 @@
     {
       "path": "clusters/treasury/components/project-payments/rolebinding-payments-editors.yaml",
       "digest": {
-        "sha256": "9582e121f416a4c8fdffa537a50dbcf7b01f5e551f8c666640734ce49288281c"
+        "sha256": "e1713ac56c4865ae9d3378e361e47df62f21aa5761446a5a803741dd7356d672"
       },
       "component": "treasury:project-payments"
     },
     {
       "path": "clusters/treasury/components/project-payments/rolebinding-payments-owners.yaml",
       "digest": {
-        "sha256": "9de7db0e13204a1f650314e897bf770a4c943c03abdd0855158e5a6f1a523e59"
+        "sha256": "e6a6dbd6d8c0f85707ce50ae1fc4a708a45e4911029e05e589948cfd2f13e6f4"
       },
       "component": "treasury:project-payments"
     },
@@ -37949,7 +38285,7 @@
     {
       "path": "clusters/treasury/components/project-previews-team/clusterrole-seabank-authenticator-impersonator-project-previews-team.yaml",
       "digest": {
-        "sha256": "23c2d34eaeae433446d8061d2164de48348ff18088ee20cf11da0a541df54ed6"
+        "sha256": "e8abfb7e58641dfa7a99a0ffce14a320cb3efd3204f2fbccaa3dc4ca0d1ec64e"
       },
       "component": "treasury:project-previews-team"
     },
@@ -37998,7 +38334,7 @@
     {
       "path": "clusters/treasury/components/project-previews-team/groupgrant-project-previews-team.yaml",
       "digest": {
-        "sha256": "378106168b63c0ce211c01d63b299b3839ae13046805a5685a598b84b72b0a43"
+        "sha256": "9f9c3c29b9236fcd8184d8907187f64c0c5827cfbd9e10592984c3374ab44040"
       },
       "component": "treasury:project-previews-team"
     },
@@ -38082,14 +38418,14 @@
     {
       "path": "clusters/treasury/components/project-previews-team/rolebinding-previews-team-editors.yaml",
       "digest": {
-        "sha256": "6a42157c4027ef3431fa57600d7aa3225a28c23601dd4d7ef6a52abe3812b99d"
+        "sha256": "f7eeb6cb4b0716cf12d1dfd20ab8a93393bf13965cd47681ea9e63e4091c6593"
       },
       "component": "treasury:project-previews-team"
     },
     {
       "path": "clusters/treasury/components/project-previews-team/rolebinding-previews-team-owners.yaml",
       "digest": {
-        "sha256": "1ecf21653384b57796627990084168ebb6dd896c153d56b7d90a57e5a08e1176"
+        "sha256": "8b9bf9d2430c46eeadc7c3baff26e56388c24654fe5ac45b0c347e410c0ca48e"
       },
       "component": "treasury:project-previews-team"
     },
@@ -38423,9 +38759,30 @@
       "component": "treasury:seabank-authenticator"
     },
     {
+      "path": "clusters/treasury/components/seabank-authenticator/authorizationpolicy-secrets-manager.yaml",
+      "digest": {
+        "sha256": "44be4c3f16f6664fb024423fc389c3567007cc85a7f9f8bcb77b34354e092390"
+      },
+      "component": "treasury:seabank-authenticator"
+    },
+    {
       "path": "clusters/treasury/components/seabank-authenticator/backend-kubernetes.yaml",
       "digest": {
-        "sha256": "4cab4e804f171b505b2be7da9a374fc1b72295992512a771383153adc367e125"
+        "sha256": "c18140823c25963a203b8944d613aef3aa461db60e14c7c1821065e6ecba1a60"
+      },
+      "component": "treasury:seabank-authenticator"
+    },
+    {
+      "path": "clusters/treasury/components/seabank-authenticator/backend-secrets-manager.yaml",
+      "digest": {
+        "sha256": "f226ef1a38d87dbdcbfbdae68775a0b2afe3646d4e2a94c5764839f162e46d56"
+      },
+      "component": "treasury:seabank-authenticator"
+    },
+    {
+      "path": "clusters/treasury/components/seabank-authenticator/certificate-k8s-secrets-manager.yaml",
+      "digest": {
+        "sha256": "cbee3015f80fbf10147d1f9f88aff967c79f3b2062c091295d47df90a441e01b"
       },
       "component": "treasury:seabank-authenticator"
     },
@@ -38439,14 +38796,21 @@
     {
       "path": "clusters/treasury/components/seabank-authenticator/clusterrole-seabank-authenticator-impersonator.yaml",
       "digest": {
-        "sha256": "1f719c0c087151f7f66acc73a7be80f648ca04d731ebd58f11a61acc4ffa1f7e"
+        "sha256": "8ef715a4276914c5c42de306ecdcc216b98ad50d9b4ed9bbed58100b68f7cd50"
+      },
+      "component": "treasury:seabank-authenticator"
+    },
+    {
+      "path": "clusters/treasury/components/seabank-authenticator/clusterrole-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "14ba1027ff99c81c91a9369f4c5ecd134ec4edd71c5bba4ec9945b306aa325f1"
       },
       "component": "treasury:seabank-authenticator"
     },
     {
       "path": "clusters/treasury/components/seabank-authenticator/clusterrolebinding-platform-owners-cluster-admin.yaml",
       "digest": {
-        "sha256": "a1e7f0583fd4fe4ea87f907aaa67be803895196fbe33408de623a244a442d797"
+        "sha256": "9e9cccf506c2815b125dc94d1530f4766ce42417b24c5211c49cd59199d1525f"
       },
       "component": "treasury:seabank-authenticator"
     },
@@ -38454,6 +38818,13 @@
       "path": "clusters/treasury/components/seabank-authenticator/clusterrolebinding-seabank-authenticator-impersonator.yaml",
       "digest": {
         "sha256": "b3b484dac0521226606134d0d5f7fa0f35716a9e46590645d374f43414541f5d"
+      },
+      "component": "treasury:seabank-authenticator"
+    },
+    {
+      "path": "clusters/treasury/components/seabank-authenticator/clusterrolebinding-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "123b5d83f002eca9ddff3959ff3ea56b120e4ea420f6683115d6e41f8777d8f2"
       },
       "component": "treasury:seabank-authenticator"
     },
@@ -38467,7 +38838,7 @@
     {
       "path": "clusters/treasury/components/seabank-authenticator/customresourcedefinition-backends.authenticator.holos.run.yaml",
       "digest": {
-        "sha256": "3258194f16085ca172efd3ccd8947d0340ad872e29ad6faf0a80cceb1af7f37a"
+        "sha256": "ff4325acbabb58783de80611f8f520b7eb0ae804e0220e86e9f8d1153b5612e6"
       },
       "component": "treasury:seabank-authenticator"
     },
@@ -38481,7 +38852,7 @@
     {
       "path": "clusters/treasury/components/seabank-authenticator/deployment-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "0e98d4a37b3abf596dfc5de0486e6af4eb62b6906cf0cbd20c79fec4b1f4e37d"
+        "sha256": "d71c4565f0205d9064e04c8a4f532bb0073511a5058f84e1c8cc3e0c75ef97a2"
       },
       "component": "treasury:seabank-authenticator"
     },
@@ -38495,14 +38866,14 @@
     {
       "path": "clusters/treasury/components/seabank-authenticator/gateway-k8s.yaml",
       "digest": {
-        "sha256": "7d5da190730a8a90e17f3be79f79a5422685435affa0ae79c7414468cb6047ed"
+        "sha256": "327a88216c6428bfeb437756239ba562c30b22acd3b715daf38bf001b78f6d14"
       },
       "component": "treasury:seabank-authenticator"
     },
     {
       "path": "clusters/treasury/components/seabank-authenticator/httproute-kubernetes.yaml",
       "digest": {
-        "sha256": "9b601c2b69a1695a69372de306a7d597d57c2d69fd69ec14e1d44216aabdbcbd"
+        "sha256": "4b438e6b1c29541958a2a895a434ecde197a9b63a7aad5e6dedd5e12ee2e2930"
       },
       "component": "treasury:seabank-authenticator"
     },
@@ -38510,6 +38881,13 @@
       "path": "clusters/treasury/components/seabank-authenticator/namespace-seabank-authenticator.yaml",
       "digest": {
         "sha256": "3c68499967b32857fe270498f8e619d1702cea4e50c023e7d71bf96a9070c9dc"
+      },
+      "component": "treasury:seabank-authenticator"
+    },
+    {
+      "path": "clusters/treasury/components/seabank-authenticator/networkpolicy-secrets-manager.yaml",
+      "digest": {
+        "sha256": "1da6fbada32fe511b670354bcd0d5ea39e101fbc3761fc5a6802251df82a1e06"
       },
       "component": "treasury:seabank-authenticator"
     },
@@ -38523,7 +38901,7 @@
     {
       "path": "clusters/treasury/components/seabank-authenticator/role-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "4ce086bff75edb6f669d2bf9c47821862e0fa2638e43a03b8555bf816e57906e"
+        "sha256": "1dfd73b96639d392a4c5132f288c0cd8903b76671fe56fae8cadd2823fa62476"
       },
       "component": "treasury:seabank-authenticator"
     },
@@ -38531,6 +38909,13 @@
       "path": "clusters/treasury/components/seabank-authenticator/rolebinding-seabank-authenticator.yaml",
       "digest": {
         "sha256": "9bb14ff1917d2d3a70a05901c38b4d447d6ca610ad6d752b3d762df253b6e107"
+      },
+      "component": "treasury:seabank-authenticator"
+    },
+    {
+      "path": "clusters/treasury/components/seabank-authenticator/service-k8s-secrets-manager.yaml",
+      "digest": {
+        "sha256": "c13a507aaca8db9e191c74ce50da4135e7ed769093391449b3c8bcbca2628abd"
       },
       "component": "treasury:seabank-authenticator"
     },
@@ -38545,6 +38930,13 @@
       "path": "clusters/treasury/components/seabank-authenticator/serviceaccount-seabank-authenticator-impersonator.yaml",
       "digest": {
         "sha256": "50169670ec12595f1ae6ce7acf1279496efa1ac45426c1d41418eb3d0ff8e86a"
+      },
+      "component": "treasury:seabank-authenticator"
+    },
+    {
+      "path": "clusters/treasury/components/seabank-authenticator/serviceaccount-seabank-authenticator-secrets-manager-impersonator.yaml",
+      "digest": {
+        "sha256": "0832d8533db24c54736fee6a17584eba773748da0c4121e9d5850f4518d683c4"
       },
       "component": "treasury:seabank-authenticator"
     },

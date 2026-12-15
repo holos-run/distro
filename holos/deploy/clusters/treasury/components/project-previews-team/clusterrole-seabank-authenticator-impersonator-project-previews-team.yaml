@@ -8,8 +8,8 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
-        - oidc:jeff
-        - oidc:sam-okafor
+        - oidc:jeff@bank.internal
+        - oidc:sam.okafor@bank.internal
       resources:
         - users
       verbs:
@@ -17,8 +17,8 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
-        - /projects/previews-team/roles/editor
-        - /projects/previews-team/roles/owner
+        - oidc:/projects/previews-team/roles/editor
+        - oidc:/projects/previews-team/roles/owner
       resources:
         - groups
       verbs:

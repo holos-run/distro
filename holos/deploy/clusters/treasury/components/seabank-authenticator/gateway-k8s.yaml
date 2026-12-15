@@ -29,3 +29,18 @@ spec:
       - kind: Secret
         name: k8s-tls
       mode: Terminate
+  - allowedRoutes:
+      kinds:
+      - group: gateway.networking.k8s.io
+        kind: HTTPRoute
+      namespaces:
+        from: Same
+    hostname: k8s-secrets-manager.seabank-authenticator.svc
+    name: secrets-manager
+    port: 8443
+    protocol: HTTPS
+    tls:
+      certificateRefs:
+      - kind: Secret
+        name: k8s-secrets-manager-tls
+      mode: Terminate

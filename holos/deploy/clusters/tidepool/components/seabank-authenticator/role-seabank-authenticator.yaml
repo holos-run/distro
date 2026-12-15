@@ -27,6 +27,22 @@ rules:
   verbs:
   - update
 - apiGroups:
+  - authenticator.holos.run
+  resources:
+  - groupgrants
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - authenticator.holos.run
+  resources:
+  - groupgrants/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
   - ""
   resources:
   - events
@@ -49,6 +65,7 @@ rules:
   - ""
   resourceNames:
   - seabank-authenticator-impersonator
+  - seabank-authenticator-secrets-manager-impersonator
   resources:
   - serviceaccounts/token
   verbs:

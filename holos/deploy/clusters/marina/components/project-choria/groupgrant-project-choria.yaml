@@ -9,5 +9,5 @@ spec:
     backendRef:
         name: kubernetes
     groups:
-        - /projects/choria/roles/editor
-        - /projects/choria/roles/owner
+        - oidc:/projects/choria/roles/editor
+        - oidc:/projects/choria/roles/owner

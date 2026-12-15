@@ -8,7 +8,7 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
-        - oidc:jeff
+        - oidc:jeff@bank.internal
       resources:
         - users
       verbs:
@@ -16,8 +16,8 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
-        - /projects/previews/roles/editor
-        - /projects/previews/roles/owner
+        - oidc:/projects/previews/roles/editor
+        - oidc:/projects/previews/roles/owner
       resources:
         - groups
       verbs:

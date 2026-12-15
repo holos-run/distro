@@ -1,0 +1,24 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    labels:
+        holos.run/project: splunk
+    name: seabank-authenticator-impersonator-project-splunk
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - oidc:alex@bank.internal
+      resources:
+        - users
+      verbs:
+        - impersonate
+    - apiGroups:
+        - ""
+      resourceNames:
+        - oidc:/projects/splunk/roles/editor
+        - oidc:/projects/splunk/roles/owner
+      resources:
+        - groups
+      verbs:
+        - impersonate
