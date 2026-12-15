@@ -58,7 +58,8 @@ import (
 //     own name, and as editors those and the Machines service; one KRO
 //     writes, an App's, never sets spec.adopt.
 //   - A GroupGrant, project-<name>, names the platform authenticator's
-//     Backend and grants only groups under /projects/<name>/.
+//     Backend and grants only groups under /projects/<name>/, as the
+//     authenticator forwards them: oidc:/projects/<name>/ from its 0.25.0.
 //   - No ClusterRoleBinding binds the ClusterRole admin or edit, by anyone
 //     (the kro component's kro-cluster-binding-guard).
 //   - No Backend of holos-authenticator sets spec.impersonation: delegated
@@ -589,7 +590,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				}]
 				content: {
 					expression: "object.metadata.name.startsWith('project-') && size(object.metadata.name) > 8 && object.spec.?groups.orValue([]).all(g, g.startsWith(\(Under)) && size(g) > size(\(Under)))"
-					message:    "A GroupGrant is named project-<name> and grants groups under /projects/<name>/ alone."
+					message:    "A GroupGrant is named project-<name> and grants groups under \(PlatformAuthenticator.oidcNames.group)/projects/<name>/ alone."
 					messageExpression: "object.metadata.name.startsWith('project-') && size(object.metadata.name) > 8 ? 'GroupGrant ' + request.name + ' may grant only groups under ' + \(Under) + ', and ' + object.spec.?groups.orValue([]).filter(g, !(g.startsWith(\(Under)) && size(g) > size(\(Under)))).join(', ') + ' is not.' : 'A GroupGrant is named project-<name>, for the project whose groups it grants, and ' + request.name + ' is not.'"
 				}
 			},

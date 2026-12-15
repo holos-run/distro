@@ -21,7 +21,9 @@ import "encoding/yaml"
 //   - Headlamp's ServiceAccount has no RBAC and no token: the pod does not
 //     mount one, and the token in-cluster mode reads is empty (APIMount).
 //     Nothing a person does in Headlamp acts as Headlamp.
-//   - The audit log names the person, oidc:<username>, as for kubectl.
+//   - The audit log names the person as for kubectl
+//     (PlatformAuthenticator.#User): oidc:<username>, or oidc:<email> from
+//     holos-authenticator 0.25.0.
 //
 // The access token is sent rather than the ID token because Keycloak's
 // audience mappers write to the access token alone: the Client's

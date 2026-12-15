@@ -8,9 +8,11 @@ import (
 // holos-authenticator puts the Kubernetes API server at https://k8s.<domain>
 // behind a Keycloak login (overview §4, interview Q60 to Q63): a person's
 // kubeconfig carries the ID token kubelogin prints for the kubectl client,
-// and the API server sees the request as an impersonation of them,
-// oidc:<username> with their groups by full path, so Kubernetes RBAC does the
-// rest. PlatformAuthenticator (components/holos-authenticator.cue) holds the
+// and the API server sees the request as an impersonation of them, with their
+// groups, as PlatformAuthenticator.#User and #Group name them: oidc:<username>
+// with their groups by full path, or from 0.25.0 (oidcNames) oidc:<email>
+// with oidc:<full path>, so Kubernetes RBAC does the rest.
+// PlatformAuthenticator (components/holos-authenticator.cue) holds the
 // release, the names, and the users and groups that may be impersonated.
 //
 // holos-authenticator is an Envoy external authorization server, gRPC
