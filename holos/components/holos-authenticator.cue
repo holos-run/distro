@@ -114,10 +114,17 @@ PlatformAuthenticator: {
 	// pinned release has oidc.requireEmailVerified, oidc.lowercaseUsername,
 	// oidc.lowercaseGroups and requirePrefix, 0.25.0 and later. Where it is
 	// on, the Backends set all four with both prefixes, and every name below
-	// is the new one; the move renames every kubectl user once, from
+	// is the new one. The move renames every kubectl user once, from
 	// oidc:<username> to oidc:<email>, and every group, from its path to
-	// oidc:<path>, in one sync of the authenticator and the claims together.
-	// Everywhere else the names are as before.
+	// oidc:<path>, in one render but not in one sync: the names are in
+	// several Argo CD Applications, which sync each on its own, the
+	// authenticator's, each claim's project-<name>, app-definition, and the
+	// children KRO writes of each App from it. Until each has synced, a
+	// person whose binding is in one not yet synced is refused, and the old
+	// app-groupgrants policy refuses a claim's new GroupGrant until
+	// app-definition has synced (README.md, holos-authenticator, Bumping to
+	// 0.25.0, which gives the order to sync them in). Everywhere else the
+	// names are as before.
 	oidcNames: {
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
 		released: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 25

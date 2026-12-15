@@ -3554,7 +3554,7 @@ Render and commit. The sync changes the impersonator's `ClusterRole` and the
 The bump is a pin change like any other
 (`go run ./cmd/verify-pins bump holosAuthenticator 0.25.0 <cluster>`,
 Versions, above), and it renames every `kubectl` user and group (The names
-from 0.25.0, above). Check one thing before it.
+from 0.25.0, above). Check one thing before it, and sync it in order.
 
 **People whose email is not verified.** From 0.25.0 both `Backend`s set
 `oidc.requireEmailVerified`, so the manager refuses a token whose
@@ -3589,6 +3589,52 @@ curl -s --cacert root.pem -H "Authorization: Bearer $t" "$a/users/$id" | jq -c '
 The whole user goes back, so nothing else about it changes. Anyone else,
 such as a user made by hand, proves the address first. Nothing keeps the
 flag, so list the users again after adding a person.
+
+**The order of the sync.** The render renames everything at once, but the
+names are in several Argo CD Applications, and each syncs on its own:
+
+- `seabank-authenticator`: both `Backend`s, the impersonators' `ClusterRole`s
+  and `platform-owners-cluster-admin`;
+- each claim's `project-<name>`: its `RoleBinding`s, its `GroupGrant` and its
+  impersonator `ClusterRole`;
+- `app-definition`, where the cluster has it: the admission policies and
+  the App definitions, and, once it has synced, each App's children, which
+  KRO writes again from the new definition.
+
+Until every one has synced, a person whose binding is in one not yet synced
+is refused. Once `seabank-authenticator` has synced, a claim's owners and
+editors are refused in its namespace until its `project-<name>` syncs, and
+an App's creator until KRO has written the App's children; a site owner
+keeps `kubectl`, whose binding syncs with the `Backend`. The admission
+policy `app-groupgrants`, from `app-definition`, holds a claim's
+`GroupGrant` to the groups under `/projects/<name>/` as it names them, so
+until `app-definition` has synced it refuses a claim's new `GroupGrant`,
+under `oidc:/projects/<name>/`: that `project-<name>` sync fails, and Argo CD
+retries it, backing off, ten times. Argo CD polls every 30 seconds
+(`timeout.reconciliation`, Argo CD, above), so left alone the whole move
+syncs within a few minutes, in no set order. To keep the window short and
+the retries out of it, sync by hand, in this order, as soon as the bump
+merges, so that a claim's owners wait only for their own project's sync, and
+an App's creator only from `app-definition`'s to `seabank-authenticator`'s:
+
+```sh
+argocd app sync app-definition
+argocd app sync seabank-authenticator
+argocd app sync project-<name>   # each claim on the cluster
+```
+
+Then check a claim's owner as in Adding a project, step 7 (`kubectl auth
+whoami` names `oidc:<email>`).
+
+**The manager's rollout.** The `Backend`s change in the same sync as the
+manager's image, so until the `Deployment`'s rollout is done, the old pods,
+0.24.4 on most clusters, serve the new `Backend`s: they take the user from `email` and put
+the prefixes on, but do not know `requireEmailVerified`,
+`lowercaseUsername`, `lowercaseGroups` or `requirePrefix`, so they neither
+refuse an unverified email nor lowercase a name. Until then a name with a
+capital letter, which no binding has, is refused, and a person whose email
+is unverified is let in. Nothing calls the console's `Backend` yet (The
+Secrets Manager's Backend, above).
 
 #### Checking holos-authenticator
 
