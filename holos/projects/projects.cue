@@ -356,7 +356,7 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// group is also bound to the edit ClusterRole in the project's namespace,
 	// so editors and their group reach holos-authenticator's allowlist
 	// (#ProjectBoundRoles, #ProjectBoundGroupClaims and
-	// #ProjectBoundUsernames, collections.cue). Nothing in Kubernetes binds
+	// #ProjectBoundMembers, collections.cue). Nothing in Kubernetes binds
 	// the viewer group, so viewers do not.
 	editors: [EMAIL=string]: #Owner & {email: EMAIL}
 	viewers: [EMAIL=string]: #Owner & {email: EMAIL}

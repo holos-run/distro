@@ -4,6 +4,7 @@ import (
 	"list"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 // PlatformAuthenticator names the platform authenticator, the software
@@ -88,46 +89,91 @@ PlatformAuthenticator: {
 		parameters: "k8s-gateway"
 	}
 
-	// usernamePrefix is put in front of a token's preferred_username to make
-	// the impersonated user's name (interview Q62): alice is oidc:alice, and
-	// a realm user named system:admin would be oidc:system:admin, which holds
-	// nothing.
+	// The names a Backend makes of a token, which Kubernetes RBAC compares
+	// with every binding's subjects character for character, as the API
+	// server's own --oidc-username-prefix and --oidc-groups-prefix do:
+	//
+	//   - a person is oidc:<email>, lowercased, from the token's email,
+	//     which the Backend takes only with email_verified true;
+	//   - a group is oidc:<group>, lowercased, from the groups claim's full
+	//     path (Keycloak.groupsClaim): oidc:/platform/owners.
+	//
+	// The prefixes keep a token's names out of the API server's own, such
+	// as system:masters, and requirePrefix makes the Backend refuse any
+	// name without them. That is oidcNames, from 0.25.0. Before it a person
+	// is oidc:<preferred_username> and a group its full path, unprefixed
+	// (interview Q62). #User and #Group are the one spelling of each, which
+	// every binding of a person or a group on the cluster, the allowlists
+	// below and each claim's GroupGrant and impersonator role are written
+	// with.
 	usernamePrefix: "oidc:"
-	usernameClaim:  "preferred_username"
+	groupsPrefix:   "oidc:"
+	usernameClaim:  [if oidcNames.released {"email"}, "preferred_username"][0]
 
-	// users are the realm's usernames the impersonator may impersonate, so
-	// the people who may use kubectl at all: a token for anyone else is
-	// verified, and the API server refuses the impersonation with 403. They
-	// are the resourceNames of the impersonator's users rule, each with
-	// usernamePrefix. Each is one of the platform's people, the site's
-	// owners (Keycloak.users), whose Users keycloak-realm renders, or is an
-	// owner or editor of a project on this cluster, whose claim creates or
-	// adopts them (#ProjectBoundUsernames, collections.cue), each once. Where
-	// the claims' own ClusterRoles alone name their owners and editors
+	// oidcNames is the pin gate for those names. released is whether the
+	// pinned release has oidc.requireEmailVerified, oidc.lowercaseUsername,
+	// oidc.lowercaseGroups and requirePrefix, 0.25.0 and later. Where it is
+	// on, the Backends set all four with both prefixes, and every name below
+	// is the new one; the move renames every kubectl user once, from
+	// oidc:<username> to oidc:<email>, and every group, from its path to
+	// oidc:<path>, in one sync of the authenticator and the claims together.
+	// Everywhere else the names are as before.
+	oidcNames: {
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
+		released: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 25
+		// group is what a group's name starts with: groupsPrefix, or
+		// nothing before the gate.
+		group: [if released {groupsPrefix}, ""][0]
+	}
+
+	// #User is the Kubernetes user a person signs in as: username and email
+	// are their realm user's.
+	#User: {
+		username: string
+		email:    string
+		out:      [if oidcNames.released {usernamePrefix + strings.ToLower(email)}, usernamePrefix + username][0]
+	}
+	// #Group is the Kubernetes group a realm group is forwarded as: claim
+	// is its full path, as the groups claim carries it.
+	#Group: {
+		claim: string
+		out:   [if oidcNames.released {groupsPrefix + strings.ToLower(claim)}, claim][0]
+	}
+
+	// users are the users (#User) the kubectl Backend's impersonator may
+	// impersonate, so the people who may use kubectl at all: a token for
+	// anyone else is verified, and the API server refuses the impersonation
+	// with 403. They are the resourceNames of the impersonator's users rule.
+	// Each is one of the platform's people, the site's owners
+	// (Keycloak.users), whose Users keycloak-realm renders, or is an owner or
+	// editor of a project on this cluster, whose claim creates or adopts
+	// them (#ProjectBoundMembers, collections.cue), each once. Where the
+	// claims' own ClusterRoles alone name their owners and editors
 	// (groupGrants.only), the site's owners alone.
 	users: [...string]
-	users: [for U, _ in {
-		for U, _ in Keycloak.users {(U): true}
-		if !groupGrants.only for U in #ProjectBoundUsernames[Cluster.name] {(U): true}
-	} {U}]
+	users: [for U, E in {
+		for U, P in Keycloak.users {(U): P.email}
+		if !groupGrants.only
+		let M = #ProjectBoundMembers[Cluster.name]
+		for U in list.SortStrings([for U, _ in M {U}]) {(U): M[U]}
+	} {(#User & {username: U, email: E}).out}]
 
-	// groups are the groups, by the full path the groups claim carries
-	// (Keycloak.groupsClaim), that the manager forwards and the impersonator
-	// may impersonate: one list, the Backend's groupMapping.anyOf and the
-	// resourceNames of the impersonator's groups rule, so the two cannot
-	// drift apart. A group in a token but not here is dropped, and logged,
-	// rather than refused: the API server refuses a whole request whose
-	// groups include one the impersonator may not impersonate. Granting a
-	// group something is a binding of its own, such as the cluster-admin
-	// binding of owners in the holos-authenticator component, or the
-	// RoleBindings of the owner and editor groups of each project on this
-	// cluster in its namespace (components/project), whose claims the
-	// ProjectClaim collection adds here (#ProjectBoundGroupClaims,
+	// groups are the groups (#Group) that the kubectl Backend forwards and
+	// its impersonator may impersonate: one list, the Backend's
+	// groupMapping.anyOf and the resourceNames of the impersonator's groups
+	// rule, so the two cannot drift apart. A group in a token but not here
+	// is dropped, and logged, rather than refused: the API server refuses a
+	// whole request whose groups include one the impersonator may not
+	// impersonate. Granting a group something is a binding of its own, such
+	// as the cluster-admin binding of owners in the holos-authenticator
+	// component, or the RoleBindings of the owner and editor groups of each
+	// project on this cluster in its namespace (components/project), whose
+	// claims the ProjectClaim collection adds here (#ProjectBoundGroupClaims,
 	// collections.cue) from the definition the RoleBindings' subjects are
 	// made from. Where the claims' GroupGrants alone add them
 	// (groupGrants.only), the site's owner group alone.
 	groups: [...string]
-	groups: list.Concat([[Keycloak.groups.owners.path], if !groupGrants.only {#ProjectBoundGroupClaims[Cluster.name]}])
+	groups: [for G in list.Concat([[Keycloak.groups.owners.path], if !groupGrants.only {#ProjectBoundGroupClaims[Cluster.name]}]) {(#Group & {claim: G}).out}]
 
 	// backend is the name of the one Backend (components/holos-authenticator),
 	// which a claim's GroupGrant names.

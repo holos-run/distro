@@ -929,7 +929,8 @@ func childEntry(o map[string]any, app string) string {
 // rulesString is RBAC rules as kro-app-guard compares them (#AppRules,
 // components/project/app.cue): each rule's apiGroups, resources, verbs,
 // resourceNames and nonResourceURLs, each list joined by commas, the five by
-// |, the rules by ;, with oidc:<username> as oidc:%u.
+// |, the rules by ;, with the creator's user, oidc:<username> or, from
+// holos-authenticator 0.25.0, oidc:<email> (#AppCreator), as oidc:%u.
 func rulesString(rules []any) string {
 	var out []string
 	for _, r := range rules {
@@ -940,7 +941,7 @@ func rulesString(rules []any) string {
 			l, _ := m[f].([]any)
 			for _, v := range l {
 				s := fmt.Sprint(v)
-				if f == "resourceNames" && strings.HasPrefix(s, "oidc:") && usernameRE.MatchString(strings.TrimPrefix(s, "oidc:")) {
+				if f == "resourceNames" && strings.HasPrefix(s, "oidc:") && creatorRE(strings.TrimPrefix(s, "oidc:")) {
 					s = "oidc:%u"
 				}
 				vs = append(vs, s)
@@ -952,8 +953,15 @@ func rulesString(rules []any) string {
 	return strings.Join(out, ";")
 }
 
-// usernameRE is a creator's username (#AppUsernamePattern).
-var usernameRE = regexp.MustCompile(`^[a-z0-9]+([-.][a-z0-9]+)*$`)
+// usernameRE is a creator's username (#AppUsernamePattern), and emailRE
+// their email (#AppEmailPattern).
+var (
+	usernameRE = regexp.MustCompile(`^[a-z0-9]+([-.][a-z0-9]+)*$`)
+	emailRE    = regexp.MustCompile(`^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$`)
+)
+
+// creatorRE reports whether s is a creator's username or email.
+func creatorRE(s string) bool { return usernameRE.MatchString(s) || emailRE.MatchString(s) }
 
 // TestAppDefinitionRBACAndGuards renders the app-definition and kro
 // components on marina and checks that what KRO may write for an App is

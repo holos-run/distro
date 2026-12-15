@@ -49,9 +49,9 @@ package holos
 //     ConfigMap temporal (Temporal, claim.cue); the temporal component makes
 //     its Temporal namespace (Temporal.claims).
 //
-// The owner and editor groups' claims and the owners' and editors' usernames
+// The owner and editor groups' claims and the owners' and editors' names
 // reach holos-authenticator's allowlist from collections.cue
-// (#ProjectBoundGroupClaims, #ProjectBoundUsernames), so the same definition
+// (#ProjectBoundGroupClaims, #ProjectBoundMembers), so the same definition
 // names the group a RoleBinding binds and the group the authenticator
 // forwards. Where the authenticator's pin gate is on
 // (PlatformAuthenticator.groupGrants), the claim also renders them as

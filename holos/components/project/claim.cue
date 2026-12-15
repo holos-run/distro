@@ -107,11 +107,14 @@ import (
 
 	// Groups are the Keycloak groups of the roles (#ProjectRoleGroupPath),
 	// each with its Group resource's name, the path after projects/ with
-	// dashes.
+	// dashes, and subject, the Kubernetes group holos-authenticator forwards
+	// its claim as (PlatformAuthenticator.#Group), which a binding names.
 	let Groups = {
 		for ROLE in #ProjectRoles {
-			(ROLE): (#ProjectRoleGroupPath & {project: NAME, role: ROLE}) & {
+			let G = #ProjectRoleGroupPath & {project: NAME, role: ROLE}
+			(ROLE): G & {
 				resource: "\(NAME)-roles-\(ROLE)"
+				subject:  (PlatformAuthenticator.#Group & {claim: G.claim}).out
 			}
 		}
 	}
@@ -802,17 +805,18 @@ import (
 		// is bound whether or not the claim names an editor, as its Group
 		// is made either way. The viewer group is bound to nothing.
 		//
-		// The subject is the group's full path with its leading slash,
-		// /projects/<project>/roles/<role>, and the slash is the point. The
-		// realm writes full paths into the groups claim, holos-authenticator
-		// forwards each as an Impersonate-Group header with no prefix, and
-		// the API server compares the header with this subject character
-		// for character. A subject of the bare path, without the slash,
-		// matches nothing: the member has no access, and nothing reports
-		// it. So the subject is the group's claim (#ProjectRoleGroupPath),
-		// the definition the authenticator's allowlist is made from
-		// (#ProjectBoundGroupClaims),
-		// and `grep -r /projects/<project>/roles/owner deploy/` finds both.
+		// The subject is the group as holos-authenticator forwards it,
+		// oidc:/projects/<project>/roles/<role> (PlatformAuthenticator.#Group,
+		// /projects/<project>/roles/<role> before its oidcNames gate), and
+		// the slash is the point. The realm writes full paths into the
+		// groups claim, holos-authenticator forwards each as an
+		// Impersonate-Group header, and the API server compares the header
+		// with this subject character for character. A subject without the
+		// slash or the prefix matches nothing: the member has no access, and
+		// nothing reports it. So the subject is made from the group's claim
+		// (#ProjectRoleGroupPath), the definition the authenticator's
+		// allowlist is made from (#ProjectBoundGroupClaims), and
+		// `grep -r /projects/<project>/roles/owner deploy/` finds both.
 		let Access = #ProjectRoleAccess & {ownerAccess: P.ownerAccess}
 		for ROLE in #ProjectBoundRoles {
 			RoleBinding: "\(NAME)-\(ROLE)s": {
@@ -828,7 +832,7 @@ import (
 				subjects: [{
 					apiGroup: "rbac.authorization.k8s.io"
 					kind:     "Group"
-					name:     Groups[ROLE].claim
+					name:     Groups[ROLE].subject
 				}]
 			}
 		}
@@ -847,9 +851,9 @@ import (
 		// same definition the RoleBindings above bind (#ProjectRoleGroupPath).
 		//
 		// The ClusterRole lets the impersonator impersonate those groups and
-		// the owners and editors, oidc:<username>
-		// (PlatformAuthenticator.usernamePrefix and usernameClaim,
-		// preferred_username), by name, and nothing else; the
+		// the owners and editors, oidc:<email>
+		// (PlatformAuthenticator.#User; oidc:<username> before its oidcNames
+		// gate), by name, and nothing else; the
 		// ClusterRoleBinding gives it to the impersonator. Neither list is
 		// ever empty: the groups are always two names, and a claim with no
 		// owners fails the render at its GroupMembership.
@@ -862,7 +866,7 @@ import (
 		if PlatformAuthenticator.groupGrants.enabled {
 			let HA = PlatformAuthenticator
 			let Impersonator = "\(HA.impersonator)-project-\(NAME)"
-			let BoundGroups = list.SortStrings([for ROLE in #ProjectBoundRoles {Groups[ROLE].claim}])
+			let BoundGroups = list.SortStrings([for ROLE in #ProjectBoundRoles {Groups[ROLE].subject}])
 			GroupGrant: "project-\(NAME)": {
 				metadata: {
 					namespace: HA.namespace
@@ -881,8 +885,8 @@ import (
 						resources: ["users"]
 						verbs: ["impersonate"]
 						resourceNames: list.SortStrings([
-							for USERNAME, _ in {for ROLE in #ProjectBoundRoles for O in members[ROLE] {(O.username): true}} {
-								"\(HA.usernamePrefix)\(USERNAME)"
+							for USERNAME, EMAIL in {for ROLE in #ProjectBoundRoles for O in members[ROLE] {(O.username): O.email}} {
+								(HA.#User & {username: USERNAME, email: EMAIL}).out
 							},
 						]) & [_, ...]
 					},
@@ -1218,7 +1222,7 @@ import (
 				subjects: [{
 					apiGroup: "rbac.authorization.k8s.io"
 					kind:     "Group"
-					name:     Groups.owner.claim
+					name:     Groups.owner.subject
 				}]
 			}
 

@@ -203,14 +203,16 @@ func TestClaimPlaceholder(t *testing.T) {
 		t.Errorf("no %s %s in the placeholder's render", kind, name)
 		return ""
 	}
+	names := clusterOIDCNames(t, "marina")
+	group := func(role string) string { return names.group("/projects/" + placeholderName + "/roles/" + role) }
 	for _, w := range []struct{ kind, name, want string }{
 		{"GroupMembership", placeholderName + "-roles-owner", `"email":"` + placeholderEmail + `"`},
-		{"ClusterRole", "seabank-authenticator-impersonator-project-" + placeholderName, `"oidc:` + placeholderUsername + `"`},
+		{"ClusterRole", "seabank-authenticator-impersonator-project-" + placeholderName, `"` + names.user(placeholderUsername, placeholderEmail) + `"`},
 		{"User", placeholderUsername, `"email":"` + placeholderEmail + `"`},
 		{"ReferenceGrant", "project-" + placeholderName, `"name":"seabank-user-` + placeholderUsername + `"`},
-		{"GroupGrant", "project-" + placeholderName, `"/projects/` + placeholderName + `/roles/owner"`},
-		{"GroupGrant", "project-" + placeholderName, `"/projects/` + placeholderName + `/roles/editor"`},
-		{"RoleBinding", placeholderName + "-editors", `"name":"/projects/` + placeholderName + `/roles/editor"`},
+		{"GroupGrant", "project-" + placeholderName, `"` + group("owner") + `"`},
+		{"GroupGrant", "project-" + placeholderName, `"` + group("editor") + `"`},
+		{"RoleBinding", placeholderName + "-editors", `"name":"` + group("editor") + `"`},
 	} {
 		if got := find(objects, w.kind, w.name); !strings.Contains(got, w.want) {
 			t.Errorf("%s %s: %s, want %s in it", w.kind, w.name, got, w.want)

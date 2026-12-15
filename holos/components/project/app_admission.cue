@@ -114,7 +114,7 @@ AppAdmission: {
 	// deleters are the groups whose members may delete an App, beside its
 	// writers: the site's owners, and system:masters, the cluster's
 	// break-glass credential.
-	deleters: [Keycloak.groups.owners.path, "system:masters"]
+	deleters: [(PlatformAuthenticator.#Group & {claim: Keycloak.groups.owners.path}).out, "system:masters"]
 
 	// argoCDGuard is the policy that refuses Argo CD's write of an App's
 	// object (README, A claim's name and an App's).
@@ -574,8 +574,9 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				resource:   "groupgrants"
 				kind:       "GroupGrant"
 				reconciler: U.authenticator
-				// project-<name> grants groups under /projects/<name>/.
-				let Under = "'/projects/' + object.metadata.name.substring(8) + '/'"
+				// project-<name> grants groups under /projects/<name>/, as the
+				// authenticator forwards them (PlatformAuthenticator.#Group).
+				let Under = "'\(PlatformAuthenticator.oidcNames.group)/projects/' + object.metadata.name.substring(8) + '/'"
 				variables: []
 				// holos-authenticator writes only a GroupGrant's status, and
 				// GroupGrantSpec has no field tagged omitempty.

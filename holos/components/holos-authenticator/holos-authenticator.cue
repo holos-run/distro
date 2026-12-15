@@ -72,8 +72,8 @@ let Labels = {"app.kubernetes.io/name": Name}
 //
 // 0.25.0's, from commit 5acb525, vendored before the tag is pushed and as the
 // release ships it: the Backend CRD, with oidc.requireEmailVerified,
-// oidc.lowercaseUsername, oidc.lowercaseGroups and requirePrefix, and the
-// GroupGrant CRD, unchanged:
+// oidc.lowercaseUsername, oidc.lowercaseGroups and requirePrefix
+// (PlatformAuthenticator.oidcNames), and the GroupGrant CRD, unchanged:
 //
 //	crd/authenticator.holos.run_backends.yaml      sha256:abb120e357fa0363f200895c272520cf59dc752c078efabd0213b48357fea26a
 //	crd/authenticator.holos.run_groupgrants.yaml   sha256:eca341e0759b869b39818be3c0266706c97b37379fda7e9d85da49ccf60d5564
@@ -138,6 +138,17 @@ let Lua = """
 	  end
 	end
 	"""
+
+// OIDCNames are a Backend's oidc fields that make PlatformAuthenticator's
+// names (oidcNames), beside usernameClaim and usernamePrefix: the groups
+// prefix, and the email_verified and lowercase options. The Backend that sets
+// them sets requirePrefix too.
+let OIDCNames = {
+	groupsPrefix:         HA.groupsPrefix
+	requireEmailVerified: true
+	lowercaseUsername:    true
+	lowercaseGroups:      true
+}
 
 // CAMount is where the manager mounts the private root, which it adds to
 // Go's system trust (Deployment, below).
@@ -261,7 +272,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 				apiGroups: [""]
 				resources: ["users"]
 				verbs: ["impersonate"]
-				resourceNames: [for U in HA.users {"\(HA.usernamePrefix)\(U)"}] & [_, ...]
+				resourceNames: HA.users & [_, ...]
 			},
 			{
 				apiGroups: [""]
@@ -284,8 +295,9 @@ holos: spec: artifacts: [(#FileArtifact & {
 		}
 
 		// /platform/owners is cluster-admin (interview Q63), as it is Argo
-		// CD's role:admin. The subject is the group, so access follows
-		// membership in the realm, not this file.
+		// CD's role:admin. The subject is the group, as the Backend forwards
+		// it (PlatformAuthenticator.#Group), so access follows membership in
+		// the realm, not this file.
 		ClusterRoleBinding: "platform-owners-cluster-admin": {
 			roleRef: {
 				apiGroup: "rbac.authorization.k8s.io"
@@ -295,7 +307,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 			subjects: [{
 				apiGroup: "rbac.authorization.k8s.io"
 				kind:     "Group"
-				name:     Keycloak.groups.owners.path
+				name:     (HA.#Group & {claim: Keycloak.groups.owners.path}).out
 			}]
 		}
 
@@ -418,13 +430,15 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 		}
 
-		// The one Backend: k8s.<domain> to this cluster's API server. The
+		// kubectl's Backend: k8s.<domain> to this cluster's API server. The
 		// token's aud must be the kubectl client (interview Q61, ADR 0002),
 		// whose ID token kubelogin already caches for the Substrate shim.
-		// The user is usernamePrefix and preferred_username, oidc:alice
-		// (Q62); the groups are the groups claim's full paths, of which
-		// only HA.groups are forwarded. server.url is what the manager
-		// reports; Envoy dials the API server by the HTTPRoute.
+		// The user and the groups are PlatformAuthenticator's names: from
+		// 0.25.0 (oidcNames) oidc:<email>, with email_verified required,
+		// and oidc:<group>, both lowercased, and a name without its prefix
+		// refused; before it oidc:<preferred_username> and the groups' full
+		// paths. Only HA.groups are forwarded. server.url is what the
+		// manager reports; Envoy dials the API server by the HTTPRoute.
 		Backend: (HA.backend): {
 			metadata: namespace: NS
 			spec: {
@@ -436,7 +450,9 @@ holos: spec: artifacts: [(#FileArtifact & {
 					usernameClaim:  HA.usernameClaim
 					usernamePrefix: HA.usernamePrefix
 					groupsClaim:    Keycloak.groupsClaim
+					if HA.oidcNames.released {OIDCNames}
 				}
+				if HA.oidcNames.released {requirePrefix: true}
 				groupMapping: anyOf: list.SortStrings(HA.groups)
 				groupsHeaderSeparator: Separator
 				serviceAccountRef: name: HA.impersonator

@@ -173,8 +173,6 @@ var (
 	asArgoCD      = identity{user: "system:serviceaccount:argocd:argocd-application-controller", groups: []string{"system:serviceaccounts"}}
 	asController  = identity{user: "system:serviceaccount:seabank-controller:seabank-controller-manager", groups: []string{"system:serviceaccounts"}}
 	asAuthn       = identity{user: "system:serviceaccount:seabank-authenticator:seabank-authenticator", groups: []string{"system:serviceaccounts"}}
-	asOwner       = identity{user: "oidc:jeff", groups: []string{"/platform/owners"}}
-	asPerson      = identity{user: "oidc:bob", groups: []string{"/projects/choria/roles/owner"}}
 	asGC          = identity{user: "system:serviceaccount:kube-system:generic-garbage-collector", groups: []string{"system:serviceaccounts"}}
 )
 
@@ -313,6 +311,17 @@ func setAnnotation(o map[string]any, k, v string) {
 }
 
 // committed are the committed render's objects of marina's components.
+// delegating is a copy of backend that opts into delegated impersonation,
+// which app-backend-impersonation refuses. The CRD refuses impersonation with
+// requirePrefix, so the copy drops requirePrefix: the refusal is the policy's.
+func delegating(backend map[string]any) map[string]any {
+	b := copyObject(backend)
+	spec := b["spec"].(map[string]any)
+	delete(spec, "requirePrefix")
+	spec["impersonation"] = map[string]any{"groups": []any{"/platform/owners"}}
+	return b
+}
+
 func committed(t *testing.T, components ...string) []map[string]any {
 	t.Helper()
 	var out []map[string]any
@@ -472,6 +481,8 @@ func TestAdmissionPolicies(t *testing.T) {
 		t.Skipf("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS, or %s=1 to fail", envtestVar)
 	}
 	s := startAPIServer(t, assets)
+	names := clusterOIDCNames(t, "marina")
+	asOwner, asPerson := marinaIdentities(t)
 
 	appDefinition := committed(t, "app-definition")
 	kro := committed(t, "kro")
@@ -563,8 +574,7 @@ func TestAdmissionPolicies(t *testing.T) {
 	// And once each binding is loaded; a refused write is the only sign, so
 	// wait for one of the last policy's.
 	waitFor(t, "app-backend-impersonation to hold", func() bool {
-		b := copyObject(findKind(t, authn, "Backend", "kubernetes"))
-		b["spec"].(map[string]any)["impersonation"] = map[string]any{"groups": []any{"/platform/owners"}}
+		b := delegating(findKind(t, authn, "Backend", "kubernetes"))
 		code, _ := s.call("POST", objectPath(b, false), b, &admin, true)
 		return code == 403 || code == 422
 	})
@@ -936,12 +946,12 @@ func TestAdmissionPolicies(t *testing.T) {
 	newGrant := copyObject(grant)
 	meta(newGrant)["name"] = "project-web-shop"
 	delete(meta(newGrant), "annotations")
-	newGrant["spec"].(map[string]any)["groups"] = []any{"/projects/web-shop/roles/owner"}
+	newGrant["spec"].(map[string]any)["groups"] = []any{names.group("/projects/web-shop/roles/owner")}
 	check(write{name: "KRO creates an App's GroupGrant", as: asKRO, method: "POST", obj: asAppChild(newGrant, "web-shop")})
 	check(write{name: "the Machines service creates a GroupGrant", as: asMachinesAPI, method: "POST", obj: newGrant, refuse: "Only Argo CD and KRO may create GroupGrant"})
 	wide := copyObject(newGrant)
-	wide["spec"].(map[string]any)["groups"] = []any{"/platform/owners"}
-	check(write{name: "a GroupGrant of /platform/owners", as: asArgoCD, method: "POST", obj: wide, refuse: "may grant only groups under /projects/web-shop/, and /platform/owners is not"})
+	wide["spec"].(map[string]any)["groups"] = []any{names.group("/platform/owners")}
+	check(write{name: "a GroupGrant of /platform/owners", as: asArgoCD, method: "POST", obj: wide, refuse: "may grant only groups under " + names.group("/projects/web-shop/") + ", and " + names.group("/platform/owners") + " is not"})
 	misnamed := copyObject(newGrant)
 	meta(misnamed)["name"] = "web-shop"
 	otherBackend := copyObject(newGrant)
@@ -971,8 +981,7 @@ func TestAdmissionPolicies(t *testing.T) {
 	// app-backend-impersonation.
 	backend := findKind(t, authn, "Backend", "kubernetes")
 	check(write{name: "the Backend as rendered", as: asArgoCD, method: "POST", obj: backend})
-	imp := copyObject(backend)
-	imp["spec"].(map[string]any)["impersonation"] = map[string]any{"groups": []any{"/platform/owners"}}
+	imp := delegating(backend)
 	check(write{name: "a Backend with delegated impersonation", as: asArgoCD, method: "POST", obj: imp, refuse: "may not set spec.impersonation"})
 
 	// kro-crd-guard: KRO generates the CRDs of the App's definitions and no

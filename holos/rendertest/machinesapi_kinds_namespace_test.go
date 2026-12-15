@@ -222,6 +222,7 @@ func TestAppKindScopeReplaced(t *testing.T) {
 		t.Skipf("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS, or %s=1 to fail", envtestVar)
 	}
 	s := startAPIServer(t, assets)
+	asOwner, asPerson := marinaIdentities(t)
 	component := committed(t, "machines-api")
 	for _, ns := range []string{kindsNS, "tenant"} {
 		s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}})

@@ -135,10 +135,11 @@ func TestSharedEntriesRemoved(t *testing.T) {
 			if len(anyOf) == 0 {
 				t.Error("the Backend's anyOf is empty")
 			}
+			names := clusterOIDCNames(t, cluster)
 			for _, c := range claims {
 				claim := strings.TrimPrefix(filepath.Base(c), "project-")
 				for _, role := range []string{"owner", "editor"} {
-					g := "/projects/" + claim + "/roles/" + role
+					g := names.group("/projects/" + claim + "/roles/" + role)
 					if slices.Contains(groups, g) == grantsOnly || slices.Contains(anyOf, g) == grantsOnly {
 						t.Errorf("%s: the impersonator names it %v and the Backend %v; groupGrantsOnly is %v",
 							g, slices.Contains(groups, g), slices.Contains(anyOf, g), grantsOnly)

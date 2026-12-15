@@ -140,10 +140,10 @@ type machinesPieces struct {
 
 // findMachinesPieces checks each piece's content as it finds it, so a piece
 // that is present but wrong fails, and reports which pieces it found.
-func findMachinesPieces(t *testing.T, claim string, objects []renderedObject) machinesPieces {
+func findMachinesPieces(t *testing.T, names oidcNames, claim string, objects []renderedObject) machinesPieces {
 	t.Helper()
 	var p machinesPieces
-	owner := "/projects/" + claim + "/roles/owner"
+	owner := names.group("/projects/" + claim + "/roles/owner")
 	for _, o := range objects {
 		switch {
 		case o.Kind == "ServiceAccount" && o.Metadata.Name == machinesAppAccount:
@@ -289,7 +289,7 @@ func TestClaimMachinesAPIRender(t *testing.T) {
 		claim := strings.TrimPrefix(filepath.Base(dir), "project-")
 		key := cluster + "/" + claim
 		objects := readRenderedObjects(t, dir)
-		p := findMachinesPieces(t, claim, objects)
+		p := findMachinesPieces(t, clusterOIDCNames(t, cluster), claim, objects)
 
 		for _, o := range objects {
 			if o.Kind != "RoleBinding" && o.Kind != "ClusterRoleBinding" {
