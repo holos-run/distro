@@ -42,6 +42,36 @@ let NS = SM.namespace
 let Name = SM.name
 let Labels = SM.labels
 
+// The vendored release (vendor/<version>), for each version a cluster pins
+// from 0.22.0 (SecretsManager.rbac): the kustomize bases of
+// holos-run/secrets-manager, unmodified, each base's resource files without
+// its kustomization.yaml. config/crd/bases as crd/, config/rbac as rbac/, and
+// config/policy as policy/, without params.yaml, the base's example param,
+// which this component writes from SecretsManager.rbac.param. config/deploy
+// and config/monitoring are not vendored: the controller's Deployment and
+// RBAC are written here, as the console's are, so they carry the
+// distribution's names and the mesh's needs, and the platform has no
+// Prometheus Operator.
+//
+// 0.22.0's, from commit e8bd9b1, vendored before the tag is pushed and as
+// the release ships it:
+//
+//	crd/secrets.holos.run_scheduledgrants.yaml   sha256:e6aa2a4daf527ee923b1cbe77227908512864ddc80d9caab5c8db39410dafcf9
+//	rbac/creator_roles.yaml                      sha256:f3d6780121aed15b8bbdf82be68aea51586b9999d1f3163e8dd0c9debd2c65ff
+//	rbac/organization_roles.yaml                 sha256:9ddd952e5c66fc5a61ff59f01cd98931aebf67ec9bd2635b5a0c6f368a7379e1
+//	rbac/project_roles.yaml                      sha256:571f75b192e0e80f7c82cbfdb909c22d58e186e1117c4e42dcf2ab1d5306b7cb
+//	policy/controller_rbac.yaml                  sha256:455cad91fcf7f6335fdd1abf3d554526b3934da90484fc47ce4c4007c5a68dfe
+//	policy/namespace_create.yaml                 sha256:4de5aca5127a9b7b4eb8fc6421ab9a34a5a8ade896b6e7b18143be8e46f7f97c
+//	policy/namespace_unmanaged.yaml              sha256:eff4dc96080454ae1d395974981edd57f58ecb4e40d824163fefed85c0849fe3
+//	policy/namespace_update.yaml                 sha256:224b882f82fd882f48bb769070bbb5c6c1889212a930153948c2d9a44686c100
+//	policy/param_guard.yaml                      sha256:ce44836be7e3238bf012e65b4f4593c5c211134cf9a9afc32efcd5394044452d
+//	policy/rolebinding_provenance.yaml           sha256:a06a984bfdd2a85d5559a83884c58d8e70d40a2720382e0ce8c4a8065e0fc5bb
+//	policy/rolebinding_subjects.yaml             sha256:373fdb388c8db3e019c79bdb4107304bdc0257fbdd0b988200134f0a7d290667
+//	policy/rolebinding_update.yaml               sha256:127e7d4ed26e45d96f8a400443121d8b968fadef9d9a2fd005259b3f80805b19
+//	policy/scheduledgrant.yaml                   sha256:454edb766df3a2892f2dc6f6cce77485632f130ca4fb992aa72354fd2170213c
+//	policy/secret.yaml                           sha256:ac92453ed05fd3fe5a6dda37ebdb8aa6e25f9bb54072c41cfc5282d2964c9f09
+//	policy/secret_delete.yaml                    sha256:5e19d7518b7003dd3e578b2f872daaccf65a6e1b17606924606d62db7f97a0f1
+
 // CAMount is where trust-manager's private-ca ConfigMap is mounted, and
 // CACert the private root's path in it. The server adds the root to the
 // system pool for its calls to the issuer, discovery and JWKS, through the
