@@ -6,8 +6,8 @@ rules:
 - apiGroups:
   - ""
   resourceNames:
-  - oidc:jeff
-  - oidc:alex
+  - oidc:jeff@bank.internal
+  - oidc:alex@bank.internal
   resources:
   - users
   verbs:
@@ -15,9 +15,9 @@ rules:
 - apiGroups:
   - ""
   resourceNames:
-  - /platform/owners
-  - /projects/splunk/roles/editor
-  - /projects/splunk/roles/owner
+  - oidc:/platform/owners
+  - oidc:/projects/splunk/roles/editor
+  - oidc:/projects/splunk/roles/owner
   resources:
   - groups
   verbs:

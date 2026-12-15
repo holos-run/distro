@@ -182,7 +182,7 @@ spec:
                 - apiGroups:
                     - ""
                   resourceNames:
-                    - oidc:${schema.spec.creator.username}
+                    - oidc:${schema.spec.creator.email}
                   resources:
                     - users
                   verbs:
@@ -190,8 +190,8 @@ spec:
                 - apiGroups:
                     - ""
                   resourceNames:
-                    - /projects/${schema.metadata.name}/roles/editor
-                    - /projects/${schema.metadata.name}/roles/owner
+                    - oidc:/projects/${schema.metadata.name}/roles/editor
+                    - oidc:/projects/${schema.metadata.name}/roles/owner
                   resources:
                     - groups
                   verbs:
@@ -286,8 +286,8 @@ spec:
                 backendRef:
                     name: kubernetes
                 groups:
-                    - /projects/${schema.metadata.name}/roles/editor
-                    - /projects/${schema.metadata.name}/roles/owner
+                    - oidc:/projects/${schema.metadata.name}/roles/editor
+                    - oidc:/projects/${schema.metadata.name}/roles/owner
         - id: groupMembershipAppRolesOwner
           includeWhen:
             - ${schema.spec.creator.username != 'service-account-previews-worker'}
@@ -467,7 +467,7 @@ spec:
             subjects:
                 - apiGroup: rbac.authorization.k8s.io
                   kind: Group
-                  name: /projects/${schema.metadata.name}/roles/editor
+                  name: oidc:/projects/${schema.metadata.name}/roles/editor
         - id: roleBindingAppOwners
           template:
             apiVersion: rbac.authorization.k8s.io/v1
@@ -484,7 +484,7 @@ spec:
             subjects:
                 - apiGroup: rbac.authorization.k8s.io
                   kind: Group
-                  name: /projects/${schema.metadata.name}/roles/owner
+                  name: oidc:/projects/${schema.metadata.name}/roles/owner
         - id: serviceAccountAteClient
           template:
             apiVersion: v1

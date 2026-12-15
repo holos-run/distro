@@ -8,8 +8,8 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
-        - oidc:jeff
-        - oidc:ri-pienaar
+        - oidc:jeff@bank.internal
+        - oidc:ri.pienaar@bank.internal
       resources:
         - users
       verbs:
@@ -17,8 +17,8 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
-        - /projects/hello-app/roles/editor
-        - /projects/hello-app/roles/owner
+        - oidc:/projects/hello-app/roles/editor
+        - oidc:/projects/hello-app/roles/owner
       resources:
         - groups
       verbs:

@@ -12,4 +12,4 @@ roleRef:
 subjects:
     - apiGroup: rbac.authorization.k8s.io
       kind: Group
-      name: /projects/hello-app/roles/editor
+      name: oidc:/projects/hello-app/roles/editor

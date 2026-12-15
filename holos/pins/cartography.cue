@@ -51,8 +51,8 @@ pins: cartography: {
 	}
 
 	holosAuthenticator: {
-		version: "0.22.0"
-		digest:  "sha256:9501a38c3a1ade0d0824cdc0c52f18123038cac67e0e11a394d9f3262ee07d06"
+		version: "0.25.1"
+		digest:  "sha256:785901ea6ec62f7db82fd818a5667bec5e26d1ca4299b33f69507805fbd8e1cf"
 	}
 
 	holosController: {

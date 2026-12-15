@@ -6,7 +6,7 @@ rules:
 - apiGroups:
   - ""
   resourceNames:
-  - oidc:jeff
+  - oidc:jeff@bank.internal
   resources:
   - users
   verbs:
@@ -14,7 +14,7 @@ rules:
 - apiGroups:
   - ""
   resourceNames:
-  - /platform/owners
+  - oidc:/platform/owners
   resources:
   - groups
   verbs:

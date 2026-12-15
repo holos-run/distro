@@ -6,7 +6,7 @@ rules:
 - apiGroups:
   - ""
   resourceNames:
-  - oidc:admin
+  - oidc:admin@example.com
   resources:
   - users
   verbs:
@@ -14,9 +14,9 @@ rules:
 - apiGroups:
   - ""
   resourceNames:
-  - /platform/owners
-  - /projects/sample/roles/editor
-  - /projects/sample/roles/owner
+  - oidc:/platform/owners
+  - oidc:/projects/sample/roles/editor
+  - oidc:/projects/sample/roles/owner
   resources:
   - groups
   verbs:

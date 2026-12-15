@@ -8,7 +8,7 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
-        - oidc:evan
+        - oidc:evan@bank.internal
       resources:
         - users
       verbs:
@@ -16,8 +16,8 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
-        - /projects/ateone/roles/editor
-        - /projects/ateone/roles/owner
+        - oidc:/projects/ateone/roles/editor
+        - oidc:/projects/ateone/roles/owner
       resources:
         - groups
       verbs:

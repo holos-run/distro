@@ -512,21 +512,24 @@ func TestSecretsManagerVendor(t *testing.T) {
 // rbacCluster is the cluster TestSecretsManagerRBACRender and
 // TestSecretsManagerModePins pin, in a copy of the module, to the first
 // release with authorization modes, rbacVersion at its index digest,
-// rbacDigest, and holos-authenticator to the first with the console's
-// Backend, rbacAuthenticator. No cluster pins that authenticator yet, so its
-// digest is a placeholder, which the render only copies into the image.
+// rbacDigest, and holos-authenticator to a release with the console's
+// Backend, rbacAuthenticator, or to one before it, rbacOldAuthenticator, each
+// at its index digest. Both are set whatever the cluster pins, so the tests
+// hold as its pin moves.
 const (
-	rbacCluster             = "tidepool"
-	rbacVersion             = "0.22.0"
-	rbacDigest              = "sha256:8baccdb1496ce4b3557a78fae5a0571313a57ebbc4940bbfa82d0e8971e8a6d3"
-	rbacAuthenticator       = "0.25.0"
-	rbacAuthenticatorDigest = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+	rbacCluster                = "tidepool"
+	rbacVersion                = "0.22.0"
+	rbacDigest                 = "sha256:8baccdb1496ce4b3557a78fae5a0571313a57ebbc4940bbfa82d0e8971e8a6d3"
+	rbacAuthenticator          = "0.25.1"
+	rbacAuthenticatorDigest    = "sha256:785901ea6ec62f7db82fd818a5667bec5e26d1ca4299b33f69507805fbd8e1cf"
+	rbacOldAuthenticator       = "0.22.0"
+	rbacOldAuthenticatorDigest = "sha256:9501a38c3a1ade0d0824cdc0c52f18123038cac67e0e11a394d9f3262ee07d06"
 )
 
 // rbacPins is rbacCluster's file of pins with secretsManager at rbacVersion
 // where release is true, and its own pin elsewhere, with fields, CUE, added
 // to it, and holosAuthenticator at rbacAuthenticator where authenticator is
-// true.
+// true, and at rbacOldAuthenticator where it is false.
 func rbacPins(t *testing.T, release, authenticator bool, fields ...string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("..", "pins", rbacCluster+".cue"))
@@ -550,13 +553,14 @@ func rbacPins(t *testing.T, release, authenticator bool, fields ...string) strin
 		next = strings.TrimSuffix(next, "\t}\n") + "\t\t" + strings.Join(fields, "\n\t\t") + "\n\t}\n"
 	}
 	pins = strings.Replace(pins, cur, next, 1)
+	version, digest := rbacOldAuthenticator, rbacOldAuthenticatorDigest
 	if authenticator {
-		cur := block("holosAuthenticator")
-		next := regexp.MustCompile(`\n\t\tversion: +"[^"]*"`).ReplaceAllString(cur, fmt.Sprintf("\n\t\tversion: %q", rbacAuthenticator))
-		next = regexp.MustCompile(`\n\t\tdigest: +"[^"]*"`).ReplaceAllString(next, fmt.Sprintf("\n\t\tdigest: %q", rbacAuthenticatorDigest))
-		pins = strings.Replace(pins, cur, next, 1)
+		version, digest = rbacAuthenticator, rbacAuthenticatorDigest
 	}
-	return pins
+	cur = block("holosAuthenticator")
+	next = regexp.MustCompile(`\n\t\tversion: +"[^"]*"`).ReplaceAllString(cur, fmt.Sprintf("\n\t\tversion: %q", version))
+	next = regexp.MustCompile(`\n\t\tdigest: +"[^"]*"`).ReplaceAllString(next, fmt.Sprintf("\n\t\tdigest: %q", digest))
+	return strings.Replace(pins, cur, next, 1)
 }
 
 // TestSecretsManagerRBACRender renders, in a copy of the module,

@@ -6,6 +6,7 @@ metadata:
 spec:
   hostnames:
   - k8s.marina.bank.internal
+  - k8s-secrets-manager.seabank-authenticator.svc
   parentRefs:
   - group: gateway.networking.k8s.io
     kind: Gateway

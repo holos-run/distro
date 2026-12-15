@@ -62,8 +62,8 @@ pins: shipyard: {
 	// atespace hook Job (pins.cue). Shipyard starts on them: it has no older
 	// render to move from.
 	holosAuthenticator: {
-		version:         "0.24.4"
-		digest:          "sha256:fb60e1a1f33bca6c106dba6ee9428741a7338086290e0d10a74e2dad03498198"
+		version:         "0.25.1"
+		digest:          "sha256:785901ea6ec62f7db82fd818a5667bec5e26d1ca4299b33f69507805fbd8e1cf"
 		groupGrantsOnly: true
 	}
 

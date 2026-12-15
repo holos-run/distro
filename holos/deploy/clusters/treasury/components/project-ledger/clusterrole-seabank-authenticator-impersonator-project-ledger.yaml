@@ -8,7 +8,7 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
-        - oidc:bob
+        - oidc:bob@bank.internal
       resources:
         - users
       verbs:
@@ -16,8 +16,8 @@ rules:
     - apiGroups:
         - ""
       resourceNames:
-        - /projects/ledger/roles/editor
-        - /projects/ledger/roles/owner
+        - oidc:/projects/ledger/roles/editor
+        - oidc:/projects/ledger/roles/owner
       resources:
         - groups
       verbs:

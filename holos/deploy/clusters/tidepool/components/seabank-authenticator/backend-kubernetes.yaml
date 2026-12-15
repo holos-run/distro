@@ -6,17 +6,22 @@ metadata:
 spec:
   groupMapping:
     anyOf:
-    - /platform/owners
-    - /projects/sample/roles/editor
-    - /projects/sample/roles/owner
+    - oidc:/platform/owners
+    - oidc:/projects/sample/roles/editor
+    - oidc:/projects/sample/roles/owner
   groupsHeaderSeparator: '|'
   host: k8s.tidepool.localhost
   oidc:
     clientID: kubectl
     groupsClaim: groups
+    groupsPrefix: 'oidc:'
     issuerURL: https://keycloak.tidepool.localhost/realms/default
-    usernameClaim: preferred_username
+    lowercaseGroups: true
+    lowercaseUsername: true
+    requireEmailVerified: true
+    usernameClaim: email
     usernamePrefix: 'oidc:'
+  requirePrefix: true
   server:
     url: https://kubernetes.default.svc
   serviceAccountRef:

@@ -9,5 +9,5 @@ spec:
     backendRef:
         name: kubernetes
     groups:
-        - /projects/holos-run/roles/editor
-        - /projects/holos-run/roles/owner
+        - oidc:/projects/holos-run/roles/editor
+        - oidc:/projects/holos-run/roles/owner

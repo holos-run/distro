@@ -25,3 +25,4 @@ spec:
             limit: 10
         syncOptions:
             - ServerSideApply=true
+            - SkipDryRunOnMissingResource=true

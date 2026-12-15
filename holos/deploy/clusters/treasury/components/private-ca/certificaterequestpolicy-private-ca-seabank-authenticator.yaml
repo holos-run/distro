@@ -7,6 +7,7 @@ spec:
         dnsNames:
             required: true
             values:
+                - k8s-secrets-manager.seabank-authenticator.svc
                 - k8s.treasury.bank.internal
         isCA: false
     selector:

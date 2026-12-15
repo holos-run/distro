@@ -81,6 +81,8 @@ let Labels = {"app.kubernetes.io/name": Name}
 //	crd/authenticator.holos.run_backends.yaml      sha256:abb120e357fa0363f200895c272520cf59dc752c078efabd0213b48357fea26a
 //	crd/authenticator.holos.run_groupgrants.yaml   sha256:eca341e0759b869b39818be3c0266706c97b37379fda7e9d85da49ccf60d5564
 //
+// 0.25.1's are 0.25.0's, byte for byte: the release only adds a signer.
+//
 // The manager's Deployment and RBAC are written here rather than vendored
 // from the release's config/deploy, so they carry the brand's names and the
 // mesh's needs.
