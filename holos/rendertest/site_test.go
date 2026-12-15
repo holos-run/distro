@@ -257,6 +257,11 @@ func TestSiteData(t *testing.T) {
 			t.Fatalf("%s: the render wrote no file", tree)
 		}
 
+		authDirs, err := filepath.Glob(filepath.Join(tree, "components", "*-authenticator"))
+		if err != nil || len(authDirs) != 1 {
+			t.Fatalf("%s: authenticator components %v, want one: %v", tree, authDirs, err)
+		}
+		names := renderOIDCNames(t, authDirs[0])
 		for _, tc := range []struct {
 			file string
 			want []string
@@ -298,7 +303,7 @@ func TestSiteData(t *testing.T) {
 			},
 			{
 				file: "components/*-authenticator/clusterrole-*-authenticator-impersonator.yaml",
-				want: []string{"- oidc:admin", "- oidc:second-owner"},
+				want: []string{"- " + names.user("admin", "admin@example.com") + "\n", "- " + names.user("second-owner", "second.owner@example.net") + "\n"},
 			},
 			{
 				file: "components/quay/configmap-quay-config-template.yaml",

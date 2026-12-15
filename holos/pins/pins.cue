@@ -128,6 +128,15 @@ import (
 	// synced: in one change with the version the shared entry could leave
 	// before the claim's own object arrives, as the two are in different
 	// Applications. cue vet refuses either on an older release.
+	//
+	// From holosAuthenticator 0.25.0 a person is oidc:<email>, which the
+	// Backends take only from a token whose email_verified is true, and a
+	// group oidc:<group> (PlatformAuthenticator.oidcNames). Nothing in the
+	// platform sets a realm user's emailVerified: holos-controller's User has
+	// no field for it, and every User adopts the realm's user as it is. So
+	// before the bump, list each cluster's realm users whose email is not
+	// verified, and fix the people among them, or they lose kubectl, Headlamp
+	// and the console (README.md, holos-authenticator, Bumping to 0.25.0).
 	HA=holosAuthenticator: {
 		#Image
 		groupGrantsOnly?: bool

@@ -651,7 +651,7 @@ bindingGaps: {
 // each to a ClusterRole in the project's namespace (#ProjectRoleAccess), in
 // the order of #ProjectRoles: owner and editor. viewer is bound to nothing.
 // These are the roles whose group and members reach holos-authenticator's
-// allowlist (#ProjectBoundGroupClaims, #ProjectBoundUsernames).
+// allowlist (#ProjectBoundGroupClaims, #ProjectBoundMembers).
 #ProjectBoundRoles: ["owner", "editor"]
 
 // #ProjectRoleAccess is the built-in ClusterRole each bound role's group holds
@@ -721,19 +721,18 @@ bindingGaps: {
 	}
 }
 
-// #ProjectBoundUsernames are the Keycloak usernames of the owners and editors
-// (#ProjectBoundRoles) of every project a cluster takes, by cluster name,
-// sorted, each once however many projects or roles they are in, which
-// holos-authenticator adds to the users it may impersonate. Without it a
-// member's token would be verified and the impersonation refused. Not the
-// viewers: their group is bound to nothing.
-#ProjectBoundUsernames: {
+// #ProjectBoundMembers are the owners and editors (#ProjectBoundRoles) of
+// every project a cluster takes, by cluster name, each once however many
+// projects or roles they are in, as their Keycloak username and their email,
+// from which holos-authenticator makes the users it may impersonate
+// (PlatformAuthenticator.#User). Without it a member's token would be
+// verified and the impersonation refused. Not the viewers: their group is
+// bound to nothing.
+#ProjectBoundMembers: {
 	for CLUSTER, PROJECTS in clusterProjects {
-		(CLUSTER): list.SortStrings([
-			for USERNAME, _ in {
-				for P in PROJECTS for ROLE in #ProjectBoundRoles for O in P[ROLE+"s"] {(O.username): true}
-			} {USERNAME},
-		])
+		(CLUSTER): {
+			for P in PROJECTS for ROLE in #ProjectBoundRoles for O in P[ROLE+"s"] {(O.username): O.email}
+		}
 	}
 }
 

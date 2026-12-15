@@ -114,7 +114,9 @@ import (
 	// username is the member's Keycloak username, which their tokens carry
 	// as preferred_username, and so the name Quay knows them by and, for an
 	// owner or an editor, the user holos-authenticator impersonates them as,
-	// oidc:<username>. It defaults to the email's local part, lower-cased, with
+	// oidc:<username>, before its 0.25.0, which impersonates them as
+	// oidc:<email> (PlatformAuthenticator.#User, components/holos-authenticator.cue).
+	// It defaults to the email's local part, lower-cased, with
 	// each run of anything outside [a-z0-9] turned to a dash and the dashes at
 	// either end trimmed: alice.smith@bank.internal is alice-smith. A member whose username is
 	// something else sets it here. A member who is already one of the realm's
@@ -356,7 +358,7 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// group is also bound to the edit ClusterRole in the project's namespace,
 	// so editors and their group reach holos-authenticator's allowlist
 	// (#ProjectBoundRoles, #ProjectBoundGroupClaims and
-	// #ProjectBoundUsernames, collections.cue). Nothing in Kubernetes binds
+	// #ProjectBoundMembers, collections.cue). Nothing in Kubernetes binds
 	// the viewer group, so viewers do not.
 	editors: [EMAIL=string]: #Owner & {email: EMAIL}
 	viewers: [EMAIL=string]: #Owner & {email: EMAIL}

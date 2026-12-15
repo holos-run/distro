@@ -14,12 +14,14 @@ import (
 var editorAccess = map[string]string{"admin": "edit", "edit": "edit", "view": "view"}
 
 // editorSample is a claim of the collection that names an editor, and the
-// editor's username: hello-app on marina names ri.pienaar@bank.internal
-// (projects/hello-app.cue), whose username is ri-pienaar.
+// editor's username and email: hello-app on marina names
+// ri.pienaar@bank.internal (projects/hello-app.cue), whose username is
+// ri-pienaar.
 const (
 	editorSampleCluster  = "marina"
 	editorSampleClaim    = "hello-app"
 	editorSampleUsername = "ri-pienaar"
+	editorSampleEmail    = "ri.pienaar@bank.internal"
 )
 
 // TestClaimRoleBindings checks, in the committed tree, every claim on every
@@ -29,7 +31,8 @@ const (
 // reaches neither (README.md, Editors and viewers).
 //
 //   - RoleBinding <claim>-owners binds the owner group, by its full path with
-//     the leading slash, to the claim's ownerAccess, admin unless its file says
+//     the leading slash as the authenticator forwards it (oidcNames), to the
+//     claim's ownerAccess, admin unless its file says
 //     otherwise, and RoleBinding <claim>-editors binds the editor group to
 //     edit, or view where ownerAccess is view (editorAccess), each in the
 //     claim's namespace with that one subject. The editor
@@ -52,6 +55,7 @@ func TestClaimRoleBindings(t *testing.T) {
 		cluster := filepath.Base(cdir)
 		t.Run(cluster, func(t *testing.T) {
 			grantsOnly := pinFlag(t, cluster, "holosAuthenticator", "groupGrantsOnly")
+			names := clusterOIDCNames(t, cluster)
 			auth := readDocs(t, filepath.Join(cdir, "components", "seabank-authenticator"))
 			anyOf := strs(field(find(auth, "Backend", "kubernetes"), "spec", "groupMapping", "anyOf"))
 			var shared []string
@@ -72,7 +76,7 @@ func TestClaimRoleBindings(t *testing.T) {
 			}
 			for _, c := range claims {
 				claim := strings.TrimPrefix(filepath.Base(c), "project-")
-				group := func(role string) string { return "/projects/" + claim + "/roles/" + role }
+				group := func(role string) string { return names.group("/projects/" + claim + "/roles/" + role) }
 				access := "admin"
 				if data, err := os.ReadFile(filepath.Join("..", "projects", claim+".cue")); err != nil {
 					t.Fatal(err)
@@ -128,14 +132,14 @@ func TestClaimRoleBindings(t *testing.T) {
 					t.Errorf("%s: GroupGrant project-%s grants %v, want %v", claim, claim, got, bound)
 				}
 				for _, r := range role["rules"].([]any) {
-					names := strs(field(r, "resourceNames"))
+					rn := strs(field(r, "resourceNames"))
 					switch res := strs(field(r, "resources")); {
-					case slices.Contains(res, "groups") && !slices.Equal(names, bound):
-						t.Errorf("%s: the impersonator role's groups are %v, want %v", claim, names, bound)
+					case slices.Contains(res, "groups") && !slices.Equal(rn, bound):
+						t.Errorf("%s: the impersonator role's groups are %v, want %v", claim, rn, bound)
 					case slices.Contains(res, "users") && cluster == editorSampleCluster && claim == editorSampleClaim:
 						sawEditorUser = true
-						if !slices.Contains(names, "oidc:"+editorSampleUsername) {
-							t.Errorf("%s: the impersonator role's users are %v, without its editor oidc:%s", claim, names, editorSampleUsername)
+						if u := names.user(editorSampleUsername, editorSampleEmail); !slices.Contains(rn, u) {
+							t.Errorf("%s: the impersonator role's users are %v, without its editor %s", claim, rn, u)
 						}
 					}
 				}
@@ -233,7 +237,8 @@ projects: "editor-binding-test": {
 // <claim>-editors binds the editor group to edit, or to view where the claim's
 // ownerAccess is view, and the shared seabank-authenticator's impersonator
 // ClusterRole and Backend, which cartography keeps without groupGrantsOnly, name
-// the editor's user, oidc:eb-editor, and the editor group, and neither the
+// the editor's user (oidc:eb-editor, or oidc:eb-editor@bank.internal from
+// 0.25.0, oidcNames) and the editor group, and neither the
 // viewer's user nor the viewer group.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
@@ -279,7 +284,9 @@ func TestClaimEditorFixture(t *testing.T) {
 				}
 			}
 
-			auth := readDocs(t, filepath.Join(base, "seabank-authenticator"))
+			authDir := filepath.Join(base, "seabank-authenticator")
+			names := renderOIDCNames(t, authDir)
+			auth := readDocs(t, authDir)
 			var users, groups []string
 			for _, r := range find(auth, "ClusterRole", "seabank-authenticator-impersonator")["rules"].([]any) {
 				switch res := strs(field(r, "resources")); {
@@ -290,21 +297,21 @@ func TestClaimEditorFixture(t *testing.T) {
 				}
 			}
 			anyOf := strs(field(find(auth, "Backend", "kubernetes"), "spec", "groupMapping", "anyOf"))
-			for _, u := range []string{"oidc:eb-owner", "oidc:eb-editor"} {
-				if !slices.Contains(users, u) {
+			for _, who := range []string{"eb-owner", "eb-editor"} {
+				if u := names.user(who, who+"@bank.internal"); !slices.Contains(users, u) {
 					t.Errorf("the shared impersonator's users %v lack %s", users, u)
 				}
 			}
-			if slices.Contains(users, "oidc:eb-viewer") {
+			if u := names.user("eb-viewer", "eb-viewer@bank.internal"); slices.Contains(users, u) {
 				t.Errorf("the shared impersonator's users %v name the viewer", users)
 			}
 			for _, role := range []string{"owner", "editor"} {
-				g := "/projects/" + claim + "/roles/" + role
+				g := names.group("/projects/" + claim + "/roles/" + role)
 				if !slices.Contains(groups, g) || !slices.Contains(anyOf, g) {
 					t.Errorf("%s: in the impersonator's groups %v, in the Backend's anyOf %v; want both", g, slices.Contains(groups, g), slices.Contains(anyOf, g))
 				}
 			}
-			viewer := "/projects/" + claim + "/roles/viewer"
+			viewer := names.group("/projects/" + claim + "/roles/viewer")
 			if slices.Contains(groups, viewer) || slices.Contains(anyOf, viewer) {
 				t.Errorf("%s is on the shared allowlist", viewer)
 			}

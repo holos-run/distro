@@ -557,7 +557,7 @@ func init() {
 		"apiregistration.k8s.io":         {"APIService"},
 		"argoproj.io":                    {"AppProject", "Application"},
 		"ate.dev":                        {"SandboxConfig"},
-		"authenticator.holos.run":        {"Backend"},
+		"authenticator.holos.run":        {"Backend", "GroupGrant"},
 		"cert-manager.io":                {"Certificate", "ClusterIssuer", "Issuer"},
 		"cilium.io":                      {"CiliumClusterwideNetworkPolicy"},
 		"extensions.istio.io":            {"TrafficExtension"},

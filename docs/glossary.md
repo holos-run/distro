@@ -165,7 +165,9 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 **platform authenticator**, **holos-authenticator**
 : The ext_authz server in front of the Kubernetes API at `k8s.treasury.bank.internal` that turns a
   verified Keycloak ID token into impersonation headers, so `kubectl` works with a Keycloak
-  identity. The software is holos-authenticator; it runs as `seabank-authenticator`
+  identity: `oidc:<username>`, or from holos-authenticator 0.25.0 `oidc:<email>`, with groups
+  named `oidc:<full path>`. From 0.25.0 it serves the Secrets Manager on a second, in-cluster host.
+  The software is holos-authenticator; it runs as `seabank-authenticator`
   ([holos-authenticator](../holos/README.md#holos-authenticator)).
 
 **ProjectClaim**

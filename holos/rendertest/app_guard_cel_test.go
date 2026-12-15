@@ -272,7 +272,7 @@ func TestAppGuardCEL(t *testing.T) {
 	refused("an impersonator role naming another user", guard, "CREATE", imp, nil, "its rules are not")
 
 	imp = child("ClusterRole/seabank-authenticator-impersonator-project-" + fixtureName)
-	imp["rules"].([]any)[0].(map[string]any)["resourceNames"] = []any{"oidc:someone-else"}
+	imp["rules"].([]any)[0].(map[string]any)["resourceNames"] = []any{clusterOIDCNames(t, "marina").user("someone-else", "someone-else@example.com")}
 	if matched, failed := guard.admit(t, kroRequest("CREATE", imp), imp, nil); !matched || len(failed) > 0 {
 		t.Errorf("an impersonator role for another creator's username: matched %v, refused %v; want admitted, as the guard cannot see the App", matched, failed)
 	}

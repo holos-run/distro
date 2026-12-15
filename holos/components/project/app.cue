@@ -556,14 +556,16 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						][0]
 						// rules are a Role's or ClusterRole's rules as the guard
 						// compares them (#AppRules), with %s for the App's name
-						// and %u for its creator's username, which the
+						// and %u for its creator as a Kubernetes user, which the
 						// impersonator role names as oidc:%u and nothing else
-						// does.
+						// does: their email, or their username before the
+						// authenticator's oidcNames gate (#AppCreator).
 						rules: [
 							if O.rules != _|_ {
 								let R = (#AppRules & {in: O.rules}).out
-								let U = strings.Replace(R, PlatformAuthenticator.usernamePrefix+PH.owner.username, PlatformAuthenticator.usernamePrefix+"%u", -1)
-								(Pattern & {in: U & !~PH.owner.username}).out
+								let C = (#AppCreator & {email: PH.owner.email, username: PH.owner.username}).out
+								let U = strings.Replace(R, PlatformAuthenticator.usernamePrefix+C, PlatformAuthenticator.usernamePrefix+"%u", -1)
+								(Pattern & {in: U & !~PH.owner.username & !~PH.owner.email}).out
 							},
 							"",
 						][0]
@@ -1302,12 +1304,23 @@ let What = #"request.resource.resource + ' ' + (variables.ns != '' ? variables.n
 	Database: "databases"
 }
 
+// #AppCreator is what the authenticator names an App's creator by, after its
+// username prefix (PlatformAuthenticator.#User): their email from the
+// oidcNames gate on, and their username before it. #AppCreatorPattern is the
+// RE2 of that name's shape.
+#AppCreator: {
+	email:    string
+	username: string
+	out:      [if PlatformAuthenticator.oidcNames.released {email}, username][0]
+}
+#AppCreatorPattern: [if PlatformAuthenticator.oidcNames.released {#AppEmailPattern}, #AppUsernamePattern][0]
+
 // #AppRules are RBAC rules as one string, as the guard compares them: each
 // rule's apiGroups, resources, verbs, resourceNames and nonResourceURLs, each
 // list joined by commas, the five joined by |, and the rules by ;.
 // #AppRulesCEL spells the rules of the object written the same way, with each
-// resourceName that is the authenticator's username prefix and a username of
-// a creator's shape as that prefix and %u, and, where the child the write
+// resourceName that is the authenticator's username prefix and a creator's
+// name of its shape (#AppCreator) as that prefix and %u, and, where the child the write
 // matches has a namePrefix (#DataServiceChild), without each name of a rule
 // on secrets alone that is that prefix and a DNS label: the Secrets of a
 // collection's items, which the definition names by an expression.
@@ -1324,7 +1337,7 @@ let What = #"request.resource.resource + ' ' + (variables.ns != '' ? variables.n
 	let P = PlatformAuthenticator.usernamePrefix
 	let NP = "variables.match[0].?namePrefix.orValue('')"
 	let Item = "(\(NP) != '' && r.?resources.orValue([]) == ['secrets'] && n.startsWith(\(NP)) && n.substring(size(\(NP))).matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'))"
-	let Names = "r.?resourceNames.orValue([]).filter(n, !\(Item)).map(n, n.startsWith('\(P)') && n.substring(\(len(P))).matches('\(#AppUsernamePattern)') ? '\(P)%u' : n)"
+	let Names = "r.?resourceNames.orValue([]).filter(n, !\(Item)).map(n, n.startsWith('\(P)') && n.substring(\(len(P))).matches('\(#AppCreatorPattern)') ? '\(P)%u' : n)"
 	"object.?rules.orValue([]).map(r, r.?apiGroups.orValue([]).join(',') + '|' + r.?resources.orValue([]).join(',') + '|' + r.?verbs.orValue([]).join(',') + '|' + \(Names).join(',') + '|' + r.?nonResourceURLs.orValue([]).join(',')).join(';')"
 }
 

@@ -403,6 +403,8 @@ func TestPersistenceLayerV2GuardCEL(t *testing.T) {
 // delete one, as the namespace controller and the site's owners may; and
 // any other Secret is not matched.
 func TestSetSecretWriters(t *testing.T) {
+	names := clusterOIDCNames(t, "marina")
+	owner, _ := marinaIdentities(t)
 	policy := readYAMLMap(t, filepath.Join(repoRoot(t), marinaComponent("app-definition"), "validatingadmissionpolicy-machines-api-set-secret-writers.yaml"))
 	p := newPolicyEval(t, policy)
 	const (
@@ -445,12 +447,12 @@ func TestSetSecretWriters(t *testing.T) {
 			{"the garbage collector changes data", "UPDATE", gc, nil, secret(name, b), secret(name, a), false},
 			{"the garbage collector deletes", "DELETE", gc, nil, nil, secret(name, a), true},
 			{"the namespace controller deletes", "DELETE", nsc, nil, nil, secret(name, a), true},
-			{"a site owner deletes", "DELETE", "oidc:jeff", []any{"/platform/owners"}, nil, secret(name, a), true},
+			{"a site owner deletes", "DELETE", owner.user, []any{owner.groups[0]}, nil, secret(name, a), true},
 			{"KRO creates", "CREATE", "system:serviceaccount:kro:kro", nil, secret(name, a), nil, false},
 			{"machines-api changes", "UPDATE", "system:serviceaccount:machines-api:machines-api", nil, secret(name, b), secret(name, a), false},
 			{"Argo CD creates", "CREATE", "system:serviceaccount:argocd:argocd-application-controller", nil, secret(name, a), nil, false},
-			{"a root's editor creates", "CREATE", "oidc:someone", []any{"/projects/" + layerFixtureName + "/roles/editor"}, secret(name, a), nil, false},
-			{"a root's editor deletes", "DELETE", "oidc:someone", []any{"/projects/" + layerFixtureName + "/roles/editor"}, nil, secret(name, a), false},
+			{"a root's editor creates", "CREATE", "oidc:someone", []any{names.group("/projects/" + layerFixtureName + "/roles/editor")}, secret(name, a), nil, false},
+			{"a root's editor deletes", "DELETE", "oidc:someone", []any{names.group("/projects/" + layerFixtureName + "/roles/editor")}, nil, secret(name, a), false},
 		} {
 			matched, failed := write(c.op, c.user, c.groups, c.obj, c.old)
 			if !matched {
