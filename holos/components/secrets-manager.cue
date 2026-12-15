@@ -1,9 +1,12 @@
 package holos
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"list"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 // SecretsManager names the Bank of the Salish Sea Secrets Manager (interview
@@ -122,7 +125,9 @@ SecretsManager: {
 	// management-namespaces renders and Argo CD syncs. Today the management
 	// organization and project alone (platform). From 0.22.0 their Namespaces
 	// are the policy param's platformNamespaces (rbac.platform), so an
-	// organization or project added here is one Argo CD may share from git.
+	// organization or project added here is one Argo CD may share from git,
+	// and in the kubernetes mode each grant is a RoleBinding too
+	// (#GitGrant).
 	//
 	// grants are the share-roles and share-users annotations, a list of
 	// grants each, to a group by the full path the groups claim carries
@@ -155,6 +160,23 @@ SecretsManager: {
 		// Namespaces, sorted.
 		all: list.Concat([[for O in organizations {O}], [for P in projects {P}]])
 		namespaces: list.SortStrings([for X in all {X.namespace}])
+
+		// bindings are the RoleBindings of every grant of all, groups
+		// first, each a #GitGrant's binding, which management-namespaces
+		// renders in the kubernetes mode alone.
+		bindings: [
+			for X in all
+			for KIND, GS in {Group: X.grants.roles, User: X.grants.users}
+			for G in GS {
+				(#GitGrant & {
+					namespace:    X.namespace
+					resourceType: X.resourceType
+					kind:         KIND
+					principal:    G.principal
+					role:         G.role
+				}).binding
+			},
+		]
 
 		// The management organization: the SPA lists projects only within
 		// the organization a person has chosen, so without one the
@@ -281,4 +303,63 @@ SecretsManager: {
 #ShareGrant: {
 	principal: string
 	role:      "viewer" | "editor" | "owner"
+}
+
+// #GitGrant is the RoleBinding of one grant git declares on an organization
+// or project Namespace it owns (SecretsManager.git), for the kubernetes
+// authorization mode, where the share annotations decide nothing and the API
+// server decides by RBAC (holos-run/secrets-manager
+// docs/authorization-modes.md, Platform ServiceAccounts). It binds the holos
+// ClusterRole of the Namespace's type and the grant's role,
+// holos-org-<role> or holos-project-<role>, to one subject: a group or a
+// person as the authenticator names them (PlatformAuthenticator.#Group and
+// #User), oidc: and the name, lowercased, which the policy
+// holos-secrets-manager-rolebinding-subjects requires of every binding of a
+// holos role.
+//
+// It carries neither the app.kubernetes.io/managed-by label nor
+// holos.run/source, so the console shows it read-only and never deletes it,
+// and the controller's migration never adopts it. Its name is
+// platform-<type>-<role>-<kind>-<subject>-<hash>: the subject's name, as
+// lowercase letters and digits, at most 40, and the first 8 hex digits of the
+// SHA-256 of the Namespace, the kind and the subject, so two subjects whose
+// names read alike, or one subject's grants in two Namespaces, never share a
+// name or a file of the render. No name the console, the controller or the
+// migration writes starts with platform-: theirs are migration-<role>-,
+// scheduledgrant- and holos-secret-. A grant that changes its role or
+// subject is another name, so Argo CD creates the new binding and prunes the
+// old one: the policy holos-secrets-manager-rolebinding-update lets no one
+// but the console and the controller change a holos binding in place.
+#GitGrant: {
+	namespace:    string
+	resourceType: "organization" | "project"
+	kind:         "Group" | "User"
+	principal:    string
+	role:         "viewer" | "editor" | "owner"
+
+	let Type = {organization: "org", project: "project"}[resourceType]
+	let Subject = [
+		if kind == "Group" {(PlatformAuthenticator.#Group & {claim: principal}).out},
+		(PlatformAuthenticator.#User & {username: principal, email: principal}).out,
+	][0]
+	let Slug = strings.Trim(regexp.ReplaceAll("[^a-z0-9]+", strings.ToLower(principal), "-"), "-")
+	let Short = [if len(Slug) > 40 {strings.TrimRight(strings.SliceRunes(Slug, 0, 40), "-")}, Slug][0]
+	let Hash = strings.SliceRunes(hex.Encode(sha256.Sum256("\(namespace):\(kind):\(Subject)")), 0, 8)
+
+	binding: {
+		metadata: {
+			name:        "platform-\(Type)-\(role)-\(strings.ToLower(kind))-\(Short)-\(Hash)"
+			"namespace": namespace
+		}
+		roleRef: {
+			apiGroup: "rbac.authorization.k8s.io"
+			kind:     "ClusterRole"
+			name:     "holos-\(Type)-\(role)"
+		}
+		subjects: [{
+			apiGroup: "rbac.authorization.k8s.io"
+			"kind":   kind
+			name:     Subject
+		}]
+	}
 }

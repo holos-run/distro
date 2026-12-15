@@ -97,6 +97,24 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 		}
 
+		// In the kubernetes authorization mode (SecretsManager.rbac) the
+		// share annotations decide nothing: the API server decides, by
+		// RBAC. So there each grant above is also a RoleBinding of a holos
+		// role (#GitGrant), which the console shows read-only and never
+		// deletes, and Argo CD writes as the platform ServiceAccount, with
+		// its wildcard rules, so the escalation check passes. The
+		// annotations stay: the render of a Namespace is the same in every
+		// mode, so moving back to shadow finds git's grants already in the
+		// annotations that decide there, with nothing for migrate --reverse
+		// to write of them, and Argo CD prunes the bindings. The
+		// default-share annotations still decide in the kubernetes mode,
+		// through the controller.
+		if SM.rbac.mode == "kubernetes" {
+			for B in SM.git.bindings {
+				RoleBinding: "\(B.metadata.namespace)/\(B.metadata.name)": B
+			}
+		}
+
 		// The server's secrets verbs in each project git owns, and in no
 		// other namespace (components/secrets-manager); a project made in the
 		// UI gets none until git adds it. Not in the kubernetes
