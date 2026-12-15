@@ -3268,8 +3268,9 @@ Kubernetes group such as `system:masters`, and the `Backend` sets
 and `#Group` make each name, and every binding, `GroupGrant`, impersonator
 `ClusterRole`, admission policy and KRO definition the platform renders uses
 them, so the bump to 0.25.0 renames every `kubectl` user and group once, in
-the same render. Below, `oidc:<username>` and a bare full path are the names
-before 0.25.0; read `oidc:<email>` and `oidc:<full path>` on a cluster past it.
+the same render (Bumping to 0.25.0, below). Below, `oidc:<username>` and a
+bare full path are the names before 0.25.0; read `oidc:<email>` and
+`oidc:<full path>` on a cluster past it.
 A kubeconfig needs no change: kubelogin asks for the `email` scope by default.
 
 holos-authenticator 0.22.0, from `holos-run/authenticator`, is an Envoy external
@@ -3547,6 +3548,47 @@ Render and commit. The sync changes the impersonator's `ClusterRole` and the
   deploy/seabank-authenticator`).
 - **The certificate** `k8s` is renewed by cert-manager, and istiod hands it
   to the gateway as it changes.
+
+#### Bumping to 0.25.0
+
+The bump is a pin change like any other
+(`go run ./cmd/verify-pins bump holosAuthenticator 0.25.0 <cluster>`,
+Versions, above), and it renames every `kubectl` user and group (The names
+from 0.25.0, above). Check one thing before it.
+
+**People whose email is not verified.** From 0.25.0 both `Backend`s set
+`oidc.requireEmailVerified`, so the manager refuses a token whose
+`email_verified` is not `true`: the person still signs in to Keycloak, and
+loses `kubectl`, Headlamp and the console. Nothing in the platform sets it.
+holos-controller's `User` has no field for it
+(`components/holos-controller/vendor/<version>/crd/keycloak.holos.run_users.yaml`),
+every `User` the platform renders adopts the realm's user of its email and
+keeps what Keycloak has, and the realm import makes no person. So before
+the bump, on each cluster, list the users of its realm whose email is not
+verified, with the master admin's token `t` (The realm, above):
+
+```sh
+a=https://keycloak.$domain/admin/realms/default
+curl -s --cacert root.pem -H "Authorization: Bearer $t" --get --data emailVerified=false --data max=1000 "$a/users" |
+  jq -r '.[] | [.id, .username, .email // "-"] | @tsv'   # the people to fix, if any
+```
+
+A client's service-account user, `service-account-<client>`, is listed too
+and needs nothing: it signs in to nothing. A person on the list whose email
+is the one the platform knows them by, in `people/` or a claim's members,
+which only an admin may change (the realm's user profile, The realm, above),
+can be marked verified, with their id from the list:
+
+```sh
+id=<the user's id>
+curl -s --cacert root.pem -H "Authorization: Bearer $t" "$a/users/$id" | jq -c '.emailVerified = true' |
+  curl -s --cacert root.pem -X PUT -H "Authorization: Bearer $t" -H 'Content-Type: application/json' \
+  "$a/users/$id" -d @- -w '%{http_code}\n'   # 204
+```
+
+The whole user goes back, so nothing else about it changes. Anyone else,
+such as a user made by hand, proves the address first. Nothing keeps the
+flag, so list the users again after adding a person.
 
 #### Checking holos-authenticator
 
