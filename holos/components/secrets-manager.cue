@@ -39,8 +39,20 @@ SecretsManager: {
 	// clientId is the public client the SPA logs in through, which a
 	// platform controller Client in the server's namespace creates in the
 	// realm, unlike Keycloak.clients, which the realm import creates. It is
-	// also the aud the server requires of every ID token.
+	// also the aud the server requires of every ID token, and the aud the
+	// authenticator's Backend for the console requires
+	// (PlatformAuthenticator.secretsManager).
 	clientId: "secrets-manager"
+
+	// rolesClaim is the claim the server reads a person's roles from, their
+	// groups by full path, its --roles-claim, and the groups claim of the
+	// authenticator's Backend for the console.
+	rolesClaim: Keycloak.groupsClaim
+
+	// principal is the server's mesh identity, its ServiceAccount's, the only
+	// one that may reach the authenticator's Backend for the console
+	// (components/holos-authenticator).
+	principal: "\(Istio.trustDomain)/ns/\(namespace)/sa/\(name)"
 
 	// owners is the group, by the full path the groups claim carries, that
 	// alone may create organizations (Q55) and that owns the platform

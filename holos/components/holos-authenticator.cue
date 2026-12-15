@@ -225,4 +225,39 @@ PlatformAuthenticator: {
 		let P = Cluster.pins.holosAuthenticator
 		only: enabled && [if P.groupGrantsOnly != _|_ {P.groupGrantsOnly}, false][0]
 	}
+
+	// secretsManager is the Backend of the Secrets Manager console
+	// (SecretsManager), whose server is to call the Kubernetes API as the
+	// person signed in to it, with their ID token, so that Kubernetes RBAC
+	// authorizes and the API server's audit log names them. It is the second
+	// Backend, on the same Gateway as kubectl's, at a host of its own that
+	// only pods resolve, and it renders where oidcNames is on: with it the
+	// person and their groups are the names kubectl's Backend makes, and
+	// requirePrefix holds every name to its prefix, which is what lets its
+	// impersonator impersonate any user and any group.
+	//
+	//   - backend is the Backend's name.
+	//   - service is a ClusterIP Service of the gateway's pods, and host its
+	//     name, <service>.<namespace>.svc, the Backend's spec.host and the
+	//     Gateway's second listener's hostname. Not under ingressDomain: the
+	//     ingress Gateway's k8s listener passes k8s.<domain> alone, so the
+	//     host is reached from inside the cluster alone, and an
+	//     AuthorizationPolicy on the Gateway refuses it to any caller but
+	//     the console's pods (SecretsManager.principal).
+	//   - url is the API server's URL as the console is to call it. The
+	//     pinned console release has no setting for it yet.
+	//   - impersonator is the ServiceAccount the manager mints the Backend's
+	//     credential for, with a ClusterRole of its own.
+	//   - certificate is the host's Certificate, from the private CA, whose
+	//     root the console trusts already (--ca-cert).
+	secretsManager: {
+		enabled:      oidcNames.released
+		backend:      SecretsManager.name
+		service:      "k8s-\(SecretsManager.name)"
+		host:         "\(service).\(Self.namespace).svc"
+		url:          "https://\(host)"
+		impersonator: "\(Self.name)-\(SecretsManager.name)-impersonator"
+		listener:     SecretsManager.name
+		certificate:  service
+	}
 }

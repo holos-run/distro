@@ -268,7 +268,7 @@ let Args = [
 	"--issuer=\(Keycloak.issuer)",
 	"--client-id=\(SM.clientId)",
 	"--ca-cert=\(CACert)",
-	"--roles-claim=\(Keycloak.groupsClaim)",
+	"--roles-claim=\(SM.rolesClaim)",
 	"--disable-org-creation",
 	"--org-creator-roles=\(SM.owners)",
 	"--namespace-prefix=\(SM.namespacePrefix)",

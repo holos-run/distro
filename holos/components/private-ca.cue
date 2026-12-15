@@ -82,6 +82,13 @@ PrivateCA: requesters: {
 	// The Kubernetes API's host on holos-authenticator's Gateway
 	// (components/holos-authenticator).
 	(PlatformAuthenticator.namespace): (PlatformAuthenticator.gateway.name): dnsNames: [PlatformAuthenticator.host]
+	// The Secrets Manager console's host on the same Gateway, a Service name,
+	// where the authenticator's release has its Backend
+	// (PlatformAuthenticator.secretsManager).
+	(PlatformAuthenticator.namespace): (PlatformAuthenticator.secretsManager.certificate): {
+		_rendered: PlatformAuthenticator.secretsManager.enabled
+		dnsNames: [PlatformAuthenticator.secretsManager.host]
+	}
 	// The ingress Gateway's wildcard (components/ingress-gateway).
 	(IngressGateway.namespace): wildcard: dnsNames: [IngressGateway.wildcard]
 	// Each deployment provider's zone's wildcard on its listener of the

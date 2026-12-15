@@ -50,6 +50,7 @@ import (
 // ClusterIssuer and ConfigMap. The manager registers no admission webhook.
 
 let HA = PlatformAuthenticator
+let SMB = HA.secretsManager
 let GW = HA.gateway
 let IG = IngressGateway
 let NS = HA.namespace
@@ -236,7 +237,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 				{
 					apiGroups: [""]
 					resources: ["serviceaccounts/token"]
-					resourceNames: [HA.impersonator]
+					resourceNames: [HA.impersonator, if SMB.enabled {SMB.impersonator}]
 					verbs: ["create"]
 				},
 			]
@@ -459,6 +460,121 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 		}
 
+		// The Secrets Manager console's Backend (PlatformAuthenticator.secretsManager)
+		// and what serves it: its impersonator, its Service, its
+		// Certificate, the Gateway's second listener, below, and the policy
+		// that keeps every pod but the console's off its host.
+		if SMB.enabled {
+			// The console's impersonator. requirePrefix makes the Backend
+			// refuse any name without its prefix, so a forwarded user is
+			// always oidc:<email> and a group oidc:<group>, and this
+			// ClusterRole may impersonate any users and groups, with no
+			// resourceNames: RBAC cannot limit impersonate to a prefix, and
+			// the console serves every person of the realm, not only the
+			// ones the kubectl allowlists name. Nothing else: no
+			// serviceaccounts, which would let a name reach a
+			// ServiceAccount's rights, no uids, as the Backend sets no
+			// uidClaim, and no userextras, as it maps no extra. A person
+			// with no binding signs in and is refused by the API server.
+			ServiceAccount: (SMB.impersonator): metadata: namespace: NS
+			ClusterRole: (SMB.impersonator): rules: [{
+				apiGroups: [""]
+				resources: ["users", "groups"]
+				verbs: ["impersonate"]
+			}]
+			ClusterRoleBinding: (SMB.impersonator): {
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     SMB.impersonator
+				}
+				subjects: [{
+					kind:      "ServiceAccount"
+					name:      SMB.impersonator
+					namespace: NS
+				}]
+			}
+
+			// The console's Backend: its own host to this cluster's API
+			// server, for an ID token of the console's client, whose aud
+			// the console's own server requires too, with the console's
+			// roles claim as the groups. The names are kubectl's
+			// Backend's, so one binding serves a person through either.
+			// No groupMapping: every group is forwarded, prefixed, and the
+			// impersonator may impersonate any. spec.impersonation stays
+			// unset, which requirePrefix requires.
+			Backend: (SMB.backend): {
+				metadata: namespace: NS
+				spec: {
+					host: SMB.host
+					server: url: "https://\(APIServer.sni)"
+					oidc: {
+						issuerURL:      Keycloak.issuer
+						clientID:       SecretsManager.clientId
+						usernameClaim:  HA.usernameClaim
+						usernamePrefix: HA.usernamePrefix
+						groupsClaim:    SecretsManager.rolesClaim
+						OIDCNames
+					}
+					requirePrefix:         true
+					groupsHeaderSeparator: Separator
+					serviceAccountRef: name: SMB.impersonator
+				}
+			}
+
+			// The host's name in the cluster: the gateway's pods, as
+			// istiod's k8s-istio Service selects them, on the listener's
+			// port.
+			Service: (SMB.service): {
+				metadata: namespace: NS
+				spec: {
+					selector: "gateway.networking.k8s.io/gateway-name": GW.name
+					ports: [{name: "https", port: 443, targetPort: 443}]
+				}
+			}
+
+			// The host's certificate, as k8s.<domain>'s, below. Its entry
+			// in PrivateCA.requesters names the host.
+			Certificate: (SMB.certificate): {
+				metadata: namespace: NS
+				spec: {
+					PrivateCA.requesters[NS][SMB.certificate]
+					secretName: "\(SMB.certificate)-tls"
+					privateKey: {
+						algorithm: "ECDSA"
+						size:      256
+					}
+					issuerRef: {
+						group: "cert-manager.io"
+						kind:  "ClusterIssuer"
+						name:  PrivateCA.issuer
+					}
+				}
+			}
+
+			// The console's ID token is now a Kubernetes credential, so
+			// only the console's pods may present one at its host: the
+			// gateway refuses a request for the host, in either spelling
+			// the manager matches, from any other mesh identity, and from
+			// a connection with none. A DENY, so the policy leaves
+			// kubectl's host as it is. The manager routes by :authority
+			// alone, so a request for the host on k8s.<domain>'s TLS
+			// connection meets the same rule. It fails closed: a console
+			// whose connection reaches the gateway without its identity is
+			// refused too.
+			AuthorizationPolicy: (SMB.backend): {
+				metadata: namespace: NS
+				spec: {
+					targetRefs: [GatewayRef]
+					action: "DENY"
+					rules: [{
+						from: [{source: notPrincipals: [SecretsManager.principal]}]
+						to: [{operation: hosts: [SMB.host, "\(SMB.host):443"]}]
+					}]
+				}
+			}
+		}
+
 		// k8s.<domain>'s certificate, from the private CA, ECDSA P-256 as the
 		// other gateways', renewed by cert-manager, which istiod hands to
 		// the gateway as it changes. Its name is its entry's in
@@ -518,8 +634,9 @@ holos: spec: artifacts: [(#FileArtifact & {
 					kind:  "ConfigMap"
 					name:  GW.parameters
 				}
-				// One listener, for the one host, which admits only
-				// HTTPRoutes from this namespace, where only git writes.
+				// One listener for each host, kubectl's and the console's,
+				// each admitting only HTTPRoutes from this namespace, where
+				// only git writes.
 				listeners: [{
 					name:     "https"
 					hostname: HA.host
@@ -528,6 +645,19 @@ holos: spec: artifacts: [(#FileArtifact & {
 					tls: {
 						mode: "Terminate"
 						certificateRefs: [{kind: "Secret", name: Certificate[GW.name].spec.secretName}]
+					}
+					allowedRoutes: {
+						kinds: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute"}]
+						namespaces: from: "Same"
+					}
+				}, if SMB.enabled {
+					name:     SMB.listener
+					hostname: SMB.host
+					port:     443
+					protocol: "HTTPS"
+					tls: {
+						mode: "Terminate"
+						certificateRefs: [{kind: "Secret", name: Certificate[SMB.certificate].spec.secretName}]
 					}
 					allowedRoutes: {
 						kinds: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute"}]
@@ -557,8 +687,9 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 		}
 
-		// Every request to the API server. In this namespace, on the
-		// listener that admits only this namespace's routes, so the route
+		// Every request to the API server, for either host. In this
+		// namespace, on the listeners that admit only this namespace's
+		// routes, so the route
 		// to the kubernetes Service in default needs the ReferenceGrant
 		// below. No timeout: Istio sets none on a route unless asked, which
 		// watches, logs -f, exec and port-forward need. The gateway appends to
@@ -570,7 +701,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 			metadata: namespace: NS
 			spec: {
 				parentRefs: [GatewayRef & {namespace: NS}]
-				hostnames: [HA.host]
+				hostnames: [HA.host, if SMB.enabled {SMB.host}]
 				rules: [{
 					filters: [{
 						type: "RequestHeaderModifier"
@@ -625,11 +756,11 @@ holos: spec: artifacts: [(#FileArtifact & {
 		}
 
 		// Every request on the gateway goes to the manager first (the
-		// extension provider in istiod's mesh configuration). The gateway
-		// serves one host, so there is nothing to scope the rule to: a
-		// request for another host gets 404 from the gateway, and one whose
-		// :authority is not exactly HA.host, such as host:443, gets 403
-		// from the manager.
+		// extension provider in istiod's mesh configuration). Every host
+		// the gateway serves is a Backend's, so there is nothing to scope
+		// the rule to: a request for another host gets 404 from the
+		// gateway, or 403 from the manager, which matches :authority
+		// against each Backend's host with the default port removed.
 		AuthorizationPolicy: (GW.name): {
 			metadata: namespace: NS
 			spec: {
