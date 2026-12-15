@@ -3258,6 +3258,20 @@ does the rest. `PlatformAuthenticator` (`components/holos-authenticator.cue`)
 has the release, the names, built from the brand (namespace, `Deployment`,
 `ServiceAccount` and `Service` `seabank-authenticator`), and the users and groups that may be impersonated.
 
+**The names from 0.25.0.** Where a cluster pins holos-authenticator 0.25.0 or
+later (`PlatformAuthenticator.oidcNames`), a person is `oidc:<email>` and a
+group `oidc:<full path>`, both lowercased, such as `oidc:jeff@bank.internal`
+and `oidc:/platform/owners`, and the token's `email_verified` must be true.
+The `oidc:` prefix on groups keeps a realm group from ever naming a
+Kubernetes group such as `system:masters`, and the `Backend` sets
+`requirePrefix`, which holds the manager to that. `PlatformAuthenticator.#User`
+and `#Group` make each name, and every binding, `GroupGrant`, impersonator
+`ClusterRole`, admission policy and KRO definition the platform renders uses
+them, so the bump to 0.25.0 renames every `kubectl` user and group once, in
+the same render. Below, `oidc:<username>` and a bare full path are the names
+before 0.25.0; read `oidc:<email>` and `oidc:<full path>` on a cluster past it.
+A kubeconfig needs no change: kubelogin asks for the `email` scope by default.
+
 holos-authenticator 0.22.0, from `holos-run/authenticator`, is an Envoy external
 authorization server, plaintext gRPC on 9000, and a controller of
 `Backend` resources (`authenticator.holos.run/v1alpha1`) in its own
@@ -3277,7 +3291,8 @@ takes this path:
    gateway, which has no route for it. It verifies the
    token as an ID token (ADR 0002): signature against the realm's JWKS,
    `iss`, `aud` holding `kubectl`, `exp` and `nbf`. It answers OK with
-   three headers to overwrite: `Impersonate-User: oidc:<preferred_username>`,
+   three headers to overwrite: `Impersonate-User: oidc:<preferred_username>`
+   (`oidc:<email>` from 0.25.0),
    `x-impersonate-groups` with the forwarded groups joined by `|`, and
    `Authorization: Bearer <the impersonator's token>`.
 4. The `TrafficExtension` `impersonate-groups`, a few lines of Lua, splits
@@ -3332,14 +3347,15 @@ takes this path:
   exactly against `:authority`, so a client that sends `:443` in `Host` is
   refused as an unknown host. `oidc.clientID` is `kubectl` (Q61, ADR 0002):
   the audience kubelogin's token already has, so one login serves the API
-  and the shim. The user is `oidc:` and `preferred_username` (Q62); the
-  groups are the `groups` claim, forwarded only if in
-  `groupMapping.anyOf`. The credential is a token for
+  and the shim. The user is `oidc:` and `preferred_username` (Q62), or from
+  0.25.0 `oidc:` and the verified `email`, lowercased; the
+  groups are the `groups` claim, `oidc:`-prefixed and lowercased from 0.25.0,
+  forwarded only if in `groupMapping.anyOf`. The credential is a token for
   `seabank-authenticator-impersonator`, minted with the TokenRequest API for
   an hour and renewed.
 - **The allowlist.** `PlatformAuthenticator.users` and `.groups`.
-  The impersonator's `ClusterRole` may impersonate exactly those users, with
-  the `oidc:` prefix, and those groups, and nothing else, so its token can
+  The impersonator's `ClusterRole` may impersonate exactly those users and
+  groups, as the `Backend` names them, and nothing else, so its token can
   become only them. `groups` is also the `Backend`'s `anyOf`, so a group in
   a token but not on the list is dropped, and logged, rather than refusing
   the whole request, which the API server would do for a group the
@@ -3347,7 +3363,7 @@ takes this path:
   API server with 403. `users` is the site's owners (`Keycloak.users`, in the
   garage `jeff`) and the owners and editors of every project on the cluster,
   and `groups` is `/platform/owners` and those projects' owner and editor
-  groups (`#ProjectBoundGroupClaims` and `#ProjectBoundUsernames`, in
+  groups (`#ProjectBoundGroupClaims` and `#ProjectBoundMembers`, in
   `collections.cue`); they come from the ProjectClaim collection (Projects,
   below), so an owner or editor on another cluster is on neither list here.
   A project's viewer group and viewers are on neither, since nothing binds
@@ -3360,7 +3376,7 @@ takes this path:
   a `ClusterRole` and `ClusterRoleBinding`
   `seabank-authenticator-impersonator-project-<claim>` that let the
   impersonator impersonate those groups and the claim's owners and editors,
-  `oidc:<username>`, by name. The manager forwards a group in its `anyOf` or
+  `oidc:<username>` (`oidc:<email>` from 0.25.0), by name. The manager forwards a group in its `anyOf` or
   in any grant naming the Backend; a grant only widens a list that is not
   empty. The shared lists keep each claim's entries beside these, so
   turning the gate on adds objects and removes none. Once every claim's
@@ -3371,8 +3387,32 @@ takes this path:
   Argo CD reads its `Ready` condition (`components/argocd`), and
   `kubectl -n seabank-authenticator get groupgrants` shows the same.
 - **What a group may do** is a binding of its own: `ClusterRoleBinding`
-  `platform-owners-cluster-admin` makes `/platform/owners` `cluster-admin`
-  (Q63), as it is Argo CD's `role:admin`.
+  `platform-owners-cluster-admin` makes `/platform/owners` (from 0.25.0,
+  `oidc:/platform/owners`) `cluster-admin` (Q63), as it is Argo CD's
+  `role:admin`.
+- **The Secrets Manager's Backend.** From 0.25.0
+  (`PlatformAuthenticator.secretsManager`), a second `Backend`,
+  `secrets-manager`, serves the Secrets Manager (below) on its own in-cluster
+  host, `k8s-secrets-manager.seabank-authenticator.svc`: a second listener
+  on the `k8s` Gateway, with the `Certificate` `k8s-secrets-manager` from
+  `private-ca`, the `Service` `k8s-secrets-manager` in front of the gateway's
+  pods, and the `kubernetes` HTTPRoute serving both hosts. It takes the
+  console's ID tokens: `oidc.clientID` is the console's client,
+  `SecretsManager.clientId`, and the groups claim the console's
+  `--roles-claim`, `SecretsManager.rolesClaim`; the user and groups are named
+  as the `kubernetes` Backend names them, `oidc:<email>` and
+  `oidc:<full path>`, with `requirePrefix` and no delegated impersonation.
+  It has no allowlist: its impersonator, the ServiceAccount
+  `seabank-authenticator-secrets-manager-impersonator`, may impersonate any
+  user and any group, and nothing else, not a ServiceAccount and not a UID,
+  and the prefixes keep what it can become to people and realm groups, whose
+  bindings decide the rest. So the host is the console's alone: the `DENY`
+  `AuthorizationPolicy` `secrets-manager` on the `k8s` Gateway refuses it to
+  any source whose mesh identity is not the console's ServiceAccount,
+  `SecretsManager.principal`. A source with no mesh identity is refused too,
+  so it fails closed. The console release the platform pins has no setting
+  for this URL yet, so nothing calls the host until one that has it is
+  pinned (`PlatformAuthenticator.secretsManager.url`).
 - **Streaming.** `get -w`, `logs -f`, `exec`, `exec -i` and
   `port-forward` work with kubectl 1.37, which upgrades to WebSocket
   (`v5.channel.k8s.io`): Envoy passes WebSocket upgrades and the route has
@@ -3445,6 +3485,7 @@ kubectl config set-credentials $cluster-oidc --exec-api-version=client.authentic
   --exec-arg=--oidc-client-id=kubectl --exec-arg=--grant-type=device-code
 kubectl config set-context $cluster-oidc --cluster=$cluster-oidc --user=$cluster-oidc
 kubectl --context $cluster-oidc auth whoami   # oidc:jeff, [/platform/owners system:authenticated]
+    # from holos-authenticator 0.25.0: oidc:jeff@bank.internal, [oidc:/platform/owners system:authenticated]
 ```
 
 The block makes the context `$cluster-oidc` but does not make it current.
@@ -3517,7 +3558,7 @@ apiVersion: authorization.k8s.io/v1
 kind: SubjectAccessReview
 spec:
   user: system:serviceaccount:seabank-authenticator:seabank-authenticator-impersonator
-  resourceAttributes: {verb: impersonate, resource: users, name: "oidc:svc-quay-controller"}
+  resourceAttributes: {verb: impersonate, resource: users, name: "oidc:svc-quay-controller"}   # oidc:svc-quay-controller@<its domain> from 0.25.0
 YAML
 ```
 
@@ -3789,7 +3830,8 @@ holos-authenticator, so Kubernetes RBAC is the only authorization.
 
 Checking it, as a site owner: open the start page's Headlamp link, sign in
 through Keycloak, and see the cluster's namespaces. The API server's audit
-log, and `kubectl auth whoami` beside it, name the same `oidc:<username>`.
+log, and `kubectl auth whoami` beside it, name the same `oidc:<username>`
+(`oidc:<email>` from holos-authenticator 0.25.0).
 
 ### Substrate
 
@@ -6306,7 +6348,8 @@ a creator: `MACHINES_API_CREATOR_CLIENT` (`previews-worker`),
   makes, and every role there sees their members.
 - **What a client-made record's Claim makes.** The Claim composition names
   the creator in three children: the owner group's `GroupMembership`, by
-  email; the impersonator `ClusterRole`, `oidc:<username>`; and the
+  email; the impersonator `ClusterRole`, `oidc:<username>`, or
+  `oidc:<email>` from holos-authenticator 0.25.0 (`#AppCreator`); and the
   `project` ConfigMap's `owners`. For a record of the client the
   `GroupMembership` is left out (`includeWhen` on the creator's username,
   `CreatorClientOwners`, `components/project/app.cue`), since no user of
@@ -6550,7 +6593,9 @@ that allows:
 
 `kro-app-guard` also compares each Role's and ClusterRole's rules with the
 rendered ones, the App's name for `%s` in their `resourceNames` and, in the
-impersonator role, `oidc:` and a username of a creator's shape, and holds a
+impersonator role, `oidc:` and a username of a creator's shape, or from
+holos-authenticator 0.25.0 an email of a creator's shape
+(`#AppCreatorPattern`), and holds a
 namespaced child to, by an anchored pattern, one of `ate-system`,
 `keycloak`, `machines-api`, the authenticator's and `substrate-shim`, or to
 the App's own namespace, and that only if the Namespace was made by the
@@ -7893,7 +7938,9 @@ cluster differs in four places, listed after the steps.
 
    A member's Keycloak username, which their tokens carry as
    `preferred_username` and which the authenticator impersonates an owner as,
-   `oidc:<username>`, is the email's local part, lower-cased, with each run
+   `oidc:<username>`, before holos-authenticator 0.25.0, which impersonates
+   `oidc:<email>` (holos-authenticator, above), is the email's local part,
+   lower-cased, with each run
    of anything outside `[a-z0-9]` turned to a dash and any dash at either
    end trimmed: `alice.smith@` is `alice-smith`, `-alice-@` is `alice`. Set
    it when it is something else:
@@ -8062,6 +8109,7 @@ cluster differs in four places, listed after the steps.
 
    ```sh
    kubectl --context $cluster-oidc auth whoami       # oidc:you, [/projects/my-app/roles/owner system:authenticated]
+       # from holos-authenticator 0.25.0: oidc:you@example.com, [oidc:/projects/my-app/roles/owner system:authenticated]
    kubectl --context $cluster-oidc auth can-i create deployments -n my-app   # yes
    kubectl --context $cluster-oidc auth can-i create deployments -n default  # no
    ```
@@ -8578,7 +8626,7 @@ editor group, `/projects/<name>/roles/editor`, to the built-in `ClusterRole`
 `edit` in `<name>` and nowhere else (`view` where the claim's `ownerAccess` is
 `view`, below), and the editors' usernames and the group
 join holos-authenticator's allowlist as the owners' do (`#ProjectBoundRoles`,
-`#ProjectBoundGroupClaims` and `#ProjectBoundUsernames`, in `collections.cue`;
+`#ProjectBoundGroupClaims` and `#ProjectBoundMembers`, in `collections.cue`;
 on a cluster that pins `holosAuthenticator.groupGrantsOnly`, the claim's own
 `GroupGrant` and impersonator `ClusterRole`, holos-authenticator, above). So
 an editor signs in to `kubectl` through `k8s.$domain` as an owner does
