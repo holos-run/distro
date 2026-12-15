@@ -1,6 +1,8 @@
 package rendertest
 
 import (
+	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -24,9 +26,16 @@ import (
 //     and domain, as the ServiceAccount the param names, with pods the
 //     console's selectors do not select;
 //   - holos-org-creator and holos-namespace-creator bound to the groups the
-//     console's --org-creator-roles names, and never to a system: group;
+//     console's --org-creator-roles names, and never to a system: group, and
+//     holos-unmanaged-namespace-creator bound to no one;
+//   - the param's platform: Argo CD's application controller, as the argocd
+//     component names its ServiceAccount, and the organization and project
+//     Namespaces management-namespaces renders, every one of them and no
+//     other;
 //   - the console reads the param, and in the kubernetes mode its
-//     ServiceAccount holds nothing on Secrets.
+//     ServiceAccount holds nothing on Secrets, and each grant of those
+//     Namespaces is also a RoleBinding of a holos role to the subject the
+//     authenticator names (TestSecretsManagerGitGrants).
 func TestSecretsManagerRBAC(t *testing.T) {
 	clusters, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
 	if err != nil {
@@ -102,6 +111,33 @@ func TestSecretsManagerRBAC(t *testing.T) {
 			}
 			if bindings == 0 {
 				t.Error("no ValidatingAdmissionPolicyBinding")
+			}
+			if b := find(docs, "ClusterRoleBinding", "holos-unmanaged-namespace-creator"); b != nil {
+				t.Errorf("binds holos-unmanaged-namespace-creator to %v, want no one: the policy leaves ServiceAccounts to RBAC", field(b, "subjects"))
+			}
+
+			// The param's platform: Argo CD's application controller, in the
+			// organizations and projects git owns, all of them.
+			argo := find(readDocs(t, filepath.Join(cdir, "components", "argocd")), "ServiceAccount", "argocd-application-controller")
+			if argo == nil {
+				t.Fatal("the argocd component renders no ServiceAccount argocd-application-controller")
+			}
+			wantSA := "system:serviceaccount:" + field(argo, "metadata", "namespace").(string) + ":argocd-application-controller"
+			if got := field(param, "data", "platformServiceAccounts"); got != wantSA {
+				t.Errorf("the param's platformServiceAccounts are %v, want Argo CD's application controller alone, %s", got, wantSA)
+			}
+			var owned []string
+			for _, d := range readDocs(t, filepath.Join(cdir, "components", "management-namespaces")) {
+				if d["kind"] != "Namespace" || field(d, "metadata", "labels", "app.kubernetes.io/managed-by") != "holos.run" {
+					continue
+				}
+				if rt := field(d, "metadata", "labels", "holos.run/resource-type"); rt == "organization" || rt == "project" {
+					owned = append(owned, field(d, "metadata", "name").(string))
+				}
+			}
+			slices.Sort(owned)
+			if got, _ := field(param, "data", "platformNamespaces").(string); len(owned) == 0 || got != strings.Join(owned, ",") {
+				t.Errorf("the param's platformNamespaces are %q, want the organizations and projects management-namespaces renders, %v", got, owned)
 			}
 
 			// The param carries the console's values, and its marker is the
@@ -216,6 +252,99 @@ func TestSecretsManagerRBAC(t *testing.T) {
 				}
 			} else if secrets == nil {
 				t.Errorf("in the %s mode secrets-manager-secrets is not rendered", mode)
+			}
+		})
+	}
+}
+
+// TestSecretsManagerGitGrants checks, on every cluster, the grants of the
+// organizations and projects git owns (SecretsManager.git), which
+// management-namespaces renders. Their share annotations are rendered in every
+// mode. In the kubernetes mode of the Secrets Manager, where the annotations
+// decide nothing, each grant of a share annotation is also a RoleBinding in
+// its Namespace (#GitGrant): of holos-org-<role> or holos-project-<role> to
+// one Group or User, oidc: and the principal, lowercased, as the authenticator
+// names it; with no managed-by label and no holos.run/source, so the console
+// shows it read-only and never deletes it; named platform-, a DNS-1123
+// subdomain that no name of the console, the controller or the migration
+// starts with. In every other mode no binding of a holos role is rendered.
+func TestSecretsManagerGitGrants(t *testing.T) {
+	clusters, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dns1123 := regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`)
+	for _, cdir := range clusters {
+		cluster := filepath.Base(cdir)
+		t.Run(cluster, func(t *testing.T) {
+			param := find(readDocs(t, filepath.Join(cdir, "components", "secrets-manager")), "ConfigMap", "secrets-manager-policy")
+			mode, _ := field(param, "metadata", "annotations", "holos.run/authorization-mode").(string)
+			docs := readDocs(t, filepath.Join(cdir, "components", "management-namespaces"))
+
+			type grant struct{ namespace, role, kind, name string }
+			var want []grant
+			for _, d := range docs {
+				if d["kind"] != "Namespace" {
+					continue
+				}
+				ns, _ := field(d, "metadata", "name").(string)
+				short := map[any]string{"organization": "org", "project": "project"}[field(d, "metadata", "labels", "holos.run/resource-type")]
+				if short == "" {
+					t.Errorf("Namespace %s is no organization or project", ns)
+					continue
+				}
+				for key, kind := range map[string]string{"holos.run/share-roles": "Group", "holos.run/share-users": "User"} {
+					value, ok := field(d, "metadata", "annotations", key).(string)
+					if !ok {
+						continue
+					}
+					var grants []struct{ Principal, Role string }
+					if err := json.Unmarshal([]byte(value), &grants); err != nil || len(grants) == 0 {
+						t.Errorf("Namespace %s's %s is %q, want a JSON list of grants: %v", ns, key, value, err)
+					}
+					for _, g := range grants {
+						want = append(want, grant{ns, "holos-" + short + "-" + g.Role, kind, "oidc:" + strings.ToLower(g.Principal)})
+					}
+				}
+			}
+			if len(want) == 0 {
+				t.Fatal("no grant on any organization or project git owns")
+			}
+
+			var got []grant
+			for _, d := range docs {
+				if d["kind"] != "RoleBinding" || !strings.HasPrefix(fmt.Sprint(field(d, "roleRef", "name")), "holos-") {
+					continue
+				}
+				name, _ := field(d, "metadata", "name").(string)
+				ns, _ := field(d, "metadata", "namespace").(string)
+				if !strings.HasPrefix(name, "platform-") || len(name) > 253 || !dns1123.MatchString(name) {
+					t.Errorf("RoleBinding %s/%s is not a DNS-1123 name starting platform-", ns, name)
+				}
+				if field(d, "metadata", "labels", "app.kubernetes.io/managed-by") != nil || field(d, "metadata", "annotations", "holos.run/source") != nil {
+					t.Errorf("RoleBinding %s/%s carries the managed-by label or holos.run/source, so the console would manage it", ns, name)
+				}
+				subjects, _ := field(d, "subjects").([]any)
+				if len(subjects) != 1 || field(subjects[0], "apiGroup") != "rbac.authorization.k8s.io" {
+					t.Errorf("RoleBinding %s/%s binds %v, want one User or Group", ns, name, subjects)
+					continue
+				}
+				if field(d, "roleRef", "kind") != "ClusterRole" || field(d, "roleRef", "apiGroup") != "rbac.authorization.k8s.io" {
+					t.Errorf("RoleBinding %s/%s refers to %v, want a ClusterRole", ns, name, field(d, "roleRef"))
+				}
+				got = append(got, grant{ns, fmt.Sprint(field(d, "roleRef", "name")), fmt.Sprint(field(subjects[0], "kind")), fmt.Sprint(field(subjects[0], "name"))})
+			}
+			if mode != "kubernetes" {
+				if len(got) > 0 {
+					t.Errorf("in the %q mode renders RoleBindings of holos roles %v, want none", mode, got)
+				}
+				return
+			}
+			less := func(a, b grant) int { return strings.Compare(fmt.Sprint(a), fmt.Sprint(b)) }
+			slices.SortFunc(want, less)
+			slices.SortFunc(got, less)
+			if !slices.Equal(got, want) {
+				t.Errorf("in the kubernetes mode the RoleBindings of holos roles are %v, want one for each grant of the share annotations, %v", got, want)
 			}
 		})
 	}
