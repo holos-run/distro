@@ -618,6 +618,68 @@ let Artifact = {
 					ports: [{name: "https", port: ControllerPorts.https, targetPort: "https"}]
 				}
 			}
+
+			// Who may create organizations in the kubernetes mode, where the
+			// console creates one as the person: holos-org-creator, the
+			// create organizations.secrets.holos.run the Namespace admission
+			// policy checks, and holos-namespace-creator, create
+			// namespaces, bound to the groups of SecretsManager.orgCreators,
+			// as the authenticator names them (PlatformAuthenticator.#Group),
+			// the groups --org-creator-roles names in the annotations and
+			// shadow modes. With none, nothing is bound, and no one may: never
+			// system:authenticated. A project's creator needs create
+			// namespaces too, and holds create projects.secrets.holos.run
+			// only as an owner of its organization (holos-org-owner), so
+			// for now only these groups create projects in the kubernetes
+			// mode.
+			if len(SM.orgCreators) > 0 {
+				for ROLE in ["holos-org-creator", "holos-namespace-creator"] {
+					ClusterRoleBinding: (ROLE): {
+						roleRef: {
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "ClusterRole"
+							name:     ROLE
+						}
+						subjects: [for G in SM.orgCreators {
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "Group"
+							name: (PlatformAuthenticator.#Group & {claim: G}).out
+						}]
+					}
+				}
+			}
+
+			// The Namespace admission policy refuses, from anyone but the
+			// control plane and cluster administrators, a Namespace that is
+			// not an organization or project unless they hold
+			// create unmanagednamespaces.secrets.holos.run: RBAC cannot limit
+			// create namespaces by name, so holos-namespace-creator would
+			// otherwise squat names. Argo CD's application controller holds
+			// it through its wildcard rules; the controllers that create
+			// Namespaces of their own get holos-unmanaged-namespace-creator,
+			// on a cluster that takes them: KRO, whose children include a
+			// claim's app Namespaces, and Kargo's management controller and
+			// webhook server, which create a Project's Namespace. Each holds
+			// create namespaces already; this adds the virtual permission
+			// alone.
+			let NamespaceCreators = [
+				if Takes.kro {{name: KRO.serviceAccount, namespace: KRO.namespace}},
+				if Takes.kargo for SA in ["kargo-management-controller", "kargo-webhooks-server"] {{name: SA, namespace: Kargo.namespace}},
+			]
+			if len(NamespaceCreators) > 0 {
+				ClusterRoleBinding: "holos-unmanaged-namespace-creator": {
+					roleRef: {
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "ClusterRole"
+						name:     "holos-unmanaged-namespace-creator"
+					}
+					subjects: [for SA in NamespaceCreators {
+						kind:      "ServiceAccount"
+						name:      SA.name
+						namespace: SA.namespace
+					}]
+				}
+			}
 		}
 	}
 }
