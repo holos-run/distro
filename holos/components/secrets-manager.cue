@@ -3,6 +3,7 @@ package holos
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"list"
 	"regexp"
 	"strconv"
@@ -335,14 +336,22 @@ SecretsManager: {
 // and the controller's migration never adopts it. Its name is
 // platform-<type>-<role>-<kind>-<subject>-<hash>: the subject's name, as
 // lowercase letters and digits, at most 40, and the first 8 hex digits of the
-// SHA-256 of the Namespace, the kind and the subject, so two subjects whose
-// names read alike, or one subject's grants in two Namespaces, never share a
-// name or a file of the render. No name the console, the controller or the
-// migration writes starts with platform-: theirs are migration-<role>-,
-// scheduledgrant- and holos-secret-. A grant that changes its role or
-// subject is another name, so Argo CD creates the new binding and prunes the
-// old one: the policy holos-secrets-manager-rolebinding-update lets no one
-// but the console and the controller change a holos binding in place.
+// SHA-256 of everything else it renders, as JSON, so two subjects whose names
+// read alike, or one subject's grants in two Namespaces, never share a name or
+// a file of the render. No name the console, the controller or the migration
+// writes starts with platform-: theirs are migration-<role>-, scheduledgrant-
+// and holos-secret-.
+//
+// Argo CD never changes one in place: the policy
+// holos-secrets-manager-rolebinding-update lets no one but the console and
+// the controller change a holos binding's subjects, labels or annotations,
+// and roleRef never changes. So any change to what it renders, its role, its
+// subject or a label or annotation added here, is another name, and Argo CD
+// creates the new binding and prunes the old one. Not Replace=true, a PUT the
+// policy refuses as it does an apply, nor Force=true with it, which deletes
+// and creates the binding on every sync, with the grant gone in between. The
+// one field Argo CD writes itself, its tracking annotation, is set when it
+// creates the binding and stays while the Application keeps its name.
 #GitGrant: {
 	namespace:    string
 	resourceType: "organization" | "project"
@@ -357,13 +366,8 @@ SecretsManager: {
 	][0]
 	let Slug = strings.Trim(regexp.ReplaceAll("[^a-z0-9]+", strings.ToLower(principal), "-"), "-")
 	let Short = [if len(Slug) > 40 {strings.TrimRight(strings.SliceRunes(Slug, 0, 40), "-")}, Slug][0]
-	let Hash = strings.SliceRunes(hex.Encode(sha256.Sum256("\(namespace):\(kind):\(Subject)")), 0, 8)
-
-	binding: {
-		metadata: {
-			name:        "platform-\(Type)-\(role)-\(strings.ToLower(kind))-\(Short)-\(Hash)"
-			"namespace": namespace
-		}
+	let Body = {
+		metadata: "namespace": namespace
 		roleRef: {
 			apiGroup: "rbac.authorization.k8s.io"
 			kind:     "ClusterRole"
@@ -374,5 +378,10 @@ SecretsManager: {
 			"kind":   kind
 			name:     Subject
 		}]
+	}
+	let Hash = strings.SliceRunes(hex.Encode(sha256.Sum256(json.Marshal(Body))), 0, 8)
+
+	binding: Body & {
+		metadata: name: "platform-\(Type)-\(role)-\(strings.ToLower(kind))-\(Short)-\(Hash)"
 	}
 }

@@ -4049,14 +4049,20 @@ and the component is as above.
   as the authenticator names it, `oidc:/platform/owners` for the platform
   owners, named `platform-<org|project>-<role>-<group|user>-<subject>-<hash>`,
   a name none of the console's, the controller's or the migration's starts
-  with. They carry
+  with, the hash being of everything else the binding renders. They carry
   neither `app.kubernetes.io/managed-by` nor `holos.run/source`, so the
   console shows them read-only and never deletes them, and the migration
   never adopts them. Argo CD's wildcard rules pass the escalation check.
-  A grant whose role or subject changes is another name: Argo CD creates
-  the new binding and prunes the old one, since
+  Argo CD never changes one in place, since
   `holos-secrets-manager-rolebinding-update` lets no one but the console and
-  the controller change one in place. The share
+  the controller change the subjects, labels or annotations of a holos
+  binding: any change to what one renders, its role, its subject or a label
+  or annotation added in `#GitGrant`, changes its name, so Argo CD creates
+  the new binding and prunes the old one. `Replace=true` would not help, a
+  `PUT` the policy refuses as it does an apply, and `Force=true` with it
+  would delete and create the binding on every sync, with the grant gone in
+  between. Argo CD's own tracking annotation is written when it creates a
+  binding and stays while `management-namespaces` keeps its name. The share
   annotations stay in the kubernetes mode, so the render of a Namespace is
   the same in every mode: moving down to shadow finds git's grants already
   in the annotations that decide there, and Argo CD prunes the bindings once
