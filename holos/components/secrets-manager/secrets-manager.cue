@@ -390,8 +390,243 @@ let Artifact = {
 					namespace: NS
 				}]
 			}
+
+			// The controller (holos-run/secrets-manager docs/controller.md):
+			// secrets-manager controller, the console's image with its
+			// subcommand, which keeps the RBAC of organizations, projects
+			// and Secrets: it binds an organization's or project's creator
+			// owner, keeps the per-secret Roles, applies a project's default
+			// sharing, writes a ScheduledGrant's RoleBinding when it starts,
+			// deletes a RoleBinding past its expiry, and in the shadow mode
+			// converts the share annotations into RoleBindings. In the
+			// annotations mode it writes nothing, and still deletes expired
+			// grants. Its ServiceAccount and RBAC are the release's
+			// config/deploy/controller, by the release's names, which the
+			// controller fence policy names. It is Tier-0: it holds bind and
+			// escalate, which that policy fences to organization and project
+			// Namespaces, per-secret Roles and holos roleRefs.
+			ServiceAccount: (RBAC.controller.name): metadata: namespace: NS
+			ClusterRole: (RBAC.controller.name): rules: [
+				// Organization and project Namespaces, and the controller's
+				// markers on them.
+				{
+					apiGroups: [""]
+					resources: ["namespaces"]
+					verbs: ["get", "list", "watch", "update", "patch"]
+				},
+				// Secret metadata only: it watches Secrets metadata-only, so
+				// its cache never holds Secret data. RBAC cannot say
+				// metadata-only, so this would also list and watch Secrets
+				// with their data, in every Namespace; it holds no get.
+				{
+					apiGroups: [""]
+					resources: ["secrets"]
+					verbs: ["list", "watch"]
+				},
+				// Per-secret Roles, and the RoleBindings of grants. The
+				// per-secret Roles grant what the controller does not hold,
+				// and their names are not known in advance.
+				{
+					apiGroups: ["rbac.authorization.k8s.io"]
+					resources: ["roles", "rolebindings"]
+					verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+				},
+				{
+					apiGroups: ["rbac.authorization.k8s.io"]
+					resources: ["roles"]
+					verbs: ["bind", "escalate"]
+				},
+				// The holos ClusterRoles, to bind them and to re-check, when a
+				// ScheduledGrant starts, that its requester still holds the
+				// role as it is then.
+				{
+					apiGroups: ["rbac.authorization.k8s.io"]
+					resources: ["clusterroles"]
+					resourceNames: [
+						"holos-project-viewer",
+						"holos-project-editor",
+						"holos-project-owner",
+						"holos-org-viewer",
+						"holos-org-editor",
+						"holos-org-owner",
+					]
+					verbs: ["bind", "get"]
+				},
+				{
+					apiGroups: ["secrets.holos.run"]
+					resources: ["scheduledgrants"]
+					verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+				},
+				{
+					apiGroups: ["secrets.holos.run"]
+					resources: ["scheduledgrants/status"]
+					verbs: ["get", "update", "patch"]
+				},
+				// The re-check of a ScheduledGrant's requester, one review
+				// for each permission of the role, and each metrics scrape's
+				// TokenReview and SubjectAccessReview.
+				{
+					apiGroups: ["authorization.k8s.io"]
+					resources: ["subjectaccessreviews"]
+					verbs: ["create"]
+				},
+				{
+					apiGroups: ["authentication.k8s.io"]
+					resources: ["tokenreviews"]
+					verbs: ["create"]
+				},
+				{
+					apiGroups: ["", "events.k8s.io"]
+					resources: ["events"]
+					verbs: ["create", "patch"]
+				},
+			]
+			ClusterRoleBinding: (RBAC.controller.name): {
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     RBAC.controller.name
+				}
+				subjects: [{
+					kind:      "ServiceAccount"
+					name:      RBAC.controller.name
+					namespace: NS
+				}]
+			}
+			// Its leader election Lease, and the marker on the param.
+			Role: (RBAC.controller.name): {
+				metadata: namespace: NS
+				rules: [
+					{
+						apiGroups: ["coordination.k8s.io"]
+						resources: ["leases"]
+						verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+					},
+					{
+						apiGroups: [""]
+						resources: ["configmaps"]
+						resourceNames: [RBAC.param.name]
+						verbs: ["get", "list", "watch"]
+					},
+				]
+			}
+			RoleBinding: (RBAC.controller.name): {
+				metadata: namespace: NS
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "Role"
+					name:     RBAC.controller.name
+				}
+				subjects: [{
+					kind:      "ServiceAccount"
+					name:      RBAC.controller.name
+					namespace: NS
+				}]
+			}
+			// Reading the controller's metrics, which it serves over HTTPS
+			// only to a bearer token the API server authenticates and
+			// authorizes for get on /metrics. The platform has no
+			// Prometheus Operator, so nothing is bound to it yet.
+			ClusterRole: "\(RBAC.controller.name)-metrics-reader": rules: [{
+				nonResourceURLs: ["/metrics"]
+				verbs: ["get"]
+			}]
+
+			// Two replicas, preferably on two nodes, as the authenticator's
+			// manager has: one reconciles, and the other takes the Lease
+			// when it goes. A cluster may run one (#Cluster.sizing). Both
+			// serve metrics, with a self-signed certificate, and probes.
+			// It reaches the API server alone, which every pod reaches as
+			// it does, so it mounts no root. It runs with the console's
+			// prefixes and domain and the param's subject prefix and
+			// controller user, as the release requires.
+			Deployment: (RBAC.controller.name): {
+				metadata: namespace: NS
+				spec: {
+					replicas: Cluster.sizing.replicas.secretsManagerController
+					selector: matchLabels: RBAC.controller.labels
+					template: {
+						metadata: labels: RBAC.controller.labels
+						spec: {
+							serviceAccountName: RBAC.controller.name
+							securityContext: {
+								runAsNonRoot: true
+								runAsUser:    65532
+								runAsGroup:   65532
+								seccompProfile: type: "RuntimeDefault"
+							}
+							topologySpreadConstraints: [{
+								maxSkew:           1
+								topologyKey:       "kubernetes.io/hostname"
+								whenUnsatisfiable: "ScheduleAnyway"
+								labelSelector: matchLabels: RBAC.controller.labels
+							}]
+							containers: [{
+								name:  "controller"
+								image: SM.image
+								args: [
+									"controller",
+									"--leader-elect",
+									"--leader-election-namespace=\(NS)",
+									"--metrics-bind-address=:\(ControllerPorts.https)",
+									"--health-probe-bind-address=:\(ControllerPorts.probes)",
+									"--namespace-prefix=\(SM.namespacePrefix)",
+									"--organization-prefix=\(SM.organizationPrefix)",
+									"--project-prefix=\(SM.projectPrefix)",
+									"--metadata-domain=\(SM.metadataDomain)",
+									"--subject-prefix=\(RBAC.subjectPrefix)",
+									"--controller-user=\(RBAC.controller.user)",
+									"--policy-namespace=\(RBAC.param.namespace)",
+									"--policy-param=\(RBAC.param.name)",
+								]
+								ports: [
+									{name: "https", containerPort: ControllerPorts.https},
+									{name: "probes", containerPort: ControllerPorts.probes},
+								]
+								// The kubelet's probes reach an ambient pod
+								// from 169.254.7.127, which cilium-resources'
+								// policy admits.
+								livenessProbe: httpGet: {
+									path: "/healthz"
+									port: "probes"
+								}
+								readinessProbe: httpGet: {
+									path: "/readyz"
+									port: "probes"
+								}
+								resources: {
+									requests: {cpu: "10m", memory: "64Mi"}
+									limits: memory: "256Mi"
+								}
+								securityContext: {
+									allowPrivilegeEscalation: false
+									readOnlyRootFilesystem:   true
+									capabilities: drop: ["ALL"]
+								}
+							}]
+						}
+					}
+				}
+			}
+
+			// Both replicas' metrics, over HTTPS, for a scraper in the
+			// cluster.
+			Service: (RBAC.controller.name): {
+				metadata: namespace: NS
+				spec: {
+					selector: RBAC.controller.labels
+					ports: [{name: "https", port: ControllerPorts.https, targetPort: "https"}]
+				}
+			}
 		}
 	}
+}
+
+// ControllerPorts are the controller's metrics port, over HTTPS, and its
+// probes' port, the release's defaults.
+let ControllerPorts = {
+	https:  8443
+	probes: 8081
 }
 
 // Args are the server's flags (cli/cli.go at the release):

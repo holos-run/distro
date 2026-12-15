@@ -750,6 +750,9 @@ import (
 			// that calls it (components/holos-authenticator).
 			authenticator:        int & >=1 | *2
 			authenticatorGateway: int & >=1 | *2
+			// secretsManagerController is the Secrets Manager's
+			// controller, which elects a leader (components/secrets-manager).
+			secretsManagerController: int & >=1 | *2
 			// coredns is CoreDNS's Deployment (components/coredns).
 			coredns: int & >=1 | *2
 			// ciliumOperator is Cilium's operator, which keeps off the
@@ -1432,15 +1435,16 @@ clusters: tidepool: {
 	// Keycloak keeps its 1Gi, which its 752 MiB fills three quarters of.
 	sizing: {
 		replicas: {
-			ingressGateway:       1
-			authenticator:        1
-			authenticatorGateway: 1
-			coredns:              1
-			ciliumOperator:       1
-			ateAPIServer:         1
-			ateIDPServer:         1
-			shimGateway:          1
-			gvisorWorkers:        1
+			ingressGateway:           1
+			authenticator:            1
+			authenticatorGateway:     1
+			secretsManagerController: 1
+			coredns:                  1
+			ciliumOperator:           1
+			ateAPIServer:             1
+			ateIDPServer:             1
+			shimGateway:              1
+			gvisorWorkers:            1
 		}
 		memoryRequests: {
 			istiod:            "256Mi"
