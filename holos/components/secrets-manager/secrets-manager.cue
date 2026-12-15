@@ -166,26 +166,27 @@ let Artifact = {
 		// SM.namespacePrefix namespaces with the server's labels is open
 		// hardening.
 		//
-		// From 0.22.0 (SecretsManager.rbac) the ServiceAccount's rights
-		// follow the mode, as the release's console overlays do
-		// (config/deploy/console/<mode>). In annotations and shadow it keeps
-		// these, with patch, which migrate --reverse writes the share
-		// annotations with, impersonating it. In kubernetes the console
-		// calls the API as the person, so the ServiceAccount only lists
-		// namespaces, to find organizations and projects, and SM.secretsRole
-		// and its RoleBindings are not rendered. In every mode it reads the
-		// param, below.
+		// From 0.22.0 (SecretsManager.rbac) the ServiceAccount's rights are
+		// the release's console overlay (config/deploy/console/<mode>) of
+		// SecretsManager.rbac.consoleRights, which is the mode but during a
+		// move between shadow and kubernetes. With annotations' and shadow's
+		// it keeps these, with patch, which migrate --reverse writes the
+		// share annotations with, impersonating it. With kubernetes' the
+		// console calls the API as the person, so the ServiceAccount only
+		// lists namespaces, to find organizations and projects, and
+		// SM.secretsRole and its RoleBindings are not rendered. In every
+		// mode it reads the param, below.
 		ServiceAccount: (Name): metadata: namespace: NS
 		ClusterRole: (Name): rules: [{
 			apiGroups: [""]
 			resources: ["namespaces"]
 			verbs: [
 				if !RBAC.released {["get", "list", "create", "update", "delete"]},
-				if RBAC.asServiceAccount {["get", "list", "create", "update", "patch", "delete"]},
+				if RBAC.serviceAccountWrites {["get", "list", "create", "update", "patch", "delete"]},
 				["list"],
 			][0]
 		}]
-		if RBAC.asServiceAccount {
+		if RBAC.serviceAccountWrites {
 			ClusterRole: (SM.secretsRole): rules: [{
 				apiGroups: [""]
 				resources: ["secrets"]
@@ -702,7 +703,10 @@ let ControllerPorts = {
 //     release's defaults, set as the param carries them, which the
 //     controller runs with too.
 //   - --authorization-mode, the ceiling, SecretsManager.rbac.mode, which the
-//     marker on the param moves with.
+//     marker on the param moves with. SecretsManager.rbac.consoleRights
+//     never moves it: a flag lowered before migrate --reverse has rebuilt
+//     the share annotations would run the console in shadow from the stale
+//     ones.
 //   - --policy-namespace and --policy-param, the param the console reads
 //     the marker from, their defaults.
 //   - --subject-prefix, the prefix of every person and group,

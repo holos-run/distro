@@ -108,7 +108,11 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		// annotations that decide there, with nothing for migrate --reverse
 		// to write of them, and Argo CD prunes the bindings. The
 		// default-share annotations still decide in the kubernetes mode,
-		// through the controller.
+		// through the controller. A cluster that came through shadow also
+		// holds the controller's migration- bindings of these grants, which
+		// the controller never deletes in the kubernetes mode: a grant taken
+		// out of git there loses its binding here and keeps that one until
+		// it is deleted (README.md, Secrets Manager RBAC, Moving the mode).
 		if SM.rbac.mode == "kubernetes" {
 			for B in SM.git.bindings {
 				RoleBinding: "\(B.metadata.namespace)/\(B.metadata.name)": B
@@ -117,10 +121,10 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 
 		// The server's secrets verbs in each project git owns, and in no
 		// other namespace (components/secrets-manager); a project made in the
-		// UI gets none until git adds it. Not in the kubernetes
-		// authorization mode (SecretsManager.rbac), where the server calls
-		// the API as the person and holds nothing on Secrets.
-		if SM.rbac.asServiceAccount {
+		// UI gets none until git adds it. Not where the server's rights are
+		// the kubernetes mode's (SecretsManager.rbac.consoleRights), where
+		// it calls the API as the person and holds nothing on Secrets.
+		if SM.rbac.serviceAccountWrites {
 			for X in SM.git.projects {
 				RoleBinding: "\(X.namespace)/\(SM.secretsRole)": {
 					metadata: {

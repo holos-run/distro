@@ -226,12 +226,25 @@ SecretsManager: {
 		// the console's --authorization-mode and the mode marker on the
 		// param, which move together. In annotations and shadow the share
 		// annotations decide and the console calls the API as its own
-		// ServiceAccount (asServiceAccount); in kubernetes the API server
-		// decides and the console calls it as the person, through the
-		// authenticator's Backend for it (PlatformAuthenticator.secretsManager).
+		// ServiceAccount; in kubernetes the API server decides and the
+		// console calls it as the person, through the authenticator's
+		// Backend for it (PlatformAuthenticator.secretsManager).
+		//
+		// consoleRights is the mode whose rights the console's
+		// ServiceAccount holds, the release's console overlay of that mode
+		// (config/deploy/console/<mode>): the pin
+		// secretsManager.consoleRights, the mode where it is unset, and
+		// shadow while the mode is kubernetes only during a move between the
+		// two (README.md, Secrets Manager RBAC, Moving the mode), which
+		// pins.cue holds it to. It moves the console's RBAC alone, never the
+		// flag or the marker. serviceAccountWrites is whether those are the
+		// annotations and shadow overlays' rights, to read and write
+		// Namespaces and Secrets, which the share annotations' handlers and
+		// migrate --reverse call the API with.
 		let P = Cluster.pins.secretsManager
 		mode: [if P.authorizationMode != _|_ {P.authorizationMode}, "annotations"][0]
-		asServiceAccount: mode != "kubernetes"
+		consoleRights: [if P.consoleRights != _|_ {P.consoleRights}, mode][0]
+		serviceAccountWrites: consoleRights != "kubernetes"
 
 		// param is the admission policies' param, a ConfigMap every
 		// binding with a param names, and the console and the controller

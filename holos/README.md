@@ -3978,10 +3978,11 @@ and the component is as above.
   `--ca-cert`, which issues the `Backend`'s certificate, and
   `--require-email-verified=true`, as the `Backend` requires. A `Role` and
   `RoleBinding` `secrets-manager` let it read the param. Its other rights
-  follow the mode, as the release's console overlays,
-  `config/deploy/console/<mode>`, do: in annotations and shadow the two
-  ClusterRoles of Its RBAC, above, with `patch` added for `migrate
-  --reverse`; in kubernetes `list namespaces` alone, and no
+  are the release's console overlay, `config/deploy/console/<mode>`, of
+  `SecretsManager.rbac.consoleRights`, which is the mode but during a move
+  between shadow and kubernetes (Moving the mode, below): annotations' and
+  shadow's are the two ClusterRoles of Its RBAC, above, with `patch` added
+  for `migrate --reverse`; kubernetes' are `list namespaces` alone, and no
   `secrets-manager-secrets` ClusterRole or `RoleBinding`.
 - **Org creators.** `ClusterRoleBinding`s `holos-org-creator` and
   `holos-namespace-creator` bind those ClusterRoles to the groups of
@@ -4048,19 +4049,26 @@ and the component is as above.
   as the authenticator names it, `oidc:/platform/owners` for the platform
   owners, named `platform-<org|project>-<role>-<group|user>-<subject>-<hash>`,
   a name none of the console's, the controller's or the migration's starts
-  with. They carry neither `app.kubernetes.io/managed-by` nor
-  `holos.run/source`, so the console shows them read-only and never deletes
-  them, and the migration never adopts them. Argo CD's wildcard rules pass
-  the escalation check. A grant whose role or subject changes is another
-  name: Argo CD creates the new binding and prunes the old one, since
+  with. They carry
+  neither `app.kubernetes.io/managed-by` nor `holos.run/source`, so the
+  console shows them read-only and never deletes them, and the migration
+  never adopts them. Argo CD's wildcard rules pass the escalation check.
+  A grant whose role or subject changes is another name: Argo CD creates
+  the new binding and prunes the old one, since
   `holos-secrets-manager-rolebinding-update` lets no one but the console and
-  the controller change one in place. The share annotations stay in the
-  kubernetes mode, so the render of a Namespace is the same in every mode:
-  moving down to shadow finds git's grants already in the annotations that
-  decide there, nothing for `migrate --reverse` to write of them, and Argo
-  CD prunes the bindings, the platform owners keeping their `migration-`
-  bindings from the shadow mode meanwhile. The default sharing annotations
-  still decide in the kubernetes mode, through the controller.
+  the controller change one in place. The share
+  annotations stay in the kubernetes mode, so the render of a Namespace is
+  the same in every mode: moving down to shadow finds git's grants already
+  in the annotations that decide there, and Argo CD prunes the bindings once
+  the pin says shadow, after the conversion has written the `migration-`
+  bindings of those annotations. The default sharing annotations still
+  decide in the kubernetes mode, through the controller. A cluster that came
+  through shadow also holds the controller's `migration-` bindings of git's
+  grants, which it never deletes in the kubernetes mode, so a grant taken out
+  of git there loses its `platform-` binding and keeps its `migration-` one:
+  the move to kubernetes deletes those once (Moving the mode, step 2), and
+  until it has, taking a grant out of git takes deleting its `migration-`
+  binding too.
 - **Secrets and Argo CD's prune.** `holos-secrets-manager-secret-delete`
   refuses a Secret's delete in an organization or project Namespace unless
   it is in the background, and Argo CD prunes in the foreground unless an
@@ -4073,11 +4081,18 @@ and the component is as above.
 **Moving the mode.** The mode is the cluster's pin
 `secretsManager.authorizationMode` in `pins/<cluster>.cue`, `annotations`
 where it is unset: the marker on the param and the console's
-`--authorization-mode` move with it, and the console's ServiceAccount
-rights with them. cue vet refuses any mode but `annotations` before 0.22.0,
-and `shadow` or `kubernetes` before holos-authenticator 0.25.0, whose
-`Backend` the console calls through. Move one step at a time, each in a
-change of its own:
+`--authorization-mode` move with it. The console's ServiceAccount holds the
+rights of the release's console overlay of `secretsManager.consoleRights`,
+the mode where it is unset (`SecretsManager.rbac.consoleRights`):
+annotations' and shadow's are the same, to read and write Namespaces and
+Secrets; kubernetes' are `list namespaces` alone. `consoleRights` moves only
+those rights, never the flag or the marker, and is set only during a move
+between shadow and kubernetes, to `shadow` while the mode is `kubernetes`, so
+the ServiceAccount keeps its rights, or has them back, while the mode moves
+without them. cue vet refuses any other `consoleRights` but the mode's, any
+mode but `annotations` before 0.22.0, and `shadow` or `kubernetes` before
+holos-authenticator 0.25.0, whose `Backend` the console calls through. Move
+one step at a time, each in a change of its own:
 
 1. **`annotations` to `shadow`.** The share annotations still decide; the
    console asks RBAC beside each decision and counts the disagreements
@@ -4087,28 +4102,113 @@ change of its own:
    are in force at once for anyone who calls the Kubernetes API, with
    `kubectl` or Headlamp. Run `secrets-manager migrate --dry-run` against
    the cluster first, and read what it would write.
-2. **`shadow` to `kubernetes`.** Once the disagreements are only the
+2. **`shadow` to `kubernetes`**, once the disagreements are only the
    expected ones (the release's `docs/authorization-modes.md`, Expected
-   disagreements), the API server decides, the console calls it as the
-   person, and its ServiceAccount loses its rights on Namespaces and
-   Secrets in the same sync: Argo CD applies the param's new marker before
-   the console's `Deployment`, which refuses to start in `kubernetes`
-   without it.
+   disagreements), in two changes and a cleanup:
+   1. `authorizationMode: "kubernetes"` with `consoleRights: "shadow"`. The
+      API server decides, the console calls it as the person, and
+      `management-namespaces` renders git's grants as `platform-` bindings.
+      Argo CD applies the param's new marker before the console's
+      `Deployment`, which refuses to start in `kubernetes` without it. The
+      old console pods, whose ceiling is `shadow`, keep deciding from the
+      annotations with the ServiceAccount's rights until the rollout
+      replaces them. Without `consoleRights` the same sync would take those
+      rights from them, and the `secrets-manager-secrets` `RoleBinding`s are
+      in another `Application`, `management-namespaces`, which no sync wave
+      orders against the console's rollout. Wait for
+      `kubectl -n secrets-manager rollout status deploy/secrets-manager`.
+   2. `consoleRights` unset. The ServiceAccount keeps `list namespaces`
+      alone, and Argo CD prunes `secrets-manager-secrets` and its
+      `RoleBinding`s.
+   3. Delete the controller's `migration-` bindings of git's grants, which
+      the shadow mode wrote and the kubernetes mode never deletes, in
+      `SecretsManager.git`'s Namespaces alone, the param's
+      `platformNamespaces`, and only those with a `platform-` binding of the
+      same role and subject beside them. A `migration-` binding there with
+      none is a grant made in the console, such as one to a person, which
+      git renders no `share-users` for: it stays, as RBAC is what decides
+      now. After this, taking a grant out of git revokes it.
 
-Going back down from `kubernetes` is the release's `migrate --reverse`,
-which writes the share annotations back as the console's ServiceAccount
-and sets the marker to `shadow` itself, so it needs the ServiceAccount's
-`patch` first and Argo CD not to put the marker back: the marker is in git,
-and self-heal writes git's `kubernetes` back over it, so the pin goes to
-`shadow` with it, which also gives the ServiceAccount its `patch`. The
-distribution has no step for it yet, so plan it as a change of its own. On
-`SecretsManager.git`'s Namespaces it finds git's grants already in the
-annotations, since the kubernetes mode keeps them; a grant to a group
-someone made there in the console since is written into `share-roles`, and
-self-heal then puts git's back, so that grant is lost: make it in git. Lowering the pin
-alone gives the console back its rights and the lower mode, but the share
-annotations of the organizations and projects made in the console stay as
-they were before the move, and every grant made since is in RBAC alone.
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+for ns in $(kubectl -n secrets-manager get configmap secrets-manager-policy \
+    -o jsonpath='{.data.platformNamespaces}' | tr ',' ' '); do
+  kubectl -n "$ns" get rolebindings -o json | jq -r '
+    [.items[] | select(.metadata.name | startswith("platform-"))
+      | [.roleRef.name, (.subjects | map({kind, name}))]] as $git
+    | .items[] | select(.metadata.annotations["holos.run/source"] == "migration")
+    | select([.roleRef.name, (.subjects | map({kind, name}))] as $b | any($git[]; . == $b))
+    | .metadata.name' |
+    while read -r name; do kubectl -n "$ns" delete rolebinding "$name"; done
+done
+```
+
+Going back down from `kubernetes` is the release's `migrate --reverse`
+(`docs/migration.md`, migrate --reverse): it rebuilds the share annotations
+of every organization, project and Secret from the RBAC in force, and only
+then sets the marker to `shadow` itself; it refuses unless the marker says
+`kubernetes`. **Lowering the pin from `kubernetes` without `--reverse`
+brings revoked grants back**: the marker goes to `shadow`, the conversion
+makes RBAC follow the share annotations as they were at the move up, every
+grant revoked since is in force again and every grant made since is gone.
+Never set the marker by hand either. The way down, a step at a time:
+
+1. **Put the console's grants on git's Namespaces in git.** `--reverse`
+   writes every grant RBAC holds in `SecretsManager.git`'s Namespaces into
+   their share annotations, and `management-namespaces`' self-heal puts
+   git's back over each annotation git renders, so a grant made there in the
+   console since the move up, to a group or wherever git renders the
+   annotation, is lost unless it is in `SecretsManager.git`: put it there,
+   and let it sync.
+2. **The console's rights back.** `consoleRights: "shadow"`, the mode still
+   `kubernetes`, and let it sync. The ServiceAccount gets `patch` on
+   Namespaces and Secrets, which `--reverse` writes the share annotations
+   with, impersonating it, and `secrets-manager-secrets` and its
+   `RoleBinding`s, which the console calls the API with once it follows the
+   marker down. The console still runs in `kubernetes`.
+3. **Pause Argo CD, and stop the console.** The marker is in git, so
+   `secrets-manager`'s self-heal would put `kubernetes` back over the
+   `shadow` `--reverse` writes, and the console, whose ceiling is still
+   `kubernetes`, would follow it back up within 10 seconds. On a cluster
+   that promotes, turn auto-promotion off first
+   ([docs/bootstrap-and-break-glass.md](../docs/bootstrap-and-break-glass.md),
+   Freeze), since a promotion syncs the root. Then turn automation off on
+   the root, `argocd-apps`, which renders its children's `syncPolicy` and
+   would put theirs back, and on `secrets-manager`, and scale the console to
+   0, so no one shares while `--reverse` reads RBAC. Keep this window short:
+   nothing syncs `secrets-manager` while it is open.
+4. **`migrate --reverse`**, as a cluster administrator, which holds the
+   impersonation and the param it needs, from the release the cluster pins.
+   Read the dry run first; if a concurrent change fails the run, run it
+   again. Then `migrate --dry-run` should delete nothing it should keep and
+   create nothing revoked.
+5. **`authorizationMode: "shadow"`**, `consoleRights` unset, which is the
+   marker `--reverse` wrote. Once it is merged, sync the root, which turns
+   automation back on. On a cluster that promotes, promote its `Freight` by
+   hand first, and sync the root only once it is on it, then turn
+   auto-promotion back on: a root that heals itself on the older `Freight`
+   would put `kubernetes` back. The console comes back at one replica with
+   `--authorization-mode=shadow`, and Argo CD prunes the `platform-`
+   bindings, whose grants the conversion has written as `migration-`
+   bindings from the annotations.
+
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+kubectl auth can-i patch secrets -n seabank-prj-platform \
+  --as=system:serviceaccount:secrets-manager:secrets-manager   # yes, after step 2
+for a in argocd-apps secrets-manager; do
+  kubectl -n argocd patch application $a --type merge -p '{"spec":{"syncPolicy":{"automated":null}}}'
+done
+kubectl -n secrets-manager scale deploy/secrets-manager --replicas=0
+sm="go run github.com/holos-run/secrets-manager/cmd@v$version"   # $version: the cluster's secretsManager.version
+$sm migrate --reverse --dry-run
+$sm migrate --reverse
+$sm migrate --dry-run
+kubectl -n secrets-manager get configmap secrets-manager-policy \
+  -o jsonpath='{.metadata.annotations.holos\.run/authorization-mode}{"\n"}'   # shadow
+# step 5: the pin, merged (and its Freight promoted), then
+argocd app sync argocd-apps   # automation back on; secrets-manager syncs
+```
 
 **The audit fragment.** `components/secrets-manager/audit-policy.yaml` holds
 the audit rules the move wants: Secrets at `Metadata` first, so no rule
