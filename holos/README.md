@@ -3271,7 +3271,10 @@ them, so the bump to 0.25.0 renames every `kubectl` user and group once, in
 the same render (Bumping to 0.25.0, below). Below, `oidc:<username>` and a
 bare full path are the names before 0.25.0; read `oidc:<email>` and
 `oidc:<full path>` on a cluster past it.
-A kubeconfig needs no change: kubelogin asks for the `email` scope by default.
+A kubeconfig needs no change: the token carries `email` and
+`email_verified` without asking for a scope, since `email` is one of the
+realm's default client scopes (`DefaultScopes`,
+`components/keycloak-realm/keycloak-realm.cue`), which every client gets.
 
 holos-authenticator 0.22.0, from `holos-run/authenticator`, is an Envoy external
 authorization server, plaintext gRPC on 9000, and a controller of
