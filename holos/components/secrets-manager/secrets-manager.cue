@@ -340,7 +340,10 @@ let Artifact = {
 		// per install, from the values the console and the controller run
 		// with: the namespace prefixes, the metadata domain, the prefix of
 		// every person and group, the two ServiceAccounts the policies
-		// exempt, and the mode marker. Every binding with a param refuses
+		// exempt, and the mode marker; and the platform's ServiceAccounts and
+		// the Namespaces they are exempt in, in part, Argo CD's application
+		// controller and the organizations and projects git owns
+		// (SecretsManager.rbac.platform). Every binding with a param refuses
 		// what it matches while the param is missing, and Argo CD applies a
 		// ConfigMap before the policies and their bindings. The param guard
 		// lets only cluster administrators and holders of
@@ -364,6 +367,8 @@ let Artifact = {
 					subjectPrefix:            RBAC.subjectPrefix
 					consoleServiceAccount:    RBAC.console.user
 					controllerServiceAccount: RBAC.controller.user
+					platformServiceAccounts:  strings.Join(RBAC.platform.serviceAccounts, ",")
+					platformNamespaces:       strings.Join(RBAC.platform.namespaces, ",")
 				}
 			}
 

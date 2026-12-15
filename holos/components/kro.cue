@@ -137,7 +137,7 @@ KRO: {
 		// admits a write that changes nothing). No cluster runs one.
 		users: {
 			kro:                 username
-			argoCD:              "system:serviceaccount:\(ArgoCD.namespace):argocd-application-controller"
+			argoCD:              ArgoCD.applicationController.user
 			garbageCollector:    "system:serviceaccount:kube-system:generic-garbage-collector"
 			namespaceController: "system:serviceaccount:kube-system:namespace-controller"
 		}

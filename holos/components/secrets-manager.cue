@@ -1,6 +1,7 @@
 package holos
 
 import (
+	"list"
 	"regexp"
 	"strconv"
 )
@@ -116,6 +117,74 @@ SecretsManager: {
 		namespace:    "\(namespacePrefix)\(projectPrefix)\(project)"
 	}
 
+	// git are the organizations and projects git owns rather than the
+	// console: their Namespaces and their grants, which
+	// management-namespaces renders and Argo CD syncs. Today the management
+	// organization and project alone (platform). From 0.22.0 their Namespaces
+	// are the policy param's platformNamespaces (rbac.platform), so an
+	// organization or project added here is one Argo CD may share from git.
+	//
+	// grants are the share-roles and share-users annotations, a list of
+	// grants each, to a group by the full path the groups claim carries
+	// (roles) or to a person by email (users); a project's defaultGrants are
+	// its default-share-roles and default-share-users, the grants the
+	// server, and from 0.22.0 the controller, puts on every Secret made in
+	// it. An empty list renders no annotation.
+	git: {
+		organizations: [NAME=string]: {
+			name:         NAME
+			namespace:    "\(namespacePrefix)\(organizationPrefix)\(NAME)"
+			displayName:  string
+			description:  string
+			grants:       #ShareGrants
+			resourceType: "organization"
+		}
+		projects: [NAME=string]: {
+			name:          NAME
+			namespace:     "\(namespacePrefix)\(projectPrefix)\(NAME)"
+			displayName:   string
+			description:   string
+			grants:        #ShareGrants
+			defaultGrants: #ShareGrants
+			resourceType:  "project"
+			// organization is one of organizations.
+			organization: or([for O, _ in organizations {O}])
+		}
+
+		// all are both, organizations first, and namespaces their
+		// Namespaces, sorted.
+		all: list.Concat([[for O in organizations {O}], [for P in projects {P}]])
+		namespaces: list.SortStrings([for X in all {X.namespace}])
+
+		// The management organization: the SPA lists projects only within
+		// the organization a person has chosen, so without one the
+		// platform project is invisible. Platform owners own it, so they
+		// see it in the organization list and may make projects in it;
+		// access to a project's secrets is still the project's own grant.
+		// It holds no Secrets: the server reads and writes Secrets only in
+		// project namespaces.
+		organizations: (platform.organization): {
+			displayName: "Platform"
+			description: "The platform's organization, holding its management project"
+			grants: roles: [{principal: owners, role: "owner"}]
+		}
+
+		// The management project. Its grant: platform owners are owners of
+		// the project, so they may list, create, update and delete its
+		// secrets and change its grants. A project grant never cascades to
+		// reading a secret's data, but an owner may share a secret to
+		// themselves and then read it. Its default grant: platform owners
+		// are owners of each secret made in it, so they may read it and
+		// share it. The person who made a secret is always its owner too.
+		projects: (platform.project): {
+			organization: platform.organization
+			displayName:  "Platform"
+			description:  "Platform secrets, copied into the components that use them by External Secrets"
+			grants: roles: [{principal: owners, role: "owner"}]
+			defaultGrants: roles: [{principal: owners, role: "owner"}]
+		}
+	}
+
 	// rbac is the pin gate for the Secrets Manager's move from its own
 	// access control, the share annotations, to Kubernetes RBAC
 	// (holos-run/secrets-manager docs/authorization-modes.md,
@@ -168,6 +237,29 @@ SecretsManager: {
 		// labels are its own, so neither the console's Service, nor the
 		// NetworkPolicy that admits the console's pods to the
 		// authenticator's listener for it, selects the controller's pods.
+		// platform is the param's platformServiceAccounts and
+		// platformNamespaces: Argo CD's application controller, which syncs
+		// the organizations and projects git owns (git), and their
+		// Namespaces. There, and nowhere else, the policies let it write the
+		// share and default sharing annotations, create the Namespace with
+		// no creator annotation, and set the owners, finalizers and
+		// non-holos.run labels and annotations of the Namespace and the
+		// owners and finalizers of its Secrets. Everyone who can act as it is
+		// a grant authority over them: the application controller's pods,
+		// whoever may impersonate it or mint its tokens, and every
+		// AppProject that may sync a Namespace, which is the platform's
+		// alone: a claim's AppProject syncs into the claim's namespace only,
+		// and no cluster-scoped kind (components/project). holos-controller,
+		// which writes Quay's robot tokens into the management project
+		// (Promotion.tokens), is not one: it marks the Secrets it writes
+		// with annotations and sets no owners or finalizers on them, which
+		// the policies allow anyone, so naming it would only make it a
+		// grant authority.
+		platform: {
+			serviceAccounts: [ArgoCD.applicationController.user]
+			namespaces: Self.git.namespaces
+		}
+
 		console: user: "system:serviceaccount:\(Self.namespace):\(Self.name)"
 		controller: {
 			name: "\(Self.name)-controller"
@@ -175,4 +267,18 @@ SecretsManager: {
 			labels: "app.kubernetes.io/name": name
 		}
 	}
+}
+
+// #ShareGrants are the grants of one of the Secrets Manager's share
+// annotations (SecretsManager.git): roles, a list for the -roles key, to
+// groups by full path, and users, for the -users key, to people by email,
+// each in the annotation's own JSON format.
+#ShareGrants: {
+	roles: [...#ShareGrant] | *[]
+	users: [...#ShareGrant] | *[]
+}
+
+#ShareGrant: {
+	principal: string
+	role:      "viewer" | "editor" | "owner"
 }
