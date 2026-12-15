@@ -12,6 +12,15 @@ import "strings"
 ArgoCD: {
 	namespace: "argocd"
 
+	// applicationController is the ServiceAccount every sync runs as, by
+	// the user the API server knows it by: the chart's
+	// argocd-application-controller, which holds every verb on every
+	// resource (components/argocd).
+	applicationController: {
+		name: "argocd-application-controller"
+		user: "system:serviceaccount:\(namespace):\(name)"
+	}
+
 	// project is the AppProject of every platform Application.
 	project: "platform"
 }

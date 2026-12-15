@@ -2,10 +2,11 @@ package holos
 
 import "encoding/json"
 
-// management-namespaces is the Secrets Manager's management organization and
-// project (interview Q54): the Namespaces seabank-org-platform and
-// seabank-prj-platform (SecretsManager.platform, from Brand.slug),
-// which git owns rather than the server, and the RoleBinding that lets the
+// management-namespaces is the Secrets Manager's organizations and projects
+// that git owns rather than the server (SecretsManager.git): the management
+// organization and project (interview Q54), the Namespaces
+// seabank-org-platform and seabank-prj-platform (SecretsManager.platform,
+// from Brand.slug), with their grants, and the RoleBinding that lets the
 // server work with Secrets in the project. Platform secrets are made in
 // seabank-prj-platform through the Secrets Manager
 // (components/secrets-manager) and copied out by each consumer's
@@ -21,12 +22,19 @@ import "encoding/json"
 // before it exists grants nothing until it does.
 
 let SM = SecretsManager
-let P = SM.platform
 
-// Owner is the platform owners' grant, in the Secrets Manager's annotation
-// format: a JSON list of grants, each a principal, here a role by the full
-// group path the groups claim carries, and a role on the resource.
-let Owner = json.Marshal([{principal: SM.owners, role: "owner"}])
+// #Annotations are the grant annotations of one key, share or
+// default-share, in the Secrets Manager's format: for each list of grants
+// (#ShareGrants) that has one, a JSON list of grants, each a principal and a
+// role on the resource.
+#Annotations: {
+	key:    string
+	grants: #ShareGrants
+	out: {
+		if len(grants.roles) > 0 {"holos.run/\(key)-roles": json.Marshal(grants.roles)}
+		if len(grants.users) > 0 {"holos.run/\(key)-users": json.Marshal(grants.users)}
+	}
+}
 
 // Managed is the label the server selects every namespace it manages by, and
 // Keep the annotation that stops Argo CD pruning or deleting one: deleting a
@@ -37,85 +45,104 @@ let Keep = {"argocd.argoproj.io/sync-options": "Prune=false,Delete=false"}
 
 holos: spec: artifacts: [(#ResourcesArtifact & {
 	resources: {
-		// The organizations and projects are the server's own keys
-		// (console/resolver, metadata domain holos.run): a namespace is one
-		// when it carries managed-by and resource-type, with the name under
-		// the resource's prefix, seabank-org- or seabank-prj-
-		// (SecretsManager.namespacePrefix). The keys' domain, holos.run, is
-		// the server's --metadata-domain default, kept. The share-roles
-		// annotation is a resource's grant.
+		// The organizations and projects git owns (SecretsManager.git) are
+		// the server's own keys (console/resolver, metadata domain
+		// holos.run): a namespace is one when it carries managed-by and
+		// resource-type, with the name under the resource's prefix,
+		// seabank-org- or seabank-prj- (SecretsManager.namespacePrefix). The
+		// keys' domain, holos.run, is the server's --metadata-domain
+		// default, kept. The share annotations are a resource's grants, and
+		// a project's default-share annotations the grants put on each of
+		// its new secrets.
 		//
 		// Git owns these. The server writes a Namespace only when someone
 		// changes an organization or project in the UI, with a full update,
 		// so an edit there to a field rendered here, the display name, the
-		// description or a role grant, shows in Argo CD as out of sync and
+		// description or a grant, shows in Argo CD as out of sync and
 		// selfHeal puts git's value back. A grant to a person (share-users,
-		// default-share-users) is not rendered and stays.
+		// default-share-users) where git renders none is not rendered and
+		// stays. From secrets-manager 0.22.0 the admission policies let
+		// Argo CD write the share annotations of these Namespaces alone, as
+		// the param's platform ServiceAccount in its platformNamespaces
+		// (SecretsManager.rbac.platform).
 		//
 		// Neither is in the mesh: they run nothing.
-
-		// The organization: the SPA lists projects only within the
-		// organization a person has chosen, so without one the platform
-		// project is invisible. Platform owners own it, so they see it in
-		// the organization list and may make projects in it; access to a
-		// project's secrets is still the project's own grant. It holds no
-		// Secrets: the server reads and writes Secrets only in project
-		// namespaces.
-		Namespace: (P.orgNamespace): metadata: {
-			labels: Managed & {
-				"holos.run/resource-type": "organization"
-				"holos.run/organization":  P.organization
-			}
-			annotations: Keep & {
-				"holos.run/display-name": "Platform"
-				"holos.run/description":  "The platform's organization, holding its management project"
-				"holos.run/share-roles":  Owner
-			}
-		}
-
-		// The management project, in the organization by its label,
+		//
+		// A project is in its organization by its label,
 		// holos.run/organization, which the server's project list filters
 		// on.
-		//
-		//   - share-roles, the project grant: platform owners are owners of
-		//     the project, so they may list, create, update and delete its
-		//     secrets and change its grants. A project grant never cascades
-		//     to reading a secret's data, but an owner may share a secret to
-		//     themselves and then read it.
-		//   - default-share-roles, the grants the server puts on every
-		//     secret made in the project: platform owners are owners of each
-		//     one, so they may read it and share it. The person who made a
-		//     secret is always its owner too.
-		Namespace: (P.namespace): metadata: {
-			labels: Managed & {
-				"holos.run/resource-type": "project"
-				"holos.run/organization":  P.organization
-				"holos.run/project":       P.project
+		for O in SM.git.organizations {
+			Namespace: (O.namespace): metadata: {
+				labels: Managed & {
+					"holos.run/resource-type": O.resourceType
+					"holos.run/organization":  O.name
+				}
+				annotations: Keep & {
+					"holos.run/display-name": O.displayName
+					"holos.run/description":  O.description
+				} & (#Annotations & {key: "share", grants: O.grants}).out
 			}
-			annotations: Keep & {
-				"holos.run/display-name":        "Platform"
-				"holos.run/description":         "Platform secrets, copied into the components that use them by External Secrets"
-				"holos.run/share-roles":         Owner
-				"holos.run/default-share-roles": Owner
+		}
+		for P in SM.git.projects {
+			Namespace: (P.namespace): metadata: {
+				labels: Managed & {
+					"holos.run/resource-type": P.resourceType
+					"holos.run/organization":  P.organization
+					"holos.run/project":       P.name
+				}
+				annotations: Keep & {
+					"holos.run/display-name": P.displayName
+					"holos.run/description":  P.description
+				} & (#Annotations & {key: "share", grants: P.grants}).out & (#Annotations & {key: "default-share", grants: P.defaultGrants}).out
 			}
 		}
 
-		// The server's secrets verbs in this project, and in no other
-		// namespace (components/secrets-manager). Every project namespace
-		// git renders gets one of these beside it; a project made in the UI
-		// gets none until git adds it.
-		RoleBinding: (SM.secretsRole): {
-			metadata: namespace: P.namespace
-			roleRef: {
-				apiGroup: "rbac.authorization.k8s.io"
-				kind:     "ClusterRole"
-				name:     SM.secretsRole
+		// In the kubernetes authorization mode (SecretsManager.rbac) the
+		// share annotations decide nothing: the API server decides, by
+		// RBAC. So there each grant above is also a RoleBinding of a holos
+		// role (#GitGrant), which the console shows read-only and never
+		// deletes, and Argo CD writes as the platform ServiceAccount, with
+		// its wildcard rules, so the escalation check passes. The
+		// annotations stay: the render of a Namespace is the same in every
+		// mode, so moving back to shadow finds git's grants already in the
+		// annotations that decide there, with nothing for migrate --reverse
+		// to write of them, and Argo CD prunes the bindings. The
+		// default-share annotations still decide in the kubernetes mode,
+		// through the controller. A cluster that came through shadow also
+		// holds the controller's migration- bindings of these grants, which
+		// the controller never deletes in the kubernetes mode: a grant taken
+		// out of git there loses its binding here and keeps that one until
+		// it is deleted (README.md, Secrets Manager RBAC, Moving the mode).
+		if SM.rbac.mode == "kubernetes" {
+			for B in SM.git.bindings {
+				RoleBinding: "\(B.metadata.namespace)/\(B.metadata.name)": B
 			}
-			subjects: [{
-				kind:      "ServiceAccount"
-				name:      SM.name
-				namespace: SM.namespace
-			}]
+		}
+
+		// The server's secrets verbs in each project git owns, and in no
+		// other namespace (components/secrets-manager); a project made in the
+		// UI gets none until git adds it. Not where the server's rights are
+		// the kubernetes mode's (SecretsManager.rbac.consoleRights), where
+		// it calls the API as the person and holds nothing on Secrets.
+		if SM.rbac.serviceAccountWrites {
+			for X in SM.git.projects {
+				RoleBinding: "\(X.namespace)/\(SM.secretsRole)": {
+					metadata: {
+						name:      SM.secretsRole
+						namespace: X.namespace
+					}
+					roleRef: {
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "ClusterRole"
+						name:     SM.secretsRole
+					}
+					subjects: [{
+						kind:      "ServiceAccount"
+						name:      SM.name
+						namespace: SM.namespace
+					}]
+				}
+			}
 		}
 	}
 }).artifact]

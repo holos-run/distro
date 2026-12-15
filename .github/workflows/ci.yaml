@@ -569,10 +569,19 @@ jobs:
       # (holos/components/app-kinds.cue). TestMachinesAPIKindsNamespace
       # renders the AppKinds in machines-api's namespace and cluster-scoped,
       # whichever the pinned release takes.
+      # TestSecretsManagerRBACRender renders the secrets-manager,
+      # management-namespaces and authenticator components for tidepool, in
+      # a copy of the module, pinned to the first Secrets Manager release with
+      # authorization modes, in each mode and in the kubernetes mode with
+      # shadow's console rights, which no committed render pins yet, and
+      # checks them as the committed renders are checked, in about seven
+      # seconds. TestSecretsManagerModePins checks that cue vet refuses a mode
+      # the pinned releases do not have and console rights a move between
+      # modes does not take (README.md, Secrets Manager RBAC).
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels|TestMachinesAPIKindsNamespace|TestPromotionRender' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels|TestMachinesAPIKindsNamespace|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins' ./holos/rendertest
 
       # cmd/render's TestSiteRender renders a site directory of its own, a
       # test cluster whose values are RFC 5737 and RFC 2606 defaults the site

@@ -151,7 +151,7 @@ Promotion: {
 		// Argo CD's application controller to every other one, which it
 		// syncs from the root's attested artifact.
 		rootWriters: [Kargo.controller.user]
-		applicationController: "system:serviceaccount:\(ArgoCD.namespace):argocd-application-controller"
+		applicationController: ArgoCD.applicationController.user
 		platformWriters: [applicationController]
 		// The writers the guard admits beside them: Kubernetes' storage
 		// version migrator, which rewrites an object unchanged when a

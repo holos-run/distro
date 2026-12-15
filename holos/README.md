@@ -3422,9 +3422,11 @@ takes this path:
   without a port in `Host`, on any port but 8443, so a request for it on
   kubectl's listener, which every pod reaches, never meets its `Backend`
   though the manager picks the `Backend` by `:authority`, and refuses any
-  other host on 8443. The console release the platform pins has no setting
-  for this URL yet, so nothing calls the host until one that has it is
-  pinned (`PlatformAuthenticator.secretsManager.url`). None of this has
+  other host on 8443. From secrets-manager 0.22.0 the console has this
+  URL as `--kubernetes-backend-url`
+  (`PlatformAuthenticator.secretsManager.url`), and calls it only in the
+  shadow and kubernetes modes, so nothing calls the host until a cluster
+  moves its mode (Secrets Manager RBAC, below). None of this has
   met a real request yet: before the console relies on it, confirm on
   tidepool, with a console ID token and the private root, that
   1. from the console's pod, through an ephemeral container (`kubectl
@@ -3636,8 +3638,8 @@ the prefixes on, but do not know `requireEmailVerified`,
 `lowercaseUsername`, `lowercaseGroups` or `requirePrefix`, so they neither
 refuse an unverified email nor lowercase a name. Until then a name with a
 capital letter, which no binding has, is refused, and a person whose email
-is unverified is let in. Nothing calls the console's `Backend` yet (The
-Secrets Manager's Backend, above).
+is unverified is let in. Nothing calls the console's `Backend` until its
+cluster is in the shadow or kubernetes mode (Secrets Manager RBAC, below).
 
 #### Checking holos-authenticator
 
@@ -3772,6 +3774,12 @@ as Platform. Their annotations are the server's grants, JSON lists:
 Beside the project is `RoleBinding` `secrets-manager-secrets`, which lets
 the server work with its Secrets (Its RBAC, above).
 
+Both are `SecretsManager.git` (`components/secrets-manager.cue`), the
+organizations and projects git owns, with their names, display names,
+descriptions and grants: one added there is rendered the same way, a project
+with its `secrets-manager-secrets`, and from 0.22.0 it is one of the
+Namespaces Argo CD may share from git (Secrets Manager RBAC, below).
+
 Both namespaces carry `Prune=false,Delete=false`: the project's secrets are
 not in git, and deleting it deletes them all. A platform owner can still
 delete the project from the UI, which deletes the namespace; Argo CD would
@@ -3897,6 +3905,365 @@ kubectl -n sm-test get secretstore,externalsecret   # Valid; sm-test SecretSynce
 kubectl -n sm-test describe externalsecret sm-test-other | grep -i forbidden
 kubectl delete -f store.yaml   # its Role and RoleBinding in seabank-prj-platform, by name
 kubectl delete ns sm-test
+```
+
+#### Secrets Manager RBAC
+
+From 0.22.0 the Secrets Manager moves its access control from its own share
+annotations to Kubernetes RBAC, in three authorization modes
+(holos-run/secrets-manager `docs/authorization-modes.md`,
+`docs/controller.md`, `docs/migration.md`). `SecretsManager.rbac` is the pin
+gate for it, as `PlatformAuthenticator.oidcNames` is for the
+authenticator's names: `released` where the cluster pins
+`secretsManager` 0.22.0 or later. Everywhere else nothing below renders,
+and the component is as above.
+
+- **What is vendored.** The release's kustomize bases, unmodified, in
+  `components/secrets-manager/vendor/<version>/`, with the commit they come
+  from and each file's checksum in the component: `config/crd/bases` as
+  `crd/`, the `ScheduledGrant` CRD (`secrets.holos.run/v1alpha1`), which
+  carries `Prune=false,Delete=false`, as every CRD the platform owns does;
+  `config/rbac` as `rbac/`, the `holos-org-*`, `holos-project-*` and creator
+  ClusterRoles; and `config/policy` as `policy/`, the
+  `ValidatingAdmissionPolicies` and their bindings, without `params.yaml`,
+  whose param the component writes. `config/deploy` is not vendored: the
+  console and the controller are written in CUE, with the distribution's
+  names, as the console always was. The policies' bindings select
+  organizations and projects by labels in `holos.run`, which the
+  distribution keeps as the metadata domain (Brand, above). The rendered
+  objects are the vendored ones but for the CRD's sync options and the
+  white space kustomize adds inside three policies' folded CEL expressions,
+  a blank line that changes no expression. `TestSecretsManagerVendor`
+  (`holos/rendertest`) holds each vendored file to its checksum in the
+  component, and `TestSecretsManagerRBACRender` renders the gated objects in
+  each mode, which no cluster pins yet. 0.22.0's files are from commit `c4a8e49`, before its tag: diff
+  `vendor/0.22.0/` against the `v0.22.0` tag, and vendor the tag's files
+  with their checksums if they differ, before any cluster pins 0.22.0.
+- **The param.** `ConfigMap` `secrets-manager-policy` in `secrets-manager`,
+  the param of every policy, from the console's own values:
+  `namespacePrefix: seabank-`, `organizationPrefix: org-`,
+  `projectPrefix: prj-`, `metadataDomain: holos.run`,
+  `subjectPrefix: oidc:`, the authenticator's prefix for people and groups
+  (`PlatformAuthenticator.#User` and `#Group`), and the two ServiceAccounts
+  the policies exempt, `system:serviceaccount:secrets-manager:secrets-manager`,
+  the console's, and `...:secrets-manager-controller`, the controller's,
+  whose name the controller fence policy fixes. `platformServiceAccounts`
+  is `system:serviceaccount:argocd:argocd-application-controller`, Argo
+  CD's application controller (`ArgoCD.applicationController`), and
+  `platformNamespaces` the Namespaces of `SecretsManager.git`,
+  `seabank-org-platform,seabank-prj-platform`, derived, so an organization
+  or project git adds there is in it (The management namespaces under the
+  policies, below). Its annotation `holos.run/authorization-mode` is the
+  mode marker. Every binding with a
+  param refuses what it matches while the param is missing; Argo CD applies
+  a `ConfigMap` before the policies. The param guard lets only cluster
+  administrators and holders of `policyparams.secrets.holos.run` write it,
+  and Argo CD's application controller holds every verb.
+- **The controller.** `Deployment` `secrets-manager-controller`, `secrets-manager
+  controller` from the console's image and digest, two replicas that elect
+  a leader with a `Lease` in `secrets-manager` (one on tidepool,
+  `#Cluster.sizing`), spread over nodes, restricted as the console is, with
+  the release's resources. Its ServiceAccount, ClusterRole, Role and
+  bindings are the release's `config/deploy/controller`: it watches
+  organization and project Namespaces, Secrets' metadata, Roles,
+  RoleBindings and ScheduledGrants, and holds `bind` and `escalate`, which
+  the policy `holos-secrets-manager-controller-rbac` fences to organization
+  and project Namespaces and holos roles. Its pods are labelled
+  `app.kubernetes.io/name: secrets-manager-controller`, so neither the
+  console's `Service` nor the `NetworkPolicy` on the authenticator's
+  listener for the console selects them. Metrics are HTTPS on 8443, behind
+  `Service` `secrets-manager-controller`, to a token allowed `get` on
+  `/metrics` (`secrets-manager-controller-metrics-reader`, bound to no one:
+  the platform has no Prometheus). In the annotations mode it writes
+  nothing, but still deletes a `RoleBinding` past its `holos.run/expires`.
+- **The console.** Beside its flags above, `--organization-prefix`,
+  `--project-prefix` and `--metadata-domain`, set as the param has them;
+  `--authorization-mode`, the ceiling; `--policy-namespace` and
+  `--policy-param`; `--subject-prefix=oidc:`; and, where the authenticator
+  has the console's `Backend` (The Secrets Manager's Backend, above),
+  `--kubernetes-backend-url=https://k8s-secrets-manager.seabank-authenticator.svc`,
+  `--kubernetes-backend-ca-file`, the private root it already trusts with
+  `--ca-cert`, which issues the `Backend`'s certificate, and
+  `--require-email-verified=true`, as the `Backend` requires. A `Role` and
+  `RoleBinding` `secrets-manager` let it read the param. Its other rights
+  are the release's console overlay, `config/deploy/console/<mode>`, of
+  `SecretsManager.rbac.consoleRights`, which is the mode but during a move
+  between shadow and kubernetes (Moving the mode, below): annotations' and
+  shadow's are the two ClusterRoles of Its RBAC, above, with `patch` added
+  for `migrate --reverse`; kubernetes' are `list namespaces` alone, and no
+  `secrets-manager-secrets` ClusterRole or `RoleBinding`.
+- **Org creators.** `ClusterRoleBinding`s `holos-org-creator` and
+  `holos-namespace-creator` bind those ClusterRoles to the groups of
+  `SecretsManager.orgCreators`, as the authenticator names them: the list
+  `--org-creator-roles` is joined from, `/platform/owners` alone (Q55),
+  `oidc:/platform/owners` from holos-authenticator 0.25.0. With an empty list
+  nothing is bound and no one creates an organization; never
+  `system:authenticated`. A project's creator needs `create namespaces` as
+  well as ownership of its organization, so in the kubernetes mode only
+  these groups create projects, until `holos-namespace-creator` is bound
+  more widely.
+- **Namespaces that are not the Secrets Manager's.** The policy
+  `holos-secrets-manager-namespace-unmanaged`, which has no param, refuses
+  any other Namespace from a user who is neither a ServiceAccount nor the
+  control plane and does not hold
+  `create unmanagednamespaces.secrets.holos.run`. ServiceAccounts are left
+  to RBAC: Argo CD, KRO, whose children include a claim's app Namespaces,
+  and Kargo, which creates a Project's Namespace, need nothing more than
+  their `create namespaces`. The site's owners hold the permission as
+  `cluster-admin`. The vendored ClusterRole
+  `holos-unmanaged-namespace-creator` carries it and is bound to no one: bind
+  it to a person or a client certificate's user who creates Namespaces and
+  is not `cluster-admin`.
+- **admin and edit.** The distribution binds `admin` and `edit` only in a
+  claim's own namespace, to its owners and editors (Adding a project), and a
+  claim's name, its namespace, may not start with `seabank-`
+  (`Projects.#Unreserved`), so no such binding lands in an organization or
+  project Namespace, `seabank-org-*` or `seabank-prj-*`. Neither do the
+  `admin` and `edit` `RoleBinding`s of an App's own Namespace, which the
+  `Claim` of the `app-definition` component
+  (`resourcegraphdefinition-claim`) makes through KRO: that Namespace is the
+  App's name, which may not start with `seabank-` either
+  (`AppAdmission.prefixes`), and carries no `holos.run` resource type. The
+  site's owners are `cluster-admin` everywhere (holos-authenticator, above),
+  so they hold every Secret of every project whatever its grants; that is
+  by design, and the Secrets Manager's grants decide for everyone else.
+- **The management namespaces under the policies.** Argo CD writes
+  `seabank-org-platform` and `seabank-prj-platform` (The management
+  namespaces, above) as the param's platform ServiceAccount in its
+  `platformNamespaces`. There, and nowhere else, the policies let it write
+  the share and default sharing annotations, create the Namespace with no
+  creator annotation, so the controller binds no owner of it, set its owners
+  and finalizers and change its labels and annotations outside `holos.run`,
+  such as its tracking annotation and Pod Security labels, and set the owners
+  and finalizers of its Secrets. In all else it is a person to them: the
+  `holos.run` labels and the creator never change, and a holos
+  `RoleBinding` is held to the subject prefix and never changed in place. So
+  git's grants sync, and a grant changed in the console in the annotations
+  and shadow modes, which the console's ServiceAccount may still write, is
+  put back by self-heal, as before 0.22.0. A person, a site owner with
+  `cluster-admin` among them, may not write those annotations or labels, nor
+  share an organization or project from outside the console. Everyone who
+  can act as Argo CD's application controller is a grant authority over the
+  two Namespaces: its pods, whoever may impersonate it or mint its tokens,
+  and every AppProject that may sync a Namespace, which is the platform's
+  alone, since a claim's syncs only into the claim's namespace and no
+  cluster-scoped kind (Adding a project). holos-controller, which writes
+  Quay's robot tokens into `seabank-prj-platform` (`Promotion.tokens`) as
+  `seabank-controller/seabank-controller-manager`, is not a platform
+  ServiceAccount: it marks its Secrets with `quay.holos.run/*` annotations
+  and sets no owners or finalizers on them, which the policies allow anyone,
+  and deletes them with a precondition and no propagation policy, which
+  `holos-secrets-manager-secret-delete` allows.
+- **Git's grants in the kubernetes mode.** The share annotations of a
+  Namespace decide nothing there, so on a cluster in the kubernetes mode
+  `management-namespaces` also renders each grant of the share annotations
+  of `SecretsManager.git` as a `RoleBinding` in its Namespace (`#GitGrant`):
+  of `holos-org-<role>` or `holos-project-<role>` to one `Group` or `User`
+  as the authenticator names it, `oidc:/platform/owners` for the platform
+  owners, named `platform-<org|project>-<role>-<group|user>-<subject>-<hash>`,
+  a name none of the console's, the controller's or the migration's starts
+  with, the hash being of everything else the binding renders. They carry
+  neither `app.kubernetes.io/managed-by` nor `holos.run/source`, so the
+  console shows them read-only and never deletes them, and the migration
+  never adopts them. Argo CD's wildcard rules pass the escalation check.
+  Argo CD never changes one in place, since
+  `holos-secrets-manager-rolebinding-update` lets no one but the console and
+  the controller change the subjects, labels or annotations of a holos
+  binding: any change to what one renders, its role, its subject or a label
+  or annotation added in `#GitGrant`, changes its name, so Argo CD creates
+  the new binding and prunes the old one. `Replace=true` would not help, a
+  `PUT` the policy refuses as it does an apply, and `Force=true` with it
+  would delete and create the binding on every sync, with the grant gone in
+  between. Argo CD's own tracking annotation is written when it creates a
+  binding and stays while `management-namespaces` keeps its name. The share
+  annotations stay in the kubernetes mode, so the render of a Namespace is
+  the same in every mode: moving down to shadow finds git's grants already
+  in the annotations that decide there, and Argo CD prunes the bindings once
+  the pin says shadow, after the conversion has written the `migration-`
+  bindings of those annotations. The default sharing annotations still
+  decide in the kubernetes mode, through the controller. A cluster that came
+  through shadow also holds the controller's `migration-` bindings of git's
+  grants, which it never deletes in the kubernetes mode, so a grant taken out
+  of git there loses its `platform-` binding and keeps its `migration-` one:
+  the move to kubernetes deletes those once (Moving the mode, step 2), and
+  until it has, taking a grant out of git takes deleting its `migration-`
+  binding too.
+- **Secrets and Argo CD's prune.** `holos-secrets-manager-secret-delete`
+  refuses a Secret's delete in an organization or project Namespace unless
+  it is in the background, and Argo CD prunes in the foreground unless an
+  Application says `PrunePropagationPolicy=background`. No component renders
+  a Secret into `seabank-org-platform` or `seabank-prj-platform`, so Argo CD
+  prunes none there; one that ever does needs that sync option, and an
+  Application with a cascading-delete finalizer the
+  `resources-finalizer.argocd.argoproj.io/background` one, which none has.
+
+**Moving the mode.** The mode is the cluster's pin
+`secretsManager.authorizationMode` in `pins/<cluster>.cue`, `annotations`
+where it is unset: the marker on the param and the console's
+`--authorization-mode` move with it. The console's ServiceAccount holds the
+rights of the release's console overlay of `secretsManager.consoleRights`,
+the mode where it is unset (`SecretsManager.rbac.consoleRights`):
+annotations' and shadow's are the same, to read and write Namespaces and
+Secrets; kubernetes' are `list namespaces` alone. `consoleRights` moves only
+those rights, never the flag or the marker, and is set only during a move
+between shadow and kubernetes, to `shadow` while the mode is `kubernetes`, so
+the ServiceAccount keeps its rights, or has them back, while the mode moves
+without them. cue vet refuses any other `consoleRights` but the mode's, any
+mode but `annotations` before 0.22.0, and `shadow` or `kubernetes` before
+holos-authenticator 0.25.0, whose `Backend` the console calls through. Move
+one step at a time, each in a change of its own:
+
+1. **`annotations` to `shadow`.** The share annotations still decide; the
+   console asks RBAC beside each decision and counts the disagreements
+   (`secrets_manager_authz_disagreements_total`), and the controller
+   converts every share annotation into `RoleBinding`s and
+   `ScheduledGrant`s. **The shadow mode is not a dry run**: those bindings
+   are in force at once for anyone who calls the Kubernetes API, with
+   `kubectl` or Headlamp. Run `secrets-manager migrate --dry-run` against
+   the cluster first, and read what it would write.
+2. **`shadow` to `kubernetes`**, once the disagreements are only the
+   expected ones (the release's `docs/authorization-modes.md`, Expected
+   disagreements), in two changes and a cleanup:
+   1. `authorizationMode: "kubernetes"` with `consoleRights: "shadow"`. The
+      API server decides, the console calls it as the person, and
+      `management-namespaces` renders git's grants as `platform-` bindings.
+      Argo CD applies the param's new marker before the console's
+      `Deployment`, which refuses to start in `kubernetes` without it. The
+      old console pods, whose ceiling is `shadow`, keep deciding from the
+      annotations with the ServiceAccount's rights until the rollout
+      replaces them. Without `consoleRights` the same sync would take those
+      rights from them, and the `secrets-manager-secrets` `RoleBinding`s are
+      in another `Application`, `management-namespaces`, which no sync wave
+      orders against the console's rollout. Wait for
+      `kubectl -n secrets-manager rollout status deploy/secrets-manager`.
+   2. `consoleRights` unset. The ServiceAccount keeps `list namespaces`
+      alone, and Argo CD prunes `secrets-manager-secrets` and its
+      `RoleBinding`s.
+   3. Delete the controller's `migration-` bindings of git's grants, which
+      the shadow mode wrote and the kubernetes mode never deletes, in
+      `SecretsManager.git`'s Namespaces alone, the param's
+      `platformNamespaces`, and only those with a `platform-` binding of the
+      same role and subject beside them. A `migration-` binding there with
+      none is a grant made in the console, such as one to a person, which
+      git renders no `share-users` for: it stays, as RBAC is what decides
+      now. After this, taking a grant out of git revokes it.
+
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+for ns in $(kubectl -n secrets-manager get configmap secrets-manager-policy \
+    -o jsonpath='{.data.platformNamespaces}' | tr ',' ' '); do
+  kubectl -n "$ns" get rolebindings -o json | jq -r '
+    [.items[] | select(.metadata.name | startswith("platform-"))
+      | [.roleRef.name, (.subjects | map({kind, name}))]] as $git
+    | .items[] | select(.metadata.annotations["holos.run/source"] == "migration")
+    | select([.roleRef.name, (.subjects | map({kind, name}))] as $b | any($git[]; . == $b))
+    | .metadata.name' |
+    while read -r name; do kubectl -n "$ns" delete rolebinding "$name"; done
+done
+```
+
+Going back down from `kubernetes` is the release's `migrate --reverse`
+(`docs/migration.md`, migrate --reverse): it rebuilds the share annotations
+of every organization, project and Secret from the RBAC in force, and only
+then sets the marker to `shadow` itself; it refuses unless the marker says
+`kubernetes`. **Lowering the pin from `kubernetes` without `--reverse`
+brings revoked grants back**: the marker goes to `shadow`, the conversion
+makes RBAC follow the share annotations as they were at the move up, every
+grant revoked since is in force again and every grant made since is gone.
+Never set the marker by hand either. The way down, a step at a time:
+
+1. **Put the console's grants on git's Namespaces in git.** `--reverse`
+   writes every grant RBAC holds in `SecretsManager.git`'s Namespaces into
+   their share annotations, and `management-namespaces`' self-heal puts
+   git's back over each annotation git renders, so a grant made there in the
+   console since the move up, to a group or wherever git renders the
+   annotation, is lost unless it is in `SecretsManager.git`: put it there,
+   and let it sync.
+2. **The console's rights back.** `consoleRights: "shadow"`, the mode still
+   `kubernetes`, and let it sync. The ServiceAccount gets `patch` on
+   Namespaces and Secrets, which `--reverse` writes the share annotations
+   with, impersonating it, and `secrets-manager-secrets` and its
+   `RoleBinding`s, which the console calls the API with once it follows the
+   marker down. The console still runs in `kubernetes`.
+3. **Pause Argo CD, and stop the console.** The marker is in git, so
+   `secrets-manager`'s self-heal would put `kubernetes` back over the
+   `shadow` `--reverse` writes, and the console, whose ceiling is still
+   `kubernetes`, would follow it back up within 10 seconds. On a cluster
+   that promotes, turn auto-promotion off first
+   ([docs/bootstrap-and-break-glass.md](../docs/bootstrap-and-break-glass.md),
+   Freeze), since a promotion syncs the root. Then turn automation off on
+   the root, `argocd-apps`, which renders its children's `syncPolicy` and
+   would put theirs back, and on `secrets-manager`, and scale the console to
+   0, so no one shares while `--reverse` reads RBAC. Keep this window short:
+   nothing syncs `secrets-manager` while it is open.
+4. **`migrate --reverse`**, as a cluster administrator, which holds the
+   impersonation and the param it needs, from the release the cluster pins.
+   Read the dry run first; if a concurrent change fails the run, run it
+   again. Then `migrate --dry-run` should delete nothing it should keep and
+   create nothing revoked.
+5. **`authorizationMode: "shadow"`**, `consoleRights` unset, which is the
+   marker `--reverse` wrote. Once it is merged, sync the root, which turns
+   automation back on. On a cluster that promotes, promote its `Freight` by
+   hand first, and sync the root only once it is on it, then turn
+   auto-promotion back on: a root that heals itself on the older `Freight`
+   would put `kubernetes` back. The console comes back at one replica with
+   `--authorization-mode=shadow`, and Argo CD prunes the `platform-`
+   bindings, whose grants the conversion has written as `migration-`
+   bindings from the annotations.
+
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+kubectl auth can-i patch secrets -n seabank-prj-platform \
+  --as=system:serviceaccount:secrets-manager:secrets-manager   # yes, after step 2
+for a in argocd-apps secrets-manager; do
+  kubectl -n argocd patch application $a --type merge -p '{"spec":{"syncPolicy":{"automated":null}}}'
+done
+kubectl -n secrets-manager scale deploy/secrets-manager --replicas=0
+sm="go run github.com/holos-run/secrets-manager/cmd@v$version"   # $version: the cluster's secretsManager.version
+$sm migrate --reverse --dry-run
+$sm migrate --reverse
+$sm migrate --dry-run
+kubectl -n secrets-manager get configmap secrets-manager-policy \
+  -o jsonpath='{.metadata.annotations.holos\.run/authorization-mode}{"\n"}'   # shadow
+# step 5: the pin, merged (and its Freight promoted), then
+argocd app sync argocd-apps   # automation back on; secrets-manager syncs
+```
+
+**The audit fragment.** `components/secrets-manager/audit-policy.yaml` holds
+the audit rules the move wants: Secrets at `Metadata` first, so no rule
+logs their data; `authorization.k8s.io` reviews at `Request`, which name
+the user, the groups and the permission asked about; and writes of RBAC
+objects and of `ScheduledGrant`s at `Request`. Nothing renders or applies
+it. The distribution sets no audit policy of its own, so the API server
+runs Talos's default, `Metadata` for every request
+(`providers/talos/docs/control-plane-memory.md` on the audit log): put the
+fragment's rules in front of it in the control plane's machine
+configuration (`cluster.apiServer.auditPolicy`), and they take effect when
+that configuration is next applied to the control plane. The review rule
+logs every `SelfSubjectAccessReview` at `Request`: in the shadow mode one
+beside each of the console's decisions, and in the kubernetes mode one for
+each membership and role the console asks about, each answer kept 30
+seconds. The audit log already charges the API server's cgroup about 1 GiB
+of page cache (`providers/talos/docs/control-plane-memory.md`), so watch its
+rate after the move to shadow.
+
+Check the controller and the policies, on a cluster that pins 0.22.0:
+
+```sh
+export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
+kubectl -n secrets-manager get deploy,lease   # both Deployments ready; the controller's Lease held
+kubectl -n secrets-manager get configmap secrets-manager-policy
+kubectl -n secrets-manager get configmap secrets-manager-policy \
+  -o jsonpath='{.metadata.annotations.holos\.run/authorization-mode}{"\n"}'   # annotations
+kubectl -n secrets-manager get configmap secrets-manager-policy \
+  -o jsonpath='{.data.platformServiceAccounts}{"\n"}{.data.platformNamespaces}{"\n"}'   # Argo CD's application controller; seabank-org-platform,seabank-prj-platform
+kubectl get rolebindings -n seabank-org-platform; kubectl get rolebindings -n seabank-prj-platform   # platform-* in the kubernetes mode alone
+kubectl get crd scheduledgrants.secrets.holos.run
+kubectl get validatingadmissionpolicybindings | grep holos-secrets-manager    # eleven
+kubectl -n secrets-manager logs deploy/secrets-manager-controller | grep -i 'leader\|error'
+kubectl get clusterrolebinding holos-org-creator holos-namespace-creator \
+  -o jsonpath='{range .items[*]}{.metadata.name} {.subjects[*].name}{"\n"}{end}'   # oidc:/platform/owners from holos-authenticator 0.25.0
+kubectl auth can-i create organizations.secrets.holos.run --as=oidc:someone@example.com   # no
 ```
 
 ### Headlamp

@@ -256,8 +256,10 @@ PlatformAuthenticator: {
 	//     sees no caller's identity to refuse others by. An
 	//     AuthorizationPolicy on the Gateway keeps the host on this port
 	//     alone, and this port to the host.
-	//   - url is the API server's URL as the console is to call it. The
-	//     pinned console release has no setting for it yet.
+	//   - url is the API server's URL as the console calls it, its
+	//     --kubernetes-backend-url from secrets-manager 0.22.0
+	//     (SecretsManager.rbac), which only the shadow and kubernetes modes
+	//     call.
 	//   - impersonator is the ServiceAccount the manager mints the Backend's
 	//     credential for, with a ClusterRole of its own.
 	//   - certificate is the host's Certificate, from the private CA, whose
