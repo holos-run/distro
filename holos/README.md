@@ -3394,9 +3394,10 @@ takes this path:
   (`PlatformAuthenticator.secretsManager`), a second `Backend`,
   `secrets-manager`, serves the Secrets Manager (below) on its own in-cluster
   host, `k8s-secrets-manager.seabank-authenticator.svc`: a second listener
-  on the `k8s` Gateway, with the `Certificate` `k8s-secrets-manager` from
-  `private-ca`, the `Service` `k8s-secrets-manager` in front of the gateway's
-  pods, and the `kubernetes` HTTPRoute serving both hosts. It takes the
+  on the `k8s` Gateway, on port 8443, with the `Certificate`
+  `k8s-secrets-manager` from `private-ca`, the `Service`
+  `k8s-secrets-manager`, whose 443 is the gateway's pods' 8443, and the
+  `kubernetes` HTTPRoute serving both hosts. It takes the
   console's ID tokens: `oidc.clientID` is the console's client,
   `SecretsManager.clientId`, and the groups claim the console's
   `--roles-claim`, `SecretsManager.rolesClaim`; the user and groups are named
@@ -3406,13 +3407,30 @@ takes this path:
   `seabank-authenticator-secrets-manager-impersonator`, may impersonate any
   user and any group, and nothing else, not a ServiceAccount and not a UID,
   and the prefixes keep what it can become to people and realm groups, whose
-  bindings decide the rest. So the host is the console's alone: the `DENY`
-  `AuthorizationPolicy` `secrets-manager` on the `k8s` Gateway refuses it to
-  any source whose mesh identity is not the console's ServiceAccount,
-  `SecretsManager.principal`. A source with no mesh identity is refused too,
-  so it fails closed. The console release the platform pins has no setting
+  bindings decide the rest. So the host is the console's alone. The gateway
+  terminates plain TLS, with no client certificate, and its pods are not in
+  the mesh, so the gateway knows no caller's identity, and the network keeps
+  the others off: the `NetworkPolicy` `secrets-manager` admits to 8443 only
+  the console's pods, in `secrets-manager` with the labels
+  `SecretsManager.labels`, and leaves every other TCP port of the gateway's
+  pods open to every source, as it was. The `DENY` `AuthorizationPolicy`
+  `secrets-manager` on the `k8s` Gateway refuses the console's host, with or
+  without a port in `Host`, on any port but 8443, so a request for it on
+  kubectl's listener, which every pod reaches, never meets its `Backend`
+  though the manager picks the `Backend` by `:authority`, and refuses any
+  other host on 8443. The console release the platform pins has no setting
   for this URL yet, so nothing calls the host until one that has it is
-  pinned (`PlatformAuthenticator.secretsManager.url`).
+  pinned (`PlatformAuthenticator.secretsManager.url`). None of this has
+  met a real request yet: before the console relies on it, confirm on
+  tidepool, with a console ID token and the private root, that
+  1. from the console's pod, through an ephemeral container (`kubectl
+     debug`), which shares the pod's network and so its identity to Cilium,
+     `https://k8s-secrets-manager.seabank-authenticator.svc/version`
+     answers;
+  2. the same request from a pod in another namespace times out;
+  3. from the console's pod, the same token on kubectl's listener,
+     `curl --connect-to k8s.tidepool.localhost:443:k8s-istio.seabank-authenticator.svc:443 -H 'Host: k8s-secrets-manager.seabank-authenticator.svc' https://k8s.tidepool.localhost/version`,
+     gets 403 from the gateway.
 - **Streaming.** `get -w`, `logs -f`, `exec`, `exec -i` and
   `port-forward` work with kubectl 1.37, which upgrades to WebSocket
   (`v5.channel.k8s.io`): Envoy passes WebSocket upgrades and the route has

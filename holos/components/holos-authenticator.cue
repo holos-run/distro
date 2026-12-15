@@ -241,9 +241,14 @@ PlatformAuthenticator: {
 	//     name, <service>.<namespace>.svc, the Backend's spec.host and the
 	//     Gateway's second listener's hostname. Not under ingressDomain: the
 	//     ingress Gateway's k8s listener passes k8s.<domain> alone, so the
-	//     host is reached from inside the cluster alone, and an
-	//     AuthorizationPolicy on the Gateway refuses it to any caller but
-	//     the console's pods (SecretsManager.principal).
+	//     host is reached from inside the cluster alone.
+	//   - port is the second listener's port, which the Service's 443 targets.
+	//     A port of its own, not kubectl's 443, so that a NetworkPolicy can
+	//     admit the console's pods (SecretsManager.labels) to it and no other
+	//     pod: the gateway terminates plain TLS and is not in the mesh, so it
+	//     sees no caller's identity to refuse others by. An
+	//     AuthorizationPolicy on the Gateway keeps the host on this port
+	//     alone, and this port to the host.
 	//   - url is the API server's URL as the console is to call it. The
 	//     pinned console release has no setting for it yet.
 	//   - impersonator is the ServiceAccount the manager mints the Backend's
@@ -258,6 +263,7 @@ PlatformAuthenticator: {
 		url:          "https://\(host)"
 		impersonator: "\(Self.name)-\(SecretsManager.name)-impersonator"
 		listener:     SecretsManager.name
+		port:         8443
 		certificate:  service
 	}
 }

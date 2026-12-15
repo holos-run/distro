@@ -462,8 +462,8 @@ holos: spec: artifacts: [(#FileArtifact & {
 
 		// The Secrets Manager console's Backend (PlatformAuthenticator.secretsManager)
 		// and what serves it: its impersonator, its Service, its
-		// Certificate, the Gateway's second listener, below, and the policy
-		// that keeps every pod but the console's off its host.
+		// Certificate, the Gateway's second listener, below, and the
+		// policies that keep every pod but the console's off its host.
 		if SMB.enabled {
 			// The console's impersonator. requirePrefix makes the Backend
 			// refuse any name without its prefix, so a forwarded user is
@@ -523,13 +523,13 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 
 			// The host's name in the cluster: the gateway's pods, as
-			// istiod's k8s-istio Service selects them, on the listener's
-			// port.
+			// istiod's k8s-istio Service selects them, on 443, to the
+			// listener's port.
 			Service: (SMB.service): {
 				metadata: namespace: NS
 				spec: {
 					selector: "gateway.networking.k8s.io/gateway-name": GW.name
-					ports: [{name: "https", port: 443, targetPort: 443}]
+					ports: [{name: "https", port: 443, targetPort: SMB.port}]
 				}
 			}
 
@@ -553,23 +553,56 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 
 			// The console's ID token is now a Kubernetes credential, so
-			// only the console's pods may present one at its host: the
-			// gateway refuses a request for the host, in either spelling
-			// the manager matches, from any other mesh identity, and from
-			// a connection with none. A DENY, so the policy leaves
-			// kubectl's host as it is. The manager routes by :authority
-			// alone, so a request for the host on k8s.<domain>'s TLS
-			// connection meets the same rule. It fails closed: a console
-			// whose connection reaches the gateway without its identity is
-			// refused too.
+			// only the console's pods may present one at its host. The
+			// gateway terminates plain TLS and is not in the mesh, so no
+			// policy of its own sees who called; the network does. The
+			// console's listener has a port of its own, and this admits
+			// the console's pods to that port and no other pod. Every
+			// other port of the gateway's pods stays open to every
+			// source, as it is with no policy: the second rule admits
+			// every TCP port but the listener's, since a policy that
+			// selects a pod refuses whatever no rule admits. The gateway
+			// serves TCP alone. The ingress Gateway's connections to 443
+			// and the kubelet's probes are unchanged.
+			NetworkPolicy: (SMB.backend): {
+				metadata: namespace: NS
+				spec: {
+					podSelector: matchLabels: "gateway.networking.k8s.io/gateway-name": GW.name
+					policyTypes: ["Ingress"]
+					ingress: [{
+						from: [{
+							namespaceSelector: matchLabels: "kubernetes.io/metadata.name": SecretsManager.namespace
+							podSelector: matchLabels: SecretsManager.labels
+						}]
+						ports: [{port: SMB.port, protocol: "TCP"}]
+					}, {
+						ports: [
+							{port: 1, endPort: SMB.port - 1, protocol: "TCP"},
+							{port: SMB.port + 1, endPort: 65535, protocol: "TCP"},
+						]
+					}]
+				}
+			}
+
+			// The console's host on its listener alone, and its listener
+			// for its host alone. The CUSTOM policy below sends every
+			// request to the manager, which picks the Backend by
+			// :authority, so without this a request for the console's
+			// host on kubectl's listener, which every pod may reach, would
+			// meet the console's Backend. The gateway refuses a request
+			// for the host, with or without a port in Host, on any port
+			// but the listener's, and a request for any other host on the
+			// listener's port. Istio matches hosts without case.
+			let Hosts = [SMB.host, "\(SMB.host):*"]
 			AuthorizationPolicy: (SMB.backend): {
 				metadata: namespace: NS
 				spec: {
 					targetRefs: [GatewayRef]
 					action: "DENY"
 					rules: [{
-						from: [{source: notPrincipals: [SecretsManager.principal]}]
-						to: [{operation: hosts: [SMB.host, "\(SMB.host):443"]}]
+						to: [{operation: {hosts: Hosts, notPorts: ["\(SMB.port)"]}}]
+					}, {
+						to: [{operation: {notHosts: Hosts, ports: ["\(SMB.port)"]}}]
 					}]
 				}
 			}
@@ -634,9 +667,10 @@ holos: spec: artifacts: [(#FileArtifact & {
 					kind:  "ConfigMap"
 					name:  GW.parameters
 				}
-				// One listener for each host, kubectl's and the console's,
-				// each admitting only HTTPRoutes from this namespace, where
-				// only git writes.
+				// One listener for each host, kubectl's on 443 and the
+				// console's on a port of its own (SMB.port), each admitting
+				// only HTTPRoutes from this namespace, where only git
+				// writes.
 				listeners: [{
 					name:     "https"
 					hostname: HA.host
@@ -653,7 +687,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 				}, if SMB.enabled {
 					name:     SMB.listener
 					hostname: SMB.host
-					port:     443
+					port:     SMB.port
 					protocol: "HTTPS"
 					tls: {
 						mode: "Terminate"

@@ -49,10 +49,10 @@ SecretsManager: {
 	// authenticator's Backend for the console.
 	rolesClaim: Keycloak.groupsClaim
 
-	// principal is the server's mesh identity, its ServiceAccount's, the only
-	// one that may reach the authenticator's Backend for the console
-	// (components/holos-authenticator).
-	principal: "\(Istio.trustDomain)/ns/\(namespace)/sa/\(name)"
+	// labels are the server's pods' labels, which, in namespace, select
+	// them: the only pods the NetworkPolicy on the authenticator's gateway
+	// admits to the console's listener (components/holos-authenticator).
+	labels: "app.kubernetes.io/name": name
 
 	// owners is the group, by the full path the groups claim carries, that
 	// alone may create organizations (Q55) and that owns the platform

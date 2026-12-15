@@ -2,7 +2,9 @@ package rendertest
 
 import (
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -20,10 +22,14 @@ import (
 //     and does not delegate impersonation;
 //   - it impersonates as its own ServiceAccount, whose one ClusterRole may
 //     impersonate users and groups, any of them, and nothing else;
-//   - the k8s Gateway has a listener for the host and the kubernetes
-//     HTTPRoute serves it;
-//   - an AuthorizationPolicy on the Gateway denies the host to every source
-//     but the console's ServiceAccount.
+//   - the k8s Gateway has a listener for the host on a port of its own, the
+//     host's Service is 443 to that port of the gateway's pods, and the
+//     kubernetes HTTPRoute serves the host;
+//   - a NetworkPolicy admits the console's pods, by namespace and pod
+//     labels, to that port and no other pod, and every source to every
+//     other TCP port of the gateway's pods;
+//   - a DENY AuthorizationPolicy on the Gateway refuses the host, with or
+//     without a port, on any other port, and any other host on that port.
 func TestSecretsManagerBackend(t *testing.T) {
 	clusters, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
 	if err != nil {
@@ -121,38 +127,98 @@ func TestSecretsManagerBackend(t *testing.T) {
 				t.Errorf("ClusterRole %s's rule is %v, want impersonate on users and groups, any of them", roles[0], r)
 			}
 
+			// The listener for the host, on a port of its own, and the
+			// Service whose 443 is that port of the gateway's pods.
 			gw := find(auth, "Gateway", "k8s")
-			listens := false
+			port := 0
 			for _, l := range field(gw, "spec", "listeners").([]any) {
-				listens = listens || field(l, "hostname") == host
+				if field(l, "hostname") == host {
+					port, _ = field(l, "port").(int)
+				}
 			}
-			if !listens {
-				t.Errorf("the k8s Gateway has no listener for %s", host)
+			if port == 0 || port == 443 {
+				t.Fatalf("the k8s Gateway's listener for %s is on port %d, want one of its own", host, port)
 			}
 			if !slices.Contains(strs(field(find(auth, "HTTPRoute", "kubernetes"), "spec", "hostnames")), host) {
 				t.Errorf("HTTPRoute kubernetes does not serve %s", host)
 			}
+			service, _, _ := strings.Cut(host, ".")
+			svc := find(auth, "Service", service)
+			gwPods := map[string]any{"gateway.networking.k8s.io/gateway-name": "k8s"}
+			if svc == nil {
+				t.Fatalf("no Service %s for the host", service)
+			}
+			if !reflect.DeepEqual(field(svc, "spec", "selector"), gwPods) {
+				t.Errorf("Service %s selects %v, want the k8s Gateway's pods", service, field(svc, "spec", "selector"))
+			}
+			if ports := field(svc, "spec", "ports").([]any); len(ports) != 1 || field(ports[0], "port") != 443 || field(ports[0], "targetPort") != port {
+				t.Errorf("Service %s's ports are %v, want 443 to %d", service, ports, port)
+			}
 
+			// The NetworkPolicy admits the console's pods, and only them,
+			// to the listener's port, and every source to every other TCP
+			// port, as with no policy.
 			ns, _ := field(deploy, "metadata", "namespace").(string)
-			account, _ := field(deploy, "spec", "template", "spec", "serviceAccountName").(string)
+			podLabels := field(deploy, "spec", "template", "metadata", "labels")
+			np := find(auth, "NetworkPolicy", "secrets-manager")
+			if np == nil {
+				t.Fatal("no NetworkPolicy secrets-manager")
+			}
+			if !reflect.DeepEqual(field(np, "spec", "podSelector", "matchLabels"), gwPods) || !slices.Equal(strs(field(np, "spec", "policyTypes")), []string{"Ingress"}) {
+				t.Errorf("NetworkPolicy secrets-manager selects %v for %v, want the k8s Gateway's pods for Ingress", field(np, "spec", "podSelector"), field(np, "spec", "policyTypes"))
+			}
+			consoleFrom := []any{map[string]any{
+				"namespaceSelector": map[string]any{"matchLabels": map[string]any{"kubernetes.io/metadata.name": ns}},
+				"podSelector":       map[string]any{"matchLabels": podLabels},
+			}}
+			var open [][2]int
+			consoleRules := 0
+			for _, r := range field(np, "spec", "ingress").([]any) {
+				ports, _ := field(r, "ports").([]any)
+				if from := field(r, "from"); from != nil {
+					consoleRules++
+					if !reflect.DeepEqual(from, consoleFrom) || len(ports) != 1 || field(ports[0], "port") != port || field(ports[0], "endPort") != nil || field(ports[0], "protocol") != "TCP" {
+						t.Errorf("NetworkPolicy secrets-manager admits %v to %v, want the console's pods %v to TCP %d alone", from, ports, consoleFrom, port)
+					}
+					continue
+				}
+				for _, p := range ports {
+					lo, _ := field(p, "port").(int)
+					hi, ok := field(p, "endPort").(int)
+					if !ok {
+						hi = lo
+					}
+					if field(p, "protocol") != "TCP" {
+						t.Errorf("NetworkPolicy secrets-manager admits every source to %v, want TCP", p)
+					}
+					open = append(open, [2]int{lo, hi})
+				}
+			}
+			if consoleRules != 1 {
+				t.Errorf("NetworkPolicy secrets-manager has %d rules with sources, want 1, the console's", consoleRules)
+			}
+			slices.SortFunc(open, func(a, b [2]int) int { return a[0] - b[0] })
+			if want := [][2]int{{1, port - 1}, {port + 1, 65535}}; !slices.Equal(open, want) {
+				t.Errorf("NetworkPolicy secrets-manager admits every source to TCP %v, want every port but %d, %v", open, port, want)
+			}
+
+			// The AuthorizationPolicy refuses the host, with or without a
+			// port, on any port but the listener's, and any other host on
+			// the listener's.
 			if field(policy, "spec", "action") != "DENY" {
 				t.Errorf("the policy's action is %v, want DENY", field(policy, "spec", "action"))
 			}
 			if got := field(policy, "spec", "targetRefs"); len(got.([]any)) != 1 || field(got.([]any)[0], "kind") != "Gateway" || field(got.([]any)[0], "name") != "k8s" {
 				t.Errorf("the policy targets %v, want the k8s Gateway", got)
 			}
-			prules := field(policy, "spec", "rules").([]any)
-			if len(prules) != 1 {
-				t.Fatalf("the policy has %d rules, want 1", len(prules))
+			hosts := []any{host, host + ":*"}
+			ports := []any{strconv.Itoa(port)}
+			want := []any{
+				map[string]any{"to": []any{map[string]any{"operation": map[string]any{"hosts": hosts, "notPorts": ports}}}},
+				map[string]any{"to": []any{map[string]any{"operation": map[string]any{"notHosts": hosts, "ports": ports}}}},
 			}
-			from := field(prules[0], "from").([]any)
-			to := field(prules[0], "to").([]any)
-			principals := strs(field(from[0], "source", "notPrincipals"))
-			if len(from) != 1 || len(principals) != 1 || !strings.HasSuffix(principals[0], "/ns/"+ns+"/sa/"+account) {
-				t.Errorf("the policy spares %v, want the console's ServiceAccount %s/%s alone", principals, ns, account)
-			}
-			if hosts := strs(field(to[0], "operation", "hosts")); len(to) != 1 || !slices.Equal(hosts, []string{host, host + ":443"}) {
-				t.Errorf("the policy denies %v, want %s with and without its port", hosts, host)
+			if got := field(policy, "spec", "rules"); !reflect.DeepEqual(got, want) {
+				t.Errorf("the policy's rules are %v, want %v", got, want)
 			}
 		})
 	}

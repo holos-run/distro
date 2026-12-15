@@ -40,7 +40,7 @@ package holos
 let SM = SecretsManager
 let NS = SM.namespace
 let Name = SM.name
-let Labels = {"app.kubernetes.io/name": Name}
+let Labels = SM.labels
 
 // CAMount is where trust-manager's private-ca ConfigMap is mounted, and
 // CACert the private root's path in it. The server adds the root to the
