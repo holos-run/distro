@@ -484,7 +484,12 @@ let Postgres = {
 							inherit:     true
 							superuser:   false
 							createdb:    false
-							createrole:  false
+							// CREATEROLE: the onyx workers layer's
+							// background uses the owner to create the
+							// stack member role onyx_member. On Postgres
+							// 18 CREATEROLE lets the owner manage only the
+							// roles it created, not the others.
+							createrole:  true
 							replication: false
 							bypassrls:   false
 							passwordSecret: name: "${externalSecretConnection.spec.target.name}"

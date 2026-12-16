@@ -226,12 +226,13 @@ pins: marina: {
 	// serves buckets, each project's on a RustFS actor of its own
 	// (buckets-on-a-rustfs-actor-per-project). From b8a0a2b it serves layers
 	// that stacks share, each a Substrate actor beside its data services
-	// (stacks-as-ordered-layers).
+	// (stacks-as-ordered-layers). From df6f3b4 it serves stacks, each a
+	// Substrate actor on the layers it lists, with a host in the stacks zone.
 	holosAPI: {
-		config:  "b8a0a2bca8f2694c5930bf19a1e552e6f7b796b4"
+		config:  "728919622356c93bc1ddaf520df1b3da97c95184"
 		enabled: true
-		version: "b8a0a2b"
-		digest:  "sha256:a0c60f95d054fa24c2b252de4dd3fbcedc43844a0888e29e4cb34c7ed2e94571"
+		version: "34f88a6"
+		digest:  "sha256:4eaab1e1d47def35afd9379758af1801812fada329aa6cf07d6dd3cf0041c193"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
@@ -251,6 +252,8 @@ pins: marina: {
 		actorPlane: true
 		// Layers and the platform's layer kinds (HolosAPI.layers).
 		layers: true
+		// Stacks and the platform's stack kinds (HolosAPI.stacks).
+		stacks: true
 	}
 
 	machinesAPI: {

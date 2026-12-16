@@ -68,11 +68,13 @@ spec:
         - --credential-settle=30s
         - --credential=name=anthropic-api-key,host=api.anthropic.com,header=x-api-key,secret=credential-anthropic-api-key,key=ANTHROPIC_API_KEY,projects=hello-two
         - --serve-layers
-        - --layer-image-registry=ghcr.io/holos-run/,docker.io/opensearchproject/
+        - --layer-image-registry=ghcr.io/holos-run/,docker.io/opensearchproject/,docker.io/onyxdotapp/
+        - --serve-stacks
+        - --stack-domain=stacks.marina.bank.internal
         env:
         - name: SSL_CERT_FILE
           value: /etc/private-ca/ca.crt
-        image: quay.marina.bank.internal/holos-api/holos-api:b8a0a2b@sha256:a0c60f95d054fa24c2b252de4dd3fbcedc43844a0888e29e4cb34c7ed2e94571
+        image: quay.marina.bank.internal/holos-api/holos-api:34f88a6@sha256:4eaab1e1d47def35afd9379758af1801812fada329aa6cf07d6dd3cf0041c193
         livenessProbe:
           httpGet:
             path: /healthz

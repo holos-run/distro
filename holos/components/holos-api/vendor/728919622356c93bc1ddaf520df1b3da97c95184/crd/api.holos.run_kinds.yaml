@@ -202,12 +202,19 @@ spec:
                                 maxLength: 63
                                 minLength: 1
                                 type: string
+                              stackURI:
+                                description: |-
+                                  stackURI, when true, is the stack's public URI, such as
+                                  `https://pr-42-p.stacks.example.com`, which an app needs to write its
+                                  own links and redirects. Only a stack kind's env names it; it is
+                                  empty when the platform gives stacks no URI.
+                                type: boolean
                             type: object
                             x-kubernetes-validations:
-                            - message: exactly one of parameter, dataService, generated
-                                and layerHost must be set
+                            - message: exactly one of parameter, dataService, generated,
+                                layerHost and stackURI must be set
                               rule: '[has(self.parameter), has(self.dataService),
-                                has(self.generated), has(self.layerHost)].filter(x,
+                                has(self.generated), has(self.layerHost), has(self.stackURI)].filter(x,
                                 x).size() == 1'
                         required:
                         - name
@@ -226,6 +233,12 @@ spec:
                         another.
                       maxLength: 512
                       type: string
+                    imageReplaceable:
+                      description: |-
+                        imageReplaceable says a stack may give the container an image of its
+                        own, in the stack's images, in place of the kind's; it does not take
+                        the stack's image. Only a stack kind's containers set it.
+                      type: boolean
                     livenessProbe:
                       description: livenessProbe checks that the container is alive.
                       properties:
@@ -679,10 +692,11 @@ spec:
                     takerRoles:
                       description: |-
                         takerRoles are the roles of the layer kinds that may take the secret,
-                        such as `workers`. Empty means every layer and stack above. A stack,
-                        whose kind has no role, takes a secret only when this is empty, so a
-                        secret of a data service's owner credentials names the layers that
-                        need them and no stack gets it.
+                        such as `workers`, and `stack` for the stacks that list the layer.
+                        Empty means every layer above, and no stack. A stack takes a secret
+                        only when this names `stack` (StackTakerRole), so a secret of a data
+                        service's owner credentials, which names the layers that need them,
+                        never reaches a stack; a secret of member credentials names `stack`.
                       items:
                         maxLength: 63
                         minLength: 1
@@ -764,12 +778,19 @@ spec:
                                 maxLength: 63
                                 minLength: 1
                                 type: string
+                              stackURI:
+                                description: |-
+                                  stackURI, when true, is the stack's public URI, such as
+                                  `https://pr-42-p.stacks.example.com`, which an app needs to write its
+                                  own links and redirects. Only a stack kind's env names it; it is
+                                  empty when the platform gives stacks no URI.
+                                type: boolean
                             type: object
                             x-kubernetes-validations:
-                            - message: exactly one of parameter, dataService, generated
-                                and layerHost must be set
+                            - message: exactly one of parameter, dataService, generated,
+                                layerHost and stackURI must be set
                               rule: '[has(self.parameter), has(self.dataService),
-                                has(self.generated), has(self.layerHost)].filter(x,
+                                has(self.generated), has(self.layerHost), has(self.stackURI)].filter(x,
                                 x).size() == 1'
                         required:
                         - name
@@ -852,6 +873,12 @@ spec:
             - message: only a container of a stack kind takes a stack's image
               rule: self.type == 'Stack' || !has(self.containers) || self.containers.all(c,
                 !has(c.takesStackImage) || !c.takesStackImage)
+            - message: only a container of a stack kind has an image a stack may replace
+              rule: self.type == 'Stack' || !has(self.containers) || self.containers.all(c,
+                !has(c.imageReplaceable) || !c.imageReplaceable)
+            - message: 'the role stack is reserved: a secret given to it goes to the
+                stacks above'
+              rule: '!has(self.role) || self.role != ''stack'''
             - message: a container may not depend on its own layer's role
               rule: '!has(self.role) || !has(self.containers) || self.containers.all(c,
                 !has(c.dependsOn) || !(self.role in c.dependsOn))'

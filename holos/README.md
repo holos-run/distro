@@ -6194,6 +6194,31 @@ and the pin sets `holosAPI.layers: true`, which says the image serves them:
   The worker pods have one container, so the server takes no
   `--worker-log-container`.
 
+Stacks (`HolosAPI.stacks`) are on where layers are and the pin sets
+`holosAPI.stacks: true`, which says the image serves them:
+
+- **The server.** `--serve-stacks` and `--stack-domain`, the stacks zone, so
+  a stack's URI is `https://<stack>-<project>.stacks.<ingress domain>`. Each
+  stack runs its kind's containers in one Substrate actor, `stack-<stack>`,
+  in the project's atespace, on the layers it lists; its images come from
+  the same `--layer-image-registry` prefixes, which take
+  `docker.io/onyxdotapp/` for the Onyx web server too. The server claims
+  each host with a Lease, `host-<stack>-<project>`, in `holos-api`, and
+  keeps its finalizer on the Stack records, which the vendored RBAC grants.
+- **The zone's route.** One HTTPRoute, `holos-api-stacks`, takes the zone's
+  wildcard on the listener `stacks` to the plane's Service
+  `holos-api-actors`. A bucket endpoint's own route names its exact host,
+  which the Gateway prefers over the wildcard. Until the request path that
+  gates and wakes a stack lands, the plane answers a stack's host 404.
+- **The platform's stack kind.** `onyx-app`, a Kind in `holos-api` that Argo
+  CD syncs (`components/holos-api/onyx.cue`), the onyx-foss fork's
+  `deployment/holos/kinds/onyx-app.yaml` field for field in spec. Its `api`
+  and `mcp` containers take the stack's own image; `web` is one a stack may
+  replace. It takes the data layer's secret `onyx-member`, the members'
+  connection, which `onyx-data` gives to the role `stack`; the owner's
+  secret `onyx` goes to the workers alone. The workers' setup makes the
+  members, a Postgres role that the owner's `CREATEROLE` allows.
+
 ### machines-api
 
 machines-api (holos-run/machines-api) answers a stock fly CLI on the cluster

@@ -99,6 +99,23 @@ rules:
   verbs:
   - get
   - list
+  - watch
+  - create
+  - update
+  - delete
+- apiGroups:
+  - api.holos.run
+  resources:
+  - stacks/status
+  verbs:
+  - get
+  - update
+- apiGroups:
+  - api.holos.run
+  resources:
+  - stacks/finalizers
+  verbs:
+  - update
 - apiGroups:
   - authorization.k8s.io
   resources:
