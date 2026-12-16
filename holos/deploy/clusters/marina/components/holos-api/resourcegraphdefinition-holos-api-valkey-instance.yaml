@@ -222,6 +222,8 @@ spec:
           api.holos.run/after-externalSecretConnection: ${externalSecretConnection.metadata.name}
         labels: ${schema.metadata.?labels.orValue({}).transformMap(k, v, k == 'api.holos.run/layer',
           v)}
+        name: ${schema.metadata.name}
+        namespace: ${schema.metadata.namespace}
       spec:
         persistentVolumeClaimRetentionPolicy:
           whenDeleted: Delete
@@ -331,6 +333,8 @@ spec:
       metadata:
         labels: ${schema.metadata.?labels.orValue({}).transformMap(k, v, k == 'api.holos.run/layer',
           v)}
+        name: ${schema.metadata.name}
+        namespace: ${schema.metadata.namespace}
       spec:
         ports:
         - name: tls-valkey
