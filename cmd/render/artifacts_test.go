@@ -112,6 +112,9 @@ func TestArtifactRender(t *testing.T) {
 		for _, e := range entries {
 			out[e.hdr.Name] = string(e.data)
 		}
+		if _, ok := m.Annotations[siteAnnotation]; ok {
+			t.Errorf("%s, rendered with no site, names a site commit", repo)
+		}
 		if repo == one.Apps.Repository && m.Annotations[componentsAnnotation] != one.Components.Digest {
 			t.Errorf("the apps artifact names components %s, want %s", m.Annotations[componentsAnnotation], one.Components.Digest)
 		}

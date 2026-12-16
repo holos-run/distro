@@ -42,6 +42,7 @@ const (
 	clusterAnnotation    = "run.holos.distro.cluster"
 	artifactAnnotation   = "run.holos.distro.artifact"   // components or apps
 	componentsAnnotation = "run.holos.distro.components" // on apps: the components artifact's digest
+	siteAnnotation       = "run.holos.distro.site"       // with a site: the site directory's commit
 )
 
 // emptyConfig is the OCI empty descriptor's content, the config of every

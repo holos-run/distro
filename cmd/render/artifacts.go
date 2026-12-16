@@ -318,6 +318,9 @@ func (r *renderer) renderArtifacts(ctx context.Context, o artifactOptions, push 
 		sourceAnnotation:   info.Source,
 		clusterAnnotation:  o.cluster,
 	}
+	if siteCommit != nil {
+		annotations[siteAnnotation] = siteCommit.revision
+	}
 	compArt, err := pack("components", comps, annotations)
 	if err != nil {
 		return err
