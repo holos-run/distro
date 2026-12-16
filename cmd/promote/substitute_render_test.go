@@ -17,6 +17,7 @@ import (
 //	PROMOTE_SUBST_COMMITTED  the plain render's tree of the cluster, deploy/clusters/<cluster>
 //	PROMOTE_SUBST_CANDIDATE  the site render's tree of the cluster, <out>/clusters/<cluster>
 //	PROMOTE_SUBST_SITE       the site directory
+//	PROMOTE_SUBST_CLUSTER    the cluster
 //
 // It checks every file byte for byte but at the example values, as the gate
 // checks the components artifact, then that the check refuses the
@@ -24,11 +25,12 @@ import (
 // address the site does not hold, and with one place alone changed.
 func TestSubstitutionOnRenders(t *testing.T) {
 	committedDir, candidateDir, siteDir := os.Getenv("PROMOTE_SUBST_COMMITTED"), os.Getenv("PROMOTE_SUBST_CANDIDATE"), os.Getenv("PROMOTE_SUBST_SITE")
-	if committedDir == "" || candidateDir == "" || siteDir == "" {
-		t.Skip("PROMOTE_SUBST_COMMITTED, PROMOTE_SUBST_CANDIDATE and PROMOTE_SUBST_SITE are not set")
+	cluster := os.Getenv("PROMOTE_SUBST_CLUSTER")
+	if committedDir == "" || candidateDir == "" || siteDir == "" || cluster == "" {
+		t.Skip("PROMOTE_SUBST_COMMITTED, PROMOTE_SUBST_CANDIDATE, PROMOTE_SUBST_SITE and PROMOTE_SUBST_CLUSTER are not set")
 	}
 	committed, candidate, site := readDir(t, committedDir), readDir(t, candidateDir), readDir(t, siteDir)
-	values := readSiteValues(site)
+	values := readSiteValues(site, cluster)
 
 	check := func(cand map[string][]byte) (*substitution, int, error) {
 		sub := newSubstitution()
@@ -41,7 +43,7 @@ func TestSubstitutionOnRenders(t *testing.T) {
 			if !bytes.Equal(got, committed[f]) {
 				differ++
 			}
-			if err := sub.match(f, string(committed[f]), string(got)); err != nil {
+			if err := sub.matchFile(f, committed[f], got); err != nil {
 				return sub, differ, err
 			}
 		}
@@ -70,7 +72,7 @@ func TestSubstitutionOnRenders(t *testing.T) {
 		}
 	}
 	bogus := "172.31.255.254"
-	if values.has(bogus) {
+	if values.has(kindIPv4, "192.0.2.1", bogus) {
 		t.Fatalf("the site holds the address the test puts in place of a value")
 	}
 	all := map[string][]byte{}

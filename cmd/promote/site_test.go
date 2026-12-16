@@ -187,6 +187,16 @@ func TestPromoteSite(t *testing.T) {
 		t.Errorf("the floor: %+v", res.Last)
 	}
 
+	// A site render given to promote with no site, after a floor with a
+	// site, or with a site revision that is no commit hash, is refused at
+	// the floor, not ordered in a checkout promote does not have.
+	other := f.pushWith("cex", site("s2", siteValuesFor))
+	res, err = f.promote(other, "worker", nil)
+	f.gateFailed(res, gateNewer, "cannot be ordered")
+	other.Site.Revision = "not-a-commit"
+	res, err = f.promote(other, "worker", nil, f.siteFlags()...)
+	f.gateFailed(res, gateNewer, "not a full commit hash")
+
 	// A render with no site directory cannot follow one with it.
 	res, err = f.promote(plain, "worker", nil)
 	f.gateFailed(res, gateNewer, "is a render with no site directory")
@@ -219,7 +229,7 @@ func TestPromoteSite(t *testing.T) {
 	bad["192.0.2.38"] = "203.0.113.99"
 	c := f.pushWith("cex", site("s4", bad))
 	res, err = f.promote(c, "worker", nil, f.siteFlags()...)
-	f.refused(res, err, c, gateCommitted, "not in the site's files")
+	f.refused(res, err, c, gateCommitted, "not the site's values")
 	if strings.Contains(res.Gates[2].Detail, "203.0.113.99") {
 		t.Errorf("the refusal names the value: %q", res.Gates[2].Detail)
 	}
@@ -263,12 +273,27 @@ func TestPromoteSite(t *testing.T) {
 
 func TestSubstitution(t *testing.T) {
 	values := readSiteValues(map[string][]byte{
-		"network.json":     []byte(siteNetwork),
-		"cue/site.cue":     []byte(siteCUE),
-		"cue/README.md":    []byte("203.0.113.99 is not read: only CUE files under cue/\n"),
-		"other/values.txt": []byte("203.0.113.98 is not read either\n"),
-	})
-	committed := map[string]string{"a.yaml": committedService, "b.yaml": "server: 192.0.2.70\nname: www.example.com\n"}
+		"network.json":  []byte(siteNetwork),
+		"cue/site.cue":  []byte(siteCUE + "\n// comment.alpha.test is a comment\nlabels: \"key.alpha.test\": \"x\"\n"),
+		"cue/README.md": []byte("203.0.113.99 is not read: only CUE files under cue/\n"),
+		// Prose and other clusters' files give no value.
+		"clusters/README.md":             []byte("readme.alpha.test 203.0.113.99\n"),
+		"clusters/marina/systemd/x.conf": []byte("Environment=HOST=conf.alpha.test\n"),
+		"clusters/other/talosvm.json":    []byte(`{"endpoint": "other.alpha.test"}`),
+		"clusters/marina/talosvm.json":   []byte(`{"endpoint": "cp.alpha.test", "nodes": ["203.0.113.60"]}`),
+		"other/values.txt":               []byte("203.0.113.98 is not read either\n"),
+	}, "marina")
+	committed := map[string]string{"a.yaml": committedService, "b.yaml": "server: 192.0.2.70\nname: www.example.com\nnode: 192.0.2.60\n"}
+	replace := func(file, ex, v string) func(map[string]string) {
+		return func(m map[string]string) { m[file] = strings.ReplaceAll(m[file], ex, v) }
+	}
+	both := func(ex, v string) func(map[string]string) {
+		return func(m map[string]string) {
+			for f := range m {
+				m[f] = strings.ReplaceAll(m[f], ex, v)
+			}
+		}
+	}
 	for _, tc := range []struct {
 		name  string
 		edit  func(map[string]string)
@@ -276,41 +301,39 @@ func TestSubstitution(t *testing.T) {
 	}{
 		{"unchanged", func(map[string]string) {}, ""},
 		{"the site's values", substituted(siteValuesFor), ""},
-		{"an example value kept", func(m map[string]string) {
-			m["a.yaml"] = strings.ReplaceAll(m["a.yaml"], "192.0.2.38", "203.0.113.15")
-		}, ""},
-		{"a name for an address", func(m map[string]string) {
-			m["b.yaml"] = strings.ReplaceAll(m["b.yaml"], "192.0.2.70", "api.alpha.test")
-			m["a.yaml"] = strings.ReplaceAll(m["a.yaml"], "192.0.2.70", "api.alpha.test")
-		}, ""},
+		{"an example value kept", replace("a.yaml", "192.0.2.38", "203.0.113.15"), ""},
+		{"the cluster's own talosvm.json", replace("b.yaml", "192.0.2.60", "203.0.113.60"), ""},
+		{"the cluster's endpoint name", replace("b.yaml", "www.example.com", "cp.alpha.test"), ""},
+		{"the last address of a range", replace("a.yaml", "192.0.2.38", "203.0.113.20"), ""},
+		{"an address of the subnet", replace("a.yaml", "192.0.2.38", "198.51.100.254"), ""},
+		{"a name for an address", both("192.0.2.70", "api.alpha.test"), "no value of the example value's kind"},
+		{"an address for a name", replace("b.yaml", "www.example.com", "198.51.100.7"), "not the site's values"},
+		{"null for an address", replace("a.yaml", "192.0.2.38", "null"), "no value of the example value's kind"},
+		{"a bool for a name", replace("b.yaml", "www.example.com", "true"), "a document differs"},
 		{"inconsistent", func(m map[string]string) {
 			m["a.yaml"] = strings.ReplaceAll(m["a.yaml"], "192.0.2.70", "198.51.100.70")
 			m["b.yaml"] = strings.ReplaceAll(m["b.yaml"], "192.0.2.70", "198.51.100.71")
 		}, "another value"},
-		{"kept in one place alone", func(m map[string]string) {
-			m["a.yaml"] = strings.ReplaceAll(m["a.yaml"], "192.0.2.70", "198.51.100.70")
-		}, "another value"},
-		{"not the site's", func(m map[string]string) {
-			m["a.yaml"] = strings.ReplaceAll(m["a.yaml"], "192.0.2.38", "203.0.113.99")
-		}, "not in the site's files"},
-		{"a value only a README names", func(m map[string]string) {
-			m["b.yaml"] = strings.ReplaceAll(m["b.yaml"], "www.example.com", "readme.test")
-		}, "not in the site's files"},
-		{"outside the range", func(m map[string]string) {
-			m["a.yaml"] = strings.ReplaceAll(m["a.yaml"], "192.0.2.38", "203.0.113.21")
-		}, "not in the site's files"},
-		{"another prefix length", func(m map[string]string) {
-			m["a.yaml"] = strings.ReplaceAll(m["a.yaml"], "192.0.2.0/24", "198.51.100.0/16")
-		}, "outside its example values"},
-		{"a change outside the examples", func(m map[string]string) {
-			m["a.yaml"] = strings.ReplaceAll(m["a.yaml"], "hello", "hullo")
-		}, "outside its example values"},
-		{"more after a value", func(m map[string]string) {
-			m["a.yaml"] = strings.ReplaceAll(m["a.yaml"], "192.0.2.38", "203.0.113.15 # 203.0.113.16")
-		}, "outside its example values"},
-		{"nothing in place of a value", func(m map[string]string) {
-			m["b.yaml"] = strings.ReplaceAll(m["b.yaml"], "www.example.com", "")
-		}, "holds no name or address"},
+		{"kept in one place alone", replace("a.yaml", "192.0.2.70", "198.51.100.70"), "another value"},
+		{"two examples, one value", func(m map[string]string) {
+			both("192.0.2.70", "198.51.100.70")(m)
+			both("192.0.2.38", "198.51.100.70")(m)
+		}, "more than one example value"},
+		{"not the site's", replace("a.yaml", "192.0.2.38", "203.0.113.99"), "not the site's values"},
+		{"the subnet's broadcast address", replace("a.yaml", "192.0.2.38", "198.51.100.255"), "not the site's values"},
+		{"the subnet's network address", replace("a.yaml", "192.0.2.38", "198.51.100.0"), "not the site's values"},
+		{"a name only prose gives", replace("b.yaml", "www.example.com", "readme.alpha.test"), "not the site's values"},
+		{"a name only a drop-in gives", replace("b.yaml", "www.example.com", "conf.alpha.test"), "not the site's values"},
+		{"a name of another cluster", replace("b.yaml", "www.example.com", "other.alpha.test"), "not the site's values"},
+		{"a name only a comment gives", replace("b.yaml", "www.example.com", "comment.alpha.test"), "not the site's values"},
+		{"a name only a key gives", replace("b.yaml", "www.example.com", "key.alpha.test"), "not the site's values"},
+		{"a CUE keyword", replace("b.yaml", "www.example.com", "package"), "not the site's values"},
+		{"outside the range", replace("a.yaml", "192.0.2.38", "203.0.113.21"), "not the site's values"},
+		{"another prefix length", replace("a.yaml", "192.0.2.0/24", "198.51.100.0/16"), "not the site's values"},
+		{"a CIDR not aligned", replace("a.yaml", "192.0.2.0/24", "198.51.100.5/24"), "not the site's values"},
+		{"a change outside the examples", replace("a.yaml", "hello", "hullo"), "outside its example values"},
+		{"more after a value", replace("a.yaml", "192.0.2.38", "203.0.113.15 # 203.0.113.16"), "outside its example values"},
+		{"nothing in place of a value", replace("b.yaml", "www.example.com", ""), "no value of the example value's kind"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := map[string]string{}
@@ -321,7 +344,7 @@ func TestSubstitution(t *testing.T) {
 			sub := newSubstitution()
 			var err error
 			for _, f := range sortedKeys(committed) {
-				if err = sub.match(f, committed[f], got[f]); err != nil {
+				if err = sub.matchFile(f, []byte(committed[f]), []byte(got[f])); err != nil {
 					break
 				}
 			}
@@ -337,6 +360,47 @@ func TestSubstitution(t *testing.T) {
 				t.Errorf("refused with %q, want %q", err, tc.fails)
 			}
 		})
+	}
+}
+
+// TestSubstitutionApps: an Application of the committed render holding an
+// example value, its destination, may hold the site's value in the apps
+// artifact, through checkRender, and nothing else may differ there.
+func TestSubstitutionApps(t *testing.T) {
+	const prefix = "holos/deploy/clusters/marina/"
+	app := func(name, path, repo, rev, server string) string {
+		return "apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata:\n    name: " + name +
+			"\nspec:\n    destination:\n        server: " + server + "\n    project: platform\n    source:\n        path: " + path +
+			"\n        repoURL: " + repo + "\n        targetRevision: " + rev + "\n"
+	}
+	t0 := renderTarget{cluster: "marina", source: "https://example.invalid/distro", deployPrefix: prefix,
+		componentsURL: "oci://quay.example/trusted/components", appsURL: "oci://quay.example/trusted/apps", digest: "sha256:abc"}
+	committed := map[string][]byte{
+		"components/argocd-apps/application-root.yaml":  []byte(app("root", prefix+"components/argocd-apps", t0.source, "main", "https://kubernetes.default.svc")),
+		"components/argocd-apps/application-hello.yaml": []byte(app("hello", prefix+"components/hello", t0.source, "main", "https://192.0.2.70:6443")),
+		"components/hello/svc.yaml":                     []byte("ip: 192.0.2.70\n"),
+	}
+	comps := map[string][]byte{"components/hello/svc.yaml": []byte("ip: 198.51.100.70\n")}
+	values := readSiteValues(map[string][]byte{"network.json": []byte(siteNetwork)}, "marina")
+	for name, tc := range map[string]struct {
+		server, fails string
+	}{
+		"the site's value":                   {"https://198.51.100.70:6443", ""},
+		"another value than the components'": {"https://198.51.100.71:6443", "the apps artifact"},
+		"another port":                       {"https://198.51.100.70:6444", "the apps artifact"},
+	} {
+		apps := map[string][]byte{"components/argocd-apps/application-hello.yaml": []byte(app("hello", "components/hello", t0.componentsURL, t0.digest, tc.server))}
+		sub := newSubstitution()
+		err := checkRender(committed, comps, apps, t0, sub)
+		if err == nil {
+			err = sub.check(values)
+		}
+		switch {
+		case tc.fails == "" && err != nil:
+			t.Errorf("%s: refused: %v", name, err)
+		case tc.fails != "" && (err == nil || !strings.Contains(err.Error(), tc.fails)):
+			t.Errorf("%s: %v, want a refusal that says %q", name, err, tc.fails)
+		}
 	}
 }
 
@@ -363,5 +427,26 @@ func writeFile(t *testing.T, file, data string) {
 	}
 	if err := os.WriteFile(file, []byte(data), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestSubstitutionIPv6: an IPv6 address passes only whole, as the site
+// gives it; one with a colon more after it is no address.
+func TestSubstitutionIPv6(t *testing.T) {
+	values := readSiteValues(map[string][]byte{"cue/site.cue": []byte("package holos\n\nv6: \"2001:db8:5::1\"\n")}, "marina")
+	committed := "v6: 2001:db8::1\nnext: true\n"
+	for got, ok := range map[string]bool{
+		"v6: 2001:db8:5::1\nnext: true\n":  true,
+		"v6: 2001:db8:5::1:\nnext: true\n": false,
+		"v6: 2001:db8:6::1\nnext: true\n":  false,
+	} {
+		sub := newSubstitution()
+		err := sub.matchFile("a.yaml", []byte(committed), []byte(got))
+		if err == nil {
+			err = sub.check(values)
+		}
+		if (err == nil) != ok {
+			t.Errorf("%q: %v, want passed %v", got, err, ok)
+		}
 	}
 }

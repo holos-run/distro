@@ -619,11 +619,11 @@ func (p *promoter) checkCommitted(ctx context.Context, c candidate, arts artifac
 	var sub *substitution
 	var values *siteValues
 	if c.Site != nil {
-		files, err := p.site.co.tree(ctx, c.Site.Revision, "network.json", "clusters", "cue")
+		files, err := p.site.co.tree(ctx, c.Site.Revision, "network.json", "clusters/"+c.Cluster, "cue")
 		if err != nil {
 			return "", fmt.Errorf("the site's files at %s: %w", short(c.Site.Revision), err)
 		}
-		values, sub = readSiteValues(files), newSubstitution()
+		values, sub = readSiteValues(files, c.Cluster), newSubstitution()
 	}
 	trusted := "oci://" + host + "/" + trustedOrg + "/"
 	err = checkRender(committed, comps, apps, renderTarget{
@@ -666,6 +666,16 @@ func (p *promoter) checkNewer(ctx context.Context, apps repository, keys []commi
 		return nil, false, "no floor: promoted with --allow-no-floor", nil
 	}
 	siteRev := c.siteRev()
+	// A site commit is ordered only in the site's checkout, given to
+	// promote, and only once it is a full hash of a commit there.
+	if c.Site != nil {
+		if why := p.siteUnknown(ctx, c); why != "" {
+			return last, false, "", fmt.Errorf("the site commit cannot be ordered: %s", why)
+		}
+	}
+	if last.SiteRevision != "" && !hexRevision.MatchString(last.SiteRevision) {
+		return last, false, "", fmt.Errorf("the last promoted, %s, names the site commit %q, which is not a full commit hash", last.Tag, last.SiteRevision)
+	}
 	if last.SiteRevision != "" && siteRev == "" {
 		return last, false, "", fmt.Errorf("the last promoted, %s, is a render with the site commit %s, and this candidate is a render with no site directory", last.Tag, last.SiteRevision)
 	}

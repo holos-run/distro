@@ -248,7 +248,7 @@ func checkRender(committed, comps, apps map[string][]byte, t renderTarget, sub *
 		case !ok:
 			p.add("%s is committed but not in the components artifact", file)
 		case sub != nil:
-			if err := sub.match(file, string(committed[file]), string(got)); err != nil {
+			if err := sub.matchFile(file, committed[file], got); err != nil {
 				p.add("the components artifact's %v", err)
 			}
 		case !bytes.Equal(got, committed[file]):

@@ -126,11 +126,15 @@
 //     at an example value the committed one holds, an RFC 5737 or RFC 3849
 //     address or an RFC 2606 name (internal/examplevalue), and nowhere else:
 //     each example value stands for one value in every file of both
-//     artifacts, and each value in place of one is a token of the site's
-//     network.json, clusters/** or cue/**/*.cue at the site commit, read from
-//     git objects of --site, or an IPv4 address inside a CIDR or a first/last
-//     or start/stop range they hold (substitute.go). Its detail counts the
-//     values replaced, and names none.
+//     artifacts, no two for the same one, and each value in place of one is
+//     of the example's kind and a value the site gives at the site commit,
+//     read from git objects of --site: a string of network.json or of the
+//     cluster's clusters/<cluster>/*.json, or a string literal of
+//     cue/**/*.cue, or an IPv4 address in a first/last or start/stop range
+//     they give, or in a CIDR they give but for its network and broadcast
+//     addresses. A YAML file must also decode to the same data, its scalars
+//     of the same types (substitute.go). Its detail counts the values
+//     replaced, and names none.
 //  3. signed-commit: git verify-commit of the revision, with a keyring of the
 //     keys in holos/signing-keys/ at main's head alone, the maintainer's and
 //     GitHub's web-flow key, so a merge in GitHub's UI passes. gpg's status
