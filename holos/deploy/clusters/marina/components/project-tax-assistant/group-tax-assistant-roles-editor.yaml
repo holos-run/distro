@@ -1,0 +1,12 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Group
+metadata:
+    labels:
+        holos.run/project: tax-assistant
+    name: tax-assistant-roles-editor
+    namespace: tax-assistant
+spec:
+    instanceRef:
+        name: default
+        namespace: keycloak
+    path: projects/tax-assistant/roles/editor

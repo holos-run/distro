@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "53"
+    labels:
+        holos.run/project: tax-assistant
+    name: tax-assistant
+    namespace: argocd
+spec:
+    destination:
+        namespace: tax-assistant
+        server: https://kubernetes.default.svc
+    project: tax-assistant
+    source:
+        path: holos/deploy/clusters/marina/projects/tax-assistant
+        repoURL: https://github.com/holos-run/distro.git
+        targetRevision: main
+    syncPolicy:
+        automated:
+            prune: true
+            selfHeal: true
+        retry:
+            backoff:
+                duration: 5s
+                factor: 2
+                maxDuration: 3m
+            limit: 10
+        syncOptions:
+            - ServerSideApply=true

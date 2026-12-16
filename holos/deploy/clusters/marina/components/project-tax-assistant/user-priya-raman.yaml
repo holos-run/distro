@@ -1,0 +1,20 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: User
+metadata:
+    labels:
+        holos.run/project: tax-assistant
+    name: priya-raman
+    namespace: tax-assistant
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    email: priya.raman@bank.internal
+    firstName: Priya
+    instanceRef:
+        name: default
+        namespace: keycloak
+    lastName: Raman
+    passwordSecretRef:
+        name: seabank-user-priya-raman
+        namespace: keycloak
+    username: priya-raman

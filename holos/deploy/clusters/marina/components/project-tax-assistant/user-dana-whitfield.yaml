@@ -1,0 +1,20 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: User
+metadata:
+    labels:
+        holos.run/project: tax-assistant
+    name: dana-whitfield
+    namespace: tax-assistant
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    email: dana.whitfield@bank.internal
+    firstName: Dana
+    instanceRef:
+        name: default
+        namespace: keycloak
+    lastName: Whitfield
+    passwordSecretRef:
+        name: seabank-user-dana-whitfield
+        namespace: keycloak
+    username: dana-whitfield

@@ -1,0 +1,26 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    labels:
+        holos.run/project: tax-assistant
+    name: seabank-authenticator-impersonator-project-tax-assistant
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - oidc:dana.whitfield@bank.internal
+        - oidc:lee.chen@bank.internal
+        - oidc:priya.raman@bank.internal
+      resources:
+        - users
+      verbs:
+        - impersonate
+    - apiGroups:
+        - ""
+      resourceNames:
+        - oidc:/projects/tax-assistant/roles/editor
+        - oidc:/projects/tax-assistant/roles/owner
+      resources:
+        - groups
+      verbs:
+        - impersonate
