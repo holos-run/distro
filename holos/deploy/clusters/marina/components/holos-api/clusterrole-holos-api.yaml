@@ -69,6 +69,37 @@ rules:
   - watch
   - create
 - apiGroups:
+  - api.holos.run
+  resources:
+  - layers
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - delete
+- apiGroups:
+  - api.holos.run
+  resources:
+  - layers/status
+  verbs:
+  - get
+  - update
+- apiGroups:
+  - api.holos.run
+  resources:
+  - layers/finalizers
+  verbs:
+  - update
+- apiGroups:
+  - api.holos.run
+  resources:
+  - stacks
+  verbs:
+  - get
+  - list
+- apiGroups:
   - authorization.k8s.io
   resources:
   - subjectaccessreviews

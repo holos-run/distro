@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "6afa8ec128ce3b5f30d36274a802b07c0f8e1ed175ecac579a65e59b7bd43b25",
+  "tree": "78f86b86da8832a3e9eecbfc08e6a66efb711677115c5a2c887e8c5c8a9bad2a",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -13804,7 +13804,7 @@
     {
       "path": "clusters/marina/components/holos-api/clusterrole-holos-api-project-secrets.yaml",
       "digest": {
-        "sha256": "1cb8c2528fc2b69f3b3daca34b07893f71b0255f0624a9e7a08682aed6cc5f4e"
+        "sha256": "aa540f9bf35f8ffade25aa1da2dd2e3881f56c8ad01b733204498c9957251f99"
       },
       "component": "marina:holos-api"
     },
@@ -13816,9 +13816,16 @@
       "component": "marina:holos-api"
     },
     {
+      "path": "clusters/marina/components/holos-api/clusterrole-holos-api-worker-logs.yaml",
+      "digest": {
+        "sha256": "877dec95c96bb8e5830aeb58223e863a4b642bfcba7a7106316b9fe85cd2ab78"
+      },
+      "component": "marina:holos-api"
+    },
+    {
       "path": "clusters/marina/components/holos-api/clusterrole-holos-api.yaml",
       "digest": {
-        "sha256": "061843a319e63f0ad18c1d258bdd61239c35a6125990893a162472054d03e52e"
+        "sha256": "d677dd2324eaf749481583f88f76ea688a66bf89cbc6036bbd6bf44aaf55565d"
       },
       "component": "marina:holos-api"
     },
@@ -13860,14 +13867,14 @@
     {
       "path": "clusters/marina/components/holos-api/customresourcedefinition-kinds.api.holos.run.yaml",
       "digest": {
-        "sha256": "7c12702cdfb35f1226cac593270a1f646e57c552f186734334d3bc5bd05a28d5"
+        "sha256": "c6e3d3a1332bcc236828ed2d97fba443b3b59e38df8209e73c6adfe98298c948"
       },
       "component": "marina:holos-api"
     },
     {
       "path": "clusters/marina/components/holos-api/customresourcedefinition-layers.api.holos.run.yaml",
       "digest": {
-        "sha256": "6bf1304e50a74fd598f1708d8ba1499bae1fcae20789610c5ccfd56d34a3b884"
+        "sha256": "6db46d099bcaaa8974d772f77e3ab89b44fa7adfdb9611c3d8f31bd1f7ae0a79"
       },
       "component": "marina:holos-api"
     },
@@ -13902,7 +13909,7 @@
     {
       "path": "clusters/marina/components/holos-api/deployment-holos-api.yaml",
       "digest": {
-        "sha256": "e00733ea6d15fcd4f49bcc6e8dce51fa6922d581d528e6b3c05f453f12a83924"
+        "sha256": "3fa65a33e3842f804230b13aca1e33d80cfcf6f6e5fc2f42b42512cb2c30b86c"
       },
       "component": "marina:holos-api"
     },
@@ -13924,6 +13931,20 @@
       "path": "clusters/marina/components/holos-api/httproute-s3-hello-two.yaml",
       "digest": {
         "sha256": "0f51eba5012f63edf4e87b399acc18b83d2dc2380d88bc697b58cbcb8d6994f7"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/kind-onyx-data.yaml",
+      "digest": {
+        "sha256": "fe2b6ab49a53fec3f6c5a768d622c1ed9e996261a41e27a741152532dc8f647d"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/kind-onyx-workers.yaml",
+      "digest": {
+        "sha256": "b7eadd40220e3d9464f18f9f24be93d61b09e023a5ce413047531b708ea089b0"
       },
       "component": "marina:holos-api"
     },
@@ -13987,6 +14008,13 @@
       "path": "clusters/marina/components/holos-api/rolebinding-holos-api-platform-reader.yaml",
       "digest": {
         "sha256": "4a8c21c9e9a14c8bf06fbfa381d888e8cdc317f04911d24856abd54576c1dda8"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/rolebinding-holos-api-worker-logs.yaml",
+      "digest": {
+        "sha256": "35bce60fc3fdcaad4263c6f9b3714f7be10ef73612292865183dfe0967027846"
       },
       "component": "marina:holos-api"
     },

@@ -1,0 +1,206 @@
+apiVersion: api.holos.run/v1alpha1
+kind: Kind
+metadata:
+  name: onyx-data
+  namespace: holos-api
+spec:
+  containers:
+  - cpu: 100m
+    image: ghcr.io/holos-run/onyx-layer-opensearch-nginx:sha-0938fdc3b8b9a6041876f0b31bb0fa8b04f8e439@sha256:0e28b02d8d15b6b086438b4e1e5f06f6a2bef844d0912b7e0a748a4db74d24e5
+    memory: 128Mi
+    name: app
+    ports:
+    - containerPort: 80
+      name: http
+    readinessProbe:
+      httpGet:
+        path: /_holos/ready
+        port: 80
+  - command:
+    - /bin/bash
+    - -c
+    - |
+      set -euo pipefail
+      : "${OPENSEARCH_ADMIN_PASSWORD:?the layer sets OPENSEARCH_ADMIN_PASSWORD}"
+      C=/usr/share/opensearch/config
+      S="$C/opensearch-security"
+      umask 077
+      hash=$(/usr/share/opensearch/plugins/opensearch-security/tools/hash.sh -env OPENSEARCH_ADMIN_PASSWORD 2>/dev/null | tail -n 1)
+      case "$hash" in '$2'*) ;; *) echo "hash.sh made no bcrypt hash" >&2; exit 1 ;; esac
+      printf '%s\n' '_meta:' '  type: "internalusers"' '  config_version: 2' 'admin:' "  hash: \"$hash\"" '  reserved: true' '  backend_roles:' '  - "admin"' '  description: "The data layer admin"' > "$S/internal_users.yml"
+      pass=$(head -c 24 /dev/urandom | base64 | tr -d '/+=')
+      rm -f "$C/transport.p12" "$C/transport-trust.p12" "$C/transport.crt"
+      keytool -genkeypair -alias node -keyalg EC -groupname secp256r1 -dname "CN=opensearch-node" \
+        -ext "san=dns:localhost,ip:127.0.0.1" -validity 3650 -storetype PKCS12 \
+        -keystore "$C/transport.p12" -storepass "$pass" -keypass "$pass" -noprompt 2>/dev/null
+      keytool -exportcert -alias node -keystore "$C/transport.p12" -storepass "$pass" -file "$C/transport.crt" 2>/dev/null
+      keytool -importcert -alias node -file "$C/transport.crt" -storetype PKCS12 \
+        -keystore "$C/transport-trust.p12" -storepass "$pass" -noprompt 2>/dev/null
+      unset OPENSEARCH_ADMIN_PASSWORD OPENSEARCH_INITIAL_ADMIN_PASSWORD
+      for p in /usr/share/opensearch/plugins/*; do
+        case "${p##*/}" in
+          opensearch-security|opensearch-knn|opensearch-neural-search) ;;
+          *) rm -rf "$p" ;;
+        esac
+      done
+      exec ./opensearch-docker-entrypoint.sh opensearch \
+        -Ediscovery.type=single-node \
+        -Enetwork.host=127.0.0.1 \
+        -Ehttp.port=9200 \
+        -Ebootstrap.memory_lock=false \
+        -Enode.store.allow_mmap=false \
+        -Eplugins.security.ssl.http.enabled=false \
+        -Eplugins.security.ssl.transport.keystore_type=PKCS12 \
+        -Eplugins.security.ssl.transport.keystore_filepath=transport.p12 \
+        -Eplugins.security.ssl.transport.keystore_password="$pass" \
+        -Eplugins.security.ssl.transport.truststore_type=PKCS12 \
+        -Eplugins.security.ssl.transport.truststore_filepath=transport-trust.p12 \
+        -Eplugins.security.ssl.transport.truststore_password="$pass" \
+        -Eplugins.security.ssl.transport.enforce_hostname_verification=false \
+        -Eplugins.security.nodes_dn=CN=opensearch-node \
+        -Eplugins.security.allow_default_init_securityindex=true \
+        -Eaction.destructive_requires_name=true \
+        -Eplugins.security.restapi.roles_enabled=all_access
+    cpu: "2"
+    durableDirs:
+    - path: /usr/share/opensearch/data
+      size: 1Gi
+    env:
+    - name: OPENSEARCH_JAVA_OPTS
+      value: -Xms2g -Xmx2g
+    - name: DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI
+      value: "true"
+    - name: DISABLE_INSTALL_DEMO_CONFIG
+      value: "true"
+    - name: OPENSEARCH_ADMIN_PASSWORD
+      valueFrom:
+        generated: opensearch-admin-password
+    image: docker.io/opensearchproject/opensearch:3.10.1@sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464
+    memory: 4864Mi
+    name: opensearch
+  dataServices:
+  - name: db
+    type: Postgres
+  - name: cache
+    type: Valkey
+  - name: files
+    type: Bucket
+  description: The Postgres, Valkey, bucket and OpenSearch index of one Onyx schema
+    revision, shared by every Onyx stack of that revision.
+  displayName: Onyx data
+  parameters:
+  - description: The alembic revision at the head of the fork's migrations, such as
+      6fb778103ec0.
+    name: schema
+    required: true
+  readiness:
+    probe:
+      container: app
+      probe:
+        failureThreshold: 32
+        httpGet:
+          path: /_holos/ready
+          port: 80
+        period: 15s
+    timeout: 30m
+  role: data
+  secretsGiven:
+  - description: The owner connection of the layer's Postgres, Valkey, bucket and
+      OpenSearch, and the secret that signs Onyx's tokens.
+    name: onyx
+    takerRoles:
+    - workers
+    values:
+    - name: POSTGRES_HOST
+      valueFrom:
+        dataService:
+          key: host
+          name: db
+    - name: POSTGRES_PORT
+      valueFrom:
+        dataService:
+          key: port
+          name: db
+    - name: POSTGRES_DB
+      valueFrom:
+        dataService:
+          key: database
+          name: db
+    - name: POSTGRES_USER
+      valueFrom:
+        dataService:
+          key: username
+          name: db
+    - name: POSTGRES_PASSWORD
+      valueFrom:
+        dataService:
+          key: password
+          name: db
+    - name: DATABASE_CA_PEM
+      valueFrom:
+        dataService:
+          key: ca.crt
+          name: db
+    - name: REDIS_HOST
+      valueFrom:
+        dataService:
+          key: host
+          name: cache
+    - name: REDIS_PORT
+      valueFrom:
+        dataService:
+          key: port
+          name: cache
+    - name: REDIS_PASSWORD
+      valueFrom:
+        dataService:
+          key: password
+          name: cache
+    - name: REDIS_CA_PEM
+      valueFrom:
+        dataService:
+          key: ca.crt
+          name: cache
+    - name: FILE_STORE_BACKEND
+      value: s3
+    - name: S3_ENDPOINT_URL
+      valueFrom:
+        dataService:
+          key: endpoint
+          name: files
+    - name: S3_AWS_ACCESS_KEY_ID
+      valueFrom:
+        dataService:
+          key: AWS_ACCESS_KEY_ID
+          name: files
+    - name: S3_AWS_SECRET_ACCESS_KEY
+      valueFrom:
+        dataService:
+          key: AWS_SECRET_ACCESS_KEY
+          name: files
+    - name: S3_FILE_STORE_BUCKET_NAME
+      valueFrom:
+        dataService:
+          key: BUCKET_NAME
+          name: files
+    - name: AWS_REGION_NAME
+      valueFrom:
+        dataService:
+          key: AWS_REGION
+          name: files
+    - name: OPENSEARCH_HOST
+      valueFrom:
+        layerHost: true
+    - name: OPENSEARCH_REST_API_PORT
+      value: "80"
+    - name: OPENSEARCH_USE_SSL
+      value: "false"
+    - name: OPENSEARCH_ADMIN_USERNAME
+      value: admin
+    - name: OPENSEARCH_ADMIN_PASSWORD
+      valueFrom:
+        generated: opensearch-admin-password
+    - name: USER_AUTH_SECRET
+      valueFrom:
+        generated: user-auth-secret
+  type: Layer

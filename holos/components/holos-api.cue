@@ -494,6 +494,38 @@ HolosAPI: #HolosAPI
 		}
 	}
 
+	// layers is what the server needs to serve layers that stacks share
+	// (Holos_API, stacks-as-ordered-layers), where the actor plane is on
+	// and the pin says the image serves them (holosAPI.layers,
+	// pins/<cluster>.cue). A layer's containers run in one Substrate actor,
+	// layer-<layer>, in the project's atespace; its in-project name and its
+	// egress go through the actor plane (actors), and its data services are
+	// the graphs' (dataServices) and the project's RustFS (buckets).
+	//
+	//   - registries: the prefixes every image of a layer must start with,
+	//     the server's --layer-image-registry. They are the registries of
+	//     the platform's layer kinds (components/holos-api, onyx.cue), and
+	//     cue vet refuses a kind's image under none of them.
+	//   - workerLogs: the grant to read the logs of Substrate's worker pods,
+	//     which hold every actor's output, for a kind whose readiness is a
+	//     log match and for StreamLayerLogs: holos-api's ClusterRole
+	//     holos-api-worker-logs (config/rbac), bound by a RoleBinding in the
+	//     workers' namespace alone. It reads every tenant's actors' output
+	//     there, as machines-api's grant does (MachinesAPI.workerLogs). The
+	//     worker pods have one container, worker, so the server takes no
+	//     --worker-log-container.
+	//   - kinds: the platform's layer kinds, Kinds in namespace, which Argo
+	//     CD syncs, and which the writers' policy lets it write there alone.
+	let Actors = actors
+	layers: {
+		enabled: [if Actors.enabled {Cluster.pins.holosAPI.layers != _|_ && Cluster.pins.holosAPI.layers}, false][0]
+		registries: ["ghcr.io/holos-run/", "docker.io/opensearchproject/"]
+		workerLogs: {
+			namespace: Substrate.workerPool.namespace
+			role:      "\(Server)-worker-logs"
+		}
+	}
+
 	labels: {}
 }
 

@@ -26,17 +26,17 @@ import (
 //     unmodified in vendor/<commit>/ by vendor.sh for the commit the
 //     cluster pins (holosAPI.config). The policy's variables are the
 //     platform's own, written over the vendored ones (Writers, below).
-//     d4625b5a2be5322947ebcc2ec934dd3964c2dc1a's:
+//     b8a0a2bca8f2694c5930bf19a1e552e6f7b796b4's:
 //
-//	admission/writers.yaml                             sha256:1713268ac340402220a79f59c49245d7719c573e8b257cf9e5a357ad0bf1961a
+//	admission/writers.yaml                             sha256:21c0952a615ad3a651c2e9279c5b4b000556eebd95a3dc6cf980aba625999a3b
 //	crd/api.holos.run_buckets.yaml                     sha256:689e2f1cd8f5c1e9d0d73d63f665c23f129aa61d2f732feb2b6df247e87b8d16
-//	crd/api.holos.run_kinds.yaml                       sha256:4ea34d8c0673ad8ab259a43dfd22c5f1af60167e7b32a81d4e424f2db5d121b6
-//	crd/api.holos.run_layers.yaml                      sha256:3172efb06292c580247c7d0f177af60ac3e34922e53a72c3f6dff5549480edd3
+//	crd/api.holos.run_kinds.yaml                       sha256:461cbcf41a7891e71f113423e2215f67e2bba7e683b0a5670eeb069b82b7d80c
+//	crd/api.holos.run_layers.yaml                      sha256:70cf15e18a531c2db099e78e9a05acb6a3367ec83093e7d11ab90c3bf1efa721
 //	crd/api.holos.run_organizations.yaml               sha256:78bd63145b4fab91debc0fc1886751b880b9f7f9226cf46c85bc5b133644436d
 //	crd/api.holos.run_postgresinstances.yaml           sha256:2aa337418e9055ec5abdd1a0674a32ca8adbf1d1834c50a9abb6a6576e9b5c25
 //	crd/api.holos.run_stacks.yaml                      sha256:12689ba66bc059728eeae5e6508924725511367d0e7f5923afb3ea738145785f
 //	crd/api.holos.run_valkeyinstances.yaml             sha256:429bdbbea0ea714196324a7c5d80059495f76eb82d5b64e6795cee9c6e18822e
-//	rbac/rbac.yaml                                     sha256:963126f056bd077124ec5349834fd2a62170249f216e3249219169adc661d1d9
+//	rbac/rbac.yaml                                     sha256:10973206bbd488f1d85d4637a76f9d2b86ba1c9a4f348a55c5333254cdf8766e
 //
 //   - the API's viewer, editor and admin ClusterRoles on its virtual
 //     subresources, <resource>/api in api.holos.run (HolosAPI.roles), which
@@ -111,6 +111,7 @@ let Args = list.Concat([[
 	[if HA.dataServices.enabled {"--valkey-version=\(HA.dataServices.valkey.majorVersion)"}],
 	Buckets.args,
 	Actors.args,
+	Layers.args,
 ])
 
 // Buckets is the server's bucket wiring (HolosAPI.buckets), where it is on;
@@ -276,6 +277,44 @@ let Actors = {
 	patches: [if On for X in Set.patches {X}]
 }
 
+// Layers is the server's layers (HolosAPI.layers), where they are on; empty
+// otherwise, and the server serves no layer.
+//
+//   - --serve-layers, and the registries a layer's images may come from,
+//     which cover every image of the platform's kinds (onyx.cue). Each
+//     container takes the server's defaults when its kind gives no size
+//     (--layer-default-cpu, --layer-default-memory), and one start of a
+//     layer's actor waits at most --layer-start-timeout, the server's 15
+//     minutes. Substrate's worker pods have one container, so the server
+//     reads its log without --worker-log-container.
+//   - The grant to read the worker pods' logs: holos-api's ClusterRole
+//     holos-api-worker-logs (config/rbac), bound in the workers' namespace
+//     alone by a RoleBinding, not a ClusterRoleBinding.
+//   - The platform's layer kinds, in namespace (onyx.cue).
+let Layers = {
+	let L = HA.layers
+	let On = L.enabled
+	args: [if On {"--serve-layers"}, if On {"--layer-image-registry=" + strings.Join(L.registries, ",")}]
+	resources: {
+		if On {
+			RoleBinding: (L.workerLogs.role): {
+				metadata: namespace: L.workerLogs.namespace
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     L.workerLogs.role
+				}
+				subjects: [{
+					kind:      "ServiceAccount"
+					name:      Name
+					namespace: NS
+				}]
+			}
+			Kind: _OnyxKinds
+		}
+	}
+}
+
 // Rules are the API's roles, by rank, each the one below it and more.
 let Read = [for R in HA.resources.read {"\(R)/api"}]
 let Rules = {
@@ -418,6 +457,8 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 		if HA.actors.enabled {
 			_ActorResources
 		}
+
+		Layers.resources
 
 		for RANK, NAME in HA.roles {
 			ClusterRole: (NAME): rules: Rules[RANK]

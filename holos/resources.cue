@@ -19,8 +19,8 @@ import (
 )
 
 #Resources: {
-	[Kind=string]: [InternalLabel=string]: {
-		kind: Kind
+	[KindName=string]: [InternalLabel=string]: {
+		kind: KindName
 		metadata: name: string | *InternalLabel
 	}
 
@@ -216,6 +216,12 @@ import (
 	// object names its namespace itself; metadata is opened for that and for
 	// its sync option.
 	AppKind?: [_]: {apiVersion: "machines.holos.run/v1alpha1", metadata: {...}, ...}
+
+	// holos-api's Kind, v1alpha1, the one version its CRD serves
+	// (components/holos-api): a kind of layer or stack, such as the
+	// platform's onyx kinds in holos-api's namespace (components/holos-api,
+	// onyx.cue). Namespaced.
+	Kind?: [_]: {apiVersion: "api.holos.run/v1alpha1", metadata: {...}, ...}
 
 	// machines-api's DataServiceKind, v1alpha1, from 0.45.0, which registers
 	// a kind of managed data service (DataServices,

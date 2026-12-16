@@ -28,11 +28,27 @@
 # <actor>-<project>, each selecting the server's own pods, which the actor
 # plane answers (internal/actorplane).
 #
+# It keeps the Layer records too: it writes and watches them and their
+# status, puts on and takes off its finalizer, api.holos.run/layer, which
+# holds a deleted layer until its actor is gone, and sets a layer as the
+# owner of the data services, the Secrets and the graphs it holds
+# (layers/finalizers). It reads the stacks to refuse the delete of a layer
+# a stack lists.
+#
 # The ClusterRole holos-api-project-secrets is not bound here: it lets the
 # server make a bucket's connection Secret, bucket-<bucket>, in a project's
-# namespace, and read it again. The platform binds it, with a RoleBinding to
-# the holos-api ServiceAccount, in the namespace of each project that opts
-# in to holos-api, so the server reads no Secret of any other namespace.
+# namespace, and read it again; read the connection Secrets of a layer's
+# data services; and make and update a layer's own Secrets, layer.<layer>
+# (its generated values) and layer.<layer>.<secret> (the secrets it gives).
+# The platform binds it, with a RoleBinding to the holos-api ServiceAccount,
+# in the namespace of each project that opts in to holos-api, so the server
+# reads no Secret of any other namespace.
+#
+# The ClusterRole holos-api-worker-logs is not bound here either: it lets
+# the server read the logs of Substrate's worker pods, which hold the output
+# of every actor on them, for a layer kind whose readiness is a log match
+# and for StreamLayerLogs. The platform binds it, with a RoleBinding, in the
+# namespace of Substrate's worker pools alone.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -65,6 +81,18 @@ rules:
   - apiGroups: ["api.holos.run"]
     resources: ["postgresinstancegraphs", "valkeyinstancegraphs"]
     verbs: ["get", "list", "watch", "create"]
+  - apiGroups: ["api.holos.run"]
+    resources: ["layers"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
+  - apiGroups: ["api.holos.run"]
+    resources: ["layers/status"]
+    verbs: ["get", "update"]
+  - apiGroups: ["api.holos.run"]
+    resources: ["layers/finalizers"]
+    verbs: ["update"]
+  - apiGroups: ["api.holos.run"]
+    resources: ["stacks"]
+    verbs: ["get", "list"]
   - apiGroups: ["authorization.k8s.io"]
     resources: ["subjectaccessreviews"]
     verbs: ["create"]
@@ -119,4 +147,13 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: ["secrets"]
-    verbs: ["get", "create"]
+    verbs: ["get", "create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: holos-api-worker-logs
+rules:
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]

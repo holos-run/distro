@@ -6170,6 +6170,30 @@ The actor plane, the actors' egress and the credential provider
   holos-api. The protection is the actor JWT check on 8081 and the exact
   mutual TLS identity of the egress gateway on 8443.
 
+Layers that stacks share (`HolosAPI.layers`) are on where the actor plane is
+and the pin sets `holosAPI.layers: true`, which says the image serves them:
+
+- **The server.** `--serve-layers`, and `--layer-image-registry` with the
+  prefixes a layer's images may come from, `ghcr.io/holos-run/` and
+  `docker.io/opensearchproject/`. Each layer runs its kind's containers in
+  one Substrate actor, `layer-<layer>`, in the project's atespace, beside
+  its data services, and gets an in-project name and egress through the
+  actor plane.
+- **The platform's layer kinds.** `onyx-data` and `onyx-workers`, Kinds in
+  `holos-api` that Argo CD syncs (`components/holos-api/onyx.cue`). Each is
+  the onyx-foss fork's `deployment/holos/kinds/<kind>.yaml` on its `holos`
+  branch, field for field in spec, with its images pinned by digest there;
+  a change to one goes to both. `onyx-workers` names the credential
+  `anthropic-api-key`, which the server gives only to the projects
+  `providers.holosAPI.credentials` lists for it.
+- **The workers' logs.** A layer whose readiness is a log match, such as
+  `onyx-workers`, is read from the log of Substrate's worker pod that runs
+  its actor. A RoleBinding in `ate-workers` binds holos-api's ClusterRole
+  `holos-api-worker-logs` to the server there alone, which lets it read
+  every tenant's actors' output on those pods, as machines-api's grant does.
+  The worker pods have one container, so the server takes no
+  `--worker-log-container`.
+
 ### machines-api
 
 machines-api (holos-run/machines-api) answers a stock fly CLI on the cluster
