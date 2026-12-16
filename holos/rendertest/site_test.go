@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -94,8 +95,16 @@ func clusterPins(t *testing.T, cluster string) string {
 	if strings.Count(string(data), entry) != 1 {
 		t.Fatalf("holos/pins/marina.cue: want one %q", entry)
 	}
-	return strings.Replace(string(data), entry, `pins: "`+cluster+`": {`, 1)
+	pins := strings.Replace(string(data), entry, `pins: "`+cluster+`": {`, 1)
+	// The test's cluster takes marina's pins but not marina's components,
+	// and a cluster names holos-api exactly where its pin enables it
+	// (clusters.cue), so the copy leaves holos-api's pin out: a cluster
+	// that does not run holos-api need not pin it.
+	return reHolosAPIPin.ReplaceAllString(pins, "\n")
 }
+
+// reHolosAPIPin is a cluster file's holosAPI pin, the block and its end.
+var reHolosAPIPin = regexp.MustCompile(`(?s)\n\tholosAPI: \{\n.*?\n\t\}\n`)
 
 // siteClaimData is a claim on the test's cluster, whose Quay organization's
 // email the platform derives.
