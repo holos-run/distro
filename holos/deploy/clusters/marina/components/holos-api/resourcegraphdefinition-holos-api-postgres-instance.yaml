@@ -221,6 +221,8 @@ spec:
       metadata:
         labels: ${schema.metadata.?labels.orValue({}).transformMap(k, v, k == 'api.holos.run/layer',
           v)}
+        name: ${schema.metadata.name}
+        namespace: ${schema.metadata.namespace}
       spec:
         bootstrap:
           initdb:
@@ -274,6 +276,11 @@ spec:
     template:
       apiVersion: postgresql.cnpg.io/v1
       kind: Database
+      metadata:
+        labels: ${schema.metadata.?labels.orValue({}).transformMap(k, v, k == 'api.holos.run/layer',
+          v)}
+        name: ${schema.metadata.name}-app
+        namespace: ${schema.metadata.namespace}
       spec:
         cluster:
           name: ${postgresCluster.metadata.name}
