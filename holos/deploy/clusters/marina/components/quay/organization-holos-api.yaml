@@ -10,6 +10,12 @@ spec:
     email: quay+holos-api@bank.internal
     name: holos-api
     robots:
+        - name: pull
+          role: read
+          secrets:
+            - format: DockerConfigJSON
+              name: holos-api-pull
+              namespace: holos-api
         - name: push
           role: write
           secrets:

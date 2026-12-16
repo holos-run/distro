@@ -95,6 +95,11 @@ AppDifferences: {
 			name: "approver-policy:ingress-project-%s"
 			why:  "No zone on the ingress Gateway in istio-ingress, so no approval for its wildcard."
 		},
+		if HolosAPI.enabled for ROLE in #ProjectRoles {
+			kind: "RoleBinding"
+			name: "%s-\(ROLE)s-holos-api"
+			why:  "No Holos API roles: the Holos API stands apart from machines-api, and an App's graph holds nothing of it (Holos_API interview Q22)."
+		},
 		{
 			kind: "User"
 			why:  "No Keycloak User: the creator is a person the platform knows, whom a CUE claim renders no User for either, and holos-controller finds a member by email."

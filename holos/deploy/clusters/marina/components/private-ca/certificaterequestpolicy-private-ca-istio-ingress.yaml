@@ -7,11 +7,12 @@ spec:
         dnsNames:
             required: true
             validations:
-                - message: 'must be one of these exactly, * included: *.app.marina.bank.internal, *.marina.bank.internal'
-                  rule: self in ["*.app.marina.bank.internal","*.marina.bank.internal"]
+                - message: 'must be one of these exactly, * included: *.app.marina.bank.internal, *.marina.bank.internal, *.stacks.marina.bank.internal'
+                  rule: self in ["*.app.marina.bank.internal","*.marina.bank.internal","*.stacks.marina.bank.internal"]
             values:
                 - '*.app.marina.bank.internal'
                 - '*.marina.bank.internal'
+                - '*.stacks.marina.bank.internal'
         isCA: false
     selector:
         issuerRef:
