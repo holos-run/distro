@@ -162,8 +162,8 @@ pins: tidepool: {
 	}
 
 	secretsManager: {
-		version: "0.20.0"
-		digest:  "sha256:e33d995aa4f21d4861b5e7715e9674f8bf305278cf359ad32f9ea55d38272d5c"
+		version: "0.22.0"
+		digest:  "sha256:3d16971cb710c81deb473f5bcce28976a32aefe54429a45e270869d86b254442"
 	}
 
 	start: {

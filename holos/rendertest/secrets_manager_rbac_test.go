@@ -511,23 +511,26 @@ func TestSecretsManagerVendor(t *testing.T) {
 
 // rbacCluster is the cluster TestSecretsManagerRBACRender and
 // TestSecretsManagerModePins pin, in a copy of the module, to the first
-// release with authorization modes, rbacVersion at its index digest,
-// rbacDigest, and holos-authenticator to a release with the console's
+// release with authorization modes, rbacVersion, or to one before it,
+// rbacOldVersion, and holos-authenticator to a release with the console's
 // Backend, rbacAuthenticator, or to one before it, rbacOldAuthenticator, each
-// at its index digest. Both are set whatever the cluster pins, so the tests
-// hold as its pin moves.
+// at its index digest. Both pins are set whatever the cluster pins, so the
+// tests hold as its pins move.
 const (
 	rbacCluster                = "tidepool"
 	rbacVersion                = "0.22.0"
-	rbacDigest                 = "sha256:8baccdb1496ce4b3557a78fae5a0571313a57ebbc4940bbfa82d0e8971e8a6d3"
+	rbacDigest                 = "sha256:3d16971cb710c81deb473f5bcce28976a32aefe54429a45e270869d86b254442"
 	rbacAuthenticator          = "0.25.1"
 	rbacAuthenticatorDigest    = "sha256:785901ea6ec62f7db82fd818a5667bec5e26d1ca4299b33f69507805fbd8e1cf"
+	rbacOldVersion             = "0.20.0"
+	rbacOldDigest              = "sha256:e33d995aa4f21d4861b5e7715e9674f8bf305278cf359ad32f9ea55d38272d5c"
 	rbacOldAuthenticator       = "0.22.0"
 	rbacOldAuthenticatorDigest = "sha256:9501a38c3a1ade0d0824cdc0c52f18123038cac67e0e11a394d9f3262ee07d06"
 )
 
 // rbacPins is rbacCluster's file of pins with secretsManager at rbacVersion
-// where release is true, and its own pin elsewhere, with fields, CUE, added
+// where release is true, and at rbacOldVersion, a release before the
+// authorization modes, where it is false, with fields, CUE, added
 // to it, and holosAuthenticator at rbacAuthenticator where authenticator is
 // true, and at rbacOldAuthenticator where it is false.
 func rbacPins(t *testing.T, release, authenticator bool, fields ...string) string {
@@ -545,10 +548,11 @@ func rbacPins(t *testing.T, release, authenticator bool, fields ...string) strin
 		return b
 	}
 	cur := block("secretsManager")
-	next := cur
+	smVersion, smDigest := rbacOldVersion, rbacOldDigest
 	if release {
-		next = fmt.Sprintf("\n\tsecretsManager: {\n\t\tversion: %q\n\t\tdigest: %q\n\t}\n", rbacVersion, rbacDigest)
+		smVersion, smDigest = rbacVersion, rbacDigest
 	}
+	next := fmt.Sprintf("\n\tsecretsManager: {\n\t\tversion: %q\n\t\tdigest: %q\n\t}\n", smVersion, smDigest)
 	if len(fields) > 0 {
 		next = strings.TrimSuffix(next, "\t}\n") + "\t\t" + strings.Join(fields, "\n\t\t") + "\n\t}\n"
 	}
