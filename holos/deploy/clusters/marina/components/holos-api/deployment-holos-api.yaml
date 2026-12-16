@@ -36,9 +36,15 @@ spec:
         - --oidc-allowed-group=/projects/hello-two/roles/editor
         - --oidc-allowed-group=/projects/hello-two/roles/owner
         - --oidc-allowed-group=/projects/hello-two/roles/viewer
+        - --oidc-allowed-group=/projects/practice-manager/roles/editor
+        - --oidc-allowed-group=/projects/practice-manager/roles/owner
+        - --oidc-allowed-group=/projects/practice-manager/roles/viewer
         - --oidc-allowed-group=/projects/previews-team/roles/editor
         - --oidc-allowed-group=/projects/previews-team/roles/owner
         - --oidc-allowed-group=/projects/previews-team/roles/viewer
+        - --oidc-allowed-group=/projects/tax-assistant/roles/editor
+        - --oidc-allowed-group=/projects/tax-assistant/roles/owner
+        - --oidc-allowed-group=/projects/tax-assistant/roles/viewer
         env:
         - name: SSL_CERT_FILE
           value: /etc/private-ca/ca.crt

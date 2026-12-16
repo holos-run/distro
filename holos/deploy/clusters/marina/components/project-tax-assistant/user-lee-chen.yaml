@@ -1,0 +1,20 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: User
+metadata:
+    labels:
+        holos.run/project: tax-assistant
+    name: lee-chen
+    namespace: tax-assistant
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    email: lee.chen@bank.internal
+    firstName: Lee
+    instanceRef:
+        name: default
+        namespace: keycloak
+    lastName: Chen
+    passwordSecretRef:
+        name: seabank-user-lee-chen
+        namespace: keycloak
+    username: lee-chen

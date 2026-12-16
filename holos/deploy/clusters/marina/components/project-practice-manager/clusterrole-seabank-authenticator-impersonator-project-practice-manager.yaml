@@ -1,0 +1,24 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    labels:
+        holos.run/project: practice-manager
+    name: seabank-authenticator-impersonator-project-practice-manager
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - oidc:owen.brandt@bank.internal
+      resources:
+        - users
+      verbs:
+        - impersonate
+    - apiGroups:
+        - ""
+      resourceNames:
+        - oidc:/projects/practice-manager/roles/editor
+        - oidc:/projects/practice-manager/roles/owner
+      resources:
+        - groups
+      verbs:
+        - impersonate

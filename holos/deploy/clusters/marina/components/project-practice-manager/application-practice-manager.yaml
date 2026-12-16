@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "54"
+    labels:
+        holos.run/project: practice-manager
+    name: practice-manager
+    namespace: argocd
+spec:
+    destination:
+        namespace: practice-manager
+        server: https://kubernetes.default.svc
+    project: practice-manager
+    source:
+        path: holos/deploy/clusters/marina/projects/practice-manager
+        repoURL: https://github.com/holos-run/distro.git
+        targetRevision: main
+    syncPolicy:
+        automated:
+            prune: true
+            selfHeal: true
+        retry:
+            backoff:
+                duration: 5s
+                factor: 2
+                maxDuration: 3m
+            limit: 10
+        syncOptions:
+            - ServerSideApply=true
