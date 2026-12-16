@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "ae55d1f695b9821cb5eed09ae1e98e09fbb8af649a36b9c9afe4b322b5588738",
+  "tree": "dfba4cc72ef404bb8f84b7eff1a9932a646cfd0b16cf11a60953b0200e91d7c7",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -23948,9 +23948,30 @@
       "component": "shipyard:keycloak-realm"
     },
     {
+      "path": "clusters/shipyard/components/keycloak-realm/externalsecret-seabank-user-alice.yaml",
+      "digest": {
+        "sha256": "a1b256960e6356f80b41e707e0fe8a3c3ecb451643e17bddd6c616aaa14f57f0"
+      },
+      "component": "shipyard:keycloak-realm"
+    },
+    {
       "path": "clusters/shipyard/components/keycloak-realm/externalsecret-seabank-user-bob.yaml",
       "digest": {
         "sha256": "0b27530a3a5450dcea92abb5f6b7ac7d3f6c5f691b1d968362d0bcefbc333815"
+      },
+      "component": "shipyard:keycloak-realm"
+    },
+    {
+      "path": "clusters/shipyard/components/keycloak-realm/externalsecret-seabank-user-carol.yaml",
+      "digest": {
+        "sha256": "89af814532df2b6856533b9d29c15c9dbdfa72633263961544ce09c8955d67c9"
+      },
+      "component": "shipyard:keycloak-realm"
+    },
+    {
+      "path": "clusters/shipyard/components/keycloak-realm/externalsecret-seabank-user-evan.yaml",
+      "digest": {
+        "sha256": "7aa502c559dbc644adede89f0056149a952d305371655a8d6ede952536250123"
       },
       "component": "shipyard:keycloak-realm"
     },
@@ -24025,9 +24046,30 @@
       "component": "shipyard:keycloak-realm"
     },
     {
+      "path": "clusters/shipyard/components/keycloak-realm/password-seabank-user-alice.yaml",
+      "digest": {
+        "sha256": "fca1061e2947b2363efb5e569e0f3534a011221d53bd910e3f92a57058d4ec6b"
+      },
+      "component": "shipyard:keycloak-realm"
+    },
+    {
       "path": "clusters/shipyard/components/keycloak-realm/password-seabank-user-bob.yaml",
       "digest": {
         "sha256": "63efc9ddd6a342f0d0e87dd46517c1ff199d5a563d1cefcd48f97fb1db27993c"
+      },
+      "component": "shipyard:keycloak-realm"
+    },
+    {
+      "path": "clusters/shipyard/components/keycloak-realm/password-seabank-user-carol.yaml",
+      "digest": {
+        "sha256": "bcfff2c40e4cd9f998e1ed1794bd7af433d5cdb02e624b6a37049eddcfeff2ea"
+      },
+      "component": "shipyard:keycloak-realm"
+    },
+    {
+      "path": "clusters/shipyard/components/keycloak-realm/password-seabank-user-evan.yaml",
+      "digest": {
+        "sha256": "4c69a4047f51398578d3067ed62c9d209879c00735bbdfd13ce24a759f99e896"
       },
       "component": "shipyard:keycloak-realm"
     },
@@ -24105,6 +24147,27 @@
       "path": "clusters/shipyard/components/keycloak-realm/serviceaccount-keycloak-secret-reader.yaml",
       "digest": {
         "sha256": "baf5ac77291da2e12693a70f3ebc86ba992b01c84bfb691425f0cd8921d761de"
+      },
+      "component": "shipyard:keycloak-realm"
+    },
+    {
+      "path": "clusters/shipyard/components/keycloak-realm/user-alice.yaml",
+      "digest": {
+        "sha256": "7eabae310e600b0fa11c3bb2856b73ca5ba075a2d98a01b70a7e7cba29ad2f31"
+      },
+      "component": "shipyard:keycloak-realm"
+    },
+    {
+      "path": "clusters/shipyard/components/keycloak-realm/user-carol.yaml",
+      "digest": {
+        "sha256": "2082caf6a411011d3d40a65df20d1121c66b2e9c836cfe8b90e3f6bd27709288"
+      },
+      "component": "shipyard:keycloak-realm"
+    },
+    {
+      "path": "clusters/shipyard/components/keycloak-realm/user-evan.yaml",
+      "digest": {
+        "sha256": "a3ab88b8a54fd13e99e31d0cd7f490197170dbb162c34b251af22801bff2c581"
       },
       "component": "shipyard:keycloak-realm"
     },
