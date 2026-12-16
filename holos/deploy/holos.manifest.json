@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "a337886b7ec13a4f6ac82ac714837276355bac3fbde233a462680aaf112826b6",
+  "tree": "b51419c21145147ea533d6d6231919a11fd904768138df1d1da6758266d7ba4d",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -31891,70 +31891,392 @@
     {
       "path": "clusters/tidepool/components/secrets-manager/client-secrets-manager.yaml",
       "digest": {
-        "sha256": "f675c0c6328cdc0b79d21eff49861e2898c8130c482539cc888539d209bbbb22"
+        "sha256": "75eb8492cba518b5e674ce3f8b50f70131426277d17ad914aeb8bcd74529a760"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrole-holos-namespace-creator.yaml",
+      "digest": {
+        "sha256": "e3dd3a66d1e283fece40553cdaafda1a9160a97ff31af1a0815a82faa1c64346"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrole-holos-org-creator.yaml",
+      "digest": {
+        "sha256": "0c999662319e303510af549f675562bb14eff50d479336e477bd090540d3b4c4"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrole-holos-org-editor.yaml",
+      "digest": {
+        "sha256": "b65ae1678ee90bfe3625e5d38321e95ffa687b0648343a41d0caf75018e8db76"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrole-holos-org-owner.yaml",
+      "digest": {
+        "sha256": "af0ce19db928a839a85182a7c418c2e5343612639371e3290412b30baf9bb454"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrole-holos-org-viewer.yaml",
+      "digest": {
+        "sha256": "8d203904a63e7cf48489c8fef6f3e4a3f09e2f87b101e14368cd882e4f3a8df9"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrole-holos-policy-param-writer.yaml",
+      "digest": {
+        "sha256": "0dac3c13488f83282450442b20112a79ef196fa3756d8fa804766c7dfc3e1fe9"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrole-holos-project-editor.yaml",
+      "digest": {
+        "sha256": "044b5ffd84ac39ba86c56c9aa4a14fe5d8baefb9868b278ef3cc15de34f3bc86"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrole-holos-project-owner.yaml",
+      "digest": {
+        "sha256": "3fdb37cd59ee8fafcbfa0f3a4ede23d34da591eebb39aebd434bf91d9f20e637"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrole-holos-project-viewer.yaml",
+      "digest": {
+        "sha256": "cde35ffb2ba5629705408291e22932ff990dc8cd75d2c4b549ba92faff192d03"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrole-holos-unmanaged-namespace-creator.yaml",
+      "digest": {
+        "sha256": "b2c733efafcf162437ac0e452e31beef358d39193611ea71f1b8cde1079a1a54"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrole-secrets-manager-controller-metrics-reader.yaml",
+      "digest": {
+        "sha256": "074ea9d12512928b911fe53d6312d97ee08e7388428bfd669f40ddda2e70f68e"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrole-secrets-manager-controller.yaml",
+      "digest": {
+        "sha256": "8c174ccaed31ed7d0cb22ebb7d3a400d3cf48290c06e8b763b1f84f440b9fa2e"
       },
       "component": "tidepool:secrets-manager"
     },
     {
       "path": "clusters/tidepool/components/secrets-manager/clusterrole-secrets-manager-secrets.yaml",
       "digest": {
-        "sha256": "93c15c88c61f5860f6337eebdf44ca4cb30341841750ec6da9a485ce65ae0638"
+        "sha256": "30c68c83df68df7ba953093f5d92b7e42b9c65bea4f24cdffed07695a242c1c9"
       },
       "component": "tidepool:secrets-manager"
     },
     {
       "path": "clusters/tidepool/components/secrets-manager/clusterrole-secrets-manager.yaml",
       "digest": {
-        "sha256": "b8e13162870b72ec8dd496afb70d798ae7447e9932ca369c82b6a9fed9448d95"
+        "sha256": "a68b273dfeb763842b9f6923c4f948b095cf07c68bf52e75f3127b91189f6520"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrolebinding-holos-namespace-creator.yaml",
+      "digest": {
+        "sha256": "d6379e9846764afe6dfd87e8f88b1cf31e281f4571bcd3c3e43e53bc8c780880"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrolebinding-holos-org-creator.yaml",
+      "digest": {
+        "sha256": "90f5dbf9f2d2c78a7890ab6dfab110490264156805b0533f910a92d1f88f786d"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrolebinding-secrets-manager-controller.yaml",
+      "digest": {
+        "sha256": "649fd7baa02c914b80adc8d6c4e50b9421c5d5cc40f06617b103953fc633b2c3"
       },
       "component": "tidepool:secrets-manager"
     },
     {
       "path": "clusters/tidepool/components/secrets-manager/clusterrolebinding-secrets-manager.yaml",
       "digest": {
-        "sha256": "952fa32dcad79b32079bcaa389dacb0802f88376762260f7c6854eb9bbbb7015"
+        "sha256": "32527a3824faafd924478fddbfde757b7059a50cc143a172c2fa5a5eb179b1b4"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/configmap-secrets-manager-policy.yaml",
+      "digest": {
+        "sha256": "d481869d7a6a6cd2e8b610805cffae394dd3bdb7dddbc64e717582c9e1672ed3"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/customresourcedefinition-scheduledgrants.secrets.holos.run.yaml",
+      "digest": {
+        "sha256": "3052c50655501bab6325a2f427fa1b472128dd3b953208caf5017e16eba0e358"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/deployment-secrets-manager-controller.yaml",
+      "digest": {
+        "sha256": "cd9a1ec78e7555e2702e98e5232d42012f0f5a0457da9d158d6d4117368bfa62"
       },
       "component": "tidepool:secrets-manager"
     },
     {
       "path": "clusters/tidepool/components/secrets-manager/deployment-secrets-manager.yaml",
       "digest": {
-        "sha256": "f09add0d70fdf3c7586ff08db404edc18b662beec799287770eeb158c53b33b9"
+        "sha256": "b319b1b4cc27d7822c90f1d242a463b27198bf0fe9b8634323e72733ce4f03aa"
       },
       "component": "tidepool:secrets-manager"
     },
     {
       "path": "clusters/tidepool/components/secrets-manager/httproute-secrets-manager.yaml",
       "digest": {
-        "sha256": "084efbbbdae94cf43ad2e83528765d39685dbe4977a1de4407f54e368171143b"
+        "sha256": "bde1587a95de0fd6dcd7320411b42f93e1d6fbad133032b1af742d5fce286d82"
       },
       "component": "tidepool:secrets-manager"
     },
     {
       "path": "clusters/tidepool/components/secrets-manager/namespace-secrets-manager.yaml",
       "digest": {
-        "sha256": "59c46b7f5a35a808e5f388cda9e8ae93ddde800b540dec9a9448acdee1965fde"
+        "sha256": "abdf2b210d48ad2a0f870f6fccbc37b4ea71cb4f20b53086614038efb4e549b5"
       },
       "component": "tidepool:secrets-manager"
     },
     {
       "path": "clusters/tidepool/components/secrets-manager/referencegrant-secrets-manager-clients.yaml",
       "digest": {
-        "sha256": "40a045630708b8a78d4d37f779c0996420ec9df031225ffe4e20a253e4d62138"
+        "sha256": "1b144fe32308a501d491a393b50035643c67c2bd7924d2cb9c83d34f85abe3dd"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/role-secrets-manager-controller.yaml",
+      "digest": {
+        "sha256": "62f6833308fb383da7587efe647d35ffb24ebb402c64d579169c095fac0a15fc"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/role-secrets-manager.yaml",
+      "digest": {
+        "sha256": "8efe19447aa55e6f89819e0da95ffc8e0e5351fddd67701d50e878c555fec436"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/rolebinding-secrets-manager-controller.yaml",
+      "digest": {
+        "sha256": "0d74ad81fb354da4f0c72189a8834b3d4b1a0952ff3825d5cffdbf55b56693b1"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/rolebinding-secrets-manager.yaml",
+      "digest": {
+        "sha256": "7f44323be130994f2771b52e13bd97d38c2bd7e131b01dc71172915ac7d4c3b6"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/service-secrets-manager-controller.yaml",
+      "digest": {
+        "sha256": "06d7715277d6998e8b47861f78c4d994fec9bdfd43217a3b8fc92526be779758"
       },
       "component": "tidepool:secrets-manager"
     },
     {
       "path": "clusters/tidepool/components/secrets-manager/service-secrets-manager.yaml",
       "digest": {
-        "sha256": "488d58fc4d2c3245a9da5425738d868f68e2fbafe89f13b123659d2dcaa63364"
+        "sha256": "a4dec41c1cb75af56c6a010d74ee8e01ca8998c4bf5655f178c0edb7f33438e2"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/serviceaccount-secrets-manager-controller.yaml",
+      "digest": {
+        "sha256": "b7b5c109816b20ca30f7af7010d0138e1c6c05a5d09e374da269c9a4000cb96c"
       },
       "component": "tidepool:secrets-manager"
     },
     {
       "path": "clusters/tidepool/components/secrets-manager/serviceaccount-secrets-manager.yaml",
       "digest": {
-        "sha256": "a8fef2fd7c25b546caf68ffba5efb8e9aadb5fc7d1974518b8f9c04181ef750a"
+        "sha256": "e308ffb63dd5866ed14e6ca268bbcb0be222578ddabe4e56b3c5adddaba87c45"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-controller-rbac.yaml",
+      "digest": {
+        "sha256": "fcf10fb99d52199cf812d17c602f9c78d951137862f1939d72beafffa6f9a99d"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-namespace-create.yaml",
+      "digest": {
+        "sha256": "ef3dd0bf638053e0beb10f45c5e9c0d6ae523e84fb2a5f5c30ee291f95e22dcd"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-namespace-unmanaged.yaml",
+      "digest": {
+        "sha256": "36f972d1ce50f4bfd3e3ddfa3e5b075ced3d9d8262aee354776ea21f4d5f563f"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-namespace-update.yaml",
+      "digest": {
+        "sha256": "b4614d315fa22853e8dabe295c91f32834cb1562b3e546e846d0dd4e9534d2f2"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-param.yaml",
+      "digest": {
+        "sha256": "abd98e4eaef0e4c0917c8c9f8c881bc6c23131efed1af62370164f19bc6c6751"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-rolebinding-provenance.yaml",
+      "digest": {
+        "sha256": "1cd5757f768f1bf3768de0c5c4b41ba9adce494a0c31771c513b9cb25a0d1bb3"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-rolebinding-subjects.yaml",
+      "digest": {
+        "sha256": "37dea3c6454ae16bdd6407fed2e2d0036285e500392805da0a18ba7195ca3ee6"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-rolebinding-update.yaml",
+      "digest": {
+        "sha256": "c0e79225ea11cba59636b8983e65304c94d27b7e72d51e415901017671bfe999"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-scheduledgrant.yaml",
+      "digest": {
+        "sha256": "958d8489c85c699c78f653bf886e0db1c3a55ae92266e0a42776e5199652cb26"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-secret-delete.yaml",
+      "digest": {
+        "sha256": "ea8dde0eb5a03f1b64daea9116c7f0630bd154841834755659a60461a0651e86"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-secret.yaml",
+      "digest": {
+        "sha256": "39715f76f6d3c3f0645a2fc2a6dc09fb98b4a9e8aaa690062645f78b42178031"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicybinding-holos-secrets-manager-controller-rbac.yaml",
+      "digest": {
+        "sha256": "d4d9ac741a4172d743daf01b4a6cefb406e55c9e0f101fe5a9c96ef5037321ab"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicybinding-holos-secrets-manager-namespace-create.yaml",
+      "digest": {
+        "sha256": "333cd326360e738fa067b7f163c00631a943ed637b27d238c94f10720474f945"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicybinding-holos-secrets-manager-namespace-unmanaged.yaml",
+      "digest": {
+        "sha256": "a3050ecc7ded722da3881d3b2c0037a92263d456c5a13df88a4424c521d95788"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicybinding-holos-secrets-manager-namespace-update.yaml",
+      "digest": {
+        "sha256": "19470481eafe4e0c75156f7aea4297424f2d32060b775fc7e419ee19e1628875"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicybinding-holos-secrets-manager-param.yaml",
+      "digest": {
+        "sha256": "af11ee3c0d4e58997d7cc2400b7c3f3afc06b7b83c58fe9d1474fe8b639a8773"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicybinding-holos-secrets-manager-rolebinding-provenance.yaml",
+      "digest": {
+        "sha256": "fa766c5a3ef878825c8d565358731f5f3cc9f67b1057eb6db584153e1d583152"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicybinding-holos-secrets-manager-rolebinding-subjects.yaml",
+      "digest": {
+        "sha256": "7a7a6fe8f16d3627f1b14512d227711dbe2103fe4a613ff6e1c38d263e7428ff"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicybinding-holos-secrets-manager-rolebinding-update.yaml",
+      "digest": {
+        "sha256": "e226aebff41dd41f132d141bc2d7154ef670ae0759e5063f9ca1991a820d1fc0"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicybinding-holos-secrets-manager-scheduledgrant.yaml",
+      "digest": {
+        "sha256": "695b2d8c786fa708525d8906b9466ad71e3b288172455d4d180f7a425be6460c"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicybinding-holos-secrets-manager-secret-delete.yaml",
+      "digest": {
+        "sha256": "0c8734f3a6ff56f2f7e60b7dfd8b17fcfee687a3596a9af6b91266ff645a40db"
+      },
+      "component": "tidepool:secrets-manager"
+    },
+    {
+      "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicybinding-holos-secrets-manager-secret.yaml",
+      "digest": {
+        "sha256": "9a3cb6c3c786f19d50d9123f346e962aa2b9642f97b5799d90e87f181d403852"
       },
       "component": "tidepool:secrets-manager"
     },
