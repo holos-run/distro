@@ -219,9 +219,8 @@ pins: shipyard: {
 	}
 
 	secretsManager: {
-		version:           "0.22.0"
-		digest:            "sha256:3d16971cb710c81deb473f5bcce28976a32aefe54429a45e270869d86b254442"
-		authorizationMode: "shadow"
+		version: "0.22.0"
+		digest:  "sha256:3d16971cb710c81deb473f5bcce28976a32aefe54429a45e270869d86b254442"
 	}
 
 	start: {
