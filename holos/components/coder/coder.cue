@@ -661,7 +661,7 @@ let AgentMount = "/etc/coder-agent"
 // the developer clones by hand.
 let SetupScript = """
 	set -eu
-	cp -an "\(Home)/." "$HOME/"
+	cp -r --update=none "\(Home)/." "$HOME/"
 	for d in postgres opensearch; do
 	  mkdir -p "$HOME/\(Data)/$d"
 	  chmod 2770 "$HOME/\(Data)/$d"
