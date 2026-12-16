@@ -228,11 +228,14 @@ pins: marina: {
 	// that stacks share, each a Substrate actor beside its data services
 	// (stacks-as-ordered-layers). From df6f3b4 it serves stacks, each a
 	// Substrate actor on the layers it lists, with a host in the stacks zone.
+	// From 4d2e576 it packs a container's env into HOLOS_ENV when it passes
+	// Substrate's limit of 32, which the onyx kinds' commands eval first;
+	// its config/ is 7289196's.
 	holosAPI: {
 		config:  "728919622356c93bc1ddaf520df1b3da97c95184"
 		enabled: true
-		version: "34f88a6"
-		digest:  "sha256:4eaab1e1d47def35afd9379758af1801812fada329aa6cf07d6dd3cf0041c193"
+		version: "4d2e576"
+		digest:  "sha256:d2c5e453cc7ab4cb39b57949f8c0e2545f51b9529a645cf88900816c4318379b"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.

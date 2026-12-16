@@ -32,7 +32,10 @@ import "strings"
 //     projects the cluster names (providers.holosAPI.credentials,
 //     clusters.cue): the credential provider refuses every other project.
 //     It is ready when its log says the docs are indexed, which the server
-//     reads from the worker pod's log (HolosAPI.layers.workerLogs).
+//     reads from the worker pod's log (HolosAPI.layers.workerLogs). Its
+//     background takes more than the 32 variables Substrate takes in a
+//     container's env, so holos-api packs the rest into HOLOS_ENV, which
+//     its command, and onyx-app's api and mcp commands, eval first.
 //   - onyx-app: one Onyx preview, a stack on an onyx-data and an
 //     onyx-workers layer of one schema revision. nginx, the api and MCP
 //     server of the stack's own image, DanswerAI's web server, which a
@@ -421,9 +424,17 @@ _OnyxKinds: {
 				name:  "background"
 				image: OnyxImages.backend
 				dependsOn: ["data"]
+				// The background takes more than the 32 variables Agent Substrate
+				// takes in a container's env, so holos-api packs the rest into
+				// HOLOS_ENV, which the command unpacks before the script.
 				command: [
 					"/bin/sh",
-					"/app/scripts/holos_layer_background.sh",
+					"-c",
+					#"""
+						if [ -n "${HOLOS_ENV:-}" ]; then eval "$HOLOS_ENV"; unset HOLOS_ENV; fi
+						exec /bin/sh /app/scripts/holos_layer_background.sh
+
+						"""#,
 				]
 				cpu:    "1500m"
 				memory: "4608Mi"
@@ -573,6 +584,8 @@ _OnyxStackKinds: {
 					"-c",
 					#"""
 						set -eu
+						# More than 32 variables: holos-api packed most into HOLOS_ENV.
+						if [ -n "${HOLOS_ENV:-}" ]; then eval "$HOLOS_ENV"; unset HOLOS_ENV; fi
 						# Onyx writes the PostgreSQL and Valkey CAs to files itself.
 						if [ -z "${DATABASE_CA_PEM:-}${POSTGRES_CA_PEM:-}" ]; then
 						  echo "DATABASE_CA_PEM is not set: the data layer gives it in the secret onyx-member." >&2
@@ -635,6 +648,8 @@ _OnyxStackKinds: {
 					"-c",
 					#"""
 						set -eu
+						# More than 32 variables: holos-api packed most into HOLOS_ENV.
+						if [ -n "${HOLOS_ENV:-}" ]; then eval "$HOLOS_ENV"; unset HOLOS_ENV; fi
 						if [ -z "${DATABASE_CA_PEM:-}${POSTGRES_CA_PEM:-}" ]; then
 						  echo "DATABASE_CA_PEM is not set: the data layer gives it in the secret onyx-member." >&2
 						  exit 1
