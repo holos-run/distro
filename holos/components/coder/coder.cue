@@ -158,6 +158,15 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 								{name: "CODER_OIDC_ALLOW_SIGNUPS", value: "true"},
 								{name: "CODER_OIDC_SIGN_IN_TEXT", value: "Sign in with \(Brand.name)"},
 								{name: "CODER_DISABLE_PASSWORD_AUTH", value: "true"},
+								// Coder's own GitHub sign-in, through an app
+								// of coder.com, is on unless it is turned
+								// off. It would let a GitHub account sign
+								// in, and set up the first Owner, past the
+								// realm and its groups.
+								{name: "CODER_OAUTH2_GITHUB_DEFAULT_PROVIDER_ENABLE", value: "false"},
+								// No usage data leaves the cluster for
+								// coder.com.
+								{name: "CODER_TELEMETRY_ENABLE", value: "false"},
 								{name: "CODER_SECURE_AUTH_COOKIE", value: "true"},
 								// A workspace reaches coderd through the
 								// ingress Gateway alone, over HTTPS, so its
