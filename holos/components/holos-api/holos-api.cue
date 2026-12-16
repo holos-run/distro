@@ -26,7 +26,7 @@ import (
 //     unmodified in vendor/<commit>/ by vendor.sh for the commit the
 //     cluster pins (holosAPI.config). The policy's variables are the
 //     platform's own, written over the vendored ones (Writers, below).
-//     b51fc6651d7f59fcde3595a819c139047a1cd03a's:
+//     094e7105e6cc97e7e6657941ce83264c52e80549's:
 //
 //	admission/writers.yaml                             sha256:1713268ac340402220a79f59c49245d7719c573e8b257cf9e5a357ad0bf1961a
 //	crd/api.holos.run_buckets.yaml                     sha256:689e2f1cd8f5c1e9d0d73d63f665c23f129aa61d2f732feb2b6df247e87b8d16
@@ -36,7 +36,7 @@ import (
 //	crd/api.holos.run_postgresinstances.yaml           sha256:2aa337418e9055ec5abdd1a0674a32ca8adbf1d1834c50a9abb6a6576e9b5c25
 //	crd/api.holos.run_stacks.yaml                      sha256:12689ba66bc059728eeae5e6508924725511367d0e7f5923afb3ea738145785f
 //	crd/api.holos.run_valkeyinstances.yaml             sha256:429bdbbea0ea714196324a7c5d80059495f76eb82d5b64e6795cee9c6e18822e
-//	rbac/rbac.yaml                                     sha256:d18c17c802551f684499a473e73720de7ea84402381221ee79dbe560a29f861a
+//	rbac/rbac.yaml                                     sha256:cc0a8fd7161e7735ab7cc92cad876e307a4f611a630b6a0f836c2cdcb3e6929e
 //
 //   - the API's viewer, editor and admin ClusterRoles on its virtual
 //     subresources, <resource>/api in api.holos.run (HolosAPI.roles), which
@@ -104,7 +104,12 @@ let Args = list.Concat([[
 	"--api-namespace=\(NS)",
 	"--project-namespace-prefix=",
 	"--public-url=\(HA.url)",
-], [for G in list.SortStrings(HA.oidc.allowedGroups) {"--oidc-allowed-group=\(G)"}]])
+], [for G in list.SortStrings(HA.oidc.allowedGroups) {"--oidc-allowed-group=\(G)"}],
+	// The major versions the data service graphs run (graphs.cue), which
+	// the server holds a create to before it writes anything.
+	[if HA.dataServices.enabled {"--postgres-version=\(HA.dataServices.postgres.majorVersion)"}],
+	[if HA.dataServices.enabled {"--valkey-version=\(HA.dataServices.valkey.majorVersion)"}],
+])
 
 // Rules are the API's roles, by rank, each the one below it and more.
 let Read = [for R in HA.resources.read {"\(R)/api"}]
@@ -159,6 +164,10 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 	]
 
 	resources: {
+		// The data service graphs and their guard, where the pin names
+		// their images (graphs.cue).
+		_GraphResources
+
 		// In the mesh: the ingress gateway reaches the server over HBONE.
 		// The shared HTTPS listener admits its route by the platform label
 		// (IngressGateway.routes); the zone's listener admits this namespace

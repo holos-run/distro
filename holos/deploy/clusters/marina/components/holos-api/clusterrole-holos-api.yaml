@@ -20,6 +20,42 @@ rules:
   - list
   - watch
 - apiGroups:
+  - api.holos.run
+  resources:
+  - postgresinstances
+  - valkeyinstances
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - delete
+- apiGroups:
+  - api.holos.run
+  resources:
+  - postgresinstances/status
+  - valkeyinstances/status
+  verbs:
+  - get
+  - update
+- apiGroups:
+  - api.holos.run
+  resources:
+  - postgresinstances/finalizers
+  - valkeyinstances/finalizers
+  verbs:
+  - update
+- apiGroups:
+  - api.holos.run
+  resources:
+  - postgresinstancegraphs
+  - valkeyinstancegraphs
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+- apiGroups:
   - authorization.k8s.io
   resources:
   - subjectaccessreviews

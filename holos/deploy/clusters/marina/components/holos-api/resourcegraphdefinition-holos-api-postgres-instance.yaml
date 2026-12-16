@@ -1,0 +1,312 @@
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+  labels:
+    holos.run/component: holos-api
+  name: holos-api-postgres-instance
+spec:
+  resources:
+  - id: issuerSelfSigned
+    readyWhen:
+    - ${issuerSelfSigned.?status.?conditions.orValue([]).exists(c, c.type == 'Ready'
+      && c.status == 'True')}
+    template:
+      apiVersion: cert-manager.io/v1
+      kind: Issuer
+      metadata:
+        name: ${schema.metadata.name}-selfsigned
+        namespace: ${schema.metadata.namespace}
+      spec:
+        selfSigned: {}
+  - id: certificateCA
+    readyWhen:
+    - ${certificateCA.?status.?conditions.orValue([]).exists(c, c.type == 'Ready'
+      && c.status == 'True')}
+    template:
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata:
+        name: ${schema.metadata.name}-ca
+        namespace: ${schema.metadata.namespace}
+      spec:
+        commonName: ${schema.metadata.name}-ca
+        duration: 87600h
+        isCA: true
+        issuerRef:
+          group: cert-manager.io
+          kind: Issuer
+          name: ${issuerSelfSigned.metadata.name}
+        nameConstraints:
+          critical: true
+          excluded:
+            ipRanges:
+            - 0.0.0.0/0
+            - ::/0
+          permitted:
+            dnsDomains:
+            - ${schema.metadata.name}-rw.${schema.metadata.namespace}.svc.cluster.local
+        privateKey:
+          algorithm: ECDSA
+          size: 256
+        secretName: ${schema.metadata.name}-issuer-ca
+  - id: issuerCA
+    readyWhen:
+    - ${issuerCA.?status.?conditions.orValue([]).exists(c, c.type == 'Ready' && c.status
+      == 'True')}
+    template:
+      apiVersion: cert-manager.io/v1
+      kind: Issuer
+      metadata:
+        name: ${schema.metadata.name}-ca
+        namespace: ${schema.metadata.namespace}
+      spec:
+        ca:
+          secretName: ${certificateCA.spec.secretName}
+  - id: certificateTLS
+    readyWhen:
+    - ${certificateTLS.?status.?conditions.orValue([]).exists(c, c.type == 'Ready'
+      && c.status == 'True')}
+    template:
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata:
+        name: ${schema.metadata.name}-tls
+        namespace: ${schema.metadata.namespace}
+      spec:
+        dnsNames:
+        - ${schema.metadata.name}-rw.${schema.metadata.namespace}.svc.cluster.local
+        duration: 8760h
+        issuerRef:
+          group: cert-manager.io
+          kind: Issuer
+          name: ${issuerCA.metadata.name}
+        privateKey:
+          algorithm: ECDSA
+          rotationPolicy: Always
+          size: 256
+        renewBefore: 720h
+        secretName: ${schema.metadata.name}-tls
+        usages:
+        - server auth
+        - digital signature
+        - key encipherment
+  - id: passwordGenerator
+    template:
+      apiVersion: generators.external-secrets.io/v1alpha1
+      kind: Password
+      metadata:
+        name: ${schema.metadata.name}-password
+        namespace: ${schema.metadata.namespace}
+      spec:
+        allowRepeat: true
+        length: 32
+        noUpper: false
+        symbols: 0
+  - id: serviceAccountCAReader
+    template:
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: ${schema.metadata.name}-ca-reader
+        namespace: ${schema.metadata.namespace}
+  - id: roleCAReader
+    template:
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        name: ${schema.metadata.name}-ca-reader
+        namespace: ${schema.metadata.namespace}
+      rules:
+      - apiGroups:
+        - ""
+        resourceNames:
+        - ${certificateTLS.spec.secretName}
+        resources:
+        - secrets
+        verbs:
+        - get
+  - id: roleBindingCAReader
+    template:
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: ${schema.metadata.name}-ca-reader
+        namespace: ${schema.metadata.namespace}
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: ${roleCAReader.metadata.name}
+      subjects:
+      - kind: ServiceAccount
+        name: ${serviceAccountCAReader.metadata.name}
+        namespace: ${schema.metadata.namespace}
+  - id: secretStoreCA
+    readyWhen:
+    - ${secretStoreCA.?status.?conditions.orValue([]).exists(c, c.type == 'Ready'
+      && c.status == 'True')}
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: SecretStore
+      metadata:
+        annotations:
+          api.holos.run/after-roleBindingCAReader: ${roleBindingCAReader.metadata.name}
+        name: ${schema.metadata.name}-ca
+        namespace: ${schema.metadata.namespace}
+      spec:
+        provider:
+          kubernetes:
+            auth:
+              serviceAccount:
+                name: ${serviceAccountCAReader.metadata.name}
+            remoteNamespace: ${schema.metadata.namespace}
+            server:
+              caProvider:
+                key: ca.crt
+                name: kube-root-ca.crt
+                type: ConfigMap
+  - id: externalSecretConnection
+    readyWhen:
+    - ${externalSecretConnection.?status.?conditions.orValue([]).exists(c, c.type
+      == 'Ready' && c.status == 'True')}
+    template:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        annotations:
+          api.holos.run/after-certificateTLS: ${certificateTLS.metadata.name}
+        name: ${schema.metadata.name}-connection
+        namespace: ${schema.metadata.namespace}
+      spec:
+        data:
+        - remoteRef:
+            key: ${certificateTLS.spec.secretName}
+            property: ca.crt
+          secretKey: ca
+        dataFrom:
+        - sourceRef:
+            generatorRef:
+              apiVersion: generators.external-secrets.io/v1alpha1
+              kind: Password
+              name: ${passwordGenerator.metadata.name}
+        refreshPolicy: CreatedOnce
+        secretStoreRef:
+          kind: SecretStore
+          name: ${secretStoreCA.metadata.name}
+        target:
+          creationPolicy: Owner
+          deletionPolicy: Delete
+          name: ${schema.metadata.name}-connection
+          template:
+            data:
+              ca.crt: '{{ .ca }}'
+              database: app
+              host: ${schema.metadata.name}-rw.${schema.metadata.namespace}.svc.cluster.local
+              password: '{{ .password }}'
+              port: "5432"
+              uri: postgresql://app:{{ .password }}@${schema.metadata.name}-rw.${schema.metadata.namespace}.svc.cluster.local:5432/app?sslmode=verify-full
+              username: app
+            engineVersion: v2
+            mergePolicy: Replace
+            metadata:
+              labels: ${schema.metadata.?labels.orValue({}).transformMap(k, v, k ==
+                'api.holos.run/layer', v)}
+            type: kubernetes.io/basic-auth
+  - id: postgresCluster
+    readyWhen:
+    - ${postgresCluster.?status.?conditions.orValue([]).exists(c, c.type == 'Ready'
+      && c.status == 'True')}
+    template:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        labels: ${schema.metadata.?labels.orValue({}).transformMap(k, v, k == 'api.holos.run/layer',
+          v)}
+      spec:
+        bootstrap:
+          initdb:
+            database: app
+            owner: app
+            secret:
+              name: ${externalSecretConnection.spec.target.name}
+        certificates:
+          serverCASecret: ${certificateTLS.spec.secretName}
+          serverTLSSecret: ${certificateTLS.spec.secretName}
+        enablePDB: false
+        enableSuperuserAccess: false
+        imageName: ghcr.io/cloudnative-pg/postgresql:18.6-system-trixie
+        inheritedMetadata:
+          labels: ${schema.metadata.?labels.orValue({}).transformMap(k, v, k == 'api.holos.run/layer',
+            v)}
+        instances: 1
+        managed:
+          roles:
+          - bypassrls: false
+            createdb: false
+            createrole: false
+            ensure: present
+            inherit: true
+            login: true
+            name: app
+            passwordSecret:
+              name: ${externalSecretConnection.spec.target.name}
+            replication: false
+            superuser: false
+          services:
+            disabledDefaultServices:
+            - r
+            - ro
+        postgresql:
+          parameters:
+            shared_buffers: 128MB
+          pg_hba:
+          - hostnossl all all all reject
+        resources:
+          limits:
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 512Mi
+        storage:
+          size: ${schema.spec.storageSize}
+  - id: postgresDatabase
+    readyWhen:
+    - ${postgresDatabase.?status.?applied.orValue(false)}
+    template:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Database
+      spec:
+        cluster:
+          name: ${postgresCluster.metadata.name}
+        ensure: present
+        name: app
+        owner: app
+  schema:
+    additionalPrinterColumns:
+    - jsonPath: .spec.project
+      name: Project
+      type: string
+    - jsonPath: .spec.instance
+      name: Instance
+      type: string
+    - jsonPath: .status.state
+      name: State
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    apiVersion: v1alpha1
+    group: api.holos.run
+    kind: PostgresInstanceGraph
+    plural: postgresinstancegraphs
+    spec:
+      instance: string | required=true immutable=true maxLength=63 pattern="^[a-z]([-a-z0-9]*[a-z0-9])?$"
+        description="The record's name, the instance's ID in the API."
+      project: string | required=true immutable=true maxLength=63 pattern="^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+        description="The project's ID."
+      storageSize: string | default="1Gi" immutable=true pattern="^[1-9][0-9]*(Mi|Gi|Ti)$"
+        description="The size of the instance's volume."
+      version: string | default="18" enum="18" immutable=true description="The major
+        version of PostgreSQL, the pinned image's."
+    status:
+      connectionSecret: ${externalSecretConnection.spec.target.name}
+      endpoint: ${certificateTLS.spec.dnsNames[0] + ':5432'}

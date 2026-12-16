@@ -92,10 +92,12 @@ KRO: {
 	// admin there would hand the platform's namespace to a claim. A cluster
 	// with no provider has keycloak alone. Only a provider whose
 	// compositions KRO expands (app.guard), so no provider's compositions
-	// reach another's namespace: holos-api, which has none, is not here.
+	// reach another's namespace, and only with the resources its entry
+	// names (platformResources): holos-api, whose data service graphs write
+	// only in a project's namespace, names none, and is not here.
 	platformNamespaces: {
-		for N, P in ProviderPlatforms if P.namespace != _|_ if app.guard[N] != _|_ {
-			(P.namespace): ["configmaps"]
+		for N, P in ProviderPlatforms if P.namespace != _|_ if app.guard[N] != _|_ if len(app.guard[N].platformResources) > 0 {
+			(P.namespace): app.guard[N].platformResources
 		}
 		(Keycloak.namespace): ["referencegrants"]
 	}
@@ -201,12 +203,19 @@ KRO: {
 		// machines-api's is the App, the other roots and the two
 		// compositions they nest, on a cluster that names app-definition,
 		// which renders its policies.
+		//
+		// platformResources are the resources the provider's compositions'
+		// children may be in its own namespace (platformNamespaces), and crds
+		// the CRDs KRO generates for its compositions' definitions beside
+		// App's (generatedCRDs).
 		guard: [string]: {
 			component:   string
 			policy:      string
 			kindsPolicy: string
 			group:       string
 			kinds: [...string]
+			platformResources: [...string] | *["configmaps"]
+			crds: [...string] | *[]
 			let Kinds = kinds
 			let Group = group
 			child: (#CompositionChild & {kinds: Kinds, group: Group}).out
@@ -307,6 +316,13 @@ KRO: {
 		// so a kind added here is never one anyone else may write.
 		crds: [for P in list.Concat([[plural, claim.plural, machinesAPI.plural], [for R in others {R.plural}], [for S in services {S.plural}]]) {"\(P).\(group)"}]
 	}
+
+	// generatedCRDs are the CRDs KRO may generate on a cluster that takes
+	// the app-definition component (kro-crd-guard, components/kro): App's
+	// and its compositions' (app.crds), and those of each enabled provider's
+	// own compositions beside them, such as holos-api's data service graphs
+	// (HolosAPI.dataServices), from its guard entry.
+	generatedCRDs: list.Concat([app.crds, for N, _ in ProviderPlatforms if app.guard[N] != _|_ {app.guard[N].crds}])
 }
 
 // #CompositionChild is CEL that is true of a write to a child of an instance

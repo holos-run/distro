@@ -240,5 +240,101 @@ HolosAPI: #HolosAPI
 		}
 	}
 
+	// dataServices are the graphs of the API's own Postgres and Valkey
+	// instances (Holos_API, managed-postgres-and-valkey-on-namespaced-graphs,
+	// interview Q21, Q22): KRO ResourceGraphDefinitions the holos-api
+	// component renders (components/holos-api, graphs.cue), new and owned
+	// by holos-api, which write and extend nothing of machines-api's.
+	//
+	// A data service is a record, a PostgresInstance or a ValkeyInstance of
+	// api.holos.run in the project's namespace, from holos-api's CRDs, and a
+	// graph instance beside it, a PostgresInstanceGraph or a
+	// ValkeyInstanceGraph, of the kind the definition makes KRO generate.
+	// KRO cannot take the record's kind as a definition's schema: it
+	// generates the CRD of the kind a definition names, which would replace
+	// holos-api's CRD, its validation and the status the API reads. So
+	// holos-api writes the graph instance, owned by the record, and copies
+	// the graph's state into the record's status (api/v1alpha1/graph.go of
+	// holos-run/holos-api, the contract). The graphs' kinds are in
+	// api.holos.run too, so the writers' policy of the group (components/
+	// holos-api) lets holos-api, KRO and the garbage collector alone write
+	// them.
+	//
+	// A graph's name is a prefix and 16 hex digits of the SHA-256 of its
+	// project and ID, which holos-api makes, so each child, named for the
+	// graph, is unique on the cluster. Each instance has its own CA and
+	// serves TLS alone, with its own credentials: the egress gateway that
+	// carries every actor's egress passes a data service's DENY, so TLS and
+	// credentials, not the network, keep one project's actors out of
+	// another's data. Postgres and Valkey run as pods in the project's
+	// namespace (interview Q6).
+	//
+	// enabled is where the pin enables holos-api and names both images.
+	let Enabled = enabled
+	dataServices: {
+		enabled: [if Enabled {Cluster.pins.holosAPI.postgresql != _|_ && Cluster.pins.holosAPI.valkey != _|_}, false][0]
+		group:   "api.holos.run"
+		version: "v1alpha1"
+		// layerLabel names the layer that holds a record, which holos-api
+		// copies onto the graph, and the graph onto its children.
+		layerLabel: "api.holos.run/layer"
+		// hashPattern is the part of a graph's name after its prefix.
+		hashPattern: "[0-9a-f]{16}"
+
+		postgres: {
+			kind:       "PostgresInstanceGraph"
+			plural:     "postgresinstancegraphs"
+			definition: "holos-api-postgres-instance"
+			prefix:     "pg-"
+			port:       5432
+			// owner and database are the role and the database each
+			// instance is made with.
+			owner:    "app"
+			database: "app"
+			if enabled {
+				image:        "ghcr.io/cloudnative-pg/postgresql:\(Cluster.pins.holosAPI.postgresql)"
+				majorVersion: strings.Split(Cluster.pins.holosAPI.postgresql, ".")[0]
+			}
+		}
+		valkey: {
+			kind:       "ValkeyInstanceGraph"
+			plural:     "valkeyinstancegraphs"
+			definition: "holos-api-valkey-instance"
+			prefix:     "vk-"
+			port:       6379
+			username:   "default"
+			// The valkey user of the alpine image.
+			uid: 999
+			if enabled {
+				image:        "docker.io/valkey/valkey:\(Cluster.pins.holosAPI.valkey.version)@\(Cluster.pins.holosAPI.valkey.digest)"
+				majorVersion: strings.Split(Cluster.pins.holosAPI.valkey.version, ".")[0]
+			}
+		}
+
+		kinds: [postgres.kind, valkey.kind]
+		crds: [for X in [postgres, valkey] {"\(X.plural).\(group)"}]
+		// guard and kindsGuard are the names of the write guard of the
+		// graphs' children (KRO.app.guard.holosAPI).
+		guard:      "\(KRO.release)-holos-api-guard"
+		kindsGuard: "\(KRO.release)-holos-api-kinds-guard"
+	}
+
 	labels: {}
+}
+
+// holos-api's entry in KRO's guard, where it renders the data service
+// graphs: the holos-api component renders the guard of their children, so
+// KRO's child guard leaves them to it (components/kro). Its compositions'
+// children are in the namespace of their graph, a project's, and none in
+// holos-api's own namespace, so the entry names no platform resources.
+if HolosAPI.dataServices.enabled {
+	KRO: app: guard: holosAPI: {
+		component:   "holos-api"
+		policy:      HolosAPI.dataServices.guard
+		kindsPolicy: HolosAPI.dataServices.kindsGuard
+		group:       HolosAPI.dataServices.group
+		kinds:       HolosAPI.dataServices.kinds
+		platformResources: []
+		crds: HolosAPI.dataServices.crds
+	}
 }

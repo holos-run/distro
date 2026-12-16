@@ -8,7 +8,14 @@
 #
 # The ClusterRole lets the server read projects (labelled namespaces) and
 # kinds, which it caches cluster-wide, and ask Kubernetes whether a caller
-# may call a method. It needs no TokenReview: it verifies the OIDC tokens
+# may call a method. It lets the server keep the data services in every
+# project's namespace: write and watch the PostgresInstance and
+# ValkeyInstance records and their status, set itself as the owner that
+# blocks a record's deletion until its graph is gone (finalizers), and write
+# and watch the graphs beside them, PostgresInstanceGraph and
+# ValkeyInstanceGraph, whose CRDs the platform's KRO definitions generate
+# (api/v1alpha1/graph.go). It never updates or deletes a graph: KRO expands
+# it, and the garbage collector deletes it with its record. It needs no TokenReview: it verifies the OIDC tokens
 # itself. The Role lets it keep the Organization records in its own
 # namespace.
 apiVersion: v1
@@ -28,6 +35,18 @@ rules:
   - apiGroups: ["api.holos.run"]
     resources: ["kinds"]
     verbs: ["get", "list", "watch"]
+  - apiGroups: ["api.holos.run"]
+    resources: ["postgresinstances", "valkeyinstances"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+  - apiGroups: ["api.holos.run"]
+    resources: ["postgresinstances/status", "valkeyinstances/status"]
+    verbs: ["get", "update"]
+  - apiGroups: ["api.holos.run"]
+    resources: ["postgresinstances/finalizers", "valkeyinstances/finalizers"]
+    verbs: ["update"]
+  - apiGroups: ["api.holos.run"]
+    resources: ["postgresinstancegraphs", "valkeyinstancegraphs"]
+    verbs: ["get", "list", "watch", "create"]
   - apiGroups: ["authorization.k8s.io"]
     resources: ["subjectaccessreviews"]
     verbs: ["create"]
