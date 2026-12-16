@@ -1,6 +1,7 @@
 package holos
 
 import (
+	"list"
 	"strings"
 
 	providerapps "go.holos.run/distro/holos/providers/apps"
@@ -350,10 +351,10 @@ HolosAPI: #HolosAPI
 	//     zone, under its wildcard certificate and on its listener, which
 	//     admits only this namespace's routes: the server, or a route of
 	//     its own here, is to answer it and forward to the project's rustfs
-	//     through the router (egress-stack-routing-and-credentials-for-
-	//     actors). Until that item lands nothing answers the name, though
-	//     the site's DNS already resolves it to the ingress gateway. A stack
-	//     may not take the prefix as its name (#StackHost).
+	//     through the router (actors, below). Where the actor plane is off
+	//     nothing answers the name, though the site's DNS already resolves
+	//     it to the ingress gateway. A stack may not take the prefix as its
+	//     name (#StackHost).
 	buckets: {
 		enabled: [if Enabled && Takes.substrate {Cluster.pins.holosAPI.rustfs != _|_}, false][0]
 
@@ -381,6 +382,115 @@ HolosAPI: #HolosAPI
 			let Pin = Cluster.pins.holosAPI.rustfs
 			version: Pin.version & Cluster.pins.rustfs.version
 			image:   "docker.io/rustfs/rustfs:\(version)@\(Pin.digest)"
+		}
+	}
+
+	// actors is what the actors holos-api makes need to reach one another
+	// and the outside (Holos_API, egress-stack-routing-and-credentials-for-
+	// actors), where buckets are on and the pin says the image serves it
+	// (holosAPI.actorPlane, pins/<cluster>.cue):
+	//
+	//   - The actor plane, a second port of the server, port. Each actor
+	//     that serves others in its project gets an in-project name, a
+	//     Service the server keeps in namespace, <actor>-<project>.
+	//     <namespace>.svc.<clusterDomain>, selecting the server's pods; the
+	//     plane forwards a request on it through the router to the actor,
+	//     when it carries the sender's actor JWT from Substrate's issuer
+	//     and the sender is of the same project. The server writes the
+	//     egress rule that has the gateway set that JWT, so an actor reaches
+	//     its project's RustFS, and later its OpenSearch, by name, over
+	//     plain HTTP inside the cluster, and no other project's.
+	//   - The bucket endpoint, buckets.endpoint: a route on the zone's
+	//     listener for s3-<claim> of each claim that opts in (claims), to
+	//     the plane, which forwards it to the claim's RustFS with no JWT,
+	//     since RustFS checks the S3 signature. It is for people and pods
+	//     outside Substrate.
+	//   - Egress: the server turns a kind's egress allow list into each
+	//     actor's Substrate egress policy, with an https rule for each
+	//     credential's host and the egress gateway's trust bundle mounted
+	//     in the actor (SSL_CERT_FILE, REQUESTS_CA_BUNDLE and their kin).
+	//   - credentials: the server is a credential provider of the egress
+	//     gateway (components/substrate), gRPC over mutual TLS on
+	//     credentials.port, with a serving certificate from the servicedns
+	//     signer, which the gateway trusts for every provider, and the pod
+	//     identity signer's bundle, which the gateway's certificate chains
+	//     to. URIs ate-secret://<provider>/<project>/<credential>. It gives
+	//     a value only to the gateway, for an actor of the URI's project
+	//     whose current egress policy sends it to the credential's one host
+	//     and header alone and has held that version for settleSeconds,
+	//     more than the gateway's policy cache (10 s) and fetch timeout
+	//     (4 s). Each credential is a platform secret the cluster holds
+	//     (providers.holosAPI.credentials, clusters.cue), copied into
+	//     namespace as credential-<name> by an ExternalSecret through a
+	//     store that may read those alone; the server's Role already reads
+	//     Secrets in namespace, and no claim can.
+	let Buckets = buckets
+	let Namespace2 = namespace
+	let Server = server
+	actors: {
+		enabled: [if Buckets.enabled {Cluster.pins.holosAPI.actorPlane != _|_ && Cluster.pins.holosAPI.actorPlane}, false][0]
+		port:    8081
+		// service is the plane's own Service, which the bucket
+		// endpoints' routes send to, port 80 to port.
+		service:       "\(Server)-actors"
+		clusterDomain: Cluster.network.dnsDomain
+		issuer:        Substrate.issuer
+		// podSelector is the server's pods' labels, which each in-project
+		// name's Service selects.
+		podSelector: "app.kubernetes.io/name=\(Server)"
+		// claims are the claims that opt in, whose bucket endpoint is
+		// routed.
+		claims: list.SortStrings([for NAME, P in clusterProjects[Cluster.name] if P.holosAPI {NAME}])
+		// No AuthorizationPolicy narrows who reaches the plane's port or
+		// the credentials port: Substrate's egress gateway, the one caller
+		// of both, is shared with machines-api and the Fly demo, and this
+		// work does not put it in the mesh (interview Q22). Both ports are
+		// reachable in the cluster; the plane checks each request's actor
+		// JWT, and the credential provider the gateway's exact pod identity
+		// certificate.
+		// The server names an in-project Service by a hash in place of
+		// <actor>-<project> whenever that would start with holos-api, so
+		// no in-project name takes a Service the render makes here.
+		reservedServicePrefix: Server
+
+		credentials: {
+			provider:      "holos-api"
+			port:          8443
+			service:       "\(Server)-credentials"
+			host:          "\(service).\(Namespace2).svc"
+			address:       "\(host):\(port)"
+			gatewayID:     "spiffe://\(Substrate.trustDomain)/ns/\(Substrate.namespace)/sa/atenet-egress"
+			settleSeconds: int & >14 | *30
+			dir:           "/var/run/ate/credentials"
+			credentialFile: "credential-bundle.pem"
+			clientCAFile:   "client-ca.pem"
+			store:          "platform"
+			// platformSecrets are the platform secrets holos-api may give
+			// as credentials, by name: the key of the value in the
+			// platform secret, the one host it goes to and the header it
+			// replaces, with its prefix. projects are the projects whose
+			// actors may be given it (providers.holosAPI.credentials,
+			// clusters.cue); the server refuses every other.
+			platformSecrets: [string]: {
+				key:    string
+				host:   string
+				header: string
+				prefix: string | *""
+			}
+			projects: [N=string]: [...string]
+			for N, P in Cluster.providers.holosAPI.credentials {projects: (N): P}
+			platformSecrets: "anthropic-api-key": {
+				key:    "ANTHROPIC_API_KEY"
+				host:   "api.anthropic.com"
+				header: "x-api-key"
+			}
+			// held are those the cluster holds, sorted.
+			held: list.SortStrings([for N, _ in Cluster.providers.holosAPI.credentials if platformSecrets[N] != _|_ {N}])
+			// #Secret is a credential's copy in namespace.
+			#Secret: {
+				name: string
+				out:  "credential-\(name)"
+			}
 		}
 	}
 

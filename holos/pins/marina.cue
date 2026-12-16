@@ -226,10 +226,10 @@ pins: marina: {
 	// serves buckets, each project's on a RustFS actor of its own
 	// (buckets-on-a-rustfs-actor-per-project).
 	holosAPI: {
-		config:  "d34cc0e9330cf74f976493e3b8e5e9b56343c1ba"
+		config:  "d4625b5a2be5322947ebcc2ec934dd3964c2dc1a"
 		enabled: true
-		version: "d34cc0e"
-		digest:  "sha256:c2251c6437b4d1df1ddf45335abde9ea489b19ce1ecb63634eb6ba4017c9fe92"
+		version: "d4625b5"
+		digest:  "sha256:c7155b3c58f87b9b180e727d232b63f89a5b4a92763f44c7763598d192a36ab7"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
@@ -244,6 +244,9 @@ pins: marina: {
 			version: "1.0.4"
 			digest:  "sha256:ed9210d6411d77ffceb70d94b964a3cb7d225983368bc25bebe01e995293dcc2"
 		}
+		// The actor plane, the actors' egress and the credential provider
+		// (HolosAPI.actors).
+		actorPlane: true
 	}
 
 	machinesAPI: {

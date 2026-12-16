@@ -99,6 +99,9 @@ spec:
         - --credential-provider-name=machines.holos.run
         - --credential-provider-address=machines-api-credentials.machines-api.svc:8083
         - --credential-provider-server-name=machines-api-credentials.machines-api.svc
+        - --credential-provider-name=holos-api
+        - --credential-provider-address=holos-api-credentials.holos-api.svc:8443
+        - --credential-provider-server-name=holos-api-credentials.holos-api.svc
         - --credential-provider-ca-file=/run/servicedns.podcert.ate.dev/trust-bundle.pem
         - --credential-provider-client-cert=/run/podidentity.podcert.ate.dev/credential-bundle.pem
         env:

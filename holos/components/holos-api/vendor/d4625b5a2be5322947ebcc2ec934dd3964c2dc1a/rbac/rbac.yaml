@@ -22,7 +22,11 @@
 # needs no TokenReview: it verifies the OIDC tokens itself. The Role lets it
 # keep the Organization records in its own namespace, and the Secrets of the
 # root keys of the projects' RustFS actors, rustfs-root-<project>, which no
-# project can read.
+# project can read, and read the credentials the platform gives the kinds,
+# which the server's credential provider hands to Substrate's egress
+# gateway. It keeps the Services of the actors' in-project names there too,
+# <actor>-<project>, each selecting the server's own pods, which the actor
+# plane answers (internal/actorplane).
 #
 # The ClusterRole holos-api-project-secrets is not bound here: it lets the
 # server make a bucket's connection Secret, bucket-<bucket>, in a project's
@@ -90,6 +94,9 @@ rules:
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["get", "create"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch", "create", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

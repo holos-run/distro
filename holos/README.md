@@ -6129,9 +6129,46 @@ sets `holosAPI: true` binds the ClusterRole `holos-api-project-secrets` to
 the server in its namespace, where it writes each bucket's connection
 Secret. The endpoint that Secret names is
 `https://s3-<project>.stacks.<ingress domain>`, in the provider's zone, so a
-stack may not be named `s3` or start with `s3-`. Nothing answers it until
-the item that routes the stacks' names
-(egress-stack-routing-and-credentials-for-actors) does.
+stack may not be named `s3` or start with `s3-`. The actor plane answers
+it, below; without it nothing does.
+
+The actor plane, the actors' egress and the credential provider
+(`HolosAPI.actors`) are on where buckets are and the pin sets
+`holosAPI.actorPlane: true`, which says the image serves them:
+
+- **In-project names.** The server keeps a Service in `holos-api` for each
+  actor that serves others in its project, `<actor>-<project>`, selecting
+  its own pods on the actor plane's port, 8081, so an actor reaches it at
+  `http://<actor>-<project>.holos-api.svc.<cluster domain>`. The plane
+  forwards a request on that name through Substrate's router only when it
+  carries the sender's actor JWT, which the egress gateway sets on the
+  name's own egress rule, and the sender is of the same project. The
+  Services are the server's, not the render's.
+- **The bucket endpoint.** An HTTPRoute on the stacks zone's listener for
+  `s3-<claim>` of each claim that sets `holosAPI: true`, to the plane's
+  Service `holos-api-actors`, which forwards it to the claim's RustFS; RustFS
+  checks the S3 signature. It is for people and pods outside Substrate;
+  actors use the in-project name, `rustfs-<project>`.
+- **Egress.** The server writes each actor's Substrate egress policy from
+  its kind: passthrough for the allow list, an intercepted https rule for
+  each credential's host, and a rule for each in-project name it reaches.
+  An actor with a credential mounts the egress gateway's trust bundle,
+  with `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and their kin set.
+- **Credentials.** The server is a credential provider of the egress
+  gateway, `holos-api`, at `holos-api-credentials.holos-api.svc:8443`, gRPC
+  over mutual TLS with a servicedns certificate, beside the bundled one and
+  machines-api's (`components/substrate`). It gives each credential to the
+  gateway alone, for an actor of the credential URI's project whose egress
+  policy sends it to the credential's one host and header and has held
+  that version for 30 seconds, and only to the projects the cluster lists
+  for it. Each credential is a platform secret the cluster lists in
+  `providers.holosAPI.credentials` (`clusters.cue`) with those projects,
+  copied into `holos-api` as `credential-<name>` by an ExternalSecret.
+- **Who reaches the ports.** Ports 8081 and 8443 are reachable from
+  anywhere in the cluster: no policy narrows them, since the egress
+  gateway is shared with machines-api and is not put in the mesh for
+  holos-api. The protection is the actor JWT check on 8081 and the exact
+  mutual TLS identity of the egress gateway on 8443.
 
 ### machines-api
 
