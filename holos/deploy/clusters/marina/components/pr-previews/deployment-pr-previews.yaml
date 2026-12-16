@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    labels:
+        app.kubernetes.io/name: pr-previews
+    name: pr-previews
+    namespace: pr-previews
+spec:
+    replicas: 1
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: pr-previews
+    strategy:
+        type: Recreate
+    template:
+        metadata:
+            labels:
+                app.kubernetes.io/name: pr-previews
+        spec:
+            automountServiceAccountToken: false
+            containers:
+                - args:
+                    - -mode=poll
+                    - -listen=:8080
+                    - -poll-interval=1m
+                    - -repository=holos-run/onyx-foss
+                    - -base-branch=holos
+                    - -authors=holos-lifecycle-demo[bot]
+                    - -label=preview
+                    - -max-previews=3
+                    - -images=api=ghcr.io/holos-run/onyx-app,web=ghcr.io/holos-run/onyx-web
+                    - -stack-image=api
+                    - -api-url=https://holos-api.marina.bank.internal
+                    - -project=tax-assistant
+                    - -kind=onyx-app
+                    - -layers=data-r1,workers-r1
+                    - -token-url=https://keycloak.marina.bank.internal/realms/default/protocol/openid-connect/token
+                    - -client-id=pr-previews
+                    - -client-secret-file=/etc/pr-previews/oidc/client-secret
+                    - -github-token-file=/etc/pr-previews/github/token
+                    - -bot-login=holos-lifecycle-demo[bot]
+                  env:
+                    - name: SSL_CERT_DIR
+                      value: /etc/ssl/certs:/etc/holos/private-ca
+                  image: ghcr.io/holos-run/pr-previews:0.2.0@sha256:9f67373473d06a78b783fedb7c2315d693b44d1039ebf8f555eb4765ea9570a2
+                  livenessProbe:
+                    httpGet:
+                        path: /healthz
+                        port: http
+                  name: pr-previews
+                  ports:
+                    - containerPort: 8080
+                      name: http
+                  readinessProbe:
+                    httpGet:
+                        path: /readyz
+                        port: http
+                  resources:
+                    limits:
+                        memory: 256Mi
+                    requests:
+                        cpu: 10m
+                        memory: 64Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                    privileged: false
+                    readOnlyRootFilesystem: true
+                  volumeMounts:
+                    - mountPath: /etc/pr-previews/oidc
+                      name: oidc
+                      readOnly: true
+                    - mountPath: /etc/pr-previews/github
+                      name: github
+                      readOnly: true
+                    - mountPath: /etc/holos/private-ca
+                      name: private-ca
+                      readOnly: true
+            enableServiceLinks: false
+            securityContext:
+                fsGroup: 65532
+                runAsGroup: 65532
+                runAsNonRoot: true
+                runAsUser: 65532
+                seccompProfile:
+                    type: RuntimeDefault
+            serviceAccountName: pr-previews
+            volumes:
+                - name: oidc
+                  secret:
+                    defaultMode: 288
+                    items:
+                        - key: client-secret
+                          path: client-secret
+                    secretName: pr-previews-oidc
+                - name: github
+                  secret:
+                    defaultMode: 288
+                    items:
+                        - key: token
+                          path: token
+                    secretName: pr-previews-github
+                - configMap:
+                    items:
+                        - key: ca.crt
+                          path: private-ca.crt
+                    name: private-ca
+                  name: private-ca

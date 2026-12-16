@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+    name: pr-previews-pr-previews-github-reader
+    namespace: seabank-prj-platform
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - pr-previews-github-token
+      resources:
+        - secrets
+      verbs:
+        - get
