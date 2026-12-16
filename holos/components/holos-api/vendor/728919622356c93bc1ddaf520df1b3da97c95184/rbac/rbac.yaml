@@ -35,6 +35,14 @@
 # (layers/finalizers). It reads the stacks to refuse the delete of a layer
 # a stack lists.
 #
+# It keeps the Stack records the same way: it writes and watches them and
+# their status, and puts on and takes off its finalizer, api.holos.run/stack,
+# which holds a deleted stack until its actor is gone. It claims each
+# stack's public host with a Lease, host-<stack>-<project>, in its own
+# namespace, so no two stacks get one host. A stack's actor reads the
+# secrets its layers give to stacks, which the server reads with
+# holos-api-project-secrets.
+#
 # The ClusterRole holos-api-project-secrets is not bound here: it lets the
 # server make a bucket's connection Secret, bucket-<bucket>, in a project's
 # namespace, and read it again; read the connection Secrets of a layer's
@@ -92,7 +100,13 @@ rules:
     verbs: ["update"]
   - apiGroups: ["api.holos.run"]
     resources: ["stacks"]
-    verbs: ["get", "list"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
+  - apiGroups: ["api.holos.run"]
+    resources: ["stacks/status"]
+    verbs: ["get", "update"]
+  - apiGroups: ["api.holos.run"]
+    resources: ["stacks/finalizers"]
+    verbs: ["update"]
   - apiGroups: ["authorization.k8s.io"]
     resources: ["subjectaccessreviews"]
     verbs: ["create"]
@@ -125,6 +139,9 @@ rules:
   - apiGroups: [""]
     resources: ["services"]
     verbs: ["get", "list", "watch", "create", "delete"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "create", "update", "delete"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

@@ -796,6 +796,12 @@ import (
 	// worker pods' logs and the platform's layer kinds. It needs the actor
 	// plane, which the layers' in-project names and egress go through.
 	// False or unset renders none of it.
+	//
+	// stacks says the pinned image serves stacks (HolosAPI.stacks,
+	// components/holos-api.cue): --serve-stacks, --stack-domain, the
+	// platform's stack kinds and the route of the stacks zone to the actor
+	// plane. It needs layers, which the stacks are made on. False or unset
+	// renders none of it.
 	holosAPI?: {
 		config:      #Commit
 		enabled:     bool
@@ -806,6 +812,7 @@ import (
 		rustfs?:     #Image
 		actorPlane?: bool
 		layers?:     bool
+		stacks?:     bool
 	}
 
 	// trustManager is the chart's version, its image's, and the public CA

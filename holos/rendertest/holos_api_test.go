@@ -193,7 +193,9 @@ func TestHolosAPIActorPlane(t *testing.T) {
 // --serve-layers: the server takes the actor plane too, which a layer's
 // in-project name and egress go through; every image of the platform's
 // layer kinds, Kinds in holos-api's namespace, is pinned by digest and under
-// a --layer-image-registry prefix, as the server checks a layer's images;
+// a --layer-image-registry prefix, as the server checks a layer's images
+// (but a stack kind's container that takes the stack's image, which names
+// none);
 // every credential a kind names is a --credential of the server; and the
 // worker pods' logs are granted by a RoleBinding in Substrate's workers'
 // namespace alone, never a ClusterRoleBinding. A cluster whose server takes
@@ -270,6 +272,11 @@ func TestHolosAPILayers(t *testing.T) {
 			spec := obj(k["spec"])
 			for _, c := range list(spec["containers"]) {
 				image := str(obj(c)["image"])
+				// A stack kind's container that takes the stack's image
+				// names none of its own.
+				if take, _ := obj(c)["takesStackImage"].(bool); take && image == "" && str(spec["type"]) == "Stack" {
+					continue
+				}
 				if !strings.Contains(image, "@sha256:") {
 					t.Errorf("%s: Kind %s runs %s, which is not pinned by digest", cluster, name, image)
 				}
@@ -292,5 +299,92 @@ func TestHolosAPILayers(t *testing.T) {
 			}
 		}
 		t.Logf("%s: layers, %d platform Kinds, registries %v", cluster, len(kinds), registries)
+	}
+}
+
+// TestHolosAPIStacks checks holos-api's stacks (HolosAPI.stacks,
+// components/holos-api.cue) on every cluster that renders holos-api: a
+// server that takes --serve-stacks takes --serve-layers too, and a
+// --stack-domain of the stacks zone; one HTTPRoute, holos-api-stacks, takes
+// the zone's wildcard, *.<stack domain>, on the zone's listener, stacks, to
+// the actor plane's Service; and a stack Kind renders only where the server
+// serves stacks. A server without --serve-stacks renders no such route and
+// no stack Kind.
+func TestHolosAPIStacks(t *testing.T) {
+	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	str := func(v any) string { s, _ := v.(string); return s }
+	list := func(v any) []any { l, _ := v.([]any); return l }
+	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
+	for _, dir := range dirs {
+		cluster := filepath.Base(dir)
+		api := filepath.Join(dir, "components", "holos-api")
+		if _, err := os.Stat(api); err != nil {
+			continue
+		}
+		var serverArgs []string
+		var stackKinds []string
+		var route map[string]any
+		for _, o := range decodeAll(t, api) {
+			kind, name := str(o["kind"]), str(obj(o["metadata"])["name"])
+			switch {
+			case kind == "Deployment" && name == "holos-api":
+				for _, c := range list(obj(obj(obj(o["spec"])["template"])["spec"])["containers"]) {
+					if str(obj(c)["name"]) == "holos-api" {
+						for _, a := range list(obj(c)["args"]) {
+							serverArgs = append(serverArgs, str(a))
+						}
+					}
+				}
+			case kind == "Kind" && str(obj(o["spec"])["type"]) == "Stack":
+				stackKinds = append(stackKinds, name)
+			case kind == "HTTPRoute" && name == "holos-api-stacks":
+				route = o
+			}
+		}
+		if !slices.Contains(serverArgs, "--serve-stacks") {
+			if route != nil || len(stackKinds) > 0 {
+				t.Errorf("%s: the stacks route or %d stack Kinds render without --serve-stacks", cluster, len(stackKinds))
+			}
+			continue
+		}
+		if !slices.Contains(serverArgs, "--serve-layers") {
+			t.Errorf("%s: the server serves stacks without --serve-layers", cluster)
+		}
+		var domain string
+		for _, a := range serverArgs {
+			if v, ok := strings.CutPrefix(a, "--stack-domain="); ok {
+				domain = v
+			}
+		}
+		if !strings.HasPrefix(domain, "stacks.") {
+			t.Errorf("%s: --stack-domain is %q, want the stacks zone", cluster, domain)
+		}
+		if len(stackKinds) == 0 {
+			t.Errorf("%s: the server serves stacks but no stack Kind renders", cluster)
+		}
+		if route == nil {
+			t.Errorf("%s: the server serves stacks but no route holos-api-stacks renders", cluster)
+			continue
+		}
+		spec := obj(route["spec"])
+		if h := list(spec["hostnames"]); len(h) != 1 || str(h[0]) != "*."+domain {
+			t.Errorf("%s: holos-api-stacks names %v, want [*.%s]", cluster, h, domain)
+		}
+		parents := list(spec["parentRefs"])
+		if len(parents) != 1 || str(obj(parents[0])["sectionName"]) != "stacks" {
+			t.Errorf("%s: holos-api-stacks attaches to %v, want the stacks listener alone", cluster, parents)
+		}
+		rules := list(spec["rules"])
+		if len(rules) != 1 {
+			t.Fatalf("%s: holos-api-stacks has %d rules, want one", cluster, len(rules))
+		}
+		refs := list(obj(rules[0])["backendRefs"])
+		if len(refs) != 1 || str(obj(refs[0])["name"]) != "holos-api-actors" {
+			t.Errorf("%s: holos-api-stacks sends to %v, want holos-api-actors", cluster, refs)
+		}
+		t.Logf("%s: stacks at *.%s, kinds %v", cluster, domain, stackKinds)
 	}
 }

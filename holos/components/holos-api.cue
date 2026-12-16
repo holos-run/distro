@@ -519,11 +519,36 @@ HolosAPI: #HolosAPI
 	let Actors = actors
 	layers: {
 		enabled: [if Actors.enabled {Cluster.pins.holosAPI.layers != _|_ && Cluster.pins.holosAPI.layers}, false][0]
-		registries: ["ghcr.io/holos-run/", "docker.io/opensearchproject/"]
+		registries: ["ghcr.io/holos-run/", "docker.io/opensearchproject/", "docker.io/onyxdotapp/"]
 		workerLogs: {
 			namespace: Substrate.workerPool.namespace
 			role:      "\(Server)-worker-logs"
 		}
+	}
+
+	// stacks is what the server needs to serve stacks (Holos_API,
+	// stacks-as-ordered-layers), where layers are on and the pin says the
+	// image serves them (holosAPI.stacks, pins/<cluster>.cue). A stack's
+	// containers run in one Substrate actor, stack-<stack>, in the
+	// project's atespace, on the layers it lists; its images come from
+	// layers.registries, as a layer's do.
+	//
+	//   - domain: the server's --stack-domain, the zone (zone.domain). A
+	//     stack's URI is https://<stack>-<project>.<domain> (#StackHost),
+	//     which the server claims with a Lease, host-<stack>-<project>, in
+	//     namespace, so no two stacks take one host.
+	//   - route: an HTTPRoute of the zone's wildcard on the zone's listener
+	//     to the actor plane, which takes every host of the zone that no
+	//     bucket endpoint's route names (Gateway API prefers the exact
+	//     host). Until the request path that gates and wakes a stack lands,
+	//     the plane answers a stack's host 404.
+	//   - kinds: the platform's stack kinds, Kinds in namespace (onyx-app,
+	//     components/holos-api, onyx.cue).
+	let Layers = layers
+	stacks: {
+		enabled: [if Layers.enabled {Cluster.pins.holosAPI.stacks != _|_ && Cluster.pins.holosAPI.stacks}, false][0]
+		domain: Zone.domain
+		route:  "\(Server)-stacks"
 	}
 
 	labels: {}

@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "6283d68fcb125b679d911faa80b2fa73dcea4e11bfe5f2fdded99af8f7e02fe0",
+  "tree": "5efc5c48c4dd4ab82561191304409d5b02e7176873661c7edb7119506ad91b7a",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -13825,7 +13825,7 @@
     {
       "path": "clusters/marina/components/holos-api/clusterrole-holos-api.yaml",
       "digest": {
-        "sha256": "d677dd2324eaf749481583f88f76ea688a66bf89cbc6036bbd6bf44aaf55565d"
+        "sha256": "0e0bfec1db8835a9bb1d895f00ba2b5a7bdd5852ef09af41393d6ef2044761cc"
       },
       "component": "marina:holos-api"
     },
@@ -13867,7 +13867,7 @@
     {
       "path": "clusters/marina/components/holos-api/customresourcedefinition-kinds.api.holos.run.yaml",
       "digest": {
-        "sha256": "c6e3d3a1332bcc236828ed2d97fba443b3b59e38df8209e73c6adfe98298c948"
+        "sha256": "2d074d1cd34c5150e52f0109e44e33d2b295a7e9823767ba94044b320df3e4b1"
       },
       "component": "marina:holos-api"
     },
@@ -13895,7 +13895,7 @@
     {
       "path": "clusters/marina/components/holos-api/customresourcedefinition-stacks.api.holos.run.yaml",
       "digest": {
-        "sha256": "dcb48185e1ca50423ec2182d3f3de343282abbabca74dabd12b0c95c90ee5713"
+        "sha256": "56c8b077deeacb652b0e45bc2d1b56763228f4bd9443aa9f63eac6f3889af408"
       },
       "component": "marina:holos-api"
     },
@@ -13909,7 +13909,7 @@
     {
       "path": "clusters/marina/components/holos-api/deployment-holos-api.yaml",
       "digest": {
-        "sha256": "3fa65a33e3842f804230b13aca1e33d80cfcf6f6e5fc2f42b42512cb2c30b86c"
+        "sha256": "a9892a246f494d3125610bc262d470287356234e6b55e08c87c9497f6ad400b2"
       },
       "component": "marina:holos-api"
     },
@@ -13917,6 +13917,13 @@
       "path": "clusters/marina/components/holos-api/externalsecret-credential-anthropic-api-key.yaml",
       "digest": {
         "sha256": "a45cdbd64588b70719be9f70af5a903c1f775f5ba47f565ee1457482da2ad761"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/httproute-holos-api-stacks.yaml",
+      "digest": {
+        "sha256": "1386205b60286100c9a8de14498b43710e1c372abdb6a3ab1b3ec1f415afd309"
       },
       "component": "marina:holos-api"
     },
@@ -13942,16 +13949,23 @@
       "component": "marina:holos-api"
     },
     {
+      "path": "clusters/marina/components/holos-api/kind-onyx-app.yaml",
+      "digest": {
+        "sha256": "dd149dc4b614b43e75f474e68045b0eef378c443a9a506a93c890391d7137905"
+      },
+      "component": "marina:holos-api"
+    },
+    {
       "path": "clusters/marina/components/holos-api/kind-onyx-data.yaml",
       "digest": {
-        "sha256": "fe2b6ab49a53fec3f6c5a768d622c1ed9e996261a41e27a741152532dc8f647d"
+        "sha256": "ca3884474d308d3a7678af5e8bd5c63b94c51b6ed625848e9fd63ec52a6130e9"
       },
       "component": "marina:holos-api"
     },
     {
       "path": "clusters/marina/components/holos-api/kind-onyx-workers.yaml",
       "digest": {
-        "sha256": "b7eadd40220e3d9464f18f9f24be93d61b09e023a5ce413047531b708ea089b0"
+        "sha256": "fa5e9d2bd6a94ed42e2c8c902f9e0fbbf32c0e3e1823d149f345bbfaa9869ac4"
       },
       "component": "marina:holos-api"
     },
@@ -13979,7 +13993,7 @@
     {
       "path": "clusters/marina/components/holos-api/resourcegraphdefinition-holos-api-postgres-instance.yaml",
       "digest": {
-        "sha256": "1ef6b257aff42a68bcc12081a63cc4a5c15467df79b070ebc7db1a13f0a6ec40"
+        "sha256": "9d7c186ec9dd8e29d53f72f013d4f7bedd5840abdb5d19f74705ce65e9e31107"
       },
       "component": "marina:holos-api"
     },
@@ -14000,7 +14014,7 @@
     {
       "path": "clusters/marina/components/holos-api/role-holos-api.yaml",
       "digest": {
-        "sha256": "92ab8ea2af3978bde59f3f752a5d36beff3bcb2e15bdac71cdf16a9fec2b7044"
+        "sha256": "f38449781eb0e9d0915484471228f142fa9cefaec129eb84dfc7414fc4ab1483"
       },
       "component": "marina:holos-api"
     },

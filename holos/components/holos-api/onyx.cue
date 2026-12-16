@@ -3,11 +3,13 @@ package holos
 import "strings"
 
 // The platform's onyx layer kinds (Holos_API, stacks-as-ordered-layers),
-// onyx-data and onyx-workers, Kinds of api.holos.run in holos-api's own
+// onyx-data and onyx-workers, and its onyx stack kind, onyx-app, Kinds of
+// api.holos.run in holos-api's own
 // namespace, where every project reads them and a project's own kind of the
 // same name loses to them. Argo CD syncs them, which the writers' policy lets
 // it do in this namespace alone (components/holos-api, Writers). They render
-// only where the server serves layers (HolosAPI.layers).
+// only where the server serves layers (HolosAPI.layers), and onyx-app only
+// where it serves stacks (HolosAPI.stacks).
 //
 // Each is the record of the onyx-foss fork's holos branch,
 // deployment/holos/kinds/<kind>.yaml, field for field in spec: the fork keeps
@@ -18,7 +20,11 @@ import "strings"
 //   - onyx-data: the lowest layer of a schema revision. Its Postgres, Valkey
 //     and bucket, and one actor running nginx in front of OpenSearch, with
 //     the index on a durable directory. It gives the secret onyx, the owner
-//     connection of each, to the workers role alone.
+//     connection of each and the members' credentials, to the workers role
+//     alone, and the secret onyx-member, the members' connection, to the
+//     role stack. The workers' setup makes the members, a Postgres role with
+//     DML alone, which the owner's CREATEROLE allows (graphs.cue), and an
+//     OpenSearch user limited to Onyx's indexes.
 //   - onyx-workers: Onyx's background and the indexing model server in one
 //     actor, on an onyx-data layer. It takes the secret onyx, reaches
 //     holos.run for the docs it indexes, and is given the credential
@@ -27,34 +33,51 @@ import "strings"
 //     clusters.cue): the credential provider refuses every other project.
 //     It is ready when its log says the docs are indexed, which the server
 //     reads from the worker pod's log (HolosAPI.layers.workerLogs).
+//   - onyx-app: one Onyx preview, a stack on an onyx-data and an
+//     onyx-workers layer of one schema revision. nginx, the api and MCP
+//     server of the stack's own image, DanswerAI's web server, which a
+//     stack may replace with its own build, and the inference model
+//     server, in one actor. It takes the data layer's secret onyx-member,
+//     the members' connection, never the owner's. The api is given the
+//     credential anthropic-api-key, as the workers are.
 
-// OnyxImages are the images of the onyx layer kinds. nginx and backend are
-// the fork's images of its commit 0938fdc on the holos branch; the model
-// server is the one its deployment/fly composes pin, from df396d1, and
-// OpenSearch is upstream's 3.10.1. Each is under a prefix of
-// HolosAPI.layers.registries, which the server refuses a layer's image
-// outside of, and cue vet checks it (below).
+// OnyxImages are the images of the onyx kinds. nginx and appNginx are the
+// fork's images of its commit 0938fdc on the holos branch, and backend its
+// image of 8cfe948, which makes the members (onyx-member, below); the
+// model server is the one its deployment/fly composes pin, from df396d1,
+// OpenSearch is upstream's 3.10.1, and web is DanswerAI's build of the
+// fork's upstream commit. Each is under a prefix of
+// HolosAPI.layers.registries, which the server refuses a layer's or a
+// stack's image outside of, and cue vet checks it (below). onyx-app's api
+// and mcp take the stack's own image and name none here.
 let OnyxCommit = "0938fdc3b8b9a6041876f0b31bb0fa8b04f8e439"
 let OnyxImages = {
 	nginx:      "ghcr.io/holos-run/onyx-layer-opensearch-nginx:sha-\(OnyxCommit)@sha256:0e28b02d8d15b6b086438b4e1e5f06f6a2bef844d0912b7e0a748a4db74d24e5"
-	backend:    "ghcr.io/holos-run/onyx-backend:sha-\(OnyxCommit)@sha256:771b83baaa74f23802f158257a0fcae6ebd6bfc7b097bc696f6106270eab801a"
+	backend:    "ghcr.io/holos-run/onyx-backend:sha-8cfe94860ba00b754fd543c8787aacfe66ddb4dc@sha256:e5b111ca1cf38c3bb78066e116a66e5540e4d47c9903023a7ded9153cbd9fd7e"
 	model:      "ghcr.io/holos-run/onyx-model-server:sha-df396d1cc14261f3a8399fae875fcc03a02c0062@sha256:90ac988aec1f7e054f4ad50a702a2fb8bdedb3592c92e19d5e7c10f5364c949c"
 	opensearch: "docker.io/opensearchproject/opensearch:3.10.1@sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464"
+	appNginx:   "ghcr.io/holos-run/onyx-nginx:sha-\(OnyxCommit)@sha256:f0e99f5c8dced8285af60464e9db7fe51926a48f74260555810b9d4217c34822"
+	web:        "docker.io/onyxdotapp/onyx-web-server:nightly-latest-20261204@sha256:e73418d0c6402d27d902167886506adcd32c3df22b4c31cbb56c5c49b4d42248"
 }
 
 // Every image of the kinds is under a registry the server takes, and every
-// credential they name is one holos-api can give.
+// credential they name is one holos-api can give. A container that takes
+// the stack's image names none.
 _onyxKindsCheck: {
-	for K in _OnyxKinds for C in K.spec.containers {
+	for K in _OnyxAllKinds for C in K.spec.containers if C.image != _|_ {
 		let Prefixes = [for R in HolosAPI.layers.registries if strings.HasPrefix(C.image, R) {R}]
 		"\(K.metadata.name)/\(C.name)": len(Prefixes) & >0
 	}
-	for K in _OnyxKinds if K.spec.credentials != _|_ for C in K.spec.credentials {
+	for K in _OnyxAllKinds if K.spec.credentials != _|_ for C in K.spec.credentials {
 		"\(K.metadata.name)/credential/\(C.name)": HolosAPI.actors.credentials.platformSecrets[C.name].key
 	}
 }
 
-// _OnyxKinds are the Kinds, by name.
+// _OnyxAllKinds are the layer and stack kinds together, which the check
+// above reads.
+_OnyxAllKinds: {_OnyxKinds, _OnyxStackKinds}
+
+// _OnyxKinds are the layer Kinds, by name.
 _OnyxKinds: {
 	"onyx-data": {
 		apiVersion: "api.holos.run/v1alpha1"
@@ -180,8 +203,8 @@ _OnyxKinds: {
 			// What the workers layer above gets, in the names Onyx reads
 			// (backend/onyx/configs/app_configs.py). Every key reaches every container
 			// that takes the secret. It holds the owner credentials of each data
-			// service, so only the workers role takes it; no stack does. Scoped
-			// credentials for stacks are a later item.
+			// service, so only the workers role takes it; no stack does. The stacks
+			// take onyx-member, below.
 			secretsGiven: [{
 				name:        "onyx"
 				description: "The owner connection of the layer's Postgres, Valkey, bucket and OpenSearch, and the secret that signs Onyx's tokens."
@@ -261,6 +284,104 @@ _OnyxKinds: {
 				}, {
 					// Signs Onyx's tokens; every stack of the layer shares it, as they
 					// share the users table.
+					name: "USER_AUTH_SECRET"
+					valueFrom: generated: "user-auth-secret"
+				}, {
+					// The members (backend/onyx/holos_layer_members.py). The setup,
+					// as the owner, makes the PostgreSQL role onyx_member, which the
+					// owner's CREATEROLE allows, and grants it DML alone; and makes
+					// the OpenSearch user onyx_member, limited to Onyx's documents.
+					// Then the background's workers drop to these credentials
+					// (backend/scripts/holos_layer_background.sh). No HOLOS_MEMBER_S3_*:
+					// the bucket's own user may use this one bucket alone already.
+					name:  "HOLOS_MEMBER_POSTGRES_USER"
+					value: "onyx_member"
+				}, {
+					name: "HOLOS_MEMBER_POSTGRES_PASSWORD"
+					valueFrom: generated: "member-postgres-password"
+				}, {
+					name:  "HOLOS_MEMBER_OPENSEARCH_USERNAME"
+					value: "onyx_member"
+				}, {
+					name: "HOLOS_MEMBER_OPENSEARCH_PASSWORD"
+					valueFrom: generated: "member-opensearch-password"
+				}]
+			}, {
+				// What each onyx-app stack gets: the connection of onyx's, as the
+				// members. holos-api refuses a secret given to stacks that holds the
+				// owner's login of the Postgres (its username, password or uri). A
+				// member reads and changes the layer's data, which the stacks share,
+				// but cannot change the schema, an index, the bucket or who may reach
+				// them. The Valkey user is the layer's one user, which may run no admin
+				// command. The stack's api and mcp wait for the grants
+				// (onyx.holos_layer_grant_wait) before they serve.
+				name:        "onyx-member"
+				description: "The member connection of the layer's Postgres, Valkey, bucket and OpenSearch, and the secret that signs Onyx's tokens."
+				takerRoles: ["stack"]
+				values: [{
+					name: "POSTGRES_HOST"
+					valueFrom: dataService: {name: "db", key: "host"}
+				}, {
+					name: "POSTGRES_PORT"
+					valueFrom: dataService: {name: "db", key: "port"}
+				}, {
+					name: "POSTGRES_DB"
+					valueFrom: dataService: {name: "db", key: "database"}
+				}, {
+					name:  "POSTGRES_USER"
+					value: "onyx_member"
+				}, {
+					name: "POSTGRES_PASSWORD"
+					valueFrom: generated: "member-postgres-password"
+				}, {
+					name: "DATABASE_CA_PEM"
+					valueFrom: dataService: {name: "db", key: "ca.crt"}
+				}, {
+					name: "REDIS_HOST"
+					valueFrom: dataService: {name: "cache", key: "host"}
+				}, {
+					name: "REDIS_PORT"
+					valueFrom: dataService: {name: "cache", key: "port"}
+				}, {
+					name: "REDIS_PASSWORD"
+					valueFrom: dataService: {name: "cache", key: "password"}
+				}, {
+					name: "REDIS_CA_PEM"
+					valueFrom: dataService: {name: "cache", key: "ca.crt"}
+				}, {
+					name:  "FILE_STORE_BACKEND"
+					value: "s3"
+				}, {
+					name: "S3_ENDPOINT_URL"
+					valueFrom: dataService: {name: "files", key: "endpoint"}
+				}, {
+					name: "S3_AWS_ACCESS_KEY_ID"
+					valueFrom: dataService: {name: "files", key: "AWS_ACCESS_KEY_ID"}
+				}, {
+					name: "S3_AWS_SECRET_ACCESS_KEY"
+					valueFrom: dataService: {name: "files", key: "AWS_SECRET_ACCESS_KEY"}
+				}, {
+					name: "S3_FILE_STORE_BUCKET_NAME"
+					valueFrom: dataService: {name: "files", key: "BUCKET_NAME"}
+				}, {
+					name: "AWS_REGION_NAME"
+					valueFrom: dataService: {name: "files", key: "AWS_REGION"}
+				}, {
+					name: "OPENSEARCH_HOST"
+					valueFrom: layerHost: true
+				}, {
+					name:  "OPENSEARCH_REST_API_PORT"
+					value: "80"
+				}, {
+					name:  "OPENSEARCH_USE_SSL"
+					value: "false"
+				}, {
+					name:  "OPENSEARCH_ADMIN_USERNAME"
+					value: "onyx_member"
+				}, {
+					name: "OPENSEARCH_ADMIN_PASSWORD"
+					valueFrom: generated: "member-opensearch-password"
+				}, {
 					name: "USER_AUTH_SECRET"
 					valueFrom: generated: "user-auth-secret"
 				}]
@@ -394,6 +515,223 @@ _OnyxKinds: {
 				}
 				timeout: "60m"
 			}
+		}
+	}
+}
+
+// _OnyxStackKinds are the stack Kinds, by name.
+_OnyxStackKinds: {
+	"onyx-app": {
+		apiVersion: "api.holos.run/v1alpha1"
+		kind:       "Kind"
+		metadata: {
+			name:      "onyx-app"
+			namespace: HolosAPI.namespace
+		}
+		spec: {
+			displayName: "Onyx app"
+			description: "One Onyx preview: nginx, the api and MCP server of a branch's image, the web server and the inference model server, on the shared data and workers of one schema revision."
+			type:        "Stack"
+			containers: [{
+				// nginx with Onyx's config for upstreams on 127.0.0.1. No command: the
+				// image's entrypoint turns on the trusted header sign-in when
+				// ONYX_TRUSTED_IDENTITY_HEADER is set. The args run nginx as one
+				// process, since Substrate drops CAP_SETUID and CAP_SETGID.
+				name:  "app"
+				image: OnyxImages.appNginx
+				args: ["nginx", "-g", "daemon off; master_process off;"]
+				ports: [{
+					name:          "http"
+					containerPort: 80
+					exposed:       true
+				}]
+				// The api's /health, through nginx, which strips /api. A cold start
+				// of five containers can take minutes: the start polls for 540 s.
+				readinessProbe: {
+					httpGet: {
+						path: "/api/health"
+						port: 80
+					}
+					period:           "15s"
+					failureThreshold: 36
+				}
+				cpu:    "100m"
+				memory: "128Mi"
+				env: [{
+					name:  "ONYX_TRUSTED_IDENTITY_HEADER"
+					value: "X-Auth-Request-Email"
+				}, {
+					name:  "ONYX_TRUSTED_NAME_HEADER"
+					value: "X-Auth-Request-Preferred-Username"
+				}]
+			}, {
+				name:            "api"
+				takesStackImage: true
+				dependsOn: ["data", "workers"]
+				command: [
+					"/bin/sh",
+					"-c",
+					#"""
+						set -eu
+						# Onyx writes the PostgreSQL and Valkey CAs to files itself.
+						if [ -z "${DATABASE_CA_PEM:-}${POSTGRES_CA_PEM:-}" ]; then
+						  echo "DATABASE_CA_PEM is not set: the data layer gives it in the secret onyx-member." >&2
+						  exit 1
+						fi
+						: "${REDIS_CA_PEM:?the data layer gives REDIS_CA_PEM in the secret onyx-member}"
+						# The member role has no privileges until the workers layer's
+						# background grants them; wait for them.
+						python -m onyx.holos_layer_grant_wait
+						exec uvicorn onyx.main:app --host 127.0.0.1 --port 8080
+
+						"""#,
+				]
+				cpu:    "800m"
+				memory: "2560Mi"
+				env: [{
+					name:  "AUTH_TYPE"
+					value: "basic"
+				}, {
+					// The layers ran setup_onyx and the migrations once for every stack.
+					name:  "SKIP_SETUP_ONYX_ON_STARTUP"
+					value: "true"
+				}, {
+					// The model container listens here, and the api calls it here.
+					name:  "MODEL_SERVER_HOST"
+					value: "127.0.0.1"
+				}, {
+					// No downloads at runtime: the tokenizers, tiktoken, the embedding
+					// model and litellm's cost map are in the images.
+					name:  "HF_HUB_OFFLINE"
+					value: "1"
+				}, {
+					name:  "LITELLM_LOCAL_MODEL_COST_MAP"
+					value: "True"
+				}, {
+					name:  "DISABLE_TELEMETRY"
+					value: "true"
+				}, {
+					name:  "ONYX_AIRGAPPED"
+					value: "true"
+				}, {
+					// Sign-in behind the platform's gate, which is the only path to
+					// the stack and strips the client's copies of these headers.
+					name:  "ONYX_TRUSTED_IDENTITY_HEADER"
+					value: "X-Auth-Request-Email"
+				}, {
+					name:  "ONYX_TRUSTED_NAME_HEADER"
+					value: "X-Auth-Request-Preferred-Username"
+				}, {
+					// The stack's public URI, for Onyx's links and redirects.
+					name: "WEB_DOMAIN"
+					valueFrom: stackURI: true
+				}]
+			}, {
+				name:            "mcp"
+				takesStackImage: true
+				dependsOn: ["data", "workers"]
+				command: [
+					"/bin/sh",
+					"-c",
+					#"""
+						set -eu
+						if [ -z "${DATABASE_CA_PEM:-}${POSTGRES_CA_PEM:-}" ]; then
+						  echo "DATABASE_CA_PEM is not set: the data layer gives it in the secret onyx-member." >&2
+						  exit 1
+						fi
+						: "${REDIS_CA_PEM:?the data layer gives REDIS_CA_PEM in the secret onyx-member}"
+						python -m onyx.holos_layer_grant_wait
+						exec python -m onyx.mcp_server_main
+
+						"""#,
+				]
+				cpu:    "200m"
+				memory: "1Gi"
+				env: [{
+					name:  "MCP_SERVER_ENABLED"
+					value: "true"
+				}, {
+					name:  "MCP_SERVER_HOST"
+					value: "127.0.0.1"
+				}, {
+					name:  "MCP_SERVER_PORT"
+					value: "8090"
+				}, {
+					name:  "AUTH_TYPE"
+					value: "basic"
+				}, {
+					name:  "SKIP_SETUP_ONYX_ON_STARTUP"
+					value: "true"
+				}, {
+					name:  "MODEL_SERVER_HOST"
+					value: "127.0.0.1"
+				}, {
+					name:  "HF_HUB_OFFLINE"
+					value: "1"
+				}, {
+					name:  "LITELLM_LOCAL_MODEL_COST_MAP"
+					value: "True"
+				}, {
+					name:  "DISABLE_TELEMETRY"
+					value: "true"
+				}, {
+					name:  "ONYX_AIRGAPPED"
+					value: "true"
+				}, {
+					// The stack's public URI, for Onyx's links and redirects.
+					name: "WEB_DOMAIN"
+					valueFrom: stackURI: true
+				}]
+			}, {
+				// DanswerAI's build of onyx-dot-app/onyx at the fork's upstream
+				// commit, pinned by index digest. A branch that changes web/ builds
+				// its own and gives it in the stack's images.
+				name:             "web"
+				image:            OnyxImages.web
+				imageReplaceable: true
+				cpu:              "400m"
+				memory:           "1Gi"
+				env: [{
+					name:  "HOSTNAME"
+					value: "127.0.0.1"
+				}, {
+					name:  "INTERNAL_URL"
+					value: "http://127.0.0.1:8080"
+				}, {
+					// The stack's public URI, for Onyx's links and redirects.
+					name: "WEB_DOMAIN"
+					valueFrom: stackURI: true
+				}]
+			}, {
+				// The inference model server, with the granite weights in the image,
+				// on 0.0.0.0:9000; the api calls it at MODEL_SERVER_HOST.
+				name:   "model"
+				image:  OnyxImages.model
+				cpu:    "500m"
+				memory: "2Gi"
+				env: [{
+					name:  "HF_HUB_OFFLINE"
+					value: "1"
+				}, {
+					name:  "DISABLE_TELEMETRY"
+					value: "true"
+				}]
+			}]
+			// The member credentials of the data layer, in the names Onyx reads,
+			// which the data layer gives to the role stack.
+			secretsTaken: [{
+				name:       "onyx-member"
+				sourceRole: "data"
+				containers: ["api", "mcp"]
+			}]
+			// The model provider's key, which the egress gateway puts in x-api-key
+			// on the api's calls to Anthropic. The key never enters the actor.
+			credentials: [{
+				name:     "anthropic-api-key"
+				required: true
+				containers: ["api"]
+				description: "The Anthropic API key of the stack's LLM provider, which the layer's setup made."
+			}]
 		}
 	}
 }

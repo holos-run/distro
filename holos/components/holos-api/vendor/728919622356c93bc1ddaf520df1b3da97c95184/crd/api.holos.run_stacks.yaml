@@ -66,6 +66,16 @@ spec:
                   refused when it has none.
                 maxLength: 512
                 type: string
+              images:
+                additionalProperties:
+                  type: string
+                description: |-
+                  images are image references by container name, each for a container
+                  of the kind that takes a stack's image or whose image a stack may
+                  replace. An entry wins over image for its container. Each must be
+                  pinned by digest and on the platform's allow list.
+                maxProperties: 32
+                type: object
               kind:
                 description: |-
                   kind is the name of the stack kind the stack is made from, such as
@@ -78,6 +88,16 @@ spec:
                 x-kubernetes-validations:
                 - message: kind is immutable
                   rule: self == oldSelf
+              labels:
+                additionalProperties:
+                  type: string
+                description: |-
+                  labels are the labels the stack's owner sets to organize stacks, such
+                  as `pr: "42"`. Keys and values follow the Kubernetes label rules.
+                  ListStacks filters on them. They are kept in the spec, apart from the
+                  record's own metadata.labels, which the platform owns.
+                maxProperties: 64
+                type: object
               layers:
                 description: |-
                   layers are the names of the layers, in the same namespace, the stack
@@ -107,6 +127,12 @@ spec:
           status:
             description: status is what the platform observes of the stack.
             properties:
+              actor:
+                description: |-
+                  actor is the name of the stack's Substrate actor in the project's
+                  atespace, which runs the kind's containers.
+                maxLength: 63
+                type: string
               conditions:
                 description: conditions are the stack's conditions, such as Ready.
                 items:
@@ -168,6 +194,12 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              host:
+                description: |-
+                  host is the in-project host name of the stack's actor, by which the
+                  platform's request path reaches it over HTTP on port 80.
+                maxLength: 253
+                type: string
               observedGeneration:
                 description: observedGeneration is the generation of the spec the
                   status describes.
