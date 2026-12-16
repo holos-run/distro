@@ -15,7 +15,7 @@ spec:
       value: X-Auth-Request-Email
     - name: ONYX_TRUSTED_NAME_HEADER
       value: X-Auth-Request-Preferred-Username
-    image: ghcr.io/holos-run/onyx-nginx:sha-0938fdc3b8b9a6041876f0b31bb0fa8b04f8e439@sha256:f0e99f5c8dced8285af60464e9db7fe51926a48f74260555810b9d4217c34822
+    image: ghcr.io/holos-run/onyx-nginx:sha-6b8a8fa92b2b6566b0eab9498afb7ee8936efde1@sha256:47696642dfceb08a4e4f7187166b677e49b0e235ce297e931c819459365f4ce3
     memory: 128Mi
     name: app
     ports:

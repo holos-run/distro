@@ -44,8 +44,9 @@ import "strings"
 //     the members' connection, never the owner's. The api is given the
 //     credential anthropic-api-key, as the workers are.
 
-// OnyxImages are the images of the onyx kinds. nginx and appNginx are the
-// fork's images of its commit 0938fdc on the holos branch, and backend its
+// OnyxImages are the images of the onyx kinds. nginx is the fork's image of
+// its commit 0938fdc on the holos branch, appNginx its image of 6b8a8fa,
+// which signs a preview's user in on the first page load, and backend its
 // image of 8cfe948, which makes the members (onyx-member, below); the
 // model server is the one its deployment/fly composes pin, from df396d1,
 // OpenSearch is upstream's 3.10.1, and web is DanswerAI's build of the
@@ -59,7 +60,7 @@ let OnyxImages = {
 	backend:    "ghcr.io/holos-run/onyx-backend:sha-8cfe94860ba00b754fd543c8787aacfe66ddb4dc@sha256:e5b111ca1cf38c3bb78066e116a66e5540e4d47c9903023a7ded9153cbd9fd7e"
 	model:      "ghcr.io/holos-run/onyx-model-server:sha-df396d1cc14261f3a8399fae875fcc03a02c0062@sha256:90ac988aec1f7e054f4ad50a702a2fb8bdedb3592c92e19d5e7c10f5364c949c"
 	opensearch: "docker.io/opensearchproject/opensearch:3.10.1@sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464"
-	appNginx:   "ghcr.io/holos-run/onyx-nginx:sha-\(OnyxCommit)@sha256:f0e99f5c8dced8285af60464e9db7fe51926a48f74260555810b9d4217c34822"
+	appNginx:   "ghcr.io/holos-run/onyx-nginx:sha-6b8a8fa92b2b6566b0eab9498afb7ee8936efde1@sha256:47696642dfceb08a4e4f7187166b677e49b0e235ce297e931c819459365f4ce3"
 	web:        "docker.io/onyxdotapp/onyx-web-server:nightly-latest-20261204@sha256:e73418d0c6402d27d902167886506adcd32c3df22b4c31cbb56c5c49b4d42248"
 }
 
