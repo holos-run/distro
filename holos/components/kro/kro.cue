@@ -350,11 +350,12 @@ _Resources: #Resources & {
 			// With the app-definition component, the definitions of the App,
 			// of the two compositions it nests and of the other kinds of app
 			// (KRO.app.others) are the only ones (app_admission.cue holds who
-			// writes one), and so theirs are the only CRDs KRO generates.
-			// The platform's own definitions beside them, such as the Coder
-			// workspace's (KRO.platformCRDs), add theirs.
+			// writes one), beside those of another enabled provider's own
+			// compositions (KRO.generatedCRDs), and so theirs are the only
+			// CRDs KRO generates. The platform's own definitions beside them,
+			// such as the Coder workspace's (KRO.platformCRDs), add theirs.
 			if K.app.enabled {
-				let CRDs = list.Concat([K.app.crds, K.platformCRDs])
+				let CRDs = list.Concat([K.generatedCRDs, K.platformCRDs])
 				let Kinds = [
 					if len(K.app.others) == 0 && len(K.app.services) == 0 {"the App kind and the compositions it nests"},
 					if len(K.app.services) == 0 {"the kinds of app and the compositions they nest"},

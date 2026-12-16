@@ -1,0 +1,166 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: kro-holos-api-guard
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: request.userInfo.username == 'system:serviceaccount:kro:kro'
+    name: kro
+  - expression: '(request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
+      in ["PostgresInstanceGraph","ValkeyInstanceGraph"] && (request.operation ==
+      ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''api.holos.run'''
+    name: graph-child
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ""
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - serviceaccounts
+      - services
+    - apiGroups:
+      - apps
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - statefulsets
+    - apiGroups:
+      - cert-manager.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - certificates
+      - issuers
+    - apiGroups:
+      - external-secrets.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - externalsecrets
+      - secretstores
+    - apiGroups:
+      - generators.external-secrets.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - passwords
+    - apiGroups:
+      - postgresql.cnpg.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - clusters
+      - databases
+    - apiGroups:
+      - rbac.authorization.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - rolebindings
+      - roles
+  validations:
+  - expression: variables.owner != ''
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + variables.ns + ''/'' + request.name +
+      '': it carries no applyset.kubernetes.io/part-of label, so no graph owns it'''
+    reason: Forbidden
+  - expression: request.operation != 'UPDATE' || variables.release || variables.oldApplyset
+      == variables.applyset
+    messageExpression: '''KRO may not adopt '' + request.resource.resource + '' ''
+      + variables.ns + ''/'' + request.name + '': it exists and does not carry the
+      applyset.kubernetes.io/part-of label of the graph that applies it'''
+    reason: Forbidden
+  - expression: variables.ns != '' && variables.ownerLabels[?'kro.run/instance-namespace'].orValue('')
+      == variables.ns
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + variables.ns + ''/'' + request.name +
+      '': a graph writes in its own namespace alone'''
+    reason: Forbidden
+  - expression: variables.match
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + variables.ns + ''/'' + request.name +
+      '': it is no child the definition of '' + variables.kind + '' '' + variables.graph
+      + '' renders'''
+    reason: Forbidden
+  - expression: '!variables.obj.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].hasValue()'
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + variables.ns + ''/'' + request.name +
+      '': Argo CD tracks it'''
+    reason: Forbidden
+  - expression: request.operation == 'DELETE' || request.resource.resource != 'roles'
+      || (size(object.rules) == 1 && object.rules[0].apiGroups == [''] && object.rules[0].resources
+      == ['secrets'] && object.rules[0].?resourceNames.orValue([]) == [variables.graph
+      + '-tls'] && object.rules[0].verbs == ['get'])
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' Role
+      '' + variables.ns + ''/'' + request.name + '': a graph\''s Role reads the Secret
+      '' + variables.graph + ''-tls alone'''
+    reason: Forbidden
+  - expression: request.operation == 'DELETE' || request.resource.resource != 'rolebindings'
+      || (object.roleRef.kind == 'Role' && object.roleRef.name == variables.graph
+      + '-ca-reader' && size(object.subjects) == 1 && object.subjects[0].kind == 'ServiceAccount'
+      && object.subjects[0].name == variables.graph + '-ca-reader' && object.subjects[0].?namespace.orValue('')
+      == variables.ns)
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' RoleBinding
+      '' + variables.ns + ''/'' + request.name + '': a graph\''s RoleBinding binds
+      its Role '' + variables.graph + ''-ca-reader to its ServiceAccount of that name
+      alone'''
+    reason: Forbidden
+  variables:
+  - expression: 'request.operation == ''DELETE'' ? oldObject : object'
+    name: obj
+  - expression: variables.obj.metadata.?labels[?'applyset.kubernetes.io/part-of'].orValue('')
+    name: applyset
+  - expression: 'request.operation == ''CREATE'' ? '''' : oldObject.metadata.?labels[?''applyset.kubernetes.io/part-of''].orValue('''')'
+    name: oldApplyset
+  - expression: request.operation == 'UPDATE' && variables.oldApplyset != '' && variables.applyset
+      == ''
+    name: release
+  - expression: 'variables.release ? variables.oldApplyset : variables.applyset'
+    name: owner
+  - expression: 'variables.release ? oldObject.metadata.?labels.orValue({}) : variables.obj.metadata.?labels.orValue({})'
+    name: ownerLabels
+  - expression: variables.ownerLabels[?'kro.run/instance-name'].orValue('')
+    name: graph
+  - expression: variables.ownerLabels[?'kro.run/instance-kind'].orValue('')
+    name: kind
+  - expression: 'has(request.namespace) ? request.namespace : '''''
+    name: ns
+  - expression: '{"PostgresInstanceGraph":[{"group":"cert-manager.io","resource":"issuers","suffix":"-selfsigned"},{"group":"cert-manager.io","resource":"certificates","suffix":"-ca"},{"group":"cert-manager.io","resource":"issuers","suffix":"-ca"},{"group":"cert-manager.io","resource":"certificates","suffix":"-tls"},{"group":"generators.external-secrets.io","resource":"passwords","suffix":"-password"},{"group":"","resource":"serviceaccounts","suffix":"-ca-reader"},{"group":"rbac.authorization.k8s.io","resource":"roles","suffix":"-ca-reader"},{"group":"rbac.authorization.k8s.io","resource":"rolebindings","suffix":"-ca-reader"},{"group":"external-secrets.io","resource":"secretstores","suffix":"-ca"},{"group":"external-secrets.io","resource":"externalsecrets","suffix":"-connection"},{"group":"postgresql.cnpg.io","resource":"clusters","suffix":""},{"group":"postgresql.cnpg.io","resource":"databases","suffix":"-app"}],"ValkeyInstanceGraph":[{"group":"cert-manager.io","resource":"issuers","suffix":"-selfsigned"},{"group":"cert-manager.io","resource":"certificates","suffix":"-ca"},{"group":"cert-manager.io","resource":"issuers","suffix":"-ca"},{"group":"cert-manager.io","resource":"certificates","suffix":"-tls"},{"group":"generators.external-secrets.io","resource":"passwords","suffix":"-password"},{"group":"","resource":"serviceaccounts","suffix":"-ca-reader"},{"group":"rbac.authorization.k8s.io","resource":"roles","suffix":"-ca-reader"},{"group":"rbac.authorization.k8s.io","resource":"rolebindings","suffix":"-ca-reader"},{"group":"external-secrets.io","resource":"secretstores","suffix":"-ca"},{"group":"external-secrets.io","resource":"externalsecrets","suffix":"-connection"},{"group":"apps","resource":"statefulsets","suffix":""},{"group":"","resource":"services","suffix":""}]}'
+    name: children
+  - expression: '(variables.kind in variables.children ? variables.children[variables.kind]
+      : []).exists(c, c.group == request.resource.group && c.resource == request.resource.resource
+      && request.name == variables.graph + c.suffix)'
+    name: match

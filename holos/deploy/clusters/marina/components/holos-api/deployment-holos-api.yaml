@@ -45,10 +45,12 @@ spec:
         - --oidc-allowed-group=/projects/tax-assistant/roles/editor
         - --oidc-allowed-group=/projects/tax-assistant/roles/owner
         - --oidc-allowed-group=/projects/tax-assistant/roles/viewer
+        - --postgres-version=18
+        - --valkey-version=8
         env:
         - name: SSL_CERT_FILE
           value: /etc/private-ca/ca.crt
-        image: quay.marina.bank.internal/holos-api/holos-api:5bec0dc@sha256:8c8c04dc3b36f4aedbbc32aa3720774e17af35924afa581b147789a5800e6586
+        image: quay.marina.bank.internal/holos-api/holos-api:094e710@sha256:d97172ed61fdd0e6e9abf76b0396eac54147bbae9be59156c2fe45c43e546219
         livenessProbe:
           httpGet:
             path: /healthz

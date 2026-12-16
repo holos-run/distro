@@ -985,8 +985,8 @@ func TestAdmissionPolicies(t *testing.T) {
 	check(write{name: "a Backend with delegated impersonation", as: asArgoCD, method: "POST", obj: imp, refuse: "may not set spec.impersonation"})
 
 	// kro-crd-guard: KRO generates the CRDs of the App's definitions and of
-	// the platform's beside them, the Coder workspace's on marina, and no
-	// other.
+	// holos-api's data service graphs and of the platform's beside them, the
+	// Coder workspace's on marina, and no other.
 	upd = current(appCRD)
 	meta(upd)["annotations"] = map[string]any{"kro.run/touched": "yes"}
 	check(write{name: "KRO updates the App's CRD", as: asKRO, method: "PUT", obj: upd})
@@ -994,7 +994,21 @@ func TestAdmissionPolicies(t *testing.T) {
 	meta(widget)["name"] = "widgets.example.com"
 	widget["spec"].(map[string]any)["group"] = "example.com"
 	widget["spec"].(map[string]any)["names"] = map[string]any{"kind": "Widget", "plural": "widgets", "singular": "widget", "listKind": "WidgetList"}
-	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRDs of the kinds of app and the compositions they nest, and of the kinds of managed data service, and of the platform definitions beside them, apps.machines.holos.run, claims.machines.holos.run, machinesapis.machines.holos.run, layerapps.machines.holos.run, onyxpreviews.machines.holos.run, onyxlives.machines.holos.run, onyxstandalonev2s.machines.holos.run, persistencelayerv2s.machines.holos.run, managedpostgreses.machines.holos.run, managedvalkeys.machines.holos.run, onyxworkspaces.workspaces.holos.run, and no other"})
+	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRDs of the kinds of app and the compositions they nest, and of the kinds of managed data service, and of the platform definitions beside them, apps.machines.holos.run, claims.machines.holos.run, machinesapis.machines.holos.run, layerapps.machines.holos.run, onyxpreviews.machines.holos.run, onyxlives.machines.holos.run, onyxstandalonev2s.machines.holos.run, persistencelayerv2s.machines.holos.run, managedpostgreses.machines.holos.run, managedvalkeys.machines.holos.run, postgresinstancegraphs.api.holos.run, valkeyinstancegraphs.api.holos.run, onyxworkspaces.workspaces.holos.run, and no other"})
+	// and the CRDs of holos-api's data service graphs (HolosAPI.dataServices),
+	// which its guard entry names (KRO.generatedCRDs).
+	graphCRD := copyObject(appCRD)
+	meta(graphCRD)["name"] = "postgresinstancegraphs.api.holos.run"
+	graphCRD["spec"].(map[string]any)["group"] = "api.holos.run"
+	graphCRD["spec"].(map[string]any)["names"] = map[string]any{"kind": "PostgresInstanceGraph", "plural": "postgresinstancegraphs", "singular": "postgresinstancegraph", "listKind": "PostgresInstanceGraphList"}
+	check(write{name: "KRO creates holos-api's graph CRD", as: asKRO, method: "POST", obj: graphCRD})
+	// and the Coder workspace's (KRO.platformCRDs).
+	workspaceCRD := copyObject(appCRD)
+	meta(workspaceCRD)["name"] = "onyxworkspaces.workspaces.holos.run"
+	workspaceCRD["spec"].(map[string]any)["group"] = "workspaces.holos.run"
+	workspaceCRD["spec"].(map[string]any)["scope"] = "Namespaced"
+	workspaceCRD["spec"].(map[string]any)["names"] = map[string]any{"kind": "OnyxWorkspace", "plural": "onyxworkspaces", "singular": "onyxworkspace", "listKind": "OnyxWorkspaceList"}
+	check(write{name: "KRO creates the Coder workspace's CRD", as: asKRO, method: "POST", obj: workspaceCRD})
 	for _, o := range nestedCRDs {
 		upd = current(o)
 		meta(upd)["annotations"] = map[string]any{"kro.run/touched": "yes"}

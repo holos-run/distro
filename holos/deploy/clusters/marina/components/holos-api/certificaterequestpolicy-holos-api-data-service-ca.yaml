@@ -1,0 +1,28 @@
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: holos-api-data-service-ca
+spec:
+  allowed:
+    commonName:
+      required: true
+      validations:
+      - message: must be a data service graph's name and -ca, the name of the request's
+          Certificate
+        rule: self.matches('^(pg-|vk-)[0-9a-f]{16}-ca$') && cr.name.startsWith(self
+          + '-')
+      value: '*-ca'
+    isCA: true
+  selector:
+    issuerRef:
+      group: cert-manager.io
+      kind: Issuer
+      name: '*-selfsigned'
+    namespace:
+      matchNames:
+      - choria
+      - hello-app
+      - hello-two
+      - practice-manager
+      - previews-team
+      - tax-assistant

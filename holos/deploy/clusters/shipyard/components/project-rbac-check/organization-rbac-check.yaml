@@ -1,0 +1,28 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    labels:
+        holos.run/project: rbac-check
+    name: rbac-check
+    namespace: rbac-check
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+rbac-check@bank.internal
+    name: rbac-check
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin
+        - name: projectowners
+          oidcGroup: /projects/rbac-check/roles/owner
+          role: admin
+        - name: projecteditors
+          oidcGroup: /projects/rbac-check/roles/editor
+          repositoryPermission: write
+          role: creator
+        - name: projectviewers
+          oidcGroup: /projects/rbac-check/roles/viewer
+          repositoryPermission: read
+          role: member

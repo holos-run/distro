@@ -756,11 +756,20 @@ import (
 	// So a pin with enabled false makes the organization to push the first
 	// image to, and nothing else. Optional, as only a cluster that runs it
 	// pins it.
+	//
+	// postgresql and valkey are the images of the API's own data services
+	// (HolosAPI.dataServices, components/holos-api.cue): the tag of
+	// ghcr.io/cloudnative-pg/postgresql a Postgres instance runs, and
+	// docker.io/valkey/valkey's tag and index digest. Their major versions
+	// are the only ones the API's instances take. A cluster that enables
+	// holos-api and sets neither renders no data service graph.
 	holosAPI?: {
-		config:   #Commit
-		enabled:  bool
-		version?: #Version
-		digest?:  #Digest
+		config:      #Commit
+		enabled:     bool
+		version?:    #Version
+		digest?:     #Digest
+		postgresql?: #Version
+		valkey?:     #Image
 	}
 
 	// trustManager is the chart's version, its image's, and the public CA

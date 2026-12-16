@@ -92,11 +92,13 @@ data:
     project-practice-manager: a component of the platform has it
     project-previews: a component of the platform has it
     project-previews-team: a component of the platform has it
+    project-rbac-check: a component of the platform has it
     project-sample: a component of the platform has it
     project-splunk: a component of the platform has it
     project-tax-assistant: a component of the platform has it
     project-temporal-smoke: a component of the platform has it
     quay: a component of the platform has it
+    rbac-check: a project claim of the platform has it
     render-worker: a component of the platform has it
     ri-pienaar: it is a person's username
     rustfs: a component of the platform has it
