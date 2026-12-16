@@ -165,6 +165,11 @@ spec:
       priorityClassName: system-node-critical
       securityContext: {}
       serviceAccountName: ceph-csi-rbd-nodeplugin
+      tolerations:
+      - effect: NoSchedule
+        key: holos.run/workload
+        operator: Equal
+        value: workspace
       volumes:
       - hostPath:
           path: /var/lib/kubelet/plugins/rbd.csi.ceph.com

@@ -113,10 +113,19 @@ holos: spec: artifacts: [(#HelmArtifact & {
 		kubeletDir: "/var/lib/kubelet"
 
 		// The node plugin and the provisioner keep off the control plane.
-		// The DaemonSet tolerates no taint, so the control plane's
+		// The DaemonSet tolerates no taint of the control plane, so its
 		// NoSchedule taint would keep it off anyway; the affinity states it
 		// the way istio-cni's and ztunnel's do.
 		nodeplugin: affinity: offControlPlane
+		// The node plugin mounts RBD volumes on a workspace pool's nodes
+		// too, whose taint keeps every other pod off: a workspace has a
+		// volume (the AI_Native_Lifecycle_With_Coder planning project).
+		nodeplugin: tolerations: [{
+			key:      "holos.run/workload"
+			operator: "Equal"
+			value:    "workspace"
+			effect:   "NoSchedule"
+		}]
 		// The cephcsi image, of the node plugin and the provisioner alike.
 		// The chart joins repository and tag with a colon, so the digest
 		// goes in the tag.
