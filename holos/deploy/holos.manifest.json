@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "9a79482b2045de7fa0109a5b023f23583415f2c0efcecb1c43610aeed94f27ec",
+  "tree": "08311f0d218366484b07a11aa04e56027f51161d933d616ec8bb59cc365f1229",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -13986,7 +13986,7 @@
     {
       "path": "clusters/marina/components/holos-api/kind-onyx-workers.yaml",
       "digest": {
-        "sha256": "c7e43984eebfb19ee00f2cb6ecd77a212cea0953b4dbf27df5495c6da94fe4f5"
+        "sha256": "96cb3d7103c50613dc73fc41d48c0f4e165c0a70c7154456944a7637732451d8"
       },
       "component": "marina:holos-api"
     },

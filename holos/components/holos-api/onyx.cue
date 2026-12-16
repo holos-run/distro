@@ -437,7 +437,8 @@ _OnyxKinds: {
 						"""#,
 				]
 				cpu:    "1500m"
-				memory: "4608Mi"
+				// Substrate limits each container on its own; 4608Mi was killed on marina.
+				memory: "6144Mi"
 				env: [{
 					// Two document-processing threads, not six, to stay in memory.
 					name:  "CELERY_WORKER_DOCPROCESSING_CONCURRENCY"
@@ -489,7 +490,7 @@ _OnyxKinds: {
 				name:   "indexing"
 				image:  OnyxImages.model
 				cpu:    "500m"
-				memory: "1536Mi"
+				memory: "2048Mi"
 				env: [{
 					name:  "INDEXING_ONLY"
 					value: "True"
