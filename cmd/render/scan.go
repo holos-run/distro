@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"go.holos.run/distro/internal/examplevalue"
 )
 
 // The example check finds a public example value that a site left in place.
@@ -16,23 +18,8 @@ import (
 // renders the example, which no real site uses. A default that is not an
 // example value is not found.
 
-// exampleAddress is an IPv4 address in one of RFC 5737's documentation
-// networks, 192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24, not part of a
-// longer run of digits and dots.
-var exampleAddress = regexp.MustCompile(`(?:^|[^0-9.])((?:192\.0\.2|198\.51\.100|203\.0\.113)\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9]))(?:$|[^0-9.]|\.(?:$|[^0-9]))`)
-
-// exampleAddress6 is an IPv6 address in RFC 3849's documentation prefix,
-// 2001:db8::/32, not part of a longer run of hex digits and colons.
-var exampleAddress6 = regexp.MustCompile(`(?i)(?:^|[^0-9a-f:])(2001:0{0,2}db8:[0-9a-f:]*)(?:$|[^0-9a-f:])`)
-
-// exampleName is a DNS name RFC 2606 reserves for examples: example.com,
-// example.net or example.org or a name under one, or a name in the TLDs
-// .example or .test, not part of a longer name. RFC 2606 reserves .invalid
-// and .localhost too, but neither is an example here: upstream names a
-// sentinel meant never to resolve under .invalid, such as atenet's
-// sni-required.egress.ate.invalid, and .localhost is a laptop site's own
-// zone, tidepool's among them.
-var exampleName = regexp.MustCompile(`(?i)(?:^|[^a-z0-9.-])((?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|[a-z0-9-]+\.(?:example|test)))(?:$|[^a-z0-9.-]|\.(?:$|[^a-z0-9-]))`)
+// The example values themselves, RFC 5737 and RFC 3849 addresses and RFC 2606
+// names, are internal/examplevalue's, which cmd/promote reads too.
 
 // topKind is a YAML document's top-level kind, at the start of a line.
 var topKind = regexp.MustCompile(`^kind:\s*['"]?([A-Za-z0-9]+)['"]?\s*(?:#.*)?$`)
@@ -50,23 +37,7 @@ func (f finding) String() string {
 
 // examples is each example value in line, IPv4 addresses, then IPv6
 // addresses, then names.
-func examples(line string) []string {
-	var out []string
-	for _, re := range []*regexp.Regexp{exampleAddress, exampleAddress6, exampleName} {
-		// The patterns consume the character on either side, so a value
-		// right after another is found by searching again from the value's
-		// own end.
-		for rest := line; ; {
-			m := re.FindStringSubmatchIndex(rest)
-			if m == nil {
-				break
-			}
-			out = append(out, rest[m[2]:m[3]])
-			rest = rest[m[3]:]
-		}
-	}
-	return out
-}
+func examples(line string) []string { return examplevalue.Values(line) }
 
 // scanFile is each example value in the file at path, named by name. A YAML
 // document whose top-level kind is CustomResourceDefinition is not read: its
