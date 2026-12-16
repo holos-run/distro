@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "366d3554593dd042ed7fd50ded8f7e86f263272316b67c53370ea920e643b2c6",
+  "tree": "cc0d44c30801dd1c0ebf7144039f3dec6c7f7c8dfe5f0b7ce7d2e63df6519d92",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -783,7 +783,7 @@
     {
       "path": "clusters/ate1/components/ceph-csi-rbd/daemonset-ceph-csi-rbd-nodeplugin.yaml",
       "digest": {
-        "sha256": "c736014f005bf9e27b9e7224a03beaae826e02730aebda39166c9b77ce043d02"
+        "sha256": "ec5cf4dc2ef8ad1c465b04dba0d849b77ed9fa08ce01a6a19c173cb30c3c44df"
       },
       "component": "ate1:ceph-csi-rbd"
     },
@@ -5847,7 +5847,7 @@
     {
       "path": "clusters/cartography/components/ceph-csi-rbd/daemonset-ceph-csi-rbd-nodeplugin.yaml",
       "digest": {
-        "sha256": "c736014f005bf9e27b9e7224a03beaae826e02730aebda39166c9b77ce043d02"
+        "sha256": "ec5cf4dc2ef8ad1c465b04dba0d849b77ed9fa08ce01a6a19c173cb30c3c44df"
       },
       "component": "cartography:ceph-csi-rbd"
     },
@@ -12164,7 +12164,7 @@
     {
       "path": "clusters/marina/components/ceph-csi-rbd/daemonset-ceph-csi-rbd-nodeplugin.yaml",
       "digest": {
-        "sha256": "c736014f005bf9e27b9e7224a03beaae826e02730aebda39166c9b77ce043d02"
+        "sha256": "ec5cf4dc2ef8ad1c465b04dba0d849b77ed9fa08ce01a6a19c173cb30c3c44df"
       },
       "component": "marina:ceph-csi-rbd"
     },
@@ -21582,7 +21582,7 @@
     {
       "path": "clusters/shipyard/components/ceph-csi-rbd/daemonset-ceph-csi-rbd-nodeplugin.yaml",
       "digest": {
-        "sha256": "c736014f005bf9e27b9e7224a03beaae826e02730aebda39166c9b77ce043d02"
+        "sha256": "ec5cf4dc2ef8ad1c465b04dba0d849b77ed9fa08ce01a6a19c173cb30c3c44df"
       },
       "component": "shipyard:ceph-csi-rbd"
     },
@@ -34860,7 +34860,7 @@
     {
       "path": "clusters/treasury/components/ceph-csi-rbd/daemonset-ceph-csi-rbd-nodeplugin.yaml",
       "digest": {
-        "sha256": "c736014f005bf9e27b9e7224a03beaae826e02730aebda39166c9b77ce043d02"
+        "sha256": "ec5cf4dc2ef8ad1c465b04dba0d849b77ed9fa08ce01a6a19c173cb30c3c44df"
       },
       "component": "treasury:ceph-csi-rbd"
     },
