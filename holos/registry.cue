@@ -526,6 +526,16 @@ registry: [
 	// claim's namespace, so it comes straight after the claims. Only a
 	// cluster that names it, with kro and its pin, takes it.
 	{name: "coder", priority: "optional"},
+	// pr-previews is the PR previews controller (components/pr-previews):
+	// its namespace, Deployment, NetworkPolicy, Keycloak Client and the
+	// memberships that make it an editor of the previews' project, and its
+	// GitHub App installation token, minted in the platform's management
+	// namespace and copied into its own. It needs External Secrets,
+	// trust-manager's private-ca bundle, holos-controller's kinds and the
+	// Instance from keycloak-realm, holos-api, and the previews' claim,
+	// whose editor group it joins, so it comes after the claims. Only a
+	// cluster that pins it names it (clusters.cue).
+	{name: "pr-previews", priority: "optional"},
 	// kagent-crds is kagent's CRDs, from the fork's kagent-crds chart, which
 	// Argo CD neither prunes nor deletes. It needs nothing, but comes
 	// straight before kagent, whose chart writes objects of its kinds.

@@ -8,10 +8,10 @@ docsite: false
 This runbook is for a platform owner. It says what the PR previews
 controller does, how it learns of pull requests, how it is configured, what
 it needs from GitHub and from Keycloak, which pull requests it previews, and
-what CI checks of it. The source is
-[`images/pr-previews`](../images/pr-previews), a Go module of its own. It is
-not deployed yet: this page describes the program, and a later change adds
-its component.
+what CI checks of it, and how it is deployed. The source is
+[`images/pr-previews`](../images/pr-previews), a Go module of its own; the
+component `pr-previews` deploys it on marina once its image is pinned
+(Deploying, below).
 
 ## What it does
 
@@ -183,14 +183,24 @@ are files, never flags or variables' values.
 | `-client-id` | required | the controller's Keycloak client |
 | `-client-secret-file` | required | the file holding the client's secret |
 | `-scopes` | none | scopes to ask for, comma-separated |
-| `-app-id` | required | the GitHub App's ID |
-| `-installation-id` | required | the App's installation ID on the fork |
-| `-private-key-file` | required | the file holding the App's private key, PEM |
+| `-app-id` | required with `-private-key-file` | the GitHub App's ID |
+| `-installation-id` | required with `-private-key-file` | the App's installation ID on the fork |
+| `-private-key-file` | this or `-github-token-file` | the file holding the App's private key, PEM |
+| `-github-token-file` | this or `-private-key-file` | the file holding an installation token of the App, read for every request |
+| `-bot-login` | required with `-github-token-file` | the App's bot, `<slug>[bot]`, whose comments are the controller's own |
 | `-webhook-secret-file` | required in webhook mode | the file holding the webhook's secret |
 
+The controller acts on GitHub in one of two ways. With `-app-id`,
+`-installation-id` and `-private-key-file` it mints the installation's
+tokens itself. With `-github-token-file` something else mints them and
+writes the current one to the file, which the controller reads for every
+request, so a refreshed token takes effect with no restart; an
+installation token cannot read the App's own slug, so `-bot-login` names
+its bot. Give one or the other, not both.
+
 The client secret and the App's private key are read once, at start, so
-rotating either takes a restart; the webhook secret does not (What the
-webhook refuses, above).
+rotating either takes a restart; the webhook secret and the token file do
+not (What the webhook refuses, above).
 
 `/healthz` answers 200 while the process runs. `/readyz` answers 200 once
 the workers run, and 503 from the moment it is told to stop. On `SIGTERM`
@@ -218,7 +228,8 @@ webhook URL to `<controller route>/webhook`, content type
 `-webhook-secret-file` names. In poll mode the App needs no webhook.
 
 At start the controller reads the App's own slug with the App's JWT, and
-takes `<slug>[bot]` as the author of its own comments. A comment with the
+takes `<slug>[bot]` as the author of its own comments; with
+`-github-token-file` it takes `-bot-login` instead. A comment with the
 marker by anyone else is left alone.
 
 ## The Keycloak client
@@ -248,12 +259,129 @@ moves, the comment made then edited, the stack deleted on close, the
 resync's orphans deleted, the cap, with concurrent creates, failed and
 already-existing creates, `UNIMPLEMENTED`, stacks the controller did not
 make, paging of GitHub's lists and of `ListStacks`, and poll mode finding
-and previewing pull requests.
+and previewing pull requests; and the token file's transport, which reads
+the file for every request and refuses to send one with an empty file.
+
+The Render job's rendertest step runs `TestPRPreviewsRender`
+(`holos/rendertest/pr_previews_test.go`), which renders the component in a
+copy of the module with marina's pin set: the flags of the one replica in
+poll mode, its security context, no route, the NetworkPolicy, the client's
+audience and email claim, the editor group membership, and the token's
+generator and copy. With the pin and no stack kind, the render must fail
+with the component's sentence. `cmd/publish-images` has its own tests of
+the version and of the source check.
+
+## Deploying
+
+The component `pr-previews` (`holos/components/pr-previews.cue` and
+`holos/components/pr-previews/`) runs the controller on marina. It renders
+only on a cluster that sets the pin `pins.prPreviews` (`version` and
+`digest`) in `holos/pins/<cluster>.cue`: marina names the component in
+`holos/clusters.cue` exactly where the pin is set, and `cue vet` refuses a
+cluster that names it without the pin, or the other way round. Until then
+nothing of it renders, its token generator and its Keycloak client
+included.
+
+What it renders:
+
+- The namespace `pr-previews`, outside the mesh, at the Pod Security level
+  `restricted`.
+- One Deployment of one replica, `Recreate`, as 65532 with a read-only root
+  file system, no privilege and every capability dropped, no
+  ServiceAccount token, in **poll mode**: marina takes no requests from
+  GitHub, so there is no route, no Service and no webhook secret. Its flags
+  are in `PRPreviews.flags`: the fork `holos-run/onyx-foss` and its base
+  branch `holos`, the authors `holos-lifecycle-demo[bot]`, the label
+  `preview`, a cap of 3, the images `api=ghcr.io/holos-run/onyx-app` and
+  `web=ghcr.io/holos-run/onyx-web` with `api` the stack's own, the Holos
+  API's URL on marina, the project `tax-assistant`, and the stack kind and
+  layers. It trusts the platform's private root through `SSL_CERT_DIR`.
+- A NetworkPolicy that admits nothing and lets it reach the cluster's DNS,
+  the ingress Gateway on 443, through which it reaches Keycloak and the
+  Holos API at their names, and the internet on 443, for `api.github.com`
+  and `ghcr.io`, and no private address.
+- The Keycloak client `pr-previews` (Keycloak client, below), and its
+  rights in the Holos API (Editor rights, below).
+- The GitHub token (GitHub token, below).
+
+The stack kind and its layers are `PRPreviews.stacks.kind` and
+`PRPreviews.stacks.layers`. They must name the Holos API's stack kind of an
+Onyx preview and the layers of `tax-assistant` it runs on. marina's Holos
+API serves no such stack kind yet: the fork keeps one, `onyx-app`, in
+`deployment/holos/kinds/onyx-app.yaml` on its `holos` branch, which the
+distro does not render. Both are empty, and a cluster that sets the pin
+fails the render with a sentence until they are set.
+
+### Keycloak client
+
+The client `pr-previews`, in the namespace `pr-previews`, is confidential
+with a service account, standard flow off and full scope off, and adds the
+audience `holos-api`. holos-controller delivers its secret to the Secret
+`pr-previews-oidc`, key `client-secret`, which the controller mounts.
+
+holos-api on marina takes the user name from the `email` claim
+(`--oidc-username-claim`), and a service account user has no email. So the
+client writes the claim from the user attribute `holos-api-username`, which
+the service account user takes from its own group, `/platform/pr-previews`,
+where a GroupAttribute sets it to `pr-previews@<site email domain>`, an
+address that names no person. holos-api then sees the user
+`oidc:pr-previews@<site email domain>`.
+
+### Editor rights
+
+A claim's editor gets the Holos API's editor role in the claim's namespace
+by membership in the claim's editor group: the claim's RoleBinding
+`<claim>-editors-holos-api` binds the group to `holos-api-editor`, and
+holos-api's access review sees the group in the token's `groups` claim.
+The controller gets its rights the same way: a GroupMembership
+`tax-assistant-roles-editor-pr-previews` in `tax-assistant`, beside the
+claim's own, adds the client's service account user to
+`/projects/tax-assistant/roles/editor` (holos-controller's
+`serviceAccountMembers`, which a ReferenceGrant in `pr-previews` allows). No
+RoleBinding names the controller. The claim opts in to the Holos API's
+stacks (`holosAPI: true` in `holos/projects/tax-assistant.cue`).
+
+### GitHub token
+
+The controller acts as the item agent's GitHub App, `holos-lifecycle-demo`,
+with `-github-token-file`. The App's Secret is the item agent's,
+`item-agent-github-app` in the platform's management namespace, with the
+keys `appId`, `installationId` and `privateKey`, so one Secret serves both.
+A GithubAccessToken generator there, `pr-previews-github-token`, mints a
+token of `onyx-foss` alone, with pull requests and issues write and
+metadata and contents read, every 30 minutes, into the Secret of the same
+name; a scoped store copies it into `pr-previews` as `pr-previews-github`,
+key `token`, every 5 minutes, which the controller mounts and reads for
+every request. A token lives an hour. The private key never leaves the
+management namespace.
+
+### Order
+
+1. Make the App's Secret `item-agent-github-app` in the management
+   namespace, through the Secrets Manager, with `appId`, `installationId`
+   and `privateKey`, if the item agent has not already. The App must be
+   installed on `holos-run/onyx-foss` with the permissions above.
+2. Publish the image from `main`, with the version
+   `images/pr-previews/VERSION` says (`docs/forks.md`, Images):
+
+   ```sh
+   gh workflow run publish-images.yaml --repo holos-run/distro --ref main \
+     -f pr_previews_version=0.2.0
+   ```
+
+   Make the package `pr-previews` public once, as `docs/forks.md`, Package
+   visibility, once, says.
+3. Set `PRPreviews.stacks.kind` and `PRPreviews.stacks.layers` to the Holos
+   API's Onyx preview kind and the project's layers.
+4. Set the pin, `prPreviews: {version: "0.2.0", digest: "sha256:..."}` in
+   `holos/pins/marina.cue`, with the digest from the run's summary.
+5. Render (`holos/README.md`, Render), and check `holos/deploy/clusters/marina/components/pr-previews/`.
+6. Merge. Argo CD syncs the component; the controller is ready once the
+   Client is Ready and the first token is copied.
 
 ## Not done yet
 
-- The image is not published. Its `Dockerfile` builds from
-  `images/pr-previews` alone; the Publish images workflow and
-  `cmd/publish-images` do not build it yet.
-- No component deploys it, and no Keycloak client, GitHub App or route
-  exists for it.
+- The image is not published yet: the Publish images workflow builds it
+  (`-pr-previews-version`), and no run has.
+- marina pins no image, and its Holos API serves no stack kind of an Onyx
+  preview, so the component renders nothing there yet (Deploying, above).

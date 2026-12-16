@@ -72,6 +72,7 @@ data:
     planboard: a product of the platform has it, which answers on a host of that name
     platform: the platform uses it for a namespace or another name of its own
     podcertificate-controller-system: the platform uses it for a namespace or another name of its own
+    pr-previews: a component of the platform has it
     practice-manager: a project claim of the platform has it
     previews: a project claim of the platform has it
     previews-team: a project claim of the platform has it

@@ -16,6 +16,11 @@ projects: "tax-assistant": {
 		"priya.raman@bank.internal": _
 		"lee.chen@bank.internal":    _
 	}
+	// The pull requests' preview stacks are made here through the Holos API,
+	// by the PR previews controller, an editor of the project through its
+	// service account user's membership in the editor group
+	// (components/pr-previews.cue).
+	holosAPI: true
 	// priya.raman's Coder workspace runs here (components/coder.cue): its
 	// pod requests about 2.35 CPUs and 13.25 GiB and limits about 18.5 GiB,
 	// so one workspace fits beside the claim's other pods, under the cap

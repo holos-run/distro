@@ -664,6 +664,7 @@ none of them.
 | kagent | `oci://ghcr.io/holos-run/kagent/helm/kagent`, `oci://ghcr.io/holos-run/kagent/helm/kagent-crds` | the fork's `make helm-version`, then `helm push` |
 | none: this repository's [`images/temporal-server`](../images/temporal-server) | `ghcr.io/holos-run/temporal-server` | `docker buildx build` of the module's `Dockerfile` |
 | none: this repository's [`images/render-worker`](../images/render-worker) | `ghcr.io/holos-run/render-worker` | `docker buildx build` of the module's `Dockerfile`, from the repository's root |
+| none: this repository's [`images/pr-previews`](../images/pr-previews) | `ghcr.io/holos-run/pr-previews` | `docker buildx build` of the module's `Dockerfile`, from the module's directory |
 
 The Substrate images are ate-idp-server, ateapi, atecontroller, atelet,
 atenet, ateworker-gvisor, ateworker-microvm, kubernetes-secrets,
@@ -775,6 +776,16 @@ gh workflow run publish-images.yaml --repo holos-run/distro --ref main \
   -f render_worker_version=0.1.0
 ```
 
+The PR previews controller's image ([`docs/pr-previews.md`](pr-previews.md))
+is built the same way, from `main` and a clean `images/pr-previews`, with the
+version `images/pr-previews/VERSION` says, and pinned in marina's
+`prPreviews` pin:
+
+```sh
+gh workflow run publish-images.yaml --repo holos-run/distro --ref main \
+  -f pr_previews_version=0.2.0
+```
+
 The Publish job pushes with the job's `GITHUB_TOKEN`, so no secret is stored
 for it. Its summary lists every reference it pushed, as
 `<name>:<tag>@<digest>`, and the Attest jobs, one per image and chart, attest
@@ -814,7 +825,7 @@ list the packages and their visibility. Listing packages needs the
 ```sh
 gh auth refresh -h github.com -s read:packages
 gh api --paginate 'orgs/holos-run/packages?package_type=container' \
-  --jq '.[] | select(.name | test("^(substrate|kagent)/|^temporal-server$|^render-worker$")) | "\(.visibility)\t\(.name)"'
+  --jq '.[] | select(.name | test("^(substrate|kagent)/|^temporal-server$|^render-worker$|^pr-previews$")) | "\(.visibility)\t\(.name)"'
 ```
 
 Make each private one public under the package's settings, Danger Zone,
