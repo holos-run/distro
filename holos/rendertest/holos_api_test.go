@@ -261,6 +261,12 @@ func TestHolosAPILayers(t *testing.T) {
 		if len(registries) == 0 {
 			t.Errorf("%s: the server serves layers with no --layer-image-registry", cluster)
 		}
+		// Every actor the server makes runs on the gVisor pool: on a
+		// microVM pool a durable directory is a virtio-fs share, which
+		// breaks the lock files of an onyx-data layer's OpenSearch.
+		if !slices.Contains(serverArgs, "--worker-selector=kagent.dev/worker-pool-name=gvisor") {
+			t.Errorf("%s: the server serves layers without --worker-selector=kagent.dev/worker-pool-name=gvisor, so Substrate may put an actor on any pool", cluster)
+		}
 		if len(kinds) == 0 {
 			t.Errorf("%s: the server serves layers but no platform Kind renders", cluster)
 		}
