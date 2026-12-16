@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "747ca10d4543ea35dbffcc5eec2326a182eb57b21c0b7cd86d5421ed047b45a3",
+  "tree": "3d023dcd4f6fda3248e42e8d82a703ded71ef9cf11c5e4613cdfb1b19f42438c",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -25887,6 +25887,13 @@
       "component": "shipyard:management-namespaces"
     },
     {
+      "path": "clusters/shipyard/components/management-namespaces/rolebinding-secrets-manager-secrets.yaml",
+      "digest": {
+        "sha256": "58d625307a944a21a4bfd9a1df944448d933b833a55c3405ca4b0f995888b16c"
+      },
+      "component": "shipyard:management-namespaces"
+    },
+    {
       "path": "clusters/shipyard/components/metrics-server/apiservice-v1beta1.metrics.k8s.io.yaml",
       "digest": {
         "sha256": "699aae0962ec2dbc8193b9e65fb4f33026ce763217171d3e6dbd3f955b4f6110"
@@ -28407,9 +28414,16 @@
       "component": "shipyard:secrets-manager"
     },
     {
+      "path": "clusters/shipyard/components/secrets-manager/clusterrole-secrets-manager-secrets.yaml",
+      "digest": {
+        "sha256": "30c68c83df68df7ba953093f5d92b7e42b9c65bea4f24cdffed07695a242c1c9"
+      },
+      "component": "shipyard:secrets-manager"
+    },
+    {
       "path": "clusters/shipyard/components/secrets-manager/clusterrole-secrets-manager.yaml",
       "digest": {
-        "sha256": "efa10a8728820d46b08ae6e43421c79ef8bea8a33ec8867b68beb809ea9a7150"
+        "sha256": "a68b273dfeb763842b9f6923c4f948b095cf07c68bf52e75f3127b91189f6520"
       },
       "component": "shipyard:secrets-manager"
     },
