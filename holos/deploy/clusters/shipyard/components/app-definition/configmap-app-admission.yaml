@@ -26,6 +26,7 @@ data:
     cloudnative-pg: a component of the platform has it
     cnpg-system: the platform uses it for a namespace or another name of its own
     coredns: a component of the platform has it
+    dana-whitfield: it is a person's username
     default: the platform uses it for a namespace or another name of its own
     demo: an atespace in Substrate has it
     evan: it is a person's username
@@ -56,6 +57,7 @@ data:
     kro: a component of the platform has it
     kyverno: a component of the platform has it
     ledger: a project claim of the platform has it
+    lee-chen: it is a person's username
     local-path: a component of the platform has it
     local-path-storage: the platform uses it for a namespace or another name of its own
     machines-api: a component of the platform has it
@@ -63,14 +65,17 @@ data:
     metrics-server: a component of the platform has it
     microvm-test: an atespace in Substrate has it
     morgan: it is a person's username
+    owen-brandt: it is a person's username
     payments: a project claim of the platform has it
     planboard: a product of the platform has it, which answers on a host of that name
     platform: the platform uses it for a namespace or another name of its own
     podcertificate-controller-system: the platform uses it for a namespace or another name of its own
+    practice-manager: a project claim of the platform has it
     previews: a project claim of the platform has it
     previews-team: a project claim of the platform has it
     private-ca: a component of the platform has it
     private-ca-bundle: a component of the platform has it
+    priya-raman: it is a person's username
     product-buildkit-holos-run: a component of the platform has it
     product-planboard-choria: a component of the platform has it
     product-planboard-splunk: a component of the platform has it
@@ -82,10 +87,12 @@ data:
     project-holos-run: a component of the platform has it
     project-ledger: a component of the platform has it
     project-payments: a component of the platform has it
+    project-practice-manager: a component of the platform has it
     project-previews: a component of the platform has it
     project-previews-team: a component of the platform has it
     project-sample: a component of the platform has it
     project-splunk: a component of the platform has it
+    project-tax-assistant: a component of the platform has it
     project-temporal-smoke: a component of the platform has it
     quay: a component of the platform has it
     render-worker: a component of the platform has it
@@ -103,6 +110,7 @@ data:
     substrate: a component of the platform has it
     substrate-shim: a component of the platform has it
     svc-quay-controller: it is a person's username
+    tax-assistant: a project claim of the platform has it
     temporal: a component of the platform has it
     temporal-grpc: the platform serves a host of that name
     temporal-smoke: a project claim of the platform has it

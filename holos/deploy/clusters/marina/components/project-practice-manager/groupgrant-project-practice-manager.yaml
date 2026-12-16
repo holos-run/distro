@@ -1,0 +1,13 @@
+apiVersion: authenticator.holos.run/v1alpha1
+kind: GroupGrant
+metadata:
+    labels:
+        holos.run/project: practice-manager
+    name: project-practice-manager
+    namespace: seabank-authenticator
+spec:
+    backendRef:
+        name: kubernetes
+    groups:
+        - oidc:/projects/practice-manager/roles/editor
+        - oidc:/projects/practice-manager/roles/owner

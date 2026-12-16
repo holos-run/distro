@@ -1,0 +1,20 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: User
+metadata:
+    labels:
+        holos.run/project: practice-manager
+    name: owen-brandt
+    namespace: practice-manager
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    email: owen.brandt@bank.internal
+    firstName: Owen
+    instanceRef:
+        name: default
+        namespace: keycloak
+    lastName: Brandt
+    passwordSecretRef:
+        name: seabank-user-owen-brandt
+        namespace: keycloak
+    username: owen-brandt

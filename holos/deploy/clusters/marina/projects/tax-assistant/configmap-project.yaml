@@ -1,0 +1,15 @@
+apiVersion: v1
+data:
+    editors: |-
+        priya.raman@bank.internal
+        lee.chen@bank.internal
+    name: tax-assistant
+    ownerAccess: admin
+    ownerGroup: /projects/tax-assistant/roles/owner
+    owners: dana.whitfield@bank.internal
+kind: ConfigMap
+metadata:
+    labels:
+        holos.run/project: tax-assistant
+    name: project
+    namespace: tax-assistant

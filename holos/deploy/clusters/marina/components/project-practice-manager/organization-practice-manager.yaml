@@ -1,0 +1,28 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    labels:
+        holos.run/project: practice-manager
+    name: practice-manager
+    namespace: practice-manager
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+practice-manager@bank.internal
+    name: practice-manager
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin
+        - name: projectowners
+          oidcGroup: /projects/practice-manager/roles/owner
+          role: admin
+        - name: projecteditors
+          oidcGroup: /projects/practice-manager/roles/editor
+          repositoryPermission: write
+          role: creator
+        - name: projectviewers
+          oidcGroup: /projects/practice-manager/roles/viewer
+          repositoryPermission: read
+          role: member

@@ -1,0 +1,12 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Group
+metadata:
+    labels:
+        holos.run/project: practice-manager
+    name: practice-manager-roles-owner
+    namespace: practice-manager
+spec:
+    instanceRef:
+        name: default
+        namespace: keycloak
+    path: projects/practice-manager/roles/owner
