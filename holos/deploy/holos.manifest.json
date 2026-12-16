@@ -1,11 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-<<<<<<< HEAD
-  "tree": "ee712b6fddf3b9828011a32614b4c5c339cfba279f8a2ab9c277935ad2ee6ce4",
-=======
-  "tree": "19e692e7cf693ea4096b369611e3aefe8e7d2c6dcfbc9b37a857a8963efff492",
->>>>>>> origin/main
+  "tree": "f0ac0a56720bfb7ed70c2977c5696740aee97418f4715a25130da6cabe78f6b2",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
