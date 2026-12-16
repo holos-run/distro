@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "06e3788855522c6d7fe6503e7a85134bac728903576694bab6341e8a89517c88",
+  "tree": "806bc7f5b951b862cd128491450e8f59343dc0e90102400fd4e87472733d6d77",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -13753,6 +13753,13 @@
       "component": "marina:hello"
     },
     {
+      "path": "clusters/marina/components/holos-api/authorizationpolicy-holos-api-actors-deny.yaml",
+      "digest": {
+        "sha256": "dd70a5ddef2b60fd90f8f5bdb7d9d5c77f50dd2c7d4b01b63a9861e77390426e"
+      },
+      "component": "marina:holos-api"
+    },
+    {
       "path": "clusters/marina/components/holos-api/certificaterequestpolicy-holos-api-data-service-ca.yaml",
       "digest": {
         "sha256": "957502a8316c67659c2502d29fc628d6a0ac4181bff687b2450e3628aa0a1c6f"
@@ -17941,7 +17948,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/authorizationpolicy-project-hello-two.yaml",
       "digest": {
-        "sha256": "8399477cbfe94bef906edd77f5c62d21a2cb614638c48004dc7baf144a59da24"
+        "sha256": "a493337056b82b45b68ccb4160934d58c93bcd2e7cc646fcdb44cee9515e9df7"
       },
       "component": "marina:project-hello-two"
     },
@@ -18865,7 +18872,7 @@
     {
       "path": "clusters/marina/components/project-tax-assistant/authorizationpolicy-project-tax-assistant.yaml",
       "digest": {
-        "sha256": "56539b01139fc93ad083b7c87524569fe8db3cc5fe0ce0ba7a45770955a6bcd2"
+        "sha256": "6f366839ad6acc01d85a5dae4bd62e00f13fec43a08025010adbcfdd994bdd21"
       },
       "component": "marina:project-tax-assistant"
     },

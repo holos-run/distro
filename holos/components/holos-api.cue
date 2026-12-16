@@ -132,14 +132,18 @@ HolosAPI: #HolosAPI
 	spiffeID: "spiffe://\(Substrate.trustDomain)/ns/\(namespace)/sa/\(server)"
 
 	// clients are the Keycloak clients holos-controller makes in the realm
-	// for the API (components/holos-api), each public and each adding the
-	// audience to its access tokens:
+	// for the API (components/holos-api). login and mcp are public, each
+	// adding the audience to its access tokens:
 	//
 	//   - login, `holos api login`: the device grant alone, no redirect.
 	//   - mcp, the pre-registered client MCP clients sign in with: the
 	//     authorization code flow with PKCE to a loopback redirect, since
 	//     anonymous dynamic client registration stays off and Keycloak
 	//     ignores the RFC 8707 resource parameter.
+	//
+	// gate is the stacks' sign-in gate's, the one confidential client, whose
+	// tokens carry its own ID as their audience in place of the API's
+	// (gate, below).
 	clients: {
 		login: "holos-api-login"
 		mcp:   "holos-api-mcp"
@@ -149,6 +153,8 @@ HolosAPI: #HolosAPI
 		// use, and narrow them once one is chosen.
 		mcpRedirects: ["http://127.0.0.1/*", "http://localhost/*"]
 		lifespan: "1h"
+		// gate, the stacks' sign-in gate (HolosAPI.gate), is confidential.
+		gate: "holos-api-gate"
 	}
 
 	// oidc is how the server reads a token, so the SubjectAccessReview it
@@ -549,6 +555,85 @@ HolosAPI: #HolosAPI
 		enabled: [if Layers.enabled {Cluster.pins.holosAPI.stacks != _|_ && Cluster.pins.holosAPI.stacks}, false][0]
 		domain: Zone.domain
 		route:  "\(Server)-stacks"
+	}
+
+	// shim is what keeps Substrate's shim (components/substrate-shim) off
+	// holos-api's actors, whose per-actor names,
+	// <actor>.<project>.ate.<domain>, would otherwise reach a stack's app
+	// port past the gate, with any X-Auth-Request-Email, and a layer, which
+	// holds a data service owner's credentials. Every actor holos-api makes
+	// is named stack-<stack> or layer-<layer>. Istio matches a host by a
+	// prefix or a suffix, never both, so two things keep them off:
+	//
+	//   - The ALLOW rule of each claim that opts in (components/project,
+	//     claim.cue) names these as notHosts beside the claim's hosts.
+	//   - policy, a DENY on the shim's Gateway, where stacks are on, of
+	//     every host with these prefixes, in any atespace: holos-api takes
+	//     the prefixes in the shim. machines-api's actors are machine-<id>
+	//     and the platform's atespaces' are their own, so no app of the Fly
+	//     demo is named so.
+	shim: {
+		hosts: ["stack-*", "layer-*"]
+		policy: "\(Server)-actors-deny"
+	}
+
+	// gate is the stacks' request path (Holos_API,
+	// gate-sleep-and-wake-previews-on-the-request-path), where stacks are on
+	// and the pin says the image serves it (holosAPI.gate,
+	// pins/<cluster>.cue): the server answers every host of the zone that
+	// the stacks' route sends it, on the actor plane, and is the only way
+	// from outside Substrate to a stack's actor.
+	//
+	//   - client: a confidential Keycloak client of the gate's own, which
+	//     holos-controller makes, with the authorization code flow, whose
+	//     one redirect URI is callback, on the sign-in host, since Keycloak
+	//     takes no wildcard in a redirect URI's host. The server sends PKCE
+	//     too. ownAudience with full scope off makes its access tokens' aud
+	//     the client's ID alone, which the server checks, so a gate token is
+	//     no credential for the API, nor an API token one for the gate. Its
+	//     access token lives lifespan, after which the server refreshes it,
+	//     and so the person's groups. holos-controller writes the secret
+	//     once into the Secret secret here; the server reads it from the
+	//     mount and answers sign-ins 503 until it is there.
+	//   - sessionKeys: a Secret the platform generates once
+	//     (#GeneratedSecret), two random keys of 64 letters and digits:
+	//     current, which seals and opens the gate's cookies, and previous,
+	//     which only opens them, so a rotation by hand that writes the old
+	//     current as previous keeps the sessions. They are no secret of
+	//     Keycloak's, so the client's secret opens no session.
+	//   - signinLabel: the sign-in host's label under the zone, with no
+	//     dash, so no stack's <stack>-<project> (#StackHost) takes it.
+	//   - idleTimeout: how long a stack's actor runs with no request
+	//     before the server suspends it, and a layer's actor with no awake
+	//     stack that lists it; wakeTimeout: how long a request to a
+	//     sleeping stack is held while it wakes.
+	//
+	// A person needs a role in the stack's project (get on stacks/api, the
+	// API's viewer role and up) and a verified email. The server sets
+	// X-Auth-Request-Email, -User and -Preferred-Username on what it
+	// forwards, after it strips every client copy, as onyx-app's kind reads
+	// them (onyx.cue).
+	let Stacks = stacks
+	let Clients = clients
+	gate: {
+		enabled: [if Stacks.enabled if Cluster.pins.holosAPI.gate != _|_ {Cluster.pins.holosAPI.gate}, false][0]
+		client:      Clients.gate
+		lifespan:    "5m"
+		signinLabel: "signin" & !~"-"
+		host:        "\(signinLabel).\(Zone.domain)"
+		callback:    "https://\(host)/oauth2/callback"
+		secret: {
+			name: "\(Server)-gate-client"
+			key:  "client-secret"
+		}
+		sessionKeys: {
+			name: "\(Server)-gate-session-keys"
+			keys: ["current", "previous"]
+			dir:  "/var/run/holos-api/gate-session-keys"
+		}
+		dir:         "/var/run/holos-api/gate"
+		idleTimeout: "5m"
+		wakeTimeout: "2m"
 	}
 
 	labels: {}

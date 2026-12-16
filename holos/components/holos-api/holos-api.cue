@@ -42,8 +42,9 @@ import (
 //     subresources, <resource>/api in api.holos.run (HolosAPI.roles), which
 //     each claim's roles hold in its namespace (components/project), and
 //     admin in this namespace for the platform's owners, for organizations;
-//   - the two Keycloak clients, through holos-controller (HolosAPI.clients),
-//     with the ReferenceGrant that lets them name the Instance;
+//   - the Keycloak clients, through holos-controller (HolosAPI.clients),
+//     with the ReferenceGrant that lets them name the Instance: the login
+//     and MCP clients, and the stacks' gate's where it is on (Gate);
 //   - the ReferenceGrant that lets quay's holos-api Organization write the
 //     pull robot's Secret here (HolosAPI.registry), the imagePullSecret.
 //
@@ -114,6 +115,7 @@ let Args = list.Concat([[
 	Actors.args,
 	Layers.args,
 	Stacks.args,
+	Gate.args,
 ])
 
 // Buckets is the server's bucket wiring (HolosAPI.buckets), where it is on;
@@ -328,8 +330,8 @@ let Layers = {
 //   - An HTTPRoute of the zone's wildcard on the zone's listener to the
 //     actor plane. Each bucket endpoint's exact host still goes to its own
 //     route, which Gateway API prefers over the wildcard. The plane answers
-//     a stack's host 404 until the request path that gates and wakes a
-//     stack lands in the server.
+//     a stack's host and the sign-in host with the gate where it is on
+//     (Gate, below), and 404 otherwise.
 //   - The platform's stack kinds, in namespace (onyx.cue).
 let Stacks = {
 	let S = HA.stacks
@@ -352,6 +354,96 @@ let Stacks = {
 				}
 			}
 			Kind: _OnyxStackKinds
+			// No per-actor name of the shim reaches holos-api's actors
+			// (HolosAPI.shim). A DENY is checked before every ALLOW.
+			if AteGateway.servesClaims {
+				AuthorizationPolicy: (HA.shim.policy): {
+					metadata: namespace: AteGateway.namespace
+					spec: {
+						targetRefs: [{
+							group: "gateway.networking.k8s.io"
+							kind:  "Gateway"
+							name:  AteGateway.name
+						}]
+						action: "DENY"
+						rules: [{to: [{operation: hosts: HA.shim.hosts}]}]
+					}
+				}
+			}
+		}
+	}
+}
+
+// Gate is the stacks' request path (HolosAPI.gate), where it is on; empty
+// otherwise.
+//
+//   - The flags: the gate's client, the file of its secret, the sign-in
+//     host's label and the idle and wake timeouts. The gate signs people in
+//     with the first --oidc-issuer, the realm, and reads a caller with the
+//     API's own claims, prefixes and allowed groups.
+//   - The client's Secret, which holos-controller writes here once the
+//     Client is reconciled, mounted read-only and optional, so the pod
+//     starts before it exists; the kubelet adds the key once it does.
+//   - The session keys, a Secret the platform generates once here
+//     (#GeneratedSecret), mounted the same way.
+//   - The Client itself (HolosAPI.gate), with the clients' ReferenceGrant
+//     to the Instance (below).
+let Gate = {
+	let G = HA.gate
+	let On = G.enabled
+	args: [if On for X in [
+		"--gate-client-id=\(G.client)",
+		"--gate-client-secret-file=\(G.dir)/\(G.secret.key)",
+		"--gate-session-keys-dir=\(G.sessionKeys.dir)",
+		"--gate-signin-label=\(G.signinLabel)",
+		"--idle-timeout=\(G.idleTimeout)",
+		"--wake-timeout=\(G.wakeTimeout)",
+	] {X}]
+	mounts: [if On for X in [
+		{name: "gate-client", mountPath: G.dir, readOnly: true},
+		{name: "gate-session-keys", mountPath: G.sessionKeys.dir, readOnly: true},
+	] {X}]
+	volumes: [if On for X in [{
+		name: "gate-client"
+		secret: {
+			secretName: G.secret.name
+			optional:   true
+			items: [{key: G.secret.key, path: G.secret.key}]
+		}
+	}, {
+		name: "gate-session-keys"
+		secret: {
+			secretName: G.sessionKeys.name
+			optional:   true
+			items: [for K in G.sessionKeys.keys {key: K, path: K}]
+		}
+	}] {X}]
+	resources: {
+		if On {
+			(#GeneratedSecret & {
+				name:      G.sessionKeys.name
+				namespace: NS
+				generator: spec: {length: 64, secretKeys: G.sessionKeys.keys}
+			}).resources
+			Client: (G.client): {
+				metadata: namespace: NS
+				spec: {
+					clientId:                 G.client
+					type:                     "confidential"
+					description:              "The sign-in gate of holos-api's stacks at *.\(HA.zone.domain)"
+					instanceRef:              PlatformController.instance
+					standardFlow:             true
+					redirectUris: [G.callback]
+					deviceAuthorizationGrant: false
+					accessTokenLifespan:      G.lifespan
+					fullScopeAllowed:         false
+					ownAudience:              true
+					secretRef: {
+						name: G.secret.name
+						key:  G.secret.key
+					}
+				}
+			}
 		}
 	}
 }
@@ -449,7 +541,7 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 							args:  Args
 							env: [{name: "SSL_CERT_FILE", value: "\(CAMount)/\(PrivateCA.bundleKey)"}]
 							ports: list.Concat([[{name: "http", containerPort: HA.port}], Actors.ports])
-							volumeMounts: list.Concat([[{name: "private-ca", mountPath: CAMount, readOnly: true}], Buckets.mounts, Actors.mounts])
+							volumeMounts: list.Concat([[{name: "private-ca", mountPath: CAMount, readOnly: true}], Buckets.mounts, Actors.mounts, Gate.mounts])
 							livenessProbe: httpGet: {
 								path: "/healthz"
 								port: "http"
@@ -468,7 +560,7 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 								capabilities: drop: ["ALL"]
 							}
 						}]
-						volumes: list.Concat([[{name: "private-ca", configMap: name: PrivateCA.bundle}], Buckets.volumes])
+						volumes: list.Concat([[{name: "private-ca", configMap: name: PrivateCA.bundle}], Buckets.volumes, Gate.volumes])
 					}
 				}
 			}
@@ -501,6 +593,7 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 
 		Layers.resources
 		Stacks.resources
+		Gate.resources
 
 		for RANK, NAME in HA.roles {
 			ClusterRole: (NAME): rules: Rules[RANK]

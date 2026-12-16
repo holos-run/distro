@@ -6208,8 +6208,8 @@ Stacks (`HolosAPI.stacks`) are on where layers are and the pin sets
 - **The zone's route.** One HTTPRoute, `holos-api-stacks`, takes the zone's
   wildcard on the listener `stacks` to the plane's Service
   `holos-api-actors`. A bucket endpoint's own route names its exact host,
-  which the Gateway prefers over the wildcard. Until the request path that
-  gates and wakes a stack lands, the plane answers a stack's host 404.
+  which the Gateway prefers over the wildcard. Where the gate is off
+  (below), the plane answers a stack's host 404.
 - **The platform's stack kind.** `onyx-app`, a Kind in `holos-api` that Argo
   CD syncs (`components/holos-api/onyx.cue`), the onyx-foss fork's
   `deployment/holos/kinds/onyx-app.yaml` field for field in spec. Its `api`
@@ -6218,6 +6218,40 @@ Stacks (`HolosAPI.stacks`) are on where layers are and the pin sets
   connection, which `onyx-data` gives to the role `stack`; the owner's
   secret `onyx` goes to the workers alone. The workers' setup makes the
   members, a Postgres role that the owner's `CREATEROLE` allows.
+
+The stacks' request path (`HolosAPI.gate`) is on where stacks are and the
+pin sets `holosAPI.gate: true`, which says the image serves it. The server
+is then the only way from outside Substrate to a stack's actor:
+
+- **Sign-in.** A confidential Keycloak client of its own, `holos-api-gate`,
+  which holos-controller makes, with the authorization code flow (and
+  PKCE, which the server sends), full scope off and its own ID as its
+  tokens' audience, so a gate token is no credential for the API. Its one
+  redirect URI is `https://signin.stacks.<ingress domain>/oauth2/callback`,
+  since Keycloak takes no wildcard in a redirect URI's host; `signin` has
+  no dash, so no stack's `<stack>-<project>` takes it, and the zone's
+  wildcard route already sends it to the plane. holos-controller writes the
+  client's secret into the Secret `holos-api-gate-client`, which the pod
+  mounts read-only and optional, so the pod starts first; the server
+  answers sign-ins 503 until the key is there. Its session cookies are
+  sealed with keys of their own, `current` and `previous` in the Secret
+  `holos-api-gate-session-keys`, which the platform generates once
+  (External Secrets); a rotation writes the old `current` as `previous`.
+  Each stack's host gets a session cookie of its own.
+- **The shim.** Substrate's per-actor names,
+  `<actor>.<project>.ate.<ingress domain>`, would pass the gate. A DENY on
+  the shim's Gateway, `holos-api-actors-deny`, refuses every `stack-*` and
+  `layer-*` host there, and the rule of each claim that opts in to the API
+  names both as `notHosts`.
+- **Who gets in.** A person with a verified email and a role in the
+  stack's project: `get` on `stacks/api`, which the API's viewer role and
+  up grant. The server strips every client copy of the identity headers
+  and sets `X-Auth-Request-Email`, `-User` and `-Preferred-Username`,
+  which `onyx-app` reads. A refused request wakes nothing.
+- **Sleep and wake.** `--idle-timeout=5m`: a stack with no request for
+  five minutes is suspended, and a layer's actor once no awake stack has
+  listed it for as long. `--wake-timeout=2m`: a request to a sleeping
+  stack is held while its layers and then the stack wake.
 
 ### machines-api
 

@@ -802,6 +802,12 @@ import (
 	// platform's stack kinds and the route of the stacks zone to the actor
 	// plane. It needs layers, which the stacks are made on. False or unset
 	// renders none of it.
+	//
+	// gate says the pinned image serves the stacks' request path
+	// (HolosAPI.gate, components/holos-api.cue): the sign-in gate on the
+	// stacks' hosts with its own confidential Keycloak client, and sleep
+	// and wake. It needs stacks. False or unset renders none of it, and the
+	// actor plane answers a stack's host 404.
 	holosAPI?: {
 		config:      #Commit
 		enabled:     bool
@@ -813,6 +819,7 @@ import (
 		actorPlane?: bool
 		layers?:     bool
 		stacks?:     bool
+		gate?:       bool
 	}
 
 	// trustManager is the chart's version, its image's, and the public CA
