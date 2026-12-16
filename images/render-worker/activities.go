@@ -116,7 +116,10 @@ type Activities struct {
 	SiteClones string
 	// SiteEnv is the environment git reads a site with: GIT_SSH_COMMAND,
 	// with the site's read-only deploy key and GitHub's pinned host keys.
-	SiteEnv []string
+	// It reads the key each time, so a key made, or rotated, after the
+	// worker started is taken, and a missing key fails only the steps that
+	// read a site.
+	SiteEnv func() ([]string, error)
 	// Heartbeat is how often a long step heartbeats.
 	Heartbeat time.Duration
 
@@ -240,7 +243,11 @@ func (a *Activities) ResolveHeads(ctx context.Context, req Request) (Heads, erro
 		}
 	}
 	if ok && h.Site == "" {
-		if h.Site, err = a.lsRemote(ctx, site, a.SiteEnv); err != nil {
+		env, err := a.SiteEnv()
+		if err != nil {
+			return h, err
+		}
+		if h.Site, err = a.lsRemote(ctx, site, env); err != nil {
 			return h, fmt.Errorf("the site's main: %w", err)
 		}
 	}
@@ -255,8 +262,12 @@ func (a *Activities) siteClone(ctx context.Context, cluster string) (string, err
 		return "", nil
 	}
 	dir := filepath.Join(a.SiteClones, cluster)
+	env, err := a.SiteEnv()
+	if err != nil {
+		return "", err
+	}
 	git := func(args ...string) error {
-		_, err := a.Run.run(ctx, dir, append([]string{"GIT_TERMINAL_PROMPT=0"}, a.SiteEnv...), nil, "git", args...)
+		_, err := a.Run.run(ctx, dir, append([]string{"GIT_TERMINAL_PROMPT=0"}, env...), nil, "git", args...)
 		return err
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {

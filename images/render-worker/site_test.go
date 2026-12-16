@@ -240,7 +240,7 @@ func siteActivities(t *testing.T, f *siteRun, j *fakeJobs) *Activities {
 	a.Run = f
 	a.Sites = map[string]string{"marina": siteURL}
 	a.SiteClones = t.TempDir()
-	a.SiteEnv = []string{"GIT_SSH_COMMAND=ssh -i key"}
+	a.SiteEnv = func() ([]string, error) { return []string{"GIT_SSH_COMMAND=ssh -i key"}, nil }
 	return a
 }
 
@@ -344,7 +344,7 @@ func TestJobForSite(t *testing.T) {
 	const tmpl = `{"apiVersion":"batch/v1","kind":"Job","spec":{"template":{"spec":{
 	 "initContainers":[{"name":"site","args":["placeholder"]}],
 	 "containers":[{"name":"render","args":["placeholder"]}],
-	 "volumes":[{"name":"work"},{"name":"site-key"}]}}}}`
+	 "volumes":[{"name":"work"},{"name":"site-key"},{"name":"site-tmp"}]}}}}`
 	k := &kubeJobs{namespace: "seabank-render", template: []byte(tmpl)}
 	job, _, err := k.jobFor(Request{Cluster: "marina", Commit: commitA, Site: siteS1}, siteURL)
 	if err != nil {
@@ -365,7 +365,7 @@ func TestJobForSite(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ = json.Marshal(job)
-	if bytes.Contains(b, []byte("initContainers")) || bytes.Contains(b, []byte("site-key")) || bytes.Contains(b, []byte("--site-commit")) {
+	if bytes.Contains(b, []byte("initContainers")) || bytes.Contains(b, []byte("site-key")) || bytes.Contains(b, []byte("site-tmp")) || bytes.Contains(b, []byte("--site-commit")) {
 		t.Errorf("a render with no site: %s", b)
 	}
 	k.template = []byte(jobTemplate)
@@ -419,5 +419,39 @@ func TestCloneSite(t *testing.T) {
 	}
 	if c := sshCommand(key, hosts); !strings.Contains(c, "StrictHostKeyChecking=yes") || !strings.Contains(c, "UserKnownHostsFile="+hosts) || !strings.Contains(c, "IdentitiesOnly=yes") {
 		t.Errorf("ssh command %q", c)
+	}
+}
+
+// TestWorkerStartsWithNoKey: a worker whose site key Secret is not made yet
+// starts; a target with no site resolves, and a site target's step fails
+// naming the credential.
+func TestWorkerStartsWithNoKey(t *testing.T) {
+	dir := t.TempDir()
+	env := map[string]string{
+		"RENDER_WORKER_SOURCE":      "https://example.invalid/distro",
+		"RENDER_WORKER_CLONE":       filepath.Join(dir, "clone"),
+		"RENDER_WORKER_REGISTRY":    filepath.Join(dir, "registry"),
+		"RENDER_WORKER_REGISTRIES":  "marina=quay.marina.example,shipyard=quay.shipyard.example",
+		"RENDER_WORKER_KEY":         filepath.Join(dir, "key"),
+		"RENDER_WORKER_SITES":       "marina=" + siteURL,
+		"RENDER_WORKER_SITE_CLONES": filepath.Join(dir, "sites"),
+		"RENDER_WORKER_SITE_KEY":    filepath.Join(dir, "no-such-key"),
+		"RENDER_WORKER_KNOWN_HOSTS": filepath.Join(dir, "known_hosts"),
+	}
+	a, cleanup, err := workerActivities(func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatalf("the worker did not start: %v", err)
+	}
+	defer cleanup()
+	f := &siteRun{remote: map[string]string{"https://example.invalid/distro": commitB}}
+	a.Run = f
+	if h, err := a.ResolveHeads(context.Background(), Request{Cluster: "shipyard"}); err != nil || h.Commit != commitB {
+		t.Errorf("a target with no site: %+v %v", h, err)
+	}
+	if _, err := a.ResolveHeads(context.Background(), Request{Cluster: "marina"}); err == nil || !strings.Contains(err.Error(), "read credential") {
+		t.Errorf("a site target with no key: %v", err)
+	}
+	if _, err := a.siteClone(context.Background(), "marina"); err == nil || !strings.Contains(err.Error(), "read credential") {
+		t.Errorf("a site clone with no key: %v", err)
 	}
 }

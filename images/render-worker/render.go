@@ -86,11 +86,13 @@ func finish(out []byte, err error, stdout, stderr io.Writer) error {
 // clones the site's repository, whole, since cmd/render's tag counts its
 // commits, into RENDER_WORKER_SITE_DIR/site, and checks out the site commit
 // the promote worker checked. It alone mounts the site's read-only deploy
-// key, which it copies to a file of its own for ssh and removes when it is
-// done, and GitHub's host keys, pinned in the render worker's component.
+// key, which it copies for ssh to a file in $TMPDIR, a volume in memory
+// that only it mounts, never the render's, and removes when it is done; and
+// GitHub's host keys, pinned in the render worker's component.
 //
 // The environment:
 //
+//	TMPDIR                      the init container's own directory, where the key's copy goes
 //	RENDER_WORKER_SITE_DIR      an empty directory the render's container mounts too
 //	RENDER_WORKER_SITE_KEY      the deploy key's private key, a file
 //	RENDER_WORKER_KNOWN_HOSTS   GitHub's host keys, a known_hosts file

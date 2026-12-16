@@ -184,46 +184,65 @@ func parseRegistries(v string) (map[string]string, error) {
 	return m, nil
 }
 
-func runWorker(logger *slog.Logger) error {
-	regs, err := parseRegistries(os.Getenv("RENDER_WORKER_REGISTRIES"))
+// workerActivities reads the promote worker's configuration from getenv. It
+// reads no key: the sites' deploy key is read for each step that reads a
+// site, so a worker whose key Secret is not made yet starts and serves every
+// target, and only a site target's steps fail, naming the key.
+func workerActivities(getenv func(string) string) (*Activities, func(), error) {
+	regs, err := parseRegistries(getenv("RENDER_WORKER_REGISTRIES"))
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	a := &Activities{
-		Source:     os.Getenv("RENDER_WORKER_SOURCE"),
-		Clone:      os.Getenv("RENDER_WORKER_CLONE"),
-		Registry:   os.Getenv("RENDER_WORKER_REGISTRY"),
+		Source:     getenv("RENDER_WORKER_SOURCE"),
+		Clone:      getenv("RENDER_WORKER_CLONE"),
+		Registry:   getenv("RENDER_WORKER_REGISTRY"),
 		Registries: regs,
-		Key:        os.Getenv("RENDER_WORKER_KEY"),
-		PromoteBin: cmp.Or(os.Getenv("RENDER_WORKER_PROMOTE"), "promote"),
+		Key:        getenv("RENDER_WORKER_KEY"),
+		PromoteBin: cmp.Or(getenv("RENDER_WORKER_PROMOTE"), "promote"),
 		Run:        execRunner{},
 	}
 	if a.Source == "" || a.Clone == "" || a.Registry == "" || a.Key == "" || len(regs) == 0 {
-		return errors.New("RENDER_WORKER_SOURCE, RENDER_WORKER_CLONE, RENDER_WORKER_REGISTRY, RENDER_WORKER_REGISTRIES and RENDER_WORKER_KEY must be set")
+		return nil, nil, errors.New("RENDER_WORKER_SOURCE, RENDER_WORKER_CLONE, RENDER_WORKER_REGISTRY, RENDER_WORKER_REGISTRIES and RENDER_WORKER_KEY must be set")
 	}
-	if a.Sites, err = parseSites(os.Getenv("RENDER_WORKER_SITES")); err != nil {
-		return err
+	if a.Sites, err = parseSites(getenv("RENDER_WORKER_SITES")); err != nil {
+		return nil, nil, err
 	}
 	for c := range a.Sites {
 		if _, ok := regs[c]; !ok {
-			return fmt.Errorf("RENDER_WORKER_SITES names %s, which is not a target in RENDER_WORKER_REGISTRIES", c)
+			return nil, nil, fmt.Errorf("RENDER_WORKER_SITES names %s, which is not a target in RENDER_WORKER_REGISTRIES", c)
 		}
 	}
+	cleanup := func() {}
 	if len(a.Sites) > 0 {
-		a.SiteClones = os.Getenv("RENDER_WORKER_SITE_CLONES")
-		key, hosts := os.Getenv("RENDER_WORKER_SITE_KEY"), os.Getenv("RENDER_WORKER_KNOWN_HOSTS")
+		a.SiteClones = getenv("RENDER_WORKER_SITE_CLONES")
+		key, hosts := getenv("RENDER_WORKER_SITE_KEY"), getenv("RENDER_WORKER_KNOWN_HOSTS")
 		if a.SiteClones == "" || key == "" || hosts == "" {
-			return errors.New("RENDER_WORKER_SITES needs RENDER_WORKER_SITE_CLONES, RENDER_WORKER_SITE_KEY and RENDER_WORKER_KNOWN_HOSTS")
+			return nil, nil, errors.New("RENDER_WORKER_SITES needs RENDER_WORKER_SITE_CLONES, RENDER_WORKER_SITE_KEY and RENDER_WORKER_KNOWN_HOSTS")
 		}
 		dir, err := os.MkdirTemp("", "render-worker-ssh-")
 		if err != nil {
-			return err
+			return nil, nil, err
 		}
-		defer os.RemoveAll(dir)
-		if a.SiteEnv, err = sshEnv(dir, key, hosts); err != nil {
-			return err
+		cleanup = func() { os.RemoveAll(dir) }
+		a.SiteEnv = func() ([]string, error) {
+			env, err := sshEnv(dir, key, hosts)
+			if err != nil {
+				return nil, fmt.Errorf("the site's read credential is missing or unreadable; make the Secret docs/render-worker.md, Making the site's credentials, names: %w", err)
+			}
+			return env, nil
 		}
 	}
+	return a, cleanup, nil
+}
+
+func runWorker(logger *slog.Logger) error {
+	a, cleanup, err := workerActivities(os.Getenv)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	regs := a.Registries
 	jobs, err := newKubeJobs(os.Getenv("RENDER_WORKER_JOB_TEMPLATE"))
 	if err != nil {
 		return fmt.Errorf("the render jobs: %w", err)

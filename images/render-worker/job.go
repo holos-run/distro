@@ -217,11 +217,12 @@ func (k *kubeJobs) jobFor(req Request, site string) (map[string]any, string, err
 	}
 	if len(kept) == 0 {
 		delete(podSpec, "initContainers")
-		// The key's volume goes with the container that mounts it.
+		// The key's volume, and the site container's own /tmp, go with
+		// the container that mounts them.
 		if vols, ok := podSpec["volumes"].([]any); ok {
 			var vs []any
 			for _, v := range vols {
-				if m, ok := v.(map[string]any); ok && m["name"] == siteKeyVolume {
+				if m, ok := v.(map[string]any); ok && (m["name"] == siteKeyVolume || m["name"] == siteTmpVolume) {
 					continue
 				}
 				vs = append(vs, v)
@@ -235,8 +236,13 @@ func (k *kubeJobs) jobFor(req Request, site string) (map[string]any, string, err
 	return job, name, nil
 }
 
-// siteKeyVolume is the template's volume of the site's deploy key.
-const siteKeyVolume = "site-key"
+// siteKeyVolume is the template's volume of the site's deploy key, and
+// siteTmpVolume the site container's own /tmp, in memory, where it copies
+// the key.
+const (
+	siteKeyVolume = "site-key"
+	siteTmpVolume = "site-tmp"
+)
 
 func hasSiteContainer(cs []any) bool {
 	for _, c := range cs {
