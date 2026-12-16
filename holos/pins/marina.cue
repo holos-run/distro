@@ -231,6 +231,15 @@ pins: marina: {
 	// From 4d2e576 it packs a container's env into HOLOS_ENV when it passes
 	// Substrate's limit of 32, which the onyx kinds' commands eval first;
 	// its config/ is 7289196's.
+	// The PR previews controller (components/pr-previews.cue), 0.2.0 from
+	// the Publish images workflow: it previews the Onyx fork's pull requests
+	// as onyx-app stacks on the tax-assistant claim's layers data-r1 and
+	// workers-r1 (AI_Native_Lifecycle_With_Coder on the planning board).
+	prPreviews: {
+		version: "0.2.0"
+		digest:  "sha256:9f67373473d06a78b783fedb7c2315d693b44d1039ebf8f555eb4765ea9570a2"
+	}
+
 	holosAPI: {
 		config:  "728919622356c93bc1ddaf520df1b3da97c95184"
 		enabled: true

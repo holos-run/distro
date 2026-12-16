@@ -1,0 +1,23 @@
+apiVersion: security.holos.run/v1alpha1
+kind: ReferenceGrant
+metadata:
+    name: pr-previews-keycloak
+    namespace: keycloak
+spec:
+    from:
+        - group: keycloak.holos.run
+          kind: Client
+          namespace: pr-previews
+        - group: keycloak.holos.run
+          kind: Group
+          namespace: pr-previews
+        - group: keycloak.holos.run
+          kind: GroupAttribute
+          namespace: pr-previews
+        - group: keycloak.holos.run
+          kind: GroupMembership
+          namespace: pr-previews
+    to:
+        - group: keycloak.holos.run
+          kind: Instance
+          name: default

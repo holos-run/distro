@@ -1,0 +1,14 @@
+apiVersion: security.holos.run/v1alpha1
+kind: ReferenceGrant
+metadata:
+    name: pr-previews-editor-membership
+    namespace: pr-previews
+spec:
+    from:
+        - group: keycloak.holos.run
+          kind: GroupMembership
+          namespace: tax-assistant
+    to:
+        - group: keycloak.holos.run
+          kind: Client
+          name: pr-previews
