@@ -26,17 +26,17 @@ import (
 //     unmodified in vendor/<commit>/ by vendor.sh for the commit the
 //     cluster pins (holosAPI.config). The policy's variables are the
 //     platform's own, written over the vendored ones (Writers, below).
-//     b8a0a2bca8f2694c5930bf19a1e552e6f7b796b4's:
+//     728919622356c93bc1ddaf520df1b3da97c95184's:
 //
 //	admission/writers.yaml                             sha256:21c0952a615ad3a651c2e9279c5b4b000556eebd95a3dc6cf980aba625999a3b
 //	crd/api.holos.run_buckets.yaml                     sha256:689e2f1cd8f5c1e9d0d73d63f665c23f129aa61d2f732feb2b6df247e87b8d16
-//	crd/api.holos.run_kinds.yaml                       sha256:461cbcf41a7891e71f113423e2215f67e2bba7e683b0a5670eeb069b82b7d80c
+//	crd/api.holos.run_kinds.yaml                       sha256:d7eaf7084ebe0994c30284af26665d76d92d8f05867bae3a8f187142cf2cac00
 //	crd/api.holos.run_layers.yaml                      sha256:70cf15e18a531c2db099e78e9a05acb6a3367ec83093e7d11ab90c3bf1efa721
 //	crd/api.holos.run_organizations.yaml               sha256:78bd63145b4fab91debc0fc1886751b880b9f7f9226cf46c85bc5b133644436d
 //	crd/api.holos.run_postgresinstances.yaml           sha256:2aa337418e9055ec5abdd1a0674a32ca8adbf1d1834c50a9abb6a6576e9b5c25
-//	crd/api.holos.run_stacks.yaml                      sha256:12689ba66bc059728eeae5e6508924725511367d0e7f5923afb3ea738145785f
+//	crd/api.holos.run_stacks.yaml                      sha256:43e115257342685feebdad0f94a16464aea1cd5e5b71a5813ca932e0adedfa9b
 //	crd/api.holos.run_valkeyinstances.yaml             sha256:429bdbbea0ea714196324a7c5d80059495f76eb82d5b64e6795cee9c6e18822e
-//	rbac/rbac.yaml                                     sha256:10973206bbd488f1d85d4637a76f9d2b86ba1c9a4f348a55c5333254cdf8766e
+//	rbac/rbac.yaml                                     sha256:eb46590f7b66580644f8c5eaa82627a346e2e2aabc2a0a495fcecf8cba7b9cfb
 //
 //   - the API's viewer, editor and admin ClusterRoles on its virtual
 //     subresources, <resource>/api in api.holos.run (HolosAPI.roles), which
@@ -51,8 +51,9 @@ import (
 // wildcard certificate are the ingress-gateway's and private-ca's, from
 // the provider's platform (IngressGateway.providerZones); its SPIFFE ID is
 // on Substrate's router's allowed list (components/substrate); its zone's
-// label and namespace are reserved claim names (Projects.reserved). Nothing
-// routes into the zone yet: the stacks' items do.
+// label and namespace are reserved claim names (Projects.reserved). Where
+// stacks are on, the zone's wildcard goes to the actor plane (Stacks,
+// below), beside each bucket endpoint's own host.
 
 let HA = HolosAPI
 let NS = HA.namespace
@@ -112,6 +113,7 @@ let Args = list.Concat([[
 	Buckets.args,
 	Actors.args,
 	Layers.args,
+	Stacks.args,
 ])
 
 // Buckets is the server's bucket wiring (HolosAPI.buckets), where it is on;
@@ -315,6 +317,45 @@ let Layers = {
 	}
 }
 
+// Stacks is the server's stacks (HolosAPI.stacks), where they are on; empty
+// otherwise, and the server serves no stack.
+//
+//   - --serve-stacks and --stack-domain, the zone: a stack's URI is
+//     https://<stack>-<project>.<zone>. Its images come from the layers'
+//     registries (--layer-image-registry). The server claims each host
+//     with a Lease in its namespace and keeps its finalizer on the Stack
+//     records, which the vendored RBAC grants (config/rbac).
+//   - An HTTPRoute of the zone's wildcard on the zone's listener to the
+//     actor plane. Each bucket endpoint's exact host still goes to its own
+//     route, which Gateway API prefers over the wildcard. The plane answers
+//     a stack's host 404 until the request path that gates and wakes a
+//     stack lands in the server.
+//   - The platform's stack kinds, in namespace (onyx.cue).
+let Stacks = {
+	let S = HA.stacks
+	let On = S.enabled
+	args: [if On {"--serve-stacks"}, if On {"--stack-domain=\(S.domain)"}]
+	resources: {
+		if On {
+			HTTPRoute: (S.route): {
+				metadata: namespace: NS
+				spec: {
+					parentRefs: [{
+						group:       "gateway.networking.k8s.io"
+						kind:        "Gateway"
+						namespace:   IngressGateway.namespace
+						name:        IngressGateway.name
+						sectionName: HA.zone.listener
+					}]
+					hostnames: [HA.zone.wildcard]
+					rules: [{backendRefs: [{name: HA.actors.service, port: 80}]}]
+				}
+			}
+			Kind: _OnyxStackKinds
+		}
+	}
+}
+
 // Rules are the API's roles, by rank, each the one below it and more.
 let Read = [for R in HA.resources.read {"\(R)/api"}]
 let Rules = {
@@ -459,6 +500,7 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 		}
 
 		Layers.resources
+		Stacks.resources
 
 		for RANK, NAME in HA.roles {
 			ClusterRole: (NAME): rules: Rules[RANK]
@@ -552,7 +594,7 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 //   - An HTTPRoute on the zone's listener for each opted-in claim's bucket
 //     endpoint, s3-<claim>.<zone>, to the plane, which forwards it to the
 //     claim's RustFS. One host for each claim, not the zone's wildcard,
-//     which the stacks' own hosts take.
+//     which the stacks' own route takes (Stacks).
 //   - The credential provider's Service, gRPC on its port, whose name is
 //     the egress gateway's --credential-provider-server-name and is in the
 //     servicedns certificate, which names the Services that select the pod.

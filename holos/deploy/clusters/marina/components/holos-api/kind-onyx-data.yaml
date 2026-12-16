@@ -203,4 +203,107 @@ spec:
     - name: USER_AUTH_SECRET
       valueFrom:
         generated: user-auth-secret
+    - name: HOLOS_MEMBER_POSTGRES_USER
+      value: onyx_member
+    - name: HOLOS_MEMBER_POSTGRES_PASSWORD
+      valueFrom:
+        generated: member-postgres-password
+    - name: HOLOS_MEMBER_OPENSEARCH_USERNAME
+      value: onyx_member
+    - name: HOLOS_MEMBER_OPENSEARCH_PASSWORD
+      valueFrom:
+        generated: member-opensearch-password
+  - description: The member connection of the layer's Postgres, Valkey, bucket and
+      OpenSearch, and the secret that signs Onyx's tokens.
+    name: onyx-member
+    takerRoles:
+    - stack
+    values:
+    - name: POSTGRES_HOST
+      valueFrom:
+        dataService:
+          key: host
+          name: db
+    - name: POSTGRES_PORT
+      valueFrom:
+        dataService:
+          key: port
+          name: db
+    - name: POSTGRES_DB
+      valueFrom:
+        dataService:
+          key: database
+          name: db
+    - name: POSTGRES_USER
+      value: onyx_member
+    - name: POSTGRES_PASSWORD
+      valueFrom:
+        generated: member-postgres-password
+    - name: DATABASE_CA_PEM
+      valueFrom:
+        dataService:
+          key: ca.crt
+          name: db
+    - name: REDIS_HOST
+      valueFrom:
+        dataService:
+          key: host
+          name: cache
+    - name: REDIS_PORT
+      valueFrom:
+        dataService:
+          key: port
+          name: cache
+    - name: REDIS_PASSWORD
+      valueFrom:
+        dataService:
+          key: password
+          name: cache
+    - name: REDIS_CA_PEM
+      valueFrom:
+        dataService:
+          key: ca.crt
+          name: cache
+    - name: FILE_STORE_BACKEND
+      value: s3
+    - name: S3_ENDPOINT_URL
+      valueFrom:
+        dataService:
+          key: endpoint
+          name: files
+    - name: S3_AWS_ACCESS_KEY_ID
+      valueFrom:
+        dataService:
+          key: AWS_ACCESS_KEY_ID
+          name: files
+    - name: S3_AWS_SECRET_ACCESS_KEY
+      valueFrom:
+        dataService:
+          key: AWS_SECRET_ACCESS_KEY
+          name: files
+    - name: S3_FILE_STORE_BUCKET_NAME
+      valueFrom:
+        dataService:
+          key: BUCKET_NAME
+          name: files
+    - name: AWS_REGION_NAME
+      valueFrom:
+        dataService:
+          key: AWS_REGION
+          name: files
+    - name: OPENSEARCH_HOST
+      valueFrom:
+        layerHost: true
+    - name: OPENSEARCH_REST_API_PORT
+      value: "80"
+    - name: OPENSEARCH_USE_SSL
+      value: "false"
+    - name: OPENSEARCH_ADMIN_USERNAME
+      value: onyx_member
+    - name: OPENSEARCH_ADMIN_PASSWORD
+      valueFrom:
+        generated: member-opensearch-password
+    - name: USER_AUTH_SECRET
+      valueFrom:
+        generated: user-auth-secret
   type: Layer
