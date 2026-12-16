@@ -900,6 +900,12 @@ func TestAdmissionPolicies(t *testing.T) {
 	foreign = copyObject(newSpace)
 	foreign["spec"].(map[string]any)["editors"] = []any{"user:oidc:jeff"}
 	check(write{name: "an Atespace with a person as editor", as: asArgoCD, method: "POST", obj: foreign, refuse: "user:oidc:jeff is an editor"})
+	// The Holos API server edits only the Atespace of a claim that opts in
+	// to it (HolosAPIClaims, components/project/app_admission.cue), such as
+	// marina's hello-two, which the rendered Atespaces above admit.
+	foreign = copyObject(newSpace)
+	foreign["spec"].(map[string]any)["editors"] = []any{"user:system:serviceaccount:holos-api:holos-api"}
+	check(write{name: "an Atespace with the Holos API server as editor, whose claim does not opt in", as: asArgoCD, method: "POST", obj: foreign, refuse: "user:system:serviceaccount:holos-api:holos-api is an editor"})
 	upd = current(atespace)
 	meta(upd)["finalizers"] = []any{"atespace.substrate.holos.run/finalizer"}
 	check(write{name: "holos-controller adds an Atespace's finalizer", as: asController, method: "PUT", obj: upd})

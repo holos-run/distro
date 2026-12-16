@@ -6118,6 +6118,21 @@ its repository and its push robot, whose credential is the Secret
    imagePullSecret. The Organization reports not Ready until the
    `holos-api` Application has synced the grant for it.
 
+Buckets (`HolosAPI.buckets`) are on where the pin enables holos-api, the
+cluster runs Substrate and the pin sets `holosAPI.rustfs`, the tag and index
+digest of `docker.io/rustfs/rustfs`, whose tag must be the platform's own
+RustFS release (`rustfs.version`). Each project's buckets are in a RustFS
+actor of its own in the project's atespace, which the server makes through
+Substrate's Control API, with a projected token of the API's audience, and
+reaches through Substrate's router, with its pod certificate. A claim that
+sets `holosAPI: true` binds the ClusterRole `holos-api-project-secrets` to
+the server in its namespace, where it writes each bucket's connection
+Secret. The endpoint that Secret names is
+`https://s3-<project>.stacks.<ingress domain>`, in the provider's zone, so a
+stack may not be named `s3` or start with `s3-`. Nothing answers it until
+the item that routes the stacks' names
+(egress-stack-routing-and-credentials-for-actors) does.
+
 ### machines-api
 
 machines-api (holos-run/machines-api) answers a stock fly CLI on the cluster
