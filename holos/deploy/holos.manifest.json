@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "5d17e8ee9ac241bb1d7db57a19678b5707dbc701f68abb909de762078cf3cbad",
+  "tree": "ab399ddc884677adc0b73a0fdd047f5fcf64f8418de14fb20965ee139814da2d",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -13762,14 +13762,14 @@
     {
       "path": "clusters/marina/components/holos-api/resourcegraphdefinition-holos-api-postgres-instance.yaml",
       "digest": {
-        "sha256": "79ab5988647110b732c780227a1b21c2c66e4e3bc52355e0537d715739fad4ea"
+        "sha256": "1ef6b257aff42a68bcc12081a63cc4a5c15467df79b070ebc7db1a13f0a6ec40"
       },
       "component": "marina:holos-api"
     },
     {
       "path": "clusters/marina/components/holos-api/resourcegraphdefinition-holos-api-valkey-instance.yaml",
       "digest": {
-        "sha256": "daee7f01165b33032da8ff3152e6ec5fe077d9b2522470de5644b5a798783dad"
+        "sha256": "f2e374528d58f15e392ecb433333266cfe802189b1e0ea356f599f167c393744"
       },
       "component": "marina:holos-api"
     },

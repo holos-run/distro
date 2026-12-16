@@ -442,7 +442,7 @@ let Postgres = {
 			database: P.database
 			uri:      "postgresql://\(P.owner):{{ .password }}@\(Host):\(P.port)/\(P.database)?sslmode=verify-full"
 		}
-	}).out, [
+	}).out, [...#GraphChild] & [
 		// One instance, TLS alone with the instance's own server
 		// certificate, which names the -rw Service, the only Service made.
 		// No superuser access. The owner is a managed role whose password
@@ -505,6 +505,7 @@ let Postgres = {
 			template: {
 				apiVersion: "postgresql.cnpg.io/v1"
 				kind:       "Database"
+				metadata: labels: LayerLabels
 				spec: {
 					name:   P.database
 					owner:  P.owner
@@ -551,7 +552,7 @@ let Valkey = {
 			port:     "\(V.port)"
 			uri:      "rediss://\(V.username):{{ .password }}@\(Host):\(V.port)"
 		}
-	}).out, [
+	}).out, [...#GraphChild] & [
 		// One replica with TLS alone, its password from a file the command
 		// writes, never an argument, and append-only persistence on a
 		// volume that a delete removes with the StatefulSet. The user may
