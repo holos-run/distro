@@ -43,6 +43,9 @@ cluster that runs the worker).
 | Poll schedule | `poll-main-<cluster>`, one per target, made or updated by the promote worker when it starts: runs `PollMain` every 5 minutes |
 | Push webhook | Deployment `render-hook` in the namespace `seabank-render-hook`, behind `render-worker.<domain>` on the ingress gateway: `render-worker hook` |
 | Hook's Temporal client | the Keycloak Client `temporal-hook-seabank-render`, in the group `/platform/render/temporal/hook`, which holds `seabank-render:write` alone; its token is the Secret `seabank-render-hook-temporal-token` in `seabank-render-hook` |
+| Site | `RenderWorker.sites`: marina renders with the garage's site directory, `ssh://git@github.com/holos-run/garage-site.git` ([The site](#the-site)) |
+| Site's read credential | the Secret `garage-site-read` in `seabank-render`, of type `kubernetes.io/ssh-auth`, key `ssh-privatekey`: a read-only deploy key of holos-run/garage-site alone, made by hand |
+| Site's webhook secret | the Secret `render-hook-site` in `seabank-render-hook`, key `secret`, made by hand |
 
 Only a render Job runs the code of a commit, and only after the promote
 worker ran `promote check-source` on the commit: `main`'s head is the
@@ -68,8 +71,8 @@ itself, and `cmd/render` checks them (`tools.sh check`). A commit that bumps
 a tool fails its render until the image is published again with it
 ([`forks.md`](forks.md), Images) and the pin moves.
 
-The worker needs no GitHub credential. It clones and fetches the public
-distro anonymously, `promote`'s main-head gate reads `main` with `git
+The worker needs no GitHub credential for the distro. It clones and fetches
+the public distro anonymously, `promote`'s main-head gate reads `main` with `git
 ls-remote`, and the pins gate reads the attestations of holos-run/controller
 and holos-run/authenticator from GitHub's REST API without a token, 60 calls
 an hour, one per distinct pinned image and digest, and verifies them offline
@@ -78,10 +81,95 @@ with `gh attestation verify --bundle` (`cmd/verify-pins`).
 It trusts the targets' private roots, from `ClusterRoots`, beside the
 system's and shipyard's own: Go reads every file in `SSL_CERT_DIR`.
 
-A site's overlay is not read: `promote` refuses a candidate rendered with a
-site directory, so the worker holds no overlay credential. When it does, the
-render Job's clone fetches the site's repository beside the distro's, with a
-read credential mounted beside the tokens.
+### The site
+
+A target in `RenderWorker.sites` renders with a site directory
+([`sites.md`](sites.md)), a private repository: marina, with the garage's,
+holos-run/garage-site. Its render is of a pair, a distro commit and a site
+commit, and its tag, its candidate and its attestation name both
+(`cmd/render`, Two artifacts; `cmd/promote`, The attestation). Until marina's
+values move to the site, the site lists marina with no value, and its render
+is byte for byte the committed render.
+
+- **The credential.** git reads the site over ssh with a read-only deploy
+  key of holos-run/garage-site alone, the Secret `garage-site-read`, and
+  checks GitHub's host key against the keys `RenderWorker.site` pins, which
+  the ConfigMap `render-worker-known-hosts` holds, as
+  `https://api.github.com/meta` lists them. Both pods reach `github.com` on
+  22 for it ([Isolation and its limits](#isolation-and-its-limits)).
+- **The render Job.** An init container, `site`, runs `render-worker
+  clone-site`: it clones the site, whole, since the tag counts its commits,
+  into a volume of its own and checks out the site commit. It is the only
+  container that mounts the key, and it removes its copy when it is done,
+  so the code of the distro commit, in the render's container, never holds
+  the key. That container then runs `cmd/render --cluster <cluster>
+  --site-dir <the clone>`. A render of a target with no site has neither the
+  init container nor the key's volume.
+- **The promote worker** keeps a full clone of the site beside the distro's,
+  fetched before each step, and reads `main`'s head of the site with `git
+  ls-remote`. `check-source` checks the site commit before any render, and
+  `promote` checks it again with the render (`site-signed-commit`,
+  `site-on-main`), with `--site-source` and `--site` from the worker's
+  configuration, never the candidate's.
+- **What promote checks.** The site commit is signed by a key in
+  `holos/signing-keys/` at the distro's `main`, the keys a distro commit is
+  checked with, GitHub's web-flow key among them, so a merge in GitHub's UI
+  of the site passes; and it is on the first-parent line of the site's
+  `main`. The `committed-render` gate checks the render against the committed
+  render at the distro commit, which holds the module's example values: a
+  file may differ only where the committed file holds an example value, each
+  example value stands for one value in every file of both artifacts, and
+  each value in its place is one the site's files hold at the site commit
+  (`cmd/promote/substitute.go`). The floor orders the pair: the distro commit
+  descends from the floor's, and the site commit from the floor's site
+  commit. A render with no site cannot follow one with it.
+- **No site value in a public place.** The worker sets no commit status and
+  writes no comment anywhere. A site render's digests and tags, which a
+  per-file sha256 could be searched against the public example render with,
+  go only into the cluster's Quay, the attestation and the workflow's
+  history, which are private. A gate's detail names files, lines and counts,
+  never a value.
+
+#### Making the site's credentials
+
+A platform owner makes the deploy key and the site's webhook secret by hand,
+once, and neither goes into git. The deploy key, read-only, of the site's
+repository alone, in a directory of your own outside any checkout:
+
+```sh
+ssh-keygen -t ed25519 -N '' -C render-worker -f <dir>/garage-site-read
+gh repo deploy-key add <dir>/garage-site-read.pub -R holos-run/garage-site --title render-worker
+KUBECONFIG=$HOME/.config/holos/talos/shipyard/kubeconfig \
+  kubectl -n seabank-render create secret generic garage-site-read \
+  --type=kubernetes.io/ssh-auth --from-file=ssh-privatekey=<dir>/garage-site-read
+rm <dir>/garage-site-read
+```
+
+`gh repo deploy-key add` makes a read-only key unless given
+`--allow-write`; do not give it. The promote worker reads the key when it
+starts, so after a rotation, `kubectl -n seabank-render rollout restart
+deploy/render-worker-promote`; a render Job reads it when it starts.
+
+The site's webhook, with a secret of its own, to the URL the distro's
+webhook sends to (`gh api repos/holos-run/distro/hooks --jq
+'.[].config.url'`):
+
+```sh
+openssl rand -hex 32 > <dir>/render-hook-site
+KUBECONFIG=$HOME/.config/holos/talos/shipyard/kubeconfig \
+  kubectl -n seabank-render-hook create secret generic render-hook-site \
+  --from-file=secret=<dir>/render-hook-site
+gh api -X POST repos/holos-run/garage-site/hooks -f name=web -F active=true \
+  -f 'events[]=push' -f 'config[url]=<the distro webhook URL>' \
+  -f 'config[content_type]=json' -f 'config[insecure_ssl]=0' \
+  -f "config[secret]=$(cat <dir>/render-hook-site)"
+rm <dir>/render-hook-site
+```
+
+GitHub's ping then answers `pong`. The hook reads the secret for every
+request, so it needs no restart. To check the poll alone, disable the
+webhook (`gh api -X PATCH repos/holos-run/garage-site/hooks/<id> -F
+active=false`) and push to the site: the next `poll-main-marina` signals.
 
 ### Identities
 
@@ -103,8 +191,9 @@ would still have kept a workspace between renders.
   attestations and Sigstore's TUF roots from, each target's Quay, the ingress
   gateway (Temporal's frontend, at `temporal-grpc.<domain>`, and
   shipyard's own Quay, by those TLS server names alone) and the Kubernetes
-  API. A render Job reaches GitHub, Go's module proxy and checksum
-  database, `storage.googleapis.com`, where the proxy redirects the download
+  API. With a site, both pods also reach `github.com` on 22, for git over
+  ssh with the site's deploy key. A render Job reaches GitHub, Go's module
+  proxy and checksum database, `storage.googleapis.com`, where the proxy redirects the download
   of some module zips, and each target's Quay: shipyard's own through the
   ingress gateway, by its TLS server name alone, since Cilium sends a
   connection to the gateway's load balancer address from inside the cluster
@@ -133,20 +222,26 @@ would still have kept a workspace between renders.
 
 ## The workflow
 
-`PromoteCluster` takes a cluster and a commit. For each commit it runs:
+`PromoteCluster` takes a cluster and a commit, and for a target with a site
+a site commit too. For each commit, or pair, it runs:
 
 1. `Render`: fetch `main` and run `promote check-source --source <source>
-   --revision <commit>`. A refusal is `SourceRefused`, naming the gates, and
-   no Job starts. Then start a render Job for the cluster and the commit,
-   wait for it, read its pod's termination message, and delete it. Its
-   result is `cmd/render`'s JSON: the commit, the tag, the manifest's
-   digests and the two candidates' digests.
+   --revision <commit>`, and for a target with a site, fetch the site's
+   `main` and add `--site-source <site> --site <clone> --site-revision <site
+   commit>`. A refusal is `SourceRefused`, naming the gates, and no Job
+   starts. Then start a render Job for the cluster and the commit, with the
+   site commit, wait for it, read its pod's termination message, the site
+   container's if that failed, and delete it. Its result is `cmd/render`'s
+   JSON: the commit, the site commit, the tag, the manifest's digests and
+   the two candidates' digests.
 2. `Promote`: fetch `main` and run `promote --candidate - --key cosign.key
    --source <source> --registry <the target's Quay> --main origin/main
    --candidates-registry-config ... --trusted-registry-config ...
    --invocation promote-<cluster>/<run id>`, with the key's password in
-   `COSIGN_PASSWORD`. The source and the registry are the worker's
-   (`RENDER_WORKER_REGISTRIES`), never the candidate's. Its result is
+   `COSIGN_PASSWORD`, and for a target with a site `--site-source <site>
+   --site <clone> --site-main origin/main`. The source, the site and the
+   registry are the worker's (`RENDER_WORKER_REGISTRIES`,
+   `RENDER_WORKER_SITES`), never the candidate's. Its result is
    `promote`'s JSON, `gates[]`, `promoted`, `alreadyPromoted` and `last`,
    whether it promoted or refused.
 
@@ -160,6 +255,16 @@ requested commits on `main`'s first-parent line wins (the `Newest`
 activity), so an older commit requested later never replaces a newer one.
 A request for the commit it just rendered is dropped. After 20 commits in
 one run it continues as new.
+
+For a target with a site, each request is of a pair. A request for the
+heads, from the hook, the poll or a start with no commit, is for `main`'s
+head and the site's `main`'s head, both read with `git ls-remote` when the
+workflow gets to it (`ResolveHeads`), and wins the coalescing as a request
+for `main`'s head does. A request that names a distro commit alone renders
+it with the site's head as it is then. A pair that resolves to the pair it
+just rendered is dropped, so a push to either repository renders once, and
+a push to the site alone renders the same distro commit with the new site
+commit.
 
 It ends when no request is left. It completes if the last commit was
 promoted or already promoted, and fails if the last commit was refused,
@@ -183,9 +288,11 @@ pushes no second attestation, and tags last.
 ### What goes into the history
 
 Only commits, digests, tags and gate results: the request, `cmd/render`'s
-JSON, `promote`'s JSON and the summary. No rendered file and no overlay
-value: every client of the namespace, and the platform's owners with
-Temporal's system read role, can read the history. A failure carries only
+JSON, `promote`'s JSON and the summary, which name the site commit beside
+the distro's. No rendered file and no site value: every client of the
+namespace, and the platform's owners with Temporal's system read role, can
+read the history. The `committed-render` gate's detail on a site render
+counts the example values the site replaced and names none. A failure carries only
 the last line of what failed, cut to 512 bytes; the whole of a render's
 output is in its pod's log while the Job lasts, an hour at most after it
 ends if the worker could not delete it.
@@ -194,8 +301,8 @@ ends if the worker could not delete it.
 
 Three things ask for a render, all with signal-with-start of
 `promote-<cluster>`, so each joins a run that is going and starts one that is
-not: a push to `main` through GitHub's webhook, the poll schedule as the
-webhook's fallback, and a start by hand, below.
+not: a push to `main` of the distro or of a site through GitHub's webhook,
+the poll schedule as the webhook's fallback, and a start by hand, below.
 
 ### The push webhook
 
@@ -207,11 +314,21 @@ gateway, from GitHub's hook ranges (the `hooks` of
 gateway sends it to the `render-hook` Service, and a NetworkPolicy lets
 only the gateway reach the pod.
 
+holos-run/garage-site has a webhook of its own, for push events, JSON, with
+SSL verification, to the same public name, and with a secret of its own, the
+Secret `render-hook-site` (`RenderWorker.hook.sites`).
+
 `render-worker hook`:
 
 - answers 401 unless `X-Hub-Signature-256` is the HMAC-SHA256 of the body
-  under the secret, read from the Secret `render-hook-github` for every
-  request;
+  under one of the secrets, the distro's, read from the Secret
+  `render-hook-github`, or the site's, read from `render-hook-site`, each
+  read for every request. The secret that signed the body names the
+  repository the delivery is for, and the payload's `repository.full_name`
+  must name it too, or the push is ignored, so the site's secret cannot
+  start a render as the distro, or the distro's as the site. A site's secret
+  that cannot be read leaves the distro's pushes working: such a delivery is
+  answered 500;
 - answers 409 to an `X-GitHub-Delivery` it already handled, a redelivery
   among them. It remembers them in memory for 72 hours, so a restart
   forgets them; it runs one replica. A delivery whose signal failed (502)
@@ -219,14 +336,17 @@ only the gateway reach the pod.
 - answers 200 `pong` to a ping and 200 `ignored` to every other event, a
   push to another branch, a tag, another repository's push and the
   deletion of `main`;
-- answers 200 `ignored` to a push to `main` whose `ref` and `after` it
-  already acted on under another delivery ID, or whose `after` is the head
-  it last asked for;
-- answers 202 to a push to `main` once it signalled each target, which
-  `RENDER_HOOK_CLUSTERS` lists (`RenderWorker.targets`).
+- answers 200 `ignored` to a push to `main` whose repository, `ref` and
+  `after` it already acted on under another delivery ID, or whose `after` is
+  the head it last asked for of that repository;
+- answers 202 to a push to the distro's `main` once it signalled each
+  target, which `RENDER_HOOK_CLUSTERS` lists (`RenderWorker.targets`), and
+  to a push to the site's `main` once it signalled each target that renders
+  with the site (`RENDER_HOOK_SITES`).
 
-It asks for `main`'s head, an empty commit, never for the payload's
-`after`, which it uses only to log and to drop a repeat. The workflow resolves `main` with `git
+It asks for the heads, an empty commit, never for the payload's `after`,
+which it uses only to log and to drop a repeat. It reads nothing else of a
+payload: no commit message goes anywhere. The workflow resolves `main` with `git
 ls-remote` when it gets to the request, a request for `main`'s head wins its
 coalescing, and `promote` checks whatever commit it renders. So a payload
 cannot steer a render to any commit but `main`'s head.
@@ -257,11 +377,13 @@ and `after` as well as its delivery ID, and a push whose `after` is the head
 it last asked for starts nothing, so a body replayed under a fresh delivery
 ID is ignored.
 
-The secret is made by hand, never in git. To rotate it, make a new one,
-replace the Secret with `kubectl create secret generic render-hook-github
---from-file=secret=<file> --dry-run=client -o yaml | kubectl replace -f -`,
-and set the same value on the webhook with `gh api -X PATCH
-repos/holos-run/distro/hooks/<id>/config -f secret=...`. The hook reads the
+The secrets are made by hand, never in git. To rotate the distro's, make a
+new one, replace the Secret with `kubectl create secret generic
+render-hook-github --from-file=secret=<file> --dry-run=client -o yaml |
+kubectl replace -f -`, and set the same value on the webhook with `gh api -X
+PATCH repos/holos-run/distro/hooks/<id>/config -f secret=...`; the site's
+the same way, with `render-hook-site` and
+`repos/holos-run/garage-site/hooks/<id>/config`. The two must differ. The hook reads the
 Secret again for every request; the kubelet updates the mounted file within
 a minute or two, and deliveries refused meanwhile can be redelivered.
 
@@ -270,12 +392,14 @@ a minute or two, and deliveries refused meanwhile can be redelivered.
 When it starts, the promote worker creates, or updates, a schedule per
 target, `poll-main-<cluster>`, every `RENDER_WORKER_POLL_INTERVAL` (5
 minutes by default), with overlapping polls skipped. Each poll runs
-`PollMain` on the `promote` queue: `ResolveMain`, then `LastRendered`, which
+`PollMain` on the `promote` queue: `ResolveHeads`, `main`'s head and, for a
+target with a site, the site's `main`'s head, then `LastRendered`, which
 describes the latest run of `promote-<cluster>` and reads, from a closed
-run's result or its failure's details, the commit it tried last. It signals
-for `main`'s head (`SignalPromote`) when no run is kept, when a run is
-running, which coalesces as any request does, or when `main`'s head is not
-the commit the closed run tried last. So a missed delivery is picked up
+run's result or its failure's details, the commit, and the site commit, it
+tried last. It signals for the heads (`SignalPromote`) when no run is kept,
+when a run is running, which coalesces as any request does, or when the
+heads are not the pair the closed run tried last, so a push to the site
+with its webhook disabled is rendered within one interval too. So a missed delivery is picked up
 within one interval, an idle cluster starts no render Job, and a head that
 was refused or failed is not tried again every interval: a new commit on
 `main` or a start by hand tries again.
@@ -299,7 +423,9 @@ kubectl -n seabank-render exec deploy/render-worker-promote -- \
 It prints `workflow promote-marina, run <run id>` to stderr, then the
 summary as JSON, and exits 1 if the last commit was refused or failed.
 Without `--wait` it returns once the request is in. Without `--commit` it
-renders `main`'s head. A start while the cluster's workflow runs joins it,
+renders `main`'s head, and for a target with a site the site's head with it.
+`--site-commit <sha>`, with `--commit`, names the site commit of the pair;
+without it the site's head is taken when the workflow gets to the request. A start while the cluster's workflow runs joins it,
 and `--wait` then waits for that run.
 
 So the exit status and the run's state speak for the run, not for your
@@ -361,16 +487,18 @@ has closed, whatever its end. What fixes each gate:
 | --- | --- |
 | `main-head` | `main` moved, or its head is not signed by a key in `holos/signing-keys/`. Start again; for an unsigned head, push a signed commit. |
 | `candidate` | The registry does not hold what the render reported, or the candidate names another source or registry. Start again, which renders again. |
-| `committed-render` | A file of the candidates is not the committed render of the cluster at the commit: the render lied, or the committed `holos/deploy/` is not what the CUE renders. Find out which before anything else; the detail names the files. |
+| `committed-render` | A file of the candidates is not the committed render of the cluster at the commit: the render lied, or the committed `holos/deploy/` is not what the CUE renders. Find out which before anything else; the detail names the files. For a site render, a file may differ only at the committed file's example values, by values the site's files hold: a site value written in another form, such as base64 or a hash of it, or a site value missing from `network.json`, `clusters/` and `cue/`, is refused, and the detail names the file and the line, or counts the values, never one. |
 | `signed-commit`, `on-main` | The commit is not one Argo CD would sync. Promote a later commit on `main`. |
-| `newer-than-last-promoted` | The commit is not newer than what `trusted` holds. Promote a later commit. With no floor, after a key is removed rather than retired, a platform owner promotes by hand with `--allow-no-floor` (`promotion-registry.md`). |
+| `site-signed-commit`, `site-on-main` | The site commit is not signed by a key in `holos/signing-keys/` at the distro's `main`, or is not on the first-parent line of the site's `main`. Push a signed commit to the site's `main`. |
+| `newer-than-last-promoted` | The commit, or the site commit, is not newer than what `trusted` holds, or a render with no site follows one with a site. Promote a later commit. With no floor, after a key is removed rather than retired, a platform owner promotes by hand with `--allow-no-floor` (`promotion-registry.md`). |
 | `trusted-tag` | The tag in `trusted` names other artifacts. A tag is never moved: find out why before anything else. |
 | `pins` | A pin is not an attested release. Fix the pin on `main` and promote the fix. |
 | `attestation` | The worker's key is not the committed `worker.pub`. Rotate as `promotion-registry.md` says. |
 
 `SourceRefused` comes before any render: the commit is not signed by a key
 in `signing-keys/` at `main`, is not on `main`'s first-parent line, or
-`main`'s head is not signed. Promote a later commit on `main`.
+`main`'s head is not signed; or the site commit is not signed by such a key
+or not on the site's `main`'s first-parent line. Promote a later commit on `main`.
 
 A failure before `promote` decided, such as a render that refused the tools,
 names the error. The render Job's pod log has the rest while the Job lasts:
@@ -385,6 +513,13 @@ Bump `images/render-worker/VERSION`, merge, dispatch Publish images with
 lists. A workflow that runs during the rollout replays on the new worker; a
 change to the workflow's code that is not deterministic for a run in flight
 needs the run to finish first.
+
+`RenderWorker.readsSites` holds the site's wiring, the render Job's site
+container, the key, the host keys and the egress on 22, back until
+`pins.renderWorker` is 0.4.0 or later, the first image that reads a site, so
+a merge of the CUE before the pin moves changes nothing on shipyard. The
+workflow marks its site code with a version (`site-heads`), so a run that
+started on an older worker replays on the code it ran.
 
 The new worker updates each `poll-main-<cluster>` schedule when it starts,
 to its interval and action, so a change to either reaches the schedule with
