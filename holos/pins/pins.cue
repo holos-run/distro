@@ -770,6 +770,13 @@ import (
 	// and sets it serves buckets; without it CreateBucket is UNIMPLEMENTED.
 	// Its version is the platform's own RustFS release (rustfs, above),
 	// pinned here by digest, since Substrate takes an image only by digest.
+	//
+	// actorPlane says the pinned image serves the actors' plumbing
+	// (HolosAPI.actors, components/holos-api.cue): the actor plane, which
+	// answers each actor's in-project name and the bucket endpoint, the
+	// actors' egress policies and the credential provider the egress
+	// gateway calls. It needs buckets (rustfs), since it forwards through
+	// the same router. False or unset renders none of it.
 	holosAPI?: {
 		config:      #Commit
 		enabled:     bool
@@ -778,6 +785,7 @@ import (
 		postgresql?: #Version
 		valkey?:     #Image
 		rustfs?:     #Image
+		actorPlane?: bool
 	}
 
 	// trustManager is the chart's version, its image's, and the public CA

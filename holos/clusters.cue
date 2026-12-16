@@ -221,6 +221,15 @@ import (
 	//     largest image it copies; and timeoutSeconds, the longest one
 	//     image's copy may take. An AppKind's registries add to from for its
 	//     apps (AppKinds, components/app-kinds.cue).
+	// providers.holosAPI.credentials are the platform secrets this cluster
+	// holds of those holos-api gives the kinds as credentials
+	// (HolosAPI.actors.credentials, components/holos-api.cue), each with the
+	// projects whose actors may be given it: holos-api copies only these
+	// into its namespace and names only these to its credential provider,
+	// so a cluster without one renders no copy that could never be ready.
+	// Apart from machinesAPI's list, which it does not read.
+	providers: holosAPI: credentials: [string]: [...string]
+
 	providers: machinesAPI: {
 		organizationMembers: [EMAIL=string]: {}
 		apps: {
@@ -1211,6 +1220,11 @@ clusters: marina: {
 	// The platform project holds the Anthropic key, which the preview kinds'
 	// credential names (Preview_Environments, egress-injects-the-anthropic-key).
 	providers: machinesAPI: apps: platformSecrets: ["anthropic-api-key"]
+	// holos-api gives the same platform secret to its own kinds, from a
+	// copy of its own.
+	// hello-two, the one claim that opts in to holos-api, whose project the
+	// Holos_API milestone's stacks run in until it names another.
+	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two"]
 	// The persistence layer whose live Onyx app the start page links to:
 	// onyx-6fb7-live (components/start).
 	liveLayer: "onyx-6fb7"

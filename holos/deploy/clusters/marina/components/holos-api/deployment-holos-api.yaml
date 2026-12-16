@@ -55,10 +55,22 @@ spec:
         - --router-credential-file=/var/run/ate/router/credential-bundle.pem
         - --rustfs-image=docker.io/rustfs/rustfs:1.0.4@sha256:ed9210d6411d77ffceb70d94b964a3cb7d225983368bc25bebe01e995293dcc2
         - --bucket-endpoint=https://s3-{project}.stacks.marina.bank.internal
+        - --actor-listen=:8081
+        - --actor-issuer=https://idp.ate-system.svc
+        - --cluster-domain=cluster.local
+        - --pod-selector=app.kubernetes.io/name=holos-api
+        - --reserved-service-prefix=holos-api
+        - --credentials-listen=:8443
+        - --credentials-credential-file=/var/run/ate/credentials/credential-bundle.pem
+        - --credentials-client-ca-file=/var/run/ate/credentials/client-ca.pem
+        - --credentials-gateway-id=spiffe://cluster.local/ns/ate-system/sa/atenet-egress
+        - --credential-provider-name=holos-api
+        - --credential-settle=30s
+        - --credential=name=anthropic-api-key,host=api.anthropic.com,header=x-api-key,secret=credential-anthropic-api-key,key=ANTHROPIC_API_KEY,projects=hello-two
         env:
         - name: SSL_CERT_FILE
           value: /etc/private-ca/ca.crt
-        image: quay.marina.bank.internal/holos-api/holos-api:d34cc0e@sha256:c2251c6437b4d1df1ddf45335abde9ea489b19ce1ecb63634eb6ba4017c9fe92
+        image: quay.marina.bank.internal/holos-api/holos-api:d4625b5@sha256:c7155b3c58f87b9b180e727d232b63f89a5b4a92763f44c7763598d192a36ab7
         livenessProbe:
           httpGet:
             path: /healthz
@@ -67,6 +79,10 @@ spec:
         ports:
         - containerPort: 8080
           name: http
+        - containerPort: 8081
+          name: actors
+        - containerPort: 8443
+          name: credentials
         readinessProbe:
           httpGet:
             path: /healthz
@@ -92,6 +108,9 @@ spec:
           readOnly: true
         - mountPath: /var/run/ate/router
           name: router
+          readOnly: true
+        - mountPath: /var/run/ate/credentials
+          name: credentials
           readOnly: true
       imagePullSecrets:
       - name: holos-api-pull
@@ -132,3 +151,16 @@ spec:
                   podcert.ate.dev/canarying: live
               path: router-ca.pem
               signerName: servicedns.podcert.ate.dev/identity
+      - name: credentials
+        projected:
+          sources:
+          - podCertificate:
+              credentialBundlePath: credential-bundle.pem
+              keyType: ECDSAP256
+              signerName: servicedns.podcert.ate.dev/identity
+          - clusterTrustBundle:
+              labelSelector:
+                matchLabels:
+                  podcert.ate.dev/canarying: live
+              path: client-ca.pem
+              signerName: podidentity.podcert.ate.dev/identity

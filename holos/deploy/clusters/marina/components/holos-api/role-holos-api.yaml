@@ -22,3 +22,13 @@ rules:
   verbs:
   - get
   - create
+- apiGroups:
+  - ""
+  resources:
+  - services
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - delete

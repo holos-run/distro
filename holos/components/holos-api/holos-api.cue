@@ -26,7 +26,7 @@ import (
 //     unmodified in vendor/<commit>/ by vendor.sh for the commit the
 //     cluster pins (holosAPI.config). The policy's variables are the
 //     platform's own, written over the vendored ones (Writers, below).
-//     d34cc0e9330cf74f976493e3b8e5e9b56343c1ba's:
+//     d4625b5a2be5322947ebcc2ec934dd3964c2dc1a's:
 //
 //	admission/writers.yaml                             sha256:1713268ac340402220a79f59c49245d7719c573e8b257cf9e5a357ad0bf1961a
 //	crd/api.holos.run_buckets.yaml                     sha256:689e2f1cd8f5c1e9d0d73d63f665c23f129aa61d2f732feb2b6df247e87b8d16
@@ -36,7 +36,7 @@ import (
 //	crd/api.holos.run_postgresinstances.yaml           sha256:2aa337418e9055ec5abdd1a0674a32ca8adbf1d1834c50a9abb6a6576e9b5c25
 //	crd/api.holos.run_stacks.yaml                      sha256:12689ba66bc059728eeae5e6508924725511367d0e7f5923afb3ea738145785f
 //	crd/api.holos.run_valkeyinstances.yaml             sha256:429bdbbea0ea714196324a7c5d80059495f76eb82d5b64e6795cee9c6e18822e
-//	rbac/rbac.yaml                                     sha256:c9ae7898731bb293f70f894a3c32fb5039a7c274a282cdfdcd4474816cd10bc7
+//	rbac/rbac.yaml                                     sha256:963126f056bd077124ec5349834fd2a62170249f216e3249219169adc661d1d9
 //
 //   - the API's viewer, editor and admin ClusterRoles on its virtual
 //     subresources, <resource>/api in api.holos.run (HolosAPI.roles), which
@@ -110,6 +110,7 @@ let Args = list.Concat([[
 	[if HA.dataServices.enabled {"--postgres-version=\(HA.dataServices.postgres.majorVersion)"}],
 	[if HA.dataServices.enabled {"--valkey-version=\(HA.dataServices.valkey.majorVersion)"}],
 	Buckets.args,
+	Actors.args,
 ])
 
 // Buckets is the server's bucket wiring (HolosAPI.buckets), where it is on;
@@ -196,6 +197,85 @@ let Buckets = {
 	patches: [if On for X in Set.patches {X}]
 }
 
+// Actors is the server's actor plane, the actors' egress and its credential
+// provider (HolosAPI.actors), where they are on; empty otherwise.
+//
+//   - The actor plane on its own port, actors, with Substrate's actor JWT
+//     issuer, whose certificate chains to the servicedns bundle the
+//     Control API's volume already holds; the cluster's DNS domain, under
+//     which the in-project names are; and the server's own pods' labels,
+//     which each name's Service selects.
+//   - The credential provider on its own port, credentials, its serving
+//     certificate from the servicedns signer and the pod identity signer's
+//     bundle, which the egress gateway's certificate chains to, in the
+//     volume credentials, a JSON patch of the Deployment, as the router's
+//     volume is; the gateway's SPIFFE ID; how long a policy settles; and
+//     each credential the cluster holds, from its copy credential-<name>.
+let Actors = {
+	let A = HA.actors
+	let C = A.credentials
+	let Set = {
+		args: list.Concat([[
+			"--actor-listen=:\(A.port)",
+			"--actor-issuer=\(A.issuer)",
+			"--cluster-domain=\(A.clusterDomain)",
+			"--pod-selector=\(A.podSelector)",
+			"--reserved-service-prefix=\(A.reservedServicePrefix)",
+			"--credentials-listen=:\(C.port)",
+			"--credentials-credential-file=\(C.dir)/\(C.credentialFile)",
+			"--credentials-client-ca-file=\(C.dir)/\(C.clientCAFile)",
+			"--credentials-gateway-id=\(C.gatewayID)",
+			"--credential-provider-name=\(C.provider)",
+			"--credential-settle=\(C.settleSeconds)s",
+		], [for N in C.held {
+			let P = C.platformSecrets[N]
+			"--credential=" + strings.Join(list.Concat([
+				["name=\(N)", "host=\(P.host)", "header=\(P.header)"],
+				[if P.prefix != "" {"prefix=\(P.prefix)"}],
+				["secret=\((C.#Secret & {name: N}).out)", "key=\(P.key)"],
+				["projects=" + strings.Join(list.SortStrings(C.projects[N]), ";")],
+			]), ",")
+		}]])
+		ports: [
+			{name: "actors", containerPort: A.port},
+			{name: "credentials", containerPort: C.port},
+		]
+		mounts: [{name: "credentials", mountPath: C.dir, readOnly: true}]
+		patches: [{
+			target: {
+				group:     "apps"
+				kind:      "Deployment"
+				name:      Name
+				namespace: NS
+			}
+			patch: yaml.Marshal([{
+				op:   "add"
+				path: "/spec/template/spec/volumes/-"
+				value: {
+					name: "credentials"
+					projected: sources: [
+						{podCertificate: {
+							signerName:           Substrate.signers.serviceDNS
+							keyType:              "ECDSAP256"
+							credentialBundlePath: C.credentialFile
+						}},
+						{clusterTrustBundle: {
+							signerName: Substrate.signers.podIdentity
+							labelSelector: matchLabels: "podcert.ate.dev/canarying": "live"
+							path: C.clientCAFile
+						}},
+					]
+				}
+			}])
+		}]
+	}
+	let On = A.enabled
+	args: [if On for X in Set.args {X}]
+	ports: [if On for X in Set.ports {X}]
+	mounts: [if On for X in Set.mounts {X}]
+	patches: [if On for X in Set.patches {X}]
+}
+
 // Rules are the API's roles, by rank, each the one below it and more.
 let Read = [for R in HA.resources.read {"\(R)/api"}]
 let Rules = {
@@ -246,7 +326,7 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 			}
 			patch: yaml.Marshal([{op: "replace", path: "/spec/variables", value: Writers}])
 		},
-	], Buckets.patches])
+	], Buckets.patches, Actors.patches])
 
 	resources: {
 		// The data service graphs and their guard, where the pin names
@@ -288,8 +368,8 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 							image: HA.image
 							args:  Args
 							env: [{name: "SSL_CERT_FILE", value: "\(CAMount)/\(PrivateCA.bundleKey)"}]
-							ports: [{name: "http", containerPort: HA.port}]
-							volumeMounts: list.Concat([[{name: "private-ca", mountPath: CAMount, readOnly: true}], Buckets.mounts])
+							ports: list.Concat([[{name: "http", containerPort: HA.port}], Actors.ports])
+							volumeMounts: list.Concat([[{name: "private-ca", mountPath: CAMount, readOnly: true}], Buckets.mounts, Actors.mounts])
 							livenessProbe: httpGet: {
 								path: "/healthz"
 								port: "http"
@@ -333,6 +413,10 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 				hostnames: [HA.host]
 				rules: [{backendRefs: [{name: Name, port: HA.port}]}]
 			}
+		}
+
+		if HA.actors.enabled {
+			_ActorResources
 		}
 
 		for RANK, NAME in HA.roles {
@@ -417,3 +501,75 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 	}
 }).artifact
 }]
+
+// _ActorResources are the actor plane's and the credential provider's
+// objects (HolosAPI.actors), where they are on:
+//
+//   - The plane's Service, port 80 to the actors port, which the bucket
+//     endpoints' routes send to. The in-project names' Services are the
+//     server's own, made as it makes the actors, not rendered here.
+//   - An HTTPRoute on the zone's listener for each opted-in claim's bucket
+//     endpoint, s3-<claim>.<zone>, to the plane, which forwards it to the
+//     claim's RustFS. One host for each claim, not the zone's wildcard,
+//     which the stacks' own hosts take.
+//   - The credential provider's Service, gRPC on its port, whose name is
+//     the egress gateway's --credential-provider-server-name and is in the
+//     servicedns certificate, which names the Services that select the pod.
+//   - For each credential the cluster holds, a copy of the platform secret
+//     in this namespace, credential-<name>, by an ExternalSecret through a
+//     store that may read those platform secrets alone. Until the platform
+//     secret is written the copy reports an error, and the credential
+//     provider answers NOT_FOUND, which the gateway turns into a 403.
+_ActorResources: {
+	let A = HA.actors
+	let C = A.credentials
+	Service: (A.service): {
+		metadata: namespace: NS
+		spec: {
+			selector: Labels
+			ports: [{name: "http", port: 80, targetPort: "actors"}]
+		}
+	}
+	for CLAIM in A.claims {
+		let Host = strings.Replace(HA.buckets.endpoint, "{project}", CLAIM, 1)
+		HTTPRoute: "s3-\(CLAIM)": {
+			metadata: namespace: NS
+			spec: {
+				parentRefs: [{
+					group:       "gateway.networking.k8s.io"
+					kind:        "Gateway"
+					namespace:   IngressGateway.namespace
+					name:        IngressGateway.name
+					sectionName: HA.zone.listener
+				}]
+				hostnames: [strings.TrimPrefix(Host, "https://")]
+				rules: [{backendRefs: [{name: A.service, port: 80}]}]
+			}
+		}
+	}
+	Service: (C.service): {
+		metadata: namespace: NS
+		spec: {
+			selector: Labels
+			ports: [{name: "credentials", port: C.port, targetPort: "credentials", appProtocol: "grpc"}]
+		}
+	}
+	if len(C.held) > 0 {
+		(#ScopedSecretStore & {
+			name:      C.store
+			namespace: NS
+			secrets:   C.held
+		}).resources
+	}
+	for N in C.held {
+		ExternalSecret: ((C.#Secret & {name: N}).out): {
+			metadata: namespace: NS
+			spec: {
+				refreshInterval: "1h"
+				secretStoreRef: {kind: "SecretStore", name: C.store}
+				target: creationPolicy: "Owner"
+				data: [{secretKey: C.platformSecrets[N].key, remoteRef: {key: N, property: C.platformSecrets[N].key}}]
+			}
+		}
+	}
+}

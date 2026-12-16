@@ -551,7 +551,9 @@ let Patches = [
 	// machines-api resolves the kinds' credentials
 	// (MachinesAPI.credentials), machines-api, which serves the URIs of its
 	// own host, machines.holos.run, with a servicedns certificate as the
-	// bundled one does.
+	// bundled one does; and, where holos-api serves the actors' credentials
+	// (HolosAPI.actors), holos-api, which serves the URIs of its own host,
+	// holos-api, the same way.
 	(#ContainerPatch & {
 		kind:      "Deployment"
 		name:      "atenet-egress"
@@ -572,6 +574,10 @@ let Patches = [
 			"--credential-provider-name=\(MachinesAPI.credentials.provider)",
 			"--credential-provider-address=\(MachinesAPI.credentials.address)",
 			"--credential-provider-server-name=\(MachinesAPI.credentials.host)",
+		] {A}], [if HolosAPI.actors.enabled for A in [
+			"--credential-provider-name=\(HolosAPI.actors.credentials.provider)",
+			"--credential-provider-address=\(HolosAPI.actors.credentials.address)",
+			"--credential-provider-server-name=\(HolosAPI.actors.credentials.host)",
 		] {A}], [
 			"--credential-provider-ca-file=/run/servicedns.podcert.ate.dev/trust-bundle.pem",
 			"--credential-provider-client-cert=/run/podidentity.podcert.ate.dev/credential-bundle.pem",

@@ -241,7 +241,8 @@ func checkCredentialsRender(t *testing.T, cluster, components string, on, held b
 		}
 	}
 	// The gateway pairs each provider's name, address and server name by
-	// their order, so machines-api's are each the second.
+	// their order, so machines-api's are each the second. holos-api's may
+	// follow (TestHolosAPIActorPlane).
 	var names, addrs []string
 	for _, a := range args {
 		if v, ok := strings.CutPrefix(a, "--credential-provider-name="); ok {
@@ -251,7 +252,7 @@ func checkCredentialsRender(t *testing.T, cluster, components string, on, held b
 			addrs = append(addrs, v)
 		}
 	}
-	if len(names) != 2 || names[1] != credentialsProvider || len(addrs) != 2 || addrs[1] != credentialsAddress {
+	if len(names) < 2 || names[1] != credentialsProvider || len(addrs) != len(names) || addrs[1] != credentialsAddress {
 		t.Errorf("%s: atenet-egress providers %v at %v", cluster, names, addrs)
 	}
 }

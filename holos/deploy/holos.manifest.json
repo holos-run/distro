@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "6eafdfa4d0e1c6f8718dd10f9cc4468e51b65d69e51004a25e3acdbcc95d3576",
+  "tree": "8d4a781a879aa43c6fe397395fefe288bca5f12bdea2b9b2a604e3a8f5860eed",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -13902,7 +13902,14 @@
     {
       "path": "clusters/marina/components/holos-api/deployment-holos-api.yaml",
       "digest": {
-        "sha256": "d0dcc22cf8ec049b0be2e2853cb92546e369d25b882c5f405f83a8ff4fe34e5e"
+        "sha256": "e00733ea6d15fcd4f49bcc6e8dce51fa6922d581d528e6b3c05f453f12a83924"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/externalsecret-credential-anthropic-api-key.yaml",
+      "digest": {
+        "sha256": "a45cdbd64588b70719be9f70af5a903c1f775f5ba47f565ee1457482da2ad761"
       },
       "component": "marina:holos-api"
     },
@@ -13910,6 +13917,13 @@
       "path": "clusters/marina/components/holos-api/httproute-holos-api.yaml",
       "digest": {
         "sha256": "a046e1d92e239c4a3c6f6d7685548df7293d68ade22d0ba2ebae670dbd582382"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/httproute-s3-hello-two.yaml",
+      "digest": {
+        "sha256": "0f51eba5012f63edf4e87b399acc18b83d2dc2380d88bc697b58cbcb8d6994f7"
       },
       "component": "marina:holos-api"
     },
@@ -13949,9 +13963,16 @@
       "component": "marina:holos-api"
     },
     {
+      "path": "clusters/marina/components/holos-api/role-holos-api-platform-reader.yaml",
+      "digest": {
+        "sha256": "d2f7abf96cc1a165477b8d617a192b21e0f5f7ca7fc3f933d05e8447c42cee9d"
+      },
+      "component": "marina:holos-api"
+    },
+    {
       "path": "clusters/marina/components/holos-api/role-holos-api.yaml",
       "digest": {
-        "sha256": "d1ce81260be0ed7ab2c1898848e2b8f1efe4429a5e2bad91f02aa3f1ba2d722c"
+        "sha256": "92ab8ea2af3978bde59f3f752a5d36beff3bcb2e15bdac71cdf16a9fec2b7044"
       },
       "component": "marina:holos-api"
     },
@@ -13963,6 +13984,13 @@
       "component": "marina:holos-api"
     },
     {
+      "path": "clusters/marina/components/holos-api/rolebinding-holos-api-platform-reader.yaml",
+      "digest": {
+        "sha256": "4a8c21c9e9a14c8bf06fbfa381d888e8cdc317f04911d24856abd54576c1dda8"
+      },
+      "component": "marina:holos-api"
+    },
+    {
       "path": "clusters/marina/components/holos-api/rolebinding-holos-api.yaml",
       "digest": {
         "sha256": "67d2ac204a0d761d0a5c8447a6df3c2046b373ffa4894ae1af6d64a3766ba1c1"
@@ -13970,9 +13998,37 @@
       "component": "marina:holos-api"
     },
     {
+      "path": "clusters/marina/components/holos-api/secretstore-platform.yaml",
+      "digest": {
+        "sha256": "a689dbe4323f4545469cef2f71db619dc8206d934a62748138db8aa3d5d90585"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/service-holos-api-actors.yaml",
+      "digest": {
+        "sha256": "a7d21a7efd6d4f78490470c2220e8f0f42a56eebb5dfa8ad508e09dda6775584"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/service-holos-api-credentials.yaml",
+      "digest": {
+        "sha256": "14a27984ffabc605cd3f84006280a70be3b8ba0b7df80714bf2b1f11c119b659"
+      },
+      "component": "marina:holos-api"
+    },
+    {
       "path": "clusters/marina/components/holos-api/service-holos-api.yaml",
       "digest": {
         "sha256": "05fff3b01d90b25bf325f7ef932756e03e782fd6b5db3fff6e767817aef76599"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/serviceaccount-holos-api-platform-reader.yaml",
+      "digest": {
+        "sha256": "982798cd24acb5be675d057e68b78db036b4b77828f435adb0539f91209ba9f3"
       },
       "component": "marina:holos-api"
     },
@@ -20160,7 +20216,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
-        "sha256": "e00ba0548e9061b7fe5f5b9c3b658186f294934913b80959bc38866b157c0681"
+        "sha256": "2ba1aa292ee27ff887e3f8b512908a01c1adaa31311c09fde7beaf9fcc7d97b4"
       },
       "component": "marina:substrate"
     },
