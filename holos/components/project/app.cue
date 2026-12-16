@@ -1238,9 +1238,12 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 							name:       "kro"
 							expression: "request.userInfo.username == '\(K.username)'"
 						},
+						// Nor the children of another enabled provider's
+						// compositions, such as holos-api's data service
+						// graphs, which its own guard holds (KRO.app.guard).
 						{
 							name:       "not-an-app-child"
-							expression: "!(\(MG.child))"
+							expression: "!(\(strings.Join([MG.child, for N, _ in ProviderPlatforms if N != "machinesAPI" if K.app.guard[N] != _|_ {K.app.guard[N].child}], " || ")))"
 						},
 					]
 					validations: [{

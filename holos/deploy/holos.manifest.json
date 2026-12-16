@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "d387dc55a0bebc15f5ce7d09ea2597a7b36a8709940b8465a53e5fad08253f18",
+  "tree": "bc4b07742dc73f74370435cbb0dcbfea63f413b3d0ad25fc48de8f2dadd1ec7d",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -11163,7 +11163,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-kro-app-kinds-guard.yaml",
       "digest": {
-        "sha256": "ba9469bb0df6c32b43b21baac43c0a4fbbbf46e4e80453d759f0b4f7ca7601ed"
+        "sha256": "fc7e97f346a1b3ca4a492bc97722143662c01be7fd4782a9529b8ab336f1ee39"
       },
       "component": "marina:app-definition"
     },
@@ -13578,6 +13578,20 @@
       "component": "marina:hello"
     },
     {
+      "path": "clusters/marina/components/holos-api/certificaterequestpolicy-holos-api-data-service-ca.yaml",
+      "digest": {
+        "sha256": "957502a8316c67659c2502d29fc628d6a0ac4181bff687b2450e3628aa0a1c6f"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/certificaterequestpolicy-holos-api-data-service-server.yaml",
+      "digest": {
+        "sha256": "fe578bbad242497d5ac2809d474c7d38891233ed5dd15774787493678a6ffab9"
+      },
+      "component": "marina:holos-api"
+    },
+    {
       "path": "clusters/marina/components/holos-api/client-holos-api-login.yaml",
       "digest": {
         "sha256": "f246df64b04938fbe5cf58dcf1a2d6264eb5e582fed181cb1f200a540b29e364"
@@ -13588,6 +13602,13 @@
       "path": "clusters/marina/components/holos-api/client-holos-api-mcp.yaml",
       "digest": {
         "sha256": "e5d3a90aaa1f4ae0226867bd4168b2c66ef36e5fed7b0e086e079898a298e3d8"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/clusterrole-approver-policy:holos-api.yaml",
+      "digest": {
+        "sha256": "fa8421d341f9a49e5423c1b7c15e120d359b30cafa3c0cb248ce957f30f719fa"
       },
       "component": "marina:holos-api"
     },
@@ -13615,7 +13636,28 @@
     {
       "path": "clusters/marina/components/holos-api/clusterrole-holos-api.yaml",
       "digest": {
-        "sha256": "feaa175aae743a4bdd8a88bcff498d6c11a67f65f5f9816ece309b3d98118a0b"
+        "sha256": "2e3aa01dca77a1e124b68beed7d5f590af6ab4d5fe5a4eb5ed0d4c67316095f3"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/clusterrole-kro:holos-api.yaml",
+      "digest": {
+        "sha256": "6f1b550fe9529c3bde5f3c00d4fee768bb5d01b5633f6f9b1f6171f246f17b56"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/clusterrole-kro:holos-api:children.yaml",
+      "digest": {
+        "sha256": "36064c1cf4d60dd8438a5d5164d40657f6ccac5999845b3c540b0b076ccb3472"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/clusterrolebinding-approver-policy:holos-api.yaml",
+      "digest": {
+        "sha256": "bb96c62e72c45ed6c47ec1999cab7de78ee97fdfb15397531afc6ad6e354d789"
       },
       "component": "marina:holos-api"
     },
@@ -13678,7 +13720,7 @@
     {
       "path": "clusters/marina/components/holos-api/deployment-holos-api.yaml",
       "digest": {
-        "sha256": "2d50c8f60a1eb29665a19b48384072c0578dcb9a4eff354cff573f3ed70df00d"
+        "sha256": "c494370b1c9dc1a097591dd2afa8fd61863ab97c307f06bc1bac3e34aa748253"
       },
       "component": "marina:holos-api"
     },
@@ -13707,6 +13749,20 @@
       "path": "clusters/marina/components/holos-api/referencegrant-holos-api-pull.yaml",
       "digest": {
         "sha256": "21fdab563960032bd18a647923e8d3ee958a5dbf55a5efc5f7287abd858e533b"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/resourcegraphdefinition-holos-api-postgres-instance.yaml",
+      "digest": {
+        "sha256": "79ab5988647110b732c780227a1b21c2c66e4e3bc52355e0537d715739fad4ea"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/resourcegraphdefinition-holos-api-valkey-instance.yaml",
+      "digest": {
+        "sha256": "daee7f01165b33032da8ff3152e6ec5fe077d9b2522470de5644b5a798783dad"
       },
       "component": "marina:holos-api"
     },
@@ -13753,9 +13809,37 @@
       "component": "marina:holos-api"
     },
     {
+      "path": "clusters/marina/components/holos-api/validatingadmissionpolicy-kro-holos-api-guard.yaml",
+      "digest": {
+        "sha256": "9d352cdaaf54bc5582f75e30e8fafb7796de0f55e1ab3b688976fbcc4e4c5bb9"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/validatingadmissionpolicy-kro-holos-api-kinds-guard.yaml",
+      "digest": {
+        "sha256": "aa3451fb5c74f1272d5effc9ab9083fbf07a1a9dd695d5290efb2a21ab9d321c"
+      },
+      "component": "marina:holos-api"
+    },
+    {
       "path": "clusters/marina/components/holos-api/validatingadmissionpolicybinding-api-holos-run-writers.yaml",
       "digest": {
         "sha256": "3aae14ad51947b2864c87592cc18d087b0c7597f2aeda75241dc939ca6a7de8a"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/validatingadmissionpolicybinding-kro-holos-api-guard.yaml",
+      "digest": {
+        "sha256": "ebee4a99bcc7e1ce632fd08c52ac8d5f26d24f9146ed356d5849426f46b3bc03"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/validatingadmissionpolicybinding-kro-holos-api-kinds-guard.yaml",
+      "digest": {
+        "sha256": "dc0cbeeb9840740a8652ead3729cadce4d217d9808a900306d1547fe6da7d9b7"
       },
       "component": "marina:holos-api"
     },
@@ -15505,7 +15589,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "5fb079e40993b3e4c0e63592f234bb5c3f8f3292523100a17eeca55ecc721f98"
+        "sha256": "e8dff4343c923bd950abc37131980080095b6a1ef1de601f438a3610774ce1c6"
       },
       "component": "marina:kro"
     },
@@ -15519,7 +15603,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-crd-guard.yaml",
       "digest": {
-        "sha256": "fac79f6a1c6ae3bf717e8fee997f1c6b61d9327b3fee707906a5e332784fc456"
+        "sha256": "e223b44e208361da23fe211b695ba4554c858f60e0ef00a54e3608f3f32172d5"
       },
       "component": "marina:kro"
     },

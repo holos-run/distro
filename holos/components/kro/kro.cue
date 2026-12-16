@@ -335,15 +335,17 @@ _Resources: #Resources & {
 			// With the app-definition component, the definitions of the App,
 			// of the two compositions it nests and of the other kinds of app
 			// (KRO.app.others) are the only ones (app_admission.cue holds who
-			// writes one), and so theirs are the only CRDs KRO generates.
+			// writes one), beside those of another enabled provider's own
+			// compositions (KRO.generatedCRDs), and so theirs are the only
+			// CRDs KRO generates.
 			if K.app.enabled {
 				let What = [
 					if len(K.app.others) == 0 && len(K.app.services) == 0 {"the App kind and the compositions it nests"},
 					if len(K.app.services) == 0 {"the kinds of app and the compositions they nest"},
 					"the kinds of app and the compositions they nest, and of the kinds of managed data service",
 				][0]
-				expression:        "request.name in \(json.Marshal(K.app.crds))"
-				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': on this cluster KRO generates the CRDs of \#(What), \#(strings.Join(K.app.crds, ", ")), and no other'"#
+				expression:        "request.name in \(json.Marshal(K.generatedCRDs))"
+				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': on this cluster KRO generates the CRDs of \#(What), \#(strings.Join(K.generatedCRDs, ", ")), and no other'"#
 				reason:            "Forbidden"
 			},
 		]

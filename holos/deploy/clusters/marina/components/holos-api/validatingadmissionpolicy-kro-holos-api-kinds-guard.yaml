@@ -1,0 +1,92 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: kro-holos-api-kinds-guard
+spec:
+  failurePolicy: Fail
+  matchConditions:
+  - expression: request.userInfo.username == 'system:serviceaccount:kro:kro'
+    name: kro
+  - expression: '!((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
+      in ["App","LayerApp","OnyxPreview","OnyxLive","OnyxStandaloneV2","PersistenceLayerV2","Claim","MachinesAPI","ManagedPostgres","ManagedValkey"]
+      && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''machines.holos.run'' || (request.operation == ''DELETE'' ? oldObject :
+      object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') in ["PostgresInstanceGraph","ValkeyInstanceGraph"]
+      && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''api.holos.run'')'
+    name: not-a-composition-child
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - ""
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - serviceaccounts
+      - services
+    - apiGroups:
+      - apps
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - statefulsets
+    - apiGroups:
+      - cert-manager.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - certificates
+      - issuers
+    - apiGroups:
+      - external-secrets.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - externalsecrets
+      - secretstores
+    - apiGroups:
+      - generators.external-secrets.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - passwords
+    - apiGroups:
+      - postgresql.cnpg.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - clusters
+      - databases
+  validations:
+  - expression: "false"
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (has(request.namespace) && request.namespace
+      != '''' ? request.namespace + ''/'' : '''') + request.name + '': only the children
+      of a composition may be of this kind'''
+    reason: Forbidden

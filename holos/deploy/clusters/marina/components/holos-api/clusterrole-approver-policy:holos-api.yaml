@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: approver-policy:holos-api
+rules:
+- apiGroups:
+  - policy.cert-manager.io
+  resourceNames:
+  - holos-api-data-service-ca
+  - holos-api-data-service-server
+  resources:
+  - certificaterequestpolicies
+  verbs:
+  - use

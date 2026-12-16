@@ -1,0 +1,34 @@
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: holos-api-data-service-server
+spec:
+  allowed:
+    dnsNames:
+      required: true
+      validations:
+      - message: must be the full name of the Service of the request's own data service
+          graph, in the request's own namespace
+        rule: self.matches('^(pg-|vk-)[0-9a-f]{16}(-rw)?\\.' + cr.namespace + '\\.svc\\.cluster\\.local$')
+          && (self.startsWith(cr.name.substring(0, 19) + '-rw.') || self.startsWith(cr.name.substring(0,
+          19) + '.'))
+      values:
+      - '*.svc.cluster.local'
+    isCA: false
+    usages:
+    - digital signature
+    - key encipherment
+    - server auth
+  selector:
+    issuerRef:
+      group: cert-manager.io
+      kind: Issuer
+      name: '*-ca'
+    namespace:
+      matchNames:
+      - choria
+      - hello-app
+      - hello-two
+      - practice-manager
+      - previews-team
+      - tax-assistant

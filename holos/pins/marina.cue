@@ -188,15 +188,24 @@ pins: marina: {
 	// layer's members share, so a preview's first deploy finds them there (Thomson_Reuters_Demo,
 	// copy-a-preview-kinds-images-once-for-each-layer). Marina takes it before treasury.
 	// The Holos API (Holos_API, register-holos-api-as-a-deployment-provider-
-	// in-the-distro), off until its first image is in marina's Quay: the
-	// pin makes the private organization holos-api to push it to. To turn
-	// it on, set version and digest to the pushed image's tag and index
-	// digest, and enabled to true (README.md, holos-api).
+	// in-the-distro), on, from its image in marina's Quay, the private
+	// organization holos-api the pin makes; config is the same commit's
+	// config/, vendored (components/holos-api, vendor.sh). From 094e710 it
+	// serves Postgres and Valkey instances through the data service graphs
+	// (managed-postgres-and-valkey-on-namespaced-graphs).
 	holosAPI: {
-		config:  "b51fc6651d7f59fcde3595a819c139047a1cd03a"
+		config:  "094e7105e6cc97e7e6657941ce83264c52e80549"
 		enabled: true
-		version: "5bec0dc"
-		digest:  "sha256:8c8c04dc3b36f4aedbbc32aa3720774e17af35924afa581b147789a5800e6586"
+		version: "094e710"
+		digest:  "sha256:d97172ed61fdd0e6e9abf76b0396eac54147bbae9be59156c2fe45c43e546219"
+		// The API's own Postgres and Valkey instances
+		// (HolosAPI.dataServices), each pinned here apart from any other
+		// component's.
+		postgresql: "18.6-system-trixie"
+		valkey: {
+			version: "8.1.12-alpine"
+			digest:  "sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7"
+		}
 	}
 
 	machinesAPI: {
