@@ -12,10 +12,11 @@
 #
 #   - holosAPI, the holos-api server's ServiceAccount, holos-api in the
 #     holos-api namespace. It writes every kind. A project's own Kinds are
-#     written through it alone.
+#     written through it alone, and it makes a layer's data services and
+#     labels each with api.holos.run/layer.
 #   - kro, KRO's controller, the ServiceAccount kro in the kro namespace
-#     (distro holos/components/kro.cue, KRO.username). A layer's graph makes
-#     the layer's data services and labels each with api.holos.run/layer.
+#     (distro holos/components/kro.cue, KRO.username), which expands the
+#     data services' graphs.
 #   - argoCD, Argo CD's application controller, which syncs the platform's
 #     Kinds that the distro's CUE renders into the holos-api namespace. It may
 #     write Kinds in that namespace and nothing else.

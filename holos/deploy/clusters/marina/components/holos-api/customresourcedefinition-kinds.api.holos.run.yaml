@@ -64,6 +64,25 @@ spec:
                 items:
                   description: Container is a container of what a kind makes.
                   properties:
+                    args:
+                      description: args are the arguments to the entrypoint. Empty
+                        keeps the image's.
+                      items:
+                        maxLength: 4096
+                        type: string
+                      maxItems: 64
+                      type: array
+                      x-kubernetes-list-type: atomic
+                    command:
+                      description: |-
+                        command is the entrypoint the container runs in place of the image's.
+                        Empty keeps the image's entrypoint.
+                      items:
+                        maxLength: 4096
+                        type: string
+                      maxItems: 64
+                      type: array
+                      x-kubernetes-list-type: atomic
                     cpu:
                       description: |-
                         cpu is the CPU the container gets, as a Kubernetes quantity such as
@@ -108,6 +127,99 @@ spec:
                       maxItems: 16
                       type: array
                       x-kubernetes-list-type: atomic
+                    env:
+                      description: |-
+                        env is the container's environment. A value comes from the kind, a
+                        parameter, a data service of the layer, a value the platform makes
+                        once for the layer, or the layer's own in-project host. The secrets a
+                        container takes from the layers below (secretsTaken) are added to it;
+                        a variable named here wins over a taken key of the same name.
+                      items:
+                        description: |-
+                          EnvVar is a variable of a container's environment, or a key of a secret a
+                          layer gives. At most one of value and valueFrom is set; neither is the
+                          empty string.
+                        properties:
+                          name:
+                            description: name is the variable's name, or the secret's
+                              key.
+                            maxLength: 253
+                            minLength: 1
+                            pattern: ^[A-Za-z_][A-Za-z0-9_.-]*$
+                            type: string
+                          value:
+                            description: value is the literal value.
+                            maxLength: 4096
+                            type: string
+                          valueFrom:
+                            description: valueFrom says where the value comes from.
+                            properties:
+                              dataService:
+                                description: |-
+                                  dataService is a key of the connection of one of the kind's data
+                                  services.
+                                properties:
+                                  key:
+                                    description: |-
+                                      key is a key of the data service's connection Secret: for Postgres
+                                      and Valkey `host`, `port`, `username`, `password`, `uri`, `ca.crt`
+                                      and, for Postgres, `database`; for a Bucket `AWS_ACCESS_KEY_ID`,
+                                      `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` and `BUCKET_NAME`. A Bucket
+                                      also has `endpoint`, the URL of the project's object store that
+                                      actors reach over HTTP, which the platform adds.
+                                    maxLength: 253
+                                    minLength: 1
+                                    type: string
+                                  name:
+                                    description: name is the data service's name in
+                                      the kind.
+                                    maxLength: 63
+                                    minLength: 1
+                                    type: string
+                                required:
+                                - key
+                                - name
+                                type: object
+                              generated:
+                                description: |-
+                                  generated names a random value the platform makes once for the layer
+                                  and keeps for its life, such as an admin password: 32 letters and
+                                  digits. Two references to one name get one value.
+                                maxLength: 63
+                                minLength: 1
+                                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                                type: string
+                              layerHost:
+                                description: |-
+                                  layerHost, when true, is the in-project host name of the layer's own
+                                  actor, which the actors of the layers and stacks above reach over
+                                  HTTP on port 80.
+                                type: boolean
+                              parameter:
+                                description: |-
+                                  parameter is the name of a parameter of the kind; the value is the
+                                  layer's, or the parameter's default.
+                                maxLength: 63
+                                minLength: 1
+                                type: string
+                            type: object
+                            x-kubernetes-validations:
+                            - message: exactly one of parameter, dataService, generated
+                                and layerHost must be set
+                              rule: '[has(self.parameter), has(self.dataService),
+                                has(self.generated), has(self.layerHost)].filter(x,
+                                x).size() == 1'
+                        required:
+                        - name
+                        type: object
+                        x-kubernetes-validations:
+                        - message: at most one of value and valueFrom may be set
+                          rule: '!(has(self.value) && has(self.valueFrom))'
+                      maxItems: 128
+                      type: array
+                      x-kubernetes-list-map-keys:
+                      - name
+                      x-kubernetes-list-type: map
                     image:
                       description: |-
                         image is the image the container runs unless a stack or a layer gives
@@ -520,6 +632,11 @@ spec:
                     - container
                     - probe
                     type: object
+                  timeout:
+                    description: |-
+                      timeout is how long a layer may take, from its creation, to report
+                      ready; a layer that takes longer fails. Unset means no bound.
+                    type: string
                 type: object
                 x-kubernetes-validations:
                 - message: exactly one of probe, condition and logMatch must be set
@@ -559,6 +676,112 @@ spec:
                       maxLength: 63
                       minLength: 1
                       type: string
+                    takerRoles:
+                      description: |-
+                        takerRoles are the roles of the layer kinds that may take the secret,
+                        such as `workers`. Empty means every layer and stack above. A stack,
+                        whose kind has no role, takes a secret only when this is empty, so a
+                        secret of a data service's owner credentials names the layers that
+                        need them and no stack gets it.
+                      items:
+                        maxLength: 63
+                        minLength: 1
+                        pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                        type: string
+                      maxItems: 16
+                      type: array
+                      x-kubernetes-list-type: set
+                    values:
+                      description: |-
+                        values are the secret's keys and where each value comes from, as a
+                        container's env says. The platform writes the secret for each layer
+                        of the kind once the values can be read.
+                      items:
+                        description: |-
+                          EnvVar is a variable of a container's environment, or a key of a secret a
+                          layer gives. At most one of value and valueFrom is set; neither is the
+                          empty string.
+                        properties:
+                          name:
+                            description: name is the variable's name, or the secret's
+                              key.
+                            maxLength: 253
+                            minLength: 1
+                            pattern: ^[A-Za-z_][A-Za-z0-9_.-]*$
+                            type: string
+                          value:
+                            description: value is the literal value.
+                            maxLength: 4096
+                            type: string
+                          valueFrom:
+                            description: valueFrom says where the value comes from.
+                            properties:
+                              dataService:
+                                description: |-
+                                  dataService is a key of the connection of one of the kind's data
+                                  services.
+                                properties:
+                                  key:
+                                    description: |-
+                                      key is a key of the data service's connection Secret: for Postgres
+                                      and Valkey `host`, `port`, `username`, `password`, `uri`, `ca.crt`
+                                      and, for Postgres, `database`; for a Bucket `AWS_ACCESS_KEY_ID`,
+                                      `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` and `BUCKET_NAME`. A Bucket
+                                      also has `endpoint`, the URL of the project's object store that
+                                      actors reach over HTTP, which the platform adds.
+                                    maxLength: 253
+                                    minLength: 1
+                                    type: string
+                                  name:
+                                    description: name is the data service's name in
+                                      the kind.
+                                    maxLength: 63
+                                    minLength: 1
+                                    type: string
+                                required:
+                                - key
+                                - name
+                                type: object
+                              generated:
+                                description: |-
+                                  generated names a random value the platform makes once for the layer
+                                  and keeps for its life, such as an admin password: 32 letters and
+                                  digits. Two references to one name get one value.
+                                maxLength: 63
+                                minLength: 1
+                                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                                type: string
+                              layerHost:
+                                description: |-
+                                  layerHost, when true, is the in-project host name of the layer's own
+                                  actor, which the actors of the layers and stacks above reach over
+                                  HTTP on port 80.
+                                type: boolean
+                              parameter:
+                                description: |-
+                                  parameter is the name of a parameter of the kind; the value is the
+                                  layer's, or the parameter's default.
+                                maxLength: 63
+                                minLength: 1
+                                type: string
+                            type: object
+                            x-kubernetes-validations:
+                            - message: exactly one of parameter, dataService, generated
+                                and layerHost must be set
+                              rule: '[has(self.parameter), has(self.dataService),
+                                has(self.generated), has(self.layerHost)].filter(x,
+                                x).size() == 1'
+                        required:
+                        - name
+                        type: object
+                        x-kubernetes-validations:
+                        - message: at most one of value and valueFrom may be set
+                          rule: '!(has(self.value) && has(self.valueFrom))'
+                      maxItems: 64
+                      type: array
+                      x-kubernetes-list-map-keys:
+                      - name
+                      x-kubernetes-list-type: map
                   required:
                   - name
                   type: object

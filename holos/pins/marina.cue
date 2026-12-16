@@ -224,12 +224,14 @@ pins: marina: {
 	// serves Postgres and Valkey instances through the data service graphs
 	// (managed-postgres-and-valkey-on-namespaced-graphs). From d34cc0e it
 	// serves buckets, each project's on a RustFS actor of its own
-	// (buckets-on-a-rustfs-actor-per-project).
+	// (buckets-on-a-rustfs-actor-per-project). From b8a0a2b it serves layers
+	// that stacks share, each a Substrate actor beside its data services
+	// (stacks-as-ordered-layers).
 	holosAPI: {
-		config:  "d4625b5a2be5322947ebcc2ec934dd3964c2dc1a"
+		config:  "b8a0a2bca8f2694c5930bf19a1e552e6f7b796b4"
 		enabled: true
-		version: "d4625b5"
-		digest:  "sha256:c7155b3c58f87b9b180e727d232b63f89a5b4a92763f44c7763598d192a36ab7"
+		version: "b8a0a2b"
+		digest:  "sha256:a0c60f95d054fa24c2b252de4dd3fbcedc43844a0888e29e4cb34c7ed2e94571"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
@@ -247,6 +249,8 @@ pins: marina: {
 		// The actor plane, the actors' egress and the credential provider
 		// (HolosAPI.actors).
 		actorPlane: true
+		// Layers and the platform's layer kinds (HolosAPI.layers).
+		layers: true
 	}
 
 	machinesAPI: {

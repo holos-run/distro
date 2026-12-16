@@ -187,3 +187,110 @@ func TestHolosAPIActorPlane(t *testing.T) {
 		t.Logf("%s: the actor plane, %d bucket endpoints", cluster, routes)
 	}
 }
+
+// TestHolosAPILayers checks holos-api's layers (HolosAPI.layers,
+// components/holos-api.cue) on every cluster whose server takes
+// --serve-layers: the server takes the actor plane too, which a layer's
+// in-project name and egress go through; every image of the platform's
+// layer kinds, Kinds in holos-api's namespace, is pinned by digest and under
+// a --layer-image-registry prefix, as the server checks a layer's images;
+// every credential a kind names is a --credential of the server; and the
+// worker pods' logs are granted by a RoleBinding in Substrate's workers'
+// namespace alone, never a ClusterRoleBinding. A cluster whose server takes
+// no --serve-layers renders no Kind and no such grant.
+func TestHolosAPILayers(t *testing.T) {
+	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	str := func(v any) string { s, _ := v.(string); return s }
+	list := func(v any) []any { l, _ := v.([]any); return l }
+	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
+	for _, dir := range dirs {
+		cluster := filepath.Base(dir)
+		api := filepath.Join(dir, "components", "holos-api")
+		if _, err := os.Stat(api); err != nil {
+			continue
+		}
+		var serverArgs []string
+		var kinds []map[string]any
+		var bindings []map[string]any
+		for _, o := range decodeAll(t, api) {
+			kind, name := str(o["kind"]), str(obj(o["metadata"])["name"])
+			switch {
+			case kind == "Deployment" && name == "holos-api":
+				for _, c := range list(obj(obj(obj(o["spec"])["template"])["spec"])["containers"]) {
+					if str(obj(c)["name"]) == "holos-api" {
+						for _, a := range list(obj(c)["args"]) {
+							serverArgs = append(serverArgs, str(a))
+						}
+					}
+				}
+			case kind == "Kind":
+				kinds = append(kinds, o)
+			case (kind == "RoleBinding" || kind == "ClusterRoleBinding") && str(obj(o["roleRef"])["name"]) == "holos-api-worker-logs":
+				bindings = append(bindings, o)
+			}
+		}
+		on := slices.Contains(serverArgs, "--serve-layers")
+		if !on {
+			if len(kinds) > 0 || len(bindings) > 0 {
+				t.Errorf("%s: %d Kinds and %d worker log grants render without --serve-layers", cluster, len(kinds), len(bindings))
+			}
+			continue
+		}
+		if !slices.Contains(serverArgs, "--actor-listen=:8081") {
+			t.Errorf("%s: the server serves layers without the actor plane", cluster)
+		}
+		var registries []string
+		credentials := map[string]bool{}
+		for _, a := range serverArgs {
+			if v, ok := strings.CutPrefix(a, "--layer-image-registry="); ok {
+				registries = append(registries, strings.Split(v, ",")...)
+			}
+			if v, ok := strings.CutPrefix(a, "--credential="); ok {
+				for _, kv := range strings.Split(v, ",") {
+					if n, ok := strings.CutPrefix(kv, "name="); ok {
+						credentials[n] = true
+					}
+				}
+			}
+		}
+		if len(registries) == 0 {
+			t.Errorf("%s: the server serves layers with no --layer-image-registry", cluster)
+		}
+		if len(kinds) == 0 {
+			t.Errorf("%s: the server serves layers but no platform Kind renders", cluster)
+		}
+		for _, k := range kinds {
+			name := str(obj(k["metadata"])["name"])
+			if ns := str(obj(k["metadata"])["namespace"]); ns != "holos-api" {
+				t.Errorf("%s: Kind %s is in namespace %q, want holos-api", cluster, name, ns)
+			}
+			spec := obj(k["spec"])
+			for _, c := range list(spec["containers"]) {
+				image := str(obj(c)["image"])
+				if !strings.Contains(image, "@sha256:") {
+					t.Errorf("%s: Kind %s runs %s, which is not pinned by digest", cluster, name, image)
+				}
+				if !slices.ContainsFunc(registries, func(r string) bool { return strings.HasPrefix(image, r) }) {
+					t.Errorf("%s: Kind %s runs %s, under none of the server's registries %v", cluster, name, image, registries)
+				}
+			}
+			for _, c := range list(spec["credentials"]) {
+				if n := str(obj(c)["name"]); !credentials[n] {
+					t.Errorf("%s: Kind %s names the credential %s, which the server does not give", cluster, name, n)
+				}
+			}
+		}
+		if len(bindings) != 1 {
+			t.Errorf("%s: %d grants of holos-api-worker-logs, want one RoleBinding", cluster, len(bindings))
+		}
+		for _, b := range bindings {
+			if str(b["kind"]) != "RoleBinding" || str(obj(b["metadata"])["namespace"]) != "ate-workers" {
+				t.Errorf("%s: holos-api-worker-logs is bound by a %s in %q, want a RoleBinding in ate-workers", cluster, str(b["kind"]), str(obj(b["metadata"])["namespace"]))
+			}
+		}
+		t.Logf("%s: layers, %d platform Kinds, registries %v", cluster, len(kinds), registries)
+	}
+}

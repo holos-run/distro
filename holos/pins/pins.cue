@@ -777,6 +777,13 @@ import (
 	// actors' egress policies and the credential provider the egress
 	// gateway calls. It needs buckets (rustfs), since it forwards through
 	// the same router. False or unset renders none of it.
+	//
+	// layers says the pinned image serves layers that stacks share
+	// (HolosAPI.layers, components/holos-api.cue): --serve-layers, the
+	// registries a layer's images may come from, the grant to read the
+	// worker pods' logs and the platform's layer kinds. It needs the actor
+	// plane, which the layers' in-project names and egress go through.
+	// False or unset renders none of it.
 	holosAPI?: {
 		config:      #Commit
 		enabled:     bool
@@ -786,6 +793,7 @@ import (
 		valkey?:     #Image
 		rustfs?:     #Image
 		actorPlane?: bool
+		layers?:     bool
 	}
 
 	// trustManager is the chart's version, its image's, and the public CA
