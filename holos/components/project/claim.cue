@@ -1231,7 +1231,22 @@ import (
 						name:  AG.name
 					}]
 					action: "ALLOW"
-					rules: [ShimAtespace.rule]
+					// A claim that opts in to the Holos API admits none of
+					// holos-api's actors (HolosAPI.shim): a stack is reached
+					// through the stacks' gate alone, and a layer holds the
+					// owner's credentials.
+					let R = ShimAtespace.rule
+					rules: [
+						if !P.holosAPI {R},
+						if P.holosAPI {
+							from: R.from
+							to: [{operation: {
+								hosts:    R.to[0].operation.hosts
+								notHosts: HolosAPI.shim.hosts
+							}}]
+							when: R.when
+						},
+					]
 				}
 			}
 		}

@@ -234,8 +234,8 @@ pins: marina: {
 	holosAPI: {
 		config:  "728919622356c93bc1ddaf520df1b3da97c95184"
 		enabled: true
-		version: "4d2e576"
-		digest:  "sha256:d2c5e453cc7ab4cb39b57949f8c0e2545f51b9529a645cf88900816c4318379b"
+		version: "6f79373"
+		digest:  "sha256:db2ee2c44056b92bcf7d73e4cacc6c2ad3b8105861685b6decf897b5a0715721"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
@@ -257,6 +257,8 @@ pins: marina: {
 		layers: true
 		// Stacks and the platform's stack kinds (HolosAPI.stacks).
 		stacks: true
+		// The sign-in gate on the stacks zone (HolosAPI.gate).
+		gate: true
 	}
 
 	machinesAPI: {

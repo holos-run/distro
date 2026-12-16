@@ -71,10 +71,16 @@ spec:
         - --layer-image-registry=ghcr.io/holos-run/,docker.io/opensearchproject/,docker.io/onyxdotapp/
         - --serve-stacks
         - --stack-domain=stacks.marina.bank.internal
+        - --gate-client-id=holos-api-gate
+        - --gate-client-secret-file=/var/run/holos-api/gate/client-secret
+        - --gate-session-keys-dir=/var/run/holos-api/gate-session-keys
+        - --gate-signin-label=signin
+        - --idle-timeout=5m
+        - --wake-timeout=2m
         env:
         - name: SSL_CERT_FILE
           value: /etc/private-ca/ca.crt
-        image: quay.marina.bank.internal/holos-api/holos-api:4d2e576@sha256:d2c5e453cc7ab4cb39b57949f8c0e2545f51b9529a645cf88900816c4318379b
+        image: quay.marina.bank.internal/holos-api/holos-api:6f79373@sha256:db2ee2c44056b92bcf7d73e4cacc6c2ad3b8105861685b6decf897b5a0715721
         livenessProbe:
           httpGet:
             path: /healthz
@@ -116,6 +122,12 @@ spec:
         - mountPath: /var/run/ate/credentials
           name: credentials
           readOnly: true
+        - mountPath: /var/run/holos-api/gate
+          name: gate-client
+          readOnly: true
+        - mountPath: /var/run/holos-api/gate-session-keys
+          name: gate-session-keys
+          readOnly: true
       imagePullSecrets:
       - name: holos-api-pull
       securityContext:
@@ -142,6 +154,22 @@ spec:
                   podcert.ate.dev/canarying: live
               path: ca.pem
               signerName: servicedns.podcert.ate.dev/identity
+      - name: gate-client
+        secret:
+          items:
+          - key: client-secret
+            path: client-secret
+          optional: true
+          secretName: holos-api-gate-client
+      - name: gate-session-keys
+        secret:
+          items:
+          - key: current
+            path: current
+          - key: previous
+            path: previous
+          optional: true
+          secretName: holos-api-gate-session-keys
       - name: router
         projected:
           sources:

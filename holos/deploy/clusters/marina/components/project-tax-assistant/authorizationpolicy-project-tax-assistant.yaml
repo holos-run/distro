@@ -17,6 +17,9 @@ spec:
                 hosts:
                     - '*.tax-assistant.ate.marina.bank.internal'
                     - '*.tax-assistant.ate.marina.bank.internal:443'
+                notHosts:
+                    - stack-*
+                    - layer-*
           when:
             - key: request.auth.claims[groups]
               values:

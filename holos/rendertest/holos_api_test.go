@@ -388,3 +388,237 @@ func TestHolosAPIStacks(t *testing.T) {
 		t.Logf("%s: stacks at *.%s, kinds %v", cluster, domain, stackKinds)
 	}
 }
+
+// TestHolosAPIGate checks the stacks' request path (HolosAPI.gate,
+// components/holos-api.cue) on every cluster that renders holos-api: a
+// server that takes --gate-client-id serves stacks; its client,
+// holos-api-gate, is confidential, takes the authorization code flow alone,
+// carries its own ID as its tokens' audience with full scope off, and has
+// one redirect URI, the sign-in host's callback, one label with no dash
+// under the stack domain, which the stacks' wildcard route covers; the
+// client's secret goes to a Secret the pod mounts read-only and optional,
+// at the file --gate-client-secret-file names. A server without
+// --gate-client-id renders no gate client and takes no gate flag.
+func TestHolosAPIGate(t *testing.T) {
+	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	str := func(v any) string { s, _ := v.(string); return s }
+	list := func(v any) []any { l, _ := v.([]any); return l }
+	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
+	for _, dir := range dirs {
+		cluster := filepath.Base(dir)
+		api := filepath.Join(dir, "components", "holos-api")
+		if _, err := os.Stat(api); err != nil {
+			continue
+		}
+		var args []string
+		var mounts, volumes []any
+		var client map[string]any
+		keysGenerated := false
+		for _, o := range decodeAll(t, api) {
+			kind, name := str(o["kind"]), str(obj(o["metadata"])["name"])
+			switch {
+			case kind == "ExternalSecret" && name == "holos-api-gate-session-keys":
+				keysGenerated = true
+			case kind == "Deployment" && name == "holos-api":
+				pod := obj(obj(obj(o["spec"])["template"])["spec"])
+				volumes = list(pod["volumes"])
+				for _, c := range list(pod["containers"]) {
+					if str(obj(c)["name"]) == "holos-api" {
+						for _, a := range list(obj(c)["args"]) {
+							args = append(args, str(a))
+						}
+						mounts = list(obj(c)["volumeMounts"])
+					}
+				}
+			case kind == "Client" && name == "holos-api-gate":
+				client = o
+			}
+		}
+		flag := func(name string) string {
+			for _, a := range args {
+				if v, ok := strings.CutPrefix(a, "--"+name+"="); ok {
+					return v
+				}
+			}
+			return ""
+		}
+		id := flag("gate-client-id")
+		if id == "" {
+			for _, a := range args {
+				if strings.HasPrefix(a, "--gate-") || strings.HasPrefix(a, "--idle-timeout") || strings.HasPrefix(a, "--wake-timeout") {
+					t.Errorf("%s: the server takes %s without --gate-client-id", cluster, a)
+				}
+			}
+			if client != nil {
+				t.Errorf("%s: the gate's client renders without --gate-client-id", cluster)
+			}
+			continue
+		}
+		if !slices.Contains(args, "--serve-stacks") || flag("stack-domain") == "" || flag("actor-listen") == "" {
+			t.Errorf("%s: the gate is on without --serve-stacks, --stack-domain and --actor-listen", cluster)
+		}
+		if client == nil {
+			t.Errorf("%s: the server takes --gate-client-id=%s but no Client holos-api-gate renders", cluster, id)
+			continue
+		}
+		spec := obj(client["spec"])
+		label := flag("gate-signin-label")
+		callback := "https://" + label + "." + flag("stack-domain") + "/oauth2/callback"
+		if label == "" || strings.ContainsAny(label, "-.") {
+			t.Errorf("%s: the sign-in label %q is not one label with no dash", cluster, label)
+		}
+		if str(spec["clientId"]) != id || str(spec["type"]) != "confidential" || spec["standardFlow"] != true ||
+			spec["deviceAuthorizationGrant"] == true || spec["ownAudience"] != true || spec["fullScopeAllowed"] != false {
+			t.Errorf("%s: the gate's client is %v", cluster, spec)
+		}
+		if r := list(spec["redirectUris"]); len(r) != 1 || str(r[0]) != callback {
+			t.Errorf("%s: the gate's redirect URIs are %v, want [%s]", cluster, r, callback)
+		}
+		if len(list(spec["audiences"])) != 0 {
+			t.Errorf("%s: the gate's client adds audiences %v: its tokens must carry its own alone", cluster, spec["audiences"])
+		}
+		secret := obj(spec["secretRef"])
+		file := flag("gate-client-secret-file")
+		var vol map[string]any
+		for _, v := range volumes {
+			if s := obj(obj(v)["secret"]); str(s["secretName"]) == str(secret["name"]) {
+				vol = obj(v)
+			}
+		}
+		if vol == nil {
+			t.Errorf("%s: no volume of the gate's Secret %s", cluster, str(secret["name"]))
+			continue
+		}
+		if obj(vol["secret"])["optional"] != true {
+			t.Errorf("%s: the gate's Secret volume is not optional, so the pod waits for holos-controller", cluster)
+		}
+		found := false
+		for _, m := range mounts {
+			m := obj(m)
+			if str(m["name"]) == str(vol["name"]) && m["readOnly"] == true && file == str(m["mountPath"])+"/"+str(secret["key"]) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s: --gate-client-secret-file=%s is not the key %s of the mounted Secret", cluster, file, str(secret["key"]))
+		}
+		// The session keys are a Secret of their own, generated here and
+		// mounted at --gate-session-keys-dir, never the client's secret.
+		keysDir := flag("gate-session-keys-dir")
+		keysMounted := false
+		for _, v := range volumes {
+			if s := obj(obj(v)["secret"]); str(s["secretName"]) == "holos-api-gate-session-keys" {
+				for _, m := range mounts {
+					if str(obj(m)["name"]) == str(obj(v)["name"]) && str(obj(m)["mountPath"]) == keysDir && keysDir != "" {
+						keysMounted = true
+					}
+				}
+			}
+		}
+		if !keysGenerated || !keysMounted {
+			t.Errorf("%s: the session keys are generated %v and mounted at --gate-session-keys-dir=%q %v", cluster, keysGenerated, keysDir, keysMounted)
+		}
+		t.Logf("%s: gate client %s, callback %s", cluster, id, callback)
+	}
+}
+
+// TestHolosAPIShim checks that Substrate's shim reaches none of holos-api's
+// actors (HolosAPI.shim, components/holos-api.cue) on every cluster whose
+// holos-api serves stacks and that renders the shim's Gateway ate: a DENY
+// on the Gateway of the hosts stack-* and layer-*, and, in every claim that
+// opts in to the Holos API (its RoleBinding of
+// holos-api-project-secrets), an ALLOW rule whose operations name both as
+// notHosts. Without the gate, a person with a token the claim's rule
+// admits could reach a stack's app port with any X-Auth-Request-Email, or a
+// layer that holds the owner's credentials.
+func TestHolosAPIShim(t *testing.T) {
+	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	str := func(v any) string { s, _ := v.(string); return s }
+	list := func(v any) []any { l, _ := v.([]any); return l }
+	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
+	want := []string{"stack-*", "layer-*"}
+	strs := func(v any) []string {
+		var out []string
+		for _, x := range list(v) {
+			out = append(out, str(x))
+		}
+		return out
+	}
+	for _, dir := range dirs {
+		cluster := filepath.Base(dir)
+		api := filepath.Join(dir, "components", "holos-api")
+		if _, err := os.Stat(filepath.Join(dir, "components", "substrate-shim")); err != nil {
+			continue
+		}
+		if _, err := os.Stat(api); err != nil {
+			continue
+		}
+		stacks := false
+		var deny map[string]any
+		for _, o := range decodeAll(t, api) {
+			kind, name := str(o["kind"]), str(obj(o["metadata"])["name"])
+			if kind == "Deployment" && name == "holos-api" {
+				for _, c := range list(obj(obj(obj(o["spec"])["template"])["spec"])["containers"]) {
+					stacks = stacks || slices.Contains(strs(obj(c)["args"]), "--serve-stacks")
+				}
+			}
+			if kind == "AuthorizationPolicy" && name == "holos-api-actors-deny" {
+				deny = o
+			}
+		}
+		if !stacks {
+			continue
+		}
+		if deny == nil {
+			t.Errorf("%s: holos-api serves stacks but no DENY holos-api-actors-deny renders on the shim", cluster)
+		} else {
+			spec := obj(deny["spec"])
+			refs := list(spec["targetRefs"])
+			rules := list(spec["rules"])
+			if str(obj(deny["metadata"])["namespace"]) != "substrate-shim" || str(spec["action"]) != "DENY" ||
+				len(refs) != 1 || str(obj(refs[0])["kind"]) != "Gateway" || str(obj(refs[0])["name"]) != "ate" || len(rules) != 1 {
+				t.Errorf("%s: holos-api-actors-deny is %v", cluster, spec)
+			} else if to := list(obj(rules[0])["to"]); len(to) != 1 || !slices.Equal(strs(obj(obj(to[0])["operation"])["hosts"]), want) ||
+				obj(rules[0])["from"] != nil || obj(rules[0])["when"] != nil {
+				t.Errorf("%s: holos-api-actors-deny's rule is %v, want hosts %v alone", cluster, rules[0], want)
+			}
+		}
+		claims, err := filepath.Glob(filepath.Join(dir, "components", "project-*"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		opted := 0
+		for _, c := range claims {
+			name := strings.TrimPrefix(filepath.Base(c), "project-")
+			in := false
+			var allow map[string]any
+			for _, o := range decodeAll(t, c) {
+				if str(o["kind"]) == "RoleBinding" && str(obj(o["roleRef"])["name"]) == "holos-api-project-secrets" {
+					in = true
+				}
+				if str(o["kind"]) == "AuthorizationPolicy" && str(obj(o["metadata"])["name"]) == "project-"+name &&
+					str(obj(o["metadata"])["namespace"]) == "substrate-shim" {
+					allow = o
+				}
+			}
+			if !in || allow == nil {
+				continue
+			}
+			opted++
+			for _, r := range list(obj(allow["spec"])["rules"]) {
+				for _, to := range list(obj(r)["to"]) {
+					if got := strs(obj(obj(to)["operation"])["notHosts"]); !slices.Equal(got, want) {
+						t.Errorf("%s: project-%s admits holos-api's actors on the shim: notHosts %v, want %v", cluster, name, got, want)
+					}
+				}
+			}
+		}
+		t.Logf("%s: the shim denies %v; %d opted-in claims exclude them", cluster, want, opted)
+	}
+}
