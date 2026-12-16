@@ -14,24 +14,34 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 )
 
-// The hook is render-worker hook: the receiver of GitHub's push webhook for
+// The hook is render-worker hook: the receiver of GitHub's push webhooks for
 // the distro (the Attested_Promotion planning project, interview Q5, Q5a and
-// Q20). It checks GitHub's HMAC signature with the webhook's secret, ignores
-// every event but a push to main of the distro, drops a delivery it has
-// already handled, and asks each target cluster's workflow, promote-<cluster>,
-// for main's head, with signal-with-start, as render-worker start does.
+// Q20) and for each site repository a target renders with (the
+// Private_Site_Overlay planning project, render-on-a-push-to-garage-site).
+// Each repository's webhook has a secret of its own. It checks GitHub's HMAC
+// signature with each configured repository's secret, and the one whose
+// secret signed the body is the repository the delivery is for: the
+// payload's repository.full_name must then name it, or the push is ignored.
+// It ignores every event but a push to that repository's main, drops a
+// delivery it has already handled, and asks each target cluster of that
+// repository, every target for the distro and each target that renders with
+// the site for a site, for the heads: its workflow, promote-<cluster>, with
+// signal-with-start, as render-worker start does.
 //
-// It signals main's head, never the commit the payload names: the workflow
-// resolves main with git ls-remote when it gets to the request, a request
-// for main's head wins its coalescing, and promote checks the commit it
-// renders whatever asked for it. So a payload cannot steer a render to any
-// commit but main's head, and the payload's after is only logged.
+// It signals for the heads, never the commit the payload names: the workflow
+// resolves main, and the site's main, with git ls-remote when it gets to the
+// request, a request for the heads wins its coalescing, and promote checks
+// the commits it renders whatever asked for them. So a payload cannot steer
+// a render to any commit but the heads; the payload's repository and after
+// are only matched and logged, and nothing else of it, no commit message,
+// goes anywhere.
 //
 // It holds the webhook's secret and a Temporal client of its own, and
 // nothing else: no registry token, no key, no Kubernetes API token. The
@@ -41,9 +51,11 @@ import (
 //
 // The environment, beside dial's TEMPORAL_*:
 //
-//	RENDER_HOOK_SECRET_FILE  the webhook's secret, read again for every request
-//	RENDER_HOOK_REPOSITORY   the repository whose pushes count, owner/name
+//	RENDER_HOOK_SECRET_FILE  the distro's webhook secret, read again for every request
+//	RENDER_HOOK_REPOSITORY   the distro, whose pushes count, owner/name
 //	RENDER_HOOK_CLUSTERS     the clusters to render, comma-separated
+//	RENDER_HOOK_SITES        the site repositories, JSON: [{"repository": "<owner/name>",
+//	                         "secretFile": "<file>", "clusters": ["<cluster>"]}], none by default
 //	RENDER_HOOK_ADDRESS      where it listens, :8080 by default
 
 const (
@@ -144,14 +156,21 @@ func (d *deliveries) release(id string) {
 	delete(d.seen, id)
 }
 
+// HookRepo is a repository whose pushes to main ask for renders.
+type HookRepo struct {
+	// Repository is its owner/name.
+	Repository string
+	// Secret returns its webhook's secret.
+	Secret func() ([]byte, error)
+	// Clusters are the clusters each push to its main asks to render.
+	Clusters []string
+}
+
 // Hook is the webhook's handler.
 type Hook struct {
-	// Secret returns the webhook's secret.
-	Secret func() ([]byte, error)
-	// Repository is the repository whose pushes count, owner/name.
-	Repository string
-	// Clusters are the clusters each push to main asks to render.
-	Clusters []string
+	// Repos are the repositories whose pushes count, the distro first, each
+	// with a secret of its own.
+	Repos []HookRepo
 	// Signal asks for a render: signal-with-start of the cluster's
 	// workflow.
 	Signal func(context.Context, Request) error
@@ -162,15 +181,35 @@ type Hook struct {
 	inFlight chan struct{}
 
 	mu sync.Mutex
-	// lastHead is the after of the last push the hook signalled for.
-	lastHead string
+	// lastHead is the after of the last push the hook signalled for, by
+	// repository.
+	lastHead map[string]string
 }
 
 // newHook is a Hook with its delivery record and its request slots.
 func newHook(h *Hook) *Hook {
 	h.seen = newDeliveries()
 	h.inFlight = make(chan struct{}, maxInFlight)
+	h.lastHead = map[string]string{}
 	return h
+}
+
+// signedBy is the repository whose secret signed body, or nil. A secret
+// that cannot be read is an error only when no other secret signed it.
+func (h *Hook) signedBy(body []byte, header string) (*HookRepo, error) {
+	var errs []error
+	for i := range h.Repos {
+		r := &h.Repos[i]
+		secret, err := r.Secret()
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", r.Repository, err))
+			continue
+		}
+		if validSignature(secret, body, header) {
+			return r, nil
+		}
+	}
+	return nil, errors.Join(errs...)
 }
 
 // clip is an unauthenticated value cut to maxLogged bytes for a log line.
@@ -231,15 +270,15 @@ func (h *Hook) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.answer(w, http.StatusRequestEntityTooLarge, hookResult{Result: "refused", Detail: "payload too large"})
 		return
 	}
-	secret, err := h.Secret()
-	if err != nil {
-		h.Log.Error("reading the webhook secret", "error", err)
+	delivery := r.Header.Get("X-GitHub-Delivery")
+	event := r.Header.Get("X-GitHub-Event")
+	repo, err := h.signedBy(body, r.Header.Get("X-Hub-Signature-256"))
+	if repo == nil && err != nil {
+		h.Log.Error("reading the webhook secrets", "error", err)
 		h.answer(w, http.StatusInternalServerError, hookResult{Result: "error", Detail: "no secret"})
 		return
 	}
-	delivery := r.Header.Get("X-GitHub-Delivery")
-	event := r.Header.Get("X-GitHub-Event")
-	if !validSignature(secret, body, r.Header.Get("X-Hub-Signature-256")) {
+	if repo == nil {
 		h.Log.Warn("refused: bad or missing signature", "delivery", clip(delivery), "event", clip(event), "remote", r.RemoteAddr)
 		h.answer(w, http.StatusUnauthorized, hookResult{Result: "refused", Detail: "bad or missing X-Hub-Signature-256"})
 		return
@@ -255,7 +294,7 @@ func (h *Hook) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch event {
 	case "ping":
-		h.Log.Info("ping", "delivery", delivery)
+		h.Log.Info("ping", "delivery", delivery, "repository", repo.Repository)
 		h.answer(w, http.StatusOK, hookResult{Result: "pong"})
 		return
 	case "push":
@@ -270,7 +309,7 @@ func (h *Hook) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.answer(w, http.StatusBadRequest, hookResult{Result: "refused", Detail: "payload is not a push event"})
 		return
 	}
-	if why := ignorePush(p, h.Repository); why != "" {
+	if why := ignorePush(p, repo.Repository); why != "" {
 		h.Log.Info("ignored", "delivery", delivery, "event", event, "ref", p.Ref, "repository", p.Repository.FullName, "why", why)
 		h.answer(w, http.StatusOK, hookResult{Result: "ignored", Detail: why})
 		return
@@ -278,19 +317,19 @@ func (h *Hook) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// The signed body's ref and after, beside the delivery's id: a replay
 	// of a signed push under a new id, or a second push of the head already
 	// asked for, starts nothing.
-	pushKey := "push " + p.Ref + " " + p.After
+	pushKey := "push " + strings.ToLower(repo.Repository) + " " + p.Ref + " " + p.After
 	h.mu.Lock()
-	again := p.After != "" && p.After == h.lastHead
+	again := p.After != "" && p.After == h.lastHead[repo.Repository]
 	h.mu.Unlock()
 	if again || !h.seen.claim(pushKey) {
-		h.Log.Warn("ignored: head already asked for", "delivery", delivery, "after", p.After)
-		h.answer(w, http.StatusOK, hookResult{Result: "ignored", Detail: "main's head " + p.After + " already asked for"})
+		h.Log.Warn("ignored: head already asked for", "delivery", delivery, "repository", repo.Repository, "after", p.After)
+		h.answer(w, http.StatusOK, hookResult{Result: "ignored", Detail: "main's head " + p.After + " of " + repo.Repository + " already asked for"})
 		return
 	}
 	// The signals outlive GitHub's hang-up, within signalTimeout.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), signalTimeout)
 	defer cancel()
-	for _, c := range h.Clusters {
+	for _, c := range repo.Clusters {
 		if err := h.Signal(ctx, Request{Cluster: c}); err != nil {
 			// Forget the delivery and the push, so GitHub's redelivery
 			// tries again.
@@ -302,10 +341,10 @@ func (h *Hook) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.mu.Lock()
-	h.lastHead = p.After
+	h.lastHead[repo.Repository] = p.After
 	h.mu.Unlock()
-	h.Log.Info("render requested", "delivery", delivery, "after", p.After, "clusters", h.Clusters)
-	h.answer(w, http.StatusAccepted, hookResult{Result: "render requested", Detail: "main's head", Clusters: h.Clusters})
+	h.Log.Info("render requested", "delivery", delivery, "repository", repo.Repository, "after", p.After, "clusters", repo.Clusters)
+	h.answer(w, http.StatusAccepted, hookResult{Result: "render requested", Detail: "the heads", Clusters: repo.Clusters})
 }
 
 // ignorePush is why a push starts no render, or empty if it does: a push to
@@ -322,43 +361,110 @@ func ignorePush(p pushEvent, repository string) string {
 	return ""
 }
 
-func runHook(ctx context.Context, args []string, logger *slog.Logger) error {
-	fs := flag.NewFlagSet("hook", flag.ContinueOnError)
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	secretFile := os.Getenv("RENDER_HOOK_SECRET_FILE")
-	repository := os.Getenv("RENDER_HOOK_REPOSITORY")
-	address := os.Getenv("RENDER_HOOK_ADDRESS")
-	if address == "" {
-		address = ":8080"
-	}
-	var clusters []string
-	for _, c := range strings.Split(os.Getenv("RENDER_HOOK_CLUSTERS"), ",") {
-		if c = strings.TrimSpace(c); c == "" {
-			continue
-		}
-		if err := (Request{Cluster: c}).validate(); err != nil {
-			return fmt.Errorf("RENDER_HOOK_CLUSTERS: %w", err)
-		}
-		clusters = append(clusters, c)
-	}
-	if secretFile == "" || repository == "" || len(clusters) == 0 {
-		return errors.New("RENDER_HOOK_SECRET_FILE, RENDER_HOOK_REPOSITORY and RENDER_HOOK_CLUSTERS must be set")
-	}
-	readSecret := func() ([]byte, error) {
-		b, err := os.ReadFile(secretFile)
+// hookSite is a site repository of RENDER_HOOK_SITES.
+type hookSite struct {
+	Repository string   `json:"repository"`
+	SecretFile string   `json:"secretFile"`
+	Clusters   []string `json:"clusters"`
+}
+
+// secretReader reads a webhook secret from file, again for every request.
+func secretReader(file string) func() ([]byte, error) {
+	return func() ([]byte, error) {
+		b, err := os.ReadFile(file)
 		if err != nil {
 			return nil, err
 		}
 		s := []byte(strings.TrimSpace(string(b)))
 		if len(s) == 0 {
-			return nil, fmt.Errorf("%s is empty", secretFile)
+			return nil, fmt.Errorf("%s is empty", file)
 		}
 		return s, nil
 	}
-	if _, err := readSecret(); err != nil {
-		return fmt.Errorf("the webhook secret: %w", err)
+}
+
+// hookRepos reads the repositories from the environment: the distro, with
+// every cluster, then each site with its own.
+func hookRepos(getenv func(string) string) ([]HookRepo, error) {
+	secretFile := getenv("RENDER_HOOK_SECRET_FILE")
+	repository := getenv("RENDER_HOOK_REPOSITORY")
+	clusters, err := clusterList(getenv("RENDER_HOOK_CLUSTERS"))
+	if err != nil {
+		return nil, fmt.Errorf("RENDER_HOOK_CLUSTERS: %w", err)
+	}
+	if secretFile == "" || repository == "" || len(clusters) == 0 {
+		return nil, errors.New("RENDER_HOOK_SECRET_FILE, RENDER_HOOK_REPOSITORY and RENDER_HOOK_CLUSTERS must be set")
+	}
+	repos := []HookRepo{{Repository: repository, Secret: secretReader(secretFile), Clusters: clusters}}
+	files := map[string]bool{secretFile: true}
+	if v := getenv("RENDER_HOOK_SITES"); v != "" {
+		var sites []hookSite
+		d := json.NewDecoder(strings.NewReader(v))
+		d.DisallowUnknownFields()
+		if err := d.Decode(&sites); err != nil {
+			return nil, fmt.Errorf("RENDER_HOOK_SITES: %w", err)
+		}
+		for _, s := range sites {
+			if s.Repository == "" || s.SecretFile == "" || len(s.Clusters) == 0 || strings.Count(s.Repository, "/") != 1 {
+				return nil, fmt.Errorf("RENDER_HOOK_SITES: %+v needs a repository, owner/name, a secretFile and clusters", s)
+			}
+			for _, r := range repos {
+				if strings.EqualFold(r.Repository, s.Repository) {
+					return nil, fmt.Errorf("RENDER_HOOK_SITES: %s twice", s.Repository)
+				}
+			}
+			// A secret of its own: a repository's admins could otherwise
+			// sign a push of another.
+			if files[s.SecretFile] {
+				return nil, fmt.Errorf("RENDER_HOOK_SITES: %s shares its secret file with another repository", s.Repository)
+			}
+			files[s.SecretFile] = true
+			for _, c := range s.Clusters {
+				if err := (Request{Cluster: c}).validate(); err != nil {
+					return nil, fmt.Errorf("RENDER_HOOK_SITES: %w", err)
+				}
+				if !slices.Contains(clusters, c) {
+					return nil, fmt.Errorf("RENDER_HOOK_SITES: %s is not one of RENDER_HOOK_CLUSTERS", c)
+				}
+			}
+			repos = append(repos, HookRepo{Repository: s.Repository, Secret: secretReader(s.SecretFile), Clusters: s.Clusters})
+		}
+	}
+	// The distro's secret must be there. A site's may come later: until a
+	// platform owner makes it, a delivery for the site is refused and the
+	// distro's are taken.
+	if _, err := repos[0].Secret(); err != nil {
+		return nil, fmt.Errorf("the webhook secret of %s: %w", repos[0].Repository, err)
+	}
+	return repos, nil
+}
+
+func clusterList(v string) ([]string, error) {
+	var clusters []string
+	for _, c := range strings.Split(v, ",") {
+		if c = strings.TrimSpace(c); c == "" {
+			continue
+		}
+		if err := (Request{Cluster: c}).validate(); err != nil {
+			return nil, err
+		}
+		clusters = append(clusters, c)
+	}
+	return clusters, nil
+}
+
+func runHook(ctx context.Context, args []string, logger *slog.Logger) error {
+	fs := flag.NewFlagSet("hook", flag.ContinueOnError)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	address := os.Getenv("RENDER_HOOK_ADDRESS")
+	if address == "" {
+		address = ":8080"
+	}
+	repos, err := hookRepos(os.Getenv)
+	if err != nil {
+		return err
 	}
 	c, err := dial(logger)
 	if err != nil {
@@ -367,10 +473,8 @@ func runHook(ctx context.Context, args []string, logger *slog.Logger) error {
 	defer c.Close()
 
 	h := newHook(&Hook{
-		Secret:     readSecret,
-		Repository: repository,
-		Clusters:   clusters,
-		Log:        logger,
+		Repos: repos,
+		Log:   logger,
 		Signal: func(ctx context.Context, req Request) error {
 			run, err := c.SignalWithStartWorkflow(ctx, WorkflowID(req.Cluster), SignalName, req, startOptions(req.Cluster), WorkflowName, req)
 			if err != nil {
@@ -392,7 +496,13 @@ func runHook(ctx context.Context, args []string, logger *slog.Logger) error {
 	defer stop()
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
-	logger.Info("listening", "address", address, "repository", repository, "clusters", clusters)
+	for _, r := range repos {
+		logger.Info("repository", "repository", r.Repository, "clusters", r.Clusters)
+		if _, err := r.Secret(); err != nil {
+			logger.Warn("no webhook secret yet: its deliveries are refused", "repository", r.Repository, "error", err)
+		}
+	}
+	logger.Info("listening", "address", address)
 	select {
 	case err := <-errc:
 		return err

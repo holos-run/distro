@@ -45,6 +45,26 @@ type env struct {
 	*testsuite.TestWorkflowEnvironment
 	rendered []string
 	promoted []PromoteRequest
+	// head and site are main's head and, for a target with a site, the
+	// site's, as ResolveHeads reads them.
+	head, site string
+	resolved   int
+}
+
+// registerHeads stands in for ResolveHeads: a request's own commits, or the
+// heads.
+func (e *env) registerHeads() {
+	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) (Heads, error) {
+		e.resolved++
+		h := Heads{Commit: r.Commit, Site: r.Site}
+		if h.Commit == "" {
+			h.Commit = e.head
+		}
+		if h.Site == "" {
+			h.Site = e.site
+		}
+		return h, nil
+	}, activity.RegisterOptions{Name: ResolveHeadsActivity})
 }
 
 // newEnv registers the workflow and stands in for its activities: render
@@ -55,6 +75,7 @@ func newEnv(t *testing.T, result func(Candidate) PromoteResult) *env {
 	e.TestWorkflowEnvironment = e.NewTestWorkflowEnvironment()
 	e.SetStartWorkflowOptions(startOptions("marina"))
 	e.RegisterWorkflowWithOptions(PromoteCluster, workflowOptions())
+	e.registerHeads()
 	e.RegisterActivityWithOptions(func(ctx context.Context) (string, error) { return "", nil }, activity.RegisterOptions{Name: ResolveMainActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, c []string) (string, error) { return "", nil }, activity.RegisterOptions{Name: NewestActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) (Candidate, error) { return Candidate{}, nil }, activity.RegisterOptions{Name: RenderActivity})
@@ -70,8 +91,16 @@ func newEnv(t *testing.T, result func(Candidate) PromoteResult) *env {
 	})
 	e.OnActivity(RenderActivity, mock.Anything, mock.Anything).After(10 * time.Minute).Return(
 		func(_ context.Context, r Request) (Candidate, error) {
-			e.rendered = append(e.rendered, r.Commit)
-			return candidate(r.Commit), nil
+			if r.Site != "" {
+				e.rendered = append(e.rendered, r.Commit+"+"+r.Site)
+			} else {
+				e.rendered = append(e.rendered, r.Commit)
+			}
+			c := candidate(r.Commit)
+			if r.Site != "" {
+				c.Site = &Site{Revision: r.Site}
+			}
+			return c, nil
 		})
 	e.OnActivity(PromoteActivity, mock.Anything, mock.Anything).Return(
 		func(_ context.Context, r PromoteRequest) (PromoteResult, error) {
@@ -181,7 +210,7 @@ func TestAlreadyPromoted(t *testing.T) {
 // renders nothing more.
 func TestMainHead(t *testing.T) {
 	e := newEnv(t, passed)
-	e.OnActivity(ResolveMainActivity, mock.Anything).Return(commitB, nil)
+	e.head = commitB
 	e.signal(time.Minute, "")
 	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina"})
 	if err := e.GetWorkflowError(); err != nil {
@@ -198,6 +227,7 @@ func TestRenderFails(t *testing.T) {
 	e := &env{}
 	e.TestWorkflowEnvironment = e.NewTestWorkflowEnvironment()
 	e.RegisterWorkflowWithOptions(PromoteCluster, workflowOptions())
+	e.registerHeads()
 	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) (Candidate, error) { return Candidate{}, nil }, activity.RegisterOptions{Name: RenderActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, r PromoteRequest) (PromoteResult, error) { return PromoteResult{}, nil }, activity.RegisterOptions{Name: PromoteActivity})
 	e.OnActivity(RenderActivity, mock.Anything, mock.Anything).Return(Candidate{},
@@ -241,7 +271,7 @@ func TestOlderNeverReplacesNewer(t *testing.T) {
 // A's render: main's head is rendered next, as it resolves.
 func TestMainHeadWins(t *testing.T) {
 	e := newEnv(t, passed)
-	e.OnActivity(ResolveMainActivity, mock.Anything).Return(commitC, nil)
+	e.head = commitC
 	e.signal(time.Minute, "")
 	e.signal(2*time.Minute, commitB)
 	e.ExecuteWorkflow(WorkflowName, Request{Cluster: "marina", Commit: commitA})
@@ -259,6 +289,7 @@ func TestCopyFailedRetried(t *testing.T) {
 	e := &env{}
 	e.TestWorkflowEnvironment = e.NewTestWorkflowEnvironment()
 	e.RegisterWorkflowWithOptions(PromoteCluster, workflowOptions())
+	e.registerHeads()
 	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) (Candidate, error) { return Candidate{}, nil }, activity.RegisterOptions{Name: RenderActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, r PromoteRequest) (PromoteResult, error) { return PromoteResult{}, nil }, activity.RegisterOptions{Name: PromoteActivity})
 	e.OnActivity(RenderActivity, mock.Anything, mock.Anything).Return(candidate(commitA), nil)

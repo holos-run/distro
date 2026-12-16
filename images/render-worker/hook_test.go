@@ -16,7 +16,10 @@ import (
 	"time"
 )
 
-var hookSecret = []byte("a-webhook-secret")
+var (
+	hookSecret = []byte("a-webhook-secret")
+	siteSecret = []byte("the-site-webhook-secret")
+)
 
 func sign(secret, body []byte) string {
 	m := hmac.New(sha256.New, secret)
@@ -33,10 +36,11 @@ type hookEnv struct {
 func newHookEnv() *hookEnv {
 	e := &hookEnv{}
 	e.h = newHook(&Hook{
-		Secret:     func() ([]byte, error) { return hookSecret, nil },
-		Repository: "holos-run/distro",
-		Clusters:   []string{"marina"},
-		Log:        slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Repos: []HookRepo{
+			{Repository: "holos-run/distro", Secret: func() ([]byte, error) { return hookSecret, nil }, Clusters: []string{"marina"}},
+			{Repository: "holos-run/garage-site", Secret: func() ([]byte, error) { return siteSecret, nil }, Clusters: []string{"marina"}},
+		},
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Signal: func(ctx context.Context, r Request) error {
 			if e.fail != nil {
 				return e.fail

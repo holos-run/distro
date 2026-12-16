@@ -5,17 +5,23 @@
 //
 //	render-worker worker promote    poll the promote queue: run the workflow, check each
 //	                                commit, start its render Job, and run the image's promote
-//	render-worker render --cluster <c> --commit <sha>
+//	render-worker render --cluster <c> --commit <sha> [--site-commit <sha>]
 //	                                a render Job's pod: clone, check out and run the commit's
-//	                                cmd/render in a new workspace
-//	render-worker start --cluster <c> [--commit <sha>] [--wait]
-//	render-worker hook              serve GitHub's push webhook: check its signature
-//	                                and ask each cluster's workflow for main's head
+//	                                cmd/render in a new workspace, with the site's clone
+//	render-worker clone-site --site <url> --commit <sha>
+//	                                a render Job's init container, for a target with a site:
+//	                                clone the site with its read-only deploy key
+//	render-worker start --cluster <c> [--commit <sha> [--site-commit <sha>]] [--wait]
+//	render-worker hook              serve GitHub's push webhooks of the distro and the
+//	                                site: check each one's signature and ask each
+//	                                cluster's workflow for the heads
 //
 // start signals the cluster's workflow, promote-<cluster>, starting it if it
 // is not running. A request while it runs coalesces: the workflow renders
 // the newest commit requested once the current one is done. Without
-// --commit, it renders main's head as GitHub has it when it gets there.
+// --commit, it renders main's head as GitHub has it when it gets there, and
+// for a target with a site, the site's main's head with it; with --commit
+// alone, the site's head beside that commit.
 // With --wait it prints the workflow's result as JSON and exits 1 if the
 // last commit was refused or failed. docs/render-worker.md is the runbook.
 //
@@ -33,6 +39,11 @@
 //	RENDER_WORKER_PROMOTE the promote binary, promote on PATH by default
 //	RENDER_WORKER_JOB_TEMPLATE the render Job's template, a batch/v1 Job as JSON
 //	RENDER_WORKER_POLL_INTERVAL how often each target's poll schedule polls main, 5m by default
+//	RENDER_WORKER_SITES   each target that renders with a site directory and the site's
+//	                      repository, <cluster>=<ssh URL>, comma-separated; none by default
+//	RENDER_WORKER_SITE_CLONES the directory of the worker's clones of the sites
+//	RENDER_WORKER_SITE_KEY the sites' read-only deploy key, a file, read when the worker starts
+//	RENDER_WORKER_KNOWN_HOSTS GitHub's host keys, a known_hosts file
 //
 // The worker also keeps a Temporal schedule per target, poll-main-<cluster>,
 // which polls main as the push webhook's fallback (poll.go). render's own
@@ -71,8 +82,9 @@ func main() {
 }
 
 const usage = `usage: render-worker worker promote
-       render-worker render --cluster <cluster> --commit <sha>
-       render-worker start --cluster <cluster> [--commit <sha>] [--wait]
+       render-worker render --cluster <cluster> --commit <sha> [--site-commit <sha>]
+       render-worker clone-site --site <url> --commit <sha>
+       render-worker start --cluster <cluster> [--commit <sha> [--site-commit <sha>]] [--wait]
        render-worker hook`
 
 func run(ctx context.Context, args []string, logger *slog.Logger) error {
@@ -91,6 +103,8 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		return start(ctx, args[1:], logger)
 	case "hook":
 		return runHook(ctx, args[1:], logger)
+	case "clone-site":
+		return cloneSite(ctx, args[1:], os.Stdout, os.Stderr)
 	}
 	return errors.New(usage)
 }
@@ -134,6 +148,26 @@ func dial(logger *slog.Logger) (client.Client, error) {
 	})
 }
 
+// parseSites reads <cluster>=<url>,..., each url a repository git reads
+// over ssh.
+func parseSites(v string) (map[string]string, error) {
+	m := map[string]string{}
+	for _, kv := range strings.Split(v, ",") {
+		if kv = strings.TrimSpace(kv); kv == "" {
+			continue
+		}
+		c, u, ok := strings.Cut(kv, "=")
+		if !ok || !clusterRE.MatchString(c) || !strings.HasPrefix(u, "ssh://") || strings.ContainsAny(u, " ") {
+			return nil, fmt.Errorf("RENDER_WORKER_SITES: %q is not <cluster>=ssh://<host>/<repository>", kv)
+		}
+		if _, dup := m[c]; dup {
+			return nil, fmt.Errorf("RENDER_WORKER_SITES: %s twice", c)
+		}
+		m[c] = u
+	}
+	return m, nil
+}
+
 // parseRegistries reads <cluster>=<host>,...
 func parseRegistries(v string) (map[string]string, error) {
 	m := map[string]string{}
@@ -167,6 +201,29 @@ func runWorker(logger *slog.Logger) error {
 	if a.Source == "" || a.Clone == "" || a.Registry == "" || a.Key == "" || len(regs) == 0 {
 		return errors.New("RENDER_WORKER_SOURCE, RENDER_WORKER_CLONE, RENDER_WORKER_REGISTRY, RENDER_WORKER_REGISTRIES and RENDER_WORKER_KEY must be set")
 	}
+	if a.Sites, err = parseSites(os.Getenv("RENDER_WORKER_SITES")); err != nil {
+		return err
+	}
+	for c := range a.Sites {
+		if _, ok := regs[c]; !ok {
+			return fmt.Errorf("RENDER_WORKER_SITES names %s, which is not a target in RENDER_WORKER_REGISTRIES", c)
+		}
+	}
+	if len(a.Sites) > 0 {
+		a.SiteClones = os.Getenv("RENDER_WORKER_SITE_CLONES")
+		key, hosts := os.Getenv("RENDER_WORKER_SITE_KEY"), os.Getenv("RENDER_WORKER_KNOWN_HOSTS")
+		if a.SiteClones == "" || key == "" || hosts == "" {
+			return errors.New("RENDER_WORKER_SITES needs RENDER_WORKER_SITE_CLONES, RENDER_WORKER_SITE_KEY and RENDER_WORKER_KNOWN_HOSTS")
+		}
+		dir, err := os.MkdirTemp("", "render-worker-ssh-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(dir)
+		if a.SiteEnv, err = sshEnv(dir, key, hosts); err != nil {
+			return err
+		}
+	}
 	jobs, err := newKubeJobs(os.Getenv("RENDER_WORKER_JOB_TEMPLATE"))
 	if err != nil {
 		return fmt.Errorf("the render jobs: %w", err)
@@ -189,6 +246,7 @@ func runWorker(logger *slog.Logger) error {
 	w := worker.New(c, PromoteQueue, worker.Options{MaxConcurrentActivityExecutionSize: 4})
 	w.RegisterWorkflowWithOptions(PromoteCluster, workflowOptions())
 	w.RegisterActivityWithOptions(a.ResolveMain, activity.RegisterOptions{Name: ResolveMainActivity})
+	w.RegisterActivityWithOptions(a.ResolveHeads, activity.RegisterOptions{Name: ResolveHeadsActivity})
 	w.RegisterActivityWithOptions(a.Newest, activity.RegisterOptions{Name: NewestActivity})
 	w.RegisterActivityWithOptions(a.Render, activity.RegisterOptions{Name: RenderActivity})
 	w.RegisterActivityWithOptions(a.Promote, activity.RegisterOptions{Name: PromoteActivity})
@@ -222,11 +280,12 @@ func start(ctx context.Context, args []string, logger *slog.Logger) error {
 	fs := flag.NewFlagSet("start", flag.ContinueOnError)
 	cluster := fs.String("cluster", "", "the cluster to render and promote")
 	commit := fs.String("commit", "", "a full commit hash on main; main's head if empty")
+	siteCommit := fs.String("site-commit", "", "for a target with a site, a full commit hash on the site's main, with --commit; the site's head if empty")
 	wait := fs.Bool("wait", false, "wait for the workflow and print its result")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	req := Request{Cluster: *cluster, Commit: *commit}
+	req := Request{Cluster: *cluster, Commit: *commit, Site: *siteCommit}
 	if err := req.validate(); err != nil {
 		return err
 	}

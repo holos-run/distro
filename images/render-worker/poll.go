@@ -20,7 +20,9 @@ import (
 // PollInterval. PollMain reads main's head and the cluster's workflow,
 // and signals the workflow for main's head when main moved past the last
 // commit the workflow rendered, so a missed delivery is picked up within
-// one interval.
+// one interval. For a target with a site, it reads both heads, the
+// distro's and the site's, and signals when either moved past the pair the
+// workflow rendered last.
 const (
 	PollWorkflowName = "PollMain"
 
@@ -44,12 +46,16 @@ type PromoteState struct {
 	RunID      string `json:"runId,omitempty"`
 	Status     string `json:"status,omitempty"`
 	LastCommit string `json:"lastCommit,omitempty"`
+	// LastSite is the site commit of that attempt, for a target with a
+	// site.
+	LastSite string `json:"lastSite,omitempty"`
 }
 
 // PollResult is PollMain's result.
 type PollResult struct {
 	Cluster   string       `json:"cluster"`
 	Head      string       `json:"head"`
+	Site      string       `json:"site,omitempty"`
 	State     PromoteState `json:"state"`
 	Signalled bool         `json:"signalled"`
 }
@@ -61,18 +67,19 @@ type PollResult struct {
 //     at worst renders main once more and promote answers alreadyPromoted;
 //   - a run is running: ask; the request coalesces, and the run drops a
 //     request for main's head that resolves to the commit it just rendered;
-//   - the run closed: ask only if main's head is not the commit it tried
-//     last, whether that commit was promoted, already promoted, refused or
-//     failed. A refused or failed head is not tried again every interval: a
-//     new commit on main, or a start by hand, tries again.
-func movedPast(head string, st PromoteState) bool {
+//   - the run closed: ask only if the heads are not the pair it tried
+//     last, main's head and, for a target with a site, the site's head,
+//     whether that pair was promoted, already promoted, refused or failed.
+//     A refused or failed pair is not tried again every interval: a new
+//     commit on either main, or a start by hand, tries again.
+func movedPast(heads Heads, st PromoteState) bool {
 	switch {
-	case head == "":
+	case heads.Commit == "":
 		return false
 	case !st.Found, st.Running:
 		return true
 	}
-	return st.LastCommit != head
+	return st.LastCommit != heads.Commit || st.LastSite != heads.Site
 }
 
 var pollActivityOptions = workflow.ActivityOptions{
@@ -91,20 +98,27 @@ func PollMain(ctx workflow.Context, req Request) (PollResult, error) {
 		return res, temporal.NewNonRetryableApplicationError(err.Error(), ErrFailed, nil)
 	}
 	ctx = workflow.WithActivityOptions(ctx, pollActivityOptions)
-	if err := workflow.ExecuteActivity(ctx, ResolveMainActivity).Get(ctx, &res.Head); err != nil {
+	var heads Heads
+	if workflow.GetVersion(ctx, siteVersion, workflow.DefaultVersion, 1) == 1 {
+		if err := workflow.ExecuteActivity(ctx, ResolveHeadsActivity, Request{Cluster: req.Cluster}).Get(ctx, &heads); err != nil {
+			return res, err
+		}
+	} else if err := workflow.ExecuteActivity(ctx, ResolveMainActivity).Get(ctx, &heads.Commit); err != nil {
 		return res, err
 	}
+	res.Head, res.Site = heads.Commit, heads.Site
 	if err := workflow.ExecuteActivity(ctx, LastRenderedActivity, req.Cluster).Get(ctx, &res.State); err != nil {
 		return res, err
 	}
-	if !movedPast(res.Head, res.State) {
+	if !movedPast(heads, res.State) {
 		return res, nil
 	}
 	if err := workflow.ExecuteActivity(ctx, SignalPromoteActivity, Request{Cluster: req.Cluster}).Get(ctx, nil); err != nil {
 		return res, err
 	}
 	res.Signalled = true
-	workflow.GetLogger(ctx).Info("main moved; asked for main's head", "cluster", req.Cluster, "head", res.Head, "last", res.State.LastCommit)
+	workflow.GetLogger(ctx).Info("main moved; asked for the heads", "cluster", req.Cluster, "head", res.Head, "site", res.Site,
+		"last", res.State.LastCommit, "lastSite", res.State.LastSite)
 	return res, nil
 }
 
@@ -149,7 +163,7 @@ func (p *Poller) LastRendered(ctx context.Context, cluster string) (PromoteState
 		return st, nil
 	}
 	if n := len(s.Attempts); n > 0 {
-		st.LastCommit = s.Attempts[n-1].Commit
+		st.LastCommit, st.LastSite = s.Attempts[n-1].Commit, s.Attempts[n-1].Site
 	}
 	return st, nil
 }

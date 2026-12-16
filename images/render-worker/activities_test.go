@@ -53,8 +53,12 @@ type fakeJobs struct {
 	err error
 }
 
-func (f *fakeJobs) render(_ context.Context, cluster, commit string, beat func()) ([]byte, error) {
-	f.ran = append(f.ran, cluster+"@"+commit)
+func (f *fakeJobs) render(_ context.Context, req Request, site string, beat func()) ([]byte, error) {
+	run := req.Cluster + "@" + req.Commit
+	if site != "" {
+		run += "+" + site + "@" + req.Site
+	}
+	f.ran = append(f.ran, run)
 	beat()
 	return f.out, f.err
 }

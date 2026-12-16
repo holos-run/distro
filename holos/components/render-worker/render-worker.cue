@@ -32,7 +32,43 @@ let Mount = {
 	home:     "/home/worker"
 	work:     "/var/cache/render-worker/work"
 	hook:     "/etc/render-hook/github"
+	// A target with a site: the render Job's clone of it, the deploy key
+	// and GitHub's host keys, the promote worker's clones, and the hook's
+	// site secrets, each under the Secret's name.
+	site:       "/var/cache/render-worker/site"
+	siteKey:    "/etc/render-worker/site-key"
+	knownHosts: "/etc/render-worker/known-hosts"
+	siteClones: "/var/cache/render-worker/sites"
+	hookSites:  "/etc/render-hook/sites"
 }
+
+// Sites is whether any target renders with a site directory, with an image
+// that reads one.
+let Sites = len(R.renderSites) > 0
+
+// SiteEnv is where the deploy key and the host keys are.
+let SiteEnv = [
+	{name: "RENDER_WORKER_SITE_KEY", value: "\(Mount.siteKey)/\(R.site.key.key)"},
+	{name: "RENDER_WORKER_KNOWN_HOSTS", value: "\(Mount.knownHosts)/known_hosts"},
+]
+
+// SiteVolumes are the deploy key, which only a container that reads the
+// site mounts, and GitHub's host keys. The key is optional, so a pod starts
+// before a platform owner made it; render-worker then names it missing.
+let SiteVolumes = [
+	{name: "site-key", secret: {
+		secretName:  R.site.key.name
+		defaultMode: 0o440
+		optional:    true
+		items: [{key: R.site.key.key, path: R.site.key.key}]
+	}},
+	{name: "known-hosts", configMap: name: R.site.knownHosts},
+]
+
+let SiteMounts = [
+	{name: "site-key", mountPath: Mount.siteKey, readOnly: true},
+	{name: "known-hosts", mountPath: Mount.knownHosts, readOnly: true},
+]
 
 // RootsVolume is the targets' roots and this cluster's.
 let RootsVolume = {name: "roots", projected: sources: [
@@ -83,7 +119,12 @@ let ContainerSecurity = {
 }
 
 // RenderJob is the template of a render Job. The worker sets its name and
-// labels, and its container's args: render --cluster <c> --commit <sha>.
+// labels, and its container's args: render --cluster <c> --commit <sha>,
+// and --site-commit <sha> for a target with a site. For such a target the
+// init container site clones the site first, the only container that
+// mounts the deploy key, and the worker sets its args, clone-site --site
+// <url> --commit <sha>; for a render with no site, the worker drops it and
+// the key's volume.
 let RenderJob = {
 	apiVersion: "batch/v1"
 	kind:       "Job"
@@ -101,6 +142,28 @@ let RenderJob = {
 				restartPolicy:                "Never"
 				securityContext:              PodSecurity
 				affinity: (#Apart & {app: P.name}).out
+				if Sites {
+					initContainers: [{
+						name:  "site"
+						image: R.image
+						args: ["clone-site"]
+						env: [
+							{name: "RENDER_WORKER_SITE_DIR", value: Mount.site},
+							for E in SiteEnv {E},
+						]
+						resources: {
+							requests: {cpu: "100m", memory: "128Mi"}
+							limits: memory: "512Mi"
+						}
+						securityContext:          ContainerSecurity
+						terminationMessagePolicy: "File"
+						volumeMounts: [
+							{name: "site", mountPath: Mount.site},
+							{name: "tmp", mountPath: "/tmp"},
+							for M in SiteMounts {M},
+						]
+					}]
+				}
 				containers: [{
 					name:  "render"
 					image: R.image
@@ -110,6 +173,7 @@ let RenderJob = {
 						{name: "RENDER_WORKER_WORKSPACE", value: Mount.work},
 						{name: "RENDER_WORKER_REGISTRY", value: Mount.registry},
 						{name: "SSL_CERT_DIR", value: "/etc/ssl/certs:\(Mount.roots)"},
+						if Sites {{name: "RENDER_WORKER_SITE_DIR", value: Mount.site}},
 					]
 					resources:                J.resources
 					securityContext:          ContainerSecurity
@@ -119,6 +183,7 @@ let RenderJob = {
 						{name: "registry", mountPath: Mount.registry, readOnly: true},
 						{name: "work", mountPath: Mount.work},
 						{name: "tmp", mountPath: "/tmp"},
+						if Sites {{name: "site", mountPath: Mount.site}},
 					]
 				}]
 				volumes: [
@@ -126,6 +191,8 @@ let RenderJob = {
 					(#RegistryVolume & {robots: J.robots}).out,
 					{name: "work", emptyDir: sizeLimit: "10Gi"},
 					{name: "tmp", emptyDir: sizeLimit: "4Gi"},
+					if Sites {{name: "site", emptyDir: sizeLimit: "1Gi"}},
+					if Sites for V in SiteVolumes {V},
 				]
 			}
 		}
@@ -138,6 +205,8 @@ let RenderJob = {
 #Egress: {
 	A=app: string
 	names: [...string]
+	// sshNames are names it reaches on 22, for git over ssh.
+	sshNames: [...string]
 	also: [...]
 	out: {
 		apiVersion: "cilium.io/v2"
@@ -163,6 +232,10 @@ let RenderJob = {
 				{
 					toFQDNs: [for N in names {matchName: N}]
 					toPorts: [{ports: [{port: "443", protocol: "TCP"}]}]
+				},
+				if len(sshNames) > 0 {
+					toFQDNs: [for N in sshNames {matchName: N}]
+					toPorts: [{ports: [{port: "22", protocol: "TCP"}]}]
 				},
 				for E in also {E},
 			]
@@ -200,8 +273,9 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 		// those TLS server names alone, and the Kubernetes API, for the
 		// render Jobs.
 		"\(P.name)-egress": (#Egress & {
-			app:   P.name
-			names: R.egress.promote
+			app:      P.name
+			names:    R.egress.promote
+			sshNames: R.egress.sshNames
 			also: [
 				{
 					toEndpoints: [{matchLabels: {
@@ -224,8 +298,9 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 		// cluster, does not admit it: the promote worker reaches the
 		// gateway by identity for the same reason.
 		"\(J.name)-egress": (#Egress & {
-			app:   J.name
-			names: R.egress.render
+			app:      J.name
+			names:    R.egress.render
+			sshNames: R.egress.sshNames
 			also: [if R.registries[Cluster.name] != _|_ {
 				toEndpoints: [{matchLabels: {
 					"k8s:io.kubernetes.pod.namespace":        IngressGateway.namespace
@@ -424,6 +499,11 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 							{name: "RENDER_HOOK_SECRET_FILE", value: "\(Mount.hook)/\(H.secret.key)"},
 							{name: "RENDER_HOOK_REPOSITORY", value: H.repository},
 							{name: "RENDER_HOOK_CLUSTERS", value: strings.Join(R.targets, ",")},
+							if len(H.sites) > 0 {{name: "RENDER_HOOK_SITES", value: json.Marshal([for S in H.sites {
+								repository: S.repository
+								secretFile: "\(Mount.hookSites)/\(S.secret.name)/\(S.secret.key)"
+								clusters:   S.clusters
+							}])}},
 							{name: "RENDER_HOOK_ADDRESS", value: ":\(H.port)"},
 						]
 						ports: [{name: "http", containerPort: H.port, protocol: "TCP"}]
@@ -434,6 +514,7 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 						volumeMounts: [
 							{name: "temporal", mountPath: Mount.temporal, readOnly: true},
 							{name: "hook", mountPath: Mount.hook, readOnly: true},
+							for S in H.sites {{name: S.secret.name, mountPath: "\(Mount.hookSites)/\(S.secret.name)", readOnly: true}},
 						]
 					}]
 					volumes: [
@@ -443,6 +524,15 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 							defaultMode: 0o440
 							items: [{key: H.secret.key, path: H.secret.key}]
 						}},
+						// A site's webhook secret, optional, so the hook
+						// starts before a platform owner made it, and the
+						// distro's pushes go on; the hook says it is missing.
+						for S in H.sites {{name: S.secret.name, secret: {
+							secretName:  S.secret.name
+							defaultMode: 0o440
+							optional:    true
+							items: [{key: S.secret.key, path: S.secret.key}]
+						}}},
 					]
 				}
 			}
@@ -459,6 +549,17 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 			labels:    Labels
 		}
 		data: {for T in R.targets if T != Cluster.name {"\(T).crt": ClusterRoots[T]}}
+	}
+
+	// GitHub's SSH host keys, which ssh checks github.com against alone.
+	if Sites {
+		ConfigMap: (R.site.knownHosts): {
+			metadata: {
+				namespace: NS
+				labels:    Labels
+			}
+			data: known_hosts: strings.Join(R.site.githubHostKeys, "\n") + "\n"
+		}
 	}
 
 	// The render Job's template, which the promote worker reads.
@@ -547,6 +648,9 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 							{name: "RENDER_WORKER_REGISTRIES", value: strings.Join([for T, Q in R.registries {"\(T)=\(Q)"}], ",")},
 							{name: "RENDER_WORKER_KEY", value: Mount.key},
 							{name: "RENDER_WORKER_JOB_TEMPLATE", value: "\(Mount.job)/job.json"},
+							if Sites {{name: "RENDER_WORKER_SITES", value: strings.Join([for T, U in R.renderSites {"\(T)=\(U)"}], ",")}},
+							if Sites {{name: "RENDER_WORKER_SITE_CLONES", value: Mount.siteClones}},
+							if Sites for E in SiteEnv {E},
 							// Go's roots are the system's and every file
 							// in roots: the targets' and this cluster's.
 							{name: "SSL_CERT_DIR", value: "/etc/ssl/certs:\(Mount.roots)"},
@@ -562,6 +666,7 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 							{name: "cache", mountPath: Mount.cache},
 							{name: "home", mountPath: Mount.home},
 							{name: "tmp", mountPath: "/tmp"},
+							if Sites for M in SiteMounts {M},
 						]
 					}]
 					volumes: [
@@ -580,6 +685,7 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 						{name: "cache", emptyDir: sizeLimit: "10Gi"},
 						{name: "home", emptyDir: sizeLimit: "1Gi"},
 						{name: "tmp", emptyDir: sizeLimit: "4Gi"},
+						if Sites for V in SiteVolumes {V},
 					]
 				}
 			}

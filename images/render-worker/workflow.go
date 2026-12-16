@@ -23,10 +23,11 @@ const (
 
 	PromoteQueue = "promote"
 
-	ResolveMainActivity = "ResolveMain"
-	NewestActivity      = "Newest"
-	RenderActivity      = "Render"
-	PromoteActivity     = "Promote"
+	ResolveMainActivity  = "ResolveMain"
+	ResolveHeadsActivity = "ResolveHeads"
+	NewestActivity       = "Newest"
+	RenderActivity       = "Render"
+	PromoteActivity      = "Promote"
 
 	// maxRuns is how many commits one run of the workflow renders before
 	// it continues as new, which bounds its history.
@@ -51,9 +52,21 @@ func WorkflowID(cluster string) string { return "promote-" + cluster }
 
 // Request asks for a cluster to be rendered and promoted at a commit on
 // main, or, with no commit, at main's head when the workflow gets to it.
+// For a target that renders with a site directory (RenderWorker.sites), the
+// render is of a pair, a distro commit and a site commit: with no site
+// commit, the site's main's head when the workflow gets to it. A site
+// commit needs a distro commit: a request for heads asks for both.
 type Request struct {
 	Cluster string `json:"cluster"`
 	Commit  string `json:"commit,omitempty"`
+	Site    string `json:"site,omitempty"`
+}
+
+// Heads is what a request resolves to: the distro commit to render and, for
+// a target with a site, the site commit.
+type Heads struct {
+	Commit string `json:"commit"`
+	Site   string `json:"site,omitempty"`
 }
 
 var (
@@ -67,6 +80,9 @@ func (r Request) validate() error {
 	}
 	if r.Commit != "" && !commitRE.MatchString(r.Commit) {
 		return fmt.Errorf("commit %q is not a full commit hash", r.Commit)
+	}
+	if r.Site != "" && (r.Commit == "" || !commitRE.MatchString(r.Site)) {
+		return fmt.Errorf("site commit %q is not a full commit hash with a distro commit", r.Site)
 	}
 	return nil
 }
@@ -125,10 +141,11 @@ type PromoteResult struct {
 }
 
 type Last struct {
-	Tag      string `json:"tag"`
-	Revision string `json:"revision"`
-	Digest   string `json:"digest"`
-	Builder  string `json:"builder"`
+	Tag          string `json:"tag"`
+	Revision     string `json:"revision"`
+	SiteRevision string `json:"siteRevision,omitempty"`
+	Digest       string `json:"digest"`
+	Builder      string `json:"builder"`
 }
 
 type Gate struct {
@@ -160,6 +177,7 @@ func (r PromoteResult) Failed() []string {
 // failed with an error before promote decided.
 type Attempt struct {
 	Commit          string   `json:"commit"`
+	Site            string   `json:"site,omitempty"`
 	Tag             string   `json:"tag,omitempty"`
 	Components      string   `json:"components,omitempty"`
 	Apps            string   `json:"apps,omitempty"`
@@ -211,14 +229,23 @@ var (
 	}
 )
 
+// siteVersion marks the workflow's code that resolves a site commit beside
+// the distro's (the ResolveHeads activity), so a run that started before it
+// replays on the code it ran.
+const siteVersion = "site-heads"
+
 // PromoteCluster renders a cluster at a commit on main and promotes it, then
 // does the same for the newest commit requested while it ran, until no
 // request is left. A burst of requests coalesces to one: a request for
 // main's head wins over any commit, and among commits the newest on main's
 // first-parent line (the Newest activity), so an older commit requested
 // later never replaces a newer one; a request for the commit just rendered
-// is dropped. It fails, after the last commit, if that commit was refused or
-// failed, naming the gates or the error.
+// is dropped. For a target with a site, each is a pair of a distro commit
+// and a site commit, and the heads are both main's heads: the ResolveHeads
+// activity reads them, and the site's head for a request that names a
+// distro commit alone, when the workflow gets to it, and a pair that is the
+// one just rendered is dropped. It fails, after the last commit, if that
+// commit was refused or failed, naming the gates or the error.
 func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 	summary := Summary{Cluster: req.Cluster}
 	if err := req.validate(); err != nil {
@@ -226,14 +253,15 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 	}
 	logger := workflow.GetLogger(ctx)
 	signals := workflow.GetSignalChannel(ctx, SignalName)
+	withSite := workflow.GetVersion(ctx, siteVersion, workflow.DefaultVersion, 1) == 1
 
-	wanted, pending := req.Commit, true
-	done := "" // the commit the last attempt rendered
+	wanted, pending := Heads{Commit: req.Commit, Site: req.Site}, true
+	var done Heads // the pair the last attempt rendered
 	drain := func() {
-		head := pending && wanted == ""
-		var commits []string
-		if pending && wanted != "" {
-			commits = append(commits, wanted)
+		head := pending && wanted.Commit == ""
+		var asked []Heads
+		if pending && wanted.Commit != "" {
+			asked = append(asked, wanted)
 		}
 		for {
 			var r Request
@@ -241,28 +269,44 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 				break
 			}
 			if r.Cluster != req.Cluster || r.validate() != nil {
-				logger.Warn("ignoring a request for another cluster or a bad commit", "cluster", r.Cluster, "commit", r.Commit)
+				logger.Warn("ignoring a request for another cluster or a bad commit", "cluster", r.Cluster, "commit", r.Commit, "site", r.Site)
 				continue
 			}
+			h := Heads{Commit: r.Commit, Site: r.Site}
 			switch {
 			case r.Commit == "":
 				head = true
-			case r.Commit != done && !slices.Contains(commits, r.Commit):
-				commits = append(commits, r.Commit)
+			case h != done && !slices.Contains(asked, h):
+				asked = append(asked, h)
 			}
 		}
 		switch {
 		case head:
-			wanted, pending = "", true
-		case len(commits) == 1:
-			wanted, pending = commits[0], true
-		case len(commits) > 1:
-			newest := commits[len(commits)-1]
-			if err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, resolveOptions), NewestActivity, commits).Get(ctx, &newest); err != nil {
-				logger.Warn("ordering the requested commits failed; taking the last", "error", err)
-				newest = commits[len(commits)-1]
+			wanted, pending = Heads{}, true
+		case len(asked) == 1:
+			wanted, pending = asked[0], true
+		case len(asked) > 1:
+			var commits []string
+			for _, h := range asked {
+				if !slices.Contains(commits, h.Commit) {
+					commits = append(commits, h.Commit)
+				}
 			}
-			wanted, pending = newest, true
+			newest := asked[len(asked)-1].Commit
+			if len(commits) > 1 {
+				if err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, resolveOptions), NewestActivity, commits).Get(ctx, &newest); err != nil {
+					logger.Warn("ordering the requested commits failed; taking the last", "error", err)
+					newest = asked[len(asked)-1].Commit
+				}
+			}
+			// The last request of the newest commit: a later request for
+			// a site commit replaces an earlier one.
+			for _, h := range asked {
+				if h.Commit == newest {
+					wanted = h
+				}
+			}
+			pending = true
 		}
 	}
 
@@ -274,47 +318,63 @@ func PromoteCluster(ctx workflow.Context, req Request) (Summary, error) {
 			break
 		}
 		if runs == maxRuns {
-			return summary, workflow.NewContinueAsNewError(ctx, WorkflowName, Request{Cluster: req.Cluster, Commit: wanted})
+			return summary, workflow.NewContinueAsNewError(ctx, WorkflowName, Request{Cluster: req.Cluster, Commit: wanted.Commit, Site: wanted.Site})
 		}
 		pending = false
 
-		commit := wanted
-		if commit == "" {
-			if err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, resolveOptions), ResolveMainActivity).Get(ctx, &commit); err != nil {
+		heads := wanted
+		switch {
+		case withSite && (heads.Commit == "" || heads.Site == ""):
+			// The heads, or the site's head beside a distro commit; for a
+			// target with no site, the site stays empty.
+			r := Request{Cluster: req.Cluster, Commit: heads.Commit, Site: heads.Site}
+			if err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, resolveOptions), ResolveHeadsActivity, r).Get(ctx, &heads); err != nil {
+				summary.Attempts = append(summary.Attempts, Attempt{Commit: wanted.Commit, Error: "resolving the heads: " + err.Error()})
+				continue
+			}
+			if heads == done {
+				continue
+			}
+		case heads.Commit == "":
+			if err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, resolveOptions), ResolveMainActivity).Get(ctx, &heads.Commit); err != nil {
 				summary.Attempts = append(summary.Attempts, Attempt{Error: "resolving main: " + err.Error()})
 				continue
 			}
-			if commit == done {
+			if heads == done {
 				continue
 			}
 		}
-		a := attempt(ctx, req.Cluster, commit, invocation)
-		done = commit
+		a := attempt(ctx, req.Cluster, heads, invocation)
+		done = heads
 		summary.Attempts = append(summary.Attempts, a)
-		logger.Info("attempt", "commit", a.Commit, "promoted", a.Promoted, "alreadyPromoted", a.AlreadyPromoted,
+		logger.Info("attempt", "commit", a.Commit, "site", a.Site, "promoted", a.Promoted, "alreadyPromoted", a.AlreadyPromoted,
 			"failedGates", a.FailedGates, "error", a.Error)
 	}
 
 	if n := len(summary.Attempts); n > 0 && !summary.Attempts[n-1].ok() {
 		last := summary.Attempts[n-1]
+		what := last.Commit
+		if last.Site != "" {
+			what += " with site " + last.Site
+		}
 		if len(last.FailedGates) > 0 {
 			return summary, temporal.NewNonRetryableApplicationError(
-				fmt.Sprintf("promotion of %s to %s refused by gates: %s", last.Commit, req.Cluster, strings.Join(last.FailedGates, ", ")),
+				fmt.Sprintf("promotion of %s to %s refused by gates: %s", what, req.Cluster, strings.Join(last.FailedGates, ", ")),
 				ErrRefused, nil, summary)
 		}
 		return summary, temporal.NewNonRetryableApplicationError(
-			fmt.Sprintf("render and promotion of %s to %s failed: %s", last.Commit, req.Cluster, last.Error),
+			fmt.Sprintf("render and promotion of %s to %s failed: %s", what, req.Cluster, last.Error),
 			ErrFailed, nil, summary)
 	}
 	return summary, nil
 }
 
-// attempt renders one commit and promotes it.
-func attempt(ctx workflow.Context, cluster, commit, invocation string) Attempt {
-	a := Attempt{Commit: commit}
+// attempt renders one commit, or one pair, and promotes it.
+func attempt(ctx workflow.Context, cluster string, heads Heads, invocation string) Attempt {
+	a := Attempt{Commit: heads.Commit, Site: heads.Site}
 	var cand Candidate
 	err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, renderOptions), RenderActivity,
-		Request{Cluster: cluster, Commit: commit}).Get(ctx, &cand)
+		Request{Cluster: cluster, Commit: heads.Commit, Site: heads.Site}).Get(ctx, &cand)
 	if err != nil {
 		a.Error = "render: " + err.Error()
 		return a

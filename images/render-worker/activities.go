@@ -84,6 +84,11 @@ func (t *tail) String() string { return string(t.b) }
 // new pod with nothing but the candidates push tokens. Promote runs the
 // promote binary built into the image against the clone's git objects; it
 // holds the cosign key and the candidates read and trusted push tokens.
+//
+// For a target that renders with a site directory, it keeps a full clone of
+// the site too, in SiteClones, fetched with the site's read-only deploy key,
+// which promote reads git objects of: check-source checks the site commit,
+// and promote checks it and the site's values in the render.
 type Activities struct {
 	// Source is the distro's repository, which main is read from.
 	Source string
@@ -101,6 +106,17 @@ type Activities struct {
 	Key string
 	// PromoteBin is the promote binary.
 	PromoteBin string
+	// Sites is the repository of the site directory each target that
+	// renders with one reads (RenderWorker.sites): the worker's, never the
+	// candidate's. A target not in it renders the distro alone.
+	Sites map[string]string
+	// SiteClones is the directory the worker keeps a full clone of each
+	// target's site in, as <cluster>, fetched before each step that reads
+	// it.
+	SiteClones string
+	// SiteEnv is the environment git reads a site with: GIT_SSH_COMMAND,
+	// with the site's read-only deploy key and GitHub's pinned host keys.
+	SiteEnv []string
 	// Heartbeat is how often a long step heartbeats.
 	Heartbeat time.Duration
 
@@ -187,15 +203,93 @@ func (a *Activities) heartbeat(ctx context.Context) func() {
 
 // ResolveMain is main's head on GitHub now.
 func (a *Activities) ResolveMain(ctx context.Context) (string, error) {
-	out, err := a.Run.run(ctx, "", []string{"GIT_TERMINAL_PROMPT=0"}, nil, "git", "ls-remote", a.Source, "refs/heads/main")
+	return a.lsRemote(ctx, a.Source, nil)
+}
+
+// lsRemote is the commit refs/heads/main names in the repository at url now.
+func (a *Activities) lsRemote(ctx context.Context, url string, env []string) (string, error) {
+	out, err := a.Run.run(ctx, "", append([]string{"GIT_TERMINAL_PROMPT=0"}, env...), nil, "git", "ls-remote", url, "refs/heads/main")
 	if err != nil {
 		return "", err
 	}
 	f := strings.Fields(string(out))
 	if len(f) != 2 || !commitRE.MatchString(f[0]) {
-		return "", fmt.Errorf("git ls-remote %s refs/heads/main said %q", a.Source, out)
+		return "", fmt.Errorf("git ls-remote %s refs/heads/main said %q", url, out)
 	}
 	return f[0], nil
+}
+
+// ResolveHeads is what a request renders: its distro commit, or main's head
+// now with none, and, for a target with a site, its site commit, or the
+// site's main's head now with none. A site commit for a target with no site
+// is refused.
+func (a *Activities) ResolveHeads(ctx context.Context, req Request) (Heads, error) {
+	h := Heads{Commit: req.Commit, Site: req.Site}
+	if err := req.validate(); err != nil {
+		return h, temporal.NewNonRetryableApplicationError(err.Error(), ErrBadCandidate, nil)
+	}
+	site, ok := a.Sites[req.Cluster]
+	if req.Site != "" && !ok {
+		return h, temporal.NewNonRetryableApplicationError(
+			fmt.Sprintf("cluster %s renders with no site directory, so a site commit means nothing for it", req.Cluster), ErrBadCandidate, nil)
+	}
+	var err error
+	if h.Commit == "" {
+		if h.Commit, err = a.ResolveMain(ctx); err != nil {
+			return h, err
+		}
+	}
+	if ok && h.Site == "" {
+		if h.Site, err = a.lsRemote(ctx, site, a.SiteEnv); err != nil {
+			return h, fmt.Errorf("the site's main: %w", err)
+		}
+	}
+	return h, nil
+}
+
+// siteClone is the worker's clone of the cluster's site, made if missing,
+// with the site's main fetched, or empty for a cluster with no site.
+func (a *Activities) siteClone(ctx context.Context, cluster string) (string, error) {
+	site, ok := a.Sites[cluster]
+	if !ok {
+		return "", nil
+	}
+	dir := filepath.Join(a.SiteClones, cluster)
+	git := func(args ...string) error {
+		_, err := a.Run.run(ctx, dir, append([]string{"GIT_TERMINAL_PROMPT=0"}, a.SiteEnv...), nil, "git", args...)
+		return err
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return "", err
+		}
+		if err := git("init", "--quiet"); err != nil {
+			return "", err
+		}
+		if err := git("remote", "add", "origin", site); err != nil {
+			return "", err
+		}
+	}
+	if err := git("remote", "set-url", "origin", site); err != nil {
+		return "", err
+	}
+	if err := git("fetch", "--quiet", "--prune", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"); err != nil {
+		return "", fmt.Errorf("fetching the site: %w", err)
+	}
+	return dir, nil
+}
+
+// siteFor checks that a request names a site commit exactly when its
+// cluster renders with a site.
+func (a *Activities) siteFor(cluster, siteCommit string) (string, error) {
+	site, ok := a.Sites[cluster]
+	switch {
+	case ok && siteCommit == "":
+		return "", temporal.NewNonRetryableApplicationError(fmt.Sprintf("cluster %s renders with the site %s, and the request names no site commit", cluster, site), ErrBadCandidate, nil)
+	case !ok && siteCommit != "":
+		return "", temporal.NewNonRetryableApplicationError(fmt.Sprintf("cluster %s renders with no site directory, and the request names a site commit", cluster), ErrBadCandidate, nil)
+	}
+	return site, nil
 }
 
 // Newest is the newest of commits on main's first-parent line: the one
@@ -230,18 +324,28 @@ func (a *Activities) Newest(ctx context.Context, commits []string) (string, erro
 
 // checkSource runs promote check-source on the commit: main's head is the
 // source's now and signed, and the commit is signed by a key main commits
-// and on main's first-parent line. A refusal by main-head alone means main
-// moved between the fetch and promote's ls-remote: it fetches again and
-// checks once more, up to three times.
-func (a *Activities) checkSource(ctx context.Context, commit string) error {
+// and on main's first-parent line; and, for a target with a site, the site
+// commit is signed by such a key and on the site's main's first-parent
+// line. A refusal by main-head alone means main moved between the fetch
+// and promote's ls-remote: it fetches again and checks once more, up to
+// three times.
+func (a *Activities) checkSource(ctx context.Context, req Request) error {
+	commit := req.Commit
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for try := 1; ; try++ {
 		if err := a.sync(ctx); err != nil {
 			return err
 		}
-		out, err := a.Run.run(ctx, a.Clone, nil, nil, a.PromoteBin,
-			"check-source", "--source", a.Source, "--revision", commit, "--holos", "holos", "--main", "origin/main")
+		args := []string{"check-source", "--source", a.Source, "--revision", commit, "--holos", "holos", "--main", "origin/main"}
+		clone, err := a.siteClone(ctx, req.Cluster)
+		if err != nil {
+			return err
+		}
+		if clone != "" {
+			args = append(args, "--site-source", a.Sites[req.Cluster], "--site", clone, "--site-main", "origin/main", "--site-revision", req.Site)
+		}
+		out, err := a.Run.run(ctx, a.Clone, nil, nil, a.PromoteBin, args...)
 		var res struct {
 			Passed bool   `json:"passed"`
 			Gates  []Gate `json:"gates"`
@@ -264,8 +368,12 @@ func (a *Activities) checkSource(ctx context.Context, commit string) error {
 		if try < 3 && len(failed) == 1 && strings.HasPrefix(failed[0], "main-head:") {
 			continue
 		}
+		what := commit
+		if req.Site != "" {
+			what += " with site " + req.Site
+		}
 		return temporal.NewNonRetryableApplicationError(
-			fmt.Sprintf("commit %s may not be rendered: %s", commit, strings.Join(failed, "; ")), ErrSourceRefused, nil)
+			fmt.Sprintf("commit %s may not be rendered: %s", what, strings.Join(failed, "; ")), ErrSourceRefused, nil)
 	}
 }
 
@@ -281,12 +389,16 @@ func (a *Activities) Render(ctx context.Context, req Request) (Candidate, error)
 	if _, err := a.registryHost(req.Cluster); err != nil {
 		return cand, err
 	}
-	stop := a.heartbeat(ctx)
-	defer stop()
-	if err := a.checkSource(ctx, req.Commit); err != nil {
+	site, err := a.siteFor(req.Cluster, req.Site)
+	if err != nil {
 		return cand, err
 	}
-	out, err := a.Jobs.render(ctx, req.Cluster, req.Commit, func() {
+	stop := a.heartbeat(ctx)
+	defer stop()
+	if err := a.checkSource(ctx, req); err != nil {
+		return cand, err
+	}
+	out, err := a.Jobs.render(ctx, req, site, func() {
 		if activity.IsActivity(ctx) {
 			activity.RecordHeartbeat(ctx)
 		}
@@ -300,6 +412,14 @@ func (a *Activities) Render(ctx context.Context, req Request) (Candidate, error)
 	if cand.Cluster != req.Cluster || cand.Revision != req.Commit {
 		return cand, temporal.NewNonRetryableApplicationError(
 			fmt.Sprintf("cmd/render rendered %s at %s, not %s at %s", cand.Cluster, cand.Revision, req.Cluster, req.Commit), ErrBadCandidate, nil)
+	}
+	var got string
+	if cand.Site != nil {
+		got = cand.Site.Revision
+	}
+	if got != req.Site {
+		return cand, temporal.NewNonRetryableApplicationError(
+			fmt.Sprintf("cmd/render rendered %s with the site commit %q, not %q", cand.Cluster, got, req.Site), ErrBadCandidate, nil)
 	}
 	return cand, nil
 }
@@ -347,8 +467,7 @@ func (a *Activities) Promote(ctx context.Context, req PromoteRequest) (PromoteRe
 		if err := a.sync(ctx); err != nil {
 			return res, err
 		}
-		out, err := a.Run.run(ctx, a.Clone, []string{"COSIGN_PASSWORD=" + strings.TrimRight(string(password), "\n")}, input,
-			a.PromoteBin,
+		args := []string{
 			"--candidate", "-",
 			"--key", filepath.Join(a.Key, "cosign.key"),
 			"--source", a.Source,
@@ -358,7 +477,19 @@ func (a *Activities) Promote(ctx context.Context, req PromoteRequest) (PromoteRe
 			"--candidates-registry-config", candidates,
 			"--trusted-registry-config", trusted,
 			"--invocation", req.Invocation,
-		)
+		}
+		// A target with a site: promote checks the site commit, and the
+		// substitution of the site's values, against the worker's own
+		// clone of the site, fetched now.
+		clone, err := a.siteClone(ctx, c.Cluster)
+		if err != nil {
+			return res, err
+		}
+		if clone != "" {
+			args = append(args, "--site-source", a.Sites[c.Cluster], "--site", clone, "--site-main", "origin/main")
+		}
+		out, err := a.Run.run(ctx, a.Clone, []string{"COSIGN_PASSWORD=" + strings.TrimRight(string(password), "\n")}, input,
+			a.PromoteBin, args...)
 		// promote prints its JSON whether it promoted or refused, and exits
 		// 1 on a refusal. Output it cannot have written means it failed
 		// before deciding, which a retry may change.

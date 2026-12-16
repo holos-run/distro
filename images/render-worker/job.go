@@ -33,7 +33,7 @@ import (
 // jobs runs one render as a Job and returns its pod's termination message:
 // cmd/render's output when the render passed, a summary when it failed.
 type jobs interface {
-	render(ctx context.Context, cluster, commit string, beat func()) ([]byte, error)
+	render(ctx context.Context, req Request, site string, beat func()) ([]byte, error)
 }
 
 // renderFailed is a render Job that ran and failed: its message is the
@@ -144,10 +144,19 @@ const (
 	commitLabel  = "render-worker.holos.run/commit"
 )
 
+// siteContainer is the name of the render Job's init container that clones
+// the site, in a template for a worker with a target that has a site.
+const siteContainer = "site"
+
 // jobFor is the template with its name, labels and the render's arguments.
 // The template names the pod's one container, which runs the image's
-// render-worker; its args are replaced.
-func (k *kubeJobs) jobFor(cluster, commit string) (map[string]any, string, error) {
+// render-worker; its args are replaced. For a render with a site, the
+// template's init container named site clones it, with the site's
+// read-only deploy key, which only that container mounts: its args are
+// set, and the render's name the site's clone. For a render with none, the
+// init container is dropped, so the pod mounts no key.
+func (k *kubeJobs) jobFor(req Request, site string) (map[string]any, string, error) {
+	cluster, commit := req.Cluster, req.Commit
 	var job map[string]any
 	if err := json.Unmarshal(k.template, &job); err != nil {
 		return nil, "", err
@@ -180,8 +189,62 @@ func (k *kubeJobs) jobFor(cluster, commit string) (map[string]any, string, error
 	if !ok {
 		return nil, "", errors.New("the job template's container is not an object")
 	}
-	c["args"] = []any{"render", "--cluster", cluster, "--commit", commit}
+	args := []any{"render", "--cluster", cluster, "--commit", commit}
+	podSpec := mapAt(pod, "spec")
+	inits, _ := podSpec["initContainers"].([]any)
+	var kept []any
+	for _, ic := range inits {
+		m, ok := ic.(map[string]any)
+		if !ok {
+			return nil, "", errors.New("the job template's init container is not an object")
+		}
+		if m["name"] != siteContainer {
+			kept = append(kept, ic)
+			continue
+		}
+		if site == "" {
+			// A render with no site: no container mounts the key.
+			continue
+		}
+		m["args"] = []any{"clone-site", "--site", site, "--commit", req.Site}
+		kept = append(kept, m)
+	}
+	if site != "" {
+		if !hasSiteContainer(kept) {
+			return nil, "", errors.New("the job template has no init container named site, which a render with a site needs")
+		}
+		args = append(args, "--site-commit", req.Site)
+	}
+	if len(kept) == 0 {
+		delete(podSpec, "initContainers")
+		// The key's volume goes with the container that mounts it.
+		if vols, ok := podSpec["volumes"].([]any); ok {
+			var vs []any
+			for _, v := range vols {
+				if m, ok := v.(map[string]any); ok && m["name"] == siteKeyVolume {
+					continue
+				}
+				vs = append(vs, v)
+			}
+			podSpec["volumes"] = vs
+		}
+	} else {
+		podSpec["initContainers"] = kept
+	}
+	c["args"] = args
 	return job, name, nil
+}
+
+// siteKeyVolume is the template's volume of the site's deploy key.
+const siteKeyVolume = "site-key"
+
+func hasSiteContainer(cs []any) bool {
+	for _, c := range cs {
+		if m, ok := c.(map[string]any); ok && m["name"] == siteContainer {
+			return true
+		}
+	}
+	return false
 }
 
 // mapAt is m[key] as an object, made if missing.
@@ -207,24 +270,27 @@ type jobStatus struct {
 	} `json:"status"`
 }
 
+type containerStatus struct {
+	State struct {
+		Terminated *struct {
+			ExitCode int    `json:"exitCode"`
+			Reason   string `json:"reason"`
+			Message  string `json:"message"`
+		} `json:"terminated"`
+	} `json:"state"`
+}
+
 type podList struct {
 	Items []struct {
 		Status struct {
-			ContainerStatuses []struct {
-				State struct {
-					Terminated *struct {
-						ExitCode int    `json:"exitCode"`
-						Reason   string `json:"reason"`
-						Message  string `json:"message"`
-					} `json:"terminated"`
-				} `json:"state"`
-			} `json:"containerStatuses"`
+			InitContainerStatuses []containerStatus `json:"initContainerStatuses"`
+			ContainerStatuses     []containerStatus `json:"containerStatuses"`
 		} `json:"status"`
 	} `json:"items"`
 }
 
-func (k *kubeJobs) render(ctx context.Context, cluster, commit string, beat func()) ([]byte, error) {
-	job, name, err := k.jobFor(cluster, commit)
+func (k *kubeJobs) render(ctx context.Context, req Request, site string, beat func()) ([]byte, error) {
+	job, name, err := k.jobFor(req, site)
 	if err != nil {
 		return nil, err
 	}
@@ -272,6 +338,17 @@ func (k *kubeJobs) render(ctx context.Context, cluster, commit string, beat func
 		var msg string
 		var code int
 		for _, p := range pods.Items {
+			// An init container that failed, the site's clone, says why;
+			// the render's container then never ran.
+			initFailed := false
+			for _, cs := range p.Status.InitContainerStatuses {
+				if term := cs.State.Terminated; term != nil && term.ExitCode != 0 {
+					msg, code, initFailed = term.Message, term.ExitCode, true
+				}
+			}
+			if initFailed {
+				continue
+			}
 			for _, cs := range p.Status.ContainerStatuses {
 				if term := cs.State.Terminated; term != nil {
 					msg, code = term.Message, term.ExitCode
