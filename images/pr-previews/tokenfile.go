@@ -17,6 +17,10 @@ type tokenFileTransport struct {
 func (t *tokenFileTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	token, err := readSecret(t.Path)
 	if err != nil {
+		// A RoundTripper closes the body, even on an error.
+		if req.Body != nil {
+			req.Body.Close()
+		}
 		return nil, fmt.Errorf("the GitHub token: %w", err)
 	}
 	// A RoundTripper must not change the request it is given.

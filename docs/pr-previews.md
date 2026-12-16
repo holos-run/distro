@@ -267,8 +267,8 @@ The Render job's rendertest step runs `TestPRPreviewsRender`
 copy of the module with marina's pin set: the flags of the one replica in
 poll mode, its security context, no route, the NetworkPolicy, the client's
 audience and email claim, the editor group membership, and the token's
-generator and copy. With the pin and no stack kind, the render must fail
-with the component's sentence. `cmd/publish-images` has its own tests of
+generator and copy. With the pin and an empty stack kind, the render must
+fail with the component's sentence. `cmd/publish-images` has its own tests of
 the version and of the source check.
 
 ## Deploying
@@ -305,12 +305,16 @@ What it renders:
 - The GitHub token (GitHub token, below).
 
 The stack kind and its layers are `PRPreviews.stacks.kind` and
-`PRPreviews.stacks.layers`. They must name the Holos API's stack kind of an
-Onyx preview and the layers of `tax-assistant` it runs on. marina's Holos
-API serves no such stack kind yet: the fork keeps one, `onyx-app`, in
-`deployment/holos/kinds/onyx-app.yaml` on its `holos` branch, which the
-distro does not render. Both are empty, and a cluster that sets the pin
-fails the render with a sentence until they are set.
+`PRPreviews.stacks.layers`, IDs in the project, as `-kind` and `-layers`
+take them: the platform kind `onyx-app`, which holos-api serves on marina,
+and the layers `data-r1`, of the kind `onyx-data`, and `workers-r1`, of the
+kind `onyx-workers`, lowest first, which are made in `tax-assistant`
+through the Holos API for one schema revision of the fork. A new revision
+gets new layers, and a pull request moves `layers` to them. A cluster that
+sets the pin fails the render with a sentence if either is empty. The
+onyx-workers layer and the onyx-app stacks are given the Anthropic key,
+so marina lists `tax-assistant` among the projects that may have it
+(`providers.holosAPI.credentials` in `holos/clusters.cue`).
 
 ### Keycloak client
 
@@ -327,6 +331,11 @@ where a GroupAttribute sets it to `pr-previews@<site email domain>`, an
 address that names no person. holos-api then sees the user
 `oidc:pr-previews@<site email domain>`.
 
+The client's tokens carry the audience `holos-api` alone, so they are a
+credential for the Holos API and nothing else: the Kubernetes API server
+does not take them, and the claim's Kubernetes `edit` binding, which the
+editor group also holds, is of no use to the controller.
+
 ### Editor rights
 
 A claim's editor gets the Holos API's editor role in the claim's namespace
@@ -341,15 +350,22 @@ claim's own, adds the client's service account user to
 RoleBinding names the controller. The claim opts in to the Holos API's
 stacks (`holosAPI: true` in `holos/projects/tax-assistant.cue`).
 
+The Holos API has no role for stacks alone, so the controller holds all of
+an editor's rights in the API in `tax-assistant`: it may make, change and
+delete layers, stacks, buckets, Postgres and Valkey instances there, not
+only the stacks it uses.
+
 ### GitHub token
 
 The controller acts as the item agent's GitHub App, `holos-lifecycle-demo`,
-with `-github-token-file`. The App's Secret is the item agent's,
-`item-agent-github-app` in the platform's management namespace, with the
-keys `appId`, `installationId` and `privateKey`, so one Secret serves both.
+with `-github-token-file`. The App's Secret is `item-agent-github-app` in
+the platform's management namespace, with the keys `appId`,
+`installationId` and `privateKey`: the Secret the item agent (branch
+`item-agent`, not merged yet) is designed to read, so that one Secret would
+serve both.
 A GithubAccessToken generator there, `pr-previews-github-token`, mints a
 token of `onyx-foss` alone, with pull requests and issues write and
-metadata and contents read, every 30 minutes, into the Secret of the same
+metadata read, the permissions of The GitHub App, above, every 30 minutes, into the Secret of the same
 name; a scoped store copies it into `pr-previews` as `pr-previews-github`,
 key `token`, every 5 minutes, which the controller mounts and reads for
 every request. A token lives an hour. The private key never leaves the
@@ -369,10 +385,11 @@ management namespace.
      -f pr_previews_version=0.2.0
    ```
 
-   Make the package `pr-previews` public once, as `docs/forks.md`, Package
-   visibility, once, says.
-3. Set `PRPreviews.stacks.kind` and `PRPreviews.stacks.layers` to the Holos
-   API's Onyx preview kind and the project's layers.
+   After the first run, make the package `pr-previews` public, as
+   `docs/forks.md`, Package visibility, once, says.
+3. Make the layers `data-r1` and `workers-r1` in `tax-assistant` through
+   the Holos API, if they are not there, or set `PRPreviews.stacks.layers`
+   to the ones that are.
 4. Set the pin, `prPreviews: {version: "0.2.0", digest: "sha256:..."}` in
    `holos/pins/marina.cue`, with the digest from the run's summary.
 5. Render (`holos/README.md`, Render), and check `holos/deploy/clusters/marina/components/pr-previews/`.
@@ -383,5 +400,5 @@ management namespace.
 
 - The image is not published yet: the Publish images workflow builds it
   (`-pr-previews-version`), and no run has.
-- marina pins no image, and its Holos API serves no stack kind of an Onyx
-  preview, so the component renders nothing there yet (Deploying, above).
+- marina pins no image, so the component renders nothing there yet
+  (Deploying, above).

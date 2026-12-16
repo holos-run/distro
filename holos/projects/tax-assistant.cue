@@ -19,7 +19,9 @@ projects: "tax-assistant": {
 	// The pull requests' preview stacks are made here through the Holos API,
 	// by the PR previews controller, an editor of the project through its
 	// service account user's membership in the editor group
-	// (components/pr-previews.cue).
+	// (components/pr-previews.cue). Opting in lets holos-api's ServiceAccount
+	// get, create and update every Secret in the namespace, as on every claim
+	// that opts in (holos-api-project-secrets, components/project).
 	holosAPI: true
 	// priya.raman's Coder workspace runs here (components/coder.cue): its
 	// pod requests about 2.35 CPUs and 13.25 GiB and limits about 18.5 GiB,

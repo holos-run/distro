@@ -3,6 +3,7 @@ package rendertest
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -19,23 +20,13 @@ pins: marina: prPreviews: {
 }
 `
 
-// prPreviewsStack names a stack kind and its layers, which the component
-// leaves empty until the Holos API serves an Onyx preview's kind.
-const prPreviewsStack = `package holos
-
-PRPreviews: stacks: {
-	kind: "onyx-app"
-	layers: ["onyx-data-test", "onyx-workers-test"]
-}
-`
-
 // TestPRPreviewsRender checks the pr-previews component with its pin set on
 // marina, in a copy of the module: one replica in poll mode, non-root with a
 // read-only root and no privilege, no route and no webhook secret, its
 // egress, its client's audience and username claim, its membership in the
 // previews' project's editor group, and its GitHub token minted from the
-// item agent's App Secret and copied in. With the pin set and no stack kind,
-// the render fails with the component's sentence; the committed render, with
+// item agent's App Secret and copied in. With the pin set and an empty stack
+// kind, the render fails with the component's sentence; the committed render, with
 // no pin, has no pr-previews on any cluster.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
@@ -54,17 +45,26 @@ func TestPRPreviewsRender(t *testing.T) {
 	requireTools(t)
 
 	pin := filepath.Join("pins", "pr-previews-test.cue")
-	stack := filepath.Join("components", "pr-previews-test.cue")
+	def := filepath.Join("components", "pr-previews.cue")
+	src, err := os.ReadFile(filepath.Join("..", def))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kind := regexp.MustCompile(`kind:\s+"onyx-app"`)
+	if !kind.MatchString(string(src)) {
+		t.Fatalf("%s does not set kind onyx-app", def)
+	}
+	empty := kind.ReplaceAllLiteralString(string(src), `kind: ""`)
 	render := []string{"holos", "render", "component", "./components/pr-previews",
 		"-t", "clusterName=marina", "-t", "holos_component_name=pr-previews", "--write-to", "rendered"}
 
-	// The pin without a stack kind fails with the sentence.
-	unset := module(t, map[string]string{pin: prPreviewsPin})
-	if got, err := run(unset, render...); err == nil || !strings.Contains(got, "name no Holos API stack kind and layers of an Onyx preview") {
-		t.Errorf("render with the pin and no stack kind = %v:\n%s\nwant the component's sentence", err, got)
+	// The pin with an empty stack kind fails with the sentence.
+	unset := module(t, map[string]string{pin: prPreviewsPin, def: empty})
+	if got, err := run(unset, render...); err == nil || !strings.Contains(got, "PRPreviews.stacks.kind or PRPreviews.stacks.layers is empty") {
+		t.Errorf("render with the pin and an empty stack kind = %v:\n%s\nwant the component's sentence", err, got)
 	}
 
-	dir := module(t, map[string]string{pin: prPreviewsPin, stack: prPreviewsStack})
+	dir := module(t, map[string]string{pin: prPreviewsPin})
 	for _, args := range [][]string{{"cue", "vet", "./..."}, render} {
 		if got, err := run(dir, args...); err != nil {
 			t.Fatalf("%s: %v:\n%s", strings.Join(args[:3], " "), err, got)
@@ -114,7 +114,7 @@ func TestPRPreviewsRender(t *testing.T) {
 		"-stack-image=api",
 		"-project=tax-assistant",
 		"-kind=onyx-app",
-		"-layers=onyx-data-test,onyx-workers-test",
+		"-layers=data-r1,workers-r1",
 		"-client-id=pr-previews",
 		"-client-secret-file=/etc/pr-previews/oidc/client-secret",
 		"-github-token-file=/etc/pr-previews/github/token",

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -55,5 +57,33 @@ func TestTokenFileTransport(t *testing.T) {
 	}
 	if got != "unsent" {
 		t.Errorf("a request was sent without a token: %q", got)
+	}
+}
+
+// closeRecorder records that the transport closed a request's body.
+type closeRecorder struct {
+	io.Reader
+	closed bool
+}
+
+func (c *closeRecorder) Close() error {
+	c.closed = true
+	return nil
+}
+
+// TestTokenFileTransportClosesBody checks that a request it cannot send,
+// for want of a token, has its body closed, as a RoundTripper must.
+func TestTokenFileTransportClosesBody(t *testing.T) {
+	tr := &tokenFileTransport{Path: filepath.Join(t.TempDir(), "missing")}
+	body := &closeRecorder{Reader: strings.NewReader("{}")}
+	req, err := http.NewRequest(http.MethodPost, "http://example.invalid/", body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tr.RoundTrip(req); err == nil {
+		t.Fatal("a request with no token file was sent")
+	}
+	if !body.closed {
+		t.Error("the request's body was not closed")
 	}
 }

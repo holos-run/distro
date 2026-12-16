@@ -87,7 +87,6 @@ PRPreviews: {
 			pull_requests: "write"
 			issues:        "write"
 			metadata:      "read"
-			contents:      "read"
 		}
 	}
 
@@ -98,21 +97,22 @@ PRPreviews: {
 	// container, each of which needs a sha-<head sha> tag, the container
 	// whose image is the stack's own, and the most open previews.
 	//
-	// kind and layers must name the Holos API's stack kind of an Onyx
-	// preview and the layers of the project it runs on. The Holos API on
-	// the cluster serves no such stack kind yet: the fork keeps one,
-	// onyx-app (deployment/holos/kinds/onyx-app.yaml on its holos branch),
-	// which the distro does not render, and the layers are records of the
-	// project, made for a schema revision of the fork. So both are empty,
-	// and a cluster that sets the pin fails the render with a sentence
-	// (_stack, below) until they are set here.
+	// kind is the Holos API's stack kind of an Onyx preview, the platform
+	// kind onyx-app (components/holos-api, onyx.cue), and layers the
+	// project's layers it runs on, lowest first: data-r1, of the kind
+	// onyx-data, and workers-r1, of the kind onyx-workers, which are made in
+	// the project through the Holos API for one schema revision of the fork.
+	// The controller takes IDs in the project: it names
+	// projects/<project>/kinds/<kind> and projects/<project>/layers/<layer>
+	// itself. A new schema revision gets new layers, and a pull request moves
+	// layers to them. Neither may be empty (checked, below).
 	stacks: {
 		if enabled {
 			apiURL: HolosAPI.url
 		}
 		project: "tax-assistant"
-		kind:    string | *""
-		layers: [...string] | *[]
+		kind:    "onyx-app"
+		layers: ["data-r1", "workers-r1"]
 		images: {
 			api: "ghcr.io/holos-run/onyx-app"
 			web: "ghcr.io/holos-run/onyx-web"
@@ -152,7 +152,7 @@ PRPreviews: {
 		usernameAttribute: "holos-api-username"
 		username:          "\(name)@\(Cluster.site.emailDomain)"
 		identityGroup:     "platform/\(name)"
-		editorGroup:       #ProjectRoleGroupPath & {project: stacks.project, role: "editor"}
+		editorGroup: #ProjectRoleGroupPath & {project: stacks.project, role: "editor"}
 		// editorResource is the claim's Group of its editors
 		// (components/project), which the membership names.
 		editorResource: "\(stacks.project)-roles-editor"
@@ -178,7 +178,7 @@ PRPreviews: {
 			checked: "cluster \(Cluster.name) names pr-previews, which makes its previews through the Holos API, but not holos-api (clusters.cue)"
 		}
 		if stacks.kind == "" || len(stacks.layers) == 0 {
-			checked: "cluster \(Cluster.name) pins pr-previews, but PRPreviews.stacks.kind and PRPreviews.stacks.layers name no Holos API stack kind and layers of an Onyx preview: set them before the pin (components/pr-previews.cue)"
+			checked: "cluster \(Cluster.name) pins pr-previews, but PRPreviews.stacks.kind or PRPreviews.stacks.layers is empty: name the Holos API stack kind of an Onyx preview and its layers (components/pr-previews.cue)"
 		}
 	}
 
