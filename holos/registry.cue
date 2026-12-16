@@ -514,6 +514,18 @@ registry: [
 	// ClusterIssuer from private-ca and approver-policy to approve their own
 	// policies. So they come after all of them.
 	for R in #ProjectRegistrations {R},
+	// coder is upstream Coder's Community edition (components/coder): coderd,
+	// its one-instance CloudNativePG cluster, its Keycloak Client and route,
+	// the ResourceGraphDefinition of the namespaced OnyxWorkspace kind, which
+	// KRO expands into a workspace's pod, volume and NetworkPolicy, KRO's
+	// role for that kind, the kind's writers' admission policy and its
+	// viewers' role, and the provisioner's Role in the workspace claim's
+	// namespace. It needs CloudNativePG, External Secrets, the mesh, the
+	// ingress Gateway, trust-manager's private-ca bundle, holos-controller's
+	// Client and the Instance from keycloak-realm, kro, and the workspace
+	// claim's namespace, so it comes straight after the claims. Only a
+	// cluster that names it, with kro and its pin, takes it.
+	{name: "coder", priority: "optional"},
 	// kagent-crds is kagent's CRDs, from the fork's kagent-crds chart, which
 	// Argo CD neither prunes nor deletes. It needs nothing, but comes
 	// straight before kagent, whose chart writes objects of its kinds.

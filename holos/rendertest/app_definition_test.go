@@ -1089,8 +1089,28 @@ func TestAppDefinitionRBACAndGuards(t *testing.T) {
 	for k := range childGuard {
 		union[k] = true
 	}
-	if !reflect.DeepEqual(sortedKeys(union), sortedKeys(children)) {
-		t.Errorf("kro-child-guard's and kro-app-kinds-guard's kinds are %v, want kro:app:children's %v", sortedKeys(union), sortedKeys(children))
+	// The children of the platform's own definitions beside the App's, the
+	// Coder workspace's pod, volume and NetworkPolicy on marina
+	// (KRO.ownedChildren, components/kro.cue), are under kro-child-guard
+	// too, whatever instance labels they carry, and are no App's.
+	want := map[string]bool{}
+	for k := range children {
+		want[k] = true
+	}
+	for _, k := range coderWorkspaceChildKinds(t) {
+		if k == "/secrets" {
+			continue
+		}
+		if !childGuard[k] {
+			t.Errorf("kro-child-guard does not match %s, a Coder workspace's child", k)
+		}
+		if kindsGuard[k] || children[k] {
+			t.Errorf("%s, a Coder workspace's child, is an App's child too", k)
+		}
+		want[k] = true
+	}
+	if !reflect.DeepEqual(sortedKeys(union), sortedKeys(want)) {
+		t.Errorf("kro-child-guard's and kro-app-kinds-guard's kinds are %v, want kro:app:children's and the Coder workspace's %v", sortedKeys(union), sortedKeys(want))
 	}
 
 	// The App's Atespace adopts nothing.

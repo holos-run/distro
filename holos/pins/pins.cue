@@ -93,6 +93,29 @@ import (
 	// cloudNativePG is the chart's version, which is not the operator's.
 	cloudNativePG: chart: #Version
 
+	// coder is upstream Coder's Community edition, which the coder component
+	// runs (components/coder.cue) and Holos neither builds nor redistributes:
+	// version is Coder's release, without its v, and digest the index digest
+	// of ghcr.io/coder/coder:v<version>; postgresql is the tag of its
+	// database's image. workspace are the images of an OnyxWorkspace's pod:
+	// dev is Onyx's own dev container, onyxdotapp/onyx-devcontainer, by the
+	// index digest the fork's .devcontainer/devcontainer.json pins, which
+	// names no tag; the rest are its sidecars, each a tag kept for the reader
+	// and its index digest. Optional, as only a cluster that names coder pins
+	// it, and cue vet refuses one that names it without this pin
+	// (clusters.cue).
+	coder?: {
+		#Image
+		postgresql: #Version
+		workspace: {
+			dev: digest: #Digest
+			postgres:   #Image
+			valkey:     #Image
+			opensearch: #Image
+			model:      #Image
+		}
+	}
+
 	// coredns is CoreDNS: chart is its chart, and version and digest the image.
 	coredns: {
 		#Image

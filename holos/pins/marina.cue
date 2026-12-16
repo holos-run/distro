@@ -35,6 +35,36 @@ pins: marina: {
 
 	cloudNativePG: chart: "0.29.1"
 
+	// Coder v2.39.7, the release GitHub marks latest on 2026-12-15, its
+	// stable channel, from Coder's own image. The workspace's dev container
+	// is the digest onyx-foss's holos branch pins in
+	// .devcontainer/devcontainer.json; OpenSearch's and the model server's
+	// are the ones its deployment/fly composes pin.
+	coder: {
+		version:    "2.39.7"
+		digest:     "sha256:f85a816ed6834bd4831252e8ba69977fbf95bc0316897c8656a4f2f383dd901e"
+		postgresql: "18.6-system-trixie"
+		workspace: {
+			dev: digest: "sha256:ea6b8ca8423c6aa793239df5f2a4e6122ab370659647742242edc8011f521107"
+			postgres: {
+				version: "16.16-bookworm"
+				digest:  "sha256:8689d381567b857f523c0ec651a5b9143b352dc8b6c96c6823c566ba54a7458a"
+			}
+			valkey: {
+				version: "8.1.13-alpine"
+				digest:  "sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f"
+			}
+			opensearch: {
+				version: "3.10.1"
+				digest:  "sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464"
+			}
+			model: {
+				version: "sha-df396d1cc14261f3a8399fae875fcc03a02c0062"
+				digest:  "sha256:90ac988aec1f7e054f4ad50a702a2fb8bdedb3592c92e19d5e7c10f5364c949c"
+			}
+		}
+	}
+
 	coredns: {
 		chart:   "1.50.2"
 		version: "v1.14.7"

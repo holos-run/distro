@@ -15,6 +15,10 @@ data:
             url: https://argocd.marina.bank.internal/
             description: The platform's Applications and their sync status
             group: Platform
+          - title: Coder
+            url: https://coder.marina.bank.internal/
+            description: 'Development workspaces, upstream Coder''s Community edition, which Coder supports: sign in as yourself'
+            group: Platform
           - title: Headlamp
             url: https://headlamp.marina.bank.internal/
             description: The cluster's workloads and resources, as the RBAC of the person signed in allows

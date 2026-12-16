@@ -281,6 +281,17 @@ import (
 		_kroPinned: "\(name) names kro but sets no pins.kro (pins/\(name).cue)"
 	}
 
+	// A cluster that names coder sets the pin it runs, pins.coder
+	// (components/coder.cue), and names kro, which expands its workspaces:
+	// without it the component has no image, and a workspace no pod.
+	_coderPinned: "names coder with its pin and kro"
+	if list.Contains(components, "coder") && pins.coder == _|_ {
+		_coderPinned: "\(name) names coder but sets no pins.coder (pins/\(name).cue)"
+	}
+	if list.Contains(components, "coder") && !list.Contains(components, "kro") {
+		_coderPinned: "\(name) names coder but not kro, which expands its workspaces (components/coder.cue)"
+	}
+
 	// A cluster that names kargo sets the pin it runs, pins.kargo
 	// (components/kargo.cue): without it the component has no chart or image.
 	_kargoPinned: "names kargo with its pin"
@@ -1159,6 +1170,9 @@ clusters: marina: {
 		"app-definition",
 		"kyverno",
 		"kargo",
+		// Coder, whose workspaces run on the workspace pool
+		// (components/coder.cue).
+		"coder",
 		// The Holos API, where its pin enables it (pins/marina.cue).
 		if pin.pins.marina.holosAPI.enabled {"holos-api"},
 	]
@@ -1238,6 +1252,18 @@ clusters: marina: {
 	// (Preview_Environments,
 	// gvisor-workers-book-memory-their-node-does-not-have).
 	sizing: gvisorWorkerMemory: "16448Mi"
+	// A claim may ask for more memory here than the garage's cap: one Coder
+	// workspace, which runs in its claim's namespace on the workspace pool's
+	// 32 GiB node, requests about 13.25 GiB and limits about 18.5 GiB
+	// (components/coder, the AI_Native_Lifecycle_With_Coder planning
+	// project). The CPU and pod caps stay the garage's, stated so the
+	// figures keep their order in the quota's annotation.
+	claimQuota: max: {
+		"requests.cpu":    "4"
+		"requests.memory": "16Gi"
+		"limits.memory":   "24Gi"
+		pods:              50
+	}
 }
 
 // shipyard is the fourth garage cluster, in slot 4, its nodes on the k8s vnet

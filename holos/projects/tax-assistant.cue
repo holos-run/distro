@@ -16,4 +16,13 @@ projects: "tax-assistant": {
 		"priya.raman@bank.internal": _
 		"lee.chen@bank.internal":    _
 	}
+	// priya.raman's Coder workspace runs here (components/coder.cue): its
+	// pod requests about 2.35 CPUs and 13.25 GiB and limits about 18.5 GiB,
+	// so one workspace fits beside the claim's other pods, under the cap
+	// marina raises for it (clusters.cue).
+	quota: {
+		"requests.cpu":    "4"
+		"requests.memory": "16Gi"
+		"limits.memory":   "24Gi"
+	}
 }
