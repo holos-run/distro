@@ -10,21 +10,26 @@ import (
 // AllProviders are the deployment providers the distro defines, by name,
 // enabled on this cluster or not, each its own closed definition that embeds
 // the provider core (providers/apps, the Deployment_Provider_Interface
-// planning project). machines-api is the only one: MachinesAPI, the closed
-// #MachinesAPI (components/machines-api.cue). The platform reads every
+// planning project): machinesAPI, the closed #MachinesAPI
+// (components/machines-api.cue), and holosAPI, the closed #HolosAPI
+// (components/holos-api.cue), which share nothing (Holos_API interview Q20,
+// Q22). The platform reads every
 // defined provider's platform where a name must stay free on every cluster,
 // whether or not it enables the provider, as a zone's label is
 // (Projects.reserved, components/project.cue), and only the enabled ones'
 // everywhere else (ProviderPlatforms).
 AllProviders: apps.#Providers & {
 	machinesAPI: MachinesAPI
+	holosAPI:    HolosAPI
 }
 
 // ProviderEnabled says, for each defined provider, whether this cluster
 // enables it: a provider is enabled on a cluster that names its component,
-// machines-api's on a cluster that names machines-api.
+// machines-api's on a cluster that names machines-api, and holos-api's on a
+// cluster whose pin enables it, which then names holos-api (HolosAPI.enabled).
 ProviderEnabled: {
 	machinesAPI: Takes["machines-api"]
+	holosAPI:    HolosAPI.enabled
 }
 
 // Providers are the deployment providers this cluster enables, and their app
@@ -76,3 +81,9 @@ _providersPassed: [for K, C in Providers.checks if (C & true) != _|_ {K}]
 // (components/machines-api.cue), and #Kind, the part of each of its app kinds
 // (components/app-kinds.cue).
 #MachinesAPI: name: "machinesAPI"
+
+// #HolosAPI is holos-api as a provider, under the name holosAPI. The rest of
+// the definition is holos-api's own (components/holos-api.cue). It defines no
+// #Kind: its kinds are api.holos.run Kinds, not the provider interface's app
+// kinds.
+#HolosAPI: name: "holosAPI"

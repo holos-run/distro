@@ -66,6 +66,8 @@ IngressGateway: {
 		kagent:         _
 		keycloak:       _
 		"machines-api": _
+		// The Holos API (HolosAPI.host), where its pin enables it.
+		if HolosAPI.enabled {"holos-api": _}
 		if Quay.enabled {quay: _}
 		secrets: _
 		// The cluster's start page, a link to each of the others
@@ -90,13 +92,16 @@ IngressGateway: {
 	// TLS through to holos-authenticator's Gateway (PlatformAuthenticator);
 	// apps terminates TLS for the fly apps' zone, machines-api's listener
 	// (#Platform.gateway, ProviderZones), and the Gateway has it only on a
-	// cluster that names machines-api.
+	// cluster that names machines-api; stacks terminates TLS for the Holos
+	// API's stacks' zone, holos-api's listener (HolosAPI.zone), and the
+	// Gateway has it only where holos-api's pin enables it.
 	listeners: {
-		https: "https"
-		http:  "http"
-		ate:   "ate"
-		k8s:   "k8s"
-		apps:  "apps"
+		https:  "https"
+		http:   "http"
+		ate:    "ate"
+		k8s:    "k8s"
+		apps:   "apps"
+		stacks: "stacks"
 	}
 
 	// providerZones are the listeners of the deployment providers' zones

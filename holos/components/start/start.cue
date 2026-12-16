@@ -108,6 +108,12 @@ StartPage: {
 				path:        "/admin/master/console/"
 			}]
 		}
+		// The Holos API answers clients, holos api and MCP, not a browser.
+		"holos-api": {
+			title:       "Holos API"
+			description: "The Holos API's ConnectRPC and MCP endpoint, for holos api and MCP clients"
+			listed:      false
+		}
 		"machines-api": {
 			title:       "Machines API"
 			description: "Your apps and their Machines, after the realm's sign-in; also the API the fly CLI talks to"

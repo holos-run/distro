@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "8b9557d9ae344554854e9bec8bb802bbe57bbc20a0b4e5920e98d762cc259c23",
+  "tree": "a337886b7ec13a4f6ac82ac714837276355bac3fbde233a462680aaf112826b6",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -11002,7 +11002,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "90b0aab5345d49ab6d1fbef73a3716b8f0c85eae723392065d8ebf8c4e54c794"
+        "sha256": "d216a93108a637dde0a8d3baef84c591ad728cdbceabb41256d75aa435d8047a"
       },
       "component": "marina:app-definition"
     },
@@ -17974,6 +17974,13 @@
       "component": "marina:quay"
     },
     {
+      "path": "clusters/marina/components/quay/organization-holos-api.yaml",
+      "digest": {
+        "sha256": "1ef276ed8bd0cbc517cca0f3897b7b31ab7e1282fec3c93030ccbe0c66431250"
+      },
+      "component": "marina:quay"
+    },
+    {
       "path": "clusters/marina/components/quay/organization-trusted.yaml",
       "digest": {
         "sha256": "5d35ff08ba37fb1c99232816899cf0decc2261998971bbc13a337bc2ec577291"
@@ -18012,6 +18019,13 @@
       "path": "clusters/marina/components/quay/referencegrant-candidates-render.yaml",
       "digest": {
         "sha256": "5011236324af6128c1533e73326653b003f0d05e1bc601134d4eb095579b4a58"
+      },
+      "component": "marina:quay"
+    },
+    {
+      "path": "clusters/marina/components/quay/referencegrant-holos-api-push.yaml",
+      "digest": {
+        "sha256": "357ef31479f97a47be8519224006d34e46c3244e045790c7894e3d832a7830a8"
       },
       "component": "marina:quay"
     },
@@ -18061,6 +18075,13 @@
       "path": "clusters/marina/components/quay/repository-demo-echo.yaml",
       "digest": {
         "sha256": "e40f2c923f85d15372fc1c8c1d4ad3b67b3988acab309d82009c0bb2ef214c5a"
+      },
+      "component": "marina:quay"
+    },
+    {
+      "path": "clusters/marina/components/quay/repository-holos-api-holos-api.yaml",
+      "digest": {
+        "sha256": "4d3207305b9be04789c007c9f07ca62321cb3e7ec06b644385231c1915391c81"
       },
       "component": "marina:quay"
     },
@@ -19965,7 +19986,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "af951a4c89b4fc0001e6649359ff6a5f5b9008fc085e2aa19926cc56bc7a5f12"
+        "sha256": "d52bacb1fa360801c67bff48c86eefa783d77d34f6cbef335e67db098f74af77"
       },
       "component": "shipyard:app-definition"
     },
@@ -32851,7 +32872,7 @@
     {
       "path": "clusters/treasury/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "90b0aab5345d49ab6d1fbef73a3716b8f0c85eae723392065d8ebf8c4e54c794"
+        "sha256": "d216a93108a637dde0a8d3baef84c591ad728cdbceabb41256d75aa435d8047a"
       },
       "component": "treasury:app-definition"
     },

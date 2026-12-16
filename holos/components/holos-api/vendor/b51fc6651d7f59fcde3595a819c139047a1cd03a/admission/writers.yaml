@@ -1,0 +1,114 @@
+# The writers of api.holos.run.
+#
+# The custom resources of api.holos.run are the storage of the Holos API, and
+# the API checks every request before it writes one: the layering principle,
+# a stack's layers and image, a project's single organization. This policy
+# refuses a create, update or delete of any api.holos.run object, or of its
+# status, by anyone but the identities below, so a person with the admin or
+# edit role in a project's namespace cannot go around those checks with
+# kubectl.
+#
+# The writers, as the variables below name them:
+#
+#   - holosAPI, the holos-api server's ServiceAccount, holos-api in the
+#     holos-api namespace. It writes every kind. A project's own Kinds are
+#     written through it alone.
+#   - kro, KRO's controller, the ServiceAccount kro in the kro namespace
+#     (distro holos/components/kro.cue, KRO.username). A layer's graph makes
+#     the layer's data services and labels each with api.holos.run/layer.
+#   - argoCD, Argo CD's application controller, which syncs the platform's
+#     Kinds that the distro's CUE renders into the holos-api namespace. It may
+#     write Kinds in that namespace and nothing else.
+#   - garbageCollector and namespaceController, the controllers of
+#     kube-controller-manager that delete an object whose owner is gone or
+#     whose namespace is deleted, and clear its finalizers, and
+#     kubeControllerManager, the identity kube-controller-manager uses when it
+#     runs without a ServiceAccount for each controller.
+#   - storageVersionMigrator, the in-tree storage version migration
+#     controller, which rewrites each object unchanged when the stored
+#     version moves. It may update and nothing else.
+#
+# Everyone else is refused: a person whatever their role, a cluster admin in
+# system:masters, Argo CD outside the holos-api namespace or on any kind but
+# Kind, and every other controller, such as an out-of-tree
+# kube-storage-version-migrator, which runs as its own ServiceAccount and has
+# to be added here first.
+#
+# The second rule holds for every writer: the api.holos.run/layer label of a
+# data service, which names the layer that owns it, is set when the data
+# service is made and never added, changed or removed.
+#
+# Break glass: Argo CD syncs this policy and its binding. To write an object
+# by hand, first pause the automated sync of the Application that holds the
+# binding, so that it does not put the binding back, then delete the binding
+# (ValidatingAdmissionPolicyBinding api-holos-run-writers). Resume the sync
+# when done, which restores it.
+#
+# A platform that runs holos-api, KRO or Argo CD under another namespace or
+# name changes the variable here; the distro renders this file from CUE with
+# its own values.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: api-holos-run-writers
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["api.holos.run"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["*/*"]
+  variables:
+    - name: holosAPINamespace
+      expression: "'holos-api'"
+    - name: holosAPI
+      expression: "'system:serviceaccount:' + variables.holosAPINamespace + ':holos-api'"
+    - name: kro
+      expression: "'system:serviceaccount:kro:kro'"
+    - name: argoCD
+      expression: "'system:serviceaccount:argocd:argocd-application-controller'"
+    - name: garbageCollector
+      expression: "'system:serviceaccount:kube-system:generic-garbage-collector'"
+    - name: namespaceController
+      expression: "'system:serviceaccount:kube-system:namespace-controller'"
+    - name: kubeControllerManager
+      expression: "'system:kube-controller-manager'"
+    - name: storageVersionMigrator
+      expression: "'system:serviceaccount:kube-system:storage-version-migrator-controller'"
+    - name: user
+      expression: "request.userInfo.username"
+    - name: layerLabel
+      expression: "'api.holos.run/layer'"
+  validations:
+    - expression: >-
+        variables.user in [variables.holosAPI, variables.kro,
+        variables.garbageCollector, variables.namespaceController,
+        variables.kubeControllerManager] ||
+        (variables.user == variables.storageVersionMigrator &&
+        request.operation == 'UPDATE') ||
+        (variables.user == variables.argoCD &&
+        request.resource.resource == 'kinds' &&
+        request.namespace == variables.holosAPINamespace)
+      messageExpression: >-
+        'api.holos.run objects are written through the Holos API; ' +
+        variables.user + ' may not ' + request.operation.lowerAscii() + ' ' +
+        request.resource.resource + ' in ' + request.namespace
+      reason: Forbidden
+    - expression: >-
+        request.operation != 'UPDATE' ||
+        !(request.resource.resource in ['postgresinstances', 'valkeyinstances', 'buckets']) ||
+        ((has(object.metadata.labels) && variables.layerLabel in object.metadata.labels) ==
+        (has(oldObject.metadata.labels) && variables.layerLabel in oldObject.metadata.labels) &&
+        (!(has(object.metadata.labels) && variables.layerLabel in object.metadata.labels) ||
+        object.metadata.labels[variables.layerLabel] == oldObject.metadata.labels[variables.layerLabel]))
+      message: the api.holos.run/layer label of a data service is immutable
+      reason: Invalid
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: api-holos-run-writers
+spec:
+  policyName: api-holos-run-writers
+  validationActions: ["Deny"]

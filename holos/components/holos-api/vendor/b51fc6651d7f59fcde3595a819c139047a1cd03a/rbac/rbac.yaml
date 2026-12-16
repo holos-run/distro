@@ -1,0 +1,70 @@
+# The roles of the holos-api server's ServiceAccount, holos-api in the
+# holos-api namespace.
+#
+# The namespace must be the server's --api-namespace, and the same as the
+# holosAPINamespace variable of config/admission/writers.yaml, which lets
+# only this ServiceAccount write the api.holos.run records. A platform that
+# runs holos-api in another namespace changes all three together.
+#
+# The ClusterRole lets the server read projects (labelled namespaces) and
+# kinds, which it caches cluster-wide, and ask Kubernetes whether a caller
+# may call a method. It needs no TokenReview: it verifies the OIDC tokens
+# itself. The Role lets it keep the Organization records in its own
+# namespace.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: holos-api
+  namespace: holos-api
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: holos-api
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["api.holos.run"]
+    resources: ["kinds"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["subjectaccessreviews"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: holos-api
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: holos-api
+subjects:
+  - kind: ServiceAccount
+    name: holos-api
+    namespace: holos-api
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: holos-api
+  namespace: holos-api
+rules:
+  - apiGroups: ["api.holos.run"]
+    resources: ["organizations"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: holos-api
+  namespace: holos-api
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: holos-api
+subjects:
+  - kind: ServiceAccount
+    name: holos-api
+    namespace: holos-api

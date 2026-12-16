@@ -6077,6 +6077,46 @@ The `demo` organization and repository in steps 4 to 6 render with
 `substrate`. A cluster that does not take it has neither, so those steps do
 not run there as written, and this check leaves its workers' trust unproved.
 
+### holos-api
+
+holos-api (the private holos-run/holos-api) is the Holos API server: ConnectRPC,
+gRPC, gRPC-Web and MCP at `https://holos-api.<ingress domain>` (the Holos_API
+planning project). It is a deployment provider of its own, `holosAPI`
+(`components/providers.cue`), beside machines-api and sharing nothing with
+it: its own namespace `holos-api`, its zone `*.stacks.<ingress domain>` on
+the ingress Gateway's listener `stacks` with its own wildcard certificate,
+its SPIFFE ID on the Substrate router's allowed list, its login audience
+`holos-api` and its own Keycloak clients. `HolosAPI`
+(`components/holos-api.cue`) holds the names; the `holos-api` component
+renders the server, the `api.holos.run` CRDs, the writers' admission policy
+and the server's RBAC, vendored from holos-api's `config/` by
+`components/holos-api/vendor.sh`, the API's viewer, editor and admin
+ClusterRoles, and the clients `holos-api-login` (device grant) and
+`holos-api-mcp` (authorization code to a loopback redirect), each adding the
+audience `holos-api` to its tokens. Where it runs, every claim's owners,
+editors and viewers get the API role of the same rank in the claim's
+namespace, capped at the claim's ownerAccess, and a claim that sets
+`holosAPI: true` makes holos-api editor of its atespace.
+
+It is behind the cluster's pin, `holosAPI` (`pins/marina.cue`). A pin with
+`enabled: false` renders only the private Quay organization `holos-api`,
+its repository and its push robot, whose credential is the Secret
+`holos-api-push` in the management project. To turn it on:
+
+1. Push the image from a clean checkout of holos-run/holos-api with the push
+   robot's credential: `REGISTRY=<quay host>/holos-api make image-push`,
+   which prints the tag and the index digest. The Docker daemon must trust
+   the cluster's private root.
+2. If holos-api's `config/` changed, vendor the commit:
+   `components/holos-api/vendor.sh <holos-api clone> <commit>`, and set
+   `holosAPI.config` to it.
+3. Set `holosAPI.version` and `holosAPI.digest` to the push's tag and
+   digest, and `enabled: true`, and render. The cluster then names
+   `holos-api` (`clusters.cue`), and Quay's Organization adds the pull
+   robot, whose Secret `holos-api-pull` in `holos-api` is the server's
+   imagePullSecret. The Organization reports not Ready until the
+   `holos-api` Application has synced the grant for it.
+
 ### machines-api
 
 machines-api (holos-run/machines-api) answers a stock fly CLI on the cluster

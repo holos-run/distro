@@ -35,6 +35,7 @@ data:
     hello: a component of the platform has it
     hello-app: a project claim of the platform has it
     hello-two: a project claim of the platform has it
+    holos-api: a component of the platform has it
     holos-run: a project claim of the platform has it
     ingress-gateway: a component of the platform has it
     istio-base: a component of the platform has it
@@ -97,6 +98,7 @@ data:
     secrets: the platform serves a host of that name
     secrets-manager: a component of the platform has it
     splunk: a project claim of the platform has it
+    stacks: the platform serves a host of that name
     start: a component of the platform has it
     substrate: a component of the platform has it
     substrate-shim: a component of the platform has it

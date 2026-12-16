@@ -90,9 +90,11 @@ KRO: {
 	// ReferenceGrant lets its Keycloak objects name the Instance,
 	// ReferenceGrants alone. No Role, RoleBinding or Secret: a RoleBinding to
 	// admin there would hand the platform's namespace to a claim. A cluster
-	// with no provider has keycloak alone.
+	// with no provider has keycloak alone. Only a provider whose
+	// compositions KRO expands (app.guard), so no provider's compositions
+	// reach another's namespace: holos-api, which has none, is not here.
 	platformNamespaces: {
-		for _, P in ProviderPlatforms if P.namespace != _|_ {
+		for N, P in ProviderPlatforms if P.namespace != _|_ if app.guard[N] != _|_ {
 			(P.namespace): ["configmaps"]
 		}
 		(Keycloak.namespace): ["referencegrants"]
@@ -399,6 +401,7 @@ KRO: {
 	omitEmpty: {[string]: _}
 	let OldSpec = "dyn(oldObject.spec)"
 	let NewSpec = "dyn(object.spec)"
+
 	// Dropped is true of a key k of the old spec that the typed client may
 	// have dropped: one of omitEmpty that held its zero value. One clause a
 	// key, since CEL refuses a map literal of values of more than one type.

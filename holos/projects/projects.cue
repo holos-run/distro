@@ -285,6 +285,20 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// (#ProjectKinds, manifests.cue), so only the server writes them.
 	machinesAPI: *false | true
 
+	// holosAPI opts the claim in to the Holos API's stacks
+	// (components/holos-api.cue, the Holos_API planning project): holos-api's
+	// ServiceAccount becomes editor of the claim's atespace, and of no other,
+	// so it can make the stacks' actors there. It is apart from machinesAPI
+	// and reads nothing of it. False by default. Each cluster the claim lands
+	// on must run Substrate, the shim and holos-api, with the claims'
+	// atespaces made by Atespace records alone (holosController.atespacesOnly);
+	// otherwise it fails cue vet and the render with a sentence naming the
+	// claim, the cluster and what is wrong (claimHolosAPI, collections.cue).
+	// Every claim's roles get the API's roles in its namespace where the
+	// cluster runs holos-api, opted in or not: the opt-in is the atespace
+	// alone.
+	holosAPI: *false | true
+
 	// temporal opts the claim in to Temporal, the server the temporal
 	// component runs (the Temporal planning project): a Temporal namespace
 	// named for the claim, roles in it for the claim's owners, editors and

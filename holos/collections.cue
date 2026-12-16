@@ -271,6 +271,36 @@ claimMachinesAPI: {
 	}
 }
 
+// claimHolosAPI checks each claim that opts in to the Holos API's stacks
+// (#Project.holosAPI) against each cluster the claim lands on, as
+// claimMachinesAPI does: the claim's name, and otherwise also a sentence
+// naming the claim, the cluster and what is wrong. It needs substrate and
+// substrate-shim, which give a claim an atespace, holos-api, and the claims'
+// atespaces made by Atespace records alone (holosController.atespacesOnly),
+// since only the record names holos-api as editor: the older hook Job
+// replaces a policy that disagrees with it and knows nothing of holos-api.
+// The project component folds the entry into the claim's name
+// (components/project).
+claimHolosAPI: {
+	for CLUSTER, PROJECTS in clusterProjects {
+		(CLUSTER): {
+			for NAME, P in PROJECTS {
+				let C = clusters[CLUSTER]
+				let MISSING = [for X in ["substrate", "substrate-shim", "holos-api"] if !list.Contains(C.components, X) {X}]
+				let ONLY = [if C.pins.holosController.atespacesOnly != _|_ {C.pins.holosController.atespacesOnly}, false][0]
+				let PROBLEMS = [
+					if len(MISSING) > 0 {"cluster \(CLUSTER) does not take \(strings.Join(MISSING, ", "))"},
+					if !ONLY {"cluster \(CLUSTER) does not set holosController.atespacesOnly"},
+				]
+				(NAME): NAME
+				if P.holosAPI && len(PROBLEMS) > 0 {
+					(NAME): "claim \(NAME) opts in to the Holos API, which needs Substrate, the shim and holos-api on each of its clusters, with the claims' atespaces made by Atespace records alone: \(strings.Join(PROBLEMS, "; ")) (clusters.cue, pins/, projects/)"
+				}
+			}
+		}
+	}
+}
+
 // claimTemporal checks each claim that opts in to Temporal (#Project.temporal)
 // against each cluster the claim lands on, by cluster and then project name, as
 // claimMachinesAPI checks the Machines API: the claim's name where the cluster
@@ -673,7 +703,7 @@ bindingGaps: {
 #ProjectRoleAccess: {
 	ownerAccess: "admin" | "edit" | "view"
 	owner:       ownerAccess
-	editor:      {admin: "edit", edit: "edit", view: "view"}[ownerAccess]
+	editor: {admin: "edit", edit: "edit", view: "view"}[ownerAccess]
 }
 
 // #ProjectRoleGroupPath is the one spelling of a project role's Keycloak

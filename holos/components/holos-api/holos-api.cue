@@ -1,0 +1,325 @@
+package holos
+
+import (
+	"encoding/yaml"
+	"list"
+	"strings"
+)
+
+// holos-api is the Holos API server (the Holos_API planning project,
+// register-holos-api-as-a-deployment-provider-in-the-distro), from the
+// private holos-run/holos-api, at https://holos-api.<ingressDomain>: one
+// Deployment of its private image from the cluster's own Quay, serving
+// ConnectRPC, gRPC, gRPC-Web and MCP on one plain port behind the ingress
+// gateway, which terminates TLS, in the mesh namespace holos-api. It is a
+// deployment provider of its own (HolosAPI, components/holos-api.cue) and
+// depends on nothing of machines-api's: not its component, records, zone,
+// clients or graphs (interview Q22).
+//
+// It renders, beside the server:
+//
+//   - the api.holos.run CRDs, the API's only storage, and the
+//     ValidatingAdmissionPolicy that lets only holos-api, KRO, Argo CD for
+//     the platform's Kinds and the garbage and namespace controllers write
+//     them, with its binding; and the server's ServiceAccount, ClusterRole,
+//     Role and bindings. All from config/ of holos-run/holos-api, vendored
+//     unmodified in vendor/<commit>/ by vendor.sh for the commit the
+//     cluster pins (holosAPI.config). The policy's variables are the
+//     platform's own, written over the vendored ones (Writers, below).
+//     b51fc6651d7f59fcde3595a819c139047a1cd03a's:
+//
+//	admission/writers.yaml                             sha256:1713268ac340402220a79f59c49245d7719c573e8b257cf9e5a357ad0bf1961a
+//	crd/api.holos.run_buckets.yaml                     sha256:689e2f1cd8f5c1e9d0d73d63f665c23f129aa61d2f732feb2b6df247e87b8d16
+//	crd/api.holos.run_kinds.yaml                       sha256:4ea34d8c0673ad8ab259a43dfd22c5f1af60167e7b32a81d4e424f2db5d121b6
+//	crd/api.holos.run_layers.yaml                      sha256:3172efb06292c580247c7d0f177af60ac3e34922e53a72c3f6dff5549480edd3
+//	crd/api.holos.run_organizations.yaml               sha256:78bd63145b4fab91debc0fc1886751b880b9f7f9226cf46c85bc5b133644436d
+//	crd/api.holos.run_postgresinstances.yaml           sha256:2aa337418e9055ec5abdd1a0674a32ca8adbf1d1834c50a9abb6a6576e9b5c25
+//	crd/api.holos.run_stacks.yaml                      sha256:12689ba66bc059728eeae5e6508924725511367d0e7f5923afb3ea738145785f
+//	crd/api.holos.run_valkeyinstances.yaml             sha256:429bdbbea0ea714196324a7c5d80059495f76eb82d5b64e6795cee9c6e18822e
+//	rbac/rbac.yaml                                     sha256:d18c17c802551f684499a473e73720de7ea84402381221ee79dbe560a29f861a
+//
+//   - the API's viewer, editor and admin ClusterRoles on its virtual
+//     subresources, <resource>/api in api.holos.run (HolosAPI.roles), which
+//     each claim's roles hold in its namespace (components/project), and
+//     admin in this namespace for the platform's owners, for organizations;
+//   - the two Keycloak clients, through holos-controller (HolosAPI.clients),
+//     with the ReferenceGrant that lets them name the Instance;
+//   - the ReferenceGrant that lets quay's holos-api Organization write the
+//     pull robot's Secret here (HolosAPI.registry), the imagePullSecret.
+//
+// The provider's zone, *.stacks.<ingressDomain>, its listener and its
+// wildcard certificate are the ingress-gateway's and private-ca's, from
+// the provider's platform (IngressGateway.providerZones); its SPIFFE ID is
+// on Substrate's router's allowed list (components/substrate); its zone's
+// label and namespace are reserved claim names (Projects.reserved). Nothing
+// routes into the zone yet: the stacks' items do.
+
+let HA = HolosAPI
+let NS = HA.namespace
+let Name = HA.server
+let Labels = {"app.kubernetes.io/name": Name}
+
+// Vendor is the pinned commit's vendored config/.
+let Vendor = "vendor/\(HA.config)"
+let CRDs = ["buckets", "kinds", "layers", "organizations", "postgresinstances", "stacks", "valkeyinstances"]
+
+// CAMount is where the private root is, trust-manager's private-ca bundle
+// (PrivateCA.bundle), which Keycloak's certificate chains to: the server
+// fetches the issuer's discovery document and keys over it, by
+// SSL_CERT_FILE, as Go reads it.
+let CAMount = "/etc/private-ca"
+
+// Writers are the variables of the writers' policy, the platform's names
+// for the identities the vendored file assumes, so the policy follows the
+// platform rather than the file's defaults: holos-api's namespace and
+// ServiceAccount, KRO's (KRO.username), Argo CD's application controller,
+// and the controllers of kube-controller-manager. The storage version
+// migrator's name is the one Promotion.writers already admits. The rest of
+// the policy, its validations and binding, is the vendored file's.
+let Writers = [
+	{name: "holosAPINamespace", expression: "'\(NS)'"},
+	{name: "holosAPI", expression: "'system:serviceaccount:' + variables.holosAPINamespace + ':\(Name)'"},
+	{name: "kro", expression: "'\(KRO.username)'"},
+	{name: "argoCD", expression: "'\(ArgoCD.applicationController.user)'"},
+	{name: "garbageCollector", expression: "'system:serviceaccount:kube-system:generic-garbage-collector'"},
+	{name: "namespaceController", expression: "'system:serviceaccount:kube-system:namespace-controller'"},
+	{name: "kubeControllerManager", expression: "'system:kube-controller-manager'"},
+	{name: "storageVersionMigrator", expression: "'system:serviceaccount:kube-system:storage-version-migrator-controller'"},
+	{name: "user", expression: "request.userInfo.username"},
+	{name: "layerLabel", expression: "'api.holos.run/layer'"},
+]
+
+// Args are the server's flags (cmd/holos-api of holos-run/holos-api).
+// --project-namespace-prefix is empty: a project's namespace is its claim's
+// name. --public-url turns on MCP at /mcp and names the resource in its
+// protected resource metadata.
+let Args = list.Concat([[
+	"--listen=:\(HA.port)",
+	"--oidc-issuer=\(HA.oidc.issuer)",
+	"--oidc-audience=\(HA.audience)",
+	"--oidc-username-claim=\(HA.oidc.usernameClaim)",
+	"--oidc-username-prefix=\(HA.oidc.usernamePrefix)",
+	"--oidc-groups-claim=\(HA.oidc.groupsClaim)",
+	"--oidc-groups-prefix=\(HA.oidc.groupsPrefix)",
+	"--api-namespace=\(NS)",
+	"--project-namespace-prefix=",
+	"--public-url=\(HA.url)",
+], [for G in list.SortStrings(HA.oidc.allowedGroups) {"--oidc-allowed-group=\(G)"}]])
+
+// Rules are the API's roles, by rank, each the one below it and more.
+let Read = [for R in HA.resources.read {"\(R)/api"}]
+let Rules = {
+	viewer: [{apiGroups: [HA.group], resources: Read, verbs: ["get", "list"]}]
+	editor: list.Concat([viewer, [{
+		apiGroups: [HA.group]
+		resources: [for R in HA.resources.write {"\(R)/api"}]
+		verbs: ["create", "update", "delete"]
+	}]])
+	admin: list.Concat([editor, [{
+		apiGroups: [HA.group]
+		resources: [for R in HA.resources.admin {"\(R)/api"}]
+		verbs: ["create", "update", "delete"]
+	}]])
+}
+
+// The artifact, only where the cluster's pin enables holos-api: nowhere
+// else does the cluster name the component (clusters.cue), and cue vet's
+// instance, for the default cluster, renders nothing.
+holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
+	files: list.Concat([
+		[for C in CRDs {"\(Vendor)/crd/api.holos.run_\(C).yaml"}],
+		["\(Vendor)/admission/writers.yaml", "\(Vendor)/rbac/rbac.yaml"],
+	])
+
+	patches: [
+		// Argo CD does not prune the CRDs: deleting one deletes every
+		// record of its kind, which is the API's only storage.
+		{
+			target: {
+				group: "apiextensions.k8s.io"
+				kind:  "CustomResourceDefinition"
+			}
+			patch: yaml.Marshal({
+				apiVersion: "apiextensions.k8s.io/v1"
+				kind:       "CustomResourceDefinition"
+				metadata: {
+					name: "any"
+					annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
+				}
+			})
+		},
+		{
+			target: {
+				group: "admissionregistration.k8s.io"
+				kind:  "ValidatingAdmissionPolicy"
+				name:  "api-holos-run-writers"
+			}
+			patch: yaml.Marshal([{op: "replace", path: "/spec/variables", value: Writers}])
+		},
+	]
+
+	resources: {
+		// In the mesh: the ingress gateway reaches the server over HBONE.
+		// The shared HTTPS listener admits its route by the platform label
+		// (IngressGateway.routes); the zone's listener admits this namespace
+		// by its name. Substrate's API admits its pods by the access label,
+		// for the stacks' actors.
+		Namespace: (NS): metadata: labels: Istio.ambient & IngressGateway.routes & {
+			if Takes.substrate {Substrate.api.access}
+		}
+
+		Deployment: (Name): {
+			metadata: namespace: NS
+			spec: {
+				// One replica for now: the server keeps nothing in memory
+				// but its caches, and later items add the leases of the
+				// request path.
+				replicas: 1
+				selector: matchLabels: Labels
+				template: {
+					metadata: labels: Labels
+					spec: {
+						serviceAccountName:           Name
+						automountServiceAccountToken: true
+						// The pull robot's credential (HolosAPI.registry).
+						imagePullSecrets: [{name: HA.registry.pullSecret}]
+						securityContext: {
+							runAsNonRoot: true
+							runAsUser:    65532
+							runAsGroup:   65532
+							seccompProfile: type: "RuntimeDefault"
+						}
+						containers: [{
+							name:  Name
+							image: HA.image
+							args:  Args
+							env: [{name: "SSL_CERT_FILE", value: "\(CAMount)/\(PrivateCA.bundleKey)"}]
+							ports: [{name: "http", containerPort: HA.port}]
+							volumeMounts: [{name: "private-ca", mountPath: CAMount, readOnly: true}]
+							livenessProbe: httpGet: {
+								path: "/healthz"
+								port: "http"
+							}
+							readinessProbe: httpGet: {
+								path: "/healthz"
+								port: "http"
+							}
+							resources: {
+								requests: {cpu: "10m", memory: "64Mi"}
+								limits: memory: "256Mi"
+							}
+							securityContext: {
+								allowPrivilegeEscalation: false
+								readOnlyRootFilesystem:   true
+								capabilities: drop: ["ALL"]
+							}
+						}]
+						volumes: [{name: "private-ca", configMap: name: PrivateCA.bundle}]
+					}
+				}
+			}
+		}
+
+		// h2c, so the gateway speaks HTTP/2 to the server, as gRPC needs;
+		// Connect and gRPC-Web work over either.
+		Service: (Name): {
+			metadata: namespace: NS
+			spec: {
+				selector: Labels
+				ports: [{name: "http", port: HA.port, targetPort: "http", appProtocol: "kubernetes.io/h2c"}]
+			}
+		}
+
+		// Every path goes to the server: the services, /mcp, its protected
+		// resource metadata and /healthz.
+		HTTPRoute: (Name): {
+			metadata: namespace: NS
+			spec: {
+				parentRefs: [IngressGateway.parentRef]
+				hostnames: [HA.host]
+				rules: [{backendRefs: [{name: Name, port: HA.port}]}]
+			}
+		}
+
+		for RANK, NAME in HA.roles {
+			ClusterRole: (NAME): rules: Rules[RANK]
+		}
+
+		// The platform's owners are the API's admins in its own namespace,
+		// where organizations are checked.
+		RoleBinding: "\(Name)-platform-owners": {
+			metadata: namespace: NS
+			roleRef: {
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "ClusterRole"
+				name:     HA.roles.admin
+			}
+			subjects: [{
+				apiGroup: "rbac.authorization.k8s.io"
+				kind:     "Group"
+				name: (PlatformAuthenticator.#Group & {claim: Keycloak.groups.owners.path}).out
+			}]
+		}
+
+		// The pull robot's Secret, which quay's Organization writes here
+		// (#RobotGrant, components/promotion.cue).
+		ReferenceGrant: (HA.registry.pullSecret): (#RobotGrant & {secret: {namespace: NS, name: HA.registry.pullSecret}}).grant
+
+		// The clients name the Instance in keycloak, which holos-controller
+		// allows only with a ReferenceGrant there.
+		ReferenceGrant: "\(Name)-clients": {
+			apiVersion: "security.holos.run/v1alpha1"
+			metadata: namespace: PlatformController.instance.namespace
+			spec: {
+				from: [{
+					group:     "keycloak.holos.run"
+					kind:      "Client"
+					namespace: NS
+				}]
+				to: [{
+					group: "keycloak.holos.run"
+					kind:  "Instance"
+					name:  PlatformController.instance.name
+				}]
+			}
+		}
+
+		// holos api login: the device grant alone. Each client adds the
+		// API's audience with spec.audiences, not ownAudience, and leaves
+		// spec.adopt unset, so a client of the name made by hand is a
+		// Conflict and never seized.
+		Client: (HA.clients.login): {
+			metadata: namespace: NS
+			spec: {
+				clientId:                 HA.clients.login
+				type:                     "public"
+				description:              "holos api login: a person's sign-in to the Holos API"
+				instanceRef:              PlatformController.instance
+				standardFlow:             false
+				deviceAuthorizationGrant: true
+				accessTokenLifespan:      HA.clients.lifespan
+				fullScopeAllowed:         false
+				audiences: [HA.audience]
+			}
+		}
+
+		// The pre-registered MCP client: the authorization code flow to a
+		// loopback redirect. No dynamic client registration.
+		Client: (HA.clients.mcp): {
+			metadata: namespace: NS
+			spec: {
+				clientId:                 HA.clients.mcp
+				type:                     "public"
+				description:              "MCP clients' sign-in to the Holos API at \(strings.TrimPrefix(HA.url, "https://"))/mcp"
+				instanceRef:              PlatformController.instance
+				standardFlow:             true
+				redirectUris:             HA.clients.mcpRedirects
+				deviceAuthorizationGrant: false
+				accessTokenLifespan:      HA.clients.lifespan
+				fullScopeAllowed:         false
+				audiences: [HA.audience]
+			}
+		}
+	}
+}).artifact
+}]

@@ -588,11 +588,12 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		// so a grant never reaches a Secret the platform did not name. Wave
 		// -1, so it is there before the Organization asks for it. Not the
 		// ones into Kargo's shared namespace and Kyverno's, which the kargo
-		// and kyverno components render: each namespace is theirs, and a
+		// and kyverno components render, nor holos-api's pull Secret's, which
+		// the holos-api component renders: each namespace is theirs, and a
 		// grant here would fail this sync on a new cluster until the
 		// component, later in the stack, made it.
 		for O in Q.organizations if O.rendered for R in O.robots for S in R.secrets
-		if S.namespace != Kargo.sharedNamespace && S.namespace != Kyverno.namespace {
+		if S.namespace != Kargo.sharedNamespace && S.namespace != Kyverno.namespace && S.namespace != HolosAPI.namespace {
 			ReferenceGrant: (S.name): (#RobotGrant & {secret: S}).grant
 		}
 
@@ -607,6 +608,22 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 					name:            "echo"
 					visibility:      "public"
 					description:     "The demo actor's image, public so atelet can pull it anonymously."
+					deletionPolicy:  "Orphan"
+					credentialsSecretRef: name: Q.credentials.controller
+				}
+			}
+		}
+
+		// holos-api's repository, private (HolosAPI.registry): a robot
+		// cannot make one by pushing. Orphan, as the others are.
+		if HolosAPI.registry.rendered {
+			Repository: "\(HolosAPI.registry.org)-\(HolosAPI.registry.repository)": {
+				metadata: namespace: NS
+				spec: {
+					organizationRef: HolosAPI.registry.org
+					name:            HolosAPI.registry.repository
+					visibility:      "private"
+					description:     "The Holos API server's image, private (HolosAPI.registry, components/holos-api.cue)."
 					deletionPolicy:  "Orphan"
 					credentialsSecretRef: name: Q.credentials.controller
 				}

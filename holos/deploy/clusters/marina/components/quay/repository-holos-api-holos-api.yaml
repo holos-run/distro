@@ -1,0 +1,13 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Repository
+metadata:
+    name: holos-api-holos-api
+    namespace: quay
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    description: The Holos API server's image, private (HolosAPI.registry, components/holos-api.cue).
+    name: holos-api
+    organizationRef: holos-api
+    visibility: private
