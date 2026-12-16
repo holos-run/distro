@@ -851,6 +851,22 @@ import (
 		// can book no more than it was given. A request above half a
 		// node's allocatable also keeps two workers off one node.
 		gvisorWorkerMemory?: #MemoryQuantity
+		// holosAPIWorkers is a gVisor WorkerPool of holos-api's own,
+		// gvisor-holos-api (Substrate.holosAPIPool), on the nodes of a
+		// talosvm pool of the cluster's own, which carry the admin label
+		// node-restriction.kubernetes.io/workload=holos-api and the taint
+		// holos.run/workload=holos-api:NoSchedule. holos-api's actors then
+		// run there, apart from the platform's pool and what runs on it;
+		// unset, they run on the platform's pool. replicas, cpu and memory
+		// are its workers' count and each one's resources, as gvisorWorkers,
+		// gvisorWorkerCPU and gvisorWorkerMemory are the platform pool's:
+		// the pod requests 100m of CPU and is limited to cpu, and requests
+		// and is limited to memory.
+		holosAPIWorkers?: {
+			replicas: int & >=1
+			cpu:      proj.#CPUQuantity
+			memory:   #MemoryQuantity
+		}
 		// memoryRequests replace the memory request of a container that
 		// asks for far more than it uses. Each is left out unless set, and
 		// the component then renders its chart's or upstream's request.
@@ -1279,6 +1295,17 @@ clusters: marina: {
 	// (Preview_Environments,
 	// gvisor-workers-book-memory-their-node-does-not-have).
 	sizing: gvisorWorkerMemory: "16448Mi"
+	// holos-api's actors, its projects' RustFS, layers and stacks, run on a
+	// gVisor pool of their own, so neither they nor the Machines on the
+	// platform's pool take the other's room. Two workers on the holos-api
+	// pool's two nodes, of 8 CPUs and 32 GiB, about 30.8 GiB allocatable:
+	// each books its node's 8 CPUs and 24Gi, which leaves the node agents
+	// their room, and no node takes two.
+	sizing: holosAPIWorkers: {
+		replicas: 2
+		cpu:      "8"
+		memory:   "24Gi"
+	}
 	// A claim may ask for more memory here than the garage's cap: one Coder
 	// workspace, which runs in its claim's namespace on the workspace pool's
 	// 32 GiB node, requests about 13.25 GiB and limits about 18.5 GiB

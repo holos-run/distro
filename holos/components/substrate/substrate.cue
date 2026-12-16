@@ -59,6 +59,7 @@ let NS = S.namespace
 let DB = S.database
 let Pool = S.workerPool
 let MicroVM = S.microvm
+let HolosAPIPool = S.holosAPIPool
 
 // Sizing is the cluster's (#Cluster.sizing), under a name the resources'
 // Cluster kind does not hide.
@@ -650,6 +651,27 @@ let Patches = [
 		}
 	}).out,
 
+	// atelet on the nodes of holos-api's own pool too, whose taint keeps
+	// every other pod off them, where the cluster runs it
+	// (Substrate.holosAPIPool): a worker runs its actors through the atelet
+	// on its node. A toleration added to upstream's, which a strategic
+	// merge would replace.
+	if HolosAPIPool.enabled {
+		#KustomizePatch & {
+			target: {
+				group:   "apps"
+				version: "v1"
+				kind:    "DaemonSet"
+				name:    "atelet"
+			}
+			patch: yaml.Marshal([{
+				op:    "add"
+				path:  "/spec/template/spec/tolerations/-"
+				value: HolosAPIPool.toleration
+			}])
+		}
+	},
+
 	// The cluster's sizing, beyond ate-setup's render (#Cluster.sizing):
 	// how many API servers and IdPs run, two each upstream, whose
 	// PodDisruptionBudgets allow one unavailable whatever the count, and
@@ -1120,6 +1142,18 @@ _Resources: #Resources & {
 			}
 		}
 		spec: Pool.spec
+	}
+
+	// holos-api's own gVisor pool, on a cluster whose sizing sets
+	// holosAPIWorkers (Substrate.holosAPIPool), beside the platform's.
+	if HolosAPIPool.enabled {
+		WorkerPool: (HolosAPIPool.name): {
+			metadata: {
+				namespace: HolosAPIPool.namespace
+				labels:    HolosAPIPool.labels
+			}
+			spec: HolosAPIPool.spec
+		}
 	}
 
 	// The microVM class, on a cluster whose sandboxClasses name it

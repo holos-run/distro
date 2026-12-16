@@ -107,6 +107,37 @@ Substrate: {
 		}
 	}
 
+	// holosAPIPool is holos-api's own gVisor WorkerPool, on a cluster whose
+	// sizing sets holosAPIWorkers (#Cluster.sizing), in the platform pool's
+	// namespace and of its class, whose workers keep to the nodes of the
+	// cluster's holos-api pool: the selector names the admin label those
+	// nodes carry, which a node cannot set on itself, and the toleration
+	// their taint. holos-api's --worker-selector names its label
+	// (components/holos-api), which Substrate copies onto each worker, so
+	// every actor template the server makes lands on it. It has no kagent
+	// label: kagent runs nothing on it, and machines-api's Machines stay on
+	// the platform's pool. The count, the image and the resources are the
+	// cluster's (components/substrate.cue).
+	holosAPIPool: {
+		namespace: workerPool.namespace
+		name:      "\(workerPool.name)-\(workload)"
+		workload:  "holos-api"
+		labels: "holos.run/worker-pool": name
+		toleration: {
+			key:      "holos.run/workload"
+			operator: "Equal"
+			value:    workload
+			effect:   "NoSchedule"
+		}
+		spec: {
+			sandboxClasses: [{name: workerPool.sandboxClass}]
+			template: {
+				nodeSelector: "node-restriction.kubernetes.io/workload": workload
+				tolerations: [toleration]
+			}
+		}
+	}
+
 	// microvm is the microVM sandbox class, a Kata guest on Cloud Hypervisor,
 	// on a cluster whose sandboxClasses name it (clusters.cue). The substrate
 	// component renders its class default SandboxConfig and a pool to test it

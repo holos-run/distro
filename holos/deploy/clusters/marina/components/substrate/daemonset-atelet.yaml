@@ -193,6 +193,10 @@ spec:
       - effect: NoSchedule
         key: cloud.google.com/compute-class
         operator: Exists
+      - effect: NoSchedule
+        key: holos.run/workload
+        operator: Equal
+        value: holos-api
       volumes:
       - configMap:
           name: private-ca

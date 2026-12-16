@@ -261,11 +261,32 @@ func TestHolosAPILayers(t *testing.T) {
 		if len(registries) == 0 {
 			t.Errorf("%s: the server serves layers with no --layer-image-registry", cluster)
 		}
-		// Every actor the server makes runs on the gVisor pool: on a
+		// Every actor the server makes runs on a gVisor pool, the
+		// platform's or holos-api's own (Substrate.holosAPIPool): on a
 		// microVM pool a durable directory is a virtio-fs share, which
-		// breaks the lock files of an onyx-data layer's OpenSearch.
-		if !slices.Contains(serverArgs, "--worker-selector=kagent.dev/worker-pool-name=gvisor") {
-			t.Errorf("%s: the server serves layers without --worker-selector=kagent.dev/worker-pool-name=gvisor, so Substrate may put an actor on any pool", cluster)
+		// breaks the lock files of an onyx-data layer's OpenSearch. holos-api's
+		// own pool must render, labeled as the selector names it, with the
+		// gvisor class alone.
+		switch {
+		case slices.Contains(serverArgs, "--worker-selector=kagent.dev/worker-pool-name=gvisor"):
+		case slices.Contains(serverArgs, "--worker-selector=holos.run/worker-pool=gvisor-holos-api"):
+			pools := 0
+			for _, o := range decodeAll(t, filepath.Join(dir, "components", "substrate")) {
+				md := obj(o["metadata"])
+				if str(o["kind"]) != "WorkerPool" || str(obj(md["labels"])["holos.run/worker-pool"]) != "gvisor-holos-api" {
+					continue
+				}
+				pools++
+				classes := list(obj(o["spec"])["sandboxClasses"])
+				if len(classes) != 1 || str(obj(classes[0])["name"]) != "gvisor" {
+					t.Errorf("%s: holos-api's pool %s has sandbox classes %v, not gvisor alone", cluster, str(md["name"]), classes)
+				}
+			}
+			if pools != 1 {
+				t.Errorf("%s: the server selects holos.run/worker-pool=gvisor-holos-api, and %d WorkerPools carry the label, not 1", cluster, pools)
+			}
+		default:
+			t.Errorf("%s: the server serves layers without --worker-selector naming a gVisor pool, so Substrate may put an actor on any pool", cluster)
 		}
 		if len(kinds) == 0 {
 			t.Errorf("%s: the server serves layers but no platform Kind renders", cluster)
