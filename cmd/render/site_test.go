@@ -77,12 +77,15 @@ func siteDir(t *testing.T, without, extra string) string {
 	return siteDirPins(t, without, extra, func(pins string) string { return pins })
 }
 
-// reHolosAPIPin is a cluster file's holosAPI pin, the block and its end. The
-// test's cluster takes marina's pins but not marina's components, and a
-// cluster names holos-api exactly where its pin enables it
-// (holos/clusters.cue), so the copy leaves holos-api's pin out, as
-// holos/rendertest's clusterPins does.
-var reHolosAPIPin = regexp.MustCompile(`(?s)\n\tholosAPI: \{\n.*?\n\t\}\n`)
+// reHolosAPIPin and rePRPreviewsPin are a cluster file's holosAPI and
+// prPreviews pins, each the block and its end. The test's cluster takes
+// marina's pins but not marina's components, and a cluster names holos-api
+// and pr-previews exactly where it pins them (holos/clusters.cue), so the
+// copy leaves both pins out, as holos/rendertest's clusterPins does.
+var (
+	reHolosAPIPin   = regexp.MustCompile(`(?s)\n\tholosAPI: \{\n.*?\n\t\}\n`)
+	rePRPreviewsPin = regexp.MustCompile(`(?s)\n\tprPreviews: \{\n.*?\n\t\}\n`)
+)
 
 // siteDirPins is siteDir with the cluster's pins as edit makes them.
 func siteDirPins(t *testing.T, without, extra string, edit func(string) string) string {
@@ -106,7 +109,7 @@ func siteDirPins(t *testing.T, without, extra string, edit func(string) string) 
 	return testSite(t, map[string]string{
 		"cluster.cue":                  siteClusterCUE,
 		"values.cue":                   values.String(),
-		"pins/" + siteCluster + ".cue": edit(reHolosAPIPin.ReplaceAllString(strings.Replace(string(pins), entry, `pins: "`+siteCluster+`": {`, 1), "\n")),
+		"pins/" + siteCluster + ".cue": edit(rePRPreviewsPin.ReplaceAllString(reHolosAPIPin.ReplaceAllString(strings.Replace(string(pins), entry, `pins: "`+siteCluster+`": {`, 1), "\n"), "\n")),
 		"README.md":                    "# The render-test site\n",
 		"pins/README.md":               "The pins of the render-test cluster.\n",
 	})
