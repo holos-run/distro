@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "bc4b07742dc73f74370435cbb0dcbfea63f413b3d0ad25fc48de8f2dadd1ec7d",
+  "tree": "aa6294c498d070cccc64f9f48f73c0134d2f41ca1c38ccc33828d02315fa5402",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -13627,6 +13627,13 @@
       "component": "marina:holos-api"
     },
     {
+      "path": "clusters/marina/components/holos-api/clusterrole-holos-api-project-secrets.yaml",
+      "digest": {
+        "sha256": "1cb8c2528fc2b69f3b3daca34b07893f71b0255f0624a9e7a08682aed6cc5f4e"
+      },
+      "component": "marina:holos-api"
+    },
+    {
       "path": "clusters/marina/components/holos-api/clusterrole-holos-api-viewer.yaml",
       "digest": {
         "sha256": "98b8568888037c24a74e413d71df940097110fe0348a64968ccef28af850e361"
@@ -13636,7 +13643,7 @@
     {
       "path": "clusters/marina/components/holos-api/clusterrole-holos-api.yaml",
       "digest": {
-        "sha256": "2e3aa01dca77a1e124b68beed7d5f590af6ab4d5fe5a4eb5ed0d4c67316095f3"
+        "sha256": "061843a319e63f0ad18c1d258bdd61239c35a6125990893a162472054d03e52e"
       },
       "component": "marina:holos-api"
     },
@@ -13720,7 +13727,7 @@
     {
       "path": "clusters/marina/components/holos-api/deployment-holos-api.yaml",
       "digest": {
-        "sha256": "c494370b1c9dc1a097591dd2afa8fd61863ab97c307f06bc1bac3e34aa748253"
+        "sha256": "d0dcc22cf8ec049b0be2e2853cb92546e369d25b882c5f405f83a8ff4fe34e5e"
       },
       "component": "marina:holos-api"
     },
@@ -13769,7 +13776,7 @@
     {
       "path": "clusters/marina/components/holos-api/role-holos-api.yaml",
       "digest": {
-        "sha256": "f5d38e3a3b1a50210bbb51c6b4c6efcafc3361dd7074e6d26856215c665f6b42"
+        "sha256": "d1ce81260be0ed7ab2c1898848e2b8f1efe4429a5e2bad91f02aa3f1ba2d722c"
       },
       "component": "marina:holos-api"
     },
@@ -17633,7 +17640,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/atespace-hello-two.yaml",
       "digest": {
-        "sha256": "0b98c6109bc3ad245db047edf598e944bf9b21fa2c2dc11aa4f8dc2ed4b42ca7"
+        "sha256": "7e59f7ec3531eb60cb8f961d42fb2deca9bf4d7e02c92179fc741afeb96910ef"
       },
       "component": "marina:project-hello-two"
     },
@@ -17956,6 +17963,13 @@
       "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-editors.yaml",
       "digest": {
         "sha256": "4be3b07218b2dc07cdb0a01edece5dbf34c4cc397669017dfc9ceb81c3a8d289"
+      },
+      "component": "marina:project-hello-two"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-holos-api-project-secrets.yaml",
+      "digest": {
+        "sha256": "a961d8bcdd07b6635f3244df51d06e212ff510b4e023cadb0e55cf436b61bc8d"
       },
       "component": "marina:project-hello-two"
     },

@@ -15,9 +15,20 @@
 # and watch the graphs beside them, PostgresInstanceGraph and
 # ValkeyInstanceGraph, whose CRDs the platform's KRO definitions generate
 # (api/v1alpha1/graph.go). It never updates or deletes a graph: KRO expands
-# it, and the garbage collector deletes it with its record. It needs no TokenReview: it verifies the OIDC tokens
-# itself. The Role lets it keep the Organization records in its own
-# namespace.
+# it, and the garbage collector deletes it with its record. It keeps the
+# Bucket records too: it writes and watches them and their status, and
+# updates them to put on and take off its finalizer, api.holos.run/bucket,
+# which holds a deleted bucket until its RustFS user and policy are gone. It
+# needs no TokenReview: it verifies the OIDC tokens itself. The Role lets it
+# keep the Organization records in its own namespace, and the Secrets of the
+# root keys of the projects' RustFS actors, rustfs-root-<project>, which no
+# project can read.
+#
+# The ClusterRole holos-api-project-secrets is not bound here: it lets the
+# server make a bucket's connection Secret, bucket-<bucket>, in a project's
+# namespace, and read it again. The platform binds it, with a RoleBinding to
+# the holos-api ServiceAccount, in the namespace of each project that opts
+# in to holos-api, so the server reads no Secret of any other namespace.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -39,10 +50,13 @@ rules:
     resources: ["postgresinstances", "valkeyinstances"]
     verbs: ["get", "list", "watch", "create", "delete"]
   - apiGroups: ["api.holos.run"]
-    resources: ["postgresinstances/status", "valkeyinstances/status"]
+    resources: ["buckets"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
+  - apiGroups: ["api.holos.run"]
+    resources: ["postgresinstances/status", "valkeyinstances/status", "buckets/status"]
     verbs: ["get", "update"]
   - apiGroups: ["api.holos.run"]
-    resources: ["postgresinstances/finalizers", "valkeyinstances/finalizers"]
+    resources: ["postgresinstances/finalizers", "valkeyinstances/finalizers", "buckets/finalizers"]
     verbs: ["update"]
   - apiGroups: ["api.holos.run"]
     resources: ["postgresinstancegraphs", "valkeyinstancegraphs"]
@@ -73,6 +87,9 @@ rules:
   - apiGroups: ["api.holos.run"]
     resources: ["organizations"]
     verbs: ["get", "list", "watch", "create", "update", "delete"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -87,3 +104,12 @@ subjects:
   - kind: ServiceAccount
     name: holos-api
     namespace: holos-api
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: holos-api-project-secrets
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create"]

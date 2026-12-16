@@ -26,7 +26,7 @@ import (
 //     unmodified in vendor/<commit>/ by vendor.sh for the commit the
 //     cluster pins (holosAPI.config). The policy's variables are the
 //     platform's own, written over the vendored ones (Writers, below).
-//     094e7105e6cc97e7e6657941ce83264c52e80549's:
+//     d34cc0e9330cf74f976493e3b8e5e9b56343c1ba's:
 //
 //	admission/writers.yaml                             sha256:1713268ac340402220a79f59c49245d7719c573e8b257cf9e5a357ad0bf1961a
 //	crd/api.holos.run_buckets.yaml                     sha256:689e2f1cd8f5c1e9d0d73d63f665c23f129aa61d2f732feb2b6df247e87b8d16
@@ -36,7 +36,7 @@ import (
 //	crd/api.holos.run_postgresinstances.yaml           sha256:2aa337418e9055ec5abdd1a0674a32ca8adbf1d1834c50a9abb6a6576e9b5c25
 //	crd/api.holos.run_stacks.yaml                      sha256:12689ba66bc059728eeae5e6508924725511367d0e7f5923afb3ea738145785f
 //	crd/api.holos.run_valkeyinstances.yaml             sha256:429bdbbea0ea714196324a7c5d80059495f76eb82d5b64e6795cee9c6e18822e
-//	rbac/rbac.yaml                                     sha256:cc0a8fd7161e7735ab7cc92cad876e307a4f611a630b6a0f836c2cdcb3e6929e
+//	rbac/rbac.yaml                                     sha256:c9ae7898731bb293f70f894a3c32fb5039a7c274a282cdfdcd4474816cd10bc7
 //
 //   - the API's viewer, editor and admin ClusterRoles on its virtual
 //     subresources, <resource>/api in api.holos.run (HolosAPI.roles), which
@@ -109,7 +109,92 @@ let Args = list.Concat([[
 	// the server holds a create to before it writes anything.
 	[if HA.dataServices.enabled {"--postgres-version=\(HA.dataServices.postgres.majorVersion)"}],
 	[if HA.dataServices.enabled {"--valkey-version=\(HA.dataServices.valkey.majorVersion)"}],
+	Buckets.args,
 ])
+
+// Buckets is the server's bucket wiring (HolosAPI.buckets), where it is on;
+// empty otherwise, and the server serves no new bucket.
+//
+//   - The volume substrate-api: the pod's own ServiceAccount token for
+//     Substrate's Control API, for the ten minutes that are the shortest the
+//     API server issues, which the kubelet rotates in place and the server
+//     reads for each call; and the servicedns signer's live trust bundle,
+//     which the Control API's certificate chains to.
+//   - The volume router: the pod certificate from the pod identity signer,
+//     which the server presents to Substrate's router, and the servicedns
+//     signer's live trust bundle, which the router's certificate chains to.
+//     A JSON patch of the Deployment, since the Kubernetes schema the CUE is
+//     checked against has no podCertificate projection. The kubelet rotates
+//     the certificate in place and the server reads both again.
+//   - The flags of the Control API, the router, the RustFS image and the
+//     bucket endpoint. Each actor takes the server's defaults for its CPU,
+//     memory and data (--rustfs-cpu, --rustfs-memory, --rustfs-data-size).
+let Buckets = {
+	let B = HA.buckets
+	let Set = {
+		args: [
+			"--substrate-address=\(B.substrate.address)",
+			"--substrate-ca-file=\(B.substrate.ca)",
+			"--substrate-token-file=\(B.substrate.token)",
+			"--router-address=\(B.router.address)",
+			"--router-ca-file=\(B.router.ca)",
+			"--router-credential-file=\(B.router.credential)",
+			"--rustfs-image=\(B.image)",
+			"--bucket-endpoint=\(B.endpoint)",
+		]
+		mounts: [
+			{name: "substrate-api", mountPath: B.substrate.dir, readOnly: true},
+			{name: "router", mountPath: B.router.dir, readOnly: true},
+		]
+		volumes: [{
+			name: "substrate-api"
+			projected: sources: [
+				{serviceAccountToken: {
+					audience:          Substrate.api.audience
+					expirationSeconds: 600
+					path:              B.substrate.tokenFile
+				}},
+				{clusterTrustBundle: {
+					signerName: Substrate.signers.serviceDNS
+					labelSelector: matchLabels: "podcert.ate.dev/canarying": "live"
+					path: B.substrate.caFile
+				}},
+			]
+		}]
+		patches: [{
+			target: {
+				group:     "apps"
+				kind:      "Deployment"
+				name:      Name
+				namespace: NS
+			}
+			patch: yaml.Marshal([{
+				op:   "add"
+				path: "/spec/template/spec/volumes/-"
+				value: {
+					name: "router"
+					projected: sources: [
+						{podCertificate: {
+							signerName:           Substrate.signers.podIdentity
+							keyType:              "ECDSAP256"
+							credentialBundlePath: B.router.credentialFile
+						}},
+						{clusterTrustBundle: {
+							signerName: Substrate.signers.serviceDNS
+							labelSelector: matchLabels: "podcert.ate.dev/canarying": "live"
+							path: B.router.caFile
+						}},
+					]
+				}
+			}])
+		}]
+	}
+	let On = B.enabled
+	args: [if On for X in Set.args {X}]
+	mounts: [if On for X in Set.mounts {X}]
+	volumes: [if On for X in Set.volumes {X}]
+	patches: [if On for X in Set.patches {X}]
+}
 
 // Rules are the API's roles, by rank, each the one below it and more.
 let Read = [for R in HA.resources.read {"\(R)/api"}]
@@ -136,7 +221,7 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 		["\(Vendor)/admission/writers.yaml", "\(Vendor)/rbac/rbac.yaml"],
 	])
 
-	patches: [
+	patches: list.Concat([[
 		// Argo CD does not prune the CRDs: deleting one deletes every
 		// record of its kind, which is the API's only storage.
 		{
@@ -161,7 +246,7 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 			}
 			patch: yaml.Marshal([{op: "replace", path: "/spec/variables", value: Writers}])
 		},
-	]
+	], Buckets.patches])
 
 	resources: {
 		// The data service graphs and their guard, where the pin names
@@ -204,7 +289,7 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 							args:  Args
 							env: [{name: "SSL_CERT_FILE", value: "\(CAMount)/\(PrivateCA.bundleKey)"}]
 							ports: [{name: "http", containerPort: HA.port}]
-							volumeMounts: [{name: "private-ca", mountPath: CAMount, readOnly: true}]
+							volumeMounts: list.Concat([[{name: "private-ca", mountPath: CAMount, readOnly: true}], Buckets.mounts])
 							livenessProbe: httpGet: {
 								path: "/healthz"
 								port: "http"
@@ -223,7 +308,7 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 								capabilities: drop: ["ALL"]
 							}
 						}]
-						volumes: [{name: "private-ca", configMap: name: PrivateCA.bundle}]
+						volumes: list.Concat([[{name: "private-ca", configMap: name: PrivateCA.bundle}], Buckets.volumes])
 					}
 				}
 			}

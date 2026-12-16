@@ -47,10 +47,18 @@ spec:
         - --oidc-allowed-group=/projects/tax-assistant/roles/viewer
         - --postgres-version=18
         - --valkey-version=8
+        - --substrate-address=api.ate-system.svc:443
+        - --substrate-ca-file=/var/run/ate/api/ca.pem
+        - --substrate-token-file=/var/run/ate/api/token
+        - --router-address=atenet-router.ate-system.svc:443
+        - --router-ca-file=/var/run/ate/router/router-ca.pem
+        - --router-credential-file=/var/run/ate/router/credential-bundle.pem
+        - --rustfs-image=docker.io/rustfs/rustfs:1.0.4@sha256:ed9210d6411d77ffceb70d94b964a3cb7d225983368bc25bebe01e995293dcc2
+        - --bucket-endpoint=https://s3-{project}.stacks.marina.bank.internal
         env:
         - name: SSL_CERT_FILE
           value: /etc/private-ca/ca.crt
-        image: quay.marina.bank.internal/holos-api/holos-api:094e710@sha256:d97172ed61fdd0e6e9abf76b0396eac54147bbae9be59156c2fe45c43e546219
+        image: quay.marina.bank.internal/holos-api/holos-api:d34cc0e@sha256:c2251c6437b4d1df1ddf45335abde9ea489b19ce1ecb63634eb6ba4017c9fe92
         livenessProbe:
           httpGet:
             path: /healthz
@@ -79,6 +87,12 @@ spec:
         - mountPath: /etc/private-ca
           name: private-ca
           readOnly: true
+        - mountPath: /var/run/ate/api
+          name: substrate-api
+          readOnly: true
+        - mountPath: /var/run/ate/router
+          name: router
+          readOnly: true
       imagePullSecrets:
       - name: holos-api-pull
       securityContext:
@@ -92,3 +106,29 @@ spec:
       - configMap:
           name: private-ca
         name: private-ca
+      - name: substrate-api
+        projected:
+          sources:
+          - serviceAccountToken:
+              audience: api.ate-system.svc
+              expirationSeconds: 600
+              path: token
+          - clusterTrustBundle:
+              labelSelector:
+                matchLabels:
+                  podcert.ate.dev/canarying: live
+              path: ca.pem
+              signerName: servicedns.podcert.ate.dev/identity
+      - name: router
+        projected:
+          sources:
+          - podCertificate:
+              credentialBundlePath: credential-bundle.pem
+              keyType: ECDSAP256
+              signerName: podidentity.podcert.ate.dev/identity
+          - clusterTrustBundle:
+              labelSelector:
+                matchLabels:
+                  podcert.ate.dev/canarying: live
+              path: router-ca.pem
+              signerName: servicedns.podcert.ate.dev/identity

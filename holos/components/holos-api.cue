@@ -111,7 +111,9 @@ HolosAPI: #HolosAPI
 	// it. The server makes the host; the check is here for the render's own
 	// use and as the rule the server keeps.
 	#StackHost: {
-		stack:   providerapps.#DNSLabel
+		// A stack's name may not start the bucket endpoint's label
+		// (buckets.endpoint), whose host would then be the stack's.
+		stack:   providerapps.#DNSLabel & !~"^\(buckets.endpointPrefix)(-|$)"
 		project: providerapps.#DNSLabel
 		label:   "\(stack)-\(project)" & strings.MaxRunes(63)
 		out:     "\(label).\(zone.domain)"
@@ -317,6 +319,69 @@ HolosAPI: #HolosAPI
 		// graphs' children (KRO.app.guard.holosAPI).
 		guard:      "\(KRO.release)-holos-api-guard"
 		kindsGuard: "\(KRO.release)-holos-api-kinds-guard"
+	}
+
+	// buckets is what the server needs to serve buckets
+	// (buckets-on-a-rustfs-actor-per-project): one RustFS for each project,
+	// a Substrate actor named rustfs in the project's atespace, which the
+	// first Bucket of the project makes through Substrate's Control API, and
+	// whose IAM API the server calls through Substrate's router. Only where
+	// the pin enables holos-api, the cluster runs Substrate and the pin names
+	// the RustFS image (holosAPI.rustfs, pins/<cluster>.cue); otherwise the
+	// server takes no --rustfs-image and CreateBucket is UNIMPLEMENTED.
+	//
+	//   - substrate: the Control API, with the pod's own ServiceAccount
+	//     token of the API's audience (Substrate.api.audience) and the
+	//     servicedns signer's live trust bundle, which the API server's
+	//     certificate chains to, both in substrate.dir. The API server's
+	//     NetworkPolicy admits the pod by its namespace's label
+	//     (Substrate.api.access, on the namespace).
+	//   - router: Substrate's router, with the pod certificate from the pod
+	//     identity signer, whose SPIFFE ID (spiffeID) is on the router's
+	//     allowed list, and the servicedns signer's live trust bundle, which
+	//     the router's certificate chains to, both in router.dir. The
+	//     router's NetworkPolicy admits any source.
+	//   - image: the RustFS image by digest, of the platform's own RustFS
+	//     release (pins rustfs.version), which the pin must name.
+	//   - endpoint: the S3 endpoint a bucket's connection Secret carries, as
+	//     AWS_ENDPOINT_URL_S3, with {project} the project's ID. The router
+	//     is no such endpoint: an S3 client cannot set the ate-target-actor
+	//     header it routes on. The name is s3-<project> in the provider's
+	//     zone, under its wildcard certificate and on its listener, which
+	//     admits only this namespace's routes: the server, or a route of
+	//     its own here, is to answer it and forward to the project's rustfs
+	//     through the router (egress-stack-routing-and-credentials-for-
+	//     actors). Until that item lands nothing answers the name, though
+	//     the site's DNS already resolves it to the ingress gateway. A stack
+	//     may not take the prefix as its name (#StackHost).
+	buckets: {
+		enabled: [if Enabled && Takes.substrate {Cluster.pins.holosAPI.rustfs != _|_}, false][0]
+
+		substrate: {
+			address:   "\(Substrate.api.host):\(Substrate.api.port)"
+			dir:       "/var/run/ate/api"
+			tokenFile: "token"
+			caFile:    "ca.pem"
+			token:     "\(dir)/\(tokenFile)"
+			ca:        "\(dir)/\(caFile)"
+		}
+		router: {
+			address:        "\(Substrate.router.host):\(Substrate.router.port)"
+			dir:            "/var/run/ate/router"
+			credentialFile: "credential-bundle.pem"
+			caFile:         "router-ca.pem"
+			credential:     "\(dir)/\(credentialFile)"
+			ca:             "\(dir)/\(caFile)"
+		}
+
+		endpointPrefix: "s3"
+		endpoint:       "https://\(endpointPrefix)-{project}.\(zone.domain)"
+
+		if enabled {
+			let Pin = Cluster.pins.holosAPI.rustfs
+			version: Pin.version & Cluster.pins.rustfs.version
+			image:   "docker.io/rustfs/rustfs:\(version)@\(Pin.digest)"
+		}
 	}
 
 	labels: {}

@@ -13,7 +13,11 @@ import (
 // so binding one to a claim's viewer or editor group (components/project)
 // gives the group nothing in Kubernetes, which TestClaimMachinesAPIRender
 // takes as given. A cluster that renders no holos-api has nothing to check.
+// The server's own ClusterRoles from holos-api's config/rbac, holos-api and
+// holos-api-project-secrets, are bound to its ServiceAccount alone and are
+// not checked here.
 func TestHolosAPIRoles(t *testing.T) {
+	roles := map[string]bool{"holos-api-viewer": true, "holos-api-editor": true, "holos-api-admin": true}
 	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "holos-api"))
 	if err != nil {
 		t.Fatal(err)
@@ -22,7 +26,7 @@ func TestHolosAPIRoles(t *testing.T) {
 		cluster := filepath.Base(filepath.Dir(filepath.Dir(dir)))
 		found := map[string]bool{}
 		for _, o := range readRenderedObjects(t, dir) {
-			if o.Kind != "ClusterRole" || !strings.HasPrefix(o.Metadata.Name, "holos-api-") {
+			if o.Kind != "ClusterRole" || !roles[o.Metadata.Name] {
 				continue
 			}
 			found[o.Metadata.Name] = true
@@ -37,7 +41,7 @@ func TestHolosAPIRoles(t *testing.T) {
 				}
 			}
 		}
-		for _, name := range []string{"holos-api-viewer", "holos-api-editor", "holos-api-admin"} {
+		for name := range roles {
 			if !found[name] {
 				t.Errorf("%s: holos-api renders no ClusterRole %s", cluster, name)
 			}
