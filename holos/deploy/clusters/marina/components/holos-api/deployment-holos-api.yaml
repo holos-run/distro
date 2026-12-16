@@ -66,7 +66,7 @@ spec:
         - --credentials-gateway-id=spiffe://cluster.local/ns/ate-system/sa/atenet-egress
         - --credential-provider-name=holos-api
         - --credential-settle=30s
-        - --credential=name=anthropic-api-key,host=api.anthropic.com,header=x-api-key,secret=credential-anthropic-api-key,key=ANTHROPIC_API_KEY,projects=hello-two
+        - --credential=name=anthropic-api-key,host=api.anthropic.com,header=x-api-key,secret=credential-anthropic-api-key,key=ANTHROPIC_API_KEY,projects=hello-two;tax-assistant
         - --serve-layers
         - --layer-image-registry=ghcr.io/holos-run/,docker.io/opensearchproject/,docker.io/onyxdotapp/
         - --serve-stacks

@@ -149,6 +149,16 @@ func run(ctx context.Context, args []string, getenv func(string) string, logger 
 // the fork, and the login of the App's bot, whose comments are the
 // controller's own.
 func newGitHub(ctx context.Context, cfg *Config) (*github.Client, string, error) {
+	if cfg.TokenFile != "" {
+		if _, err := readSecret(cfg.TokenFile); err != nil {
+			return nil, "", fmt.Errorf("the GitHub token: %w", err)
+		}
+		gh, err := github.NewClient(github.WithTransport(&tokenFileTransport{Path: cfg.TokenFile}), github.WithTimeout(30*time.Second))
+		if err != nil {
+			return nil, "", fmt.Errorf("the GitHub client: %w", err)
+		}
+		return gh, cfg.BotLogin, nil
+	}
 	key, err := os.ReadFile(cfg.PrivateKeyFile)
 	if err != nil {
 		return nil, "", fmt.Errorf("reading the GitHub App's private key: %w", err)

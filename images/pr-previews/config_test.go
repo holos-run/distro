@@ -87,6 +87,7 @@ func TestParseConfig(t *testing.T) {
 		{name: "stack image not an image", args: []string{"-stack-image", "worker"}, wantErr: "-stack-image"},
 		{name: "repository", args: []string{"-repository", "onyx-foss"}, wantErr: "owner/name"},
 		{name: "cap", args: []string{"-max-previews", "0"}, wantErr: "-max-previews"},
+		{name: "token file and private key", args: []string{"-github-token-file", "/secrets/token", "-bot-login", "x[bot]"}, wantErr: "one or the other"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -95,5 +96,36 @@ func TestParseConfig(t *testing.T) {
 				t.Errorf("error = %v, want one containing %q", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestParseConfigTokenFile(t *testing.T) {
+	env := map[string]string{
+		"PR_PREVIEWS_MODE":               "poll",
+		"PR_PREVIEWS_API_URL":            "https://api.example.com",
+		"PR_PREVIEWS_PROJECT":            "onyx",
+		"PR_PREVIEWS_KIND":               "onyx-preview",
+		"PR_PREVIEWS_TOKEN_URL":          "https://sso.example.com/token",
+		"PR_PREVIEWS_CLIENT_ID":          "pr-previews",
+		"PR_PREVIEWS_CLIENT_SECRET_FILE": "/secrets/client-secret",
+		"PR_PREVIEWS_GITHUB_TOKEN_FILE":  "/secrets/token",
+		"PR_PREVIEWS_BOT_LOGIN":          "holos-lifecycle-demo[bot]",
+	}
+	getenv := func(k string) string { return env[k] }
+	c, err := parseConfig(nil, getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.TokenFile != "/secrets/token" || c.BotLogin != "holos-lifecycle-demo[bot]" || c.PrivateKeyFile != "" {
+		t.Errorf("config = %+v", c)
+	}
+
+	delete(env, "PR_PREVIEWS_BOT_LOGIN")
+	if _, err := parseConfig(nil, getenv); err == nil || !strings.Contains(err.Error(), "-bot-login") {
+		t.Errorf("no bot login: error = %v", err)
+	}
+	delete(env, "PR_PREVIEWS_GITHUB_TOKEN_FILE")
+	if _, err := parseConfig(nil, getenv); err == nil || !strings.Contains(err.Error(), "-private-key-file or -github-token-file") {
+		t.Errorf("no GitHub credential: error = %v", err)
 	}
 }

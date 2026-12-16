@@ -61,9 +61,17 @@ type Config struct {
 	ClientSecretFile string
 	Scopes           []string
 
+	// The controller acts on GitHub as the App's installation on the fork,
+	// in one of two ways. With AppID, InstallationID and PrivateKeyFile it
+	// mints the installation's tokens itself. With TokenFile something else
+	// mints them, such as External Secrets' GithubAccessToken generator,
+	// and writes the current one to the file; BotLogin then names the App's
+	// bot, which an installation token cannot look up.
 	AppID             int64
 	InstallationID    int64
 	PrivateKeyFile    string
+	TokenFile         string
+	BotLogin          string
 	WebhookSecretFile string
 }
 
@@ -151,6 +159,8 @@ func parseConfig(args []string, getenv func(string) string) (*Config, error) {
 	fs.Int64Var(&c.AppID, "app-id", 0, "the GitHub App's ID")
 	fs.Int64Var(&c.InstallationID, "installation-id", 0, "the GitHub App's installation ID on the fork")
 	fs.StringVar(&c.PrivateKeyFile, "private-key-file", "", "file holding the GitHub App's private key")
+	fs.StringVar(&c.TokenFile, "github-token-file", "", "file holding an installation token of the GitHub App, read for every request; in place of -app-id, -installation-id and -private-key-file")
+	fs.StringVar(&c.BotLogin, "bot-login", "", "the GitHub App's bot, <slug>[bot], whose comments are the controller's own; required with -github-token-file")
 	fs.StringVar(&c.WebhookSecretFile, "webhook-secret-file", "", "file holding the webhook's secret; webhook mode only")
 
 	var envErr error
@@ -224,15 +234,26 @@ func (c *Config) validate() error {
 		{"-token-url", c.TokenURL},
 		{"-client-id", c.ClientID},
 		{"-client-secret-file", c.ClientSecretFile},
-		{"-private-key-file", c.PrivateKeyFile},
 	}
 	for _, r := range required {
 		if r.value == "" {
 			errs = append(errs, fmt.Errorf("%s is required", r.name))
 		}
 	}
-	if c.AppID == 0 || c.InstallationID == 0 {
-		errs = append(errs, errors.New("-app-id and -installation-id are required"))
+	if c.TokenFile != "" {
+		if c.AppID != 0 || c.InstallationID != 0 || c.PrivateKeyFile != "" {
+			errs = append(errs, errors.New("-github-token-file is in place of -app-id, -installation-id and -private-key-file: give one or the other"))
+		}
+		if c.BotLogin == "" {
+			errs = append(errs, errors.New("-bot-login is required with -github-token-file"))
+		}
+	} else {
+		if c.PrivateKeyFile == "" {
+			errs = append(errs, errors.New("-private-key-file or -github-token-file is required"))
+		}
+		if c.AppID == 0 || c.InstallationID == 0 {
+			errs = append(errs, errors.New("-app-id and -installation-id are required with -private-key-file"))
+		}
 	}
 	return errors.Join(errs...)
 }

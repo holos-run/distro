@@ -745,6 +745,18 @@ import (
 		digest:  #Digest
 	}
 
+	// prPreviews is the PR previews controller's image,
+	// ghcr.io/holos-run/pr-previews (components/pr-previews.cue): version is
+	// images/pr-previews/VERSION as the Publish images workflow built it, the
+	// image's tag, and digest its index digest from the run's summary
+	// (docs/forks.md, Images). Optional, and the one switch of the
+	// component: a cluster names pr-previews exactly where it sets this pin
+	// (clusters.cue).
+	prPreviews?: {
+		version: #Version
+		digest:  #Digest
+	}
+
 	// holosAPI is the Holos API server (components/holos-api.cue), from the
 	// private holos-run/holos-api. config is the commit whose config/, the
 	// api.holos.run CRDs, the writers' admission policy and the server's

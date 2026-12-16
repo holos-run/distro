@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "f4223194329ea6c39a2b1f9fab2b387bd73e0b0bd9fe2909739e1dc20d436bf2",
+  "tree": "06e3788855522c6d7fe6503e7a85134bac728903576694bab6341e8a89517c88",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -11002,7 +11002,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "cb45724fda9a173cd85f0d05a4418d2af9788319b1e819ea35364bc4f12d8c5d"
+        "sha256": "699dc057ec4d8954b3c2f1987ba3e1b29279e79580b8f4d0ee6a557228912d91"
       },
       "component": "marina:app-definition"
     },
@@ -11093,7 +11093,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-atespaces.yaml",
       "digest": {
-        "sha256": "3c688cce2a4801470ab242b9c7d0338a1188dfe7bc46efc64e2da9943fb7cba7"
+        "sha256": "968f3e5a54bd954315607b068e5f0ee36dfa2179741143448b469cd3421f01d6"
       },
       "component": "marina:app-definition"
     },
@@ -13909,7 +13909,7 @@
     {
       "path": "clusters/marina/components/holos-api/deployment-holos-api.yaml",
       "digest": {
-        "sha256": "a9892a246f494d3125610bc262d470287356234e6b55e08c87c9497f6ad400b2"
+        "sha256": "46bc8f7a47077164f19172af200f5fabc798586aa1ccfccf437781ce1f72eed7"
       },
       "component": "marina:holos-api"
     },
@@ -13938,6 +13938,13 @@
       "path": "clusters/marina/components/holos-api/httproute-s3-hello-two.yaml",
       "digest": {
         "sha256": "0f51eba5012f63edf4e87b399acc18b83d2dc2380d88bc697b58cbcb8d6994f7"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/httproute-s3-tax-assistant.yaml",
+      "digest": {
+        "sha256": "11c5ccee0b56096e8f6553730c0f5c0d539efa5f15b700cf8df6fe39de76f565"
       },
       "component": "marina:holos-api"
     },
@@ -18851,7 +18858,7 @@
     {
       "path": "clusters/marina/components/project-tax-assistant/atespace-tax-assistant.yaml",
       "digest": {
-        "sha256": "ff072777b6a908188a6c6b726c05bf2a508b0e9ff8e48137bb2e5e97bdf1e20d"
+        "sha256": "821598855c01618063750176a988def444cb88fe321e6ce37358afd0f13ce25c"
       },
       "component": "marina:project-tax-assistant"
     },
@@ -19041,6 +19048,13 @@
       "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-editors.yaml",
       "digest": {
         "sha256": "6ac2dfdaa6c63d5607e63ee862e5d07c5b60351893599c39a899d617094ae860"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-holos-api-project-secrets.yaml",
+      "digest": {
+        "sha256": "1dbe53b1b18faf2ca893e792bf8d63f11b0dfed8343552afbf75eff2a749c926"
       },
       "component": "marina:project-tax-assistant"
     },
@@ -21218,7 +21232,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "33a13b476f74250ea59f579d44a58816693ca16d4809e349ddc7f0459125f4bc"
+        "sha256": "c2efae0cd7c87baa420de1141d8fc4fe4089f6cfec3352b7b062cfc95dff47c7"
       },
       "component": "shipyard:app-definition"
     },
@@ -35035,7 +35049,7 @@
     {
       "path": "clusters/treasury/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "cb45724fda9a173cd85f0d05a4418d2af9788319b1e819ea35364bc4f12d8c5d"
+        "sha256": "699dc057ec4d8954b3c2f1987ba3e1b29279e79580b8f4d0ee6a557228912d91"
       },
       "component": "treasury:app-definition"
     },

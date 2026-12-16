@@ -345,6 +345,14 @@ import (
 		_renderWorker: "\(name) names render-worker but sets no pins.renderWorker (pins/\(name).cue)"
 	}
 
+	// A cluster names pr-previews exactly where it sets pins.prPreviews
+	// (components/pr-previews.cue), so the pin is the one switch: until the
+	// controller's image is published and pinned, nothing of it renders.
+	_prPreviews: "names pr-previews exactly where it sets pins.prPreviews"
+	if list.Contains(components, "pr-previews") != (pins.prPreviews != _|_) {
+		_prPreviews: "\(name) names pr-previews, or sets pins.prPreviews, but not both: name it exactly where the pin is set (clusters.cue, pins/\(name).cue)"
+	}
+
 	// A cluster that names temporal-worker-controller names its CRDs,
 	// temporal-worker-controller-crds, and the other way round: the claims
 	// that opt in to Temporal render a Connection where the cluster takes the
@@ -1184,6 +1192,9 @@ clusters: marina: {
 		"coder",
 		// The Holos API, where its pin enables it (pins/marina.cue).
 		if pin.pins.marina.holosAPI.enabled {"holos-api"},
+		// The PR previews controller, where its pin is set
+		// (components/pr-previews.cue, pins/marina.cue).
+		if pin.pins.marina.prPreviews != _|_ {"pr-previews"},
 	]
 	// The microvm pool's nodes run the microVM class beside gVisor.
 	sandboxClasses: ["gvisor", "microvm"]
@@ -1222,9 +1233,11 @@ clusters: marina: {
 	providers: machinesAPI: apps: platformSecrets: ["anthropic-api-key"]
 	// holos-api gives the same platform secret to its own kinds, from a
 	// copy of its own.
-	// hello-two, the one claim that opts in to holos-api, whose project the
+	// hello-two, the first claim that opted in to holos-api, whose project the
 	// Holos_API milestone's stacks run in until it names another.
-	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two"]
+	// tax-assistant, whose previews' onyx-workers layer and onyx-app stacks
+	// use it too (components/pr-previews.cue).
+	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two", "tax-assistant"]
 	// The persistence layer whose live Onyx app the start page links to:
 	// onyx-6fb7-live (components/start).
 	liveLayer: "onyx-6fb7"
