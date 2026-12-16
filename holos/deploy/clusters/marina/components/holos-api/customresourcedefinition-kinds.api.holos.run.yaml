@@ -1,0 +1,654 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: kinds.api.holos.run
+spec:
+  group: api.holos.run
+  names:
+    categories:
+    - holos
+    kind: Kind
+    listKind: KindList
+    plural: kinds
+    singular: kind
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.type
+      name: Type
+      type: string
+    - jsonPath: .spec.role
+      name: Role
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          Kind is a template that a layer or a stack is made from. It is the stored
+          form of the API's `projects/{project}/kinds/{kind}`. The distro's CUE
+          renders kinds; the API serves them read-only. A kind in the holos-api
+          namespace is the platform's and every project sees it; a kind in a
+          project's namespace is that project's own.
+
+          The layering principle holds for every kind: a workload may depend only on
+          layers below its own in a stack, never on its own layer or one above.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec is the template.
+            properties:
+              containers:
+                description: containers are the containers of what the kind makes.
+                items:
+                  description: Container is a container of what a kind makes.
+                  properties:
+                    cpu:
+                      description: |-
+                        cpu is the CPU the container gets, as a Kubernetes quantity such as
+                        `500m`.
+                      maxLength: 32
+                      type: string
+                    dependsOn:
+                      description: |-
+                        dependsOn are the roles of the layers the container depends on, such
+                        as `data`. Each must be the role of a layer below the container's own;
+                        a layer kind's container may not name its own role.
+                      items:
+                        maxLength: 63
+                        minLength: 1
+                        pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                        type: string
+                      maxItems: 16
+                      type: array
+                      x-kubernetes-list-type: set
+                    durableDirs:
+                      description: durableDirs are the directories whose contents
+                        outlive the container.
+                      items:
+                        description: DurableDir is a directory whose contents outlive
+                          its container.
+                        properties:
+                          path:
+                            description: path is the directory in the container, such
+                              as `/var/lib/data`.
+                            maxLength: 1024
+                            minLength: 1
+                            type: string
+                          size:
+                            description: |-
+                              size is the space the directory gets, as a Kubernetes quantity such as
+                              `10Gi`.
+                            maxLength: 32
+                            type: string
+                        required:
+                        - path
+                        type: object
+                      maxItems: 16
+                      type: array
+                      x-kubernetes-list-type: atomic
+                    image:
+                      description: |-
+                        image is the image the container runs unless a stack or a layer gives
+                        another.
+                      maxLength: 512
+                      type: string
+                    livenessProbe:
+                      description: livenessProbe checks that the container is alive.
+                      properties:
+                        failureThreshold:
+                          description: |-
+                            failureThreshold is how many checks in a row must fail before the
+                            container is taken to have failed.
+                          format: int32
+                          minimum: 0
+                          type: integer
+                        httpGet:
+                          description: httpGet checks that a GET of a path answers
+                            with a 2xx or 3xx status.
+                          properties:
+                            path:
+                              description: path is the path to get, such as `/healthz`.
+                              maxLength: 1024
+                              minLength: 1
+                              type: string
+                            port:
+                              description: port is the port to get it from.
+                              format: int32
+                              maximum: 65535
+                              minimum: 1
+                              type: integer
+                          required:
+                          - path
+                          - port
+                          type: object
+                        initialDelay:
+                          description: initialDelay is how long after the start the
+                            first check runs.
+                          type: string
+                        period:
+                          description: period is the time between checks.
+                          type: string
+                        tcpSocket:
+                          description: tcpSocket checks that a port takes a connection.
+                          properties:
+                            port:
+                              description: port is the port to connect to.
+                              format: int32
+                              maximum: 65535
+                              minimum: 1
+                              type: integer
+                          required:
+                          - port
+                          type: object
+                        timeout:
+                          description: timeout is how long a check may take.
+                          type: string
+                      type: object
+                      x-kubernetes-validations:
+                      - message: exactly one of httpGet and tcpSocket must be set
+                        rule: '[has(self.httpGet), has(self.tcpSocket)].filter(x,
+                          x).size() == 1'
+                    memory:
+                      description: |-
+                        memory is the memory the container gets, as a Kubernetes quantity such
+                        as `512Mi`.
+                      maxLength: 32
+                      type: string
+                    name:
+                      description: name is the container's name, unique within its
+                        kind, such as `api`.
+                      maxLength: 63
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    ports:
+                      description: ports are the ports the container listens on.
+                      items:
+                        description: Port is a port a container listens on.
+                        properties:
+                          containerPort:
+                            description: containerPort is the port number.
+                            format: int32
+                            maximum: 65535
+                            minimum: 1
+                            type: integer
+                          exposed:
+                            description: |-
+                              exposed says the port is reachable from outside the project, at the
+                              stack's URI.
+                            type: boolean
+                          name:
+                            description: name is the port's name, such as `http`.
+                            maxLength: 15
+                            type: string
+                          protocol:
+                            description: protocol is the protocol the port speaks.
+                            enum:
+                            - HTTP
+                            - TCP
+                            type: string
+                        required:
+                        - containerPort
+                        type: object
+                      maxItems: 16
+                      type: array
+                      x-kubernetes-list-type: atomic
+                    readinessProbe:
+                      description: readinessProbe checks that the container is ready
+                        for traffic.
+                      properties:
+                        failureThreshold:
+                          description: |-
+                            failureThreshold is how many checks in a row must fail before the
+                            container is taken to have failed.
+                          format: int32
+                          minimum: 0
+                          type: integer
+                        httpGet:
+                          description: httpGet checks that a GET of a path answers
+                            with a 2xx or 3xx status.
+                          properties:
+                            path:
+                              description: path is the path to get, such as `/healthz`.
+                              maxLength: 1024
+                              minLength: 1
+                              type: string
+                            port:
+                              description: port is the port to get it from.
+                              format: int32
+                              maximum: 65535
+                              minimum: 1
+                              type: integer
+                          required:
+                          - path
+                          - port
+                          type: object
+                        initialDelay:
+                          description: initialDelay is how long after the start the
+                            first check runs.
+                          type: string
+                        period:
+                          description: period is the time between checks.
+                          type: string
+                        tcpSocket:
+                          description: tcpSocket checks that a port takes a connection.
+                          properties:
+                            port:
+                              description: port is the port to connect to.
+                              format: int32
+                              maximum: 65535
+                              minimum: 1
+                              type: integer
+                          required:
+                          - port
+                          type: object
+                        timeout:
+                          description: timeout is how long a check may take.
+                          type: string
+                      type: object
+                      x-kubernetes-validations:
+                      - message: exactly one of httpGet and tcpSocket must be set
+                        rule: '[has(self.httpGet), has(self.tcpSocket)].filter(x,
+                          x).size() == 1'
+                    takesStackImage:
+                      description: |-
+                        takesStackImage says the container runs the image reference given to a
+                        stack. Only a stack kind's containers take it.
+                      type: boolean
+                  required:
+                  - name
+                  type: object
+                maxItems: 32
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              credentials:
+                description: |-
+                  credentials are the credentials the kind needs from the project, such
+                  as the key of a model provider.
+                items:
+                  description: Credential is a credential a kind needs from its project.
+                  properties:
+                    containers:
+                      description: |-
+                        containers are the containers that get the credential. Empty means
+                        every container.
+                      items:
+                        maxLength: 63
+                        type: string
+                      maxItems: 32
+                      type: array
+                      x-kubernetes-list-type: set
+                    description:
+                      description: description says what the credential is for.
+                      maxLength: 1024
+                      type: string
+                    name:
+                      description: name is the credential's name, such as `openai-api-key`.
+                      maxLength: 63
+                      minLength: 1
+                      type: string
+                    required:
+                      description: required says the kind cannot run without the credential.
+                      type: boolean
+                  required:
+                  - name
+                  type: object
+                maxItems: 32
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              dataServices:
+                description: dataServices are the data services a layer of this kind
+                  holds.
+                items:
+                  description: DataService is a data service a layer kind holds.
+                  properties:
+                    name:
+                      description: name is the data service's name within the kind,
+                        such as `db`.
+                      maxLength: 63
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    type:
+                      description: type is the type of the data service.
+                      enum:
+                      - Postgres
+                      - Valkey
+                      - Bucket
+                      type: string
+                  required:
+                  - name
+                  - type
+                  type: object
+                maxItems: 32
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              description:
+                description: description says what the kind makes.
+                maxLength: 4096
+                type: string
+              displayName:
+                description: displayName is the kind's name for people, such as `Onyx
+                  app`.
+                maxLength: 63
+                type: string
+              egress:
+                description: egress is the allow list of hosts what the kind makes
+                  may reach.
+                items:
+                  description: EgressRule allows connections to a host.
+                  properties:
+                    host:
+                      description: host is the host name, such as `api.example.com`.
+                      maxLength: 253
+                      minLength: 1
+                      type: string
+                    ports:
+                      description: ports are the ports allowed. Empty means 443.
+                      items:
+                        format: int32
+                        maximum: 65535
+                        minimum: 1
+                        type: integer
+                      maxItems: 16
+                      type: array
+                      x-kubernetes-list-type: set
+                  required:
+                  - host
+                  type: object
+                maxItems: 64
+                type: array
+                x-kubernetes-list-type: atomic
+              parameters:
+                description: |-
+                  parameters are the parameters a layer or a stack of this kind takes,
+                  such as `schema`.
+                items:
+                  description: Parameter is a parameter a kind takes.
+                  properties:
+                    defaultValue:
+                      description: defaultValue is the value the parameter takes when
+                        none is given.
+                      maxLength: 1024
+                      type: string
+                    description:
+                      description: description says what the parameter does.
+                      maxLength: 1024
+                      type: string
+                    name:
+                      description: name is the parameter's name, such as `schema`.
+                      maxLength: 63
+                      minLength: 1
+                      type: string
+                    required:
+                      description: required says a layer or a stack must give the
+                        parameter.
+                      type: boolean
+                  required:
+                  - name
+                  type: object
+                maxItems: 64
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              readiness:
+                description: |-
+                  readiness is how a layer of this kind reports that it is ready. Set
+                  only on a layer kind, and required there.
+                properties:
+                  condition:
+                    description: |-
+                      condition is ready when the layer's app sets the condition of this type
+                      to True, such as `SchemaReady`.
+                    maxLength: 316
+                    minLength: 1
+                    type: string
+                  logMatch:
+                    description: logMatch is ready when a line of a container's log
+                      matches a pattern.
+                    properties:
+                      container:
+                        description: container is the name of the container whose
+                          log is read.
+                        maxLength: 63
+                        minLength: 1
+                        type: string
+                      pattern:
+                        description: pattern is an RE2 regular expression a line must
+                          match.
+                        maxLength: 1024
+                        minLength: 1
+                        type: string
+                    required:
+                    - container
+                    - pattern
+                    type: object
+                  probe:
+                    description: probe is ready when a probe of a container passes.
+                    properties:
+                      container:
+                        description: container is the name of the container to probe.
+                        maxLength: 63
+                        minLength: 1
+                        type: string
+                      probe:
+                        description: probe is the check.
+                        properties:
+                          failureThreshold:
+                            description: |-
+                              failureThreshold is how many checks in a row must fail before the
+                              container is taken to have failed.
+                            format: int32
+                            minimum: 0
+                            type: integer
+                          httpGet:
+                            description: httpGet checks that a GET of a path answers
+                              with a 2xx or 3xx status.
+                            properties:
+                              path:
+                                description: path is the path to get, such as `/healthz`.
+                                maxLength: 1024
+                                minLength: 1
+                                type: string
+                              port:
+                                description: port is the port to get it from.
+                                format: int32
+                                maximum: 65535
+                                minimum: 1
+                                type: integer
+                            required:
+                            - path
+                            - port
+                            type: object
+                          initialDelay:
+                            description: initialDelay is how long after the start
+                              the first check runs.
+                            type: string
+                          period:
+                            description: period is the time between checks.
+                            type: string
+                          tcpSocket:
+                            description: tcpSocket checks that a port takes a connection.
+                            properties:
+                              port:
+                                description: port is the port to connect to.
+                                format: int32
+                                maximum: 65535
+                                minimum: 1
+                                type: integer
+                            required:
+                            - port
+                            type: object
+                          timeout:
+                            description: timeout is how long a check may take.
+                            type: string
+                        type: object
+                        x-kubernetes-validations:
+                        - message: exactly one of httpGet and tcpSocket must be set
+                          rule: '[has(self.httpGet), has(self.tcpSocket)].filter(x,
+                            x).size() == 1'
+                    required:
+                    - container
+                    - probe
+                    type: object
+                type: object
+                x-kubernetes-validations:
+                - message: exactly one of probe, condition and logMatch must be set
+                  rule: '[has(self.probe), has(self.condition), has(self.logMatch)].filter(x,
+                    x).size() == 1'
+              role:
+                description: |-
+                  role is the role a layer of this kind plays in a stack, such as `data`
+                  or `workers`. Set only on a layer kind, and required there. Containers
+                  and secrets name the layers they depend on by role, and a stack lists
+                  at most one layer of each role.
+                maxLength: 63
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                type: string
+              secretsGiven:
+                description: |-
+                  secretsGiven are the secrets what the kind makes gives to the layers
+                  and stacks above it.
+                items:
+                  description: SecretGiven is a secret what a kind makes gives to
+                    what is above it.
+                  properties:
+                    description:
+                      description: description says what the secret holds.
+                      maxLength: 1024
+                      type: string
+                    keys:
+                      description: keys are the keys of the secret.
+                      items:
+                        maxLength: 253
+                        type: string
+                      maxItems: 64
+                      type: array
+                      x-kubernetes-list-type: set
+                    name:
+                      description: name is the secret's name, such as `db-credentials`.
+                      maxLength: 63
+                      minLength: 1
+                      type: string
+                  required:
+                  - name
+                  type: object
+                maxItems: 64
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              secretsTaken:
+                description: |-
+                  secretsTaken are the secrets what the kind makes takes from the layers
+                  below it.
+                items:
+                  description: SecretTaken is a secret what a kind makes takes from
+                    a layer below it.
+                  properties:
+                    containers:
+                      description: |-
+                        containers are the containers that get the secret. Empty means every
+                        container.
+                      items:
+                        maxLength: 63
+                        type: string
+                      maxItems: 32
+                      type: array
+                      x-kubernetes-list-type: set
+                    name:
+                      description: name is the name of the secret the source layer
+                        gives.
+                      maxLength: 63
+                      minLength: 1
+                      type: string
+                    sourceRole:
+                      description: |-
+                        sourceRole is the role of the layer that gives the secret, such as
+                        `data`.
+                      maxLength: 63
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                  required:
+                  - name
+                  - sourceRole
+                  type: object
+                maxItems: 64
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              type:
+                description: type says whether the kind makes a layer or a stack.
+                enum:
+                - Layer
+                - Stack
+                type: string
+            required:
+            - type
+            type: object
+            x-kubernetes-validations:
+            - message: role is set only on a layer kind
+              rule: self.type == 'Layer' || !has(self.role)
+            - message: a layer kind must have a role
+              rule: self.type != 'Layer' || has(self.role)
+            - message: readiness is set only on a layer kind
+              rule: self.type == 'Layer' || !has(self.readiness)
+            - message: a layer kind must say how it reports ready
+              rule: self.type != 'Layer' || has(self.readiness)
+            - message: only a container of a stack kind takes a stack's image
+              rule: self.type == 'Stack' || !has(self.containers) || self.containers.all(c,
+                !has(c.takesStackImage) || !c.takesStackImage)
+            - message: a container may not depend on its own layer's role
+              rule: '!has(self.role) || !has(self.containers) || self.containers.all(c,
+                !has(c.dependsOn) || !(self.role in c.dependsOn))'
+            - message: secretsTaken[].containers must name containers of the kind
+              rule: '!has(self.secretsTaken) || self.secretsTaken.all(s, !has(s.containers)
+                || s.containers.all(n, has(self.containers) && self.containers.exists(c,
+                c.name == n)))'
+            - message: credentials[].containers must name containers of the kind
+              rule: '!has(self.credentials) || self.credentials.all(s, !has(s.containers)
+                || s.containers.all(n, has(self.containers) && self.containers.exists(c,
+                c.name == n)))'
+            - message: readiness.probe.container must name a container of the kind
+              rule: '!has(self.readiness) || !has(self.readiness.probe) || (has(self.containers)
+                && self.containers.exists(c, c.name == self.readiness.probe.container))'
+            - message: readiness.logMatch.container must name a container of the kind
+              rule: '!has(self.readiness) || !has(self.readiness.logMatch) || (has(self.containers)
+                && self.containers.exists(c, c.name == self.readiness.logMatch.container))'
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources: {}

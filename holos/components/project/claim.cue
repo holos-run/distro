@@ -77,13 +77,6 @@ import (
 	// manifests by key, as above.
 	bindings: [...]
 	manifests: {...}
-	// holosAPIRoles is whether the render gives the claim's roles the Holos
-	// API's roles in its namespace, where the cluster runs holos-api: true
-	// for a claim of the collection, false for the placeholder, whose render
-	// is machines-api's App graph (app.cue), which holds nothing of the
-	// Holos API's (Holos_API interview Q22).
-	holosAPIRoles: *true | false
-
 	let NAME = name
 	let P = claim
 
@@ -852,8 +845,10 @@ import (
 		// object has, so a viewer gains nothing on the namespace itself: only
 		// holos-api's access reviews read them. The subject is the group as
 		// holos-authenticator forwards it (Groups), which the server's
-		// review names in the same spelling (HolosAPI.oidc).
-		if HolosAPI.enabled && holosAPIRoles {
+		// review names in the same spelling (HolosAPI.oidc). machines-api's
+		// App graph omits them (AppDifferences, app.cue): it holds nothing
+		// of the Holos API's (Holos_API interview Q22).
+		if HolosAPI.enabled {
 			let APIRole = HolosAPI.#RoleOf & {ownerAccess: P.ownerAccess}
 			for ROLE in #ProjectRoles {
 				RoleBinding: "\(NAME)-\(ROLE)s-holos-api": {
@@ -2270,5 +2265,4 @@ import (
 	}
 	bindings: []
 	manifests: {}
-	holosAPIRoles: false
 }

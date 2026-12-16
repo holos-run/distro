@@ -1,0 +1,17 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: holos-api
+  namespace: holos-api
+rules:
+- apiGroups:
+  - api.holos.run
+  resources:
+  - organizations
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - delete
