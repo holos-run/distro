@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "4e69d16de5850046dadccfb08cfd09064bbde8003286b4121c1e2e7d6cac7052",
+  "tree": "9a79482b2045de7fa0109a5b023f23583415f2c0efcecb1c43610aeed94f27ec",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -13774,6 +13774,13 @@
       "component": "marina:holos-api"
     },
     {
+      "path": "clusters/marina/components/holos-api/client-holos-api-gate.yaml",
+      "digest": {
+        "sha256": "8bf1e48da34eb2e22205b75ec4598650f84a00c153b7fa0a807a8a7a144289f0"
+      },
+      "component": "marina:holos-api"
+    },
+    {
       "path": "clusters/marina/components/holos-api/client-holos-api-login.yaml",
       "digest": {
         "sha256": "f246df64b04938fbe5cf58dcf1a2d6264eb5e582fed181cb1f200a540b29e364"
@@ -13916,7 +13923,7 @@
     {
       "path": "clusters/marina/components/holos-api/deployment-holos-api.yaml",
       "digest": {
-        "sha256": "9ade607bdb40008352b979640d445f27dacfee8115f97f6d1a9ff27269f97e13"
+        "sha256": "9bf4fa3fec1f4d6ec85f0c4d95cc8ea255a6fd88afbca3204eef93e8f6eab3f2"
       },
       "component": "marina:holos-api"
     },
@@ -13924,6 +13931,13 @@
       "path": "clusters/marina/components/holos-api/externalsecret-credential-anthropic-api-key.yaml",
       "digest": {
         "sha256": "a45cdbd64588b70719be9f70af5a903c1f775f5ba47f565ee1457482da2ad761"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/externalsecret-holos-api-gate-session-keys.yaml",
+      "digest": {
+        "sha256": "17ed6a607f1ac9f4e4662a9c61418293ba6e06b05c85cb09f8f3c7ac3b56cbba"
       },
       "component": "marina:holos-api"
     },
@@ -13980,6 +13994,13 @@
       "path": "clusters/marina/components/holos-api/namespace-holos-api.yaml",
       "digest": {
         "sha256": "ab3fc3bcc54ee2e42d44656efcf26a18e52245aa0808a11eeb246c0451868261"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/password-holos-api-gate-session-keys.yaml",
+      "digest": {
+        "sha256": "01e8a2390d2fb973706a489c0f086da8c53a4dade1b9d711d651f584c6a06cdc"
       },
       "component": "marina:holos-api"
     },

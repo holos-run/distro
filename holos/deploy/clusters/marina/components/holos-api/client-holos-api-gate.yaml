@@ -1,0 +1,22 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+  name: holos-api-gate
+  namespace: holos-api
+spec:
+  accessTokenLifespan: 5m
+  clientId: holos-api-gate
+  description: The sign-in gate of holos-api's stacks at *.stacks.marina.bank.internal
+  deviceAuthorizationGrant: false
+  fullScopeAllowed: false
+  instanceRef:
+    name: default
+    namespace: keycloak
+  ownAudience: true
+  redirectUris:
+  - https://signin.stacks.marina.bank.internal/oauth2/callback
+  secretRef:
+    key: client-secret
+    name: holos-api-gate-client
+  standardFlow: true
+  type: confidential
