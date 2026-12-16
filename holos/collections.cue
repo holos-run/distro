@@ -703,7 +703,7 @@ bindingGaps: {
 #ProjectRoleAccess: {
 	ownerAccess: "admin" | "edit" | "view"
 	owner:       ownerAccess
-	editor: {admin: "edit", edit: "edit", view: "view"}[ownerAccess]
+	editor:      {admin: "edit", edit: "edit", view: "view"}[ownerAccess]
 }
 
 // #ProjectRoleGroupPath is the one spelling of a project role's Keycloak

@@ -208,8 +208,8 @@ pins: marina: {
 		registryFront: true
 		login:         true
 		// The web view at /ui/ (MachinesAPI.login.webView), from 0.50.0.
-		webView:  true
-		appRoles: true
+		webView:       true
+		appRoles:      true
 		// Sets of related claims (MachinesAPI.sets): the set's Service and
 		// each member's policy on the waypoint, from 0.33.0.
 		sets: true

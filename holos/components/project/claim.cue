@@ -120,7 +120,7 @@ import (
 			let G = #ProjectRoleGroupPath & {project: NAME, role: ROLE}
 			(ROLE): G & {
 				resource: "\(NAME)-roles-\(ROLE)"
-				subject: (PlatformAuthenticator.#Group & {claim: G.claim}).out
+				subject:  (PlatformAuthenticator.#Group & {claim: G.claim}).out
 			}
 		}
 	}
