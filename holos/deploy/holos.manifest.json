@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "aa6294c498d070cccc64f9f48f73c0134d2f41ca1c38ccc33828d02315fa5402",
+  "tree": "5d17e8ee9ac241bb1d7db57a19678b5707dbc701f68abb909de762078cf3cbad",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -11093,7 +11093,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-atespaces.yaml",
       "digest": {
-        "sha256": "a8e1ed7249a8a6cb6b33a092183b641a759f18af8f5321907b85628613f5d809"
+        "sha256": "3c688cce2a4801470ab242b9c7d0338a1188dfe7bc46efc64e2da9943fb7cba7"
       },
       "component": "marina:app-definition"
     },
@@ -20987,7 +20987,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/validatingadmissionpolicy-app-atespaces.yaml",
       "digest": {
-        "sha256": "a8e1ed7249a8a6cb6b33a092183b641a759f18af8f5321907b85628613f5d809"
+        "sha256": "d2c3e0a840eff320c2725ac4dae8c609bfa00a9fd4f93c16de7a62fac4205770"
       },
       "component": "shipyard:app-definition"
     },
@@ -34853,7 +34853,7 @@
     {
       "path": "clusters/treasury/components/app-definition/validatingadmissionpolicy-app-atespaces.yaml",
       "digest": {
-        "sha256": "a8e1ed7249a8a6cb6b33a092183b641a759f18af8f5321907b85628613f5d809"
+        "sha256": "d2c3e0a840eff320c2725ac4dae8c609bfa00a9fd4f93c16de7a62fac4205770"
       },
       "component": "treasury:app-definition"
     },
