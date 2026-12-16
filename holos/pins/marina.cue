@@ -194,7 +194,9 @@ pins: marina: {
 	// digest, and enabled to true (README.md, holos-api).
 	holosAPI: {
 		config:  "b51fc6651d7f59fcde3595a819c139047a1cd03a"
-		enabled: false
+		enabled: true
+		version: "5bec0dc"
+		digest:  "sha256:8c8c04dc3b36f4aedbbc32aa3720774e17af35924afa581b147789a5800e6586"
 	}
 
 	machinesAPI: {

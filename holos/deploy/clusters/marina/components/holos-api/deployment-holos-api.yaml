@@ -1,0 +1,86 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: holos-api
+  namespace: holos-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: holos-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: holos-api
+    spec:
+      automountServiceAccountToken: true
+      containers:
+      - args:
+        - --listen=:8080
+        - --oidc-issuer=https://keycloak.marina.bank.internal/realms/default
+        - --oidc-audience=holos-api
+        - --oidc-username-claim=email
+        - '--oidc-username-prefix=oidc:'
+        - --oidc-groups-claim=groups
+        - '--oidc-groups-prefix=oidc:'
+        - --api-namespace=holos-api
+        - --project-namespace-prefix=
+        - --public-url=https://holos-api.marina.bank.internal
+        - --oidc-allowed-group=/platform/owners
+        - --oidc-allowed-group=/projects/choria/roles/editor
+        - --oidc-allowed-group=/projects/choria/roles/owner
+        - --oidc-allowed-group=/projects/choria/roles/viewer
+        - --oidc-allowed-group=/projects/hello-app/roles/editor
+        - --oidc-allowed-group=/projects/hello-app/roles/owner
+        - --oidc-allowed-group=/projects/hello-app/roles/viewer
+        - --oidc-allowed-group=/projects/hello-two/roles/editor
+        - --oidc-allowed-group=/projects/hello-two/roles/owner
+        - --oidc-allowed-group=/projects/hello-two/roles/viewer
+        - --oidc-allowed-group=/projects/previews-team/roles/editor
+        - --oidc-allowed-group=/projects/previews-team/roles/owner
+        - --oidc-allowed-group=/projects/previews-team/roles/viewer
+        env:
+        - name: SSL_CERT_FILE
+          value: /etc/private-ca/ca.crt
+        image: quay.marina.bank.internal/holos-api/holos-api:5bec0dc@sha256:8c8c04dc3b36f4aedbbc32aa3720774e17af35924afa581b147789a5800e6586
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        name: holos-api
+        ports:
+        - containerPort: 8080
+          name: http
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        resources:
+          limits:
+            memory: 256Mi
+          requests:
+            cpu: 10m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /etc/private-ca
+          name: private-ca
+          readOnly: true
+      imagePullSecrets:
+      - name: holos-api-pull
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: holos-api
+      volumes:
+      - configMap:
+          name: private-ca
+        name: private-ca

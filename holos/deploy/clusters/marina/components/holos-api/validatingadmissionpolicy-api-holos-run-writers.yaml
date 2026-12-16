@@ -1,0 +1,57 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: api-holos-run-writers
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - api.holos.run
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - '*/*'
+  validations:
+  - expression: variables.user in [variables.holosAPI, variables.kro, variables.garbageCollector,
+      variables.namespaceController, variables.kubeControllerManager] || (variables.user
+      == variables.storageVersionMigrator && request.operation == 'UPDATE') || (variables.user
+      == variables.argoCD && request.resource.resource == 'kinds' && request.namespace
+      == variables.holosAPINamespace)
+    messageExpression: '''api.holos.run objects are written through the Holos API;
+      '' + variables.user + '' may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' in '' + request.namespace'
+    reason: Forbidden
+  - expression: request.operation != 'UPDATE' || !(request.resource.resource in ['postgresinstances',
+      'valkeyinstances', 'buckets']) || ((has(object.metadata.labels) && variables.layerLabel
+      in object.metadata.labels) == (has(oldObject.metadata.labels) && variables.layerLabel
+      in oldObject.metadata.labels) && (!(has(object.metadata.labels) && variables.layerLabel
+      in object.metadata.labels) || object.metadata.labels[variables.layerLabel] ==
+      oldObject.metadata.labels[variables.layerLabel]))
+    message: the api.holos.run/layer label of a data service is immutable
+    reason: Invalid
+  variables:
+  - expression: '''holos-api'''
+    name: holosAPINamespace
+  - expression: '''system:serviceaccount:'' + variables.holosAPINamespace + '':holos-api'''
+    name: holosAPI
+  - expression: '''system:serviceaccount:kro:kro'''
+    name: kro
+  - expression: '''system:serviceaccount:argocd:argocd-application-controller'''
+    name: argoCD
+  - expression: '''system:serviceaccount:kube-system:generic-garbage-collector'''
+    name: garbageCollector
+  - expression: '''system:serviceaccount:kube-system:namespace-controller'''
+    name: namespaceController
+  - expression: '''system:kube-controller-manager'''
+    name: kubeControllerManager
+  - expression: '''system:serviceaccount:kube-system:storage-version-migrator-controller'''
+    name: storageVersionMigrator
+  - expression: request.userInfo.username
+    name: user
+  - expression: '''api.holos.run/layer'''
+    name: layerLabel
