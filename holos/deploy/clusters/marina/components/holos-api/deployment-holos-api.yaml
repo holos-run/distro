@@ -81,7 +81,7 @@ spec:
         env:
         - name: SSL_CERT_FILE
           value: /etc/private-ca/ca.crt
-        image: quay.marina.bank.internal/holos-api/holos-api:42d6995@sha256:eb42704d0e0ba86990eb729a50c086cc1f45849682fe5f17805187bb46a60e12
+        image: quay.marina.bank.internal/holos-api/holos-api:c4ad433@sha256:e7d0478e590ab791a5cd741b212721cf22f8d91eac9f22e5186e5429a3b3b921
         livenessProbe:
           httpGet:
             path: /healthz
