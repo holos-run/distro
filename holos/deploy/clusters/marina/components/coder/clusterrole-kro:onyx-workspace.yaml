@@ -1,0 +1,18 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    labels:
+        rbac.kro.run/aggregate-to-controller: "true"
+    name: kro:onyx-workspace
+rules:
+    - apiGroups:
+        - workspaces.holos.run
+      resources:
+        - onyxworkspaces
+        - onyxworkspaces/status
+      verbs:
+        - get
+        - list
+        - watch
+        - update
+        - patch

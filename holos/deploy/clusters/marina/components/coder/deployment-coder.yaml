@@ -1,0 +1,113 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    labels:
+        app.kubernetes.io/name: coder
+    name: coder
+    namespace: coder
+spec:
+    replicas: 1
+    selector:
+        matchLabels:
+            app.kubernetes.io/name: coder
+    strategy:
+        type: Recreate
+    template:
+        metadata:
+            labels:
+                app.kubernetes.io/name: coder
+        spec:
+            containers:
+                - env:
+                    - name: CODER_HTTP_ADDRESS
+                      value: 0.0.0.0:8080
+                    - name: CODER_ACCESS_URL
+                      value: https://coder.marina.bank.internal
+                    - name: CODER_DB_PASSWORD
+                      valueFrom:
+                        secretKeyRef:
+                            key: password
+                            name: coder-db
+                    - name: CODER_PG_CONNECTION_URL
+                      value: postgres://coder:$(CODER_DB_PASSWORD)@coder-db-rw.coder.svc:5432/coder?sslmode=require
+                    - name: CODER_OIDC_ISSUER_URL
+                      value: https://keycloak.marina.bank.internal/realms/default
+                    - name: CODER_OIDC_CLIENT_ID
+                      value: coder
+                    - name: CODER_OIDC_CLIENT_SECRET
+                      valueFrom:
+                        secretKeyRef:
+                            key: client-secret
+                            name: coder-oidc
+                    - name: CODER_OIDC_EMAIL_DOMAIN
+                      value: bank.internal
+                    - name: CODER_OIDC_SCOPES
+                      value: openid,profile,email,groups
+                    - name: CODER_OIDC_GROUP_FIELD
+                      value: groups
+                    - name: CODER_OIDC_ALLOWED_GROUPS
+                      value: /platform/owners,/projects/tax-assistant/roles/editor,/projects/tax-assistant/roles/owner,/projects/tax-assistant/roles/viewer
+                    - name: CODER_OIDC_ALLOW_SIGNUPS
+                      value: "true"
+                    - name: CODER_OIDC_SIGN_IN_TEXT
+                      value: Sign in with Bank of the Salish Sea
+                    - name: CODER_DISABLE_PASSWORD_AUTH
+                      value: "true"
+                    - name: CODER_SECURE_AUTH_COOKIE
+                      value: "true"
+                    - name: CODER_DERP_SERVER_STUN_ADDRESSES
+                      value: disable
+                    - name: CODER_TELEMETRY_ENABLE
+                      value: "false"
+                    - name: CODER_UPDATE_CHECK
+                      value: "false"
+                    - name: SSL_CERT_DIR
+                      value: /etc/ssl/certs:/etc/holos/private-ca
+                  image: ghcr.io/coder/coder:v2.39.7@sha256:f85a816ed6834bd4831252e8ba69977fbf95bc0316897c8656a4f2f383dd901e
+                  livenessProbe:
+                    httpGet:
+                        path: /healthz
+                        port: http
+                  name: coder
+                  ports:
+                    - containerPort: 8080
+                      name: http
+                  readinessProbe:
+                    httpGet:
+                        path: /healthz
+                        port: http
+                  resources:
+                    limits:
+                        memory: 2Gi
+                    requests:
+                        cpu: 250m
+                        memory: 512Mi
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                        drop:
+                            - ALL
+                  startupProbe:
+                    failureThreshold: 60
+                    httpGet:
+                        path: /healthz
+                        port: http
+                    periodSeconds: 10
+                  volumeMounts:
+                    - mountPath: /etc/holos/private-ca
+                      name: private-ca
+                      readOnly: true
+            securityContext:
+                runAsGroup: 1000
+                runAsNonRoot: true
+                runAsUser: 1000
+                seccompProfile:
+                    type: RuntimeDefault
+            serviceAccountName: coder
+            volumes:
+                - configMap:
+                    items:
+                        - key: ca.crt
+                          path: private-ca.crt
+                    name: private-ca
+                  name: private-ca

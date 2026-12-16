@@ -65,16 +65,43 @@ KRO: {
 
 	// children are the kinds KRO may write as an instance's children, by
 	// API group and resource: the kinds of the probe the
-	// Claim_Records_On_KRO project proves KRO with, and nothing else. Each
-	// gets the verbs a child needs, and the aggregated role and the write
-	// guard both read this list, so no kind is writable that the guard
-	// does not hold.
-	children: [
+	// Claim_Records_On_KRO project proves KRO with, and the kinds of
+	// ownedChildren. Each gets the verbs a child needs, and the aggregated
+	// role and the write guard both read this list, so no kind is writable
+	// that the guard does not hold.
+	children: list.Concat([[
 		{group: "", resources: ["namespaces", "configmaps", "secrets"]},
 		{group: "rbac.authorization.k8s.io", resources: ["roles", "rolebindings", "clusterroles"]},
 		{group: "keycloak.holos.run", resources: ["groups"]},
 		{group: "security.holos.run", resources: ["referencegrants"]},
-	]
+	], [for C in ownedChildren {group: C.group, resources: C.resources}]])
+
+	// ownedChildren are kinds of children that KRO may write for the
+	// instances of one kind alone, instance: on a cluster that names coder,
+	// a Coder workspace's pod, home volume and NetworkPolicy, for an
+	// OnyxWorkspace (Coder.workspace, components/coder.cue). kro-child-guard
+	// matches them whatever instance labels the object carries, an App's
+	// included, and refuses one whose instance is of any other kind, so
+	// that no other definition, the App's among them, writes a pod.
+	ownedChildren: [...{
+		group: string
+		resources: [...string]
+		instance: {
+			kind:  string
+			group: string
+		}
+	}]
+	ownedChildren: [if Coder.enabled for C in [
+		{group: "", resources: ["pods", "persistentvolumeclaims"]},
+		{group: "networking.k8s.io", resources: ["networkpolicies"]},
+	] {
+		C & {instance: {kind: Coder.workspace.kind, group: Coder.workspace.group}}
+	}]
+
+	// platformCRDs are the CRDs KRO generates for the platform's
+	// definitions beside the App's (app.crds): the Coder workspace's, on a
+	// cluster that names coder. kro-crd-guard admits them with app.crds.
+	platformCRDs: [if Coder.enabled {Coder.workspace.crd}]
 
 	// bindable are the ClusterRoles a child RoleBinding may bind, which KRO
 	// holds bind on by name: admin, which a namespace's owners get. A

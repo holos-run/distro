@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+    labels:
+        kubernetes.io/metadata.name: coder-agents
+        pod-security.kubernetes.io/enforce: restricted
+    name: coder-agents

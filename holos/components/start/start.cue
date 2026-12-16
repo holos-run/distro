@@ -81,6 +81,10 @@ StartPage: {
 			title:       "Argo CD"
 			description: "The platform's Applications and their sync status"
 		}
+		coder: {
+			title:       "Coder"
+			description: "Development workspaces, upstream Coder's Community edition, which Coder supports: sign in as yourself"
+		}
 		headlamp: {
 			title:       "Headlamp"
 			description: "The cluster's workloads and resources, as the RBAC of the person signed in allows"

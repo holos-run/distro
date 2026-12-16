@@ -66,6 +66,9 @@ IngressGateway: {
 		kagent:         _
 		keycloak:       _
 		"machines-api": _
+		// Coder, where the cluster names coder (Coder,
+		// components/coder.cue).
+		if Takes.coder {coder: _}
 		// The Holos API (HolosAPI.host), where its pin enables it.
 		if HolosAPI.enabled {"holos-api": _}
 		if Quay.enabled {quay: _}

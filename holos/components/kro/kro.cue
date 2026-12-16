@@ -153,9 +153,14 @@ _Resources: #Resources & {
 			// provider's own guard (KRO.app.guard), to exactly what each
 			// definition renders, and not by this one, whose namespaces and
 			// labels they would fail.
+			// The kinds of KRO.ownedChildren stay under this guard even
+			// so, which refuses them for any instance but their own kind's.
 			if len(CompositionChildren) > 0 {
-				name:       "not-an-app-child"
-				expression: "!(\(strings.Join(CompositionChildren, " || ")))"
+				name: "not-an-app-child"
+				expression: strings.Join(list.Concat([
+					["!(\(strings.Join(CompositionChildren, " || ")))"],
+					[for C in K.ownedChildren {(#OwnedResource & {child: C}).out}],
+				]), " || ")
 			}]
 		variables: [
 			// obj is the object as it is after the write, or as it was
@@ -267,6 +272,16 @@ _Resources: #Resources & {
 				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': Argo CD tracks it'"#
 				reason:            "Forbidden"
 			},
+			// A child of a kind of KRO.ownedChildren is a child of an
+			// instance of that kind's own instance kind, by the instance
+			// labels KRO stamps after the template, which no definition can
+			// set.
+			for C in K.ownedChildren {
+				let Labels = "(request.operation == 'DELETE' ? oldObject : object).metadata.?labels"
+				expression:        "!(\((#OwnedResource & {child: C}).out)) || (\(Labels)[?'\(K.instanceKindLabel)'].orValue('') == '\(C.instance.kind)' && \(Labels)[?'\(K.instanceGroupLabel)'].orValue('') == '\(C.instance.group)')"
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': only the children of an \#(C.instance.kind) in \#(C.instance.group) may be of this kind'"#
+				reason:            "Forbidden"
+			},
 			// A child ClusterRole aggregates into no other role and
 			// aggregates none: with escalate, one labelled to aggregate
 			// into KRO's own would give KRO any permission, and one into
@@ -337,15 +352,21 @@ _Resources: #Resources & {
 			// (KRO.app.others) are the only ones (app_admission.cue holds who
 			// writes one), beside those of another enabled provider's own
 			// compositions (KRO.generatedCRDs), and so theirs are the only
-			// CRDs KRO generates.
+			// CRDs KRO generates. The platform's own definitions beside them,
+			// such as the Coder workspace's (KRO.platformCRDs), add theirs.
 			if K.app.enabled {
-				let What = [
+				let CRDs = list.Concat([K.generatedCRDs, K.platformCRDs])
+				let Kinds = [
 					if len(K.app.others) == 0 && len(K.app.services) == 0 {"the App kind and the compositions it nests"},
 					if len(K.app.services) == 0 {"the kinds of app and the compositions they nest"},
 					"the kinds of app and the compositions they nest, and of the kinds of managed data service",
 				][0]
-				expression:        "request.name in \(json.Marshal(K.generatedCRDs))"
-				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': on this cluster KRO generates the CRDs of \#(What), \#(strings.Join(K.generatedCRDs, ", ")), and no other'"#
+				let What = [
+					if len(K.platformCRDs) > 0 {"\(Kinds), and of the platform definitions beside them"},
+					Kinds,
+				][0]
+				expression:        "request.name in \(json.Marshal(CRDs))"
+				messageExpression: #"'KRO may not \#(Op) CustomResourceDefinition ' + request.name + ': on this cluster KRO generates the CRDs of \#(What), \#(strings.Join(CRDs, ", ")), and no other'"#
 				reason:            "Forbidden"
 			},
 		]
@@ -478,3 +499,10 @@ let NamespaceLabelTest = strings.Join(list.Concat([
 	[for P in K.namespaceLabelPrefixes {"k.startsWith('\(P)')"}],
 	[for L in K.namespaceLabels {"k == '\(L)'"}],
 ]), " || ")
+
+// #OwnedResource is CEL that is true of a request for a resource of an entry
+// of KRO.ownedChildren.
+#OwnedResource: {
+	child: {group: string, resources: [...string], ...}
+	out: "(request.resource.group == '\(child.group)' && request.resource.resource in \(json.Marshal(child.resources)))"
+}

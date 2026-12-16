@@ -1,0 +1,17 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+    name: coder
+    namespace: coder
+spec:
+    clientId: coder
+    description: Coder
+    instanceRef:
+        name: default
+        namespace: keycloak
+    redirectUris:
+        - https://coder.marina.bank.internal/api/v2/users/oidc/callback
+    secretRef:
+        key: client-secret
+        name: coder-oidc
+    type: confidential

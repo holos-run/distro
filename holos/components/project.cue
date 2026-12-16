@@ -213,6 +213,7 @@ Projects: {
 			Substrate.workerPool.namespace,
 			AteGateway.namespace,
 			Kagent.namespace,
+			Coder.agentNamespace,
 			ToolHive.operator.namespace,
 			Kargo.systemNamespace,
 			Kargo.sharedNamespace,

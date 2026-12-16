@@ -15,7 +15,9 @@ spec:
       == ''machines.holos.run'' || (request.operation == ''DELETE'' ? oldObject :
       object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') in ["PostgresInstanceGraph","ValkeyInstanceGraph"]
       && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
-      == ''api.holos.run'')'
+      == ''api.holos.run'') || (request.resource.group == '''' && request.resource.resource
+      in ["pods","persistentvolumeclaims"]) || (request.resource.group == ''networking.k8s.io''
+      && request.resource.resource in ["networkpolicies"])'
     name: not-an-app-child
   matchConstraints:
     resourceRules:
@@ -63,6 +65,27 @@ spec:
       - DELETE
       resources:
       - referencegrants
+    - apiGroups:
+      - ""
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - pods
+      - persistentvolumeclaims
+    - apiGroups:
+      - networking.k8s.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - networkpolicies
   validations:
   - expression: variables.owner != ''
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
@@ -101,6 +124,26 @@ spec:
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
       ''/'' : '''') + request.name + '': Argo CD tracks it'''
+    reason: Forbidden
+  - expression: '!((request.resource.group == '''' && request.resource.resource in
+      ["pods","persistentvolumeclaims"])) || ((request.operation == ''DELETE'' ? oldObject
+      : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') == ''OnyxWorkspace''
+      && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''workspaces.holos.run'')'
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': only the children of an OnyxWorkspace in
+      workspaces.holos.run may be of this kind'''
+    reason: Forbidden
+  - expression: '!((request.resource.group == ''networking.k8s.io'' && request.resource.resource
+      in ["networkpolicies"])) || ((request.operation == ''DELETE'' ? oldObject :
+      object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') == ''OnyxWorkspace''
+      && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''workspaces.holos.run'')'
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': only the children of an OnyxWorkspace in
+      workspaces.holos.run may be of this kind'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'clusterroles'
       || (!has(object.aggregationRule) && !(has(object.metadata.labels) && object.metadata.labels.exists(k,
