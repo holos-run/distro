@@ -2,7 +2,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
     annotations:
-        argocd.argoproj.io/sync-wave: "55"
+        argocd.argoproj.io/sync-wave: "56"
     labels:
         holos.run/project: tax-assistant
     name: tax-assistant
@@ -37,6 +37,17 @@ spec:
           kind: ReplicaSet
         - group: ""
           kind: Pod
+    roles:
+        - description: The owners of the project tax-assistant
+          groups:
+            - /projects/tax-assistant/roles/owner
+          name: owner
+          policies:
+            - p, proj:tax-assistant:owner, applications, get, tax-assistant/*, allow
+            - p, proj:tax-assistant:owner, applications, sync, tax-assistant/*, allow
+            - p, proj:tax-assistant:owner, applications, update, tax-assistant/*, allow
+            - p, proj:tax-assistant:owner, applications, action/*, tax-assistant/*, allow
+            - p, proj:tax-assistant:owner, logs, get, tax-assistant/*, allow
     signatureKeys:
         - keyID: 7716CCA9F8F7BE25
         - keyID: B5690EEEBB952194

@@ -1,0 +1,12 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+    labels:
+        holos.run/project: tax-assistant
+    name: tax-assistant-items
+    namespace: tax-assistant
+spec:
+    apiKeySecret: item-agent-anthropic
+    apiKeySecretKey: ANTHROPIC_API_KEY
+    model: claude-sonnet-5-5
+    provider: Anthropic

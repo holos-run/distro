@@ -23,6 +23,7 @@ data:
       watchNamespaces:
       - choria
       - kagent
+      - tax-assistant
     logging:
       level: info
     metrics:

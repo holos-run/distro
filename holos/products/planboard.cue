@@ -8,6 +8,8 @@ package products
 // components/product-planboard.
 products: planboard: {
 	components: ["substrate", "substrate-shim", "kagent-crds", "kagent"]
+	// Its agent is a #ClaudeAgent (components/claude-agent.cue).
+	claudeAgent: true
 	// Its images, the board's, the agent's and the plugin's, are in the claim's
 	// Quay organization, in repositories the binding makes there.
 	requires: registry: "quay"

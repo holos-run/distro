@@ -32,4 +32,10 @@ projects: "tax-assistant": {
 		"requests.memory": "16Gi"
 		"limits.memory":   "24Gi"
 	}
+	// The item agent's actors (bindings/tax-assistant-item-agent.cue) run on
+	// the microVM class, as choria's do: marina's gVisor workers take more
+	// than half a node, so a claim's copy of that pool would not fit
+	// (#ClaudeAgent, components/claude-agent.cue). The claim has no other
+	// actors.
+	runtime: {name: "substrate", sandboxClass: "microvm"}
 }

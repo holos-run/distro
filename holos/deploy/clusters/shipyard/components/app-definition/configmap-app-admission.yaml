@@ -46,6 +46,7 @@ data:
     istio-ingress: the platform uses it for a namespace or another name of its own
     istio-system: the platform uses it for a namespace or another name of its own
     istiod: a component of the platform has it
+    item-agent: a product of the platform has it, which answers on a host of that name
     jeff: it is a person's username
     k8s: the platform serves a host of that name
     kagent: an atespace in Substrate has it
@@ -80,6 +81,7 @@ data:
     private-ca-bundle: a component of the platform has it
     priya-raman: it is a person's username
     product-buildkit-holos-run: a component of the platform has it
+    product-item-agent-tax-assistant: a component of the platform has it
     product-planboard-choria: a component of the platform has it
     product-planboard-splunk: a component of the platform has it
     project-ateone: a component of the platform has it

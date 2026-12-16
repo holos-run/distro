@@ -587,6 +587,16 @@ import (
 		plugin: #Digest
 	}
 
+	// itemAgent is the digest of the item agent's image, kagent's Claude
+	// harness with gh, which components/product-item-agent/Dockerfile builds
+	// (README.md, The item agent), in the claim's Quay organization as
+	// planboard's are. Optional,
+	// as only a cluster with a binding of the product pins it: until a
+	// cluster does, the binding's Harness runs kagent's stock claude-harness,
+	// which has git and not gh, so the agent pushes its branch and cannot
+	// open the pull request.
+	itemAgent?: agent: #Digest
+
 	// quay is Quay's release, its Redis, and the tag of its database's image.
 	quay: {
 		#Image

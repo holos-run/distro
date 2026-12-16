@@ -1,0 +1,15 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Repository
+metadata:
+    labels:
+        holos.run/project: tax-assistant
+    name: item-agent
+    namespace: tax-assistant
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    description: The item agent, kagent's Claude harness with gh.
+    name: item-agent
+    organizationRef: tax-assistant
+    visibility: public

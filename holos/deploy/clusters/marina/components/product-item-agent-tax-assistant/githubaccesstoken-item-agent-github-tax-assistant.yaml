@@ -1,0 +1,27 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: GithubAccessToken
+metadata:
+    labels:
+        holos.run/project: tax-assistant
+    name: item-agent-github-tax-assistant
+    namespace: seabank-prj-platform
+spec:
+    appIDRef:
+        key: appId
+        name: item-agent-github-app
+    auth:
+        privateKey:
+            secretRef:
+                key: privateKey
+                name: item-agent-github-app
+    installIDRef:
+        key: installationId
+        name: item-agent-github-app
+    permissions:
+        contents: write
+        issues: write
+        metadata: read
+        pull_requests: write
+    repositories:
+        - onyx-foss
+        - onyx-demo-board

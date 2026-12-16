@@ -1,0 +1,51 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: Harness
+metadata:
+    labels:
+        holos.run/project: tax-assistant
+    name: claude
+    namespace: tax-assistant
+spec:
+    claude: {}
+    env:
+        - name: REPO
+          value: holos-run/onyx-foss
+        - name: BASE_BRANCH
+          value: holos
+        - name: DEVELOPER
+          value: priya-raman
+        - name: AGENT_NAME
+          value: tax-assistant/tax-assistant-items
+        - name: ITEM_RUN_MODE
+          value: stop
+        - name: GIT_AUTHOR_NAME
+          value: tax-assistant item agent
+        - name: GIT_AUTHOR_EMAIL
+          value: item-agent@bank.internal
+        - name: GIT_COMMITTER_NAME
+          value: tax-assistant item agent
+        - name: GIT_COMMITTER_EMAIL
+          value: item-agent@bank.internal
+        - name: GIT_CONFIG_COUNT
+          value: "1"
+        - name: GIT_CONFIG_KEY_0
+          value: http.https://github.com/.extraheader
+        - name: GIT_CONFIG_VALUE_0
+          value: 'Authorization: Basic x'
+        - name: GH_TOKEN
+          value: x
+        - name: PLANBOARD_REPO_URL
+          value: https://github.com/holos-run/onyx-demo-board
+        - name: PLANBOARD_REF
+          value: main
+        - name: PLANBOARD_ROOT
+          value: /data/workspace/board
+        - name: PLANBOARD_PROJECT
+          value: Onyx_Demo_Changes
+    substrate:
+        snapshotPolicy:
+            location: s3://substrate/tax-assistant/
+        workerPoolRef:
+            name: microvm
+    workload:
+        image: ghcr.io/kagent-dev/kagent/claude-harness:1.0.1@sha256:111d28bc8552469b028d91ecd2352c9d44811aba07be12b1e6868db7948f904e

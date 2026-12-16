@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+    name: tax-assistant-item-agent-github-reader
+    namespace: seabank-prj-platform
+rules:
+    - apiGroups:
+        - ""
+      resourceNames:
+        - item-agent-github-tax-assistant
+      resources:
+        - secrets
+      verbs:
+        - get

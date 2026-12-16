@@ -10421,11 +10421,12 @@ Claims carry `metadata.labels` for selectors to come: `holos.run/project-name`
 from the name, as a cluster has `holos.run/cluster-name`, and any of their own.
 Nothing reads them yet, and they render nowhere.
 
-The products are `planboard` (`products/planboard.cue`) and `buildkit`, the
-builder (`products/buildkit.cue`, The builder, below). The bindings are
-`bindings/splunk-planboard.cue`, on cartography,
-`bindings/choria-planboard.cue`, on marina, and
-`bindings/holos-run-buildkit.cue`, on shipyard.
+The products are `planboard` (`products/planboard.cue`), `item-agent`, the
+item agent (`products/item-agent.cue`, The item agent, below), and
+`buildkit`, the builder (`products/buildkit.cue`, The builder, below). The
+bindings are `bindings/splunk-planboard.cue`, on cartography,
+`bindings/choria-planboard.cue` and `bindings/tax-assistant-item-agent.cue`,
+on marina, and `bindings/holos-run-buildkit.cue`, on shipyard.
 
 A cluster takes a second binding of a product that runs kagent, such as
 `planboard`, only where its kagent pin carries the fork's authorizer,
@@ -10436,7 +10437,7 @@ cluster makes that cross-tenant, the security tech debt
 per cluster, and the render enforces it: the kagent component fails on a
 cluster with agents for two claims and no `authorizer` in its pin
 (`_secondClaim` in `components/kagent.cue`). marina's pin carries it, so marina
-may take a second binding beside `choria`'s; `splunk` is cartography's one such
+takes a second binding beside `choria`'s, `tax-assistant`'s item agent; `splunk` is cartography's one such
 binding, and cartography's pin does not carry it, so cartography takes no
 other. `choria` has no editor for the same reason, since an editor could
 overwrite or take the owner's git credential: the authorizer keeps one claim's
@@ -11245,6 +11246,190 @@ node without it cannot pull.
 
 This is the interim: the push uses the platform controller's token from the VM,
 until the workflow runner rebuilds the images in the cluster.
+
+### The item agent
+
+A binding of `item-agent` (`products/item-agent.cue`) runs Claude on kagent's
+Claude harness, working the items of a Planboard project as pull requests on
+one GitHub repository, for one developer of the claim. Given an item, it clones
+the repository's base branch into `/data/workspace/repo`, makes the change on a
+branch `agent/<item-slug>`, runs the unit tests of what it changed if they are
+cheap, commits, pushes the branch and opens a pull request against the base
+branch with `gh`. The body ends with two lines, which the preview controller
+reads the first of onto the pull request's preview stack:
+
+```text
+Developer: <developer>
+Opened by Claude in kagent, agent <claim>/<claim>-items, acting for <developer>
+```
+
+It never names a branch `holos-*`, which the forks keep for signed commits
+(`docs/forks.md`), never pushes the base branch and never force-pushes. People
+chat with it in kagent's UI at `https://kagent.<domain>`, as with Planboard's
+agent. `bindings/tax-assistant-item-agent.cue` binds it to `tax-assistant` on
+marina, against `holos-run/onyx-foss`, base `holos`, for `priya-raman`, with
+the items of `Onyx_Demo_Changes` in the private `holos-run/onyx-demo-board`.
+That board is plain markdown in Planboard's layout until the hosted board can
+take an agent's sign-in, and its `README.md` says how an item moves. Its GitHub
+App is on: the App's Secret is in place, and the fork's rulesets require a pull
+request for `holos` and `holos-*` and protect every tag.
+
+`product-item-agent-<claim>` renders it, all in the `platform` bucket. Its
+kagent objects are `#ClaudeAgent`'s (`components/claude-agent.cue`), which
+Planboard's agent renders too. Its Harness and pools have the same names for
+both, so a claim binds at most one product that runs a Claude agent
+(`claudeAgent: true` in the product), and `cue vet` and the render refuse a
+second with a sentence (`claimClaudeAgents`, `collections.cue`). The render
+also holds a `#ClaudeAgent`'s Harness to 20 environment variables
+(`#MaxHarnessEnv`), since Substrate refuses an ActorTemplate with more than 32
+and kagent adds at least nine of its own:
+
+| Object | Name | What it is |
+| --- | --- | --- |
+| `Harness` | `claude` | The claim's `item-agent` image by digest, where the cluster pins one (`pins.itemAgent`), and otherwise kagent's stock `claude-harness`. Its `env` is the binding's values, `REPO`, `BASE_BRANCH`, `DEVELOPER` and `ITEM_RUN_MODE`, the agent's own name as `AGENT_NAME`, git's identity, `<claim> item agent` and `item-agent@<emailDomain>`, and, with `githubApp.enabled`, two placeholders: git's `Authorization: Basic x` on `https://github.com/`, through `GIT_CONFIG_*`, and `GH_TOKEN=x` for `gh` |
+| `ModelConfig`, `AgentTemplate`, `Agent` | `<claim>-items` | The binding's `model`, Sonnet unless it says Haiku, with the key from the owner's `item-agent-anthropic`; the system prompt (`AgentPrompt` in `components/product-item-agent/product-item-agent.cue`); and the Agent on `claude` with both EgressPolicies |
+| `EgressPolicy` | `github` | `https://github.com:443`; with `githubApp.enabled`, `Authorization` replaced by `Basic ` and `item-agent-github`'s `authorization`, which is `x-access-token:<token>` in base64 |
+| `EgressPolicy` | `github-api` | `https://api.github.com:443`; with `githubApp.enabled`, `Authorization` replaced by `Bearer ` and `item-agent-github`'s `token` |
+| `Role`, `RoleBinding` | `k8s-credential-provider-item-agent` | The credential provider may get `item-agent-github` and `item-agent-anthropic` in the claim's namespace, and nothing else |
+| `WorkerPool` | `<class>`, `<class>-<claim>` | The placeholder and the claim's pool, as Planboard's agent has them (The agent, above) |
+| `Repository` | `item-agent` | The claim's public Quay repository for the image |
+
+`tax-assistant` asks for the `microvm` class (`runtime` in
+`projects/tax-assistant.cue`): marina's render refuses a gVisor claim's pool,
+since marina's gVisor workers each take more than half a node.
+
+The binding's values, all optional but `developer`:
+
+| Value | Default | What it is |
+| --- | --- | --- |
+| `repo` | `holos-run/onyx-foss` | The repository, `owner/name`, on github.com |
+| `baseBranch` | `holos` | The branch the agent clones and opens pull requests against |
+| `developer` | none | The Keycloak username of the developer the agent acts for, who must be one of the claim's owners or editors; the render fails with a sentence otherwise. A username is derived from the email (Projects): `priya.raman@bank.internal` is `priya-raman` |
+| `mode` | `stop` | `stop`: the agent works one item, says it stopped for the developer to review the pull request, and takes no other in the session. `continue`: it may take the next item it is given, on a new branch |
+| `model` | `claude-sonnet-5-5` | Or `claude-haiku-5-5` |
+| `planboard` | unset | `{repo, ref, root, project}`: a planning root kept as plain markdown in git, on github.com, under the same owner as `repo`, so the one installation token covers both; its branch, `main` by default; the root's path in the repository, `.` for the top; and the `project` whose items the agent works. With it the agent clones the root into `/data/workspace/board` and moves the item by editing `<project>/items/<slug>.md`, as the root's `README.md` says, with no `planboard` command: `status: active`, `started` and `started_by` before it changes code; the pull request's number in `pr` and a `## Implementation` section after it opens one; in `stop` mode `status: blocked` and a `## Decision` section, `Stopped for <developer>: review pull request #<n>; set the status back to active to go on`; and, when told the change shows in the preview, `status: done`, `completed` and a `## Resolution` section. Each step is one commit, pushed to the branch, rebased when the push is refused. Without it the item comes from the run's prompt and no item moves. A private root cannot be cloned until `githubApp.enabled` |
+| `githubApp.enabled` | `false` | Renders the GitHub App's token, below |
+
+#### The GitHub App's token
+
+The agent pushes and opens pull requests as a GitHub App installed on the
+repository's owner, through an installation token External Secrets mints, with
+no code of the platform's. With `githubApp.enabled` the render adds:
+
+- in the platform's management namespace, `seabank-prj-platform`, a
+  `GithubAccessToken` generator `item-agent-github-<claim>`, which reads the
+  App's Secret `item-agent-github-app` there and asks for a token of the
+  binding's repository, and the planning root's if it names one, with
+  `contents: write`, `pull_requests: write`, `issues: write` and
+  `metadata: read`, and nothing else; and an `ExternalSecret` of the same name,
+  which mints a new token every 30 minutes, each good for an hour, into a
+  Secret of that name with the keys `authorization` and `token`;
+- in the claim's namespace, a store that may get that one Secret
+  (`#ScopedSecretStore`) and an `ExternalSecret` `item-agent-github` that
+  copies it every 5 minutes, so the copy is never more than 35 minutes old.
+
+The generator is in the management namespace, not the claim's, and is not a
+`ClusterGenerator`, because External Secrets reads a generator's Secrets from
+the namespace of the ExternalSecret that runs it, a `ClusterGenerator`'s too
+(v2.14.0), and the claim's owner is admin in the claim's namespace. So the
+App's private key never enters it; what the claim's namespace holds is a token
+of the binding's repositories, which lives an hour, and which the owner and
+editors can read, as they can every Secret there.
+
+Before the App is installed, the repository's rulesets must protect what the
+token could otherwise change. It has `contents: write`, and GitHub signs the
+commits an App makes through the API, so a ruleset that only requires signed
+commits does not stop it. On `holos-run/onyx-foss` that means a ruleset that
+requires a pull request for `holos` and `holos-*`, and one that protects every
+tag from creation, update and deletion. Only then turn `githubApp.enabled` on.
+
+The App and its Secret are the platform owner's. Make a GitHub App with
+Contents, Pull requests and Issues read and write, install it on the owner of
+the repository, for that repository, and make its Secret, with the App's ID in
+`$APP_ID`, the installation's in `$INSTALLATION_ID` and the private key's file
+in `$KEY_FILE`:
+
+```sh
+kubectl -n seabank-prj-platform create secret generic item-agent-github-app \
+  --from-literal=appId="$APP_ID" \
+  --from-literal=installationId="$INSTALLATION_ID" \
+  --from-file=privateKey="$KEY_FILE"
+```
+
+Then set `githubApp: enabled: true` in the binding, render and merge. Until
+then the EgressPolicies name github.com and api.github.com with no
+authentication, and the Harness sends no placeholder: kagent fails an
+EgressPolicy whose Secret does not exist, which would leave the actor no way to
+github.com at all, and GitHub refuses a request with a bad credential even for
+a public repository. So the agent can clone a public repository and read the
+API, and GitHub refuses its push and its pull request, which it reports and
+stops on. Turning it on before `item-agent-github-app` exists leaves both
+EgressPolicies failed until the ExternalSecrets have synced.
+
+#### The model key
+
+As Planboard's, the model key is the claim's own, in a Secret the owner makes
+by hand, `item-agent-anthropic`, key `ANTHROPIC_API_KEY`:
+
+```sh
+kubectl -n $claim create secret generic item-agent-anthropic \
+  --from-literal=ANTHROPIC_API_KEY="$KEY"
+```
+
+It is a standing Secret the claim's owner and editors can read, and kagent's
+credential provider serves it to the claim's actors whatever their
+destination. The end state is holos-api's credential provider, which also
+checks that an actor's policy sends a credential only to the credential's host
+and header; a `ModelConfig` or an `EgressPolicy` cannot name one of its
+`ate-secret://` references until the kagent fork takes a change for it.
+
+#### The item agent's image
+
+kagent's stock `claude-harness` has `git` and `wget` and not `gh`, so without a
+pin the agent pushes its branch and gives the developer GitHub's link to open
+the pull request instead. `components/product-item-agent/Dockerfile` builds
+the harness with `gh`, a release checked against its published checksum, and
+nothing else: the agent edits a planning root's markdown by hand, so it needs
+no `planboard`. The build takes no context, and fixes the timestamps and turns
+the attestations off as Building the Planboard images, above, does:
+
+```sh
+ctx=$(mktemp -d)
+export SOURCE_DATE_EPOCH=0
+docker buildx build --target agent --platform linux/amd64 \
+  --provenance=false --sbom=false \
+  --output type=oci,dest=/tmp/item-agent.tar,rewrite-timestamp=true \
+  -f components/product-item-agent/Dockerfile $ctx
+```
+
+On kagent's harness 1.0.1 and gh 2.107.0 it gave
+`sha256:47e7183478f31127155c762d478684ce119d25ff0df35406a4d0c1e1f0c4bab0`, the
+same with `--no-cache`. Push it to `quay.$domain/<claim>/item-agent` as
+Planboard's push does, with `--output type=image,name=$image,push=false` and
+`docker push`, once the claim's `Repository` `item-agent` exists, and set the
+digest as the cluster's `pins.itemAgent.agent`. The Dockerfile's harness moves
+with the cluster's `kagent.upstream.harnesses.claude`, as Planboard's does.
+
+#### A run
+
+Start a run from kagent's UI, as a member of the claim's owner or editor
+group: chat with `<claim>-items` and give it the item, its slug, title and
+plan, or, with `planboard` set, the item's slug. Or schedule one under
+Scheduled runs, with the item in the prompt and an execution timeout above the
+15 minutes kagent gives a run by default, since an item's clone, change, tests
+and pull request can take longer.
+
+In `stop` mode the agent stops after the pull request; the developer reviews
+it, and starts the next run for the next item. In `continue` mode one run may
+work several items, one branch and pull request each.
+
+To check it, once the owner has made `item-agent-anthropic`:
+
+```sh
+kubectl -n $claim get agents                       # <claim>-items READY True
+kubectl -n $claim get modelconfig,harness,agenttemplate,egresspolicy,workerpool
+kubectl -n $claim get externalsecret item-agent-github   # with githubApp.enabled, SecretSynced
+```
 
 ### The builder
 

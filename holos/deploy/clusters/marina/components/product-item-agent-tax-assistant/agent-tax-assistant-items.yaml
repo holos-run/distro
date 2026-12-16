@@ -1,0 +1,16 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+    labels:
+        holos.run/project: tax-assistant
+    name: tax-assistant-items
+    namespace: tax-assistant
+spec:
+    egressPolicyRefs:
+        - name: github
+        - name: github-api
+    harnessRef:
+        name: claude
+    template:
+        ref:
+            name: tax-assistant-items

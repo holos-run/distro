@@ -86,6 +86,15 @@ import proj "go.holos.run/distro/holos/projects"
 	// manifests never may. Most products add none.
 	projectKinds: [KIND=string]: group: string
 
+	// claudeAgent is whether the product runs a claim's agent on kagent's
+	// Claude harness through #ClaudeAgent (components/claude-agent.cue), whose
+	// objects have fixed names in the claim's namespace: the Harness claude
+	// and the pools named for the claim's sandbox class. Two such products
+	// bound to one claim would render the same objects from two
+	// Applications, so a claim binds at most one, which cue vet checks
+	// (claimClaudeAgents, collections.cue). Most products run none.
+	claudeAgent: bool | *false
+
 	// pushRobot is a Quay robot of the claim's organization, with write on its
 	// repositories, whose credential holos-controller writes into the claim's
 	// own namespace as the Secret secret, for whatever pushes the images the

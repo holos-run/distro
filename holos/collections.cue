@@ -150,6 +150,33 @@ claimSandboxClasses: {
 	}
 }
 
+// claimClaudeAgents checks that each claim binds at most one product that
+// runs a Claude agent on kagent (#Product.claudeAgent), by project name, as
+// claimSandboxClasses checks a sandbox class: the claim's name, and where its
+// bindings name two or more such products also a sentence naming the claim
+// and the products, which conflicts with the name and fails cue vet. Such a
+// product renders #ClaudeAgent (components/claude-agent.cue), whose Harness and
+// pools have the same names for every product in the claim's namespace, so two
+// would fight over them from two Applications. It reads every binding of the
+// claim, whichever clusters take them, since the names collide wherever two
+// land together. Each such product's component folds the entry into the
+// claim's name (components/product-planboard, components/product-item-agent),
+// so its render fails too.
+claimClaudeAgents: {
+	for NAME, _ in projects {
+		let AGENTS = list.SortStrings([
+			for B in bindings if B.project == NAME
+			for R in B.productRefs
+			if products[R.name] != _|_
+			if products[R.name].claudeAgent {R.name},
+		])
+		(NAME): NAME
+		if len(AGENTS) > 1 {
+			(NAME): "claim \(NAME) binds \(strings.Join(AGENTS, " and ")), which each run a Claude agent on kagent under the same names in the claim's namespace (#ClaudeAgent, components/claude-agent.cue): bind one of them"
+		}
+	}
+}
+
 // claimQuotas checks the figures each claim asks for (#Project.quota) against
 // the cap of each cluster the claim lands on (#Cluster.claimQuota.max), by
 // cluster and then project name, as claimSandboxClasses checks a sandbox
@@ -703,7 +730,7 @@ bindingGaps: {
 #ProjectRoleAccess: {
 	ownerAccess: "admin" | "edit" | "view"
 	owner:       ownerAccess
-	editor:      {admin: "edit", edit: "edit", view: "view"}[ownerAccess]
+	editor: {admin: "edit", edit: "edit", view: "view"}[ownerAccess]
 }
 
 // #ProjectRoleGroupPath is the one spelling of a project role's Keycloak

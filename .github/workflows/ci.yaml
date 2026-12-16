@@ -642,10 +642,15 @@ jobs:
       # authorizer, the render fails, and on marina, whose pin does, the
       # authorizer's policy grants each claim to its own groups (README.md,
       # Products and bindings).
+      # TestItemAgentGitHubApp renders the item agent's binding in a copy of
+      # the module with the GitHub App off, where nothing authenticates, and
+      # in the run mode continue, and checks that a developer of no role in
+      # the claim, or a second product with a Claude agent on the claim,
+      # fails the render (README.md, The item agent).
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestKagentSecondClaim|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels|TestMachinesAPIKindsNamespace|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestKagentSecondClaim|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels|TestMachinesAPIKindsNamespace|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestItemAgentGitHubApp' ./holos/rendertest
 
       # cmd/render's TestSiteRender renders a site directory of its own, a
       # test cluster whose values are RFC 5737 and RFC 2606 defaults the site

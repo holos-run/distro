@@ -1,0 +1,16 @@
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+    labels:
+        holos.run/project: tax-assistant
+    name: github-api
+    namespace: tax-assistant
+spec:
+    destinations:
+        - authentication:
+            header: Authorization
+            prefix: 'Bearer '
+            secretKeyRef:
+                key: token
+                name: item-agent-github
+          origin: https://api.github.com:443

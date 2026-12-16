@@ -319,8 +319,13 @@ if ProjectName != "" {
 	// product, the claim and the cluster, so a binding on a cluster whose
 	// registry is plain fails here rather than name images in a Quay that is
 	// not there.
+	//
+	// And it is the claim's entry in claimClaudeAgents (collections.cue), so a
+	// claim that also binds another product running a Claude agent fails here
+	// with a sentence naming both.
 	let CLAIM = ProjectName & claimSandboxClasses[Cluster.name][ProjectName] &
-	productVariants[Cluster.name]["product-\(ProductName)-\(ProjectName)"]
+	productVariants[Cluster.name]["product-\(ProductName)-\(ProjectName)"] &
+	claimClaudeAgents[ProjectName]
 	let Labels = {"holos.run/project": CLAIM}
 
 	// Secrets are what the owner makes in their namespace by hand (README.md,
@@ -365,18 +370,10 @@ if ProjectName != "" {
 	let Class = Read.claim.runtime.sandboxClass
 	let Default = Class == Substrate.workerPool.sandboxClass
 
-	// Pool is the pool of the class that the claim's pools copy: the
-	// platform's gVisor pool, or the microVM class's test pool, each in
-	// ate-workers (Substrate.workerPool and Substrate.microvm.workerPool,
-	// substrate.cue). Its name is the class's, so the claim's pool in
-	// ate-workers is <class>-<claim> and the placeholder in the claim's
-	// namespace <class>. Only its name and spec are read: the test pool's
-	// holos.run/worker-pool label, which a template selects it by, stays off
-	// the claim's copy.
-	let Pool = {
-		gvisor:  Substrate.workerPool
-		microvm: Substrate.microvm.workerPool
-	}[Class]
+	// Pool is the pool of the class that the claim's pools copy, the agent's
+	// (#ClaudeAgent.pool, components/claude-agent.cue), which the board
+	// selects under microvm (Selector, below).
+	let Pool = Agent.pool
 
 	// BoardCPU is the board's CPU limit, in millicores, by class: half a CPU
 	// on gVisor, and one under microvm, since the class runs the virtual
@@ -815,12 +812,8 @@ if ProjectName != "" {
 	}
 
 	// The agent (overview §7) is kagent's, in the claim's namespace, which is
-	// also the atespace kagent puts its actors in: an Agent and its
-	// AgentTemplate in a namespace compile to an ActorTemplate in the atespace
-	// of that name, and kagent only gets an atespace that exists, the claim's
-	// (kagent's go/core/internal/substrate/actor_template.go and client.go).
-	// The controller watches the namespace because kagent's values list it
-	// (Kagent.claims, components/kagent).
+	// also the atespace kagent puts its actors in (#ClaudeAgent,
+	// components/claude-agent.cue).
 
 	// Identity is the agent's name and address in git and in Planboard,
 	// <claim> planning agent and planboard-agent@<emailDomain>: the harness
@@ -835,17 +828,10 @@ if ProjectName != "" {
 		email: "planboard-agent@\(Cluster.site.emailDomain)"
 	}
 
-	// AgentEnv is the Harness's env, literal values on the actor's container,
-	// which the Claude harness passes on to claude and so to every git and
-	// planboard it runs. An AgentTemplate has no env, so the binding's values
-	// reach the agent here and the prompt names them by variable
-	// (AgentPrompt). kagent refuses names the Claude harness owns and the
-	// trust variables, and adds those itself: GIT_SSL_CAINFO among them, set to
-	// the egress gateway's bundle at /run/kagent/egress/trust-bundle.pem, the
-	// systemInfo trustBundle volume egress-trust it mounts on every actor
-	// (go/core/internal/substrate/actor_template.go, egressTrustEnvironment
-	// and ActorTemplateForRevision), so git trusts the gateway's https
-	// interception with nothing set here.
+	// AgentEnv is the Harness's env (#ClaudeAgent.harness), which the Claude
+	// harness passes on to every git and planboard it runs. An AgentTemplate
+	// has no env, so the binding's values reach the agent here and the prompt
+	// names them by variable (AgentPrompt).
 	let AgentEnv = [
 		{name: "PLANBOARD_USER", value: Identity.name},
 		{name: "GIT_AUTHOR_NAME", value: Identity.name},
@@ -891,12 +877,39 @@ if ProjectName != "" {
 		}]
 	}
 
-	// HarnessName is the Harness's name, which both Agents refer to.
-	let HarnessName = "claude"
-
-	// GitEgress is the agent's one grant beyond its model and the
-	// controller, by its EgressPolicy's name.
-	let GitEgress = "github"
+	// Agent is the agent's kagent objects (#ClaudeAgent): the Harness claude,
+	// from the claim's planboard-agent image by digest, kagent's Claude harness
+	// with planboard (Dockerfile); the credential provider's Role on the two
+	// Secrets the owner makes; the two pools; a ModelConfig, an AgentTemplate
+	// and an Agent per model, through the owner's planboard-anthropic
+	// (README.md, The agent); and the EgressPolicy github, the agent's one
+	// grant beyond its model and the controller, for its clone, pulls and
+	// pushes, with the owner's planboard-git on a request that carries the
+	// placeholder Authorization the image's /etc/gitconfig sends, as the
+	// board's own egress rule does (EgressRules). kagent compiles it to the
+	// same ate-secret:// reference, in this namespace.
+	let Agent = #ClaudeAgent & {
+		project: CLAIM
+		class:   Class
+		labels:  Labels
+		harness: {
+			image: "\(Quay.host)/\(CLAIM)/planboard-agent@\(Cluster.pins.planboard.agent)"
+			env:   AgentEnv
+		}
+		secrets: [Secrets.git, Secrets.anthropic]
+		credentialReader: CredentialReader
+		modelSecret:      Secrets.anthropic
+		models:           Models
+		template:         AgentTemplateBody
+		egress: github: [{
+			origin: "https://github.com:443"
+			authentication: {
+				header: "Authorization"
+				prefix: "Basic "
+				secretKeyRef: {name: Secrets.git, key: "authorization"}
+			}
+		}]
+	}
 
 	holos: spec: artifacts: (Read & {
 		platform: {
@@ -924,38 +937,8 @@ if ProjectName != "" {
 				}
 			}
 
-			// The credential provider resolves the actors' ate-secret:// references
-			// in the claim's namespace (the substrate component's namespace
-			// policy), and may get these Secrets by name and nothing else there,
-			// as in kagent's. get is its one call.
-			Role: (CredentialReader): {
-				metadata: {
-					namespace: CLAIM
-					labels:    Labels
-				}
-				rules: [{
-					apiGroups: [""]
-					resources: ["secrets"]
-					resourceNames: [for _, NAME in Secrets {NAME}]
-					verbs: ["get"]
-				}]
-			}
-			RoleBinding: (CredentialReader): {
-				metadata: {
-					namespace: CLAIM
-					labels:    Labels
-				}
-				roleRef: {
-					apiGroup: "rbac.authorization.k8s.io"
-					kind:     "Role"
-					name:     CredentialReader
-				}
-				subjects: [{
-					kind:      "ServiceAccount"
-					name:      "k8s-credential-provider"
-					namespace: Substrate.namespace
-				}]
-			}
+			// The agent's kagent objects (Agent, above).
+			Agent.resources
 
 			// The board's host, for each of the claim's roles and the platform's
 			// owners. A policy of its own, for one host, since ALLOW policies on a
@@ -1312,178 +1295,6 @@ if ProjectName != "" {
 					phase: "AUTHZ"
 					lua: inlineCode: Lua
 				}
-			}
-
-			// The agent's runtime: kagent's Claude harness with planboard
-			// (Dockerfile), from the claim's planboard-agent image by digest,
-			// which the controller requires of an image; it keeps the stock
-			// entrypoint, which the Claude adapter runs whatever command a
-			// Harness gives. The env is the binding's (AgentEnv). Its actors
-			// land on the workers of <class>-<claim> (below), and their snapshots
-			// go under a directory of the claim's own in Substrate's bucket,
-			// which ate-api-server's PerTemplateSnapshotLocation gate admits
-			// (components/substrate). The platform's, rendered and healed by Argo
-			// CD, so neither kubectl nor Argo CD lets the owner point it at
-			// another image or pool. kagent's API still lets anyone it admits
-			// create Harnesses and EgressPolicies of their own here
-			// (Planboard_On_Holos_Tech_Debt, security-a-kagent-user-can-send-a-
-			// bound-claims-secrets-to).
-			Harness: (HarnessName): {
-				metadata: {
-					namespace: CLAIM
-					labels:    Labels
-				}
-				spec: {
-					claude: {}
-					workload: image: "\(Quay.host)/\(CLAIM)/planboard-agent@\(Cluster.pins.planboard.agent)"
-					env: AgentEnv
-					substrate: {
-						workerPoolRef: name:      Pool.name
-						snapshotPolicy: location: "\(Substrate.snapshots.location)\(CLAIM)/"
-					}
-				}
-			}
-
-			// The Harness's workerPoolRef is a local reference, and the
-			// controller reads the pool's sandbox class from the WorkerPool of
-			// that name in the Harness's namespace, reporting
-			// WorkerPoolNotFound without one, as for kagent's own
-			// (components/kagent). This one exists to be found: the name and
-			// class of the claim's class's pool (Pool), no workers, and no
-			// kagent.dev labels, so no actor selects a worker of it.
-			// ate-controller still makes its worker Deployment, at 0, and an
-			// unused ateworker ServiceAccount. Under microvm it also takes the
-			// test pool's node selector, the class's admin label, which
-			// holos/rendertest holds every pool of the class to, a placeholder
-			// too; on gvisor it has none, as before the field.
-			WorkerPool: (Pool.name): {
-				metadata: {
-					namespace: CLAIM
-					labels:    Labels
-				}
-				spec: {
-					replicas:       0
-					workerImage:    Pool.spec.workerImage
-					sandboxClasses: Pool.spec.sandboxClasses
-					if Class == Substrate.microvm.sandboxClass {
-						template: nodeSelector: Pool.spec.template.nodeSelector
-					}
-				}
-			}
-
-			// The workers the agent's actors run on, and under microvm the
-			// board's (TemplateSpec). kagent selects workers by two labels, the
-			// Harness's pool name and the Harness's namespace, and Substrate
-			// matches them across every worker in the cluster
-			// (actor_template.go, workerSelectorForPool). The platform pool's
-			// carry kagent's namespace, and a label has one value, so the claim
-			// gets a pool of its own: the spec of its class's pool (Pool),
-			// Substrate.workerPool.spec or Substrate.microvm.workerPool.spec,
-			// beside it in its privileged namespace, labeled for the claim, and
-			// so <class>-<claim>, gvisor-<claim> by default. A microvm copy
-			// selects the class's admin label, as the test pool does, but
-			// carries none of that pool's labels, so a template that selects
-			// the test pool by holos.run/worker-pool does not land on the
-			// claim's workers. It also keeps the claim's agent
-			// sessions off another claim's workers; an actor whose template has
-			// no worker selector, such as the board on gvisor, can still land
-			// on any pool's. Workers in the claim's own namespace would need it
-			// privileged.
-			WorkerPool: "\(Pool.name)-\(CLAIM)": {
-				metadata: {
-					namespace: Pool.namespace
-					labels: Labels & {
-						"kagent.dev/worker-pool-name":      Pool.name
-						"kagent.dev/worker-pool-namespace": CLAIM
-					}
-				}
-				spec: Pool.spec
-				// The copy takes the platform pool's replicas and resources.
-				// Where sizing.gvisorWorkerMemory gives each platform worker
-				// more than half a node, as on marina, the copy's workers
-				// would find no node with room and stay Pending, so the
-				// render refuses a gVisor claim there, with this field's
-				// conflict, until the copy is sized of its own.
-				if Default && Cluster.sizing.gvisorWorkerMemory != _|_ {
-					spec: gvisorClaimPoolCopiesPlatformWorkerMemory: true & false
-				}
-			}
-
-			// The agent's models, through the owner's Secret
-			// planboard-anthropic, key ANTHROPIC_API_KEY, the key name kagent's
-			// own Secret uses (README.md, The agent). kagent puts the key on
-			// the actor's requests to api.anthropic.com at the egress gateway,
-			// as an ate-secret:// reference to this namespace, which the
-			// credential provider resolves through CredentialReader's Role, so
-			// it never enters the sandbox. The key is the claim's: the
-			// credential provider authorizes by atespace and namespace and not
-			// by destination, so a platform key shared to the claim could be
-			// sent anywhere by its owner (overview §7).
-			for NAME, M in Models {
-				ModelConfig: (NAME): {
-					metadata: {
-						namespace: CLAIM
-						labels:    Labels
-					}
-					spec: {
-						provider:        "Anthropic"
-						model:           M.model
-						apiKeySecret:    Secrets.anthropic
-						apiKeySecretKey: Kagent.modelKey
-					}
-				}
-			}
-
-			// One AgentTemplate per model, since the model is the template's;
-			// the rest is AgentTemplateBody.
-			for NAME, M in Models {
-				AgentTemplate: (NAME): {
-					metadata: {
-						namespace: CLAIM
-						labels:    Labels
-					}
-					spec: AgentTemplateBody & {
-						description: M.description
-						modelConfig: name: NAME
-					}
-				}
-			}
-
-			// The Agents, which kagent's UI lists for chat: each its template
-			// on the Harness, with github.com beside the egress kagent infers
-			// from the model and gives every actor for the controller.
-			for NAME, _ in Models {
-				Agent: (NAME): {
-					metadata: {
-						namespace: CLAIM
-						labels:    Labels
-					}
-					spec: {
-						harnessRef: name: HarnessName
-						template: ref: name: NAME
-						egressPolicyRefs: [{name: GitEgress}]
-					}
-				}
-			}
-
-			// github.com for the agent's clone, pulls and pushes, with the
-			// owner's planboard-git on a request that carries the placeholder
-			// Authorization the image's /etc/gitconfig sends, as the board's
-			// own egress rule does (EgressRules). kagent compiles it to the
-			// same ate-secret:// reference, in this namespace.
-			EgressPolicy: (GitEgress): {
-				metadata: {
-					namespace: CLAIM
-					labels:    Labels
-				}
-				spec: destinations: [{
-					origin: "https://github.com:443"
-					authentication: {
-						header: "Authorization"
-						prefix: "Basic "
-						secretKeyRef: {name: Secrets.git, key: "authorization"}
-					}
-				}]
 			}
 		}
 
