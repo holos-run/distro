@@ -9,25 +9,14 @@ import (
 	"testing"
 )
 
-// prPreviewsPin pins the PR previews controller on marina, as a person does
-// once the image is published (docs/pr-previews.md, Deploying). The digest is
-// made up: nothing pulls it.
-const prPreviewsPin = `package pins
-
-pins: marina: prPreviews: {
-	version: "0.2.0"
-	digest:  "sha256:0000000000000000000000000000000000000000000000000000000000000001"
-}
-`
-
-// TestPRPreviewsRender checks the pr-previews component with its pin set on
-// marina, in a copy of the module: one replica in poll mode, non-root with a
+// TestPRPreviewsRender checks the pr-previews component as marina pins it, in
+// a copy of the module: one replica in poll mode, non-root with a
 // read-only root and no privilege, no route and no webhook secret, its
 // egress, its client's audience and username claim, its membership in the
 // previews' project's editor group, and its GitHub token minted from the
-// item agent's App Secret and copied in. With the pin set and an empty stack
-// kind, the render fails with the component's sentence; the committed render, with
-// no pin, has no pr-previews on any cluster.
+// item agent's App Secret and copied in. With an empty stack kind the render
+// fails with the component's sentence, and every cluster that renders
+// pr-previews pins it.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestPRPreviewsRender(t *testing.T) {
@@ -44,7 +33,6 @@ func TestPRPreviewsRender(t *testing.T) {
 	}
 	requireTools(t)
 
-	pin := filepath.Join("pins", "pr-previews-test.cue")
 	def := filepath.Join("components", "pr-previews.cue")
 	src, err := os.ReadFile(filepath.Join("..", def))
 	if err != nil {
@@ -59,12 +47,12 @@ func TestPRPreviewsRender(t *testing.T) {
 		"-t", "clusterName=marina", "-t", "holos_component_name=pr-previews", "--write-to", "rendered"}
 
 	// The pin with an empty stack kind fails with the sentence.
-	unset := module(t, map[string]string{pin: prPreviewsPin, def: empty})
+	unset := module(t, map[string]string{def: empty})
 	if got, err := run(unset, render...); err == nil || !strings.Contains(got, "PRPreviews.stacks.kind or PRPreviews.stacks.layers is empty") {
 		t.Errorf("render with the pin and an empty stack kind = %v:\n%s\nwant the component's sentence", err, got)
 	}
 
-	dir := module(t, map[string]string{pin: prPreviewsPin})
+	dir := module(t, map[string]string{})
 	for _, args := range [][]string{{"cue", "vet", "./..."}, render} {
 		if got, err := run(dir, args...); err != nil {
 			t.Fatalf("%s: %v:\n%s", strings.Join(args[:3], " "), err, got)
@@ -94,7 +82,7 @@ func TestPRPreviewsRender(t *testing.T) {
 		t.Fatalf("%d containers, want 1", len(containers))
 	}
 	c := containers[0].(map[string]any)
-	if img := c["image"].(string); img != "ghcr.io/holos-run/pr-previews:0.2.0@sha256:0000000000000000000000000000000000000000000000000000000000000001" {
+	if img := c["image"].(string); img != "ghcr.io/holos-run/pr-previews:0.2.0@sha256:9f67373473d06a78b783fedb7c2315d693b44d1039ebf8f555eb4765ea9570a2" {
 		t.Errorf("image = %s", img)
 	}
 	sc := c["securityContext"].(map[string]any)
