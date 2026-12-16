@@ -1,0 +1,18 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: Client
+metadata:
+  name: holos-api-login
+  namespace: holos-api
+spec:
+  accessTokenLifespan: 1h
+  audiences:
+  - holos-api
+  clientId: holos-api-login
+  description: 'holos api login: a person''s sign-in to the Holos API'
+  deviceAuthorizationGrant: true
+  fullScopeAllowed: false
+  instanceRef:
+    name: default
+    namespace: keycloak
+  standardFlow: false
+  type: public

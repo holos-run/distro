@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "cc0d44c30801dd1c0ebf7144039f3dec6c7f7c8dfe5f0b7ce7d2e63df6519d92",
+  "tree": "c8a68262dfc33ae20b0dfd230089943d2aaab6e8849fc79a96959a2937d832c8",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -783,7 +783,7 @@
     {
       "path": "clusters/ate1/components/ceph-csi-rbd/daemonset-ceph-csi-rbd-nodeplugin.yaml",
       "digest": {
-        "sha256": "ec5cf4dc2ef8ad1c465b04dba0d849b77ed9fa08ce01a6a19c173cb30c3c44df"
+        "sha256": "c736014f005bf9e27b9e7224a03beaae826e02730aebda39166c9b77ce043d02"
       },
       "component": "ate1:ceph-csi-rbd"
     },
@@ -5847,7 +5847,7 @@
     {
       "path": "clusters/cartography/components/ceph-csi-rbd/daemonset-ceph-csi-rbd-nodeplugin.yaml",
       "digest": {
-        "sha256": "ec5cf4dc2ef8ad1c465b04dba0d849b77ed9fa08ce01a6a19c173cb30c3c44df"
+        "sha256": "c736014f005bf9e27b9e7224a03beaae826e02730aebda39166c9b77ce043d02"
       },
       "component": "cartography:ceph-csi-rbd"
     },
@@ -11366,7 +11366,7 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "08583546edadf0849b3b2bc8a4b14f2371c9f387fdcb678070370f6486b02b33"
+        "sha256": "a975258eb369ceb8030e4ce5ba0465c5a7f5d9a32dde5435e4e63165b28a8161"
       },
       "component": "marina:argocd-apps"
     },
@@ -11448,6 +11448,13 @@
       "component": "marina:argocd-apps"
     },
     {
+      "path": "clusters/marina/components/argocd-apps/application-holos-api.yaml",
+      "digest": {
+        "sha256": "4bc3fed25c61dc338b9fb087020f8b993dbef1f73ee7390c2d53740b8bd9057f"
+      },
+      "component": "marina:argocd-apps"
+    },
+    {
       "path": "clusters/marina/components/argocd-apps/application-ingress-gateway.yaml",
       "digest": {
         "sha256": "58db8df752a29402664fe9e52f1251d18c40013129b9eac74173cbbeb124b224"
@@ -11478,14 +11485,14 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-kagent-crds.yaml",
       "digest": {
-        "sha256": "166e0f849a038934104dc7ebb42c5e4d760f8eddf2dbce40ed6295f968fabcd1"
+        "sha256": "ac92dc19ea48da173ad93f0a0bc318b2ea21135e2eee1fd6ae1bf627ebe69eb7"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-kagent.yaml",
       "digest": {
-        "sha256": "139c6e35733e5baa61eb268758f0d46b0ffbd13eb3098ec2c04a8ec2cb619412"
+        "sha256": "7931b19a5124be960312fdeac6c402b9da169b9388ca88c630e23390c593b8d4"
       },
       "component": "marina:argocd-apps"
     },
@@ -11576,49 +11583,49 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-product-planboard-choria.yaml",
       "digest": {
-        "sha256": "3f0f40157b9541779102cc94cf8302a816bb0f64129187da88d6c44728f21606"
+        "sha256": "3c3625ab476e576ecd60934bff31a6126b97463a14a0151d3c993715c5ee2759"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-choria.yaml",
       "digest": {
-        "sha256": "7c1292787c230db17bc1ebd9301ebbe650536101bef972298bc130e885f96ee8"
+        "sha256": "6cb3fa57c101dc55f2416a9bce4217cfabb8e564e06b5902ca8ff7e22cdf505c"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-hello-app.yaml",
       "digest": {
-        "sha256": "2b3fe1dea18dc9f3623de89bd354537d86d79d0a5eefc76f176957e244d78c4f"
+        "sha256": "339f0ec11e769ffd961c9b2b6e5aac920831192afdb890072abf284bbf3a39b5"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-hello-two.yaml",
       "digest": {
-        "sha256": "f65d5820930ae9ca5b4e8c333f88b74a75994e6e58dba325aae7e86173f496b8"
+        "sha256": "2c0a4cdd1894a051057afba4e8f66589b46b9904956c6c9997379aea921448d4"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-practice-manager.yaml",
       "digest": {
-        "sha256": "b0b65b3402512dd90024e511b201e1e206e21d313ee055456e34e136fbec7ef8"
+        "sha256": "59daf863243ca81f64bd234d8b91ff081dedc25232e4780e6ccae1bfe9edccc8"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-previews-team.yaml",
       "digest": {
-        "sha256": "ceefa01b415cb07d1756264f8a504fa395e6ff910b8326e7713b4eeafeb050f2"
+        "sha256": "d41458d9d8bb8307537a782ce4364932cdfb56225699ee1d49b8f592d4da7fff"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-project-tax-assistant.yaml",
       "digest": {
-        "sha256": "95c13ee252f96c9b8127554a88cc59185c7a38c84b2340938c213a4262deabbd"
+        "sha256": "d112978966beb02fc4b30147c3f38dfefeb45bb00a4f472db70d7e7267ef9ccb"
       },
       "component": "marina:argocd-apps"
     },
@@ -12164,7 +12171,7 @@
     {
       "path": "clusters/marina/components/ceph-csi-rbd/daemonset-ceph-csi-rbd-nodeplugin.yaml",
       "digest": {
-        "sha256": "ec5cf4dc2ef8ad1c465b04dba0d849b77ed9fa08ce01a6a19c173cb30c3c44df"
+        "sha256": "c736014f005bf9e27b9e7224a03beaae826e02730aebda39166c9b77ce043d02"
       },
       "component": "marina:ceph-csi-rbd"
     },
@@ -13571,9 +13578,198 @@
       "component": "marina:hello"
     },
     {
+      "path": "clusters/marina/components/holos-api/client-holos-api-login.yaml",
+      "digest": {
+        "sha256": "f246df64b04938fbe5cf58dcf1a2d6264eb5e582fed181cb1f200a540b29e364"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/client-holos-api-mcp.yaml",
+      "digest": {
+        "sha256": "e5d3a90aaa1f4ae0226867bd4168b2c66ef36e5fed7b0e086e079898a298e3d8"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/clusterrole-holos-api-admin.yaml",
+      "digest": {
+        "sha256": "bedc5019bc006a0b1f97d43aab1666e99cdbc8f464e85cae59e72afe04d24fdc"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/clusterrole-holos-api-editor.yaml",
+      "digest": {
+        "sha256": "e4888066f33212d509afb0bff4c6d9f4775d6754581a79657ecd8b522718d0a9"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/clusterrole-holos-api-viewer.yaml",
+      "digest": {
+        "sha256": "98b8568888037c24a74e413d71df940097110fe0348a64968ccef28af850e361"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/clusterrole-holos-api.yaml",
+      "digest": {
+        "sha256": "feaa175aae743a4bdd8a88bcff498d6c11a67f65f5f9816ece309b3d98118a0b"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/clusterrolebinding-holos-api.yaml",
+      "digest": {
+        "sha256": "b53f828aeac1c98c5b58b6080844d9ec2ae173e482a0604d42b3216b23c1e5f4"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/customresourcedefinition-buckets.api.holos.run.yaml",
+      "digest": {
+        "sha256": "293780bc89bb09d2f193e8a6f68a8a7e8d321c4d85b10322f5be7ada2e4e6a57"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/customresourcedefinition-kinds.api.holos.run.yaml",
+      "digest": {
+        "sha256": "7c12702cdfb35f1226cac593270a1f646e57c552f186734334d3bc5bd05a28d5"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/customresourcedefinition-layers.api.holos.run.yaml",
+      "digest": {
+        "sha256": "6bf1304e50a74fd598f1708d8ba1499bae1fcae20789610c5ccfd56d34a3b884"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/customresourcedefinition-organizations.api.holos.run.yaml",
+      "digest": {
+        "sha256": "f4bb7907e5cbc2672e1f149315e90f35cffa1eace6c12686571647b4146648ab"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/customresourcedefinition-postgresinstances.api.holos.run.yaml",
+      "digest": {
+        "sha256": "5db4324cd816e2b74cc87f2184c00e03884232b636cfb6dd617c1046b316b8fc"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/customresourcedefinition-stacks.api.holos.run.yaml",
+      "digest": {
+        "sha256": "dcb48185e1ca50423ec2182d3f3de343282abbabca74dabd12b0c95c90ee5713"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/customresourcedefinition-valkeyinstances.api.holos.run.yaml",
+      "digest": {
+        "sha256": "b7d4832a4d62018b0fcd4720752df34e6678e67aa9be5545e012261a502e99c2"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/deployment-holos-api.yaml",
+      "digest": {
+        "sha256": "2d50c8f60a1eb29665a19b48384072c0578dcb9a4eff354cff573f3ed70df00d"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/httproute-holos-api.yaml",
+      "digest": {
+        "sha256": "a046e1d92e239c4a3c6f6d7685548df7293d68ade22d0ba2ebae670dbd582382"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/namespace-holos-api.yaml",
+      "digest": {
+        "sha256": "ab3fc3bcc54ee2e42d44656efcf26a18e52245aa0808a11eeb246c0451868261"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/referencegrant-holos-api-clients.yaml",
+      "digest": {
+        "sha256": "251743ad1729c124a0bed6741da975d9a23e834b345d9051a38ef2b83cf4352b"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/referencegrant-holos-api-pull.yaml",
+      "digest": {
+        "sha256": "21fdab563960032bd18a647923e8d3ee958a5dbf55a5efc5f7287abd858e533b"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/role-holos-api.yaml",
+      "digest": {
+        "sha256": "f5d38e3a3b1a50210bbb51c6b4c6efcafc3361dd7074e6d26856215c665f6b42"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/rolebinding-holos-api-platform-owners.yaml",
+      "digest": {
+        "sha256": "38c2722609b5411254ed7ae5ec277d755ac3f3e2636ce6276e73b2a016dee6fa"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/rolebinding-holos-api.yaml",
+      "digest": {
+        "sha256": "67d2ac204a0d761d0a5c8447a6df3c2046b373ffa4894ae1af6d64a3766ba1c1"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/service-holos-api.yaml",
+      "digest": {
+        "sha256": "05fff3b01d90b25bf325f7ef932756e03e782fd6b5db3fff6e767817aef76599"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/serviceaccount-holos-api.yaml",
+      "digest": {
+        "sha256": "95aa86f03ab3e6532c73fc66e5b38758b5c7aa6607444f0ef369b19b52e34498"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/validatingadmissionpolicy-api-holos-run-writers.yaml",
+      "digest": {
+        "sha256": "c7e2a56930279efea9ffb7e6421dce592f4ca153680062db687fda2abc685997"
+      },
+      "component": "marina:holos-api"
+    },
+    {
+      "path": "clusters/marina/components/holos-api/validatingadmissionpolicybinding-api-holos-run-writers.yaml",
+      "digest": {
+        "sha256": "3aae14ad51947b2864c87592cc18d087b0c7597f2aeda75241dc939ca6a7de8a"
+      },
+      "component": "marina:holos-api"
+    },
+    {
       "path": "clusters/marina/components/ingress-gateway/certificate-apps-wildcard.yaml",
       "digest": {
         "sha256": "12a7a0fca197e550a40f26a862587145d652f7624410f0f2d7327cf1a1173cf2"
+      },
+      "component": "marina:ingress-gateway"
+    },
+    {
+      "path": "clusters/marina/components/ingress-gateway/certificate-stacks-wildcard.yaml",
+      "digest": {
+        "sha256": "afc49695e8abfbd71e84cf4d0720f90d7d5ad5364534bdb9eb6f6d67cdbe9d7d"
       },
       "component": "marina:ingress-gateway"
     },
@@ -13594,7 +13790,7 @@
     {
       "path": "clusters/marina/components/ingress-gateway/gateway-ingress.yaml",
       "digest": {
-        "sha256": "ed9139eef34bbb8ffa6fefb78292d40d84192ec12ecd4a2c9edb4869a6a7b18c"
+        "sha256": "b2aa76f60370ce8a7e21498812fef0f584969de7dd699ae510e38dd01ebc5d2f"
       },
       "component": "marina:ingress-gateway"
     },
@@ -16380,7 +16576,7 @@
     {
       "path": "clusters/marina/components/private-ca/certificaterequestpolicy-private-ca-istio-ingress.yaml",
       "digest": {
-        "sha256": "bbff04fba6c2db52a8e350d4bd3bed2b699b5f2867fd3aa8ca59938d377be89f"
+        "sha256": "fcfe9b47743984968ba8a0bb826aa5026477dceed00419565da1b76c025e30d2"
       },
       "component": "marina:private-ca"
     },
@@ -16688,14 +16884,14 @@
     {
       "path": "clusters/marina/components/project-choria/application-choria.yaml",
       "digest": {
-        "sha256": "a64dec98ae7b79362516faf804982dbd1cafb0d297c4b6a076a9a32e08ba0d5f"
+        "sha256": "38e97897b66ba31969aa05a9f6b627189de61384285149377dfe2be8d5d8aa89"
       },
       "component": "marina:project-choria"
     },
     {
       "path": "clusters/marina/components/project-choria/appproject-choria.yaml",
       "digest": {
-        "sha256": "05d75d89a004cd27872a05a03373179ef2a273ff4e2224565af9e5b7e24c5710"
+        "sha256": "24bb905b61010b1bbb531a204a40a11e302a01e9699be1c11b3e69dda562bcc7"
       },
       "component": "marina:project-choria"
     },
@@ -16882,6 +17078,13 @@
       "component": "marina:project-choria"
     },
     {
+      "path": "clusters/marina/components/project-choria/rolebinding-choria-editors-holos-api.yaml",
+      "digest": {
+        "sha256": "80a3c3abb81a3e4e463ce9b6c5fd9b9b086f5f8b6c4f384d1fd80f6345e96d5a"
+      },
+      "component": "marina:project-choria"
+    },
+    {
       "path": "clusters/marina/components/project-choria/rolebinding-choria-editors.yaml",
       "digest": {
         "sha256": "c26eb6cc898c83861a82fdf9f722efab54f0eb6ed1f11eb92dd2b07249e36104"
@@ -16889,9 +17092,23 @@
       "component": "marina:project-choria"
     },
     {
+      "path": "clusters/marina/components/project-choria/rolebinding-choria-owners-holos-api.yaml",
+      "digest": {
+        "sha256": "7193ca7732c1d624e1fc448aa71ca59b9711d06b41d369b7f900207cf7b2c289"
+      },
+      "component": "marina:project-choria"
+    },
+    {
       "path": "clusters/marina/components/project-choria/rolebinding-choria-owners.yaml",
       "digest": {
         "sha256": "af017b1089ad04d2a0b66889dc756c0eb82741136d83e883da36057f74368d45"
+      },
+      "component": "marina:project-choria"
+    },
+    {
+      "path": "clusters/marina/components/project-choria/rolebinding-choria-viewers-holos-api.yaml",
+      "digest": {
+        "sha256": "74a4748c241f0e934b47913e255e473c1d069bbda54b4efcdcb8a7cfec671904"
       },
       "component": "marina:project-choria"
     },
@@ -16919,14 +17136,14 @@
     {
       "path": "clusters/marina/components/project-hello-app/application-hello-app.yaml",
       "digest": {
-        "sha256": "526ea1d065100ba78d7342169a7277bbe284ce25c748a3451e17a98ac294e7b6"
+        "sha256": "e7b0d2b870f699462989f53fdc60e0df8b62c1f7d77b7a351db6d53c6502cdcc"
       },
       "component": "marina:project-hello-app"
     },
     {
       "path": "clusters/marina/components/project-hello-app/appproject-hello-app.yaml",
       "digest": {
-        "sha256": "0c6c6d76b90891030a0aef82880a24e8f958ca73065176a7136cce1cfba80f6d"
+        "sha256": "ace146e2af2367b8667431ea2f4d9ab479d94a2e36e01a1780272aa437c2e448"
       },
       "component": "marina:project-hello-app"
     },
@@ -17211,6 +17428,13 @@
       "component": "marina:project-hello-app"
     },
     {
+      "path": "clusters/marina/components/project-hello-app/rolebinding-hello-app-editors-holos-api.yaml",
+      "digest": {
+        "sha256": "4dca224938c0462ef6342a1e1fa4fe68d2d4980ad0b9e86e5c58001670822322"
+      },
+      "component": "marina:project-hello-app"
+    },
+    {
       "path": "clusters/marina/components/project-hello-app/rolebinding-hello-app-editors.yaml",
       "digest": {
         "sha256": "7d35e346bdd3bfd0986cded3073f93b26f1ffc2fbb88dddd8099f8eb150deee2"
@@ -17218,9 +17442,23 @@
       "component": "marina:project-hello-app"
     },
     {
+      "path": "clusters/marina/components/project-hello-app/rolebinding-hello-app-owners-holos-api.yaml",
+      "digest": {
+        "sha256": "480553193914c407f16bc961882b32b4f99da5fec70c1ac817ada85c1443b0c4"
+      },
+      "component": "marina:project-hello-app"
+    },
+    {
       "path": "clusters/marina/components/project-hello-app/rolebinding-hello-app-owners.yaml",
       "digest": {
         "sha256": "69dcb421c7df314fa9526c8c37c7b0082f1c58ff262a362e3eeeb2e99cdca5bb"
+      },
+      "component": "marina:project-hello-app"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-app/rolebinding-hello-app-viewers-holos-api.yaml",
+      "digest": {
+        "sha256": "17bb305d845c71e610a84d223e518f68d57bcbe993a817cd13c8d14d71378196"
       },
       "component": "marina:project-hello-app"
     },
@@ -17297,14 +17535,14 @@
     {
       "path": "clusters/marina/components/project-hello-two/application-hello-two.yaml",
       "digest": {
-        "sha256": "255a0df7a67f645e16cbcc5d2a4c93bebc9350b3125c82d0411e8eb0f795eb67"
+        "sha256": "8b6619d22f486a82524a76044e6002336e44a693ab7a08f092a0695fc2b1a8b3"
       },
       "component": "marina:project-hello-two"
     },
     {
       "path": "clusters/marina/components/project-hello-two/appproject-hello-two.yaml",
       "digest": {
-        "sha256": "8925065174cd22284fbb05625310d4e10a6afaea0a020310894b20def5b6b68d"
+        "sha256": "7d8e2273fa6035725cbdb96f2e726961fa0c2da0ce67fea2352f338659fd86ec"
       },
       "component": "marina:project-hello-two"
     },
@@ -17624,6 +17862,13 @@
       "component": "marina:project-hello-two"
     },
     {
+      "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-editors-holos-api.yaml",
+      "digest": {
+        "sha256": "99621ab98018b24f4615e26fae369aaf00a0c4af2d304998e0ec0ce7a2863925"
+      },
+      "component": "marina:project-hello-two"
+    },
+    {
       "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-editors.yaml",
       "digest": {
         "sha256": "4be3b07218b2dc07cdb0a01edece5dbf34c4cc397669017dfc9ceb81c3a8d289"
@@ -17631,9 +17876,23 @@
       "component": "marina:project-hello-two"
     },
     {
+      "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-owners-holos-api.yaml",
+      "digest": {
+        "sha256": "188a572fbeed6c8ee02566b5a5feae71459bfff3b7f97dbb070731b126e14e20"
+      },
+      "component": "marina:project-hello-two"
+    },
+    {
       "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-owners.yaml",
       "digest": {
         "sha256": "1200255fe407ab42b56f7e33d6182730b37280da67230a2ffb06485e8152e114"
+      },
+      "component": "marina:project-hello-two"
+    },
+    {
+      "path": "clusters/marina/components/project-hello-two/rolebinding-hello-two-viewers-holos-api.yaml",
+      "digest": {
+        "sha256": "4fdb7a53fc7ca3aadfc6b2c3f4ef891c6a55d2058bf73249907d38881a433963"
       },
       "component": "marina:project-hello-two"
     },
@@ -17710,14 +17969,14 @@
     {
       "path": "clusters/marina/components/project-practice-manager/application-practice-manager.yaml",
       "digest": {
-        "sha256": "3b3629266b8899b10cc39aa3243c1e0ccf4865396d25883fc8ea43e1bc814a8b"
+        "sha256": "be388f796c12f835e89897c4b4ee9aa41e4e8cebd5cf228a007952170963a411"
       },
       "component": "marina:project-practice-manager"
     },
     {
       "path": "clusters/marina/components/project-practice-manager/appproject-practice-manager.yaml",
       "digest": {
-        "sha256": "00d6da0312791e217596eb25eb400aa0daa380da2517019bf83cd1ae9062c476"
+        "sha256": "329d9102572c2ec425d07acb416efa563f1970df004fe4c4a9fe9102e16ddc8a"
       },
       "component": "marina:project-practice-manager"
     },
@@ -17897,6 +18156,13 @@
       "component": "marina:project-practice-manager"
     },
     {
+      "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-editors-holos-api.yaml",
+      "digest": {
+        "sha256": "13237f71e8917e171beec14fd9cfa84e92579b1bbcf26b1efff166d1599a8721"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
       "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-editors.yaml",
       "digest": {
         "sha256": "a953c88c7a0857448ac3e3bf762e0ea7a9c735197bd1b48923338263f7bc5026"
@@ -17904,9 +18170,23 @@
       "component": "marina:project-practice-manager"
     },
     {
+      "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-owners-holos-api.yaml",
+      "digest": {
+        "sha256": "5da1bd9984e7354b46e574b998409178f5af473537f46cae131ea1492b39341c"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
       "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-owners.yaml",
       "digest": {
         "sha256": "bed9a0eb3e0cb69b7f26bc10bc749d2bab5e425de12939e84bfa5955b1e5b918"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-viewers-holos-api.yaml",
+      "digest": {
+        "sha256": "b655b9b2322b5a1a5c2c3c92885400ab1486ed51d373f63c0241b269d851106f"
       },
       "component": "marina:project-practice-manager"
     },
@@ -17927,14 +18207,14 @@
     {
       "path": "clusters/marina/components/project-previews-team/application-previews-team.yaml",
       "digest": {
-        "sha256": "81a449615536f8b247ee20def383cacfa0dd675649cd1aba9654f9741c9ee14d"
+        "sha256": "7633a31ce07923baf51823e5b1beb3250b1191ab81fe4f3eabb8d5c723f7721e"
       },
       "component": "marina:project-previews-team"
     },
     {
       "path": "clusters/marina/components/project-previews-team/appproject-previews-team.yaml",
       "digest": {
-        "sha256": "e58c595a510f2de099cd98e770bd99abc19d459f03060dee13af9d51584651cb"
+        "sha256": "26c7763469224e6d9d2803fcb01f49d463e5dfe884a0fcc936f19cc95b3b28cb"
       },
       "component": "marina:project-previews-team"
     },
@@ -18128,6 +18408,13 @@
       "component": "marina:project-previews-team"
     },
     {
+      "path": "clusters/marina/components/project-previews-team/rolebinding-previews-team-editors-holos-api.yaml",
+      "digest": {
+        "sha256": "dec26bc129ed91381c9c40f8f5d1990c6988bcd5bb2c874962962d151c7594a3"
+      },
+      "component": "marina:project-previews-team"
+    },
+    {
       "path": "clusters/marina/components/project-previews-team/rolebinding-previews-team-editors.yaml",
       "digest": {
         "sha256": "f7eeb6cb4b0716cf12d1dfd20ab8a93393bf13965cd47681ea9e63e4091c6593"
@@ -18135,9 +18422,23 @@
       "component": "marina:project-previews-team"
     },
     {
+      "path": "clusters/marina/components/project-previews-team/rolebinding-previews-team-owners-holos-api.yaml",
+      "digest": {
+        "sha256": "062b612737a58da556b166641660846d0a47b8a07bb215fec04d695cb36a03cc"
+      },
+      "component": "marina:project-previews-team"
+    },
+    {
       "path": "clusters/marina/components/project-previews-team/rolebinding-previews-team-owners.yaml",
       "digest": {
         "sha256": "8b9bf9d2430c46eeadc7c3baff26e56388c24654fe5ac45b0c347e410c0ca48e"
+      },
+      "component": "marina:project-previews-team"
+    },
+    {
+      "path": "clusters/marina/components/project-previews-team/rolebinding-previews-team-viewers-holos-api.yaml",
+      "digest": {
+        "sha256": "dd02cf1213ed3e3fba11a2f62bf6ff2201cbe8d8612c9fa8eaaab9338f296384"
       },
       "component": "marina:project-previews-team"
     },
@@ -18165,14 +18466,14 @@
     {
       "path": "clusters/marina/components/project-tax-assistant/application-tax-assistant.yaml",
       "digest": {
-        "sha256": "2206effd2cfb73a86f80673201fb913ca2cbd1adbb32d9dbab82fed3f2bfc67d"
+        "sha256": "f8b64627d20e23498cb275004f9f75ae8135af9555ca7fad6316aa54ae460548"
       },
       "component": "marina:project-tax-assistant"
     },
     {
       "path": "clusters/marina/components/project-tax-assistant/appproject-tax-assistant.yaml",
       "digest": {
-        "sha256": "3aba67393bf2193c90f52da5f2659f07ac7e765f26a32009b8082d0b76fdf900"
+        "sha256": "0e79b5165dd202d94b08d9827045700aaa6cccf6f0eea560e360e9762bec4bf0"
       },
       "component": "marina:project-tax-assistant"
     },
@@ -18359,6 +18660,13 @@
       "component": "marina:project-tax-assistant"
     },
     {
+      "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-editors-holos-api.yaml",
+      "digest": {
+        "sha256": "1544c7961626ad46156c77a8465cdfe6fe1b5eb3e773b534e18f82496b287d48"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
       "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-editors.yaml",
       "digest": {
         "sha256": "6ac2dfdaa6c63d5607e63ee862e5d07c5b60351893599c39a899d617094ae860"
@@ -18366,9 +18674,23 @@
       "component": "marina:project-tax-assistant"
     },
     {
+      "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-owners-holos-api.yaml",
+      "digest": {
+        "sha256": "98b056a61ae6f18a1d85eaf445e0a7e3dce9a7a824ea7a2c9f7a6a6c531cbe01"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
       "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-owners.yaml",
       "digest": {
         "sha256": "8744b0ce17c4d8cf6d455c0ecc80ff3944fd40fec3b9d9d1d0c4637814514434"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-viewers-holos-api.yaml",
+      "digest": {
+        "sha256": "4696798c6fe09fb14752b5c052e5f59508cc1569a12af71462f4ac7b6199ebae"
       },
       "component": "marina:project-tax-assistant"
     },
@@ -18501,7 +18823,7 @@
     {
       "path": "clusters/marina/components/quay/organization-holos-api.yaml",
       "digest": {
-        "sha256": "1ef276ed8bd0cbc517cca0f3897b7b31ab7e1282fec3c93030ccbe0c66431250"
+        "sha256": "bb4b6d51b65ea738e708612af2d9d0dd5f730e112682151a6493e6a2a7b58b4f"
       },
       "component": "marina:quay"
     },
@@ -19572,7 +19894,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-atenet-router.yaml",
       "digest": {
-        "sha256": "81f1b5fd13d0582643dffbaa3f0c8cf440e739d8bdf6b5fdfebbdcc01ee4c7ff"
+        "sha256": "a2375fd9f901caab29f4722629bc5a1d9d00239009ddd26aac43f98276c3b8f4"
       },
       "component": "marina:substrate"
     },
@@ -21582,7 +21904,7 @@
     {
       "path": "clusters/shipyard/components/ceph-csi-rbd/daemonset-ceph-csi-rbd-nodeplugin.yaml",
       "digest": {
-        "sha256": "ec5cf4dc2ef8ad1c465b04dba0d849b77ed9fa08ce01a6a19c173cb30c3c44df"
+        "sha256": "c736014f005bf9e27b9e7224a03beaae826e02730aebda39166c9b77ce043d02"
       },
       "component": "shipyard:ceph-csi-rbd"
     },
@@ -34860,7 +35182,7 @@
     {
       "path": "clusters/treasury/components/ceph-csi-rbd/daemonset-ceph-csi-rbd-nodeplugin.yaml",
       "digest": {
-        "sha256": "ec5cf4dc2ef8ad1c465b04dba0d849b77ed9fa08ce01a6a19c173cb30c3c44df"
+        "sha256": "c736014f005bf9e27b9e7224a03beaae826e02730aebda39166c9b77ce043d02"
       },
       "component": "treasury:ceph-csi-rbd"
     },

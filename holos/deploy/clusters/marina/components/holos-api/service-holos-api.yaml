@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: holos-api
+  namespace: holos-api
+spec:
+  ports:
+  - appProtocol: kubernetes.io/h2c
+    name: http
+    port: 8080
+    targetPort: http
+  selector:
+    app.kubernetes.io/name: holos-api
