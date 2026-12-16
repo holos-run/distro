@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "dc6c4f694b718fecf18131dfa023dc1c8da4afec278ce4e23d40d8a2936b89e2",
+  "tree": "7fe2622f002d7a5e8a12424dd5a0c87caf8cc10cf4ec25f1fa97878bf7d9f7de",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -25873,20 +25873,6 @@
       "component": "shipyard:management-namespaces"
     },
     {
-      "path": "clusters/shipyard/components/management-namespaces/rolebinding-platform-org-owner-group-platform-owners-020d3ed8.yaml",
-      "digest": {
-        "sha256": "a1849c5331fe04e929b642d7bac0f06de02f3e250aa8f962f3efaa488774bff8"
-      },
-      "component": "shipyard:management-namespaces"
-    },
-    {
-      "path": "clusters/shipyard/components/management-namespaces/rolebinding-platform-project-owner-group-platform-owners-56ffdc2b.yaml",
-      "digest": {
-        "sha256": "e59f558bf7799eb302e1ac67a3b8ed0d8be9319e7f81c2aa5b8675af3b0343df"
-      },
-      "component": "shipyard:management-namespaces"
-    },
-    {
       "path": "clusters/shipyard/components/management-namespaces/rolebinding-secrets-manager-secrets.yaml",
       "digest": {
         "sha256": "58d625307a944a21a4bfd9a1df944448d933b833a55c3405ca4b0f995888b16c"
@@ -28458,7 +28444,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/configmap-secrets-manager-policy.yaml",
       "digest": {
-        "sha256": "ae960d884110687c4a126a69096d049560e2f76a62483ecfb40b3a0615d1e42d"
+        "sha256": "73d26921d08c5733a2142b8ece2c9bc52609989779de2543a978ac0bd5f18414"
       },
       "component": "shipyard:secrets-manager"
     },
@@ -28479,7 +28465,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/deployment-secrets-manager.yaml",
       "digest": {
-        "sha256": "00f89d344f23452d4fa4be17f56e7549120d5a38dd53dc228c6fc2b50b70b187"
+        "sha256": "a019723539f13fc66b7b3b4c1b81731c22550a4d2b035b933f33d475373c3fc8"
       },
       "component": "shipyard:secrets-manager"
     },
