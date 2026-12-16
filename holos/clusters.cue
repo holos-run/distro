@@ -1130,7 +1130,11 @@ clusters: cartography: {
 // from its apiServer address, the slot's first: marina-cp-1 there,
 // marina-general-1 to -3 on the next three, one worker on each R620, and the
 // microvm pool's marina-microvm-1 and -2 on the two after those, on
-// <proxmox host b> and <proxmox host c>. It takes the third block of the
+// <proxmox host b> and <proxmox host c>, and the workspace pool's
+// marina-workspace-1, 8 CPUs and 32 GiB on <proxmox host b>, on the next,
+// tainted holos.run/workload=workspace:NoSchedule, which keeps all but the
+// heavy development workspaces of the AI-native lifecycle demo, and the
+// node agents that tolerate it, off it. It takes the third block of the
 // ingress range and every optional component, and shares only the site with
 // the other two. It is the first whose endpoint is a name. It took
 // machines-api first, which is proved here before shipyard runs a release of
