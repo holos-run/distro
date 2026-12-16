@@ -135,14 +135,15 @@ let Args = list.Concat([[
 //   - The flags of the Control API, the router, the RustFS image and the
 //     bucket endpoint. Each actor takes the server's defaults for its CPU,
 //     memory and data (--rustfs-cpu, --rustfs-memory, --rustfs-data-size).
-//   - --worker-selector, the label of the platform's gVisor pool
-//     (Substrate.workerPool), which kagent's templates select it by: the
-//     templates of every actor the server makes, a project's RustFS, a
-//     layer's and a stack's, name it, so none lands on the microVM pool
-//     of a cluster that runs one. There a durable directory is a virtio-fs
-//     share, whose times Lucene reads back changed moments after it takes
-//     its lock files: an onyx-data layer's OpenSearch never elects itself
-//     cluster manager, and answers every write 503.
+//   - --worker-selector, the label of holos-api's own gVisor pool
+//     (Substrate.holosAPIPool) on a cluster that runs one, else of the
+//     platform's (Substrate.workerPool), which kagent's templates select
+//     it by: the templates of every actor the server makes, a project's
+//     RustFS, a layer's and a stack's, name it, so none lands on the
+//     microVM pool of a cluster that runs one. There a durable directory
+//     is a virtio-fs share, whose times Lucene reads back changed moments
+//     after it takes its lock files: an onyx-data layer's OpenSearch never
+//     elects itself cluster manager, and answers every write 503.
 let Buckets = {
 	let B = HA.buckets
 	let Set = {
@@ -155,7 +156,7 @@ let Buckets = {
 			"--router-credential-file=\(B.router.credential)",
 			"--rustfs-image=\(B.image)",
 			"--bucket-endpoint=\(B.endpoint)",
-			"--worker-selector=kagent.dev/worker-pool-name=\(Substrate.workerPool.name)",
+			"--worker-selector=\(Substrate.holosAPIPool.workerSelector)",
 		]
 		mounts: [
 			{name: "substrate-api", mountPath: B.substrate.dir, readOnly: true},

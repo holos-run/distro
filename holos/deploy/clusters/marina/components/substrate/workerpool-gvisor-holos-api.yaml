@@ -1,0 +1,27 @@
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  labels:
+    holos.run/worker-pool: gvisor-holos-api
+  name: gvisor-holos-api
+  namespace: ate-workers
+spec:
+  replicas: 2
+  sandboxClasses:
+  - name: gvisor
+  template:
+    nodeSelector:
+      node-restriction.kubernetes.io/workload: holos-api
+    resources:
+      limits:
+        cpu: "8"
+        memory: 24Gi
+      requests:
+        cpu: 100m
+        memory: 24Gi
+    tolerations:
+    - effect: NoSchedule
+      key: holos.run/workload
+      operator: Equal
+      value: holos-api
+  workerImage: ghcr.io/holos-run/substrate/ateworker-gvisor:v0.0.0-holos.20261214.93bc464@sha256:d7b6e36b67a32ea133edab3d484dc00aa89715d26a1a56797d92f98ae91718f6

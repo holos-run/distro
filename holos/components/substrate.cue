@@ -88,6 +88,35 @@ Substrate: {
 		}
 	}
 
+	// holos-api's own pool, on a cluster whose sizing sets holosAPIWorkers:
+	// whether it runs, its workers, their image and resources, and the
+	// selector holos-api's actors name, the platform pool's where it does not
+	// run.
+	holosAPIPool: {
+		let W = Cluster.sizing.holosAPIWorkers
+		enabled: Takes.substrate && Cluster.sizing.holosAPIWorkers != _|_
+		workerSelector: [
+			if enabled {"holos.run/worker-pool=\(Substrate.holosAPIPool.name)"},
+			"kagent.dev/worker-pool-name=\(Substrate.workerPool.name)",
+		][0]
+		if enabled {
+			spec: {
+				replicas:    W.replicas
+				workerImage: images["ateworker-gvisor"]
+				template: resources: {
+					requests: {
+						cpu:    "100m"
+						memory: W.memory
+					}
+					limits: {
+						cpu:    W.cpu
+						memory: W.memory
+					}
+				}
+			}
+		}
+	}
+
 	// The microVM class, on a cluster that takes substrate and names the class
 	// in its sandboxClasses: whether it runs, the test pool's worker image, and
 	// the SandboxConfig upstream's template makes at the pin.
