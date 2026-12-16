@@ -1,7 +1,11 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
+<<<<<<< HEAD
   "tree": "8d4a781a879aa43c6fe397395fefe288bca5f12bdea2b9b2a604e3a8f5860eed",
+=======
+  "tree": "06a3585c3a660d3b361ebbfe1b91530b60122cb240f71159c93ab5ff91803238",
+>>>>>>> origin/main
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -13084,7 +13088,7 @@
     {
       "path": "clusters/marina/components/coder/deployment-coder.yaml",
       "digest": {
-        "sha256": "8986572aca919ddc66e055237ba8e5a1c522ff1b7d9861d0f5233aee8e3ba0e0"
+        "sha256": "34045e62978d5f0803ada33aeaae3adee49acf92d52f8dfb56ad4d6defe6a0b6"
       },
       "component": "marina:coder"
     },
@@ -13140,7 +13144,7 @@
     {
       "path": "clusters/marina/components/coder/resourcegraphdefinition-onyx-workspace.yaml",
       "digest": {
-        "sha256": "218d94777ea1a8b0db1629b5fbe266e584addfcb86b74eef7db9be2b29f5c675"
+        "sha256": "143dbff8ebbbdcf3245a1641d3263ff08215306c6929dd4c9fddfa7f08820792"
       },
       "component": "marina:coder"
     },

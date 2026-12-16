@@ -53,6 +53,10 @@ spec:
                       value: Sign in with Bank of the Salish Sea
                     - name: CODER_DISABLE_PASSWORD_AUTH
                       value: "true"
+                    - name: CODER_OAUTH2_GITHUB_DEFAULT_PROVIDER_ENABLE
+                      value: "false"
+                    - name: CODER_TELEMETRY_ENABLE
+                      value: "false"
                     - name: CODER_SECURE_AUTH_COOKIE
                       value: "true"
                     - name: CODER_DERP_SERVER_STUN_ADDRESSES
