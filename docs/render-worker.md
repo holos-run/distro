@@ -100,14 +100,19 @@ is byte for byte the committed render.
 - **The render Job.** An init container, `site`, runs `render-worker
   clone-site`: it clones the site, whole, since the tag counts its commits,
   into a volume of its own and checks out the site commit. It is the only
-  container that mounts the key, and it removes its copy when it is done,
-  so the code of the distro commit, in the render's container, never holds
+  container that mounts the key. ssh needs a key file of its own user's,
+  so it copies the key into its own `/tmp`, an in-memory volume that only
+  it mounts, never the render's, and removes the copy when it is done. So
+  the code of the distro commit, in the render's container, never holds
   the key. That container then runs `cmd/render --cluster <cluster>
   --site-dir <the clone>`. A render of a target with no site has neither the
   init container nor the key's volume.
 - **The promote worker** keeps a full clone of the site beside the distro's,
   fetched before each step, and reads `main`'s head of the site with `git
-  ls-remote`. `check-source` checks the site commit before any render, and
+  ls-remote`. It reads the key for each step that reads the site, so it
+  starts, and serves every target with no site, before a platform owner
+  made the key; until then a site target's steps fail and name the missing
+  credential. `check-source` checks the site commit before any render, and
   `promote` checks it again with the render (`site-signed-commit`,
   `site-on-main`), with `--site-source` and `--site` from the worker's
   configuration, never the candidate's.
@@ -119,7 +124,13 @@ is byte for byte the committed render.
   render at the distro commit, which holds the module's example values: a
   file may differ only where the committed file holds an example value, each
   example value stands for one value in every file of both artifacts, and
-  each value in its place is one the site's files hold at the site commit
+  each value in its place is of the example's kind and one the site's files
+  give as a value at the site commit: a string of `network.json` or of the
+  cluster's own `clusters/<cluster>/*.json`, or a string literal of
+  `cue/**/*.cue`, never a key, a comment or prose; an IPv4 address may also
+  be in one of their ranges, or in one of their CIDRs but for its network
+  and broadcast addresses. Two example values may not stand for one value,
+  and a YAML file must decode to the same data with the same scalar types
   (`cmd/promote/substitute.go`). The floor orders the pair: the distro commit
   descends from the floor's, and the site commit from the floor's site
   commit. A render with no site cannot follow one with it.
@@ -146,9 +157,9 @@ rm <dir>/garage-site-read
 ```
 
 `gh repo deploy-key add` makes a read-only key unless given
-`--allow-write`; do not give it. The promote worker reads the key when it
-starts, so after a rotation, `kubectl -n seabank-render rollout restart
-deploy/render-worker-promote`; a render Job reads it when it starts.
+`--allow-write`; do not give it. The promote worker and each render Job
+read the key whenever they read the site, so a rotation needs no restart
+once the kubelet has updated the mounted Secret.
 
 The site's webhook, with a secret of its own, to the URL the distro's
 webhook sends to (`gh api repos/holos-run/distro/hooks --jq

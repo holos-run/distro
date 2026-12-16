@@ -54,7 +54,10 @@ let SiteEnv = [
 
 // SiteVolumes are the deploy key, which only a container that reads the
 // site mounts, and GitHub's host keys. The key is optional, so a pod starts
-// before a platform owner made it; render-worker then names it missing.
+// before a platform owner made it: the promote worker reads it for each step
+// that reads the site, so it serves every target meanwhile, and only a site
+// target's steps fail, naming the missing key; a render Job's site container
+// fails the same way.
 let SiteVolumes = [
 	{name: "site-key", secret: {
 		secretName:  R.site.key.name
@@ -149,6 +152,9 @@ let RenderJob = {
 						args: ["clone-site"]
 						env: [
 							{name: "RENDER_WORKER_SITE_DIR", value: Mount.site},
+							// Its copy of the key goes to a volume of its
+							// own, in memory, never the render's /tmp.
+							{name: "TMPDIR", value: "/tmp"},
 							for E in SiteEnv {E},
 						]
 						resources: {
@@ -159,7 +165,7 @@ let RenderJob = {
 						terminationMessagePolicy: "File"
 						volumeMounts: [
 							{name: "site", mountPath: Mount.site},
-							{name: "tmp", mountPath: "/tmp"},
+							{name: "site-tmp", mountPath: "/tmp"},
 							for M in SiteMounts {M},
 						]
 					}]
@@ -192,6 +198,7 @@ let RenderJob = {
 					{name: "work", emptyDir: sizeLimit: "10Gi"},
 					{name: "tmp", emptyDir: sizeLimit: "4Gi"},
 					if Sites {{name: "site", emptyDir: sizeLimit: "1Gi"}},
+					if Sites {{name: "site-tmp", emptyDir: {medium: "Memory", sizeLimit: "16Mi"}}},
 					if Sites for V in SiteVolumes {V},
 				]
 			}
