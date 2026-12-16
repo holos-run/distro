@@ -164,9 +164,6 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 								// in, and set up the first Owner, past the
 								// realm and its groups.
 								{name: "CODER_OAUTH2_GITHUB_DEFAULT_PROVIDER_ENABLE", value: "false"},
-								// No usage data leaves the cluster for
-								// coder.com.
-								{name: "CODER_TELEMETRY_ENABLE", value: "false"},
 								{name: "CODER_SECURE_AUTH_COOKIE", value: "true"},
 								// A workspace reaches coderd through the
 								// ingress Gateway alone, over HTTPS, so its
