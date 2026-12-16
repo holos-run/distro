@@ -368,6 +368,33 @@ import (
 		_appDefinition: "\(name) names app-definition but runs holos-controller \(pins.holosController.version), whose Atespace adopts an atespace it did not make: pin 0.28.0 or later (pins/\(name).cue)"
 	}
 
+	// A cluster names holos-api exactly where its pin enables it
+	// (HolosAPI, components/holos-api.cue), so the pin is the one switch,
+	// and then the pin names the image, the cluster runs Quay, which holds
+	// the image, kro, which the writers' admission policy names, and
+	// holos-controller 0.29.0 or later, whose Client adds an audience
+	// (spec.audiences), as the API's clients need.
+	let HAP = [if pins.holosAPI != _|_ {pins.holosAPI.enabled}, false][0]
+	_holosAPI: "names holos-api exactly where its pin enables it, with its image, Quay, kro and a holos-controller that adds an audience"
+	if list.Contains(components, "holos-api") != HAP {
+		_holosAPI: "\(name) names holos-api, or its pin holosAPI.enabled is true, but not both: name it exactly where the pin enables it (clusters.cue, pins/\(name).cue)"
+	}
+
+	// Each check below is under if HAP alone, not HAP && ...: CUE does not
+	// short-circuit &&, so on a cluster that has not chosen a registry arm a
+	// test of variant.registry would add an error to the cluster's own.
+	if HAP {
+		if pins.holosAPI.version == _|_ || pins.holosAPI.digest == _|_ {
+			_holosAPI: "\(name) enables holos-api but its pin names no image: set holosAPI.version and holosAPI.digest (pins/\(name).cue)"
+		}
+		if variant.registry != "quay" || !list.Contains(components, "kro") {
+			_holosAPI: "\(name) enables holos-api, which needs Quay, where its private image is, and kro (clusters.cue)"
+		}
+		if !(strconv.Atoi(HCV[0]) > 0 || strconv.Atoi(HCV[1]) >= 29) {
+			_holosAPI: "\(name) enables holos-api but runs holos-controller \(pins.holosController.version), whose Client has no audiences: pin 0.29.0 or later (pins/\(name).cue)"
+		}
+	}
+
 	// A cluster that runs machines-api 0.13.0 or later sets
 	// pins.machinesAPI.claimObjectsOnly. From 0.13.0 the server finds its
 	// apps by the watch of the Namespaces labelled machines.holos.run/app
@@ -1128,6 +1155,8 @@ clusters: marina: {
 		"app-definition",
 		"kyverno",
 		"kargo",
+		// The Holos API, where its pin enables it (pins/marina.cue).
+		if pin.pins.marina.holosAPI.enabled {"holos-api"},
 	]
 	// The microvm pool's nodes run the microVM class beside gVisor.
 	sandboxClasses: ["gvisor", "microvm"]

@@ -1,0 +1,244 @@
+package holos
+
+import (
+	"strings"
+
+	providerapps "go.holos.run/distro/holos/providers/apps"
+)
+
+// HolosAPI names holos-api (the Holos_API planning project), the Holos API
+// server from the private holos-run/holos-api: one binary that serves the
+// holos.api.v1 services of holos-run/api over ConnectRPC, gRPC and gRPC-Web,
+// and MCP at /mcp, at https://holos-api.<ingressDomain>. It is a deployment
+// provider of its own, holosAPI (components/providers.cue), beside
+// machines-api and sharing nothing with it (interview Q20, Q22): its own
+// namespace, zone, gateway listener, certificate, Substrate identity, login
+// audience and Keycloak clients. It reads nothing of MachinesAPI, and
+// MachinesAPI nothing of it.
+//
+// The component is behind its cluster's pin, holosAPI (pins/<cluster>.cue):
+// a cluster renders it only where the pin sets enabled, which needs the
+// image's digest, and names holos-api in its components then
+// (clusters.cue). Until then nothing of it renders but its Quay organization
+// (registry, below), which the first image is pushed to, and every name it
+// will take stays reserved (AllProviders, components/providers.cue).
+HolosAPI: #HolosAPI
+
+#HolosAPI: {
+	providerapps.#Provider
+
+	// pinned is whether the cluster pins holos-api at all, and enabled
+	// whether its pin turns the component on: the cluster then names
+	// holos-api (Takes, clusters.cue), whose image the pin's digest names.
+	pinned: Cluster.pins.holosAPI != _|_
+	enabled: [if pinned {Cluster.pins.holosAPI.enabled && Takes["holos-api"]}, false][0]
+
+	// namespace holds the server, its ServiceAccount, the Organization
+	// records and the platform's Kinds. It is the server's --api-namespace,
+	// and the vendored config/ names it too: the admission policy's
+	// holosAPINamespace and the RBAC's namespace (components/holos-api),
+	// so the three move together.
+	namespace: "holos-api"
+	server:    "holos-api"
+	// port is the server's one port, plain HTTP/1.1 and h2c, behind the
+	// ingress gateway, which terminates TLS.
+	port: 8080
+
+	// host is the API's own name, on the shared HTTPS listener: the
+	// ConnectRPC services, /mcp and its protected resource metadata.
+	host: "\(server).\(IngressGateway.domain)"
+	url:  "https://\(host)"
+
+	// audience is the aud every token the server accepts carries
+	// (--oidc-audience): the login and MCP clients add it with
+	// spec.audiences, not ownAudience, which would make the audience the
+	// client's own id (the review round of the Holos_API interview).
+	audience: "holos-api"
+
+	// registry is the private Quay organization the image is pushed to and
+	// pulled from (Quay.organizations, components/quay.cue), on a cluster
+	// that pins holos-api and runs Quay, whether or not the pin enables the
+	// component, so the first image can be pushed before it is enabled.
+	// holos-run/holos-api and its image are private: nothing here is
+	// public. push writes and its credential goes to the management
+	// project, for whoever pushes; pull reads, and its credential is the
+	// server's imagePullSecret in namespace, delivered only once the
+	// component is enabled, since the namespace is the component's.
+	registry: {
+		rendered:   pinned && Quay.enabled
+		org:        "holos-api"
+		repository: "holos-api"
+		pushSecret: "\(org)-push"
+		pullSecret: "\(org)-pull"
+		if Quay.enabled {
+			image: "\(Quay.host)/\(org)/\(repository)"
+		}
+	}
+
+	// image is the pinned image, the tag kept for the reader and the index
+	// digest that is pulled (pins/<cluster>.cue, holosAPI).
+	if enabled {
+		version: Cluster.pins.holosAPI.version
+		image:   "\(registry.image):\(version)@\(Cluster.pins.holosAPI.digest)"
+	}
+
+	// config is the holos-run/holos-api commit whose config/ the component
+	// vendors, unmodified, in vendor/<config>/ (components/holos-api,
+	// vendor.sh): the api.holos.run CRDs, the writers' admission policy and
+	// the server's RBAC.
+	if pinned {
+		config: Cluster.pins.holosAPI.config
+	}
+
+	// zone is the provider's own zone, <label>.<ingressDomain>, on a
+	// listener of the ingress Gateway's own (IngressGateway.listeners), with
+	// a wildcard certificate of its own (IngressGateway.providerZones,
+	// PrivateCA.requesters). A stack's host is <stack>-<project>.<domain>
+	// (#StackHost), one label under the zone, so the wildcard covers it. The
+	// site's private zone already answers every name under the ingress
+	// domain with the gateway (components/coredns, the site's DNS), so the
+	// zone needs no record of its own. label is reserved (Projects.reserved)
+	// on every cluster, since a claim named stacks would have the same zone.
+	zone: {
+		label:    "stacks"
+		domain:   "\(label).\(IngressGateway.domain)"
+		wildcard: "*.\(domain)"
+		listener: IngressGateway.listeners.stacks
+	}
+
+	// #StackHost is a stack's host in the zone: <stack>-<project>, checked
+	// to fit one DNS label of 63 characters, so the zone's wildcard covers
+	// it. The server makes the host; the check is here for the render's own
+	// use and as the rule the server keeps.
+	#StackHost: {
+		stack:   providerapps.#DNSLabel
+		project: providerapps.#DNSLabel
+		label:   "\(stack)-\(project)" & strings.MaxRunes(63)
+		out:     "\(label).\(zone.domain)"
+	}
+
+	// principal is the server's ServiceAccount as Substrate's access
+	// policies write a member. A claim that opts in (#Project.holosAPI)
+	// makes it editor of the claim's atespace and of no other.
+	principal: "user:system:serviceaccount:\(namespace):\(server)"
+
+	// spiffeID is the SPIFFE ID of the server's pod certificate from
+	// Substrate's pod identity signer, which the substrate component puts on
+	// the router's allowed list (ProviderPlatforms), for the request path of
+	// the stacks (gate-sleep-and-wake-previews-on-the-request-path).
+	spiffeID: "spiffe://\(Substrate.trustDomain)/ns/\(namespace)/sa/\(server)"
+
+	// clients are the Keycloak clients holos-controller makes in the realm
+	// for the API (components/holos-api), each public and each adding the
+	// audience to its access tokens:
+	//
+	//   - login, `holos api login`: the device grant alone, no redirect.
+	//   - mcp, the pre-registered client MCP clients sign in with: the
+	//     authorization code flow with PKCE to a loopback redirect, since
+	//     anonymous dynamic client registration stays off and Keycloak
+	//     ignores the RFC 8707 resource parameter.
+	clients: {
+		login: "holos-api-login"
+		mcp:   "holos-api-mcp"
+		// mcpRedirects are the MCP client's redirect URIs: loopback, as RFC
+		// 8252 has a native client's. TODO(holos-api): check on marina
+		// that Keycloak accepts any port on these for the MCP clients in
+		// use, and narrow them once one is chosen.
+		mcpRedirects: ["http://127.0.0.1/*", "http://localhost/*"]
+		lifespan: "1h"
+	}
+
+	// oidc is how the server reads a token, so the SubjectAccessReview it
+	// asks names the caller as the API server knows them through
+	// holos-authenticator (PlatformAuthenticator): the user from the same
+	// claim with the same prefix, and each group as the authenticator
+	// forwards it, so a RoleBinding to a project role's group
+	// (components/project) matches. allowedGroups are the groups kept: every
+	// role of every claim on the cluster, viewers included, whose RoleBindings
+	// the claims render (#ProjectRoles), and the platform's owners, who hold
+	// admin in the server's own namespace.
+	//
+	// The server does not lowercase a name as the authenticator does
+	// (oidcNames): a group is a path of lowercase names already, and only a
+	// group is bound.
+	oidc: {
+		issuer:         Keycloak.issuer
+		usernameClaim:  PlatformAuthenticator.usernameClaim
+		usernamePrefix: PlatformAuthenticator.usernamePrefix
+		groupsClaim:    Keycloak.groupsClaim
+		groupsPrefix:   PlatformAuthenticator.oidcNames.group
+		allowedGroups: [
+			Keycloak.groups.owners.path,
+			for NAME, _ in clusterProjects[Cluster.name] for ROLE in #ProjectRoles {
+				(#ProjectRoleGroupPath & {project: NAME, role: ROLE}).claim
+			},
+		]
+	}
+
+	// group and resources are the API's: every check is a verb on
+	// <resource>/api in group (internal/authz of holos-run/holos-api), a
+	// virtual subresource no object has. roles are the ClusterRoles that
+	// grant them, by the project role that holds each: a claim's owners get
+	// admin, its editors editor and its viewers viewer, in the claim's
+	// namespace (components/project), capped at the claim's ownerAccess.
+	// organizations are checked in namespace, where the platform's owners
+	// hold admin.
+	group: "api.holos.run"
+	resources: {
+		read: ["organizations", "projects", "kinds", "layers", "stacks", "buckets", "postgresinstances", "valkeyinstances"]
+		// write are the resources an editor makes and deletes in a project.
+		write: ["layers", "stacks", "buckets", "postgresinstances", "valkeyinstances"]
+		// admin are the ones only an admin changes: a project's parent and
+		// a project's own kinds, and organizations.
+		admin: ["organizations", "projects", "kinds"]
+	}
+	roles: {
+		viewer: "holos-api-viewer"
+		editor: "holos-api-editor"
+		admin:  "holos-api-admin"
+	}
+	// #RoleOf is the API role a project role holds, capped at the claim's
+	// ownerAccess as #ProjectRoleAccess caps the namespace roles.
+	#RoleOf: {
+		ownerAccess: "admin" | "edit" | "view"
+		let Owner = {admin: "admin", edit: "editor", view: "viewer"}[ownerAccess]
+		owner: Owner
+		editor: {admin: "editor", editor: "editor", viewer: "viewer"}[Owner]
+		viewer: "viewer"
+	}
+
+	// platform is what the platform gives holos-api, as the provider
+	// interface names it (#Platform, providers/apps):
+	//
+	//   - gateway: the zone's listener and label (zone);
+	//   - namespace: the server's own, whose routes alone the zone's
+	//     listener admits;
+	//   - login: the audience every token it accepts carries;
+	//   - substrate: its principal, editor of each opted-in claim's
+	//     atespace, and its pod certificate's SPIFFE ID on the router's
+	//     allowed list.
+	//
+	// No appNamespaces: a stack runs in its project's namespace, which the
+	// claim makes. No appKindType: its kinds are api.holos.run Kinds, not
+	// app kinds of the provider interface (Q22: it reuses none of
+	// machines-api's kinds).
+	let Namespace = namespace
+	let Audience = audience
+	let Principal = principal
+	let SpiffeID = spiffeID
+	let Zone = zone
+	platform: {
+		gateway: {
+			listener: Zone.listener
+			zone:     Zone.label
+		}
+		namespace: Namespace
+		login: audience: Audience
+		substrate: {
+			principal: Principal
+			identity:  SpiffeID
+		}
+	}
+
+	labels: {}
+}

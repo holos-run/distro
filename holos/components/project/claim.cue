@@ -77,6 +77,12 @@ import (
 	// manifests by key, as above.
 	bindings: [...]
 	manifests: {...}
+	// holosAPIRoles is whether the render gives the claim's roles the Holos
+	// API's roles in its namespace, where the cluster runs holos-api: true
+	// for a claim of the collection, false for the placeholder, whose render
+	// is machines-api's App graph (app.cue), which holds nothing of the
+	// Holos API's (Holos_API interview Q22).
+	holosAPIRoles: *true | false
 
 	let NAME = name
 	let P = claim
@@ -837,6 +843,38 @@ import (
 			}
 		}
 
+		// The Holos API's roles in the namespace, where the cluster runs
+		// holos-api (HolosAPI.enabled), whether or not the claim opts in to
+		// its stacks: each of the claim's roles, viewers included, bound to
+		// the API's ClusterRole of the same rank (HolosAPI.roles), capped at
+		// ownerAccess (HolosAPI.#RoleOf). They grant verbs on the API's
+		// virtual subresources, <resource>/api in api.holos.run, which no
+		// object has, so a viewer gains nothing on the namespace itself: only
+		// holos-api's access reviews read them. The subject is the group as
+		// holos-authenticator forwards it (Groups), which the server's
+		// review names in the same spelling (HolosAPI.oidc).
+		if HolosAPI.enabled && holosAPIRoles {
+			let APIRole = HolosAPI.#RoleOf & {ownerAccess: P.ownerAccess}
+			for ROLE in #ProjectRoles {
+				RoleBinding: "\(NAME)-\(ROLE)s-holos-api": {
+					metadata: {
+						namespace: NAME
+						labels:    Labels
+					}
+					roleRef: {
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "ClusterRole"
+						name:     HolosAPI.roles[APIRole[ROLE]]
+					}
+					subjects: [{
+						apiGroup: "rbac.authorization.k8s.io"
+						kind:     "Group"
+						name:     Groups[ROLE].subject
+					}]
+				}
+			}
+		}
+
 		// The owners' and the editors' kubectl sign-in as objects of the
 		// claim's own, where the authenticator's pin gate is on
 		// (PlatformAuthenticator.groupGrants), in place of an entry in the two
@@ -1025,8 +1063,17 @@ import (
 					}
 					spec: {
 						owners: ["user:\(ProjectClient)"]
-						if OptedIn {
-							editors: [MA.principal]
+						// machines-api's ServiceAccount where the claim opts in
+						// to the Machines API, and holos-api's where it opts in
+						// to the Holos API (#Project.holosAPI), each apart from
+						// the other. claimHolosAPI, folded into NAME, has
+						// refused the opt-in where this record is not the only
+						// writer of the policy.
+						if OptedIn || P.holosAPI {
+							editors: [
+								if OptedIn {MA.principal},
+								if P.holosAPI {HolosAPI.principal},
+							]
 						}
 
 						// The claim takes over the atespace the hook Job
@@ -2223,4 +2270,5 @@ import (
 	}
 	bindings: []
 	manifests: {}
+	holosAPIRoles: false
 }

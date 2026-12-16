@@ -295,6 +295,14 @@ func TestClaimMachinesAPIRender(t *testing.T) {
 			if o.Kind != "RoleBinding" && o.Kind != "ClusterRoleBinding" {
 				continue
 			}
+			// The Holos API's roles (components/project, HolosAPI.roles)
+			// grant verbs on its virtual subresources alone, <resource>/api
+			// in api.holos.run, which no object has: they hold nothing in
+			// Kubernetes, and TestHolosAPIRoles checks they stay so.
+			if o.Kind == "RoleBinding" && strings.HasSuffix(o.Metadata.Name, "-holos-api") &&
+				o.RoleRef.Kind == "ClusterRole" && strings.HasPrefix(o.RoleRef.Name, "holos-api-") {
+				continue
+			}
 			for _, s := range o.Subjects {
 				if s.Kind == "Group" && strings.HasSuffix(s.Name, "/roles/viewer") {
 					t.Errorf("%s: %s %s binds %s, which holds nothing in Kubernetes", key, o.Kind, o.Metadata.Name, s.Name)

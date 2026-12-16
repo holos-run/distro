@@ -722,6 +722,24 @@ import (
 		digest:  #Digest
 	}
 
+	// holosAPI is the Holos API server (components/holos-api.cue), from the
+	// private holos-run/holos-api. config is the commit whose config/, the
+	// api.holos.run CRDs, the writers' admission policy and the server's
+	// RBAC, the component vendors in vendor/<config>/ (vendor.sh there).
+	// enabled turns the component on: the cluster then names holos-api
+	// (clusters.cue), and needs version and digest, the image's tag and its
+	// index digest in the cluster's own Quay, holos-api/holos-api, which is
+	// private and which the pin's presence alone makes (HolosAPI.registry).
+	// So a pin with enabled false makes the organization to push the first
+	// image to, and nothing else. Optional, as only a cluster that runs it
+	// pins it.
+	holosAPI?: {
+		config:   #Commit
+		enabled:  bool
+		version?: #Version
+		digest?:  #Digest
+	}
+
 	// trustManager is the chart's version, its image's, and the public CA
 	// package its Bundles can include.
 	trustManager: {

@@ -1,0 +1,22 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    name: holos-api
+    namespace: quay
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+holos-api@bank.internal
+    name: holos-api
+    robots:
+        - name: push
+          role: write
+          secrets:
+            - format: DockerConfigJSON
+              name: holos-api-push
+              namespace: seabank-prj-platform
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin

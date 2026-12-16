@@ -187,6 +187,16 @@ pins: marina: {
 	// copies a set member's compose images once into its live root's organization, which the
 	// layer's members share, so a preview's first deploy finds them there (Thomson_Reuters_Demo,
 	// copy-a-preview-kinds-images-once-for-each-layer). Marina takes it before treasury.
+	// The Holos API (Holos_API, register-holos-api-as-a-deployment-provider-
+	// in-the-distro), off until its first image is in marina's Quay: the
+	// pin makes the private organization holos-api to push it to. To turn
+	// it on, set version and digest to the pushed image's tag and index
+	// digest, and enabled to true (README.md, holos-api).
+	holosAPI: {
+		config:  "b51fc6651d7f59fcde3595a819c139047a1cd03a"
+		enabled: false
+	}
+
 	machinesAPI: {
 		version:       "0.51.0"
 		digest:        "sha256:35b0197adc0cda54135d4e111d5aba5f58fc6a4ddce5c12c4a65841deba4bdfc"
