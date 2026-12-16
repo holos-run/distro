@@ -101,10 +101,15 @@ func (c *checkout) list(ctx context.Context, rev, dir string) ([]string, error) 
 	return files, nil
 }
 
-// expectedTag is the tag cmd/render gives a render of rev with no site:
-// git rev-list --count in eight digits, the committer time in UTC, and the
-// first 12 hex digits (cmd/render, artifactTag).
-func (c *checkout) expectedTag(ctx context.Context, rev string) (string, error) {
+// expectedTag is the tag cmd/render gives a render of rev: git rev-list
+// --count in eight digits, the committer time in UTC, and the first 12 hex
+// digits (cmd/render, artifactTag). With a site, the site commit's count
+// follows the distro's after a dot, and its first 12 hex digits come last,
+// both read from site, the site's checkout:
+//
+//	<count>-<time>-<revision>
+//	<count>.<site count>-<time>-<revision>-<site revision>
+func (c *checkout) expectedTag(ctx context.Context, rev string, site *checkout, siteRev string) (string, error) {
 	out, err := c.git(ctx, "log", "-1", "--format=%ct", rev)
 	if err != nil {
 		return "", err
@@ -113,14 +118,56 @@ func (c *checkout) expectedTag(ctx context.Context, rev string) (string, error) 
 	if err != nil {
 		return "", fmt.Errorf("the committer time of %s: %w", rev, err)
 	}
-	if out, err = c.git(ctx, "rev-list", "--count", rev); err != nil {
+	count, err := c.count(ctx, rev)
+	if err != nil {
 		return "", err
 	}
-	count, err := strconv.Atoi(strings.TrimSpace(out))
-	if err != nil {
-		return "", fmt.Errorf("the commit count of %s: %w", rev, err)
+	tag := fmt.Sprintf("%08d", count)
+	if site != nil {
+		sc, err := site.count(ctx, siteRev)
+		if err != nil {
+			return "", fmt.Errorf("the site's %w", err)
+		}
+		tag += fmt.Sprintf(".%08d", sc)
 	}
-	return fmt.Sprintf("%08d-%s-%s", count, time.Unix(secs, 0).UTC().Format("20060102T150405Z"), rev[:12]), nil
+	tag += "-" + time.Unix(secs, 0).UTC().Format("20060102T150405Z") + "-" + rev[:12]
+	if site != nil {
+		tag += "-" + siteRev[:12]
+	}
+	return tag, nil
+}
+
+// count is the number of commits in rev's history.
+func (c *checkout) count(ctx context.Context, rev string) (int, error) {
+	out, err := c.git(ctx, "rev-list", "--count", rev)
+	if err != nil {
+		return 0, err
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(out))
+	if err != nil {
+		return 0, fmt.Errorf("commit count of %s: %w", rev, err)
+	}
+	return n, nil
+}
+
+// openSiteCheckout is the git checkout of a site directory's repository at
+// dir, its root: a full clone, with the site's main fetched. Only git
+// objects are read from it.
+func openSiteCheckout(ctx context.Context, dir string) (*checkout, error) {
+	c := &checkout{top: dir}
+	top, err := c.git(ctx, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return nil, fmt.Errorf("the site checkout %s is not a git checkout: %w", dir, err)
+	}
+	c.top = strings.TrimSpace(top)
+	shallow, err := c.git(ctx, "rev-parse", "--is-shallow-repository")
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(shallow) == "true" {
+		return nil, fmt.Errorf("the site checkout %s is a shallow clone: whether a commit is on its main, and its number of commits, are not known; fetch its history with git fetch --unshallow", c.top)
+	}
+	return c, nil
 }
 
 // keyID is a long key ID, or a fingerprint, as signing-keys/ names a file.
@@ -183,6 +230,13 @@ const signingKeysDir = "signing-keys"
 // on GOODSIG and a VALIDSIG whose primary key is one of them. It returns the
 // signing key's fingerprint.
 func (c *checkout) verifyCommit(ctx context.Context, mainRev, rev string) (string, error) {
+	return c.verifyCommitIn(ctx, c.top, mainRev, rev)
+}
+
+// verifyCommitIn is verifyCommit of rev, a commit of the git checkout at
+// dir, such as the site's, with the keys in signing-keys/ as main holds it
+// in this checkout, at mainRev: the same keys sign the distro and the site.
+func (c *checkout) verifyCommitIn(ctx context.Context, dir, mainRev, rev string) (string, error) {
 	files, err := c.list(ctx, mainRev, signingKeysDir)
 	if err != nil {
 		return "", err
@@ -231,7 +285,7 @@ func (c *checkout) verifyCommit(ctx context.Context, mainRev, rev string) (strin
 	// missing signature, and passes on a good one by a key the keyring does
 	// not trust, so the status lines decide.
 	cmd := exec.CommandContext(ctx, "git", "-c", "gpg.format=openpgp", "-c", "gpg.program=gpg", "verify-commit", "--raw", rev)
-	cmd.Dir = c.top
+	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

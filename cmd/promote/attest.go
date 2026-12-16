@@ -66,6 +66,16 @@ type externalParameters struct {
 	Tag      string `json:"tag"`
 	Source   string `json:"source"`
 	Revision string `json:"revision"`
+	// Site is the site directory's repository and commit, for a render
+	// with one.
+	Site *siteParameter `json:"site,omitempty"`
+}
+
+// siteParameter is the site directory a render read: its repository, as
+// the worker names it, and the commit promote checked.
+type siteParameter struct {
+	Source   string `json:"source"`
+	Revision string `json:"revision"`
 }
 
 // internalParameters are what the render reported and the promote step
@@ -100,6 +110,7 @@ const (
 	depSource     = "source"
 	depPins       = "pins"
 	depComponents = "components"
+	depSite       = "site"
 )
 
 // sourceRevision is the commit the statement names as its source.
@@ -112,6 +123,17 @@ func (s *statement) sourceRevision() (string, error) {
 		}
 	}
 	return "", errors.New("the attestation names no source commit")
+}
+
+// siteRevision is the site commit the statement names, or empty for a
+// render with no site directory.
+func (s *statement) siteRevision() string {
+	for _, d := range s.Predicate.BuildDefinition.ResolvedDependencies {
+		if d.Name == depSite {
+			return d.Digest["gitCommit"]
+		}
+	}
+	return ""
 }
 
 // bundle is a sigstore bundle v0.3 holding a DSSE envelope and a public key

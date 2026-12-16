@@ -19,17 +19,19 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// The committed render is the truth a candidate is checked against. promote
-// refuses a render with a site directory, so the files of a cluster's render
-// at a commit are exactly the files the commit holds in
-// deploy/clusters/<cluster>/: CI's Render job fails a pull request whose
+// The committed render is the truth a candidate is checked against. The
+// files of a cluster's render at a commit, with no site directory, are
+// exactly the files the commit holds in deploy/clusters/<cluster>/: CI's Render job fails a pull request whose
 // committed render differs from what its CUE renders, and the commit is
 // signed. cmd/render's first pass renders the same files, with the same
 // bytes, and its second pass changes only where the Applications sync from
 // and what the AppProjects allow (holos/components/promotion.cue, Sync).
 // So promote reads that tree from git objects and checks every file of both
 // artifacts against it, and a render step that lied, or was made to, is
-// refused: it cannot add, drop or change a file.
+// refused: it cannot add, drop or change a file. A render with a site
+// directory may differ from it only where the committed file holds an
+// example value, and only by a value of the site's files at the site commit
+// (substitute.go).
 
 // maxCommittedFiles bounds the committed render promote reads.
 const maxCommittedFiles = 100000
@@ -40,7 +42,29 @@ const maxCommittedFiles = 100000
 // submodule, is refused: neither artifact can hold one.
 func (c *checkout) committedTree(ctx context.Context, rev, cluster string) (map[string][]byte, error) {
 	dir := c.prefix + "deploy/clusters/" + cluster + "/"
-	out, err := c.git(ctx, "ls-tree", "-r", "-z", "--full-tree", rev, "--", dir)
+	files, err := c.tree(ctx, rev, dir)
+	if err != nil {
+		return nil, err
+	}
+	if len(files) == 0 {
+		return nil, fmt.Errorf("commit %s holds no render of %s in %s", short(rev), cluster, dir)
+	}
+	out := make(map[string][]byte, len(files))
+	for p, data := range files {
+		rel, ok := strings.CutPrefix(p, dir)
+		if !ok {
+			return nil, fmt.Errorf("git ls-tree %s: %s is not below %s", rev, p, dir)
+		}
+		out[rel] = data
+	}
+	return out, nil
+}
+
+// tree is the files at rev below each of paths, by their paths from the
+// checkout's root, read from git objects. A file that is not a regular
+// file, a link or a submodule, is refused.
+func (c *checkout) tree(ctx context.Context, rev string, paths ...string) (map[string][]byte, error) {
+	out, err := c.git(ctx, append([]string{"ls-tree", "-r", "-z", "--full-tree", rev, "--"}, paths...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -58,17 +82,14 @@ func (c *checkout) committedTree(ctx context.Context, rev, cluster string) (map[
 		if f[1] != "blob" || (f[0] != "100644" && f[0] != "100755") {
 			return nil, fmt.Errorf("%s at %s is a %s of mode %s, not a regular file", p, short(rev), f[1], f[0])
 		}
-		rel, ok := strings.CutPrefix(p, dir)
-		if !ok {
-			return nil, fmt.Errorf("git ls-tree %s: %s is not below %s", rev, p, dir)
-		}
-		entries = append(entries, entry{oid: f[2], path: rel})
-	}
-	if len(entries) == 0 {
-		return nil, fmt.Errorf("commit %s holds no render of %s in %s", short(rev), cluster, dir)
+		entries = append(entries, entry{oid: f[2], path: p})
 	}
 	if len(entries) > maxCommittedFiles {
-		return nil, fmt.Errorf("commit %s holds %d files in %s", short(rev), len(entries), dir)
+		return nil, fmt.Errorf("commit %s holds %d files in %s", short(rev), len(entries), strings.Join(paths, ", "))
+	}
+	files := make(map[string][]byte, len(entries))
+	if len(entries) == 0 {
+		return files, nil
 	}
 	var in bytes.Buffer
 	for _, e := range entries {
@@ -83,7 +104,6 @@ func (c *checkout) committedTree(ctx context.Context, rev, cluster string) (map[
 		return nil, fmt.Errorf("git cat-file --batch: %w: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	r := bufio.NewReader(&stdout)
-	files := make(map[string][]byte, len(entries))
 	for _, e := range entries {
 		header, err := r.ReadString('\n')
 		if err != nil {
@@ -207,7 +227,11 @@ func (p *problems) err(what string) error {
 //     allowing the trusted repositories alone, the platform's project, the
 //     root's, the apps artifact too, with no signature keys, which Argo CD
 //     does not check on an OCI source. Nothing else may differ.
-func checkRender(committed, comps, apps map[string][]byte, t renderTarget) error {
+//
+// With sub, for a candidate rendered with a site directory, each file and
+// document may differ from the committed one at its example values, as sub
+// records (substitute.go), and nowhere else.
+func checkRender(committed, comps, apps map[string][]byte, t renderTarget, sub *substitution) error {
 	argo := map[string][]any{}
 	var p problems
 	for _, file := range sortedKeys(committed) {
@@ -223,6 +247,10 @@ func checkRender(committed, comps, apps map[string][]byte, t renderTarget) error
 		switch {
 		case !ok:
 			p.add("%s is committed but not in the components artifact", file)
+		case sub != nil:
+			if err := sub.match(file, string(committed[file]), string(got)); err != nil {
+				p.add("the components artifact's %v", err)
+			}
 		case !bytes.Equal(got, committed[file]):
 			p.add("%s in the components artifact is not the committed file", file)
 		}
@@ -295,7 +323,7 @@ func checkRender(committed, comps, apps map[string][]byte, t renderTarget) error
 			continue
 		}
 		for i := range want {
-			if err := sameArgoDoc(want[i], got[i], t, project, dirs); err != nil {
+			if err := sameArgoDoc(file, want[i], got[i], t, project, dirs, sub); err != nil {
 				p.add("%s: %v", file, err)
 			}
 		}
@@ -310,10 +338,13 @@ func checkRender(committed, comps, apps map[string][]byte, t renderTarget) error
 
 // sameArgoDoc checks got, a document of the apps artifact, against want, the
 // committed one, moved to the components artifact.
-func sameArgoDoc(want, got any, t renderTarget, project string, dirs map[string]bool) error {
+func sameArgoDoc(file string, want, got any, t renderTarget, project string, dirs map[string]bool, sub *substitution) error {
 	w, _ := want.(map[string]any)
 	g, _ := got.(map[string]any)
 	if w == nil || g == nil {
+		if sub != nil {
+			return sub.matchDoc(file, want, got)
+		}
 		if reflect.DeepEqual(want, got) {
 			return nil
 		}
@@ -351,6 +382,12 @@ func sameArgoDoc(want, got any, t renderTarget, project string, dirs map[string]
 			return fmt.Errorf("%s allows %v, not exactly %v", name, gs["sourceRepos"], allowed)
 		}
 		spec["sourceRepos"] = gs["sourceRepos"]
+	}
+	if sub != nil {
+		if err := sub.matchDoc(file, w, g); err != nil {
+			return fmt.Errorf("%s differs from the committed one in more than where it syncs from and its example values", name)
+		}
+		return nil
 	}
 	if !reflect.DeepEqual(w, g) {
 		return fmt.Errorf("%s differs from the committed one in more than where it syncs from", name)

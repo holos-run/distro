@@ -54,6 +54,10 @@ type fixture struct {
 	main string
 	// wrapTrusted, if set, wraps the trusted repositories.
 	wrapTrusted func(opener) opener
+	// siteDir is the site's repository, if the fixture has one
+	// (addSite), and siteCommits its commits by name.
+	siteDir     string
+	siteCommits map[string]string
 }
 
 func (f *fixture) mainRef() string {
@@ -310,6 +314,9 @@ type pushOpts struct {
 	// is pushed, so it matches.
 	lieComponents func(files map[string]string)
 	lieApps       func(files map[string]string, digest string)
+	// site is the site commit of a render with a site directory, by its
+	// name in the fixture's site repository.
+	site string
 }
 
 // push pushes a candidate of the commit to candidates, as cmd/render would,
@@ -321,28 +328,44 @@ func (f *fixture) pushWith(name string, o pushOpts) candidate {
 	ctx := context.Background()
 	rev := f.commits[name]
 	co := &checkout{top: f.dir, prefix: "holos/"}
-	tag, err := co.expectedTag(ctx, rev)
+	var siteCo *checkout
+	var siteRev string
+	var annot map[string]string
+	if o.site != "" {
+		siteCo, siteRev = &checkout{top: f.siteDir}, f.siteCommits[o.site]
+		annot = map[string]string{siteAnnotation: siteRev}
+	}
+	tag, err := co.expectedTag(ctx, rev, siteCo, siteRev)
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	// The source is the fixture's checkout, where git ls-remote reads main.
 	c := candidate{Cluster: "marina", Revision: rev, Source: f.dir, Tag: tag}
+	if o.site != "" {
+		c.Site = &struct {
+			Revision string `json:"revision"`
+		}{siteRev}
+	}
 	compsFiles := f.committedComponents(rev)
 	if o.lieComponents != nil {
 		o.lieComponents(compsFiles)
 	}
-	comps := f.pushArtifact("components", rev, c.Source, tag, nil, compsFiles)
+	comps := f.pushArtifact("components", rev, c.Source, tag, annot, compsFiles)
 	c.Components = artifactRef{Repository: f.host + "/candidates/components", Digest: comps.String()}
-	annot := comps.String()
+	compsAnnot := comps.String()
 	if o.componentsAnnot != "" {
-		annot = o.componentsAnnot
+		compsAnnot = o.componentsAnnot
+	}
+	appsAnnot := map[string]string{componentsAnnotation: compsAnnot}
+	for k, v := range annot {
+		appsAnnot[k] = v
 	}
 	appsFiles := f.ociApps(comps.String())
 	appsFiles["components/argocd-apps/application-hello.yaml"] += o.appsExtra
 	if o.lieApps != nil {
 		o.lieApps(appsFiles, comps.String())
 	}
-	apps := f.pushArtifact("apps", rev, c.Source, tag, map[string]string{componentsAnnotation: annot}, appsFiles)
+	apps := f.pushArtifact("apps", rev, c.Source, tag, appsAnnot, appsFiles)
 	c.Apps = artifactRef{Repository: f.host + "/candidates/apps", Digest: apps.String()}
 	var entries []treeEntry
 	for _, files := range []map[string]string{compsFiles, appsFiles} {
@@ -843,14 +866,14 @@ func TestExpectedTag(t *testing.T) {
 	}
 	rev := git("rev-parse", "HEAD")
 	co := &checkout{top: dir}
-	got, err := co.expectedTag(context.Background(), rev)
+	got, err := co.expectedTag(context.Background(), rev, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := "00000003-20261208T153000Z-" + rev[:12]; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
-	parent, _ := co.expectedTag(context.Background(), rev+"~1")
+	parent, _ := co.expectedTag(context.Background(), rev+"~1", nil, "")
 	if parent >= got {
 		t.Errorf("the parent's tag %s does not sort before %s", parent, got)
 	}
