@@ -33,8 +33,20 @@ rules:
 - apiGroups:
   - api.holos.run
   resources:
+  - buckets
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - delete
+- apiGroups:
+  - api.holos.run
+  resources:
   - postgresinstances/status
   - valkeyinstances/status
+  - buckets/status
   verbs:
   - get
   - update
@@ -43,6 +55,7 @@ rules:
   resources:
   - postgresinstances/finalizers
   - valkeyinstances/finalizers
+  - buckets/finalizers
   verbs:
   - update
 - apiGroups:

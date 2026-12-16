@@ -192,12 +192,14 @@ pins: marina: {
 	// organization holos-api the pin makes; config is the same commit's
 	// config/, vendored (components/holos-api, vendor.sh). From 094e710 it
 	// serves Postgres and Valkey instances through the data service graphs
-	// (managed-postgres-and-valkey-on-namespaced-graphs).
+	// (managed-postgres-and-valkey-on-namespaced-graphs). From d34cc0e it
+	// serves buckets, each project's on a RustFS actor of its own
+	// (buckets-on-a-rustfs-actor-per-project).
 	holosAPI: {
-		config:  "094e7105e6cc97e7e6657941ce83264c52e80549"
+		config:  "d34cc0e9330cf74f976493e3b8e5e9b56343c1ba"
 		enabled: true
-		version: "094e710"
-		digest:  "sha256:d97172ed61fdd0e6e9abf76b0396eac54147bbae9be59156c2fe45c43e546219"
+		version: "d34cc0e"
+		digest:  "sha256:c2251c6437b4d1df1ddf45335abde9ea489b19ce1ecb63634eb6ba4017c9fe92"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
@@ -205,6 +207,12 @@ pins: marina: {
 		valkey: {
 			version: "8.1.12-alpine"
 			digest:  "sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7"
+		}
+		// The RustFS of each project's buckets (HolosAPI.buckets), the
+		// platform's RustFS release (rustfs, below) by its index digest.
+		rustfs: {
+			version: "1.0.4"
+			digest:  "sha256:ed9210d6411d77ffceb70d94b964a3cb7d225983368bc25bebe01e995293dcc2"
 		}
 	}
 

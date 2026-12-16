@@ -870,6 +870,31 @@ import (
 			}
 		}
 
+		// The Holos API server's own right in the namespace of a claim that
+		// opts in to it (#Project.holosAPI): its ClusterRole
+		// holos-api-project-secrets (config/rbac of holos-run/holos-api,
+		// components/holos-api), to make and read a bucket's connection
+		// Secret, bucket-<bucket>, here. The server reads no Secret of a
+		// namespace that does not opt in.
+		if HolosAPI.enabled && P.holosAPI {
+			RoleBinding: "\(NAME)-holos-api-project-secrets": {
+				metadata: {
+					namespace: NAME
+					labels:    Labels
+				}
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     "holos-api-project-secrets"
+				}
+				subjects: [{
+					kind:      "ServiceAccount"
+					name:      HolosAPI.server
+					namespace: HolosAPI.namespace
+				}]
+			}
+		}
+
 		// The owners' and the editors' kubectl sign-in as objects of the
 		// claim's own, where the authenticator's pin gate is on
 		// (PlatformAuthenticator.groupGrants), in place of an entry in the two

@@ -740,6 +740,13 @@ import (
 	// docker.io/valkey/valkey's tag and index digest. Their major versions
 	// are the only ones the API's instances take. A cluster that enables
 	// holos-api and sets neither renders no data service graph.
+	//
+	// rustfs is docker.io/rustfs/rustfs's tag and index digest, the image of
+	// each project's RustFS actor that holds the project's buckets
+	// (HolosAPI.buckets). A cluster that enables holos-api, runs Substrate
+	// and sets it serves buckets; without it CreateBucket is UNIMPLEMENTED.
+	// Its version is the platform's own RustFS release (rustfs, above),
+	// pinned here by digest, since Substrate takes an image only by digest.
 	holosAPI?: {
 		config:      #Commit
 		enabled:     bool
@@ -747,6 +754,7 @@ import (
 		digest?:     #Digest
 		postgresql?: #Version
 		valkey?:     #Image
+		rustfs?:     #Image
 	}
 
 	// trustManager is the chart's version, its image's, and the public CA
