@@ -234,8 +234,8 @@ pins: marina: {
 	holosAPI: {
 		config:  "728919622356c93bc1ddaf520df1b3da97c95184"
 		enabled: true
-		version: "4238ee4"
-		digest:  "sha256:a7bb927293136b5f9116eaecd13b9ffcb48497b02f72fe5b6d49e27811d2f5d5"
+		version: "42d6995"
+		digest:  "sha256:eb42704d0e0ba86990eb729a50c086cc1f45849682fe5f17805187bb46a60e12"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
