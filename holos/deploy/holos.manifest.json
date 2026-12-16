@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "b51419c21145147ea533d6d6231919a11fd904768138df1d1da6758266d7ba4d",
+  "tree": "366d3554593dd042ed7fd50ded8f7e86f263272316b67c53370ea920e643b2c6",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -11002,7 +11002,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "d216a93108a637dde0a8d3baef84c591ad728cdbceabb41256d75aa435d8047a"
+        "sha256": "4eaabf74af2b2cb85a1f451e8fce93820cfa38aa29337a65c0507e7520b27df2"
       },
       "component": "marina:app-definition"
     },
@@ -11366,7 +11366,7 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "66a22ca228c8cbdd4456d295fb2a5baa705f5d85bd12ddfd47a2a3d345cabfdd"
+        "sha256": "08583546edadf0849b3b2bc8a4b14f2371c9f387fdcb678070370f6486b02b33"
       },
       "component": "marina:argocd-apps"
     },
@@ -11478,14 +11478,14 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-kagent-crds.yaml",
       "digest": {
-        "sha256": "79c67456215ecfa2396b49fa7c202b89e45293a030874c8075d37adaa96cd105"
+        "sha256": "166e0f849a038934104dc7ebb42c5e4d760f8eddf2dbce40ed6295f968fabcd1"
       },
       "component": "marina:argocd-apps"
     },
     {
       "path": "clusters/marina/components/argocd-apps/application-kagent.yaml",
       "digest": {
-        "sha256": "fc667a2524a8887b80c846324b665eb01bf0409e2a1a9004cfa643e9f5b3a11a"
+        "sha256": "139c6e35733e5baa61eb268758f0d46b0ffbd13eb3098ec2c04a8ec2cb619412"
       },
       "component": "marina:argocd-apps"
     },
@@ -11576,7 +11576,7 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-product-planboard-choria.yaml",
       "digest": {
-        "sha256": "e3c6dd549d705fa186345b6502e5f9b0349523b1033dadfafad72000e283aee2"
+        "sha256": "3f0f40157b9541779102cc94cf8302a816bb0f64129187da88d6c44728f21606"
       },
       "component": "marina:argocd-apps"
     },
@@ -11602,9 +11602,23 @@
       "component": "marina:argocd-apps"
     },
     {
+      "path": "clusters/marina/components/argocd-apps/application-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "b0b65b3402512dd90024e511b201e1e206e21d313ee055456e34e136fbec7ef8"
+      },
+      "component": "marina:argocd-apps"
+    },
+    {
       "path": "clusters/marina/components/argocd-apps/application-project-previews-team.yaml",
       "digest": {
-        "sha256": "e2076488bae82d2ba73fbb71cbb66c854e22edb795b3e04d03f0ecf9f05fb9ee"
+        "sha256": "ceefa01b415cb07d1756264f8a504fa395e6ff910b8326e7713b4eeafeb050f2"
+      },
+      "component": "marina:argocd-apps"
+    },
+    {
+      "path": "clusters/marina/components/argocd-apps/application-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "95c13ee252f96c9b8127554a88cc59185c7a38c84b2340938c213a4262deabbd"
       },
       "component": "marina:argocd-apps"
     },
@@ -14901,9 +14915,37 @@
       "component": "marina:keycloak-realm"
     },
     {
+      "path": "clusters/marina/components/keycloak-realm/externalsecret-seabank-user-dana-whitfield.yaml",
+      "digest": {
+        "sha256": "b3a935ff38bfa978d55990ab18eb995f69a02c40203444e958142798d2e1c8fd"
+      },
+      "component": "marina:keycloak-realm"
+    },
+    {
       "path": "clusters/marina/components/keycloak-realm/externalsecret-seabank-user-jeff.yaml",
       "digest": {
         "sha256": "fb29a717d5706fb138b72a48b2175f1a01aae93daa500e425c896cbaba21154a"
+      },
+      "component": "marina:keycloak-realm"
+    },
+    {
+      "path": "clusters/marina/components/keycloak-realm/externalsecret-seabank-user-lee-chen.yaml",
+      "digest": {
+        "sha256": "cca512868cce676be4310665666055906fc623fd391acb2eec01ea7c398ad427"
+      },
+      "component": "marina:keycloak-realm"
+    },
+    {
+      "path": "clusters/marina/components/keycloak-realm/externalsecret-seabank-user-owen-brandt.yaml",
+      "digest": {
+        "sha256": "750f055a4f392d75dd6b2a279493149a1be7463b0f230aa53e18ba1d975aa3cf"
+      },
+      "component": "marina:keycloak-realm"
+    },
+    {
+      "path": "clusters/marina/components/keycloak-realm/externalsecret-seabank-user-priya-raman.yaml",
+      "digest": {
+        "sha256": "e9303991ce9e6e7463de364d776ea0b9490f68669d277ac4076f34332d8ea1e3"
       },
       "component": "marina:keycloak-realm"
     },
@@ -14978,9 +15020,37 @@
       "component": "marina:keycloak-realm"
     },
     {
+      "path": "clusters/marina/components/keycloak-realm/password-seabank-user-dana-whitfield.yaml",
+      "digest": {
+        "sha256": "54a3d7055569ce0c41745ae0a004b923a921af89747dc15b71deb2fe9e43139e"
+      },
+      "component": "marina:keycloak-realm"
+    },
+    {
       "path": "clusters/marina/components/keycloak-realm/password-seabank-user-jeff.yaml",
       "digest": {
         "sha256": "199604e3abb505945a681e28e5bfdbfbc5490a4ed62edd0a678515845d169a0e"
+      },
+      "component": "marina:keycloak-realm"
+    },
+    {
+      "path": "clusters/marina/components/keycloak-realm/password-seabank-user-lee-chen.yaml",
+      "digest": {
+        "sha256": "4c6abd6ac6d1d8e1e6dff3f345bf13b912720e9f3cbea393490b82f5d64aea31"
+      },
+      "component": "marina:keycloak-realm"
+    },
+    {
+      "path": "clusters/marina/components/keycloak-realm/password-seabank-user-owen-brandt.yaml",
+      "digest": {
+        "sha256": "28903349dc5fabf555fdde077e5527a9765577026612bb873c2aa70ff597e61e"
+      },
+      "component": "marina:keycloak-realm"
+    },
+    {
+      "path": "clusters/marina/components/keycloak-realm/password-seabank-user-priya-raman.yaml",
+      "digest": {
+        "sha256": "05c2b9eb766c6128a9928a1cee2f32a860208b5f51f012e8d51e5aed21bc60e6"
       },
       "component": "marina:keycloak-realm"
     },
@@ -16618,14 +16688,14 @@
     {
       "path": "clusters/marina/components/project-choria/application-choria.yaml",
       "digest": {
-        "sha256": "a8c7a549b9393cfe35ab26e8b8ae16321e98194b49288500759a81f7f8561473"
+        "sha256": "a64dec98ae7b79362516faf804982dbd1cafb0d297c4b6a076a9a32e08ba0d5f"
       },
       "component": "marina:project-choria"
     },
     {
       "path": "clusters/marina/components/project-choria/appproject-choria.yaml",
       "digest": {
-        "sha256": "e2b421e727bc0276c39fd7f6b511e8490eb8989e5632d63b8f202aa4011c4c14"
+        "sha256": "05d75d89a004cd27872a05a03373179ef2a273ff4e2224565af9e5b7e24c5710"
       },
       "component": "marina:project-choria"
     },
@@ -16849,14 +16919,14 @@
     {
       "path": "clusters/marina/components/project-hello-app/application-hello-app.yaml",
       "digest": {
-        "sha256": "a98c9570ada9c0882ce08616b165905a692d757c7a393af1b6510536a8e2fcd7"
+        "sha256": "526ea1d065100ba78d7342169a7277bbe284ce25c748a3451e17a98ac294e7b6"
       },
       "component": "marina:project-hello-app"
     },
     {
       "path": "clusters/marina/components/project-hello-app/appproject-hello-app.yaml",
       "digest": {
-        "sha256": "f0da5b29e5fe7b2c930c6dd714173ec0389c26f480cf5dd86a99a987eaafa783"
+        "sha256": "0c6c6d76b90891030a0aef82880a24e8f958ca73065176a7136cce1cfba80f6d"
       },
       "component": "marina:project-hello-app"
     },
@@ -17227,14 +17297,14 @@
     {
       "path": "clusters/marina/components/project-hello-two/application-hello-two.yaml",
       "digest": {
-        "sha256": "1b28d897ac9d77d0a70a71c57405135412a2caa0991ec369c5ced077d45a09f5"
+        "sha256": "255a0df7a67f645e16cbcc5d2a4c93bebc9350b3125c82d0411e8eb0f795eb67"
       },
       "component": "marina:project-hello-two"
     },
     {
       "path": "clusters/marina/components/project-hello-two/appproject-hello-two.yaml",
       "digest": {
-        "sha256": "b6380de86c0fedb6edfb1036c82109ed1b85ebd8cfff9f17e4acb83738d7c155"
+        "sha256": "8925065174cd22284fbb05625310d4e10a6afaea0a020310894b20def5b6b68d"
       },
       "component": "marina:project-hello-two"
     },
@@ -17638,16 +17708,233 @@
       "component": "marina:project-hello-two"
     },
     {
+      "path": "clusters/marina/components/project-practice-manager/application-practice-manager.yaml",
+      "digest": {
+        "sha256": "3b3629266b8899b10cc39aa3243c1e0ccf4865396d25883fc8ea43e1bc814a8b"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/appproject-practice-manager.yaml",
+      "digest": {
+        "sha256": "00d6da0312791e217596eb25eb400aa0daa380da2517019bf83cd1ae9062c476"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/atespace-practice-manager.yaml",
+      "digest": {
+        "sha256": "74c54a55c41eae3d7a565ac6dac4248f968063631b88249aeedd3e8e2c7da425"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/authorizationpolicy-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "2a0290289c22a4959d589527b96eb5b02bac5ecce3a4d6a24d674d43b63ae1cb"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/certificate-ingress-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "1d74416e4c77ecb65f02314e7523f69dffb6992859eb0337575fc88a9caf05a7"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/certificate-practice-manager-wildcard.yaml",
+      "digest": {
+        "sha256": "1f8ff2ca3e1e14b02c3aaf4c4865333bed1a1d9c6ac72fb332029fc9f22b7a48"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/certificaterequestpolicy-ingress-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "3b0f079c6bc55935043ed37b8dd8f4ef921bda7ced5e15db61d78e0f43c88e27"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/certificaterequestpolicy-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "80ab9052e4a95706e202288984ad1cd808603b4107864ce9d60657f4a36a760f"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/clusterrole-approver-policy:ingress-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "1b724e1407dcfc954826d16b90ce61225001d42db92afcfa6b2e9d49880cd8f0"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/clusterrole-approver-policy:project-practice-manager.yaml",
+      "digest": {
+        "sha256": "2eefe56ffd965f98907f8bde08cbf7f8e53d05de56d0d4057a7c0d4a213bf3c3"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/clusterrole-seabank-authenticator-impersonator-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "b971ac63b5a677220ea06f2e95c245d960247f92f41bfc518c1560f190b06fcd"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/clusterrolebinding-approver-policy:ingress-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "804c6816077edf697a7cbc130265144f501795586c725c13f1158e5e121605d0"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/clusterrolebinding-approver-policy:project-practice-manager.yaml",
+      "digest": {
+        "sha256": "e9d8201a5dcbc5208edb184c7c6ed00dbf93d41db97452e73efa14ab5c5bd47d"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/clusterrolebinding-seabank-authenticator-impersonator-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "1d8769662dfd0b7551efd5d8ad13f8c13287a4c1449155c28948a1b482840570"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/group-practice-manager-roles-editor.yaml",
+      "digest": {
+        "sha256": "7f70cd7a539ee2e797d0a0c42be8c97dae14b4d186887e48938dc939c98e72b2"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/group-practice-manager-roles-owner.yaml",
+      "digest": {
+        "sha256": "56d36c8fda3e11f4a68d88a563087272dc649235174b76a9d76ce32e24303d27"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/group-practice-manager-roles-viewer.yaml",
+      "digest": {
+        "sha256": "5c5f260f6ad93bf977684a71a5ce1e0074d3fe9387d207ee1080d0e9f553cf83"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/groupgrant-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "79fa265ae13b8c5e3adb5edce10c54233089428615f28b7703df27510e5883d4"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/groupmembership-practice-manager-roles-owner.yaml",
+      "digest": {
+        "sha256": "8cb9e91a91568e8a8cc2a1d48752499fc701df6bdf35bf926d8d05932781431c"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/httproute-ate-practice-manager.yaml",
+      "digest": {
+        "sha256": "92b7df180e80e915921614a6c62085ca881a1b280a740327597caf5d597516fd"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/limitrange-platform-default.yaml",
+      "digest": {
+        "sha256": "2ba56d9f9e1b0bedefb3bf3b8ca0b87e6cbd1fa0441534382c16b235946a7b27"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/listenerset-ingress-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "a828542e7cc203c42dd52f82355786e2b2db3a111496c40f2da3383441a046ff"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/listenerset-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "8ae412c5df1346f55ea447170fbe0417e17c8cfb8c858e38fde194d4d5a35fc4"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/namespace-practice-manager.yaml",
+      "digest": {
+        "sha256": "e76d0807a86e4fe9cc977c6a4d4ae2d71838386a1b019bf50c08c66dcd1fac7a"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/organization-practice-manager.yaml",
+      "digest": {
+        "sha256": "a2f99e02200502713cfa640ccc7232f118a31ec0f82a18bc76d65852fcfb0c6b"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/referencegrant-project-practice-manager.yaml",
+      "digest": {
+        "sha256": "afa66978b4872b4baf99e37ac4d313841589c310c90e19e91cfd89260db65af3"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/resourcequota-platform-quota-ask-site-owners.yaml",
+      "digest": {
+        "sha256": "1b839965e8ff522ad7ab108709627bbabe823577f22505364c77e5b22fdfded8"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-editors.yaml",
+      "digest": {
+        "sha256": "a953c88c7a0857448ac3e3bf762e0ea7a9c735197bd1b48923338263f7bc5026"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/rolebinding-practice-manager-owners.yaml",
+      "digest": {
+        "sha256": "bed9a0eb3e0cb69b7f26bc10bc749d2bab5e425de12939e84bfa5955b1e5b918"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/serviceaccount-ate-client.yaml",
+      "digest": {
+        "sha256": "ae9083490c107e5ee9d8e03d5fc0aabc896dcd7b35a8f9a004df75bf39650a9a"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
+      "path": "clusters/marina/components/project-practice-manager/user-owen-brandt.yaml",
+      "digest": {
+        "sha256": "133ee6a4de8096dd047490e8f741f7a8088ef14d58b72ba61aaa4135c7c1ed32"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
       "path": "clusters/marina/components/project-previews-team/application-previews-team.yaml",
       "digest": {
-        "sha256": "a2655d8e9e962b55a9fba6a3e4d693c4cdc03b0402c10468e79f29f876636643"
+        "sha256": "81a449615536f8b247ee20def383cacfa0dd675649cd1aba9654f9741c9ee14d"
       },
       "component": "marina:project-previews-team"
     },
     {
       "path": "clusters/marina/components/project-previews-team/appproject-previews-team.yaml",
       "digest": {
-        "sha256": "e187758102532003c47b13f79322dbe5e096de9a5b3ee06f90b546ef1939a5cf"
+        "sha256": "e58c595a510f2de099cd98e770bd99abc19d459f03060dee13af9d51584651cb"
       },
       "component": "marina:project-previews-team"
     },
@@ -17874,6 +18161,244 @@
         "sha256": "90d12376f49cc3375ea9a8c485f6665d5a3a601c3a1c08287accbf0f44649083"
       },
       "component": "marina:project-previews-team"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/application-tax-assistant.yaml",
+      "digest": {
+        "sha256": "2206effd2cfb73a86f80673201fb913ca2cbd1adbb32d9dbab82fed3f2bfc67d"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/appproject-tax-assistant.yaml",
+      "digest": {
+        "sha256": "3aba67393bf2193c90f52da5f2659f07ac7e765f26a32009b8082d0b76fdf900"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/atespace-tax-assistant.yaml",
+      "digest": {
+        "sha256": "ff072777b6a908188a6c6b726c05bf2a508b0e9ff8e48137bb2e5e97bdf1e20d"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/authorizationpolicy-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "56539b01139fc93ad083b7c87524569fe8db3cc5fe0ce0ba7a45770955a6bcd2"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/certificate-ingress-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "fb9a1d58dbdd308328410e0bfdd623de790eb6f6c776a31e8ed7dc945f025d35"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/certificate-tax-assistant-wildcard.yaml",
+      "digest": {
+        "sha256": "b579a245d5c42a69609fa3505ef362ec5c05a7379027728ea1e4b2c1caa6626b"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/certificaterequestpolicy-ingress-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "6765d259daf67a8bd90446f378a4b87561f92b8c3a1b89d0171072d24f42cff4"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/certificaterequestpolicy-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "a7bb4d053dbbd76d42ea8c6c8f8d2052ec29a2f9379ce1bceae9622fd2ae7e1e"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/clusterrole-approver-policy:ingress-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "8a6de09899e3d20c70c6726b84e5be0421ca0886a9bc1979b2f8c0c7962ec5fd"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/clusterrole-approver-policy:project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "8c6935c2d0cb7a3accd82a406358451d836f79d46f7f506908701067d8dc052e"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/clusterrole-seabank-authenticator-impersonator-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "fb93042f901628b7393e8750506f1a3752493696b6e529323762efc25624ce55"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/clusterrolebinding-approver-policy:ingress-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "27dd0c089f24f3124828a6f6aee37249147ec8e826649bb3d8257620cee52562"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/clusterrolebinding-approver-policy:project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "d6124ad55f56ef1f8ceaed1256068f8272ca9703b36f036fc9ede06b77fc9bd9"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/clusterrolebinding-seabank-authenticator-impersonator-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "1f24bf10f41c9b3d9c2b6fd54010d85314c1cd9941434f91cf88434c67338db7"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/group-tax-assistant-roles-editor.yaml",
+      "digest": {
+        "sha256": "086ab6209742ea8e5a5e4c14d0c513e9e3bba522868e216d348a2ea6dbddd3a6"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/group-tax-assistant-roles-owner.yaml",
+      "digest": {
+        "sha256": "280347768cf891c8657262c18798d0bf4bfa55dcce85918fce433e46dc29f362"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/group-tax-assistant-roles-viewer.yaml",
+      "digest": {
+        "sha256": "0dafbbb73bc7090abdace3c97b071aaa3ab72ae0dba594d6c40bc8968c7775db"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/groupgrant-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "6648b5ec770d0a798d7e8f7dc19d5450592ea7a486d40dda34cdd41352bbb6ad"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/groupmembership-tax-assistant-roles-editor.yaml",
+      "digest": {
+        "sha256": "0dfdf2d178cdb55e9577dbc32a6528317492ea931881f3027048b0d2744e1c8b"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/groupmembership-tax-assistant-roles-owner.yaml",
+      "digest": {
+        "sha256": "6816f3214c4a84b42b76eb7f92690d658caae8b53aa30e5a8088701475b4dfcd"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/httproute-ate-tax-assistant.yaml",
+      "digest": {
+        "sha256": "0ce6a328d7f01819b9b8fb93a8c613317dbc11a55611b373fa192576c8a00d5c"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/limitrange-platform-default.yaml",
+      "digest": {
+        "sha256": "9f73f7a8045b3a5c4c1b9af4a76f268a0e70f212372cad722d8e7897b7aa26f3"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/listenerset-ingress-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "a64524a24a827871e7ebe200c5f3bcd681b3205337d5f67ffb521a9917eb118e"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/listenerset-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "9be60ff99e02752e0254a0b310290e7989bbe7ae3e88cb44a4c481627bdff071"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/namespace-tax-assistant.yaml",
+      "digest": {
+        "sha256": "22f3e0ce376a2b35ae4e4eabd6685b22872cf5446a137d60eed3dab3f93ec35a"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/organization-tax-assistant.yaml",
+      "digest": {
+        "sha256": "76c85d795bb119beb0784ed9635529f8039bd68414fb6f89386645d341aa0955"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/referencegrant-project-tax-assistant.yaml",
+      "digest": {
+        "sha256": "112c4940b1d61b875fdd8fa8266c9f66ec3d856c9533b4513b0ec3168747771b"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/resourcequota-platform-quota-ask-site-owners.yaml",
+      "digest": {
+        "sha256": "be6d0ed4448181f67a270bc46dc95ce0b68f635fd87447973e9c33939ee4428b"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-editors.yaml",
+      "digest": {
+        "sha256": "6ac2dfdaa6c63d5607e63ee862e5d07c5b60351893599c39a899d617094ae860"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/rolebinding-tax-assistant-owners.yaml",
+      "digest": {
+        "sha256": "8744b0ce17c4d8cf6d455c0ecc80ff3944fd40fec3b9d9d1d0c4637814514434"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/serviceaccount-ate-client.yaml",
+      "digest": {
+        "sha256": "357dd9d3837d3fcaa55d37679999ada01e83b47bc188763f0367074ced5ff041"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/user-dana-whitfield.yaml",
+      "digest": {
+        "sha256": "fab41d924e7ddd352e9bca79083dbf5018969cbc74f8a8e9c69aa0b3733fd9a0"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/user-lee-chen.yaml",
+      "digest": {
+        "sha256": "467c2530516d984446d6a1eacb71189052cdff8f2d37613f8e6d3eea36d5a7ff"
+      },
+      "component": "marina:project-tax-assistant"
+    },
+    {
+      "path": "clusters/marina/components/project-tax-assistant/user-priya-raman.yaml",
+      "digest": {
+        "sha256": "1e18514e33356299ada016b0d4f4d137df0295542b2a8a42639f3d8b9775563d"
+      },
+      "component": "marina:project-tax-assistant"
     },
     {
       "path": "clusters/marina/components/quay/authorizationpolicy-quay-redis.yaml",
@@ -19956,11 +20481,25 @@
       "component": "marina:project-hello-two"
     },
     {
+      "path": "clusters/marina/projects/practice-manager/configmap-project.yaml",
+      "digest": {
+        "sha256": "f85abeaec9c06f5adaa52cf9fc7c7dc9f01ba4e02568df0d1f7542609695556b"
+      },
+      "component": "marina:project-practice-manager"
+    },
+    {
       "path": "clusters/marina/projects/previews-team/configmap-project.yaml",
       "digest": {
         "sha256": "7acd055c76f108a6f8faebeb2bf4f1ae90407e2a7f7927f29d12edca9730ff5a"
       },
       "component": "marina:project-previews-team"
+    },
+    {
+      "path": "clusters/marina/projects/tax-assistant/configmap-project.yaml",
+      "digest": {
+        "sha256": "91331cb66646e34220c2b2ba947e863b4498e413ad0a4f6f8d4c9796c46fe4b5"
+      },
+      "component": "marina:project-tax-assistant"
     },
     {
       "path": "clusters/shipyard/components/app-definition/clusterrole-kro:app.yaml",
@@ -19986,7 +20525,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "d52bacb1fa360801c67bff48c86eefa783d77d34f6cbef335e67db098f74af77"
+        "sha256": "46e72900e3642cdfab99a410e93bf1ee585375624295a02cf8f3672e72d0d4ec"
       },
       "component": "shipyard:app-definition"
     },
@@ -33194,7 +33733,7 @@
     {
       "path": "clusters/treasury/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "d216a93108a637dde0a8d3baef84c591ad728cdbceabb41256d75aa435d8047a"
+        "sha256": "4eaabf74af2b2cb85a1f451e8fce93820cfa38aa29337a65c0507e7520b27df2"
       },
       "component": "treasury:app-definition"
     },

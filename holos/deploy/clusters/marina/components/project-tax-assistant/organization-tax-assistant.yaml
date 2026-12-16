@@ -1,0 +1,28 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    labels:
+        holos.run/project: tax-assistant
+    name: tax-assistant
+    namespace: tax-assistant
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+tax-assistant@bank.internal
+    name: tax-assistant
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin
+        - name: projectowners
+          oidcGroup: /projects/tax-assistant/roles/owner
+          role: admin
+        - name: projecteditors
+          oidcGroup: /projects/tax-assistant/roles/editor
+          repositoryPermission: write
+          role: creator
+        - name: projectviewers
+          oidcGroup: /projects/tax-assistant/roles/viewer
+          repositoryPermission: read
+          role: member
