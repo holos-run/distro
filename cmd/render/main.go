@@ -46,9 +46,9 @@
 //	site: components: ["holos-api"]
 //
 // A directory site: components leaves out, or a name with no directory, is
-// refused, and so is a cluster of the site that takes a siteOnly entry of the
-// registry the site does not list, which the render would otherwise drop with
-// its Application. The site commits the render of its own components, which
+// refused. A cluster of the site that takes a siteOnly entry of the registry
+// the site does not list renders without it, with a warning, and promote
+// refuses that render, which drops the entry and its Application. The site commits the render of its own components, which
 // promote checks every file of them against (cmd/promote, A site's own
 // components). A file adds to the module and never replaces one of its files: a
 // site file whose path the module already has is refused, and so is anything

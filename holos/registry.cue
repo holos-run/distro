@@ -521,7 +521,7 @@ registry: [
 		}]
 		syncOptions: ["RespectIgnoreDifferences=true"]
 	},
-	// holos-api is the Holos API server (components/holos-api): its
+	// holos-api is the Holos API server (the site's components/holos-api): its
 	// namespace, Deployment, Service, ServiceAccount and route, the
 	// api.holos.run CRDs and their writers' admission policy, its RBAC and
 	// the API's viewer, editor and admin ClusterRoles, its Keycloak clients
@@ -532,8 +532,11 @@ registry: [
 	// which its admission policy names, and it comes before the claims,
 	// whose RoleBindings name its ClusterRoles and whose atespaces may make
 	// it an editor. Only a cluster whose pin enables it names it
-	// (clusters.cue).
-	{name: "holos-api", priority: "optional"},
+	// (clusters.cue). Its directory is the garage site's, private
+	// (siteOnly): the module keeps only the provider's shape, HolosAPI
+	// (components/holos-api.cue), which the other components read, so the
+	// committed render holds no file of it, and the site's render adds them.
+	{name: "holos-api", priority: "optional", siteOnly: true},
 	// console-agent is the ResourceGraphDefinition of the namespaced kind
 	// ConsoleAgent (components/console-agent), from a release of
 	// holos-run/console-agent, which KRO expands into the Holos Console

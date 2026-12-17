@@ -8,6 +8,55 @@ import (
 	"testing"
 )
 
+// siteRenderVar names a site's render, the --out of go run ./cmd/render
+// --site-dir, for the tests of a site's own component (siteOnly,
+// registry.cue), such as holos-api, which the committed render does not hold.
+const siteRenderVar = "RENDERTEST_SITE_RENDER"
+
+// holosAPITrees is the directory of the cluster trees the holos-api tests
+// read: clusters/ of the site's render RENDERTEST_SITE_RENDER names. holos-api
+// is the garage site's own component (registry.cue), so the committed render
+// holds none of it, and without a site's render the tests skip. Render one as
+// docs/sites.md says, with the garage's site directory:
+//
+//	go run ./cmd/render --site-dir <site directory> --out <render directory>
+//	RENDERTEST_SITE_RENDER=<render directory> go test -run 'TestHolosAPI|TestClaude' ./holos/rendertest
+func holosAPITrees(t *testing.T) string {
+	t.Helper()
+	dir := os.Getenv(siteRenderVar)
+	if dir == "" {
+		t.Skipf("holos-api is a site's own component, which the committed render does not hold: set %s to a site's render (go run ./cmd/render --site-dir <dir> --out <dir>)", siteRenderVar)
+	}
+	trees := filepath.Join(dir, "clusters")
+	if fi, err := os.Stat(trees); err != nil || !fi.IsDir() {
+		t.Fatalf("%s=%s holds no clusters/: not a site's render", siteRenderVar, dir)
+	}
+	return trees
+}
+
+// TestSiteOnlyNotCommitted checks that the committed render holds no file of
+// a site's own component (siteOnly, registry.cue), holos-api: neither its
+// directory nor its Application, on any cluster, so the public tree carries
+// none of it and the site's render adds both (cmd/promote, A site's own
+// components).
+func TestSiteOnlyNotCommitted(t *testing.T) {
+	for _, pattern := range []string{
+		filepath.Join("..", "deploy", "clusters", "*", "components", "holos-api"),
+		filepath.Join("..", "deploy", "clusters", "*", "components", "argocd-apps", "application-holos-api.yaml"),
+	} {
+		found, err := filepath.Glob(pattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range found {
+			t.Errorf("%s is in the committed render, but holos-api is the site's own component", f)
+		}
+	}
+	if _, err := os.Stat(filepath.Join("..", "components", "holos-api")); err == nil {
+		t.Error("holos/components/holos-api is in the module, but holos-api is the site's own component, whose directory the site adds")
+	}
+}
+
 // TestHolosAPIRoles checks the Holos API's ClusterRoles, holos-api-viewer,
 // -editor and -admin (HolosAPI.roles, components/holos-api.cue), on every
 // cluster that renders holos-api: each grants verbs on the API's virtual
@@ -20,7 +69,7 @@ import (
 // not checked here.
 func TestHolosAPIRoles(t *testing.T) {
 	roles := map[string]bool{"holos-api-viewer": true, "holos-api-editor": true, "holos-api-admin": true}
-	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "holos-api"))
+	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*", "components", "holos-api"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +110,7 @@ func TestHolosAPIRoles(t *testing.T) {
 // whose server takes no --actor-listen renders none of it, and its gateway
 // names no such provider.
 func TestHolosAPIActorPlane(t *testing.T) {
-	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
+	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +250,7 @@ func TestHolosAPIActorPlane(t *testing.T) {
 // namespace alone, never a ClusterRoleBinding. A cluster whose server takes
 // no --serve-layers renders no Kind and no such grant.
 func TestHolosAPILayers(t *testing.T) {
-	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
+	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +387,7 @@ func TestHolosAPILayers(t *testing.T) {
 // serves stacks. A server without --serve-stacks renders no such route and
 // no stack Kind.
 func TestHolosAPIStacks(t *testing.T) {
-	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
+	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -427,7 +476,7 @@ func TestHolosAPIStacks(t *testing.T) {
 // at the file --gate-client-secret-file names. A server without
 // --gate-client-id renders no gate client and takes no gate flag.
 func TestHolosAPIGate(t *testing.T) {
-	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
+	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -562,7 +611,7 @@ func TestHolosAPIGate(t *testing.T) {
 // admits could reach a stack's app port with any X-Auth-Request-Email, or a
 // layer that holds the owner's credentials.
 func TestHolosAPIShim(t *testing.T) {
-	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
+	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*"))
 	if err != nil {
 		t.Fatal(err)
 	}

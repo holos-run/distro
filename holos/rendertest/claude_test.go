@@ -39,7 +39,7 @@ const (
 // the agent stack gives no secret to stacks. Every other cluster
 // renders none of them, nor their definitions.
 func TestClaudeKinds(t *testing.T) {
-	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
+	dirs, err := filepath.Glob(filepath.Join(holosAPITrees(t), "*"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestClaudeKinds(t *testing.T) {
 // tools layer's Role gets the two Secrets its parameters name; and the
 // guard's children are exactly the definitions'.
 func TestClaudeGraphDefinitions(t *testing.T) {
-	dir := filepath.Join(repoRoot(t), marinaComponent("holos-api"))
+	dir := filepath.Join(holosAPITrees(t), "marina", "components", "holos-api")
 	kinds := map[string]map[string]any{}
 	for _, o := range decodeAll(t, dir) {
 		if o["kind"] == "Kind" {
@@ -290,7 +290,7 @@ func claudeObject(t *testing.T, tmpl map[string]any, kind string, names map[stri
 // RoleBinding to another subject, a child of another name, a Role written
 // for a workspace graph, and a child in another namespace are refused.
 func TestClaudeGuardCEL(t *testing.T) {
-	dir := filepath.Join(repoRoot(t), marinaComponent("holos-api"))
+	dir := filepath.Join(holosAPITrees(t), "marina", "components", "holos-api")
 	guard := newPolicyEval(t, readYAMLMap(t, filepath.Join(dir, "validatingadmissionpolicy-kro-holos-api-guard.yaml")))
 	refused := func(what string, o map[string]any, want string) {
 		t.Helper()

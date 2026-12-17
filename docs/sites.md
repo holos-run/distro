@@ -34,9 +34,12 @@ A site directory is laid out as the garage's is:
   package holos at its root, and a file of package pins at
   `cue/pins/<cluster>.cue`. `cmd/render` takes every `*.cue` file under
   `cue/`, at any depth, and leaves out any other file, such as a
-  `cue/README.md`. A site's file adds to the module and never replaces one of
-  its files: a path the module already has is refused, and so is anything
-  under `deploy/` or `cue.mod/` (`cmd/render/main.go`, A site directory).
+  `cue/README.md`, but in a component of the site's own,
+  `cue/components/<name>/`, which it takes whole ([A site's own
+  component](#a-sites-own-component)). A site's file adds to the module and
+  never replaces one of its files: a path the module already has is refused,
+  and so is anything under `deploy/` or `cue.mod/` (`cmd/render/main.go`, A
+  site directory).
 - **`site: clusters`** names the clusters whose values the site sets, in a
   file of package holos. Each must be a cluster of the platform, defined in
   the module or in the site's own files, and a site that names none is
@@ -208,6 +211,105 @@ request, so it stays in step with the public CUE.
    `HOLOS_SITE_DIR=<site directory> go test ./providers/talos/...` checks
    every cluster's `talosvm.json` against `network.json` and each other's
    addresses.
+
+## A site's own component
+
+A component may be private to a site: its CUE, and the files it vendors,
+are in the site directory, and neither its source nor its render is in the
+fork. The garage's holos-api is one. The module keeps what its other
+components read of it and nothing more:
+
+- **Its registry entry**, marked `siteOnly: true`
+  ([`holos/registry.cue`](../holos/registry.cue)), so a cluster names it in
+  its `components`, its pin turns it on, and its sync wave holds its place.
+  A render with no site directory renders neither the component nor its
+  Application, so the committed render holds no file of it.
+- **The provider's shape** the other components read, such as `HolosAPI` in
+  [`holos/components/holos-api.cue`](../holos/components/holos-api.cue): its
+  namespace, roles, hosts and the flags other components pass for it.
+
+The site holds the component's directory whole, at
+`cue/components/<name>/`, laid out as a component in `holos/components/` is,
+with its `typemeta.yaml` and anything it vendors. `cmd/render` takes every
+regular file of a directory under `cue/components/` that the module does not
+have. The site names each such component in a file of package holos, on a
+line of its own, as promote reads it:
+
+```cue
+site: clusters: ["alpha"]
+site: components: ["holos-api"]
+```
+
+`cmd/render` refuses a directory the list leaves out and a name with no
+directory, and the module refuses a name that is no `siteOnly` entry. A site
+render warns of a cluster of the site that takes a `siteOnly` entry the site
+does not list: the platform renders such an entry only where the site lists
+it, so the render drops the component and its Application. promote refuses
+that render, since its Applications leave the entry's sync wave unused. A
+fork that marks a component `siteOnly`, or names a new one on a cluster,
+before the site adds it, stops that cluster's promotions there, and the
+cluster keeps what it runs until the site catches up. A site that only
+shows the way, such as `examples/site`, still renders.
+
+### The site commits the component's render
+
+Nothing in the fork's signed commit says what a site's own component
+renders, so the signed site commit must. The site commits the component's
+render, as the fork commits its own, at
+`deploy/clusters/<cluster>/components/<name>/` of the site directory, laid
+out as `holos/deploy/clusters/<cluster>/` is. The garage's site directory
+writes it with its `render/render-site --distro <fork checkout>`, which runs
+`go run ./cmd/render --site-dir <site> --out <tmp>` and copies
+`clusters/<cluster>/components/<name>/` of each component of its own;
+`--check` fails when the committed render is not current, and the site's CI
+runs it. The render is the fork commit's as much as the site's: after a fork
+change that changes the component's render, such as its pin, render the site
+again and commit, and until then promote refuses the pair and the cluster
+keeps what it runs.
+
+The render worker's promote (`cmd/promote/sitecomponents.go`) takes a file
+the committed render lacks only where:
+
+- the site commit lists the component in `site: components` and the cluster
+  in `site: clusters`, each on a line of its own at the top level of a file,
+  outside any block and any string, and holds `cue/components/<name>/` with
+  a CUE file in it;
+- the fork commit's `holos/registry.cue` marks the name `siteOnly` on an
+  entry of its own line, `{name: "<name>", ..., siteOnly: true}`, the only
+  entry of that name, and the fork commit holds no
+  `holos/components/<name>/`, and its committed render of the cluster no file
+  below `components/<name>/` and no `application-<name>.yaml`, so a site
+  cannot take a public component's name;
+- the files below `components/<name>/` of the components artifact are
+  exactly those of the site commit's
+  `deploy/clusters/<cluster>/components/<name>/`, byte for byte, none more and
+  none fewer, and none is an Application or AppProject;
+- its Application, `application-<name>.yaml` beside the root Application's,
+  is the committed Applications' own template, the one most of them share
+  with no `ignoreDifferences`, with the component's name, directory and sync
+  wave in its place, moved to the components artifact as every committed
+  Application is. Its wave is the one the registry keeps for it, a wave no
+  committed Application holds: the site's components the cluster renders take
+  the unused waves in the registry's order, and every wave below the last
+  committed one must then be held. A site's component never takes a wave
+  after the last committed one, so the signed distro commit decides which
+  clusters take it: a `siteOnly` entry is never a cluster's last
+  component in the registry.
+
+Every other file is checked against the committed render as before. The
+strings of `cue/components/` are code, not the site's values, and give no
+value in place of an example.
+
+A site's own component keeps the fork's tests of it, which read a site's
+render when `RENDERTEST_SITE_RENDER` names it and skip otherwise:
+
+```bash
+go run ./cmd/render --site-dir <site directory> --out <render directory>
+RENDERTEST_SITE_RENDER=<render directory> go test -run 'TestHolosAPI|TestClaude' ./holos/rendertest
+```
+
+The garage's `render/render-site --distro <fork checkout> --check --rendertest`
+does both.
 
 ## What the fork commits
 
