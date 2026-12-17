@@ -130,11 +130,24 @@
 //     of the example's kind and a value the site gives at the site commit,
 //     read from git objects of --site: a string of network.json or of the
 //     cluster's clusters/<cluster>/*.json, or a string literal of
-//     cue/**/*.cue, or an IPv4 address in a first/last or start/stop range
-//     they give, or in a CIDR they give but for its network and broadcast
-//     addresses. A YAML file must also decode to the same data, its scalars
-//     of the same types (substitute.go). Its detail counts the values
-//     replaced, and names none.
+//     cue/**/*.cue but cue/components/, or an IPv4 address in a first/last
+//     or start/stop range they give, or in a CIDR they give but for its
+//     network and broadcast addresses. A YAML file must also decode to the
+//     same data, its scalars of the same types (substitute.go). A render
+//     with a site directory may add files only for a component of the
+//     site's own, one the site commit lists in site: components, with its
+//     directory cue/components/<name>/, where it lists the cluster in site:
+//     clusters, and the distro commit's registry.cue marks siteOnly while
+//     its committed render holds no file of that name: files below
+//     components/<name>/ of the components artifact, exactly those the site
+//     commit holds in deploy/clusters/<cluster>/components/<name>/, byte for
+//     byte, none an Application or AppProject, and the component's
+//     Application, application-<name>.yaml beside the root's, which is the
+//     committed Applications' template with the component's name, directory
+//     and the sync wave the registry keeps for it, syncing components/<name>
+//     of the components artifact at its digest (sitecomponents.go). Its
+//     detail counts the values replaced and the files added, and names no
+//     value.
 //  3. signed-commit: git verify-commit of the revision, with a keyring of the
 //     keys in holos/signing-keys/ at main's head alone, the maintainer's and
 //     GitHub's web-flow key, so a merge in GitHub's UI passes. gpg's status

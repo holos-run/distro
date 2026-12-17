@@ -36,10 +36,23 @@
 //
 // Only the CUE files are taken: every *.cue file under cue/, at any depth, at
 // the same path below the module's root. Any other file there, such as
-// cue/README.md, is left out, even where the module has its path. A CUE file
-// adds to the module and never replaces one of its files: a site CUE file
-// whose path the module already has is refused, and so is anything under
-// deploy/ or cue.mod/. A site with no CUE file is refused. A site directory
+// cue/README.md, is left out, even where the module has its path, but in a
+// component of the site's own: a directory cue/components/<name>/ whose
+// components/<name> the module does not have is the site's whole, and every
+// regular file of it is taken, such as its typemeta.yaml and what it
+// vendors. Such a component is a registry entry the module marks siteOnly,
+// and the site names each in a file of package holos, which promote reads:
+//
+//	site: components: ["holos-api"]
+//
+// A directory site: components leaves out, or a name with no directory, is
+// refused, and so is a cluster of the site that takes a siteOnly entry of the
+// registry the site does not list, which the render would otherwise drop with
+// its Application. The site commits the render of its own components, which
+// promote checks every file of them against (cmd/promote, A site's own
+// components). A file adds to the module and never replaces one of its files: a
+// site file whose path the module already has is refused, and so is anything
+// under deploy/ or cue.mod/. A site with no CUE file is refused. A site directory
 // in the git checkout, or whose cue/ is, links resolved, is refused: a site's
 // values are never in a checkout.
 //

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -15,17 +16,38 @@ import (
 // out as the module is.
 const siteCUE = "cue"
 
-// site is a site directory's CUE files.
+// site is a site directory's CUE files, and the files of its own components.
 type site struct {
 	dir   string   // the site's cue/, absolute and with its links resolved
-	files []string // each *.cue file under dir, relative to it, slash-separated, sorted
+	files []string // each file taken from dir, relative to it, slash-separated, sorted
+	// components are the site's own components, sorted: each directory
+	// cue/components/<name>/ whose components/<name> the module does not
+	// have.
+	components []string
 }
 
-// readSite lists the CUE files of the site in dir, every *.cue file under its
-// cue/ at any depth, and leaves out any other file, such as a README, which
-// the module may have at the same path. It refuses a site directory in the
-// checkout whose root is top, and a CUE file that would replace a file of the
-// module in holos, or anything under deploy/ or cue.mod/.
+// siteComponent is the name of the site's own component that rel, a path
+// under the site's cue/, is in, or empty: rel is components/<name>/..., and
+// the module in holos has no components/<name>.
+func siteComponent(rel, holos string) string {
+	parts := strings.Split(rel, "/")
+	if len(parts) < 3 || parts[0] != "components" {
+		return ""
+	}
+	if _, err := os.Lstat(filepath.Join(holos, "components", parts[1])); err == nil {
+		return ""
+	}
+	return parts[1]
+}
+
+// readSite lists the files the site in dir adds to the module: every *.cue
+// file under its cue/ at any depth, and every regular file of a component of
+// its own, a directory cue/components/<name>/ the module does not have, such
+// as the component's typemeta.yaml and the files it vendors. It leaves out any
+// other file, such as a README, which the module may have at the same path.
+// It refuses a site directory in the checkout whose root is top, and a file
+// that would replace a file of the module in holos, or anything under deploy/
+// or cue.mod/.
 func readSite(dir, holos, top string) (*site, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -45,6 +67,7 @@ func readSite(dir, holos, top string) (*site, error) {
 		return nil, fmt.Errorf("%s is in the git checkout %s; keep a site's values outside it, so none can be committed", filepath.Join(dir, siteCUE), top)
 	}
 	s := &site{dir: cue}
+	components := map[string]bool{}
 	err = filepath.WalkDir(cue, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -58,7 +81,8 @@ func readSite(dir, holos, top string) (*site, error) {
 		if top == "deploy" || top == "cue.mod" {
 			return fmt.Errorf("site file %s: a site adds CUE to the module, not to its %s/", path, top)
 		}
-		if d.IsDir() || filepath.Ext(rel) != ".cue" {
+		own := siteComponent(rel, holos)
+		if d.IsDir() || (own == "" && filepath.Ext(rel) != ".cue") {
 			return nil
 		}
 		if !d.Type().IsRegular() {
@@ -68,16 +92,47 @@ func readSite(dir, holos, top string) (*site, error) {
 			return fmt.Errorf("site file %s: the module has %s already; a site adds files and replaces none", path, rel)
 		}
 		s.files = append(s.files, rel)
+		if own != "" {
+			components[own] = true
+		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	if len(s.files) == 0 {
+	if !slices.ContainsFunc(s.files, func(f string) bool { return filepath.Ext(f) == ".cue" }) {
 		return nil, fmt.Errorf("site directory %s: no CUE file in its %s/", dir, siteCUE)
 	}
 	sort.Strings(s.files)
+	for c := range components {
+		s.components = append(s.components, c)
+	}
+	sort.Strings(s.components)
 	return s, nil
+}
+
+// checkSiteComponents checks that the components a site lists in site:
+// components are exactly its own components, the directories it adds under
+// cue/components/: promote reads the list from the site commit, and the
+// platform renders a site's component only where the list names it, so a
+// directory the list leaves out would never render, and a name with no
+// directory would render the module's nothing.
+func checkSiteComponents(listed, own []string) error {
+	l := slices.Sorted(slices.Values(listed))
+	if len(slices.Compact(slices.Clone(l))) != len(l) {
+		return fmt.Errorf("site: components names a component twice: %s", strings.Join(listed, ", "))
+	}
+	for _, c := range l {
+		if !slices.Contains(own, c) {
+			return fmt.Errorf("site: components names %s, but the site has no directory cue/components/%s/ of its own", c, c)
+		}
+	}
+	for _, c := range own {
+		if !slices.Contains(l, c) {
+			return fmt.Errorf("the site's cue/components/%s/ is a component of its own, which site: components does not name", c)
+		}
+	}
+	return nil
 }
 
 // module makes dir a copy of the module in holos, every directory and regular

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -308,7 +309,7 @@ func (r *renderer) prepareSite(ctx context.Context, s *site) (_ *siteModule, err
 	if err := r.vet(ctx, m.dir, m.paths); err != nil {
 		return nil, err
 	}
-	if m.clusters, err = r.siteClusters(ctx, m.dir, m.paths); err != nil {
+	if m.clusters, err = r.siteClusters(ctx, m.dir, m.paths, s.components); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -392,23 +393,59 @@ func (r *renderer) checkExamples(clusters []string, out string) error {
 }
 
 // siteClusters is site.clusters of the module in dir: the clusters the site
-// sets the values of, each a cluster of the platform.
-func (r *renderer) siteClusters(ctx context.Context, dir string, paths *pathMap) ([]string, error) {
+// sets the values of, each a cluster of the platform. It checks too that
+// site.components names exactly own, the site's own components
+// (checkSiteComponents), and that no cluster of the site takes a siteOnly
+// entry of the registry that site.components leaves out
+// (checkSiteOnlyTaken).
+func (r *renderer) siteClusters(ctx context.Context, dir string, paths *pathMap, own []string) ([]string, error) {
 	var stdout bytes.Buffer
 	c := r.command(ctx, dir, paths, "cue", "export", ".", "--out", "json",
-		"-e", `{listed: *site.clusters | [], defined: [for k, _ in clusters {k}]}`)
+		"-e", `{listed: *site.clusters | [], defined: [for k, _ in clusters {k}], components: *site.components | [], siteOnly: {for k, v in clusterRegistry {(k): [for C in v if C.siteOnly {C.name}]}}}`)
 	c.Stdout = &stdout
 	if err := r.runCommand(c); err != nil {
 		return nil, fmt.Errorf("reading site.clusters: %w", err)
 	}
 	var v struct {
-		Listed  []string `json:"listed"`
-		Defined []string `json:"defined"`
+		Listed     []string            `json:"listed"`
+		Defined    []string            `json:"defined"`
+		Components []string            `json:"components"`
+		SiteOnly   map[string][]string `json:"siteOnly"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &v); err != nil {
 		return nil, fmt.Errorf("reading site.clusters: %w", err)
 	}
-	return checkSiteClusters(v.Listed, v.Defined)
+	if err := checkSiteComponents(v.Components, own); err != nil {
+		return nil, err
+	}
+	clusters, err := checkSiteClusters(v.Listed, v.Defined)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkSiteOnlyTaken(clusters, v.Components, v.SiteOnly); err != nil {
+		return nil, err
+	}
+	return clusters, nil
+}
+
+// checkSiteOnlyTaken refuses a site whose cluster takes a siteOnly entry of
+// the registry, taken[cluster], that listed, the site's site: components,
+// leaves out. The platform renders such an entry only where the site lists
+// it (Rendered, registry.cue), so without the refusal the site's render would
+// drop the component and its Application, and Argo CD would stop managing
+// what it deployed. That is what a distro would do that marks a component
+// siteOnly, or names a new one on a cluster, before the site adds it: the
+// render stops there, and the cluster keeps what it runs until the site
+// catches up.
+func checkSiteOnlyTaken(clusters, listed []string, taken map[string][]string) error {
+	for _, c := range clusters {
+		for _, n := range taken[c] {
+			if !slices.Contains(listed, n) {
+				return fmt.Errorf("cluster %s takes %s, a site's own component (siteOnly, registry.cue), which the site's site: components does not list: the render would drop it from %s; add its directory cue/components/%s/ to the site and list it", c, n, c, n)
+			}
+		}
+	}
+	return nil
 }
 
 // checkSiteClusters is listed, the site's clusters, when it names at least one

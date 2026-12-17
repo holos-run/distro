@@ -131,11 +131,28 @@ and promote's `committed-render` gate checks the substitution.
   each value in its place is of the example's kind and one the site's files
   give as a value at the site commit: a string of `network.json` or of the
   cluster's own `clusters/<cluster>/*.json`, or a string literal of
-  `cue/**/*.cue`, never a key, a comment or prose; an IPv4 address may also
-  be in one of their ranges, or in one of their CIDRs but for its network
-  and broadcast addresses. Two example values may not stand for one value,
-  and a YAML file must decode to the same data with the same scalar types
-  (`cmd/promote/substitute.go`). The floor orders the pair: the distro commit
+  `cue/**/*.cue` but `cue/components/`, never a key, a comment or prose; an
+  IPv4 address may also be in one of their ranges, or in one of their CIDRs
+  but for its network and broadcast addresses. Two example values may not
+  stand for one value, and a YAML file must decode to the same data with the
+  same scalar types (`cmd/promote/substitute.go`). The render may add files
+  only for a component of the site's own ([A site's own
+  component](sites.md#a-sites-own-component)): one the site commit lists in
+  `site: components`, with its directory `cue/components/<name>/`, where the
+  commit lists the cluster in `site: clusters`. Its files go below
+  `components/<name>/` of the components artifact, and are exactly the
+  files the site commit holds for it in
+  `deploy/clusters/<cluster>/components/<name>/`, byte for byte, none more
+  and none fewer; the fork commit's `holos/registry.cue` must mark the name
+  `siteOnly`, and its committed render hold no file of that name. Its
+  Application, `application-<name>.yaml` beside the root Application's, must
+  be the committed Applications' template with the component's name,
+  directory and the sync wave the registry keeps for it, syncing that
+  directory of the components artifact at its digest
+  (`cmd/promote/sitecomponents.go`). Nothing else may be added. A render with
+  the site refuses a cluster that takes a `siteOnly` component the site does
+  not list, so a fork that drops a component before the site adds it stops
+  the cluster's renders rather than pruning it. The floor orders the pair: the distro commit
   descends from the floor's, and the site commit from the floor's site
   commit. A render with no site cannot follow one with it.
 - **No site value in a public place.** The worker sets no commit status and
