@@ -31,13 +31,12 @@ import (
 // The definition is vendored, unmodified, in vendor/<release>/ by vendor.sh,
 // for the release the cluster pins (pins.consoleAgent):
 //
-//	0.3.0/console-agent-rgd.yaml sha256:bde852bca44af758fd143c1edf2c511191b6cf554df91f8106e3180b2acd8fa9
+//	0.4.0/console-agent-rgd.yaml sha256:8ce043a80a513dd5f0d3d394926359d5018fd3febb9a290e8ddddd674fa01e83
 //
-// v0.3.0 attaches console-agent.yaml alone, so vendor.sh rendered its
-// definition from it with console-agent's scripts/render-rgd and checked it
-// with scripts/check-rgd, as a release from v0.4.0 on does before it
-// attaches the file. It runs v0.3.0's image, by the digest v0.3.0's
-// console-agent.yaml pins.
+// v0.4.0 attaches console-agent-rgd.yaml, which its release renders from
+// its console-agent.yaml with scripts/render-rgd and checks with
+// scripts/check-rgd, and vendor.sh downloads it. It runs v0.4.0's image, by
+// the digest v0.4.0's console-agent.yaml pins.
 //
 // The definition's templates are the objects of the release's
 // console-agent.yaml, unchanged, and none reads the instance, which has no

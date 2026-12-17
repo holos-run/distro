@@ -108,7 +108,7 @@ spec:
                         containers:
                             - args:
                                 - --health-addr=:8080
-                              image: ghcr.io/holos-run/console-agent@sha256:9c0061210ba6cc8d22ed81ce833ad3262bb8aad8eff9368a4879f8b5ce3846b3
+                              image: ghcr.io/holos-run/console-agent@sha256:a91cb11a645b07b9ccc0e7a824838f61aee1c9e10d9b6d78a62ab41dc8d581af
                               livenessProbe:
                                 failureThreshold: 3
                                 httpGet:

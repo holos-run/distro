@@ -171,8 +171,8 @@ pins: marina: {
 	}
 
 	// The Holos Console agent's ConsoleAgent kind, from console-agent's
-	// v0.3.0 (components/console-agent.cue).
-	consoleAgent: version: "0.3.0"
+	// v0.4.0 (components/console-agent.cue).
+	consoleAgent: version: "0.4.0"
 
 	// KRO v0.10.0, registry.k8s.io/kro/kro, which the kro component runs
 	// with aggregated roles for its children's kinds alone (pins.cue).
