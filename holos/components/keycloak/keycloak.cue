@@ -94,7 +94,7 @@ let PostgreSQLImage = "ghcr.io/cloudnative-pg/postgresql:\(Cluster.pins.keycloak
 // Cluster kind does not hide.
 let Sizing = Cluster.sizing
 
-holos: spec: artifacts: [(#ResourcesArtifact & {
+holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
 		// The database: one instance, one volume on the default class
 		// (Storage), and a bootstrap initdb that creates the keycloak database
@@ -356,4 +356,4 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		namespace: Namespace
 		username:  Owner
 	}).resources
-}).artifact]
+}).tasks

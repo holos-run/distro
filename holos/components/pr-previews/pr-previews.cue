@@ -58,10 +58,10 @@ let InternetEgress = {
 	ports: [{protocol: "TCP", port: 443}]
 }
 
-// The artifact, only where the cluster takes the component, which it names
-// only where the pin is set (clusters.cue); cue vet's instance, for the
-// default cluster, renders nothing.
-holos: spec: artifacts: [if PP.enabled {(#ResourcesArtifact & {
+// The tasks, only where the cluster takes the component, which it names
+// only where the pin is set (clusters.cue); elsewhere the TaskSet has no
+// tasks.
+holos: spec: tasks: {if PP.enabled {(#ResourcesTasks & {
 	resources: {
 		// Outside the mesh: nothing calls the controller, and its
 		// NetworkPolicy, below, is its boundary.
@@ -359,4 +359,4 @@ holos: spec: artifacts: [if PP.enabled {(#ResourcesArtifact & {
 		source:    Platform
 		secrets: [T.minted]
 	}).resources
-}).artifact}]
+}).tasks}}
