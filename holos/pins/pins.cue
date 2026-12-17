@@ -656,8 +656,8 @@ import (
 	// signature at the digest, as that repository's README.md, Verify, says.
 	start: #Image
 
-	// substrate is the holos-run fork's commit, the same on every cluster,
-	// whose files vendor/substrate holds (go generate ./...,
+	// substrate is the holos-run fork's commit, whose files
+	// vendor/substrate/<commit> holds (go generate ./...,
 	// cmd/vendor-substrate) and the substrate component renders from, the
 	// version its images are published under, and their digests, which
 	// components read as Substrate.

@@ -40,7 +40,7 @@ git status
 kubectl, at the versions the committed manifests were rendered with, checks
 each against its SHA-256, and puts them in `.tools/bin` at the top of the
 clone. The Substrate files one component renders from are committed in
-`holos/vendor/substrate/`, so there is nothing else to fetch. It takes under a minute
+`holos/vendor/substrate/<commit>/`, so there is nothing else to fetch. It takes under a minute
 and can be run again at any time; it downloads only what is missing.
 
 `render.sh` checks those tools first, and stops there,
