@@ -58,7 +58,7 @@ let offControlPlane = {
 let Ceph = Cluster.cephCluster
 let Share = Cluster.storage.ceph
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: CephCSINamespace
 	chart: {
 		name:    "ceph-csi-rbd"
@@ -178,4 +178,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			spec: template: spec: containers: [{name: "csi-snapshotter", "$patch": "delete"}]
 		})
 	}]
-}).artifact]
+}).tasks

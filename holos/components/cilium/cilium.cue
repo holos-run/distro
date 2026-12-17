@@ -25,7 +25,7 @@ let offControlPlane = {
 	operator: "DoesNotExist"
 }
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: CiliumNamespace
 	chart: {
 		name:    "cilium"
@@ -117,4 +117,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 		}]
 		operator: replicas: Cluster.sizing.replicas.ciliumOperator
 	}
-}).artifact]
+}).tasks

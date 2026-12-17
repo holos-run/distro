@@ -14,7 +14,7 @@ import "encoding/yaml"
 // there.
 let Pins = Cluster.pins.approverPolicy
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: PrivateCA.namespace
 	chart: {
 		name:    "oci://quay.io/jetstack/charts/cert-manager-approver-policy"
@@ -67,4 +67,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			})
 		},
 	]
-}).artifact]
+}).tasks

@@ -44,7 +44,7 @@ let ServerActionGroups = [
 	"temporal.io",
 ]
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: ArgoCD.namespace
 	chart: {
 		name:    "argo-cd"
@@ -566,4 +566,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			patch: json.Marshal([{op: "add", path: "/data/helm.valuesFileSchemes", value: ""}])
 		}]
 	}
-}).artifact]
+}).tasks
