@@ -6106,10 +6106,11 @@ it: its own namespace `holos-api`, its zone `*.stacks.<ingress domain>` on
 the ingress Gateway's listener `stacks` with its own wildcard certificate,
 its SPIFFE ID on the Substrate router's allowed list, its login audience
 `holos-api` and its own Keycloak clients. `HolosAPI`
-(`components/holos-api.cue`) holds the names; the `holos-api` component
-renders the server, the `api.holos.run` CRDs, the writers' admission policy
+(`components/holos-api.cue`) holds the names; the `holos-api` component, which
+is the garage site's own and private (`siteOnly` in `registry.cue`;
+`docs/sites.md`, A site's own component), renders the server, the `api.holos.run` CRDs, the writers' admission policy
 and the server's RBAC, vendored from holos-api's `config/` by
-`components/holos-api/vendor.sh`, the API's viewer, editor and admin
+`cue/components/holos-api/vendor.sh` of the site directory, the API's viewer, editor and admin
 ClusterRoles, and the clients `holos-api-login` (device grant) and
 `holos-api-mcp` (authorization code to a loopback redirect), each adding the
 audience `holos-api` to its tokens. Where it runs, every claim's owners,
@@ -6127,7 +6128,8 @@ its repository and its push robot, whose credential is the Secret
    which prints the tag and the index digest. The Docker daemon must trust
    the cluster's private root.
 2. If holos-api's `config/` changed, vendor the commit:
-   `components/holos-api/vendor.sh <holos-api clone> <commit>`, and set
+   `cue/components/holos-api/vendor.sh <holos-api clone> <commit>` in the
+   garage's site directory, and set
    `holosAPI.config` to it.
 3. Set `holosAPI.version` and `holosAPI.digest` to the push's tag and
    digest, and `enabled: true`, and render. The cluster then names
@@ -6198,7 +6200,7 @@ and the pin sets `holosAPI.layers: true`, which says the image serves them:
   its data services, and gets an in-project name and egress through the
   actor plane.
 - **The platform's layer kinds.** `onyx-data` and `onyx-workers`, Kinds in
-  `holos-api` that Argo CD syncs (`components/holos-api/onyx.cue`). Each is
+  `holos-api` that Argo CD syncs (the site's `cue/components/holos-api/onyx.cue`). Each is
   the onyx-foss fork's `deployment/holos/kinds/<kind>.yaml` on its `holos`
   branch, field for field in spec, with its images pinned by digest there;
   a change to one goes to both. `onyx-workers` names the credential
@@ -6229,7 +6231,7 @@ Stacks (`HolosAPI.stacks`) are on where layers are and the pin sets
   which the Gateway prefers over the wildcard. Where the gate is off
   (below), the plane answers a stack's host 404.
 - **The platform's stack kind.** `onyx-app`, a Kind in `holos-api` that Argo
-  CD syncs (`components/holos-api/onyx.cue`), the onyx-foss fork's
+  CD syncs (the site's `cue/components/holos-api/onyx.cue`), the onyx-foss fork's
   `deployment/holos/kinds/onyx-app.yaml` field for field in spec. Its `api`
   and `mcp` containers take the stack's own image; `web` is one a stack may
   replace. It takes the data layer's secret `onyx-member`, the members'

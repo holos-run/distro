@@ -17,6 +17,14 @@ import (
 // audience and Keycloak clients. It reads nothing of MachinesAPI, and
 // MachinesAPI nothing of it.
 //
+// This file is the provider's shape, which the other components read. The
+// component itself, components/holos-api/ with its onyx kinds, data service
+// graphs and the config/ of holos-run/holos-api it vendors, is the garage
+// site's own and private: its directory is the site directory's
+// cue/components/holos-api/, which cmd/render --site-dir adds, and the
+// registry marks it siteOnly (registry.cue), so the committed render holds
+// none of it (docs/sites.md, A site's own component).
+//
 // The component is behind its cluster's pin, holosAPI (pins/<cluster>.cue):
 // a cluster renders it only where the pin sets enabled, which needs the
 // image's digest, and names holos-api in its components then
