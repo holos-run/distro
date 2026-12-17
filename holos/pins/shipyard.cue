@@ -282,8 +282,8 @@ pins: shipyard: {
 	// The render worker (components/render-worker.cue), from the Publish
 	// images workflow's run of images/render-worker at this version.
 	renderWorker: {
-		version: "0.4.1"
-		digest:  "sha256:3d9a193bf30683540368e2b2cc7050e367f40558d010d694f907e3ca2d94a195"
+		version: "0.4.2"
+		digest:  "sha256:a789969919128e9b18791eeec1fc1cc4d10b1538abeee364ebbc10cb7d07b803"
 	}
 
 	temporalWorkerController: {
