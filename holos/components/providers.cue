@@ -63,9 +63,9 @@ AllProviderPlatforms: {for N, P in AllProviders {(N): P.platform}}
 
 // ProvidersChecked is whether the cluster's providers pass every rule of
 // apps.#Check, and ProvidersFailure, where they do not, the sentence that
-// names the rules that fail. The kro component renders its artifact only
-// where they pass, and ProvidersFailure in its place otherwise, which fails
-// the render with the sentence (components/kro). A rule that fails conflicts
+// names the rules that fail. The kro component renders its tasks only
+// where they pass, and a task whose value is ProvidersFailure otherwise,
+// which fails the render with the sentence (components/kro). A rule that fails conflicts
 // with true in Providers.checks, so its own sentence is an error that a
 // comprehension over the checks passes over: the rules that pass are counted
 // instead, and cue export -e Providers.checks ./components/kro prints why

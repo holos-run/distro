@@ -16,7 +16,7 @@ let Pins = Cluster.pins.metricsServer
 // other cluster add-ons Talos's API server already trusts.
 MetricsServerNamespace: "kube-system"
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: MetricsServerNamespace
 	chart: {
 		name:    "metrics-server"
@@ -41,4 +41,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 		// default --kubelet-preferred-address-types.
 		args: ["--kubelet-insecure-tls"]
 	}
-}).artifact]
+}).tasks
