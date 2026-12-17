@@ -43,7 +43,7 @@ cluster that runs the worker).
 | Poll schedule | `poll-main-<cluster>`, one per target, made or updated by the promote worker when it starts: runs `PollMain` every 5 minutes |
 | Push webhook | Deployment `render-hook` in the namespace `seabank-render-hook`, behind `render-worker.<domain>` on the ingress gateway: `render-worker hook` |
 | Hook's Temporal client | the Keycloak Client `temporal-hook-seabank-render`, in the group `/platform/render/temporal/hook`, which holds `seabank-render:write` alone; its token is the Secret `seabank-render-hook-temporal-token` in `seabank-render-hook` |
-| Site | `RenderWorker.sites`: marina renders with the garage's site directory, `ssh://git@github.com/holos-run/garage-site.git` ([The site](#the-site)) |
+| Site | `RenderWorker.sites`: marina and shipyard render with the garage's site directory, `ssh://git@github.com/holos-run/garage-site.git` ([The site](#the-site)) |
 | Site's read credential | the Secret `garage-site-read` in `seabank-render`, of type `kubernetes.io/ssh-auth`, key `ssh-privatekey`: a read-only deploy key of holos-run/garage-site alone, made by hand |
 | Site's webhook secret | the Secret `render-hook-site` in `seabank-render-hook`, key `secret`, made by hand |
 
@@ -87,13 +87,27 @@ system's and shipyard's own: Go reads every file in `SSL_CERT_DIR`.
 ### The site
 
 A target in `RenderWorker.sites` renders with a site directory
-([`sites.md`](sites.md)), a private repository: marina, with the garage's,
-holos-run/garage-site. Its render is of a pair, a distro commit and a site
-commit, and its tag, its candidate and its attestation name both
-(`cmd/render`, Two artifacts; `cmd/promote`, The attestation). The site sets
-marina's own addresses, which the committed render holds only as example
-values, so its render differs from the committed render at those values,
-and promote's `committed-render` gate checks the substitution.
+([`sites.md`](sites.md)), a private repository: marina and shipyard, with
+the garage's, holos-run/garage-site. Its render is of a pair, a distro
+commit and a site commit, and its tag, its candidate and its attestation
+name both (`cmd/render`, Two artifacts; `cmd/promote`, The attestation).
+The site sets marina's own addresses, which the committed render holds only
+as example values, so its render differs from the committed render at those
+values, and promote's `committed-render` gate checks the substitution. The
+site sets shipyard's own addresses too, but the module still holds the same
+values, so shipyard's render with the site is its committed render, byte
+for byte, until the module makes them example defaults.
+
+The worker takes `RenderWorker.sites` from its own configuration, the
+environment of its Deployment, never from the commit it renders. A change
+to the list therefore takes effect only once shipyard has promoted it and
+the worker has restarted with it: the render of the commit that adds a
+target is still a render without the site. So a cluster joins in steps. The
+site sets the cluster's values first, equal to the module's, then the
+module adds the cluster here, and only after the cluster has run a render
+with the site does the module make its values example defaults. A default
+before then would give a render without the site example addresses, which
+pass every gate and break the cluster.
 
 - **The credential.** git reads the site over ssh with a read-only deploy
   key of holos-run/garage-site alone, the Secret `garage-site-read`, and
