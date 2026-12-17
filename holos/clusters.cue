@@ -1390,17 +1390,19 @@ clusters: shipyard: {
 		name: "Shipyard, garage"
 	}
 	// Its images are in its own Quay, and its ingress Gateway is at its
-	// block's first address.
+	// block's first address. Its addresses here are RFC 5737 example
+	// defaults, apart from marina's: the garage's site directory sets the
+	// real ones (cmd/render --site-dir, docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: "10.20.0.42"
-		stop:  "10.20.0.45"
+		start: *"198.51.100.30" | string // example; the garage sets it in holos-run/garage-site
+		stop:  *"198.51.100.33" | string // example; the garage sets it in holos-run/garage-site
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which the
 	// router answers with shipyard-cp-1's address. apiServer.address stays the
 	// address, for the NetworkPolicies that take an ipBlock.
 	serviceAccountIssuer: "https://api.shipyard.bank.internal:6443"
-	apiServer: address: "10.20.0.80"
+	apiServer: address: *"198.51.100.36" | string // example; the garage sets it in holos-run/garage-site
 	// Volumes are images in shipyard-rbd, as client.shipyard.
 	storage: ceph: {
 		pool: "shipyard-rbd"

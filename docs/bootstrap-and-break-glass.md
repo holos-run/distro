@@ -100,20 +100,17 @@ repository holos-run/garage-site. Its `cue/site.cue` lists, in `site:
 clusters`, the clusters it sets values for, and the render worker renders
 each target in `RenderWorker.sites` (`holos/components/render-worker.cue`)
 with it ([`render-worker.md`](render-worker.md), The site). Today both
-name marina and shipyard. The site sets shipyard's own values, but
-`holos/clusters.cue` still holds the same values, not example defaults, so
-shipyard's render with the site is its committed render, until a later
-change makes them example defaults. Every other garage cluster still
-renders from the distro alone, until its values move to the site.
+name marina and shipyard, whose own values are example defaults in
+`holos/clusters.cue`. Every other garage cluster still renders from the
+distro alone, until its values move to the site.
 
 For a cluster the site lists, every step below that renders, renders with
 the site directory, and every step that applies rendered manifests applies
-that render: once the cluster's values are example defaults in the
-distro, its committed tree under `holos/deploy/clusters/<cluster>/` holds
-example addresses, and applying it would point Cilium at an example API
-server. A cluster the site does not list renders and applies as before,
-from the committed tree. The
-commands below choose by the site's list, so they are the same for both.
+that render: its committed tree under `holos/deploy/clusters/<cluster>/`
+holds example addresses, and applying it would point Cilium at an example
+API server. A cluster the site does not list renders and applies as before,
+from the committed tree. The commands below choose by the site's list, so
+they are the same for both.
 Its trusted tags tell the two apart too: a render with a site is tagged
 `<count>.<site count>-<time>-<hash>-<site hash>`, one without
 `<count>-<time>-<hash>`.
@@ -358,8 +355,7 @@ without a site when it is given `--site-source`, and one with a site when
 it is not. With the site, the `committed-render` gate lets the render
 differ from the committed render only where that holds an example value,
 by a value of the site commit, and its detail counts the values replaced:
-0 while the site holds no value of the cluster's, or, as for shipyard
-today, only values the distro holds too.
+0 while the site holds no value of the cluster's.
 
 `builder` must read `breakglass`, and `last` names the floor it ordered
 against, with the builder that promoted it. A
@@ -895,10 +891,9 @@ Two rules hold for every row:
   names, with the site directory, as Bootstrap renders it (Where the site
   is, above): check out both, render with `--site-dir` into a directory
   outside the checkout, and apply from
-  `<render directory>/clusters/shipyard/components/<component>/`. Until
-  the distro makes shipyard's values example defaults, that render is the
-  committed render, byte for byte; once it does, the committed tree holds
-  example values for shipyard and only the render with the site will do.
+  `<render directory>/clusters/shipyard/components/<component>/`. The
+  committed tree of such a commit holds example values for shipyard, so
+  only the render with the site will do.
 - **Back to git does not help.** The shape policy,
   `trusted-application-sources`, refuses any source but `trusted`, and it is
   a ValidatingAdmissionPolicy in the API server, so it holds with Kyverno,

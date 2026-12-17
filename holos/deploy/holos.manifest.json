@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "65be4a7df1e08e9562262c758351ce7628373a3020c5c615efea9e761565390b",
+  "tree": "ae2ac043171413a3a486b55db90f6c7bb6c83d13abdbf1aee79dd46a01db6ae3",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -12166,7 +12166,7 @@
     {
       "path": "clusters/marina/README.md",
       "digest": {
-        "sha256": "4adc11027c77ff1f0ff272f6d79f9ed2fbf35403b666f67752f394b744ef902f"
+        "sha256": "8698bb0318e4e560d8e99fe87cedec1334d0b90d126ff3208ff010a345b1311b"
       },
       "component": "marina:argocd-apps",
       "task": "marina:argocd-apps:readme-file"
@@ -23902,7 +23902,7 @@
     {
       "path": "clusters/shipyard/README.md",
       "digest": {
-        "sha256": "4adc11027c77ff1f0ff272f6d79f9ed2fbf35403b666f67752f394b744ef902f"
+        "sha256": "8698bb0318e4e560d8e99fe87cedec1334d0b90d126ff3208ff010a345b1311b"
       },
       "component": "shipyard:argocd-apps",
       "task": "shipyard:argocd-apps:readme-file"
@@ -25630,7 +25630,7 @@
     {
       "path": "clusters/shipyard/components/cilium-resources/ciliumloadbalancerippool-shipyard-general.yaml",
       "digest": {
-        "sha256": "4adeb876eb652ae8aa781f01356f8e7a902a4ba5ebe9f77a0a94687aa8596ee7"
+        "sha256": "3299b119dfef7936c9739a8eedd37770e40ecb3474522860b7c6892330ca8722"
       },
       "component": "shipyard:cilium-resources",
       "task": "shipyard:cilium-resources:slice"
@@ -25638,7 +25638,7 @@
     {
       "path": "clusters/shipyard/components/cilium-resources/ciliumloadbalancerippool-shipyard.yaml",
       "digest": {
-        "sha256": "f816db8c11267f3d467a3d7bbccd4ecc14851e75c637df9f6b764d08adb7761e"
+        "sha256": "d4d6f40e16da21d70633ec8a30ba7e89092d6eeb418cede06f29b2773a529812"
       },
       "component": "shipyard:cilium-resources",
       "task": "shipyard:cilium-resources:slice"
@@ -26670,7 +26670,7 @@
     {
       "path": "clusters/shipyard/components/ingress-gateway/gateway-ingress.yaml",
       "digest": {
-        "sha256": "be7bc8df8a25a5dfa3d220f67db3c0ed981c180f3e29f4cf449af2c5a0b87d35"
+        "sha256": "a8cfeef3b354f18f474a0ae86c1e06a8e3852ef69b7a758405bc51cc30345c6c"
       },
       "component": "shipyard:ingress-gateway",
       "task": "shipyard:ingress-gateway:slice"

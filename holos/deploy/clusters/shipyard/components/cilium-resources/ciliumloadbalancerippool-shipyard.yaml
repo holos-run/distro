@@ -4,8 +4,8 @@ metadata:
     name: shipyard
 spec:
     blocks:
-        - start: 10.20.0.42
-          stop: 10.20.0.42
+        - start: 198.51.100.30
+          stop: 198.51.100.30
     serviceSelector:
         matchLabels:
             gateway.networking.k8s.io/gateway-name: ingress
