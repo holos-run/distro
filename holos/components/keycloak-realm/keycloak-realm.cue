@@ -198,7 +198,7 @@ let CABundle = "instance-cabundle"
 // by index digest (Cluster.pins.kubectl).
 let KubectlImage = "docker.io/alpine/kubectl:\(Cluster.pins.kubectl.version)@\(Cluster.pins.kubectl.digest)"
 
-holos: spec: artifacts: [(#ResourcesArtifact & {
+holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
 		// The realm (Q50). The operator runs a Job from the server's image
 		// that imports it straight into the database, with
@@ -739,7 +739,7 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			username:  QuayUser.username
 		}).resources
 	}
-}).artifact]
+}).tasks
 
 // CABundleScript patches the Instance's caBundle with the private root, the
 // PEM base64-encoded on one line.

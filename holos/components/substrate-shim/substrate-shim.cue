@@ -120,7 +120,7 @@ let Lua = """
 	"""
 let Suffix = ".\(AG.domain)"
 
-holos: spec: artifacts: [(#ResourcesArtifact & {
+holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
 		// Not in ambient: the gateway is its own proxy, and the router it
 		// dials is outside the mesh.
@@ -321,4 +321,4 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 		}
 	}
-}).artifact]
+}).tasks

@@ -250,7 +250,7 @@ let RenderJob = {
 	}
 }
 
-holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
+holos: spec: tasks: {if R.image != _|_ {(#ResourcesTasks & {resources: {
 	// Restricted, outside the mesh: the worker serves nothing, and reaches
 	// Temporal's frontend, GitHub, Go's module proxy and each target's
 	// Quay at their public names. Argo CD neither prunes nor deletes it:
@@ -698,5 +698,5 @@ holos: spec: artifacts: [if R.image != _|_ {(#ResourcesArtifact & {resources: {
 			}
 		}
 	}
-}}).artifact
-}]
+}}).tasks
+}}

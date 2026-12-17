@@ -58,7 +58,7 @@ let RootSubject = {
 // named after the release (components/trust-manager).
 let TrustManager = {name: "trust-manager", namespace: PrivateCA.namespace}
 
-holos: spec: artifacts: [(#ResourcesArtifact & {
+holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
 		// Namespaced, not a ClusterIssuer, so nothing outside cert-manager's
 		// namespace can mint a self-signed certificate from it.
@@ -366,4 +366,4 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}]
 		}
 	}
-}).artifact]
+}).tasks
