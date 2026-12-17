@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "ddca8652aea53ce7c469540d1a864190703f70f26374aa3da9deb8d98faa1259",
+  "tree": "064090d9a75492a4cc89da489df7ab50d980d6de1b1d04a9c81353c0130e84a6",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -14663,6 +14663,14 @@
       "path": "clusters/marina/components/console-agent/clusterrole-console-agent-edit.yaml",
       "digest": {
         "sha256": "d51c9179f58fe2c65cb60ac6d9ac8add77ecc0a3d2d099c0c387c5b83b8ad9a0"
+      },
+      "component": "marina:console-agent",
+      "task": "marina:console-agent:slice"
+    },
+    {
+      "path": "clusters/marina/components/console-agent/clusterrole-console-agent-stacks-view.yaml",
+      "digest": {
+        "sha256": "463640e5fdab11d0b960412ecb830021f06798984b838ffbf4b33685ab104c87"
       },
       "component": "marina:console-agent",
       "task": "marina:console-agent:slice"

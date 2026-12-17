@@ -26,7 +26,10 @@ import (
 //     instance's child of a kind only compositions' children may be;
 //   - the roles that let a claim's owners and editors write a
 //     ConsoleAgent with kubectl, and its viewers read one, as they may
-//     through the claim's own manifests.
+//     through the claim's own manifests;
+//   - the role that lets a claim's owners and editors read the Holos API's
+//     Stacks in the claim's namespace, so an owner may make the agent's
+//     Role, as kubectl apply -n of the release's console-agent.yaml does.
 //
 // The definition is vendored, unmodified, in vendor/<release>/ by vendor.sh,
 // for the release the cluster pins (pins.consoleAgent):
@@ -304,6 +307,30 @@ holos: spec: tasks: {
 				rules: [{
 					apiGroups: [CA.group]
 					resources: [CA.plural]
+					verbs: ["get", "list", "watch"]
+				}]
+			}
+
+			// A claim's owners and editors read the Holos API's Stacks in
+			// the claim's namespace, through the admin, edit or view they
+			// hold there (#ProjectRoleAccess), so the agent's Role, which
+			// reads Stacks, is theirs to grant: RBAC lets a person make a
+			// Role only with rules they hold, so an owner's kubectl apply -n
+			// of the release's console-agent.yaml installs the agent as a
+			// ConsoleAgent does. It reads and writes nothing else: a Stack
+			// changes only through the API (stacks/api, HolosAPI.roles),
+			// whose writers' policy refuses anyone else. A claim's viewers
+			// are bound to nothing in Kubernetes (#ProjectBoundRoles), so
+			// they read stacks through the API alone, as before.
+			ClusterRole: "\(CA.definition)-stacks-view": {
+				metadata: labels: {
+					"rbac.authorization.k8s.io/aggregate-to-view":  "true"
+					"rbac.authorization.k8s.io/aggregate-to-edit":  "true"
+					"rbac.authorization.k8s.io/aggregate-to-admin": "true"
+				}
+				rules: [{
+					apiGroups: [HolosAPI.group]
+					resources: ["stacks"]
 					verbs: ["get", "list", "watch"]
 				}]
 			}
