@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "f079c6ba93598ebb73914c954aeabd22108e729bec404a9eb4fc281ba90257ab",
+  "tree": "dfa506c2b6557c7cae8f4000744cd36a63d1a5a3dbe7e22b4dfe948a077daa13",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -30854,7 +30854,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/configmap-render-worker-job.yaml",
       "digest": {
-        "sha256": "10885cf5e5adece33dfe8f41b9a90ab7bedb3d2b2b3aa995579bbadcb9e62fc9"
+        "sha256": "cef6e516275863eda104f6a5f8ca6d6f69ef0b702d4b2ffa0d1fe03e9affa78e"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"
@@ -30878,7 +30878,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/deployment-render-hook.yaml",
       "digest": {
-        "sha256": "a21537ffe63a8d523e9f815d2d45b333606e5cb69ebbadff9028b65cc4ff64c1"
+        "sha256": "91c847440f198cebfb9d04dab938a16007c7529aaf595b2f37ac6746ecccbfd0"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"
@@ -30886,7 +30886,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/deployment-render-worker-promote.yaml",
       "digest": {
-        "sha256": "0730d6bad2776263b9cf0a2d84b8336fe055637eaa899aaac97d7601655944d5"
+        "sha256": "1c2a403afe1cdfb40cde76d051b883431c8c6ee816d211e4658d59fd8e60e597"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"
