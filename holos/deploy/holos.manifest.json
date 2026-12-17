@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "7cb083e1897c42afdb54a18e3db987400285a3f8d665304b625812dd51002be2",
+  "tree": "ce1730a8d06e29c8e423ff6eda42d925293694c957b0378f6671ce16d5b3d3c3",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -15203,7 +15203,7 @@
     {
       "path": "clusters/marina/components/holos-api/clusterrole-holos-api-project-secrets.yaml",
       "digest": {
-        "sha256": "aa540f9bf35f8ffade25aa1da2dd2e3881f56c8ad01b733204498c9957251f99"
+        "sha256": "3b483ddf2e70b18342344eaf2052472f184de6c7da22ce39ebe26350e78db504"
       },
       "component": "marina:holos-api",
       "task": "marina:holos-api:slice"
@@ -15227,7 +15227,7 @@
     {
       "path": "clusters/marina/components/holos-api/clusterrole-holos-api.yaml",
       "digest": {
-        "sha256": "0e0bfec1db8835a9bb1d895f00ba2b5a7bdd5852ef09af41393d6ef2044761cc"
+        "sha256": "f322391f01fad5919a81bf9305d66c27897e25c6431761db62c637cde1a692c0"
       },
       "component": "marina:holos-api",
       "task": "marina:holos-api:slice"
@@ -15275,7 +15275,7 @@
     {
       "path": "clusters/marina/components/holos-api/customresourcedefinition-kinds.api.holos.run.yaml",
       "digest": {
-        "sha256": "2d074d1cd34c5150e52f0109e44e33d2b295a7e9823767ba94044b320df3e4b1"
+        "sha256": "e80f0c5385f0da5b002044469f623d61f92112ce4e99dcb858b79f84db9317ef"
       },
       "component": "marina:holos-api",
       "task": "marina:holos-api:slice"
@@ -15283,7 +15283,7 @@
     {
       "path": "clusters/marina/components/holos-api/customresourcedefinition-layers.api.holos.run.yaml",
       "digest": {
-        "sha256": "6db46d099bcaaa8974d772f77e3ab89b44fa7adfdb9611c3d8f31bd1f7ae0a79"
+        "sha256": "48de42e3e80a024303da3ffe1cacb3a74cf4e192f7180f40f797b7e123e3715f"
       },
       "component": "marina:holos-api",
       "task": "marina:holos-api:slice"
@@ -15307,7 +15307,7 @@
     {
       "path": "clusters/marina/components/holos-api/customresourcedefinition-stacks.api.holos.run.yaml",
       "digest": {
-        "sha256": "56c8b077deeacb652b0e45bc2d1b56763228f4bd9443aa9f63eac6f3889af408"
+        "sha256": "8c436dc2a73fab77b6fd274cdadeecc91b5cc916e8025e7af790a16daf575234"
       },
       "component": "marina:holos-api",
       "task": "marina:holos-api:slice"
@@ -15323,7 +15323,7 @@
     {
       "path": "clusters/marina/components/holos-api/deployment-holos-api.yaml",
       "digest": {
-        "sha256": "f0722e9ba343500efedffad0287b2d57a8f890991d1093847f662353d67e4f03"
+        "sha256": "115ba30cb40b59c26c35ee8ae9a53b134a0cf789763218250e8906fdc342e0d0"
       },
       "component": "marina:holos-api",
       "task": "marina:holos-api:slice"

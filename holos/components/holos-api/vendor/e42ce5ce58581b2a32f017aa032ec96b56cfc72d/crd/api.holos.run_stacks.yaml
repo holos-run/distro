@@ -4,27 +4,27 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.22.0
-  name: layers.api.holos.run
+  name: stacks.api.holos.run
 spec:
   group: api.holos.run
   names:
     categories:
     - holos
-    kind: Layer
-    listKind: LayerList
-    plural: layers
-    singular: layer
+    kind: Stack
+    listKind: StackList
+    plural: stacks
+    singular: stack
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
     - jsonPath: .spec.kind
       name: Kind
       type: string
-    - jsonPath: .spec.schemaRevision
-      name: Schema
-      type: string
     - jsonPath: .status.state
       name: State
+      type: string
+    - jsonPath: .status.uri
+      name: URI
       type: string
     - jsonPath: .metadata.creationTimestamp
       name: Age
@@ -33,9 +33,10 @@ spec:
     schema:
       openAPIV3Schema:
         description: |-
-          Layer holds workloads and data services that one or more stacks share. It
-          is the stored form of the API's `projects/{project}/layers/{layer}` and
-          lives in the project's namespace.
+          Stack is a running copy of an application, made from a stack kind on top
+          of an ordered list of layers. It is the stored form of the API's
+          `projects/{project}/stacks/{stack}` and lives in the project's namespace.
+          A preview is a stack.
         properties:
           apiVersion:
             description: |-
@@ -55,14 +56,17 @@ spec:
           metadata:
             type: object
           spec:
-            description: spec is what the layer is made from.
+            description: spec is what the stack is made from.
             properties:
               dependsOn:
                 description: |-
-                  dependsOn are the names of the layers, in the same namespace, that
-                  this layer depends on. Every stack that lists this layer lists them
-                  too, below it. Each must exist when the layer is made, so no cycle can
-                  form.
+                  dependsOn are the names of the stacks, in the same namespace, the
+                  stack depends on. Each must exist and not be the stack itself, and
+                  the stacks of a namespace must not depend on each other in a cycle.
+                  The stack takes the secrets their kinds give to stacks, by their
+                  kinds' roles, and reaches them; waking it wakes them first, and they
+                  stay awake while it is awake. A stack another depends on cannot be
+                  deleted.
                 items:
                   maxLength: 63
                   minLength: 1
@@ -70,57 +74,87 @@ spec:
                   type: string
                 maxItems: 16
                 type: array
-                x-kubernetes-list-type: set
+                x-kubernetes-list-type: atomic
+                x-kubernetes-validations:
+                - message: dependsOn must not repeat
+                  rule: self.all(x, self.exists_one(y, y == x))
+              image:
+                description: |-
+                  image is the image reference the containers of the kind that take a
+                  stack's image run, such as `registry.example.com/app:v1`. It is
+                  required when the stack's kind has a container that takes it, and
+                  refused when it has none.
+                maxLength: 512
+                type: string
               images:
                 additionalProperties:
                   type: string
                 description: |-
-                  images are the images the layer's containers run in place of the
-                  kind's, by container name.
+                  images are image references by container name, each for a container
+                  of the kind that takes a stack's image or whose image a stack may
+                  replace. An entry wins over image for its container. Each must be
+                  pinned by digest and on the platform's allow list.
                 maxProperties: 32
                 type: object
               kind:
                 description: |-
-                  kind is the name of the layer kind the layer is made from, such as
-                  `onyx-data`: a Kind in the layer's own namespace, or else one of the
-                  platform's.
+                  kind is the name of the stack kind the stack is made from, such as
+                  `onyx-app`: a Kind in the stack's own namespace, or else one of the
+                  platform's. It cannot change.
                 maxLength: 63
                 minLength: 1
                 pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                 type: string
-              parameters:
+                x-kubernetes-validations:
+                - message: kind is immutable
+                  rule: self == oldSelf
+              labels:
                 additionalProperties:
                   type: string
                 description: |-
-                  parameters are the values of the kind's parameters, by name, such as
-                  `schema`.
+                  labels are the labels the stack's owner sets to organize stacks, such
+                  as `pr: "42"`. Keys and values follow the Kubernetes label rules.
+                  ListStacks filters on them. They are kept in the spec, apart from the
+                  record's own metadata.labels, which the platform owns.
                 maxProperties: 64
                 type: object
-              schemaRevision:
+              layers:
                 description: |-
-                  schemaRevision is the schema revision the layer's data is at, such as
-                  a git commit of the migrations. List filters on it to find the layers
-                  of a branch.
-                maxLength: 256
-                type: string
+                  layers are the names of the layers, in the same namespace, the stack
+                  lists, in order, lowest first. A stack lists exactly one layer for
+                  each role its workloads depend on.
+                items:
+                  maxLength: 63
+                  minLength: 1
+                  pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                  type: string
+                maxItems: 16
+                type: array
+                x-kubernetes-list-type: atomic
+                x-kubernetes-validations:
+                - message: layers must not repeat
+                  rule: self.all(x, self.exists_one(y, y == x))
+              parameters:
+                additionalProperties:
+                  type: string
+                description: parameters are the values of the kind's parameters, by
+                  name.
+                maxProperties: 64
+                type: object
             required:
             - kind
             type: object
-            x-kubernetes-validations:
-            - message: 'spec is immutable: a layer is replaced, never changed'
-              rule: self == oldSelf
           status:
-            description: status is what the platform observes of the layer.
+            description: status is what the platform observes of the stack.
             properties:
               actor:
                 description: |-
-                  actor is the name of the layer's Substrate actor in the project's
-                  atespace, which runs the kind's containers. Empty for a kind with no
-                  containers.
+                  actor is the name of the stack's Substrate actor in the project's
+                  atespace, which runs the kind's containers.
                 maxLength: 63
                 type: string
               conditions:
-                description: conditions are the layer's conditions, such as Ready.
+                description: conditions are the stack's conditions, such as Ready.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
@@ -180,26 +214,41 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              endpoint:
+                description: |-
+                  endpoint is the URL the stacks that depend on the stack reach it at:
+                  its graph instance's endpoint, or http://<host> of its actor.
+                maxLength: 2048
+                type: string
+              graph:
+                description: graph is the name of the graph instance of a graph-backed
+                  stack.
+                maxLength: 63
+                type: string
               host:
                 description: |-
-                  host is the in-project host name of the layer's actor, which the
-                  actors of the layers and stacks above reach over HTTP on port 80.
+                  host is the in-project host name of the stack's actor, by which the
+                  platform's request path reaches it over HTTP on port 80.
                 maxLength: 253
                 type: string
               observedGeneration:
-                description: |-
-                  observedGeneration is the generation of the spec the status describes.
-                  An operation on the layer is done when it is at least the generation
-                  the operation names and Ready is True or the state is Failed.
+                description: observedGeneration is the generation of the spec the
+                  status describes.
                 format: int64
                 type: integer
               state:
-                description: state is the layer's state, derived from its conditions.
+                description: state is the stack's state, derived from its conditions.
                 enum:
-                - Building
+                - Creating
                 - Ready
+                - Sleeping
+                - Updating
                 - Failed
                 - Deleting
+                type: string
+              uri:
+                description: uri is the URL the stack serves at.
+                maxLength: 2048
                 type: string
             type: object
         required:

@@ -14,8 +14,15 @@
 # blocks a record's deletion until its graph is gone (finalizers), and write
 # and watch the graphs beside them, PostgresInstanceGraph and
 # ValkeyInstanceGraph, whose CRDs the platform's KRO definitions generate
-# (api/v1alpha1/graph.go). It never updates or deletes a graph: KRO expands
-# it, and the garbage collector deletes it with its record. It keeps the
+# (api/v1alpha1/graph.go). It never updates or deletes a data service's
+# graph: KRO expands it, and the garbage collector deletes it with its
+# record. It writes and updates the graph instances of the graph-backed
+# layer and stack kinds (v1alpha1.GraphRef, internal/provider/holos/
+# graphkind.go), whose spec follows a stack's parameters, and never deletes
+# one either: the garbage collector deletes it with its layer or stack. A
+# graph kind must be listed here before a kind may name it: today
+# ClaudeAgentGraph, ClaudeToolsGraph and ClaudeWorkspaceGraph, of the
+# Claude agent's kinds. It keeps the
 # Bucket records too: it writes and watches them and their status, and
 # updates them to put on and take off its finalizer, api.holos.run/bucket,
 # which holds a deleted bucket until its RustFS user and policy are gone. It
@@ -48,9 +55,13 @@
 # namespace, and read it again; read the connection Secrets of a layer's
 # data services; and make and update a layer's own Secrets, layer.<layer>
 # (its generated values) and layer.<layer>.<secret> (the secrets it gives).
+# It also writes a stack's given Secrets, stack.<stack>.<secret>, and reads
+# the Services that the graph instances of graph-backed layers and stacks
+# name as their endpoints, to refuse one that is missing or of type
+# ExternalName before an actor's egress reaches it.
 # The platform binds it, with a RoleBinding to the holos-api ServiceAccount,
 # in the namespace of each project that opts in to holos-api, so the server
-# reads no Secret of any other namespace.
+# reads no Secret or Service of any other namespace.
 #
 # The ClusterRole holos-api-worker-logs is not bound here either: it lets
 # the server read the logs of Substrate's worker pods, which hold the output
@@ -89,6 +100,9 @@ rules:
   - apiGroups: ["api.holos.run"]
     resources: ["postgresinstancegraphs", "valkeyinstancegraphs"]
     verbs: ["get", "list", "watch", "create"]
+  - apiGroups: ["api.holos.run"]
+    resources: ["claudeagentgraphs", "claudetoolsgraphs", "claudeworkspacegraphs"]
+    verbs: ["get", "list", "watch", "create", "update"]
   - apiGroups: ["api.holos.run"]
     resources: ["layers"]
     verbs: ["get", "list", "watch", "create", "update", "delete"]
@@ -165,6 +179,9 @@ rules:
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["get", "create", "update"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole

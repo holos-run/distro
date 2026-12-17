@@ -58,6 +58,26 @@ spec:
           spec:
             description: spec is what the stack is made from.
             properties:
+              dependsOn:
+                description: |-
+                  dependsOn are the names of the stacks, in the same namespace, the
+                  stack depends on. Each must exist and not be the stack itself, and
+                  the stacks of a namespace must not depend on each other in a cycle.
+                  The stack takes the secrets their kinds give to stacks, by their
+                  kinds' roles, and reaches them; waking it wakes them first, and they
+                  stay awake while it is awake. A stack another depends on cannot be
+                  deleted.
+                items:
+                  maxLength: 63
+                  minLength: 1
+                  pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                  type: string
+                maxItems: 16
+                type: array
+                x-kubernetes-list-type: atomic
+                x-kubernetes-validations:
+                - message: dependsOn must not repeat
+                  rule: self.all(x, self.exists_one(y, y == x))
               image:
                 description: |-
                   image is the image reference the containers of the kind that take a
@@ -194,6 +214,17 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              endpoint:
+                description: |-
+                  endpoint is the URL the stacks that depend on the stack reach it at:
+                  its graph instance's endpoint, or http://<host> of its actor.
+                maxLength: 2048
+                type: string
+              graph:
+                description: graph is the name of the graph instance of a graph-backed
+                  stack.
+                maxLength: 63
+                type: string
               host:
                 description: |-
                   host is the in-project host name of the stack's actor, by which the
