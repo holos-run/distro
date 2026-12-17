@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "fd270981ee75f0bfd2b84921d4adc80b7bb17b1bdbf75600ff45dd15fac569d1",
+  "tree": "579744916c6c41dec9c9ae9d5f6a585a60f4b05f3f0540a34d04d464627aa3fd",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -12664,14 +12664,14 @@
     {
       "path": "clusters/marina/components/cilium-resources/ciliumloadbalancerippool-marina-general.yaml",
       "digest": {
-        "sha256": "efc259d7237fb48f10995b30d35a14b5bfa1cb3ac5da2805990017c717ad1413"
+        "sha256": "f1d36ccbc890ee0c87461f5ace2f6d968d8608c850a87d41409c17eb245310ee"
       },
       "component": "marina:cilium-resources"
     },
     {
       "path": "clusters/marina/components/cilium-resources/ciliumloadbalancerippool-marina.yaml",
       "digest": {
-        "sha256": "5cb7fc5c070dabf583ff1a7be4cf1d9bfba46f7d5f7128e67c992ee5b35ed46c"
+        "sha256": "59596ab77294c950da35f6079118976383125be83280bcbe6e6f0aaf1573df04"
       },
       "component": "marina:cilium-resources"
     },
@@ -14196,7 +14196,7 @@
     {
       "path": "clusters/marina/components/ingress-gateway/gateway-ingress.yaml",
       "digest": {
-        "sha256": "b2aa76f60370ce8a7e21498812fef0f584969de7dd699ae510e38dd01ebc5d2f"
+        "sha256": "df9266dea7c2d345aa93f04328582f60b7d6e7e6c0c93cf2e9e25734481c8f85"
       },
       "component": "marina:ingress-gateway"
     },
@@ -21133,7 +21133,7 @@
     {
       "path": "clusters/marina/components/toolhive/networkpolicy-everything-proxy.yaml",
       "digest": {
-        "sha256": "0272f1fd50ec2314bb968aae04552d9e7a94e54e97c4916bb1cf24efd5e968f8"
+        "sha256": "4a8cecaccb9a8b75047159a8fdb60d350d0f9b1e8c981e1149a28d561ed05a32"
       },
       "component": "marina:toolhive"
     },

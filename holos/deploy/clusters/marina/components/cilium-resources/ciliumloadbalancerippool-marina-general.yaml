@@ -4,8 +4,8 @@ metadata:
     name: marina-general
 spec:
     blocks:
-        - start: 10.20.0.39
-          stop: 10.20.0.41
+        - start: 192.0.2.11
+          stop: 192.0.2.13
     serviceSelector:
         matchExpressions:
             - key: io.kubernetes.service.namespace
