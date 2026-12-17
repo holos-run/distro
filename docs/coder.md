@@ -205,8 +205,7 @@ pod. It has three grants, and no other:
   `create`, `update`, `patch` and `delete` on `onyxworkspaces` in
   `workspaces.holos.run`. It cannot read or write a pod, a Secret or
   anything else in the claim's namespace. The coder component renders the
-  `Role` and its `RoleBinding` there, as the kagent component renders its
-  controller's `Role`s in a bound claim's.
+  `Role` and its `RoleBinding` there.
 - The `Role` `coder-provisioner-agent-tokens` in `coder-agents`: the same
   verbs on Secrets, for the agent token Secret of each workspace. A Role
   cannot name Secrets that do not exist yet (`create` takes no

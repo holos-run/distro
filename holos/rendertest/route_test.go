@@ -413,7 +413,7 @@ projects: "` + routeClaim + `": {
 // one to a Service of the claim's own manifests on one of its ports renders,
 // with the workload's policy selecting the Service's pods, which are not
 // refused for falling under it; and the render of the claim's component
-// refuses a route whose host is a product's name, whose Service is not among
+// refuses a route whose Service is not among
 // the claim's manifests, selects no pods by label or selects the proxy's own,
 // or whose port is not the Service's, and a claim workload that runs as the
 // proxy's ServiceAccount or carries its labels. cue vet refuses a host that is
@@ -428,7 +428,7 @@ func TestClaimRoute(t *testing.T) {
 	requireTools(t)
 	const route = `route: {host: "web", service: "web", port: 80}`
 	service := strings.ReplaceAll(manifestsService, "manifests-test", routeClaim)
-	proxyLabelled := strings.ReplaceAll(strings.ReplaceAll(manifestsProxy, "instance: planboard", "instance: signin"), "name: proxy", "name: impostor")
+	proxyLabelled := strings.ReplaceAll(manifestsProxy, "name: proxy", "name: impostor")
 	for _, tc := range []struct {
 		name    string
 		route   string
@@ -440,12 +440,6 @@ func TestClaimRoute(t *testing.T) {
 			name:  "renders",
 			route: route,
 			files: map[string]string{"deployment.yaml": manifestsDeployment, "service.yaml": service},
-		},
-		{
-			name:  "product's host",
-			route: `route: {host: "planboard", service: "web", port: 80}`,
-			files: map[string]string{"service.yaml": service},
-			want:  "its host planboard is the product planboard's",
 		},
 		{
 			name:  "no such service",

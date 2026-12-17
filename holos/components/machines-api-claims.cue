@@ -240,7 +240,7 @@ MachinesAPIClaims: {
 
 // MachinesAPIIdentityHeaders are the request headers an auth proxy names a
 // person with, which each app's route removes from every request before the
-// sign-in proxy, as the board's route does (components/product-planboard):
+// sign-in proxy:
 // the four the proxy sets for the app, also spelled with underscores for
 // their dashes, and the rest (OAuth2Proxy.identityHeaders). A filter takes
 // at most 16 names, so other spellings that mix dashes and underscores are
@@ -254,8 +254,7 @@ MachinesAPIIdentityHeaders: OAuth2Proxy.identityHeaders
 MachinesAPIProxyCAMount: "/etc/private-ca"
 
 // #MachinesAPIProxyArgs are a sign-in proxy's arguments for one claim C,
-// every one stated, with no configuration file, as the board's are
-// (components/product-planboard):
+// every one stated, with no configuration file:
 //
 //   - The claim's own client, public, with PKCE, so there is no client
 //     secret; a secret file of /dev/null gets past oauth2-proxy's check for

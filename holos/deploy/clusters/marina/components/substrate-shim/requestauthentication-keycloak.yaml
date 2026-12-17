@@ -7,7 +7,6 @@ spec:
     jwtRules:
         - audiences:
             - kubectl
-            - planboard-choria
           forwardOriginalToken: false
           fromHeaders:
             - name: Authorization

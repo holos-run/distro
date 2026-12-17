@@ -7,9 +7,7 @@ import (
 
 // OAuth2Proxy is oauth2-proxy, the login in front of every browser-facing
 // service the platform renders behind Keycloak: kagent's UI, through the
-// kagent chart's subchart (components/kagent), each Planboard binding's
-// board, in plain CUE (components/product-planboard), since a product's
-// component renders only its two buckets and no chart, each Machines API
+// kagent chart's subchart (components/kagent), each Machines API
 // app's name (components/machines-api) and each claim's route
 // (ClaimRoute, components/project.cue). All read the image here, so they
 // cannot drift apart. To bump a cluster, move its pins.oauth2Proxy to

@@ -312,11 +312,9 @@ the last good `Freight`, and delete the tag from `trusted/apps` and the
 `Freight` the `Warehouse` made of it (`docs/bootstrap-and-break-glass.md`,
 Rollback, A rogue tag).
 
-The claims' owners: a bound claim's owner may edit their claim's
-`Application` (`components/project`), and its `AppProject` allows any
-revision of `trusted/components`. An unattested digest is refused; an
-older attested one is allowed, as under git they could pin an older commit
-of the same repository. It reaches only the claim's own namespace. Helm
+The claims' owners: a claim's `AppProject` allows any revision of
+`trusted/components`, but no owner can change the claim's `Application`
+(`components/project`), which has no role for them. Helm
 parameters, Kustomize patches, plugins and Jsonnet are refused on a claim's
 `Application` too: no claim uses them, and the choice can be undone in
 `holos/components/kyverno/policy.cue` by putting back the platform

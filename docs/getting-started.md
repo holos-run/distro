@@ -649,8 +649,7 @@ cluster up, and its ending prints the trust step.
 - **The plain registry.** `localhost:5001` is plain HTTP with no
   authentication, on this machine's loopback. Anything that reaches it can
   push a new image under a tag the cluster runs, which is why a claim deploys
-  by digest, and why no shared cluster takes it. Products whose images are in
-  Quay, such as Planboard, cannot be bound on tidepool.
+  by digest, and why no shared cluster takes it.
 - **Your claim's quota.** On tidepool a claim's namespace may request 1 CPU
   and 256 MiB of memory in all, limit its pods to 1 GiB, and run 10 pods,
   and a container that states no resources gets 10m, 32 MiB and a 256 MiB

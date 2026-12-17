@@ -823,7 +823,6 @@ func TestAdmissionPolicies(t *testing.T) {
 		{"choria", "a project claim of the platform has it"},
 		{"jeff", "it is a person's username"},
 		{"secrets", "the platform serves a host of that name"},
-		{"planboard", "a product of the platform has it"},
 		{"keycloak", "a component of the platform has it"},
 		{"toolhive-system", "a namespace or another name of its own"},
 		{"kube-tools", "begins with kube-"},

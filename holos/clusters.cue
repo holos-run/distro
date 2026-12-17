@@ -33,8 +33,7 @@ import (
 	// user's (components/quay.cue), each Quay organization's,
 	// quay+<organization>@<emailDomain> (components/quay, components/project),
 	// the automation organization's, which cmd/quay-bootstrap is given as
-	// -email-domain, and the planning agent's of a claim bound to planboard,
-	// planboard-agent@<emailDomain> (components/product-planboard). It is
+	// -email-domain. It is
 	// required and has no default, privateDomain least of all: a zone need
 	// not be a domain anyone has mail in, as localhost is not. It is the
 	// domain half of an email (proj.#Email), in lower case and dotted. A
@@ -145,7 +144,7 @@ import (
 	// takes, beside the stack up to standard, which every cluster takes but
 	// for the entries that require an arm of a union it is not on
 	// (#Registration.priority and requires). A name outside #OptionalComponents, whether a
-	// typo, an entry further down the stack, a claim or a binding, fails cue
+	// typo, an entry further down the stack or a claim, fails cue
 	// vet. The order here does not matter: a cluster syncs them in the registry's
 	// order (clusterRegistry, registry.cue).
 	components: [...or(#OptionalComponents)]
@@ -606,14 +605,13 @@ import (
 		}
 	}
 
-	// registry is where the images of the cluster's claims and products are.
+	// registry is where the images of the cluster's claims are.
 	//
 	// quay is the platform's own Quay on the cluster (Quay,
 	// components/quay.cue): the cluster takes the quay entry, and with it
 	// everything that couples to Quay renders, the realm's
 	// svc-quay-controller, the platform controller's Quay credential, a
-	// claim's Organization and the names Quay reserves. A product whose images
-	// are in Quay lands only here (#Product.requires, collections.cue).
+	// claim's Organization and the names Quay reserves.
 	//
 	// plain is a registry the platform does not run, at host, with no
 	// authentication and no TLS, such as the registry:2 container beside a
@@ -622,8 +620,7 @@ import (
 	// Organization and no credential, and its ConfigMap project names the
 	// registry its images are under, <host>/<claim>/<image>
 	// (components/project). Anything that reaches the registry can overwrite
-	// a tag, so a claim deploys by digest. A product whose images are in Quay
-	// refuses the cluster (productVariants, collections.cue).
+	// a tag, so a claim deploys by digest.
 	//
 	// A host of localhost:<port> is a registry published on the host's
 	// loopback, which address reaches from the cluster. One image name then
@@ -772,8 +769,7 @@ import (
 	}
 
 	// variant is the arm each union takes, by name: what a registry entry's
-	// requires and a product's are compared with (clusterRegistry, registry.cue;
-	// productVariants, collections.cue), and what a component reads where it
+	// requires is compared with (clusterRegistry, registry.cue), and what a component reads where it
 	// renders differently by arm. It follows the unions and is not set.
 	let Unions = {"storage": storage, "registry": registry, "ingress": ingress}
 	variant: #Variants & {
@@ -899,8 +895,7 @@ import (
 	//
 	// Machines and a claim's actors run in a worker pool's namespace,
 	// ate-workers, not in the claim's, so these bound what runs in the
-	// claim's namespace: its own manifests, its route's sign-in proxy, and a
-	// bound product's pods there, such as Planboard's waypoint and proxy.
+	// claim's namespace: its own manifests and its route's sign-in proxy.
 	claimQuota: {
 		// default is the ResourceQuota's figures for a claim that asks for
 		// none (#Project.quota), and for each figure a claim leaves out.
@@ -1014,7 +1009,7 @@ import (
 #MemoryQuantity: =~"^[1-9][0-9]*(Ki|Mi|Gi)$"
 
 // #Variants are the arms of #Cluster's unions, by union: the values a
-// cluster's variant takes and a registry entry or a product requires.
+// cluster's variant takes and a registry entry requires.
 #Variants: {
 	storage:  "ceph" | "localPath"
 	registry: "quay" | "plain"
@@ -1583,10 +1578,9 @@ clusters: tidepool: {
 	// 256 MiB.
 	//
 	// A waypoint does not fit under the limit, nor under the cap: istiod
-	// gives one a 1 GiB memory limit, so a bound product's waypoint and proxy
-	// come to 1152 MiB, and 2176 MiB while the waypoint rolls. No product
-	// can be bound on tidepool today, since Planboard's images are in Quay.
-	// Binding one takes max limits.memory raised to 2304Mi or more here and
+	// gives one a 1 GiB memory limit, so a waypoint and a proxy come to
+	// 1152 MiB, and 2176 MiB while the waypoint rolls. A claim with a
+	// waypoint takes max limits.memory raised to 2304Mi or more here and
 	// the claim asking for it, which lets the claim's pods use more than the
 	// worker has spare, and rests the platform on the kubelet evicting the
 	// claim's pods first, which use more than they request; or a lower

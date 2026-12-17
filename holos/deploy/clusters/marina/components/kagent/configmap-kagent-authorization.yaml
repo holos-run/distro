@@ -4,10 +4,7 @@ data:
     groupsClaim: groups
     adminGroups:
       - /platform/owners
-    namespaces:
-      choria:
-        - /projects/choria/roles/owner
-        - /projects/choria/roles/editor
+    namespaces: {}
 kind: ConfigMap
 metadata:
   name: kagent-authorization

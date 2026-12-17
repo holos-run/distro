@@ -15,14 +15,10 @@ import (
 // on PATH, which the tests need and the Go job does not have.
 const toolsVar = "RENDERTEST_TOOLS"
 
-// claimFile and bindingFile are a claim and its Planboard binding the test adds
-// to a copy of the collections, never to the tree: a claim that asks for a
-// class its cluster does not run would fail every render, and one that does
-// would render a project nobody asked for.
-const (
-	claimFile   = "sandbox-class-test.cue"
-	bindingFile = "sandbox-class-test-planboard.cue"
-)
+// claimFile is a claim the test adds to a copy of the collections, never to
+// the tree: a claim that asks for a class its cluster does not run would fail
+// every render, and one that does would render a project nobody asked for.
+const claimFile = "sandbox-class-test.cue"
 
 // claim is the test's claim on cluster, with runtime, which is CUE or empty.
 func claim(cluster, runtime string) string {
@@ -35,15 +31,6 @@ projects: "sandbox-class-test": {
 }
 `
 }
-
-// binding binds Planboard to the test's claim.
-const binding = `package bindings
-
-bindings: "sandbox-class-test-planboard": {
-	project: "sandbox-class-test"
-	productRefs: [{name: "planboard"}]
-}
-`
 
 // module is a copy of the CUE module in holos/ with the files a test adds,
 // named by their path from the module's root: every entry of holos/ but
@@ -149,21 +136,12 @@ func run(dir string, args ...string) (string, error) {
 // each of its clusters runs (claimSandboxClasses, collections.cue): microvm on
 // cartography, which runs gVisor alone, fails cue vet at the root, which CI's
 // Render job runs first, and holos's render of the claim's own component,
-// project-<claim>, and of its binding's, product-planboard-<claim>, each with
-// the claim, the class and the cluster in the message. The product's matters
-// because a render of that component alone, holos render platform --selector
-// component=product-planboard-<claim>, would otherwise write a microvm pool
-// into the cluster's tree. The renders are holos's, not cue export's: cue fails
-// on an error anywhere in the instance, holos only on one in what it renders,
-// so only holos shows that each component folds the check into what it
-// renders. On marina, which runs the class, all three pass, as they do for a
-// claim on cartography that says nothing and so takes gvisor.
-//
-// On cartography the copy leaves splunk's binding out: cartography's kagent pin
-// carries no authorizer, so a second claim with an agent there fails the
-// render (_secondClaim, components/kagent.cue), which is not what this test
-// checks. On marina, whose pin carries it, the claim's agent renders beside
-// choria's.
+// project-<claim>, with the claim, the class and the cluster in the message.
+// The render is holos's, not cue export's: cue fails on an error anywhere in
+// the instance, holos only on one in what it renders, so only holos shows that
+// the component folds the check into what it renders. On marina, which runs
+// the class, both pass, as they do for a claim on cartography that says
+// nothing and so takes gvisor.
 //
 // It runs only with RENDERTEST_TOOLS=1, which CI's Render job sets, and then
 // fails without cue or holos; without the
@@ -186,21 +164,14 @@ func TestClaimSandboxClass(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			files := map[string]string{
-				filepath.Join("projects", claimFile):   claim(tc.cluster, tc.runtime),
-				filepath.Join("bindings", bindingFile): binding,
-				testPeopleFile:                         testPerson("sandbox-owner@bank.internal"),
-			}
-			if tc.cluster == "cartography" {
-				files[filepath.Join("bindings", "splunk-planboard.cue")] = "package bindings\n"
+				filepath.Join("projects", claimFile): claim(tc.cluster, tc.runtime),
+				testPeopleFile:                       testPerson("sandbox-owner@bank.internal"),
 			}
 			dir := module(t, files)
 			for _, args := range [][]string{
 				{"cue", "vet", "."},
 				{"holos", "render", "component", "./components/project",
 					"-t", "project=sandbox-class-test", "-t", "clusterName=" + tc.cluster,
-					"--write-to", t.TempDir()},
-				{"holos", "render", "component", "./components/product-planboard",
-					"-t", "project=sandbox-class-test", "-t", "product=planboard", "-t", "clusterName=" + tc.cluster,
 					"--write-to", t.TempDir()},
 			} {
 				out, err := run(dir, args...)

@@ -28,9 +28,6 @@ import (
 //     the realm's people and the people collection, and whether they are one
 //     of the site's owners (platform) or in the collection by their own
 //     selector (person), which decides whether the claim renders their User;
-//   - bindings: the claim's bindings on the cluster (clusterBindings,
-//     collections.cue), which give its AppProject the owner role and the
-//     kinds the products' project buckets render;
 //   - manifests: the claim's own manifests (projectManifests, manifests.cue),
 //     copied into its own directory, checked against the platform's objects,
 //     and read for its route's Service selector.
@@ -73,9 +70,7 @@ import (
 	// each with username, email, platform, person and account (Members,
 	// components/project).
 	members: {[string]: [string]: _}
-	// bindings are the claim's bindings on this cluster, and manifests its own
-	// manifests by key, as above.
-	bindings: [...]
+	// manifests are the claim's own manifests by key, as above.
 	manifests: {...}
 	let NAME = name
 	let P = claim
@@ -107,7 +102,7 @@ import (
 	// Groups are the Keycloak groups of the roles (#ProjectRoleGroupPath),
 	// each with its Group resource's name, the path after projects/ with
 	// dashes, and subject, the Kubernetes group holos-authenticator forwards
-	// its claim as (PlatformAuthenticator.#Group), which a binding names.
+	// its claim as (PlatformAuthenticator.#Group), which a RoleBinding names.
 	let Groups = {
 		for ROLE in #ProjectRoles {
 			let G = #ProjectRoleGroupPath & {project: NAME, role: ROLE}
@@ -161,28 +156,19 @@ import (
 	// as the platform's.
 	let Source = Sync
 
-	// Bound is whether the claim has a binding on this cluster (clusterBindings,
-	// collections.cue), and KeycloakKinds the kinds of keycloak.holos.run the
-	// claim's namespace may make in the realm (the ReferenceGrant, below): the
-	// claim's own Group, User and GroupMembership, and Client, which its route's
-	// sign-in makes (Route, below), as a bound product does for its login, as
-	// Planboard's does (components/product-planboard). On every claim, route or
-	// none, so a claim that adds one changes nothing in the realm's namespace.
-	let Bound = len(bindings) > 0
+	// KeycloakKinds are the kinds of keycloak.holos.run the claim's namespace
+	// may make in the realm (the ReferenceGrant, below): the claim's own Group,
+	// User and GroupMembership, and Client, which its route's sign-in makes
+	// (Route, below). On every claim, route or none, so a claim that adds one
+	// changes nothing in the realm's namespace.
 
 	// AllowedKinds are what the claim's AppProject allows, by kind with its
 	// group (AppProject, below): the kinds of the claim's own manifests,
-	// #ProjectKinds; ReplicaSet and Pod, #ProjectVisibleKinds, so that Argo CD
-	// shows a workload's pods; and the kinds the project bucket of each product
-	// bound to the claim on this cluster renders, its projectKinds (products/),
-	// such as Planboard's AuthorizationPolicy and RequestAuthentication, and only
-	// where it is bound.
+	// #ProjectKinds; and ReplicaSet and Pod, #ProjectVisibleKinds, so that Argo
+	// CD shows a workload's pods.
 	let AllowedKinds = {
 		for K, V in #ProjectKinds {(K): V}
 		for K, V in #ProjectVisibleKinds {(K): V}
-		for B in bindings
-		for R in B.productRefs
-		for K, V in products[R.name].projectKinds {(K): V}
 	}
 
 	// GroupAttribute is among them on every claim, opted in to Temporal or
@@ -193,28 +179,6 @@ import (
 	// ClusterRole has no write verb on holos-controller's kinds and the
 	// claim's AppProject refuses them.
 	let KeycloakKinds = ["Group", "User", "GroupMembership", "Client", "GroupAttribute"]
-
-	// OwnerPolicies are what the owner role on a bound claim's AppProject may do
-	// to the claim's Applications (AppProject, below), each on <claim>/*: see them,
-	// sync them, change them, which is how an owner turns self-heal off and on
-	// (project-<claim> leaves the Application's spec.syncPolicy.automated to the
-	// owner, components/argocd-apps, OwnerSyncPolicy, and puts back with its
-	// server-side self-heal every other field this render sets; a field the owner
-	// adds and the render does not set, such as spec.sources or
-	// metadata.finalizers, stays, README.md, Owners in Argo CD), run their
-	// resources' actions, such as a Deployment's restart, and read their pods'
-	// logs. Not delete, create or override, and nothing on exec. update is
-	// the Application alone: Argo CD 3 checks a change to a resource it manages as
-	// update/<group>/<kind>/<namespace>/<name>, which nothing here grants, since
-	// server.rbac.disableApplicationFineGrainedRBACInheritance is left at its
-	// default, true. Argo CD adds get on the AppProject itself to every role.
-	let OwnerPolicies = [
-		{resource: "applications", action: "get"},
-		{resource: "applications", action: "sync"},
-		{resource: "applications", action: "update"},
-		{resource: "applications", action: "action/*"},
-		{resource: "logs", action: "get"},
-	]
 
 	// ProjectClient is the ServiceAccount the claim makes in its namespace, the
 	// one principal of the atespace's access policy. A token for it owns this
@@ -265,13 +229,12 @@ import (
 	// created as rendered, and one that names the server's ServiceAccount
 	// (MachinesAPI.principal) in any binding when the claim has not opted in, or
 	// does not name it as editor when the claim has, is replaced with the rendered one (SetupPolicy), with the
-	// uid and version the API returned, which an update must name, as
-	// product-planboard's hook does for its egress policy. A policy that already
+	// uid and version the API returned, which an update must name. A policy that already
 	// agrees with the claim is left alone, so what an owner added through the API
 	// stays until the claim opts in or out, and an update that races another
 	// change fails on the version and fails the Job. 69 is NotFound. The requests
-	// are in the environment (MachinesEnv), and the API's JSON is read with sed, as
-	// product-planboard's hook reads it, since the image has no jq.
+	// are in the environment (MachinesEnv), and the API's JSON is read with sed,
+	// since the image has no jq.
 	let MachinesScript = """
 		set -eu
 		ATE_TOKEN=$(cat \(SetupDir)/token)
@@ -334,19 +297,6 @@ import (
 	// machines-api's namespace, which the server reads.
 	let Robot = OptedIn && MA.registryFront.enabled
 	let RobotSecret = "\(MA.registryFront.secretPrefix)\(NAME)"
-
-	// PushRobots are the push robots of the products the claim is bound to on
-	// this cluster (#Product.pushRobot, products/): a robot of the claim's
-	// Organization, whose Secret holos-controller writes into the claim's own
-	// namespace, for the product's clients. An Organization has one robot, so
-	// a second, or one beside machines-api's, fails the render with a sentence
-	// (RobotConflict).
-	let PushRobots = [for B in bindings for R in B.productRefs if products[R.name].pushRobot != _|_ {products[R.name].pushRobot}]
-	let PushRobot = len(PushRobots) > 0
-	let RobotConflict = [
-		if len(PushRobots) > 1 {"claim \(NAME) is bound to more than one product with a push robot, and its Organization has one robot (#Product.pushRobot, products/products.cue)"},
-		if PushRobot && Robot {"claim \(NAME) opts in to the Machines API, whose registry front has the Organization's one robot, and is bound to a product with a push robot (#Product.pushRobot, products/products.cue)"},
-	]
 
 	// SetupPolicy is the CreateAtespaceAccessPolicy request: a policy's name is
 	// always default, and its members are principals as kubectl ate's manifests
@@ -416,8 +366,7 @@ import (
 	// as the ServiceAccount ate-client, or machines-api's app account, or whose
 	// pods carry the labels one of their selectors selects
 	// (#ManifestImpersonation, manifests.cue). Each fails the render with the
-	// sentence as the object's name, as above. A bound product's component checks
-	// its own objects the same way (components/product.cue). The route's policy
+	// sentence as the object's name, as above. The route's policy
 	// in front of the workload (ClaimRoute.upstreamPolicy) is left out: it selects
 	// the claim's own pods, by its Service's selector, on purpose.
 	let Impersonation = (#ManifestImpersonation & {
@@ -457,7 +406,7 @@ import (
 
 	// Directory is the project's own directory in deploy/ (#ProjectDirectory),
 	// which its Application syncs: the second artifact. It holds only what this
-	// component and the products bound to the claim render: a file put there by
+	// component renders: a file put there by
 	// hand is in no render's manifest (deploy/holos.manifest.json), so render.sh
 	// and CI fail the pull request that committed it.
 	let Directory = (#ProjectDirectory & {project: NAME}).path
@@ -609,8 +558,7 @@ import (
 			}
 		}
 
-		// The Keycloak resources above, and a bound product's Client,
-		// name the Instance in keycloak, another namespace, which
+		// The Keycloak resources above, and the route's Client, name the Instance in keycloak, another namespace, which
 		// holos-controller allows only with a ReferenceGrant there, from
 		// these kinds (KeycloakKinds) in the project's namespace to that
 		// one Instance. Nothing else in the namespace may create or change
@@ -699,22 +647,6 @@ import (
 					// this organization with write on its repositories,
 					// whose Secret holos-controller writes into
 					// machines-api's namespace under RobotGrant, below.
-					// The push robot of the product the claim is bound to
-					// (PushRobots), whose Secret holos-controller writes into
-					// the claim's own namespace under PushRobotGrant, below.
-					if PushRobot && !Robot {
-						robot: {
-							name: PushRobots[0].name
-							role: "write"
-							secretRef: {
-								namespace: NAME
-								name:      PushRobots[0].secret
-							}
-						}
-					}
-					if len(RobotConflict) > 0 {
-						robot: RobotConflict[0] & {}
-					}
 					if Robot {
 						robot: {
 							name: MA.registryFront.robot
@@ -738,31 +670,6 @@ import (
 			// claim, so removing the claim withdraws it and the controller
 			// deletes the Secret and regenerates the token. Wave -1, so it
 			// is there before the Organization asks for it.
-			// The grant that lets the claim's Organization write its push
-			// robot's Secret into the claim's own namespace, by that one name:
-			// holos-controller asks for one even there. Wave -1, as above.
-			if PushRobot && !Robot {
-				ReferenceGrant: (PushRobots[0].secret): {
-					apiVersion: "security.holos.run/v1alpha1"
-					metadata: {
-						namespace: NAME
-						labels:    Labels
-						annotations: "argocd.argoproj.io/sync-wave": "-1"
-					}
-					spec: {
-						from: [{
-							group:     "quay.holos.run"
-							kind:      "Organization"
-							namespace: NAME
-						}]
-						to: [{
-							group: ""
-							kind:  "Secret"
-							name:  PushRobots[0].secret
-						}]
-					}
-				}
-			}
 			if Robot {
 				ReferenceGrant: (RobotSecret): {
 					apiVersion: "security.holos.run/v1alpha1"
@@ -1468,11 +1375,8 @@ import (
 		}
 
 		// The claim's zone on the ingress Gateway, *.<claim>.<domain>
-		// (IngressGateway.claimed), which every claim has, with a route or a
-		// binding or neither. Here rather than in a product's component
-		// because the claim's route and every product bound to it have their
-		// hostnames in the same zone, and share the listener and the
-		// certificate. The pattern is the atespace's on the shim, above, in
+		// (IngressGateway.claimed), which every claim has, with a route or
+		// without. The pattern is the atespace's on the shim, above, in
 		// istio-ingress.
 		{
 			// The claim's own approval for the zone's wildcard, this one
@@ -1540,9 +1444,8 @@ import (
 
 			// The zone's listener on the ingress Gateway, which allows
 			// ListenerSets from its own namespace on a cluster with a claim
-			// (IngressGateway.listenerSets). Its routes are the claim's own
-			// and the bound products', in the claim's namespace
-			// (Zone.parentRef).
+			// (IngressGateway.listenerSets). Its routes are the claim's own,
+			// in the claim's namespace (Zone.parentRef).
 			ListenerSet: (Zone.resource): {
 				metadata: {
 					namespace: IG.namespace
@@ -1630,7 +1533,7 @@ import (
 
 			// The proxy's client: public, so no secret sits in the namespace
 			// its owner administers, and standard flow to the proxy's one
-			// callback, with PKCE, as a Planboard board's is. It gets the
+			// callback, with PKCE. It gets the
 			// realm's default scopes, groups among them. It names the
 			// Instance in keycloak, which the claim's ReferenceGrant, above,
 			// allows for Client.
@@ -1761,8 +1664,8 @@ import (
 			// the claim's Service selects, on any port, a plaintext caller
 			// with no identity among them, so a pod in another claim's
 			// namespace that dials the Service, or a pod's address, does not
-			// get past sign-in. A DENY, so an ALLOW policy beside it, such as
-			// one a bound claim's owner may sync, cannot open it again. The
+			// get past sign-in. A DENY, so an ALLOW policy beside it cannot
+			// open it again. The
 			// kubelet's probes are not seen, as above.
 			AuthorizationPolicy: (ClaimRoute.upstreamPolicy): {
 				metadata: {
@@ -2029,9 +1932,7 @@ import (
 		// sync the kinds of AllowedKinds and nothing else: workloads, Services,
 		// ConfigMaps, ServiceAccounts, volume claims, autoscalers and
 		// NetworkPolicies (#ProjectKinds, manifests.cue), ReplicaSets and Pods so
-		// that Argo CD shows a workload's pods (#ProjectVisibleKinds), and, where
-		// the claim is bound, the kinds its products' project buckets render, such
-		// as Istio's AuthorizationPolicy and RequestAuthentication for Planboard.
+		// that Argo CD shows a workload's pods (#ProjectVisibleKinds).
 		// A list, where this was
 		// a blacklist, so a kind a later release of Kubernetes, Istio or a CRD
 		// adds is refused until someone adds it there. #ProjectKinds says why
@@ -2046,48 +1947,18 @@ import (
 		// hostname, another claim's app's among them (MachinesAPI.requestPath),
 		// and a ServiceEntry or VirtualService is exported to the whole mesh;
 		// Istio's extensions and telemetry kinds, which act on the proxies,
-		// a bound claim's waypoint among them; Substrate's WorkerPool, whose
+		// Substrate's WorkerPool, whose
 		// workers run privileged; Argo CD's kinds; and machines-api's Release
 		// and Machine, which only the server writes. The claim's own
 		// manifests are checked against #ProjectKinds at the render
 		// (claimManifests), so this is what enforces a list in the cluster, for
 		// whatever reaches the Application past the render.
 		//
-		// Where the claim is bound, the owner group also has a role here,
-		// owner, so an owner can work on the claim's Application in Argo
-		// CD (OwnerPolicies, below). The role's groups field maps the group
-		// to it, not a line in the argocd component's policy.csv: Argo CD
-		// loads a project role's policies only for this AppProject's own
-		// objects, so the role can grant nothing beyond the claim's
-		// Applications, and removing the claim removes the grant with it.
-		// Argo CD checks the policy strings only when a project changes
-		// through its API, not when this is synced, so OwnerPolicies must
-		// be right as rendered.
-		// The group is the full path the groups claim carries, as the
-		// RoleBinding's subject is, since Argo CD compares the two as
-		// strings.
-		//
-		// update lets the owner point the Application at any path in the
-		// repository, at any commit signed as above, with Helm parameters or
-		// Kustomize patches of their own, such as a vendored chart's with
-		// only the objects they choose, so this AppProject is all that
-		// bounds what the owner can sync: any namespaced object of a kind
-		// it allows. On a cluster that promotes, the check before the sync
-		// refuses Helm, Kustomize, plugins and Jsonnet on every Application,
-		// a claim's too, and only a trusted digest (components/kyverno,
-		// policy.cue): a choice that can be undone there, as no claim's
-		// Application uses them. A Helm value file by URL would get past the signed
-		// commits, so on a cluster with a binding Argo CD allows none
-		// (components/argocd). Where the claim is bound to Planboard, its
-		// AuthorizationPolicy and RequestAuthentication are on the list: the two
-		// the product leaves in the claim's directory are what the owner is meant to edit, live
-		// with kubectl while self-heal is off (components/istio-base, the
-		// ClusterRole istio-security-admin), or through Argo CD. It also lets
-		// the owner replace a policy of the platform's in the namespace, such
-		// as planboard-waypoint, by syncing one of the same name, or add an
-		// ALLOW policy beside it; the Substrate shim's rule for the board
-		// still admits only the claim's groups, so the effect stays inside
-		// the owner's own product.
+		// The AppProject has no roles: the claim's owners do not change the
+		// claim's Application in Argo CD. On a cluster that promotes, the
+		// check before the sync refuses Helm, Kustomize, plugins and Jsonnet
+		// on every Application, a claim's too, and only a trusted digest
+		// (components/kyverno, policy.cue).
 		//
 		// Wave ClaimWave, after every platform component the root syncs
 		// (argocd-apps), and one before the Application that names it.
@@ -2107,16 +1978,6 @@ import (
 				namespaceResourceWhitelist: [for KIND, K in AllowedKinds {group: K.group, kind: KIND}]
 				if len(Source.signingKeys) > 0 {
 					signatureKeys: [for K in Source.signingKeys {keyID: K.id}]
-				}
-				if Bound {
-					roles: [{
-						name:        "owner"
-						description: "The owners of the project \(NAME)"
-						policies: [for X in OwnerPolicies {
-							"p, proj:\(NAME):owner, \(X.resource), \(X.action), \(NAME)/*, allow"
-						}]
-						groups: [Groups.owner.claim]
-					}]
 				}
 			}
 		}
@@ -2178,8 +2039,7 @@ import (
 	// syncs.
 	// The project's own directory, which its Application syncs. It holds
 	// the one ConfigMap project, describing the claim, so the Application has
-	// something to be Synced and Healthy with, beside what the products bound
-	// to the claim leave to its owner (#ProductComponent), and the claim's own
+	// something to be Synced and Healthy with, and the claim's own
 	// manifests, from projects/<claim>/ (OwnManifests, below).
 	//
 	// On a claim that opts in to the Machines API it also tells `kubectl
@@ -2260,10 +2120,10 @@ import (
 // whose passwordSecretRef names seabank-user-<username>, the Secret
 // keycloak-realm generates for a member of a claim of the collection. It
 // generates none for the placeholder, which is outside the collection, so no
-// cluster has that Secret. It has no bindings and no manifests of its own.
+// cluster has that Secret. It has no manifests of its own.
 //
 // What a claim's render reads from the rest of the collection is no part of
-// this, and #ClaimRender's inputs bindings and manifests say what that is.
+// this, and #ClaimRender's input manifests says what that is.
 //
 // #creatorKnown makes the owner a person the platform knows, as an App's
 // creator is (#AppDefinition, app.cue): someone with a login on the cluster,
@@ -2303,6 +2163,5 @@ import (
 		editor: {}
 		viewer: {}
 	}
-	bindings: []
 	manifests: {}
 }

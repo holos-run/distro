@@ -92,7 +92,7 @@ func namespaceReader(claims *authorization.Claims) bool {
 // signal-with-start: the render worker's push webhook,
 // temporal-hook-<namespace> (RenderWorker.hook, components/render-worker.cue).
 // No claim's client and none of the platform's other clients begins with it:
-// theirs are project-, planboard-, machines-api-, temporal-worker-,
+// theirs are project-, machines-api-, temporal-worker-,
 // temporal and temporal-ui.
 const signalOnlyClientPrefix = "temporal-hook-"
 

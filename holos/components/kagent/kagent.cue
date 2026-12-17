@@ -19,9 +19,8 @@ import (
 // roles in Substrate's database, substrate-db, and runs every agent as a
 // Substrate actor in the atespace of the agent's namespace: the kagent
 // atespace, on the platform's gVisor pool, which it selects by the pool's two
-// kagent.dev labels, through a placeholder pool of the same name here; and a
-// bound claim's, whose binding renders the agent, its placeholder and its
-// pool (components/product-planboard). It dials the API
+// kagent.dev labels, through a placeholder pool of the same name here. It
+// dials the API
 // server and the router over mutual TLS with its pod identity certificate,
 // whose SPIFFE ID the substrate component already trusts (Kagent.controller).
 //
@@ -296,12 +295,8 @@ let Values = {
 	// namespaces of the claims it runs agents for (Kagent.claims), sorted:
 	// Roles in each in place of ClusterRoles. It verifies no token and takes
 	// the namespace from the request, so cluster-wide its reads and writes of
-	// Secrets and ConfigMaps would be anyone's with a login. A claim's
-	// Agents, Harness, ModelConfigs and placeholder pool are in the claim's
-	// namespace, which its binding renders (components/product-planboard),
-	// and the controller has to watch them and the Secrets they name there;
-	// a claim with no agent here is not watched. On a cluster with no such
-	// claim the list is this namespace alone, as it was.
+	// Secrets and ConfigMaps would be anyone's with a login. The platform
+	// renders no claim's agent, so the list is this namespace alone.
 	// rbac.namespaces, not global.watchNamespaces, which the tool server's
 	// subchart would read too and scope its cluster-wide read to these
 	// namespaces.
@@ -352,7 +347,7 @@ let Values = {
 
 	"oauth2-proxy": {
 		enabled: true
-		// The pin is shared with each Planboard binding's proxy
+		// The pin is shared with the platform's other sign-in proxies
 		// (OAuth2Proxy, components/oauth2-proxy.cue).
 		image: tag: OAuth2Proxy.tag
 		// client-id, client-secret and cookie-secret, from the

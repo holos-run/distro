@@ -48,10 +48,6 @@ holos: spec: tasks: (#HelmTasks & {
 		//
 		// What the capture does besides is answer a ServiceEntry's hosts
 		// with the address the mesh gives it, which nothing else resolves.
-		// The Planboard product depends on it: its board reaches its actor
-		// through the ShimEntry ServiceEntry (components/product-planboard),
-		// so a Planboard binding cannot work on such a cluster. It cannot be
-		// bound there today, since it requires a quay registry, and
 		// holos/rendertest's TestTidepoolNames fails if any cluster with the
 		// capture off renders a ServiceEntry.
 		if Cluster.ingressDomain == "localhost" || strings.HasSuffix(Cluster.ingressDomain, ".localhost") {

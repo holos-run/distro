@@ -228,41 +228,20 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// cluster has.
 	ownerAccess: *"admin" | "edit" | "view"
 
-	// waypointClass is the GatewayClass of a waypoint a binding's render
-	// puts in the project's namespace, Istio's own by default. It is the seam
-	// section 8 of the Holos_Distro planning program names for Solo's
-	// agentgateway, which would serve the same Gateway under another class.
-	// Only a binding's render reads it (components/product-planboard), so a
-	// claim with no binding renders nothing different for it.
-	waypointClass: string | *"istio-waypoint"
-
-	// runtime is what runs the claim's actors, the seam waypointClass is for
-	// the waypoint. name is the runtime, Agent Substrate, the one there is: a
-	// closed list of one, which is where a vendor's runtime would be added,
-	// with fields of its own beside it, and which nothing renders differently
-	// for yet. sandboxClass is Substrate's own term, and so the field's, for
-	// what isolates an actor from its node: gvisor, a gVisor sandbox, by
-	// default, or microvm, a Kata guest on Cloud Hypervisor with a kernel of
-	// its own (README.md, Substrate, The microVM class). A claim that says
-	// nothing is gVisor and renders as every claim did before the field: its
-	// pools and its agent's actors are gVisor. Its board is not pinned: a
-	// board's template on the default class has no worker selector, as before
-	// the field, so the board may land on any pool's workers, which on a
-	// cluster that runs microvm include the class's test pool and every
-	// microvm-<claim>, and keep that class for good.
+	// runtime is what runs the claim's actors. name is the runtime, Agent
+	// Substrate, the one there is: a closed list of one, which is where a
+	// vendor's runtime would be added. sandboxClass is Substrate's own term,
+	// and so the field's, for what isolates an actor from its node: gvisor, a
+	// gVisor sandbox, by default, or microvm, a Kata guest on Cloud Hypervisor
+	// with a kernel of its own (README.md, Substrate, The microVM class).
 	//
 	// In Substrate a class is a worker pool's, and an atespace has no default
-	// one, so a binding's render reads it (components/product-planboard): it
-	// puts the claim's agents, and its board, on a pool of the class. A claim
-	// may ask only for a class each of its clusters runs
-	// (#Cluster.sandboxClasses): one that asks for microvm on a cluster that
-	// runs only gVisor fails cue vet and the render, with the claim, the
-	// class and the cluster in the error (claimSandboxClasses, collections.cue),
-	// whether or not it has a binding: the render of every claim on that
-	// cluster, and of its binding's component, even rendered alone. An actor
-	// keeps the class of its first snapshot for good, so changing the class of
-	// a claim whose actors have snapshots takes those actors deleted and made
-	// again, which nothing here does.
+	// one. The platform renders no worker pool for a claim today, so nothing
+	// reads the class beyond its check: a claim may ask only for a class each
+	// of its clusters runs (#Cluster.sandboxClasses), and one that asks for
+	// microvm on a cluster that runs only gVisor fails cue vet and the render,
+	// with the claim, the class and the cluster in the error
+	// (claimSandboxClasses, collections.cue).
 	runtime: {
 		name:         *"substrate" | "substrate"
 		sandboxClass: *"gvisor" | "microvm"
@@ -345,10 +324,8 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// policy that keeps every other caller off the workload's pods. The
 	// claim's own name, <project>.<ingressDomain>, is not offered as a
 	// hostname: the zone's listener is a one-label wildcard, and that name
-	// is on the shared listener, beside the platform's hosts. Nor is a
-	// product's name as host, which a binding takes in the zone, as
-	// Planboard takes planboard. The render checks the route against the
-	// claim's manifests and the products (ClaimRoute.check,
+	// is on the shared listener, beside the platform's hosts. The render
+	// checks the route against the claim's manifests (ClaimRoute.check,
 	// components/project.cue).
 	route?: {
 		host:    #HostLabel

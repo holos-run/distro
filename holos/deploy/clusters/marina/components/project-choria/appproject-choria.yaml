@@ -2,7 +2,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
     annotations:
-        argocd.argoproj.io/sync-wave: "55"
+        argocd.argoproj.io/sync-wave: "54"
     labels:
         holos.run/project: choria
     name: choria
@@ -37,21 +37,6 @@ spec:
           kind: ReplicaSet
         - group: ""
           kind: Pod
-        - group: security.istio.io
-          kind: AuthorizationPolicy
-        - group: security.istio.io
-          kind: RequestAuthentication
-    roles:
-        - description: The owners of the project choria
-          groups:
-            - /projects/choria/roles/owner
-          name: owner
-          policies:
-            - p, proj:choria:owner, applications, get, choria/*, allow
-            - p, proj:choria:owner, applications, sync, choria/*, allow
-            - p, proj:choria:owner, applications, update, choria/*, allow
-            - p, proj:choria:owner, applications, action/*, choria/*, allow
-            - p, proj:choria:owner, logs, get, choria/*, allow
     signatureKeys:
         - keyID: 7716CCA9F8F7BE25
         - keyID: B5690EEEBB952194

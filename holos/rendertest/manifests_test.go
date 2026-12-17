@@ -11,37 +11,27 @@ import (
 // projectKinds are the kinds every claim's AppProject allows, group/kind: the
 // kinds a claim's own manifests may hold (#ProjectKinds, manifests.cue), then
 // ReplicaSet and Pod, so Argo CD shows a workload's pods
-// (#ProjectVisibleKinds). boundKinds are what a claim bound to Planboard also
-// allows, its project bucket's (products/planboard.cue). A change to either
-// changes these too, on purpose: each kind added is a kind a claim's owner may
-// sync.
-var (
-	projectKinds = []string{
-		"apps/Deployment",
-		"apps/StatefulSet",
-		"batch/Job",
-		"batch/CronJob",
-		"/Service",
-		"/ConfigMap",
-		"/ServiceAccount",
-		"/PersistentVolumeClaim",
-		"autoscaling/HorizontalPodAutoscaler",
-		"networking.k8s.io/NetworkPolicy",
-		"apps/ReplicaSet",
-		"/Pod",
-	}
-	boundKinds = []string{
-		"security.istio.io/AuthorizationPolicy",
-		"security.istio.io/RequestAuthentication",
-	}
-)
+// (#ProjectVisibleKinds). A change to either changes this too, on purpose:
+// each kind added is a kind a claim's owner may sync.
+var projectKinds = []string{
+	"apps/Deployment",
+	"apps/StatefulSet",
+	"batch/Job",
+	"batch/CronJob",
+	"/Service",
+	"/ConfigMap",
+	"/ServiceAccount",
+	"/PersistentVolumeClaim",
+	"autoscaling/HorizontalPodAutoscaler",
+	"networking.k8s.io/NetworkPolicy",
+	"apps/ReplicaSet",
+	"/Pod",
+}
 
 // TestClaimAppProjectKinds checks the committed tree's AppProject of every
-// claim on every cluster: its namespaceResourceWhitelist is projectKinds, and
-// boundKinds after them where the claim is bound to Planboard on the cluster,
-// with no blacklist and no cluster-scoped kind. So no claim may sync a Secret,
-// a Gateway API or Istio networking kind, a Role, or machines-api's Release
-// and Machine, and only a bound claim an Istio security policy.
+// claim on every cluster: its namespaceResourceWhitelist is projectKinds, with
+// no blacklist and no cluster-scoped kind. So no claim may sync a Secret, a
+// Gateway API or Istio kind, a Role, or machines-api's Release and Machine.
 func TestClaimAppProjectKinds(t *testing.T) {
 	paths, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "project-*", "appproject-*.yaml"))
 	if err != nil {
@@ -50,15 +40,8 @@ func TestClaimAppProjectKinds(t *testing.T) {
 	if len(paths) == 0 {
 		t.Fatal("no claim's AppProject in the committed tree")
 	}
-	var bound int
 	for _, path := range paths {
-		components := filepath.Dir(filepath.Dir(path))
-		claim := strings.TrimPrefix(filepath.Base(filepath.Dir(path)), "project-")
 		want := projectKinds
-		if _, err := os.Stat(filepath.Join(components, "product-planboard-"+claim)); err == nil {
-			want = append(slices.Clone(projectKinds), boundKinds...)
-			bound++
-		}
 		for _, o := range readRenderedObjects(t, filepath.Dir(path)) {
 			if o.Kind != "AppProject" {
 				continue
@@ -75,9 +58,6 @@ func TestClaimAppProjectKinds(t *testing.T) {
 					path, o.Spec.NamespaceResourceBlacklist, o.Spec.ClusterResourceWhitelist)
 			}
 		}
-	}
-	if bound == 0 {
-		t.Error("no claim bound to Planboard in the committed tree, so boundKinds went unchecked")
 	}
 }
 
@@ -170,18 +150,18 @@ spec:
   selector: {app: web}
   ports: [{name: http, port: 80, targetPort: http}]
 `
-	// manifestsProxy is a Deployment that would pass for Planboard's login,
-	// its oauth2-proxy, by its ServiceAccount and by its pods' labels.
+	// manifestsProxy is a Deployment whose pods carry oauth2-proxy's labels,
+	// which TestClaimRoute relabels as the sign-in proxy's.
 	manifestsProxy = `apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: proxy
 spec:
   selector:
-    matchLabels: {app.kubernetes.io/instance: planboard, app.kubernetes.io/name: oauth2-proxy}
+    matchLabels: {app.kubernetes.io/instance: signin, app.kubernetes.io/name: oauth2-proxy}
   template:
     metadata:
-      labels: {app.kubernetes.io/instance: planboard, app.kubernetes.io/name: oauth2-proxy}
+      labels: {app.kubernetes.io/instance: signin, app.kubernetes.io/name: oauth2-proxy}
     spec:
       containers: [{name: app, image: x}]
 `
@@ -193,9 +173,7 @@ spec:
 // namespace, beside its ConfigMap project, and each thing refused, which fails
 // cue vet and holos's render of the claim's component alike, with the file's
 // path in the message, but for an object that would pass for one of the
-// platform's, which only the render reports. A bound product's render refuses
-// a workload that would pass for one of its objects, and an object of a kind
-// its project bucket may not hold. cue vet refuses a directory with no claim.
+// platform's, which only the render reports. cue vet refuses a directory with no claim.
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does, for the
 // same reasons.
@@ -438,79 +416,6 @@ func TestClaimManifests(t *testing.T) {
 				if o.Metadata.Namespace != manifestsClaim {
 					t.Errorf("%s %s is in namespace %q, want %s", o.Kind, o.Metadata.Name, o.Metadata.Namespace, manifestsClaim)
 				}
-			}
-		})
-	}
-
-	// A bound product's render fails on an object of a claim's own manifests
-	// that has the kind and name of one the product renders in the claim's
-	// namespace, in either bucket, and on a workload that would pass for one
-	// of them, by its ServiceAccount or by its pods' labels: Planboard's
-	// ConfigMap planboard-waypoint and ServiceAccount planboard-oauth2-proxy,
-	// in its platform bucket, and its login's Deployment and Service. Its
-	// project bucket holds only Istio's security kinds, which no claim's own
-	// manifests may hold. The claim and binding are TestClaimSandboxClass's,
-	// on marina, under microvm: marina refuses a gVisor claim of Planboard,
-	// whose pool would copy its platform workers' memory (below).
-	const bound = "projects/sandbox-class-test/own.yaml: "
-	const microvm = `runtime: {name: "substrate", sandboxClass: "microvm"}`
-	for _, tc := range []struct{ name, object, want string }{
-		{"configmap's name", doc("v1", "ConfigMap", "planboard-waypoint", ""),
-			bound + "ConfigMap planboard-waypoint is the claim's own, and product planboard renders one of the same name"},
-		{"account's name", doc("v1", "ServiceAccount", "planboard-oauth2-proxy", ""),
-			bound + "ServiceAccount planboard-oauth2-proxy is the claim's own, and product planboard renders one of the same name"},
-		{"account", strings.Replace(manifestsProxy, "    spec:\n", "    spec:\n      serviceAccountName: planboard-oauth2-proxy\n", 1),
-			bound + "Deployment proxy runs as the ServiceAccount planboard-oauth2-proxy, which is product planboard's"},
-		{"labels", manifestsProxy,
-			bound + "Deployment proxy's pods carry the labels Service planboard-oauth2-proxy selects, which is product planboard's"},
-	} {
-		t.Run("bound "+tc.name, func(t *testing.T) {
-			dir := module(t, map[string]string{
-				filepath.Join("projects", claimFile):                        claim("marina", microvm),
-				filepath.Join("projects", "sandbox-class-test", "own.yaml"): tc.object,
-				filepath.Join("bindings", bindingFile):                      binding,
-				testPeopleFile:                                              testPerson("sandbox-owner@bank.internal"),
-			})
-			out, err := run(dir, "holos", "render", "component", "./components/product-planboard",
-				"-t", "project=sandbox-class-test", "-t", "product=planboard", "-t", "clusterName=marina", "--write-to", "out")
-			if err == nil || !strings.Contains(out, tc.want) {
-				t.Errorf("product-planboard: %v, want it refused with %q:\n%s", err, tc.want, out)
-			}
-		})
-	}
-
-	// A gVisor claim's pool copies the platform pool's spec, and marina's
-	// workers request most of half a node (sizing.gvisorWorkerMemory), so
-	// the copy's workers would stay Pending: the render refuses the claim.
-	t.Run("gvisor claim on marina", func(t *testing.T) {
-		dir := module(t, map[string]string{
-			filepath.Join("projects", claimFile):   claim("marina", ""),
-			filepath.Join("bindings", bindingFile): binding,
-			testPeopleFile:                         testPerson("sandbox-owner@bank.internal"),
-		})
-		out, err := run(dir, "holos", "render", "component", "./components/product-planboard",
-			"-t", "project=sandbox-class-test", "-t", "product=planboard", "-t", "clusterName=marina", "--write-to", "out")
-		if want := "gvisorClaimPoolCopiesPlatformWorkerMemory: conflicting values"; err == nil || !strings.Contains(out, want) {
-			t.Errorf("product-planboard: %v, want it refused with %q:\n%s", err, want, out)
-		}
-	})
-
-	// A product's project bucket holds only #ProjectKinds and the product's
-	// own projectKinds, each of its own group: a Secret fails with a
-	// sentence, and an AuthorizationPolicy of another group at its
-	// apiVersion. The buckets are evaluated with cue alone, in a file the test
-	// adds to components/.
-	for _, tc := range []struct{ name, bucket, want string }{
-		{"kind", `Secret: x: apiVersion: "v1"`, "Secret is not a kind product planboard's project bucket may hold"},
-		{"group", `AuthorizationPolicy: x: apiVersion: "securityXistio.io/v1"`, `"securityXistio.io/v1"`},
-	} {
-		t.Run("bucket "+tc.name, func(t *testing.T) {
-			dir := module(t, map[string]string{
-				filepath.Join("components", "zz-bucket-test.cue"): "package holos\n\nbucketTest: (#ProductComponent & {projectName: \"choria\", productName: \"planboard\", project: " + tc.bucket + "}).project\n",
-			})
-			out, err := run(dir, "cue", "eval", "./components", "-t", "clusterName=marina", "-e", "bucketTest")
-			if err == nil || !strings.Contains(out, tc.want) {
-				t.Errorf("cue eval: %v, want it refused with %q:\n%s", err, tc.want, out)
 			}
 		})
 	}

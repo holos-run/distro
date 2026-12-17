@@ -24,8 +24,7 @@ IngressGateway: {
 	// (AteGateway), behind the ate listener, reaches the router.
 	serviceAccount: "ingress-gateway"
 	// principal is that mesh identity as an Istio AuthorizationPolicy names
-	// it, which an ambient workload behind the gateway admits, as a Planboard
-	// binding's login does (components/product-planboard).
+	// it, which an ambient workload behind the gateway admits.
 	principal: "\(Istio.trustDomain)/ns/\(Self.namespace)/sa/\(serviceAccount)"
 	// parameters is the ConfigMap the Gateway's infrastructure.parametersRef
 	// names: istiod merges its deployment key into the Deployment it
@@ -162,16 +161,14 @@ IngressGateway: {
 	listenerSets: len(claimed) > 0
 
 	// #Claim is a claim's own zone on the gateway, <claim>.<domain>, where the
-	// claim's route has its hostname, <host>.<claim>.<domain> (#Project.route),
-	// and the products bound to it have theirs, such as the Planboard's board
-	// at planboard.<claim>.<domain>.
+	// claim's route has its hostname, <host>.<claim>.<domain> (#Project.route).
 	//
 	// The https listener's hostname would take such a name already: a Gateway
 	// API wildcard is a suffix match over any number of labels, so *.<domain>
-	// matches planboard.<claim>.<domain>, as the ate listener's
+	// matches <host>.<claim>.<domain>, as the ate listener's
 	// *.ate.<domain> matches a two-label actor's host. Its certificate would
 	// not. An X.509 wildcard covers exactly one label (RFC 6125, 6.4.3), so the
-	// wildcard *.<domain> is no good for planboard.<claim>.<domain>, and a
+	// wildcard *.<domain> is no good for <host>.<claim>.<domain>, and a
 	// browser refuses it. Hence a certificate of the claim's own, and a
 	// listener to serve it on, whose *.<claim>.<domain> is more specific than
 	// https's *.<domain> and so wins for these hosts, as ate's does for its
@@ -218,8 +215,7 @@ IngressGateway: {
 
 		// listener is the zone's HTTPS listener, named after the claim, which
 		// admits only HTTPRoutes, and only from the claim's namespace, the
-		// one place the claim's route and a product bound to it render
-		// their routes. The selector is
+		// one place the claim's route renders. The selector is
 		// by the namespace's name, as the ate and k8s listeners' are, which
 		// the API server sets and no one can change.
 		listener: {
@@ -256,10 +252,9 @@ IngressGateway: {
 	}
 
 	// claimed are the zones of the claims on this cluster (clusterProjects,
-	// collections.cue), one per claim however many products it binds, so its
-	// route and every product bound to it share the listener and the
-	// certificate. Every claim has one, route or binding or neither, so a
-	// claim that adds either later changes nothing on the Gateway.
+	// collections.cue), one per claim. Every claim has one, with a route or
+	// without, so a claim that adds a route later changes nothing on the
+	// Gateway.
 	claimed: [NAME=string]: #Claim & {name: NAME}
 	claimed: {
 		for NAME, _ in clusterProjects[Cluster.name] {(NAME): {}}

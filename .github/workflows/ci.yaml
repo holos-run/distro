@@ -527,18 +527,18 @@ jobs:
       # RENDERTEST_TOOLS=1 runs it, and makes a missing tool a failure
       # rather than a skip; -v puts its run in the
       # log. It checks that a claim asking for a sandbox class its cluster
-      # does not run fails cue vet and the renders of its project and its
-      # binding, with the claim, the class and the cluster in the message
-      # (README.md, A claim's runtime). It runs on a copy of the module with
-      # a claim and a binding of its own, which never reach deploy/.
+      # does not run fails cue vet and the render of its project, with the
+      # claim, the class and the cluster in the message (README.md, A claim's
+      # runtime). It runs on a copy of the module with a claim of its own,
+      # which never reaches deploy/.
       #
       # TestSiteData runs here for the same reason. It checks that a site's
       # owners, email domain and DNS are its own data and no component's: a
       # cluster on a second site, with another email domain, other owners and
       # the rewrite DNS variant, renders whole with that site's values and
       # none of the garage's, and cue vet refuses a site that leaves one out
-      # (README.md, Clusters). Its site, cluster, claim and binding are in a
-      # copy of the module too.
+      # (README.md, Clusters). Its site, cluster and claim are in a copy of
+      # the module too.
       #
       # TestClusterVariants runs here too. It checks the three unions every
       # cluster states, storage, registry and ingress: a cluster on
@@ -547,8 +547,7 @@ jobs:
       # localhost name to its address and the claim's ConfigMap naming the
       # registry, and passes contract-check, and cue vet refuses a cluster
       # that states none of a union, or both arms of one, a ceph cluster on a
-      # site without Ceph, a binding of a product that needs Quay on a plain
-      # cluster, an issuer under the ingressDomain of a cluster on a dns
+      # site without Ceph, an issuer under the ingressDomain of a cluster on a dns
       # rewrite site, and a plain registry on localhost with no address
       # (README.md, Clusters). Its site, cluster and claim are in a copy of
       # the module too.
@@ -592,14 +591,14 @@ jobs:
       # the list, a Service reached from outside, a reserved name, another
       # namespace, a file that is not a manifest, a pod that leaves the
       # ambient mesh or asks for a sidecar, and a workload that would
-      # pass for one of the platform's or a bound product's objects fail cue
+      # pass for one of the platform's objects fail cue
       # vet or the render, with the file in the message (README.md, A claim's
       # own manifests). Its claims are in a copy of the module too.
       #
       # TestClaimRoute runs here too. It checks a claim's route: one to a
       # Service of the claim's own manifests renders, with the policy in front
-      # of the workload selecting the Service's pods, while a product's name as
-      # the host, a Service that is not the claim's, selects nothing or
+      # of the workload selecting the Service's pods, while a Service that is
+      # not the claim's, selects nothing or
       # selects the sign-in proxy, a port the Service lacks, and a workload
       # that runs as the proxy's ServiceAccount or carries its labels fail the
       # render (README.md, A claim's route). Its claim is in a copy of the
@@ -639,16 +638,11 @@ jobs:
       # Keycloak client, editor membership and GitHub token
       # (docs/pr-previews.md, Deploying); the Go job runs only its check of
       # the committed render.
-      #
-      # TestKagentSecondClaim renders the kagent component with a second
-      # claim's Planboard binding: on cartography, whose kagent pin carries no
-      # authorizer, the render fails, and on marina, whose pin does, the
-      # authorizer's policy grants each claim to its own groups (README.md,
-      # Products and bindings).
+
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestKagentSecondClaim|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels|TestMachinesAPIKindsNamespace|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels|TestMachinesAPIKindsNamespace|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender' ./holos/rendertest
 
       # cmd/render's TestSiteRender renders a site directory of its own, a
       # test cluster whose values are RFC 5737 and RFC 2606 defaults the site

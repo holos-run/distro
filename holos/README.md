@@ -21,7 +21,7 @@ holos/
 ├── clusters.cue    per-site and per-cluster data
 ├── pins/           every cluster's versions and digests: their schema, and a file per cluster
 ├── registry.cue    the components, in sync order
-├── collections.cue the ProjectClaim, people, product and binding collections, bound into the platform, which claims, people and bindings each cluster takes, and the owners' group and user definitions
+├── collections.cue the ProjectClaim and people collections, bound into the platform, which claims and people each cluster takes, and the owners' group and user definitions
 ├── argocd.cue      Argo CD's namespace and project, the shape of a cluster's source, and upstream, the garage's
 ├── private-ca.cue  the names of the private CA and its trust bundle, and the shape of its requesters
 ├── istio.cue       the mesh's namespace, charts and trust domain
@@ -31,8 +31,6 @@ holos/
 ├── attestation-keys/ the public keys of cmd/promote's attestations: the render worker's and break-glass's
 ├── projects/       the ProjectClaim collection: its schema, and a file per project
 ├── people/         the people collection: its schema, and a file per person
-├── products/       the product collection: its schema, and a file per product
-├── bindings/       the collection of bindings: its schema, and a file per binding
 ├── platform/       the Platform: the registry, rendered per cluster
 ├── components/     one directory per component, each producing a BuildPlan
 ├── vendor/         the Substrate fork's files a component renders from, at the pinned commit (go generate ./...)
@@ -123,9 +121,8 @@ A site, `sites.<name>` (`#Site`), is what its clusters share:
 
 - `privateDomain`, its private DNS zone, which every hostname is under.
 - `emailDomain`, the domain of the emails the platform derives,
-  `<user>@<emailDomain>`: `svc-quay-controller`'s, each Quay organization's
-  and the planning agent's of a claim bound to `planboard`,
-  `planboard-agent@<emailDomain>`. It is
+  `<user>@<emailDomain>`: `svc-quay-controller`'s and each Quay
+  organization's. It is
   required and has no default, and is not the zone: an email is an identity,
   and a zone such as `localhost` is no domain anyone has mail in. The
   garage's is `bank.internal`, the same as its zone.
@@ -199,17 +196,7 @@ What couples to Quay renders only where `registry` is `quay` (`Quay.enabled`,
 `components/quay.cue`): the realm user `svc-quay-controller`, the platform
 controller's Quay credential, which the `quay` component copies, a claim's
 `Organization`, the names Quay reserves (`Projects.reserved`), RustFS's `quay`
-bucket and the gateway's `quay` host. A product whose images are in Quay says
-so with its own `requires` (`#Product`, `products/products.cue`), as
-`planboard` does, and a binding of it on a `plain` cluster fails `cue vet` and
-the render of its component with a sentence naming the product, the claim and
-the cluster (`productVariants`, `collections.cue`):
-
-```
-productVariants.tidepool."product-planboard-choria": conflicting values
-"product planboard, bound to claim choria, requires registry quay, which
-cluster tidepool is not on: its registry is plain (clusters.cue)" and "choria"
-```
+bucket and the gateway's `quay` host.
 
 Where `ingress` is `hostPort`, `cilium-resources` renders no pool and no L2
 policy, the ingress `Gateway` asks for no address, and its Service, which
@@ -754,7 +741,7 @@ the realm's users were never made. On a cluster whose names are under
 `.localhost` the `istio-cni` component turns that capture off
 (`ambient.dnsCapture: false`), and an ambient pod asks CoreDNS as any other
 pod does. The capture's other use, answering a `ServiceEntry`'s hosts, is
-lost there, and the Planboard product needs it (below). A client in a pod
+lost there. A client in a pod
 that special-cases `.localhost` as curl does reaches its own loopback instead
 and never asks CoreDNS: `curl https://hello.tidepool.localhost` in a pod is
 refused, and `curl --resolve` to the address CoreDNS gives, or a Go or Java
@@ -791,8 +778,7 @@ ports and `talosvm.json`'s published ports, CoreDNS's rewrite and
 `istio-cni`'s capture turned off. `TestDNSCaptureAndServiceEntries` checks,
 on every cluster, that the capture is off exactly where the domain is under
 `localhost`, and that no such cluster renders a `ServiceEntry`, whose hosts
-only ztunnel's DNS proxy answers: the Planboard product's board reaches its
-actor through one, so it cannot be bound to tidepool on that ground as well.
+only ztunnel's DNS proxy answers.
 
 **A cluster on another machine.** `.localhost` is the machine the browser runs
 on, so a tidepool on a remote machine, a VM or a box under the desk, is
@@ -853,10 +839,6 @@ resolves to 127.0.0.1, so every newcomer would edit `/etc/docker/daemon.json`
 and restart Docker before the cluster exists; and in a pod CoreDNS answers
 every name under `tidepool.localhost` with the ingress gateway (CoreDNS,
 below).
-
-Products whose images are in Quay, Planboard among them, still require a
-`quay` registry and refuse a `plain` cluster: their images would first have to
-be copied into the plain registry under the claim.
 
 ### Versions
 
@@ -985,9 +967,6 @@ runs the other way, and selects its clusters by label (Projects, below). A
 claim's atespace and route land in `ate-system` and `substrate-shim`, so they
 render only on a cluster that names both `substrate` and `substrate-shim`. On
 any other cluster it selects, a claim renders the rest of what it stands for.
-A binding's entry is `optional` and named by no cluster either: it follows its
-claim onto the clusters that name its products' components (Products and
-bindings, below).
 
 An entry may also require an arm of a cluster's unions (Variants, above):
 `requires: storage: "ceph"` on `ceph-csi-rbd`, `requires: registry: "quay"` on
@@ -1006,8 +985,8 @@ the root files, not a filter on `Cluster`, because the platform instance does
 not load `components/component.cue`, where `Cluster` is defined, and never
 gets the `clusterName` tag: a filter on that would quietly read its default,
 marina, for every cluster. `clusterProjects`, in `collections.cue`, is the
-claims each cluster takes, `clusterPeople` the people and `clusterBindings` the
-bindings, each a map for the same reason. `Projects.reserved`
+claims each cluster takes and `clusterPeople` the people, each a map for the
+same reason. `Projects.reserved`
 reads the whole registry, so a name is reserved whether or not a cluster
 takes it.
 
@@ -1154,13 +1133,11 @@ entries have no hand step.
 15. *Only with `kagent`.* **The Anthropic key** (Adding the Anthropic key, under
     kagent, below). A rebuild skips this only if `state restore` listed
     the key as created or left as is. If it skipped the key, this step stands:
-    `kagent` stays `Degraded` until the key is in. Where a binding runs an
-    agent, `kagent` copies no key and does not wait for it, but the step
-    stands all the same, since `state save` requires the platform secret.
+    `kagent` stays `Degraded` until the key is in.
 16. **Finish the root's sync.** If its retries ran out during these steps, sync
     it again (Bootstrap Argo CD, below). Every `Application` the cluster takes
     is then `Synced` and `Healthy`; `kagent`, on a cluster that takes it, is the
-    last before the root but for the bindings (Products and bindings, below). A
+    last before the root. A
     running cluster with a claim that takes `substrate` later is the exception: `project-<claim>` syncs at the merge, ahead of
     `ate-system` and `substrate-shim`. On `cartography` a retry landed between
     the two, applied the `HTTPRoute` without its `ListenerSet`, and then waited
@@ -1221,7 +1198,7 @@ entries have no hand step.
 | `substrate` | Agent Substrate from the holos-run fork's install tree at the pinned commit, vendored in `holos/vendor/substrate/<commit>`, images from `ghcr.io/holos-run/substrate` by digest, in `ate-system` (privileged, not in the mesh) and `podcertificate-controller-system`: the pod certificate controller, the API server, the IdP, the controller, the router, the egress gateway, the Kubernetes Secrets credential provider and atelet; its one-instance CloudNativePG cluster `substrate-db` and role Job, snapshots in RustFS's bucket `substrate`, the gVisor `WorkerPool` `gvisor` in `ate-workers`, and the `NetworkPolicy` that admits the claims' atespace Jobs to the API server |
 | `substrate-shim` | The Substrate shim: the ClusterIP `Gateway` `ate` in `substrate-shim` behind `ingress`'s `ate` listener, a listener and `*.<atespace>.ate.treasury.bank.internal` certificate per atespace of the platform's (`demo`, `kagent`; a claim brings its own), the Keycloak token and group policy, the Lua `TrafficExtension` that sets `ate-target-actor` from the host, the `HTTPRoute`s in `ate-system` and the mutual TLS to the router |
 | `kagent-crds` | kagent's eight `api.kagent.dev` CRDs from the holos-run fork's `kagent-crds` OCI chart, which Argo CD neither prunes nor deletes |
-| `kagent` | kagent from the holos-run fork's `kagent` OCI chart, images by digest, in `kagent` (not in the mesh), at `kagent.treasury.bank.internal` behind oauth2-proxy and Keycloak: the controller, the UI, the read-only tool server and oauth2-proxy; its schema and roles in `substrate-db`, with their role Job and passwords in `ate-system`; its Keycloak `Client` `kagent`, the copy of the platform secret `anthropic-api-key`, a zero-replica placeholder `WorkerPool` `gvisor` naming the platform pool, and the NetworkPolicies that admit only the hop before each pod; on a cluster where a binding runs an agent, the controller's `Role`s in each such claim's namespace too, a login limited to `/platform/owners` and those claims' owner and editor groups, and `kagent` closed to those users: no default `ModelConfig`, tool server, `kagent-api` `RemoteMCPServer`, Anthropic key or management `Role` there (The agent, below) |
+| `kagent` | kagent from the holos-run fork's `kagent` OCI chart, images by digest, in `kagent` (not in the mesh), at `kagent.treasury.bank.internal` behind oauth2-proxy and Keycloak: the controller, the UI, the read-only tool server and oauth2-proxy; its schema and roles in `substrate-db`, with their role Job and passwords in `ate-system`; its Keycloak `Client` `kagent`, the copy of the platform secret `anthropic-api-key`, a zero-replica placeholder `WorkerPool` `gvisor` naming the platform pool, and the NetworkPolicies that admit only the hop before each pod |
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
 | `machines-api` | machines-api from holos-run/machines-api-release, the release each cluster's pins name, on marina and shipyard, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.<cluster>.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
 | `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
@@ -1233,7 +1210,6 @@ entries have no hand step.
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
 | `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (marina), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
-| `product-<product>-<claim>` | One per product of a binding in `bindings/` that lands on the cluster, from `components/product-<product>` (Products and bindings, below). `product-planboard-<claim>` is the board: the claim's three public Quay `Repository` objects, the credential provider's `Role` on the two Secrets the owner makes, an `AuthorizationPolicy` for the board's host on the shim's `Gateway`, the Sync hook `planboard-<claim>` in `ate-system`, which makes the actor, a `ConfigMap` of that name beside it, which carries the hook's hash so that a change to the hook starts a sync (The board as an actor, below), the board's `HTTPRoute` on the ingress Gateway, and the login it routes to: oauth2-proxy `planboard-oauth2-proxy` in the claim's namespace, its cookie secret, the Istio `AuthorizationPolicy` that admits the ingress Gateway to it, and the Keycloak public `Client` `planboard-<claim>`, and the waypoint the login reaches the board through: its `Gateway` and parameters `ConfigMap` `planboard-waypoint`, the `ServiceEntry` and `DestinationRule` `planboard-shim` and the `TrafficExtension` `planboard-waypoint`, in the claim's namespace, with the waypoint's `RequestAuthentication` and `AuthorizationPolicy` `planboard` in the claim's own directory (The board's hostname and The board's login, below); and the agent, on kagent's Claude harness: the `Harness` `claude`, the `ModelConfig`, `AgentTemplate` and `Agent` `<claim>-planning` and `<claim>-planning-test`, the `EgressPolicy` `github` and a placeholder `WorkerPool` `<class>` in the claim's namespace, and the `WorkerPool` `<class>-<claim>` in `ate-workers` that its actors run on, `<class>` the claim's `runtime.sandboxClass`, `gvisor` by default (The agent, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
 
 Helm charts are cached in `components/<name>/vendor/<version>/`, which is
@@ -1654,8 +1630,8 @@ no entry in `PrivateCA.requesters`. The claim renders the policy
 `project-<name>` itself, with the `ClusterRole` and `ClusterRoleBinding`
 `approver-policy:project-<name>` that let cert-manager's controller use it, at
 sync wave -1, and Argo CD holds the wave until the policy is `Ready`; and, for
-its zone on the ingress Gateway, `ingress-project-<name>` the same way (The
-board's hostname, below). An entry in `PrivateCA.requesters` would reach the
+its zone on the ingress Gateway, `ingress-project-<name>` the same way (A
+claim's route, below). An entry in `PrivateCA.requesters` would reach the
 cluster on `private-ca`'s own sync, which nothing orders against the claim's,
 and a request denied first would wait on cert-manager's back-off.
 `private-ca-substrate-shim` does not list the claim's name, nor
@@ -1862,15 +1838,11 @@ entry its cluster takes, its list in `clusterRegistry` (The stack, above):
   annotation cannot hold the Gateway API's 429KB HTTPRoute CRD. Diffs are
   server-side too (`controller.diff.server.side`), so a field another
   manager owns, such as the `caBundle` cert-manager's cainjector writes into
-  each webhook configuration, is not a difference. There are two
-  `ignoreDifferences`. A registry entry's (`registry.cue`) is
+  each webhook configuration, is not a difference. There is one
+  `ignoreDifferences`, a registry entry's (`registry.cue`):
   `keycloak-realm`'s, for the `Instance`'s `caBundle`, which its `PostSync`
   Job writes under its own field manager: the server-side diff already
-  leaves that field alone, and the entry says so where a reader looks. The
-  other is `argocd-apps`' own, on a claim's `project-<claim>` where a binding
-  names the claim: `/spec/syncPolicy/automated` of the claim's `Application`
-  `<claim>`, with `RespectIgnoreDifferences=true`, so the claim's owners can
-  turn its self-heal off and on (Editing a bound claim's policy live, below).
+  leaves that field alone, and the entry says so where a reader looks.
 - `cilium-resources` also has `SkipDryRunOnMissingResource=true`: its kinds
   exist once the Cilium operator has registered their CRDs, after `cilium`
   is synced.
@@ -2034,15 +2006,6 @@ workload's mesh identity is
   `istio.io/dataplane-mode=ambient` (`Istio.ambient`). Substrate's
   namespaces stay out: their port-scoped NetworkPolicies would have to admit
   the mesh port 15008, and with it every mesh identity.
-- On a cluster with a binding, `istio-base` also renders the `ClusterRole`
-  `istio-security-admin`, labeled `rbac.authorization.k8s.io/aggregate-to-admin`,
-  which adds `AuthorizationPolicy` and `RequestAuthentication` of
-  `security.istio.io`, and no other Istio or Gateway API kind, to the built-in
-  `admin`, with the verbs `admin` holds on any other namespaced kind. A claim's
-  owner group is `admin` in its own namespace, so its owners can edit a bound
-  product's policy there with `kubectl` (Editing a bound claim's policy live,
-  below). Nothing vendored aggregates an Istio kind into `admin`, `edit` or
-  `view`, and a cluster with no binding renders no such role.
 
 istiod serves three configurations: the validator
 `istio-validator-istio-system`, `istio-base`'s `istiod-default-validator`
@@ -2170,9 +2133,8 @@ is `hostPort` (Variants, above).
   `allowedListeners` to its own namespace, and each claim adds an HTTPS
   listener for `*.<claim>.<ingressDomain>` with a certificate of its own, as
   the `ListenerSet` `ingress-project-<claim>`, which takes routes only from
-  the claim's namespace: its route's (A claim's route, below) and its bound
-  products' (The board's hostname, below). Every claim has one, route or
-  binding or neither.
+  the claim's namespace: its route's (A claim's route, below). Every claim
+  has one, route or none.
 - **ServiceAccount.** The `gateway.istio.io/service-account` annotation names
   it `ingress-gateway`, so the gateway's mesh identity is
   `spiffe://cluster.local/ns/istio-ingress/sa/ingress-gateway`. Without the
@@ -4689,9 +4651,8 @@ that `talosvm labels` sets ([A pool for one kind of
 workload](../providers/talos/README.md#a-pool-for-one-kind-of-workload)).
 `Substrate.microvm` (`substrate.cue`) names what the class takes. A cluster
 that does not name it renders none of this. A claim asks for the class with
-`runtime.sandboxClass: "microvm"`, on a cluster that runs it, and its binding
-then puts its agent and its board on a pool of the class, `microvm-<claim>`
-(A claim's runtime, under Projects, below).
+`runtime.sandboxClass: "microvm"`, on a cluster that runs it (A claim's
+runtime, under Projects, below).
 
 - **The SandboxConfig.** `microvm`, cluster-scoped, the class default:
   upstream's `manifests/ate-install/sandboxconfig-microvm.yaml.tmpl` at the
@@ -4915,11 +4876,6 @@ git add pins/$cluster.cue components/kagent components/kagent-crds deploy
 git rm -r components/kagent/vendor/$old components/kagent-crds/vendor/$old
 ```
 
-kagent's harness images move with it, so a claim's agent image is rebuilt on the
-new `claude-harness` and pushed to its cluster's Quay before the bump is applied
-or merged (Building the Planboard images, below). Without it, the claim's new
-`Harness` revision cannot cut its golden and its Agents read not Ready.
-
 If the bump's diff changes ConfigMap `atenet-router-envoy-config` or
 `atenet-egress`, the Envoy bootstrap upstream ships, as the 2026-11-25 bump
 does to both, restart their readers once Argo CD has synced it, since no hash
@@ -4931,8 +4887,7 @@ kubectl -n ate-system rollout restart deploy/atenet-router deploy/atenet-egress
 ```
 
 Test the bump on `$cluster` before it merges with automation paused on the
-root `argocd-apps` **and** on `substrate`, `kagent-crds`, `kagent` and each
-claim's `product-planboard-<claim>`, whose render has the claim's pools, and
+root `argocd-apps` **and** on `substrate`, `kagent-crds` and `kagent`, and
 keep the root paused until the merge: the root renders the children's
 `syncPolicy`, so restoring it alone re-applies `automated` to them and
 `selfHeal` puts the old pins back within a poll. A merge of a kagent
@@ -4960,7 +4915,7 @@ it. A CRD gets no tracking id: Argo CD leaves every CRD without one, and one
 added by hand reads `OutOfSync` until the first sync takes it off, as
 `workerpools`, `sandboxconfigs` and `csidriverconfigs` did on the 2026-11-06
 bump. For the same reason a CRD that a bump drops, as the 2026-12-09 bump drops
-`csidriverconfigs`, stays on the cluster until someone deletes it. The role Jobs, and `product-planboard-<claim>`'s Job, are Sync hooks, so a
+`csidriverconfigs`, stays on the cluster until someone deletes it. The role Jobs are Sync hooks, so a
 hand apply leaves them out and they run at the first sync after the merge. While it is paused,
 each Application reads `OutOfSync`. One whose last sync operation failed reads
 `Degraded` as well, and the root with it, however long ago that failure was:
@@ -4989,8 +4944,8 @@ kubectl -n ate-workers get pod <worker> \
 A Substrate bump rolls every worker, and an actor whose worker goes away is
 `ACTOR_STATE_CRASHED`, which the router does not resume. Substrate does not
 suspend it. The worker gives an actor 30 minutes, and only one that handles
-`SIGTERM` without exiting gets them: Planboard's board exits at once. So suspend
-every running actor first, the board included, and check that it is suspended. On a
+`SIGTERM` without exiting gets them. So suspend
+every running actor first, and check that it is suspended. On a
 bump that keeps
 old snapshots restorable, `kubectl ate revert actor <name> -a <atespace>` puts
 it back to its latest snapshot, suspended, and the next request resumes it, so
@@ -5260,9 +5215,7 @@ component reads the same definition for the router's allowed list.
   add an atespace, as each ProjectClaim does (Adding an atespace, below).
 - **Authentication.** `RequestAuthentication` `keycloak` accepts an ID token
   from the realm's issuer for the `kubectl` client (ADR 0002), the token
-  `kubectl oidc-login get-token` prints, or, on a cluster with a board, for
-  a bound board's client (The board's login, below); any other bearer token
-  gets 401.
+  `kubectl oidc-login get-token` prints; any other bearer token gets 401.
   `forwardOriginalToken` is false, so Envoy removes the `Authorization`
   header once the token is verified and the actor never holds it. A request
   with no token passes this step.
@@ -5427,14 +5380,12 @@ CRD chart, and `kagent`, the main chart with the CUE-made objects beside it.
   `files/builtin-harness-images.json`, and the guest, which that file does
   not list, by the index digest of its `sandbox-guest:1.0.1` tag. marina's
   pin, on `holos-2026-12-16`, is cut from v1.0.2, whose backports change no
-  Go harness, so it keeps v1.0.1's images, and with them the Planboard agent
-  image built on the Claude harness (docs/forks.md).
+  Go harness, so it keeps v1.0.1's images (docs/forks.md).
   The catalog's fourth key, `release`, stays unset: the controller refuses to
   start when it is set and differs from its own version, which is the
   fork's tag. The tool server and oauth2-proxy images are the subcharts'
   defaults, by digest; oauth2-proxy's pin, the cluster's `pins.oauth2Proxy`, is
-  read as `OAuth2Proxy` (`components/oauth2-proxy.cue`), which each board's login
-  reads too.
+  read as `OAuth2Proxy` (`components/oauth2-proxy.cue`).
 - **Substrate.** `controller.substrateClientCertificate` mounts the pod
   identity certificate and the servicedns trust bundle; the controller dials
   `api.ate-system.svc:443` and `https://atenet-router.ate-system.svc:443`
@@ -5442,10 +5393,8 @@ CRD chart, and `kagent`, the main chart with the CUE-made objects beside it.
   `spiffe://cluster.local/ns/kagent/sa/kagent-controller`. The namespace
   carries `ate.dev/api-access: "true"`, which the API server's NetworkPolicy
   admits. An agent's actors are in the atespace of the agent's namespace.
-  kagent creates its own, `kagent`, itself, on its first agent or sandbox; a
-  bound claim's is the claim's, which `project-<claim>` makes, and kagent uses
-  it as it is, being among the API server's bootstrap owners (The agent,
-  below). It writes each actor's egress policy itself, through the API, from
+  kagent creates its own, `kagent`, itself, on its first agent or sandbox. It
+  writes each actor's egress policy itself, through the API, from
   the agent's model and `EgressPolicy` references: the model's origin with
   its key as an `ate-secret://k8s.io/default/<namespace>/<secret>/<key>`
   reference, and the controller's URL with an actor JWT. The platform writes
@@ -5488,12 +5437,8 @@ CRD chart, and `kagent`, the main chart with the CUE-made objects beside it.
   SSO session lasts. `reverse-proxy` is off. The ingress Gateway passes a
   client's `X-Forwarded-*` headers through, and with `reverse-proxy`
   oauth2-proxy matches its skip-auth rules against `X-Forwarded-Uri`, so a
-  request claiming `/login` would skip the login. On a cluster where a
-  binding runs an agent (`Kagent.claims` in `components/kagent.cue`),
-  `--allowed-group` admits `/platform/owners` and those claims' owner and
-  editor groups alone, so a claim's viewer, or a user of the realm in no
-  group, is refused at the login (The agent, below); elsewhere any user of
-  the realm may log in.
+  request claiming `/login` would skip the login. Any user of the realm may
+  log in.
 - **Isolation.** The controller accepts any well-formed token it is handed,
   so the network keeps everyone but the proxy out. The namespace is not in
   the mesh, and each pod's NetworkPolicy admits only the hop before it: the
@@ -5501,16 +5446,13 @@ CRD chart, and `kagent`, the main chart with the CUE-made objects beside it.
   oauth2-proxy, the ingress Gateway's pods; the tool server, the controller
   and the egress gateway. Anyone who may port-forward or exec into `kagent`
   bypasses this.
-- **The controller's RBAC** is `Role`s in `kagent` and in the namespace of
-  each claim a binding runs an agent for (the chart's `rbac.namespaces`,
-  `Kagent.claims`), and it watches those alone: whoever reaches it acts
-  with its rights, so the chart's `ClusterRole`s, which read and write
-  Secrets and ConfigMaps in every namespace, would be theirs. The platform's
-  Agents, Harnesses, ModelConfigs, Secrets and placeholder pool are in
-  `kagent`, and a claim's in the claim's namespace; on a cluster with no such
-  binding the list is `kagent` alone. The tool server's subchart is not scoped: its
-  read-only role covers the cluster, so agents can read it. Where a binding
-  runs an agent, `kagent` is closed (The agent, below).
+- **The controller's RBAC** is `Role`s in `kagent` (the chart's
+  `rbac.namespaces`, `Kagent.claims`, which is empty), and it watches that
+  namespace alone: whoever reaches it acts with its rights, so the chart's
+  `ClusterRole`s, which read and write Secrets and ConfigMaps in every
+  namespace, would be theirs. The platform's Agents, Harnesses, ModelConfigs,
+  Secrets and placeholder pool are in `kagent`. The tool server's subchart is
+  not scoped: its read-only role covers the cluster, so agents can read it.
 - **Exposure.** `kagent.treasury.bank.internal` is under the Gateway's
   wildcard. The `HTTPRoute` `kagent` sends every path to oauth2-proxy on 4180,
   never to the UI or the controller; the chart's own route is off.
@@ -5523,10 +5465,8 @@ CRD chart, and `kagent`, the main chart with the CUE-made objects beside it.
 A cluster that does not name `kagent` skips this (Adding a cluster, above), and
 so does a rebuild whose `state restore` put the key back, which happens before
 `kagent` exists (Rebuilding a cluster, under Bootstrap Argo CD, below). A
-rebuild that skipped the key enters it here. Where a binding runs an agent,
-`kagent` copies no key and is `Healthy` without it (The agent, below), but the
-platform secret is still entered: `state save` requires it on every cluster
-that names `kagent`, and the copy comes back if the binding goes. The model key is the platform
+rebuild that skipped the key enters it here. `state save` requires it on
+every cluster that names `kagent`. The model key is the platform
 secret `anthropic-api-key`, key
 `ANTHROPIC_API_KEY` (Adding a platform secret, under Secrets Manager,
 above). The `ExternalSecret` `kagent/kagent-anthropic` copies it within the
@@ -5540,10 +5480,9 @@ kubectl -n kagent get externalsecret kagent-anthropic   # SecretSynced
 
 Until then that `ExternalSecret`, and so the `kagent` Application, is
 `Degraded`, and an agent's `ResolvedRefs` is False with `secret
-kagent-anthropic not found`. Only the bindings (Products and bindings, below)
-come between kagent and `argocd-apps` (`registry.cue`), so on a new cluster they
-are all that waits on the key, beside the root Application's own sync, which
-waits as it does on Quay's step.
+kagent-anthropic not found`. Nothing comes between kagent and `argocd-apps`
+(`registry.cue`), so on a new cluster only the root Application's own sync
+waits on the key, as it does on Quay's step.
 
 #### Agents and the worker pool
 
@@ -5560,11 +5499,7 @@ placeholder cannot run one even if scaled up. ate-controller still makes its
 worker `Deployment`, at 0, and an unused `ateworker` ServiceAccount.
 
 A label has one value, so the platform's pool serves the `kagent` namespace
-alone. A claim with an agent gets a pool of its own beside it,
-`ate-workers/<class>-<claim>`, labeled for the claim's namespace, and a
-placeholder `<class>` in that namespace, both from its binding (The agent,
-below), `<class>` the claim's `runtime.sandboxClass`, `gvisor` by default. Every
-gVisor pool reads one spec, `Substrate.workerPool.spec` (`substrate.cue`, with
+alone. Every gVisor pool reads one spec, `Substrate.workerPool.spec` (`substrate.cue`, with
 the worker image from the cluster's pins), and every microVM pool
 `Substrate.microvm.workerPool.spec`.
 
@@ -6533,8 +6468,7 @@ the rest, in the Secrets Manager's shape.
   namespaces and plaintext callers. It does not stop actors: that one
   identity carries the egress of every actor of every atespace on the
   cluster, and an atespace's owner writes its own actors' egress policies
-  through Substrate's API (with the `ate-client` token, as
-  product-buildkit and product-planboard make theirs). So an actor of any
+  through Substrate's API (with the `ate-client` token). So an actor of any
   atespace whose policy names `pg-rw.<app>.svc.cluster.local` passes the
   gateway and this DENY, and only the data service's own TLS and
   credentials stand in its way. Confining a data service to its own app's
@@ -8407,9 +8341,7 @@ Q66), and on any other cluster it renders nothing:
   `collections.cue`; Editors and viewers, below). The editor group is bound
   whether or not the claim names an editor. Each subject is the group's full
   path, with the leading slash the groups claim carries: the bare path
-  matches nothing. On a cluster with a
-  binding `admin` also covers Istio's `AuthorizationPolicy` and
-  `RequestAuthentication` (Istio, above).
+  matches nothing.
 - **Argo CD**: the `AppProject` `<name>`, which may sync only from its
   cluster's source repository, at commits signed by one of its keys when the
   cluster has any (Signed commits, under Argo CD), into `<name>`, no
@@ -8418,12 +8350,9 @@ Q66), and on any other cluster it renders nothing:
   `Application` `<name>` in it, which syncs
   `deploy/clusters/<cluster>/projects/<name>/`. That directory holds what is
   rendered for the claim: one `ConfigMap`, `project`, describing it, the
-  claim's own manifests, copied from `projects/<name>/`, and what a bound
-  product puts in its `project` bucket (Products and bindings, below). A
-  file added there by hand is in no render's manifest, so `render.sh` and
-  CI's Render job fail on it (Render, below). On a cluster where a binding names the
-  claim, the `AppProject` also has a role, `owner`, for the owner group
-  (Owners in Argo CD, below).
+  claim's own manifests, copied from `projects/<name>/`. A file added there
+  by hand is in no render's manifest, so `render.sh` and CI's Render job fail
+  on it (Render, below).
 - **The platform authenticator**: the owners' and editors' usernames and the
   owner and editor groups join `PlatformAuthenticator.users` and `.groups` on
   that cluster, or the claim's own `GroupGrant` and impersonator `ClusterRole`
@@ -8465,9 +8394,9 @@ Q66), and on any other cluster it renders nothing:
   template, and a project cannot have a pool of its own, whose workers need
   the privileged Pod Security level.
 - **Its zone on the ingress Gateway**: `*.<name>.<ingressDomain>`, where its
-  route and the bound products have their hostnames, as the `ListenerSet`,
-  `Certificate` and `CertificateRequestPolicy` `ingress-project-<name>` (The
-  board's hostname, below).
+  route has its hostname, as the `ListenerSet`, `Certificate` and
+  `CertificateRequestPolicy` `ingress-project-<name>` (A claim's route,
+  below).
 - **Its route**, where it declares one: `<host>.<name>.<ingressDomain>`,
   behind a sign-in proxy of its own that admits the claim's owners, editors
   and viewers alone (A claim's route, below).
@@ -8478,8 +8407,7 @@ Q66), and on any other cluster it renders nothing:
   `WorkerDeployment`s name (A claim opts in to Temporal, below).
 
 No Secrets Manager project (Q64), and no RBAC for the
-viewer group, whose members have Quay, and what a binding opens to
-them, and nothing else of the project. `projects/` holds ten claims:
+viewer group, whose members have Quay, and nothing else of the project. `projects/` holds ten claims:
 `payments`, `ledger` and `checkout`, each selecting `treasury`, `splunk`,
 selecting `cartography`, `choria`, `hello-app` and `hello-two`, selecting
 `marina`, `holos-run`, selecting `shipyard`, and `sample`, selecting
@@ -8487,78 +8415,16 @@ selecting `cartography`, `choria`, `hello-app` and `hello-two`, selecting
 and a route, `sample`, in `projects/sample/`, and `hello-two`, in
 `projects/hello-two/` (A claim's own manifests and A claim's route, below).
 
-**Owners in Argo CD.** Where a binding names the claim, its owners log in to
-Argo CD through Keycloak (Logging in, below) and work on the claim's own
-`Application`, `<name>`, and on nothing else. The `AppProject` `<name>` has a
-role, `owner`, whose `groups` is the owner group,
-`/projects/<name>/roles/owner`, the full path the groups claim carries. Its
-policies, each on `<name>/*`, let an owner:
-
-- see the `Application` and what it manages, and its diff;
-- sync it;
-- change it, such as its sync policy or its source, by editing its YAML
-  (the `Application`'s page, **Details**, **Edit**), `argocd app set` or
-  `argocd app patch`. The **Parameters** panel, and the source panel that
-  reads the repository, answer 403: they call `GetAppDetails`, which checks
-  `repositories, get` on the repository, a global one that a project role
-  cannot grant;
-- run a resource action, such as restarting a `Deployment`;
-- read its pods' logs.
-
-Argo CD gives every project role `get` on its own `AppProject`, so an owner
-can read `<name>`'s too. An owner cannot delete the `Application`, create one,
-sync it from local manifests (`override`), open a terminal (`exec`), or change
-a resource it manages from Argo CD: Argo CD 3 checks that as an `update` of
-the resource itself, which no role here grants. The platform's
-`Applications` for the claim, `project-<name>` and `product-<product>-<name>`,
-are in the `platform` `AppProject`, where the owner has no role, so they do
-not see them. The role is in the `AppProject` and not in `policy.csv`: Argo
-CD loads a project role's policies only for that project's objects, so the
-role grants nothing outside `<name>`, and it goes with the claim. Argo CD
-checks the policy strings themselves only when a project is changed through
-its API, not when the `AppProject` is synced, so the render is what keeps them
-right.
-
-`project-<name>`, which renders the `Application`, self-heals with a
-server-side apply. That puts back, within minutes, every field the render
-sets but one: on a bound claim it ignores `spec.syncPolicy.automated`, the
-block Argo CD's Sync Policy panel writes, with `RespectIgnoreDifferences=true`,
-so an owner's change to auto-sync, prune or self-heal lasts, through any sync
-of `project-<name>`, until they change it back or the cluster is rebuilt,
-which renders the `Application` afresh, enforced (Editing a bound claim's
-policy live, below). It does not remove a field the owner adds that the render
-does not set: the field belongs to the `argocd-server` field manager, and the
-server-side diff does not see it. Three such fields matter:
-
-- `spec.sources`, which Argo CD uses instead of `spec.source` when both are
-  set, so an owner can repoint the `Application` for good;
-- `spec.syncPolicy.automated.enabled: false`, which turns automated sync off
-  while `selfHeal` stays `true`, and which on a bound claim is the owner's to
-  set anyway;
-- `metadata.finalizers`, such as `resources-finalizer.argocd.argoproj.io`, with
-  which deleting the `Application` also deletes what it synced.
-
-Such a change stays until someone removes it or the cluster is rebuilt. A
-platform owner, with `kubectl` as `/platform/owners`, restores the
-`Application` by removing the field with `kubectl -n argocd edit application
-<name>`, or by deleting it, `kubectl -n argocd delete application <name>`,
-and letting `project-<name>` sync it again from the render. The render's
-`Application` has no finalizer, so deleting it leaves what it synced; check
-`metadata.finalizers` first, since with the resources finalizer an owner added
-the delete cascades to everything in `<name>` it synced.
-
-`update` lets an owner point the `Application` at another path in the
-cluster's repository, at another commit, with Helm parameters or Kustomize
-patches of their own: a vendored chart, say, with only the objects they
-choose. On a cluster that promotes, the check before the sync refuses Helm,
-Kustomize, plugins and Jsonnet on every `Application`, a claim's included,
-and every source but a trusted digest (Kyverno, below); no claim uses them,
-and the choice can be undone in `components/kyverno/policy.cue`. So the
-`AppProject` is what bounds it: the cluster's repository,
+**Owners in Argo CD.** A claim's `AppProject` `<name>` has no role, so its
+owners see nothing in Argo CD. The platform's `Applications` for the claim,
+`project-<name>` and `<name>`, are the platform's to sync. On a cluster that
+promotes, the check before the sync refuses Helm, Kustomize, plugins and
+Jsonnet on every `Application`, a claim's included, and every source but a
+trusted digest (Kyverno, below). The
+`AppProject` bounds what `<name>` syncs: the cluster's repository,
 commits signed with the cluster's keys where it has any (Signed commits,
 above), the namespace `<name>`, no cluster-scoped kind, and only the kinds on
-its list: the same for every claim, but for the kinds a bound product's
-`project` bucket adds (A claim's own manifests, below). Among the kinds off the list are every kind of the Gateway API and of
+its list: the same for every claim (A claim's own manifests, below). Among the kinds off the list are every kind of the Gateway API and of
 Istio's `networking.istio.io`, `extensions.istio.io` and `telemetry.istio.io`,
 Substrate's `WorkerPool` and Argo CD's kinds, since their objects act beyond
 the namespace or beyond what the owner's `admin` there allows:
@@ -8575,7 +8441,7 @@ the namespace or beyond what the owner's `admin` there allows:
   so it changes how the whole mesh reaches a host; a `Gateway`, `Sidecar`,
   `EnvoyFilter` or `WorkloadEntry` programs proxies or adds endpoints.
 - **Istio's `extensions.istio.io`.** A `TrafficExtension` or `WasmPlugin` runs
-  code in the proxies it selects, a binding's waypoint among them.
+  code in the proxies it selects.
 - **Istio's `telemetry.istio.io`.** A `Telemetry` changes what those proxies
   record and report.
 - **Substrate's `ate.dev`.** Substrate's controller reconciles a `WorkerPool` in
@@ -8587,33 +8453,7 @@ the namespace or beyond what the owner's `admin` there allows:
   `AppProject` is the platform's to make.
 
 A list, where this was a blacklist, so a kind a later release adds is refused
-until someone adds it to the list. What a product needs of these groups, such
-as its waypoint and its `HTTPRoute`, is the platform's, in the binding's
-`product-<product>-<name>`, and a product's `project` bucket holds only the
-listed kinds, checked at the render (Products and bindings, below).
-`security.istio.io`'s `AuthorizationPolicy` and `RequestAuthentication` are on
-a claim's list only where it is bound to Planboard: the two the product leaves in the claim's directory are what an
-owner is meant to edit, live with `kubectl`, since on a cluster with a binding
-`admin` covers both kinds (Istio, above), or through Argo CD. That reaches
-further than those two. An owner can change any `AuthorizationPolicy` in
-`<name>`, the platform's included, such as `planboard-waypoint` and
-`planboard-oauth2-proxy` from `product-planboard-<name>`, by syncing an object
-of the same name or by `kubectl`, or open what they refuse by adding an
-`ALLOW` policy. `product-planboard-<name>`'s self-heal puts back what its
-render sets, but `planboard-waypoint` renders no `rules`, so a rule an owner
-patches into it is no difference to Argo CD and stays. The effect stays inside
-the owner's own product: the Substrate shim's own rule for the board, in
-`substrate-shim`, still admits only the claim's groups and `/platform/owners`.
-
-On a cluster with a binding, Argo CD also refuses a Helm value file named by
-URL: `argocd-cm` sets `helm.valuesFileSchemes` to `""`, which allows no scheme.
-Otherwise an owner could point the `Application` at a vendored chart with a
-value file at an `http://` address, and the repo server, which has no egress
-rule, would fetch unsigned content from it, past the signed commits the
-`AppProject` requires on a cluster with keys. On a cluster with none it still
-keeps every value file in the source repository.
-
-A claim with no binding has no role, so its owners see nothing in Argo CD.
+until someone adds it to the list.
 
 ### Adding a project
 
@@ -8690,11 +8530,8 @@ cluster differs in four places, listed after the steps.
    ```
 
    `ownerAccess: "edit"` or `"view"` gives the owners less than `admin`.
-   `waypointClass` is the `GatewayClass` of the waypoint a binding puts in the
-   claim's namespace, `istio-waypoint` unless the claim says otherwise (The
-   board's login, below); a claim with no binding renders nothing for it.
    `runtime` is what runs the claim's actors (A claim's runtime, below);
-   a claim that says nothing puts its pools and its agent's actors on gVisor.
+   a claim that says nothing asks for gVisor.
    `temporal: true` gives the claim a Temporal namespace on a cluster that
    takes `temporal` (A claim opts in to Temporal, below).
 
@@ -8910,14 +8747,6 @@ and the two lists differ on purpose:
   own, so an owner who points the `Application` elsewhere (Owners in Argo
   CD, above) could sync a bare `Pod`, which Pod Security's `baseline` holds as
   it holds a `Deployment`'s.
-- **A bound product's kinds** (`projectKinds`, `products/`) are on the
-  `AppProject` of a claim bound to the product on that cluster, and on no
-  other: Planboard's `AuthorizationPolicy` and `RequestAuthentication`, which
-  it leaves in the claim's directory for the owner to edit (Editing a bound
-  claim's policy live, below). A claim's own manifests may not hold them: an
-  `ALLOW` policy of the owner's would open the claim's workloads around the
-  proxy in front of them, and a `RequestAuthentication`'s `jwksUri` makes
-  istiod fetch any URL.
 
 Off both lists, beside every cluster-scoped kind: `Secret`, since the
 manifests are in a public repository, so a claim's secrets go to the
@@ -8930,10 +8759,7 @@ machines-api's kinds, which are the platform's or the server's; `DaemonSet`,
 whose size is the cluster's, not the claim's; `PodDisruptionBudget`, which
 could hold up a node's drain; and `Endpoints` and `EndpointSlice`, which would
 put any address behind a `Service`. A list rather than a blacklist, so a kind
-a later release adds is refused until someone adds it. A bound product's
-`project` bucket may hold the claim's kinds and its own `projectKinds`, each
-of its own API group, and fails its render on any other (Products and
-bindings, below). The Pod Security level `baseline` already refuses host
+a later release adds is refused until someone adds it. The Pod Security level `baseline` already refuses host
 networking, host paths and privileged pods in any of them.
 
 **What else the render refuses.** Of a listed kind:
@@ -8975,22 +8801,18 @@ claim's:
 claimManifests.my-app: conflicting values "claim my-app's manifests (projects/my-app/) hold what a claim may not sync: projects/my-app/secret.yaml: Secret (v1) is not a kind a claim may sync, since a claim's manifests are in a public repository, so keep a secret in the platform's Secrets Manager. A claim may sync Deployment, StatefulSet, Job, CronJob, Service, ConfigMap, ServiceAccount, PersistentVolumeClaim, HorizontalPodAutoscaler, NetworkPolicy (manifests.cue, #ProjectKinds)" and "my-app"
 ```
 
-The render alone, which sees the platform's objects in the namespace and a
-bound product's, also refuses:
+The render alone, which sees the platform's objects in the namespace, also
+refuses:
 
 - an object with the kind and name of one the platform renders into the
-  namespace, such as the `ServiceAccount` `ate-client`, or a bound product
-  does, such as Planboard's `ServiceAccount` `planboard-oauth2-proxy`, since
-  two `Application`s, or two files of one name, would take turns at it;
+  namespace, such as the `ServiceAccount` `ate-client`, since two
+  `Application`s, or two files of one name, would take turns at it;
 - a workload whose pod template runs as one of their `ServiceAccount`s, such
-  as `ate-client`, `machines-api-app`, `planboard-oauth2-proxy` or the route's
-  sign-in proxy's `signin`, and so would hold its grants and its mesh
-  identity; or whose pods carry the labels
-  one of their `Service`s, workloads or policies selects by `matchLabels`, and
-  so would join its endpoints or fall under its policy: a `Deployment`
-  labelled `app.kubernetes.io/instance: planboard` and
-  `app.kubernetes.io/name: oauth2-proxy` on a claim bound to Planboard would
-  join the login's endpoints (`#ManifestImpersonation`). The message names
+  as `ate-client`, `machines-api-app` or the route's sign-in proxy's
+  `signin`, and so would hold its grants and its mesh identity; or whose pods
+  carry the labels one of their `Service`s, workloads or policies selects by
+  `matchLabels`, and so would join its endpoints or fall under its policy
+  (`#ManifestImpersonation`). The message names
   the file and the object it would pass for;
 - a field the kind does not have, where the render has the kind's schema
   (`resources.cue`).
@@ -9031,8 +8853,6 @@ The hostname is `<host>.<claim>.<ingressDomain>`, one label under the claim's
 zone, here `https://web.sample.tidepool.localhost`. The claim's own name,
 `<claim>.<ingressDomain>`, is not offered: the zone's listener is a one-label
 wildcard, and that name is on the shared listener beside the platform's hosts.
-Nor is a product's name, such as
-`planboard`, which a binding takes in the zone.
 
 The platform renders the rest in the claim's platform `Application`,
 `project-<claim>`, out of the owner's `Application`, and the claim's manifests
@@ -9053,8 +8873,8 @@ browser
 ```
 
 - **The zone.** Every claim has one: the `ListenerSet`, `Certificate` and
-  `CertificateRequestPolicy` `ingress-project-<claim>` (The board's hostname,
-  below), with a route or a binding or neither, so a claim that adds a route
+  `CertificateRequestPolicy` `ingress-project-<claim>`, with a route or
+  without, so a claim that adds a route
   changes nothing on the Gateway.
 - **The route**, `HTTPRoute` `signin` in the claim's namespace, on the zone's
   listener, for the one hostname, every path to the proxy but a cross-site
@@ -9068,8 +8888,7 @@ browser
   `--allowed-group` set to the claim's three groups,
   `/projects/<claim>/roles/owner`, `editor` and `viewer`, so a realm user in
   none of them is refused by the proxy itself with a 403 and never reaches the
-  workload; a board's proxy admits any realm user and leaves the decision to
-  the shim, and this one has nothing behind it that would. It sends the
+  workload. It sends the
   workload the person's identity, `X-Forwarded-User` (the token's subject),
   `-Email`, `-Preferred-Username` and `-Groups`, replacing a client's, with the
   browser's `Host`, and no token of its own: not the ID token, not the access
@@ -9084,13 +8903,11 @@ browser
   with the cookie secret, which the workload does not hold, and inside it are
   the person's tokens for the claim's client. A workload must not log it or
   hand it on: whoever holds it is the person on this route until it expires.
-- **The client**, `Client` `project-<claim>`: public, with PKCE, as a board's
-  is, so no client secret sits in a namespace the owner administers, with the
+- **The client**, `Client` `project-<claim>`: public, with PKCE, so no client secret sits in a namespace the owner administers, with the
   route's callback, `https://<host>.<claim>.<ingressDomain>/oauth2/callback`,
   as its one redirect URI. The claim's `ReferenceGrant` in `keycloak` lets
   `Client` in the claim's namespace reach the realm, on every claim. The
-  prefix `project-` is reserved, so no claim's name is a client ID, and a
-  board's are `planboard-<claim>`.
+  prefix `project-` is reserved, so no claim's name is a client ID.
 - **The mesh policy.** The claim's namespace is in ambient, so ztunnel holds
   both hops. `signin` admits the gateway's identity,
   `cluster.local/ns/istio-ingress/sa/ingress-gateway`, on the proxy's port
@@ -9100,8 +8917,7 @@ browser
   caller among the refused: a pod in another claim's namespace that dials the
   `Service` or a pod's address gets a reset, not the workload. It admits the
   proxy by its `ServiceAccount`, not by a label an owner's pod could carry, and
-  is a `DENY` so an `ALLOW` beside it, such as one a bound claim's owner may
-  sync, cannot open it again. The kubelet's probes are not seen by either.
+  is a `DENY` so an `ALLOW` beside it cannot open it again. The kubelet's probes are not seen by either.
   It covers every pod the `Service`'s selector selects, and nothing else: a
   broad selector puts the claim's other pods that match it behind the proxy
   too, which fails closed, and the pods of the claim's other `Service`s, which
@@ -9113,7 +8929,7 @@ browser
 The render checks the route against the claim's own manifests
 (`ClaimRoute.check`, `components/project.cue`), and fails the claim's
 component, and so the render, with the claim and what is wrong in the
-message, when the host is a product's name, the `Service` is not among the
+message, when the `Service` is not among the
 claim's manifests, selects no pods by label or selects the proxy's own, or the
 port is not one of the `Service`'s. holos/rendertest's `TestClaimRoute` checks
 each, and `TestClaimRouteRender` the committed render of the two claims with a
@@ -9207,8 +9023,7 @@ sign-in form, asking for the password again.
 
 ### A claim's runtime
 
-`runtime` names what runs a claim's actors, beside `waypointClass`, the seam
-for the waypoint:
+`runtime` names what runs a claim's actors:
 
 ```cue
 projects: "my-project": {
@@ -9224,30 +9039,17 @@ its own, and nothing renders differently for it yet. `runtime.sandboxClass` is
 Substrate's own term for what isolates an actor from its node: `gvisor`, a
 gVisor sandbox, by default, or `microvm`, a Kata guest on Cloud Hypervisor
 with a kernel of its own (The microVM class, under Substrate, above). A claim
-that says nothing is `gvisor`, and renders as every claim did before the
-field: `payments`, `ledger`, `checkout` and `splunk` say nothing. `choria`, on
-marina, asks for `microvm`.
+that says nothing is `gvisor`.
 
-The default puts the claim's pools and its agent's actors on gVisor, and not
-its board. A board on the default class has no `workerSelector`, as before the
-field, so it may land on any pool's workers, and on a cluster that runs
-`microvm` those include the class's test pool and every `microvm-<claim>`; an
-actor keeps the class of its first snapshot for good, so a board that first
-snapshots there stays a microVM. That was so before the field, with fewer
-pools to land on, and the render does not change it: a selector on the default
-class would rename every board's template (The agent, below).
-
-In Substrate a class is a worker pool's, and an atespace has no default one,
-so it is a binding's render that reads the field. Planboard's puts the claim's
-pools, the agent's actors and, off the default class, the board on the class
-(The agent, below). A claim with no binding renders nothing for it, though it
-is still checked.
+In Substrate a class is a worker pool's, and an atespace has no default one.
+The platform renders no worker pool for a claim today, so nothing reads the
+class beyond its check.
 
 A claim may ask only for a class each cluster it lands on runs, the cluster's
 `sandboxClasses` (`clusters.cue`): marina runs `gvisor` and `microvm`,
 treasury and cartography `gvisor` alone. Anything else fails `cue vet` at
-`claimSandboxClasses` (`collections.cue`), binding or no binding, with the
-claim, the class and the cluster in the message:
+`claimSandboxClasses` (`collections.cue`), with the claim, the class and the
+cluster in the message:
 
 ```
 claimSandboxClasses.treasury."my-project": conflicting values "claim my-project asks for sandbox class microvm, which cluster treasury does not run: its sandboxClasses are gvisor (clusters.cue)" and "my-project"
@@ -9256,23 +9058,16 @@ claimSandboxClasses.treasury."my-project": conflicting values "claim my-project 
 It fails `holos render platform` too, and not only the claim's own
 `project-<name>`: every `project-*` on that cluster fails with the same
 message, so one claim holds back the whole cluster's render, as a person's
-conflict does. A binding's `product-planboard-<name>` fails with it as well,
-also when rendered alone with `--selector component=product-planboard-<name>`,
-which would otherwise write a `microvm-<name>` pool into a cluster with no
-nodes for it.
+conflict does.
 
-`holos/rendertest`'s `TestClaimSandboxClass` puts such a claim and a binding
-of it on treasury, in a copy of the module, and expects that failure from
-`cue vet` and from both components' renders (Render, below).
+`holos/rendertest`'s `TestClaimSandboxClass` puts such a claim on treasury, in
+a copy of the module, and expects that failure from `cue vet` and from the
+render (Render, below).
 
 Not covered: changing the class of a claim whose actors have snapshots. An
-actor keeps the class of its first snapshot for good, so a new template and a
-pool of the new class do not move it. The board's actor, and each agent
-session's that has a snapshot, have to be deleted and made again, losing their
-durable data, and nothing here does it. For the board, a platform operator
-deletes the actor (`kubectl ate delete actor planboard -a <claim>`) and the
-hook makes it again at the next sync of `product-planboard-<claim>` (The
-board as an actor, below).
+actor keeps the class of its first snapshot for good, so a pool of the new
+class does not move it. Such an actor has to be deleted and made again,
+losing its durable data, and nothing here does it.
 
 ### Editors and viewers
 
@@ -9321,8 +9116,7 @@ A member's username takes part in `Projects.people`, as an owner's does, so it
 is also reserved: no project on the cluster may take it as a name, since they
 can log in to Quay, whose users and organizations share a namespace.
 
-**What they get** is the role's team in the project's Quay organization, what
-a product bound to the claim opens to them (The board as an actor, below), and,
+**What they get** is the role's team in the project's Quay organization and,
 for an editor, `edit` in the project's namespace (Editors in Kubernetes,
 below). A viewer gets nothing else. A member joins it at their next web login to Quay, since a team
 follows the groups claim at each such login, not before. `docker login` with a
@@ -9372,8 +9166,7 @@ an editor signs in to `kubectl` through `k8s.$domain` as an owner does
   workers' client secret and token, and can rewrite the `SecretStore`,
   `Webhook` and `ExternalSecret`s that refresh them, all confined to `<name>`
   (A claim opts in to Temporal, below). It can change the claim's route's
-  sign-in proxy and a bound product's pods in `<name>` until their
-  `Application` self-heals;
+  sign-in proxy's pods in `<name>` until its `Application` self-heals;
 - write the namespaced kinds that `edit` aggregates on the garage:
   cert-manager's `Certificate`, `CertificateRequest` and `Issuer`, External
   Secrets' `ExternalSecret`, `SecretStore`, `PushSecret` and its generators,
@@ -9386,9 +9179,7 @@ an editor signs in to `kubectl` through `k8s.$domain` as an owner does
 `edit` does not reach the namespace's RBAC, its `ResourceQuota` and
 `LimitRange`, the `Namespace` itself, holos-controller's, Quay's, Substrate's,
 Istio's, the Gateway API's or Argo CD's kinds, or the Machines API's
-`Release` and `Machine`. Where a binding gives `admin` Istio's
-`AuthorizationPolicy` and `RequestAuthentication`, `edit` does not get them
-(Istio, above). The editors' role follows the claim's `ownerAccess`, so an
+`Release` and `Machine`. The editors' role follows the claim's `ownerAccess`, so an
 editor never holds more than an owner (`#ProjectRoleAccess`, in
 `collections.cue`): `edit` where the owners hold `admin` or `edit`, and
 `view` where they hold `view`, which reads the namespace and its pods, and no
@@ -9409,9 +9200,8 @@ editor never holds more than an owner (`#ProjectRoleAccess`, in
 - **Kubernetes, for an editor, beyond `<name>`.** Nothing binds the editor
   group outside the namespace, and `edit` grants nothing cluster-scoped.
 - **Argo CD.** `policy.csv` names `/platform/owners` alone, `policy.default` is
-  empty, and the project's `AppProject` has one role at most, on a bound claim,
-  whose group is the owner group (Owners in Argo CD, above), so they see
-  nothing there.
+  empty, and the project's `AppProject` has no role (Owners in Argo CD,
+  above), so they see nothing there.
 - **Substrate, for a viewer.** The atespace's `AuthorizationPolicy` admits the
   owner and editor groups and `/platform/owners`, and its access policy binds
   `<name>/ate-client` alone. An editor is in it as an owner is: their `edit`
@@ -9466,9 +9256,8 @@ claim's platform `Application`, `project-<name>`, renders and its owners,
 (A claim's own manifests, above), and the `admin` `ClusterRole` reads both and
 writes neither. Machines and a claim's actors run on a worker pool in
 `ate-workers`, not in the claim's namespace, so the quota bounds what runs
-there: the claim's own manifests, its route's sign-in proxy, a bound
-product's pods, such as Planboard's waypoint and proxy, and what an owner runs
-with `kubectl`.
+there: the claim's own manifests, its route's sign-in proxy, and what an
+owner runs with `kubectl`.
 
 The figures are the cluster's, `claimQuota` in `#Cluster` (`clusters.cue`),
 keyed as the quota's `spec.hard` is:
@@ -9547,13 +9336,12 @@ pods, which `TestTidepoolWorkerMemoryRequests` allows for beside the platform
 on the one worker. Its limit lets the claim's pods use four times that, and
 its cap, 1536 MiB, is about what the 7 GiB worker has left once the platform
 runs, so a claim cannot take the platform's memory. A waypoint does not fit
-under either: istiod limits one to 1 GiB, so a bound product's waypoint and
-proxy come to 1152 MiB of limits, and 2176 MiB while the waypoint rolls. No
-product can be bound on tidepool today (Planboard's images are in Quay); one
-that brings a waypoint takes tidepool's `max` `limits.memory` raised to
-`2304Mi` or more and the claim asking for it, which lets the claim use more
-than the worker has spare and leaves the platform to the kubelet's eviction
-of the claim's pods, or a lower waypoint limit in istiod's values.
+under either: istiod limits one to 1 GiB, so a waypoint and a proxy come to
+1152 MiB of limits, and 2176 MiB while the waypoint rolls. A claim that
+brings a waypoint takes tidepool's `max` `limits.memory` raised to `2304Mi` or
+more and the claim asking for it, which lets the claim use more than the
+worker has spare and leaves the platform to the kubelet's eviction of the
+claim's pods, or a lower waypoint limit in istiod's values.
 
 `holos/rendertest`'s `TestClaimPodsFitQuota` adds up, for every claim on every
 cluster, what the render runs in its namespace, at the `LimitRange`'s defaults
@@ -9637,7 +9425,7 @@ For a claim that opts in, `project-<name>` also renders:
   Organization can write another's Secret. Removing the claim withdraws the
   grant, and the controller deletes the Secret and regenerates the token.
 - **No routes of its own.** The claim's AppProject refuses the Gateway API
-  group and Istio's networking group, as a bound claim's does, and `Release`
+  group and Istio's networking group, as every claim's does, and `Release`
   and `Machine`, so an owner can neither route a path of the server's host or
   of an app's name to their own workload nor write the server's objects.
 - **Where the service is.** The claim's ConfigMap `project`, in its
@@ -9701,7 +9489,7 @@ claim's namespace, from `Temporal.#Claim` (`components/temporal.cue`):
   before the sync lacks the role: log in again.
 - **The workers' identity.** The confidential `Client`
   `temporal-worker-<name>`, a client ID no other client's prefix can take
-  (`project-`, `planboard-`, `machines-api-`),
+  (`project-`, `machines-api-`),
   with a service account (`serviceAccounts: true`), no standard flow, full
   scope off, the audience `temporal`, the same `permissions` mapper, and an
   access token lifespan of 15 minutes (`accessTokenLifespan`, which
@@ -9861,7 +9649,6 @@ compares nor prunes a finished hook Job, so the last `atespace-<name>` of each
 claim stays in `ate-system`; delete them by hand once the change has synced:
 
 ```sh
-# atespace-<name> alone: a product's hook, such as planboard-<claim>, has the same labels and stays.
 kubectl -n ate-system get jobs -o name | grep '^job.batch/atespace-' | xargs -r kubectl -n ate-system delete
 ```
 
@@ -10240,8 +10027,7 @@ Two places admit any realm user, so a person reaches these without being named:
 
 The rest stays true until a claim or a group names them. As an editor or a
 viewer they get the role's Quay team, and `kubectl`, Argo CD and the Substrate
-shim stay closed to them, but for a bound product's own host there (Editors and
-viewers, above). Giving someone in a claim a selector for the same cluster
+shim stay closed to them (Editors and viewers, above). Giving someone in a claim a selector for the same cluster
 moves their `User`: the claim's goes, and `Orphan` leaves the realm's user, and
 the one in `keycloak` adopts them, which sets their password from their Secret
 again, so a password they changed in Keycloak is replaced by the generated
@@ -10383,1114 +10169,6 @@ the sync of the `Application` the `User` is in, which for `keycloak-realm`
 holds back its PostSync Job and any root sync waiting on its wave. `Orphan`
 leaves the realm's user, and the new resource adopts them by email. A new
 username is a new Secret, and so a new password.
-
-## Products and bindings
-
-A claim says who has a project and where it lands. Two more collections say
-what runs in it: a product is what a vendor delivers, and a binding is an
-owner's decision to run it in their project. Like the ProjectClaim collection
-they are pure CUE collections and not CRDs, shaped after a Kubernetes role and
-RoleBinding. `collections.cue` binds all three into the platform.
-
-| Collection | Whose | What it holds | Where | What renders it |
-| --- | --- | --- | --- | --- |
-| ProjectClaim | The platform's; a product engineer adds a claim | A project: its clusters, by label, and its owners, editors and viewers | `projects/<project>.cue` | `components/project`, as `project-<project>` |
-| Product | The vendor's or the platform's | What it renders, the components a cluster must take for it, and the schema of its values with their defaults; each cluster pins its images | `products/<product>.cue` | `components/product-<product>`, once per binding |
-| Binding | The claim's owner's | Which products a claim runs, and the values they leave to it | `bindings/<claim>-<product>.cue` | `components/product-<product>`, as `product-<product>-<claim>` |
-
-A binding is shaped like a RoleBinding. `project` is its namespace,
-`productRefs` is explicit as a `roleRef` is, and `values` is keyed by product
-name and holds only what the claim and the product do not know:
-
-```cue
-// holos/bindings/my-project-planboard.cue
-package bindings
-
-bindings: "my-project-planboard": {
-	project: "my-project"
-	productRefs: [{name: "planboard"}]
-	values: planboard: access: viewers: projects: ["roadmap"]
-}
-```
-
-Planboard's values (`products/planboard.cue`) are `repo`, the planning
-repository (The board as an actor, below), `access.viewers.projects`, what the
-viewer group may open (The board's login, below), and `model`, the planning
-agent's model (The agent, below), any of which a binding may leave out.
-
-A `productSelector` could stand beside `productRefs` to bind what a label
-selects. That door is left open, and nothing is built behind it. Each binding
-and product is a registry entry `product-<product>-<claim>`, `optional`, with
-the parameters `project` and `product`, which the platform passes as CUE tags.
-The product's component renders once per entry and reads the whole claim,
-product, binding and cluster from the module, so nothing is copied. The entries
-come after every claim and after `kagent`, the last entry a product can name,
-just before `argocd-apps`, so a binding needs its claim's namespace and its
-product's components before it syncs, and moves no wave but `argocd-apps`'s.
-
-A binding lands on a cluster that takes its claim and names every component of
-every product in it (`clusterBindings`), and lands whole or not at all. On a
-cluster its claim selects that lacks one of them it renders nothing, the claim's
-other clusters render as they would, and the mistake is reported as a
-`priority` left out of the registry is: `cue vet` says only that some instances
-are incomplete and fails, CI's Render job with it, and `cue vet -c` names the
-cluster, binding and component (`bindingGaps`).
-
-`cue vet` also refuses, with the names in the error:
-
-- a `project` that is no claim's, or a `productRefs` entry that is no product's
-  or that repeats one (`bindingRefs`);
-- a key of `values` that is not one of the binding's `productRefs`, which would
-  otherwise do nothing (`bindingRefs`);
-- a `values` body the product's schema refuses (`bindingValues`);
-- two bindings that come to one registry name, whether the same claim and
-  product twice or a name two pairs spell, as product `a-b` with claim `c` and
-  product `a` with claim `b-c` both spell `product-a-b-c` (`productBindings`);
-- a product's `components` entry that is not an optional registry entry
-  (`productComponents`).
-
-Run `cue vet` before a render, as Render, below, does, because a render reports
-few of these. `holos render platform` exits 1 on a product with no component
-directory, on a binding with no `project`, and on a `values` body a component
-reads. Bindings that collide, or a binding of the wrong shape, leave it no
-components at all and it exits 0, as with a malformed claim. The rest pass it
-with exit 0 too, and render as though nothing were wrong.
-
-Two rules are schema, not convention. A product's `#Values` is closed, so a
-binding cannot set an atespace or an image: the atespace comes from the
-binding's `project` and the images from the cluster's pins. Its fields carry patterns
-too, because a value can reach a shell script or a policy match. And a product's
-component fills two buckets of `#ProductComponent` (`components/product.cue`),
-which are the only source of its artifacts:
-
-| Bucket | What goes in it | Rendered to | Synced by |
-| --- | --- | --- | --- |
-| `platform` | Everything outside the claim's namespace, and what the owner may not change in it | `deploy/clusters/<cluster>/components/product-<product>-<claim>` | The Application `product-<product>-<claim>`, in AppProject `platform` |
-| `project` | What the owner may change live, each object constrained to the claim's namespace, with the kinds the claim's `AppProject` refuses refused at the render | `deploy/clusters/<cluster>/projects/<claim>` | The claim's own Application, in AppProject `<claim>`, whose one destination is that namespace |
-
-That split is what lets an owner hold `update` on their own Applications
-without holding any other namespace.
-
-Claims carry `metadata.labels` for selectors to come: `holos.run/project-name`
-from the name, as a cluster has `holos.run/cluster-name`, and any of their own.
-Nothing reads them yet, and they render nowhere.
-
-The products are `planboard` (`products/planboard.cue`) and `buildkit`, the
-builder (`products/buildkit.cue`, The builder, below). The bindings are
-`bindings/splunk-planboard.cue`, on cartography,
-`bindings/choria-planboard.cue`, on marina, and
-`bindings/holos-run-buildkit.cue`, on shipyard.
-
-A cluster takes a second binding of a product that runs kagent, such as
-`planboard`, only where its kagent pin carries the fork's authorizer,
-`pins.kagent.authorizer` (The agent, below): without it kagent admits anyone
-it lets in to every watched claim's Secrets, so a second bound claim on a
-cluster makes that cross-tenant, the security tech debt
-`security-a-kagent-user-can-send-a-bound-claims-secrets-to`. The rule is read
-per cluster, and the render enforces it: the kagent component fails on a
-cluster with agents for two claims and no `authorizer` in its pin
-(`_secondClaim` in `components/kagent.cue`). marina's pin carries it, so marina
-may take a second binding beside `choria`'s; `splunk` is cartography's one such
-binding, and cartography's pin does not carry it, so cartography takes no
-other. `choria` has no editor for the same reason, since an editor could
-overwrite or take the owner's git credential: the authorizer keeps one claim's
-users out of another claim's namespace, not an editor out of its own claim's
-Secrets.
-
-A product that
-renders nothing leaves no directory in `deploy/`, and its `Application` would
-point at a path that does not exist and report a `ComparisonError`; a claim
-avoids that with its `ConfigMap` `project`, and a product with a binding has to
-render something into `platform` for the same reason.
-
-### The board as an actor
-
-A binding of `planboard` runs the board in the claim's atespace, at
-`https://planboard.<claim>.ate.<domain>`, over the claim's planning repository:
-`https://github.com/holos-run/<claim>-planning` on `main`, with the planning
-root at the top of the repository, unless `values.planboard.repo` says otherwise.
-The repository is private and the owner's to create.
-
-`product-planboard-<claim>` is everything in the table in Components, above,
-and the substrate component adds the claim's atespace to the credential
-provider's namespace policy, for its own namespace alone. The rest are objects
-in Substrate's API, so its Sync hook `planboard-<claim>` makes them, as
-`atespace-<name>` makes the atespace, on every sync:
-
-| Object | Name | What the hook does |
-| --- | --- | --- |
-| `ActorTemplate` | `planboard-<digest12>-<spec8>`: the image's digest, and a hash of the whole template | Creates it. A template is immutable, so a new image or a new value in the binding is a new name |
-| `Actor` | `planboard` | Creates it, suspended; or, if it is on another template, suspends it and moves it. Reverts it first if it is `CRASHED` |
-| `EgressPolicy` | The actor's | Creates it or writes it again: `github.com:443`, `https`, with `authorization` replaced from `planboard-git` |
-| Old templates | `planboard-<hex12>-<hex8>` | Deletes every one but the current, so that shape of name is the hook's alone: Substrate deletes a template an actor still uses. Nothing else in the atespace is touched |
-
-A hook is outside an `Application`'s comparison, so a change that touched only
-the hook would leave the `Application` `Synced` and the actor where it was. The
-`ConfigMap` `planboard-<claim>` in `ate-system` is why that does not happen:
-nothing reads it, but it is compared, and it holds the template's name and a hash
-of the whole Job, so a merged change of image, `repo` value or hook reaches the
-actor with no sync by hand, as long as the hook succeeds. A hook that fails leaves
-the `ConfigMap` updated and the `Application` `Synced`, so the check below still
-applies, and a sync by hand runs it again. `atespace-<name>` has no such object
-and still has that limit: a change to its Job alone runs nothing until the next
-sync of the claim.
-
-The template has two containers from the `board` image, uid 65532, sharing a
-durable directory at `/data`. `sync` clones the repository to `/data/repo` and
-then fetches and resets to the branch's head every thirty seconds, in place,
-because Planboard opens its root once. `board` waits for the checkout and serves
-it on port 80, the port Substrate's router dials. The actor wakes on its first
-request, and the probe's 120 seconds covers the first clone, though the router
-answers 504 to a request still waiting after ten seconds, and the next one finds
-it awake. A new template boots cold, keeping `/data`; a suspended actor does not
-sync until something wakes it.
-
-For the board the owner does one thing by hand, with the admin their claim gives
-them, and the agent a second (The agent, below): make a
-fine-grained personal access token on the planning repository, with contents
-read and write, and put it in the claim's namespace. The credential never enters
-the sandbox: both images send a placeholder `Authorization`, and the egress
-gateway replaces it on requests to `github.com`. The value is the header's, so it
-is the base64 of `x-access-token:<PAT>`, in a Secret that base64s it again:
-
-```sh
-kubectl -n $claim create secret generic planboard-git \
-  --from-literal=authorization="$(printf 'x-access-token:%s' "$PAT" | base64 -w0)"
-```
-
-The Secret is not in git and `cmd/state` does not carry it, so it is entered again
-after a rebuild, until the claim's Secrets are saved with the rest
-(`bound-claims-secrets-in-cmd-state` in the planning board).
-
-To check it, read the hook's phase, since the `Application` reads Synced and
-Healthy whatever the hook did (Checking a project, above), then the actor:
-
-```sh
-kubectl -n argocd get application product-planboard-$claim \
-  -o jsonpath='{.status.operationState.phase}{"\n"}'   # Succeeded
-kubectl -n ate-system logs job/planboard-$claim
-kubectl ate get actor-templates -a $claim
-kubectl ate get actors -a $claim
-kubectl ate get egress-policy planboard -a $claim
-curl -H "Authorization: Bearer $TOKEN" https://planboard.$claim.ate.$domain/api/projects
-```
-
-`TOKEN` is an ID token (Reaching an actor, above). The hook's policy admits the
-claim's owner, editor and viewer groups and `/platform/owners` to the board's host,
-and only that host, so another actor in the atespace stays closed to editors and
-viewers. Everyone else gets 403. That is every route for every project, for
-anyone admitted with a token on the shim's hostname. The rule by route and
-project for viewers is on the browser's path, at the waypoint in the claim's
-namespace (The board's login, below).
-
-An actor woken before `planboard-git` exists fails its clone. The first request
-gets 504 from the router after ten seconds, the probe gives up after 120, and the
-actor is `CRASHED`, which the router cannot wake. A sync of the `Application`
-reverts it, or a platform operator can. The owner cannot do it from a laptop,
-since `kubectl ate` port-forwards in `ate-system` (An actor in a project's
-atespace, above):
-
-```sh
-kubectl ate revert actor planboard -a $claim
-```
-
-The next request wakes it from `/data`.
-
-#### The board's hostname
-
-The board has a second hostname, on the ingress Gateway, where a browser
-reaches it through a login (The board's login, below). The actor's hostname
-through the shim stays as it is, for a client with an ID token:
-
-| Hostname | Gateway | Route | What answers |
-| --- | --- | --- | --- |
-| `https://planboard.<claim>.<cluster>.bank.internal` | `istio-ingress/ingress`, the `ListenerSet` `ingress-project-<claim>` | `HTTPRoute` `planboard` in `<claim>` | oauth2-proxy, the `Service` `planboard-oauth2-proxy` in `<claim>`, which logs the browser in and forwards to the actor's hostname below |
-| `https://planboard.<claim>.ate.<cluster>.bank.internal` | `substrate-shim/ate`, through the ingress Gateway's `ate` listener | `HTTPRoute` `ate-<claim>` in `ate-system` | The actor, through Substrate's router, for a bearer ID token the claim's rules admit (above) |
-
-The first is in the claim's zone, `*.<claim>.<cluster>.bank.internal`, which
-every claim on the cluster gets (`IngressGateway.#Claim` in
-`components/ingress.cue`). The Gateway's `https` listener would match the name,
-since a Gateway API wildcard matches any number of labels, but its certificate
-would not: an X.509 wildcard covers one label, so `*.<cluster>.bank.internal`
-is no good for `planboard.<claim>.<cluster>.bank.internal`. The zone is a
-listener and a certificate of the claim's own, rendered by `project-<claim>`,
-since the claim's route and a second product bound to the claim share them:
-
-- the `ListenerSet` `ingress-project-<claim>` in `istio-ingress`, an HTTPS
-  listener named `<claim>` for `*.<claim>.<cluster>.bank.internal`, which takes
-  `HTTPRoute`s from the claim's namespace and no other. The Gateway has
-  `allowedListeners` `Same` on a cluster with a claim;
-- the `Certificate` `ingress-project-<claim>` there, Secret
-  `ingress-project-<claim>-tls`, for the zone's wildcard;
-- the `CertificateRequestPolicy` `ingress-project-<claim>`, at wave -1, for that
-  one name in `istio-ingress`, and the `ClusterRole` and `ClusterRoleBinding`
-  `approver-policy:ingress-project-<claim>` that let cert-manager use it, as the
-  atespace's wildcard has (Approval, in The private CA, above).
-
-The names are not the atespace's `project-<claim>`: the project component
-renders both sets in one map, where a name in two namespaces is one object, and
-the policy is cluster-scoped, where `project-<claim>-ingress` would be the
-atespace's policy of a claim named `<claim>-ingress`. A claim may not be named
-`ate` or `app`, whose zone would be the `ate` or the `apps` listener's hostname
-(`Projects.reserved`).
-
-The route and the login are the product's, in `product-planboard-<claim>`.
-
-Argo CD has no health check for a `ListenerSet`, so `project-<claim>` reads
-`Healthy` whatever the gateway made of it. Read its status instead, listener by
-listener:
-
-```sh
-kubectl get certificaterequestpolicy ingress-project-$claim          # READY True
-kubectl -n istio-ingress get certificate ingress-project-$claim      # READY True
-kubectl -n istio-ingress get listenerset ingress-project-$claim \
-  -o jsonpath='{range .status.listeners[*]}{.name} {.attachedRoutes}{range .conditions[*]} {.type}={.status}{end}{"\n"}{end}'
-    # <claim> 1 Accepted=True Programmed=True ResolvedRefs=True, among others
-kubectl -n $claim get httproute planboard \
-  -o jsonpath='{range .status.parents[*].conditions[*]}{.type}={.status} {end}{"\n"}'
-    # Accepted=True ResolvedRefs=True
-curl -s -o /dev/null -w '%{http_code}\n' https://planboard.$claim.$domain/   # 302, to Keycloak
-```
-
-The `curl` is the certificate's check too: it verifies the chain and the name
-against the private root, which the laptop trusts (The private CA, above).
-
-#### The board's login
-
-A browser reaches the board through oauth2-proxy, which `product-planboard-<claim>`
-renders in the claim's namespace in plain CUE, with the image kagent's chart runs
-(`OAuth2Proxy` in `components/oauth2-proxy.cue`, which both read):
-
-| Object | Name | What it is |
-| --- | --- | --- |
-| Keycloak `Client` | `planboard-<claim>`, in `<claim>` | A public client, so no client secret exists anywhere, with the one redirect URI `https://planboard.<claim>.<domain>/oauth2/callback`. The claim's `ReferenceGrant` `project-<claim>` in `keycloak` admits `Client` from the namespace where the claim has a binding, and nowhere else |
-| `Deployment`, `ServiceAccount`, `Service` | `planboard-oauth2-proxy`, in `<claim>` | oauth2-proxy on 4180: PKCE (`--code-challenge-method=S256`, with `--client-secret-file=/dev/null` to get past its check for a secret), the ID token upstream as a bearer token and not to the browser, no identity header and not the client's `Host`, a session refreshed every minute, since an ID token lives five, and no provider button |
-| `Password`, `ExternalSecret` | `planboard-oauth2-proxy-cookie`, in `<claim>` | The cookie secret, generated once (External Secrets, above) |
-| Istio `AuthorizationPolicy` | `planboard-oauth2-proxy`, in `<claim>` | ztunnel admits the ingress Gateway's mesh identity to the proxy, on 4180, and nothing else. The namespace is in ambient, where a NetworkPolicy would see HBONE's 15008 |
-| `Gateway`, `ConfigMap` | `planboard-waypoint`, in `<claim>` | The waypoint, of the claim's `waypointClass`, `istio-waypoint` by default, with one `HBONE` listener on 15008; istiod deploys it as a `Deployment` and `Service` of that name. The `ConfigMap` is its `infrastructure.parametersRef`, which mounts trust-manager's `private-ca` `ConfigMap` at `/etc/private-ca` |
-| `ServiceEntry` | `planboard-shim`, in `<claim>` | `planboard.<claim>.ate.<domain>` on port 80, `HTTP`, behind the waypoint (`istio.io/use-waypoint`), to the shim Gateway's Service `ate-istio.substrate-shim.svc.cluster.local` on 443, exported to the claim's namespace alone |
-| `DestinationRule` | `planboard-shim`, in `<claim>` | TLS from the waypoint to the shim, with the actor's hostname as SNI and as the name the shim's certificate must carry, checked against the private root at `/etc/private-ca/ca.crt` |
-| `TrafficExtension` | `planboard-waypoint`, in `<claim>` | Lua on the waypoint at `phase: AUTHZ`, after the JWT filter and before the RBAC filter: `x-planboard-project` from the `project` query parameter, and the strip (below) |
-| `RequestAuthentication`, `AuthorizationPolicy` | `planboard`, in `<claim>`, in the claim's own directory | On the waypoint: a bearer token must be an ID token for `planboard-<claim>`, forwarded to the shim, and the claim's groups reach the routes below |
-
-The `HTTPRoute` `planboard` removes `X-Forwarded-User`, `-Email`, `-Groups` and
-`-Preferred-Username`, and their `X-Auth-Request-` forms with
-`X-Auth-Request-Access-Token`, and `X-Forwarded-Access-Token`, before the proxy:
-with `--pass-user-headers`, `--pass-basic-auth` and `--pass-access-token` off,
-oauth2-proxy sets none of them and leaves a client's copies in place.
-
-The proxy's upstream is the actor's hostname, `http://planboard.<claim>.ate.<domain>`,
-in plain HTTP to port 80, so the waypoint in the claim's namespace reads the
-request and originates TLS to the shim. A logged-in request takes this path:
-
-```text
-browser
-  -> the ingress Gateway, the ListenerSet ingress-project-<claim>, the HTTPRoute
-     planboard, which removes the identity headers
-  -> oauth2-proxy, which adds the session's ID token as a bearer token, to
-     http://planboard.<claim>.ate.<domain>; ztunnel's DNS proxy answers the
-     name with the ServiceEntry planboard-shim's address
-  -> ztunnel, to the waypoint planboard-waypoint over HBONE
-  -> RequestAuthentication planboard: a token for planboard-<claim>, or 401
-  -> TrafficExtension planboard-waypoint: x-planboard-project, and the strip
-  -> AuthorizationPolicy planboard: the claim's groups by route and project,
-     or 403
-  -> TLS to ate-istio in substrate-shim, for planboard.<claim>.ate.<domain>,
-     against the private root (DestinationRule planboard-shim)
-  -> the shim, which verifies the token again and removes it, and the router,
-     to the actor
-```
-
-The ServiceEntry targets the shim Gateway's `ClusterIP` Service rather than the
-public hostname, which resolves to the ingress Gateway's address. The private
-root comes from a mounted `ConfigMap`, not a `DestinationRule` `credentialName`,
-which would need the root copied into a `Secret`, and trust-manager writes
-`ConfigMap`s alone here.
-
-The policy is overview §6 of the planning project:
-
-| Group | What it reaches |
-| --- | --- |
-| `/platform/owners`, `/projects/<claim>/roles/owner`, `/projects/<claim>/roles/editor` | Every route, every method. Editors read the board, since they drive the agent that writes it |
-| `/projects/<claim>/roles/viewer` | `GET` and `HEAD` on everything outside `/api/`, `/files/` and `/present/`, which is the UI shell and the research library's `/research/<slug>/raw/<name>`, a library of no project; `/api/projects`, `/api/events`, `/api/catalog`, `/api/research` and `/api/research/*`, which name no project, and `/api/agent`, the agent's card; and for each project in `values.planboard.access.viewers.projects`, `/api/document` with `project=<P>`, `/files/<P>/*` and `/present/<P>/*`. Not `POST /api/agent/turn` or `/api/agent/render` |
-
-Istio matches a policy's paths without the query and has no condition on a query
-parameter, so the Lua removes any client copy of `x-planboard-project` and sets it
-from the `project` parameter, read as Planboard reads it, with Go's
-`url.Query().Get`: a pair holding `;` or a malformed escape is dropped, the first
-pair named `project` wins, and its value becomes the header only if it has the
-shape of a project's name (`#projectPattern` in `products/planboard.cue`, the pattern a
-binding's project names are held to). Istio resolves `..` before the policy, and
-Go's mux answers any other unclean path with a redirect to the clean one. The mesh
-leaves `%2F` encoded, so `/files/<P>/..%2F<Q>/x` matches `<P>`'s prefix; Planboard
-refuses it, since it checks each segment of a project's path and refuses `..` and
-`/` in one. `/api/projects` returns
-nearly every project's text whatever the policy says about `/api/document`, and the
-UI cannot start without it: a viewer admitted to the board can read most of the
-root, which is taken as Planboard has it, with feedback to its maintainer.
-
-The `RequestAuthentication` and `AuthorizationPolicy` are in the claim's own
-directory, `deploy/clusters/<cluster>/projects/<claim>`, synced by the claim's own
-`Application`, because they are what the owner may come to edit live: with
-self-heal off on that `Application` an edit stays, and with it on again Argo CD
-returns the policy to the render (Editing a bound claim's policy live, below).
-The waypoint's
-`Gateway` and its parameters `ConfigMap`, the `ServiceEntry`, the
-`DestinationRule` and the `TrafficExtension` decide where the board's traffic goes,
-what it is checked against and what the policy reads, so they are the platform's,
-in `product-planboard-<claim>`. So is the `AuthorizationPolicy`
-`planboard-waypoint`, which has no rules and so admits nothing: the waypoint
-refuses whatever the claim's policy does not admit, including everything before
-the claim's `Application` has synced that policy, whichever of the two syncs
-first.
-
-What reaches Planboard is a plain request: the method, the path and query, the
-actor's hostname as `Host`, the `planboard-theme` cookie and no other, the session
-cookie `_oauth2_proxy` among those removed, `X-Planboard-Project` as the Lua set
-it, an `X-Forwarded-For` holding the waypoint's address, which the shim appends
-once the Lua has removed the client's, and Envoy's own `X-Envoy-*`,
-`X-Forwarded-Proto` and `X-Request-Id`. No token: the shim removes `Authorization`
-once it has verified it. No identity header: the Lua removes the ones the route
-removes, again, for a pod in the claim's namespace that calls the `ServiceEntry`'s
-address directly.
-
-Two gaps are accepted:
-
-- `https://planboard.<claim>.ate.<domain>` on 443 from a pod in the claim's
-  namespace fails its TLS handshake (curl exit 35) once the `ServiceEntry` exists,
-  since the name resolves to the `ServiceEntry`'s address there. A second, `TLS`
-  port on the `ServiceEntry` did not fix it. The board's path is plain HTTP to
-  port 80, so nothing of the board breaks; from outside the namespace the name
-  works as before.
-- oauth2-proxy's egress is still open. In an ambient namespace a NetworkPolicy
-  sees ztunnel's HBONE on 15008, and the ingress Gateway's address for Keycloak,
-  not the path through the waypoint, so narrowing it needs a spike of its own.
-
-Removing a binding while its claim stays: delete the `Client` `planboard-<claim>`
-first and wait for it to go, then merge. No Application has Argo CD's resources
-finalizer, so the root drops `product-planboard-<claim>` and leaves its objects,
-and the same render narrows `project-<claim>`'s `ReferenceGrant`, without
-which the `Client`'s finalizer cannot reach the `Instance`, so a `Client` left
-behind hangs in Terminating once deleted. The waypoint's objects are left too,
-and the claim's `Application` prunes the board's policy, so the waypoint refuses
-everything; delete them by hand: `kubectl -n <claim> delete serviceentry,destinationrule planboard-shim`
-and `kubectl -n <claim> delete gateway,configmap,trafficextension,authorizationpolicy planboard-waypoint`.
-
-The shim's `RequestAuthentication` takes `kubectl` and each bound board's
-client (`Planboard.clients` in `components/planboard.cue`). On a cluster with a
-binding every rule on the shim's `Gateway` pins the audiences its hosts take
-(`AteGateway.#Rule`): the board's rule `product-planboard-<claim>` takes
-`kubectl` and `planboard-<claim>`, and every other rule `kubectl` alone, so a
-board's token is good for its board and nothing else.
-
-The owner is admin in the namespace, so they can read the cookie secret, which
-decrypts a viewer's session and the viewer's tokens for the board's client, and
-can make a pod with the proxy's labels, which joins the `Service`. Both are
-accepted: the tokens are good for the board alone, whose content the owner
-already decides.
-
-To check it, log in as a member of the claim, such as `alex` on cartography, at
-`https://planboard.splunk.cartography.bank.internal/`: the browser goes straight
-to Keycloak's login, and after it back to the board, which it shows on its own
-hostname, with the session cookie `_oauth2_proxy` set; the first request may get
-504 while the actor wakes. Then take a token of the board's client and try it on
-the shim. The client has the standard flow alone, so the
-token comes from the flow by hand: open the authorization URL in the browser,
-log in, and copy `code` from the callback URL it lands on, which oauth2-proxy
-refuses, since it did not start that flow:
-
-```sh
-kc=https://keycloak.$domain/realms/default/protocol/openid-connect
-cb=https://planboard.$claim.$domain/oauth2/callback
-verifier=$(openssl rand -hex 32)
-challenge=$(printf %s "$verifier" | openssl dgst -sha256 -binary | basenc --base64url | tr -d =)
-echo "$kc/auth?client_id=planboard-$claim&response_type=code&scope=openid%20groups&redirect_uri=$cb&code_challenge=$challenge&code_challenge_method=S256"
-BOARD=$(curl -s "$kc/token" -d grant_type=authorization_code -d client_id=planboard-$claim \
-  -d code_verifier="$verifier" --data-urlencode redirect_uri="$cb" -d code=<code> | jq -r .id_token)
-curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $BOARD" https://planboard.$claim.ate.$domain/  # 200, or 504 while it wakes
-curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $BOARD" https://echo.$claim.ate.$domain/      # 403
-curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $BOARD" https://echo.demo.ate.$domain/        # 403
-```
-
-A `kubectl` token still reaches the board's actor hostname, as before (The
-board as an actor, above).
-
-Then the waypoint, from a pod in the claim's namespace, which reaches the board's
-hostname as oauth2-proxy does, on port 80. `$curl` is any image with `curl`, such
-as `quay.io/curl/curl:8.11.1`; `$BOARD` is the token above, of a member of the owner
-group, and `$OTHER` a token of the board's client for a user of the realm in none
-of the claim's groups, such as `morgan` on cartography:
-
-```sh
-kubectl -n $claim get gateway planboard-waypoint                     # PROGRAMMED True
-kubectl -n $claim get serviceentry planboard-shim \
-  -o jsonpath='{range .status.conditions[*]}{.type}={.status} {end}{"\n"}'
-    # istio.io/WaypointBound=True
-kubectl -n $claim run waypoint-check --image=$curl --restart=Never --command -- sleep 3600
-kubectl -n $claim wait --for=condition=Ready pod/waypoint-check
-c() { kubectl -n $claim exec waypoint-check -- curl -s -o /dev/null -w '%{http_code}\n' "$@"; }
-board=http://planboard.$claim.ate.$domain
-c -H "Authorization: Bearer $BOARD" $board/api/projects              # 200, or 504 while it wakes
-c $board/                                                            # 403: no token
-c -H "Authorization: Bearer x.y.z" $board/                           # 401, from the waypoint
-c -H "Authorization: Bearer $OTHER" $board/                          # 403: no group of the claim's
-c -H "Authorization: Bearer $BOARD" https://planboard.$claim.ate.$domain/  # 000, curl exit 35: the first gap above
-kubectl -n $claim delete pod waypoint-check
-```
-
-A viewer's token, where the claim has a viewer, gets 200 on `$board/` and
-`$board/api/projects`, and 403 on `$board/api/document?project=<P>&kind=overview`
-for a `<P>` the binding does not list, on the same with a listed `<P>` named only
-in a client's own `x-planboard-project` header, and on
-`-X POST $board/api/agent/turn`.
-
-### The agent
-
-A binding of `planboard` also runs the claim's planning agent, R.I. Pienaar's
-Planboard agent on kagent's Claude harness, which people chat with in kagent's
-UI at `https://kagent.<domain>`. It writes to the planning repository the board
-serves. `product-planboard-<claim>` renders it in the claim's namespace, in the
-`platform` bucket, which Argo CD renders and heals, so neither `kubectl` nor
-Argo CD lets the owner point it at another image, model or pool; kagent's API
-still lets anyone it admits create objects of their own there (below):
-
-| Object | Name | What it is |
-| --- | --- | --- |
-| `Harness` | `claude` | The Claude harness, with the claim's `planboard-agent` image by digest: kagent's `claude-harness` with `planboard` copied in (Building the Planboard images, below). Its `env` is the agent's git and Planboard identity, `<claim> planning agent` and `planboard-agent@<emailDomain>`, the site's (Clusters, above), so `planboard-agent@bank.internal` in the garage, as `PLANBOARD_USER` and git's author and committer (two claims' agents on a site share the address and differ by name), and the binding's repository, as `REPO_URL`, `REPO_REF` and `PLANBOARD_ROOT=/data/workspace/repo<path>`. `workerPoolRef` `<class>`, the claim's `runtime.sandboxClass`, `gvisor` by default, and snapshots under `s3://substrate/<claim>/` |
-| `ModelConfig` | `<claim>-planning`, `<claim>-planning-test` | Anthropic, the binding's `model`, `claude-sonnet-5-5` unless it says `claude-haiku-5-5`, and `claude-haiku-5-5`, the newest of each the API listed when pinned, with the key from the owner's `planboard-anthropic` |
-| `AgentTemplate` | `<claim>-planning`, `<claim>-planning-test` | One per model, since the model is the template's. The `planboard` plugin from the claim's `planboard-plugin` image by digest, and the system prompt (`AgentPrompt` in `components/product-planboard/product-planboard.cue`) |
-| `Agent` | `<claim>-planning`, `<claim>-planning-test` | Each template on `claude`, with the `EgressPolicy` `github`. The first is the agent people plan with, on Sonnet unless the binding says Haiku; the second is on Haiku, for every test |
-| `EgressPolicy` | `github` | `https://github.com:443`, with `Authorization` replaced by `Basic ` and the owner's `planboard-git`, as the board's own egress does |
-| `WorkerPool` | `<class>`, in `<claim>` | A placeholder, for the controller to read the sandbox class from: no workers and no `kagent.dev` labels, as `kagent/gvisor` is (Agents and the worker pool, under kagent, above). Under `microvm` it also selects the class's admin label, as every pool of the class must (The microVM class, above) |
-| `WorkerPool` | `<class>-<claim>`, in `ate-workers` | The workers the agent's actors run on, and under `microvm` the board: the spec of the class's pool, the platform's `gvisor` or the class's test pool `microvm`, labeled `kagent.dev/worker-pool-name: <class>` and `kagent.dev/worker-pool-namespace: <claim>`, and none of the test pool's labels |
-
-kagent runs an agent's actors in the atespace of the agent's namespace, here the
-claim's, which `project-<claim>` makes; the controller only reads an atespace,
-and may write in it as one of the API server's bootstrap owners. It places them
-by two labels, the `Harness`'s pool name and its namespace, which Substrate
-matches against every worker in the cluster. The platform's pool carries
-`kagent`'s namespace, and a label has one value, so each claim gets a pool of
-its own, `gvisor-<claim>`, which also keeps one claim's agent sessions off
-another's workers; an actor whose template names no workers, such as a board on
-gVisor, can still land on any pool's. It costs three more worker pods per claim
-with an agent, on the same nodes as the platform's, each of which reports the
-whole node as its capacity.
-
-The pool's class is the claim's `runtime.sandboxClass` (A claim's runtime,
-above). Under `microvm` the pool is `microvm-<claim>`: two workers of
-`ateworker-microvm` on the microvm nodes, by the class's admin label, the
-spec of the class's test pool `ate-workers/microvm`, whose nodes it shares and
-overcommits as that pool does; the placeholder is `microvm`, and the
-`Harness` names it. The board goes onto the same pool: its template gains a
-`workerSelector` on the pool's two `kagent.dev` labels, which only that pool
-carries, and not on `holos.run/project`, which the placeholder carries too and
-a claim's owner could put on a worker of their own making, and its CPU limit
-goes from 500 to 1000 millicores, since the class runs the virtual machine
-monitor inside the actor's limit. Both change the template's name, so the hook
-makes a new template and moves the board to it. On `gvisor` the template has no
-selector, as before the field, since a selector there would rename every
-board's template. The board's golden snapshot stays off under `microvm`: a
-guest restores only if its CRNG was ready at its first snapshot, and the
-board's first is a suspend's, after a clone over TLS, which waited for it.
-kagent gives every agent actor the `runtimeDefaults` of its controller's
-configuration, one CPU and 1 GiB, whatever the class, and its templates cut a
-golden snapshot, which this render does not change; whether a golden snapshot
-of an agent's guest restores on the garage's CPUs (the CRNG, The microVM class,
-above) is not settled here.
-
-The binding's `model` is the model of `<claim>-planning`, the agent people
-plan with: `claude-sonnet-5-5` by default, or `claude-haiku-5-5`, which costs a
-fraction of it, and nothing else (`#Values.#models`, `products/planboard.cue`).
-`<claim>-planning-test` is on Haiku either way, so with
-
-```cue
-values: planboard: model: "claude-haiku-5-5"
-```
-
-both of the claim's agents are on Haiku. A binding that says nothing renders as
-before the field.
-
-Every session is a fresh actor, with `/data/workspace` its working directory.
-The system prompt is kagent's one lever on the agent, which it passes to
-Claude Code as `--append-system-prompt-file`. It has the agent clone the
-repository into `/data/workspace/repo` on its first turn; pull with rebase
-before every write, with `--autostash`, since a round makes several writes
-before its commit; take any planning request as the `planboard` skill's,
-without waiting for `/planboard`; commit and push after every interview round
-and after the items are written, which overrides the skill's rule that the user
-commits; put each question's number and name into the question's text, since
-kagent's UI shows only the question and its options' labels; ask who it is
-talking to and attribute quotes to that name, since `PLANBOARD_USER` names the
-agent; and skip web fetches, since its egress is `github.com` alone, beside the
-model and the controller. The harness runs Claude Code with permissions
-skipped, and pauses only for `AskUserQuestion` and MCP servers marked
-`requireApproval`, of which it has none, so the agent's writes are its
-commits. git trusts the egress gateway through `GIT_SSL_CAINFO`, which kagent
-itself sets on every actor to the bundle it mounts at
-`/run/kagent/egress/trust-bundle.pem`, and refuses from a `Harness`.
-
-The model key is the claim's own, in a second Secret the owner makes by hand,
-`planboard-anthropic`, key `ANTHROPIC_API_KEY`. A key shared from the platform
-was ruled out: the credential provider authorizes a reference by atespace and
-namespace, never by destination, so the claim's owner could send it anywhere.
-The credential provider's `Role` `k8s-credential-provider-planboard` already
-names it. With the key in `$KEY`:
-
-```sh
-kubectl -n $claim create secret generic planboard-anthropic \
-  --from-literal=ANTHROPIC_API_KEY="$KEY"
-```
-
-Like `planboard-git`, it is not in git and `cmd/state` does not carry it. Until
-it exists each `ModelConfig`'s `ResolvedRefs` is False, and so is each
-`Agent`'s `Ready`.
-
-kagent's values follow the bindings (`Kagent.claims` and
-`Kagent.allowedGroups` in `components/kagent.cue`): `rbac.namespaces` gains each
-claim with an agent on the cluster, so the controller watches its namespace and
-holds `Role`s there, and oauth2-proxy's `--allowed-group` becomes
-`/platform/owners` and those claims' owner and editor groups, full paths, as
-the ID token's `groups` claim carries them. oauth2-proxy checks them on its
-callback and on every request with a session, the bearer ID tokens
-`skip-jwt-bearer-tokens` admits included, so a viewer, or a user of the realm
-in no group, is refused at kagent's login: editors drive the agent, viewers
-only read the board. A claim with no agent on the cluster is in neither. On
-a cluster with no binding nothing changes, and `treasury` renders as before.
-Upstream kagent has no authorizer for users (`NoopAuthorizer`), so whoever is admitted
-may chat with every agent in every watched namespace, and through its API, in
-a watched claim's namespace: point a `ModelConfig` at that claim's Secrets with a
-base URL of their own; overwrite any Secret there through a `ModelConfig`'s key,
-since the chart's management Role lets the controller write Secrets; and create
-`Harness`es and `EgressPolicy`s of their own. With one bound claim those are
-people who already use both Secrets, and an editor gains write on the claim's
-Secrets; a second bound claim makes it cross-tenant. It is high-priority
-security tech debt in the planning board
-(`security-a-kagent-user-can-send-a-bound-claims-secrets-to`), which
-`a-group-to-namespace-authorizer-for-kagent` closes: the fork's authorizer
-(docs/forks.md), from holos-2026-12-16 at `92142503`. A cluster turns it on with
-`authorizer: true` in its kagent pin, on that commit or a later one, and only
-such a cluster takes a second binding of a product that runs kagent (Products
-and bindings, above). marina's pin carries it; the others stay on `c1dbae1b`,
-where `splunk` is cartography's one such binding.
-
-With the pin, the kagent component renders ConfigMap `kagent-authorization`
-in `kagent`, whose `authorization.yaml` is `Kagent.authorization.policy`:
-`adminGroups` `/platform/owners`, and under `namespaces` each of
-`Kagent.claims` with its claim's owner and editor groups, full paths. kagent's
-own namespace is in no entry, so only the platform's owners act there. It
-sets the chart's `controller.authorization`: the ConfigMap, and `oidc` with
-the realm's issuer (`Keycloak.issuer`), audience `kagent`, oauth2-proxy's
-client, which is the only audience oauth2-proxy admits, and the private root's
-`private-ca` ConfigMap, key `ca.crt`, to reach the realm through the ingress
-Gateway. The controller then verifies the ID token oauth2-proxy forwards,
-signature, issuer, audience and expiry, so a pod that reaches the controller
-directly cannot claim a group, and grants a caller only the namespaces of its
-claims: an editor of one claim cannot list, chat with or change another
-claim's agents, `ModelConfig`s or Secrets. The policy reloads within ten
-seconds of the kubelet updating the file, so a new binding needs no restart.
-The controller fetches the realm's discovery document at start and fails to
-start if it cannot.
-
-To check it on marina, as an owner or editor of a claim with an agent, with a
-second claim's agent present: list the agents in the UI and see only the
-claim's own; and as `/platform/owners`, see every claim's.
-
-The same holds in `kagent`'s own namespace, which the controller watches too,
-so on a cluster where a binding runs an agent the kagent component closes it
-(`Closed` in `components/kagent/kagent.cue`). The platform runs no agent there,
-so it renders none of what a claim's user could use or change: no
-`default-model-config` (`providers` is null); no tool server
-(`kagent-tools.enabled: false`, which drops its `ClusterRole` and the
-`kagent-tool-server` `RemoteMCPServer`), and no `kagent-api` `RemoteMCPServer`,
-which the chart renders unconditionally and a Kustomize patch deletes; no
-`kagent-anthropic`, its store or the credential provider's `Role` on it, so a
-`ModelConfig` made there would have no key to name; and no management `Role`
-there, deleted by a patch, so the controller cannot write kagent's objects,
-Secrets or ConfigMaps in `kagent` for anyone. Only the API's writes for a user
-need that `Role`; the controller's own state there is its leader election
-`Lease`, under a `Role` of its own. Its reconciliation `Role` and its watch of
-`kagent` stay: the chart refuses an `rbac.namespaces` without its own
-namespace, and the API lists `ModelProviderConfig`s there. A claim's user sees
-the claim's agents and `ModelConfig`s and no MCP server.
-
-To check it, once the owner has made both Secrets:
-
-```sh
-kubectl -n $claim get agents                       # both READY True
-kubectl -n $claim get modelconfig,harness,agenttemplate,egresspolicy,workerpool
-kubectl -n ate-workers get workerpool gvisor-$claim   # 3 ready, RESOLVED True; microvm-$claim and 2 under microvm
-kubectl ate get actor-templates -a $claim          # <claim>-planning-<12 hex> and <claim>-planning-test-<12 hex>, beside the board's
-```
-
-Then a session: log in to `https://kagent.<domain>` as a member of the claim's
-owner or editor group, open `<claim>-planning-test`, and ask it to clone the
-repository and run `planboard api version`. It answers with the version, and
-`kubectl ate get actors -a $claim` shows its actor `RUNNING`, whose
-`workerAssignment` in `-o yaml` names the pool `<class>-<claim>`. A viewer of the claim, such as `morgan` on cartography,
-gets oauth2-proxy's 403 after Keycloak's login.
-
-### Editing a bound claim's policy live
-
-The policy a bound product leaves in the claim's own directory, the board's
-`AuthorizationPolicy` and `RequestAuthentication` `planboard` (The board's
-login, above), is the owner's to change, in one of two modes. Enforced is the
-default, and every claim starts in it: the claim's `Application`, `<claim>`,
-self-heals, so the policy is the render. Interactive is for working on the
-policy: the owner turns self-heal off, edits the policy live with `kubectl`,
-and turns self-heal on again when they are done, which returns the policy to
-the render. A change meant to stay goes into the binding, by pull request.
-
-Three things make it work, each only on a cluster with a binding, so a cluster
-with no binding has none of them:
-
-- the `AppProject` `<claim>`'s `owner` role, which lets the owner change the
-  `Application` `<claim>` in Argo CD (Owners in Argo CD, above);
-- `project-<claim>`, which renders that `Application`, ignores its
-  `spec.syncPolicy.automated` and syncs with `RespectIgnoreDifferences=true`,
-  so its own self-heal, and any sync of it, such as one a commit changing its
-  render starts, leave the owner's choice in place (Argo CD, above). Only `automated`: the rest of the
-  sync policy, `ServerSideApply=true` among it, stays the render's;
-- `admin`, which the owner group holds in `<claim>`, covers
-  `AuthorizationPolicy` and `RequestAuthentication` (Istio, above), so the
-  owner can change them with `kubectl` through `k8s.$domain` (Logging in with
-  kubectl, above). A claim whose `ownerAccess` is `edit` or `view` does not
-  get them.
-
-The claim's `AppProject` already refuses the rest of Istio and the Gateway API,
-and more, on a bound claim (Owners in Argo CD, above). It leaves
-`security.istio.io` whole, so an owner can sync three Istio kinds through Argo
-CD, `AuthorizationPolicy`, `RequestAuthentication` and `PeerAuthentication`,
-and change two of them with `kubectl`; `admin` does not cover
-`PeerAuthentication`.
-
-The example opens a Planboard project to the claim's viewers on cartography,
-`claim=splunk` and `domain=cartography.bank.internal`, as an owner of the
-claim, such as `alex`.
-
-1. **Self-heal off.** Log in to Argo CD at `https://argocd.$domain` through
-   Keycloak (Logging in, below), open the `Application` `<claim>`, then
-   **Details**, and in the **Sync Policy** panel uncheck **Self Heal** and
-   confirm. The panel writes `spec.syncPolicy.automated` as one block:
-   unchecking **Self Heal** leaves `{prune: true, selfHeal: false}`, and the
-   **Enable Auto-Sync** toggle writes `prune`, `selfHeal` and `enabled`. With the `argocd` CLI the same is
-   `argocd app set $claim --self-heal=false`; the owner does not need it.
-
-   Self-heal off holds an edit until the next commit on `main`, not longer.
-   Auto-sync is still on, and the edit leaves the `Application` `OutOfSync`, so
-   Argo CD syncs it to the next commit on `main` it sees, wherever in the
-   repository the commit changed, and the policy goes back to the render. To
-   hold an edit across merges, uncheck **Enable Auto-Sync** too: then nothing
-   syncs `<claim>` until it is checked again, the claim's other objects
-   included.
-
-2. **Grant.** The binding lists no Planboard project for viewers
-   (`bindings/splunk-planboard.cue`), so the policy has no project rules whose
-   header values could be changed. One patch appends the two rules the render
-   adds for a project in `values.planboard.access.viewers.projects`, character
-   for character: `/api/document` with the project in `x-planboard-project`,
-   and the project's `/files/` and `/present/`. It works the same where the
-   binding lists projects already. `P` is the Planboard project's name, of the
-   shape `^[A-Za-z0-9][A-Za-z0-9_-]*$`, since the waypoint's Lua sets the
-   header only from a name of that shape:
-
-   ```sh
-   P=<project>
-   kubectl -n $claim patch authorizationpolicy planboard --type=json -p '[
-     {"op": "add", "path": "/spec/rules/-", "value": {
-       "from": [{"source": {"requestPrincipals": ["https://keycloak.'$domain'/realms/default/*"]}}],
-       "to": [{"operation": {"methods": ["GET", "HEAD"], "paths": ["/api/document"]}}],
-       "when": [{"key": "request.auth.claims[groups]", "values": ["/projects/'$claim'/roles/viewer"]},
-         {"key": "request.headers[x-planboard-project]", "values": ["'$P'"]}]}},
-     {"op": "add", "path": "/spec/rules/-", "value": {
-       "from": [{"source": {"requestPrincipals": ["https://keycloak.'$domain'/realms/default/*"]}}],
-       "to": [{"operation": {"methods": ["GET", "HEAD"], "paths": ["/files/'$P'/*", "/present/'$P'/*"]}}],
-       "when": [{"key": "request.auth.claims[groups]", "values": ["/projects/'$claim'/roles/viewer"]}]}}
-   ]'
-   ```
-
-3. **Check.** The policy has the two rules more, the last two, and Argo CD
-   shows `<claim>` `OutOfSync`, with the two rules as the policy's diff. The
-   viewer's request runs from a pod in the claim's namespace, as in The
-   board's login, above; `$VIEWER` is a token of the board's client for a
-   member of the claim's viewer group:
-
-   ```sh
-   kubectl -n $claim get authorizationpolicy planboard \
-     -o jsonpath='{range .spec.rules[*]}{.to[*].operation.paths}{" "}{.when[*].values}{"\n"}{end}'
-   ```
-
-   A viewer of the claim, where it has one, now gets 200 on the project's
-   overview, and still 403 for any other project:
-
-   ```sh
-   kubectl -n $claim run waypoint-check --image=$curl --restart=Never --command -- sleep 3600
-   kubectl -n $claim wait --for=condition=Ready pod/waypoint-check
-   c() { kubectl -n $claim exec waypoint-check -- curl -s -o /dev/null -w '%{http_code}\n' "$@"; }
-   board=http://planboard.$claim.ate.$domain
-   c -H "Authorization: Bearer $VIEWER" "$board/api/document?project=$P&kind=overview"      # 200
-   c -H "Authorization: Bearer $VIEWER" "$board/api/document?project=<other>&kind=overview" # 403
-   kubectl -n $claim delete pod waypoint-check
-   ```
-
-4. **Self-heal on.** Check **Self Heal** again, and **Enable Auto-Sync** if it
-   was unchecked. Argo CD sees the change to the `Application` at once and
-   syncs the policy back to the render: within seconds, unless it has
-   self-healed the same commit several times in the last few minutes: the
-   first self-heal of a commit does not wait, and each after it waits 2
-   seconds, tripled for each attempt, to at most 5 minutes, counted from the
-   last sync's end (the application controller's defaults, which the platform
-   leaves alone). Where a newer commit is on `main`, turning auto-sync on syncs that
-   commit instead, and the policy is that commit's render. The `Application`
-   reads `Synced`, and the command in step 3 lists the render's rules again.
-
-5. **Keep it.** A grant meant to stay goes into the binding, by pull request,
-   and the render then has the same two rules. Add the one `values` line to
-   the binding's existing file, and change nothing else in it:
-
-   ```cue
-   // holos/bindings/splunk-planboard.cue
-   package bindings
-
-   bindings: "splunk-planboard": {
-   	project: "splunk"
-   	productRefs: [{name: "planboard"}]
-   	values: planboard: access: viewers: projects: ["<project>"]
-   }
-   ```
-
-   A file without its `package bindings` line still passes `cue vet` and
-   renders, but drops the binding: every `product-planboard-<claim>` file goes.
-
-   Render it (Render, below); the one file that changes is
-   `deploy/clusters/cartography/projects/splunk/authorizationpolicy-planboard.yaml`.
-   Once it is merged, the claim's `Application` syncs it at once, with
-   auto-sync on as step 4 leaves it.
-
-Turning self-heal on returns, of the objects the `Application` synced, every
-field the render sets. That includes the policy's `rules`, whole: Istio's CRDs
-leave a list atomic, so a rule added, changed or taken out is put back, and an
-object deleted is created again. It does not return:
-
-- a field the render does not set, such as a label or an annotation added to
-  `planboard`: it belongs to the field manager that added it, `kubectl-patch`
-  or `kubectl-edit`, and the server-side diff does not see it, as with the
-  `Application`'s own fields (Owners in Argo CD, above). `kubectl -n $claim get
-  authorizationpolicy planboard -o yaml --show-managed-fields` shows any manager
-  besides `argocd-controller` and what it holds;
-- an object made with `kubectl`, which has no tracking annotation and so is not
-  the `Application`'s to heal or prune. Delete it. `kubectl -n $claim get
-  authorizationpolicies,requestauthentications` lists the render's `planboard`,
-  and `product-planboard-<claim>`'s `planboard-waypoint` and
-  `planboard-oauth2-proxy`, and nothing else;
-- a change to one of the platform's policies in the namespace, such as a rule
-  added to `planboard-waypoint`, which renders no `rules`. Its own
-  `Application`, `product-planboard-<claim>`, puts back what its render sets,
-  within seconds, and leaves the rest (Owners in Argo CD, above);
-- anything an owner adds to the `Application` `<claim>` itself, such as an
-  `ignoreDifferences` on the policy's `rules`, after which self-heal never puts
-  the rules back though the mode reads enforced. It is the same gap as the
-  `Application`'s other added fields (Owners in Argo CD, above), and not a
-  boundary, since the owner can make policies with `kubectl` anyway.
-
-Nothing turns self-heal back on by itself: a claim left interactive stays so,
-since `project-<claim>` ignores the block, until its owner, or a platform owner,
-turns it on, or the cluster is rebuilt. A rebuild renders every claim's
-`Application` afresh, enforced, and keeps no live edit: `cmd/state` does not
-carry policies. A platform owner sees a claim's mode with
-`kubectl -n argocd get application <claim> -o jsonpath='{.spec.syncPolicy.automated}{"\n"}{.spec.ignoreDifferences}{"\n"}'`:
-enforced is `selfHeal: true` and no `ignoreDifferences`.
-
-### Building the Planboard images
-
-`components/product-planboard/Dockerfile` builds the product's three images
-from a checkout of `holos-run/planboard`, the vendor's source, which never
-enters this repository. Nothing in it pulls from Docker Hub: the anonymous limit
-is per public IP, and the claude VM shares its address with the garage's
-clusters, so a build could stop for an hour.
-
-| Target | Base | What it adds | Quay repository |
-| --- | --- | --- | --- |
-| `board` | `quay.io/lib/alpine:3.22.1`, upgraded | `git`, `planboard`, the placeholder `/etc/gitconfig`, `HOME=/data`, uid 65532 | `<claim>/planboard` |
-| `agent` | kagent's `claude-harness` from `ghcr.io`, the cluster's `pins.kagent.upstream.harnesses.claude` | `planboard` and the placeholder `/etc/gitconfig`, one layer, the entrypoint and user unchanged | `<claim>/planboard-agent` |
-| `plugin` | `scratch` | The checkout's `plugins/planboard` at `/plugin`, so the `AgentTemplate` names it with `path: plugin` | `<claim>/planboard-plugin` |
-
-`planboard` is built in `quay.io/projectquay/golang:1.27`, a Go 1.27.3 image on
-RHEL 8, static so one binary serves both images. The placeholder is
-`Authorization: Basic x` on `https://github.com/`: Substrate's egress gateway
-replaces a header only when the request carries one, and git sends none until
-challenged, so the real credential stays out of the image and the sandbox.
-
-Build from `holos/`, on the claude VM. The context is an export of the tag and
-not the checkout, so a working tree's stray files cannot reach an image.
-`SOURCE_DATE_EPOCH` and `rewrite-timestamp` fix the timestamps, and the two
-attestations are off because each carries the time of the build:
-
-```sh
-checkout=~/workspace/holos-run/planboard
-tag=v0.0.1
-ctx=$(mktemp -d)
-git -C $checkout archive $tag | tar -x -C $ctx
-export SOURCE_DATE_EPOCH=$(git -C $checkout log -1 --format=%ct $tag)
-
-build() {
-  target=$1 output=$2; shift 2
-  docker buildx build --target $target --platform linux/amd64 \
-    --provenance=false --sbom=false --build-arg VERSION=$tag \
-    --output $output,rewrite-timestamp=true "$@" \
-    -f components/product-planboard/Dockerfile $ctx
-}
-
-for t in board agent plugin; do build $t type=oci,dest=/tmp/$t.tar; done
-for t in board agent plugin; do build $t type=oci,dest=/tmp/$t.tar --no-cache; done
-```
-
-Each build prints `exporting manifest sha256:...`. The two runs print the same
-three digests, which are the cluster's `pins.planboard` (`pins/<cluster>.cue`), and
-pushing gives the digest the export did. `v0.0.1` gave:
-
-| Image | Digest |
-| --- | --- |
-| `board` | `sha256:b5a72ab690dd0a7e7eed6804765825a846ec04cc54680bdb54322892818dd069` |
-| `agent` | `sha256:b9d207e18537098c064364a1012c5a10a7dd3d7a219a152058ee0a20ad73a2c5` |
-| `plugin` | `sha256:f04a6b7f1680999d7eab2a97c4df14b988ead486fcc520db64e779c82a58e4bf` |
-
-`agent` and `plugin` should reproduce at any time. `board` reproduces only while
-Alpine's `v3.22` repositories hold the same packages, because the bases are
-pinned and the packages `apk` installs are not, and Alpine keeps only the latest
-of each. When it moves, the build is still sound: push the new digest and commit
-it.
-
-To push, once a claim's `Repository` objects exist, run this in the shell that
-ran the build, since it uses `build`, `$ctx`, `$tag` and `SOURCE_DATE_EPOCH`. It
-uses the controller's token as Bringing Substrate up, above, does. The daemon
-pushes here, so it has to trust the cluster's root through
-`/etc/docker/certs.d/quay.$domain/ca.crt`, as Checking Quay, above, sets up.
-`docker push` honours that file, and BuildKit's own push does not: with
-`push=true` it fails on Quay's token endpoint, `tls: failed to verify
-certificate`. So `build` puts each image in the daemon, and `docker push` sends
-it, with the same digest:
-
-```sh
-claim=splunk
-export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
-export DOCKER_CONFIG=$(mktemp -d)
-tok=$(kubectl -n seabank-prj-platform get secret quay-controller-token -o jsonpath='{.data.token}' | base64 -d)
-printf '{"auths":{"%s":{"auth":"%s"}}}' "quay.$domain" \
-  "$(printf '%s' "\$oauthtoken:$tok" | base64 -w0)" > $DOCKER_CONFIG/config.json
-unset tok
-for pair in board:planboard agent:planboard-agent plugin:planboard-plugin; do
-  image=quay.$domain/$claim/${pair#*:}:$tag
-  build ${pair%%:*} type=image,name=$image,push=false
-  docker push $image
-done
-rm -rf $DOCKER_CONFIG $ctx; unset DOCKER_CONFIG
-```
-
-Each cluster pins its own images, in `pins.planboard`, and pulls them from its own
-Quay, so a new image is built and pushed for the cluster that moves. The
-Dockerfile's harness is the last one built for: to build for a cluster on another
-`upstream.harnesses.claude`, set it to that cluster's.
-
-For a new agent image on the same `planboard` tag, such as a kagent bump's, push
-`agent` alone, under a tag of its own such as `v0.0.1-harness-1.0.1`. Pushing it
-as `$tag` moves that tag off the image the last pin deployed, and Quay drops an
-untagged one after its time machine window, so a revert or an old session on a
-node without it cannot pull.
-
-This is the interim: the push uses the platform controller's token from the VM,
-until the workflow runner rebuilds the images in the cluster.
-
-### The builder
-
-A binding of `buildkit` (`products/buildkit.cue`) gives a claim an image
-builder: BuildKit's `buildkitd` as one actor, `buildkitd`, in the claim's
-atespace, of the microVM class (The microVM class, under Substrate, above), a
-Kata guest on Cloud Hypervisor with a kernel of its own. `holos-run` on
-shipyard is bound to it (`bindings/holos-run-buildkit.cue`), and that is the
-builder Temporal will drive once its items land; nothing calls it yet. It
-replaces a privileged pod and a Kata RuntimeClass, neither of which the
-platform has: an actor may not be privileged, and Pod Security `baseline`
-refuses a privileged pod in a claim's namespace.
-
-`product-buildkit-<claim>` (`components/product-buildkit`) renders the claim's
-public Quay repository `buildkit`, the private `buildkit-check`, a Sync hook `buildkit-<claim>` in
-`ate-system` that makes the template, the actor and its egress policy through
-Substrate's API on every sync, as Planboard's does (The board as an actor,
-above), and a ConfigMap of the hook's revision, so a change to the hook syncs.
-The template is `buildkitd-<digest12>-<spec8>-<root8>`: the image's digest,
-a hash of the spec, and a hash of the cluster's private root, which the hook
-reads from the `private-ca` ConfigMap, since the root is not in git. The hook
-deletes the other templates of that shape. A claim bound to it renders, in
-`project-<claim>`, the Organization's robot `builder`, with write on its
-repositories, whose credential holos-controller writes into the claim's
-namespace as the Secret `quay-builder`, under a ReferenceGrant there
-(`pushRobot`, `products/products.cue`). An Organization has one robot, so a
-claim that opts in to the Machines API, whose registry front has it, cannot
-also be bound to the builder; its render fails with a sentence.
-
-The builder's image is `moby/buildkit` at the cluster's `pins.buildkit`,
-copied by the index's digest into the claim's repository, as the demo's
-image is (Bringing Substrate up, above). Once per cluster, and after a bump,
-before the merge that moves the pin. Nothing orders the copy before the hook:
-on a fresh cluster the hook makes the template and the actor at the first sync,
-and `product-buildkit-<claim>` reads Synced and Healthy, since an actor is not a
-Kubernetes object, while the actor cannot start until the image is in Quay. The
-copy, then the first wake, is the order. The robot `builder` has write on every
-repository of the organization, `buildkit` included, so whoever holds its
-Secret can delete or move the version's tag; the template names the digest,
-which a moved tag does not change, but a deleted image stops the next cold
-boot until it is copied again.
-
-```sh
-export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig claim=holos-run
-digest=$(cd holos && cue export . -e "clusters.$cluster.pins.buildkit.digest" --out text)
-version=$(cd holos && cue export . -e "clusters.$cluster.pins.buildkit.version" --out text)
-export DOCKER_CONFIG=$(mktemp -d)
-kubectl -n default get configmap private-ca -o jsonpath='{.data.ca\.crt}' > $DOCKER_CONFIG/root.pem
-tok=$(kubectl -n seabank-prj-platform get secret quay-controller-token -o jsonpath='{.data.token}' | base64 -d)
-printf '{"auths":{"%s":{"auth":"%s"}}}' "quay.$domain" \
-  "$(printf '%s' "\$oauthtoken:$tok" | base64 -w0)" > $DOCKER_CONFIG/config.json
-unset tok
-SSL_CERT_DIR=$DOCKER_CONFIG docker buildx imagetools create \
-  -t quay.$domain/$claim/buildkit:$version docker.io/moby/buildkit:$version@$digest
-rm -rf $DOCKER_CONFIG; unset DOCKER_CONFIG
-```
-
-**buildkitd in the guest.** The guest's container runs as root with the
-default capabilities, `AUDIT_WRITE`, `KILL` and `NET_BIND_SERVICE`, and the
-template adds `SETUID`, `SETGID` and `SETFCAP`, three of the twelve an
-ActorTemplate may add. It is not privileged, and no template may add
-`SYS_ADMIN` (`internal/resources/validate.go` in the fork). Root without
-`SYS_ADMIN` cannot mount, so rootful `buildkitd` starts but fails at the first
-build step: `failed to mount /tmp/buildkit-mount...: [{Type:bind ...}]: ...
-operation not permitted`. So the container's root starts `buildkitd` in a user
-namespace of its own, with a mount and a cgroup namespace, and writes its ID
-maps, uid and gid 0 to 65535 to themselves: `buildkitd` is root in the guest,
-uid 0, with every capability in its own namespaces. Because the map is the
-identity, that root acts on the guest's files as their mapped owners, root
-included: `DAC_OVERRIDE`, `CHOWN` and `FOWNER` hold, in effect, over any file of
-the guest owned by uid or gid 0 to 65535, and it may write its cgroup
-namespace's control files. None of that reaches past the guest's kernel, the
-boundary interview Q17 accepts, and nothing beyond the template's capabilities
-holds outside the user namespace. Mapping uid 0 takes `SETFCAP`; without it the kernel
-refuses the write (`write error: Operation not permitted`). In its namespaces it
-mounts `cgroup2` over `/sys/fs/cgroup`, which the guest's container lacks and
-runc needs (`runc run failed: no cgroup mount found in mountinfo`). That is
-BuildKit's OCI worker in its rootless mode, with
-`--oci-worker-no-process-sandbox`, which BuildKit allows only there (`can't
-enable NoProcessSandbox without Rootless`).
-
-**Builds are not isolated from each other.** With
-`--oci-worker-no-process-sandbox` every build step runs in `buildkitd`'s PID
-namespace and its uid 0 user namespace, with BuildKit's default capabilities. A
-step can kill `buildkitd`, and can likely reach a concurrent step's root file
-system through `/proc/<pid>/root`, and the native snapshotter's directories
-under `/var/lib/buildkit`, so it can tamper with another build and with the
-shared cache that later builds reuse. `buildkitd`'s gRPC on 1234 has no
-authentication, and atenet-router lets every principal on its allowed list
-reach every actor: the shim's gateway, machines-api, kagent's controller and
-`kubectl ate proxy`'s `atenet-client`. So the builder is for trusted builds
-only. Before untrusted input runs on it, such as a pull request's build, a
-decision is needed, for example `--no-cache` for release builds, or one builder
-per trust level.
-
-The builder's snapshotter is `native`, which copies: overlayfs does not mount on the
-guest's virtio-fs root. Builds are amd64, the hosts' E5-2670s; arm64 is the Flox
-builds item's.
-
-**The cache.** It is in the guest's root file system, `/var/lib/buildkit`,
-which is an overlay on the microvm node's disk served over virtio-fs, so it
-costs the node's 200 GiB and not the guest's memory. `buildkitd`'s garbage
-collection holds it to `maxUsedSpace` 40 GB, keeping 40 GB of that disk free
-(`Builder.cache`). A snapshot of the actor's root file system would carry the
-cache to RustFS, whose volume is 50 GiB and also holds Quay's images: a MEMORY
-snapshot of a builder with a 1.2 GB cache was 942 MiB there, 592 MiB of root
-file system and 351 MiB of memory. So the template's snapshots keep volumes
-alone (`SNAPSHOT_FIDELITY_VOLUMES`), and its one volume, an empty durable
-directory at `/var/lib/builder-state`, is there because Substrate crashes an
-actor it is asked to snapshot that has none (`no durable-dir or CSI volumes
-found for a VOLUMES snapshot`). The same builder with the same 1.2 GB cache
-then suspended in under a second to a snapshot of 1,289 bytes, and woke in 6
-seconds with an empty cache. The design is a builder that is not suspended:
-Substrate suspends nothing on its own, and the router wakes a suspended one.
-Only a move to a new template, which the hook makes after a bump or a new root,
-or an operator suspends it, and then the next build starts cold. The hook
-suspends a running builder to move it with no check for a build in flight, so a
-merge that changes the template fails any build running at that sync. Its golden
-snapshot is off, so no snapshot is cut before the CRNG is ready (The microVM
-class, above).
-
-**The client.** `buildkitd` serves gRPC, plain, on 1234 in the guest, and its
-debug server on 8080, whose `/debug/vars` is the wakeup probe. An actor is
-reached only through atenet-router, and `kubectl ate proxy` tunnels TCP to any
-port of it through the router's CONNECT listener, waking it if it is suspended;
-the router carries a request whose content type is gRPC to the actor as HTTP/2.
-So `buildctl` speaks to it as to any `buildkitd`. `kubectl ate proxy` takes a
-pod certificate in `ate-system`, so this is a platform operator's path, not the
-claim owner's. A route's ceiling of five minutes holds every RPC (`defaultRouteTimeout`
-in the fork's router), so a build that takes longer fails there.
-
-The builder holds no registry credential. Its client does: `buildctl` reads the
-robot from its Docker config, and BuildKit asks the client for each token, so the
-client fetches a token from Quay scoped to the push and gives `buildkitd` that,
-and never the robot's token (`[auth] holos-run/<repository>:pull,push token for
-quay.<domain>` in the build's output; `sharing credentials`, BuildKit's other
-path, never appears). The guest's egress policy lets it reach the cluster's
-Quay on 443 and nothing else, by TLS passthrough, and the guest verifies Quay
-with the private root, which the hook puts in the template's environment and
-`buildkitd.toml` names for that registry. Base images come from Quay too, until
-an item widens the policy.
-
-Substrate's path for an actor's secrets, egress credential injection, does not
-work for a push to Quay, for two reasons, both seen on shipyard. The egress
-gateway re-originates TLS against the public roots in its image, which do not
-hold the cluster's private root: a request through an `https` rule for Quay
-fails with `CERTIFICATE_VERIFY_FAILED ... unable to get local issuer
-certificate` in `atenet-egress`'s log. And the gateway replaces the header on
-every request that carries it, while Quay's registry API takes nothing but its
-own bearer tokens: `Authorization: Basic` with the robot's or the controller's
-token on `/v2/` gets `401 {"error": "Invalid bearer token format"}`, so a
-gateway that injected the credential into the token request would also
-overwrite every push's bearer token with it. So the credential stays with the
-client.
-
-To build and push from the laptop, with the robot from the claim's namespace and
-the root trusted for the client's token request:
-
-```sh
-export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig claim=holos-run
-kubectl ate proxy actor buildkitd -a $claim 1234:1234 &
-export DOCKER_CONFIG=$(mktemp -d)
-kubectl -n $claim get secret quay-builder -o jsonpath='{.data.\.dockerconfigjson}' | base64 -d > $DOCKER_CONFIG/config.json
-kubectl -n default get configmap private-ca -o jsonpath='{.data.ca\.crt}' > $DOCKER_CONFIG/root.pem
-SSL_CERT_DIR=$DOCKER_CONFIG:/etc/ssl/certs buildctl --addr tcp://127.0.0.1:1234 build \
-  --frontend dockerfile.v0 --local context=. --local dockerfile=. \
-  --output type=image,name=quay.$domain/$claim/<repository>:<tag>,push=true
-rm -rf $DOCKER_CONFIG; unset DOCKER_CONFIG; kill %1
-```
-
-The robot writes every repository of the organization, those made later
-too, but cannot make one: a push to a repository that does not exist gets `401
-Unauthorized` on its first `HEAD`. So whatever pushes through the builder has
-its repository rendered first, as the binding renders the private
-`buildkit-check`, which the check pushes to with `<repository>` as
-`buildkit-check`. `buildctl` is in the builder's image: `docker create` it and
-copy `/usr/bin/buildctl` out, at the pinned version.
-
-To check it, read the hook's log, then the actor and its policy:
-
-```sh
-kubectl -n ate-system logs job/buildkit-$claim   # template, actor, egress policy
-kubectl ate get actors -a $claim                 # buildkitd, on the template the hook's log names
-kubectl ate get egress-policy buildkitd -a $claim -o yaml
-kubectl -n $claim get secret quay-builder        # kubernetes.io/dockerconfigjson
-buildctl --addr tcp://127.0.0.1:1234 debug workers -v   # through kubectl ate proxy, above
-```
-
-`buildctl debug workers -v` names the worker's `oci.process-mode` as
-`no-sandbox` and its snapshotter as `native`. After the cluster's root is
-renewed in place (The private CA, above), sync `product-buildkit-<claim>` by
-hand: the new root is a new template, which nothing compared in git shows.
 
 ## Render
 
@@ -11648,21 +10326,18 @@ listener is in a namespace labelled for it and no claim's namespace is
 the render; with the variable set, a missing tool fails them, and without it
 they are skipped.
 
-`TestClaimSandboxClass` adds a claim and its Planboard binding to a copy of the
-module and expects `microvm` on treasury to fail `cue vet` and the renders of
-`project-<claim>` and `product-planboard-<claim>`, with the claim, the class
-and the cluster in the message, and `microvm` on marina and the default on
+`TestClaimSandboxClass` adds a claim to a copy of the module and expects
+`microvm` on treasury to fail `cue vet` and the render of `project-<claim>`,
+with the claim, the class and the cluster in the message, and `microvm` on marina and the default on
 treasury to pass (A claim's runtime, under Projects, above).
 
 `TestSiteData` adds a second site to a copy of the module, with a zone of
 `localhost`, another email domain, two owners and the `rewrite` DNS variant,
-and a cluster, a claim on it and a binding of `planboard`, and renders that
-cluster whole. It reads the garage's owner, zone, resolver and Ceph cluster
+and a cluster and a claim on it, and renders that cluster whole. It reads the garage's owner, zone, resolver and Ceph cluster
 from `sites.garage`, and expects no file of the cluster's tree to hold any of
 them. It expects each owner to be a realm user, a member of the owner
 group, a `kubectl` user and a Quay superuser, the derived emails to be in the
-site's `emailDomain`, the planning agent's among them and not in the claim's
-zone, and the Corefile to rewrite the cluster's hostnames and forward no zone.
+site's `emailDomain` and not in the claim's zone, and the Corefile to rewrite the cluster's hostnames and forward no zone.
 It then expects `cue vet` to refuse a site with no `emailDomain`, no owner, no
 `dns` variant or both, and a cluster whose `storage` is `ceph` on a site with
 no `ceph`, whose `ceph-csi-rbd` render fails with the same sentence (Clusters,
@@ -11679,8 +10354,7 @@ given `--localhost-registry-replacement` with its plain registry's address
 and port, and the claim's ConfigMap `project` naming the registry; and the
 tree to pass `contract-check`. It then expects `cue vet` to refuse the cluster
 without each union or with both arms of one, with `storage: ceph` on its site,
-which has no Ceph, with a binding of `planboard`, whose component's render
-fails with the same sentence, with a `serviceAccountIssuer` under its
+which has no Ceph, with a `serviceAccountIssuer` under its
 `ingressDomain`, which its site's `dns: rewrite` would send to the gateway,
 and with a plain registry on `localhost` that states no address.
 
@@ -11872,8 +10546,7 @@ fails at `quay` and retries, and creates nothing after it until `quay` is
 `Healthy`.
 
 Last, on a cluster that takes it, comes `kagent`, which stays `Degraded`
-until the Anthropic key is in, unless a binding runs an agent there and
-`kagent` copies no key (Adding the Anthropic key, under kagent,
+until the Anthropic key is in (Adding the Anthropic key, under kagent,
 above); the platform secret can be written before `kagent` exists. The
 root's sync retries 10 times, backing off from 5 seconds to 3 minutes. That
 is about 17 minutes for the whole bootstrap, shared by every hand step that
@@ -11993,7 +10666,7 @@ claude VM unless a step says otherwise:
    | --- | --- |
    | 10, Trust the new root | Restart `argocd-server`. Export nothing: the laptop and the claude VM keep the root they trust. |
    | 13, The workers' trust | Still needed. The patch went with the old nodes. `talosvm trust -cluster $cluster` does it for every node (The cluster's private root, in the Talos README). |
-   | 15, The Anthropic key | Skipped if `state restore` listed the key as created or left as is: `kagent/kagent-anthropic` copies it. If it skipped the key, enter it here, even where a binding runs an agent and `kagent` copies no key, since `state save` requires it. |
+   | 15, The Anthropic key | Skipped if `state restore` listed the key as created or left as is: `kagent/kagent-anthropic` copies it. If it skipped the key, enter it here, since `state save` requires it. |
 
    `talosvm trust` leaves the root it patched on in `trusted-roots.yaml` in
    the cluster's Talos state directory, and `gen` puts that file on every
