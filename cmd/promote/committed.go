@@ -31,7 +31,8 @@ import (
 // refused: it cannot add, drop or change a file. A render with a site
 // directory may differ from it only where the committed file holds an
 // example value, and only by a value of the site's files at the site commit
-// (substitute.go).
+// (substitute.go), and may add only the files of a component the signed site
+// commit declares its own (sitecomponents.go).
 
 // maxCommittedFiles bounds the committed render promote reads.
 const maxCommittedFiles = 100000
@@ -230,7 +231,9 @@ func (p *problems) err(what string) error {
 //
 // With sub, for a candidate rendered with a site directory, each file and
 // document may differ from the committed one at its example values, as sub
-// records (substitute.go), and nowhere else.
+// records (substitute.go), and nowhere else; and the artifacts may add the
+// files of the site's own components the site commit declares, and their
+// Applications, which the committed render never holds (sitecomponents.go).
 func checkRender(committed, comps, apps map[string][]byte, t renderTarget, sub *substitution) error {
 	argo := map[string][]any{}
 	var p problems
@@ -264,9 +267,30 @@ func checkRender(committed, comps, apps map[string][]byte, t renderTarget, sub *
 	}
 	for _, file := range sortedKeys(comps) {
 		if _, ok := committed[file]; !ok {
+			// A file of a site's own component, which the committed render
+			// never holds (sitecomponents.go).
+			if c := sub.siteComponentOf(file); c != "" {
+				if err := sub.components[c].checkFile(file, comps[file]); err != nil {
+					p.add("%v", err)
+				} else {
+					sub.added++
+				}
+				continue
+			}
 			p.add("%s is in the components artifact but not committed", file)
 		} else if _, ok := argo[file]; ok {
 			p.add("%s is in the components artifact but is an Application or AppProject", file)
+		}
+	}
+	// A file of the site commit's render of its own component that the
+	// components artifact lacks.
+	if sub != nil {
+		for _, c := range sortedKeys(sub.components) {
+			for _, file := range sortedKeys(sub.components[c].files) {
+				if _, ok := comps[file]; !ok {
+					p.add("%s, a file of the site commit's render of its component %s, is not in the components artifact", file, c)
+				}
+			}
 		}
 	}
 	if err := p.err("the components artifact is not the committed render"); err != nil {
@@ -307,6 +331,16 @@ func checkRender(committed, comps, apps map[string][]byte, t renderTarget, sub *
 		return errors.New("the committed render has no root Application naming its project, so the platform's AppProject is not known")
 	}
 
+	// sameArgoDoc moves each committed document to the components artifact
+	// in place; the site's components' Applications are modelled on the
+	// committed ones as they are (sitecomponents.go).
+	var pristine map[string][]any
+	if sub != nil {
+		pristine = map[string][]any{}
+		for file, docs := range argo {
+			pristine[file], _ = deepCopy(docs).([]any)
+		}
+	}
 	for _, file := range sortedKeys(argo) {
 		if file == rootFile {
 			if _, ok := apps[file]; ok {
@@ -335,10 +369,19 @@ func checkRender(committed, comps, apps map[string][]byte, t renderTarget, sub *
 			}
 		}
 	}
+	// The Applications of a site's own components (sitecomponents.go).
+	siteApps := map[string]string{}
 	for _, file := range sortedKeys(apps) {
 		if _, ok := argo[file]; !ok {
-			p.add("%s is in the apps artifact but is no committed Application or AppProject", file)
+			if name, err := sub.siteAppName(file, path.Dir(rootFile)); err == nil {
+				siteApps[name] = file
+			} else {
+				p.add("%s is in the apps artifact but is no committed Application or AppProject", file)
+			}
 		}
+	}
+	if sub != nil {
+		sub.checkSiteApps(siteApps, apps, pristine, rootFile, t, project, dirs, &p)
 	}
 	return p.err("the apps artifact is not the committed render's Applications and AppProjects")
 }

@@ -539,6 +539,49 @@ func TestCheckSiteClusters(t *testing.T) {
 	}
 }
 
+// TestCheckSiteOnlyTaken checks that a site render refuses a cluster of the
+// site that takes a siteOnly entry the site does not list, which the render
+// would otherwise drop with its Application.
+func TestCheckSiteOnlyTaken(t *testing.T) {
+	taken := map[string][]string{"marina": {"holos-api"}, "shipyard": {"other"}}
+	if err := checkSiteOnlyTaken([]string{"marina"}, []string{"holos-api"}, taken); err != nil {
+		t.Errorf("listed: %v", err)
+	}
+	if err := checkSiteOnlyTaken([]string{"tidepool"}, nil, taken); err != nil {
+		t.Errorf("a cluster that takes none: %v", err)
+	}
+	err := checkSiteOnlyTaken([]string{"marina"}, nil, taken)
+	if err == nil || !strings.Contains(err.Error(), "cluster marina takes holos-api") {
+		t.Errorf("a missing siteOnly component: %v", err)
+	}
+	err = checkSiteOnlyTaken([]string{"marina", "shipyard"}, []string{"holos-api"}, taken)
+	if err == nil || !strings.Contains(err.Error(), "cluster shipyard takes other") {
+		t.Errorf("a missing siteOnly component on a second cluster: %v", err)
+	}
+}
+
+func TestCheckSiteComponents(t *testing.T) {
+	for _, tc := range []struct {
+		listed, own []string
+		err         string
+	}{
+		{listed: nil, own: nil},
+		{listed: []string{"api"}, own: []string{"api"}},
+		{listed: []string{"web", "api"}, own: []string{"api", "web"}},
+		{listed: []string{"api"}, own: nil, err: "no directory cue/components/api/"},
+		{listed: nil, own: []string{"api"}, err: "which site: components does not name"},
+		{listed: []string{"api", "api"}, own: []string{"api"}, err: "names a component twice"},
+	} {
+		err := checkSiteComponents(tc.listed, tc.own)
+		switch {
+		case tc.err == "" && err != nil:
+			t.Errorf("%v, %v: %v", tc.listed, tc.own, err)
+		case tc.err != "" && (err == nil || !strings.Contains(err.Error(), tc.err)):
+			t.Errorf("%v, %v: %v, want %q", tc.listed, tc.own, err, tc.err)
+		}
+	}
+}
+
 // testSite is a site directory with files, under its cue/.
 func testSite(t *testing.T, files map[string]string) string {
 	t.Helper()
@@ -575,6 +618,29 @@ func TestReadSite(t *testing.T) {
 		t.Errorf("files = %q, want %q", s.files, want)
 	}
 
+	// A component of the site's own, a directory the module does not have
+	// under components/, is taken whole; in a directory the module has, only
+	// the CUE files are.
+	writeFile(t, filepath.Join(holos, "components", "hello", "hello.cue"), "package x\n")
+	s, err = readSite(testSite(t, map[string]string{
+		"site.cue":                             "",
+		"components/api/api.cue":               "",
+		"components/api/typemeta.yaml":         "kind: BuildPlan\n",
+		"components/api/vendor/abc/crd/x.yaml": "kind: CustomResourceDefinition\n",
+		"components/hello/extra.cue":           "",
+		"components/hello/vendor/x.yaml":       "site\n",
+		"components/web.cue":                   "",
+	}), holos, top)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"components/api/api.cue", "components/api/typemeta.yaml", "components/api/vendor/abc/crd/x.yaml", "components/hello/extra.cue", "components/web.cue", "site.cue"}; !reflect.DeepEqual(s.files, want) {
+		t.Errorf("files = %q, want %q", s.files, want)
+	}
+	if want := []string{"api"}; !reflect.DeepEqual(s.components, want) {
+		t.Errorf("components = %q, want %q", s.components, want)
+	}
+
 	inside := filepath.Join(top, "site")
 	writeFile(t, filepath.Join(inside, siteCUE, "site.cue"), "")
 	linked := t.TempDir()
@@ -594,6 +660,8 @@ func TestReadSite(t *testing.T) {
 		{name: "replaces a file beside a README", dir: testSite(t, map[string]string{"README.md": "", "pins/marina.cue": ""}), err: "the module has pins/marina.cue already"},
 		{name: "empty", dir: testSite(t, map[string]string{}), err: "no CUE file in its cue/"},
 		{name: "no CUE file", dir: testSite(t, map[string]string{"README.md": ""}), err: "no CUE file in its cue/"},
+		{name: "a component of its own with no CUE file", dir: testSite(t, map[string]string{"components/api/typemeta.yaml": ""}), err: "no CUE file in its cue/"},
+		{name: "replaces a file of a component", dir: testSite(t, map[string]string{"components/hello/hello.cue": ""}), err: "the module has components/hello/hello.cue already"},
 		{name: "in the checkout", dir: inside, err: "is in the git checkout"},
 		{name: "its cue/ a link into the checkout", dir: linked, err: "is in the git checkout"},
 	} {

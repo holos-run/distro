@@ -619,11 +619,35 @@ func (p *promoter) checkCommitted(ctx context.Context, c candidate, arts artifac
 	var sub *substitution
 	var values *siteValues
 	if c.Site != nil {
-		files, err := p.site.co.tree(ctx, c.Site.Revision, "network.json", "clusters/"+c.Cluster, "cue")
+		files, err := p.site.co.tree(ctx, c.Site.Revision, "network.json", "clusters/"+c.Cluster, "cue", siteRenderPrefix+c.Cluster+"/components")
 		if err != nil {
 			return "", fmt.Errorf("the site's files at %s: %w", short(c.Site.Revision), err)
 		}
 		values, sub = readSiteValues(files, c.Cluster), newSubstitution()
+		if sub.components, err = siteComponents(files, c.Cluster); err != nil {
+			return "", fmt.Errorf("the site's components at %s: %w", short(c.Site.Revision), err)
+		}
+		if len(sub.components) > 0 {
+			// The distro commit's registry and components, which say whether
+			// a name is free for a site's own component (checkSiteNames).
+			reg, err := p.co.tree(ctx, c.Revision, p.co.prefix+"registry.cue")
+			if err != nil {
+				return "", fmt.Errorf("the registry at %s: %w", short(c.Revision), err)
+			}
+			mod := map[string][]byte{}
+			for _, name := range sortedKeys(sub.components) {
+				files, err := p.co.tree(ctx, c.Revision, p.co.prefix+"components/"+name)
+				if err != nil {
+					return "", fmt.Errorf("the module's components at %s: %w", short(c.Revision), err)
+				}
+				for f, data := range files {
+					mod[strings.TrimPrefix(f, p.co.prefix)] = data
+				}
+			}
+			if err := checkSiteNames(sub.components, reg[p.co.prefix+"registry.cue"], mod, committed); err != nil {
+				return "", fmt.Errorf("the site's components at %s: %w", short(c.Site.Revision), err)
+			}
+		}
 	}
 	trusted := "oci://" + host + "/" + trustedOrg + "/"
 	err = checkRender(committed, comps, apps, renderTarget{
@@ -644,7 +668,11 @@ func (p *promoter) checkCommitted(ctx context.Context, c candidate, arts artifac
 	if err := sub.check(values); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%s, with %d example values replaced by the site's values at %s", detail, sub.replaced(), short(c.Site.Revision)), nil
+	detail = fmt.Sprintf("%s, with %d example values replaced by the site's values at %s", detail, sub.replaced(), short(c.Site.Revision))
+	if sub.added > 0 {
+		detail += fmt.Sprintf(", and %d files of its own components, %s", sub.added, strings.Join(sortedKeys(sub.components), ", "))
+	}
+	return detail, nil
 }
 
 // checkNewer passes when trusted holds no promoted artifact, when the

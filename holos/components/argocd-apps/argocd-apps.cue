@@ -62,8 +62,11 @@ holos: spec: tasks: (#ResourcesTasks & {
 		// index.
 		//
 		// A render of the cluster's artifacts holds no root Application,
-		// this component's own (Sync.root): bootstrap applies it.
+		// this component's own (Sync.root): bootstrap applies it. A site's
+		// own component has one only where the site adds it (Rendered,
+		// registry.cue), at the wave it holds either way.
 		for WAVE, C in clusterRegistry[Cluster.name]
+		if Rendered[C.name]
 		if Source.root || C.component != "argocd-apps" {
 			let Ignore = C.ignoreDifferences
 

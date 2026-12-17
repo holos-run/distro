@@ -62,10 +62,15 @@ const (
 type substitution struct {
 	to   map[string]string    // example value -> the candidate's value
 	kind map[string]valueKind // example value -> its kind
+	// components are the site's own components the site commit declares
+	// for the cluster, whose files the committed render lacks
+	// (sitecomponents.go), and added counts the files of theirs taken.
+	components map[string]*siteComponent
+	added      int
 }
 
 func newSubstitution() *substitution {
-	return &substitution{to: map[string]string{}, kind: map[string]valueKind{}}
+	return &substitution{to: map[string]string{}, kind: map[string]valueKind{}, components: map[string]*siteComponent{}}
 }
 
 // The tokens the candidate may hold in place of an example: a DNS name,
@@ -292,9 +297,14 @@ type siteValues struct {
 
 // siteValueFiles is which of the site's files, by their paths from its
 // root, give a cluster's values: network.json, the cluster's own JSON files
-// in clusters/<cluster>/, and the CUE files under cue/.
+// in clusters/<cluster>/, and the CUE files under cue/ but cue/components/,
+// where a site's own components are (sitecomponents.go): their strings are a
+// component's code, not the site's values, and give no value in place of an
+// example.
 func siteValueFile(p, cluster string) bool {
 	switch {
+	case strings.HasPrefix(p, "cue/components/"):
+		return false
 	case p == "network.json":
 		return true
 	case path.Dir(p) == "clusters/"+cluster && path.Ext(p) == ".json":
@@ -460,7 +470,10 @@ func broadcast(p netip.Prefix) netip.Addr {
 }
 
 // cueStrings is the string literals of CUE source, never a comment, a key
-// or other code, and the source with its comments blanked, for the ranges.
+// or other code, and the source with its comments and multi-line strings
+// blanked but for their line breaks, for the ranges and for the site's
+// declarations (sitecomponents.go), which a line inside a string must never
+// pass for.
 func cueStrings(src string) ([]string, string) {
 	var strs []string
 	code := []byte(src)
@@ -475,13 +488,27 @@ func cueStrings(src string) ([]string, string) {
 				code[k] = ' '
 			}
 			i += j
-		case strings.HasPrefix(src[i:], `"""`):
-			j := strings.Index(src[i+3:], `"""`)
+		case strings.HasPrefix(src[i:], `"""`), strings.HasPrefix(src[i:], "'''"):
+			// A multi-line string, blanked in the code but for its line
+			// breaks, so nothing inside it reads as a declaration.
+			delim := src[i : i+3]
+			j := strings.Index(src[i+3:], delim)
+			end := i + 3 + j + 3
+			if j < 0 {
+				end = len(src)
+			}
+			for k := i; k < end; k++ {
+				if code[k] != '\n' {
+					code[k] = ' '
+				}
+			}
 			if j < 0 {
 				return strs, string(code)
 			}
-			strs = append(strs, src[i+3:i+3+j])
-			i += 3 + j + 3
+			if delim == `"""` {
+				strs = append(strs, src[i+3:i+3+j])
+			}
+			i = end
 		case src[i] == '"':
 			j := i + 1
 			for j < len(src) && src[j] != '"' && src[j] != '\n' {
