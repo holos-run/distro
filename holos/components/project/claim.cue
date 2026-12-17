@@ -12,7 +12,7 @@ import (
 // and its claim (#Project), its members as the people resolve them, and the
 // cluster's data (Cluster, and the platform's definitions in components/). The
 // project component (components/project) gives it a claim of the collection,
-// projects.<claim>, and its outputs are that component's two artifacts. A test
+// projects.<claim>, and its tasks are that component's tasks. A test
 // (holos/rendertest, TestClaimPlaceholder) gives it the placeholder claim
 // (#ClaimPlaceholderRender, below), which no cluster renders, so that the
 // next step of the Claim_Records_On_KRO planning project can render a
@@ -405,14 +405,14 @@ import (
 	}
 
 	// Directory is the project's own directory in deploy/ (#ProjectDirectory),
-	// which its Application syncs: the second artifact. It holds only what this
+	// which its Application syncs, written by the project- tasks. It holds only what this
 	// component renders: a file put there by
 	// hand is in no render's manifest (deploy/holos.manifest.json), so render.sh
 	// and CI fail the pull request that committed it.
 	let Directory = (#ProjectDirectory & {project: NAME}).path
 
 	// PlatformResources are everything the claim renders into the platform's
-	// Application, project-<claim>: the first artifact.
+	// Application, project-<claim>, written by the unprefixed tasks.
 	PlatformResources=platform: #Resources & {
 		// The namespace, named for the project, which is its one namespace.
 		// In the mesh, as hello's is: the project's workloads talk to each
@@ -1983,7 +1983,7 @@ import (
 		}
 
 		// The project's Application, in its AppProject, syncing its own
-		// directory (Directory, the second artifact below) from the
+		// directory (Directory, which the project- tasks below write) from the
 		// cluster's source into its namespace, as the platform's Applications do
 		// (components/argocd-apps): automated, with prune and selfHeal,
 		// server-side, and retried. No resources-finalizer, as theirs have
@@ -2094,16 +2094,16 @@ import (
 		}
 	}
 
-	// artifacts are the project component's: the claim's objects in the
-	// platform's Application, project-<claim>, and its own directory.
-	artifacts: [
-		(#ResourcesArtifact & {resources: platform}).artifact,
-		(#ResourcesArtifact & {
-			directory: Directory
-			generated: "project-resources.yaml"
-			resources: own
-		}).artifact,
-	]
+	// tasks are the project component's: the claim's objects in the
+	// platform's Application, project-<claim>, and, under the prefix
+	// project-, its own directory.
+	tasks: (#ResourcesTasks & {resources: platform}).tasks
+	tasks: (#ResourcesTasks & {
+		prefix:    "project-"
+		generated: "project-resources.yaml"
+		directory: Directory
+		resources: own
+	}).tasks
 }
 
 // #ClaimPlaceholderRender is #ClaimRender's input for the placeholder claim

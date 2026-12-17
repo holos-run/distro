@@ -5,6 +5,8 @@ import (
 	"list"
 	"regexp"
 	"strings"
+
+	beta "github.com/holos-run/holos/api/core/v1beta1:core"
 )
 
 // app-definition is the ResourceGraphDefinitions of the App kind and of the
@@ -276,20 +278,24 @@ AppCompositions: {
 	}]
 }
 
-// _appObjects are the placeholder claim's objects, both artifacts, with the
-// creator as a person the platform knows, by kind and name, as plain data:
-// _appDefinition's input. They are read from the artifacts, as the render
-// reads them, and in a field, not a let: holos v0.106.0's CUE leaves the
-// ReferenceGrant's disjunction between the Gateway API's kind and
-// holos-controller's unresolved otherwise, and refuses both.
+// _appObjects are the placeholder claim's objects, both its platform
+// resources and its own, with the creator as a person the platform knows, by
+// kind and name, as plain data: _appDefinition's input. They are read from
+// #ClaimRender's platform and own, the resources its tasks render, in a
+// field, not a let: CUE leaves the ReferenceGrant's disjunction between the
+// Gateway API's kind and holos-controller's unresolved otherwise, and
+// refuses both. Each is unified with holos' own schema of resources
+// (beta.#Resources) before it is marshalled, as the old artifact's
+// generator typed it; the wrapper is needed, since json.Marshal of the
+// bare resources fails with "field not allowed".
 if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
-	_appArtifacts: (#ClaimRender & #ClaimPlaceholderRender & {#creatorKnown: true}).artifacts
+	_appClaim: #ClaimRender & #ClaimPlaceholderRender & {#creatorKnown: true}
 	_appObjects: {
-		for A in _appArtifacts
-		for KIND, OS in json.Unmarshal(json.Marshal(A.generators[0].resources))
+		for R in [_appClaim.platform, _appClaim.own]
+		for KIND, OS in json.Unmarshal(json.Marshal(beta.#Resources & R))
 		for _, O in OS {("\(KIND)/\(O.metadata.name)"): O}
 	}
-	holos: spec: artifacts: [(#ResourcesArtifact & {resources: _appDefinition.resources}).artifact]
+	holos: spec: tasks: (#ResourcesTasks & {resources: _appDefinition.resources}).tasks
 
 	// _appDefinition are the ResourceGraphDefinitions of the App and of the
 	// Claim and MachinesAPI compositions it nests, and what KRO needs for
@@ -318,7 +324,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			key:  "\(kind)/\(Unpattern[name])"
 		}
 
-		// All are the claim's objects, both artifacts, by kind and name.
+		// All are the claim's objects, platform and own, by kind and name.
 		let All = objects
 		let OmittedKeys = {for X in D.omitted if X.name != _|_ {((KeyOf & {kind: X.kind, name: X.name}).key): X}}
 		let OmittedKinds = {for X in D.omitted if X.name == _|_ {(X.kind): X}}

@@ -62,7 +62,7 @@ import (
 	// validation. metadata is opened too: the pattern above closes it to
 	// name alone, and these kinds are namespaced, so without it a
 	// #GeneratedSecret's resources fail to unify with a component's own
-	// #Resources and #HelmArtifact silently drops them all. Every generator
+	// #Resources and #HelmTasks silently drops them all. Every generator
 	// kind #GeneratedSecret accepts gets the same entry.
 	ExternalSecret?: [_]: {apiVersion: "external-secrets.io/v1", metadata: {...}, ...}
 	SecretStore?: [_]: {apiVersion: "external-secrets.io/v1", metadata: {...}, ...}
