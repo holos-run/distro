@@ -11831,6 +11831,13 @@ has those steps, and how a fix reaches such a cluster when shipyard, its
 Temporal or the render worker is down: break-glass, a direct pin of the
 root, and rollback.
 
+A bootstrap that rendered with the site directory removes the render once
+it is done, since it holds the site's values:
+
+```sh
+rm -rf "${out:?}"
+```
+
 ### Rebuilding a cluster
 
 Control plane lost, workers and Ceph intact, and the cluster has snapshots: [restore

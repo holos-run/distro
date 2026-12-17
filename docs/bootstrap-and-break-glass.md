@@ -137,23 +137,36 @@ git -C "$work/site" -c advice.detachedHead=false checkout --detach "$site_rev"
 **The commit.** The worker renders with the site's `main` head, as it
 renders the distro's, so break-glass and a bootstrap do too: `$site_rev`
 above. A promotion's floor requires the site commit to descend from the
-last promoted's, which a head of `main` does. The newest trusted tag names
-the site commit last promoted, as its last field, the first 12 hex digits
-of its hash; to see whether the site moved since:
+last promoted's, which a head of `main` does. The tag of the `Freight` the
+cluster's `Stage` runs names the site commit it was rendered with, as its
+last field, the first 12 hex digits of its hash. To see whether the site
+moved since, with `KUBECONFIG` the cluster's:
 
 ```bash
-git -C "$work/site" log --oneline "$(kubectl -n seabank-promotion get freight \
-  --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].images[0].tag}' |
-  sed 's/.*-//')..$site_rev"
+tag=$(kubectl -n seabank-promotion get stage "$cluster" -o json |
+  jq -r '.status.freightHistory[0].items[].images[0].tag')
+echo "$tag"
+case $tag in
+  *.*-*-*-*) git -C "$work/site" log --oneline "${tag##*-}..$site_rev" ;;
+  *) echo "a render without the site: no site commit to compare" ;;
+esac
 ```
+
+A tag with a site has two counts, `<count>.<site count>`, and ends with the
+site hash; `git log` then lists the site commits since, nothing if it has
+not moved. A plain tag, `<count>-<time>-<hash>`, has no site hash: the
+cluster has not yet run a render with the site, so there is nothing to
+compare, and its last field is the distro's hash, never the site's.
 
 **Its signature.** The worker's promote refuses a site commit that is not
 signed by a key in `holos/signing-keys/` at the distro's `main`, or not on
 the first-parent line of the site's `main`. Break-glass, step 2, checks the
-site commit and the distro commit before anything renders, with the same
-gates the worker runs first, `promote check-source`, which reads the site's
-signature with a keyring of those keys alone (`signed-commit` and
-`site-signed-commit`), so no key of the laptop's own keyring is trusted.
+site commit and the distro commit before anything renders, and before it
+reads the site's list of clusters, with the same gates the worker runs
+first, `promote check-source`, which reads the site's signature with a
+keyring of those keys alone (`signed-commit` and `site-signed-commit`), so
+no key of the laptop's own keyring is trusted. It runs the distro commit's
+own `cmd/promote`, so it trusts that commit's code (Break-glass, step 2).
 
 **`HOLOS_SITE_DIR`.** Do not export it in the shell of these steps:
 `cmd/render` reads it as `--site-dir`, so with it set, `cmd/render
@@ -183,11 +196,13 @@ kubectl -n argocd patch applications.argoproj.io argocd-apps --type json \
 kubectl -n argocd patch applications.argoproj.io render-worker --type json \
   -p '[{"op":"remove","path":"/spec/syncPolicy/automated"}]'
 kubectl -n seabank-render scale deploy/render-worker-promote --replicas 0
-# Wait until its pod is gone, not only scaled: a pod that is stopping can
-# still finish an activity.
 kubectl -n seabank-render wait pod -l app=render-worker-promote --for=delete --timeout=5m
-kubectl -n seabank-render get pods -l app=render-worker-promote   # No resources found
+kubectl -n seabank-render get pods -l app=render-worker-promote
 ```
+
+The `wait` is for the pod to be gone, not only scaled: a pod that is
+stopping can still finish an activity. The last command prints `No
+resources found`.
 
 While it is stopped, a push to `main` still reaches the hook, which
 signals `promote-<cluster>`; the workflow waits in Temporal for a worker,
@@ -198,11 +213,17 @@ and so do the polls. Nothing is lost: when the worker is back, it renders
 
 Everything from here to step 4 runs in one bash shell, which holds the
 variables and a temporary directory, `$work`, that its trap removes when
-the shell exits. Work from a clean, full clone at the commit to promote,
-never a working copy with changes: `cmd/render` refuses a dirty or shallow
-checkout, and renders the commit checked out. The site is cloned beside
-it, whole, at its `main` head (Where the site is, above), whether or not
-the cluster renders with it: the clone is how the block finds out.
+the shell exits. The steps use bash arrays, so start `bash` first if your
+shell is another, such as zsh:
+
+```bash
+bash
+```
+
+Work from a clean, full clone at the commit to promote, never a working
+copy with changes: `cmd/render` refuses a dirty or shallow checkout, and
+renders the commit checked out. `rev` is the commit to promote, `main`'s
+head, and `holos/tools.sh bin` puts `cue` on PATH for promote's pins gate:
 
 ```bash
 cluster=marina
@@ -217,47 +238,85 @@ trap 'rm -rf "$work"' EXIT
 chmod 700 "$work"
 git clone https://github.com/holos-run/distro.git "$work/distro"
 cd "$work/distro"
-rev=$(git rev-parse origin/main)   # the commit to promote: main's head
+rev=$(git rev-parse origin/main)
 git -c advice.detachedHead=false checkout --detach "$rev"
 holos/tools.sh
-export PATH="$(holos/tools.sh bin):$PATH"   # cue, for promote's pins gate
-
-# The site, private: needs read access to holos-run/garage-site.
-gh repo clone holos-run/garage-site "$work/site"
-git -C "$work/site" fetch origin
-site_rev=$(git -C "$work/site" rev-parse origin/main)   # the site's main head
-git -C "$work/site" -c advice.detachedHead=false checkout --detach "$site_rev"
-
-# A cluster the site lists renders and promotes with it; any other without.
-render_site=() promote_site=() check_site=()
-if cue export --out json -e site.clusters "$work/site/cue/site.cue" |
-   jq -e --arg c "$cluster" 'index($c) != null' >/dev/null; then
-  render_site=(--site-dir "$work/site")
-  promote_site=(--site-source ssh://git@github.com/holos-run/garage-site.git
-    --site "$work/site" --site-main origin/main)
-  check_site=("${promote_site[@]}" --site-revision "$site_rev")
-fi
-echo "site: ${render_site[*]:-none}"
-
-# The worker's first gates, before anything runs the commit's code: both
-# commits signed by a key of holos/signing-keys/ at main, both on their
-# main's first-parent line.
-go run ./cmd/promote check-source --source https://github.com/holos-run/distro.git \
-  --revision "$rev" "${check_site[@]}" | jq '{passed, gates: [.gates[] | {gate, passed}]}'
+export PATH="$(holos/tools.sh bin):$PATH"
 ```
 
-`passed` must be `true`. For marina it lists five gates, `main-head`,
-`signed-commit`, `on-main`, `site-signed-commit` and `site-on-main`; for
-a cluster the site does not list, the first three. `--site-source` is the
-URL the worker's configuration gives, which the attestation records, and
-promote reads nothing from it: it reads the site's history from the clone,
-and `--site-main` there is the head just fetched.
+Clone the site beside it, whole, at its `main` head, `site_rev` (Where the
+site is, above), whatever the cluster: it is private, so this needs read
+access to holos-run/garage-site:
+
+```bash
+gh repo clone holos-run/garage-site "$work/site"
+git -C "$work/site" fetch origin
+site_rev=$(git -C "$work/site" rev-parse origin/main)
+git -C "$work/site" -c advice.detachedHead=false checkout --detach "$site_rev"
+```
+
+Check both commits with the worker's first gates, `promote check-source`:
+each signed by a key of `holos/signing-keys/` at `main`, each on its
+`main`'s first-parent line. It always checks the site commit, whatever the
+cluster, since the next block reads the site's list of clusters from that
+commit, and stops the shell unless every gate passed:
+
+```bash
+site_flags=(--site-source ssh://git@github.com/holos-run/garage-site.git
+  --site "$work/site" --site-main origin/main)
+go run ./cmd/promote check-source --source https://github.com/holos-run/distro.git \
+  --revision "$rev" "${site_flags[@]}" --site-revision "$site_rev" > "$work/check-source.json"
+jq '{passed, gates: [.gates[] | {gate, passed}]}' "$work/check-source.json"
+[ "$(jq -r .passed "$work/check-source.json")" = true ] ||
+  { echo "check-source refused: stop here" >&2; exit 1; }
+```
+
+It lists five gates, `main-head`, `signed-commit`, `on-main`,
+`site-signed-commit` and `site-on-main`, each `true`. `--site-source` is
+the URL the worker's configuration gives, which the attestation records,
+and promote reads nothing from it: it reads the site's history from the
+clone, and `--site-main` there is the head just fetched.
+
+On a laptop this check is weaker than the worker's. The worker runs
+check-source from its own image before a render Job runs the commit's
+code; here `holos/tools.sh`, `cue` and `go run ./cmd/promote` are already
+the commit's own code, so the laptop trusts the binary of the commit it
+checks. What it adds is that a commit someone pushed by mistake, unsigned
+or off `main`, stops here; it does not protect against a malicious commit
+on `main`, which the signature on `main` is for.
+
+Then choose by the site's list, from the commit just checked: a cluster
+the site lists renders and promotes with the site, any other without. A
+failure to read the list stops the shell, rather than falling back to no
+site:
+
+```bash
+clusters=$(cue export --out json -e site.clusters "$work/site/cue/site.cue") ||
+  { echo "cannot read site.clusters from the site: stop here" >&2; exit 1; }
+listed=$(jq --arg c "$cluster" \
+  'if type == "array" then index($c) != null else error("not a list") end' <<<"$clusters") ||
+  { echo "site.clusters is not a list: stop here" >&2; exit 1; }
+render_site=() promote_site=()
+if [ "$listed" = true ]; then
+  render_site=(--site-dir "$work/site")
+  promote_site=("${site_flags[@]}")
+fi
+echo "site: ${render_site[*]:-none}"
+```
+
+It prints `site: --site-dir <the clone>` for marina and `site: none` for
+shipyard today. A wrong choice still fails closed later: `cmd/render
+--cluster` refuses a `--site-dir` whose site does not list the cluster,
+and promote refuses a candidate without a site when given `--site-source`,
+and one with a site when not.
 
 ### 3. Render the commit
 
-```sh
+The first command writes the break-glass robots' Docker configs, read from
+the cluster for this run:
+
+```bash
 cd "$work/distro"
-# The break-glass robots' Docker configs, read from the cluster for this run.
 (umask 077
  for org in candidates trusted; do
    kubectl -n seabank-prj-platform get secret $org-breakglass \
@@ -278,7 +337,7 @@ names the file and line.
 
 ### 4. Promote it
 
-```sh
+```bash
 cd "$work/distro"
 COSIGN_PASSWORD=$(cat "$bg/cosign.password") SSL_CERT_FILE=$root_ca \
   go run ./cmd/promote --candidate "$work/candidate.json" --key "$bg/cosign.key" \
@@ -317,8 +376,9 @@ att=$(SSL_CERT_FILE=$root_ca oras discover --registry-config "$work/trusted.json
 SSL_CERT_FILE=$root_ca oras pull --registry-config "$work/trusted.json" -o "$work/att" "$att"
 jq -r .dsseEnvelope.payload "$work"/att/*.sigstore.json | base64 -d |
   jq '{subject, builder: .predicate.runDetails.builder.id, run: .predicate.buildDefinition.externalParameters}'
-# builder https://holos.run/distro/promote/breakglass
 ```
+
+`builder` reads `https://holos.run/distro/promote/breakglass`.
 
 Or with cosign, which reads a Docker config from a directory and the
 private root from `SSL_CERT_FILE` (`promotion-registry.md`, The promote
@@ -338,18 +398,19 @@ it open: Bootstrap's steps 5 to 8 run in it.
 
 ### 5. Start the worker again
 
+shipyard's root syncs its own trusted apps artifact and does not manage
+itself, so put its automated policy back by hand, with a sync, whose walk
+of the waves puts back render-worker's, whose self-heal scales the worker
+to the rendered one replica. `rollout status` would return at once while
+the Deployment still asks for 0 replicas, so the loop waits for the
+replica the root's sync puts back to be ready:
+
 ```sh
 export KUBECONFIG=$HOME/.config/holos/talos/shipyard/kubeconfig
-# shipyard's root syncs its own trusted apps artifact and does not manage
-# itself, so put its automated policy back by hand, with a sync, whose walk
-# of the waves puts back render-worker's, whose self-heal scales the worker
-# to the rendered one replica.
 kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge -p '{
   "spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}},
   "operation":{"initiatedBy":{"username":"break-glass"},
     "sync":{"prune":true,"syncOptions":["ServerSideApply=true","RespectIgnoreDifferences=true"]}}}'
-# rollout status returns at once while the Deployment still asks for 0
-# replicas, so wait for the replica the root's sync puts back to be ready.
 until [ "$(kubectl -n seabank-render get deploy render-worker-promote \
   -o jsonpath='{.status.readyReplicas}')" = 1 ]; do sleep 10; done
 kubectl -n argocd get applications.argoproj.io argocd-apps render-worker \
@@ -556,8 +617,10 @@ kubectl -n $project get freight -o json |
      stage: $stage
      freight: <freight name>
    EOF
-   kubectl -n $project get promotion   # the new one Succeeded
+   kubectl -n $project get promotion
    ```
+
+   The new one reads `Succeeded`.
 
 New `Freight` keeps arriving and is not promoted while the freeze holds.
 
@@ -631,14 +694,15 @@ with them. On marina:
 cluster=marina
 export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
 kubectl get validatingadmissionpolicybinding trusted-application-sources kyverno-guard \
-  -o custom-columns='NAME:.metadata.name,ACTIONS:.spec.validationActions'   # both [Deny]
+  -o custom-columns='NAME:.metadata.name,ACTIONS:.spec.validationActions'
 kubectl get imagevalidatingpolicy trusted-artifacts-attested \
-  -o jsonpath='{.status.conditionStatus.ready}{"\n"}'           # true
+  -o jsonpath='{.status.conditionStatus.ready}{"\n"}'
 kubectl get validatingwebhookconfiguration kyverno-resource-validating-webhook-cfg -o json |
   jq '.webhooks[] | {name, failurePolicy, matchConditions}'
 ```
 
-The last must show the webhook
+The first prints `[Deny]` for both bindings and the second `true`. The
+last must show the webhook
 `ivpol.validate.kyverno.svc-fail-finegrained-trusted-artifacts-attested`,
 `failurePolicy: Fail`, with the `matchConditions` `spec-changed`,
 `request.operation == 'CREATE' || object.spec != oldObject.spec`, and
@@ -944,8 +1008,12 @@ before self-heal comes back, in this order:
    git -C "$work/distro" checkout --detach <last good commit>
    cd "$work/distro/holos"
    d=deploy/clusters/shipyard/components
-   apply argocd   # Bootstrap, step 2's function
+   apply argocd
    ```
+
+   `apply` is Bootstrap, step 2's function. Once the site lists shipyard,
+   `d` is instead a render with the site directory of the last good pair
+   (the rules above), not the committed tree.
 
 3. **Move the root to the last good digest:** freeze and promote the last
    good `Freight` (Rollback, steps 1 to 3) now that Argo CD syncs again, or
@@ -1132,16 +1200,20 @@ Run the whole bootstrap in one bash shell that stays open until step 8:
 step 5 writes the candidate and the robots' configs into `$work`, and step
 8 reads them. Start it with Break-glass, step 2, which sets the variables,
 makes `$work`, clones the distro and checks out `main`'s head as `$rev`,
-clones the site at its `main` head as `$site_rev`, chooses
-`render_site`, and checks both commits. Then make the local render and set
-`d`, the directory every hand apply below reads, and `site`, which
-`talosvm` reads:
+clones the site at its `main` head as `$site_rev`, checks both commits,
+and sets `listed` from the site's list, stopping the shell if it cannot.
+Then make the local render and set `d`, the directory every hand apply
+below reads, and `site`, which `talosvm` reads. The block refuses to go on
+without step 2's `listed`, rather than fall back to the committed tree,
+and stops if the render fails:
 
 ```bash
+: "${listed:?run Break-glass, step 2, in this shell first}"
 cd "$work/distro"
 site=$work/site
-if [ ${#render_site[@]} -gt 0 ]; then
-  go run ./cmd/render "${render_site[@]}" --out "$work/render"
+if [ "$listed" = true ]; then
+  go run ./cmd/render "${render_site[@]}" --out "$work/render" ||
+    { echo "the render with the site failed: stop here" >&2; exit 1; }
   d=$work/render/clusters/$cluster/components
 else
   d=$work/distro/holos/deploy/clusters/$cluster/components
@@ -1152,9 +1224,9 @@ ls "$d/argocd-apps/application-quay.yaml"
 The render with the site writes every cluster the site lists into
 `$work/render/clusters/`, and fails, naming the file and line, if one of
 their files still holds an example value. `d` is absolute, so it holds
-from any directory. Steps 1 and 2 then run from `$work/distro/holos`, as
-Bootstrap Argo CD in `holos/README.md` does, with this `d`: skip the line
-there that sets it.
+from any directory, and no step below sets it again. Steps 1 and 2 then
+run from `$work/distro/holos`, as Bootstrap Argo CD in `holos/README.md`
+does, with this `d`: skip the block there that sets it.
 
 1. **Build the cluster and bootstrap Argo CD as now.** `holos/README.md`,
    Adding a cluster, steps 8 and 9, and Bootstrap Argo CD as written, up to
@@ -1208,7 +1280,7 @@ there that sets it.
 
    ```bash
    cd "$work/distro/holos"
-   d=deploy/clusters/$cluster/components
+   : "${d:?set d as Bootstrap's opening block does}"
    wave() { sed -n 's/.*sync-wave: "\(-*[0-9]*\)".*/\1/p' "$d/argocd-apps/application-$1.yaml"; }
    q=$(wave quay)
    for f in "$d"/argocd-apps/application-*.yaml; do
@@ -1255,8 +1327,10 @@ there that sets it.
      kubectl apply --server-side --field-manager=argocd-controller -f "$f"
    done
    kubectl -n rustfs wait --for=condition=complete job/rustfs-register --timeout=15m
-   # on Failed: kubectl delete -f "$f", then apply it again
    ```
+
+   If the Job reads `Failed`, `kubectl delete -f "$f"`, then apply it
+   again.
 
    Argo CD replaces each hook Job at the component's first sync, which
    deletes it first (`hook-delete-policy: BeforeHookCreation`).
@@ -1280,10 +1354,13 @@ there that sets it.
    conditions:
 
    ```bash
-   kubectl -n quay get organization candidates          # Ready, RobotsReady True
-   kubectl -n quay get repository                       # components and apps, in both
+   kubectl -n quay get organization candidates
+   kubectl -n quay get repository
    kubectl -n seabank-prj-platform get secret candidates-breakglass trusted-breakglass
    ```
+
+   `candidates` reads Ready with `RobotsReady` True, and the repositories
+   are `components` and `apps`, in both organizations.
 
 4. **Kargo.** Apply the `kargo` component as in step 2, but not the
    cluster's own `Project` and its objects, which the component renders
@@ -1309,10 +1386,12 @@ there that sets it.
    until kubectl -n kargo get configmap private-ca >/dev/null 2>&1; do sleep 5; done
    kubectl -n kargo rollout restart deploy/kargo-controller
    kubectl -n kargo rollout status deploy/kargo-controller
-   kubectl -n quay get organization trusted              # now Ready, RobotsReady True
+   kubectl -n quay get organization trusted
    kubectl -n kargo-shared-resources get secret trusted-sync
    kubectl -n argocd get secret trusted-sync
    ```
+
+   `trusted` now reads Ready with `RobotsReady` True.
 
 5. **Promote the first artifacts by break-glass.** Break-glass, steps 3 and
    4, in this shell, for `$rev`, the commit of the local render, with
@@ -1362,8 +1441,6 @@ there that sets it.
     tar -xzf "$work/apps/apps.tar.gz" -C "$work/apps"
     kubectl apply --server-side --field-manager=argocd-controller \
       -f "$work/apps/components/argocd-apps/appproject-platform.yaml"
-    # The bound claims' owner policies: what each project-<claim> ignores on
-    # its claim's Application, as JSON, which is YAML.
     ignore=$(kubectl create --dry-run=client -o json -R -f "$work/apps/components" |
       jq -sc '[.[] | (.items // [.])[] | select(.kind == "Application")
         | .spec.ignoreDifferences[]? | select(.group == "argoproj.io" and .kind == "Application")]')
@@ -2189,12 +2266,19 @@ kubeconfig. Nothing was written to a cluster or a registry.
 
 | Step | Command | marina, from `--site-dir` | shipyard, committed tree |
 | --- | --- | --- | --- |
-| Break-glass, step 2 | `promote check-source`, with `check_site` | 5 gates passed, `site-signed-commit` and `site-on-main` among them | 3 gates passed, no site |
+| Break-glass, step 2 | `promote check-source` with the site flags, then the site's list | 5 gates passed, `site-signed-commit` and `site-on-main` among them; `listed` true | the same 5 gates passed (check-source takes no cluster); `listed` false |
 | Local render | `cmd/render --site-dir --out` | 1471 files, no example value left | none: `d` is `holos/deploy/clusters/shipyard/components` |
 | Bootstrap Argo CD | `cilium`, `coredns`, `argocd` (namespace, then directory), `management-namespaces` | 28, 7, 1 and 55, 3 objects; admitted | the same counts; admitted |
-| Bootstrap, step 2 | the listed components, namespaces then the rest, then hooks | 34 components, from `cilium-resources` to `quay`, 645 objects, 4 of them the hooks of `rustfs`, `keycloak-realm` and `substrate`; admitted | 31 components, 643 objects, the same 4 hooks; admitted |
+| Bootstrap, step 2 | the listed components, namespaces then the rest, then hooks, with Bootstrap's opening `d`, which step 2 no longer resets | 34 components, from `cilium-resources` to `quay`, 645 objects, 4 of them the hooks of `rustfs`, `keycloak-realm` and `substrate`; admitted | 31 components, 643 objects, the same 4 hooks; admitted |
 | Bootstrap, step 4 | `kargo` without its `Project`, `ProjectConfig`, `Warehouse` and `Stage` | 3 namespaces, 62 objects; admitted | the same; admitted |
 | Bootstrap, step 8 | the platform `AppProject` and the root on the running root's digest, with the claims' ignores | admitted, under the shape policy, with 1 ignore | admitted, with 1 ignore |
+
+A review found that Bootstrap, step 2's block, as first written, set `d`
+again to the committed tree, so after the values move marina would have
+applied example pools from step 2 on. The block now refuses an unset `d`
+and keeps the opening block's; marina's step 2 rows were run again with it,
+from a fresh render with the site, with the same 34 components and 645
+objects.
 
 Step 8's `AppProject` was the git render's, not the apps artifact's, which
 the run did not pull. Break-glass's `cmd/render --cluster` and `cmd/promote`

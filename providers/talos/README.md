@@ -104,17 +104,25 @@ save` as the last step before it.
 
 ```sh
 set -a; . ~/.config/holos/proxmox.env; set +a
-export HOLOS_SITE_DIR=<site directory>   # or -site-dir on each command
+site=<site directory>
 
 go run ./providers/talos/cmd/talosvm check
-go run ./providers/talos/cmd/talosvm create  -cluster treasury -dry-run
-go run ./providers/talos/cmd/talosvm create  -cluster treasury
-go run ./providers/talos/cmd/talosvm list    -cluster treasury
-go run ./providers/talos/cmd/talosvm resize  -cluster treasury -dry-run
-go run ./providers/talos/cmd/talosvm restart -cluster treasury -dry-run
-go run ./providers/talos/cmd/talosvm destroy -cluster treasury        # prints the calls only
-go run ./providers/talos/cmd/talosvm destroy -cluster treasury -yes   # sends them
+go run ./providers/talos/cmd/talosvm create  -cluster treasury -site-dir "$site" -dry-run
+go run ./providers/talos/cmd/talosvm create  -cluster treasury -site-dir "$site"
+go run ./providers/talos/cmd/talosvm list    -cluster treasury -site-dir "$site"
+go run ./providers/talos/cmd/talosvm resize  -cluster treasury -site-dir "$site" -dry-run
+go run ./providers/talos/cmd/talosvm restart -cluster treasury -site-dir "$site" -dry-run
+go run ./providers/talos/cmd/talosvm destroy -cluster treasury
+go run ./providers/talos/cmd/talosvm destroy -cluster treasury -yes
 ```
+
+`destroy` without `-yes` prints the calls only, and with it sends them.
+`HOLOS_SITE_DIR` names the site directory for a command without
+`-site-dir`, but do not export it in a shell that also renders: `cmd/render`
+reads it too, and then refuses a plain render, and `--cluster` of a cluster
+the site does not list. The bootstrap and break-glass runbook
+([`docs/bootstrap-and-break-glass.md`](../../docs/bootstrap-and-break-glass.md))
+passes `-site-dir` on every command for that reason.
 
 The Proxmox credentials, the CA and the snippets mount are set up once
 ([Before the first run](../proxmox/README.md#before-the-first-run)).
@@ -155,17 +163,17 @@ one at a time.
 ```sh
 set -a; . ~/.config/holos/proxmox.env; set +a
 
-# 1. Change memoryMiB or cores in the cluster's file,
-#    clusters/treasury/talosvm.json in the site directory, which
-#    HOLOS_SITE_DIR names for every command below.
-# 2. See what changes, then change it. Pass the -workers that create was
-#    given, if any, and the -config, if it was given another file.
-go run ./providers/talos/cmd/talosvm resize -cluster treasury -dry-run
-go run ./providers/talos/cmd/talosvm resize -cluster treasury
-# 3. Apply it, one node at a time: the command resize prints at the end.
-go run ./providers/talos/cmd/talosvm restart -cluster treasury -mode power-cycle \
+go run ./providers/talos/cmd/talosvm resize -cluster treasury -site-dir "$site" -dry-run
+go run ./providers/talos/cmd/talosvm resize -cluster treasury -site-dir "$site"
+go run ./providers/talos/cmd/talosvm restart -cluster treasury -site-dir "$site" -mode power-cycle \
   -nodes treasury-general-1,treasury-general-2,treasury-general-3
 ```
+
+First change `memoryMiB` or `cores` in the cluster's file,
+`clusters/treasury/talosvm.json` in the site directory `site` names. Then
+see what changes, and change it: pass the `-workers` that `create` was
+given, if any, and the `-config`, if it was given another file. Last,
+apply it one node at a time, with the command `resize` prints at the end.
 
 A size the platform sizes pods by follows the resize, never leads it. marina's
 gVisor workers request `sizing.gvisorWorkerMemory`, 16448Mi, which only its
@@ -978,8 +986,10 @@ install -m 0755 "$asset" ~/.local/bin/"talosctl-$version"
 The `talosctl` commands run by hand below mean that binary, under its own name
 or a link named `talosctl`.
 
-Then, from the repository root, with `cluster` set and the Proxmox
-credentials loaded:
+Then, from the repository root, with `cluster` set, the Proxmox
+credentials loaded, and, for a Proxmox cluster, `HOLOS_SITE_DIR` naming the
+site directory, or `-site-dir` on each `talosvm` command in a shell that
+also renders (Usage, above):
 
 ```sh
 set -a; . ~/.config/holos/proxmox.env; set +a
