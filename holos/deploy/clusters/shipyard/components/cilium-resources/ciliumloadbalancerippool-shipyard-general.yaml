@@ -4,8 +4,8 @@ metadata:
     name: shipyard-general
 spec:
     blocks:
-        - start: 10.20.0.43
-          stop: 10.20.0.45
+        - start: 198.51.100.31
+          stop: 198.51.100.33
     serviceSelector:
         matchExpressions:
             - key: io.kubernetes.service.namespace
