@@ -177,7 +177,7 @@ let Renamed = {
 // CAMount is where the manager mounts the private root (patches, below).
 let CAMount = "/etc/ssl/private-ca"
 
-holos: spec: artifacts: [(#FileArtifact & {
+holos: spec: tasks: (#FileTasks & {
 	files: [
 		for F in [
 			"keycloak.holos.run_clients",
@@ -340,4 +340,4 @@ holos: spec: artifacts: [(#FileArtifact & {
 			patch: json.Marshal([{op: "replace", path: "/metadata/labels/app.kubernetes.io~1name", value: Name}])
 		},
 	]
-}).artifact]
+}).tasks

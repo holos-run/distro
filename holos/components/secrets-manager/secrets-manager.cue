@@ -97,12 +97,12 @@ let Vendor = "vendor/\(SM.version)"
 // From it, the vendored files are rendered beside them, and Argo CD does not
 // prune the CRD: deleting it deletes every ScheduledGrant, and with them the
 // grants that start later.
-holos: spec: artifacts: [
-	if RBAC.released {Files.artifact},
-	if !RBAC.released {(#ResourcesArtifact & Artifact).artifact},
-]
+holos: spec: tasks: {
+	if RBAC.released {Files.tasks}
+	if !RBAC.released {(#ResourcesTasks & Artifact).tasks}
+}
 
-let Files = #FileArtifact & Artifact & {
+let Files = #FileTasks & Artifact & {
 	files: [for F in [
 		"crd/secrets.holos.run_scheduledgrants",
 		"rbac/project_roles",

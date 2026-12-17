@@ -474,10 +474,10 @@ let Rules = {
 	}]])
 }
 
-// The artifact, only where the cluster's pin enables holos-api: nowhere
-// else does the cluster name the component (clusters.cue), and cue vet's
-// instance, for the default cluster, renders nothing.
-holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
+// The tasks, only where the cluster's pin enables holos-api: nowhere
+// else does the cluster name the component (clusters.cue), and elsewhere
+// the TaskSet has no tasks.
+holos: spec: tasks: {if HA.enabled {(#FileTasks & {
 	files: list.Concat([
 		[for C in CRDs {"\(Vendor)/crd/api.holos.run_\(C).yaml"}],
 		["\(Vendor)/admission/writers.yaml", "\(Vendor)/rbac/rbac.yaml"],
@@ -685,8 +685,8 @@ holos: spec: artifacts: [if HA.enabled {(#FileArtifact & {
 			}
 		}
 	}
-}).artifact
-}]
+}).tasks
+}}
 
 // _ActorResources are the actor plane's and the credential provider's
 // objects (HolosAPI.actors), where they are on:
