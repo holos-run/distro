@@ -367,25 +367,25 @@ pins: marina: {
 		digest:  "sha256:73ebaf16b8e2ec101c3ae3ae4bc3e62392db3a97b9d553468364cdaf058d0afd"
 	}
 
-	// The fork's holos-2026-12-10 branch: upstream's v1.1.0-rc.2, the commit
-	// that sizes a DurableDir, the one that lets an egress rule set a header and
-	// the one that backs off the wakeup probe (docs/forks.md). kagent's replace stays on e54c359a, the newest commit it
-	// builds against.
+	// The fork's holos-2026-12-17 branch: upstream's v1.1.0, the commit that
+	// sizes a DurableDir, the one that lets an egress rule set a header and
+	// the one that backs off the wakeup probe (docs/forks.md). kagent's
+	// replace stays on e54c359a, the newest commit it builds against.
 	substrate: {
-		commit:  "93bc4641f4c4ac45a1cf64d4bbcd74c8c04f1cca"
-		version: "v0.0.0-holos.20261214.93bc464"
+		commit:  "b3b3685255cd5e21a1fb66bddf92d342d2fa40e0"
+		version: "v0.0.0-holos.20261217.b3b3685"
 		digests: {
-			"ate-idp-server":     "sha256:9f638bd8a01633e64c0ee2aa4fb6c2df50f315405dae00d0d091db8139781294"
-			ateapi:               "sha256:28ea54a81ca98035a019950664f9e5879bced90b8e9b574748bc49260a472769"
-			atecontroller:        "sha256:de128d2db7c97115b3ec8e284dc02019a912757a6321386deddfb5afb49b8b26"
-			atelet:               "sha256:f46a1933a47a76cd04ed627688db97879c0c9b18145109fbaadcb869ef7c0aa4"
-			atenet:               "sha256:d31528b51250e7b5facb7e69ecee97171a2641d73ce4a01d0b761520c9bf488a"
-			"ateworker-gvisor":   "sha256:d7b6e36b67a32ea133edab3d484dc00aa89715d26a1a56797d92f98ae91718f6"
-			"ateworker-microvm":  "sha256:ec3ddc8202c45691d5c48762ca5d698a35b225c73063bf8f49f233091e335f19"
-			"envoy-dataplane":    "sha256:bba74004a5153df99c5673937a7a555630646e374cf8b89355757f78e6b9d355"
-			"kubernetes-secrets": "sha256:e76871844638f3400caaee9de159fb43d1de20279a75738dae122119d78d6658"
-			"objectstore-plugin": "sha256:a7a0189f2607c0325f64bd3e418347e917df8d5cc97ccaa8f2f31d4ccf8d7006"
-			podcertcontroller:    "sha256:c4ee5ad3e4a8ee6477298914035168f0d3608d2fdf27bee20ed9ddeac0b3164f"
+			"ate-idp-server":     "sha256:c1dd52415ddb2eda6ff2236c06d81431ea696f1f98f58ded5f7556b20c096363"
+			ateapi:               "sha256:a2c26ead62373f383516d25fccca747974f3232499499068239d4aa72bca3666"
+			atecontroller:        "sha256:c4e2cc2a5bd3833ac25b46905cca84ff815c142eed89a19a303742f2b7ae696c"
+			atelet:               "sha256:c247bc66100bfc5b5b5fd53ff87ce23050f4606c2b15b25f9ff4728f9cea217b"
+			atenet:               "sha256:f13dc0a5f833a6d49b6bae8489ba04e6bb0023b1ec8e6a8ce9fe4eb12a5ca7c1"
+			"ateworker-gvisor":   "sha256:af3a9726bc6ed13e69ce196a98b8a206a91785ebc18bd651889b253aced004fb"
+			"ateworker-microvm":  "sha256:2612bb7af67b5b1040322c0fd4f27ef68ce4c236ce727718590fd4480656f9f5"
+			"envoy-dataplane":    "sha256:7a688fd8ed56831719a5c160555376565a485ec671a8f65b6a1cb3c89d9ca4c0"
+			"kubernetes-secrets": "sha256:7e4e56e81790ecd3ae6d9d7ea2328628e1d4be5308ce690219a077de1b58b07f"
+			"objectstore-plugin": "sha256:2f66cb3fa7c6fa331088190de320d2728d99ab09a8d5903c3b4ce688e410f153"
+			podcertcontroller:    "sha256:c07a08479adfc8fb62dea00a518524df9d1be48b5f134a3a95c4fc52693a2bf1"
 		}
 		grpcurl: {
 			version: "v1.9.3-alpine"
