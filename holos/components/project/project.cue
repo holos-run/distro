@@ -169,9 +169,9 @@ if ProjectName != "" {
 		members: Members
 		manifests: projectManifests[NAME]
 	}
-	holos: spec: artifacts: R.artifacts
+	holos: spec: tasks: R.tasks
 }
 
 if ProjectName == "" && PlaceholderTag == "true" {
-	holos: spec: artifacts: (#ClaimRender & #ClaimPlaceholderRender).artifacts
+	holos: spec: tasks: (#ClaimRender & #ClaimPlaceholderRender).tasks
 }
