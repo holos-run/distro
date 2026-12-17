@@ -3910,7 +3910,7 @@ and the component is as above.
   (`holos/rendertest`) holds each vendored file to its checksum in the
   component, and `TestSecretsManagerRBACRender` renders the gated objects in
   each mode, at the newest vendored release and at 0.22.0. 0.22.0's files
-  are from commit `c4a8e49`, before its tag, and 0.23.0's are the `v0.23.0`
+  are from commit `c4a8e49`, before its tag, and 0.23.1's are the `v0.23.1`
   tag's: vendor a release's files from its tag, or diff them against it
   before any cluster pins it.
 - **The param.** `ConfigMap` `secrets-manager-policy` in `secrets-manager`,

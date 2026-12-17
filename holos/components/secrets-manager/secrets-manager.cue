@@ -92,10 +92,10 @@ let SMB = PlatformAuthenticator.secretsManager
 //	policy/secret.yaml                           sha256:51350fb5610d41f1ac8b59c45d06dc542caf14f36ee29a39cd4d40b6fb5464ae
 //	policy/secret_delete.yaml                    sha256:5e19d7518b7003dd3e578b2f872daaccf65a6e1b17606924606d62db7f97a0f1
 //
-// 0.23.0's, from commit c46d69c, the v0.23.0 tag's, the same files as the
-// release candidate b97930c they were vendored from. It adds the
-// console's Secrets ClusterRole to the controller fence, and the refusal of
-// a person's RoleBinding of it, to two policies:
+// 0.23.1's, from commit 02baf54, the v0.23.1 tag's, the same files as
+// 0.23.0's, which first added the console's Secrets ClusterRole to the
+// controller fence, and the refusal of a person's RoleBinding of it, to two
+// policies:
 //
 //	crd/secrets.holos.run_scheduledgrants.yaml   sha256:e6aa2a4daf527ee923b1cbe77227908512864ddc80d9caab5c8db39410dafcf9
 //	rbac/creator_roles.yaml                      sha256:acc5909f0256c2395282dd44e70b153089a1aecff37d198317280fb96d0435f4
