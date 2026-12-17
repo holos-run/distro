@@ -223,6 +223,15 @@ import (
 		}
 		// tools is the tool server's image.
 		tools: #Image
+		// authorizer, from the fork's b5cc6d46 (holos-2026-12-16 at
+		// 92142503 and later, docs/forks.md), turns on the controller's
+		// group-to-namespace authorizer and its verification of the ID
+		// token oauth2-proxy forwards (Kagent.authorization,
+		// components/kagent.cue). A commit before it has no such flags, and
+		// the chart before it ignores the values, so the pin and the commit
+		// move together. A cluster with two claims whose bindings run kagent
+		// needs it (README.md, Products and bindings).
+		authorizer?: bool
 	}
 
 	// keycloak is the operator's release and the server's, and postgresql the

@@ -27,9 +27,14 @@ The forks are public, since a fork of a public repository cannot be private.
 | Fork | Branch | Commit |
 | --- | --- | --- |
 | holos-run/substrate | `holos-2026-12-10` | `93bc4641f4c4ac45a1cf64d4bbcd74c8c04f1cca` |
+| holos-run/kagent | `holos-2026-12-16` | `921425039b5798562204f46aff2b604a3fd4ab7e` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/flyctl | `holos-2026-12-09`, and `holos` | `0ada45179918cfe14513be3deb41046d738fb397` |
 | holos-run/onyx-foss | `holos` | `34bc14633795d55003027362b458554b7c81a477` |
+
+kagent has two rows because a kagent bump moves one cluster at a time: marina
+pins `92142503` on `holos-2026-12-16`, and every other cluster still pins
+`c1dbae1b` on `holos-2026-11-25`.
 
 No cluster pins flyctl or onyx-foss. The flyctl row names the commit a person
 builds the demo's `fly` from, and the onyx-foss row the branch a person deploys
@@ -48,7 +53,7 @@ Each cluster pins its commits in `pins.substrate` and `pins.kagent` of
 since there is one vendored tree: `go generate ./...` refuses pins that
 differ, and the render fails when a pin differs from the vendored commit.
 
-kagent stays on its pin everywhere, and its replace stays on `e54c359a`, so its
+kagent's replace stays on `e54c359a` at both kagent pins, so its
 ate-api client is older than the Substrate it talks to. `e54c359a` is the
 newest commit of `main` that kagent builds against. The next one, `17fbd12f`
 (upstream #4053), which v1.1.0-rc.1 has, moves Substrate to Kubernetes
@@ -63,12 +68,20 @@ dependencies support Kubernetes 0.38. Until then, read the changes to
 `api/ateapi/v1` on each Substrate bump: the two must stay compatible on the
 wire.
 
-The kagent pin is the commit kagent's images are built from. It is upstream's
-tag v1.0.1, `558e3d761d8ed2b0d23bfef1867a9d1915210121`, with the one commit
-described below. This one is cut from a tag rather than the upstream head: the
-tag is what upstream released and tested, against kagent-dev's Substrate
-v1.0.0. The pairing with this Substrate pin is the distro's own, which upstream
-does not test.
+The kagent pin is the commit kagent's images are built from. marina's,
+`92142503` on `holos-2026-12-16`, is upstream's tag v1.0.2,
+`f718be28e078327d30153460bdda8457232daa05`, with the commits described below.
+The others', `c1dbae1b` on `holos-2026-11-25`, is upstream's tag v1.0.1,
+`558e3d761d8ed2b0d23bfef1867a9d1915210121`, with the replace commit alone. Each
+is cut from a tag rather than the upstream head: the tag is what upstream
+released and tested, against kagent-dev's Substrate v1.0.0. The pairing with
+this Substrate pin is the distro's own, which upstream does not test.
+
+v1.0.2's four backports change kagent's Python packages, the UI's nginx, and
+the chart, which gains `ui.enabled`. None changes the CRDs, the Go harness
+images or `setup.sql`, so marina keeps v1.0.1's harness and sandbox guest images
+(`pins.kagent.upstream`), and with them the Planboard agent image built on the
+Claude harness.
 
 A pin is always a full commit SHA in a fork, never a tag or a branch name. A
 branch moves and a tag can be moved, so neither says what was built.
@@ -170,7 +183,10 @@ mount, and the branch a pull request to upstream starts from.
   else in the platform depends on it. The fork drops the commit once
   upstream takes it.
 
-The kagent fork carries one commit on top of upstream:
+The kagent fork carries three commits on top of upstream's v1.0.2 on
+`holos-2026-12-16`, `92788cfa`, `a575bf7d` and `b5cc6d46`, the last merged in
+`92142503` ([holos-run/kagent#2](https://github.com/holos-run/kagent/pull/2)).
+`holos-2026-11-25` carries the first alone, on v1.0.1, as `c1dbae1b`.
 
 - **kagent builds against the Substrate fork.** Upstream kagent's `go/go.mod`
   replaces `go.ate.dev/substrate` with kagent-dev's own Substrate fork at a
@@ -182,6 +198,30 @@ The kagent fork carries one commit on top of upstream:
   its own, such as `--actor-workflow-deadline` on ate-api-server and an
   insecure mode for local clusters. kagent's code uses none of them, and the
   distro runs without them.
+- **The UI builds with Vite 8.3.8.** `a575bf7d`. The lockfile pinned Vite
+  8.3.5, and 8.2.0 for vitest, whose dev server runs code for anyone who can
+  reach it (CVE-2026-140097). Both resolve to 8.3.8, and package.json's floor
+  rises so a new lockfile cannot go back. The UI image the platform runs is a
+  production build, not the dev server; the commit keeps a build of the fork
+  from carrying the fault.
+- **The controller authorizes callers by group.** `b5cc6d46`. Upstream's
+  controller lets every caller its proxy admits act in every namespace it
+  watches, so on a cluster where two claims run agents, a member of one could
+  chat with the other's agents and send its Secrets anywhere through a
+  `ModelConfig` or an `EgressPolicy`: the planning board's
+  `security-a-kagent-user-can-send-a-bound-claims-secrets-to`. With
+  `--authorization-config` the controller reads a policy that grants
+  namespaces to groups, and admin groups every namespace, narrows every list to
+  the caller's namespaces, and reloads the file when it changes. A policy in
+  `trusted-proxy` mode requires `--oidc-issuer` and `--oidc-audience`, and the
+  controller then verifies the ID token oauth2-proxy forwards, signature,
+  issuer, audience and expiry, against the issuer's keys, with
+  `--oidc-ca-file` for a private root, instead of decoding it unverified. The
+  chart passes the flags from `controller.authorization`. Without them nothing
+  changes. The fork's `docs/architecture/group-namespace-authorization.md`
+  says what each caller may do. A cluster turns it on with
+  `pins.kagent.authorizer` ([holos/README.md](../holos/README.md), The agent).
+  The fork carries it until upstream takes an authorizer of its own.
 
 The flyctl fork carries eight commits on top of upstream `master` as of
 2026-12-09, `6b82b844086af9a3b8f0d62046e28e21328c5a98`, 10 commits past the tag
@@ -707,8 +747,8 @@ Each fork's images and charts are tagged
 `0.0.0-holos.<YYYYMMDD>.<7-character SHA>`, with a `v` in front for
 Substrate, whose publish command accepts only a `vMAJOR.MINOR.PATCH[-PRERELEASE]`
 tag. Helm wants a chart version without the `v`. At the pins above they are
-`v0.0.0-holos.20261214.93bc464` for Substrate and
-`0.0.0-holos.20261125.c1dbae1` for kagent.
+`v0.0.0-holos.20261214.93bc464` for Substrate, and
+`0.0.0-holos.20261217.9214250` and `0.0.0-holos.20261125.c1dbae1` for kagent.
 
 The Temporal server image is tagged `<upstream>-holos.<n>`, such as
 `1.32.2-holos.1`: upstream's release, which upstream tags its own image with,
@@ -741,7 +781,7 @@ branch of its fork:
 ```sh
 gh workflow run publish-images.yaml --repo holos-run/distro \
   -f substrate_sha=93bc4641f4c4ac45a1cf64d4bbcd74c8c04f1cca \
-  -f kagent_sha=c1dbae1b45eefc7d9f8872e660bc5eec6612f09f
+  -f kagent_sha=921425039b5798562204f46aff2b604a3fd4ab7e
 gh run watch --repo holos-run/distro \
   "$(gh run list --repo holos-run/distro --workflow publish-images.yaml --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```
