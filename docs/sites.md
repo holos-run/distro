@@ -65,6 +65,12 @@ A site directory is laid out as the garage's is:
 The site directory must be outside the fork's checkout: `cmd/render` refuses
 a site directory in the git checkout, or one whose `cue/` is, links resolved.
 
+[`examples/site/`](../examples/site/) is a complete site directory with
+example values, which sets marina's: copy it out of the clone and put your
+site's values in place of its examples. Its README says how to render and
+build with it, and the rendertest `TestExampleSite` renders it on every pull
+request, so it stays in step with the public CUE.
+
 ## Adding a site and its clusters
 
 1. **Add the site and its clusters to the public CUE**, in
@@ -243,8 +249,8 @@ cluster's `talosvm.json` and drop-ins under `clusters/`. `talosvm` reads it
 for every garage cluster. Its clusters' CUE values move out of
 `holos/clusters.cue` to the site directory one cluster at a time, each with
 example defaults left in their place. marina's have moved: its own addresses
-are example defaults in `holos/clusters.cue` and in its committed tree, and
-the site's `cue/` sets them. The other clusters' values, and the site's
+are example defaults in `holos/clusters.cue`, each marked `// example`, and
+in its committed tree, and the site's `cue/` sets them. The other clusters' values, and the site's
 shared values, are still in `holos/clusters.cue`. The render worker on
 shipyard renders marina with the site directory (`RenderWorker.sites`,
 `holos/components/render-worker.cue`), and a push to the site's `main` starts

@@ -235,9 +235,16 @@ func checkRender(committed, comps, apps map[string][]byte, t renderTarget, sub *
 	argo := map[string][]any{}
 	var p problems
 	for _, file := range sortedKeys(committed) {
-		docs, isArgo, err := argoDocs(committed[file])
-		if err != nil {
-			return fmt.Errorf("the committed %s: %w", file, err)
+		// A markdown note, such as the README.md of a tree of example
+		// values, is no manifest, and Argo CD never reads one: it is
+		// compared as a file of the components artifact, unread.
+		var docs []any
+		var isArgo bool
+		if path.Ext(file) != ".md" {
+			var err error
+			if docs, isArgo, err = argoDocs(committed[file]); err != nil {
+				return fmt.Errorf("the committed %s: %w", file, err)
+			}
 		}
 		if isArgo {
 			argo[file] = docs

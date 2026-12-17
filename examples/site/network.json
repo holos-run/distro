@@ -1,0 +1,8 @@
+{
+  "nodeSubnet": "198.51.100.0/24",
+  "gateway": "198.51.100.1",
+  "nameserver": "198.51.100.53",
+  "reservations": [
+    { "name": "ingress", "first": "198.51.100.200", "last": "198.51.100.219", "reason": "ingress Gateway LoadBalancer addresses, blocks of four, one per cluster" }
+  ]
+}
