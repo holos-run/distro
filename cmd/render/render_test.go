@@ -289,15 +289,24 @@ items:
 // tidepool's sample admin is admin@example.com (sites.laptop, clusters.cue),
 // a value a site would set.
 //
-// A cluster whose own values a site directory sets, such as marina, renders
-// the module's example defaults for them, so its committed render holds
-// example values by design. For such a cluster an example value passes only
-// where it is one of the cluster's example defaults in holos/clusters.cue,
-// or an address between its lowest and highest example address, such as the
-// addresses of a LoadBalancer block after its first: anything else, an
-// upstream match among them, still fails.
+// A cluster the render worker renders with a site directory
+// (RenderWorker.sites, holos/components/render-worker.cue), such as marina,
+// renders the module's example defaults for the values the site sets, so its
+// committed render holds example values by design. For such a cluster an
+// example value passes only where it is one of the cluster's example
+// defaults in holos/clusters.cue, or an address in its example
+// ingress.loadBalancer block, from start to stop: anything else, an upstream
+// match among them, still fails. A cluster the worker does not render with
+// a site syncs its committed render, so an example default in its block
+// fails here.
 func TestCommittedRenderHasNoExample(t *testing.T) {
+	sites := workerSites(t, filepath.Join("..", "..", "holos", "components", "render-worker.cue"))
 	defaults := moduleExamples(t, filepath.Join("..", "..", "holos", "clusters.cue"))
+	for cluster := range defaults {
+		if !sites[cluster] {
+			t.Errorf("clusters: %s has an example default in holos/clusters.cue, but the render worker does not render it with a site (RenderWorker.sites)", cluster)
+		}
+	}
 	clusters, err := os.ReadDir(filepath.Join("..", "..", "holos", "deploy", "clusters"))
 	if err != nil {
 		t.Fatal(err)
@@ -313,7 +322,7 @@ func TestCommittedRenderHasNoExample(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, f := range found {
-			if defaults[c.Name()].holds(f.value) {
+			if sites[c.Name()] && defaults[c.Name()].holds(f.value) {
 				continue
 			}
 			t.Error(f)
@@ -324,28 +333,55 @@ func TestCommittedRenderHasNoExample(t *testing.T) {
 	}
 }
 
+// workerSites reads the clusters the render worker renders with a site
+// directory, the keys of RenderWorker.sites, each written as
+// sites: <cluster>: "ssh://...", from the file of the render worker's
+// component. It fails when it finds none, so a change of that form cannot
+// leave every cluster unexempted without notice, nor exempt one silently.
+func workerSites(t *testing.T, path string) map[string]bool {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := regexp.MustCompile(`^\tsites: ([a-z0-9-]+): +"ssh://`)
+	out := map[string]bool{}
+	for _, line := range strings.Split(string(data), "\n") {
+		if m := site.FindStringSubmatch(line); m != nil {
+			out[m[1]] = true
+		}
+	}
+	if len(out) == 0 {
+		t.Fatalf("%s: no sites: <cluster>: \"ssh://...\" line, the form RenderWorker.sites is read in", path)
+	}
+	return out
+}
+
 // clusterExamples is a cluster's example defaults in holos/clusters.cue.
 type clusterExamples struct {
-	values          map[string]bool
-	lowest, highest netip.Addr
+	values map[string]bool
+	// start and stop are its example ingress.loadBalancer block, when both
+	// are example defaults.
+	start, stop netip.Addr
 }
 
 // holds is whether v is one of the cluster's example defaults, or an IPv4
-// address between its lowest and highest example address.
+// address in its example LoadBalancer block.
 func (e clusterExamples) holds(v string) bool {
 	if e.values[v] {
 		return true
 	}
 	a, err := netip.ParseAddr(v)
-	if err != nil || !a.Is4() || !e.lowest.IsValid() {
+	if err != nil || !a.Is4() || !e.start.IsValid() || !e.stop.IsValid() {
 		return false
 	}
-	return e.lowest.Compare(a) <= 0 && a.Compare(e.highest) <= 0
+	return e.start.Compare(a) <= 0 && a.Compare(e.stop) <= 0
 }
 
 // moduleExamples reads each cluster's example defaults from the file of
 // clusters: the string literals marked as a default, *"<value>", in the
-// block clusters: <name>: { ... } that are example values.
+// block clusters: <name>: { ... } that are example values, and the start
+// and stop of its ingress: loadBalancer: { ... } block among them.
 func moduleExamples(t *testing.T, path string) map[string]clusterExamples {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -354,19 +390,26 @@ func moduleExamples(t *testing.T, path string) map[string]clusterExamples {
 	}
 	open := regexp.MustCompile(`^clusters: ([a-z0-9-]+): \{$`)
 	def := regexp.MustCompile(`\*"([^"]+)"`)
+	bound := regexp.MustCompile(`^\t\t(start|stop): +\*"([^"]+)"`)
 	out := map[string]clusterExamples{}
-	cluster := ""
+	cluster, inLB := "", false
 	for _, line := range strings.Split(string(data), "\n") {
 		if m := open.FindStringSubmatch(line); m != nil {
-			cluster = m[1]
+			cluster, inLB = m[1], false
 			continue
 		}
 		if line == "}" {
-			cluster = ""
+			cluster, inLB = "", false
 			continue
 		}
 		if cluster == "" {
 			continue
+		}
+		switch line {
+		case "\tingress: loadBalancer: {":
+			inLB = true
+		case "\t}":
+			inLB = false
 		}
 		for _, m := range def.FindAllStringSubmatch(line, -1) {
 			for _, v := range examples(m[1]) {
@@ -375,19 +418,66 @@ func moduleExamples(t *testing.T, path string) map[string]clusterExamples {
 					e.values = map[string]bool{}
 				}
 				e.values[v] = true
-				if a, err := netip.ParseAddr(v); err == nil && a.Is4() {
-					if !e.lowest.IsValid() || a.Less(e.lowest) {
-						e.lowest = a
-					}
-					if !e.highest.IsValid() || e.highest.Less(a) {
-						e.highest = a
-					}
-				}
 				out[cluster] = e
 			}
 		}
+		if m := bound.FindStringSubmatch(line); inLB && m != nil && len(examples(m[2])) > 0 {
+			a, err := netip.ParseAddr(m[2])
+			if err != nil || !a.Is4() {
+				continue
+			}
+			e := out[cluster]
+			if m[1] == "start" {
+				e.start = a
+			} else {
+				e.stop = a
+			}
+			out[cluster] = e
+		}
 	}
 	return out
+}
+
+// TestModuleExamples checks what the exemption above reads from a file of
+// clusters: the defaults of each cluster's own block, and a LoadBalancer
+// block of its start and stop alone, so an address between the block and
+// the API server's address is not taken.
+func TestModuleExamples(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "clusters.cue")
+	if err := os.WriteFile(path, []byte(`clusters: alpha: {
+	ingress: loadBalancer: {
+		start: *"192.0.2.10" | string
+		stop:  *"192.0.2.13" | string
+	}
+	apiServer: address: *"192.0.2.20" | string
+	dnsDomain: *"cluster.local" | string
+}
+clusters: beta: {
+	apiServer: address: "10.0.0.1"
+}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := moduleExamples(t, path)
+	if len(got) != 1 {
+		t.Fatalf("clusters with example defaults: %v, want alpha alone", got)
+	}
+	alpha := got["alpha"]
+	for v, want := range map[string]bool{
+		"192.0.2.10": true, "192.0.2.11": true, "192.0.2.13": true, "192.0.2.20": true,
+		"192.0.2.9": false, "192.0.2.14": false, "192.0.2.17": false, "198.51.100.1": false, "example.com": false,
+	} {
+		if alpha.holds(v) != want {
+			t.Errorf("holds(%s) = %v, want %v", v, !want, want)
+		}
+	}
+	sitesPath := filepath.Join(t.TempDir(), "render-worker.cue")
+	if err := os.WriteFile(sitesPath, []byte("\tsites: [T=string]: =~\"^ssh://[^ ]+$\"\n\tsites: alpha:     \"ssh://git@example.com/site.git\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if s := workerSites(t, sitesPath); !reflect.DeepEqual(s, map[string]bool{"alpha": true}) {
+		t.Errorf("workerSites = %v, want alpha alone", s)
+	}
 }
 
 func TestCheckSiteClusters(t *testing.T) {
