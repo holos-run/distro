@@ -190,6 +190,15 @@ pins: marina: {
 		digest:  "sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0"
 	}
 
+	// The PR previews controller (components/pr-previews.cue), 0.2.0 from
+	// the Publish images workflow: it previews the Onyx fork's pull requests
+	// as onyx-app stacks on the tax-assistant claim's layers data-r1 and
+	// workers-r1 (AI_Native_Lifecycle_With_Coder on the planning board).
+	prPreviews: {
+		version: "0.2.0"
+		digest:  "sha256:9f67373473d06a78b783fedb7c2315d693b44d1039ebf8f555eb4765ea9570a2"
+	}
+
 	// The machines-api release that version names maps each Machine onto a Substrate actor, and the
 	// machines-api component runs it here. initDigest is the index digest of the same release's
 	// machines-init image, which every actor mounts; with it the server answers the Machine calls
@@ -236,21 +245,12 @@ pins: marina: {
 	// Substrate's limit of 32, which the onyx kinds' commands eval first.
 	// Its config/ is e42ce5c's, which lets a kind be graph-backed (the
 	// Kind's graph) and a stack depend on stacks; the platform's Claude kinds
-	// need an image of e42ce5c or later (claude, below).
-	// The PR previews controller (components/pr-previews.cue), 0.2.0 from
-	// the Publish images workflow: it previews the Onyx fork's pull requests
-	// as onyx-app stacks on the tax-assistant claim's layers data-r1 and
-	// workers-r1 (AI_Native_Lifecycle_With_Coder on the planning board).
-	prPreviews: {
-		version: "0.2.0"
-		digest:  "sha256:9f67373473d06a78b783fedb7c2315d693b44d1039ebf8f555eb4765ea9570a2"
-	}
-
+	// need an image of e42ce5c or later (claude, below), which it runs.
 	holosAPI: {
 		config:  "e42ce5ce58581b2a32f017aa032ec96b56cfc72d"
 		enabled: true
-		version: "c4ad433"
-		digest:  "sha256:e7d0478e590ab791a5cd741b212721cf22f8d91eac9f22e5186e5429a3b3b921"
+		version: "e42ce5c"
+		digest:  "sha256:2d5e78d687f4c490bd5befd30aebb1b9c90ab6cb2db0842af0fd4aa7c73d1480"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
