@@ -1263,14 +1263,14 @@ clusters: marina: {
 	// (cmd/render --site-dir, docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: *"192.0.2.10" | string
-		stop:  *"192.0.2.13" | string
+		start: *"192.0.2.10" | string // example; the garage sets it in holos-run/garage-site
+		stop:  *"192.0.2.13" | string // example; the garage sets it in holos-run/garage-site
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which the
 	// router answers with marina-cp-1's address. apiServer.address stays the
 	// address, since ToolHive's NetworkPolicy takes an ipBlock.
 	serviceAccountIssuer: "https://api.marina.bank.internal:6443"
-	apiServer: address: *"192.0.2.20" | string
+	apiServer: address: *"192.0.2.20" | string // example; the garage sets it in holos-run/garage-site
 	// Volumes are images in marina-rbd, as client.marina.
 	storage: ceph: {
 		pool: "marina-rbd"

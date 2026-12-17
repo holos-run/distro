@@ -363,6 +363,9 @@ func TestSplitTree(t *testing.T) {
 	writeFile(t, filepath.Join(tree, "components", "kargo", "crd.yaml"), "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\n---\n")
 	// An Application of another group is not Argo CD's.
 	writeFile(t, filepath.Join(tree, "components", "a", "application-other.yaml"), "apiVersion: app.k8s.io/v1beta1\nkind: Application\n")
+	// A markdown note is no manifest, and need not be YAML: a mapping, then a
+	// sequence.
+	writeFile(t, filepath.Join(tree, "README.md"), "# A note\n\nSee: docs/sites.md\n- and more\n")
 	comps, apps, err := splitTree(tree)
 	if err != nil {
 		t.Fatal(err)
@@ -377,7 +380,7 @@ func TestSplitTree(t *testing.T) {
 	if got, want := paths(apps), []string{"components/argocd-apps/application-a.yaml", "components/argocd-apps/appproject-platform.yaml"}; !slices.Equal(got, want) {
 		t.Errorf("apps %v, want %v", got, want)
 	}
-	if got, want := paths(comps), []string{"components/a/application-other.yaml", "components/a/configmap-a.yaml", "components/kargo/crd.yaml"}; !slices.Equal(got, want) {
+	if got, want := paths(comps), []string{"README.md", "components/a/application-other.yaml", "components/a/configmap-a.yaml", "components/kargo/crd.yaml"}; !slices.Equal(got, want) {
 		t.Errorf("components %v, want %v", got, want)
 	}
 

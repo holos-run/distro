@@ -61,7 +61,10 @@ The promote worker never runs code from a commit. It runs the image's
 `promote`, which reads the commit's files from git objects and checks every
 file of both candidates against the committed render of the cluster at the
 commit (the `committed-render` gate), so a render that lied cannot put
-anything else in `trusted`. It holds the Temporal token, `promote-worker-key`,
+anything else in `trusted`. A markdown file of the tree, such as the
+`README.md` of a cluster whose committed tree holds example values, is
+compared byte for byte as a file of the components artifact without being
+read as YAML: Argo CD reads no markdown. It holds the Temporal token, `promote-worker-key`,
 `<target>-candidates-promote` and `<target>-trusted-promote`, and its service
 account may create, read and delete Jobs, and list pods, in `seabank-render`
 alone.

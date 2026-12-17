@@ -69,7 +69,8 @@
 // names another file instead. create, resize and the cluster steps refuse a
 // cluster with no file, since building from the defaults would put a mistyped
 // name at another cluster's addresses. list, restart and destroy use the file
-// when it is there and go on without it. A cluster that needs a patch of its
+// when it is there and go on without it, with a warning that names
+// -site-dir, since they act on a cluster's machines by name. A cluster that needs a patch of its
 // own puts it beside its config, as all.yaml for every node,
 // controlplane.yaml or worker.yaml, as tidepool's registry mirror and kubelet
 // reservations are.
@@ -420,6 +421,20 @@ func decodeConfig(cfg *config, explicit, cluster, site string, required bool) (s
 	return "", nil
 }
 
+// warnNoConfig warns that list, restart or destroy found no config for the
+// named cluster, and goes on without it, finding the cluster's machines by
+// name alone. A site's cluster has its talosvm.json in the site directory,
+// not in the distro, so a run that forgot -site-dir lands here, and these
+// commands act on real machines by name: the warning names -site-dir.
+func warnNoConfig(w io.Writer, cmd, cluster, site string) {
+	where := "the site directory names none"
+	if site != "" {
+		where = "the site directory " + site + " has no " + filepath.Join(siteClustersDir, cluster, clusterConfigFile)
+	}
+	fmt.Fprintf(w, "talosvm: warning: cluster %s has no %s: %s, and the distro commits none at %s. A site's cluster keeps its config in its site directory: name it with -site-dir or HOLOS_SITE_DIR. %s goes on without it, finding the cluster's machines by name alone.\n",
+		cluster, clusterConfigFile, where, filepath.Join(clusterConfigDir, cluster, clusterConfigFile), cmd)
+}
+
 // loadNetwork reads the site's network.json. A Proxmox cluster needs it to
 // build or restart, so then it is an error to have no site directory or no
 // file. Otherwise, as for list, destroy and check, it is read when it is
@@ -641,6 +656,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	path, err := decodeConfig(&cfg, *configPath, *cluster, site, builds)
 	if err != nil {
 		return err
+	}
+	if (cmd == "list" || cmd == "restart" || cmd == "destroy") && path == "" && *configPath == "" && *cluster != "" && talos.ValidClusterName(*cluster) {
+		warnNoConfig(stderr, cmd, *cluster, site)
 	}
 	if err := cfg.checkProvider(path); err != nil {
 		return err

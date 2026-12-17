@@ -244,6 +244,13 @@ func TestCommittedClusters(t *testing.T) {
 		{"the distro", filepath.Join(root, clusterConfigDir), proxmox.Network{}, []string{"tidepool"}},
 		{"the test site", filepath.Join(testSite, siteClustersDir), testNetwork, []string{"cartography", "marina", "shipyard", "treasury"}},
 	}
+	// The example site an adopter copies (examples/site/README.md).
+	example := filepath.Join(root, "examples", "site")
+	exampleNetwork, err := proxmox.LoadNetwork(filepath.Join(example, proxmox.NetworkFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sites = append(sites, site{"the example site", filepath.Join(example, siteClustersDir), exampleNetwork, []string{"marina"}})
 	if d := os.Getenv("HOLOS_SITE_DIR"); d != "" {
 		n, err := proxmox.LoadNetwork(filepath.Join(d, proxmox.NetworkFile))
 		if err != nil {
@@ -949,4 +956,66 @@ func without(m map[string]string, k string) map[string]string {
 		}
 	}
 	return out
+}
+
+// list, restart and destroy go on without a cluster's config, finding its
+// machines by name, but warn that it has none and name -site-dir, since a
+// site's cluster keeps its talosvm.json in the site directory and a run that
+// forgot it acts on real machines all the same. A cluster whose config they
+// find, in the repository or in the site directory, gets no warning, and nor
+// does a run with -config, or check, which acts on no machine.
+func TestNoConfigWarns(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(testSite, proxmox.NetworkFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lab := `{"talosVersion":"v1.14.7","firstAddress":"192.0.2.110"}`
+	site := siteWith(t, string(data), map[string]string{"lab": lab})
+	root := fakeRepo(t, map[string]string{"committed": lab})
+	t.Chdir(root)
+	bin := t.TempDir()
+	for _, name := range []string{"kubectl", "talosctl"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin)
+	for _, tc := range []struct {
+		name    string
+		cluster string
+		extra   []string
+		env     map[string]string
+		warns   string
+	}{
+		{"no site", "lab", nil, map[string]string{"HOLOS_SITE_DIR": ""}, "the site directory names none"},
+		{"a site without the cluster", "nosuch", nil, map[string]string{"HOLOS_SITE_DIR": site}, "the site directory " + site + " has no " + filepath.Join("clusters", "nosuch", "talosvm.json")},
+		{"the site's cluster", "lab", []string{"-site-dir", site}, nil, ""},
+		{"a committed cluster", "committed", nil, map[string]string{"HOLOS_SITE_DIR": ""}, ""},
+		{"-config", "lab", []string{"-config", filepath.Join(site, "clusters", "lab", "talosvm.json")}, nil, ""},
+	} {
+		for _, cmd := range []string{"list", "restart", "destroy"} {
+			args := append([]string{cmd, "-cluster", tc.cluster}, tc.extra...)
+			if cmd == "restart" {
+				args = append(args, "-kubectl", "kubectl", "-talosctl", "talosctl")
+			}
+			var stderr bytes.Buffer
+			// No PROXMOX_URL: every run stops at the endpoint check, or,
+			// for restart with no site, at the site's network, after the
+			// warning and before any request.
+			_ = run(context.Background(), args, io.Discard, &stderr, env(tc.env))
+			got := stderr.String()
+			switch {
+			case tc.warns == "" && strings.Contains(got, "warning"):
+				t.Errorf("%s, %s: warned:\n%s", tc.name, cmd, got)
+			case tc.warns != "" && !(strings.Contains(got, "talosvm: warning: cluster "+tc.cluster+" has no talosvm.json") &&
+				strings.Contains(got, tc.warns) && strings.Contains(got, "-site-dir or HOLOS_SITE_DIR") && strings.Contains(got, cmd+" goes on without it")):
+				t.Errorf("%s, %s: stderr %q, want a warning that says %q and names -site-dir", tc.name, cmd, got, tc.warns)
+			}
+		}
+	}
+	var stderr bytes.Buffer
+	_ = run(context.Background(), []string{"check", "-cluster", "lab"}, io.Discard, &stderr, env(map[string]string{"HOLOS_SITE_DIR": ""}))
+	if strings.Contains(stderr.String(), "warning") {
+		t.Errorf("check warned:\n%s", stderr.String())
+	}
 }

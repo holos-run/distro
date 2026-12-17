@@ -333,6 +333,45 @@ func TestCommittedRenderHasNoExample(t *testing.T) {
 	}
 }
 
+// TestExampleDefaultsLabeled checks that every example default in
+// holos/clusters.cue, a default *"<value>" that holds an example value, says
+// so on its line with a comment that starts // example, so a reader of the
+// public CUE does not take it for a real address.
+func TestExampleDefaultsLabeled(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "holos", "clusters.cue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	def := regexp.MustCompile(`\*"([^"]+)"`)
+	n := 0
+	for i, line := range strings.Split(string(data), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "//") {
+			continue
+		}
+		// The default is matched in the whole line, before the comment is
+		// split off, so a default that holds // itself, such as a URL, is
+		// found; its comment is what follows the line's last default.
+		ms := def.FindAllStringSubmatchIndex(line, -1)
+		if len(ms) == 0 {
+			continue
+		}
+		_, comment, _ := strings.Cut(line[ms[len(ms)-1][1]:], "//")
+		for _, m := range ms {
+			v := line[m[2]:m[3]]
+			if len(examples(v)) == 0 {
+				continue
+			}
+			n++
+			if !strings.HasPrefix(strings.TrimSpace(comment), "example") {
+				t.Errorf("holos/clusters.cue:%d: the example default %s has no // example comment", i+1, v)
+			}
+		}
+	}
+	if n == 0 {
+		t.Log("holos/clusters.cue has no example default")
+	}
+}
+
 // workerSites reads the clusters the render worker renders with a site
 // directory, the keys of RenderWorker.sites, each written as
 // sites: <cluster>: "ssh://...", from the file of the render worker's

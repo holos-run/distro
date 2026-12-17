@@ -542,14 +542,18 @@ the nearest directory at or above the working directory whose `go.mod`
 declares `go.holos.run/distro`, so the commands run from anywhere in the
 repository. That is where the distro's own clusters are: tidepool, whose
 file carries its network, a Docker subnet, and needs no site directory. The
-garage's clusters are in its site directory, which is private. `-config`
-names another file instead.
+garage's clusters are in its site directory, which is private, and
+[`examples/site/`](../../examples/site/) is an example of one to copy.
+`-config` names another file instead.
 
 `create` and `resize` refuse a cluster with no file, naming the path, and
 refuse to run outside the repository without `-config` or a site directory
 that has the cluster: falling back would let a mistyped name build from the
 defaults. `list`, `restart` and `destroy` use the file when it is there and go
-on without it. A file that is there but cannot be read or decoded is an error
+on without it, finding the cluster's machines by name, but first print a
+warning that names the paths they looked at and `-site-dir`: a site's
+cluster has no file in the distro, so a run that forgot the site directory
+lands there, and these commands act on real machines all the same. A file that is there but cannot be read or decoded is an error
 for every command, and so is a `-config` that does not exist.
 
 #### The site's node network
