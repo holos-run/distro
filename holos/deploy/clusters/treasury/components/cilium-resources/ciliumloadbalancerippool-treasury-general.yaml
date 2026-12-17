@@ -4,8 +4,8 @@ metadata:
     name: treasury-general
 spec:
     blocks:
-        - start: 10.20.0.31
-          stop: 10.20.0.33
+        - start: 203.0.113.41
+          stop: 203.0.113.43
     serviceSelector:
         matchExpressions:
             - key: io.kubernetes.service.namespace

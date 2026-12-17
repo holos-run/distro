@@ -4,8 +4,8 @@ metadata:
     name: treasury
 spec:
     blocks:
-        - start: 10.20.0.30
-          stop: 10.20.0.30
+        - start: 203.0.113.40
+          stop: 203.0.113.40
     serviceSelector:
         matchLabels:
             gateway.networking.k8s.io/gateway-name: ingress

@@ -91,13 +91,10 @@ A target in `RenderWorker.sites` renders with a site directory
 treasury, with the garage's, holos-run/garage-site. Its render is of a
 pair, a distro commit and a site commit, and its tag, its candidate and its
 attestation name both (`cmd/render`, Two artifacts; `cmd/promote`, The
-attestation). The site sets marina's and shipyard's own addresses, which
-the committed render holds only as example values, so its render differs
-from the committed render at those values, and promote's
-`committed-render` gate checks the substitution. The site sets treasury's
-own addresses too, but the module still holds the same values, so
-treasury's render with the site is its committed render, byte for byte,
-until the module makes them example defaults.
+attestation). The site sets marina's, shipyard's and treasury's own
+addresses, which the committed render holds only as example values, so its
+render differs from the committed render at those values, and promote's
+`committed-render` gate checks the substitution.
 
 The worker takes `RenderWorker.sites` from its own configuration, the
 environment of its Deployment, never from the commit it renders. A change

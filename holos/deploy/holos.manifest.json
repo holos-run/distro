@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "40aef240c8d261929e62d7a7ffa529122f0fd96ece75d9e4914e06493c044b7d",
+  "tree": "6a16fb7148e63033eac2620b4711cc870472043eb5915a2f77ffe61c6a99cd86",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -12166,7 +12166,7 @@
     {
       "path": "clusters/marina/README.md",
       "digest": {
-        "sha256": "4adc11027c77ff1f0ff272f6d79f9ed2fbf35403b666f67752f394b744ef902f"
+        "sha256": "8698bb0318e4e560d8e99fe87cedec1334d0b90d126ff3208ff010a345b1311b"
       },
       "component": "marina:argocd-apps",
       "task": "marina:argocd-apps:readme-file"
@@ -23214,7 +23214,7 @@
     {
       "path": "clusters/shipyard/README.md",
       "digest": {
-        "sha256": "4adc11027c77ff1f0ff272f6d79f9ed2fbf35403b666f67752f394b744ef902f"
+        "sha256": "8698bb0318e4e560d8e99fe87cedec1334d0b90d126ff3208ff010a345b1311b"
       },
       "component": "shipyard:argocd-apps",
       "task": "shipyard:argocd-apps:readme-file"
@@ -38390,7 +38390,7 @@
     {
       "path": "clusters/treasury/README.md",
       "digest": {
-        "sha256": "4adc11027c77ff1f0ff272f6d79f9ed2fbf35403b666f67752f394b744ef902f"
+        "sha256": "8698bb0318e4e560d8e99fe87cedec1334d0b90d126ff3208ff010a345b1311b"
       },
       "component": "treasury:argocd-apps",
       "task": "treasury:argocd-apps:readme-file"
@@ -40222,7 +40222,7 @@
     {
       "path": "clusters/treasury/components/cilium-resources/ciliumloadbalancerippool-treasury-general.yaml",
       "digest": {
-        "sha256": "b36bd6ba26e214db3acaeae253978210be7dbf2a9030af0e2a408f160479accf"
+        "sha256": "d2cd0f20a30488e56377194ab05dd72d98c5eaa5c200d982138cc1e432fe0874"
       },
       "component": "treasury:cilium-resources",
       "task": "treasury:cilium-resources:slice"
@@ -40230,7 +40230,7 @@
     {
       "path": "clusters/treasury/components/cilium-resources/ciliumloadbalancerippool-treasury.yaml",
       "digest": {
-        "sha256": "dee23e649f6ce603517df0749fa390904cfecce7f0e133b79a555b7e30dd7d60"
+        "sha256": "5584ef89391c6e70617ba04123f897604787eb8a48b34517100b64898844b579"
       },
       "component": "treasury:cilium-resources",
       "task": "treasury:cilium-resources:slice"
@@ -41262,7 +41262,7 @@
     {
       "path": "clusters/treasury/components/ingress-gateway/gateway-ingress.yaml",
       "digest": {
-        "sha256": "9449c3ab9b17ab9bbcf91f082a0d6b8561cc062486bd19d4136ea0ed3f0c72c4"
+        "sha256": "e50d0efdb21ae805b2f611c84d68ad65f94e6ba59083249e2fe781f7d5b3cc4b"
       },
       "component": "treasury:ingress-gateway",
       "task": "treasury:ingress-gateway:slice"
@@ -47726,7 +47726,7 @@
     {
       "path": "clusters/treasury/components/toolhive/networkpolicy-everything-proxy.yaml",
       "digest": {
-        "sha256": "d288e778f05c88240e64b9315040452186dcab62af2f9a51d3cbd52d332586dc"
+        "sha256": "5bbdff18518689ddf067e067cd53d6315f0431948ff8b8c58d6ac7c1262b3004"
       },
       "component": "treasury:toolhive",
       "task": "treasury:toolhive:slice"
