@@ -74,8 +74,8 @@ func TestConsoleAgentClaims(t *testing.T) {
 
 // TestConsoleAgentGuard checks marina's write guard of a ConsoleAgent's
 // children against a real API server: KRO may write each child the
-// definition renders, in the instance's own namespace, and nothing else
-// (kro-console-agent-guard); no other instance's child may be a Deployment
+// definition renders, in the instance's own namespace, and nothing else,
+// of any kind (kro-console-agent-guard); no other instance's child may be a Deployment
 // or a ServiceAccount (kro-console-agent-kinds-guard, and kro-app-kinds-guard
 // leaves the agent's to it); and the agent may write its key Secret's data,
 // which no guard matches.
@@ -151,6 +151,14 @@ func TestConsoleAgentGuard(t *testing.T) {
 	probe := child("Secret", "acme", consoleAgentKind)
 	meta(probe)["name"] = "probe"
 	refused("a child of another name", "'kro-console-agent-guard'", probe)
+
+	// A kind that is none of the children's, with a ConsoleAgent's labels:
+	// the guard matches every resource, so its match refuses it.
+	cm := child("Secret", "acme", consoleAgentKind)
+	cm["kind"] = "ConfigMap"
+	delete(cm, "type")
+	meta(cm)["name"] = consoleAgentName
+	refused("a ConfigMap with a ConsoleAgent's labels", "'kro-console-agent-guard'", cm)
 
 	for _, kind := range []string{"ServiceAccount", "Role", "RoleBinding", "Secret", "Deployment"} {
 		if code, msg := write(child(kind, "acme", consoleAgentKind), asKRO, false); code != 201 {

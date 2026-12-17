@@ -14,7 +14,7 @@ spec:
     matchConstraints:
         resourceRules:
             - apiGroups:
-                - ""
+                - '*'
               apiVersions:
                 - '*'
               operations:
@@ -22,29 +22,7 @@ spec:
                 - UPDATE
                 - DELETE
               resources:
-                - secrets
-                - serviceaccounts
-            - apiGroups:
-                - apps
-              apiVersions:
                 - '*'
-              operations:
-                - CREATE
-                - UPDATE
-                - DELETE
-              resources:
-                - deployments
-            - apiGroups:
-                - rbac.authorization.k8s.io
-              apiVersions:
-                - '*'
-              operations:
-                - CREATE
-                - UPDATE
-                - DELETE
-              resources:
-                - rolebindings
-                - roles
     validations:
         - expression: variables.owner != ''
           messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' '' + request.resource.resource + '' '' + variables.ns + ''/'' + request.name + '': it carries no applyset.kubernetes.io/part-of label, so no ConsoleAgent owns it'''

@@ -63,8 +63,15 @@ let Templates = {for R in Resources {(R.id): R.template}}
 // Problems are what the vendored definition says that the guard is not
 // written for: a child that is not one of ConsoleAgent.children, by id,
 // kind and name, a child missing, a template that names a namespace, a kind
-// that is not ConsoleAgent's, or an image not pinned by digest. The tasks
-// are refused while there is one.
+// that is not ConsoleAgent's, a resource field other than id, template and
+// readyWhen, a template with a ${ expression, a container or init
+// container whose image is not pinned by digest, an ephemeral container, or
+// a pod that does not run as the agent's ServiceAccount. The tasks are
+// refused while there is one.
+//
+// A template with no expression is the same object for every instance, so
+// the guard's match by kind and name holds all of it; the expressions of
+// readyWhen and the schema's status only read the children.
 let Problems = list.Concat([
 	[for ID, T in Templates if CA.children[ID] == _|_ {"the definition of release \(CA.release) has a child \(ID), which ConsoleAgent.children does not name"}],
 	[for ID, C in CA.children if Templates[ID] == _|_ {"the definition of release \(CA.release) has no child \(ID)"}],
@@ -72,8 +79,15 @@ let Problems = list.Concat([
 	[for ID, T in Templates if T.metadata.namespace != _|_ {"the definition of release \(CA.release) names a namespace for \(ID); a ConsoleAgent's children are in its own"}],
 	[for F, V in {group: CA.group, kind: CA.kind, apiVersion: CA.version, plural: CA.plural, scope: "Namespaced"} if Vendored.spec.schema[F] != V {"the definition of release \(CA.release) has schema.\(F) \(Vendored.spec.schema[F]), not \(V)"}],
 	[if Vendored.spec.schema.spec != _|_ {"the definition of release \(CA.release) gives the kind a spec, which the guard is not written for"}],
-	[if Templates.deployment != _|_ for C in Templates.deployment.spec.template.spec.containers if C.image !~ "^ghcr\\.io/holos-run/console-agent@sha256:[0-9a-f]{64}$" {"the definition of release \(CA.release) runs \(C.image), not ghcr.io/holos-run/console-agent pinned by digest"}],
+	[for R in Resources for F, _ in R if F != "id" && F != "template" && F != "readyWhen" {"the definition of release \(CA.release) gives \(R.id) the field \(F), which the guard is not written for"}],
+	[for ID, T in Templates if strings.Contains(json.Marshal(T), "${") {"the definition of release \(CA.release) has an expression in the template of \(ID); a ConsoleAgent's children are the same for every instance"}],
+	[if Templates.deployment != _|_ for F in ["containers", "initContainers"] for C in *Pod[F] | [] if C.image !~ "^ghcr\\.io/holos-run/console-agent@sha256:[0-9a-f]{64}$" {"the definition of release \(CA.release) runs \(C.image) in \(F), not ghcr.io/holos-run/console-agent pinned by digest"}],
+	[if Templates.deployment != _|_ if Pod.ephemeralContainers != _|_ {"the definition of release \(CA.release) has ephemeral containers"}],
+	[if Templates.deployment != _|_ if (*Pod.serviceAccountName | "") != CA.name {"the definition of release \(CA.release) runs the agent as ServiceAccount \(*Pod.serviceAccountName | "the default"), not \(CA.name)"}],
 ])
+
+// Pod is the spec of the Deployment's pod template.
+let Pod = Templates.deployment.spec.template.spec
 
 // ByGroup are the children's resources by API group, for the roles and the
 // guard; Generic those KRO.children already has, and AgentOnly the rest,
@@ -111,7 +125,15 @@ let What = #"request.operation.lowerAscii() + ' ' + request.resource.resource + 
 // RoleBinding of that Role to the agent's ServiceAccount alone.
 let Guard = {
 	failurePolicy: "Fail"
-	matchConstraints: resourceRules: (Rules & {in: ByGroup}).out
+	// Every resource, so a write KRO makes with a ConsoleAgent's labels of a
+	// kind that is none of the children is refused by variables.match, not
+	// left to the other KRO guards, which leave such writes to this one.
+	matchConstraints: resourceRules: [{
+		apiGroups: ["*"]
+		apiVersions: ["*"]
+		operations: ["CREATE", "UPDATE", "DELETE"]
+		resources: ["*"]
+	}]
 	matchConditions: [
 		{
 			name:       "kro"
