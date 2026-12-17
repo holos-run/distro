@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "7cb083e1897c42afdb54a18e3db987400285a3f8d665304b625812dd51002be2",
+  "tree": "ea032421cab9654ce94f39a1d271c029fbbe81f205d6662c9d93310ba207b2a4",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -28561,14 +28561,6 @@
       "task": "shipyard:management-namespaces:slice"
     },
     {
-      "path": "clusters/shipyard/components/management-namespaces/rolebinding-secrets-manager-secrets.yaml",
-      "digest": {
-        "sha256": "58d625307a944a21a4bfd9a1df944448d933b833a55c3405ca4b0f995888b16c"
-      },
-      "component": "shipyard:management-namespaces",
-      "task": "shipyard:management-namespaces:slice"
-    },
-    {
       "path": "clusters/shipyard/components/metrics-server/apiservice-v1beta1.metrics.k8s.io.yaml",
       "digest": {
         "sha256": "699aae0962ec2dbc8193b9e65fb4f33026ce763217171d3e6dbd3f955b4f6110"
@@ -31240,6 +31232,14 @@
       "task": "shipyard:secrets-manager:slice"
     },
     {
+      "path": "clusters/shipyard/components/secrets-manager/clusterrole-secrets-manager-console-secrets.yaml",
+      "digest": {
+        "sha256": "22c2fa46ec64aa2476c5083683d341a847a67dc58d3a8833664ee55e0f8efbb7"
+      },
+      "component": "shipyard:secrets-manager",
+      "task": "shipyard:secrets-manager:slice"
+    },
+    {
       "path": "clusters/shipyard/components/secrets-manager/clusterrole-secrets-manager-controller-metrics-reader.yaml",
       "digest": {
         "sha256": "074ea9d12512928b911fe53d6312d97ee08e7388428bfd669f40ddda2e70f68e"
@@ -31250,15 +31250,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/clusterrole-secrets-manager-controller.yaml",
       "digest": {
-        "sha256": "8c174ccaed31ed7d0cb22ebb7d3a400d3cf48290c06e8b763b1f84f440b9fa2e"
-      },
-      "component": "shipyard:secrets-manager",
-      "task": "shipyard:secrets-manager:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/secrets-manager/clusterrole-secrets-manager-secrets.yaml",
-      "digest": {
-        "sha256": "30c68c83df68df7ba953093f5d92b7e42b9c65bea4f24cdffed07695a242c1c9"
+        "sha256": "855085bdd3090af0a8899b9427dbcac5bd7ff2bd27f1300a67b9beffb11122a2"
       },
       "component": "shipyard:secrets-manager",
       "task": "shipyard:secrets-manager:slice"
@@ -31322,7 +31314,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/deployment-secrets-manager-controller.yaml",
       "digest": {
-        "sha256": "6d08fa86dee042ae184255559bff347af392f492fe1b3131a6dfdf3aa9929232"
+        "sha256": "45fe6f74734d76c88b3523eae7f8c30913d5ae8f06f3ab4693bd649aae773684"
       },
       "component": "shipyard:secrets-manager",
       "task": "shipyard:secrets-manager:slice"
@@ -31330,7 +31322,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/deployment-secrets-manager.yaml",
       "digest": {
-        "sha256": "2c096424147037dbc6ce9de7b8c491fce7eaf09c6ab016a2e4c34e69d1d09d17"
+        "sha256": "f0c407209af3ca778343b0c5daa635e5474ee99967bcae8c5f573da6b2802d73"
       },
       "component": "shipyard:secrets-manager",
       "task": "shipyard:secrets-manager:slice"
@@ -31426,7 +31418,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-controller-rbac.yaml",
       "digest": {
-        "sha256": "fcf10fb99d52199cf812d17c602f9c78d951137862f1939d72beafffa6f9a99d"
+        "sha256": "d2d34bc023066218fc8618677bbdae4704682dc72f68cd92c7e9d8bf3116f4df"
       },
       "component": "shipyard:secrets-manager",
       "task": "shipyard:secrets-manager:slice"
@@ -31474,7 +31466,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-rolebinding-subjects.yaml",
       "digest": {
-        "sha256": "37dea3c6454ae16bdd6407fed2e2d0036285e500392805da0a18ba7195ca3ee6"
+        "sha256": "15c36e4ea136b3821003f3bd5e8603688a88a5677bf1dc91d718dc9ee8c2638d"
       },
       "component": "shipyard:secrets-manager",
       "task": "shipyard:secrets-manager:slice"
@@ -36260,14 +36252,6 @@
       "task": "tidepool:management-namespaces:slice"
     },
     {
-      "path": "clusters/tidepool/components/management-namespaces/rolebinding-secrets-manager-secrets.yaml",
-      "digest": {
-        "sha256": "58d625307a944a21a4bfd9a1df944448d933b833a55c3405ca4b0f995888b16c"
-      },
-      "component": "tidepool:management-namespaces",
-      "task": "tidepool:management-namespaces:slice"
-    },
-    {
       "path": "clusters/tidepool/components/metrics-server/apiservice-v1beta1.metrics.k8s.io.yaml",
       "digest": {
         "sha256": "699aae0962ec2dbc8193b9e65fb4f33026ce763217171d3e6dbd3f955b4f6110"
@@ -37326,6 +37310,14 @@
       "task": "tidepool:secrets-manager:slice"
     },
     {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrole-secrets-manager-console-secrets.yaml",
+      "digest": {
+        "sha256": "22c2fa46ec64aa2476c5083683d341a847a67dc58d3a8833664ee55e0f8efbb7"
+      },
+      "component": "tidepool:secrets-manager",
+      "task": "tidepool:secrets-manager:slice"
+    },
+    {
       "path": "clusters/tidepool/components/secrets-manager/clusterrole-secrets-manager-controller-metrics-reader.yaml",
       "digest": {
         "sha256": "074ea9d12512928b911fe53d6312d97ee08e7388428bfd669f40ddda2e70f68e"
@@ -37336,15 +37328,7 @@
     {
       "path": "clusters/tidepool/components/secrets-manager/clusterrole-secrets-manager-controller.yaml",
       "digest": {
-        "sha256": "8c174ccaed31ed7d0cb22ebb7d3a400d3cf48290c06e8b763b1f84f440b9fa2e"
-      },
-      "component": "tidepool:secrets-manager",
-      "task": "tidepool:secrets-manager:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/secrets-manager/clusterrole-secrets-manager-secrets.yaml",
-      "digest": {
-        "sha256": "30c68c83df68df7ba953093f5d92b7e42b9c65bea4f24cdffed07695a242c1c9"
+        "sha256": "855085bdd3090af0a8899b9427dbcac5bd7ff2bd27f1300a67b9beffb11122a2"
       },
       "component": "tidepool:secrets-manager",
       "task": "tidepool:secrets-manager:slice"
@@ -37408,7 +37392,7 @@
     {
       "path": "clusters/tidepool/components/secrets-manager/deployment-secrets-manager-controller.yaml",
       "digest": {
-        "sha256": "cd9a1ec78e7555e2702e98e5232d42012f0f5a0457da9d158d6d4117368bfa62"
+        "sha256": "e60ef0793e127b235eabc957ad59f8238b0acc009ea04afba3494c25d2820705"
       },
       "component": "tidepool:secrets-manager",
       "task": "tidepool:secrets-manager:slice"
@@ -37416,7 +37400,7 @@
     {
       "path": "clusters/tidepool/components/secrets-manager/deployment-secrets-manager.yaml",
       "digest": {
-        "sha256": "b319b1b4cc27d7822c90f1d242a463b27198bf0fe9b8634323e72733ce4f03aa"
+        "sha256": "f3c03dc497af31f9598848f77633d0fa434a5993c21cc12c702eb488858a120a"
       },
       "component": "tidepool:secrets-manager",
       "task": "tidepool:secrets-manager:slice"
@@ -37512,7 +37496,7 @@
     {
       "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-controller-rbac.yaml",
       "digest": {
-        "sha256": "fcf10fb99d52199cf812d17c602f9c78d951137862f1939d72beafffa6f9a99d"
+        "sha256": "d2d34bc023066218fc8618677bbdae4704682dc72f68cd92c7e9d8bf3116f4df"
       },
       "component": "tidepool:secrets-manager",
       "task": "tidepool:secrets-manager:slice"
@@ -37560,7 +37544,7 @@
     {
       "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-rolebinding-subjects.yaml",
       "digest": {
-        "sha256": "37dea3c6454ae16bdd6407fed2e2d0036285e500392805da0a18ba7195ca3ee6"
+        "sha256": "15c36e4ea136b3821003f3bd5e8603688a88a5677bf1dc91d718dc9ee8c2638d"
       },
       "component": "tidepool:secrets-manager",
       "task": "tidepool:secrets-manager:slice"

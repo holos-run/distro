@@ -3749,8 +3749,8 @@ none, and the controller binds `secrets-manager-console-secrets` there.
 Both are `SecretsManager.git` (`components/secrets-manager.cue`), the
 organizations and projects git owns, with their names, display names,
 descriptions and grants: one added there is rendered the same way, a project
-with its `secrets-manager-secrets` before 0.23.0, and from 0.22.0 it is one of the
-Namespaces Argo CD may share from git (Secrets Manager RBAC, below).
+with its `secrets-manager-secrets` before 0.23.0, and from 0.22.0 it is one
+of the Namespaces Argo CD may share from git (Secrets Manager RBAC, below).
 
 Both namespaces carry `Prune=false,Delete=false`: the project's secrets are
 not in git, and deleting it deletes them all. A platform owner can still
@@ -3909,9 +3909,10 @@ and the component is as above.
   a blank line that changes no expression. `TestSecretsManagerVendor`
   (`holos/rendertest`) holds each vendored file to its checksum in the
   component, and `TestSecretsManagerRBACRender` renders the gated objects in
-  each mode, which no cluster pins yet. 0.22.0's files are from commit `c4a8e49`, before its tag: diff
-  `vendor/0.22.0/` against the `v0.22.0` tag, and vendor the tag's files
-  with their checksums if they differ, before any cluster pins 0.22.0.
+  each mode, at the newest vendored release and at 0.22.0. 0.22.0's files
+  are from commit `c4a8e49`, before its tag, and 0.23.0's are the `v0.23.0`
+  tag's: vendor a release's files from its tag, or diff them against it
+  before any cluster pins it.
 - **The param.** `ConfigMap` `secrets-manager-policy` in `secrets-manager`,
   the param of every policy, from the console's own values:
   `namespacePrefix: seabank-`, `organizationPrefix: org-`,
@@ -4262,7 +4263,8 @@ seconds. The audit log already charges the API server's cgroup about 1 GiB
 of page cache (`providers/talos/docs/control-plane-memory.md`), so watch its
 rate after the move to shadow.
 
-Check the controller and the policies, on a cluster that pins 0.22.0:
+Check the controller and the policies, on a cluster that pins 0.22.0 or
+later:
 
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig

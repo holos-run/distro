@@ -92,8 +92,8 @@ let SMB = PlatformAuthenticator.secretsManager
 //	policy/secret.yaml                           sha256:51350fb5610d41f1ac8b59c45d06dc542caf14f36ee29a39cd4d40b6fb5464ae
 //	policy/secret_delete.yaml                    sha256:5e19d7518b7003dd3e578b2f872daaccf65a6e1b17606924606d62db7f97a0f1
 //
-// 0.23.0's, from commit b97930c, vendored before the tag is pushed, as
-// 0.22.0's was, with the same check before a cluster pins it. It adds the
+// 0.23.0's, from commit c46d69c, the v0.23.0 tag's, the same files as the
+// release candidate b97930c they were vendored from. It adds the
 // console's Secrets ClusterRole to the controller fence, and the refusal of
 // a person's RoleBinding of it, to two policies:
 //
