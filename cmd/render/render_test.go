@@ -5,9 +5,11 @@ import (
 	"context"
 	"io"
 	"io/fs"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -286,7 +288,16 @@ items:
 // description or atenet's .invalid sentinel would, fails here first.
 // tidepool's sample admin is admin@example.com (sites.laptop, clusters.cue),
 // a value a site would set.
+//
+// A cluster whose own values a site directory sets, such as marina, renders
+// the module's example defaults for them, so its committed render holds
+// example values by design. For such a cluster an example value passes only
+// where it is one of the cluster's example defaults in holos/clusters.cue,
+// or an address between its lowest and highest example address, such as the
+// addresses of a LoadBalancer block after its first: anything else, an
+// upstream match among them, still fails.
 func TestCommittedRenderHasNoExample(t *testing.T) {
+	defaults := moduleExamples(t, filepath.Join("..", "..", "holos", "clusters.cue"))
 	clusters, err := os.ReadDir(filepath.Join("..", "..", "holos", "deploy", "clusters"))
 	if err != nil {
 		t.Fatal(err)
@@ -302,12 +313,81 @@ func TestCommittedRenderHasNoExample(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, f := range found {
+			if defaults[c.Name()].holds(f.value) {
+				continue
+			}
 			t.Error(f)
 		}
 	}
 	if n == 0 {
 		t.Fatal("no cluster in holos/deploy/clusters")
 	}
+}
+
+// clusterExamples is a cluster's example defaults in holos/clusters.cue.
+type clusterExamples struct {
+	values          map[string]bool
+	lowest, highest netip.Addr
+}
+
+// holds is whether v is one of the cluster's example defaults, or an IPv4
+// address between its lowest and highest example address.
+func (e clusterExamples) holds(v string) bool {
+	if e.values[v] {
+		return true
+	}
+	a, err := netip.ParseAddr(v)
+	if err != nil || !a.Is4() || !e.lowest.IsValid() {
+		return false
+	}
+	return e.lowest.Compare(a) <= 0 && a.Compare(e.highest) <= 0
+}
+
+// moduleExamples reads each cluster's example defaults from the file of
+// clusters: the string literals marked as a default, *"<value>", in the
+// block clusters: <name>: { ... } that are example values.
+func moduleExamples(t *testing.T, path string) map[string]clusterExamples {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	open := regexp.MustCompile(`^clusters: ([a-z0-9-]+): \{$`)
+	def := regexp.MustCompile(`\*"([^"]+)"`)
+	out := map[string]clusterExamples{}
+	cluster := ""
+	for _, line := range strings.Split(string(data), "\n") {
+		if m := open.FindStringSubmatch(line); m != nil {
+			cluster = m[1]
+			continue
+		}
+		if line == "}" {
+			cluster = ""
+			continue
+		}
+		if cluster == "" {
+			continue
+		}
+		for _, m := range def.FindAllStringSubmatch(line, -1) {
+			for _, v := range examples(m[1]) {
+				e := out[cluster]
+				if e.values == nil {
+					e.values = map[string]bool{}
+				}
+				e.values[v] = true
+				if a, err := netip.ParseAddr(v); err == nil && a.Is4() {
+					if !e.lowest.IsValid() || a.Less(e.lowest) {
+						e.lowest = a
+					}
+					if !e.highest.IsValid() || e.highest.Less(a) {
+						e.highest = a
+					}
+				}
+				out[cluster] = e
+			}
+		}
+	}
+	return out
 }
 
 func TestCheckSiteClusters(t *testing.T) {

@@ -1258,17 +1258,19 @@ clusters: marina: {
 	// onyx-6fb7-live (components/start).
 	liveLayer: "onyx-6fb7"
 	// Its images are in its own Quay, and its ingress Gateway is at its
-	// block's first address.
+	// block's first address. Its addresses here are RFC 5737 example
+	// defaults: the garage's site directory sets the real ones
+	// (cmd/render --site-dir, docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: "10.20.0.38"
-		stop:  "10.20.0.41"
+		start: *"192.0.2.10" | string
+		stop:  *"192.0.2.13" | string
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which the
 	// router answers with marina-cp-1's address. apiServer.address stays the
 	// address, since ToolHive's NetworkPolicy takes an ipBlock.
 	serviceAccountIssuer: "https://api.marina.bank.internal:6443"
-	apiServer: address: "10.20.0.70"
+	apiServer: address: *"192.0.2.20" | string
 	// Volumes are images in marina-rbd, as client.marina.
 	storage: ceph: {
 		pool: "marina-rbd"
