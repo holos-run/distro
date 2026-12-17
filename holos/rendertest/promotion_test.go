@@ -378,8 +378,11 @@ func attestationKeyCount(t *testing.T) int {
 
 // warnOnly names the clusters whose second check only warns on purpose
 // (#Cluster.promotion.enforce false, holos/clusters.cue), as during a
-// cutover. None does now.
-var warnOnly = map[string]bool{}
+// cutover. treasury does until its cutover from git and a promotion has
+// passed the check (the Private_Site_Overlay planning project,
+// cut-treasury-over-to-its-trusted-artifact), when the change that sets its
+// floor removes it here.
+var warnOnly = map[string]bool{"treasury": true}
 
 // TestPromotionEnforcedOnEveryCluster checks the committed render of every
 // cluster that promotes, one with a Kargo Stage of its own name

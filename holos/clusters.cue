@@ -1063,8 +1063,10 @@ sites: garage: {
 // for the demos: its nodes' disks are on each host's SSD pool, not the
 // spinning disks under every other cluster's (diskStorage in its
 // talosvm.json), and it takes marina's demo stack, Substrate, kagent,
-// ToolHive, machines-api and KRO, but not Kyverno and Kargo: it syncs git
-// and does not promote.
+// ToolHive, machines-api and KRO, and Kyverno and Kargo, through which it
+// starts to promote from its own trusted organization, as marina and
+// shipyard do (the Private_Site_Overlay planning project,
+// cut-treasury-over-to-its-trusted-artifact).
 clusters: treasury: {
 	site: sites.garage
 	components: [
@@ -1078,10 +1080,17 @@ clusters: treasury: {
 		"machines-api",
 		"kro",
 		"app-definition",
+		"kyverno",
+		"kargo",
 	]
+	// It promotes from its own trusted organization, the way marina and
+	// shipyard do, with the check before the sync warning only until its
+	// cutover from git and a promotion has passed it.
+	promotion: enforce: false
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
-	// It syncs holos-run/distro's main, signed with either key.
+	// It syncs holos-run/distro's main, signed with either key, until its
+	// cutover to its trusted artifact.
 	source: upstream
 	// It is not a production landing zone: machines-api admits the guard
 	// rails marked to admit and writes their findings on the Release.

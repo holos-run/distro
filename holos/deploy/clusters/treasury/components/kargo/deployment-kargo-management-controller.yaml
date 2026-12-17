@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/component: management-controller
+    app.kubernetes.io/instance: kargo
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: kargo
+    app.kubernetes.io/version: v1.12.8
+    helm.sh/chart: kargo-1.12.8
+  name: kargo-management-controller
+  namespace: kargo
+spec:
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: management-controller
+      app.kubernetes.io/instance: kargo
+      app.kubernetes.io/name: kargo
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      annotations:
+        configmap/checksum: d5408145b6b4ae50e31906b146e43012d8dda8f8041fd7e1f858b58da57d64a4
+      labels:
+        app.kubernetes.io/component: management-controller
+        app.kubernetes.io/instance: kargo
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: kargo
+        app.kubernetes.io/version: v1.12.8
+        helm.sh/chart: kargo-1.12.8
+    spec:
+      containers:
+      - args:
+        - management-controller
+        command:
+        - /sbin/tini
+        - --
+        - /usr/local/bin/kargo
+        env:
+        - name: GOMEMLIMIT
+          valueFrom:
+            resourceFieldRef:
+              containerName: management-controller
+              divisor: "1"
+              resource: limits.memory
+        - name: GOMAXPROCS
+          valueFrom:
+            resourceFieldRef:
+              containerName: management-controller
+              divisor: "1"
+              resource: limits.cpu
+        envFrom:
+        - configMapRef:
+            name: kargo-management-controller
+        image: ghcr.io/akuity/kargo:v1.12.8@sha256:dabac45522c7ff54fdf18bb984e3c0b107044b5259fed09be0c066999933a46f
+        imagePullPolicy: IfNotPresent
+        name: management-controller
+        resources: {}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+      serviceAccountName: kargo-management-controller
