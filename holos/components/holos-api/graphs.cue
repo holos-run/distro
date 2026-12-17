@@ -825,9 +825,10 @@ let Guard = {
 
 // KindsGuard refuses any other instance's child of a kind only the
 // compositions' children may be: KRO holds every verb on them,
-// cluster-wide. A child of another enabled provider's compositions, such as
-// machines-api's App, is held by that provider's own guard.
-let AllCompositionChildren = [for P, _ in ProviderPlatforms if KRO.app.guard[P] != _|_ {KRO.app.guard[P].child}]
+// cluster-wide. A child of another guard entry's compositions, such as
+// machines-api's App or a ConsoleAgent, is held by that entry's own guard
+// (KRO.guards).
+let AllCompositionChildren = [for _, G in KRO.guards {G.child}]
 let KindsGuard = {
 	failurePolicy: "Fail"
 	matchConstraints: resourceRules: (Rules & {in: GraphOnly}).out
