@@ -373,9 +373,8 @@ and only then did its addresses become example defaults.
 treasury moved the same way: first the site's `cue/` set treasury's own
 addresses, equal to the module's, then the render worker rendered treasury
 with the site directory, and only then did its addresses become example
-defaults. The other
-clusters' values, and the site's shared values, are still in
-`holos/clusters.cue`. The render worker on shipyard renders marina,
-shipyard and treasury with the site directory (`RenderWorker.sites`,
-`holos/components/render-worker.cue`), and a push to the site's `main`
-starts a render of each.
+defaults. The other clusters' values, and the site's shared values, are
+still in `holos/clusters.cue`. The render worker on shipyard renders
+marina, shipyard and treasury with the site directory
+(`RenderWorker.sites`, `holos/components/render-worker.cue`), and a push
+to the site's `main` starts a render of each.
