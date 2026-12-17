@@ -24,10 +24,11 @@ import (
 //  1. upstream, a Command task, builds upstream/<commit>/kustomization.yaml,
 //     the input of the cluster's pin, with kubectl kustomize: upstream's
 //     base and the files ate-setup applies on their own (the CRDs and the
-//     controller's RBAC, the pod certificate controller, the SandboxConfig policy and default, the egress gateway
-//     and the Kubernetes Secrets credential provider), plus the role SQL as
-//     a ConfigMap. The vendored tree's commit is the cluster's pin, so every
-//     render of that cluster reads the same tree offline.
+//     controller's RBAC, the pod certificate controller, the SandboxConfig
+//     policy and default, the egress gateway and the Kubernetes Secrets
+//     credential provider), plus the role SQL as a ConfigMap. The vendored
+//     tree's commit is the cluster's pin, so every render of that cluster
+//     reads the same tree offline.
 //  2. resources, a Resources task, makes, as CUE, what ate-setup creates
 //     imperatively or what upstream does not ship: the API server's
 //     ConfigMaps, the CloudNativePG cluster and its role Job, the generated
