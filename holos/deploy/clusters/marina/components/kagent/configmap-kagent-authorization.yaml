@@ -1,0 +1,14 @@
+apiVersion: v1
+data:
+  authorization.yaml: |
+    groupsClaim: groups
+    adminGroups:
+      - /platform/owners
+    namespaces:
+      choria:
+        - /projects/choria/roles/owner
+        - /projects/choria/roles/editor
+kind: ConfigMap
+metadata:
+  name: kagent-authorization
+  namespace: kagent

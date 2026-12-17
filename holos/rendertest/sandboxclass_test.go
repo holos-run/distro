@@ -159,6 +159,12 @@ func run(dir string, args ...string) (string, error) {
 // renders. On marina, which runs the class, all three pass, as they do for a
 // claim on cartography that says nothing and so takes gvisor.
 //
+// On cartography the copy leaves splunk's binding out: cartography's kagent pin
+// carries no authorizer, so a second claim with an agent there fails the
+// render (_secondClaim, components/kagent.cue), which is not what this test
+// checks. On marina, whose pin carries it, the claim's agent renders beside
+// choria's.
+//
 // It runs only with RENDERTEST_TOOLS=1, which CI's Render job sets, and then
 // fails without cue or holos; without the
 // variable it is skipped, as in CI's Go job, which has none of them.
@@ -179,11 +185,15 @@ func TestClaimSandboxClass(t *testing.T) {
 		{name: "default on cartography", cluster: "cartography"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := module(t, map[string]string{
+			files := map[string]string{
 				filepath.Join("projects", claimFile):   claim(tc.cluster, tc.runtime),
 				filepath.Join("bindings", bindingFile): binding,
 				testPeopleFile:                         testPerson("sandbox-owner@bank.internal"),
-			})
+			}
+			if tc.cluster == "cartography" {
+				files[filepath.Join("bindings", "splunk-planboard.cue")] = "package bindings\n"
+			}
+			dir := module(t, files)
 			for _, args := range [][]string{
 				{"cue", "vet", "."},
 				{"holos", "render", "component", "./components/project",
