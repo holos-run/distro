@@ -1,0 +1,66 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: kro-console-agent-guard
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.userInfo.username == 'system:serviceaccount:kro:kro'
+          name: kro
+        - expression: '(request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''') in ["ConsoleAgent"] && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''') == ''console.holos.run'''
+          name: console-agent-child
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - '*'
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - '*'
+    validations:
+        - expression: variables.owner != ''
+          messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' '' + request.resource.resource + '' '' + variables.ns + ''/'' + request.name + '': it carries no applyset.kubernetes.io/part-of label, so no ConsoleAgent owns it'''
+          reason: Forbidden
+        - expression: request.operation != 'UPDATE' || variables.release || variables.oldApplyset == variables.applyset
+          messageExpression: '''KRO may not adopt '' + request.resource.resource + '' '' + variables.ns + ''/'' + request.name + '': it exists and does not carry the applyset.kubernetes.io/part-of label of the ConsoleAgent that applies it'''
+          reason: Forbidden
+        - expression: variables.ns != '' && variables.ownerLabels[?'kro.run/instance-namespace'].orValue('') == variables.ns
+          messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' '' + request.resource.resource + '' '' + variables.ns + ''/'' + request.name + '': a ConsoleAgent writes in its own namespace alone'''
+          reason: Forbidden
+        - expression: variables.match
+          messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' '' + request.resource.resource + '' '' + variables.ns + ''/'' + request.name + '': it is no child the definition of ConsoleAgent renders'''
+          reason: Forbidden
+        - expression: '!variables.obj.metadata.?annotations[?''argocd.argoproj.io/tracking-id''].hasValue()'
+          messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' '' + request.resource.resource + '' '' + variables.ns + ''/'' + request.name + '': Argo CD tracks it'''
+          reason: Forbidden
+        - expression: request.operation == 'DELETE' || request.resource.resource != 'roles' || object.?rules.orValue([]).map(r, r.?apiGroups.orValue([]).join(',') + '|' + r.?resources.orValue([]).join(',') + '|' + r.?verbs.orValue([]).join(',') + '|' + r.?resourceNames.orValue([]).join(',') + '|' + r.?nonResourceURLs.orValue([]).join(',')).join(';') == "|secrets|get,watch|holos-console-agent|;|secrets|get,update|holos-console-agent-key|;api.holos.run|stacks|get,list,watch||"
+          messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' '' + request.resource.resource + '' '' + variables.ns + ''/'' + request.name + '': its rules are not the ones the definition of ConsoleAgent renders'''
+          reason: Forbidden
+        - expression: request.operation == 'DELETE' || request.resource.resource != 'rolebindings' || (object.roleRef.kind == 'Role' && object.roleRef.name == 'holos-console-agent' && size(object.?subjects.orValue([])) == 1 && object.subjects[0].kind == 'ServiceAccount' && object.subjects[0].name == 'holos-console-agent' && object.subjects[0].?namespace.orValue(variables.ns) == variables.ns)
+          messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' '' + request.resource.resource + '' '' + variables.ns + ''/'' + request.name + '': a ConsoleAgent\''s RoleBinding binds its Role holos-console-agent to its ServiceAccount holos-console-agent alone'''
+          reason: Forbidden
+    variables:
+        - expression: 'request.operation == ''DELETE'' ? oldObject : object'
+          name: obj
+        - expression: variables.obj.metadata.?labels[?'applyset.kubernetes.io/part-of'].orValue('')
+          name: applyset
+        - expression: 'request.operation == ''CREATE'' ? '''' : oldObject.metadata.?labels[?''applyset.kubernetes.io/part-of''].orValue('''')'
+          name: oldApplyset
+        - expression: request.operation == 'UPDATE' && variables.oldApplyset != '' && variables.applyset == ''
+          name: release
+        - expression: 'variables.release ? variables.oldApplyset : variables.applyset'
+          name: owner
+        - expression: 'variables.release ? oldObject.metadata.?labels.orValue({}) : variables.obj.metadata.?labels.orValue({})'
+          name: ownerLabels
+        - expression: 'has(request.namespace) ? request.namespace : '''''
+          name: ns
+        - expression: '[{"group":"","resource":"serviceaccounts","name":"holos-console-agent"},{"group":"rbac.authorization.k8s.io","resource":"roles","name":"holos-console-agent"},{"group":"rbac.authorization.k8s.io","resource":"rolebindings","name":"holos-console-agent"},{"group":"","resource":"secrets","name":"holos-console-agent-key"},{"group":"apps","resource":"deployments","name":"holos-console-agent"}]'
+          name: children
+        - expression: variables.children.exists(c, c.group == request.resource.group && c.resource == request.resource.resource && c.name == request.name)
+          name: match

@@ -534,6 +534,15 @@ registry: [
 	// it an editor. Only a cluster whose pin enables it names it
 	// (clusters.cue).
 	{name: "holos-api", priority: "optional"},
+	// console-agent is the ResourceGraphDefinition of the namespaced kind
+	// ConsoleAgent (components/console-agent), from a release of
+	// holos-run/console-agent, which KRO expands into the Holos Console
+	// agent in the instance's namespace, with KRO's aggregated roles for the
+	// kind and its children and the write guard that holds those children to
+	// what the definition renders. It needs kro, and comes before the claims,
+	// whose own manifests may hold a ConsoleAgent. Only a cluster that names
+	// it, with kro and its pin, takes it.
+	{name: "console-agent", priority: "optional"},
 	// The ProjectClaim collection's components, project-<name>, one per
 	// claim in projects/ (collections.cue), on the clusters the claim
 	// selects, each the project's namespace,
