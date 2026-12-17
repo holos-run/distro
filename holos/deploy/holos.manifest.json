@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "3553837c4db5598a9dc869ffec0fef8113e546e644d1714ac96e91f7bb056501",
+  "tree": "40aef240c8d261929e62d7a7ffa529122f0fd96ece75d9e4914e06493c044b7d",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -42726,7 +42726,7 @@
     {
       "path": "clusters/treasury/components/kargo/warehouse-apps.yaml",
       "digest": {
-        "sha256": "51d4684ca2a62915c7028daa2f34b8fc57919dd06d14c0a3d7167d835455e38d"
+        "sha256": "fa901bcb3a331cc146a5438aed9e4c47708a732c794c9082aa5c6febb2f799da"
       },
       "component": "treasury:kargo",
       "task": "treasury:kargo:slice"
@@ -43710,7 +43710,7 @@
     {
       "path": "clusters/treasury/components/kyverno/imagevalidatingpolicy-trusted-artifacts-attested.yaml",
       "digest": {
-        "sha256": "c505185ea40f4ba58ba83a3bd828c672d0a6cacaf3790af2d849d21c06d5b210"
+        "sha256": "8c67f7d103fe48a40b938b63bd35c6ff5166fb186989d568f83f3758e17ab5d1"
       },
       "component": "treasury:kyverno",
       "task": "treasury:kyverno:slice"
@@ -43798,7 +43798,7 @@
     {
       "path": "clusters/treasury/components/kyverno/validatingadmissionpolicybinding-kyverno-guard.yaml",
       "digest": {
-        "sha256": "432cb4da903762023353914fcc1c1af90be3f59d0dbdaa9baf4c3c5394015469"
+        "sha256": "7ef4d59ff549b48227c1aee6e6d641c5e661c7b9162e51efc2f95139154d96f9"
       },
       "component": "treasury:kyverno",
       "task": "treasury:kyverno:slice"
@@ -43806,7 +43806,7 @@
     {
       "path": "clusters/treasury/components/kyverno/validatingadmissionpolicybinding-trusted-application-sources.yaml",
       "digest": {
-        "sha256": "038b81cd8de993b0029969d64618820a1328b14170b75bf61f3265b00881fe02"
+        "sha256": "714f0f19c7b24f6544ae60a5ad9e915354ed7b87517ef498cfee6cd126721847"
       },
       "component": "treasury:kyverno",
       "task": "treasury:kyverno:slice"
