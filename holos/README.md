@@ -9838,6 +9838,13 @@ kubectl -n ate-system delete job atespace-<name>
 kubectl -n substrate-shim delete listenerset,authorizationpolicy project-<name>
 kubectl -n substrate-shim delete certificate <name>-wildcard
 kubectl -n substrate-shim delete secret <name>-wildcard-tls
+# The claim's zone on the ingress Gateway (Ingress.#Claim, ingress.cue).
+kubectl -n istio-ingress delete listenerset.gateway.networking.k8s.io,certificate.cert-manager.io \
+  ingress-project-<name> --ignore-not-found
+kubectl -n istio-ingress delete secret ingress-project-<name>-tls --ignore-not-found
+# Its owners' and editors' kubectl sign-in, where the authenticator's
+# groupGrants gate is on (claim.cue).
+kubectl -n seabank-authenticator delete groupgrant project-<name> --ignore-not-found
 kubectl delete certificaterequestpolicy project-<name> ingress-project-<name> --ignore-not-found
 kubectl delete clusterrolebinding,clusterrole --ignore-not-found \
   approver-policy:project-<name> approver-policy:ingress-project-<name> \
