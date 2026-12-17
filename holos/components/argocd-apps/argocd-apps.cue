@@ -10,9 +10,10 @@ import "list"
 // component is created by Argo CD from the merge alone, and so is a change to
 // any of them. It is applied by hand once (README.md, "Bootstrap Argo CD").
 //
-// holos v1alpha6 has no Argo CD support of its own: its author schemas'
-// ArgoConfig ended with v1alpha4, and the documented v1alpha5 pattern mixes
-// an Application artifact into each BuildPlan. Rendering them all here, from
+// holos has no Argo CD support of its own: its author schemas' ArgoConfig
+// ended with v1alpha4, neither v1alpha6 nor v1beta1 has one, and the
+// documented v1alpha5 pattern mixes an Application artifact into each
+// BuildPlan. Rendering them all here, from
 // the registry, keeps the components unchanged and puts the sync order and
 // sync options next to the order's reasons.
 
@@ -68,7 +69,7 @@ let OwnerSyncPolicy = {
 	syncOptions: ["RespectIgnoreDifferences=true"]
 }
 
-holos: spec: artifacts: [(#ResourcesArtifact & {
+holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
 		// The project every platform Application belongs to. Argo CD syncs a
 		// commit only if it is signed by one of signatureKeys, the cluster's
@@ -186,4 +187,4 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 		}
 	}
-}).artifact]
+}).tasks

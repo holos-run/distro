@@ -10,6 +10,11 @@ import proj "go.holos.run/distro/holos/projects"
 // runs no actor of its own beside the agent, so a cluster takes it with
 // Substrate and kagent, and the component that renders it is
 // components/product-item-agent.
+//
+// Demo scaffolding, not part of the Holos product: it stands up the AI-native
+// lifecycle demo on marina, and the product neither installs nor names it. In
+// the product the platform team installs nothing for a product feature; a
+// product engineer installs into the claimed namespace (Jeff, 2026-12-17).
 products: "item-agent": {
 	components: ["substrate", "kagent-crds", "kagent"]
 	// Its agent is a #ClaudeAgent (components/claude-agent.cue).

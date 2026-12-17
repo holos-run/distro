@@ -18,6 +18,11 @@ import "list"
 // vendoring Coder's Helm chart, which is part of the AGPL source tree: every
 // chart the distro uses is committed under components/<name>/vendor/, and
 // Coder's would put AGPL source in this repository (docs/coder.md).
+//
+// Demo scaffolding, not part of the Holos product: it stands up the AI-native
+// lifecycle demo on marina, and the product neither installs nor names it. In
+// the product the platform team installs nothing for a product feature; a
+// product engineer installs into the claimed namespace (Jeff, 2026-12-17).
 Coder: {
 	// enabled is whether the cluster takes the coder component.
 	enabled: Takes.coder

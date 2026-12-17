@@ -711,7 +711,8 @@ func TestScript(t *testing.T) {
 		ok                             bool
 	}{
 		{name: "new enough", version: "go9.99.0", toolchain: "local", ok: true},
-		// The fork's go.mod, newer than the module's, sets the version.
+		// The newest of the fork's go.mod files, one per pinned commit,
+		// newer than the module's, sets the version.
 		{name: "old and local", version: "go1.24.4", toolchain: "local", want: "go env -w GOTOOLCHAIN=go1.26.0+auto"},
 		{name: "old and auto", version: "go1.24.4", toolchain: "auto", want: "will fetch", ok: true},
 		{name: "old, named and auto", version: "go1.24.4", toolchain: "go1.24.4+auto", want: "will fetch", ok: true},
@@ -741,8 +742,10 @@ esac
 				t.Fatal(err)
 			}
 			os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module go.holos.run/distro\n\ngo 1.25\n"), 0o644)
-			os.MkdirAll(filepath.Join(dir, "holos", "vendor", "substrate"), 0o755)
-			os.WriteFile(filepath.Join(dir, "holos", "vendor", "substrate", "go.mod"), []byte("module go.ate.dev/substrate\n\ngo 1.26.0\n"), 0o644)
+			for commit, v := range map[string]string{"93bc4641f4c4ac45a1cf64d4bbcd74c8c04f1cca": "1.26.0", "daccfce39ca75573b9433a405de6f81204ac1f3f": "1.25.5"} {
+				os.MkdirAll(filepath.Join(dir, "holos", "vendor", "substrate", commit), 0o755)
+				os.WriteFile(filepath.Join(dir, "holos", "vendor", "substrate", commit, "go.mod"), []byte("module go.ate.dev/substrate\n\ngo "+v+"\n"), 0o644)
+			}
 			os.MkdirAll(filepath.Join(dir, ".tools", "bin"), 0o755)
 			if err := os.WriteFile(filepath.Join(dir, "tidepool.sh"), data, 0o755); err != nil {
 				t.Fatal(err)

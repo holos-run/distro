@@ -8,9 +8,9 @@ imperative step in [README.md, Substrate](../../README.md#substrate), or says
 why it does not apply.
 
 Paths are relative to the root of the fork, holos-run/substrate, at the
-pin every cluster shares, `pins.substrate.commit` (`holos/pins/<cluster>.cue`),
-and `steps/` is `cmd/ate-setup/internal/steps/`. `holos/vendor/substrate/`
-holds only the files the platform reads, `manifests/` among them, so read the
+pin, `pins.substrate.commit` (`holos/pins/<cluster>.cue`), and `steps/` is
+`cmd/ate-setup/internal/steps/`. `holos/vendor/substrate/<commit>/` holds only
+the files the platform reads, `manifests/` among them, so read the
 rest of the source at the pin on GitHub or in a clone of the fork. The pin
 this table was read against is `3cf0b79945ac16e1c7eb1e76ac3946149707efcc`.
 
@@ -23,7 +23,8 @@ change to the component. Then update the line numbers and the pin above.
 
 The stages, in `components/substrate/substrate.cue`:
 
-- **Input**: `upstream/kustomization.yaml`, built by the Command generator.
+- **Input**: `upstream/<commit>/kustomization.yaml`, the input of the
+  cluster's pin, built by the Command generator.
 - **CUE**: the Resources generator.
 - **Patch**: the Kustomize transformer's `patches`.
 - **Images**: the Kustomize transformer's `images`.

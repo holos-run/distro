@@ -101,7 +101,7 @@ let SATokenDir = "/var/run/secrets/kubernetes.io/serviceaccount"
 // Vendor is the pinned release's vendored files.
 let Vendor = "vendor/\(MA.version)"
 
-holos: spec: artifacts: [(#FileArtifact & {
+holos: spec: tasks: (#FileTasks & {
 	files: ["\(Vendor)/machines-api-crds-v\(MA.version).yaml"]
 
 	// Argo CD does not prune the CRDs: deleting one deletes every object of
@@ -771,7 +771,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 			Login
 		}
 	}
-}).artifact]
+}).tasks
 
 let L = MA.login
 

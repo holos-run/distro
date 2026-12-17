@@ -40,7 +40,7 @@ import "encoding/yaml"
 
 let Vendor = "vendor/\(Keycloak.version)"
 
-holos: spec: artifacts: [(#FileArtifact & {
+holos: spec: tasks: (#FileTasks & {
 	files: [
 		for CRD in ["keycloaks", "keycloakrealmimports", "keycloakoidcclients", "keycloaksamlclients"] {
 			"\(Vendor)/\(CRD).k8s.keycloak.org-v1.yml"
@@ -117,4 +117,4 @@ holos: spec: artifacts: [(#FileArtifact & {
 			})
 		},
 	]
-}).artifact]
+}).tasks

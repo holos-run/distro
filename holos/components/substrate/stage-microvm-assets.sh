@@ -56,10 +56,12 @@ done
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 commit=$(cd "$root" && cue export . -e "clusters.$cluster.pins.substrate.commit" --out text) ||
   die "no cluster $cluster in clusters.cue"
-tree=$root/vendor/substrate
+tree=$root/vendor/substrate/$commit
 tmpl=$tree/manifests/ate-install/sandboxconfig-microvm.yaml.tmpl
 steps=$tree/cmd/ate-setup/internal/steps/microvm.go
 rendered=$root/deploy/clusters/$cluster/components/substrate/sandboxconfig-microvm.yaml
+[[ -f $tree/VENDOR.json ]] ||
+  die "$tree is missing: run go generate ./... from the repository's root"
 vendored=$(jq -r .commit "$tree/VENDOR.json")
 [[ $vendored == "$commit" ]] ||
   die "$tree is Substrate $vendored, but $cluster pins $commit: run go generate ./... from the repository's root"

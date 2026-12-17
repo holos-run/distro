@@ -1,5 +1,9 @@
 ---
 # A maintainer page: kept off holos.run (the docsite contract).
+
+Coder here is demo scaffolding for the AI-native lifecycle demo on marina, not
+part of the Holos product: the product neither installs nor names Coder or
+workspaces, and installs nothing for a product feature from the platform side.
 docsite: false
 ---
 

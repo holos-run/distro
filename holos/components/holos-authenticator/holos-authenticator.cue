@@ -159,7 +159,7 @@ let OIDCNames = {
 // Go's system trust (Deployment, below).
 let CAMount = "/etc/ssl/private-ca"
 
-holos: spec: artifacts: [(#FileArtifact & {
+holos: spec: tasks: (#FileTasks & {
 	files: [for F in [
 		"authenticator.holos.run_backends",
 		if HA.groupGrants.released {"authenticator.holos.run_groupgrants"},
@@ -820,7 +820,7 @@ holos: spec: artifacts: [(#FileArtifact & {
 			}
 		}
 	}
-}).artifact]
+}).tasks
 
 // HealthPort is the manager's probe port, its --health-probe-bind-address
 // default.

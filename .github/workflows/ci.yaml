@@ -102,10 +102,10 @@ jobs:
           done
 
       # holos/vendor/ holds other projects' code, such as the Substrate
-      # fork's files in holos/vendor/substrate: gofmt skips it. go build and
-      # go vet need no such rule: a pattern with ... never matches a
-      # directory named vendor, and the Substrate tree has the fork's go.mod
-      # too.
+      # fork's files in holos/vendor/substrate/<commit>: gofmt skips it. go
+      # build and go vet need no such rule: a pattern with ... never matches
+      # a directory named vendor, and each Substrate tree has the fork's
+      # go.mod too.
       - name: gofmt
         run: |
           unformatted="$(find . -path ./holos/vendor -prune -o -name '*.go' -type f -exec gofmt -l {} +)"
@@ -160,7 +160,8 @@ jobs:
       # the module, which this job has not got, so they run only with
       # RENDERTEST_TOOLS=1, which the Render job sets (its rendertest step).
       # TestRouterAdmitsProxyClient runs here: it reads the committed render
-      # and the vendored Substrate tree, holos/vendor/substrate.
+      # and each cluster's vendored Substrate tree,
+      # holos/vendor/substrate/<commit>.
       # TestProviderInterface needs cue alone, which this job has not got,
       # so it is skipped here too and runs in the Render job's rendertest step.
       # cmd/render's TestSiteRender renders with the tools too, and is
@@ -420,13 +421,15 @@ jobs:
           cue version | head -1
           go version
 
-      # The substrate component renders every cluster from the Substrate
-      # fork's files in holos/vendor/substrate, committed at the commit
-      # every cluster pins. go generate ./... writes the tree from the pins
-      # (holos/generate.go, cmd/vendor-substrate): it downloads the fork's
-      # archive at the commit, so a tree edited by hand, or left behind by a
-      # pin moved without it, shows as a change here. The render checks the
-      # tree's recorded commit against each pin as well. go generate ./...
+      # The substrate component renders each cluster from the Substrate
+      # fork's files in holos/vendor/substrate/<commit>, committed once for
+      # each commit a cluster pins. go generate ./... writes the trees from
+      # the pins (holos/generate.go, cmd/vendor-substrate): it downloads the
+      # fork's archive at each commit, so a tree edited by hand, missing for
+      # a pin moved without it, or left behind for a commit no cluster pins,
+      # shows as a change here, and it fails when a pinned commit has no
+      # input in holos/components/substrate/upstream. The render checks that
+      # each pin has a tree as well. go generate ./...
       # also writes the front matter of docs/capabilities/<slug>.md from
       # holos/capabilities (cmd/capability-pages), so a page out of step with
       # the CUE shows as a change here too.
@@ -605,7 +608,7 @@ jobs:
       # TestRouterAdmitsProxyClient runs in the Go job, and here as well,
       # on the fresh render: every cluster's router admits the identity
       # kubectl ate proxy presents at the cluster's pin, read from the
-      # vendored Substrate tree.
+      # cluster's vendored Substrate tree.
       #
       # TestProviderInterface runs here too. It vets toy providers and toy
       # kinds against the provider interface, holos/providers/apps, which the

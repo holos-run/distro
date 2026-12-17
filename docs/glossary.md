@@ -264,8 +264,8 @@ details live in [holos/README.md](../holos/README.md), linked from each entry.
 **Agent Substrate**, **Substrate**
 : The upstream project agent-substrate/substrate, Go module `go.ate.dev/substrate`, which runs
   agents as actors in gVisor sandboxes. The distro builds it from the fork holos-run/substrate, at
-  the commit every cluster pins, whose files the platform reads are vendored at
-  `holos/vendor/substrate` by `go generate ./...` ([the forks](forks.md), [Substrate](../holos/README.md#substrate)). Its names start with `ate`.
+  the commit each cluster pins, whose files the platform reads are vendored at
+  `holos/vendor/substrate/<commit>`, one tree per pinned commit, by `go generate ./...` ([the forks](forks.md), [Substrate](../holos/README.md#substrate)). Its names start with `ate`.
 
 **atespace**
 : Substrate's tenant: a named group of actor templates and actors, such as `demo` or `kagent`. It

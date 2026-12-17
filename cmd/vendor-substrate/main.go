@@ -1,29 +1,39 @@
-// Command vendor-substrate writes holos/vendor/substrate/, the files of
-// holos-run/substrate, the fork of Agent Substrate, that the platform reads,
-// at the commit every cluster pins (pins.substrate.commit in
+// Command vendor-substrate writes holos/vendor/substrate/<commit>/, the files
+// of holos-run/substrate, the fork of Agent Substrate, that the platform reads,
+// once for each commit a cluster pins (pins.substrate.commit in
 // holos/pins/<cluster>.cue). go generate runs it, from the directive in
 // holos/generate.go:
 //
 //	go generate ./...
 //
-// It reads the pins with cue export, and refuses pins that name more than one
-// commit, since there is one tree. It downloads GitHub's archive of the fork
-// at the commit (the fork's module path, go.ate.dev/substrate, resolves to
-// upstream, so go mod download cannot), writes the files vendored names into
-// holos/vendor/substrate/, removes every other file there, and records the
-// repository, the commit and each file's sha256 in VENDOR.json beside them.
-// The render reads that record, and fails when a cluster's pin is not its
-// commit (holos/platform/platform.cue).
+// It reads the pins with cue export. For each commit they name, it downloads
+// GitHub's archive of the fork at the commit (the fork's module path,
+// go.ate.dev/substrate, resolves to upstream, so go mod download cannot),
+// writes the files vendored names into holos/vendor/substrate/<commit>/,
+// removes every other file there, and records the repository, the commit and
+// each file's sha256 in VENDOR.json beside them. It then removes everything in
+// holos/vendor/substrate/ that is not the tree of a pinned commit, so the
+// tree of a commit the last cluster moved off goes with the move. Each cluster
+// renders from the tree of its own pin, so a pull request that moves one
+// cluster's pin moves that cluster alone. The render reads each record, and
+// fails when a cluster's pin has no tree (holos/platform/platform.cue).
 //
-// With -check it writes nothing: it compares the tree with what it would
+// The substrate component's input is one kustomization per pinned commit,
+// holos/components/substrate/upstream/<commit>/kustomization.yaml, written by
+// hand, since a commit may add or drop a file the input lists. It fails, after
+// it writes the trees, when a pinned commit has no input or an input is of a
+// commit no cluster pins.
+//
+// With -check it writes nothing: it compares the trees with what it would
 // write and exits 1, naming each file that differs, when they are not the
 // same.
 //
 // With -source it writes nothing in the repository either: it makes sure the
-// fork's whole source at the pinned commit is in the user's cache, the
+// fork's whole source at a pinned commit is in the user's cache, the
 // directory tidepool builds ate-setup and kubectl-ate in
 // (substratesrc.Cache), and prints that directory, for a person who builds
-// them by hand (holos/README.md, Substrate).
+// them by hand (holos/README.md, Substrate). The commit is the one -cluster
+// pins, or the one every cluster pins when -cluster is not given.
 //
 // It finds the repository's root from its working directory, upward, as the
 // directory whose go.mod is module go.holos.run/distro, so it runs from the
@@ -59,10 +69,15 @@ import (
 // module is the distro's module path, which marks the repository's root.
 const module = "go.holos.run/distro"
 
-// treeDir is the vendored tree, from the repository's root.
-const treeDir = "holos/vendor/substrate"
+// treesDir holds the vendored trees, one per pinned commit, each in a
+// directory named for its commit, from the repository's root.
+const treesDir = "holos/vendor/substrate"
 
-// recordFile is the record of what the tree holds, in the tree.
+// inputDir holds the substrate component's input, one kustomization per
+// pinned commit, from the repository's root.
+const inputDir = "holos/components/substrate/upstream"
+
+// recordFile is the record of what a tree holds, in the tree.
 const recordFile = "VENDOR.json"
 
 // vendoredDirs are the directories of the fork whose every file is vendored,
@@ -130,13 +145,14 @@ const timeout = 10 * time.Minute
 
 func main() {
 	check := flag.Bool("check", false, "write nothing; exit 1 naming each file that differs from what would be written")
-	source := flag.Bool("source", false, "write nothing in the repository; fetch the fork's whole source at the pin into the user's cache, and print its directory")
+	source := flag.Bool("source", false, "write nothing in the repository; fetch the fork's whole source at a pin into the user's cache, and print its directory")
+	cluster := flag.String("cluster", "", "with -source, the cluster whose pin to fetch; needed when the clusters pin more than one commit")
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "usage: vendor-substrate [-check | -source]\n\nIt writes %s/ from holos-run/substrate at the commit every cluster pins.\n\n", treeDir)
+		fmt.Fprintf(flag.CommandLine.Output(), "usage: vendor-substrate [-check | -source [-cluster <name>]]\n\nIt writes %s/<commit>/ from holos-run/substrate for each commit a cluster pins.\n\n", treesDir)
 		flag.PrintDefaults()
 	}
 	flag.Parse()
-	if flag.NArg() != 0 || (*check && *source) {
+	if flag.NArg() != 0 || (*check && *source) || (*cluster != "" && !*source) {
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -144,13 +160,13 @@ func main() {
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	if err := run(ctx, *check, *source, os.Stdout); err != nil {
+	if err := run(ctx, *check, *source, *cluster, os.Stdout); err != nil {
 		fmt.Fprintf(os.Stderr, "vendor-substrate: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, check, source bool, out io.Writer) error {
+func run(ctx context.Context, check, source bool, cluster string, out io.Writer) error {
 	wd, err := os.Getwd()
 	if err != nil {
 		return err
@@ -159,15 +175,19 @@ func run(ctx context.Context, check, source bool, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	pins, err := exportPins(ctx, root)
+	data, err := exportPins(ctx, root)
 	if err != nil {
 		return err
 	}
-	commit, err := pinnedCommit(pins)
+	pins, err := pinnedCommits(data)
 	if err != nil {
 		return err
 	}
 	if source {
+		commit, err := sourceCommit(pins, cluster)
+		if err != nil {
+			return err
+		}
 		dir, err := substratesrc.Cache(ctx, nil, commit)
 		if err != nil {
 			return err
@@ -175,31 +195,112 @@ func run(ctx context.Context, check, source bool, out io.Writer) error {
 		fmt.Fprintln(out, dir)
 		return nil
 	}
-	body, err := substratesrc.Open(ctx, nil, commit)
-	if err != nil {
-		return err
-	}
-	defer body.Close()
-	want, err := collect(body, commit)
-	if err != nil {
-		return err
-	}
-	dir := filepath.Join(root, filepath.FromSlash(treeDir))
-	if check {
-		diffs, err := compare(dir, want)
+	trees := filepath.Join(root, filepath.FromSlash(treesDir))
+	var diffs []string
+	for _, commit := range slices.Sorted(maps.Keys(pins)) {
+		want, err := fetch(ctx, commit)
 		if err != nil {
 			return err
 		}
-		if len(diffs) > 0 {
-			return fmt.Errorf("%s is not holos-run/substrate at %s; run go generate ./...:\n  %s", treeDir, commit, strings.Join(diffs, "\n  "))
+		dir := filepath.Join(trees, commit)
+		tree := treesDir + "/" + commit
+		if check {
+			d, err := compare(dir, want)
+			if err != nil {
+				return err
+			}
+			for _, diff := range d {
+				diffs = append(diffs, tree+": "+diff)
+			}
+			continue
 		}
-		fmt.Fprintf(out, "vendor-substrate: %s is holos-run/substrate at %s\n", treeDir, commit)
-		return nil
+		if err := write(dir, want); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "vendor-substrate: wrote %s from holos-run/substrate at %s, %d files, for %s\n", tree, commit, len(want)-1, strings.Join(pins[commit], ", "))
 	}
-	if err := write(dir, want); err != nil {
+	stale, err := unpinned(trees, pins)
+	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "vendor-substrate: wrote %s from holos-run/substrate at %s, %d files\n", treeDir, commit, len(want)-1)
+	for _, name := range stale {
+		if check {
+			diffs = append(diffs, "not pinned: "+treesDir+"/"+name)
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(trees, name)); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "vendor-substrate: removed %s/%s, which no cluster pins\n", treesDir, name)
+	}
+	if len(diffs) > 0 {
+		return fmt.Errorf("%s is not holos-run/substrate at the pinned commits; run go generate ./...:\n  %s", treesDir, strings.Join(diffs, "\n  "))
+	}
+	if err := checkInputs(filepath.Join(root, filepath.FromSlash(inputDir)), pins); err != nil {
+		return err
+	}
+	if check {
+		for _, commit := range slices.Sorted(maps.Keys(pins)) {
+			fmt.Fprintf(out, "vendor-substrate: %s/%s is holos-run/substrate at %s, for %s\n", treesDir, commit, commit, strings.Join(pins[commit], ", "))
+		}
+	}
+	return nil
+}
+
+// fetch downloads the archive of the fork at commit and returns the files its
+// tree holds, as collect does.
+func fetch(ctx context.Context, commit string) (map[string][]byte, error) {
+	body, err := substratesrc.Open(ctx, nil, commit)
+	if err != nil {
+		return nil, err
+	}
+	defer body.Close()
+	return collect(body, commit)
+}
+
+// unpinned is the name of each entry in trees that is not the tree of a
+// commit in pins, sorted, or none when trees does not exist. A file there,
+// such as one left from when trees held a single tree, is not a tree.
+func unpinned(trees string, pins map[string][]string) ([]string, error) {
+	entries, err := os.ReadDir(trees)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		if _, ok := pins[e.Name()]; ok && e.IsDir() {
+			continue
+		}
+		names = append(names, e.Name())
+	}
+	return names, nil
+}
+
+// checkInputs fails when a commit in pins has no kustomization in dir, the
+// substrate component's input, or when dir holds an input of a commit no
+// cluster pins. The input is written by hand: a bump copies the input of the
+// commit it replaces and adds or drops what the new commit changed.
+func checkInputs(dir string, pins map[string][]string) error {
+	var problems []string
+	for _, commit := range slices.Sorted(maps.Keys(pins)) {
+		if _, err := os.Stat(filepath.Join(dir, commit, "kustomization.yaml")); err != nil {
+			problems = append(problems, fmt.Sprintf("%s pins %s, but %s/%s/kustomization.yaml is missing: copy the input of the commit it replaces, and add or drop what the new commit changed", strings.Join(pins[commit], ", "), commit, inputDir, commit))
+		}
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if _, ok := pins[e.Name()]; !ok {
+			problems = append(problems, fmt.Sprintf("%s/%s is not the input of a commit a cluster pins: remove it", inputDir, e.Name()))
+		}
+	}
+	if len(problems) > 0 {
+		return errors.New(strings.Join(problems, "\n"))
+	}
 	return nil
 }
 
@@ -249,18 +350,19 @@ func exportPins(ctx context.Context, root string) ([]byte, error) {
 	return data, nil
 }
 
-// pinnedCommit is the Substrate commit every cluster in pins, cue's JSON of
-// the pins package's pins, pins. A cluster with no substrate pin is left out,
-// as platform/platform.cue leaves it out. Clusters on different commits are an
-// error that names each, since there is one vendored tree.
-func pinnedCommit(pins []byte) (string, error) {
+// pinnedCommits maps each Substrate commit a cluster pins in pins, cue's JSON
+// of the pins package's pins, to the sorted names of the clusters that pin
+// it. A cluster with no substrate pin is left out, as
+// platform/platform.cue leaves it out. A commit that is not a full commit SHA
+// is an error, and so are pins that name no commit.
+func pinnedCommits(pins []byte) (map[string][]string, error) {
 	var clusters map[string]struct {
 		Substrate struct {
 			Commit string `json:"commit"`
 		} `json:"substrate"`
 	}
 	if err := json.Unmarshal(pins, &clusters); err != nil {
-		return "", fmt.Errorf("the pins: %w", err)
+		return nil, fmt.Errorf("the pins: %w", err)
 	}
 	byCommit := map[string][]string{}
 	for _, name := range slices.Sorted(maps.Keys(clusters)) {
@@ -268,24 +370,39 @@ func pinnedCommit(pins []byte) (string, error) {
 		if c == "" {
 			continue
 		}
+		if !substratesrc.ValidCommit(c) {
+			return nil, fmt.Errorf("%s's substrate.commit %q is not a full commit SHA", name, c)
+		}
 		byCommit[c] = append(byCommit[c], name)
 	}
-	switch len(byCommit) {
-	case 0:
-		return "", errors.New("no cluster pins a Substrate commit")
-	case 1:
-		for c := range byCommit {
-			if !substratesrc.ValidCommit(c) {
-				return "", fmt.Errorf("substrate.commit %q is not a full commit SHA", c)
+	if len(byCommit) == 0 {
+		return nil, errors.New("no cluster pins a Substrate commit")
+	}
+	return byCommit, nil
+}
+
+// sourceCommit is the commit -source fetches: the one cluster pins, or, with
+// no cluster, the one every cluster pins. Clusters on different commits with
+// no cluster are an error that names each.
+func sourceCommit(pins map[string][]string, cluster string) (string, error) {
+	if cluster != "" {
+		for commit, names := range pins {
+			if slices.Contains(names, cluster) {
+				return commit, nil
 			}
-			return c, nil
+		}
+		return "", fmt.Errorf("no cluster %s pins a Substrate commit", cluster)
+	}
+	if len(pins) == 1 {
+		for commit := range pins {
+			return commit, nil
 		}
 	}
 	var each []string
-	for _, c := range slices.Sorted(maps.Keys(byCommit)) {
-		each = append(each, fmt.Sprintf("%s pins %s", strings.Join(byCommit[c], ", "), c))
+	for _, c := range slices.Sorted(maps.Keys(pins)) {
+		each = append(each, fmt.Sprintf("%s pins %s", strings.Join(pins[c], ", "), c))
 	}
-	return "", fmt.Errorf("the clusters pin more than one Substrate commit, and %s holds one: %s; give every cluster the same pins.substrate", treeDir, strings.Join(each, "; "))
+	return "", fmt.Errorf("the clusters pin more than one Substrate commit: %s; name one with -cluster", strings.Join(each, "; "))
 }
 
 // collect reads the archive of the fork at commit from r and returns the

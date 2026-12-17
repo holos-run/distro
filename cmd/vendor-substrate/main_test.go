@@ -209,26 +209,89 @@ func TestWriteAndCompare(t *testing.T) {
 	}
 }
 
-func TestPinnedCommit(t *testing.T) {
+const otherCommit = "e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8"
+
+func TestPinnedCommits(t *testing.T) {
 	one := `{"marina":{"substrate":{"commit":"` + testCommit + `"}},"tidepool":{"substrate":{"commit":"` + testCommit + `"}}}`
-	if got, err := pinnedCommit([]byte(one)); err != nil || got != testCommit {
-		t.Fatalf("pinnedCommit = %q, %v", got, err)
+	got, err := pinnedCommits([]byte(one))
+	if err != nil || len(got) != 1 || !slices.Equal(got[testCommit], []string{"marina", "tidepool"}) {
+		t.Fatalf("pinnedCommits = %v, %v", got, err)
 	}
-	two := `{"marina":{"substrate":{"commit":"` + testCommit + `"}},"treasury":{"substrate":{"commit":"e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8"}},"tidepool":{"substrate":{"commit":"e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8"}}}`
-	_, err := pinnedCommit([]byte(two))
-	if err == nil || !strings.Contains(err.Error(), "marina pins "+testCommit) || !strings.Contains(err.Error(), "tidepool, treasury pins e54c359a11c9ed30e0fff6bfbaa2ee2665d809b8") {
-		t.Fatalf("pinnedCommit of two commits: %v", err)
+	two := `{"marina":{"substrate":{"commit":"` + testCommit + `"}},"treasury":{"substrate":{"commit":"` + otherCommit + `"}},"tidepool":{"substrate":{"commit":"` + otherCommit + `"}}}`
+	got, err = pinnedCommits([]byte(two))
+	if err != nil || len(got) != 2 || !slices.Equal(got[testCommit], []string{"marina"}) || !slices.Equal(got[otherCommit], []string{"tidepool", "treasury"}) {
+		t.Fatalf("pinnedCommits of two commits = %v, %v", got, err)
 	}
-	if _, err := pinnedCommit([]byte(`{"marina":{"substrate":{"commit":"main"}}}`)); err == nil {
-		t.Fatal("pinnedCommit took a branch name")
+	if _, err := pinnedCommits([]byte(`{"marina":{"substrate":{"commit":"main"}}}`)); err == nil || !strings.Contains(err.Error(), "marina's substrate.commit") {
+		t.Fatalf("pinnedCommits took a branch name: %v", err)
 	}
 	// A cluster with no substrate pin is left out, as the platform leaves it
 	// out; with none at all there is no commit.
-	if got, err := pinnedCommit([]byte(`{"marina":{"substrate":{"commit":"` + testCommit + `"}},"bare":{}}`)); err != nil || got != testCommit {
-		t.Fatalf("pinnedCommit with a cluster without a pin = %q, %v", got, err)
+	if got, err := pinnedCommits([]byte(`{"marina":{"substrate":{"commit":"` + testCommit + `"}},"bare":{}}`)); err != nil || !slices.Equal(got[testCommit], []string{"marina"}) || len(got) != 1 {
+		t.Fatalf("pinnedCommits with a cluster without a pin = %v, %v", got, err)
 	}
-	if _, err := pinnedCommit([]byte(`{"marina":{}}`)); err == nil {
-		t.Fatal("pinnedCommit found a commit no cluster pins")
+	if _, err := pinnedCommits([]byte(`{"marina":{}}`)); err == nil {
+		t.Fatal("pinnedCommits found a commit no cluster pins")
+	}
+}
+
+func TestSourceCommit(t *testing.T) {
+	one := map[string][]string{testCommit: {"marina", "tidepool"}}
+	if got, err := sourceCommit(one, ""); err != nil || got != testCommit {
+		t.Fatalf("sourceCommit of one commit = %q, %v", got, err)
+	}
+	two := map[string][]string{testCommit: {"marina"}, otherCommit: {"tidepool", "treasury"}}
+	_, err := sourceCommit(two, "")
+	if err == nil || !strings.Contains(err.Error(), "marina pins "+testCommit) || !strings.Contains(err.Error(), "tidepool, treasury pins "+otherCommit) || !strings.Contains(err.Error(), "-cluster") {
+		t.Fatalf("sourceCommit of two commits: %v", err)
+	}
+	if got, err := sourceCommit(two, "treasury"); err != nil || got != otherCommit {
+		t.Fatalf("sourceCommit of treasury = %q, %v", got, err)
+	}
+	if _, err := sourceCommit(two, "nowhere"); err == nil {
+		t.Fatal("sourceCommit found a pin for a cluster that has none")
+	}
+}
+
+func TestUnpinned(t *testing.T) {
+	trees := filepath.Join(t.TempDir(), "substrate")
+	if got, err := unpinned(trees, nil); err != nil || got != nil {
+		t.Fatalf("unpinned of no directory = %v, %v", got, err)
+	}
+	// The tree of a pinned commit stays; the tree of another commit, and the
+	// files of the single tree there was before, go.
+	for _, p := range []string{testCommit + "/go.mod", otherCommit + "/go.mod", "VENDOR.json", "manifests/ate-install/base/kustomization.yaml"} {
+		path := filepath.Join(trees, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := unpinned(trees, map[string][]string{testCommit: {"marina"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"VENDOR.json", otherCommit, "manifests"}; !slices.Equal(got, want) {
+		t.Fatalf("unpinned = %v, want %v", got, want)
+	}
+}
+
+func TestCheckInputs(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, testCommit), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, testCommit, "kustomization.yaml"), []byte("resources: []\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkInputs(dir, map[string][]string{testCommit: {"marina"}}); err != nil {
+		t.Fatalf("checkInputs of the input of every pin: %v", err)
+	}
+	err := checkInputs(dir, map[string][]string{otherCommit: {"tidepool"}})
+	if err == nil || !strings.Contains(err.Error(), "tidepool pins "+otherCommit) || !strings.Contains(err.Error(), testCommit+" is not the input of a commit a cluster pins") {
+		t.Fatalf("checkInputs of a missing and a stale input: %v", err)
 	}
 }
 
@@ -238,7 +301,7 @@ func TestFindRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The vendored tree's own go.mod, another module, is not the root.
-	sub := filepath.Join(root, "holos", "vendor", "substrate")
+	sub := filepath.Join(root, "holos", "vendor", "substrate", testCommit)
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}

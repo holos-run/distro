@@ -43,7 +43,7 @@ let SM = SecretsManager
 let Managed = {"app.kubernetes.io/managed-by": "holos.run"}
 let Keep = {"argocd.argoproj.io/sync-options": "Prune=false,Delete=false"}
 
-holos: spec: artifacts: [(#ResourcesArtifact & {
+holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
 		// The organizations and projects git owns (SecretsManager.git) are
 		// the server's own keys (console/resolver, metadata domain
@@ -145,4 +145,4 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 		}
 	}
-}).artifact]
+}).tasks

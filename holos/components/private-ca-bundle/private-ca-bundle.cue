@@ -12,7 +12,7 @@ package holos
 //
 // Applied once trust-manager is running, since its CRD defines Bundle.
 
-holos: spec: artifacts: [(#ResourcesArtifact & {
+holos: spec: tasks: (#ResourcesTasks & {
 	resources: Bundle: (PrivateCA.bundle): spec: {
 		sources: [{
 			secret: {
@@ -22,4 +22,4 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		}]
 		target: configMap: key: PrivateCA.bundleKey
 	}
-}).artifact]
+}).tasks

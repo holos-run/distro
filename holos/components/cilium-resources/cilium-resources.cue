@@ -23,7 +23,7 @@ let rest = [
 	},
 ]
 
-holos: spec: artifacts: [(#ResourcesArtifact & {
+holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
 		if Cluster.ingress.loadBalancer != _|_ {
 			// The cluster's block of the site's ingress range, as two pools that
@@ -99,4 +99,4 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			ingress: [{fromCIDR: ["169.254.7.127/32"]}]
 		}
 	}
-}).artifact]
+}).tasks
