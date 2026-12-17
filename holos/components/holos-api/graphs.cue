@@ -6,12 +6,15 @@ import (
 	"strings"
 )
 
-// The graphs of the Holos API's data services (HolosAPI.dataServices,
-// components/holos-api.cue): one KRO ResourceGraphDefinition for each of
-// PostgresInstanceGraph and ValkeyInstanceGraph, namespaced instances that
-// holos-api writes beside each PostgresInstance and ValkeyInstance record of
-// a project, and everything that lets KRO expand them and holds what it
-// writes:
+// The graphs of the Holos API (HolosAPI.graphs, components/holos-api.cue):
+// its data services' (HolosAPI.dataServices), one KRO
+// ResourceGraphDefinition for each of PostgresInstanceGraph and
+// ValkeyInstanceGraph, namespaced instances that holos-api writes beside each
+// PostgresInstance and ValkeyInstance record of a project, and the Claude
+// kinds' (HolosAPI.claude, claude.cue), ClaudeToolsGraph, ClaudeWorkspaceGraph
+// and ClaudeAgentGraph, which holos-api writes for each layer or stack of a
+// graph-backed kind; and everything that lets KRO expand them and holds what
+// it writes:
 //
 //   - KRO's access to the graphs' kinds and to their children's kinds,
 //     ClusterRoles that aggregate into KRO's own (components/kro);
@@ -20,11 +23,12 @@ import (
 //     definition renders, in the graph's own namespace, and one that
 //     refuses any other instance's child of a kind only compositions'
 //     children may be;
-//   - the two CertificateRequestPolicies that approve each instance's CA
-//     and server certificate, in a project's namespace alone, and the role
-//     that lets cert-manager use them (components/private-ca).
+//   - the two CertificateRequestPolicies that approve each data service
+//     instance's CA and server certificate, in a project's namespace alone,
+//     and the role that lets cert-manager use them (components/private-ca).
 //
-// Each instance, named N by holos-api (a prefix and a hash of its project
+// The rest of this comment is the data services'; claude.cue says what the
+// Claude kinds' definitions make. Each data service instance, named N by holos-api (a prefix and a hash of its project
 // and ID), is in its project's namespace:
 //
 //   - a self-signed Issuer N-selfsigned, which makes the CA N-ca, whose
@@ -71,11 +75,12 @@ import (
 // The definitions add no AuthorizationPolicy.
 
 let DS = HolosAPI.dataServices
+let HG = HolosAPI.graphs
 
 // GraphResources are what the component renders for the graphs, where
-// HolosAPI.dataServices.enabled; nothing otherwise.
+// HolosAPI.graphs.enabled; nothing otherwise.
 _GraphResources: {
-	if DS.enabled {
+	if HG.enabled {
 		for G in Graphs {
 			ResourceGraphDefinition: (G.definition): {
 				metadata: labels: "holos.run/component": "holos-api"
@@ -117,15 +122,15 @@ _GraphResources: {
 			}]
 		}
 
-		ValidatingAdmissionPolicy: (DS.guard): {
+		ValidatingAdmissionPolicy: (HG.guard): {
 			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 			spec: Guard
 		}
-		ValidatingAdmissionPolicy: (DS.kindsGuard): {
+		ValidatingAdmissionPolicy: (HG.kindsGuard): {
 			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 			spec: KindsGuard
 		}
-		for P in [DS.guard, DS.kindsGuard] {
+		for P in [HG.guard, HG.kindsGuard] {
 			ValidatingAdmissionPolicyBinding: (P): {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 				spec: {
@@ -135,24 +140,26 @@ _GraphResources: {
 			}
 		}
 
-		CertificateRequestPolicy: CertificatePolicies
-		ClusterRole: "approver-policy:holos-api": rules: [{
-			apiGroups: ["policy.cert-manager.io"]
-			resources: ["certificaterequestpolicies"]
-			verbs: ["use"]
-			resourceNames: list.SortStrings([for N, _ in CertificatePolicies {N}])
-		}]
-		ClusterRoleBinding: "approver-policy:holos-api": {
-			roleRef: {
-				apiGroup: "rbac.authorization.k8s.io"
-				kind:     "ClusterRole"
-				name:     "approver-policy:holos-api"
-			}
-			subjects: [{
-				kind:      "ServiceAccount"
-				name:      PrivateCA.certManager.name
-				namespace: PrivateCA.certManager.namespace
+		if DS.enabled {
+			CertificateRequestPolicy: CertificatePolicies
+			ClusterRole: "approver-policy:holos-api": rules: [{
+				apiGroups: ["policy.cert-manager.io"]
+				resources: ["certificaterequestpolicies"]
+				verbs: ["use"]
+				resourceNames: list.SortStrings([for N, _ in CertificatePolicies {N}])
 			}]
+			ClusterRoleBinding: "approver-policy:holos-api": {
+				roleRef: {
+					apiGroup: "rbac.authorization.k8s.io"
+					kind:     "ClusterRole"
+					name:     "approver-policy:holos-api"
+				}
+				subjects: [{
+					kind:      "ServiceAccount"
+					name:      PrivateCA.certManager.name
+					namespace: PrivateCA.certManager.namespace
+				}]
+			}
 		}
 	}
 }
@@ -405,8 +412,12 @@ let Project = #"string | required=true immutable=true maxLength=63 pattern="^[a-
 let Instance = #"string | required=true immutable=true maxLength=63 pattern="^[a-z]([-a-z0-9]*[a-z0-9])?$" description="The record's name, the instance's ID in the API.""#
 let Quantity = "^[1-9][0-9]*(Mi|Gi|Ti)$"
 
-// Graphs are the two definitions.
-let Graphs = [Postgres, Valkey]
+// Graphs are the definitions: the data services' two and the Claude kinds'
+// three (claude.cue), each where it is on.
+let Graphs = list.Concat([
+	[if DS.enabled for G in [Postgres, Valkey] {G}],
+	[if HolosAPI.claude.enabled for G in _ClaudeGraphs {G}],
+])
 
 let Postgres = {
 	let P = DS.postgres
@@ -698,6 +709,12 @@ let GraphResourceNames = {
 	Database:       "databases"
 	StatefulSet:    "statefulsets"
 	Service:        "services"
+	ConfigMap:      "configmaps"
+	Deployment:     "deployments"
+	ModelConfig:    "modelconfigs"
+	EgressPolicy:   "egresspolicies"
+	Harness:        "harnesses"
+	Agent:          "agents"
 }
 
 // GroupOf is the API group of an apiVersion.
@@ -744,8 +761,9 @@ let Rules = {
 // Guard is the write guard of the graphs' children: what KRO writes for a
 // graph is a child the definition renders, by group, resource and name, in
 // the graph's own namespace, never an object another writer made, never one
-// Argo CD tracks, and the CA reader's Role and RoleBinding exactly as
-// rendered.
+// Argo CD tracks, and the CA reader's and the credential reader's Role and
+// RoleBinding as rendered.
+let ToolsKind = HolosAPI.claude.tools.kind
 let Guard = {
 	failurePolicy: "Fail"
 	matchConstraints: resourceRules: (Rules & {in: ByGroup}).out
@@ -800,24 +818,31 @@ let Guard = {
 			messageExpression: #"'KRO may not ' + request.operation.lowerAscii() + ' ' + request.resource.resource + ' ' + variables.ns + '/' + request.name + ': Argo CD tracks it'"#
 			reason:            "Forbidden"
 		},
-		// The CA reader's Role reads the server certificate's Secret alone.
+		// A data service's Role, the CA reader's, reads the server
+		// certificate's Secret alone; a Claude tools graph's, the credential
+		// reader's, gets one or two Secrets by name and nothing else, the
+		// two its parameters name (claude.cue).
 		{
 			expression: strings.Join([
 				"request.operation == 'DELETE'",
 				"request.resource.resource != 'roles'",
-				"(size(object.rules) == 1 && object.rules[0].apiGroups == [''] && object.rules[0].resources == ['secrets'] && object.rules[0].?resourceNames.orValue([]) == [variables.graph + '-tls'] && object.rules[0].verbs == ['get'])",
+				"(variables.kind != '\(ToolsKind)' && size(object.rules) == 1 && object.rules[0].apiGroups == [''] && object.rules[0].resources == ['secrets'] && object.rules[0].?resourceNames.orValue([]) == [variables.graph + '-tls'] && object.rules[0].verbs == ['get'])",
+				"(variables.kind == '\(ToolsKind)' && size(object.rules) == 1 && object.rules[0].apiGroups == [''] && object.rules[0].resources == ['secrets'] && size(object.rules[0].?resourceNames.orValue([])) in [1, 2] && object.rules[0].resourceNames.all(n, n != '') && object.rules[0].verbs == ['get'])",
 			], " || ")
-			messageExpression: #"'KRO may not ' + request.operation.lowerAscii() + ' Role ' + variables.ns + '/' + request.name + ': a graph\'s Role reads the Secret ' + variables.graph + '-tls alone'"#
+			messageExpression: #"'KRO may not ' + request.operation.lowerAscii() + ' Role ' + variables.ns + '/' + request.name + ': ' + (variables.kind == '\#(ToolsKind)' ? 'a Claude tools graph\'s Role gets one or two Secrets by name alone' : 'a graph\'s Role reads the Secret ' + variables.graph + '-tls alone')"#
 			reason:            "Forbidden"
 		},
-		// The CA reader's RoleBinding binds that Role to the reader alone.
+		// A data service's RoleBinding, the CA reader's, binds that Role to
+		// the reader alone; a Claude tools graph's binds its credential
+		// reader to Substrate's credential provider alone.
 		{
 			expression: strings.Join([
 				"request.operation == 'DELETE'",
 				"request.resource.resource != 'rolebindings'",
-				"(object.roleRef.kind == 'Role' && object.roleRef.name == variables.graph + '-ca-reader' && size(object.subjects) == 1 && object.subjects[0].kind == 'ServiceAccount' && object.subjects[0].name == variables.graph + '-ca-reader' && object.subjects[0].?namespace.orValue('') == variables.ns)",
+				"(variables.kind != '\(ToolsKind)' && object.roleRef.kind == 'Role' && object.roleRef.name == variables.graph + '-ca-reader' && size(object.subjects) == 1 && object.subjects[0].kind == 'ServiceAccount' && object.subjects[0].name == variables.graph + '-ca-reader' && object.subjects[0].?namespace.orValue('') == variables.ns)",
+				"(variables.kind == '\(ToolsKind)' && object.roleRef.kind == 'Role' && object.roleRef.name == variables.graph + '-credential-reader' && size(object.subjects) == 1 && object.subjects[0].kind == 'ServiceAccount' && object.subjects[0].name == '\(_ClaudeCredentialProvider)' && object.subjects[0].?namespace.orValue('') == '\(Substrate.namespace)')",
 			], " || ")
-			messageExpression: #"'KRO may not ' + request.operation.lowerAscii() + ' RoleBinding ' + variables.ns + '/' + request.name + ': a graph\'s RoleBinding binds its Role ' + variables.graph + '-ca-reader to its ServiceAccount of that name alone'"#
+			messageExpression: #"'KRO may not ' + request.operation.lowerAscii() + ' RoleBinding ' + variables.ns + '/' + request.name + ': ' + (variables.kind == '\#(ToolsKind)' ? 'a Claude tools graph\'s RoleBinding binds its Role ' + variables.graph + '-credential-reader to \#(Substrate.namespace)/\#(_ClaudeCredentialProvider) alone' : 'a graph\'s RoleBinding binds its Role ' + variables.graph + '-ca-reader to its ServiceAccount of that name alone')"#
 			reason:            "Forbidden"
 		},
 	]

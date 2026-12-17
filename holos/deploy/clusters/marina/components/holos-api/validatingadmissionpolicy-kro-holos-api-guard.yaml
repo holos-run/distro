@@ -10,8 +10,8 @@ spec:
   - expression: request.userInfo.username == 'system:serviceaccount:kro:kro'
     name: kro
   - expression: '(request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
-      in ["PostgresInstanceGraph","ValkeyInstanceGraph"] && (request.operation ==
-      ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      in ["PostgresInstanceGraph","ValkeyInstanceGraph","ClaudeToolsGraph","ClaudeWorkspaceGraph","ClaudeAgentGraph"]
+      && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
       == ''api.holos.run'''
     name: graph-child
   matchConstraints:
@@ -25,8 +25,22 @@ spec:
       - UPDATE
       - DELETE
       resources:
+      - configmaps
       - serviceaccounts
       - services
+    - apiGroups:
+      - api.kagent.dev
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - agents
+      - egresspolicies
+      - harnesses
+      - modelconfigs
     - apiGroups:
       - apps
       apiVersions:
@@ -36,6 +50,7 @@ spec:
       - UPDATE
       - DELETE
       resources:
+      - deployments
       - statefulsets
     - apiGroups:
       - cert-manager.io
@@ -121,22 +136,34 @@ spec:
       '': Argo CD tracks it'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'roles'
-      || (size(object.rules) == 1 && object.rules[0].apiGroups == [''] && object.rules[0].resources
-      == ['secrets'] && object.rules[0].?resourceNames.orValue([]) == [variables.graph
-      + '-tls'] && object.rules[0].verbs == ['get'])
+      || (variables.kind != 'ClaudeToolsGraph' && size(object.rules) == 1 && object.rules[0].apiGroups
+      == [''] && object.rules[0].resources == ['secrets'] && object.rules[0].?resourceNames.orValue([])
+      == [variables.graph + '-tls'] && object.rules[0].verbs == ['get']) || (variables.kind
+      == 'ClaudeToolsGraph' && size(object.rules) == 1 && object.rules[0].apiGroups
+      == [''] && object.rules[0].resources == ['secrets'] && size(object.rules[0].?resourceNames.orValue([]))
+      in [1, 2] && object.rules[0].resourceNames.all(n, n != '') && object.rules[0].verbs
+      == ['get'])
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' Role
-      '' + variables.ns + ''/'' + request.name + '': a graph\''s Role reads the Secret
-      '' + variables.graph + ''-tls alone'''
+      '' + variables.ns + ''/'' + request.name + '': '' + (variables.kind == ''ClaudeToolsGraph''
+      ? ''a Claude tools graph\''s Role gets one or two Secrets by name alone'' :
+      ''a graph\''s Role reads the Secret '' + variables.graph + ''-tls alone'')'
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'rolebindings'
-      || (object.roleRef.kind == 'Role' && object.roleRef.name == variables.graph
-      + '-ca-reader' && size(object.subjects) == 1 && object.subjects[0].kind == 'ServiceAccount'
-      && object.subjects[0].name == variables.graph + '-ca-reader' && object.subjects[0].?namespace.orValue('')
-      == variables.ns)
+      || (variables.kind != 'ClaudeToolsGraph' && object.roleRef.kind == 'Role' &&
+      object.roleRef.name == variables.graph + '-ca-reader' && size(object.subjects)
+      == 1 && object.subjects[0].kind == 'ServiceAccount' && object.subjects[0].name
+      == variables.graph + '-ca-reader' && object.subjects[0].?namespace.orValue('')
+      == variables.ns) || (variables.kind == 'ClaudeToolsGraph' && object.roleRef.kind
+      == 'Role' && object.roleRef.name == variables.graph + '-credential-reader' &&
+      size(object.subjects) == 1 && object.subjects[0].kind == 'ServiceAccount' &&
+      object.subjects[0].name == 'k8s-credential-provider' && object.subjects[0].?namespace.orValue('')
+      == 'ate-system')
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' RoleBinding
-      '' + variables.ns + ''/'' + request.name + '': a graph\''s RoleBinding binds
-      its Role '' + variables.graph + ''-ca-reader to its ServiceAccount of that name
-      alone'''
+      '' + variables.ns + ''/'' + request.name + '': '' + (variables.kind == ''ClaudeToolsGraph''
+      ? ''a Claude tools graph\''s RoleBinding binds its Role '' + variables.graph
+      + ''-credential-reader to ate-system/k8s-credential-provider alone'' : ''a graph\''s
+      RoleBinding binds its Role '' + variables.graph + ''-ca-reader to its ServiceAccount
+      of that name alone'')'
     reason: Forbidden
   variables:
   - expression: 'request.operation == ''DELETE'' ? oldObject : object'
@@ -158,7 +185,7 @@ spec:
     name: kind
   - expression: 'has(request.namespace) ? request.namespace : '''''
     name: ns
-  - expression: '{"PostgresInstanceGraph":[{"group":"cert-manager.io","resource":"issuers","suffix":"-selfsigned"},{"group":"cert-manager.io","resource":"certificates","suffix":"-ca"},{"group":"cert-manager.io","resource":"issuers","suffix":"-ca"},{"group":"cert-manager.io","resource":"certificates","suffix":"-tls"},{"group":"generators.external-secrets.io","resource":"passwords","suffix":"-password"},{"group":"","resource":"serviceaccounts","suffix":"-ca-reader"},{"group":"rbac.authorization.k8s.io","resource":"roles","suffix":"-ca-reader"},{"group":"rbac.authorization.k8s.io","resource":"rolebindings","suffix":"-ca-reader"},{"group":"external-secrets.io","resource":"secretstores","suffix":"-ca"},{"group":"external-secrets.io","resource":"externalsecrets","suffix":"-connection"},{"group":"postgresql.cnpg.io","resource":"clusters","suffix":""},{"group":"postgresql.cnpg.io","resource":"databases","suffix":"-app"}],"ValkeyInstanceGraph":[{"group":"cert-manager.io","resource":"issuers","suffix":"-selfsigned"},{"group":"cert-manager.io","resource":"certificates","suffix":"-ca"},{"group":"cert-manager.io","resource":"issuers","suffix":"-ca"},{"group":"cert-manager.io","resource":"certificates","suffix":"-tls"},{"group":"generators.external-secrets.io","resource":"passwords","suffix":"-password"},{"group":"","resource":"serviceaccounts","suffix":"-ca-reader"},{"group":"rbac.authorization.k8s.io","resource":"roles","suffix":"-ca-reader"},{"group":"rbac.authorization.k8s.io","resource":"rolebindings","suffix":"-ca-reader"},{"group":"external-secrets.io","resource":"secretstores","suffix":"-ca"},{"group":"external-secrets.io","resource":"externalsecrets","suffix":"-connection"},{"group":"apps","resource":"statefulsets","suffix":""},{"group":"","resource":"services","suffix":""}]}'
+  - expression: '{"PostgresInstanceGraph":[{"group":"cert-manager.io","resource":"issuers","suffix":"-selfsigned"},{"group":"cert-manager.io","resource":"certificates","suffix":"-ca"},{"group":"cert-manager.io","resource":"issuers","suffix":"-ca"},{"group":"cert-manager.io","resource":"certificates","suffix":"-tls"},{"group":"generators.external-secrets.io","resource":"passwords","suffix":"-password"},{"group":"","resource":"serviceaccounts","suffix":"-ca-reader"},{"group":"rbac.authorization.k8s.io","resource":"roles","suffix":"-ca-reader"},{"group":"rbac.authorization.k8s.io","resource":"rolebindings","suffix":"-ca-reader"},{"group":"external-secrets.io","resource":"secretstores","suffix":"-ca"},{"group":"external-secrets.io","resource":"externalsecrets","suffix":"-connection"},{"group":"postgresql.cnpg.io","resource":"clusters","suffix":""},{"group":"postgresql.cnpg.io","resource":"databases","suffix":"-app"}],"ValkeyInstanceGraph":[{"group":"cert-manager.io","resource":"issuers","suffix":"-selfsigned"},{"group":"cert-manager.io","resource":"certificates","suffix":"-ca"},{"group":"cert-manager.io","resource":"issuers","suffix":"-ca"},{"group":"cert-manager.io","resource":"certificates","suffix":"-tls"},{"group":"generators.external-secrets.io","resource":"passwords","suffix":"-password"},{"group":"","resource":"serviceaccounts","suffix":"-ca-reader"},{"group":"rbac.authorization.k8s.io","resource":"roles","suffix":"-ca-reader"},{"group":"rbac.authorization.k8s.io","resource":"rolebindings","suffix":"-ca-reader"},{"group":"external-secrets.io","resource":"secretstores","suffix":"-ca"},{"group":"external-secrets.io","resource":"externalsecrets","suffix":"-connection"},{"group":"apps","resource":"statefulsets","suffix":""},{"group":"","resource":"services","suffix":""}],"ClaudeToolsGraph":[{"group":"api.kagent.dev","resource":"modelconfigs","suffix":""},{"group":"api.kagent.dev","resource":"egresspolicies","suffix":"-github"},{"group":"api.kagent.dev","resource":"egresspolicies","suffix":"-github-api"},{"group":"rbac.authorization.k8s.io","resource":"roles","suffix":"-credential-reader"},{"group":"rbac.authorization.k8s.io","resource":"rolebindings","suffix":"-credential-reader"}],"ClaudeWorkspaceGraph":[{"group":"api.kagent.dev","resource":"harnesses","suffix":""}],"ClaudeAgentGraph":[{"group":"api.kagent.dev","resource":"agents","suffix":""},{"group":"","resource":"configmaps","suffix":"-a2a"},{"group":"apps","resource":"deployments","suffix":"-a2a"},{"group":"","resource":"services","suffix":"-a2a"}]}'
     name: children
   - expression: '(variables.kind in variables.children ? variables.children[variables.kind]
       : []).exists(c, c.group == request.resource.group && c.resource == request.resource.resource

@@ -21,7 +21,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/configmap: 2c58ddc07a6e7de26a6d9edf293661c84409c3e4231c2be155f5f829a2f49628
+        checksum/configmap: 4b37c4fad92de9ee2b4aa37ec21a1951a5b780dbd7357ce9a5477fc7278472d0
       labels:
         app.kubernetes.io/component: controller
         app.kubernetes.io/instance: kagent

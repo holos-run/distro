@@ -12,6 +12,12 @@ rules:
   - postgresinstancegraphs/status
   - valkeyinstancegraphs
   - valkeyinstancegraphs/status
+  - claudetoolsgraphs
+  - claudetoolsgraphs/status
+  - claudeworkspacegraphs
+  - claudeworkspacegraphs/status
+  - claudeagentgraphs
+  - claudeagentgraphs/status
   verbs:
   - get
   - list
