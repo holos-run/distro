@@ -34,8 +34,11 @@ import (
 //     EgressPolicies, with the item agent's prompt; and its A2A front, the
 //     ConfigMap, Deployment and Service N-a2a, an nginx that forwards every
 //     request to kagent's A2A gateway for this one Agent. The Service is the
-//     stack's endpoint, http://N-a2a.<namespace>.svc:80, which the stack
-//     gives as the secret agent, AGENT_URL, to the stacks that depend on it.
+//     stack's endpoint, http://N-a2a.<namespace>.svc:80. The kind gives no
+//     secret to the stacks that depend on it yet: kagent accepts only a
+//     Keycloak ID token of a person, which a stack's actor has none of, so a
+//     dependent could not call the endpoint. A machine path to kagent is
+//     later work.
 //
 // N is the graph's name, which holos-api makes, lg- or sg- and a hash of
 // the project and the record's name, so every child is unique in the
@@ -158,17 +161,8 @@ _ClaudeKinds: {
 				apiVersion: "\(CL.group)/\(CL.version)"
 				kind:       CL.agent.kind
 			}
-			// The stacks that depend on it take its endpoint, the A2A front's
-			// URL.
-			secretsGiven: [{
-				name:        CL.agent.secret
-				description: "The URL of the agent's A2A endpoint in the project's namespace."
-				takerRoles: ["stack"]
-				values: [{
-					name: CL.agent.endpointKey
-					valueFrom: endpoint: true
-				}]
-			}]
+			// No secretsGiven: a dependent stack would get the endpoint and no
+			// token kagent accepts (the comment at the top of this file).
 		}
 	}
 }
@@ -210,6 +204,14 @@ let SecretName = "maxLength=63 pattern=\"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$\""
 let RepoBody = "[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9._-]*"
 let Repo = "^\(RepoBody)$"
 let Branch = "^[A-Za-z0-9][A-Za-z0-9._/-]*$"
+// The fields holos-api writes beside project and instance, declared in every
+// schema so that what it writes is what is stored, and it does not write the
+// instance again at each poll (graphSpec, holos-run/holos-api): secrets, by
+// taken secret's name the Secret's name, and layers, by role the layer's name
+// and graph. LayerRefType is a layer's entry, the custom type LayerRef.
+let Secrets = "map[string]string"
+let LayerRefType = {name: "string", graph: "string"}
+let Layers = "map[string]LayerRef"
 let Columns = [
 	{name: "Project", type: "string", jsonPath: ".spec.project"},
 	{name: "Instance", type: "string", jsonPath: ".spec.instance"},
@@ -233,7 +235,10 @@ let ClaudeTools = {
 				anthropicSecret: #"string | default="claude-anthropic" \#(SecretName) description="The Secret that holds the Anthropic API key under \#(Kagent.modelKey).""#
 				githubSecret:    #"string | default="claude-github" \#(SecretName) description="The Secret that holds the GitHub token under authorization and token.""#
 			}
+			secrets: Secrets
+			layers:  Layers
 		}
+		types: LayerRef: LayerRefType
 		status: modelConfig: "${modelConfig.metadata.name}"
 		additionalPrinterColumns: Columns
 	}
@@ -357,11 +362,14 @@ let ClaudeWorkspace = {
 				mode:            #"string | default="stop" enum="\#(strings.Join(Modes, ","))" description="stop or continue.""#
 				boardRepository: #"string | maxLength=200 pattern="^(\#(RepoBody))?$" description="The planning root's repository, as owner/name, or empty.""#
 				boardRef:        #"string | default="main" maxLength=200 pattern="\#(Branch)" description="The planning root's branch.""#
-				boardRoot:       #"string | default="." maxLength=200 pattern="^[A-Za-z0-9_.-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$" description="The planning root's path in its repository.""#
+				boardRoot:       #"string | default="." maxLength=200 minLength=1 pattern="^[.]?([A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*)?$" description="The planning root's path in its repository.""#
 				boardProject:    #"string | maxLength=200 pattern="^([A-Za-z0-9][A-Za-z0-9_-]*)?$" description="The Planboard project, or empty.""#
 				image:           #"string | default="\#(H.image)" maxLength=512 pattern="^[^ @]+@sha256:[a-f0-9]{64}$" description="The harness image, by digest.""#
 			}
+			secrets: Secrets
+			layers:  Layers
 		}
+		types: LayerRef: LayerRefType
 		status: harness: "${harness.metadata.name}"
 		additionalPrinterColumns: Columns
 	}
@@ -440,6 +448,9 @@ let ClaudeAgent = {
 		spec: {
 			project:  Project
 			instance: Instance
+			// The kind takes no parameters; holos-api writes an empty map.
+			parameters: "map[string]string"
+			secrets:    Secrets
 			layers: {
 				(CL.tools.role):     Layer
 				(CL.workspace.role): Layer

@@ -5,9 +5,6 @@ data:
     adminGroups:
       - /platform/owners
     namespaces:
-      choria:
-        - /projects/choria/roles/owner
-        - /projects/choria/roles/editor
       tax-assistant:
         - /projects/tax-assistant/roles/owner
         - /projects/tax-assistant/roles/editor

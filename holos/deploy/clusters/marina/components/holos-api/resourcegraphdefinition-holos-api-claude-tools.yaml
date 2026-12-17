@@ -116,6 +116,7 @@ spec:
     spec:
       instance: string | required=true immutable=true maxLength=63 pattern="^[a-z]([-a-z0-9]*[a-z0-9])?$"
         description="The layer's or the stack's name, its ID in the API."
+      layers: map[string]LayerRef
       parameters:
         anthropicSecret: string | default="claude-anthropic" maxLength=63 pattern="^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
           description="The Secret that holds the Anthropic API key under ANTHROPIC_API_KEY."
@@ -126,5 +127,10 @@ spec:
           description="The Anthropic model."
       project: string | required=true immutable=true maxLength=63 pattern="^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
         description="The project's ID."
+      secrets: map[string]string
     status:
       modelConfig: ${modelConfig.metadata.name}
+    types:
+      LayerRef:
+        graph: string
+        name: string

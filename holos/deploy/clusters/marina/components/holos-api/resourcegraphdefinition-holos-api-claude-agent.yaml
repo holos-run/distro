@@ -222,8 +222,10 @@ spec:
         workspace:
           graph: string | required=true maxLength=63 description="The layer's graph."
           name: string | required=true maxLength=63 description="The layer's name."
+      parameters: map[string]string
       project: string | required=true immutable=true maxLength=63 pattern="^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
         description="The project's ID."
+      secrets: map[string]string
     status:
       agent: ${agent.metadata.name}
       endpoint: ${'http://' + a2aService.metadata.name + '.' + schema.metadata.namespace

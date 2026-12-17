@@ -22,7 +22,6 @@ spec:
         - key: kubernetes.io/metadata.name
           operator: In
           values:
-          - choria
           - tax-assistant
       podSelector:
         matchLabels:

@@ -11,13 +11,4 @@ spec:
     apiVersion: api.holos.run/v1alpha1
     kind: ClaudeAgentGraph
   role: agent
-  secretsGiven:
-  - description: The URL of the agent's A2A endpoint in the project's namespace.
-    name: agent
-    takerRoles:
-    - stack
-    values:
-    - name: AGENT_URL
-      valueFrom:
-        endpoint: true
   type: Stack

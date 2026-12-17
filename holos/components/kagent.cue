@@ -140,8 +140,8 @@ Kagent: {
 	// workerSelectorForPool). The platform pool's carry kagent's own
 	// namespace, and a label has one value, so each claim gets a pool of its
 	// own: worker, the spec of its runtime's class's pool (source, the
-	// platform's gVisor pool or the microVM class's test pool, substrate.cue),
-	// beside it in ate-workers, named <class>-<claim> and labelled for the
+	// platform's gVisor pool or the microVM class's test pool, substrate.cue)
+	// with one replica, beside it in ate-workers, named <class>-<claim> and labelled for the
 	// claim. A microvm copy selects the class's admin label, as the test
 	// pool does, but carries none of that pool's labels, so a template that
 	// selects the test pool by holos.run/worker-pool does not land on the

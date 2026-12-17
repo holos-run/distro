@@ -494,8 +494,16 @@ _Resources: #Resources & {
 				namespace: P.worker.namespace
 				labels: P.worker.labels & {"holos.run/project": C}
 			}
-			spec: P.source.spec
-			// The copy takes the platform pool's replicas and resources.
+			// The spec of the class's pool, its worker image, node selector
+			// and resources (the microVM test pool sets none, so a claim's
+			// microVM worker takes its node as the test pool's do), with one
+			// worker: a claim's agents are few, and each worker reports its
+			// whole node as its capacity, so more would overcommit the class's
+			// nodes further.
+			spec: {
+				for F, V in P.source.spec if F != "replicas" {(F): V}
+				replicas: 1
+			}
 			// Where sizing.gvisorWorkerMemory gives each platform worker more
 			// than half a node, as on marina, the copy's workers would find no
 			// node with room and stay Pending, so the render refuses a gVisor

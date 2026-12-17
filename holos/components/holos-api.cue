@@ -343,7 +343,9 @@ HolosAPI: #HolosAPI
 	//     from instances of ClaudeWorkspaceGraph;
 	//   - claude-agent, a stack on a tools and a workspace layer: the Agent,
 	//     with the item agent's prompt, and its A2A front, whose Service is
-	//     the stack's endpoint, from instances of ClaudeAgentGraph.
+	//     the stack's endpoint, from instances of ClaudeAgentGraph. It gives
+	//     dependents no secret yet: they would need a token kagent accepts,
+	//     which is later work.
 	//
 	// The kinds' names are the graph kinds' holos-api's ClusterRole lists
 	// (config/rbac): claudetoolsgraphs, claudeworkspacegraphs and
@@ -377,10 +379,6 @@ HolosAPI: #HolosAPI
 			kind:       "ClaudeAgentGraph"
 			plural:     "claudeagentgraphs"
 			definition: "holos-api-claude-agent"
-			// secret is the secret the stack gives the stacks that depend on
-			// it, which holds its endpoint under endpointKey.
-			secret:      "agent"
-			endpointKey: "AGENT_URL"
 			// port is the A2A front's Service's port, which the endpoint
 			// names.
 			port: 80
@@ -724,7 +722,7 @@ if HolosAPI.graphs.enabled {
 		component:   "holos-api"
 		policy:      HolosAPI.graphs.guard
 		kindsPolicy: HolosAPI.graphs.kindsGuard
-		group:       "api.holos.run"
+		group:       HolosAPI.dataServices.group & HolosAPI.claude.group
 		kinds:       HolosAPI.graphs.kinds
 		platformResources: []
 		crds: HolosAPI.graphs.crds

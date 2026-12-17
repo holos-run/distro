@@ -286,10 +286,10 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// renders the claim's worker pool, of its runtime's sandbox class, that
 	// the agents' actors run on. The platform's Claude kinds
 	// (docs/claude-agent-stack.md) make their agents only in such a claim.
-	// They also need holosAPI, through which they are made. False by
-	// default. Each cluster the claim lands on must take kagent with its
-	// authorizer, since a claim's agents are kagent's tenants; otherwise it
-	// fails cue vet and the render with a sentence naming the
+	// False by default. The claim must opt in to the Holos API too, through
+	// which its agents are made, and each cluster it lands on must take
+	// kagent with its authorizer, since a claim's agents are kagent's
+	// tenants; otherwise it fails cue vet and the render with a sentence naming the
 	// claim, the cluster and what is wrong (claimKagent, collections.cue).
 	kagent: *false | true
 

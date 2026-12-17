@@ -8,7 +8,7 @@ metadata:
   name: microvm-tax-assistant
   namespace: ate-workers
 spec:
-  replicas: 2
+  replicas: 1
   sandboxClasses:
   - name: microvm
   template:

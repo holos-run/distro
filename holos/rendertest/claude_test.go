@@ -36,7 +36,7 @@ const (
 // holosAPI.claude: each is graph-backed with a graph kind of api.holos.run
 // that holos-api's ClusterRole may write, and has no containers, data
 // services, egress, credentials or readiness; the layers have their roles;
-// the agent stack gives its endpoint to stacks alone. Every other cluster
+// the agent stack gives no secret to stacks. Every other cluster
 // renders none of them, nor their definitions.
 func TestClaudeKinds(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
@@ -107,16 +107,11 @@ func TestClaudeKinds(t *testing.T) {
 				t.Errorf("%s: holos-api's ClusterRole does not list %s, so it cannot write the graph of %s", cluster, want.plural, name)
 			}
 		}
+		// A dependent stack would get the endpoint and no token kagent
+		// accepts, so the agent gives none yet.
 		if k := kinds["claude-agent"]; k != nil {
-			given, _ := k["spec"].(map[string]any)["secretsGiven"].([]any)
-			if len(given) != 1 {
-				t.Fatalf("%s: claude-agent gives %d secrets, want one", cluster, len(given))
-			}
-			s := given[0].(map[string]any)
-			roles := fmt.Sprint(s["takerRoles"])
-			value := s["values"].([]any)[0].(map[string]any)
-			if roles != "[stack]" || value["name"] != "AGENT_URL" || fmt.Sprint(value["valueFrom"]) != "map[endpoint:true]" {
-				t.Errorf("%s: claude-agent gives %v, want AGENT_URL from its endpoint to the role stack alone", cluster, s)
+			if given, ok := k["spec"].(map[string]any)["secretsGiven"]; ok {
+				t.Errorf("%s: claude-agent gives %v, and no dependent can call its endpoint yet", cluster, given)
 			}
 		}
 	}
@@ -150,12 +145,26 @@ func TestClaudeGraphDefinitions(t *testing.T) {
 			t.Errorf("%s: the definition's scope is %v, want namespaced", name, s)
 		}
 		fields := schema["spec"].(map[string]any)
+		// Every field holos-api writes is declared, so that what it writes
+		// is what is stored and it writes no instance again at each poll
+		// (graphSpec, holos-run/holos-api).
+		for _, f := range []string{"parameters", "secrets", "layers"} {
+			if _, ok := fields[f]; !ok {
+				t.Errorf("%s: spec.%s, which holos-api writes, is not in the schema", name, f)
+			}
+		}
+		if s := fmt.Sprint(fields["secrets"]); s != "map[string]string" {
+			t.Errorf("%s: spec.secrets is %s, want map[string]string", name, s)
+		}
 		for _, f := range []string{"project", "instance"} {
 			if !strings.Contains(fmt.Sprint(fields[f]), "required=true") {
 				t.Errorf("%s: spec.%s is %v, want required", name, f, fields[f])
 			}
 		}
 		params, _ := fields["parameters"].(map[string]any)
+		if params == nil {
+			params = map[string]any{}
+		}
 		kindParams, _ := kinds[name]["spec"].(map[string]any)["parameters"].([]any)
 		var have, wantParams []string
 		for p := range params {
@@ -339,15 +348,16 @@ func TestClaudeGuardCEL(t *testing.T) {
 	refused("a Harness in another namespace", elsewhere, "a graph writes in its own namespace alone")
 }
 
-// TestKagentClaims checks marina's kagent against the claims that opt in
-// with kagent: true, tax-assistant and choria: the controller watches their
+// TestKagentClaims checks marina's kagent against the claim that opts in
+// with kagent: true, tax-assistant: the controller watches their
 // namespaces, the authorization policy grants each one's owners and editors
 // that namespace, the credential provider may resolve each one's references
 // in its own namespace, the controller's NetworkPolicy admits the A2A fronts
 // from those namespaces alone, and each has its placeholder pool and a pool
-// of its class in ate-workers. A claim that does not opt in has none of it.
+// of its class in ate-workers, with one worker. A claim that does not opt
+// in, such as choria, has none of it.
 func TestKagentClaims(t *testing.T) {
-	claims := []string{"choria", "tax-assistant"}
+	claims := []string{"tax-assistant"}
 	kagent := decodeAll(t, filepath.Join("..", "deploy", "clusters", "marina", "components", "kagent"))
 	substrate := decodeAll(t, filepath.Join("..", "deploy", "clusters", "marina", "components", "substrate"))
 	find := func(objs []map[string]any, kind, name, ns string) map[string]any {
@@ -380,15 +390,20 @@ func TestKagentClaims(t *testing.T) {
 		}
 		find(kagent, "WorkerPool", "agents", c)
 		pool := find(kagent, "WorkerPool", "microvm-"+c, "ate-workers")
+		if r := pool["spec"].(map[string]any)["replicas"]; fmt.Sprint(r) != "1" {
+			t.Errorf("the pool of %s has %v workers, want 1", c, r)
+		}
 		labels := meta(pool)["labels"].(map[string]any)
 		if labels["kagent.dev/worker-pool-name"] != "agents" || labels["kagent.dev/worker-pool-namespace"] != c {
 			t.Errorf("the pool of %s carries %v", c, labels)
 		}
 	}
-	if !strings.Contains(from, "values:[choria tax-assistant]") || !strings.Contains(from, "app.kubernetes.io/name:kagent-a2a") {
+	if !strings.Contains(from, "values:[tax-assistant]") || !strings.Contains(from, "app.kubernetes.io/name:kagent-a2a") {
 		t.Errorf("kagent's controller does not admit the claims' A2A fronts: %s", from)
 	}
-	if strings.Contains(authz, "/projects/practice-manager/") || strings.Contains(controller, "- practice-manager\n") {
-		t.Errorf("kagent watches or authorizes practice-manager, which does not opt in")
+	for _, c := range []string{"choria", "practice-manager"} {
+		if strings.Contains(authz, "/projects/"+c+"/") || strings.Contains(controller, "- "+c+"\n") || strings.Contains(policy, "atespace: "+c+"\n") {
+			t.Errorf("kagent watches or authorizes %s, which does not opt in", c)
+		}
 	}
 }

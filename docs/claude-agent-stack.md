@@ -35,8 +35,8 @@ layer of their own. An agent stack lists its layers lowest first: the tools
 layer, then the workspace layer.
 
 The stack is Ready once kagent reports its Agent Ready and the A2A front runs.
-Its endpoint is `http://<graph>-a2a.<project>.svc:80`, and it gives the secret
-`agent`, with that URL as `AGENT_URL`, to the stacks that depend on it.
+Its endpoint is `http://<graph>-a2a.<project>.svc:80`. It gives no secret to
+other stacks yet (Another stack that depends on the agent, below).
 
 ## Before you start
 
@@ -209,9 +209,13 @@ kubectl -n <project> get modelconfigs,egresspolicies,harnesses,agents
 Each graph's `INSTANCE` column is your layer's or stack's name, and its
 children carry `api.holos.run/layer` or `api.holos.run/stack` with that name.
 The kagent objects are named for the graph, `lg-<hash>` or `sg-<hash>`;
-`status.agent` of a ClaudeAgentGraph names its Agent. The graphs and their
-children are the platform's to write: a change by hand is refused, and the
-Holos API is how you change or delete them.
+`status.agent` of a ClaudeAgentGraph names its Agent. Change or delete them
+through the Holos API. The graph instances are written by holos-api alone,
+and KRO puts its own children back as the definition renders them when they
+drift. That does not hold the namespace: through kagent's UI or API, the
+claim's owners and editors can still add Agents, Harnesses, ModelConfigs and
+EgressPolicies of their own there, which reach only the Secrets they can
+already read in the namespace.
 
 ## Start a run
 
@@ -229,22 +233,13 @@ client, of a member of your claim's owner or editor group.
 
 ## Another stack that depends on the agent
 
-A stack kind takes the agent's endpoint by naming its secret and role:
-
-```yaml
-secretsTaken:
-  - name: agent
-    sourceRole: agent
-```
-
-and the stack depends on the agent stack:
-
-```bash
-holos api create stack demo --kind <your kind> --depends-on priya-items --wait
-```
-
-holos-api gives the stack `AGENT_URL`, and lets its actor reach the agent's
-Service on its port.
+Not yet. The agent's endpoint is a Service in your namespace, but kagent
+accepts only a Keycloak ID token of a person, for kagent's client, and a
+stack's actor has no such token: the stacks' gate strips `Authorization` on
+the way in, and the platform gives an actor no identity kagent trusts. So the
+`claude-agent` kind gives no secret to dependent stacks, and a stack that
+depends on it would get no `AGENT_URL`. A dependent needs a kagent-accepted
+token, a machine path to kagent's A2A gateway, which is future work.
 
 ## The harness image
 
@@ -270,11 +265,12 @@ would let every project name one image.
 - kagent reconciles the objects only in a namespace it watches: a project
   whose claim does not take `kagent: true` gets a stack that never becomes
   Ready.
-- One worker pool a claim, of its runtime's class: every Claude agent of a
-  claim runs on it.
+- One worker pool a claim, of its runtime's class, with one worker: every
+  Claude agent of a claim runs on it.
 - The credential provider may get the two Secrets the tools layer names, and
   the guard holds a tools layer's Role to one or two Secrets by name. An
   editor of the project can name any Secret of the project's namespace as
   either, and so send its value to GitHub.
-- A caller of the A2A endpoint needs a token kagent accepts; a stack's actor
-  has none of its own yet.
+- A caller of the A2A endpoint needs a token kagent accepts, a person's ID
+  token today; a stack's actor has none, so no stack can depend on the agent
+  yet.

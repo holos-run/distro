@@ -81,6 +81,7 @@ spec:
     spec:
       instance: string | required=true immutable=true maxLength=63 pattern="^[a-z]([-a-z0-9]*[a-z0-9])?$"
         description="The layer's or the stack's name, its ID in the API."
+      layers: map[string]LayerRef
       parameters:
         baseBranch: string | default="main" maxLength=200 pattern="^[A-Za-z0-9][A-Za-z0-9._/-]*$"
           description="The base branch."
@@ -90,7 +91,7 @@ spec:
           description="The planning root's branch."
         boardRepository: string | maxLength=200 pattern="^([A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9._-]*)?$"
           description="The planning root's repository, as owner/name, or empty."
-        boardRoot: string | default="." maxLength=200 pattern="^[A-Za-z0-9_.-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+        boardRoot: string | default="." maxLength=200 minLength=1 pattern="^[.]?([A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*)?$"
           description="The planning root's path in its repository."
         developer: string | required=true maxLength=253 pattern="^[a-z0-9]+([-.][a-z0-9]+)*$"
           description="The developer's username."
@@ -102,5 +103,10 @@ spec:
           description="The GitHub repository, as owner/name."
       project: string | required=true immutable=true maxLength=63 pattern="^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
         description="The project's ID."
+      secrets: map[string]string
     status:
       harness: ${harness.metadata.name}
+    types:
+      LayerRef:
+        graph: string
+        name: string

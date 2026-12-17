@@ -5453,9 +5453,12 @@ CRD chart, and `kagent`, the main chart with the CUE-made objects beside it.
   Agents, Harnesses, ModelConfigs, Secrets and placeholder pool are in
   `kagent`; a claim's are in its namespace, made by the Holos API's Claude
   kinds (`docs/claude-agent-stack.md`), on the claim's own worker pool
-  (`Kagent.pools`). Where any claim opts in, only the platform's owners and
-  those claims' owners and editors may log in, and the authorizer gives each
-  claim's groups its namespace alone. The tool server's subchart is
+  (`Kagent.pools`). Where any claim opts in, as tax-assistant does on
+  marina, only the platform's owners and those claims' owners and editors may
+  log in, the authorizer gives each claim's groups its namespace alone, and
+  `kagent`'s own namespace is closed to them: it has no default ModelConfig,
+  no Anthropic key and no tool server, so marina's kagent runs no agent of the
+  platform's there (`Closed`, `components/kagent/kagent.cue`). The tool server's subchart is
   not scoped: its read-only role covers the cluster, so agents can read it.
 - **Exposure.** `kagent.treasury.bank.internal` is under the Gateway's
   wildcard. The `HTTPRoute` `kagent` sends every path to oauth2-proxy on 4180,

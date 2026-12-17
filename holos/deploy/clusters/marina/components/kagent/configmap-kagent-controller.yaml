@@ -21,7 +21,6 @@ data:
     kubernetes:
       namespace: kagent
       watchNamespaces:
-      - choria
       - kagent
       - tax-assistant
     logging:
