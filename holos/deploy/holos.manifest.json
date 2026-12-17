@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "306125728dedd1c17433044538a70dcaefeb99ada455dfb0d05c26f613fc2be1",
+  "tree": "c04b363ac323ca7ccd934b22a315c8a0c7d7539cb645b9e04de062d50c323962",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -12166,7 +12166,7 @@
     {
       "path": "clusters/marina/README.md",
       "digest": {
-        "sha256": "8698bb0318e4e560d8e99fe87cedec1334d0b90d126ff3208ff010a345b1311b"
+        "sha256": "4adc11027c77ff1f0ff272f6d79f9ed2fbf35403b666f67752f394b744ef902f"
       },
       "component": "marina:argocd-apps",
       "task": "marina:argocd-apps:readme-file"
@@ -23212,6 +23212,14 @@
       "task": "marina:project-tax-assistant:project-slice"
     },
     {
+      "path": "clusters/shipyard/README.md",
+      "digest": {
+        "sha256": "4adc11027c77ff1f0ff272f6d79f9ed2fbf35403b666f67752f394b744ef902f"
+      },
+      "component": "shipyard:argocd-apps",
+      "task": "shipyard:argocd-apps:readme-file"
+    },
+    {
       "path": "clusters/shipyard/components/app-definition/clusterrole-kro:app.yaml",
       "digest": {
         "sha256": "f5a530972ab1874f5d434293469387a0e0dc1c513a14a2ae3eb997180599e134"
@@ -29974,7 +29982,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/deployment-render-hook.yaml",
       "digest": {
-        "sha256": "91c847440f198cebfb9d04dab938a16007c7529aaf595b2f37ac6746ecccbfd0"
+        "sha256": "6dc171fd21be2d76120872e23c172e86f43873e7ef8cdddea4a3512b989791f5"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"
@@ -29982,7 +29990,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/deployment-render-worker-promote.yaml",
       "digest": {
-        "sha256": "1c2a403afe1cdfb40cde76d051b883431c8c6ee816d211e4658d59fd8e60e597"
+        "sha256": "3be019a6943b2c01c541dddff8a1343da7c6e63ee2c66a5cfd164527c2017a9f"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"

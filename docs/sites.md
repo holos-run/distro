@@ -353,14 +353,26 @@ for every garage cluster. Its clusters' CUE values move out of
 example defaults left in their place. marina's have moved: its own addresses
 are example defaults in `holos/clusters.cue`, each marked `// example`, and
 in its committed tree, and the site's `cue/` sets them. Its committed tree,
-`holos/deploy/clusters/marina/`, carries a `README.md` that says its values
-are examples and that the cluster deploys from an artifact rendered with its
-site directory: the argocd-apps component renders it, from
+`holos/deploy/clusters/marina/`, carries a `README.md` that says the cluster
+renders with a site directory, that its values may be examples, and that
+the cluster deploys from an artifact rendered with its site directory: the
+argocd-apps component renders it, from
 `holos/components/argocd-apps/cluster-readme.md`, into the tree of each
 cluster in `RenderWorker.sites`, so `render.sh` keeps it and promote's
 committed-render gate finds it in both the committed tree and the
-components artifact, where Argo CD, which reads no markdown, leaves it. The other clusters' values, and the site's
-shared values, are still in `holos/clusters.cue`. The render worker on
-shipyard renders marina with the site directory (`RenderWorker.sites`,
-`holos/components/render-worker.cue`), and a push to the site's `main` starts
-a render of marina.
+components artifact, where Argo CD, which reads no markdown, leaves it.
+
+shipyard is moving the same way, in steps, since the render worker runs on
+it and takes its list of site targets from its own configuration, which
+reaches it through shipyard's own promotion
+([`render-worker.md`](render-worker.md), The site). The site's `cue/` sets
+shipyard's own addresses, and the render worker renders shipyard with the
+site directory, but `holos/clusters.cue` still holds the same values, not
+example defaults, so shipyard's committed tree still holds its real
+addresses and its render with the site is its committed render. Its
+addresses become example defaults only once shipyard has run a render with
+the site. The other clusters' values, and the site's shared values, are
+still in `holos/clusters.cue`. The render worker on shipyard renders marina
+and shipyard with the site directory (`RenderWorker.sites`,
+`holos/components/render-worker.cue`), and a push to the site's `main`
+starts a render of each.

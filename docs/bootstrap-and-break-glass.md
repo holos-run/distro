@@ -100,15 +100,19 @@ repository holos-run/garage-site. Its `cue/site.cue` lists, in `site:
 clusters`, the clusters it sets values for, and the render worker renders
 each target in `RenderWorker.sites` (`holos/components/render-worker.cue`)
 with it ([`render-worker.md`](render-worker.md), The site). Today both
-name marina alone: shipyard, and every other garage cluster, still renders
-from the distro alone, until its values move to the site.
+name marina and shipyard. The site sets shipyard's own values, but
+`holos/clusters.cue` still holds the same values, not example defaults, so
+shipyard's render with the site is its committed render, until a later
+change makes them example defaults. Every other garage cluster still
+renders from the distro alone, until its values move to the site.
 
 For a cluster the site lists, every step below that renders, renders with
 the site directory, and every step that applies rendered manifests applies
-that render: once the cluster's values are in the site, its committed tree
-under `holos/deploy/clusters/<cluster>/` holds example addresses, and
-applying it would point Cilium at an example API server. A cluster the site
-does not list renders and applies as before, from the committed tree. The
+that render: once the cluster's values are example defaults in the
+distro, its committed tree under `holos/deploy/clusters/<cluster>/` holds
+example addresses, and applying it would point Cilium at an example API
+server. A cluster the site does not list renders and applies as before,
+from the committed tree. The
 commands below choose by the site's list, so they are the same for both.
 Its trusted tags tell the two apart too: a render with a site is tagged
 `<count>.<site count>-<time>-<hash>-<site hash>`, one without
@@ -168,8 +172,8 @@ own `cmd/promote`, so it trusts that commit's code (Break-glass, step 2).
 
 **`HOLOS_SITE_DIR`.** Do not export it in the shell of these steps:
 `cmd/render` reads it as `--site-dir`, so with it set, `cmd/render
---cluster` of a cluster the site does not list, shipyard today, is refused
-(`--cluster shipyard is not one of the site's clusters`). The steps pass
+--cluster` of a cluster the site does not list, such as ate1, is refused
+(`--cluster ate1 is not one of the site's clusters`). The steps pass
 `--site-dir` and `talosvm -site-dir` by hand instead.
 
 ## Break-glass
@@ -302,9 +306,9 @@ fi
 echo "site: ${render_site[*]:-none}"
 ```
 
-It prints `site: --site-dir <the clone>` for marina and `site: none` for
-shipyard today. A wrong choice still fails closed later: `cmd/render
---cluster` refuses a `--site-dir` whose site does not list the cluster,
+It prints `site: --site-dir <the clone>` for marina and shipyard, and
+`site: none` for a cluster the site does not list. A wrong choice still
+fails closed later: `cmd/render --cluster` refuses a `--site-dir` whose site does not list the cluster,
 and promote refuses a candidate without a site when given `--site-source`,
 and one with a site when not.
 
@@ -346,15 +350,16 @@ COSIGN_PASSWORD=$(cat "$bg/cosign.password") SSL_CERT_FILE=$root_ca \
 jq '{builder, promoted, alreadyPromoted, last, refused: [.gates[] | select(.passed | not)]}' "$work/promote.json"
 ```
 
-A cluster the site lists (marina) is rendered and promoted with the site,
-at the site's `main` head, which step 2's `render_site` and `promote_site`
-add. A plain render of it is refused: once a render with the site was
+A cluster the site lists (marina, shipyard) is rendered and promoted with
+the site, at the site's `main` head, which step 2's `render_site` and
+`promote_site` add. A plain render of it is refused: once a render with the site was
 promoted, the floor refuses one without, and promote refuses a candidate
 without a site when it is given `--site-source`, and one with a site when
 it is not. With the site, the `committed-render` gate lets the render
 differ from the committed render only where that holds an example value,
 by a value of the site commit, and its detail counts the values replaced:
-0 while the site holds no value of the cluster's.
+0 while the site holds no value of the cluster's, or, as for shipyard
+today, only values the distro holds too.
 
 `builder` must read `breakglass`, and `last` names the floor it ordered
 against, with the builder that promoted it. A
@@ -884,13 +889,16 @@ Two rules hold for every row:
   checked out at that commit. It is what the last good artifact holds: the
   artifact is that directory's render, and its tree digest is checked
   against it at promotion (`promotion-registry.md`, The promote step and
-  its keys). Once shipyard's values move to the site directory, the
-  committed tree holds example values for it, and the fix source is the
+  its keys). shipyard renders with the site directory, so when the last
+  good `Freight`'s tag names a site commit, the fix source is instead the
   render of the last good pair, that commit and the site commit its tag
   names, with the site directory, as Bootstrap renders it (Where the site
   is, above): check out both, render with `--site-dir` into a directory
   outside the checkout, and apply from
-  `<render directory>/clusters/shipyard/components/<component>/`.
+  `<render directory>/clusters/shipyard/components/<component>/`. Until
+  the distro makes shipyard's values example defaults, that render is the
+  committed render, byte for byte; once it does, the committed tree holds
+  example values for shipyard and only the render with the site will do.
 - **Back to git does not help.** The shape policy,
   `trusted-application-sources`, refuses any source but `trusted`, and it is
   a ValidatingAdmissionPolicy in the API server, so it holds with Kyverno,
@@ -1009,9 +1017,10 @@ before self-heal comes back, in this order:
    apply argocd
    ```
 
-   `apply` is Bootstrap, step 2's function. Once the site lists shipyard,
-   `d` is instead a render with the site directory of the last good pair
-   (the rules above), not the committed tree.
+   `apply` is Bootstrap, step 2's function. When the last good
+   `Freight`'s tag names a site commit, `d` is instead a render with the
+   site directory of the last good pair (the rules above), not the
+   committed tree.
 
 3. **Move the root to the last good digest:** freeze and promote the last
    good `Freight` (Rollback, steps 1 to 3) now that Argo CD syncs again, or
@@ -1170,7 +1179,7 @@ key needs no `--allow-no-floor`. Then bootstrap shipyard as Bootstrap
 says, by break-glass from a laptop, since no worker runs until shipyard's
 own Argo CD has synced it from shipyard's `trusted`. The laptop clones the
 site as Where the site is says: `talosvm` reads shipyard's node network
-from it, and the local render takes it once the site lists shipyard. Copy the worker's
+from it, and the local render takes it, since the site lists shipyard. Copy the worker's
 tokens of every target into its `seabank-render` again
 (`promotion-registry.md`, Copying the worker's tokens to shipyard),
 shipyard's own among them, and its hook's secret. A rebuilt shipyard's own
