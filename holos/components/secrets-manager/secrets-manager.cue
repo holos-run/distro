@@ -91,6 +91,27 @@ let SMB = PlatformAuthenticator.secretsManager
 //	policy/scheduledgrant.yaml                   sha256:454edb766df3a2892f2dc6f6cce77485632f130ca4fb992aa72354fd2170213c
 //	policy/secret.yaml                           sha256:51350fb5610d41f1ac8b59c45d06dc542caf14f36ee29a39cd4d40b6fb5464ae
 //	policy/secret_delete.yaml                    sha256:5e19d7518b7003dd3e578b2f872daaccf65a6e1b17606924606d62db7f97a0f1
+//
+// 0.23.0's, from commit c46d69c, the v0.23.0 tag's, the same files as the
+// release candidate b97930c they were vendored from. It adds the
+// console's Secrets ClusterRole to the controller fence, and the refusal of
+// a person's RoleBinding of it, to two policies:
+//
+//	crd/secrets.holos.run_scheduledgrants.yaml   sha256:e6aa2a4daf527ee923b1cbe77227908512864ddc80d9caab5c8db39410dafcf9
+//	rbac/creator_roles.yaml                      sha256:acc5909f0256c2395282dd44e70b153089a1aecff37d198317280fb96d0435f4
+//	rbac/organization_roles.yaml                 sha256:9ddd952e5c66fc5a61ff59f01cd98931aebf67ec9bd2635b5a0c6f368a7379e1
+//	rbac/project_roles.yaml                      sha256:571f75b192e0e80f7c82cbfdb909c22d58e186e1117c4e42dcf2ab1d5306b7cb
+//	policy/controller_rbac.yaml                  sha256:de8f2400575a4adfd32b014806d1361b33a8f19318920a3351a32043d464f814
+//	policy/namespace_create.yaml                 sha256:82a5e63f574643fbf57c5a99d79a84437b00c8ceb279c545f12c6526bd6a049f
+//	policy/namespace_unmanaged.yaml              sha256:e302d17c42831adbe35bd8b871b7f8d3b5fd0da9077980b69dd259ca3c5aeae6
+//	policy/namespace_update.yaml                 sha256:5cdaf5e284f411a821af6c63a3e6ab3e1f7958bde41133fc6b4bc84aae6f6456
+//	policy/param_guard.yaml                      sha256:a7ef7eb2f5612a7521887fefc1e88826fff1d1fe5dec828b3a5444763f43e5fe
+//	policy/rolebinding_provenance.yaml           sha256:a06a984bfdd2a85d5559a83884c58d8e70d40a2720382e0ce8c4a8065e0fc5bb
+//	policy/rolebinding_subjects.yaml             sha256:7d1bd125ba0c7fc28d8e5a2e3cb93911582856d3a365df553ac379b853f42359
+//	policy/rolebinding_update.yaml               sha256:127e7d4ed26e45d96f8a400443121d8b968fadef9d9a2fd005259b3f80805b19
+//	policy/scheduledgrant.yaml                   sha256:454edb766df3a2892f2dc6f6cce77485632f130ca4fb992aa72354fd2170213c
+//	policy/secret.yaml                           sha256:51350fb5610d41f1ac8b59c45d06dc542caf14f36ee29a39cd4d40b6fb5464ae
+//	policy/secret_delete.yaml                    sha256:5e19d7518b7003dd3e578b2f872daaccf65a6e1b17606924606d62db7f97a0f1
 let Vendor = "vendor/\(SM.version)"
 
 // Before 0.22.0 (SecretsManager.rbac) the component is CUE resources alone.
@@ -152,16 +173,18 @@ let Artifact = {
 		//   - Name, bound cluster wide: namespaces, to list, read, make,
 		//     update and delete organizations and projects, which are
 		//     Namespaces the server may make at runtime.
-		//   - SM.secretsRole, secrets, bound by a RoleBinding in each
-		//     project namespace git renders, beside the namespace
-		//     (components/management-namespaces), so seabank-prj-platform
-		//     alone for now.
+		//   - SM.secretsRole, secrets. Before 0.23.0 it is bound by a
+		//     RoleBinding in each project namespace git renders, beside the
+		//     namespace (components/management-namespaces), so
+		//     seabank-prj-platform alone for now, and a project made in the
+		//     UI has a namespace but no access to its secrets, and the UI
+		//     fails on them, until git adds its RoleBinding. From 0.23.0
+		//     (SecretsManager.rbac.controllerBindsConsole) the controller,
+		//     below, binds it in every project Namespace, git's and the UI's
+		//     alike, in every mode.
 		//
-		// The cost: a project made in the UI has a namespace but no access
-		// to its secrets, and the UI fails on them, until git adds its
-		// RoleBinding. A ProjectClaim renders no Secrets Manager project yet
-		// (interview Q64); rendering one, with its RoleBinding, for each
-		// claim is the tech debt item
+		// A ProjectClaim renders no Secrets Manager project yet (interview
+		// Q64); rendering one for each claim is the tech debt item
 		// secrets-manager-project-for-each-projectclaim. The
 		// namespace writes are still cluster wide: the ServiceAccount may
 		// update or delete any Namespace in the cluster, and deleting one
@@ -178,8 +201,9 @@ let Artifact = {
 		// share annotations with, impersonating it. With kubernetes' the
 		// console calls the API as the person, so the ServiceAccount only
 		// lists namespaces, to find organizations and projects, and
-		// SM.secretsRole and its RoleBindings are not rendered. In every
-		// mode it reads the param, below.
+		// SM.secretsRole and git's RoleBindings of it are not rendered; from
+		// 0.23.0 the controller's RoleBindings of it stay, and grant nothing
+		// while it is not rendered. In every mode it reads the param, below.
 		ServiceAccount: (Name): metadata: namespace: NS
 		ClusterRole: (Name): rules: [{
 			apiGroups: [""]
@@ -409,8 +433,10 @@ let Artifact = {
 			// sharing, writes a ScheduledGrant's RoleBinding when it starts,
 			// deletes a RoleBinding past its expiry, and in the shadow mode
 			// converts the share annotations into RoleBindings. In the
-			// annotations mode it writes nothing, and still deletes expired
-			// grants. Its ServiceAccount and RBAC are the release's
+			// annotations mode it writes no grant, and still deletes expired
+			// grants. From 0.23.0 it also binds SM.secretsRole to the
+			// console in each project Namespace, in every mode, as
+			// RBAC.console.user, its --console-user. Its ServiceAccount and RBAC are the release's
 			// config/deploy/controller, by the release's names, which the
 			// controller fence policy names. It is Tier-0: it holds bind and
 			// escalate, which that policy fences to organization and project
@@ -461,6 +487,15 @@ let Artifact = {
 						"holos-org-owner",
 					]
 					verbs: ["bind", "get"]
+				},
+				// From 0.23.0, the console's rights on Secrets, to bind them
+				// in each project Namespace. It holds none of the role's
+				// rules, and never reviews it, so needs no get.
+				if RBAC.controllerBindsConsole {
+					apiGroups: ["rbac.authorization.k8s.io"]
+					resources: ["clusterroles"]
+					resourceNames: [SM.secretsRole]
+					verbs: ["bind"]
 				},
 				{
 					apiGroups: ["secrets.holos.run"]
@@ -549,7 +584,8 @@ let Artifact = {
 			// It reaches the API server alone, which every pod reaches as
 			// it does, so it mounts no root. It runs with the console's
 			// prefixes and domain and the param's subject prefix and
-			// controller user, as the release requires.
+			// controller user, as the release requires, and from 0.23.0 the
+			// param's console user.
 			Deployment: (RBAC.controller.name): {
 				metadata: namespace: NS
 				spec: {
@@ -586,6 +622,7 @@ let Artifact = {
 									"--metadata-domain=\(SM.metadataDomain)",
 									"--subject-prefix=\(RBAC.subjectPrefix)",
 									"--controller-user=\(RBAC.controller.user)",
+									if RBAC.controllerBindsConsole {"--console-user=\(RBAC.console.user)"},
 									"--policy-namespace=\(RBAC.param.namespace)",
 									"--policy-param=\(RBAC.param.name)",
 								]
