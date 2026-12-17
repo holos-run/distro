@@ -1238,7 +1238,8 @@ entries have no hand step.
 Helm charts are cached in `components/<name>/vendor/<version>/`, which is
 committed, so a render needs no network and reads the same chart everywhere.
 Versions that different clusters pin sit side by side (Versions, above). A
-component installed from release manifests rather than a chart vendors them in the same place, unmodified, and renders them with `#FileArtifact`.
+component installed from release manifests rather than a chart vendors them in the same place, unmodified, and renders them with `#FileArtifact`, or `#FileTasks` in a
+v1beta1 component.
 
 ### Cilium
 

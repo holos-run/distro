@@ -40,7 +40,7 @@ spec:
               protocol: TCP
           to:
             - ipBlock:
-                cidr: 10.20.0.70/32
+                cidr: 192.0.2.20/32
     ingress:
         - from:
             - namespaceSelector:

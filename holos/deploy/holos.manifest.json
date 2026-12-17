@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "fd270981ee75f0bfd2b84921d4adc80b7bb17b1bdbf75600ff45dd15fac569d1",
+  "tree": "579744916c6c41dec9c9ae9d5f6a585a60f4b05f3f0540a34d04d464627aa3fd",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -2307,35 +2307,40 @@
       "digest": {
         "sha256": "99176c7949a4e0be97e4bea6c2e6d0d2fb7a266b4e77d564d2b7ee74c5383193"
       },
-      "component": "ate1:hello"
+      "component": "ate1:hello",
+      "task": "ate1:hello:slice"
     },
     {
       "path": "clusters/ate1/components/hello/httproute-hello.yaml",
       "digest": {
         "sha256": "83c75adc1d9ad6b12b5492e8a2077bd515a3a1e256e9313006daeaec2d7fd027"
       },
-      "component": "ate1:hello"
+      "component": "ate1:hello",
+      "task": "ate1:hello:slice"
     },
     {
       "path": "clusters/ate1/components/hello/namespace-hello.yaml",
       "digest": {
         "sha256": "cad08807560834fd63038eebc131e04c7a44c2335734e8d21699db724c9fb50a"
       },
-      "component": "ate1:hello"
+      "component": "ate1:hello",
+      "task": "ate1:hello:slice"
     },
     {
       "path": "clusters/ate1/components/hello/service-hello.yaml",
       "digest": {
         "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
       },
-      "component": "ate1:hello"
+      "component": "ate1:hello",
+      "task": "ate1:hello:slice"
     },
     {
       "path": "clusters/ate1/components/hello/serviceaccount-hello.yaml",
       "digest": {
         "sha256": "8a3125e5f4421d519457ddb68439948ceea0321f4542309addaab57eeea918a6"
       },
-      "component": "ate1:hello"
+      "component": "ate1:hello",
+      "task": "ate1:hello:slice"
     },
     {
       "path": "clusters/ate1/components/ingress-gateway/certificate-wildcard.yaml",
@@ -3063,63 +3068,72 @@
       "digest": {
         "sha256": "041051a4efb342ce27bb737c8c43fad0dfef72f9fa431122e4c918561b0f4b3e"
       },
-      "component": "ate1:local-path"
+      "component": "ate1:local-path",
+      "task": "ate1:local-path:slice"
     },
     {
       "path": "clusters/ate1/components/local-path/clusterrolebinding-local-path-provisioner-bind.yaml",
       "digest": {
         "sha256": "c4d6ffc5a691244cb5c857b0b702458e02a581d86e3e9d51c70a0a6fd9bf17b8"
       },
-      "component": "ate1:local-path"
+      "component": "ate1:local-path",
+      "task": "ate1:local-path:slice"
     },
     {
       "path": "clusters/ate1/components/local-path/configmap-local-path-config.yaml",
       "digest": {
         "sha256": "c0ad3902982d32da8c016597c6bf9bee8e6be001b85c520261e45c06447e5ee2"
       },
-      "component": "ate1:local-path"
+      "component": "ate1:local-path",
+      "task": "ate1:local-path:slice"
     },
     {
       "path": "clusters/ate1/components/local-path/deployment-local-path-provisioner.yaml",
       "digest": {
         "sha256": "a922892583b3f2ca307cf2368676ebc281da1d552cc96f536a6bb77b0b4387c2"
       },
-      "component": "ate1:local-path"
+      "component": "ate1:local-path",
+      "task": "ate1:local-path:slice"
     },
     {
       "path": "clusters/ate1/components/local-path/namespace-local-path-storage.yaml",
       "digest": {
         "sha256": "d1cc409d560199fb80be0cc3f0a4ef720f42187c65a0b556460334a76747b930"
       },
-      "component": "ate1:local-path"
+      "component": "ate1:local-path",
+      "task": "ate1:local-path:slice"
     },
     {
       "path": "clusters/ate1/components/local-path/role-local-path-provisioner-role.yaml",
       "digest": {
         "sha256": "544f566f9040d2c6c567097742cd7d6d951eba7e21ac8d11f251520194a31467"
       },
-      "component": "ate1:local-path"
+      "component": "ate1:local-path",
+      "task": "ate1:local-path:slice"
     },
     {
       "path": "clusters/ate1/components/local-path/rolebinding-local-path-provisioner-bind.yaml",
       "digest": {
         "sha256": "8d5dbeb8c0c630ac4ca73d1a753ff0e91de75306db873d93d158f7bd5528cdd4"
       },
-      "component": "ate1:local-path"
+      "component": "ate1:local-path",
+      "task": "ate1:local-path:slice"
     },
     {
       "path": "clusters/ate1/components/local-path/serviceaccount-local-path-provisioner-service-account.yaml",
       "digest": {
         "sha256": "3a4d0653f339cd21f551c6ddfd92019bf9e11400e1b168dfefe1b86adc78a9ec"
       },
-      "component": "ate1:local-path"
+      "component": "ate1:local-path",
+      "task": "ate1:local-path:slice"
     },
     {
       "path": "clusters/ate1/components/local-path/storageclass-local-path.yaml",
       "digest": {
         "sha256": "e6d538b35f1f28e7df2c1838e0f75a1bed1ececd282a311ff3ef9a69841dc445"
       },
-      "component": "ate1:local-path"
+      "component": "ate1:local-path",
+      "task": "ate1:local-path:slice"
     },
     {
       "path": "clusters/ate1/components/management-namespaces/namespace-seabank-org-platform.yaml",
@@ -7542,35 +7556,40 @@
       "digest": {
         "sha256": "99176c7949a4e0be97e4bea6c2e6d0d2fb7a266b4e77d564d2b7ee74c5383193"
       },
-      "component": "cartography:hello"
+      "component": "cartography:hello",
+      "task": "cartography:hello:slice"
     },
     {
       "path": "clusters/cartography/components/hello/httproute-hello.yaml",
       "digest": {
         "sha256": "c00d424dddce10256383ae25d9ff06bec9e21f925b27c1702a194525716bf719"
       },
-      "component": "cartography:hello"
+      "component": "cartography:hello",
+      "task": "cartography:hello:slice"
     },
     {
       "path": "clusters/cartography/components/hello/namespace-hello.yaml",
       "digest": {
         "sha256": "cad08807560834fd63038eebc131e04c7a44c2335734e8d21699db724c9fb50a"
       },
-      "component": "cartography:hello"
+      "component": "cartography:hello",
+      "task": "cartography:hello:slice"
     },
     {
       "path": "clusters/cartography/components/hello/service-hello.yaml",
       "digest": {
         "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
       },
-      "component": "cartography:hello"
+      "component": "cartography:hello",
+      "task": "cartography:hello:slice"
     },
     {
       "path": "clusters/cartography/components/hello/serviceaccount-hello.yaml",
       "digest": {
         "sha256": "8a3125e5f4421d519457ddb68439948ceea0321f4542309addaab57eeea918a6"
       },
-      "component": "cartography:hello"
+      "component": "cartography:hello",
+      "task": "cartography:hello:slice"
     },
     {
       "path": "clusters/cartography/components/ingress-gateway/certificate-wildcard.yaml",
@@ -8711,63 +8730,72 @@
       "digest": {
         "sha256": "041051a4efb342ce27bb737c8c43fad0dfef72f9fa431122e4c918561b0f4b3e"
       },
-      "component": "cartography:local-path"
+      "component": "cartography:local-path",
+      "task": "cartography:local-path:slice"
     },
     {
       "path": "clusters/cartography/components/local-path/clusterrolebinding-local-path-provisioner-bind.yaml",
       "digest": {
         "sha256": "c4d6ffc5a691244cb5c857b0b702458e02a581d86e3e9d51c70a0a6fd9bf17b8"
       },
-      "component": "cartography:local-path"
+      "component": "cartography:local-path",
+      "task": "cartography:local-path:slice"
     },
     {
       "path": "clusters/cartography/components/local-path/configmap-local-path-config.yaml",
       "digest": {
         "sha256": "c0ad3902982d32da8c016597c6bf9bee8e6be001b85c520261e45c06447e5ee2"
       },
-      "component": "cartography:local-path"
+      "component": "cartography:local-path",
+      "task": "cartography:local-path:slice"
     },
     {
       "path": "clusters/cartography/components/local-path/deployment-local-path-provisioner.yaml",
       "digest": {
         "sha256": "a922892583b3f2ca307cf2368676ebc281da1d552cc96f536a6bb77b0b4387c2"
       },
-      "component": "cartography:local-path"
+      "component": "cartography:local-path",
+      "task": "cartography:local-path:slice"
     },
     {
       "path": "clusters/cartography/components/local-path/namespace-local-path-storage.yaml",
       "digest": {
         "sha256": "d1cc409d560199fb80be0cc3f0a4ef720f42187c65a0b556460334a76747b930"
       },
-      "component": "cartography:local-path"
+      "component": "cartography:local-path",
+      "task": "cartography:local-path:slice"
     },
     {
       "path": "clusters/cartography/components/local-path/role-local-path-provisioner-role.yaml",
       "digest": {
         "sha256": "544f566f9040d2c6c567097742cd7d6d951eba7e21ac8d11f251520194a31467"
       },
-      "component": "cartography:local-path"
+      "component": "cartography:local-path",
+      "task": "cartography:local-path:slice"
     },
     {
       "path": "clusters/cartography/components/local-path/rolebinding-local-path-provisioner-bind.yaml",
       "digest": {
         "sha256": "8d5dbeb8c0c630ac4ca73d1a753ff0e91de75306db873d93d158f7bd5528cdd4"
       },
-      "component": "cartography:local-path"
+      "component": "cartography:local-path",
+      "task": "cartography:local-path:slice"
     },
     {
       "path": "clusters/cartography/components/local-path/serviceaccount-local-path-provisioner-service-account.yaml",
       "digest": {
         "sha256": "3a4d0653f339cd21f551c6ddfd92019bf9e11400e1b168dfefe1b86adc78a9ec"
       },
-      "component": "cartography:local-path"
+      "component": "cartography:local-path",
+      "task": "cartography:local-path:slice"
     },
     {
       "path": "clusters/cartography/components/local-path/storageclass-local-path.yaml",
       "digest": {
         "sha256": "e6d538b35f1f28e7df2c1838e0f75a1bed1ececd282a311ff3ef9a69841dc445"
       },
-      "component": "cartography:local-path"
+      "component": "cartography:local-path",
+      "task": "cartography:local-path:slice"
     },
     {
       "path": "clusters/cartography/components/management-namespaces/namespace-seabank-org-platform.yaml",
@@ -13095,14 +13123,14 @@
     {
       "path": "clusters/marina/components/cilium-resources/ciliumloadbalancerippool-marina-general.yaml",
       "digest": {
-        "sha256": "efc259d7237fb48f10995b30d35a14b5bfa1cb3ac5da2805990017c717ad1413"
+        "sha256": "f1d36ccbc890ee0c87461f5ace2f6d968d8608c850a87d41409c17eb245310ee"
       },
       "component": "marina:cilium-resources"
     },
     {
       "path": "clusters/marina/components/cilium-resources/ciliumloadbalancerippool-marina.yaml",
       "digest": {
-        "sha256": "5cb7fc5c070dabf583ff1a7be4cf1d9bfba46f7d5f7128e67c992ee5b35ed46c"
+        "sha256": "59596ab77294c950da35f6079118976383125be83280bcbe6e6f0aaf1573df04"
       },
       "component": "marina:cilium-resources"
     },
@@ -14219,35 +14247,40 @@
       "digest": {
         "sha256": "99176c7949a4e0be97e4bea6c2e6d0d2fb7a266b4e77d564d2b7ee74c5383193"
       },
-      "component": "marina:hello"
+      "component": "marina:hello",
+      "task": "marina:hello:slice"
     },
     {
       "path": "clusters/marina/components/hello/httproute-hello.yaml",
       "digest": {
         "sha256": "3e1064d066aa21957f3fe1115cff770f96a74805c365a77f67024c30cbdd1328"
       },
-      "component": "marina:hello"
+      "component": "marina:hello",
+      "task": "marina:hello:slice"
     },
     {
       "path": "clusters/marina/components/hello/namespace-hello.yaml",
       "digest": {
         "sha256": "cad08807560834fd63038eebc131e04c7a44c2335734e8d21699db724c9fb50a"
       },
-      "component": "marina:hello"
+      "component": "marina:hello",
+      "task": "marina:hello:slice"
     },
     {
       "path": "clusters/marina/components/hello/service-hello.yaml",
       "digest": {
         "sha256": "6356998ab412553b471e5ece5b4d25246ae9406d8e945e70ba6729a3e80b6d7e"
       },
-      "component": "marina:hello"
+      "component": "marina:hello",
+      "task": "marina:hello:slice"
     },
     {
       "path": "clusters/marina/components/hello/serviceaccount-hello.yaml",
       "digest": {
         "sha256": "8a3125e5f4421d519457ddb68439948ceea0321f4542309addaab57eeea918a6"
       },
-      "component": "marina:hello"
+      "component": "marina:hello",
+      "task": "marina:hello:slice"
     },
     {
       "path": "clusters/marina/components/holos-api/authorizationpolicy-holos-api-actors-deny.yaml",
@@ -14686,7 +14719,7 @@
     {
       "path": "clusters/marina/components/ingress-gateway/gateway-ingress.yaml",
       "digest": {
-        "sha256": "b2aa76f60370ce8a7e21498812fef0f584969de7dd699ae510e38dd01ebc5d2f"
+        "sha256": "df9266dea7c2d345aa93f04328582f60b7d6e7e6c0c93cf2e9e25734481c8f85"
       },
       "component": "marina:ingress-gateway"
     },
@@ -16903,63 +16936,72 @@
       "digest": {
         "sha256": "041051a4efb342ce27bb737c8c43fad0dfef72f9fa431122e4c918561b0f4b3e"
       },
-      "component": "marina:local-path"
+      "component": "marina:local-path",
+      "task": "marina:local-path:slice"
     },
     {
       "path": "clusters/marina/components/local-path/clusterrolebinding-local-path-provisioner-bind.yaml",
       "digest": {
         "sha256": "c4d6ffc5a691244cb5c857b0b702458e02a581d86e3e9d51c70a0a6fd9bf17b8"
       },
-      "component": "marina:local-path"
+      "component": "marina:local-path",
+      "task": "marina:local-path:slice"
     },
     {
       "path": "clusters/marina/components/local-path/configmap-local-path-config.yaml",
       "digest": {
         "sha256": "c0ad3902982d32da8c016597c6bf9bee8e6be001b85c520261e45c06447e5ee2"
       },
-      "component": "marina:local-path"
+      "component": "marina:local-path",
+      "task": "marina:local-path:slice"
     },
     {
       "path": "clusters/marina/components/local-path/deployment-local-path-provisioner.yaml",
       "digest": {
         "sha256": "a922892583b3f2ca307cf2368676ebc281da1d552cc96f536a6bb77b0b4387c2"
       },
-      "component": "marina:local-path"
+      "component": "marina:local-path",
+      "task": "marina:local-path:slice"
     },
     {
       "path": "clusters/marina/components/local-path/namespace-local-path-storage.yaml",
       "digest": {
         "sha256": "d1cc409d560199fb80be0cc3f0a4ef720f42187c65a0b556460334a76747b930"
       },
-      "component": "marina:local-path"
+      "component": "marina:local-path",
+      "task": "marina:local-path:slice"
     },
     {
       "path": "clusters/marina/components/local-path/role-local-path-provisioner-role.yaml",
       "digest": {
         "sha256": "544f566f9040d2c6c567097742cd7d6d951eba7e21ac8d11f251520194a31467"
       },
-      "component": "marina:local-path"
+      "component": "marina:local-path",
+      "task": "marina:local-path:slice"
     },
     {
       "path": "clusters/marina/components/local-path/rolebinding-local-path-provisioner-bind.yaml",
       "digest": {
         "sha256": "8d5dbeb8c0c630ac4ca73d1a753ff0e91de75306db873d93d158f7bd5528cdd4"
       },
-      "component": "marina:local-path"
+      "component": "marina:local-path",
+      "task": "marina:local-path:slice"
     },
     {
       "path": "clusters/marina/components/local-path/serviceaccount-local-path-provisioner-service-account.yaml",
       "digest": {
         "sha256": "3a4d0653f339cd21f551c6ddfd92019bf9e11400e1b168dfefe1b86adc78a9ec"
       },
-      "component": "marina:local-path"
+      "component": "marina:local-path",
+      "task": "marina:local-path:slice"
     },
     {
       "path": "clusters/marina/components/local-path/storageclass-local-path.yaml",
       "digest": {
         "sha256": "e6d538b35f1f28e7df2c1838e0f75a1bed1ececd282a311ff3ef9a69841dc445"
       },
-      "component": "marina:local-path"
+      "component": "marina:local-path",
+      "task": "marina:local-path:slice"
     },
     {
       "path": "clusters/marina/components/machines-api/appkind-app.yaml",
@@ -21721,7 +21763,7 @@
     {
       "path": "clusters/marina/components/toolhive/networkpolicy-everything-proxy.yaml",
       "digest": {
-        "sha256": "0272f1fd50ec2314bb968aae04552d9e7a94e54e97c4916bb1cf24efd5e968f8"
+        "sha256": "4a8cecaccb9a8b75047159a8fdb60d350d0f9b1e8c981e1149a28d561ed05a32"
       },
       "component": "marina:toolhive"
     },
@@ -24583,35 +24625,40 @@
       "digest": {
         "sha256": "99176c7949a4e0be97e4bea6c2e6d0d2fb7a266b4e77d564d2b7ee74c5383193"
       },
-      "component": "shipyard:hello"
+      "component": "shipyard:hello",
+      "task": "shipyard:hello:slice"
     },
     {
       "path": "clusters/shipyard/components/hello/httproute-hello.yaml",
       "digest": {
         "sha256": "ebf598c657175ec60583a0f44cc2d3ea48b3b137b6a5510cf932f2c85082a3c4"
       },
-      "component": "shipyard:hello"
+      "component": "shipyard:hello",
+      "task": "shipyard:hello:slice"
     },
     {
       "path": "clusters/shipyard/components/hello/namespace-hello.yaml",
       "digest": {
         "sha256": "cad08807560834fd63038eebc131e04c7a44c2335734e8d21699db724c9fb50a"
       },
-      "component": "shipyard:hello"
+      "component": "shipyard:hello",
+      "task": "shipyard:hello:slice"
     },
     {
       "path": "clusters/shipyard/components/hello/service-hello.yaml",
       "digest": {
         "sha256": "6356998ab412553b471e5ece5b4d25246ae9406d8e945e70ba6729a3e80b6d7e"
       },
-      "component": "shipyard:hello"
+      "component": "shipyard:hello",
+      "task": "shipyard:hello:slice"
     },
     {
       "path": "clusters/shipyard/components/hello/serviceaccount-hello.yaml",
       "digest": {
         "sha256": "8a3125e5f4421d519457ddb68439948ceea0321f4542309addaab57eeea918a6"
       },
-      "component": "shipyard:hello"
+      "component": "shipyard:hello",
+      "task": "shipyard:hello:slice"
     },
     {
       "path": "clusters/shipyard/components/ingress-gateway/certificate-apps-wildcard.yaml",
@@ -26469,63 +26516,72 @@
       "digest": {
         "sha256": "041051a4efb342ce27bb737c8c43fad0dfef72f9fa431122e4c918561b0f4b3e"
       },
-      "component": "shipyard:local-path"
+      "component": "shipyard:local-path",
+      "task": "shipyard:local-path:slice"
     },
     {
       "path": "clusters/shipyard/components/local-path/clusterrolebinding-local-path-provisioner-bind.yaml",
       "digest": {
         "sha256": "c4d6ffc5a691244cb5c857b0b702458e02a581d86e3e9d51c70a0a6fd9bf17b8"
       },
-      "component": "shipyard:local-path"
+      "component": "shipyard:local-path",
+      "task": "shipyard:local-path:slice"
     },
     {
       "path": "clusters/shipyard/components/local-path/configmap-local-path-config.yaml",
       "digest": {
         "sha256": "c0ad3902982d32da8c016597c6bf9bee8e6be001b85c520261e45c06447e5ee2"
       },
-      "component": "shipyard:local-path"
+      "component": "shipyard:local-path",
+      "task": "shipyard:local-path:slice"
     },
     {
       "path": "clusters/shipyard/components/local-path/deployment-local-path-provisioner.yaml",
       "digest": {
         "sha256": "a922892583b3f2ca307cf2368676ebc281da1d552cc96f536a6bb77b0b4387c2"
       },
-      "component": "shipyard:local-path"
+      "component": "shipyard:local-path",
+      "task": "shipyard:local-path:slice"
     },
     {
       "path": "clusters/shipyard/components/local-path/namespace-local-path-storage.yaml",
       "digest": {
         "sha256": "d1cc409d560199fb80be0cc3f0a4ef720f42187c65a0b556460334a76747b930"
       },
-      "component": "shipyard:local-path"
+      "component": "shipyard:local-path",
+      "task": "shipyard:local-path:slice"
     },
     {
       "path": "clusters/shipyard/components/local-path/role-local-path-provisioner-role.yaml",
       "digest": {
         "sha256": "544f566f9040d2c6c567097742cd7d6d951eba7e21ac8d11f251520194a31467"
       },
-      "component": "shipyard:local-path"
+      "component": "shipyard:local-path",
+      "task": "shipyard:local-path:slice"
     },
     {
       "path": "clusters/shipyard/components/local-path/rolebinding-local-path-provisioner-bind.yaml",
       "digest": {
         "sha256": "8d5dbeb8c0c630ac4ca73d1a753ff0e91de75306db873d93d158f7bd5528cdd4"
       },
-      "component": "shipyard:local-path"
+      "component": "shipyard:local-path",
+      "task": "shipyard:local-path:slice"
     },
     {
       "path": "clusters/shipyard/components/local-path/serviceaccount-local-path-provisioner-service-account.yaml",
       "digest": {
         "sha256": "3a4d0653f339cd21f551c6ddfd92019bf9e11400e1b168dfefe1b86adc78a9ec"
       },
-      "component": "shipyard:local-path"
+      "component": "shipyard:local-path",
+      "task": "shipyard:local-path:slice"
     },
     {
       "path": "clusters/shipyard/components/local-path/storageclass-local-path.yaml",
       "digest": {
         "sha256": "e6d538b35f1f28e7df2c1838e0f75a1bed1ececd282a311ff3ef9a69841dc445"
       },
-      "component": "shipyard:local-path"
+      "component": "shipyard:local-path",
+      "task": "shipyard:local-path:slice"
     },
     {
       "path": "clusters/shipyard/components/machines-api/appkind-app.yaml",
@@ -33202,35 +33258,40 @@
       "digest": {
         "sha256": "99176c7949a4e0be97e4bea6c2e6d0d2fb7a266b4e77d564d2b7ee74c5383193"
       },
-      "component": "tidepool:hello"
+      "component": "tidepool:hello",
+      "task": "tidepool:hello:slice"
     },
     {
       "path": "clusters/tidepool/components/hello/httproute-hello.yaml",
       "digest": {
         "sha256": "fa0ce592568683edc72000d4f67c7045258b2756932fc5a98b9f37635dd2a1a2"
       },
-      "component": "tidepool:hello"
+      "component": "tidepool:hello",
+      "task": "tidepool:hello:slice"
     },
     {
       "path": "clusters/tidepool/components/hello/namespace-hello.yaml",
       "digest": {
         "sha256": "cad08807560834fd63038eebc131e04c7a44c2335734e8d21699db724c9fb50a"
       },
-      "component": "tidepool:hello"
+      "component": "tidepool:hello",
+      "task": "tidepool:hello:slice"
     },
     {
       "path": "clusters/tidepool/components/hello/service-hello.yaml",
       "digest": {
         "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
       },
-      "component": "tidepool:hello"
+      "component": "tidepool:hello",
+      "task": "tidepool:hello:slice"
     },
     {
       "path": "clusters/tidepool/components/hello/serviceaccount-hello.yaml",
       "digest": {
         "sha256": "8a3125e5f4421d519457ddb68439948ceea0321f4542309addaab57eeea918a6"
       },
-      "component": "tidepool:hello"
+      "component": "tidepool:hello",
+      "task": "tidepool:hello:slice"
     },
     {
       "path": "clusters/tidepool/components/ingress-gateway/certificate-wildcard.yaml",
@@ -33923,63 +33984,72 @@
       "digest": {
         "sha256": "041051a4efb342ce27bb737c8c43fad0dfef72f9fa431122e4c918561b0f4b3e"
       },
-      "component": "tidepool:local-path"
+      "component": "tidepool:local-path",
+      "task": "tidepool:local-path:slice"
     },
     {
       "path": "clusters/tidepool/components/local-path/clusterrolebinding-local-path-provisioner-bind.yaml",
       "digest": {
         "sha256": "c4d6ffc5a691244cb5c857b0b702458e02a581d86e3e9d51c70a0a6fd9bf17b8"
       },
-      "component": "tidepool:local-path"
+      "component": "tidepool:local-path",
+      "task": "tidepool:local-path:slice"
     },
     {
       "path": "clusters/tidepool/components/local-path/configmap-local-path-config.yaml",
       "digest": {
         "sha256": "c0ad3902982d32da8c016597c6bf9bee8e6be001b85c520261e45c06447e5ee2"
       },
-      "component": "tidepool:local-path"
+      "component": "tidepool:local-path",
+      "task": "tidepool:local-path:slice"
     },
     {
       "path": "clusters/tidepool/components/local-path/deployment-local-path-provisioner.yaml",
       "digest": {
         "sha256": "a922892583b3f2ca307cf2368676ebc281da1d552cc96f536a6bb77b0b4387c2"
       },
-      "component": "tidepool:local-path"
+      "component": "tidepool:local-path",
+      "task": "tidepool:local-path:slice"
     },
     {
       "path": "clusters/tidepool/components/local-path/namespace-local-path-storage.yaml",
       "digest": {
         "sha256": "d1cc409d560199fb80be0cc3f0a4ef720f42187c65a0b556460334a76747b930"
       },
-      "component": "tidepool:local-path"
+      "component": "tidepool:local-path",
+      "task": "tidepool:local-path:slice"
     },
     {
       "path": "clusters/tidepool/components/local-path/role-local-path-provisioner-role.yaml",
       "digest": {
         "sha256": "544f566f9040d2c6c567097742cd7d6d951eba7e21ac8d11f251520194a31467"
       },
-      "component": "tidepool:local-path"
+      "component": "tidepool:local-path",
+      "task": "tidepool:local-path:slice"
     },
     {
       "path": "clusters/tidepool/components/local-path/rolebinding-local-path-provisioner-bind.yaml",
       "digest": {
         "sha256": "8d5dbeb8c0c630ac4ca73d1a753ff0e91de75306db873d93d158f7bd5528cdd4"
       },
-      "component": "tidepool:local-path"
+      "component": "tidepool:local-path",
+      "task": "tidepool:local-path:slice"
     },
     {
       "path": "clusters/tidepool/components/local-path/serviceaccount-local-path-provisioner-service-account.yaml",
       "digest": {
         "sha256": "3a4d0653f339cd21f551c6ddfd92019bf9e11400e1b168dfefe1b86adc78a9ec"
       },
-      "component": "tidepool:local-path"
+      "component": "tidepool:local-path",
+      "task": "tidepool:local-path:slice"
     },
     {
       "path": "clusters/tidepool/components/local-path/storageclass-local-path.yaml",
       "digest": {
         "sha256": "20838ad667ee9b258070e174d6f709a940eb2ba8facad4c4b4c62c6323651162"
       },
-      "component": "tidepool:local-path"
+      "component": "tidepool:local-path",
+      "task": "tidepool:local-path:slice"
     },
     {
       "path": "clusters/tidepool/components/management-namespaces/namespace-seabank-org-platform.yaml",
@@ -38862,35 +38932,40 @@
       "digest": {
         "sha256": "99176c7949a4e0be97e4bea6c2e6d0d2fb7a266b4e77d564d2b7ee74c5383193"
       },
-      "component": "treasury:hello"
+      "component": "treasury:hello",
+      "task": "treasury:hello:slice"
     },
     {
       "path": "clusters/treasury/components/hello/httproute-hello.yaml",
       "digest": {
         "sha256": "982a1b69aaf65ded1bb66c6c739defd5929a8bd214bb72b192dd56a07191397e"
       },
-      "component": "treasury:hello"
+      "component": "treasury:hello",
+      "task": "treasury:hello:slice"
     },
     {
       "path": "clusters/treasury/components/hello/namespace-hello.yaml",
       "digest": {
         "sha256": "cad08807560834fd63038eebc131e04c7a44c2335734e8d21699db724c9fb50a"
       },
-      "component": "treasury:hello"
+      "component": "treasury:hello",
+      "task": "treasury:hello:slice"
     },
     {
       "path": "clusters/treasury/components/hello/service-hello.yaml",
       "digest": {
         "sha256": "8148a3db5e1dbfc14a0af34fdee9d73ce88e268fe7ca52e6a7bc0e2df49b0866"
       },
-      "component": "treasury:hello"
+      "component": "treasury:hello",
+      "task": "treasury:hello:slice"
     },
     {
       "path": "clusters/treasury/components/hello/serviceaccount-hello.yaml",
       "digest": {
         "sha256": "8a3125e5f4421d519457ddb68439948ceea0321f4542309addaab57eeea918a6"
       },
-      "component": "treasury:hello"
+      "component": "treasury:hello",
+      "task": "treasury:hello:slice"
     },
     {
       "path": "clusters/treasury/components/ingress-gateway/certificate-apps-wildcard.yaml",
@@ -40369,63 +40444,72 @@
       "digest": {
         "sha256": "041051a4efb342ce27bb737c8c43fad0dfef72f9fa431122e4c918561b0f4b3e"
       },
-      "component": "treasury:local-path"
+      "component": "treasury:local-path",
+      "task": "treasury:local-path:slice"
     },
     {
       "path": "clusters/treasury/components/local-path/clusterrolebinding-local-path-provisioner-bind.yaml",
       "digest": {
         "sha256": "c4d6ffc5a691244cb5c857b0b702458e02a581d86e3e9d51c70a0a6fd9bf17b8"
       },
-      "component": "treasury:local-path"
+      "component": "treasury:local-path",
+      "task": "treasury:local-path:slice"
     },
     {
       "path": "clusters/treasury/components/local-path/configmap-local-path-config.yaml",
       "digest": {
         "sha256": "c0ad3902982d32da8c016597c6bf9bee8e6be001b85c520261e45c06447e5ee2"
       },
-      "component": "treasury:local-path"
+      "component": "treasury:local-path",
+      "task": "treasury:local-path:slice"
     },
     {
       "path": "clusters/treasury/components/local-path/deployment-local-path-provisioner.yaml",
       "digest": {
         "sha256": "a922892583b3f2ca307cf2368676ebc281da1d552cc96f536a6bb77b0b4387c2"
       },
-      "component": "treasury:local-path"
+      "component": "treasury:local-path",
+      "task": "treasury:local-path:slice"
     },
     {
       "path": "clusters/treasury/components/local-path/namespace-local-path-storage.yaml",
       "digest": {
         "sha256": "d1cc409d560199fb80be0cc3f0a4ef720f42187c65a0b556460334a76747b930"
       },
-      "component": "treasury:local-path"
+      "component": "treasury:local-path",
+      "task": "treasury:local-path:slice"
     },
     {
       "path": "clusters/treasury/components/local-path/role-local-path-provisioner-role.yaml",
       "digest": {
         "sha256": "544f566f9040d2c6c567097742cd7d6d951eba7e21ac8d11f251520194a31467"
       },
-      "component": "treasury:local-path"
+      "component": "treasury:local-path",
+      "task": "treasury:local-path:slice"
     },
     {
       "path": "clusters/treasury/components/local-path/rolebinding-local-path-provisioner-bind.yaml",
       "digest": {
         "sha256": "8d5dbeb8c0c630ac4ca73d1a753ff0e91de75306db873d93d158f7bd5528cdd4"
       },
-      "component": "treasury:local-path"
+      "component": "treasury:local-path",
+      "task": "treasury:local-path:slice"
     },
     {
       "path": "clusters/treasury/components/local-path/serviceaccount-local-path-provisioner-service-account.yaml",
       "digest": {
         "sha256": "3a4d0653f339cd21f551c6ddfd92019bf9e11400e1b168dfefe1b86adc78a9ec"
       },
-      "component": "treasury:local-path"
+      "component": "treasury:local-path",
+      "task": "treasury:local-path:slice"
     },
     {
       "path": "clusters/treasury/components/local-path/storageclass-local-path.yaml",
       "digest": {
         "sha256": "e6d538b35f1f28e7df2c1838e0f75a1bed1ececd282a311ff3ef9a69841dc445"
       },
-      "component": "treasury:local-path"
+      "component": "treasury:local-path",
+      "task": "treasury:local-path:slice"
     },
     {
       "path": "clusters/treasury/components/machines-api/appkind-app.yaml",

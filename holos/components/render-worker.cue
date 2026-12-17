@@ -83,9 +83,9 @@ RenderWorker: {
 
 	// sites are the targets that render with a site directory, each with
 	// the repository of its site, an ssh:// URL git reads with site.key.
-	// marina renders with the garage's site; its values are still the
-	// distro's until they move there, so its render is the committed one
-	// until then. Every site is one repository: one deploy key reads it.
+	// marina renders with the garage's site, which sets its own values in
+	// place of the module's example defaults. Every site is one repository:
+	// one deploy key reads it.
 	sites: [T=string]: =~"^ssh://[^ ]+$"
 	sites: marina:     "ssh://git@github.com/holos-run/garage-site.git"
 	for T, _ in sites {
