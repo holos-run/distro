@@ -101,12 +101,6 @@ import (
 	PersistentVolumeClaim?: [_]: corev1.#PersistentVolumeClaim
 	HorizontalPodAutoscaler?: [_]: {apiVersion: =~"^autoscaling/", metadata: {...}, ...}
 
-	// The Holos Console agent's ConsoleAgent, which a claim's own manifests
-	// may hold (#ProjectKinds, manifests.cue) and KRO serves where a cluster
-	// takes the console-agent component (components/console-agent.cue).
-	// Namespaced, and with no spec.
-	ConsoleAgent?: [_]: {apiVersion: "console.holos.run/v1alpha1", metadata: {...}, ...}
-
 	// holos-controller's keycloak.holos.run and quay.holos.run kinds,
 	// v1alpha1, the one version its 0.24.1 CRDs serve
 	// (components/holos-controller). Namespaced too.

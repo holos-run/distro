@@ -300,18 +300,6 @@ import (
 		_coderPinned: "\(name) names coder but not kro, which expands its workspaces (components/coder.cue)"
 	}
 
-	// A cluster that names console-agent sets the pin it runs,
-	// pins.consoleAgent (components/console-agent.cue), and names kro, which
-	// serves the ConsoleAgent kind and expands each instance: without it a
-	// ConsoleAgent in a claim's manifests is a kind no one serves.
-	_consoleAgentPinned: "names console-agent with its pin and kro"
-	if list.Contains(components, "console-agent") && pins.consoleAgent == _|_ {
-		_consoleAgentPinned: "\(name) names console-agent but sets no pins.consoleAgent (pins/\(name).cue)"
-	}
-	if list.Contains(components, "console-agent") && !list.Contains(components, "kro") {
-		_consoleAgentPinned: "\(name) names console-agent but not kro, which serves and expands the ConsoleAgent kind (components/console-agent.cue)"
-	}
-
 	// A cluster that names kargo sets the pin it runs, pins.kargo
 	// (components/kargo.cue): without it the component has no chart or image.
 	_kargoPinned: "names kargo with its pin"
@@ -1215,9 +1203,6 @@ clusters: marina: {
 		"coder",
 		// The Holos API, where its pin enables it (pins/marina.cue).
 		if pin.pins.marina.holosAPI.enabled {"holos-api"},
-		// The Holos Console agent's kind, ConsoleAgent, which a claim's
-		// own manifests may hold (components/console-agent.cue).
-		"console-agent",
 		// The PR previews controller, where its pin is set
 		// (components/pr-previews.cue, pins/marina.cue).
 		if pin.pins.marina.prPreviews != _|_ {"pr-previews"},
@@ -1263,9 +1248,7 @@ clusters: marina: {
 	// Holos_API milestone's stacks run in until it names another.
 	// tax-assistant, whose previews' onyx-workers layer and onyx-app stacks
 	// use it too (components/pr-previews.cue).
-	// agent-trial, noor.haddad's claim, whose previews are onyx-app stacks
-	// too (projects/agent-trial.cue).
-	providers: holosAPI: credentials: "anthropic-api-key": ["agent-trial", "hello-two", "tax-assistant"]
+	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two", "tax-assistant"]
 	// The persistence layer whose live Onyx app the start page links to:
 	// onyx-6fb7-live (components/start).
 	liveLayer: "onyx-6fb7"

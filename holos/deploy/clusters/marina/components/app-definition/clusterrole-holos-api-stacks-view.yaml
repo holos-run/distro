@@ -5,7 +5,7 @@ metadata:
         rbac.authorization.k8s.io/aggregate-to-admin: "true"
         rbac.authorization.k8s.io/aggregate-to-edit: "true"
         rbac.authorization.k8s.io/aggregate-to-view: "true"
-    name: console-agent-stacks-view
+    name: holos-api-stacks-view
 rules:
     - apiGroups:
         - api.holos.run
