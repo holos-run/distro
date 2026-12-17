@@ -354,8 +354,9 @@ example defaults left in their place. marina's and shipyard's have moved:
 their own addresses are example defaults in `holos/clusters.cue`, each
 marked `// example`, and in their committed trees, and the site's `cue/`
 sets them. Each committed tree, such as `holos/deploy/clusters/marina/`,
-carries a `README.md` that says its values are examples and that the
-cluster deploys from an artifact rendered with its site directory: the
+carries a `README.md` that says the cluster renders with a site
+directory, that its values may be examples, and that the cluster deploys
+from an artifact rendered with its site directory: the
 argocd-apps component renders it, from
 `holos/components/argocd-apps/cluster-readme.md`, into the tree of each
 cluster in `RenderWorker.sites`, so `render.sh` keeps it and promote's
@@ -367,9 +368,16 @@ list of site targets from its own configuration, which reaches it through
 shipyard's own promotion ([`render-worker.md`](render-worker.md), The
 site): first the site's `cue/` set shipyard's own addresses, equal to the
 module's, then the render worker rendered shipyard with the site directory,
-and only then did its addresses become example defaults. The other
-clusters' values, and the site's shared values, are
-still in `holos/clusters.cue`. The render worker on shipyard renders marina
-and shipyard with the site directory (`RenderWorker.sites`,
+and only then did its addresses become example defaults.
+
+treasury is moving the same way. The site's `cue/` sets treasury's own
+addresses, and the render worker renders treasury with the site directory,
+but `holos/clusters.cue` still holds the same values, not example defaults,
+so treasury's committed tree still holds its real addresses and its render
+with the site is its committed render. Its addresses become example
+defaults only once treasury has run a render with the site. The other
+clusters' values, and the site's shared values, are still in
+`holos/clusters.cue`. The render worker on shipyard renders marina,
+shipyard and treasury with the site directory (`RenderWorker.sites`,
 `holos/components/render-worker.cue`), and a push to the site's `main`
 starts a render of each.

@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "8647de8d44c5ba97128c2db35095f120fd29e2f762d6b1a65a24b22bfba3f1e9",
+  "tree": "40aef240c8d261929e62d7a7ffa529122f0fd96ece75d9e4914e06493c044b7d",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -12166,7 +12166,7 @@
     {
       "path": "clusters/marina/README.md",
       "digest": {
-        "sha256": "8698bb0318e4e560d8e99fe87cedec1334d0b90d126ff3208ff010a345b1311b"
+        "sha256": "4adc11027c77ff1f0ff272f6d79f9ed2fbf35403b666f67752f394b744ef902f"
       },
       "component": "marina:argocd-apps",
       "task": "marina:argocd-apps:readme-file"
@@ -23214,7 +23214,7 @@
     {
       "path": "clusters/shipyard/README.md",
       "digest": {
-        "sha256": "8698bb0318e4e560d8e99fe87cedec1334d0b90d126ff3208ff010a345b1311b"
+        "sha256": "4adc11027c77ff1f0ff272f6d79f9ed2fbf35403b666f67752f394b744ef902f"
       },
       "component": "shipyard:argocd-apps",
       "task": "shipyard:argocd-apps:readme-file"
@@ -29982,7 +29982,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/deployment-render-hook.yaml",
       "digest": {
-        "sha256": "e15627fe25fc2bc1d0de304a4898449b726558277d6dcb3f4f74879638e38637"
+        "sha256": "08ab811bcd1fbb20188a3c75194e8db2dd0849fd8e94f7eec4be137871eb94bf"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"
@@ -29990,7 +29990,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/deployment-render-worker-promote.yaml",
       "digest": {
-        "sha256": "2fd3cc37cbbbe053122164d5b890f2d363175ac6e949345df6af49cb3dbe8c74"
+        "sha256": "a2ade16c2fdf2dfcb9cfd17d96e5cab05cb65481eed54e78698f4808b0bc7d82"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"
@@ -38386,6 +38386,14 @@
       },
       "component": "tidepool:project-sample",
       "task": "tidepool:project-sample:project-slice"
+    },
+    {
+      "path": "clusters/treasury/README.md",
+      "digest": {
+        "sha256": "4adc11027c77ff1f0ff272f6d79f9ed2fbf35403b666f67752f394b744ef902f"
+      },
+      "component": "treasury:argocd-apps",
+      "task": "treasury:argocd-apps:readme-file"
     },
     {
       "path": "clusters/treasury/components/app-definition/clusterrole-kro:app.yaml",
