@@ -47,5 +47,5 @@ spec:
           name: finalizersOnly
         - expression: '''user:system:serviceaccount:'' + object.metadata.name + '':'''
           name: own
-        - expression: '["hello-two","tax-assistant"]'
+        - expression: '["agent-trial","hello-two","tax-assistant"]'
           name: holosAPI
