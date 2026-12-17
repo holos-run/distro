@@ -138,7 +138,7 @@ The trust set of `trusted`, as it stands:
   application controller, server and notifications controller,
   external-secrets, kro, cert-manager and its cainjector, CloudNativePG,
   istiod, cilium-operator, ceph-csi's provisioner and node plugin, and
-  `seabank-controller-manager`; on marina also Kargo's management controller
+  `seabank-controller-manager`; on the clusters that promote also Kargo's management controller
   and webhooks server, and on shipyard temporal-worker-controller.
 - The controller's superuser token is in `seabank-prj-platform/quay-controller-token`
   and its copy in `seabank-controller/seabank-controller-quay-creds`; either
