@@ -26,9 +26,6 @@ spec:
                 - /platform/owners
                 - /projects/tax-assistant/roles/editor
                 - /projects/tax-assistant/roles/owner
-            - key: request.auth.audiences
-              values:
-                - kubectl
     targetRefs:
         - group: gateway.networking.k8s.io
           kind: Gateway

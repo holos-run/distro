@@ -218,8 +218,8 @@ func TestTidepoolNames(t *testing.T) {
 // ingress domain, which its private root permits, is localhost or under it,
 // the predicate talosvm root writes /etc/hosts lines by
 // (talos.UnderLocalhost); and no cluster with the capture off renders a
-// ServiceEntry, whose hosts only ztunnel's DNS proxy answers, as the
-// Planboard product's ShimEntry needs (components/istio-cni).
+// ServiceEntry, whose hosts only ztunnel's DNS proxy answers
+// (components/istio-cni).
 func TestDNSCaptureAndServiceEntries(t *testing.T) {
 	clusters, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
 	if err != nil || len(clusters) == 0 {

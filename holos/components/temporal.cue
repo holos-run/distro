@@ -224,7 +224,7 @@ Temporal: {
 	//     service account is in the group workers, which holds worker and
 	//     write. Its client ID is temporal-worker-<claim>: the realm's client
 	//     IDs are one namespace, and the claims' other clients are
-	//     project-<claim>, planboard-<claim> and machines-api-<claim>, none
+	//     project-<claim> and machines-api-<claim>, neither
 	//     of which can begin temporal-worker-, nor can the platform's,
 	//     temporal and temporal-ui. 16 characters and a name of at most 46
 	//     (claimTemporal) keep it, and the Client's name, within a DNS

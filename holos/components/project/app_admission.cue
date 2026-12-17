@@ -167,8 +167,7 @@ AppAdmission: {
 	// the hosts the ingress Gateway and the authenticator answer on, the apps'
 	// zone's label (MachinesAPI.label) and the
 	// API endpoint's label), every claim of the collection, whichever cluster
-	// it selects, every person of the collection, and every product, whose
-	// name is a host label in a claim's zone. Not the placeholder claim's
+	// it selects, and every person of the collection. Not the placeholder claim's
 	// name, which no file of the render may hold
 	// (TestClaimPlaceholderNotDeployed): an App of that name collides with
 	// nothing, since the definition holds none of the placeholder's words. The first reason that holds is given.
@@ -185,10 +184,6 @@ AppAdmission: {
 			{
 				why: "an atespace in Substrate has it"
 				names: list.Concat([[for A in AteGateway.atespaces {A.name}], AteGateway.byHand])
-			},
-			{
-				why: "a product of the platform has it, which answers on a host of that name"
-				names: [for N, _ in products {N}]
 			},
 			{
 				why: "a component of the platform has it"

@@ -283,9 +283,8 @@ var claimNamespaceKinds = map[string]bool{
 // TestClaimPodsFitQuota checks, on every cluster of the committed render, that
 // every claim's namespace has the platform's ResourceQuota and LimitRange,
 // and that what the render runs there fits the quota with room for one
-// Deployment's rollout: the claim's own manifests, its route's sign-in proxy,
-// and a bound product's pods, such as Planboard's waypoint, at istiod's
-// waypoint requests and limits, and its proxy. A container that states no
+// Deployment's rollout: the claim's own manifests and its route's sign-in
+// proxy. A container that states no
 // requests is counted at the LimitRange's defaults, as admission gives them,
 // and one the quota would refuse fails the test. Each Deployment, StatefulSet
 // and WorkerPool counts at its replicas, a Job at its parallelism, a CronJob

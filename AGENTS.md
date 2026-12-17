@@ -292,7 +292,6 @@ order, when you need them:
    and Checking a project.
 3. People, then Adding a person.
 4. The stack, Versions and Render.
-5. Products and bindings.
 
 Leave Garage clusters, Adding a cluster, Bootstrap Argo CD, Rebuilding a
 cluster and the per-component sections under Components for later.
@@ -309,8 +308,6 @@ clusters are built.
 | The tenant's URL behind login | a claim's route | `route` in the claim |
 | Users, tenant members | people, the people collection | `holos/people/` |
 | Platform admins | a site's owners | `owners` under `sites` in `holos/clusters.cue` |
-| Software a vendor ships to tenants | a product | `holos/products/` |
-| A tenant choosing to run a product | a binding | `holos/bindings/<claim>-<product>.cue` |
 | A region, a datacenter, an environment | a site | `sites` in `holos/clusters.cue`; a site of your own keeps its values in a site directory, `docs/sites.md` |
 | A cluster flavour: storage, registry, ingress | a variant | `holos/README.md`, Variants |
 | An add-on, a package | a component | `holos/components/`, `holos/registry.cue` |
@@ -330,15 +327,8 @@ end for a newcomer.
   `holos/registry.cue`, its versions in every `holos/pins/<cluster>.cue`, and a
   render. Read `holos/README.md`, The stack, Versions and Components, and a
   small component such as `holos/components/cert-manager/`.
-- **A vendor makes a product and sets the brand.** A product in
-  `holos/products/<product>.cue`, rendered by
-  `holos/components/product-<product>/`, which a claim's owner binds in
-  `holos/bindings/`; `holos/products/planboard.cue` and
-  `holos/products/buildkit.cue` are the examples. Read `holos/README.md`,
-  Products and bindings. The brand is `Brand` in
-  `holos/brand.cue`; the guide's Change the brand shows what it renames.
-  Planboard's images are in Quay, so it cannot be bound on tidepool, whose
-  registry is plain.
+- **A vendor sets the brand.** The brand is `Brand` in `holos/brand.cue`;
+  the guide's Change the brand shows what it renames.
 - **A claim's owner or editor runs Temporal workflows.** Only on shipyard:
   `temporal: true` in the claim, then `docs/temporal.md`, from signing in to
   a worker, with the sample worker in `examples/temporal-hello-worker/`.
@@ -368,8 +358,8 @@ The distro has not run on EKS or GKE. Nothing below has been built.
 
 **Expected to carry across**: the platform in `holos/`, a new site and cluster
 in `holos/clusters.cue` with its variants, its `serviceAccountIssuer` and
-`apiServer`, the stack in `holos/registry.cue`, the claims, people, products
-and bindings, Argo CD syncing the render from git, and the brand.
+`apiServer`, the stack in `holos/registry.cue`, the claims and people, Argo
+CD syncing the render from git, and the brand.
 
 **What you would build**: the cluster and a provider for it (the provider
 layers are described in `README.md`, Code), the variant arms it needs, and,

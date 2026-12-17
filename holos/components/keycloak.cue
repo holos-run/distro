@@ -66,7 +66,7 @@ Keycloak: {
 
 	// groupsClaim is the claim the realm's groups client scope writes each
 	// user's groups into, as full paths with a leading slash
-	// (/platform/owners), in every client's tokens (interview Q6). A binding
+	// (/platform/owners), in every client's tokens (interview Q6). A RoleBinding
 	// to a group, an Argo CD policy line or a Kubernetes subject, names the
 	// full path.
 	groupsClaim: "groups"

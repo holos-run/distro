@@ -25,8 +25,6 @@ below). It says:
 - how a rebuilt cluster reaches its first trusted artifact (Bootstrap);
 - how a cluster that syncs git moves to its trusted artifacts, and back
   (Cutover from git, Back to git);
-- what to do when a bound claim lands (A bound claim on a promoting
-  cluster);
 - what is different on shipyard, where a promotion can break the worker,
   Temporal or Kargo that promote it (The cluster that runs the worker).
 
@@ -493,7 +491,7 @@ first (The check before the sync, Lifting the webhook, below).
 
 An `operation` names its own sync options, in place of the root's, so it
 repeats both: without `RespectIgnoreDifferences`, the sync would put back
-the fields the root ignores, such as a bound claim's owner policy.
+the fields the root ignores.
 
 Nothing in Argo CD undoes the pin: the root is not rendered, so no
 `Application` manages it, and its self-heal applies to its children, not
@@ -1423,11 +1421,10 @@ does, with this `d`: skip the block there that sets it.
    holds: Kargo moves the root, and a rendered root with self-heal would
    undo it. Apply the platform `AppProject` from the apps artifact first,
    since it is the one that allows `trusted/apps`, then the root on the
-   apps digest from step 5. A claim's `Application` is the root's too, and
-   a bound claim's owners may edit its `automated` policy live (`holos/README.md`,
-   Editing a bound claim's policy live), which its `project-<claim>`
-   ignores; the root must ignore the same field, so the block copies those
-   `ignoreDifferences` entries from the apps artifact. The block runs in a
+   apps digest from step 5. A claim's `Application` is the root's too, so
+   the root must ignore what its `project-<claim>` ignores on it: the block
+   copies those `ignoreDifferences` entries from the apps artifact, which
+   holds none today. The block runs in a
    subshell with `set -euo pipefail`, so a missing digest, variable or file
    stops it before the root is applied, and the shell stays open:
 
@@ -1547,8 +1544,8 @@ them.
 1. **Check the names.** Pull the apps artifact of the newest tag, in
    Direct pin's shell, whose listing gives the digest, and compare its
    `Application`s with the cluster's: the same names but `argocd-apps`,
-   each in `argocd` with the same project. Take the bound claims' ignores
-   from it too, as Bootstrap, step 8, does:
+   each in `argocd` with the same project. Take the claims' ignores from it
+   too, as Bootstrap, step 8, does:
 
    ```sh
    apps=sha256:<digest of the newest tag in trusted/apps>
@@ -1566,7 +1563,7 @@ them.
    self-heal would undo any change to it while it syncs git, so one merge
    patch moves it to the apps artifact, turns off its automated sync for
    the cutover, drops its own tracking annotation, so no root lists it,
-   and adds the `Stage`'s annotation and the bound claims' ignores (Bootstrap,
+   and adds the `Stage`'s annotation and the claims' ignores (Bootstrap,
    step 8, says why). Then let the platform `AppProject` allow git and
    `trusted` both, until every child has moved:
 
@@ -1646,36 +1643,6 @@ them.
    `Application` syncs the `Project`, `Warehouse` and `Stage`, the
    `Warehouse` finds the newest tag, and the `Stage` promotes it into the
    root. Check as Bootstrap, step 9.
-
-## A bound claim on a promoting cluster
-
-The root is not rendered, so nothing renders its `ignoreDifferences`:
-they are what Bootstrap, step 8, or the cutover's step 2 copied from the
-apps artifact then, each bound claim's owner policy (`OwnerSyncPolicy`,
-`holos/components/argocd-apps`), which its `project-<claim>` ignores on
-the claim's `Application`. Kargo's promotions move the root's revision
-alone. So when a binding, or a claim whose owner controls its sync policy,
-lands on a promoting cluster, the root does not ignore the new owner's
-policy, and its self-heal puts the claim's rendered policy back over the
-owner's edit. A binding that goes away leaves an ignore that does no harm.
-
-Once Kargo has promoted the merge that adds it, copy the ignores again
-from the apps artifact the root syncs, in Direct pin's shell:
-
-```sh
-apps=$(kubectl -n argocd get applications.argoproj.io argocd-apps -o jsonpath='{.spec.source.targetRevision}')
-oras pull --registry-config "$pin/trusted.json" -o "$pin/apps" "quay.$domain/trusted/apps@$apps"
-tar -xzf "$pin/apps/apps.tar.gz" -C "$pin/apps"
-ignore=$(kubectl create --dry-run=client -o json -R -f "$pin/apps/components" |
-  jq -sc '[.[] | (.items // [.])[] | select(.kind == "Application")
-    | .spec.ignoreDifferences[]? | select(.group == "argoproj.io" and .kind == "Application")]')
-kubectl -n argocd patch applications.argoproj.io argocd-apps --type merge \
-  -p '{"spec":{"ignoreDifferences":'"$ignore"'}}'
-kubectl -n argocd get applications.argoproj.io argocd-apps -o jsonpath='{.spec.ignoreDifferences}'
-```
-
-A merge patch replaces the whole list, so the result is the artifact's
-list and nothing else.
 
 ## Back to git
 

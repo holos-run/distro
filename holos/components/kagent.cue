@@ -20,8 +20,7 @@ import (
 // nearest the new fork's base. Copy the fork's setup.sql to
 // components/kagent/vendor/<version>/ and re-read the chart's values.yaml against
 // the kagent component's. Moving upstream.harnesses.claude moves the agent
-// image's base too: set the digest in components/product-planboard/Dockerfile and
-// rebuild that image (README.md, Building the Planboard images). A bump that
+// sandbox image too. A bump that
 // changes kagent's initial migration in place needs the kagent schema dropped and
 // re-created on the cluster (README.md, Substrate, Bumping the pin).
 Kagent: {
@@ -121,17 +120,11 @@ Kagent: {
 	}
 
 	// claims are the claims kagent runs agents for on this cluster, by name,
-	// sorted: each claim with a binding here (clusterBindings,
-	// collections.cue) of a product whose components name kagent. The
-	// product's component renders the agents in the claim's namespace
-	// (components/product-planboard), and the kagent component widens the
-	// controller's RBAC and watch, and its login, to them. On a cluster with
-	// no such binding it is empty, and kagent renders as it did before any.
-	claims: list.SortStrings([for NAME, _ in {
-		for B in clusterBindings[Cluster.name]
-		for R in B.productRefs
-		if list.Contains(products[R.name].components, "kagent") {(B.project): true}
-	} {NAME}])
+	// sorted, and the kagent component widens the controller's RBAC and
+	// watch, and its login, to them. The platform renders no agent in a
+	// claim's namespace, so it is empty, and kagent serves the platform's
+	// owners alone.
+	claims: [...string] & []
 
 	// allowedGroups are the groups whose members may log in to kagent, as
 	// full paths, the form the ID token's groups claim carries
@@ -192,8 +185,7 @@ Kagent: {
 
 	// A second claim with an agent on a cluster makes kagent cross-tenant
 	// without the authorizer: whoever one claim admits may read and send the
-	// other claim's Secrets through kagent's API (README.md, Products and
-	// bindings). So the render fails on such a cluster unless its pin
+	// other claim's Secrets through kagent's API (README.md, kagent). So the render fails on such a cluster unless its pin
 	// carries the authorizer.
 	_secondClaim: "one claim, or the authorizer"
 	if len(claims) > 1 && !authorization.enabled {

@@ -23,9 +23,6 @@ spec:
                 - /platform/owners
                 - /projects/choria/roles/editor
                 - /projects/choria/roles/owner
-            - key: request.auth.audiences
-              values:
-                - kubectl
     targetRefs:
         - group: gateway.networking.k8s.io
           kind: Gateway

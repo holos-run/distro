@@ -247,13 +247,13 @@ Projects: {
 		for A in AteGateway.atespaces {(A.name): true}
 		for A in AteGateway.byHand {(A): true}
 
-		// The shim's zone's label. A claim with a binding gets a zone of its
+		// The shim's zone's label. A claim gets a zone of its
 		// own on the ingress Gateway, *.<claim>.<ingressDomain>
 		// (IngressGateway.#Claim), and one named ate would have the ate
 		// listener's hostname, *.ate.<ingressDomain>, on the same port, an
 		// HTTPS listener over the shim's passthrough. Istio keeps the
 		// Gateway's own listener and marks the ListenerSet's Conflicted, so
-		// the claim's zone would never be programmed and its board would have
+		// the claim's zone would never be programmed and its route would have
 		// no host.
 		(AteGateway.label): true
 
@@ -299,7 +299,7 @@ Projects: {
 		// api, on every cluster. A cluster's named API endpoint is api.<cluster>.
 		// <domain> (marina's is api.marina.bank.internal), and its router line
 		// answers that name and every name under it with the control plane, so
-		// a claim named api with a binding would get the zone
+		// a claim named api would get the zone
 		// *.api.<ingressDomain> and its hostnames would resolve to the control
 		// plane and not to the Gateway. The derived check below reserves the
 		// label where the issuer is a name under the ingress domain; this one
@@ -336,8 +336,7 @@ Projects: {
 
 // #ProjectDirectory is the one spelling of a project's own directory in deploy/,
 // which its Application syncs: the project component's second artifact
-// (components/project), and a product's project bucket (#ProductComponent,
-// components/product.cue) renders into the same directory. It is outside
+// (components/project). It is outside
 // deploy/clusters/<cluster>/components, where only the platform's Applications
 // look, and inside deploy/clusters, so the render's manifest lists its files
 // and a render prunes those it no longer writes.
@@ -440,8 +439,7 @@ ClaimRoute: {
 		parentRef: Zone.parentRef
 		// client is the proxy's public Keycloak client. The realm's client
 		// IDs are one namespace: the prefix project- is reserved, so no
-		// claim's name is one, and planboard-<claim> and
-		// machines-api-<claim> are other prefixes.
+		// claim's name is one, and machines-api-<claim> is another prefix.
 		client: "project-\(project)"
 		// principal is the proxy's mesh identity, which the workload's
 		// policy admits.
@@ -454,13 +452,11 @@ ClaimRoute: {
 	}
 
 	// check is each claim's route on this cluster checked against its own
-	// manifests and the products, by claim name: the claim's name where the
+	// manifests, by claim name: the claim's name where the
 	// route is right or the claim has none, and otherwise also a sentence
 	// naming the claim and what is wrong, which conflicts with the name and
 	// fails the render of the claim's component, which folds it into its name
-	// (components/project), as claimManifests does. A route's host may not be
-	// a product's name, which a binding takes in the claim's zone. Its
-	// Service must be one of the claim's own manifests, since the workload's
+	// (components/project), as claimManifests does. Its Service must be one of the claim's own manifests, since the workload's
 	// policy selects the Service's pods by its selector, which must name at
 	// least one label and must not select the proxy's own pods, and its port
 	// must be one of the Service's.
@@ -476,7 +472,6 @@ ClaimRoute: {
 				let POD = proxy.pods & {"holos.run/project": NAME}
 				let PROXY = len(SELECTOR) > 0 && len([for K, V in SELECTOR if [if POD[K] != _|_ {POD[K]}, ""][0] != V {K}]) == 0
 				let PROBLEMS = [
-					if products[R.host] != _|_ {"its host \(R.host) is the product \(R.host)'s, which a binding takes in the claim's zone; choose another"},
 					if !FOUND {"its Service \(R.service) is not among the claim's own manifests (projects/\(NAME)/); the route's Service is one of them, whose selector the policy in front of the workload reads"},
 					if FOUND && len(SELECTOR) == 0 {"its Service \(R.service) selects no pods by label; the policy in front of the workload selects the pods the Service's selector names"},
 					if FOUND && !list.Contains(PORTS, R.port) {"its port \(R.port) is not a port of its Service \(R.service)"},
@@ -491,8 +486,7 @@ ClaimRoute: {
 }
 
 // #ClaimRouteProxyArgs are a claim's route's sign-in proxy's arguments
-// (ClaimRoute), every one stated, with no configuration file, as a board's
-// are (components/product-planboard):
+// (ClaimRoute), every one stated, with no configuration file:
 //
 //   - The claim's own client, project-<claim>, public, with PKCE, so there
 //     is no client secret; a secret file of /dev/null gets past

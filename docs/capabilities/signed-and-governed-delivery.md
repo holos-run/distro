@@ -12,7 +12,6 @@ components:
   - argocd-apps
   - kro
   - quay
-  - product-buildkit
 projects:
   - name: Argo CD
     url: https://argo-cd.readthedocs.io/
@@ -20,8 +19,6 @@ projects:
     url: https://kro.run/
   - name: Quay
     url: https://www.projectquay.io/
-  - name: BuildKit
-    url: https://github.com/moby/buildkit
 vendors:
   - name: Akuity
     offer: Akuity Platform
@@ -38,13 +35,12 @@ vendors:
 Every change to a cluster is a commit in git, and each cluster takes it
 only when a trusted key signed it. A stolen password or a commit pushed by mistake
 does not reach the cluster on its own. Images are stored in the platform's
-own registry, and an image builder runs inside the platform.
+own registry.
 
 ## How Holos delivers it
 
-Holos renders Argo CD and its Applications, KRO, Quay and the BuildKit
-builder. The platform is written in CUE, and the `holos` tool renders it into
-plain Kubernetes manifests, which are committed beside the CUE. So a pull
+Holos renders Argo CD and its Applications, KRO and Quay. The platform is
+written in CUE, and the `holos` tool renders it into plain Kubernetes manifests, which are committed beside the CUE. So a pull
 request shows a reviewer both the change and the exact manifests it makes.
 CI renders every pull request again and fails if the committed manifests
 differ.
@@ -57,9 +53,7 @@ every Application stops with an error, and nothing syncs until a commit
 signed by a trusted key is on top. The trusted public keys are in git.
 
 KRO turns an app's one record into the objects it stands for, under admission
-policies that limit what it may write. Quay is the registry. BuildKit
-runs in a sandbox, a small virtual machine, rather than as a privileged pod; it
-is meant to be driven by Temporal, and nothing calls it yet.
+policies that limit what it may write. Quay is the registry.
 
 ## Evidence
 

@@ -111,8 +111,7 @@ pins: marina: {
 	// which substrate.commit is past, Vite 8.3.8 in the UI, and the
 	// group-to-namespace authorizer, which authorizer turns on
 	// (docs/forks.md). Published by run 49962637255. v1.0.2 changes no Go
-	// harness, so upstream stays on v1.0.1's images, and planboard.agent on
-	// its Claude harness.
+	// harness, so upstream stays on v1.0.1's images.
 	kagent: {
 		commit:  "921425039b5798562204f46aff2b604a3fd4ab7e"
 		version: "0.0.0-holos.20261217.9214250"
@@ -327,13 +326,6 @@ pins: marina: {
 	oauth2Proxy: {
 		version: "v7.15.6"
 		digest:  "sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
-	}
-
-	// Planboard v0.0.1, and the agent on kagent.upstream.harnesses.claude.
-	planboard: {
-		board:  "sha256:b5a72ab690dd0a7e7eed6804765825a846ec04cc54680bdb54322892818dd069"
-		agent:  "sha256:b9d207e18537098c064364a1012c5a10a7dd3d7a219a152058ee0a20ad73a2c5"
-		plugin: "sha256:f04a6b7f1680999d7eab2a97c4df14b988ead486fcc520db64e779c82a58e4bf"
 	}
 
 	quay: {

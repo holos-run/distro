@@ -8,8 +8,7 @@ import (
 
 // #AteAPIJob is a Job that calls Substrate's API with grpcurl as the global
 // owner, the one way anything in git makes an object in Substrate's database:
-// the claim's atespace Job (components/project) and a product's (the Planboard
-// actor's, components/product-planboard). What a Job does is its script, and
+// the claim's atespace Job (components/project). What a Job does is its script, and
 // the rest is here because it is what makes it safe to run.
 //
 // In ate-system, under the ate-client ksa, not in the project's namespace.
@@ -39,7 +38,7 @@ import (
 // difference, so the Application stays Synced, no automated sync runs, and the
 // Job does not run. A Job whose content must trigger a sync needs a compared
 // object that changes with it, and revision, below, is what such an object
-// carries (product-planboard's ConfigMap).
+// carries.
 #AteAPIJob: {
 	// labels mark the Job and its pod as their claim's. The substrate
 	// component's NetworkPolicy admits the pod to the API server by the labels
@@ -50,7 +49,7 @@ import (
 	script: string
 	// env is the script's, for anything that should not be spliced into its
 	// text: a value, or a key of a ConfigMap in the Job's namespace, such as
-	// the private root's (product-buildkit), which is not in git.
+	// the private root's, which is not in git.
 	env: [...{
 		name:       string
 		value?:     string

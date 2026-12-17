@@ -84,8 +84,7 @@ this Substrate pin is the distro's own, which upstream does not test.
 v1.0.2's four backports change kagent's Python packages, the UI's nginx, and
 the chart, which gains `ui.enabled`. None changes the CRDs, the Go harness
 images or `setup.sql`, so marina keeps v1.0.1's harness and sandbox guest images
-(`pins.kagent.upstream`), and with them the Planboard agent image built on the
-Claude harness.
+(`pins.kagent.upstream`).
 
 A pin is always a full commit SHA in a fork, never a tag or a branch name. A
 branch moves and a tag can be moved, so neither says what was built.

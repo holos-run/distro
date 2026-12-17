@@ -178,23 +178,9 @@ pins: shipyard: {
 		claimObjectsOnly: true
 	}
 
-	// BuildKit v0.35.1, moby/buildkit's multi-platform index, for the builder
-	// of the holos-run claim (bindings/holos-run-buildkit.cue).
-	buildkit: {
-		version: "v0.35.1"
-		digest:  "sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c"
-	}
-
 	oauth2Proxy: {
 		version: "v7.15.6"
 		digest:  "sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
-	}
-
-	// Planboard v0.0.1, and the agent on kagent.upstream.harnesses.claude.
-	planboard: {
-		board:  "sha256:b5a72ab690dd0a7e7eed6804765825a846ec04cc54680bdb54322892818dd069"
-		agent:  "sha256:b9d207e18537098c064364a1012c5a10a7dd3d7a219a152058ee0a20ad73a2c5"
-		plugin: "sha256:f04a6b7f1680999d7eab2a97c4df14b988ead486fcc520db64e779c82a58e4bf"
 	}
 
 	quay: {

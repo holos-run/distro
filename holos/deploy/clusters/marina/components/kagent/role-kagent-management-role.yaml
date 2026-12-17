@@ -9,7 +9,7 @@ metadata:
     app.kubernetes.io/version: 0.0.0-holos.20261217.9214250
     helm.sh/chart: kagent-0.0.0-holos.20261217.9214250
   name: kagent-management-role
-  namespace: choria
+  namespace: kagent
 rules:
 - apiGroups:
   - api.kagent.dev

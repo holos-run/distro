@@ -67,13 +67,6 @@ import (
 		redis: #Image
 	}
 
-	// buildkit is BuildKit's release, the image the builder product's actor
-	// runs (products/buildkit.cue), copied by its index's digest into the
-	// claim's Quay organization (README.md, The builder). Optional, as only a
-	// cluster with a binding of the product pins it: a binding on a cluster
-	// without it fails the product's render.
-	buildkit?: #Image
-
 	// cephCSI is the chart's version, the driver's, and its image's digest.
 	cephCSI: #Image
 
@@ -210,8 +203,6 @@ import (
 			ui:         #Digest
 		}
 		// upstream is the kagent-dev release the agents' images are from.
-		// harnesses.claude is the base of planboard.agent, which is rebuilt
-		// when it moves (README.md, Building the Planboard images).
 		upstream: {
 			release: #Version
 			harnesses: {
@@ -229,8 +220,7 @@ import (
 		// token oauth2-proxy forwards (Kagent.authorization,
 		// components/kagent.cue). A commit before it has no such flags, and
 		// the chart before it ignores the values, so the pin and the commit
-		// move together. A cluster with two claims whose bindings run kagent
-		// needs it (README.md, Products and bindings).
+		// move together.
 		authorizer?: bool
 	}
 
@@ -572,20 +562,8 @@ import (
 		}
 	}
 
-	// oauth2Proxy is the login's in front of kagent's UI and every board.
+	// oauth2Proxy is the login's in front of kagent's UI.
 	oauth2Proxy: #Image
-
-	// planboard is the digests of the Planboard product's images, which
-	// components/product-planboard/Dockerfile builds (README.md, Building the
-	// Planboard images). A digest alone: the registry is the cluster's Quay and
-	// the organization the claim's. A product of the collection (products/) has
-	// its images here under its name, so no binding can run an image the
-	// cluster does not pin.
-	planboard: {
-		board:  #Digest
-		agent:  #Digest
-		plugin: #Digest
-	}
 
 	// quay is Quay's release, its Redis, and the tag of its database's image.
 	quay: {

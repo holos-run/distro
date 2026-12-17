@@ -28,7 +28,7 @@ package holos
 //     atespace, named for it, and the atespace's route through the Substrate
 //     shim, https://<actor>.<project>.ate.<domain> (ShimAtespace, below);
 //   - its zone on the ingress Gateway, *.<project>.<domain>, where its route
-//     and the products bound to it have their hostnames: a ListenerSet and a
+//     has its hostname: a ListenerSet and a
 //     wildcard, with the wildcard's own approval (Zone, below).
 //   - where it declares a route (#Project.route), the route on its zone, an
 //     oauth2-proxy of its own in front of the workload, the proxy's public
@@ -64,8 +64,7 @@ package holos
 // where it opts in to Temporal, its workers', temporal-worker-<claim>. No
 // Secrets Manager project, seabank-prj-<project>, yet (Q64). No RBAC for the
 // viewer group, which nothing in Kubernetes binds: its members reach the
-// project's Quay organization, and what a product bound to the claim opens to
-// them, such as the Planboard's board, and nothing else of it, and it does not
+// project's Quay organization, and nothing else of it, and it does not
 // join the allowlist (#ProjectBoundGroupClaims, collections.cue).
 //
 // Every kind's CRD comes from an earlier component: Group, User,
@@ -161,15 +160,13 @@ let Members = {
 PlaceholderTag: string | *"" @tag(placeholder)
 
 // The claim's objects (#ClaimRender, claim.cue), from its name, the claim, its
-// members, and the two inputs that a claim's render reads from beyond the
-// claim and the cluster: its bindings on the cluster (clusterBindings,
-// collections.cue) and its own manifests (projectManifests, manifests.cue).
+// members, and the input that a claim's render reads from beyond the claim
+// and the cluster: its own manifests (projectManifests, manifests.cue).
 if ProjectName != "" {
 	let R = #ClaimRender & {
 		name:    NAME
 		claim:   P
 		members: Members
-		bindings: [for B in clusterBindings[Cluster.name] if B.project == NAME {B}]
 		manifests: projectManifests[NAME]
 	}
 	holos: spec: artifacts: R.artifacts

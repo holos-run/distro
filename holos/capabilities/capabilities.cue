@@ -158,13 +158,11 @@ capability: "signed-and-governed-delivery": {
 		"argocd-apps",
 		"kro",
 		"quay",
-		"product-buildkit",
 	]
 	projects: [
 		{name: "Argo CD", url: "https://argo-cd.readthedocs.io/"},
 		{name: "KRO", url: "https://kro.run/"},
 		{name: "Quay", url: "https://www.projectquay.io/"},
-		{name: "BuildKit", url: "https://github.com/moby/buildkit"},
 	]
 	vendors: [
 		{

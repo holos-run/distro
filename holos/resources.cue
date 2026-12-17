@@ -143,10 +143,7 @@ import (
 	DestinationRule?: [_]: {apiVersion: "networking.istio.io/v1", metadata: {...}, ...}
 	TrafficExtension?: [_]: {apiVersion: "extensions.istio.io/v1alpha1", metadata: {...}, ...}
 
-	// The ServiceEntry a board's login dials the board through, which puts
-	// the board's shim hostname behind the waypoint in the claim's namespace
-	// (components/product-planboard), at the version Istio 1.31 stores.
-	// Namespaced too.
+	// Istio's ServiceEntry, at the version Istio 1.31 stores. Namespaced too.
 	ServiceEntry?: [_]: {apiVersion: "networking.istio.io/v1", metadata: {...}, ...}
 
 	// The EnvoyFilter that gives machines-api's waypoint its refusal with a
@@ -172,8 +169,7 @@ import (
 
 	// kagent's Harness, AgentTemplate, Agent, ModelConfig and EgressPolicy,
 	// api.kagent.dev/v1alpha3, the one version the fork's CRDs serve
-	// (components/kagent-crds), which a binding renders for its agent in the
-	// claim's namespace (components/product-planboard). Namespaced too.
+	// (components/kagent-crds). Namespaced too.
 	Harness?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}
 	AgentTemplate?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}
 	Agent?: [_]: {apiVersion: "api.kagent.dev/v1alpha3", metadata: {...}, ...}

@@ -23,9 +23,6 @@ spec:
                 - /platform/owners
                 - /projects/previews-team/roles/editor
                 - /projects/previews-team/roles/owner
-            - key: request.auth.audiences
-              values:
-                - kubectl
     targetRefs:
         - group: gateway.networking.k8s.io
           kind: Gateway

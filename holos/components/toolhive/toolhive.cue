@@ -132,8 +132,7 @@ let Page = {
 	}]
 }
 
-// ProxyArgs are oauth2-proxy's, every one stated, as a Planboard binding's
-// board states them (components/product-planboard): a public client with
+// ProxyArgs are oauth2-proxy's, every one stated: a public client with
 // PKCE, so no client secret, past oauth2-proxy's check with
 // /dev/null (its issue 1714); any user of the realm may sign in, since the
 // page shows nothing the token does not decide; and nothing of the person

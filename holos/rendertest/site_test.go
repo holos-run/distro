@@ -12,8 +12,7 @@ import (
 )
 
 // siteName, siteCluster and siteClaim are a site, a cluster on it and a claim
-// on that cluster, with a binding of Planboard, which TestSiteData adds to a
-// copy of the module, never to the tree: a second site in clusters.cue would
+// on that cluster, which TestSiteData adds to a copy of the module, never to the tree: a second site in clusters.cue would
 // render a cluster nobody runs.
 const (
 	siteName    = "site-test"
@@ -44,10 +43,9 @@ var siteFields = []struct{ name, cue string }{
 
 // siteData is the test's site and its cluster, a file of package holos at the
 // module's root. A field named in with is stated as it is there, and left out
-// where that is empty. The cluster takes the four optional components
-// Planboard needs and a registry of quay (products/planboard.cue), so the
-// claim's binding lands on it, and its storage is ceph and its ingress
-// loadBalancer, the garage's arms. TestClusterVariants renders the others.
+// where that is empty. The cluster takes four optional components, Substrate,
+// its shim and kagent, and a registry of quay, and its storage is ceph and its
+// ingress loadBalancer, the garage's arms. TestClusterVariants renders the others.
 func siteData(with map[string]string) string {
 	var b strings.Builder
 	b.WriteString("package holos\n\nsites: \"" + siteName + "\": {\n")
@@ -120,25 +118,14 @@ projects: "` + siteClaim + `": {
 }
 `
 
-// siteBindingData binds Planboard to the claim, whose planning agent's email
-// the platform derives.
-const siteBindingData = `package bindings
-
-bindings: "` + siteClaim + `-planboard": {
-	project: "` + siteClaim + `"
-	productRefs: [{name: "planboard"}]
-}
-`
-
 // siteModule is a copy of the module with the test's site, cluster, pins,
-// claim and binding, the site's fields as siteData takes them.
+// and claim, the site's fields as siteData takes them.
 func siteModule(t *testing.T, with map[string]string) string {
 	t.Helper()
 	return module(t, map[string]string{
 		"site-test.cue":                            siteData(with),
 		filepath.Join("pins", "site-test.cue"):     sitePins(t),
 		filepath.Join("projects", "site-test.cue"): siteClaimData,
-		filepath.Join("bindings", "site-test.cue"): siteBindingData,
 		testPeopleFile:                             testPerson("tenant@example.org"),
 	})
 }
@@ -212,9 +199,8 @@ func garageValues(t *testing.T, dir string) []string {
 //     realm import, a member of the platform's owner group, on
 //     holos-authenticator's allowlist and a Quay superuser.
 //   - The emails the platform derives on this cluster are in the site's
-//     emailDomain: Quay's controller user's, a claim's Quay organization's
-//     and the claim's planning agent's, which is its git author and
-//     committer and is not in the claim's zone.
+//     emailDomain: Quay's controller user's and a claim's Quay
+//     organization's.
 //   - The Corefile rewrites the names under the cluster's ingressDomain to
 //     the ingress Gateway's Service and has no server block for the zone.
 //
@@ -325,14 +311,6 @@ func TestSiteData(t *testing.T) {
 			{
 				file: "components/project-" + siteClaim + "/organization-" + siteClaim + ".yaml",
 				want: []string{"email: quay+" + siteClaim + "@example.com"},
-			},
-			{
-				file: "components/product-planboard-" + siteClaim + "/harness-claude.yaml",
-				want: []string{
-					"- name: GIT_AUTHOR_EMAIL\n          value: planboard-agent@example.com\n",
-					"- name: GIT_COMMITTER_EMAIL\n          value: planboard-agent@example.com\n",
-				},
-				not: []string{"@" + siteClaim + "."},
 			},
 			{
 				file: "components/coredns/configmap-coredns.yaml",

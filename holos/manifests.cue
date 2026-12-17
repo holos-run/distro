@@ -16,17 +16,14 @@ import (
 // platform's own Application, project-<name>, out of the owner's reach.
 //
 // The kinds they may hold are a list, #ProjectKinds. The claim's AppProject
-// allows those and a few more (#ProjectVisibleKinds, and the kinds of a bound
-// product's project bucket, #Product.projectKinds), so the AppProject is what
+// allows those and a few more (#ProjectVisibleKinds), so the AppProject is what
 // enforces the list in the cluster and the render only fails early: a manifest
 // of a kind off the list, of cluster scope, or naming another namespace fails
 // cue vet and the render of the claim's component, with the file in the
 // message (claimManifests).
 
 // #ProjectKinds are the kinds a claim's own manifests may hold, by kind, each
-// with its API group (claimManifests), and so may a bound product's project
-// bucket, beside the kinds of the product's own projectKinds (#ProductComponent,
-// components/product.cue). Every claim's AppProject allows them
+// with its API group (claimManifests). Every claim's AppProject allows them
 // (components/project). Every kind is namespaced, so a cluster-scoped kind is
 // off the list. A list rather than a blacklist, so a kind a later release of
 // Kubernetes, Istio or any CRD adds is refused until it is added here. Each is
@@ -35,7 +32,7 @@ import (
 //   - Deployment, StatefulSet, Job and CronJob: the workloads. The Pod
 //     Security level baseline, which Talos sets cluster-wide, refuses host
 //     networking, host paths and privileged pods in them. A pod template may
-//     not run as a ServiceAccount the platform or a bound product renders in
+//     not run as a ServiceAccount the platform renders in
 //     the namespace, nor carry the labels of one of their selectors
 //     (#ManifestImpersonation).
 //   - Service, the workloads' address in the cluster, and only that: a
@@ -58,8 +55,8 @@ import (
 // manifests are in a public repository; the platform's Secrets Manager holds a
 // claim's secrets. Role and RoleBinding, since the claim's RBAC is the
 // platform's. Istio's AuthorizationPolicy and RequestAuthentication: an ALLOW
-// policy of the owner's would open the claim's workloads around the proxy a
-// bound product, or the coming sign-in, puts in front of them, and a
+// policy of the owner's would open the claim's workloads around the proxy
+// the claim's route puts in front of them, and a
 // RequestAuthentication's jwksUri makes istiod fetch any URL. Every kind of
 // the Gateway API and of Istio's networking, extensions and telemetry groups,
 // and Ingress: the platform renders a claim's route, and a route on the shared
@@ -394,7 +391,7 @@ claimManifests: {
 }
 
 // #ManifestImpersonation finds the claim's own workloads that would pass for
-// an object the platform or a bound product renders in the claim's namespace:
+// an object the platform renders in the claim's namespace:
 // a pod template that runs as one of their ServiceAccounts, and so holds its
 // grants and its mesh identity, and one whose labels match one of their
 // selectors, a Service's, a workload's or a policy's, and so joins its
@@ -403,8 +400,7 @@ claimManifests: {
 // manifest's key, each sentence naming the file and the object. Only
 // matchLabels is read of a selector, and a selector with none, which selects
 // every pod or none, is passed over. The project component reads it with the
-// objects of its own platform Application (components/project), and a
-// product's with both its buckets (components/product.cue); either fails its
+// objects of its own platform Application (components/project), and fails its
 // render on a problem.
 #ManifestImpersonation: {
 	claim: string

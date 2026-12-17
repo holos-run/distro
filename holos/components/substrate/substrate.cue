@@ -205,27 +205,13 @@ let OTel = {
 // NamespacePolicy is the credential provider's: an atespace may resolve
 // ate-secret:// references to Secrets in the namespaces listed for it, and
 // in no other. kagent's atespace reads kagent's namespace, where its model
-// key is on a cluster where no binding runs an agent (where one does, kagent
-// drops the key and the provider's Role there, so the entry resolves nothing).
-// A claim with a binding on this cluster may read its own namespace
-// (clusterBindings, collections.cue), and only what the product's Role there
-// gives the provider, since this component drops upstream's cluster-wide
-// binding: the entry opens nothing by itself. It is here and not in the product
-// because the policy is one value, one key of one ConfigMap.
-let BoundClaims = {
-	for B in clusterBindings[Cluster.name] {(B.project): true}
-}
+// key is. This component drops upstream's cluster-wide binding, so the entry
+// opens nothing by itself.
 let NamespacePolicy = yaml.Marshal({
-	policies: [
-		{
-			atespace: Kagent.atespace
-			allowedNamespaces: [Kagent.namespace]
-		},
-		for CLAIM in list.SortStrings([for NAME, _ in BoundClaims {NAME}]) {
-			atespace: CLAIM
-			allowedNamespaces: [CLAIM]
-		},
-	]
+	policies: [{
+		atespace: Kagent.atespace
+		allowedNamespaces: [Kagent.namespace]
+	}]
 })
 
 // ConfigHashes are what each workload reads of the configuration made in
@@ -1135,11 +1121,7 @@ _Resources: #Resources & {
 	// reads the class from a WorkerPool of the same name in its own
 	// namespace, so the kagent component renders a placeholder there with
 	// no workers (components/kagent). A label has one value, so this pool
-	// serves kagent's namespace alone: each claim kagent runs agents for has
-	// a pool of its own beside it, gvisor-<claim>, with this spec
-	// (Substrate.workerPool.spec), or microvm-<claim>, with the test pool's
-	// below, by the claim's runtime, which the claim's binding renders
-	// (components/product-planboard).
+	// serves kagent's namespace alone.
 	Namespace: (Pool.namespace): metadata: labels: "pod-security.kubernetes.io/enforce": "privileged"
 	WorkerPool: (Pool.name): {
 		metadata: {

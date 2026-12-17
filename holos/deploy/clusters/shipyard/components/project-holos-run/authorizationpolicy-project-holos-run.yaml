@@ -23,9 +23,6 @@ spec:
                 - /platform/owners
                 - /projects/holos-run/roles/editor
                 - /projects/holos-run/roles/owner
-            - key: request.auth.audiences
-              values:
-                - kubectl
     targetRefs:
         - group: gateway.networking.k8s.io
           kind: Gateway

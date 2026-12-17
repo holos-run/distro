@@ -1018,8 +1018,7 @@ MachinesAPI: #MachinesAPI
 	// other namespaces. It cannot stop actors: egressPrincipal carries the
 	// egress of every actor of every atespace on the cluster, and an
 	// atespace's owner writes its own actors' egress policies through
-	// Substrate's API (ate-client; product-buildkit and product-planboard
-	// make policies so), so an actor of any atespace whose policy names an
+	// Substrate's API (ate-client), so an actor of any atespace whose policy names an
 	// app's data service passes the gateway and this DENY, and only the
 	// data service's own TLS and credentials stand in its way. Confining a
 	// data service to its app's actors needs Substrate to give each

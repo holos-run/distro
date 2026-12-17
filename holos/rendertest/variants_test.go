@@ -25,8 +25,8 @@ const (
 
 // variantsFields are the fields of the test's cluster, in the order it states
 // them. It syncs upstream, as the garage's clusters do, which
-// TestClusterSource replaces. It takes the four optional components Planboard needs, so a binding
-// of Planboard would land on it but for its registry.
+// TestClusterSource replaces. It takes four optional components, Substrate,
+// its shim and kagent.
 var variantsFields = []struct{ name, cue string }{
 	{"source", `source: upstream`},
 	{"components", `components: ["substrate", "substrate-shim", "kagent-crds", "kagent"]`},
@@ -74,29 +74,16 @@ projects: "` + variantsClaim + `": {
 }
 `
 
-// variantsBindingData binds Planboard, whose images are in Quay, to the claim.
-const variantsBindingData = `package bindings
-
-bindings: "` + variantsClaim + `-planboard": {
-	project: "` + variantsClaim + `"
-	productRefs: [{name: "planboard"}]
-}
-`
-
 // variantsModule is a copy of the module with the test's site, cluster, pins
-// and claim, and Planboard's binding where binding says so.
-func variantsModule(t *testing.T, binding bool, with map[string]string) string {
+// and claim.
+func variantsModule(t *testing.T, with map[string]string) string {
 	t.Helper()
-	files := map[string]string{
+	return module(t, map[string]string{
 		"variants-test.cue":                            variantsData(with),
 		filepath.Join("pins", "variants-test.cue"):     clusterPins(t, variantsCluster),
 		filepath.Join("projects", "variants-test.cue"): variantsClaimData,
 		testPeopleFile:                                 testPerson("tenant@example.org"),
-	}
-	if binding {
-		files[filepath.Join("bindings", "variants-test.cue")] = variantsBindingData
-	}
-	return module(t, files)
+	})
 }
 
 // TestClusterVariants checks the three unions every cluster states, storage,
@@ -124,10 +111,7 @@ func variantsModule(t *testing.T, binding bool, with map[string]string) string {
 // It then checks what a cluster must state: one without a storage, a registry
 // or an ingress, or with both arms of one, fails cue vet; one whose storage is
 // ceph on a site with no Ceph fails cue vet and the render of ceph-csi-rbd with
-// a sentence naming the cluster and the site; and a binding of Planboard, which
-// requires a registry of quay, fails cue vet and the render of its component
-// with a sentence naming the product and the cluster (productVariants,
-// collections.cue). Its site's dns is rewrite, so a serviceAccountIssuer under
+// a sentence naming the cluster and the site. Its site's dns is rewrite, so a serviceAccountIssuer under
 // the cluster's ingressDomain, which a pod would resolve to the ingress
 // Gateway, fails cue vet with a sentence naming the cluster, the issuer and
 // the site (issuerOutsideIngressDomain, clusters.cue). A plain registry on
@@ -146,7 +130,7 @@ func TestClusterVariants(t *testing.T) {
 	requireTools(t)
 
 	t.Run("renders localPath, plain and hostPort", func(t *testing.T) {
-		dir := variantsModule(t, false, nil)
+		dir := variantsModule(t, nil)
 		for _, args := range [][]string{
 			{"cue", "vet", "-c", "."},
 			// As render.sh runs it, over every instance, the platform's
@@ -327,11 +311,9 @@ func TestClusterVariants(t *testing.T) {
 
 	const noCeph = `cluster ` + variantsCluster + ` provisions its volumes from Ceph, which its site ` + variantsSite + ` does not have: sites.` + variantsSite + ` states no ceph (clusters.cue)`
 	const issuerUnderIngress = `cluster ` + variantsCluster + ` names its API endpoint https://api.` + variantsCluster + `.localhost:6443, under its ingressDomain ` + variantsCluster + `.localhost, where site ` + variantsSite + `'s dns rewrite answers with the ingress Gateway, not the control plane`
-	const needsQuay = `product planboard, bound to claim ` + variantsClaim + `, requires registry quay, which cluster ` + variantsCluster + ` is not on: its registry is plain (clusters.cue)`
 	for _, tc := range []struct {
 		name    string
 		with    map[string]string
-		binding bool
 		message string
 		// args is a render that fails with the message too.
 		args []string
@@ -374,16 +356,9 @@ func TestClusterVariants(t *testing.T) {
 			with:    map[string]string{"registry": `registry: plain: {host: "localhost", address: "192.0.2.5"}`},
 			message: `cluster ` + variantsCluster + ` names its plain registry localhost with no port: name it localhost:<port>, the port it is published on (clusters.cue)`,
 		},
-		{
-			name:    "planboard on plain",
-			binding: true,
-			message: needsQuay,
-			args: []string{"holos", "render", "component", "./components/product-planboard",
-				"-t", "project=" + variantsClaim, "-t", "product=planboard", "-t", "clusterName=" + variantsCluster},
-		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := variantsModule(t, tc.binding, tc.with)
+			dir := variantsModule(t, tc.with)
 			commands := [][]string{{"cue", "vet", "-c", "."}}
 			if tc.args != nil {
 				commands = append(commands, append(tc.args, "--write-to", t.TempDir()))

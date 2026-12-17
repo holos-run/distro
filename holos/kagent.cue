@@ -20,9 +20,7 @@ Kagent: {
 	registry: "ghcr.io/holos-run/kagent"
 
 	// modelKey is the key of a model's Secret that a ModelConfig reads,
-	// ANTHROPIC_API_KEY: kagent-anthropic's in kagent's namespace (on a
-	// cluster with no binding that runs an agent) and each
-	// claim's planboard-anthropic (components/product-planboard).
+	// ANTHROPIC_API_KEY: kagent-anthropic's in kagent's namespace.
 	modelKey: "ANTHROPIC_API_KEY"
 
 	// release is the Helm release name. The chart names its objects after

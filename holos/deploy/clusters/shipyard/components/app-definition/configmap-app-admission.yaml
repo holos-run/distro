@@ -13,7 +13,6 @@ data:
     ate-workers: the platform uses it for a namespace or another name of its own
     ateone: a project claim of the platform has it
     bob: it is a person's username
-    buildkit: a product of the platform has it, which answers on a host of that name
     candidates: the platform uses it for a namespace or another name of its own
     carol: it is a person's username
     ceph-csi-rbd: a component of the platform has it
@@ -69,7 +68,6 @@ data:
     morgan: it is a person's username
     owen-brandt: it is a person's username
     payments: a project claim of the platform has it
-    planboard: a product of the platform has it, which answers on a host of that name
     platform: the platform uses it for a namespace or another name of its own
     podcertificate-controller-system: the platform uses it for a namespace or another name of its own
     pr-previews: a component of the platform has it
@@ -79,9 +77,6 @@ data:
     private-ca: a component of the platform has it
     private-ca-bundle: a component of the platform has it
     priya-raman: it is a person's username
-    product-buildkit-holos-run: a component of the platform has it
-    product-planboard-choria: a component of the platform has it
-    product-planboard-splunk: a component of the platform has it
     project-ateone: a component of the platform has it
     project-checkout: a component of the platform has it
     project-choria: a component of the platform has it
