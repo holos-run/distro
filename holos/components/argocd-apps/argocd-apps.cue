@@ -30,6 +30,32 @@ let SyncOptions = ["ServerSideApply=true"]
 // second pass (Sync, components/promotion.cue).
 let Source = Sync
 
+// ExampleTree is whether the cluster's committed render holds example values:
+// it renders with a site directory (RenderWorker.sites,
+// components/render-worker.cue), whose values the public CUE holds only as
+// example defaults. Its tree then carries a README.md saying so.
+let ExampleTree = RenderWorker.sites[Cluster.name] != _|_
+
+// The note of a tree of example values, cluster-readme.md, written as it is
+// to README.md at the root of the cluster's tree, beside components/ and
+// projects/. It is no manifest: Argo CD reads no markdown, and no
+// Application syncs the tree's root. cmd/render and promote compare it byte
+// for byte as a file of the components artifact (docs/render-worker.md).
+if ExampleTree {
+	holos: spec: tasks: {
+		"readme-file": {
+			kind:   "File"
+			output: "cluster-readme.md"
+			file: source: "cluster-readme.md"
+		}
+		"readme-deploy": {
+			kind: "Artifact"
+			inputs: ["cluster-readme.md"]
+			artifact: path: "clusters/\(Cluster.name)/README.md"
+		}
+	}
+}
+
 holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
 		// The project every platform Application belongs to. Argo CD syncs a
