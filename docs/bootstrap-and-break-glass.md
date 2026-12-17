@@ -107,8 +107,8 @@ distro alone, until its values move to the site.
 For a cluster the site lists, every step below that renders, renders with
 the site directory, and every step that applies rendered manifests applies
 that render: its committed tree under `holos/deploy/clusters/<cluster>/`
-holds example addresses, and applying it would point Cilium at an example
-API server. A cluster the site does not list renders and applies as before,
+holds example addresses, and applying it would point the load balancer
+and the gateway at example addresses. A cluster the site does not list renders and applies as before,
 from the committed tree. The commands below choose by the site's list, so
 they are the same for both.
 Its trusted tags tell the two apart too: a render with a site is tagged
@@ -891,9 +891,10 @@ Two rules hold for every row:
   names, with the site directory, as Bootstrap renders it (Where the site
   is, above): check out both, render with `--site-dir` into a directory
   outside the checkout, and apply from
-  `<render directory>/clusters/shipyard/components/<component>/`. The
-  committed tree of such a commit holds example values for shipyard, so
-  only the render with the site will do.
+  `<render directory>/clusters/shipyard/components/<component>/`. From the
+  commit that made shipyard's addresses example defaults on, its
+  committed tree holds example values for shipyard, so only the render
+  with the site will do.
 - **Back to git does not help.** The shape policy,
   `trusted-application-sources`, refuses any source but `trusted`, and it is
   a ValidatingAdmissionPolicy in the API server, so it holds with Kyverno,

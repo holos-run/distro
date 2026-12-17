@@ -10514,8 +10514,8 @@ own](../docs/sites.md); in the garage, a cluster that
 holos-run/garage-site lists in `site: clusters` of its `cue/site.cue`,
 marina and shipyard today) applies a render with the site directory
 instead, at the site commit its first promotion will name: its committed
-tree holds example addresses, and applying it would point Cilium at an example API server
-and the load balancer at example pools. Render into a directory outside
+tree holds example addresses, and applying it would point the load
+balancer and the gateway at example addresses. Render into a directory outside
 the checkout, and remove it when the bootstrap is done, since it holds the
 site's values. `site` names a clone of the site. Leave `HOLOS_SITE_DIR`
 unset: `cmd/render` reads it as `--site-dir`, and refuses a plain render or
