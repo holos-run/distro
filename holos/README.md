@@ -4199,9 +4199,15 @@ Never set the marker by hand either. The way down, a step at a time:
    ([docs/bootstrap-and-break-glass.md](../docs/bootstrap-and-break-glass.md),
    Freeze), since a promotion syncs the root. Then turn automation off on
    the root, `argocd-apps`, which renders its children's `syncPolicy` and
-   would put theirs back, and on `secrets-manager`, and scale the console to
-   0, so no one shares while `--reverse` reads RBAC. Keep this window short:
-   nothing syncs `secrets-manager` while it is open.
+   would put theirs back, and on `secrets-manager`. **Then end any sync
+   still running on either**: turning automation off does not stop one, and
+   a sync the last promotion started retries from the first wave, which puts
+   `secrets-manager`'s automation back and lets its self-heal write
+   `kubernetes` over the `shadow` `--reverse` writes. On shipyard, on
+   2026-12-16, the root was still `Running`, waiting on a later wave, when
+   this step began. Wait until neither reads `Running`. Then scale the
+   console to 0, so no one shares while `--reverse` reads RBAC. Keep this
+   window short: nothing syncs `secrets-manager` while it is open.
 4. **`migrate --reverse`**, as a cluster administrator, which holds the
    impersonation and the param it needs, from the release the cluster pins.
    Read the dry run first; if a concurrent change fails the run, run it
@@ -4209,10 +4215,13 @@ Never set the marker by hand either. The way down, a step at a time:
    create nothing revoked.
 5. **`authorizationMode: "shadow"`**, `consoleRights` unset, which is the
    marker `--reverse` wrote. Once it is merged, sync the root, which turns
-   automation back on. On a cluster that promotes, promote its `Freight` by
-   hand first, and sync the root only once it is on it, then turn
-   auto-promotion back on: a root that heals itself on the older `Freight`
-   would put `kubernetes` back. The console comes back at one replica with
+   `secrets-manager`'s automation back on. A root that does not manage
+   itself, as on a cluster that promotes, does not put back its own: patch
+   it back with the sync, as below, and check both read
+   `prune:true selfHeal:true`. On a cluster that promotes, promote its
+   `Freight` by hand first, and sync the root only once it is on it, then
+   turn auto-promotion back on: a root that heals itself on the older
+   `Freight` would put `kubernetes` back. The console comes back at one replica with
    `--authorization-mode=shadow`, and Argo CD prunes the `platform-`
    bindings, whose grants the conversion has written as `migration-`
    bindings from the annotations.
@@ -4223,6 +4232,16 @@ kubectl auth can-i patch secrets -n seabank-prj-platform \
   --as=system:serviceaccount:secrets-manager:secrets-manager   # yes, after step 2
 for a in argocd-apps secrets-manager; do
   kubectl -n argocd patch application $a --type merge -p '{"spec":{"syncPolicy":{"automated":null}}}'
+done
+for a in argocd-apps secrets-manager; do   # end a sync still running
+  if [ "$(kubectl -n argocd get application $a -o jsonpath='{.status.operationState.phase}')" = Running ]; then
+    kubectl -n argocd patch application $a --type merge \
+      -p '{"status":{"operationState":{"phase":"Terminating"}}}'
+  fi
+done
+until ! kubectl -n argocd get application argocd-apps secrets-manager \
+  -o jsonpath='{.items[*].status.operationState.phase}' | grep -qw -e Running -e Terminating; do
+  sleep 5
 done
 kubectl -n secrets-manager scale deploy/secrets-manager --replicas=0
 # The binary from the release image: go run of the module does not build,
@@ -4236,8 +4255,14 @@ $sm migrate --reverse
 $sm migrate --dry-run
 kubectl -n secrets-manager get configmap secrets-manager-policy \
   -o jsonpath='{.metadata.annotations.holos\.run/authorization-mode}{"\n"}'   # shadow
-# step 5: the pin, merged (and its Freight promoted), then
-argocd app sync argocd-apps   # automation back on; secrets-manager syncs
+# step 5: the pin, merged (and its Freight promoted), then sync the root,
+# with its own automation back, which a root that does not manage itself needs
+kubectl -n argocd patch application argocd-apps --type merge -p '{
+  "spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}},
+  "operation":{"initiatedBy":{"username":"way-down"},
+    "sync":{"prune":true,"syncOptions":["ServerSideApply=true"]}}}'
+kubectl -n argocd get application argocd-apps secrets-manager \
+  -o custom-columns='NAME:.metadata.name,AUTO:.spec.syncPolicy.automated,SYNC:.status.sync.status'
 ```
 
 **The audit fragment.** `components/secrets-manager/audit-policy.yaml` holds
