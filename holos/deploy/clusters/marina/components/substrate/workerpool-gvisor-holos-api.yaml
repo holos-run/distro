@@ -24,4 +24,4 @@ spec:
       key: holos.run/workload
       operator: Equal
       value: holos-api
-  workerImage: ghcr.io/holos-run/substrate/ateworker-gvisor:v0.0.0-holos.20261214.93bc464@sha256:d7b6e36b67a32ea133edab3d484dc00aa89715d26a1a56797d92f98ae91718f6
+  workerImage: ghcr.io/holos-run/substrate/ateworker-gvisor:v0.0.0-holos.20261217.b3b3685@sha256:af3a9726bc6ed13e69ce196a98b8a206a91785ebc18bd651889b253aced004fb

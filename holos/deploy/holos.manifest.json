@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "ef2ffa4b4c285f22b035ce7370b46d1dce044a9cc8af10f93a691c6d210499af",
+  "tree": "06582a648d0023c52a27ecb384ab0e368b1a5679f3122774a6fee56affedefcc",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -16577,7 +16577,7 @@
     {
       "path": "clusters/marina/components/kagent/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "a8736e1ac07abad824d2d5708e52c90f5e7af216bcb517746ea1ed1b0f460690"
+        "sha256": "d0b6c96b1980346021b16d6afcca1fa56b9f7501daa092feaa02d7dd497fcb02"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -19395,14 +19395,14 @@
     {
       "path": "clusters/marina/components/product-planboard-choria/workerpool-microvm-choria.yaml",
       "digest": {
-        "sha256": "4374863f12165f08e65d411aef5fb8ef170e0eae6d486d7816ed02d4ba6e1ebf"
+        "sha256": "15767e1a61ed1301064fab4804c13ccb0ab854bb9f3542bc9ffdec4c4c704bc6"
       },
       "component": "marina:product-planboard-choria"
     },
     {
       "path": "clusters/marina/components/product-planboard-choria/workerpool-microvm.yaml",
       "digest": {
-        "sha256": "3b0c96432af1b663f52123fcf6e33ba2d01584489a990f7a9d498088f4d1eb3d"
+        "sha256": "0ae6fd8e4bba5f84123dc474519153af65851d1232b5e241412cfa0357bcfff0"
       },
       "component": "marina:product-planboard-choria"
     },
@@ -22560,7 +22560,7 @@
     {
       "path": "clusters/marina/components/substrate/daemonset-atelet.yaml",
       "digest": {
-        "sha256": "8e236e39a291f120e2dbb512d3ffa610e3ab52d4077620d3857c59b3d5646860"
+        "sha256": "3ab7f681a0584c697f79262d4ae27704794f980de529b2e16fb56b6c74ace865"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -22568,7 +22568,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
-        "sha256": "4df421502c688e3354d8212b6e5d7de3b0a6bd14e2072a9367ecd8b5e5a50afd"
+        "sha256": "c42a629af50a955b14c596680dcf17eddced21c15a68dbca6cbfc887707f7853"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -22576,7 +22576,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-ate-controller.yaml",
       "digest": {
-        "sha256": "d9559bcb3101d904fc719cf7620a026c924f618d6c9b7496108e333b78cc4f76"
+        "sha256": "6e6b254f442c32aef674cf3644f5d818738f18314d3bcbea6e0c620841d7a41c"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -22584,7 +22584,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
-        "sha256": "56c40fc0086a803260083d19d853c4a56b3c16b0e0753ccb2c048ddc416e1155"
+        "sha256": "1b722a1c3f834310e0b7d4f9b5f9dc4d16d385336f94623f332d5b27f4ff5550"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -22592,7 +22592,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
-        "sha256": "2ba1aa292ee27ff887e3f8b512908a01c1adaa31311c09fde7beaf9fcc7d97b4"
+        "sha256": "cd91e82814a09243bd6bfde1657229ca05100800d71dba0ed9267fd9bffabaf3"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -22600,7 +22600,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-atenet-router.yaml",
       "digest": {
-        "sha256": "a2375fd9f901caab29f4722629bc5a1d9d00239009ddd26aac43f98276c3b8f4"
+        "sha256": "8ac9134d2a38d3bc51d3406c3cf591ac55a4eebd7c16bf13038c07ff961a2105"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -22608,7 +22608,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
-        "sha256": "23a326aab40a3e1002b038225d67bcc94765b390c4b698142221aaf6cce64b55"
+        "sha256": "aff9763fdcd85a8969610b3d4c36f1bc56f7e95b87bc66ce32d63cbe9fd409c0"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -22616,7 +22616,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
-        "sha256": "b04d11d5b1ad66a53242d37cfea45bf8d8d294c09cccb7a3984796d2ff10299a"
+        "sha256": "d86c962e3c04fcceac001510d59822c0ed94b59460e051b29f4c9ace259c6ec7"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -22936,7 +22936,7 @@
     {
       "path": "clusters/marina/components/substrate/sandboxconfig-gvisor-default.yaml",
       "digest": {
-        "sha256": "6037526287ca943ac443c2028f268ff11ee5afc4fe86a3fa73746018b6147341"
+        "sha256": "9880886d2ecd509e12d4f2f1cba6375bf113904c62a1dd4d48b062e9eda564fd"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -23120,7 +23120,7 @@
     {
       "path": "clusters/marina/components/substrate/workerpool-gvisor-holos-api.yaml",
       "digest": {
-        "sha256": "86c20fabc89b8f64f25622972183b91fb8b3a93afadd66dc018a67030b2f69dc"
+        "sha256": "d7885059a946636479523598278c17e7202e6dd2348d2a70e46f7447a45fb344"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -23128,7 +23128,7 @@
     {
       "path": "clusters/marina/components/substrate/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "e6c6ed7469b574c1cce98eb356540946edefb180be7e6587a3a790344c206501"
+        "sha256": "b61e0812236dea9be8e19d2d7ff6eb9a88878b14820e7dc8cb05dd23ccf95a8a"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -23136,7 +23136,7 @@
     {
       "path": "clusters/marina/components/substrate/workerpool-microvm.yaml",
       "digest": {
-        "sha256": "5e06a5f54ae42918f6f19fa5636cc1963324ac66df6228e31b03d3145e73408a"
+        "sha256": "6bf26ea83924ebfd73c9a20e2b83597feddd022a8e127b541b7d52d1d6bed1f3"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
