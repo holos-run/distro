@@ -1084,13 +1084,15 @@ clusters: treasury: {
 		"kargo",
 	]
 	// It promotes from its own trusted organization, the way marina and
-	// shipyard do, with the check before the sync warning only until its
-	// cutover from git and a promotion has passed it.
-	promotion: enforce: false
+	// shipyard do (the Private_Site_Overlay planning project,
+	// cut-treasury-over-to-its-trusted-artifact). The check before the sync
+	// warned only until its cutover on 2026-12-17 and a promotion had passed
+	// it (distro #522), and refuses since: from 00001348, the merge of the
+	// change that turned it on, its floor.
+	promotion: floor: "00001348"
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
-	// It syncs holos-run/distro's main, signed with either key, until its
-	// cutover to its trusted artifact.
+	// It syncs holos-run/distro's main, signed with either key.
 	source: upstream
 	// It is not a production landing zone: machines-api admits the guard
 	// rails marked to admit and writes their findings on the Release.

@@ -7,5 +7,4 @@ metadata:
 spec:
   policyName: kyverno-guard
   validationActions:
-  - Warn
-  - Audit
+  - Deny
