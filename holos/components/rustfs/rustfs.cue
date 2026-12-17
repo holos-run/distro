@@ -70,7 +70,7 @@ let ReadGrants = {
 // passes the root Secret to the container whole, with envFrom.
 let RootKeys = ["RUSTFS_ACCESS_KEY", "RUSTFS_SECRET_KEY"]
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: Name
 	chart: {
 		name:    "rustfs"
@@ -260,7 +260,7 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			generator: spec: secretKeys: ["access-key", "secret-key"]
 		}).resources
 	}
-}).artifact]
+}).tasks
 
 // RegisterScript is rustfs-register's script. For each consumer it creates the
 // bucket, writes the policy, adds the user (which resets the secret key of a

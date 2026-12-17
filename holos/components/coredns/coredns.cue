@@ -39,7 +39,7 @@ let DNS = Site.dns
 let GatewayService = "\(IngressGateway.service).\(IngressGateway.namespace).svc.\(Net.dnsDomain)"
 let IngressNames = "\\.\(regexp.ReplaceAll("\\.", Cluster.ingressDomain, "\\."))\\.$"
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: CoreDNSNamespace
 	chart: {
 		name:    "coredns"
@@ -158,4 +158,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			},
 		]
 	}
-}).artifact]
+}).tasks

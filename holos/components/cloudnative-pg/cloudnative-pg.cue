@@ -22,7 +22,7 @@ let Webhook = {name: "cnpg-webhook-service", namespace: "cnpg-system"}
 // webhookCertDir is the chart's mount of the webhook-certificates volume.
 let webhookCertDir = "/run/secrets/cnpg.io/webhook"
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: Webhook.namespace
 	chart: {
 		name:    "cloudnative-pg"
@@ -145,4 +145,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			})
 		},
 	]
-}).artifact]
+}).tasks

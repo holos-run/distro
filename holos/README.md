@@ -6,12 +6,12 @@ token, are in the [glossary](../docs/glossary.md).
 This directory is the distro's platform, Bank of the Salish Sea: CUE that
 renders every component's Kubernetes manifests into `deploy/`, as a v1beta1
 platform of the holos tool, as released in holos v0.108.0 and rendered with
-the v0.108.1 that `tools.sh` pins: most components
-are v1alpha6 BuildPlans, and cert-manager, trust-manager,
-external-secrets, hello and local-path are v1beta1 TaskSets. Bank of the Salish
-Sea is the brand, `Brand` in `brand.cue`, which every name the distribution
-chooses for itself is built from; a vendor's distribution sets its own
-there, and the names follow. It is its own CUE module
+the v0.108.1 that `tools.sh` pins. The platform's components are moving
+from v1alpha6 BuildPlans to v1beta1 TaskSets, and the `typemeta.yaml` in
+each component's directory says which. Bank of the Salish Sea is the brand,
+`Brand` in `brand.cue`, which every name the distribution chooses for
+itself is built from; a vendor's distribution sets its own there, and the
+names follow. It is its own CUE module
 (`go.holos.run/distro/holos`) beside the Go module at the repository root.
 
 ```text
