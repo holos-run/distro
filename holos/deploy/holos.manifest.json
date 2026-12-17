@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "397120a08cf4aa009bf82f8b23d0ac06bee4193b970065b83d2ce9a495d29169",
+  "tree": "78eacab2dddb3ba81a31f11993c11604668a542a49bcde4ddaeecd3b3cc7102d",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -31894,7 +31894,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/deployment-secrets-manager-controller.yaml",
       "digest": {
-        "sha256": "45fe6f74734d76c88b3523eae7f8c30913d5ae8f06f3ab4693bd649aae773684"
+        "sha256": "b0c8825ef70c93cd964a7fae2b72430776f4de2e773d9ae14ba7caed441e7602"
       },
       "component": "shipyard:secrets-manager",
       "task": "shipyard:secrets-manager:slice"
@@ -31902,7 +31902,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/deployment-secrets-manager.yaml",
       "digest": {
-        "sha256": "de4a69a489069b77131a44749758e769d4660bd5ff9d841cb85ab0830f068645"
+        "sha256": "60349a23229a80f3c8858cdc99b297810f68969bdacdc7eaf66b718aa70165bc"
       },
       "component": "shipyard:secrets-manager",
       "task": "shipyard:secrets-manager:slice"
@@ -38014,7 +38014,7 @@
     {
       "path": "clusters/tidepool/components/secrets-manager/deployment-secrets-manager-controller.yaml",
       "digest": {
-        "sha256": "e60ef0793e127b235eabc957ad59f8238b0acc009ea04afba3494c25d2820705"
+        "sha256": "f46f4fd11ae32400bebc82136be0731fa66e3ebe375083d473c5399bb8e3c8d6"
       },
       "component": "tidepool:secrets-manager",
       "task": "tidepool:secrets-manager:slice"
@@ -38022,7 +38022,7 @@
     {
       "path": "clusters/tidepool/components/secrets-manager/deployment-secrets-manager.yaml",
       "digest": {
-        "sha256": "f3c03dc497af31f9598848f77633d0fa434a5993c21cc12c702eb488858a120a"
+        "sha256": "ae2f5be979e6ef8eac281ae12fafd3d42d42d217bb18fc1e361ebde69f01eef3"
       },
       "component": "tidepool:secrets-manager",
       "task": "tidepool:secrets-manager:slice"

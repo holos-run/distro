@@ -553,8 +553,8 @@ func TestSecretsManagerVendor(t *testing.T) {
 // the cluster pins, so the tests hold as its pins move.
 const (
 	rbacCluster                = "tidepool"
-	rbacVersion                = "0.23.0"
-	rbacDigest                 = "sha256:2b3e38195315592bf37af38ee489100d8b9f0252fe8ac9355031012c04f9ac79"
+	rbacVersion                = "0.23.1"
+	rbacDigest                 = "sha256:07402d4f19ce8b8d3dd8f551fbcc02a3e0f1b56fef7cf33ce6249468632e317f"
 	rbacPrevVersion            = "0.22.0"
 	rbacPrevDigest             = "sha256:3d16971cb710c81deb473f5bcce28976a32aefe54429a45e270869d86b254442"
 	rbacAuthenticator          = "0.25.1"
