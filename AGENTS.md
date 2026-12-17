@@ -66,9 +66,9 @@ v0.108.1 (`holos/platform/typemeta.yaml`; `holos/README.md`, second paragraph): 
 renders in one `holos` process, as one graph of tasks, and records the files
 it wrote in `holos/deploy/holos.manifest.json`, so the next render prunes a
 file the CUE no longer renders. Most components are still v1alpha6, which a
-v1beta1 platform renders as before; cert-manager, trust-manager and
-external-secrets are v1beta1 TaskSets (`typemeta.yaml` in each component's
-directory). CI's Render job (`.github/workflows/ci.yaml`) renders every pull
+v1beta1 platform renders as before; cert-manager, trust-manager,
+external-secrets, hello and local-path are v1beta1 TaskSets (`typemeta.yaml`
+in each component's directory). CI's Render job (`.github/workflows/ci.yaml`) renders every pull
 request with the pinned release and fails if `holos/deploy/` differs from
 what is committed.
 
