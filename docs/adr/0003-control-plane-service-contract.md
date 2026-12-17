@@ -173,7 +173,7 @@ serving pod on `hostNetwork`. It runs in CI's render job beside the
 check that `holos/deploy` matches the CUE, and by hand with `go run`. It
 reads a whole cluster's tree rather than one component at a time because
 istio-base's webhook names istiod's Service, which another component
-renders, so a per-component BuildPlan validator could not pair them
+renders, so a per-component validator could not pair them
 (Control_Plane_Service_Contract Q7). The program itself, its output and its
 tests are the contract-checker-over-the-rendered-tree item of this
 project; the policy is here.
