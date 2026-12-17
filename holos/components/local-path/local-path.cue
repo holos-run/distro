@@ -54,7 +54,7 @@ let offControlPlane = {
 	}]
 }
 
-holos: spec: artifacts: [(#FileArtifact & {
+holos: spec: tasks: (#FileTasks & {
 	file: "vendor/\(Pins.version)/local-path-storage.yaml"
 	patches: [
 		{
@@ -114,4 +114,4 @@ holos: spec: artifacts: [(#FileArtifact & {
 			})
 		},
 	]
-}).artifact]
+}).tasks

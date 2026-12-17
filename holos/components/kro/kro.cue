@@ -25,48 +25,49 @@ import (
 let K = KRO
 let NS = K.namespace
 
-// The artifact renders once the cluster's providers pass apps.#Check
+// The tasks render once the cluster's providers pass apps.#Check
 // (ProvidersChecked, components/providers.cue), whose platform namespaces,
 // app namespace labels and guard entries the write guard reads, and once
 // every enabled provider with a guard entry has its guard rendered
-// (UnguardedProviders): otherwise a sentence in place of the artifact fails
-// the render.
-holos: spec: artifacts: [
-	if !ProvidersChecked {ProvidersFailure},
-	if len(UnguardedProviders) > 0 {
+// (UnguardedProviders): otherwise a task whose value is a sentence,
+// providers-check or guard-check, fails the render with the sentence.
+holos: spec: tasks: {
+	if !ProvidersChecked {"providers-check": ProvidersFailure}
+	if len(UnguardedProviders) > 0 {"guard-check":
 		"KRO.app.guard holds an entry for the provider \(strings.Join(UnguardedProviders, ", ")) whose component, which renders the entry's policies, cluster \(Cluster.name) does not name, so KRO's child guard would leave the provider's compositions' children to no guard: name the component, or take the entry out (components/kro.cue)"
-	},
-	if ProvidersChecked && len(UnguardedProviders) == 0 {(#HelmArtifact & {
-	namespace: NS
-	chart: {
-		name:    K.chart
-		version: K.version
-		release: K.release
 	}
-	values:    Values
-	resources: _Resources
-
-	// Argo CD neither prunes nor deletes the CRDs. Deleting
-	// ResourceGraphDefinition's deletes every definition, and with it KRO
-	// stops serving the finalizers of their instances, so removing or
-	// renaming this component would otherwise leave every instance stuck
-	// in deletion and its children orphaned.
-	patches: [{
-		target: {
-			group: "apiextensions.k8s.io"
-			kind:  "CustomResourceDefinition"
+	if ProvidersChecked && len(UnguardedProviders) == 0 {(#HelmTasks & {
+		namespace: NS
+		chart: {
+			name:    K.chart
+			version: K.version
+			release: K.release
 		}
-		patch: yaml.Marshal({
-			apiVersion: "apiextensions.k8s.io/v1"
-			kind:       "CustomResourceDefinition"
-			metadata: {
-				name: "any"
-				annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
+		values:    Values
+		resources: _Resources
+
+		// Argo CD neither prunes nor deletes the CRDs. Deleting
+		// ResourceGraphDefinition's deletes every definition, and with it KRO
+		// stops serving the finalizers of their instances, so removing or
+		// renaming this component would otherwise leave every instance stuck
+		// in deletion and its children orphaned.
+		patches: [{
+			target: {
+				group: "apiextensions.k8s.io"
+				kind:  "CustomResourceDefinition"
 			}
-		})
-	}]
-}).artifact},
-]
+			patch: yaml.Marshal({
+				apiVersion: "apiextensions.k8s.io/v1"
+				kind:       "CustomResourceDefinition"
+				metadata: {
+					name: "any"
+					annotations: "argocd.argoproj.io/sync-options": "Prune=false,Delete=false"
+				}
+			})
+		}]
+	}).tasks
+	}
+}
 
 let Values = {
 	image: {
@@ -485,7 +486,7 @@ let CompositionChildren = [for N, _ in ProviderPlatforms if K.app.guard[N] != _|
 
 // UnguardedProviders are the enabled providers with an entry in KRO.app.guard
 // whose component, which renders the entry's policies, the cluster does not
-// name: the artifact is refused while there is one.
+// name: the tasks are refused while there is one.
 let UnguardedProviders = [for N, _ in ProviderPlatforms if K.app.guard[N] != _|_ if ![if Takes[K.app.guard[N].component] != _|_ {Takes[K.app.guard[N].component]}, false][0] {N}]
 
 // Op and What are CEL that name the write the child guard refuses: the
