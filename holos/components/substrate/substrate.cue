@@ -825,8 +825,7 @@ holos: spec: tasks: {
 			fi
 			""", "sh", "\(BuildContext.tempDir)/\(OutputDir)"]
 	}
-	// The render, once both checks pass, as the BuildPlan wrote its
-	// artifact after its validators.
+	// The render, once both checks pass.
 	deploy: {
 		kind: "Artifact"
 		inputs: [OutputDir]

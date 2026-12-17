@@ -335,7 +335,7 @@ Projects: {
 }
 
 // #ProjectDirectory is the one spelling of a project's own directory in deploy/,
-// which its Application syncs: the project component's second artifact
+// which its Application syncs: what the project component's project- tasks write
 // (components/project). It is outside
 // deploy/clusters/<cluster>/components, where only the platform's Applications
 // look, and inside deploy/clusters, so the render's manifest lists its files

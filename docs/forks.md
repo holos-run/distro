@@ -26,7 +26,7 @@ The forks are public, since a fork of a public repository cannot be private.
 
 | Fork | Branch | Commit |
 | --- | --- | --- |
-| holos-run/substrate | `holos-2026-12-10` | `93bc4641f4c4ac45a1cf64d4bbcd74c8c04f1cca` |
+| holos-run/substrate | `holos-2026-12-17` | `b3b3685255cd5e21a1fb66bddf92d342d2fa40e0` |
 | holos-run/kagent | `holos-2026-12-16` | `921425039b5798562204f46aff2b604a3fd4ab7e` |
 | holos-run/kagent | `holos-2026-11-25` | `c1dbae1b45eefc7d9f8872e660bc5eec6612f09f` |
 | holos-run/flyctl | `holos-2026-12-09`, and `holos` | `0ada45179918cfe14513be3deb41046d738fb397` |
@@ -40,10 +40,12 @@ No cluster pins flyctl or onyx-foss. The flyctl row names the commit a person
 builds the demo's `fly` from, and the onyx-foss row the branch a person deploys
 the demo's Onyx from, as What each fork carries says.
 
-The Substrate pin is upstream's release candidate v1.1.0-rc.2, `0442f697`, of
-2026-12-10, on its `release-1.1` branch, with the three commits below. The last
-pin's base was upstream's v1.1.0-rc.1, `9b84e8b4`, and the one before it
-upstream `main` at `e54c359a`. The platform vendors the install
+The Substrate pin is upstream's release v1.1.0, `16a64bfc`, of 2026-12-15, on
+its `release-1.1` branch, with the three commits below. v1.1.0 is release
+candidate 2 and gVisor 20261207.3, whose security fixes disable the older gVisor
+versions. The last pin's base was upstream's v1.1.0-rc.2, `0442f697`, the one
+before it v1.1.0-rc.1, `9b84e8b4`, and the one before that upstream `main` at
+`e54c359a`. The platform vendors the install
 tree and the few source files it reads from that commit into
 `holos/vendor/substrate/<commit>/`, which `go generate ./...` writes
 (`cmd/vendor-substrate`).
@@ -754,7 +756,7 @@ Each fork's images and charts are tagged
 `0.0.0-holos.<YYYYMMDD>.<7-character SHA>`, with a `v` in front for
 Substrate, whose publish command accepts only a `vMAJOR.MINOR.PATCH[-PRERELEASE]`
 tag. Helm wants a chart version without the `v`. At the pins above they are
-`v0.0.0-holos.20261214.93bc464` for Substrate, and
+`v0.0.0-holos.20261217.b3b3685` for Substrate, and
 `0.0.0-holos.20261217.9214250` and `0.0.0-holos.20261125.c1dbae1` for kagent.
 
 The Temporal server image is tagged `<upstream>-holos.<n>`, such as
@@ -787,7 +789,7 @@ branch of its fork:
 
 ```sh
 gh workflow run publish-images.yaml --repo holos-run/distro \
-  -f substrate_sha=93bc4641f4c4ac45a1cf64d4bbcd74c8c04f1cca \
+  -f substrate_sha=b3b3685255cd5e21a1fb66bddf92d342d2fa40e0 \
   -f kagent_sha=921425039b5798562204f46aff2b604a3fd4ab7e
 gh run watch --repo holos-run/distro \
   "$(gh run list --repo holos-run/distro --workflow publish-images.yaml --limit 1 --json databaseId --jq '.[0].databaseId')"
