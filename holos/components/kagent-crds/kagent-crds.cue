@@ -6,7 +6,7 @@ import "encoding/yaml"
 // kagent-crds chart (Kagent, kagent.cue), ahead of the kagent component,
 // whose chart writes a ModelConfig and a RemoteMCPServer. The chart holds
 // nothing but the CRDs.
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: Kagent.namespace
 	chart: {
 		name:    Kagent.charts.crds.name
@@ -32,4 +32,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			}
 		})
 	}]
-}).artifact]
+}).tasks

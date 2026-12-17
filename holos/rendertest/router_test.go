@@ -51,9 +51,10 @@ type routerDeployment struct {
 //
 // The ServiceAccount is the one kubectl ate requests its certificate for at
 // the cluster's pin, routerClientServiceAccount in internal/ateclient/router.go
-// of the vendored Substrate tree, holos/vendor/substrate, which the render
-// reads. The test reads it too, after checking that the tree's commit is the
-// cluster's pin, so the constant here cannot drift from the source.
+// of the cluster's vendored Substrate tree, holos/vendor/substrate/<commit>,
+// which the render reads. The test reads it too, after checking that the
+// tree's record names the cluster's pin, so the constant here cannot drift
+// from the source.
 //
 // proxyClientID is written by hand on purpose. The render follows a pin whose
 // routerClientServiceAccount has a new name, and admits the new identity on
@@ -129,8 +130,8 @@ var (
 )
 
 // checkProxyClientSource checks that proxyClientID is the identity kubectl ate
-// requests at the cluster's Substrate pin, read from the vendored tree's
-// source, whose record (VENDOR.json) must name the pin.
+// requests at the cluster's Substrate pin, read from the source of the
+// vendored tree of the pin, whose record (VENDOR.json) must name the pin.
 func checkProxyClientSource(t *testing.T, cluster string) {
 	t.Helper()
 	pins := filepath.Join("..", "pins", cluster+".cue")
@@ -142,7 +143,7 @@ func checkProxyClientSource(t *testing.T, cluster string) {
 	if m == nil {
 		t.Fatalf("%s: no substrate commit", pins)
 	}
-	tree := filepath.Join("..", "vendor", "substrate")
+	tree := filepath.Join("..", "vendor", "substrate", string(m[1]))
 	record, err := os.ReadFile(filepath.Join(tree, "VENDOR.json"))
 	if err != nil {
 		t.Fatal(err)

@@ -267,7 +267,7 @@ StartPage: {
 	}
 }
 
-holos: spec: artifacts: [(#ResourcesArtifact & {
+holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
 		// Its route is on the ingress Gateway's shared listener, which
 		// admits the platform's namespaces alone (IngressGateway.routes).
@@ -363,4 +363,4 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 		}
 	}
-}).artifact]
+}).tasks

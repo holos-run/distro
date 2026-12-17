@@ -161,7 +161,7 @@ let ProxyArgs = [
 	"--skip-provider-button=true",
 ]
 
-holos: spec: artifacts: [(#ResourcesArtifact & {resources: _Resources}).artifact]
+holos: spec: tasks: (#ResourcesTasks & {resources: _Resources}).tasks
 
 _Resources: #Resources & {
 	// The realm, by its ID tokens (ADR 0002): the proxy runner fetches the

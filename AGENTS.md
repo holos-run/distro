@@ -61,16 +61,16 @@ for a platform whose `typemeta.yaml` says v1alpha6 over a keyed
 published the same day, made the platform a v1beta1 platform; v0.106.0,
 published on 2025-11-24, rendered the distro until then.
 
-The platform is a v1beta1 platform, as released in v0.108.0 and rendered by
-v0.108.1 (`holos/platform/typemeta.yaml`; `holos/README.md`, second paragraph): it
-renders in one `holos` process, as one graph of tasks, and records the files
-it wrote in `holos/deploy/holos.manifest.json`, so the next render prunes a
-file the CUE no longer renders. Most components are still v1alpha6, which a
-v1beta1 platform renders as before; cert-manager, trust-manager,
-external-secrets, hello and local-path are v1beta1 TaskSets (`typemeta.yaml`
-in each component's directory). CI's Render job (`.github/workflows/ci.yaml`) renders every pull
-request with the pinned release and fails if `holos/deploy/` differs from
-what is committed.
+The platform is a v1beta1 platform, as released in v0.108.0 and rendered
+by v0.108.1 (`holos/platform/typemeta.yaml`; `holos/README.md`, second
+paragraph): it renders in one `holos` process, as one graph of tasks, and
+records the files it wrote in `holos/deploy/holos.manifest.json`, so the
+next render prunes a file the CUE no longer renders. Its components are
+moving from v1alpha6 BuildPlans to v1beta1 TaskSets, which a v1beta1
+platform renders side by side: the `typemeta.yaml` in each component's
+directory says which. CI's Render job (`.github/workflows/ci.yaml`) renders
+every pull request with the pinned release and fails if `holos/deploy/`
+differs from what is committed.
 
 ## The ladder
 
@@ -105,8 +105,9 @@ host:
 - Ports 443, 80 and 5001 free on the host's loopback, and tidepool's subnet
   free: `subnet` in `providers/talos/clusters/tidepool/talosvm.json`.
 - Go at the version `go.mod` asks for, or the Substrate fork's,
-  `holos/vendor/substrate/go.mod`, if that is newer (`tidepool.sh`). An older
-  Go fetches it itself under `GOTOOLCHAIN=auto`; `tidepool.sh` says which.
+  `holos/vendor/substrate/<commit>/go.mod`, if that is newer (`tidepool.sh`).
+  An older Go fetches it itself under `GOTOOLCHAIN=auto`; `tidepool.sh` says
+  which.
 - A public fork on GitHub only to deploy something of your own. A clone of
   holos-run/distro on `main` brings tidepool up from the committed render,
   with no `holos/fork.cue` and no push, and Argo CD syncs holos-run/distro's

@@ -24,6 +24,6 @@ package holos
 // experimental channel.
 let Pins = Cluster.pins.gatewayAPI
 
-holos: spec: artifacts: [(#FileArtifact & {
+holos: spec: tasks: (#FileTasks & {
 	file: "vendor/\(Pins.version)/standard-install.yaml"
-}).artifact]
+}).tasks

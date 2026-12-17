@@ -59,7 +59,7 @@ let Restricted = {
 	capabilities: drop: ["ALL"]
 }
 
-holos: spec: artifacts: [(#ResourcesArtifact & {
+holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
 		// Its route is on the ingress Gateway's shared listener, which
 		// admits the platform's namespaces alone (IngressGateway.routes).
@@ -443,7 +443,7 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 		namespace: NS
 		username:  Owner
 	}).resources
-}).artifact]
+}).tasks
 
 // Workspace is the ResourceGraphDefinition of the workspace kind,
 // OnyxWorkspace, namespaced, in workspaces.holos.run: an instance is one Coder

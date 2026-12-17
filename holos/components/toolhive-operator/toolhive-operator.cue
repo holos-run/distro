@@ -10,7 +10,7 @@ package holos
 let T = ToolHive
 let NS = T.operator.namespace
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: NS
 	chart: {
 		name:    T.charts.operator.name
@@ -19,7 +19,7 @@ holos: spec: artifacts: [(#HelmArtifact & {
 	}
 	values:    Values
 	resources: _Resources
-}).artifact]
+}).tasks
 
 let Values = {
 	operator: {

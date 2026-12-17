@@ -1,8 +1,9 @@
 // Package substratesrc fetches the source of holos-run/substrate, the fork of
 // Agent Substrate the platform runs, at a commit: GitHub's archive of the
 // commit, read as a tar stream. cmd/vendor-substrate takes the few files the
-// platform reads into holos/vendor/substrate/, and cmd/tidepool extracts the
-// whole tree into the user's cache to build ate-setup and kubectl-ate.
+// platform reads into holos/vendor/substrate/<commit>/, and cmd/tidepool
+// extracts the whole tree into the user's cache to build ate-setup and
+// kubectl-ate.
 //
 // The fork's module path, go.ate.dev/substrate, is a vanity path that
 // resolves to upstream, so go mod download cannot fetch the fork; the archive

@@ -20,7 +20,7 @@ import (
 //
 // The chart bundles no database in 1.8.0: every store is the platform's.
 //
-// holos renders the chart with no hooks (#HelmArtifact), so nothing here is a
+// holos renders the chart with no hooks (#HelmTasks), so nothing here is a
 // hook: schema.useHelmHooks is off, which makes the schema Job an ordinary
 // object, and the chart's ServiceAccounts, which it renders only as hooks,
 // are rendered here instead. Argo CD orders the sync by waves: the namespace
@@ -365,7 +365,7 @@ let Principal = {
 // A cluster that names temporal sets its pin (clusters.cue); the component
 // renders only where it is set, so cue vet, which evaluates it for marina,
 // passes on a cluster that does not take it.
-holos: spec: artifacts: [if Cluster.pins.temporal != _|_ {(#HelmArtifact & {
+holos: spec: tasks: {if Cluster.pins.temporal != _|_ {(#HelmTasks & {
 	namespace: NS
 	chart:     K.chart
 	values:    Values
@@ -399,8 +399,8 @@ holos: spec: artifacts: [if Cluster.pins.temporal != _|_ {(#HelmArtifact & {
 			{op: "replace", path: "/metadata/annotations/\(strings.Replace(Wave, "/", "~1", -1))", value: "2"},
 		])
 	}]
-}).artifact
-}]
+}).tasks
+}}
 
 _Resources: #Resources & {
 	// In the mesh, and restricted: every pod here, the database's included,

@@ -11,20 +11,23 @@ import (
 // (pins/<cluster>.cue), and the images of what runs against it. The names are
 // in substrate.cue at the platform root.
 //
-// To bump the pin, set pins.substrate in every pins/<cluster>.cue, run
-// go generate ./... from the repository's root, which writes vendor/substrate
-// at the new commit, and re-read components/substrate/ATE-SETUP.md against
-// the new ate-setup (README.md, Substrate, Bumping the pin). The render
-// refuses a pin that is not the vendored tree's commit
+// To bump a cluster, set pins.substrate in its pins/<cluster>.cue, copy the
+// substrate component's input to components/substrate/upstream/<commit>, run
+// go generate ./... from the repository's root, which writes
+// vendor/substrate/<commit>, and re-read components/substrate/ATE-SETUP.md
+// against the new ate-setup (README.md, Substrate, Bumping the pin). Each
+// cluster renders from the tree of its own pin, so the bump moves that
+// cluster alone. The render refuses a pin with no tree
 // (platform/platform.cue).
 Substrate: {
 	let Pins = Cluster.pins.substrate
 
 	// commit is the fork's, whose install tree the substrate component renders.
 	commit: Pins.commit
-	// tree is the fork's files the platform reads, vendored at commit, which
-	// every cluster pins (cmd/vendor-substrate).
-	tree: "vendor/substrate"
+	// tree is the fork's files the platform reads, vendored at commit. There
+	// is one per commit a cluster pins, named for it, so two clusters on
+	// different commits each render from their own (cmd/vendor-substrate).
+	tree: "vendor/substrate/\(commit)"
 	// version is the tag publish-images.yaml published every image under, kept
 	// for the reader; the components pull by digest alone.
 	version: Pins.version
@@ -55,7 +58,7 @@ Substrate: {
 	// and fails on a rename (rendertest/router_test.go). The router admits it
 	// on every cluster (components/substrate).
 	proxyClient: {
-		let Source = _ateclientRouter
+		let Source = _ateclientRouters["\(tree)/internal/ateclient/router.go"]
 		serviceAccount: regexp.FindSubmatch(#"(?m)^\s*routerClientServiceAccount\s*=\s*"([a-z0-9-]+)""#, Source)[1]
 		spiffeID:       "spiffe://\(Substrate.trustDomain)/ns/\(Substrate.namespace)/sa/\(serviceAccount)"
 	}
@@ -131,7 +134,7 @@ Substrate: {
 		// <prefix>/<arch>/<sha256>, as loadMicroVMAssetDigests requires, since
 		// that is where the staging puts each file.
 		if enabled {
-			let Template = _microvmTemplate
+			let Template = _microvmTemplates["\(tree)/manifests/ate-install/sandboxconfig-microvm.yaml.tmpl"]
 			let Schemed = strings.Replace(Template, "${BUCKET_SCHEME}", Assets.scheme, -1)
 			let Expanded = strings.Replace(Schemed, "${ASSET_BUCKET_NAME}", Assets.bucket, -1)
 			_noPlaceholder: true & !strings.Contains(Expanded, "${")

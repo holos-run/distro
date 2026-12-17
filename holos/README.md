@@ -6,12 +6,12 @@ token, are in the [glossary](../docs/glossary.md).
 This directory is the distro's platform, Bank of the Salish Sea: CUE that
 renders every component's Kubernetes manifests into `deploy/`, as a v1beta1
 platform of the holos tool, as released in holos v0.108.0 and rendered with
-the v0.108.1 that `tools.sh` pins: most components
-are v1alpha6 BuildPlans, and cert-manager, trust-manager,
-external-secrets, hello and local-path are v1beta1 TaskSets. Bank of the Salish
-Sea is the brand, `Brand` in `brand.cue`, which every name the distribution
-chooses for itself is built from; a vendor's distribution sets its own
-there, and the names follow. It is its own CUE module
+the v0.108.1 that `tools.sh` pins. The platform's components are moving
+from v1alpha6 BuildPlans to v1beta1 TaskSets, and the `typemeta.yaml` in
+each component's directory says which. Bank of the Salish Sea is the brand,
+`Brand` in `brand.cue`, which every name the distribution chooses for
+itself is built from; a vendor's distribution sets its own there, and the
+names follow. It is its own CUE module
 (`go.holos.run/distro/holos`) beside the Go module at the repository root.
 
 ```text
@@ -876,8 +876,9 @@ every one of these, so `cue vet ./...` comes first.
 
 A bump edits one file and renders into one cluster's tree, so a merge moves that
 cluster alone. To give another cluster the same versions, make the same edit in
-its file. Substrate is the exception: every cluster pins the same commit,
-whose files are vendored once (Substrate, Bumping the pin, below). A chart or
+its file. Substrate's files are vendored once for each commit a cluster pins,
+in `vendor/substrate/<commit>/`, so its pin moves one cluster too (Substrate,
+Bumping the pin, below). A chart or
 a vendored release a bump brings, in `components/<name>/vendor/<version>/`,
 stays beside what pins it until no cluster does. So delete a version's directory only once
 `grep -rF '<version>' pins/` finds no cluster on it.
@@ -1217,7 +1218,7 @@ entries have no hand step.
 | `toolhive-crds` | ToolHive 0.63.0's fourteen `toolhive.stacklok.dev` CRDs from its `toolhive-operator-crds` OCI chart, which Argo CD neither prunes nor deletes |
 | `toolhive-operator` | The ToolHive operator 0.63.0 from its `toolhive-operator` OCI chart, images by digest, in `toolhive-system`, watching only the `toolhive` namespace, which it renders too (both restricted, not in the mesh) |
 | `toolhive` | The MCP server `everything` in `toolhive`, at `toolhive.treasury.bank.internal/mcp`: its `MCPServer`, the `MCPOIDCConfig` that checks the realm's `kubectl` ID tokens, the `MCPAuthzConfig` with its Cedar policies, the `HTTPRoute` that sends `/mcp` and `/.well-known/` to the proxy runner and every other path to the page, the NetworkPolicies that make the proxy the only way to the server, and the page at `toolhive.treasury.bank.internal/`: oauth2-proxy with the public client `toolhive-ui`, and the start page's image with the server and the commands that connect a client (ToolHive, below) |
-| `substrate` | Agent Substrate from the holos-run fork's install tree at the pinned commit, vendored in `holos/vendor/substrate`, images from `ghcr.io/holos-run/substrate` by digest, in `ate-system` (privileged, not in the mesh) and `podcertificate-controller-system`: the pod certificate controller, the API server, the IdP, the controller, the router, the egress gateway, the Kubernetes Secrets credential provider and atelet; its one-instance CloudNativePG cluster `substrate-db` and role Job, snapshots in RustFS's bucket `substrate`, the gVisor `WorkerPool` `gvisor` in `ate-workers`, and the `NetworkPolicy` that admits the claims' atespace Jobs to the API server |
+| `substrate` | Agent Substrate from the holos-run fork's install tree at the pinned commit, vendored in `holos/vendor/substrate/<commit>`, images from `ghcr.io/holos-run/substrate` by digest, in `ate-system` (privileged, not in the mesh) and `podcertificate-controller-system`: the pod certificate controller, the API server, the IdP, the controller, the router, the egress gateway, the Kubernetes Secrets credential provider and atelet; its one-instance CloudNativePG cluster `substrate-db` and role Job, snapshots in RustFS's bucket `substrate`, the gVisor `WorkerPool` `gvisor` in `ate-workers`, and the `NetworkPolicy` that admits the claims' atespace Jobs to the API server |
 | `substrate-shim` | The Substrate shim: the ClusterIP `Gateway` `ate` in `substrate-shim` behind `ingress`'s `ate` listener, a listener and `*.<atespace>.ate.treasury.bank.internal` certificate per atespace of the platform's (`demo`, `kagent`; a claim brings its own), the Keycloak token and group policy, the Lua `TrafficExtension` that sets `ate-target-actor` from the host, the `HTTPRoute`s in `ate-system` and the mutual TLS to the router |
 | `kagent-crds` | kagent's eight `api.kagent.dev` CRDs from the holos-run fork's `kagent-crds` OCI chart, which Argo CD neither prunes nor deletes |
 | `kagent` | kagent from the holos-run fork's `kagent` OCI chart, images by digest, in `kagent` (not in the mesh), at `kagent.treasury.bank.internal` behind oauth2-proxy and Keycloak: the controller, the UI, the read-only tool server and oauth2-proxy; its schema and roles in `substrate-db`, with their role Job and passwords in `ate-system`; its Keycloak `Client` `kagent`, the copy of the platform secret `anthropic-api-key`, a zero-replica placeholder `WorkerPool` `gvisor` naming the platform pool, and the NetworkPolicies that admit only the hop before each pod; on a cluster where a binding runs an agent, the controller's `Role`s in each such claim's namespace too, a login limited to `/platform/owners` and those claims' owner and editor groups, and `kagent` closed to those users: no default `ModelConfig`, tool server, `kagent-api` `RemoteMCPServer`, Anthropic key or management `Role` there (The agent, below) |
@@ -4322,12 +4323,14 @@ log, and `kubectl auth whoami` beside it, name the same `oidc:<username>`
 ### Substrate
 
 `substrate` is Agent Substrate's control plane, from the holos-run fork
-(interview Q23, Q26 and Q27; [docs/forks.md](../docs/forks.md)). Every
-cluster pins the same commit of the fork, and the files of it the platform
-reads are committed at that commit in `vendor/substrate`: upstream's install
-tree, the credential provider, the role SQL, the three Go files the platform
-reads, `go.mod` and the license, with `vendor/substrate/VENDOR.json`
-recording the commit and each file's sha256. The component renders
+(interview Q23, Q26 and Q27; [docs/forks.md](../docs/forks.md)). Each
+cluster pins a commit of the fork, and the files of it the platform reads are
+committed in `vendor/substrate/<commit>`, one tree for each commit a cluster
+pins: upstream's install tree, the credential provider, the role SQL, the
+three Go files the platform reads, `go.mod` and the license, with
+`vendor/substrate/<commit>/VENDOR.json` recording the commit and each file's
+sha256. Each cluster renders from the tree of its own pin, so a change to one
+cluster's pin moves that cluster alone. The component renders
 upstream's own install tree from it, the files `go run ./cmd/ate-setup deploy ate-system`
 would apply. The commit and every image's digest on
 `ghcr.io/holos-run/substrate` are the cluster's `pins.substrate`
@@ -4339,17 +4342,19 @@ render, so it is read, not run: `components/substrate/ATE-SETUP.md` maps
 every step of its `deploy ate-system` to a stage here or to a step by hand
 below, and is re-read on every bump.
 
-`go generate ./...`, from the repository's root, writes the tree
+`go generate ./...`, from the repository's root, writes the trees
 (`generate.go`, `cmd/vendor-substrate`): it reads every cluster's
-`pins.substrate.commit` with `cue export`, refuses pins that name more than
-one commit, downloads GitHub's archive of holos-run/substrate at the commit
-and writes exactly the vendored files, removing anything else. `go mod
-download` cannot fetch the fork, whose module path, `go.ate.dev/substrate`,
-resolves to upstream. The platform fails before any component compiles when
-a cluster's pin is not the tree's commit (`platform/platform.cue`), with a
-message that says to run `go generate ./...`, and CI's Render job runs it
-and fails when the committed tree differs. The render reads nothing from the
-network.
+`pins.substrate.commit` with `cue export`, and for each commit they name
+downloads GitHub's archive of holos-run/substrate at the commit and writes
+exactly the vendored files, removing anything else. It removes the tree of a
+commit no cluster pins, and fails when a pinned commit has no input,
+`components/substrate/upstream/<commit>/kustomization.yaml`, or an input is
+of a commit no cluster pins. `go mod download` cannot fetch the fork, whose
+module path, `go.ate.dev/substrate`, resolves to upstream. The platform fails
+before any component compiles when a cluster's pin has no tree
+(`platform/platform.cue`), with a message that says to run `go generate
+./...`, and CI's Render job runs it and fails when the committed trees
+differ. The render reads nothing from the network.
 
 A clone from before the tree was committed keeps the old Substrate
 submodules after the pull, `holos/vendor/substrate-<commit>`, which nothing
@@ -4358,13 +4363,19 @@ Before the submodules were named by their commit, the checkout was
 `holos/vendor/substrate` itself, which a pull cannot write the tree over
 while it is there: in such a clone, `rm -rf holos/vendor/substrate` before
 pulling. If it was removed after a pull that left the tree out, `git
-checkout -- holos/vendor/substrate` puts the committed tree back.
+checkout -- holos/vendor/substrate` puts the committed trees back. Before
+there was one tree per commit, the tree's files were in
+`holos/vendor/substrate` itself: a pull removes them, and `go generate ./...`
+removes any it left.
 
 The component is a pipeline, one artifact of four stages:
 
 1. **Input.** A `Command` generator runs `kubectl kustomize
    --load-restrictor LoadRestrictionsNone` on
-   `components/substrate/upstream/kustomization.yaml`, which lists
+   `components/substrate/upstream/<commit>/kustomization.yaml`, the input of
+   the cluster's pin, whose paths name that commit's tree. There is one input
+   per pinned commit, so a commit that adds or drops a file changes no
+   cluster on another commit. It lists
    `manifests/ate-install/base` and the files ate-setup applies on their
    own: the three CRDs and the controller's RBAC, the pod certificate
    controller, the SandboxConfig admission policy and `gvisor-default`, the
@@ -4552,16 +4563,18 @@ minutes of their creation. Each command creates only what is missing, so a
 second run changes nothing. ate-setup uses `KUBECONFIG`'s current context
 (`--context` to choose), and `go run` builds it, about a minute the first
 time. It builds from the fork's whole source at the pin, which
-`holos/vendor/substrate` does not hold: `go run ./cmd/vendor-substrate
--source`, from the repository's root, extracts GitHub's archive of the
-commit every cluster pins into the cache directory `tidepool.sh up` uses
-too, `holos/substrate/<commit>` in the user's cache directory, once, and
-prints the directory. Fetch it before the ten minutes start.
+`holos/vendor/substrate/<commit>` does not hold: `go run
+./cmd/vendor-substrate -source -cluster $cluster`, from the repository's
+root, extracts GitHub's archive of the commit the cluster pins into the
+cache directory `tidepool.sh up` uses too, `holos/substrate/<commit>` in the
+user's cache directory, once, and prints the directory. Without `-cluster`
+it takes the commit every cluster pins, and fails when they pin more than
+one. Fetch it before the ten minutes start.
 
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 kubectl get ns ate-system podcertificate-controller-system   # synced
-src=$(go run ./cmd/vendor-substrate -source)   # from the repository's root: the fork at the pin
+src=$(go run ./cmd/vendor-substrate -source -cluster $cluster)   # from the repository's root: the fork at the pin
 cd "$src"
 go run ./cmd/ate-setup create podcertificate-controller-cas  # service-dns-, pod-identity-, postgres-ca-pool
 go run ./cmd/ate-setup create jwt-authority-pool             # actor-id-jwt-pool
@@ -4801,29 +4814,44 @@ atespace.
 #### Bumping the pin
 
 A new pin is a fork commit whose images `publish-images.yaml` has published to ghcr.io
-([docs/forks.md](../docs/forks.md)). Every cluster pins the same commit, since
-there is one vendored tree, `vendor/substrate`, so a bump moves every cluster
-that takes `substrate` at once: change the pins, run `go generate ./...`, and
-render. From `holos/`, with `$new` the new pin:
+([docs/forks.md](../docs/forks.md)). Each cluster renders from the tree of its
+own pin, `vendor/substrate/<commit>`, so a bump is one pull request per
+cluster, in rollout order: marina, treasury, shipyard, then ate1, and then
+any cluster still on the old commit, each healthy before the next pull
+request. The first copies the component's input to the new commit, and each
+changes one cluster's pins, runs `go generate ./...`, and renders. From
+`holos/`, with `$old` the old pin, `$new` the new one and `$cluster` the
+cluster to move:
 
 ```sh
+old=                                              # the old pin, a full commit
 new=                                              # the new pin, a full commit
-# pins/<cluster>.cue, every one: substrate's commit, version, and every digest from
-# the publish run's references, and the comment above them
-(cd .. && go generate ./...)                      # writes vendor/substrate at $new
-git diff --stat vendor/substrate                  # what moved in the fork's files
+cluster=                                          # the cluster to move
+# the first cluster only: the input of the new commit, with every path on its tree
+mkdir components/substrate/upstream/$new
+sed "s|vendor/substrate/$old/|vendor/substrate/$new/|" components/substrate/upstream/$old/kustomization.yaml >components/substrate/upstream/$new/kustomization.yaml
+# pins/$cluster.cue: substrate's commit, version, and every digest from the publish
+# run's references, and the comment above them
+(cd .. && go generate ./...)                      # writes vendor/substrate/$new
+git diff --stat --no-index vendor/substrate/$old vendor/substrate/$new   # what moved in the fork's files
 # components/substrate/ATE-SETUP.md: walk steps/deploy.go at $new again, change what
-# moved, in upstream/kustomization.yaml or in the component, then the line numbers
+# moved, in upstream/$new/kustomization.yaml or in the component, then the line numbers
 # and the pin at its top
 ./render.sh
-git status --short deploy                         # every cluster that takes substrate
-git diff deploy/clusters/*/components/substrate
-git add pins vendor/substrate components/substrate deploy
+git status --short deploy                         # only deploy/clusters/$cluster
+git diff deploy/clusters/$cluster/components/substrate
+git add pins/$cluster.cue vendor/substrate components/substrate deploy
 ```
 
-`go generate ./...` refuses pins that name more than one commit, and the
-render refuses a pin that is not the tree's commit, with a message that says
-to run it (`platform/platform.cue`).
+In the pull request that moves the last cluster off `$old`, `go generate
+./...` removes `vendor/substrate/$old`, and it fails until the old input goes
+too: `git rm -r components/substrate/upstream/$old`. It also fails when a
+pinned commit has no input, and the render refuses a pin with no tree, each
+with a message that says what to do (`cmd/vendor-substrate`,
+`platform/platform.cue`). The component's CUE, its patches among it, is the
+same for every commit, so a change the new commit needs has to render the
+clusters still on the old one too: make it depend on `Substrate.commit` until
+the last cluster moves.
 
 If the new tree renames `routerClientServiceAccount` in
 `internal/ateclient/router.go`, the ServiceAccount `kubectl ate proxy`

@@ -10,9 +10,9 @@ import (
 
 // substrate is Agent Substrate's control plane, rendered from upstream's own
 // install tree (interview Q23 and Q27) in the holos-run fork, whose files
-// the platform reads are vendored at the commit every cluster pins,
-// vendor/substrate (go generate ./..., cmd/vendor-substrate), and pinned,
-// with its image digests, by the cluster (Cluster.pins.substrate,
+// the platform reads are vendored once for each commit a cluster pins,
+// vendor/substrate/<commit> (go generate ./..., cmd/vendor-substrate), and
+// pinned, with its image digests, by the cluster (Cluster.pins.substrate,
 // read as Substrate, components/substrate.cue). cmd/ate-setup cannot render without
 // a cluster, so it is read rather than run: ATE-SETUP.md, beside this file,
 // maps every step of its "deploy ate-system" to a stage here or to an
@@ -21,10 +21,10 @@ import (
 // The component is a v1beta1 TaskSet (components/taskset.cue), a pipeline of
 // four stages, each a task named below:
 //
-//  1. upstream, a Command task, builds upstream/kustomization.yaml with
-//     kubectl kustomize: upstream's base and the files ate-setup applies on
-//     their own (the CRDs and the controller's RBAC, the pod certificate
-//     controller, the SandboxConfig policy and default, the egress gateway
+//  1. upstream, a Command task, builds upstream/<commit>/kustomization.yaml,
+//     the input of the cluster's pin, with kubectl kustomize: upstream's
+//     base and the files ate-setup applies on their own (the CRDs and the
+//     controller's RBAC, the pod certificate controller, the SandboxConfig policy and default, the egress gateway
 //     and the Kubernetes Secrets credential provider), plus the role SQL as
 //     a ConfigMap. The vendored tree's commit is the cluster's pin, so every
 //     render of that cluster reads the same tree offline.
@@ -759,12 +759,14 @@ let SetupLabels = {"app.kubernetes.io/name": "\(DB.cluster)-setup"}
 
 holos: spec: tasks: {
 	// 1. Upstream's install tree, from the vendored tree at the cluster's
-	// pin. The command runs in the platform root.
+	// pin. Each commit's input lists its own tree's files, so a commit that
+	// adds or drops one changes no cluster on another commit. The command
+	// runs in the platform root.
 	upstream: {
 		kind:   "Command"
 		output: "upstream.yaml"
 		command: {
-			args: ["kubectl", "kustomize", "--load-restrictor", "LoadRestrictionsNone", "\(BuildContext.leafDir)/upstream"]
+			args: ["kubectl", "kustomize", "--load-restrictor", "LoadRestrictionsNone", "\(BuildContext.leafDir)/upstream/\(S.commit)"]
 			isStdoutOutput: true
 		}
 	}
@@ -792,8 +794,8 @@ holos: spec: tasks: {
 		output: OutputDir
 		command: args: ["holos", "kubectl-slice", "--skip-non-k8s", "-f", "\(BuildContext.tempDir)/kustomize-output.yaml", "-o", "\(BuildContext.tempDir)/\(OutputDir)"]
 	}
-	// The vendored tree is at the cluster's pin, as its record says, and
-	// the input names no other tree. The platform checks the same before
+	// The cluster's vendored tree is at its pin, as its record says, and
+	// the input of that commit names no other tree. The platform checks the same before
 	// any component compiles (platform/platform.cue); this covers a render
 	// of the component alone.
 	"check-vendor": {
@@ -805,12 +807,12 @@ holos: spec: tasks: {
 			  echo "$2 is Substrate ${got:-of no commit}, but $3's pins.substrate.commit is $1 (pins/$3.cue): run go generate ./... (cmd/vendor-substrate) from the repository's root" >&2
 			  exit 1
 			fi
-			trees=$(grep -v '^ *#' "$4" | grep -oE 'vendor/substrate[^/]*/' | sort -u)
+			trees=$(grep -v '^ *#' "$4" | grep -oE 'vendor/substrate[^/]*/([0-9a-f]{40}/)?' | sort -u)
 			if [ "$trees" != "$2/" ]; then
 			  echo "$4 reads $(echo $trees), but $3 renders from $2" >&2
 			  exit 1
 			fi
-			""", "sh", S.commit, S.tree, Cluster.name, "\(BuildContext.leafDir)/upstream/kustomization.yaml"]
+			""", "sh", S.commit, S.tree, Cluster.name, "\(BuildContext.leafDir)/upstream/\(S.commit)/kustomization.yaml"]
 	}
 	// Nothing of ate-setup's render is left undone.
 	"check-render": {

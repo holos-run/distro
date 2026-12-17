@@ -30,7 +30,7 @@ import "encoding/yaml"
 
 let IG = IngressGateway
 
-holos: spec: artifacts: [(#ResourcesArtifact & {
+holos: spec: tasks: (#ResourcesTasks & {
 	resources: {
 		// Not in ambient: the gateway is its own mesh proxy.
 		Namespace: (IG.namespace): _
@@ -306,4 +306,4 @@ holos: spec: artifacts: [(#ResourcesArtifact & {
 			}
 		}
 	}
-}).artifact]
+}).tasks
