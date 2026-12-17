@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "0830671df55e85e2849d0a66d237d83ef134d45d52a999872fe6ba552043fe2f",
+  "tree": "397120a08cf4aa009bf82f8b23d0ac06bee4193b970065b83d2ce9a495d29169",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -31878,7 +31878,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/configmap-secrets-manager-policy.yaml",
       "digest": {
-        "sha256": "d481869d7a6a6cd2e8b610805cffae394dd3bdb7dddbc64e717582c9e1672ed3"
+        "sha256": "73d26921d08c5733a2142b8ece2c9bc52609989779de2543a978ac0bd5f18414"
       },
       "component": "shipyard:secrets-manager",
       "task": "shipyard:secrets-manager:slice"
@@ -31902,7 +31902,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/deployment-secrets-manager.yaml",
       "digest": {
-        "sha256": "f0c407209af3ca778343b0c5daa635e5474ee99967bcae8c5f573da6b2802d73"
+        "sha256": "de4a69a489069b77131a44749758e769d4660bd5ff9d841cb85ab0830f068645"
       },
       "component": "shipyard:secrets-manager",
       "task": "shipyard:secrets-manager:slice"
