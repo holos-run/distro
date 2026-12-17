@@ -36,7 +36,7 @@ spec:
                     - name: RENDER_HOOK_REPOSITORY
                       value: holos-run/distro
                     - name: RENDER_HOOK_CLUSTERS
-                      value: marina,shipyard
+                      value: marina,shipyard,treasury
                     - name: RENDER_HOOK_SITES
                       value: '[{"repository":"holos-run/garage-site","secretFile":"/etc/render-hook/sites/render-hook-site/secret","clusters":["marina","shipyard"]}]'
                     - name: RENDER_HOOK_ADDRESS

@@ -25,9 +25,9 @@ The `render-worker` component renders it on shipyard
 `ghcr.io/holos-run/render-worker` pinned by digest in `pins.renderWorker`
 of `holos/pins/shipyard.cue`. The source is
 [`images/render-worker`](../images/render-worker). Its targets,
-`RenderWorker.targets`, are marina and shipyard itself: the worker renders
-and promotes the cluster it runs on, whose Kargo then promotes the worker
-like every other component
+`RenderWorker.targets`, are marina, treasury and shipyard itself: the worker
+renders and promotes the cluster it runs on, whose Kargo then promotes the
+worker like every other component
 ([`bootstrap-and-break-glass.md`](bootstrap-and-break-glass.md), The
 cluster that runs the worker).
 
@@ -88,7 +88,8 @@ system's and shipyard's own: Go reads every file in `SSL_CERT_DIR`.
 
 A target in `RenderWorker.sites` renders with a site directory
 ([`sites.md`](sites.md)), a private repository: marina and shipyard, with
-the garage's, holos-run/garage-site. Its render is of a pair, a distro
+the garage's, holos-run/garage-site. treasury renders with no site: its
+values are still the distro's own. Its render is of a pair, a distro
 commit and a site commit, and its tag, its candidate and its attestation
 name both (`cmd/render`, Two artifacts; `cmd/promote`, The attestation).
 The site sets marina's and shipyard's own addresses, which the committed

@@ -46,7 +46,7 @@ spec:
                     - name: RENDER_WORKER_REGISTRY
                       value: /etc/render-worker/registry
                     - name: RENDER_WORKER_REGISTRIES
-                      value: marina=quay.marina.bank.internal,shipyard=quay.shipyard.bank.internal
+                      value: marina=quay.marina.bank.internal,shipyard=quay.shipyard.bank.internal,treasury=quay.treasury.bank.internal
                     - name: RENDER_WORKER_KEY
                       value: /etc/render-worker/key
                     - name: RENDER_WORKER_JOB_TEMPLATE
@@ -151,6 +151,16 @@ spec:
                                 - key: .dockerconfigjson
                                   path: shipyard-trusted-promote/.dockerconfigjson
                             name: shipyard-trusted-promote
+                        - secret:
+                            items:
+                                - key: .dockerconfigjson
+                                  path: treasury-candidates-promote/.dockerconfigjson
+                            name: treasury-candidates-promote
+                        - secret:
+                            items:
+                                - key: .dockerconfigjson
+                                  path: treasury-trusted-promote/.dockerconfigjson
+                            name: treasury-trusted-promote
                 - name: key
                   secret:
                     defaultMode: 288

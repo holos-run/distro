@@ -23,6 +23,7 @@ spec:
         - toFQDNs:
             - matchName: quay.marina.bank.internal
             - matchName: quay.shipyard.bank.internal
+            - matchName: quay.treasury.bank.internal
             - matchName: github.com
             - matchName: api.github.com
             - matchName: ghcr.io
