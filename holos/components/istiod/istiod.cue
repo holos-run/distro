@@ -5,7 +5,7 @@ package holos
 // self-signed CA, and deploys a gateway for every Gateway of class istio
 // (ingress-gateway). Istio's names are in Istio (istio.cue).
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: Istio.namespace
 	chart: {
 		name:    "\(Istio.charts)/istiod"
@@ -86,4 +86,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			readOnly:  true
 		}]
 	}
-}).artifact]
+}).tasks

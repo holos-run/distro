@@ -57,7 +57,7 @@ let Aggregated = {
 // A cluster that names the component sets its pin (clusters.cue); the
 // component renders only where it is set, so cue vet, which evaluates it for
 // marina, passes on a cluster that does not take it.
-holos: spec: artifacts: [if Cluster.pins.temporalWorkerController != _|_ {(#HelmArtifact & {
+holos: spec: tasks: {if Cluster.pins.temporalWorkerController != _|_ {(#HelmTasks & {
 	namespace: NS
 	chart:     K.charts.controller
 	values: {
@@ -168,5 +168,5 @@ holos: spec: artifacts: [if Cluster.pins.temporalWorkerController != _|_ {(#Helm
 			})
 		},
 	]
-}).artifact
-}]
+}).tasks
+}}

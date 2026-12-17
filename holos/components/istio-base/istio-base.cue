@@ -9,7 +9,7 @@ package holos
 // API server reaches it by the chart's service: reference to istiod, like
 // istiod's own (ADR 0003).
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: Istio.namespace
 	chart: {
 		name:    "\(Istio.charts)/base"
@@ -72,4 +72,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			}]
 		}
 	}
-}).artifact]
+}).tasks
