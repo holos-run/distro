@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+    name: platform-project-owner-group-platform-owners-56ffdc2b
+    namespace: seabank-prj-platform
+roleRef:
+    apiGroup: rbac.authorization.k8s.io
+    kind: ClusterRole
+    name: holos-project-owner
+subjects:
+    - apiGroup: rbac.authorization.k8s.io
+      kind: Group
+      name: oidc:/platform/owners
