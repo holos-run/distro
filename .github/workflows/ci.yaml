@@ -679,10 +679,10 @@ jobs:
       # one it refuses, as the identities that write on marina, and every
       # Atespace, GroupGrant, Backend, ClusterRoleBinding,
       # ResourceGraphDefinition and Namespace of marina's render as Argo CD
-      # writes it (holos/components/project/app_admission.cue), the coder
-      # component's onyx-workspace-writers policy, and the console-agent
-      # component's write guard of a ConsoleAgent's children
-      # (TestConsoleAgentGuard). setup-envtest, at a
+      # writes it (holos/components/project/app_admission.cue), and the coder
+      # component's onyx-workspace-writers policy; TestStacksView checks the
+      # claims' read of Stacks (holos/components/project/stacks_view.cue)
+      # there too. setup-envtest, at a
       # pinned version, downloads the binaries of the Kubernetes version
       # marina runs into the runner's temporary directory; ADMISSION_ENVTEST=1
       # makes their absence a failure rather than a skip. The Go job skips
@@ -693,7 +693,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestAppKindScopeReplaced|TestCoderWorkspaceWriters|TestConsoleAgentGuard' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestAppKindScopeReplaced|TestCoderWorkspaceWriters|TestStacksView' ./holos/rendertest
 
       # The gate on a change to the App's definition (holos/README.md,
       # Changing the App definition), against the definition in force: main

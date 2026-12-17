@@ -210,8 +210,7 @@ KRO: {
 		version:    "v1alpha1"
 		definition: "app"
 		// guard holds, for each enabled provider whose compositions KRO
-		// expands, keyed by the provider's name (#Providers), and for each
-		// platform definition the cluster takes (platform), the write guard
+		// expands, keyed by the provider's name (#Providers), the write guard
 		// of its compositions' children: policy holds each child to exactly
 		// what its definition renders, and kindsPolicy refuses a child of any
 		// other instance of the kinds only its compositions' children may be.
@@ -219,21 +218,14 @@ KRO: {
 		// compositions, and child is CEL true of a write to one of their
 		// children (#CompositionChild), which the kro component's child guard
 		// leaves to the provider's own (components/kro). The kro component
-		// reads an entry for each enabled provider and each platform
-		// definition alone (guards).
-		//
-		// platform is whether the entry is a platform definition's, not a
-		// provider's: the kinds of a component of the platform's own, such
-		// as ConsoleAgent (components/console-agent.cue), which renders its
-		// entry only where the cluster names it, and so is read with no
-		// provider enabled (guards).
+		// reads an entry for each enabled provider alone (ProviderPlatforms).
 		//
 		// component is the component that renders policy and kindsPolicy,
 		// from this entry, so their names are the entry's. The kro component
 		// renders nothing but a sentence that fails the render where an
-		// entry it reads names a component the cluster does not name: the
-		// child guard would leave the entry's children to a guard that is not
-		// there.
+		// enabled provider has an entry and the cluster does not name its
+		// component: the child guard would leave the provider's children to
+		// a guard that is not there.
 		//
 		// machines-api's is the App, the other roots and the two
 		// compositions they nest, on a cluster that names app-definition,
@@ -244,7 +236,6 @@ KRO: {
 		// the CRDs KRO generates for its compositions' definitions beside
 		// App's (generatedCRDs).
 		guard: [string]: {
-			platform:    bool | *false
 			component:   string
 			policy:      string
 			kindsPolicy: string
@@ -353,19 +344,19 @@ KRO: {
 		crds: [for P in list.Concat([[plural, claim.plural, machinesAPI.plural], [for R in others {R.plural}], [for S in services {S.plural}]]) {"\(P).\(group)"}]
 	}
 
-	// guards are the entries of app.guard this cluster reads: each enabled
-	// provider's (ProviderPlatforms) and each platform definition's
-	// (platform), by the entry's name. Everything that leaves a child to the
-	// guard of its own composition reads these: the kro component's child
-	// guard, the kinds guards, and kro-crd-guard.
-	guards: {for N, G in app.guard if ProviderPlatforms[N] != _|_ || G.platform {(N): G}}
+	// guards are the entries of app.guard this cluster reads, each enabled
+	// provider's (ProviderPlatforms), by the provider's name. A site's own
+	// component reads them too, such as holos-api's kinds guard, which
+	// leaves the children of every other entry's compositions to that
+	// entry's own guard (docs/sites.md, A site's own component).
+	guards: {for N, _ in ProviderPlatforms if app.guard[N] != _|_ {(N): app.guard[N]}}
 
 	// generatedCRDs are the CRDs KRO may generate on a cluster that takes
 	// the app-definition component (kro-crd-guard, components/kro): App's
-	// and its compositions' (app.crds), and those of each guard entry's
-	// compositions beside them, such as holos-api's data service graphs
-	// (HolosAPI.dataServices) and the ConsoleAgent kind (ConsoleAgent).
-	generatedCRDs: list.Concat([app.crds, for _, G in guards {G.crds}])
+	// and its compositions' (app.crds), and those of each enabled provider's
+	// own compositions beside them, such as holos-api's data service graphs
+	// (HolosAPI.dataServices), from its guard entry.
+	generatedCRDs: list.Concat([app.crds, for N, _ in ProviderPlatforms if app.guard[N] != _|_ {app.guard[N].crds}])
 }
 
 // #CompositionChild is CEL that is true of a write to a child of an instance

@@ -1,7 +1,5 @@
 apiVersion: v1
 data:
-    agent-trial: a project claim of the platform has it
-    agent-trial-claude: a project claim of the platform has it
     alex: it is a person's username
     alice: it is a person's username
     api: the platform uses it for a namespace or another name of its own
@@ -28,7 +26,6 @@ data:
     cnpg-system: the platform uses it for a namespace or another name of its own
     coder: a component of the platform has it
     coder-agents: the platform uses it for a namespace or another name of its own
-    console-agent: a component of the platform has it
     coredns: a component of the platform has it
     dana-whitfield: it is a person's username
     default: the platform uses it for a namespace or another name of its own
@@ -69,7 +66,6 @@ data:
     metrics-server: a component of the platform has it
     microvm-test: an atespace in Substrate has it
     morgan: it is a person's username
-    noor-haddad: it is a person's username
     owen-brandt: it is a person's username
     payments: a project claim of the platform has it
     platform: the platform uses it for a namespace or another name of its own
@@ -81,8 +77,6 @@ data:
     private-ca: a component of the platform has it
     private-ca-bundle: a component of the platform has it
     priya-raman: it is a person's username
-    project-agent-trial: a component of the platform has it
-    project-agent-trial-claude: a component of the platform has it
     project-ateone: a component of the platform has it
     project-checkout: a component of the platform has it
     project-choria: a component of the platform has it

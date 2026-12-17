@@ -256,16 +256,6 @@ import (
 		}
 	}
 
-	// consoleAgent is the release of holos-run/console-agent, without its v,
-	// whose ResourceGraphDefinition of the ConsoleAgent kind the
-	// console-agent component installs (components/console-agent.cue),
-	// vendored from the release's console-agent-rgd.yaml in
-	// components/console-agent/vendor/<version>/. The definition pins the
-	// agent's image by digest, so the version is the whole pin. Optional, as
-	// only a cluster that names the component pins it, and cue vet refuses
-	// one that names it without this pin (clusters.cue).
-	consoleAgent?: version: #Version
-
 	// kargo is Akuity's Kargo release, written without its v: the version of
 	// its chart, which numbers with the release, and with a v its image's
 	// tag; digest is the image's index digest, and chart the chart's digest,
