@@ -22,6 +22,7 @@ data:
       namespace: kagent
       watchNamespaces:
       - kagent
+      - tax-assistant
     logging:
       level: info
     metrics:

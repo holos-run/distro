@@ -71,6 +71,18 @@ rules:
 - apiGroups:
   - api.holos.run
   resources:
+  - claudeagentgraphs
+  - claudetoolsgraphs
+  - claudeworkspacegraphs
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+- apiGroups:
+  - api.holos.run
+  resources:
   - layers
   verbs:
   - get

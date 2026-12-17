@@ -4,7 +4,10 @@ data:
     groupsClaim: groups
     adminGroups:
       - /platform/owners
-    namespaces: {}
+    namespaces:
+      tax-assistant:
+        - /projects/tax-assistant/roles/owner
+        - /projects/tax-assistant/roles/editor
 kind: ConfigMap
 metadata:
   name: kagent-authorization

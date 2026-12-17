@@ -12,8 +12,8 @@ spec:
   - expression: '!((request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
       in ["ConsoleAgent"] && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
       == ''console.holos.run'' || (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
-      in ["PostgresInstanceGraph","ValkeyInstanceGraph"] && (request.operation ==
-      ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      in ["PostgresInstanceGraph","ValkeyInstanceGraph","ClaudeToolsGraph","ClaudeWorkspaceGraph","ClaudeAgentGraph"]
+      && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
       == ''api.holos.run'' || (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-kind''].orValue('''')
       in ["App","LayerApp","OnyxPreview","OnyxLive","OnyxStandaloneV2","PersistenceLayerV2","Claim","MachinesAPI","ManagedPostgres","ManagedValkey"]
       && (request.operation == ''DELETE'' ? oldObject : object).metadata.?labels[?''kro.run/instance-group''].orValue('''')
@@ -33,6 +33,19 @@ spec:
       - serviceaccounts
       - services
     - apiGroups:
+      - api.kagent.dev
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - agents
+      - egresspolicies
+      - harnesses
+      - modelconfigs
+    - apiGroups:
       - apps
       apiVersions:
       - '*'
@@ -41,6 +54,7 @@ spec:
       - UPDATE
       - DELETE
       resources:
+      - deployments
       - statefulsets
     - apiGroups:
       - cert-manager.io

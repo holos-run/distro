@@ -322,8 +322,80 @@ HolosAPI: #HolosAPI
 
 		kinds: [postgres.kind, valkey.kind]
 		crds: [for X in [postgres, valkey] {"\(X.plural).\(group)"}]
-		// guard and kindsGuard are the names of the write guard of the
-		// graphs' children (KRO.app.guard.holosAPI).
+	}
+
+	// claude is the platform's Claude kinds (Holos_API, "Claude as a Holos
+	// API stack that orchestrates kagent"), where stacks are on, the pin
+	// says the image serves graph-backed kinds (holosAPI.claude,
+	// pins/<cluster>.cue) and the cluster takes kagent. The Holos API
+	// composes and kagent runs: each is a graph-backed Kind in namespace,
+	// whose layers or stacks holos-api makes as instances of a graph kind in
+	// the project's namespace, which a KRO ResourceGraphDefinition of the
+	// component expands into kagent's objects there (components/holos-api,
+	// claude.cue; docs/claude-agent-stack.md):
+	//
+	//   - claude-tools, a layer of role tools: the ModelConfig on Anthropic,
+	//     the EgressPolicies to GitHub, and the credential provider's Role on
+	//     the two Secrets they name, from instances of ClaudeToolsGraph;
+	//   - claude-workspace, a layer of role workspace: the Harness, the
+	//     Claude harness image with the repository, the base branch, the
+	//     developer, the run mode and the planning root in its environment,
+	//     from instances of ClaudeWorkspaceGraph;
+	//   - claude-agent, a stack on a tools and a workspace layer: the Agent,
+	//     with the item agent's prompt, and its A2A front, whose Service is
+	//     the stack's endpoint, from instances of ClaudeAgentGraph. It gives
+	//     dependents no secret yet: they would need a token kagent accepts,
+	//     which is later work.
+	//
+	// The kinds' names are the graph kinds' holos-api's ClusterRole lists
+	// (config/rbac): claudetoolsgraphs, claudeworkspacegraphs and
+	// claudeagentgraphs. The agents run only in a claim kagent watches
+	// (Kagent.claims): elsewhere kagent reconciles none of them.
+	claude: {
+		enabled: [if Stacks.enabled if Cluster.pins.holosAPI.claude != _|_ {Cluster.pins.holosAPI.claude && Takes.kagent}, false][0]
+		group:   "api.holos.run"
+		version: "v1alpha1"
+		// stackLabel names the stack that holds a graph, which holos-api
+		// puts on a stack's graph as layerLabel names a layer's.
+		stackLabel: "api.holos.run/stack"
+
+		tools: {
+			name:       "claude-tools"
+			role:       "tools"
+			kind:       "ClaudeToolsGraph"
+			plural:     "claudetoolsgraphs"
+			definition: "holos-api-claude-tools"
+		}
+		workspace: {
+			name:       "claude-workspace"
+			role:       "workspace"
+			kind:       "ClaudeWorkspaceGraph"
+			plural:     "claudeworkspacegraphs"
+			definition: "holos-api-claude-workspace"
+		}
+		agent: {
+			name:       "claude-agent"
+			role:       "agent"
+			kind:       "ClaudeAgentGraph"
+			plural:     "claudeagentgraphs"
+			definition: "holos-api-claude-agent"
+			// port is the A2A front's Service's port, which the endpoint
+			// names.
+			port: 80
+		}
+
+		kinds: [for X in [tools, workspace, agent] {X.kind}]
+		crds: [for X in [tools, workspace, agent] {"\(X.plural).\(group)"}]
+	}
+
+	// graphs are the graph kinds the component's definitions make, the data
+	// services' and the Claude kinds', where either is on, and the write
+	// guard of their children (KRO.app.guard.holosAPI): guard and
+	// kindsGuard are its policies' names.
+	graphs: {
+		enabled: dataServices.enabled || claude.enabled
+		kinds: list.Concat([if dataServices.enabled {dataServices.kinds}, if claude.enabled {claude.kinds}])
+		crds: list.Concat([if dataServices.enabled {dataServices.crds}, if claude.enabled {claude.crds}])
 		guard:      "\(KRO.release)-holos-api-guard"
 		kindsGuard: "\(KRO.release)-holos-api-kinds-guard"
 	}
@@ -639,19 +711,20 @@ HolosAPI: #HolosAPI
 	labels: {}
 }
 
-// holos-api's entry in KRO's guard, where it renders the data service
-// graphs: the holos-api component renders the guard of their children, so
-// KRO's child guard leaves them to it (components/kro). Its compositions'
-// children are in the namespace of their graph, a project's, and none in
-// holos-api's own namespace, so the entry names no platform resources.
-if HolosAPI.dataServices.enabled {
+// holos-api's entry in KRO's guard, where it renders graphs, the data
+// services' or the Claude kinds' (HolosAPI.graphs): the holos-api component
+// renders the guard of their children, so KRO's child guard leaves them to it
+// (components/kro). Its compositions' children are in the namespace of their
+// graph, a project's, and none in holos-api's own namespace, so the entry
+// names no platform resources.
+if HolosAPI.graphs.enabled {
 	KRO: app: guard: holosAPI: {
 		component:   "holos-api"
-		policy:      HolosAPI.dataServices.guard
-		kindsPolicy: HolosAPI.dataServices.kindsGuard
-		group:       HolosAPI.dataServices.group
-		kinds:       HolosAPI.dataServices.kinds
+		policy:      HolosAPI.graphs.guard
+		kindsPolicy: HolosAPI.graphs.kindsGuard
+		group:       HolosAPI.dataServices.group & HolosAPI.claude.group
+		kinds:       HolosAPI.graphs.kinds
 		platformResources: []
-		crds: HolosAPI.dataServices.crds
+		crds: HolosAPI.graphs.crds
 	}
 }

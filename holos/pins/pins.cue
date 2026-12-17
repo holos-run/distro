@@ -805,6 +805,13 @@ import (
 	// stacks' hosts with its own confidential Keycloak client, and sleep
 	// and wake. It needs stacks. False or unset renders none of it, and the
 	// actor plane answers a stack's host 404.
+	//
+	// claude says the pinned image serves graph-backed kinds (the Kind's
+	// graph, holos-run/holos-api e42ce5c), and the cluster takes kagent: the
+	// platform's Claude kinds, claude-tools, claude-workspace and
+	// claude-agent, and their KRO graphs (HolosAPI.claude,
+	// components/holos-api.cue). It needs stacks. False or unset renders none
+	// of it.
 	holosAPI?: {
 		config:      #Commit
 		enabled:     bool
@@ -817,6 +824,7 @@ import (
 		layers?:     bool
 		stacks?:     bool
 		gate?:       bool
+		claude?:     bool
 	}
 
 	// trustManager is the chart's version, its image's, and the public CA

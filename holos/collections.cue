@@ -284,6 +284,35 @@ claimHolosAPI: {
 	}
 }
 
+// claimKagent checks each claim that opts in to kagent's agents
+// (#Project.kagent) against each cluster the claim lands on, as claimHolosAPI
+// does: the claim's name, and otherwise also a sentence naming the claim, the
+// cluster and what is wrong. It needs kagent on the cluster, with the
+// authorizer its pin carries (pins.kagent.authorizer), since without it every
+// user kagent admits may use every agent in every watched namespace, and the
+// claim's opt-in to the Holos API (#Project.holosAPI), through which its
+// agents are made. The project component folds the entry into the claim's name
+// (components/project).
+claimKagent: {
+	for CLUSTER, PROJECTS in clusterProjects {
+		(CLUSTER): {
+			for NAME, P in PROJECTS {
+				let C = clusters[CLUSTER]
+				let AUTHORIZER = [if C.pins.kagent.authorizer != _|_ {C.pins.kagent.authorizer}, false][0]
+				let PROBLEMS = [
+					if !list.Contains(C.components, "kagent") {"cluster \(CLUSTER) does not take kagent"},
+					if list.Contains(C.components, "kagent") && !AUTHORIZER {"cluster \(CLUSTER) pins no kagent with the authorizer"},
+					if !P.holosAPI {"the claim does not opt in to the Holos API (holosAPI)"},
+				]
+				(NAME): NAME
+				if P.kagent && len(PROBLEMS) > 0 {
+					(NAME): "claim \(NAME) opts in to kagent, which needs kagent with its authorizer on each of its clusters and the claim's opt-in to the Holos API: \(strings.Join(PROBLEMS, "; ")) (clusters.cue, pins/, projects/)"
+				}
+			}
+		}
+	}
+}
+
 // claimTemporal checks each claim that opts in to Temporal (#Project.temporal)
 // against each cluster the claim lands on, by cluster and then project name, as
 // claimMachinesAPI checks the Machines API: the claim's name where the cluster

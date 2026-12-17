@@ -1,0 +1,45 @@
+apiVersion: api.holos.run/v1alpha1
+kind: Kind
+metadata:
+  name: claude-workspace
+  namespace: holos-api
+spec:
+  description: 'One developer''s Claude harness in kagent: the repository, the base
+    branch, the planning root and how far the agent goes before it stops.'
+  displayName: Claude workspace
+  graph:
+    apiVersion: api.holos.run/v1alpha1
+    kind: ClaudeWorkspaceGraph
+  parameters:
+  - description: The GitHub repository the agent works in, as owner/name.
+    name: repository
+    required: true
+  - defaultValue: main
+    description: The branch the agent starts from and opens pull requests against.
+    name: baseBranch
+  - description: The username of the developer the agent acts for, which every pull
+      request names.
+    name: developer
+    required: true
+  - defaultValue: stop
+    description: stop, the agent stops after one item for the developer to review,
+      or continue.
+    name: mode
+  - description: The GitHub repository of a Planboard planning root kept as markdown,
+      as owner/name, whose items the agent moves; empty for none.
+    name: boardRepository
+  - defaultValue: main
+    description: The branch of the planning root the agent pushes each item's change
+      to.
+    name: boardRef
+  - defaultValue: .
+    description: The planning root's path in its repository, . for the top.
+    name: boardRoot
+  - description: The Planboard project whose items the agent works; empty for none.
+    name: boardProject
+  - defaultValue: ghcr.io/kagent-dev/kagent/claude-harness:1.0.1@sha256:111d28bc8552469b028d91ecd2352c9d44811aba07be12b1e6868db7948f904e
+    description: 'The harness image, pinned by digest: kagent''s Claude harness, or
+      one built from it with gh (images/claude-harness).'
+    name: image
+  role: workspace
+  type: Layer

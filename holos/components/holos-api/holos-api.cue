@@ -26,17 +26,17 @@ import (
 //     unmodified in vendor/<commit>/ by vendor.sh for the commit the
 //     cluster pins (holosAPI.config). The policy's variables are the
 //     platform's own, written over the vendored ones (Writers, below).
-//     728919622356c93bc1ddaf520df1b3da97c95184's:
+//     e42ce5ce58581b2a32f017aa032ec96b56cfc72d's:
 //
 //	admission/writers.yaml                             sha256:21c0952a615ad3a651c2e9279c5b4b000556eebd95a3dc6cf980aba625999a3b
 //	crd/api.holos.run_buckets.yaml                     sha256:689e2f1cd8f5c1e9d0d73d63f665c23f129aa61d2f732feb2b6df247e87b8d16
-//	crd/api.holos.run_kinds.yaml                       sha256:d7eaf7084ebe0994c30284af26665d76d92d8f05867bae3a8f187142cf2cac00
-//	crd/api.holos.run_layers.yaml                      sha256:70cf15e18a531c2db099e78e9a05acb6a3367ec83093e7d11ab90c3bf1efa721
+//	crd/api.holos.run_kinds.yaml                       sha256:68c06e5f40e36f81e0da68a1e21fbbf6d5a922118c8a2a844d3e104b58147684
+//	crd/api.holos.run_layers.yaml                      sha256:73cfb11918d7c764e3cf75a06929bf1bc33683d050b0a96ec8da7807763ee771
 //	crd/api.holos.run_organizations.yaml               sha256:78bd63145b4fab91debc0fc1886751b880b9f7f9226cf46c85bc5b133644436d
 //	crd/api.holos.run_postgresinstances.yaml           sha256:2aa337418e9055ec5abdd1a0674a32ca8adbf1d1834c50a9abb6a6576e9b5c25
-//	crd/api.holos.run_stacks.yaml                      sha256:43e115257342685feebdad0f94a16464aea1cd5e5b71a5813ca932e0adedfa9b
+//	crd/api.holos.run_stacks.yaml                      sha256:f61146e31fa2c9c51a9b04c342f05c29cb22c267dfd249af881f9937929fa881
 //	crd/api.holos.run_valkeyinstances.yaml             sha256:429bdbbea0ea714196324a7c5d80059495f76eb82d5b64e6795cee9c6e18822e
-//	rbac/rbac.yaml                                     sha256:eb46590f7b66580644f8c5eaa82627a346e2e2aabc2a0a495fcecf8cba7b9cfb
+//	rbac/rbac.yaml                                     sha256:789b0e32973f0560320142530876fcfb4c6b15075116bca26f8217495cfd5635
 //
 //   - the API's viewer, editor and admin ClusterRoles on its virtual
 //     subresources, <resource>/api in api.holos.run (HolosAPI.roles), which
@@ -342,7 +342,8 @@ let Layers = {
 //     route, which Gateway API prefers over the wildcard. The plane answers
 //     a stack's host and the sign-in host with the gate where it is on
 //     (Gate, below), and 404 otherwise.
-//   - The platform's stack kinds, in namespace (onyx.cue).
+//   - The platform's stack kinds, in namespace (onyx.cue), and the Claude
+//     kinds, two layers and a stack, where they are on (claude.cue).
 let Stacks = {
 	let S = HA.stacks
 	let On = S.enabled
@@ -364,6 +365,12 @@ let Stacks = {
 				}
 			}
 			Kind: _OnyxStackKinds
+			// The platform's Claude kinds, graph-backed, where they are on
+			// (HolosAPI.claude, claude.cue).
+			if HA.claude.enabled {
+				Kind: _ClaudeKinds
+			}
+
 			// No per-actor name of the shim reaches holos-api's actors
 			// (HolosAPI.shim). A DENY is checked before every ALLOW.
 			if AteGateway.servesClaims {
