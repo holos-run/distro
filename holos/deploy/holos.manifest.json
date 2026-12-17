@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "7804438eb729b89f73cdc859aab4fbf14ed7302d3bc0d6e9f3fd9f8b79dc09af",
+  "tree": "f079c6ba93598ebb73914c954aeabd22108e729bec404a9eb4fc281ba90257ab",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -12097,6 +12097,14 @@
         "sha256": "ac63b25a36248f3f69442b7a91fc84bb964b5bdda7b0ab51e06386c2066afe8a"
       },
       "component": "cartography:project-splunk"
+    },
+    {
+      "path": "clusters/marina/README.md",
+      "digest": {
+        "sha256": "8698bb0318e4e560d8e99fe87cedec1334d0b90d126ff3208ff010a345b1311b"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:readme-file"
     },
     {
       "path": "clusters/marina/components/app-definition/clusterrole-kro:app.yaml",
