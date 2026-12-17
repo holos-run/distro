@@ -105,8 +105,9 @@ host:
 - Ports 443, 80 and 5001 free on the host's loopback, and tidepool's subnet
   free: `subnet` in `providers/talos/clusters/tidepool/talosvm.json`.
 - Go at the version `go.mod` asks for, or the Substrate fork's,
-  `holos/vendor/substrate/go.mod`, if that is newer (`tidepool.sh`). An older
-  Go fetches it itself under `GOTOOLCHAIN=auto`; `tidepool.sh` says which.
+  `holos/vendor/substrate/<commit>/go.mod`, if that is newer (`tidepool.sh`).
+  An older Go fetches it itself under `GOTOOLCHAIN=auto`; `tidepool.sh` says
+  which.
 - A public fork on GitHub only to deploy something of your own. A clone of
   holos-run/distro on `main` brings tidepool up from the committed render,
   with no `holos/fork.cue` and no push, and Argo CD syncs holos-run/distro's

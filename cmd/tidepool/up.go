@@ -372,9 +372,9 @@ func (t talosctlTool) Talosctl(ctx context.Context, args ...string) ([]byte, err
 // plain-registry from this module, and, with substrate, ate-setup and
 // kubectl-ate from the Substrate fork's source at the cluster's pin, early,
 // since the key pools are due within ten minutes of their namespaces' sync.
-// down needs only the first two. holos/vendor/substrate holds only the files
-// a render reads, so the source is GitHub's archive of the fork at the
-// commit, extracted once into the user's cache and reused
+// down needs only the first two. holos/vendor/substrate/<commit> holds only
+// the files a render reads, so the source is GitHub's archive of the fork at
+// the commit, extracted once into the user's cache and reused
 // (substratesrc.Cache): the fork's module path, go.ate.dev/substrate,
 // resolves to upstream, so go cannot fetch the fork itself.
 func (u *up) build(ctx context.Context, substrate bool) error {

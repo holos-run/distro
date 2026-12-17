@@ -45,13 +45,17 @@ The Substrate pin is upstream's release candidate v1.1.0-rc.2, `0442f697`, of
 pin's base was upstream's v1.1.0-rc.1, `9b84e8b4`, and the one before it
 upstream `main` at `e54c359a`. The platform vendors the install
 tree and the few source files it reads from that commit into
-`holos/vendor/substrate/`, which `go generate ./...` writes
+`holos/vendor/substrate/<commit>/`, which `go generate ./...` writes
 (`cmd/vendor-substrate`).
 
 Each cluster pins its commits in `pins.substrate` and `pins.kagent` of
-`holos/pins/<cluster>.cue`, but every cluster pins the same Substrate commit,
-since there is one vendored tree: `go generate ./...` refuses pins that
-differ, and the render fails when a pin differs from the vendored commit.
+`holos/pins/<cluster>.cue`. Each cluster renders Substrate from the tree of its
+own pin: `go generate ./...` writes one tree for each commit a cluster pins and
+removes the tree of a commit no cluster pins, and the substrate component reads
+one input per pinned commit,
+`holos/components/substrate/upstream/<commit>/kustomization.yaml`. A pull
+request that moves one cluster's `pins.substrate` moves that cluster alone. The
+render fails when a cluster's pin has no tree.
 
 kagent's replace stays on `e54c359a` at both kagent pins, so its
 ate-api client is older than the Substrate it talks to. `e54c359a` is the
@@ -615,13 +619,17 @@ Commits are signed and carry a DCO sign-off (`git commit -s`).
    ```
 
 8. Update the pins in this document, and publish the images at the new pins
-   ([Images](#images)). Then bump the clusters. Every cluster pins the same
-   Substrate commit, so a Substrate bump is one pull request: change
-   `pins.substrate` in every `holos/pins/<cluster>.cue`, run `go generate ./...`
-   from the repository's root, which writes `holos/vendor/substrate/` at the new
-   commit, and render ([holos/README.md](../holos/README.md), Substrate, Bumping
-   the pin). A kagent bump is one pull request per cluster that is to move, and
-   a cluster left alone stays on its kagent pin.
+   ([Images](#images)). Then bump the clusters. A Substrate bump, like a kagent
+   bump, is one pull request per cluster, in rollout order: marina, treasury,
+   shipyard, then ate1, and then any cluster still on the old commit, each
+   healthy before the next pull request. Each changes `pins.substrate` in its
+   cluster's `holos/pins/<cluster>.cue`, runs `go generate ./...` from the
+   repository's root, which writes `holos/vendor/substrate/<new commit>/`, and
+   renders ([holos/README.md](../holos/README.md), Substrate, Bumping the pin).
+   The first also copies the substrate component's input to
+   `holos/components/substrate/upstream/<new commit>/`. In the last,
+   `go generate ./...` removes the old commit's tree, and the pull request
+   removes its input. A cluster left alone stays on its pin.
 
 The old dated branches stay as they are, so a pin to an older commit can
 still be fetched and rebuilt.

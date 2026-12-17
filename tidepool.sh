@@ -9,7 +9,8 @@
 # the rest and says what it does (cmd/tidepool/main.go, and holos/README.md,
 # tidepool). Go has to be at the version this module's go.mod asks for and the
 # Substrate fork's, at the pinned commit, from which it builds ate-setup and
-# kubectl-ate: holos/vendor/substrate/go.mod is the fork's. Debian 13's
+# kubectl-ate: holos/vendor/substrate/<commit>/go.mod is the fork's, one per
+# commit a cluster pins, and this asks for the newest of them. Debian 13's
 # golang-go is behind both. This script prints the command that
 # fixes that and installs nothing itself.
 #
@@ -30,10 +31,13 @@ goline() { sed -n 's/^go \([0-9][0-9.]*\)$/\1/p' "$1" | head -n 1; }
 older() { [[ $1 != "$2" && $(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1) == "$1" ]]; }
 
 need=$(goline "$here/go.mod")
-[[ -f $here/holos/vendor/substrate/go.mod ]] ||
-  die "holos/vendor/substrate/go.mod is missing: run go generate ./... from the repository's root"
-v=$(goline "$here/holos/vendor/substrate/go.mod")
-if [[ -n $v ]] && older "$need" "$v"; then need=$v; fi
+forks=("$here"/holos/vendor/substrate/*/go.mod)
+[[ -f ${forks[0]} ]] ||
+  die "holos/vendor/substrate/<commit>/go.mod is missing: run go generate ./... from the repository's root"
+for f in "${forks[@]}"; do
+  v=$(goline "$f")
+  if [[ -n $v ]] && older "$need" "$v"; then need=$v; fi
+done
 
 if ! command -v go >/dev/null; then
   die "Go $need or later is not installed; install it from https://go.dev/dl/ (Debian 13's golang-go is older, but will do with: go env -w GOTOOLCHAIN=go$need+auto)"

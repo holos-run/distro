@@ -24,7 +24,8 @@
 # change its version and its three checksums, from the release's own
 # checksum file, and render.
 #
-# The Substrate files a render reads are committed in vendor/substrate
+# The Substrate files a render reads are committed in
+# vendor/substrate/<commit>, one tree per commit a cluster pins
 # (go generate ./..., cmd/vendor-substrate), so a clone needs nothing more.
 #
 # check looks for the tools in .tools/bin and then on PATH, so tools
