@@ -1,0 +1,180 @@
+# The Holos Console agent as a KRO kind, ConsoleAgent (console.holos.run).
+#
+# A platform engineer applies this ResourceGraphDefinition once, on a cluster
+# that runs KRO. KRO then serves the kind, and a product engineer adds a
+# ConsoleAgent to the namespace of a project they claimed:
+#
+#   apiVersion: console.holos.run/v1alpha1
+#   kind: ConsoleAgent
+#   metadata:
+#     name: holos-console-agent
+#
+# KRO expands it into the objects of the release's console-agent.yaml, in
+# the instance's namespace: the ServiceAccount, Role, RoleBinding, the empty
+# key Secret holos-console-agent-key and the Deployment, with the image
+# pinned by digest. The instance has no spec: nothing it says changes them.
+# KRO applies the key Secret with server-side apply and no data, so it owns
+# no data and leaves the key the agent writes.
+#
+# One ConsoleAgent in a namespace: every child has a fixed name.
+#
+# scripts/render-rgd writes this file from the release's console-agent.yaml.
+---
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+  labels:
+    app.kubernetes.io/name: holos-console-agent
+    app.kubernetes.io/part-of: holos-console
+  name: console-agent
+spec:
+  resources:
+  - id: serviceAccount
+    template:
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        labels:
+          app.kubernetes.io/name: holos-console-agent
+          app.kubernetes.io/part-of: holos-console
+        name: holos-console-agent
+  - id: role
+    template:
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        labels:
+          app.kubernetes.io/name: holos-console-agent
+          app.kubernetes.io/part-of: holos-console
+        name: holos-console-agent
+      rules:
+      - apiGroups:
+        - ""
+        resourceNames:
+        - holos-console-agent
+        resources:
+        - secrets
+        verbs:
+        - get
+        - watch
+      - apiGroups:
+        - ""
+        resourceNames:
+        - holos-console-agent-key
+        resources:
+        - secrets
+        verbs:
+        - get
+        - update
+      - apiGroups:
+        - api.holos.run
+        resources:
+        - stacks
+        verbs:
+        - get
+        - list
+        - watch
+  - id: roleBinding
+    template:
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        labels:
+          app.kubernetes.io/name: holos-console-agent
+          app.kubernetes.io/part-of: holos-console
+        name: holos-console-agent
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: holos-console-agent
+      subjects:
+      - kind: ServiceAccount
+        name: holos-console-agent
+  - id: keySecret
+    template:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        labels:
+          app.kubernetes.io/name: holos-console-agent
+          app.kubernetes.io/part-of: holos-console
+        name: holos-console-agent-key
+      type: Opaque
+  - id: deployment
+    readyWhen:
+    - ${deployment.status.?readyReplicas.orValue(0) == 1}
+    template:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        labels:
+          app.kubernetes.io/name: holos-console-agent
+          app.kubernetes.io/part-of: holos-console
+        name: holos-console-agent
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: holos-console-agent
+        strategy:
+          type: Recreate
+        template:
+          metadata:
+            labels:
+              app.kubernetes.io/name: holos-console-agent
+              app.kubernetes.io/part-of: holos-console
+          spec:
+            automountServiceAccountToken: true
+            containers:
+            - args:
+              - --health-addr=:8080
+              image: ghcr.io/holos-run/console-agent@sha256:9c0061210ba6cc8d22ed81ce833ad3262bb8aad8eff9368a4879f8b5ce3846b3
+              livenessProbe:
+                failureThreshold: 3
+                httpGet:
+                  path: /healthz
+                  port: health
+                periodSeconds: 20
+              name: agent
+              ports:
+              - containerPort: 8080
+                name: health
+              readinessProbe:
+                httpGet:
+                  path: /readyz
+                  port: health
+                periodSeconds: 10
+              resources:
+                limits:
+                  memory: 128Mi
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                  - ALL
+                readOnlyRootFilesystem: true
+            securityContext:
+              runAsGroup: 65532
+              runAsNonRoot: true
+              runAsUser: 65532
+              seccompProfile:
+                type: RuntimeDefault
+            serviceAccountName: holos-console-agent
+  schema:
+    additionalPrinterColumns:
+    - jsonPath: .status.readyReplicas
+      name: Ready
+      type: integer
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    apiVersion: v1alpha1
+    group: console.holos.run
+    kind: ConsoleAgent
+    plural: consoleagents
+    scope: Namespaced
+    status:
+      readyReplicas: ${deployment.status.?readyReplicas.orValue(0)}

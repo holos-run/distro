@@ -50,6 +50,14 @@ import (
 //   - HorizontalPodAutoscaler, which scales a workload within the namespace.
 //   - NetworkPolicy, which narrows what reaches the claim's own pods, and
 //     selects nothing outside the namespace.
+//   - ConsoleAgent, the Holos Console agent (ConsoleAgent,
+//     components/console-agent.cue): KRO expands it into the agent's
+//     ServiceAccount, Role, RoleBinding, key Secret and Deployment in the
+//     claim's namespace, as KRO's own writes under the agent's write
+//     guard, so the claim holds none of those kinds itself. It has no
+//     spec, so it says nothing but that the agent runs here. On a cluster
+//     that does not take the console-agent component, nothing serves the
+//     kind, and the claim's sync fails on it.
 //
 // Off the list, beside every cluster-scoped kind: Secret, since a claim's
 // manifests are in a public repository; the platform's Secrets Manager holds a
@@ -78,6 +86,7 @@ import (
 	PersistentVolumeClaim: group:   ""
 	HorizontalPodAutoscaler: group: "autoscaling"
 	NetworkPolicy: group:           "networking.k8s.io"
+	ConsoleAgent: group:            "console.holos.run"
 }
 
 // #ProjectVisibleKinds are on every claim's AppProject list beside
