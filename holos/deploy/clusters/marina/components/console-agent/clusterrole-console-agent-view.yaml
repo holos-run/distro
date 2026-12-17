@@ -1,0 +1,15 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    labels:
+        rbac.authorization.k8s.io/aggregate-to-view: "true"
+    name: console-agent-view
+rules:
+    - apiGroups:
+        - console.holos.run
+      resources:
+        - consoleagents
+      verbs:
+        - get
+        - list
+        - watch

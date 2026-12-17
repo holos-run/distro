@@ -34,7 +34,7 @@ let NS = K.namespace
 holos: spec: tasks: {
 	if !ProvidersChecked {"providers-check": ProvidersFailure}
 	if len(UnguardedProviders) > 0 {"guard-check":
-		"KRO.app.guard holds an entry for the provider \(strings.Join(UnguardedProviders, ", ")) whose component, which renders the entry's policies, cluster \(Cluster.name) does not name, so KRO's child guard would leave the provider's compositions' children to no guard: name the component, or take the entry out (components/kro.cue)"
+		"KRO.app.guard holds the entry \(strings.Join(UnguardedProviders, ", ")) whose component, which renders the entry's policies, cluster \(Cluster.name) does not name, so KRO's child guard would leave its compositions' children to no guard: name the component, or take the entry out (components/kro.cue)"
 	}
 	if ProvidersChecked && len(UnguardedProviders) == 0 {(#HelmTasks & {
 		namespace: NS
@@ -478,16 +478,17 @@ _Resources: #Resources & {
 	}
 }
 
-// CompositionChildren are CEL, one for each enabled provider whose
-// compositions KRO expands, true of a write to a child of one of them
+// CompositionChildren are CEL, one for each guard entry the cluster reads
+// (KRO.guards), each enabled provider's whose compositions KRO expands and
+// each platform definition's, true of a write to a child of one of them
 // (KRO.app.guard): an entry for a provider the cluster does not enable is
 // never read.
-let CompositionChildren = [for N, _ in ProviderPlatforms if K.app.guard[N] != _|_ {K.app.guard[N].child}]
+let CompositionChildren = [for _, G in K.guards {G.child}]
 
-// UnguardedProviders are the enabled providers with an entry in KRO.app.guard
-// whose component, which renders the entry's policies, the cluster does not
-// name: the tasks are refused while there is one.
-let UnguardedProviders = [for N, _ in ProviderPlatforms if K.app.guard[N] != _|_ if ![if Takes[K.app.guard[N].component] != _|_ {Takes[K.app.guard[N].component]}, false][0] {N}]
+// UnguardedProviders are the guard entries the cluster reads whose
+// component, which renders the entry's policies, the cluster does not name:
+// the tasks are refused while there is one.
+let UnguardedProviders = [for N, G in K.guards if ![if Takes[G.component] != _|_ {Takes[G.component]}, false][0] {N}]
 
 // Op and What are CEL that name the write the child guard refuses: the
 // operation, in lower case, and the object, by resource, namespace and name.
