@@ -1,12 +1,10 @@
-# This cluster renders with a site directory
+# This tree holds example values
 
 This cluster's own values, such as its addresses, are set in a private site
-directory. The files here are its render from the public CUE alone, so
-where the public CUE holds only an example default for one of them, they
-hold the example value in place of the site's: an address in RFC 5737's
-documentation networks or a name RFC 2606 reserves for examples. While a
-cluster moves to its site, the public CUE may still hold the same values
-as the site, and the files here then hold those values.
+directory, not in the public CUE. The files here are its render from the
+public CUE alone, so they hold example values in place of the site's:
+addresses in RFC 5737's documentation networks and names RFC 2606 reserves
+for examples.
 
 The cluster does not sync these files. It deploys from an artifact the render
 worker renders with its site directory, and the promote step refuses that

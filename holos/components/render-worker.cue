@@ -86,13 +86,8 @@ RenderWorker: {
 	// sites are the targets that render with a site directory, each with
 	// the repository of its site, an ssh:// URL git reads with site.key.
 	// marina, shipyard and treasury render with the garage's site, which
-	// sets their own values. marina's and shipyard's are example defaults
-	// in the module. treasury's are still concrete in the module as well,
-	// with the same values as the site's, until treasury has run a render
-	// with the site: the worker takes this list from its own configuration,
-	// which reaches it through shipyard's promotion, so a default before
-	// then would render treasury with example values. Every site is one
-	// repository: one deploy key reads it.
+	// sets their own values in place of the module's example defaults.
+	// Every site is one repository: one deploy key reads it.
 	sites: [T=string]: =~"^ssh://[^ ]+$"
 	sites: marina:     "ssh://git@github.com/holos-run/garage-site.git"
 	sites: shipyard:   "ssh://git@github.com/holos-run/garage-site.git"

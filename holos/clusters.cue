@@ -1118,17 +1118,19 @@ clusters: treasury: {
 	// credential names.
 	providers: machinesAPI: apps: platformSecrets: ["anthropic-api-key"]
 	// Its images are in its own Quay, and its ingress Gateway is at its
-	// block's first address.
+	// block's first address. Its addresses here are RFC 5737 example
+	// defaults, apart from marina's and shipyard's: the garage's site
+	// directory sets the real ones (cmd/render --site-dir, docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: "10.20.0.30"
-		stop:  "10.20.0.33"
+		start: *"203.0.113.40" | string // example; the garage sets it in holos-run/garage-site
+		stop:  *"203.0.113.43" | string // example; the garage sets it in holos-run/garage-site
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which
 	// the router answers with treasury-cp-1's address. apiServer.address stays
 	// the address, since ToolHive's NetworkPolicy takes an ipBlock.
 	serviceAccountIssuer: "https://api.treasury.bank.internal:6443"
-	apiServer: address: "10.20.0.50"
+	apiServer: address: *"203.0.113.46" | string // example; the garage sets it in holos-run/garage-site
 	// Volumes are images in treasury-rbd, as client.treasury, on Ceph's SSDs.
 	storage: ceph: {
 		pool: "treasury-rbd"
