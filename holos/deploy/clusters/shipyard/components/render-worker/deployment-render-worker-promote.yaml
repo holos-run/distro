@@ -61,7 +61,7 @@ spec:
                       value: /etc/render-worker/known-hosts/known_hosts
                     - name: SSL_CERT_DIR
                       value: /etc/ssl/certs:/etc/render-worker/roots
-                  image: ghcr.io/holos-run/render-worker:0.4.0@sha256:cd9b641df52ecf1a546488d041ecd2499b0bbe00925354323dd6036ed8bdf992
+                  image: ghcr.io/holos-run/render-worker:0.4.1@sha256:3d9a193bf30683540368e2b2cc7050e367f40558d010d694f907e3ca2d94a195
                   name: worker
                   resources:
                     limits:
