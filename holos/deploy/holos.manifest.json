@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "06582a648d0023c52a27ecb384ab0e368b1a5679f3122774a6fee56affedefcc",
+  "tree": "dfc2eb803dd66593f84069114e29f5aa998d31bc115b53d35792cdb0894a753a",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -5694,7 +5694,7 @@
     {
       "path": "clusters/cartography/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "5ed4626c81d209bc5eb78fc674a0b036febf8a961b1ecf15c72e4d45a920ecea"
+        "sha256": "4f8b394a6f449bbbefa4c3f3f35b5a02cd13642e7dba93f36be2a16fad0186e6"
       },
       "component": "cartography:argocd-apps",
       "task": "cartography:argocd-apps:slice"
@@ -5900,17 +5900,9 @@
       "task": "cartography:argocd-apps:slice"
     },
     {
-      "path": "clusters/cartography/components/argocd-apps/application-product-planboard-splunk.yaml",
-      "digest": {
-        "sha256": "9ad8bd20efa4736cd16e893b2141e648f340f472d782c55c2a45518b56f573f0"
-      },
-      "component": "cartography:argocd-apps",
-      "task": "cartography:argocd-apps:slice"
-    },
-    {
       "path": "clusters/cartography/components/argocd-apps/application-project-splunk.yaml",
       "digest": {
-        "sha256": "ee4b8a2742c8715e4d6554dcd5834dc86d1afe021e7067c2d1c0486167133f18"
+        "sha256": "474027e135267844ef2c55196ba266d5a15e0d2c78d6bc636082fe126bca106a"
       },
       "component": "cartography:argocd-apps",
       "task": "cartography:argocd-apps:slice"
@@ -6086,7 +6078,7 @@
     {
       "path": "clusters/cartography/components/argocd/configmap-argocd-cm.yaml",
       "digest": {
-        "sha256": "ef80fcfc8a053bab7f342cef98931c42aacae16c3124624fc5cdf157cb6360cc"
+        "sha256": "08a53745c86d61137766e65a88d35c0ae0eb2d473cf855b782d2c30006f2ceaa"
       },
       "component": "cartography:argocd",
       "task": "cartography:argocd:slice"
@@ -8092,14 +8084,6 @@
       "task": "cartography:ingress-gateway:slice"
     },
     {
-      "path": "clusters/cartography/components/istio-base/clusterrole-istio-security-admin.yaml",
-      "digest": {
-        "sha256": "31bc1485915f302f6e130a91fa61547591c49dea99d493126d8822c5b546e4eb"
-      },
-      "component": "cartography:istio-base",
-      "task": "cartography:istio-base:slice"
-    },
-    {
       "path": "clusters/cartography/components/istio-base/customresourcedefinition-authorizationpolicies.security.istio.io.yaml",
       "digest": {
         "sha256": "043f6b195d7c6178692711aa2df88a613f4266a3c750d7ae7f1f6f665caf9eac"
@@ -8516,6 +8500,22 @@
       "task": "cartography:kagent:slice"
     },
     {
+      "path": "clusters/cartography/components/kagent/clusterrole-kagent-tools-read-role.yaml",
+      "digest": {
+        "sha256": "af22bb5954c88502b99832a44c95d6ff26c18cc585a6110c40170983c07d05aa"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
+      "path": "clusters/cartography/components/kagent/clusterrolebinding-kagent-tools-read-rolebinding.yaml",
+      "digest": {
+        "sha256": "c13b5b60a6a63bccc9b6ff1d2d9eaf980ce710175155305823818f5fe9155c64"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
       "path": "clusters/cartography/components/kagent/configmap-kagent-builtin-prompts.yaml",
       "digest": {
         "sha256": "5b7423d862019eba48f2bbb65f949aa75c682e5572603d204c9308f178a86df8"
@@ -8526,7 +8526,7 @@
     {
       "path": "clusters/cartography/components/kagent/configmap-kagent-controller.yaml",
       "digest": {
-        "sha256": "0cfc8fa52589707863e7fb0f9d1454236f9bfdf87b08de877c6943472a3d1cbb"
+        "sha256": "da4353223e20f03488544634c0ddf0fd3f16d08c7f2052346d72d48bcb6ae611"
       },
       "component": "cartography:kagent",
       "task": "cartography:kagent:slice"
@@ -8574,7 +8574,7 @@
     {
       "path": "clusters/cartography/components/kagent/deployment-kagent-controller.yaml",
       "digest": {
-        "sha256": "740f9efc50c2ecf14a0ddfdf02f195dec82c2a2295aa0aef21c1bfd08f755848"
+        "sha256": "fca70345ab1edc5c0a04e45ca6cf76cb5344cb8b896f69c2d9fe275268e2bf36"
       },
       "component": "cartography:kagent",
       "task": "cartography:kagent:slice"
@@ -8582,7 +8582,15 @@
     {
       "path": "clusters/cartography/components/kagent/deployment-kagent-oauth2-proxy.yaml",
       "digest": {
-        "sha256": "620e96c036f14881815b7ddf5a3c4f35ca8c2f4ba85a0d810df679cd14e74976"
+        "sha256": "1231ad1065abbd5134af61bcd042620cbf10f162d35b9f51e75eace76733e72f"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
+      "path": "clusters/cartography/components/kagent/deployment-kagent-tools.yaml",
+      "digest": {
+        "sha256": "4f769b886e7d9e8583eb8cf3b48b98d9becb6f82764cdc5ad8fe474380eb71b7"
       },
       "component": "cartography:kagent",
       "task": "cartography:kagent:slice"
@@ -8591,6 +8599,14 @@
       "path": "clusters/cartography/components/kagent/deployment-kagent-ui.yaml",
       "digest": {
         "sha256": "da3cc78c7e15604ac4af1cec9d9c167907b9f286f37f684ae0f7d17656f30947"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
+      "path": "clusters/cartography/components/kagent/externalsecret-kagent-anthropic.yaml",
+      "digest": {
+        "sha256": "cc89b8017585b8462124180038902a09dc91994966395bc5d2924d6a040843c4"
       },
       "component": "cartography:kagent",
       "task": "cartography:kagent:slice"
@@ -8652,6 +8668,14 @@
       "task": "cartography:kagent:slice"
     },
     {
+      "path": "clusters/cartography/components/kagent/modelconfig-default-model-config.yaml",
+      "digest": {
+        "sha256": "90b402490edb7bce81437c1708d594f333bfd9fa39d41bffab192f4ca0e568b8"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
       "path": "clusters/cartography/components/kagent/namespace-kagent.yaml",
       "digest": {
         "sha256": "4a43b4dad354a62958205ae29b7774e93610b26c1e47c0d5aff27af13ad75983"
@@ -8679,6 +8703,14 @@
       "path": "clusters/cartography/components/kagent/networkpolicy-kagent-oauth2-proxy.yaml",
       "digest": {
         "sha256": "d7479d0cb232826ead16135652bc4d4c321924b12908e6ddd38bff55d48ec6c8"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
+      "path": "clusters/cartography/components/kagent/networkpolicy-kagent-tools.yaml",
+      "digest": {
+        "sha256": "55d416f83323e663a435340aa8ff3982a9eb19d19916c977d344b12f1071153a"
       },
       "component": "cartography:kagent",
       "task": "cartography:kagent:slice"
@@ -8716,6 +8748,30 @@
       "task": "cartography:kagent:slice"
     },
     {
+      "path": "clusters/cartography/components/kagent/remotemcpserver-kagent-api.yaml",
+      "digest": {
+        "sha256": "acbe7e1d9d621bf06d05d226284f011b142f808ecda3ce3ac0080aad78f2bfd8"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
+      "path": "clusters/cartography/components/kagent/remotemcpserver-kagent-tool-server.yaml",
+      "digest": {
+        "sha256": "bb1c0fe303818e73fc0778ceb51063296691a79f08349b1edfa867c6c64edb9e"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
+      "path": "clusters/cartography/components/kagent/role-k8s-credential-provider-model-keys.yaml",
+      "digest": {
+        "sha256": "e5276cf72eeabd3be1d147760b65a1ed675a6c36deb40c0e0ee582202290f0f1"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
       "path": "clusters/cartography/components/kagent/role-kagent-kagent-db-users-reader.yaml",
       "digest": {
         "sha256": "2b9c00161e49a4025481a1329aa55fe83e115e670d0b9990cb49db00a24c06da"
@@ -8742,7 +8798,15 @@
     {
       "path": "clusters/cartography/components/kagent/role-kagent-management-role.yaml",
       "digest": {
-        "sha256": "356e5c14b68b84b9f289adad3ee6a4e51038c1b049a4db6ca2476edb2efd6962"
+        "sha256": "658a3363460afc33b91f7593b248905cb23c7dec414e79a93dbbc11ff64de649"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
+      "path": "clusters/cartography/components/kagent/role-kagent-platform-reader.yaml",
+      "digest": {
+        "sha256": "f3a98a109dd5ff4e77a2d10e8e858781537e3583c53e4a50ae4b78af1c2bd250"
       },
       "component": "cartography:kagent",
       "task": "cartography:kagent:slice"
@@ -8750,7 +8814,15 @@
     {
       "path": "clusters/cartography/components/kagent/role-kagent-reconciliation-role.yaml",
       "digest": {
-        "sha256": "8f8ee87d90d4d21f87fa10f021d7958347d0b21581ca13d271c42cfc323e9ee7"
+        "sha256": "2b36c6394b92f366c9bf28096bf1635696fd502307668003425a53b53095cc19"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
+      "path": "clusters/cartography/components/kagent/rolebinding-k8s-credential-provider-model-keys.yaml",
+      "digest": {
+        "sha256": "9f6dd832dbed747b861d58610a1f66ffff234a955e5c9540b0d51d7cde513fc9"
       },
       "component": "cartography:kagent",
       "task": "cartography:kagent:slice"
@@ -8782,7 +8854,15 @@
     {
       "path": "clusters/cartography/components/kagent/rolebinding-kagent-management-rolebinding.yaml",
       "digest": {
-        "sha256": "70f7069f67e78c78a81d007c397d8bea380c8946412bc6f205598061e452f5b5"
+        "sha256": "d2a48c62a4cb91d935b86c9ec6a364fd37355525f1e9a542a4b582acb122679c"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
+      "path": "clusters/cartography/components/kagent/rolebinding-kagent-platform-reader.yaml",
+      "digest": {
+        "sha256": "04e81eb9142cb848179a69665240740013aa69012add031b891f97828d9addfa"
       },
       "component": "cartography:kagent",
       "task": "cartography:kagent:slice"
@@ -8790,7 +8870,7 @@
     {
       "path": "clusters/cartography/components/kagent/rolebinding-kagent-reconciliation-rolebinding.yaml",
       "digest": {
-        "sha256": "aa7c5b17c15e739479e86c4fc592bff26e95b1afe95ea15481fbd99d5f1c0aba"
+        "sha256": "0e9d15d52bd0b41a71959a85d4b86c4af2f7275b766995be12ea4e163dcf9b7a"
       },
       "component": "cartography:kagent",
       "task": "cartography:kagent:slice"
@@ -8812,6 +8892,14 @@
       "task": "cartography:kagent:slice"
     },
     {
+      "path": "clusters/cartography/components/kagent/secretstore-platform.yaml",
+      "digest": {
+        "sha256": "2c5c781b6c8bc32d7f8022a54e6f35027e56a4141dde0df6033ac4482c409e0f"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
       "path": "clusters/cartography/components/kagent/service-kagent-controller.yaml",
       "digest": {
         "sha256": "140ac368b71e3148a0c3038f0c7c294a8dff2b165c10e0fdd716f61d5669dc4f"
@@ -8823,6 +8911,22 @@
       "path": "clusters/cartography/components/kagent/service-kagent-oauth2-proxy.yaml",
       "digest": {
         "sha256": "9ae3cb65edbe2a63acce2485e0a541089b4232c466f8f82f10448c09ab0d7abc"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
+      "path": "clusters/cartography/components/kagent/service-kagent-tools-metrics.yaml",
+      "digest": {
+        "sha256": "c4002e8801b1d09d316ac29ca1a0ce6f89aed8ac6394004e7d0e20d7661809cc"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
+      "path": "clusters/cartography/components/kagent/service-kagent-tools.yaml",
+      "digest": {
+        "sha256": "2f353989612b6a732cce71b60f985358625630045792d88760b86552a6ca1b3c"
       },
       "component": "cartography:kagent",
       "task": "cartography:kagent:slice"
@@ -8863,6 +8967,22 @@
       "path": "clusters/cartography/components/kagent/serviceaccount-kagent-oauth2-proxy.yaml",
       "digest": {
         "sha256": "673075cb0dee2e60ace750bd96989bd599248121a9b676685f14e51803963b47"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
+      "path": "clusters/cartography/components/kagent/serviceaccount-kagent-platform-reader.yaml",
+      "digest": {
+        "sha256": "a1bde463bdb49ff8246343b1b0a7aa0e622b045d158c0454610b8ab0f3846693"
+      },
+      "component": "cartography:kagent",
+      "task": "cartography:kagent:slice"
+    },
+    {
+      "path": "clusters/cartography/components/kagent/serviceaccount-kagent-tools.yaml",
+      "digest": {
+        "sha256": "1f60e80cac3f2eb398b1049e1b0e5fc4ea29d85a137fd557e389b74c593dd92f"
       },
       "component": "cartography:kagent",
       "task": "cartography:kagent:slice"
@@ -9644,247 +9764,23 @@
       "task": "cartography:private-ca:slice"
     },
     {
-      "path": "clusters/cartography/components/product-planboard-splunk/agent-splunk-planning-test.yaml",
-      "digest": {
-        "sha256": "b0f3c47e9cf331a13e4b7f782b5e689814b05d0055542cb3d3027e8087899bf9"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/agent-splunk-planning.yaml",
-      "digest": {
-        "sha256": "ee358ca944cba700db81fc115536fca54965d61270bab71386f791f654491f8d"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/agenttemplate-splunk-planning-test.yaml",
-      "digest": {
-        "sha256": "953db51af9fb3562aa52f61661238d4212cd7f780dd627ff8d537e1e6879ee73"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/agenttemplate-splunk-planning.yaml",
-      "digest": {
-        "sha256": "bd90f6550d33fd729c3fdd501edb83f86cfd9303143a7e47776c6f33d1d4d66b"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/authorizationpolicy-planboard-oauth2-proxy.yaml",
-      "digest": {
-        "sha256": "e91905840e9af9ea74cd59e2fa6c053229437e56491b7a41882b95bd7717c9bf"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/authorizationpolicy-planboard-waypoint.yaml",
-      "digest": {
-        "sha256": "e88b24230cb1d110bec84144f1d4c3d5250d4641841bd4a4f9bb2db767651721"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/authorizationpolicy-product-planboard-splunk.yaml",
-      "digest": {
-        "sha256": "0527fe44ab94c33e9f9f63c33d7c08cb4324a20d96c43ddc8275018e33fd5987"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/client-planboard-splunk.yaml",
-      "digest": {
-        "sha256": "0854db9da76a068637f39acd38207fced8a4fdfa12ad140fedbde36119cf0087"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/configmap-planboard-splunk.yaml",
-      "digest": {
-        "sha256": "f6d1544aaf10ce9e304034c0f82e7dc60c483536136478ff489f03caabebc261"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/configmap-planboard-waypoint.yaml",
-      "digest": {
-        "sha256": "81ddc73c5858c027ea1b21fbce406189f86e58f603345c355a755c9fd12bd475"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/deployment-planboard-oauth2-proxy.yaml",
-      "digest": {
-        "sha256": "8a8de0c428e59c17b8bdd0856257c7147dca90b5383fb7b64cb21415397e8cf3"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/destinationrule-planboard-shim.yaml",
-      "digest": {
-        "sha256": "dfe653de14d2f0b8c99c49ede1c6c167a783ee453d84a743bdada164da95aa33"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/egresspolicy-github.yaml",
-      "digest": {
-        "sha256": "de78bbf494570cf420a805d4e42e70401a992b17e81db8d43df95fc51f083bca"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/externalsecret-planboard-oauth2-proxy-cookie.yaml",
-      "digest": {
-        "sha256": "18a91d2a752056b0ab3fc1fd5ded4967dd6633484e4d907e643a47e330787716"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/gateway-planboard-waypoint.yaml",
-      "digest": {
-        "sha256": "92e9c3ca9b6735e3ff192006fb6177d3f2aadfcd1c2742218b3f7db4bf461d7a"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/harness-claude.yaml",
-      "digest": {
-        "sha256": "bf2a803a529230575e8b707307ae8ef86eaf96e54bbefd0e2c837a2d0d8b2826"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/httproute-planboard.yaml",
-      "digest": {
-        "sha256": "534c1cb3d5cd2238a0e843c0d0484b51ab635673748f846b0b85c6df6d395573"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/job-planboard-splunk.yaml",
-      "digest": {
-        "sha256": "26bad985d97198fc549ce91f504a645967a64fd8353efe4eaa6a542be7aac478"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/modelconfig-splunk-planning-test.yaml",
-      "digest": {
-        "sha256": "319d25a2add20d417d38545800853416f7e869f2f31088741957d4d1bc1f6d59"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/modelconfig-splunk-planning.yaml",
-      "digest": {
-        "sha256": "43a4af5649b43b7f0527b04274f0fd0a335da8a452d41c5b9d5e4a960efb0574"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/password-planboard-oauth2-proxy-cookie.yaml",
-      "digest": {
-        "sha256": "8ff13a957fe29550165cefcdeae30fd00e77dd6c4adeef806c7e10f568c8d70d"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/repository-planboard-agent.yaml",
-      "digest": {
-        "sha256": "0e2071378c3f09d833218a200172b2e630148477270e5392d924f9a96085705f"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/repository-planboard-plugin.yaml",
-      "digest": {
-        "sha256": "ec241a110a58a1335d9fceb0e6dedd5f3ea24f8aafe19ddd40c5244be84448a3"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/repository-planboard.yaml",
-      "digest": {
-        "sha256": "714b22468083cd10d8fd5beca96b6643e0df960942307a3c85cddbd03bddf1a1"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/role-k8s-credential-provider-planboard.yaml",
-      "digest": {
-        "sha256": "b22fd1c362a6adf35dabcce5bdf68b8b90fdb290dfef8389e2f6e2cda7ccb9c1"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/rolebinding-k8s-credential-provider-planboard.yaml",
-      "digest": {
-        "sha256": "36637996e50c4e521c103f3e0aecf224592afd76caf9bc597fa3fe8d5e052515"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/service-planboard-oauth2-proxy.yaml",
-      "digest": {
-        "sha256": "d30a734e85b3cb27e38805a641e775f50cc8cf8be44f5f1f9b2c97ee6a9a0b05"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/serviceaccount-planboard-oauth2-proxy.yaml",
-      "digest": {
-        "sha256": "c67401f0738398d94c6c64bca2d55aff6c32c245fcd925fe1b2bd1ec1064cc29"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/serviceentry-planboard-shim.yaml",
-      "digest": {
-        "sha256": "0e4e801fafe089954ebc8f0fbf0cf80c434b744db703fe05e73e6e694374a7d1"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/trafficextension-planboard-waypoint.yaml",
-      "digest": {
-        "sha256": "32d801ef79f7f39f34e7c70acfc9b57ce005338bc48739aae67b550a1276e71f"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/workerpool-gvisor-splunk.yaml",
-      "digest": {
-        "sha256": "147d7ea22b1644f3524cc13601b0bc25ac2f42c47384c14c941da20811570759"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
-      "path": "clusters/cartography/components/product-planboard-splunk/workerpool-gvisor.yaml",
-      "digest": {
-        "sha256": "87658f55ef21c9110ff4e8965aa0b73166f07a4065f0a498c79d0ec0ddc85fda"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
       "path": "clusters/cartography/components/project-splunk/application-splunk.yaml",
       "digest": {
-        "sha256": "53d5a18fd3628bab0b81d307504b3ded6b3d382fb5da85d32af1f876982d6d6c"
+        "sha256": "8e2e30d5465a2b60bd59c2a2dae359bc136a22aca7581924faf45329087e8927"
       },
       "component": "cartography:project-splunk"
     },
     {
       "path": "clusters/cartography/components/project-splunk/appproject-splunk.yaml",
       "digest": {
-        "sha256": "77effb8cf254c5ea8c728ef426df5c9976d42186d397ffb8d61c28203df65d58"
+        "sha256": "2c8d2b62f205eac4bb38818cd2185311cc68cf43af7958cefd73fc3cfb187a43"
       },
       "component": "cartography:project-splunk"
     },
     {
       "path": "clusters/cartography/components/project-splunk/authorizationpolicy-project-splunk.yaml",
       "digest": {
-        "sha256": "77c30d044555391a58b33a9fd44396f2ca55fbb8186e13558806ae8134c7f3df"
+        "sha256": "3aa382909f9195631271ad7df1811d995696c886e2f512286e61ba6cb394bc36"
       },
       "component": "cartography:project-splunk"
     },
@@ -10958,7 +10854,7 @@
     {
       "path": "clusters/cartography/components/substrate-shim/authorizationpolicy-ate.yaml",
       "digest": {
-        "sha256": "15c9b2d1a2b6637ffe45b3ce4046ecfb1d23946e53f172d5e39d21693ba6dd62"
+        "sha256": "580d3918e01889545dcf495259683a1e615e7c4ed6924fc133456b4c7167044d"
       },
       "component": "cartography:substrate-shim",
       "task": "cartography:substrate-shim:slice"
@@ -11030,7 +10926,7 @@
     {
       "path": "clusters/cartography/components/substrate-shim/requestauthentication-keycloak.yaml",
       "digest": {
-        "sha256": "de20353bd264aa12d73aa23268d4f386419a8c696e9c8f50beec21075e788fd2"
+        "sha256": "379ced1f559eb24d698de821a72fa51eeb882620891b4dd9877c20067d2067b4"
       },
       "component": "cartography:substrate-shim",
       "task": "cartography:substrate-shim:slice"
@@ -11190,7 +11086,7 @@
     {
       "path": "clusters/cartography/components/substrate/configmap-k8s-credential-provider-namespace-policy.yaml",
       "digest": {
-        "sha256": "abf88e47c3a91df70020d2ae301ad3e3b803805e9145a603ddc37b8c77c3a2fc"
+        "sha256": "92cfc23c68077e9fd60cb283d50e44ad411507ddf4941a94bb425a7ed9caa191"
       },
       "component": "cartography:substrate",
       "task": "cartography:substrate:slice"
@@ -11270,7 +11166,7 @@
     {
       "path": "clusters/cartography/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
-        "sha256": "83fe9d9562a9e7a9e0a7fda26bd6e18062b921deb33e5597ad46e0c9d4bfbcc6"
+        "sha256": "10b1c76e7c6ba47a5db7e52ce0c5433b3ad394955086973645c58142c9aa3d56"
       },
       "component": "cartography:substrate",
       "task": "cartography:substrate:slice"
@@ -12196,25 +12092,11 @@
       "task": "cartography:ztunnel:slice"
     },
     {
-      "path": "clusters/cartography/projects/splunk/authorizationpolicy-planboard.yaml",
-      "digest": {
-        "sha256": "d56c49b0fa9cd988fcfec26dbcd10dc60a52b768ea7848748d37dc4abab8f6eb"
-      },
-      "component": "cartography:product-planboard-splunk"
-    },
-    {
       "path": "clusters/cartography/projects/splunk/configmap-project.yaml",
       "digest": {
         "sha256": "ac63b25a36248f3f69442b7a91fc84bb964b5bdda7b0ab51e06386c2066afe8a"
       },
       "component": "cartography:project-splunk"
-    },
-    {
-      "path": "clusters/cartography/projects/splunk/requestauthentication-planboard.yaml",
-      "digest": {
-        "sha256": "a27044d6993249f7c6a6295927cc5a439c07e2f585b1ef9e973205ae92050304"
-      },
-      "component": "cartography:product-planboard-splunk"
     },
     {
       "path": "clusters/marina/components/app-definition/clusterrole-kro:app.yaml",
@@ -12240,7 +12122,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "699dc057ec4d8954b3c2f1987ba3e1b29279e79580b8f4d0ee6a557228912d91"
+        "sha256": "1c5b64de32b3c72d612c84cee3d599f9b64c574a4647259cdad40c83df11aa00"
       },
       "component": "marina:app-definition"
     },
@@ -12254,7 +12136,7 @@
     {
       "path": "clusters/marina/components/app-definition/resourcegraphdefinition-claim.yaml",
       "digest": {
-        "sha256": "ee6b3b0ee302326a01cf6abe4fd5fd1489f77f19e10501bc7daae1667fdb6d99"
+        "sha256": "3e1e277eead56dbb7447c3cd975e5d488ae90269e52dfe9dcacb266118e6f7f6"
       },
       "component": "marina:app-definition"
     },
@@ -12617,7 +12499,7 @@
     {
       "path": "clusters/marina/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "d3ea2d3dca6434867cd420dfbbbc73926c9ce5fdf68c91838611d9ce4047ea79"
+        "sha256": "f2630bb2e44de7e226b1e57222626121be4f0ad3cbafbe49660d0332c0e1cf89"
       },
       "component": "marina:argocd-apps",
       "task": "marina:argocd-apps:slice"
@@ -12879,17 +12761,9 @@
       "task": "marina:argocd-apps:slice"
     },
     {
-      "path": "clusters/marina/components/argocd-apps/application-product-planboard-choria.yaml",
-      "digest": {
-        "sha256": "9038e7b2cb91ddbb1303de60216e6a8403f4afbf9e73798f29f1d1f45f9100de"
-      },
-      "component": "marina:argocd-apps",
-      "task": "marina:argocd-apps:slice"
-    },
-    {
       "path": "clusters/marina/components/argocd-apps/application-project-choria.yaml",
       "digest": {
-        "sha256": "6cb3fa57c101dc55f2416a9bce4217cfabb8e564e06b5902ca8ff7e22cdf505c"
+        "sha256": "30dba5656ac237834f3f1bdd33187868f86195203970ae971f27b81928b66d86"
       },
       "component": "marina:argocd-apps",
       "task": "marina:argocd-apps:slice"
@@ -13105,7 +12979,7 @@
     {
       "path": "clusters/marina/components/argocd/configmap-argocd-cm.yaml",
       "digest": {
-        "sha256": "3da9edf993fb30254e618d5fc4a4e6782bb4302724e5a44a84b8bb2a042e6489"
+        "sha256": "1bb7686c07d948f79d24bb379b9190cf92dde2675bc2371fdbafcca87fc4a711"
       },
       "component": "marina:argocd",
       "task": "marina:argocd:slice"
@@ -15783,14 +15657,6 @@
       "task": "marina:ingress-gateway:slice"
     },
     {
-      "path": "clusters/marina/components/istio-base/clusterrole-istio-security-admin.yaml",
-      "digest": {
-        "sha256": "31bc1485915f302f6e130a91fa61547591c49dea99d493126d8822c5b546e4eb"
-      },
-      "component": "marina:istio-base",
-      "task": "marina:istio-base:slice"
-    },
-    {
       "path": "clusters/marina/components/istio-base/customresourcedefinition-authorizationpolicies.security.istio.io.yaml",
       "digest": {
         "sha256": "043f6b195d7c6178692711aa2df88a613f4266a3c750d7ae7f1f6f665caf9eac"
@@ -16207,9 +16073,25 @@
       "task": "marina:kagent:slice"
     },
     {
+      "path": "clusters/marina/components/kagent/clusterrole-kagent-tools-read-role.yaml",
+      "digest": {
+        "sha256": "af22bb5954c88502b99832a44c95d6ff26c18cc585a6110c40170983c07d05aa"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/clusterrolebinding-kagent-tools-read-rolebinding.yaml",
+      "digest": {
+        "sha256": "c13b5b60a6a63bccc9b6ff1d2d9eaf980ce710175155305823818f5fe9155c64"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
       "path": "clusters/marina/components/kagent/configmap-kagent-authorization.yaml",
       "digest": {
-        "sha256": "10c3512d8c7999b0c64f54c84bb0165502e69da59e5ad9d920583c557d788d13"
+        "sha256": "f6b6b1bf45c852098ad3493c6c0596d179d1815afa3f8e6c0a79e4141d0bbf2f"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -16225,7 +16107,7 @@
     {
       "path": "clusters/marina/components/kagent/configmap-kagent-controller.yaml",
       "digest": {
-        "sha256": "c0070240bf4842f4654ecefcbb802b0da0dc70a83fa05229632eee08335f7572"
+        "sha256": "c166b73bc51586f0c2e65855549e497ef5969c0a91507c4f5fea354f7321a7b3"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -16273,7 +16155,7 @@
     {
       "path": "clusters/marina/components/kagent/deployment-kagent-controller.yaml",
       "digest": {
-        "sha256": "65a7638671cafc780486b2b06d0ce323c60fa00cbd882b040d849070631e601f"
+        "sha256": "3c8542b4a3bee10391bc464763820469a3e87a9f45567e02f58c5c7b25a66931"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -16281,7 +16163,15 @@
     {
       "path": "clusters/marina/components/kagent/deployment-kagent-oauth2-proxy.yaml",
       "digest": {
-        "sha256": "237fcbef3ccccb5b572ed51e808e92984d389e9b261bb8a80cbae1cd9772bc0f"
+        "sha256": "f3ae2b02a32f217ed7985b037a1746e9d9a8ba192eea95913468b5572ad72663"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/deployment-kagent-tools.yaml",
+      "digest": {
+        "sha256": "4f769b886e7d9e8583eb8cf3b48b98d9becb6f82764cdc5ad8fe474380eb71b7"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -16290,6 +16180,14 @@
       "path": "clusters/marina/components/kagent/deployment-kagent-ui.yaml",
       "digest": {
         "sha256": "45f38c0268832dd9aeed2c321880ba7e0c5a757c9cf4a4d052088c7154e275cc"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/externalsecret-kagent-anthropic.yaml",
+      "digest": {
+        "sha256": "cc89b8017585b8462124180038902a09dc91994966395bc5d2924d6a040843c4"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -16351,6 +16249,14 @@
       "task": "marina:kagent:slice"
     },
     {
+      "path": "clusters/marina/components/kagent/modelconfig-default-model-config.yaml",
+      "digest": {
+        "sha256": "828ce4d54ff08948fcc8a8f70a7ed3d17fc59bcf41256a818a23fdba402254d6"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
       "path": "clusters/marina/components/kagent/namespace-kagent.yaml",
       "digest": {
         "sha256": "4a43b4dad354a62958205ae29b7774e93610b26c1e47c0d5aff27af13ad75983"
@@ -16378,6 +16284,14 @@
       "path": "clusters/marina/components/kagent/networkpolicy-kagent-oauth2-proxy.yaml",
       "digest": {
         "sha256": "d7479d0cb232826ead16135652bc4d4c321924b12908e6ddd38bff55d48ec6c8"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/networkpolicy-kagent-tools.yaml",
+      "digest": {
+        "sha256": "55d416f83323e663a435340aa8ff3982a9eb19d19916c977d344b12f1071153a"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -16415,6 +16329,30 @@
       "task": "marina:kagent:slice"
     },
     {
+      "path": "clusters/marina/components/kagent/remotemcpserver-kagent-api.yaml",
+      "digest": {
+        "sha256": "43bc09e3a2780361127e8938dc482bdf4586c6434a538a3ad910680a9366cf3f"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/remotemcpserver-kagent-tool-server.yaml",
+      "digest": {
+        "sha256": "92d4c4f28680e27d6065e0e0f1f7dd96e7fc6ba799664bf1f0b6fd62b2ca35a8"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/role-k8s-credential-provider-model-keys.yaml",
+      "digest": {
+        "sha256": "e5276cf72eeabd3be1d147760b65a1ed675a6c36deb40c0e0ee582202290f0f1"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
       "path": "clusters/marina/components/kagent/role-kagent-kagent-db-users-reader.yaml",
       "digest": {
         "sha256": "2b9c00161e49a4025481a1329aa55fe83e115e670d0b9990cb49db00a24c06da"
@@ -16441,7 +16379,15 @@
     {
       "path": "clusters/marina/components/kagent/role-kagent-management-role.yaml",
       "digest": {
-        "sha256": "3c91787221fd926779ceb6992525db88e32ee748edb63d6a416595da59ef5830"
+        "sha256": "45d1fa8d2d552d8f3ae15d321a92b955f0c7bc989c0ae18ef53dcccf560faee5"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/role-kagent-platform-reader.yaml",
+      "digest": {
+        "sha256": "f3a98a109dd5ff4e77a2d10e8e858781537e3583c53e4a50ae4b78af1c2bd250"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -16449,7 +16395,15 @@
     {
       "path": "clusters/marina/components/kagent/role-kagent-reconciliation-role.yaml",
       "digest": {
-        "sha256": "e62901a1f0517c2a35a1756c9adaa0f06ba4138005a6973dd4d38a1a6af9713a"
+        "sha256": "f32c181a29998788f671578376e66bfbc9e05add7c86782482ece3f23218a8e1"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/rolebinding-k8s-credential-provider-model-keys.yaml",
+      "digest": {
+        "sha256": "9f6dd832dbed747b861d58610a1f66ffff234a955e5c9540b0d51d7cde513fc9"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -16481,7 +16435,15 @@
     {
       "path": "clusters/marina/components/kagent/rolebinding-kagent-management-rolebinding.yaml",
       "digest": {
-        "sha256": "519e3d1c84a42e8dce0992af9228bae799d8bd4b541af0604a3c2a060d24eca5"
+        "sha256": "9ece5fc3139467d5c25def89ef093293e52a80118a3b024e2a6a51280c01a61d"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/rolebinding-kagent-platform-reader.yaml",
+      "digest": {
+        "sha256": "04e81eb9142cb848179a69665240740013aa69012add031b891f97828d9addfa"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -16489,7 +16451,7 @@
     {
       "path": "clusters/marina/components/kagent/rolebinding-kagent-reconciliation-rolebinding.yaml",
       "digest": {
-        "sha256": "92cc8072841711df57298d39ed1b49606121cf73548e73d8651e1a0cbb14f901"
+        "sha256": "029a274aba187e1f80eb370776eb42660e1d9b6af31729d4ce5127bfb1abb789"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -16511,6 +16473,14 @@
       "task": "marina:kagent:slice"
     },
     {
+      "path": "clusters/marina/components/kagent/secretstore-platform.yaml",
+      "digest": {
+        "sha256": "2c5c781b6c8bc32d7f8022a54e6f35027e56a4141dde0df6033ac4482c409e0f"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
       "path": "clusters/marina/components/kagent/service-kagent-controller.yaml",
       "digest": {
         "sha256": "52272ff87c541c6bb0407c02affc41c7b6195ef1ab67b24cf205c20f932b3e36"
@@ -16522,6 +16492,22 @@
       "path": "clusters/marina/components/kagent/service-kagent-oauth2-proxy.yaml",
       "digest": {
         "sha256": "9ae3cb65edbe2a63acce2485e0a541089b4232c466f8f82f10448c09ab0d7abc"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/service-kagent-tools-metrics.yaml",
+      "digest": {
+        "sha256": "c4002e8801b1d09d316ac29ca1a0ce6f89aed8ac6394004e7d0e20d7661809cc"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/service-kagent-tools.yaml",
+      "digest": {
+        "sha256": "2f353989612b6a732cce71b60f985358625630045792d88760b86552a6ca1b3c"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -16562,6 +16548,22 @@
       "path": "clusters/marina/components/kagent/serviceaccount-kagent-oauth2-proxy.yaml",
       "digest": {
         "sha256": "673075cb0dee2e60ace750bd96989bd599248121a9b676685f14e51803963b47"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/serviceaccount-kagent-platform-reader.yaml",
+      "digest": {
+        "sha256": "a1bde463bdb49ff8246343b1b0a7aa0e622b045d158c0454610b8ab0f3846693"
+      },
+      "component": "marina:kagent",
+      "task": "marina:kagent:slice"
+    },
+    {
+      "path": "clusters/marina/components/kagent/serviceaccount-kagent-tools.yaml",
+      "digest": {
+        "sha256": "1f60e80cac3f2eb398b1049e1b0e5fc4ea29d85a137fd557e389b74c593dd92f"
       },
       "component": "marina:kagent",
       "task": "marina:kagent:slice"
@@ -19183,240 +19185,16 @@
       "task": "marina:private-ca:slice"
     },
     {
-      "path": "clusters/marina/components/product-planboard-choria/agent-choria-planning-test.yaml",
-      "digest": {
-        "sha256": "45ce3eb9f7d68849ddc19720be76dc692fd6b77c41b0aa3c0fa06b9bcfd07a4a"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/agent-choria-planning.yaml",
-      "digest": {
-        "sha256": "dfa0e39c73f4abab39062b5c1203d15d6434ac9aa46727dddf3736256544f0a5"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/agenttemplate-choria-planning-test.yaml",
-      "digest": {
-        "sha256": "e3e5f986c6cc3d82aeedaf20564485bef62d23037d4560f4752244b30952d76d"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/agenttemplate-choria-planning.yaml",
-      "digest": {
-        "sha256": "53754e78538d7ddb0b9138ece3c344804c982311c7c66a24102b7a1b4e3ffef9"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/authorizationpolicy-planboard-oauth2-proxy.yaml",
-      "digest": {
-        "sha256": "f4249e24a01ba1c41ea30188ef9d908168febce8a5e8582b9ca915c50ee5bf90"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/authorizationpolicy-planboard-waypoint.yaml",
-      "digest": {
-        "sha256": "582b83295a277ad64a42bc595e2fe2e235474b07f1382b502671d288c583ed4b"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/authorizationpolicy-product-planboard-choria.yaml",
-      "digest": {
-        "sha256": "bc137a128346b410af49806ce2f876dd8c54a34980e4dcdba6aa3e91f2465bd2"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/client-planboard-choria.yaml",
-      "digest": {
-        "sha256": "5e350b82da9794a45fe86b2bda196640d3ac03619a8626eb0009ade70f954cc1"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/configmap-planboard-choria.yaml",
-      "digest": {
-        "sha256": "640f219b6f187348f06cfa8881a93cb0fc17e1ae72e19531b4e98977e329df6b"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/configmap-planboard-waypoint.yaml",
-      "digest": {
-        "sha256": "9cf747de4d4d62e4f875de1872449a11db5810d9e0ac6795aa06fc856965479b"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/deployment-planboard-oauth2-proxy.yaml",
-      "digest": {
-        "sha256": "44ffb7a3a3d610e3d6c2eb94e2015845c2f82078f4987919b5aeda7a081f8b4f"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/destinationrule-planboard-shim.yaml",
-      "digest": {
-        "sha256": "df58a7771909c871a1c9bf2e9228133b3acbf4eb38d265981e59de41f5fea2ad"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/egresspolicy-github.yaml",
-      "digest": {
-        "sha256": "57e8f1c7568e2d7e2a32dd38aa8b5ea0121b5c1e0ba82937a59a04a746c08585"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/externalsecret-planboard-oauth2-proxy-cookie.yaml",
-      "digest": {
-        "sha256": "1e51ff54019673f124c0c340d2edb4eebd62196778ea8fc94f62981f25715332"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/gateway-planboard-waypoint.yaml",
-      "digest": {
-        "sha256": "e4a3d3ba0db2f396332b1ed175fc5a5d1e0d40103c93542bda2c656665a19d98"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/harness-claude.yaml",
-      "digest": {
-        "sha256": "2c17130c2f24d1d889a52317566d9317d386f225251fd9162ab2f60bf734b885"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/httproute-planboard.yaml",
-      "digest": {
-        "sha256": "4f30e9bfdf1844288878b2e496b10976a0521a4e5ecc7889eab039952956e534"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/job-planboard-choria.yaml",
-      "digest": {
-        "sha256": "b5c01c873ef598a1aea7a4d59c019b841590ca12bb8d51769b74274c019d9ec3"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/modelconfig-choria-planning-test.yaml",
-      "digest": {
-        "sha256": "9ce337badbff52b78f2a49e8f9967962be961418fbda1d996a44f85ee8fe4745"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/modelconfig-choria-planning.yaml",
-      "digest": {
-        "sha256": "28695e9767f5734b37ca75370e2061ac8e784ad7e45e5c38d589f0f591865294"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/password-planboard-oauth2-proxy-cookie.yaml",
-      "digest": {
-        "sha256": "babac1188f67b7d8f1b262a8889c7db78f5ca3bf3899e22b41c239069c84f533"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/repository-planboard-agent.yaml",
-      "digest": {
-        "sha256": "0eeb0f149340d6e79f349baa98acdae3495413530b48a3570196d9800b508f8b"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/repository-planboard-plugin.yaml",
-      "digest": {
-        "sha256": "7635c1a7061ca7c5826e5c1b4e66f7c869692eae3201059752c7fecccf8419a9"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/repository-planboard.yaml",
-      "digest": {
-        "sha256": "ec38e9d4e27c6751b687192b096d9057e6f530cbd86140b8ddeb01b2c28e861e"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/role-k8s-credential-provider-planboard.yaml",
-      "digest": {
-        "sha256": "53aa5c1507da30cc6c7b4dc2efc32d181292509f66f0921d3a8916c7eb02cd68"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/rolebinding-k8s-credential-provider-planboard.yaml",
-      "digest": {
-        "sha256": "c47d04de984ce199b76108c926a3428f013e222e1bd68c7336b3ea084583c0e7"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/service-planboard-oauth2-proxy.yaml",
-      "digest": {
-        "sha256": "d3fbe97315099223ce74a53d60044db137f6d7a266fb396539ae7cee03d81a49"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/serviceaccount-planboard-oauth2-proxy.yaml",
-      "digest": {
-        "sha256": "1d9cef8df55bf5209f063b8edee8d9d17c3ac14203ade8a4557a3eaaa117a31e"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/serviceentry-planboard-shim.yaml",
-      "digest": {
-        "sha256": "08309a79fee4047f0eeea9a00b5050a7095e366101e1fafd58b6151576c89b2c"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/trafficextension-planboard-waypoint.yaml",
-      "digest": {
-        "sha256": "a9c9b51a376c1c0e82f3acdbb45d7c532e15decc18f6b01c396d7f322ef7bb0b"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/workerpool-microvm-choria.yaml",
-      "digest": {
-        "sha256": "15767e1a61ed1301064fab4804c13ccb0ab854bb9f3542bc9ffdec4c4c704bc6"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
-      "path": "clusters/marina/components/product-planboard-choria/workerpool-microvm.yaml",
-      "digest": {
-        "sha256": "0ae6fd8e4bba5f84123dc474519153af65851d1232b5e241412cfa0357bcfff0"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
       "path": "clusters/marina/components/project-choria/application-choria.yaml",
       "digest": {
-        "sha256": "10eeea3a6e43dd37e396013af635ee6659f2c0eaeff2b20e45a74c315e457a17"
+        "sha256": "41709ac636c79e494b0cdf86e9de0a37a116e1399e50d9dc5a5984a6572653c3"
       },
       "component": "marina:project-choria"
     },
     {
       "path": "clusters/marina/components/project-choria/appproject-choria.yaml",
       "digest": {
-        "sha256": "beedd5a1edb4047054b62dd0f65eab9c6ff06592e62b20cf6614a35ac5371846"
+        "sha256": "718618d03dbfd584603888ac90a9e2127883181ac8d6384a09edb77fedc60b52"
       },
       "component": "marina:project-choria"
     },
@@ -19430,7 +19208,7 @@
     {
       "path": "clusters/marina/components/project-choria/authorizationpolicy-project-choria.yaml",
       "digest": {
-        "sha256": "75bc63b4ffcc326ec59fa617a66788d4e6af5d2f6826fc941655902b2108ee04"
+        "sha256": "aef6940718a7efe2702c3c12aea780d141e9c579b25de1f2f321297b74a0a417"
       },
       "component": "marina:project-choria"
     },
@@ -19661,14 +19439,14 @@
     {
       "path": "clusters/marina/components/project-hello-app/application-hello-app.yaml",
       "digest": {
-        "sha256": "7aad3caedcd9a3adee4f865a78ff8fe7934605798b0e9cb5c2c4c874458fe334"
+        "sha256": "26fb9140c4a4ce00d615bea12ddaa8662d5d7b3b6c1257b7ea8c4eed92624d83"
       },
       "component": "marina:project-hello-app"
     },
     {
       "path": "clusters/marina/components/project-hello-app/appproject-hello-app.yaml",
       "digest": {
-        "sha256": "6a890ec9d5a9d57bb028633f34db3e086494a252bb1cf0eb5ffb17c66db578c2"
+        "sha256": "daa9f6e7ceb8854e2227065287ba12863f706284beb88ef35e368eb13aae16c5"
       },
       "component": "marina:project-hello-app"
     },
@@ -19696,7 +19474,7 @@
     {
       "path": "clusters/marina/components/project-hello-app/authorizationpolicy-project-hello-app.yaml",
       "digest": {
-        "sha256": "c13472e0da54099e4009b091a7a0c950a6431abd4e9be70ab737e3f21567b6dd"
+        "sha256": "26d9edb2896afb039880f5808c6eda026be38c8e32e9512a9f72a8a2ac3895a8"
       },
       "component": "marina:project-hello-app"
     },
@@ -20060,14 +19838,14 @@
     {
       "path": "clusters/marina/components/project-hello-two/application-hello-two.yaml",
       "digest": {
-        "sha256": "661b9e26ecb90dc491c9a2ad33a845c81b71cb9d193b2bd8509fd78b5c54d506"
+        "sha256": "98c7f3bd63bdf6cf11211f698c7c88444c425576da11be6f99cf72189770848a"
       },
       "component": "marina:project-hello-two"
     },
     {
       "path": "clusters/marina/components/project-hello-two/appproject-hello-two.yaml",
       "digest": {
-        "sha256": "bd96ab08e4a34774a9d3f7804f79dca15b0c41c0bed0986ad76a5859b8a76c6d"
+        "sha256": "15ff56e27cb4983176b63ef4db82a734dfc6119668332a83e44ac7c23f31cf42"
       },
       "component": "marina:project-hello-two"
     },
@@ -20095,7 +19873,7 @@
     {
       "path": "clusters/marina/components/project-hello-two/authorizationpolicy-project-hello-two.yaml",
       "digest": {
-        "sha256": "a493337056b82b45b68ccb4160934d58c93bcd2e7cc646fcdb44cee9515e9df7"
+        "sha256": "70209fcd56f4e77c20c03581ad12d1fc6221956e037b7c42b739b17ba7579f8c"
       },
       "component": "marina:project-hello-two"
     },
@@ -20501,14 +20279,14 @@
     {
       "path": "clusters/marina/components/project-practice-manager/application-practice-manager.yaml",
       "digest": {
-        "sha256": "3cd74598cd9a7fb7a2d5a6a27f5b897f1be54c8595f1882a464bee385fea4798"
+        "sha256": "35fddf13b185f2264b3702aac1d9d63b92fcd8656eedd617eb459676b5a25530"
       },
       "component": "marina:project-practice-manager"
     },
     {
       "path": "clusters/marina/components/project-practice-manager/appproject-practice-manager.yaml",
       "digest": {
-        "sha256": "e4fb23944c86b34ef871ce380a8906e255e8e03a2e4a6e9464ae6ac6efa95111"
+        "sha256": "e8d2c5e4bb02c7f0197cefb740ec5ed6bba57811c2bf2bac50c11437fe76b286"
       },
       "component": "marina:project-practice-manager"
     },
@@ -20522,7 +20300,7 @@
     {
       "path": "clusters/marina/components/project-practice-manager/authorizationpolicy-project-practice-manager.yaml",
       "digest": {
-        "sha256": "2a0290289c22a4959d589527b96eb5b02bac5ecce3a4d6a24d674d43b63ae1cb"
+        "sha256": "e1028f63db4834520169f308365c4d2a57373ef33a535549710601fc66ee7456"
       },
       "component": "marina:project-practice-manager"
     },
@@ -20739,14 +20517,14 @@
     {
       "path": "clusters/marina/components/project-previews-team/application-previews-team.yaml",
       "digest": {
-        "sha256": "b88359d39057635e60b7e6fec3b4aa61932c1daf7d7b5feb274e62c7ddeca216"
+        "sha256": "24be7855428b77f20072c449052a2a03b565b615d976b9ee808ac26a5c30857e"
       },
       "component": "marina:project-previews-team"
     },
     {
       "path": "clusters/marina/components/project-previews-team/appproject-previews-team.yaml",
       "digest": {
-        "sha256": "cfed21ec49abcb934546173235a19a54c1854018016c7d64ee3eb52c6056a36b"
+        "sha256": "ce005d2a1ff406df3c6a502b90f6f2556159df0b0c7671968e8f5ca4481a6601"
       },
       "component": "marina:project-previews-team"
     },
@@ -20760,7 +20538,7 @@
     {
       "path": "clusters/marina/components/project-previews-team/authorizationpolicy-project-previews-team.yaml",
       "digest": {
-        "sha256": "1930180e6e0493af38ba165435a6a7c3a9f032d5bdc7b748ad491e8147d9b98a"
+        "sha256": "ad63a30c6dee422dc00c4ef4f7e87ac3c9fa104ca0306924a15c6047ef50f0ad"
       },
       "component": "marina:project-previews-team"
     },
@@ -20998,14 +20776,14 @@
     {
       "path": "clusters/marina/components/project-tax-assistant/application-tax-assistant.yaml",
       "digest": {
-        "sha256": "d963fe3db9ddb9ac008afa2b615dae860b4597b4dee758d9bbad6f738bad95ce"
+        "sha256": "42a3135c9bd5ba4a4aa710b5d50cfe7eb490b8e448ecf6e2da5ba7cc255337dc"
       },
       "component": "marina:project-tax-assistant"
     },
     {
       "path": "clusters/marina/components/project-tax-assistant/appproject-tax-assistant.yaml",
       "digest": {
-        "sha256": "df4ae0d02d652fc26f97281aa73ecf7eee97af97a0b2219f8874a6be16eadae5"
+        "sha256": "675fe5b53b5485b430657913cfa8f44568cab0cf1ed75441971a66c4308dbc91"
       },
       "component": "marina:project-tax-assistant"
     },
@@ -21019,7 +20797,7 @@
     {
       "path": "clusters/marina/components/project-tax-assistant/authorizationpolicy-project-tax-assistant.yaml",
       "digest": {
-        "sha256": "6f366839ad6acc01d85a5dae4bd62e00f13fec43a08025010adbcfdd994bdd21"
+        "sha256": "33c6d08257f82359f262cc105d1fb744b395c63f5d20c90973e3a85d0010074d"
       },
       "component": "marina:project-tax-assistant"
     },
@@ -22296,7 +22074,7 @@
     {
       "path": "clusters/marina/components/substrate-shim/authorizationpolicy-ate.yaml",
       "digest": {
-        "sha256": "83ce42326bff5ea1f5f232eec02bb549f611421559ce058c98c4de5cf5beb5de"
+        "sha256": "f2f70458cbd4fc7e8661404e50edce8e4e757846450d292c8fb78ed0eb4fe001"
       },
       "component": "marina:substrate-shim",
       "task": "marina:substrate-shim:slice"
@@ -22368,7 +22146,7 @@
     {
       "path": "clusters/marina/components/substrate-shim/requestauthentication-keycloak.yaml",
       "digest": {
-        "sha256": "5b7ac4b9366e6ea8e5c323ad65f638f7251da4aee1d805d7fc93ee75bb34955f"
+        "sha256": "de058494cf517c036e00d16f71f274505e3003b7dfb377a21b2b9132af1b09aa"
       },
       "component": "marina:substrate-shim",
       "task": "marina:substrate-shim:slice"
@@ -22528,7 +22306,7 @@
     {
       "path": "clusters/marina/components/substrate/configmap-k8s-credential-provider-namespace-policy.yaml",
       "digest": {
-        "sha256": "fc1545600df289171e48d517716f440fe22181758a7352e8aa09bcb59af7528e"
+        "sha256": "92cfc23c68077e9fd60cb283d50e44ad411507ddf4941a94bb425a7ed9caa191"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -22608,7 +22386,7 @@
     {
       "path": "clusters/marina/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
-        "sha256": "aff9763fdcd85a8969610b3d4c36f1bc56f7e95b87bc66ce32d63cbe9fd409c0"
+        "sha256": "04bff3236516b444296b6f2d94b962e514a60bec7bb9e06be2c1d723f1ed5e04"
       },
       "component": "marina:substrate",
       "task": "marina:substrate:slice"
@@ -23574,25 +23352,11 @@
       "task": "marina:ztunnel:slice"
     },
     {
-      "path": "clusters/marina/projects/choria/authorizationpolicy-planboard.yaml",
-      "digest": {
-        "sha256": "44897ec19f76fbdbcf42817795c2f6971cbc1e0731d4486dc99a2526fb94bd01"
-      },
-      "component": "marina:product-planboard-choria"
-    },
-    {
       "path": "clusters/marina/projects/choria/configmap-project.yaml",
       "digest": {
         "sha256": "d42fa8332478783f40c61236c01988f6bcb63ef8314b808e591cb350355b4edd"
       },
       "component": "marina:project-choria"
-    },
-    {
-      "path": "clusters/marina/projects/choria/requestauthentication-planboard.yaml",
-      "digest": {
-        "sha256": "98b0289c38a4888a190e0682168ac9feb4ffee8c097e5de1aaae24df4503e60c"
-      },
-      "component": "marina:product-planboard-choria"
     },
     {
       "path": "clusters/marina/projects/hello-app/configmap-project.yaml",
@@ -23667,7 +23431,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "c2efae0cd7c87baa420de1141d8fc4fe4089f6cfec3352b7b062cfc95dff47c7"
+        "sha256": "1ab4a9d7b69e86dcef2e52a03f7c4379c5d732f43b16b7241dd40aca0d50c69c"
       },
       "component": "shipyard:app-definition"
     },
@@ -23681,7 +23445,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/resourcegraphdefinition-claim.yaml",
       "digest": {
-        "sha256": "5c2f38bb977d2c65a1647be4adac79b00c7035f6666a16f6fb07cb371b065b54"
+        "sha256": "65d355e9e8e18c705969387d8d87814dccbce869e512bd8724f657d6d9cd0404"
       },
       "component": "shipyard:app-definition"
     },
@@ -23967,7 +23731,7 @@
     {
       "path": "clusters/shipyard/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "e90863d5d0f11bd4bcfd56dfdfcd45ea6859e4e46c1a1db8757e1cb1ca200961"
+        "sha256": "dac10befc7cc7e780ee9e3a166f8fa6873c8f2769d3b04b3ea6b6a36611bcb53"
       },
       "component": "shipyard:argocd-apps",
       "task": "shipyard:argocd-apps:slice"
@@ -24189,17 +23953,9 @@
       "task": "shipyard:argocd-apps:slice"
     },
     {
-      "path": "clusters/shipyard/components/argocd-apps/application-product-buildkit-holos-run.yaml",
-      "digest": {
-        "sha256": "fbd72d292950015bbf9b9f0d9914adc8d723be99218ef2014c32f36fead89b51"
-      },
-      "component": "shipyard:argocd-apps",
-      "task": "shipyard:argocd-apps:slice"
-    },
-    {
       "path": "clusters/shipyard/components/argocd-apps/application-project-holos-run.yaml",
       "digest": {
-        "sha256": "1b507693565364ffc1e5eb52d6866028e1041df3f49c4170b6ad2d5b1a638854"
+        "sha256": "f3fd0316bb947285a86af45e30223f5ffdbc95d86a6a049aa55e192dfc6c6235"
       },
       "component": "shipyard:argocd-apps",
       "task": "shipyard:argocd-apps:slice"
@@ -24407,7 +24163,7 @@
     {
       "path": "clusters/shipyard/components/argocd/configmap-argocd-cm.yaml",
       "digest": {
-        "sha256": "433767b0e0d532f2acd2a791a279a08d38aed21e08115885b0f5bae66c9cc45f"
+        "sha256": "06061da9f47dea4c3a300eef9f1d85c15f0b6b6123ae7c61c97f98b1067583a8"
       },
       "component": "shipyard:argocd",
       "task": "shipyard:argocd:slice"
@@ -26419,14 +26175,6 @@
       },
       "component": "shipyard:ingress-gateway",
       "task": "shipyard:ingress-gateway:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/istio-base/clusterrole-istio-security-admin.yaml",
-      "digest": {
-        "sha256": "31bc1485915f302f6e130a91fa61547591c49dea99d493126d8822c5b546e4eb"
-      },
-      "component": "shipyard:istio-base",
-      "task": "shipyard:istio-base:slice"
     },
     {
       "path": "clusters/shipyard/components/istio-base/customresourcedefinition-authorizationpolicies.security.istio.io.yaml",
@@ -29045,48 +28793,16 @@
       "task": "shipyard:private-ca:slice"
     },
     {
-      "path": "clusters/shipyard/components/product-buildkit-holos-run/configmap-buildkit-holos-run.yaml",
-      "digest": {
-        "sha256": "28e75804cbdb7a861129e366bd4b33c64bacddfa4a913879ddf7b7975893af05"
-      },
-      "component": "shipyard:product-buildkit-holos-run",
-      "task": "shipyard:product-buildkit-holos-run:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/product-buildkit-holos-run/job-buildkit-holos-run.yaml",
-      "digest": {
-        "sha256": "699cddaba8c8eaecefe6602733a71e94e49c5c8d5e5b59b1c3b985ae4bbb1fa8"
-      },
-      "component": "shipyard:product-buildkit-holos-run",
-      "task": "shipyard:product-buildkit-holos-run:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/product-buildkit-holos-run/repository-buildkit-check.yaml",
-      "digest": {
-        "sha256": "3d04083b960021d54667c379f304a5517cac397da9a3f06815a32f15bd363a36"
-      },
-      "component": "shipyard:product-buildkit-holos-run",
-      "task": "shipyard:product-buildkit-holos-run:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/product-buildkit-holos-run/repository-buildkit.yaml",
-      "digest": {
-        "sha256": "45e6999459b7fd9ee964344b06fd4ef00a9f558c6ab3f2c01efc9c484765c997"
-      },
-      "component": "shipyard:product-buildkit-holos-run",
-      "task": "shipyard:product-buildkit-holos-run:slice"
-    },
-    {
       "path": "clusters/shipyard/components/project-holos-run/application-holos-run.yaml",
       "digest": {
-        "sha256": "98b24851fbfe0b9bd3178aa1f7037e4012c207524aa7d37a59978003257c45cf"
+        "sha256": "002dd575d1c4afa49a0819fad1a5c8ca5a9a45c08089d298a61e394c20945e83"
       },
       "component": "shipyard:project-holos-run"
     },
     {
       "path": "clusters/shipyard/components/project-holos-run/appproject-holos-run.yaml",
       "digest": {
-        "sha256": "b0fb646946f618cf55d58e84856e63c70552c34cd1ab5d7f37d94dcbc84504ad"
+        "sha256": "08eeb673b9bfde59678d4832c21153926cd41b1aae6790c6bc6d4aea4ba49c4a"
       },
       "component": "shipyard:project-holos-run"
     },
@@ -29100,7 +28816,7 @@
     {
       "path": "clusters/shipyard/components/project-holos-run/authorizationpolicy-project-holos-run.yaml",
       "digest": {
-        "sha256": "7bde999c9aab1d3d816a430a0bd8a47ee8c6bc937f90d550a1e22fdded854fe6"
+        "sha256": "fca97707aa122653891ec362c93d6be358b71829cc47370f25ae7ec5fe182b96"
       },
       "component": "shipyard:project-holos-run"
     },
@@ -29247,7 +28963,7 @@
     {
       "path": "clusters/shipyard/components/project-holos-run/organization-holos-run.yaml",
       "digest": {
-        "sha256": "47439a0924a1ca288f0d1f2c552f81b61bb6a45f5a7f05d8c56bbb6dccfa60df"
+        "sha256": "3dcacbc8d6bfb63ebb648396565b36dce70c243c9b89d811d1b497ff90c1b6f4"
       },
       "component": "shipyard:project-holos-run"
     },
@@ -29255,13 +28971,6 @@
       "path": "clusters/shipyard/components/project-holos-run/referencegrant-project-holos-run.yaml",
       "digest": {
         "sha256": "6c06f228e434098cda685e3f5dc63a2d119b952f0c85ed5cc15beeb4f65d037f"
-      },
-      "component": "shipyard:project-holos-run"
-    },
-    {
-      "path": "clusters/shipyard/components/project-holos-run/referencegrant-quay-builder.yaml",
-      "digest": {
-        "sha256": "3619a7a229f5700457a2f1ebd7f0f98b1396c296a50830c965510f5b5a1a0ec5"
       },
       "component": "shipyard:project-holos-run"
     },
@@ -29296,14 +29005,14 @@
     {
       "path": "clusters/shipyard/components/project-previews/application-previews.yaml",
       "digest": {
-        "sha256": "abc05aad7c2c6fed21d55068d9756896bdfa8868ed2d72b61716cbf91ac73d68"
+        "sha256": "b1ef3c83dce670044fd2c9f0b2a8c7ff8020b12ed2bb21fb7759d8698916e4cd"
       },
       "component": "shipyard:project-previews"
     },
     {
       "path": "clusters/shipyard/components/project-previews/appproject-previews.yaml",
       "digest": {
-        "sha256": "c7985832718791fddd755d634de1f9cce2f1cb7f6c0a36a1649c850a9dc598d7"
+        "sha256": "cea1004cad6c9ff0277d8f35979a4db2fb53c27dbe5bd780384c55994090d908"
       },
       "component": "shipyard:project-previews"
     },
@@ -29317,7 +29026,7 @@
     {
       "path": "clusters/shipyard/components/project-previews/authorizationpolicy-project-previews.yaml",
       "digest": {
-        "sha256": "596b1dcf01956e049633bf434938b6c5556575dfe69e690f35fcc19319dc4f25"
+        "sha256": "4442ade8a8c16ac245baee4d1d20a68de8608d75a1102b6b07b825524c7e262e"
       },
       "component": "shipyard:project-previews"
     },
@@ -29646,14 +29355,14 @@
     {
       "path": "clusters/shipyard/components/project-rbac-check/application-rbac-check.yaml",
       "digest": {
-        "sha256": "4dbfb05db7066cd2dac2c41986bc60f691f664529299ea5d81d87872d5c29e2b"
+        "sha256": "cd073389545fa4eb9998c2f18b1db3cf6d6da3e5aed96172474ee2630a5544d7"
       },
       "component": "shipyard:project-rbac-check"
     },
     {
       "path": "clusters/shipyard/components/project-rbac-check/appproject-rbac-check.yaml",
       "digest": {
-        "sha256": "1cd28dc3da80136aa64c1aefd82e996463f0065a4bfd7418f9c71df00ff07599"
+        "sha256": "bcce88fd98b6259c1e8dcccabbf2e77714ca9dcc2efb3b7542457c763425e2d1"
       },
       "component": "shipyard:project-rbac-check"
     },
@@ -29667,7 +29376,7 @@
     {
       "path": "clusters/shipyard/components/project-rbac-check/authorizationpolicy-project-rbac-check.yaml",
       "digest": {
-        "sha256": "5432f188b191da137df620746099c6079ad16d0227ae2a02ed0560ae9a236cf0"
+        "sha256": "28567126a6048222321e109e50902f4b67c7979e1e9141dccbc6810f3b48ff67"
       },
       "component": "shipyard:project-rbac-check"
     },
@@ -29856,14 +29565,14 @@
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/application-temporal-smoke.yaml",
       "digest": {
-        "sha256": "0e0887f40175b28f0ada46f8bf2a37c7efa933120b4a0b6d7f342d373b691ea3"
+        "sha256": "4bd7ccb4ba6b120f3edfce8249b22b189cebb37be7c389a15b1673283dec4271"
       },
       "component": "shipyard:project-temporal-smoke"
     },
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/appproject-temporal-smoke.yaml",
       "digest": {
-        "sha256": "f605b0cfd3e788437783f56ec8b0d714159be90b63db3656bd96cfb8549a1e83"
+        "sha256": "3b1644a296617e7efa429a0adcc33d47a148f92b3724df02b8cac7bea4b2de2c"
       },
       "component": "shipyard:project-temporal-smoke"
     },
@@ -29877,7 +29586,7 @@
     {
       "path": "clusters/shipyard/components/project-temporal-smoke/authorizationpolicy-project-temporal-smoke.yaml",
       "digest": {
-        "sha256": "7938f10404f0b91d0e8c63a52c257ebf546b2533ed6b509b62f185babf4191a3"
+        "sha256": "41f9b8567a6796b51a4b924f398cfc60f46c4416130476444589d6399a7ffd37"
       },
       "component": "shipyard:project-temporal-smoke"
     },
@@ -31941,7 +31650,7 @@
     {
       "path": "clusters/shipyard/components/substrate-shim/authorizationpolicy-ate.yaml",
       "digest": {
-        "sha256": "dc2e2b7627c40a5618ae2b4d93330328fe5d0f3cce614597e4a77d9f01087b5c"
+        "sha256": "8404bce74d91cf2817c83968412df4c9a2a2c237e149e93b962577ec6d67bb7d"
       },
       "component": "shipyard:substrate-shim",
       "task": "shipyard:substrate-shim:slice"
@@ -32157,7 +31866,7 @@
     {
       "path": "clusters/shipyard/components/substrate/configmap-k8s-credential-provider-namespace-policy.yaml",
       "digest": {
-        "sha256": "db9730ff230ed29d24b4f6ba3221a17feddfa3ca301bc4a9a03f273bdaf75c69"
+        "sha256": "92cfc23c68077e9fd60cb283d50e44ad411507ddf4941a94bb425a7ed9caa191"
       },
       "component": "shipyard:substrate",
       "task": "shipyard:substrate:slice"
@@ -32237,7 +31946,7 @@
     {
       "path": "clusters/shipyard/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
-        "sha256": "88ce857ff5256b65f2b1f10185b8e359ca0bf5f001c80d1c0d9e86cee88566ba"
+        "sha256": "10b1c76e7c6ba47a5db7e52ce0c5433b3ad394955086973645c58142c9aa3d56"
       },
       "component": "shipyard:substrate",
       "task": "shipyard:substrate:slice"
@@ -38997,7 +38706,7 @@
     {
       "path": "clusters/treasury/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "699dc057ec4d8954b3c2f1987ba3e1b29279e79580b8f4d0ee6a557228912d91"
+        "sha256": "1c5b64de32b3c72d612c84cee3d599f9b64c574a4647259cdad40c83df11aa00"
       },
       "component": "treasury:app-definition"
     },
