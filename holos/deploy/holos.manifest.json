@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "1068e480045e71690efb1e6a227281ffd502d21b5dd675c574d811192519b2cc",
+  "tree": "70739cbd4deaf050bd14dc4b65952f2fbbaca0deb86d76d2721a713bd5147b1e",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -15365,7 +15365,7 @@
     {
       "path": "clusters/marina/components/kargo/warehouse-apps.yaml",
       "digest": {
-        "sha256": "8d8fa69c0a330204457623acf0d727b81a56bed4b76522b4f02e277c99934ea6"
+        "sha256": "e91adda05a7ddcd5fe54dd28821d17d0919bbe21c3aca6b04ff8a8628efe4b55"
       },
       "component": "marina:kargo"
     },
@@ -24678,7 +24678,7 @@
     {
       "path": "clusters/shipyard/components/kargo/warehouse-apps.yaml",
       "digest": {
-        "sha256": "357d98e77c396a3f712ebde7a8ce9a094f878e6ca691b7a7cd6f30de0bac049f"
+        "sha256": "1174de29cdaa47669b81a1ac21db6f4bf0ddd38d3f938ab08b54805b6324645d"
       },
       "component": "shipyard:kargo"
     },

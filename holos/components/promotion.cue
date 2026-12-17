@@ -83,26 +83,30 @@ Promotion: {
 		image: "\(Quay.host)/\(trusted)/\(artifacts.apps)"
 		// tags are the tags the Warehouse considers: cmd/render's whole
 		// form (artifactTag), the 8-digit commit count, the commit time and
-		// 12 hex digits of the commit, which sort in commit order. Not the
-		// sha256-<digest> tags a cosign or oras copy can leave, which would
-		// sort after every real one, nor a site's, which promote refuses,
-		// nor a hand-made tag such as 99999999-x. The expression admits any
+		// 12 hex digits of the commit, which sort in commit order, and a
+		// render with a site directory's, which adds the site's 8-digit
+		// count after a dot and 12 hex digits of the site commit after a
+		// hyphen, and sorts after the same distro commit's plain tag. Not
+		// the sha256-<digest> tags a cosign or oras copy can leave, which
+		// would sort after every real one, nor a hand-made tag such as
+		// 99999999-x. The expression admits any
 		// tag of that form in trusted, attested or not: the attestation is
 		// checked before the sync instead (policy, below), so an unattested
 		// tag becomes Freight whose Promotion is refused
 		// (docs/promotion-registry.md).
-		tags: "^[0-9]{8}-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$"
+		tags: "^[0-9]{8}(\\.[0-9]{8})?-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}(-[0-9a-f]{12})?$"
 		// below is every tag whose commit count is below the cluster's
 		// floor (#Cluster.promotion.floor), rendered before the check
 		// refused, which the Warehouse ignores: one alternative for each
 		// nonzero digit of the floor, the floor's digits before it, a smaller
-		// digit there, and any digits after. With no floor, none.
+		// digit there, and any digits after, then the hyphen of a plain tag
+		// or the dot of a site's. With no floor, none.
 		if Cluster.promotion.floor != _|_ {
 			let F = Cluster.promotion.floor
 			let Smaller = {"1": "0", "2": "[01]", "3": "[0-2]", "4": "[0-3]", "5": "[0-4]", "6": "[0-5]", "7": "[0-6]", "8": "[0-7]", "9": "[0-8]"}
 			below: "^(" + strings.Join([for i, D in strings.Split(F, "") if D != "0" {
 				strings.SliceRunes(F, 0, i) + Smaller[D] + "[0-9]{\(7-i)}"
-			}], "|") + ")-"
+			}], "|") + ")[-.]"
 		}
 		authorized: "kargo.akuity.io/authorized-stage": "\(project):\(stage)"
 	}
