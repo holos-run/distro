@@ -242,12 +242,14 @@ site: components: ["holos-api"]
 
 `cmd/render` refuses a directory the list leaves out and a name with no
 directory, and the module refuses a name that is no `siteOnly` entry. A site
-render also refuses a cluster of the site that takes a `siteOnly` entry the
-site does not list: the platform renders such an entry only where the site
-lists it, so without the refusal the render would drop the component and its
-Application. A fork that marks a component `siteOnly`, or names a new one on
-a cluster, before the site adds it, stops that cluster's renders there, and
-the cluster keeps what it runs until the site catches up.
+render warns of a cluster of the site that takes a `siteOnly` entry the site
+does not list: the platform renders such an entry only where the site lists
+it, so the render drops the component and its Application. promote refuses
+that render, since its Applications leave the entry's sync wave unused. A
+fork that marks a component `siteOnly`, or names a new one on a cluster,
+before the site adds it, stops that cluster's promotions there, and the
+cluster keeps what it runs until the site catches up. A site that only
+shows the way, such as `examples/site`, still renders.
 
 ### The site commits the component's render
 

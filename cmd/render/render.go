@@ -395,8 +395,8 @@ func (r *renderer) checkExamples(clusters []string, out string) error {
 // siteClusters is site.clusters of the module in dir: the clusters the site
 // sets the values of, each a cluster of the platform. It checks too that
 // site.components names exactly own, the site's own components
-// (checkSiteComponents), and that no cluster of the site takes a siteOnly
-// entry of the registry that site.components leaves out
+// (checkSiteComponents), and warns where a cluster of the site takes a
+// siteOnly entry of the registry that site.components leaves out
 // (checkSiteOnlyTaken).
 func (r *renderer) siteClusters(ctx context.Context, dir string, paths *pathMap, own []string) ([]string, error) {
 	var stdout bytes.Buffer
@@ -422,21 +422,27 @@ func (r *renderer) siteClusters(ctx context.Context, dir string, paths *pathMap,
 	if err != nil {
 		return nil, err
 	}
+	// A site that leaves out a siteOnly entry its cluster takes still
+	// renders, such as examples/site, which no private component of the
+	// garage's belongs in: the warning says what the render drops, and
+	// promote refuses the render, whose Application leaves that entry's
+	// sync wave unused, so the cluster keeps what it runs.
 	if err := checkSiteOnlyTaken(clusters, v.Components, v.SiteOnly); err != nil {
-		return nil, err
+		fmt.Fprintf(r.stderr, "render: warning: %v\n", err)
 	}
 	return clusters, nil
 }
 
-// checkSiteOnlyTaken refuses a site whose cluster takes a siteOnly entry of
+// checkSiteOnlyTaken is an error for a site whose cluster takes a siteOnly entry of
 // the registry, taken[cluster], that listed, the site's site: components,
 // leaves out. The platform renders such an entry only where the site lists
 // it (Rendered, registry.cue), so without the refusal the site's render would
 // drop the component and its Application, and Argo CD would stop managing
 // what it deployed. That is what a distro would do that marks a component
-// siteOnly, or names a new one on a cluster, before the site adds it: the
-// render stops there, and the cluster keeps what it runs until the site
-// catches up.
+// siteOnly, or names a new one on a cluster, before the site adds it. The
+// render warns of it, and promote refuses such a render, whose Applications
+// leave the entry's sync wave unused below the last (cmd/promote), so the
+// cluster keeps what it runs until the site catches up.
 func checkSiteOnlyTaken(clusters, listed []string, taken map[string][]string) error {
 	for _, c := range clusters {
 		for _, n := range taken[c] {
