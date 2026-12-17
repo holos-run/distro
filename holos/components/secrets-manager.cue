@@ -78,13 +78,18 @@ SecretsManager: {
 	// bound.
 	orgCreators: [owners]
 
-	// secretsRole is the ClusterRole holding the server's secrets verbs,
-	// which a RoleBinding in each project namespace git renders grants it
-	// there: the management project's alone, in management-namespaces. A
-	// ProjectClaim renders no project here and so no RoleBinding (interview
-	// Q64); that is the tech debt item
-	// secrets-manager-project-for-each-projectclaim.
-	secretsRole: "\(name)-secrets"
+	// secretsRole is the ClusterRole holding the server's secrets verbs.
+	// Before 0.23.0 (rbac.controllerBindsConsole) it is the distribution's,
+	// and a RoleBinding in each project namespace git renders grants it
+	// there: the management project's alone, in management-namespaces, so a
+	// project made in the UI has no access to its secrets. From 0.23.0 it is
+	// the release's secrets-manager-console-secrets, which the controller
+	// binds to the server's ServiceAccount in every project Namespace, made
+	// in git or in the UI, by the same name, and git binds it nowhere.
+	secretsRole: [
+		if rbac.controllerBindsConsole {"secrets-manager-console-secrets"},
+		"\(name)-secrets",
+	][0]
 
 	// namespacePrefix is the server's --namespace-prefix, the distribution's
 	// <slug>- in place of the release's default, holos-, in front of its
@@ -221,6 +226,12 @@ SecretsManager: {
 		let Self = SecretsManager
 		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
 		released: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 22
+
+		// controllerBindsConsole is whether the pinned release's controller
+		// binds the console's rights on Secrets, secretsRole, in each
+		// project Namespace, in every mode, as the --console-user it is
+		// given: 0.23.0 and later.
+		controllerBindsConsole: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 23
 
 		// mode is the install's authorization mode, the cluster's pin
 		// secretsManager.authorizationMode, annotations where it is unset:
