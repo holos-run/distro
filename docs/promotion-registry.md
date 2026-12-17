@@ -14,8 +14,8 @@ pushes what it renders to `candidates` on the target cluster's Quay, and its
 promote step copies what passed the gates to `trusted`, which the target's
 Kargo and Argo CD read.
 
-marina and shipyard have them: they render where the cluster runs Quay and
-names `kargo` (`Promotion`, `holos/components/promotion.cue`). The names are
+marina, shipyard and treasury have them: they render where the cluster runs
+Quay and names `kargo` (`Promotion`, `holos/components/promotion.cue`). The names are
 reserved wherever Quay runs, so no claim can take them. shipyard's are made
 the same way, and the worker that runs on shipyard renders and promotes
 shipyard too, so its copies of shipyard's robots are copied within the one
@@ -138,7 +138,7 @@ The trust set of `trusted`, as it stands:
   application controller, server and notifications controller,
   external-secrets, kro, cert-manager and its cainjector, CloudNativePG,
   istiod, cilium-operator, ceph-csi's provisioner and node plugin, and
-  `seabank-controller-manager`; on marina also Kargo's management controller
+  `seabank-controller-manager`; on the clusters that promote also Kargo's management controller
   and webhooks server, and on shipyard temporal-worker-controller.
 - The controller's superuser token is in `seabank-prj-platform/quay-controller-token`
   and its copy in `seabank-controller/seabank-controller-quay-creds`; either
