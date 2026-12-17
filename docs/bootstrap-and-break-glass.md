@@ -111,8 +111,8 @@ the site directory, and every step that applies rendered manifests applies
 that render: once the cluster's values are example defaults in the
 distro, its committed tree under `holos/deploy/clusters/<cluster>/` holds
 example addresses, and applying it would point Cilium at an example API
-server. A cluster the site
-does not list renders and applies as before, from the committed tree. The
+server. A cluster the site does not list renders and applies as before,
+from the committed tree. The
 commands below choose by the site's list, so they are the same for both.
 Its trusted tags tell the two apart too: a render with a site is tagged
 `<count>.<site count>-<time>-<hash>-<site hash>`, one without
@@ -307,8 +307,8 @@ echo "site: ${render_site[*]:-none}"
 ```
 
 It prints `site: --site-dir <the clone>` for marina and shipyard, and
-`site: none` for a cluster the site does not list. A wrong choice still fails closed later: `cmd/render
---cluster` refuses a `--site-dir` whose site does not list the cluster,
+`site: none` for a cluster the site does not list. A wrong choice still
+fails closed later: `cmd/render --cluster` refuses a `--site-dir` whose site does not list the cluster,
 and promote refuses a candidate without a site when given `--site-source`,
 and one with a site when not.
 
