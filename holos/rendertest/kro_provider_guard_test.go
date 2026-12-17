@@ -50,7 +50,7 @@ KRO: app: guard: other: {
 		if err == nil {
 			t.Fatalf("the kro component rendered with a guard entry whose component marina does not name:\n%s", out)
 		}
-		const want = "KRO.app.guard holds the entry other whose component"
+		const want = "KRO.app.guard holds an entry for the provider other whose component"
 		if !strings.Contains(out, want) {
 			t.Errorf("the render failed without %q:\n%s", want, out)
 		}

@@ -534,10 +534,10 @@ claimNames: {
 // Services, ConfigMaps and Secrets and nothing of its RBAC, its quota or the
 // Namespace. On these clusters edit also aggregates cert-manager's,
 // External Secrets' and, where it runs, KRO's edit roles, whose namespaced
-// kinds an editor may then write, and, where a cluster names it, the
-// console-agent component's read of the Holos API's Stacks, which view and
-// admin aggregate too, so the owners and editors read a claim's stacks there
-// and change none.
+// kinds an editor may then write, and, where a cluster serves the Holos
+// API's Stacks, the read of them (StacksView, components/project), which
+// view and admin aggregate too, so the owners and editors read a claim's
+// stacks there and change none.
 //
 // edit, like admin, reads the namespace's Secrets, creates pods as any of its
 // ServiceAccounts and mints their tokens, so an editor with edit acts as each
