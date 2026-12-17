@@ -123,8 +123,10 @@ holos: spec: tasks: (#ResourcesTasks & {
 		// other namespace (components/secrets-manager); a project made in the
 		// UI gets none until git adds it. Not where the server's rights are
 		// the kubernetes mode's (SecretsManager.rbac.consoleRights), where
-		// it calls the API as the person and holds nothing on Secrets.
-		if SM.rbac.serviceAccountWrites {
+		// it calls the API as the person and holds nothing on Secrets, nor
+		// from 0.23.0 (SecretsManager.rbac.controllerBindsConsole), where
+		// the controller binds them in every project Namespace.
+		if SM.rbac.serviceAccountWrites && !SM.rbac.controllerBindsConsole {
 			for X in SM.git.projects {
 				RoleBinding: "\(X.namespace)/\(SM.secretsRole)": {
 					metadata: {
