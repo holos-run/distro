@@ -180,6 +180,17 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              endpoint:
+                description: |-
+                  endpoint is the URL a graph-backed layer's instance reports, which
+                  the layers and stacks above reach it at.
+                maxLength: 2048
+                type: string
+              graph:
+                description: graph is the name of the graph instance of a graph-backed
+                  layer.
+                maxLength: 63
+                type: string
               host:
                 description: |-
                   host is the in-project host name of the layer's actor, which the

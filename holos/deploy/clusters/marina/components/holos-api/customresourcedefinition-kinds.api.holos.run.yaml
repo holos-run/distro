@@ -180,6 +180,14 @@ spec:
                                 - key
                                 - name
                                 type: object
+                              endpoint:
+                                description: |-
+                                  endpoint, when true, is the URL the stacks and layers above reach
+                                  what the kind makes at: the graph instance's status.endpoint for a
+                                  graph-backed kind, and http://<in-project host> of the stack's actor
+                                  for a stack kind that runs one. Only a given secret's values name
+                                  it, of a graph-backed kind or a stack kind.
+                                type: boolean
                               generated:
                                 description: |-
                                   generated names a random value the platform makes once for the layer
@@ -212,10 +220,10 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: exactly one of parameter, dataService, generated,
-                                layerHost and stackURI must be set
+                                layerHost, stackURI and endpoint must be set
                               rule: '[has(self.parameter), has(self.dataService),
-                                has(self.generated), has(self.layerHost), has(self.stackURI)].filter(x,
-                                x).size() == 1'
+                                has(self.generated), has(self.layerHost), has(self.stackURI),
+                                has(self.endpoint)].filter(x, x).size() == 1'
                         required:
                         - name
                         type: object
@@ -512,6 +520,34 @@ spec:
                 maxItems: 64
                 type: array
                 x-kubernetes-list-type: atomic
+              graph:
+                description: |-
+                  graph, when set, makes the kind graph-backed: a layer or a stack of
+                  the kind runs no actor. holos-api writes an instance of the graph
+                  kind named here, in the project's namespace and owned by the layer or
+                  the stack, which a KRO ResourceGraphDefinition of the platform
+                  expands, and reads its readiness and its endpoint from the instance's
+                  status (GraphRef has the contract). A graph-backed kind has no
+                  containers, data services, egress, credentials or readiness. A
+                  graph-backed stack never sleeps.
+                properties:
+                  apiVersion:
+                    description: |-
+                      apiVersion is the group and version of the graph kind. The group must
+                      be api.holos.run, so the admission policy that holds who writes the
+                      platform's objects holds who writes the instances.
+                    maxLength: 63
+                    pattern: ^api\.holos\.run/v[0-9]+((alpha|beta)[0-9]+)?$
+                    type: string
+                  kind:
+                    description: kind is the graph kind, such as `ClaudeAgentGraph`.
+                    maxLength: 63
+                    pattern: ^[A-Z][A-Za-z0-9]*Graph$
+                    type: string
+                required:
+                - apiVersion
+                - kind
+                type: object
               parameters:
                 description: |-
                   parameters are the parameters a layer or a stack of this kind takes,
@@ -548,7 +584,8 @@ spec:
               readiness:
                 description: |-
                   readiness is how a layer of this kind reports that it is ready. Set
-                  only on a layer kind, and required there.
+                  only on a layer kind, and required there unless the kind is
+                  graph-backed.
                 properties:
                   condition:
                     description: |-
@@ -658,9 +695,11 @@ spec:
               role:
                 description: |-
                   role is the role a layer of this kind plays in a stack, such as `data`
-                  or `workers`. Set only on a layer kind, and required there. Containers
-                  and secrets name the layers they depend on by role, and a stack lists
-                  at most one layer of each role.
+                  or `workers`, required on a layer kind. Containers and secrets name
+                  the layers they depend on by role, and a stack lists at most one layer
+                  of each role. On a stack kind it is optional: it is the role a stack
+                  of the kind plays for the stacks that depend on it, whose taken
+                  secrets name it as their sourceRole.
                 maxLength: 63
                 pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                 type: string
@@ -756,6 +795,14 @@ spec:
                                 - key
                                 - name
                                 type: object
+                              endpoint:
+                                description: |-
+                                  endpoint, when true, is the URL the stacks and layers above reach
+                                  what the kind makes at: the graph instance's status.endpoint for a
+                                  graph-backed kind, and http://<in-project host> of the stack's actor
+                                  for a stack kind that runs one. Only a given secret's values name
+                                  it, of a graph-backed kind or a stack kind.
+                                type: boolean
                               generated:
                                 description: |-
                                   generated names a random value the platform makes once for the layer
@@ -788,10 +835,10 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: exactly one of parameter, dataService, generated,
-                                layerHost and stackURI must be set
+                                layerHost, stackURI and endpoint must be set
                               rule: '[has(self.parameter), has(self.dataService),
-                                has(self.generated), has(self.layerHost), has(self.stackURI)].filter(x,
-                                x).size() == 1'
+                                has(self.generated), has(self.layerHost), has(self.stackURI),
+                                has(self.endpoint)].filter(x, x).size() == 1'
                         required:
                         - name
                         type: object
@@ -862,14 +909,16 @@ spec:
             - type
             type: object
             x-kubernetes-validations:
-            - message: role is set only on a layer kind
-              rule: self.type == 'Layer' || !has(self.role)
             - message: a layer kind must have a role
               rule: self.type != 'Layer' || has(self.role)
             - message: readiness is set only on a layer kind
               rule: self.type == 'Layer' || !has(self.readiness)
             - message: a layer kind must say how it reports ready
-              rule: self.type != 'Layer' || has(self.readiness)
+              rule: self.type != 'Layer' || has(self.readiness) || has(self.graph)
+            - message: 'a graph-backed kind has no containers, data services, egress,
+                credentials or readiness: its graph makes what runs'
+              rule: '!has(self.graph) || (!has(self.containers) && !has(self.dataServices)
+                && !has(self.egress) && !has(self.credentials) && !has(self.readiness))'
             - message: only a container of a stack kind takes a stack's image
               rule: self.type == 'Stack' || !has(self.containers) || self.containers.all(c,
                 !has(c.takesStackImage) || !c.takesStackImage)

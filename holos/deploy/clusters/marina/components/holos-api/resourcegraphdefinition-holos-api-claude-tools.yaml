@@ -1,0 +1,130 @@
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+  labels:
+    holos.run/component: holos-api
+  name: holos-api-claude-tools
+spec:
+  resources:
+  - id: modelConfig
+    readyWhen:
+    - ${modelConfig.?status.?conditions.orValue([]).exists(c, c.type == 'Accepted'
+      && c.status == 'True')}
+    template:
+      apiVersion: api.kagent.dev/v1alpha3
+      kind: ModelConfig
+      metadata:
+        labels: ${schema.metadata.?labels.orValue({}).transformMap(k, v, k == 'api.holos.run/layer'
+          || k == 'api.holos.run/stack', v)}
+        name: ${schema.metadata.name}
+        namespace: ${schema.metadata.namespace}
+      spec:
+        apiKeySecret: ${schema.spec.parameters.anthropicSecret}
+        apiKeySecretKey: ANTHROPIC_API_KEY
+        model: ${schema.spec.parameters.model}
+        provider: Anthropic
+  - id: egressGitHub
+    template:
+      apiVersion: api.kagent.dev/v1alpha3
+      kind: EgressPolicy
+      metadata:
+        labels: ${schema.metadata.?labels.orValue({}).transformMap(k, v, k == 'api.holos.run/layer'
+          || k == 'api.holos.run/stack', v)}
+        name: ${schema.metadata.name}-github
+        namespace: ${schema.metadata.namespace}
+      spec:
+        destinations:
+        - authentication:
+            header: Authorization
+            prefix: 'Basic '
+            secretKeyRef:
+              key: authorization
+              name: ${schema.spec.parameters.githubSecret}
+          origin: https://github.com:443
+  - id: egressGitHubAPI
+    template:
+      apiVersion: api.kagent.dev/v1alpha3
+      kind: EgressPolicy
+      metadata:
+        labels: ${schema.metadata.?labels.orValue({}).transformMap(k, v, k == 'api.holos.run/layer'
+          || k == 'api.holos.run/stack', v)}
+        name: ${schema.metadata.name}-github-api
+        namespace: ${schema.metadata.namespace}
+      spec:
+        destinations:
+        - authentication:
+            header: Authorization
+            prefix: 'Bearer '
+            secretKeyRef:
+              key: token
+              name: ${schema.spec.parameters.githubSecret}
+          origin: https://api.github.com:443
+  - id: roleCredentialReader
+    template:
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        labels: ${schema.metadata.?labels.orValue({}).transformMap(k, v, k == 'api.holos.run/layer'
+          || k == 'api.holos.run/stack', v)}
+        name: ${schema.metadata.name}-credential-reader
+        namespace: ${schema.metadata.namespace}
+      rules:
+      - apiGroups:
+        - ""
+        resourceNames:
+        - ${schema.spec.parameters.anthropicSecret}
+        - ${schema.spec.parameters.githubSecret}
+        resources:
+        - secrets
+        verbs:
+        - get
+  - id: roleBindingCredentialReader
+    template:
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        labels: ${schema.metadata.?labels.orValue({}).transformMap(k, v, k == 'api.holos.run/layer'
+          || k == 'api.holos.run/stack', v)}
+        name: ${schema.metadata.name}-credential-reader
+        namespace: ${schema.metadata.namespace}
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: ${roleCredentialReader.metadata.name}
+      subjects:
+      - kind: ServiceAccount
+        name: k8s-credential-provider
+        namespace: ate-system
+  schema:
+    additionalPrinterColumns:
+    - jsonPath: .spec.project
+      name: Project
+      type: string
+    - jsonPath: .spec.instance
+      name: Instance
+      type: string
+    - jsonPath: .status.state
+      name: State
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    apiVersion: v1alpha1
+    group: api.holos.run
+    kind: ClaudeToolsGraph
+    plural: claudetoolsgraphs
+    spec:
+      instance: string | required=true immutable=true maxLength=63 pattern="^[a-z]([-a-z0-9]*[a-z0-9])?$"
+        description="The layer's or the stack's name, its ID in the API."
+      parameters:
+        anthropicSecret: string | default="claude-anthropic" maxLength=63 pattern="^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          description="The Secret that holds the Anthropic API key under ANTHROPIC_API_KEY."
+        githubSecret: string | default="claude-github" maxLength=63 pattern="^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          description="The Secret that holds the GitHub token under authorization
+          and token."
+        model: string | default="claude-sonnet-5-5" pattern="^claude-[a-z0-9.-]+$"
+          description="The Anthropic model."
+      project: string | required=true immutable=true maxLength=63 pattern="^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+        description="The project's ID."
+    status:
+      modelConfig: ${modelConfig.metadata.name}

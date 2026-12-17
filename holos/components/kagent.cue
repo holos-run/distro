@@ -120,11 +120,80 @@ Kagent: {
 	}
 
 	// claims are the claims kagent runs agents for on this cluster, by name,
-	// sorted, and the kagent component widens the controller's RBAC and
-	// watch, and its login, to them. The platform renders no agent in a
-	// claim's namespace, so it is empty, and kagent serves the platform's
-	// owners alone.
-	claims: [...string] & []
+	// sorted: each claim here that opts in with kagent: true
+	// (#Project.kagent, projects/projects.cue), which claimKagent holds to a
+	// cluster whose kagent carries the authorizer. The kagent component
+	// widens the controller's RBAC and watch, and its login and
+	// authorization policy, to them, and renders their worker pools
+	// (pools, below); the substrate component lets the credential provider
+	// resolve each one's references in its own namespace. The agents
+	// themselves are the claim's: the Holos API's Claude kinds make them
+	// (HolosAPI.claude, components/holos-api.cue). On a cluster with no such
+	// claim it is empty, and kagent serves the platform's owners alone.
+	claims: list.SortStrings([for NAME, P in clusterProjects[Cluster.name] if P.kagent {NAME}])
+
+	// pools are the worker pools each claim's agents run on, by claim. kagent
+	// selects workers by two labels, kagent.dev/worker-pool-name, the name a
+	// Harness's workerPoolRef gives, and kagent.dev/worker-pool-namespace,
+	// the Harness's namespace, and Substrate matches them across every
+	// worker in the cluster (kagent's actor_template.go,
+	// workerSelectorForPool). The platform pool's carry kagent's own
+	// namespace, and a label has one value, so each claim gets a pool of its
+	// own: worker, the spec of its runtime's class's pool (source, the
+	// platform's gVisor pool or the microVM class's test pool, substrate.cue),
+	// beside it in ate-workers, named <class>-<claim> and labelled for the
+	// claim. A microvm copy selects the class's admin label, as the test
+	// pool does, but carries none of that pool's labels, so a template that
+	// selects the test pool by holos.run/worker-pool does not land on the
+	// claim's workers. It keeps the claim's agents off another claim's
+	// workers too; an actor whose template has no worker selector can still
+	// land on any pool's.
+	//
+	// The Harness's workerPoolRef is a local reference: the controller reads
+	// the pool's sandbox class from the WorkerPool of that name in the
+	// Harness's namespace, reporting WorkerPoolNotFound without one, as for
+	// kagent's own (components/kagent). placeholder is that pool, named
+	// placeholderName in every claim, so a Harness the Claude kinds' graph
+	// makes names it without knowing the claim's class: no workers, the
+	// class of the claim's runtime, and no kagent.dev labels.
+	placeholderName: "agents"
+	pools: {
+		for C in claims {
+			let Class = clusterProjects[Cluster.name][C].runtime.sandboxClass
+			(C): {
+				class: Class
+				source: {
+					gvisor:  Substrate.workerPool
+					microvm: Substrate.microvm.workerPool
+				}[Class]
+				worker: {
+					namespace: source.namespace
+					name:      "\(Class)-\(C)"
+					labels: {
+						"kagent.dev/worker-pool-name":      placeholderName
+						"kagent.dev/worker-pool-namespace": C
+					}
+				}
+			}
+		}
+	}
+
+	// a2a is the front of a claim's agent on kagent's A2A gateway, which the
+	// Claude agent stack's graph runs in the claim's namespace
+	// (HolosAPI.claude, components/holos-api): an nginx whose pods carry
+	// podLabels, which the controller's NetworkPolicy admits from the
+	// claims' namespaces alone (components/kagent), and which forwards every
+	// request to the controller's port under path<namespace>/<agent>/, the
+	// gateway's route of one Agent (go/core/internal/a2agateway/http.go,
+	// HTTPPathPrefix). The controller authenticates each request as it does
+	// the UI's.
+	a2a: {
+		podLabels: "app.kubernetes.io/name": "kagent-a2a"
+		path:  "/agents/"
+		image: "docker.io/nginxinc/nginx-unprivileged:1.29.8-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6"
+		// port is nginx's, the image's unprivileged 8080.
+		port: 8080
+	}
 
 	// allowedGroups are the groups whose members may log in to kagent, as
 	// full paths, the form the ID token's groups claim carries

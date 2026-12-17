@@ -278,6 +278,21 @@ let DNSLabel = "[a-z0-9]([-a-z0-9]*[a-z0-9])?"
 	// alone.
 	holosAPI: *false | true
 
+	// kagent opts the claim in to kagent's agents in its namespace
+	// (components/kagent.cue, Kagent.claims): kagent's controller watches the
+	// namespace, its authorizer lets the claim's owners and editors use the
+	// agents there, Substrate's credential provider may resolve the
+	// agents' Secrets there through a Role the agent names, and the platform
+	// renders the claim's worker pool, of its runtime's sandbox class, that
+	// the agents' actors run on. The platform's Claude kinds
+	// (docs/claude-agent-stack.md) make their agents only in such a claim.
+	// They also need holosAPI, through which they are made. False by
+	// default. Each cluster the claim lands on must take kagent with its
+	// authorizer, since a claim's agents are kagent's tenants; otherwise it
+	// fails cue vet and the render with a sentence naming the
+	// claim, the cluster and what is wrong (claimKagent, collections.cue).
+	kagent: *false | true
+
 	// temporal opts the claim in to Temporal, the server the temporal
 	// component runs (the Temporal planning project): a Temporal namespace
 	// named for the claim, roles in it for the claim's owners, editors and

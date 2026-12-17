@@ -27,6 +27,15 @@ projects: "tax-assistant": {
 	// pod requests about 2.35 CPUs and 13.25 GiB and limits about 18.5 GiB,
 	// so one workspace fits beside the claim's other pods, under the cap
 	// marina raises for it (clusters.cue).
+	// Claude agents, made through the Holos API's Claude kinds
+	// (docs/claude-agent-stack.md), work its developers' items: kagent
+	// watches the namespace and admits its owners and editors to them. Their
+	// actors run on the microVM class, as choria's do: marina's gVisor
+	// workers take more than half a node, so a claim's copy of that pool
+	// would not fit (Kagent.pools, components/kagent.cue). Nothing else of the
+	// claim reads the class: holos-api's actors run on holos-api's own pool.
+	kagent: true
+	runtime: {name: "substrate", sandboxClass: "microvm"}
 	quota: {
 		"requests.cpu":    "4"
 		"requests.memory": "16Gi"

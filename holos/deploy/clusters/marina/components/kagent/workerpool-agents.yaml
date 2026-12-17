@@ -1,0 +1,31 @@
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  labels:
+    holos.run/project: choria
+  name: agents
+  namespace: choria
+spec:
+  replicas: 0
+  sandboxClasses:
+  - name: microvm
+  template:
+    nodeSelector:
+      node-restriction.kubernetes.io/sandbox-class: microvm
+  workerImage: ghcr.io/holos-run/substrate/ateworker-microvm:v0.0.0-holos.20261217.b3b3685@sha256:2612bb7af67b5b1040322c0fd4f27ef68ce4c236ce727718590fd4480656f9f5
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  labels:
+    holos.run/project: tax-assistant
+  name: agents
+  namespace: tax-assistant
+spec:
+  replicas: 0
+  sandboxClasses:
+  - name: microvm
+  template:
+    nodeSelector:
+      node-restriction.kubernetes.io/sandbox-class: microvm
+  workerImage: ghcr.io/holos-run/substrate/ateworker-microvm:v0.0.0-holos.20261217.b3b3685@sha256:2612bb7af67b5b1040322c0fd4f27ef68ce4c236ce727718590fd4480656f9f5

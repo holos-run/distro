@@ -5445,12 +5445,17 @@ CRD chart, and `kagent`, the main chart with the CUE-made objects beside it.
   oauth2-proxy, the ingress Gateway's pods; the tool server, the controller
   and the egress gateway. Anyone who may port-forward or exec into `kagent`
   bypasses this.
-- **The controller's RBAC** is `Role`s in `kagent` (the chart's
-  `rbac.namespaces`, `Kagent.claims`, which is empty), and it watches that
-  namespace alone: whoever reaches it acts with its rights, so the chart's
-  `ClusterRole`s, which read and write Secrets and ConfigMaps in every
-  namespace, would be theirs. The platform's Agents, Harnesses, ModelConfigs,
-  Secrets and placeholder pool are in `kagent`. The tool server's subchart is
+- **The controller's RBAC** is `Role`s in `kagent` and in the namespace of
+  each claim that opts in with `kagent: true` (the chart's `rbac.namespaces`,
+  `Kagent.claims`), and it watches those namespaces alone: whoever reaches it
+  acts with its rights, so the chart's `ClusterRole`s, which read and write
+  Secrets and ConfigMaps in every namespace, would be theirs. The platform's
+  Agents, Harnesses, ModelConfigs, Secrets and placeholder pool are in
+  `kagent`; a claim's are in its namespace, made by the Holos API's Claude
+  kinds (`docs/claude-agent-stack.md`), on the claim's own worker pool
+  (`Kagent.pools`). Where any claim opts in, only the platform's owners and
+  those claims' owners and editors may log in, and the authorizer gives each
+  claim's groups its namespace alone. The tool server's subchart is
   not scoped: its read-only role covers the cluster, so agents can read it.
 - **Exposure.** `kagent.treasury.bank.internal` is under the Gateway's
   wildcard. The `HTTPRoute` `kagent` sends every path to oauth2-proxy on 4180,

@@ -999,7 +999,7 @@ func TestAdmissionPolicies(t *testing.T) {
 	meta(widget)["name"] = "widgets.example.com"
 	widget["spec"].(map[string]any)["group"] = "example.com"
 	widget["spec"].(map[string]any)["names"] = map[string]any{"kind": "Widget", "plural": "widgets", "singular": "widget", "listKind": "WidgetList"}
-	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRDs of the kinds of app and the compositions they nest, and of the kinds of managed data service, and of the platform definitions beside them, apps.machines.holos.run, claims.machines.holos.run, machinesapis.machines.holos.run, layerapps.machines.holos.run, onyxpreviews.machines.holos.run, onyxlives.machines.holos.run, onyxstandalonev2s.machines.holos.run, persistencelayerv2s.machines.holos.run, managedpostgreses.machines.holos.run, managedvalkeys.machines.holos.run, postgresinstancegraphs.api.holos.run, valkeyinstancegraphs.api.holos.run, onyxworkspaces.workspaces.holos.run, and no other"})
+	check(write{name: "KRO creates another CRD", as: asKRO, method: "POST", obj: widget, refuse: "KRO generates the CRDs of the kinds of app and the compositions they nest, and of the kinds of managed data service, and of the platform definitions beside them, apps.machines.holos.run, claims.machines.holos.run, machinesapis.machines.holos.run, layerapps.machines.holos.run, onyxpreviews.machines.holos.run, onyxlives.machines.holos.run, onyxstandalonev2s.machines.holos.run, persistencelayerv2s.machines.holos.run, managedpostgreses.machines.holos.run, managedvalkeys.machines.holos.run, postgresinstancegraphs.api.holos.run, valkeyinstancegraphs.api.holos.run, claudetoolsgraphs.api.holos.run, claudeworkspacegraphs.api.holos.run, claudeagentgraphs.api.holos.run, onyxworkspaces.workspaces.holos.run, and no other"})
 	// and the CRDs of holos-api's data service graphs (HolosAPI.dataServices),
 	// which its guard entry names (KRO.generatedCRDs).
 	graphCRD := copyObject(appCRD)
@@ -1007,6 +1007,13 @@ func TestAdmissionPolicies(t *testing.T) {
 	graphCRD["spec"].(map[string]any)["group"] = "api.holos.run"
 	graphCRD["spec"].(map[string]any)["names"] = map[string]any{"kind": "PostgresInstanceGraph", "plural": "postgresinstancegraphs", "singular": "postgresinstancegraph", "listKind": "PostgresInstanceGraphList"}
 	check(write{name: "KRO creates holos-api's graph CRD", as: asKRO, method: "POST", obj: graphCRD})
+	// and those of the Claude kinds' graphs (HolosAPI.claude), namespaced.
+	claudeCRD := copyObject(appCRD)
+	meta(claudeCRD)["name"] = "claudeagentgraphs.api.holos.run"
+	claudeCRD["spec"].(map[string]any)["group"] = "api.holos.run"
+	claudeCRD["spec"].(map[string]any)["scope"] = "Namespaced"
+	claudeCRD["spec"].(map[string]any)["names"] = map[string]any{"kind": "ClaudeAgentGraph", "plural": "claudeagentgraphs", "singular": "claudeagentgraph", "listKind": "ClaudeAgentGraphList"}
+	check(write{name: "KRO creates the Claude agent's graph CRD", as: asKRO, method: "POST", obj: claudeCRD})
 	// and the Coder workspace's (KRO.platformCRDs).
 	workspaceCRD := copyObject(appCRD)
 	meta(workspaceCRD)["name"] = "onyxworkspaces.workspaces.holos.run"

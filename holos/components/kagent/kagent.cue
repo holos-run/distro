@@ -19,8 +19,9 @@ import (
 // roles in Substrate's database, substrate-db, and runs every agent as a
 // Substrate actor in the atespace of the agent's namespace: the kagent
 // atespace, on the platform's gVisor pool, which it selects by the pool's two
-// kagent.dev labels, through a placeholder pool of the same name here. It
-// dials the API
+// kagent.dev labels, through a placeholder pool of the same name here; and
+// each claim's that opts in (Kagent.claims), on a pool of its own (Kagent.pools,
+// below). It dials the API
 // server and the router over mutual TLS with its pod identity certificate,
 // whose SPIFFE ID the substrate component already trusts (Kagent.controller).
 //
@@ -37,7 +38,9 @@ import (
 //     cookie secret and the Secret oauth2-proxy reads;
 //   - the Anthropic key's copy from the platform secret anthropic-api-key,
 //     and the credential provider's grant to read it;
-//   - the NetworkPolicies and the route.
+//   - the NetworkPolicies and the route;
+//   - each claim's worker pool in ate-workers and its placeholder in the
+//     claim's namespace (Kagent.pools).
 //
 // The controller decodes bearer tokens without verifying them and has no
 // authorizer for users, so oauth2-proxy is the only way in and the network
@@ -295,8 +298,12 @@ let Values = {
 	// namespaces of the claims it runs agents for (Kagent.claims), sorted:
 	// Roles in each in place of ClusterRoles. It verifies no token and takes
 	// the namespace from the request, so cluster-wide its reads and writes of
-	// Secrets and ConfigMaps would be anyone's with a login. The platform
-	// renders no claim's agent, so the list is this namespace alone.
+	// Secrets and ConfigMaps would be anyone's with a login. A claim's
+	// Agents, Harness, ModelConfig and EgressPolicies are in the claim's
+	// namespace, which the Claude kinds' graphs make there
+	// (HolosAPI.claude), with its placeholder pool (below), and the
+	// controller has to watch them and the Secrets they name there; a claim
+	// that does not opt in is not watched.
 	// rbac.namespaces, not global.watchNamespaces, which the tool server's
 	// subchart would read too and scope its cluster-wide read to these
 	// namespaces.
@@ -456,6 +463,47 @@ _Resources: #Resources & {
 			replicas:    0
 			workerImage: S.images["ateworker-gvisor"]
 			sandboxClasses: [{name: S.workerPool.sandboxClass}]
+		}
+	}
+
+	// Each claim's pools (Kagent.pools, components/kagent.cue): the
+	// placeholder in the claim's namespace, which a Harness names, with the
+	// claim's class and no workers, and the claim's workers in ate-workers,
+	// the spec of its class's pool. Under microvm the placeholder takes the
+	// test pool's node selector, the class's admin label, which
+	// holos/rendertest holds every pool of the class to, a placeholder too;
+	// on gvisor it has none.
+	for C, P in K.pools {
+		WorkerPool: "\(K.placeholderName)-\(C)": {
+			metadata: {
+				name:      K.placeholderName
+				namespace: C
+				labels: "holos.run/project": C
+			}
+			spec: {
+				replicas:       0
+				workerImage:    P.source.spec.workerImage
+				sandboxClasses: P.source.spec.sandboxClasses
+				if P.class == S.microvm.sandboxClass {
+					template: nodeSelector: P.source.spec.template.nodeSelector
+				}
+			}
+		}
+		WorkerPool: (P.worker.name): {
+			metadata: {
+				namespace: P.worker.namespace
+				labels: P.worker.labels & {"holos.run/project": C}
+			}
+			spec: P.source.spec
+			// The copy takes the platform pool's replicas and resources.
+			// Where sizing.gvisorWorkerMemory gives each platform worker more
+			// than half a node, as on marina, the copy's workers would find no
+			// node with room and stay Pending, so the render refuses a gVisor
+			// claim there, with this field's conflict, until the copy is sized
+			// of its own: such a claim takes runtime microvm.
+			if P.class == S.workerPool.sandboxClass && Cluster.sizing.gvisorWorkerMemory != _|_ {
+				spec: gvisorClaimPoolCopiesPlatformWorkerMemory: true & false
+			}
 		}
 	}
 
@@ -724,7 +772,9 @@ _Resources: #Resources & {
 	// Substrate's egress gateway, through which sandboxed agents call the
 	// control plane back with actor tokens: the controlPlaneUrl, the A2A
 	// gateway and the kagent-api MCP server are all this port. oauth2-proxy
-	// forwards to the UI, and the tool server never calls it.
+	// forwards to the UI, and the tool server never calls it. Where kagent
+	// runs claims' agents, also each agent's A2A front in its claim's
+	// namespace (Kagent.a2a), whose callers bring their own token.
 	NetworkPolicy: "\(K.release)-controller": {
 		metadata: namespace: NS
 		spec: {
@@ -736,6 +786,14 @@ _Resources: #Resources & {
 					{
 						namespaceSelector: matchLabels: "kubernetes.io/metadata.name": S.namespace
 						podSelector: matchLabels: app:                                 "atenet-egress"
+					},
+					if len(K.claims) > 0 {
+						namespaceSelector: matchExpressions: [{
+							key:      "kubernetes.io/metadata.name"
+							operator: "In"
+							values:   K.claims
+						}]
+						podSelector: matchLabels: K.a2a.podLabels
 					},
 				]
 				ports: [{protocol: "TCP", port: K.controller.port}]

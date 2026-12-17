@@ -1,0 +1,23 @@
+apiVersion: api.holos.run/v1alpha1
+kind: Kind
+metadata:
+  name: claude-agent
+  namespace: holos-api
+spec:
+  description: A Claude agent in kagent that works Planboard items as pull requests,
+    on a Claude tools layer and a Claude workspace layer.
+  displayName: Claude agent
+  graph:
+    apiVersion: api.holos.run/v1alpha1
+    kind: ClaudeAgentGraph
+  role: agent
+  secretsGiven:
+  - description: The URL of the agent's A2A endpoint in the project's namespace.
+    name: agent
+    takerRoles:
+    - stack
+    values:
+    - name: AGENT_URL
+      valueFrom:
+        endpoint: true
+  type: Stack
