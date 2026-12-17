@@ -13,11 +13,12 @@ import (
 // rules without repeating them.
 //
 // The component fills the two buckets, platform and project, and takes its
-// BuildPlan's artifacts from artifacts, below, and from nowhere else. That is
-// the rule the buckets exist for (overview §3), because what a product renders
+// TaskSet's tasks from tasks, below, or a v1alpha6 BuildPlan's artifacts
+// from artifacts, and from nowhere else. That is the rule the buckets exist
+// for (overview §3), because what a product renders
 // decides who may change it. Nothing makes a component use this definition, so
-// a component that writes its own artifacts is a mistake for review to catch;
-// within it, the buckets are schema:
+// a component that writes its own tasks or artifacts is a mistake for review
+// to catch; within it, the buckets are schema:
 //
 //   - platform is everything outside the claim's namespace, and what the owner
 //     may not change in it: the objects of the platform's Application
@@ -36,24 +37,33 @@ import (
 //     a second one would overwrite it in the directory, as would an object
 //     of the claim's own manifests (projectManifests).
 //
-// An empty bucket renders no artifact, so a product that renders nothing leaves
-// no directory. The platform's Application still points at the OutputDir,
+// An empty bucket renders no tasks or artifact, so a product that renders
+// nothing leaves no directory. The platform's Application still points at the OutputDir,
 // though, and reports a ComparisonError for a path that does not exist, so a
 // product with a binding renders something into platform, as the project
 // component renders its ConfigMap for the same reason.
 //
 // The component's tags default to "", which is how `cue vet ./...` evaluates
-// its directory, so its artifacts belong under `if ProjectName != ""`, as the
+// its directory, so its tasks belong under `if ProjectName != ""`, as the
 // project component's are. That is also why cue vet cannot see what is in a
 // bucket: a refused object fails holos render platform, with exit 1. A component
 // that reads claim or values holds the instance in a let, since a literal
 // unified with this definition cannot refer to its fields:
 //
 //	let Read = #ProductComponent & {projectName: ProjectName, productName: ProductName}
-//	if ProjectName != "" {holos: spec: artifacts: (Read & {
+//	if ProjectName != "" {holos: spec: tasks: (Read & {
 //		platform: ConfigMap: x: data: repo: Read.values.repo.url
 //		project: {}
-//	}).artifacts}
+//	}).tasks}
+//
+// A v1beta1 component's project bucket must be empty: holos v0.108.1
+// writes a directory artifact whole, and refuses a v1beta1 artifact path
+// that another component declares, or that lies under or over one, and the
+// project component writes the claim's directory. A v1beta1 product whose
+// project bucket holds an object fails the render with a sentence that says
+// so (tasks, below). A product that fills it stays v1alpha6 and takes
+// artifacts, as product-planboard does, until the project component and it
+// can share the directory.
 #ProductComponent: {
 	// projectName and productName are the component's tags.
 	projectName: string
@@ -125,7 +135,7 @@ import (
 	// Deployment labelled as the login's oauth2-proxy would join its
 	// endpoints. One that does fails the render, the sentence naming the
 	// claim's file and the product's object conflicting with a fixed one in
-	// the artifacts.
+	// the tasks or the artifacts.
 	let Impersonation = (#ManifestImpersonation & {
 		claim:     projectName
 		owner:     "product \(productName)"
@@ -135,9 +145,25 @@ import (
 		]
 	}).all
 
-	// The buckets' artifacts. Each artifact of a BuildPlan writes its
-	// intermediate files into one temporary directory (#ResourcesArtifact), so
-	// the second names its own file.
+	// The buckets' tasks, for a v1beta1 component: resources, slice and
+	// deploy for platform (#ResourcesTasks). An object in project, and
+	// impersonation, if any, are each a task that is a sentence, which fails
+	// the render with it.
+	tasks: {
+		if len(Impersonation) > 0 {
+			impersonation: "the claim's own manifests would pass for the product's objects" & strings.Join(Impersonation, "; ")
+		}
+		if len([for KIND in platform for O in KIND {O}]) > 0 {
+			(#ResourcesTasks & {resources: platform}).tasks
+		}
+		if len([for KIND in project for O in KIND {O}]) > 0 {
+			"project-bucket": "product \(productName) puts objects in the project bucket, which a v1beta1 product cannot render: the project component writes the claim's directory, and holos refuses a second artifact there; keep the component v1alpha6 (components/product.cue)"
+		}
+	}
+
+	// The buckets' artifacts, for a v1alpha6 component. Each artifact of a
+	// BuildPlan writes its intermediate files into one temporary directory
+	// (#ResourcesArtifact), so the second names its own file.
 	artifacts: [
 		if len(Impersonation) > 0 {
 			"the claim's own manifests would pass for the product's objects" & strings.Join(Impersonation, "; ")

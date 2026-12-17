@@ -341,7 +341,7 @@ if ProjectName != "" {
 		env:    JobEnv
 	}
 
-	holos: spec: artifacts: (Read & {
+	holos: spec: tasks: (Read & {
 		platform: {
 			// Public, so atelet pulls with no pull secret, as demo/echo is. Orphan,
 			// as the claim's Organization is, so removing the binding leaves the
@@ -402,5 +402,5 @@ if ProjectName != "" {
 			}
 		}
 		project: {}
-	}).artifacts
+	}).tasks
 }
