@@ -9843,8 +9843,10 @@ kubectl -n istio-ingress delete listenerset.gateway.networking.k8s.io,certificat
   ingress-project-<name> --ignore-not-found
 kubectl -n istio-ingress delete secret ingress-project-<name>-tls --ignore-not-found
 # Its owners' and editors' kubectl sign-in, where the authenticator's
-# groupGrants gate is on (claim.cue).
-kubectl -n seabank-authenticator delete groupgrant project-<name> --ignore-not-found
+# groupGrants gate is on (claim.cue). Admission policy app-groupgrants lets
+# only Argo CD and KRO delete it, as app-atespaces does the Atespace.
+kubectl -n seabank-authenticator delete groupgrant project-<name> --ignore-not-found \
+  --as=system:serviceaccount:argocd:argocd-application-controller
 kubectl delete certificaterequestpolicy project-<name> ingress-project-<name> --ignore-not-found
 kubectl delete clusterrolebinding,clusterrole --ignore-not-found \
   approver-policy:project-<name> approver-policy:ingress-project-<name> \
