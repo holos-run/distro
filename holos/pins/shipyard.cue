@@ -208,7 +208,6 @@ pins: shipyard: {
 		version:           "0.23.1"
 		digest:            "sha256:07402d4f19ce8b8d3dd8f551fbcc02a3e0f1b56fef7cf33ce6249468632e317f"
 		authorizationMode: "kubernetes"
-		consoleRights:     "shadow"
 	}
 
 	start: {
