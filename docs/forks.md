@@ -32,9 +32,9 @@ The forks are public, since a fork of a public repository cannot be private.
 | holos-run/flyctl | `holos-2026-12-09`, and `holos` | `0ada45179918cfe14513be3deb41046d738fb397` |
 | holos-run/onyx-foss | `holos` | `34bc14633795d55003027362b458554b7c81a477` |
 
-kagent has two rows because a kagent bump moves one cluster at a time: marina
-pins `92142503` on `holos-2026-12-16`, and every other cluster still pins
-`c1dbae1b` on `holos-2026-11-25`.
+kagent has two rows because a kagent bump moves one cluster at a time:
+cartography still pins `c1dbae1b` on `holos-2026-11-25`, and every other
+cluster pins `92142503` on `holos-2026-12-16`.
 
 No cluster pins flyctl or onyx-foss. The flyctl row names the commit a person
 builds the demo's `fly` from, and the onyx-foss row the branch a person deploys
@@ -74,10 +74,10 @@ dependencies support Kubernetes 0.38. Until then, read the changes to
 `api/ateapi/v1` on each Substrate bump: the two must stay compatible on the
 wire.
 
-The kagent pin is the commit kagent's images are built from. marina's,
-`92142503` on `holos-2026-12-16`, is upstream's tag v1.0.2,
+The kagent pin is the commit kagent's images are built from. Every cluster's
+but cartography's, `92142503` on `holos-2026-12-16`, is upstream's tag v1.0.2,
 `f718be28e078327d30153460bdda8457232daa05`, with the commits described below.
-The others', `c1dbae1b` on `holos-2026-11-25`, is upstream's tag v1.0.1,
+cartography's, `c1dbae1b` on `holos-2026-11-25`, is upstream's tag v1.0.1,
 `558e3d761d8ed2b0d23bfef1867a9d1915210121`, with the replace commit alone. Each
 is cut from a tag rather than the upstream head: the tag is what upstream
 released and tested, against kagent-dev's Substrate v1.0.0. The pairing with
@@ -85,8 +85,8 @@ this Substrate pin is the distro's own, which upstream does not test.
 
 v1.0.2's four backports change kagent's Python packages, the UI's nginx, and
 the chart, which gains `ui.enabled`. None changes the CRDs, the Go harness
-images or `setup.sql`, so marina keeps v1.0.1's harness and sandbox guest images
-(`pins.kagent.upstream`).
+images or `setup.sql`, so every cluster keeps v1.0.1's harness and sandbox guest
+images (`pins.kagent.upstream`).
 
 A pin is always a full commit SHA in a fork, never a tag or a branch name. A
 branch moves and a tag can be moved, so neither says what was built.
