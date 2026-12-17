@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "579744916c6c41dec9c9ae9d5f6a585a60f4b05f3f0540a34d04d464627aa3fd",
+  "tree": "ef2ffa4b4c285f22b035ce7370b46d1dce044a9cc8af10f93a691c6d210499af",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -42246,7 +42246,7 @@
     {
       "path": "clusters/treasury/components/kagent/configmap-kagent-builtin-prompts.yaml",
       "digest": {
-        "sha256": "5b7423d862019eba48f2bbb65f949aa75c682e5572603d204c9308f178a86df8"
+        "sha256": "0217c801a495fbeeba978d180e0c3ad58083c9c31298e426bfe7cb11dc2c8ed1"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42254,7 +42254,7 @@
     {
       "path": "clusters/treasury/components/kagent/configmap-kagent-controller.yaml",
       "digest": {
-        "sha256": "fc01ac6acd2064c165242741c62ef73a3267ebc23d40a4f6a0f97ab64f9c2b16"
+        "sha256": "35ff44f71df96d27a22b23fb0712d1734b6b20db214359229f8411c8a8bef16b"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42270,7 +42270,7 @@
     {
       "path": "clusters/treasury/components/kagent/configmap-kagent-oauth2-proxy-templates.yaml",
       "digest": {
-        "sha256": "5a6a9d3c75523cebe765f7ff6363615c312b52c4b32dd968a651273670846c25"
+        "sha256": "2aac41faede6c29bb1bba3ace30eee986361c41fb9a678db6419bbb65b231150"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42286,7 +42286,7 @@
     {
       "path": "clusters/treasury/components/kagent/configmap-kagent-ui-config.yaml",
       "digest": {
-        "sha256": "95682a3913ba07ad8479650e16d1907f5c514d052e6aba730c8e1f87e638e82b"
+        "sha256": "b119a63d371b9a639426534f9e413a23ec24f07352f8b5a0201c2add712143f0"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42294,7 +42294,7 @@
     {
       "path": "clusters/treasury/components/kagent/configmap-kagent-ui.yaml",
       "digest": {
-        "sha256": "5540ad4f348e641a363018b1c45cbf7f772c8672b131426fed3784c8036e7ad4"
+        "sha256": "152baf6ddc82a07f8fae9b90360ff84aedc046b3b15e6d5bae1b8bdf517c6ae8"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42302,7 +42302,7 @@
     {
       "path": "clusters/treasury/components/kagent/deployment-kagent-controller.yaml",
       "digest": {
-        "sha256": "8eda540e94f9c47978940936ef1aec269018d39ddfce68f28a0298ac32b26f37"
+        "sha256": "0aee6067601e2ab3bbc813ec02a8fc98446a5810ffa7041dd7a0a255d6a71e2f"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42326,7 +42326,7 @@
     {
       "path": "clusters/treasury/components/kagent/deployment-kagent-ui.yaml",
       "digest": {
-        "sha256": "da3cc78c7e15604ac4af1cec9d9c167907b9f286f37f684ae0f7d17656f30947"
+        "sha256": "45f38c0268832dd9aeed2c321880ba7e0c5a757c9cf4a4d052088c7154e275cc"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42398,7 +42398,7 @@
     {
       "path": "clusters/treasury/components/kagent/modelconfig-default-model-config.yaml",
       "digest": {
-        "sha256": "90b402490edb7bce81437c1708d594f333bfd9fa39d41bffab192f4ca0e568b8"
+        "sha256": "828ce4d54ff08948fcc8a8f70a7ed3d17fc59bcf41256a818a23fdba402254d6"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42478,7 +42478,7 @@
     {
       "path": "clusters/treasury/components/kagent/remotemcpserver-kagent-api.yaml",
       "digest": {
-        "sha256": "acbe7e1d9d621bf06d05d226284f011b142f808ecda3ce3ac0080aad78f2bfd8"
+        "sha256": "43bc09e3a2780361127e8938dc482bdf4586c6434a538a3ad910680a9366cf3f"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42486,7 +42486,7 @@
     {
       "path": "clusters/treasury/components/kagent/remotemcpserver-kagent-tool-server.yaml",
       "digest": {
-        "sha256": "bb1c0fe303818e73fc0778ceb51063296691a79f08349b1edfa867c6c64edb9e"
+        "sha256": "92d4c4f28680e27d6065e0e0f1f7dd96e7fc6ba799664bf1f0b6fd62b2ca35a8"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42518,7 +42518,7 @@
     {
       "path": "clusters/treasury/components/kagent/role-kagent-leader-election-role.yaml",
       "digest": {
-        "sha256": "3ebba701d6f443882c84759a450bd1708a268795939e1cb7aec0b5e8c382600f"
+        "sha256": "b8b2da283227dfef50f22deb74aae93952f0bd45268df8ebfe59f6fb42d5ddb6"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42526,7 +42526,7 @@
     {
       "path": "clusters/treasury/components/kagent/role-kagent-management-role.yaml",
       "digest": {
-        "sha256": "658a3363460afc33b91f7593b248905cb23c7dec414e79a93dbbc11ff64de649"
+        "sha256": "45d1fa8d2d552d8f3ae15d321a92b955f0c7bc989c0ae18ef53dcccf560faee5"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42542,7 +42542,7 @@
     {
       "path": "clusters/treasury/components/kagent/role-kagent-reconciliation-role.yaml",
       "digest": {
-        "sha256": "2b36c6394b92f366c9bf28096bf1635696fd502307668003425a53b53095cc19"
+        "sha256": "f32c181a29998788f671578376e66bfbc9e05add7c86782482ece3f23218a8e1"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42574,7 +42574,7 @@
     {
       "path": "clusters/treasury/components/kagent/rolebinding-kagent-leader-election-rolebinding.yaml",
       "digest": {
-        "sha256": "6ade14726fb6dc8055ab8d37f9b34dda729b0d8cb3f8484cfe3e1a2a4a416ad9"
+        "sha256": "c53ad586e67b89d9172af90bcc19fbb3b433d4af914a921d193263d46334d885"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42582,7 +42582,7 @@
     {
       "path": "clusters/treasury/components/kagent/rolebinding-kagent-management-rolebinding.yaml",
       "digest": {
-        "sha256": "d2a48c62a4cb91d935b86c9ec6a364fd37355525f1e9a542a4b582acb122679c"
+        "sha256": "9ece5fc3139467d5c25def89ef093293e52a80118a3b024e2a6a51280c01a61d"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42598,7 +42598,7 @@
     {
       "path": "clusters/treasury/components/kagent/rolebinding-kagent-reconciliation-rolebinding.yaml",
       "digest": {
-        "sha256": "0e9d15d52bd0b41a71959a85d4b86c4af2f7275b766995be12ea4e163dcf9b7a"
+        "sha256": "029a274aba187e1f80eb370776eb42660e1d9b6af31729d4ce5127bfb1abb789"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42630,7 +42630,7 @@
     {
       "path": "clusters/treasury/components/kagent/service-kagent-controller.yaml",
       "digest": {
-        "sha256": "140ac368b71e3148a0c3038f0c7c294a8dff2b165c10e0fdd716f61d5669dc4f"
+        "sha256": "52272ff87c541c6bb0407c02affc41c7b6195ef1ab67b24cf205c20f932b3e36"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42662,7 +42662,7 @@
     {
       "path": "clusters/treasury/components/kagent/service-kagent-ui.yaml",
       "digest": {
-        "sha256": "9d661cb7d99e50fa4210ee2ac83a79b3d59618ac438807b05492539497cae614"
+        "sha256": "b3194374ddbeaa76262b40c407a2f3f1a0d9c034ddc50899ea3c0ca6a1ca3303"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42670,7 +42670,7 @@
     {
       "path": "clusters/treasury/components/kagent/serviceaccount-kagent-controller.yaml",
       "digest": {
-        "sha256": "a9de5a2d5eab836c7de5e63bc8a607b9e20ebb1ac75d5b8e512881133881b265"
+        "sha256": "d881418dc3b7a7a23a2ff80ce77285ad6f571d0c41a499d49fe17ded45fb0a27"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -42718,7 +42718,7 @@
     {
       "path": "clusters/treasury/components/kagent/serviceaccount-kagent-ui.yaml",
       "digest": {
-        "sha256": "0ef684570e70d80ff22598ecf2781fd2d773452f60141143b7d3952a206fb463"
+        "sha256": "3216be743dc470b87f69a21f40a729df5b5a144089d680bcb324f71a96c7fe2b"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
