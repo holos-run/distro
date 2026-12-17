@@ -3663,14 +3663,17 @@ renders the rest.
 - **Its RBAC.** Two ClusterRoles, each `get`, `list`, `create`, `update`
   and `delete`. `secrets-manager`, on `namespaces`, is bound cluster wide,
   since organizations and projects are Namespaces the server may make at
-  runtime. `secrets-manager-secrets`, on `secrets`, is bound only by a
-  `RoleBinding` in each project namespace git renders, beside the
+  runtime. Before 0.23.0, `secrets-manager-secrets`, on `secrets`, is bound
+  only by a `RoleBinding` in each project namespace git renders, beside the
   namespace, so in `seabank-prj-platform` alone for now: the server reads and
   writes Secrets only in project namespaces, which in this distro come from
   git. The cost is that a project made in the UI has no access to its
-  secrets until git adds its `RoleBinding`. A ProjectClaim renders no
-  Secrets Manager project yet (interview Q64); rendering one for each claim
-  is the tech debt item secrets-manager-project-for-each-projectclaim. The
+  secrets until git adds its `RoleBinding`. From 0.23.0 the release's
+  `secrets-manager-console-secrets` takes its place, and the controller
+  (Secrets Manager RBAC, below) binds it, by a `RoleBinding` of that name, in
+  every project namespace, made in git or in the UI, in every mode. A
+  ProjectClaim renders no Secrets Manager project yet (interview Q64);
+  rendering one for each claim is the tech debt item secrets-manager-project-for-each-projectclaim. The
   namespace writes are still cluster wide: the
   ServiceAccount may update or delete any Namespace, and deleting one
   deletes everything in it. A `ValidatingAdmissionPolicy` holding them to
@@ -3740,12 +3743,13 @@ as Platform. Their annotations are the server's grants, JSON lists:
   owner too.
 
 Beside the project is `RoleBinding` `secrets-manager-secrets`, which lets
-the server work with its Secrets (Its RBAC, above).
+the server work with its Secrets (Its RBAC, above); from 0.23.0 git renders
+none, and the controller binds `secrets-manager-console-secrets` there.
 
 Both are `SecretsManager.git` (`components/secrets-manager.cue`), the
 organizations and projects git owns, with their names, display names,
 descriptions and grants: one added there is rendered the same way, a project
-with its `secrets-manager-secrets`, and from 0.22.0 it is one of the
+with its `secrets-manager-secrets` before 0.23.0, and from 0.22.0 it is one of the
 Namespaces Argo CD may share from git (Secrets Manager RBAC, below).
 
 Both namespaces carry `Prune=false,Delete=false`: the project's secrets are
@@ -3843,7 +3847,8 @@ kubectl -n secrets-manager get httproute secrets-manager \
   -o jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].status}'   # True
 kubectl -n keycloak get referencegrants.security.holos.run
 kubectl get ns -L holos.run/resource-type,holos.run/organization -l app.kubernetes.io/managed-by=holos.run
-kubectl -n seabank-prj-platform get rolebinding secrets-manager-secrets
+kubectl -n seabank-prj-platform get rolebinding secrets-manager-secrets           # before 0.23.0
+kubectl -n seabank-prj-platform get rolebinding secrets-manager-console-secrets   # from 0.23.0
 curl -s --cacert root.pem -o /dev/null -w '%{http_code}\n' https://secrets.$domain/          # 200
 curl -s --cacert root.pem -o /dev/null -w '%{http_code}\n' https://secrets.$domain/metrics   # 500
 kubectl -n secrets-manager exec deploy/secrets-manager -- /bin/secrets-manager --version           # the pinned release
@@ -3942,8 +3947,14 @@ and the component is as above.
   listener for the console selects them. Metrics are HTTPS on 8443, behind
   `Service` `secrets-manager-controller`, to a token allowed `get` on
   `/metrics` (`secrets-manager-controller-metrics-reader`, bound to no one:
-  the platform has no Prometheus). In the annotations mode it writes
-  nothing, but still deletes a `RoleBinding` past its `holos.run/expires`.
+  the platform has no Prometheus). In the annotations mode it writes no
+  grant, but still deletes a `RoleBinding` past its `holos.run/expires`.
+  From 0.23.0, in every mode, it binds the console's rights on Secrets,
+  `secrets-manager-console-secrets`, to `--console-user`, the param's
+  `consoleServiceAccount`, by a `RoleBinding` of that name in each project
+  Namespace, and holds `bind` on that ClusterRole alone; the controller
+  fence allows that binding and no other of it, and a person may not bind
+  it.
 - **The console.** Beside its flags above, `--organization-prefix`,
   `--project-prefix` and `--metadata-domain`, set as the param has them;
   `--authorization-mode`, the ceiling; `--policy-namespace` and
@@ -3959,7 +3970,10 @@ and the component is as above.
   between shadow and kubernetes (Moving the mode, below): annotations' and
   shadow's are the two ClusterRoles of Its RBAC, above, with `patch` added
   for `migrate --reverse`; kubernetes' are `list namespaces` alone, and no
-  `secrets-manager-secrets` ClusterRole or `RoleBinding`.
+  ClusterRole on Secrets (`secrets-manager-secrets`, or from 0.23.0
+  `secrets-manager-console-secrets`) and no `RoleBinding` of it from git.
+  From 0.23.0 the controller's `RoleBinding`s of it stay, and grant nothing
+  while the ClusterRole is gone.
 - **Org creators.** `ClusterRoleBinding`s `holos-org-creator` and
   `holos-namespace-creator` bind those ClusterRoles to the groups of
   `SecretsManager.orgCreators`, as the authenticator names them: the list
@@ -4100,13 +4114,13 @@ one step at a time, each in a change of its own:
       old console pods, whose ceiling is `shadow`, keep deciding from the
       annotations with the ServiceAccount's rights until the rollout
       replaces them. Without `consoleRights` the same sync would take those
-      rights from them, and the `secrets-manager-secrets` `RoleBinding`s are
-      in another `Application`, `management-namespaces`, which no sync wave
-      orders against the console's rollout. Wait for
+      rights from them, and before 0.23.0 the `secrets-manager-secrets`
+      `RoleBinding`s are in another `Application`, `management-namespaces`,
+      which no sync wave orders against the console's rollout. Wait for
       `kubectl -n secrets-manager rollout status deploy/secrets-manager`.
    2. `consoleRights` unset. The ServiceAccount keeps `list namespaces`
-      alone, and Argo CD prunes `secrets-manager-secrets` and its
-      `RoleBinding`s.
+      alone, and Argo CD prunes the ClusterRole on Secrets, and before 0.23.0
+      git's `RoleBinding`s of it.
    3. Delete the controller's `migration-` bindings of git's grants, which
       the shadow mode wrote and the kubernetes mode never deletes, in
       `SecretsManager.git`'s Namespaces alone, the param's
@@ -4150,9 +4164,12 @@ Never set the marker by hand either. The way down, a step at a time:
 2. **The console's rights back.** `consoleRights: "shadow"`, the mode still
    `kubernetes`, and let it sync. The ServiceAccount gets `patch` on
    Namespaces and Secrets, which `--reverse` writes the share annotations
-   with, impersonating it, and `secrets-manager-secrets` and its
-   `RoleBinding`s, which the console calls the API with once it follows the
-   marker down. The console still runs in `kubernetes`.
+   with, impersonating it, and the ClusterRole on Secrets, which the console
+   calls the API with once it follows the marker down: before 0.23.0
+   `secrets-manager-secrets`, with git's `RoleBinding`s of it in the projects
+   git owns alone, so `--reverse` cannot write the Secrets of a project made
+   in the console; from 0.23.0 `secrets-manager-console-secrets`, which the
+   controller has bound in every project all along. The console still runs in `kubernetes`.
 3. **Pause Argo CD, and stop the console.** The marker is in git, so
    `secrets-manager`'s self-heal would put `kubernetes` back over the
    `shadow` `--reverse` writes, and the console, whose ceiling is still

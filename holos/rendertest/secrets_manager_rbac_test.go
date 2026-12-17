@@ -43,13 +43,18 @@ import (
 //     of secretsManager.consoleRights, the mode where it is unset: with the
 //     kubernetes mode's, list namespaces alone and nothing on Secrets; with
 //     the others', every write of Namespaces, patch for migrate --reverse,
-//     and secrets-manager-secrets in each project git owns;
+//     and the ClusterRole of its rights on Secrets: before 0.23.0
+//     secrets-manager-secrets, bound in each project git owns, and from it
+//     secrets-manager-console-secrets, which git binds nowhere and the
+//     controller binds in every project, as its --console-user, the param's
+//     console, with bind on that ClusterRole alone;
 //   - in the kubernetes mode each grant of those Namespaces is also a
 //     RoleBinding of a holos role to the subject the authenticator names
 //     (TestSecretsManagerGitGrants).
 //
-// No committed render pins 0.22.0 yet; TestSecretsManagerRBACRender renders
-// one in each mode and checks it the same way.
+// TestSecretsManagerRBACRender renders rbacVersion in each mode, and
+// rbacPrevVersion in the annotations and shadow modes, and checks each the
+// same way.
 func TestSecretsManagerRBAC(t *testing.T) {
 	clusters, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*"))
 	if err != nil {
@@ -225,6 +230,29 @@ func checkSecretsManagerRBAC(t *testing.T, dir string, names oidcNames, consoleR
 	if sa != "secrets-manager-controller" {
 		t.Errorf("the controller runs as %s, want secrets-manager-controller, which the controller fence policy names", sa)
 	}
+
+	// From 0.23.0 the controller binds the console's rights on Secrets,
+	// secrets-manager-console-secrets, in every project, as its
+	// --console-user, the param's console, and holds bind on that
+	// ClusterRole alone, in every mode.
+	bindsConsole := major > 0 || minor >= 23
+	secretsRole, otherRole := "secrets-manager-secrets", "secrets-manager-console-secrets"
+	if bindsConsole {
+		secretsRole, otherRole = otherRole, secretsRole
+	}
+	consoleUser, ok := cargs["--console-user"]
+	var bindsRole bool
+	for _, r := range field(find(docs, "ClusterRole", sa), "rules").([]any) {
+		if slices.Contains(strs(field(r, "resourceNames")), secretsRole) {
+			bindsRole = slices.Equal(strs(field(r, "verbs")), []string{"bind"})
+		}
+	}
+	switch {
+	case bindsConsole && (consoleUser != field(param, "data", "consoleServiceAccount") || !bindsRole):
+		t.Errorf("the controller's --console-user is %q and it may bind %s %v, want the param's console, %v, and bind alone", consoleUser, secretsRole, bindsRole, field(param, "data", "consoleServiceAccount"))
+	case !bindsConsole && (ok || bindsRole):
+		t.Errorf("before 0.23.0 the controller has --console-user %v and may bind %s %v, want neither", ok, secretsRole, bindsRole)
+	}
 	podLabels, _ := field(controller, "spec", "template", "metadata", "labels").(map[string]any)
 	selects := func(selector any) bool {
 		sel, _ := selector.(map[string]any)
@@ -275,17 +303,20 @@ func checkSecretsManagerRBAC(t *testing.T, dir string, names oidcNames, consoleR
 	// The console's rights are the overlay of consoleRights, the mode where
 	// it is unset: list namespaces alone in the kubernetes mode, and in the
 	// others, or with shadow's rights in the kubernetes mode, read and write
-	// Namespaces, with patch for migrate --reverse, and secrets-manager-secrets,
-	// bound in each project git owns.
+	// Namespaces, with patch for migrate --reverse, and secretsRole, bound
+	// in each project git owns before 0.23.0 and by git nowhere from it.
 	rights := cmp.Or(consoleRights, mode)
 	if rights != mode && (mode != "kubernetes" || rights != "shadow") {
 		t.Fatalf("consoleRights is %s in the %s mode, which cue vet refuses", rights, mode)
 	}
-	secrets := find(docs, "ClusterRole", "secrets-manager-secrets")
+	secrets := find(docs, "ClusterRole", secretsRole)
+	if find(docs, "ClusterRole", otherRole) != nil {
+		t.Errorf("renders ClusterRole %s, want %s", otherRole, secretsRole)
+	}
 	rules := field(find(docs, "ClusterRole", consoleSA), "rules")
 	var bound []string
-	for _, d := range managed {
-		if d["kind"] == "RoleBinding" && field(d, "roleRef", "name") == "secrets-manager-secrets" {
+	for _, d := range slices.Concat(managed, docs) {
+		if ref := field(d, "roleRef", "name"); d["kind"] == "RoleBinding" && (ref == secretsRole || ref == otherRole) {
 			bound = append(bound, field(d, "metadata", "namespace").(string))
 		}
 	}
@@ -299,19 +330,22 @@ func checkSecretsManagerRBAC(t *testing.T, dir string, names oidcNames, consoleR
 	if rights == "kubernetes" {
 		want := []any{map[string]any{"apiGroups": []any{""}, "resources": []any{"namespaces"}, "verbs": []any{"list"}}}
 		if secrets != nil || len(bound) > 0 || !reflect.DeepEqual(rules, want) {
-			t.Errorf("with the kubernetes mode's rights the console holds %v, secrets-manager-secrets is rendered %v and bound in %v, want list namespaces alone", rules, secrets != nil, bound)
+			t.Errorf("with the kubernetes mode's rights the console holds %v, %s is rendered %v and bound in %v, want list namespaces alone", rules, secretsRole, secrets != nil, bound)
 		}
 		return
+	}
+	if bindsConsole {
+		projects = nil
 	}
 	want := []any{map[string]any{"apiGroups": []any{""}, "resources": []any{"namespaces"}, "verbs": []any{"get", "list", "create", "update", "patch", "delete"}}}
 	if !reflect.DeepEqual(rules, want) {
 		t.Errorf("with the %s mode's rights the console holds %v on namespaces, want %v", rights, rules, want)
 	}
 	if secrets == nil || !slices.Contains(strs(field(field(secrets, "rules").([]any)[0], "verbs")), "patch") {
-		t.Errorf("with the %s mode's rights secrets-manager-secrets is %v, want it with patch", rights, secrets)
+		t.Errorf("with the %s mode's rights %s is %v, want it with patch", rights, secretsRole, secrets)
 	}
-	if !slices.Equal(bound, projects) || len(projects) == 0 {
-		t.Errorf("with the %s mode's rights secrets-manager-secrets is bound in %v, want each project git owns, %v", rights, bound, projects)
+	if !slices.Equal(bound, projects) || len(projects) == 0 && !bindsConsole {
+		t.Errorf("with the %s mode's rights git binds %s in %v, want %v", rights, secretsRole, bound, projects)
 	}
 }
 
@@ -510,16 +544,19 @@ func TestSecretsManagerVendor(t *testing.T) {
 }
 
 // rbacCluster is the cluster TestSecretsManagerRBACRender and
-// TestSecretsManagerModePins pin, in a copy of the module, to the first
-// release with authorization modes, rbacVersion, or to one before it,
-// rbacOldVersion, and holos-authenticator to a release with the console's
-// Backend, rbacAuthenticator, or to one before it, rbacOldAuthenticator, each
-// at its index digest. Both pins are set whatever the cluster pins, so the
-// tests hold as its pins move.
+// TestSecretsManagerModePins pin, in a copy of the module, to the newest
+// release with authorization modes, rbacVersion, the first, rbacPrevVersion,
+// whose controller does not bind the console's rights on Secrets, or one
+// before them, rbacOldVersion, and holos-authenticator to a release with the
+// console's Backend, rbacAuthenticator, or to one before it,
+// rbacOldAuthenticator, each at its index digest. Both pins are set whatever
+// the cluster pins, so the tests hold as its pins move.
 const (
 	rbacCluster                = "tidepool"
-	rbacVersion                = "0.22.0"
-	rbacDigest                 = "sha256:3d16971cb710c81deb473f5bcce28976a32aefe54429a45e270869d86b254442"
+	rbacVersion                = "0.23.0"
+	rbacDigest                 = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+	rbacPrevVersion            = "0.22.0"
+	rbacPrevDigest             = "sha256:3d16971cb710c81deb473f5bcce28976a32aefe54429a45e270869d86b254442"
 	rbacAuthenticator          = "0.25.1"
 	rbacAuthenticatorDigest    = "sha256:785901ea6ec62f7db82fd818a5667bec5e26d1ca4299b33f69507805fbd8e1cf"
 	rbacOldVersion             = "0.20.0"
@@ -528,12 +565,11 @@ const (
 	rbacOldAuthenticatorDigest = "sha256:9501a38c3a1ade0d0824cdc0c52f18123038cac67e0e11a394d9f3262ee07d06"
 )
 
-// rbacPins is rbacCluster's file of pins with secretsManager at rbacVersion
-// where release is true, and at rbacOldVersion, a release before the
-// authorization modes, where it is false, with fields, CUE, added
+// rbacPins is rbacCluster's file of pins with secretsManager at release,
+// rbacVersion, rbacPrevVersion or rbacOldVersion, with fields, CUE, added
 // to it, and holosAuthenticator at rbacAuthenticator where authenticator is
 // true, and at rbacOldAuthenticator where it is false.
-func rbacPins(t *testing.T, release, authenticator bool, fields ...string) string {
+func rbacPins(t *testing.T, release string, authenticator bool, fields ...string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("..", "pins", rbacCluster+".cue"))
 	if err != nil {
@@ -548,11 +584,15 @@ func rbacPins(t *testing.T, release, authenticator bool, fields ...string) strin
 		return b
 	}
 	cur := block("secretsManager")
-	smVersion, smDigest := rbacOldVersion, rbacOldDigest
-	if release {
-		smVersion, smDigest = rbacVersion, rbacDigest
+	smDigest, ok := map[string]string{
+		rbacVersion:     rbacDigest,
+		rbacPrevVersion: rbacPrevDigest,
+		rbacOldVersion:  rbacOldDigest,
+	}[release]
+	if !ok {
+		t.Fatalf("no digest of secrets-manager %s", release)
 	}
-	next := fmt.Sprintf("\n\tsecretsManager: {\n\t\tversion: %q\n\t\tdigest: %q\n\t}\n", smVersion, smDigest)
+	next := fmt.Sprintf("\n\tsecretsManager: {\n\t\tversion: %q\n\t\tdigest: %q\n\t}\n", release, smDigest)
 	if len(fields) > 0 {
 		next = strings.TrimSuffix(next, "\t}\n") + "\t\t" + strings.Join(fields, "\n\t\t") + "\n\t}\n"
 	}
@@ -570,9 +610,10 @@ func rbacPins(t *testing.T, release, authenticator bool, fields ...string) strin
 // TestSecretsManagerRBACRender renders, in a copy of the module,
 // rbacCluster with the Secrets Manager at rbacVersion in each authorization
 // mode, and in the kubernetes mode with shadow's console rights, the step of
-// a move between the two, and checks each render as TestSecretsManagerRBAC
-// and TestSecretsManagerGitGrants check the committed ones, which pin no
-// release with the modes yet: the gated objects, the param and its marker,
+// a move between the two, and at rbacPrevVersion in the annotations and
+// shadow modes, and checks each render as TestSecretsManagerRBAC and
+// TestSecretsManagerGitGrants check the committed ones, whatever releases
+// those pin: the gated objects, the param and its marker,
 // the controller, the org creators as the authenticator names them, unprefixed
 // before holos-authenticator 0.25.0 and oidc: from it, the console's rights,
 // and git's grants as RoleBindings in the kubernetes mode alone.
@@ -588,13 +629,15 @@ func TestSecretsManagerRBACRender(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		name, mode, consoleRights string
-		authenticator             bool
+		name, version, mode, consoleRights string
+		authenticator                      bool
 	}{
 		{name: "annotations", mode: "annotations"},
 		{name: "shadow", mode: "shadow", authenticator: true},
 		{name: "kubernetes", mode: "kubernetes", authenticator: true},
 		{name: "kubernetes with shadow's rights", mode: "kubernetes", consoleRights: "shadow", authenticator: true},
+		{name: "annotations at " + rbacPrevVersion, version: rbacPrevVersion, mode: "annotations"},
+		{name: "shadow at " + rbacPrevVersion, version: rbacPrevVersion, mode: "shadow", authenticator: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var fields []string
@@ -604,7 +647,7 @@ func TestSecretsManagerRBACRender(t *testing.T) {
 			if tc.consoleRights != "" {
 				fields = append(fields, fmt.Sprintf("consoleRights: %q", tc.consoleRights))
 			}
-			dir := module(t, map[string]string{filepath.Join("pins", rbacCluster+".cue"): rbacPins(t, true, tc.authenticator, fields...)})
+			dir := module(t, map[string]string{filepath.Join("pins", rbacCluster+".cue"): rbacPins(t, cmp.Or(tc.version, rbacVersion), tc.authenticator, fields...)})
 			for _, args := range [][]string{
 				{"cue", "vet", "-c", "."},
 				{"holos", "render", "component", "./components/secrets-manager",
@@ -676,7 +719,11 @@ func TestSecretsManagerModePins(t *testing.T) {
 		{"kubernetes' rights in kubernetes", true, true, []string{`authorizationMode: "kubernetes"`, `consoleRights: "kubernetes"`}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := module(t, map[string]string{filepath.Join("pins", rbacCluster+".cue"): rbacPins(t, tc.release, tc.authenticator, tc.fields...)})
+			release := rbacOldVersion
+			if tc.release {
+				release = rbacVersion
+			}
+			dir := module(t, map[string]string{filepath.Join("pins", rbacCluster+".cue"): rbacPins(t, release, tc.authenticator, tc.fields...)})
 			got, err := run(dir, "cue", "vet", "-c", ".")
 			switch {
 			case tc.message == "" && err != nil:
