@@ -1,2 +1,2 @@
-kind: BuildPlan
-apiVersion: v1alpha6
+kind: TaskSet
+apiVersion: v1beta1

@@ -18,30 +18,34 @@ import (
 // maps every step of its "deploy ate-system" to a stage here or to an
 // imperative step in README.md, Substrate, and is re-read on every bump.
 //
-// The artifact is a pipeline of four stages:
+// The component is a v1beta1 TaskSet (components/taskset.cue), a pipeline of
+// four stages, each a task named below:
 //
-//  1. A Command generator builds upstream/<commit>/kustomization.yaml, the
-//     input of the cluster's pin, with kubectl
-//     kustomize: upstream's base and the files ate-setup applies on their
-//     own (the CRDs and the controller's RBAC, the pod certificate
-//     controller, the SandboxConfig policy and default, the egress gateway
-//     and the Kubernetes Secrets credential provider), plus the role SQL as
-//     a ConfigMap. The vendored tree's commit is the cluster's pin, so every
-//     render of that cluster reads the same tree offline.
-//  2. A Resources generator makes, as CUE, what ate-setup creates
+//  1. upstream, a Command task, builds upstream/<commit>/kustomization.yaml,
+//     the input of the cluster's pin, with kubectl kustomize: upstream's
+//     base and the files ate-setup applies on their own (the CRDs and the
+//     controller's RBAC, the pod certificate controller, the SandboxConfig
+//     policy and default, the egress gateway and the Kubernetes Secrets
+//     credential provider), plus the role SQL as a ConfigMap. The vendored
+//     tree's commit is the cluster's pin, so every render of that cluster
+//     reads the same tree offline.
+//  2. resources, a Resources task, makes, as CUE, what ate-setup creates
 //     imperatively or what upstream does not ship: the API server's
 //     ConfigMaps, the CloudNativePG cluster and its role Job, the generated
 //     passwords and the connection strings, the copy of the RustFS keys,
 //     the WorkerPools, the microVM SandboxConfig where the cluster runs the
 //     class, and the NetworkPolicy additions.
-//  3. A Kustomize transformer applies the patches that reproduce
-//     ate-setup's render (Patches, below) and rewrites every ko:// image to
-//     ghcr.io by digest.
-//  4. holos kubectl-slice writes one file per resource.
+//  3. kustomize, a Kustomize task on the outputs of both, applies the
+//     patches that reproduce ate-setup's render (Patches, below) and
+//     rewrites every ko:// image to ghcr.io by digest.
+//  4. slice, holos kubectl-slice, writes one file per resource, and deploy
+//     writes them to OutputDir.
 //
-// Two validators fail the render if the cluster's vendored tree is not at
-// Substrate.commit, or if any ko:// reference, ${...} image placeholder, GKE
-// PodMonitoring, GKE collector address or gcs storage backend survives.
+// Two Command tasks with no output, check-vendor and check-render, fail the
+// render if the vendored tree is not at Substrate.commit, or if any ko://
+// reference, ${...} image placeholder, GKE PodMonitoring, GKE collector
+// address or gcs storage backend survives. deploy depends on both, so a
+// failed check writes nothing.
 //
 // Three things stay imperative, because Substrate has no declarative form
 // for them (README.md, Substrate): the key pools, created once with
@@ -754,86 +758,87 @@ let SetupScript = """
 
 let SetupLabels = {"app.kubernetes.io/name": "\(DB.cluster)-setup"}
 
-holos: spec: artifacts: [{
-	artifact: OutputDir
-	generators: [
-		// 1. Upstream's install tree, from the vendored tree at the cluster's
-		// pin. Each commit's input lists its own tree's files, so a commit
-		// that adds or drops one changes no cluster on another commit. The
-		// command runs in the platform root.
-		{
-			kind:   "Command"
-			output: "upstream.yaml"
-			command: {
-				args: ["kubectl", "kustomize", "--load-restrictor", "LoadRestrictionsNone", "\(BuildContext.leafDir)/upstream/\(S.commit)"]
-				isStdoutOutput: true
-			}
-		},
-		// 2. What ate-setup makes imperatively, and the platform's additions.
-		{
-			kind:      "Resources"
-			output:    "resources.yaml"
-			resources: _Resources
-		},
-	]
-	transformers: [
-		// 3. ate-setup's render.
-		{
-			kind: "Kustomize"
-			inputs: ["upstream.yaml", "resources.yaml"]
-			output: "kustomize-output.yaml"
-			kustomize: kustomization: {
-				resources: inputs
-				images:    Images
-				patches:   Patches
-			}
-		},
-		// 4. One file per resource.
-		{
-			kind: "Command"
-			inputs: ["kustomize-output.yaml"]
-			output: OutputDir
-			command: args: ["holos", "kubectl-slice", "--skip-non-k8s", "-f", "\(BuildContext.tempDir)/kustomize-output.yaml", "-o", "\(BuildContext.tempDir)/\(OutputDir)"]
-		},
-	]
-	validators: [
-		// The cluster's vendored tree is at its pin, as its record says, and
-		// the input of that commit names no other tree. The platform checks the same before
-		// any component compiles (platform/platform.cue); this covers a render
-		// of the component alone.
-		{
-			kind: "Command"
-			inputs: [OutputDir]
-			command: args: ["sh", "-c", """
-				got=$(sed -n 's/^  "commit": "\\([0-9a-f]*\\)",$/\\1/p' "$2/VENDOR.json")
-				if [ "$got" != "$1" ]; then
-				  echo "$2 is Substrate ${got:-of no commit}, but $3's pins.substrate.commit is $1 (pins/$3.cue): run go generate ./... (cmd/vendor-substrate) from the repository's root" >&2
-				  exit 1
-				fi
-				trees=$(grep -v '^ *#' "$4" | grep -oE 'vendor/substrate[^/]*/([0-9a-f]{40}/)?' | sort -u)
-				if [ "$trees" != "$2/" ]; then
-				  echo "$4 reads $(echo $trees), but $3 renders from $2" >&2
-				  exit 1
-				fi
-				""", "sh", S.commit, S.tree, Cluster.name, "\(BuildContext.leafDir)/upstream/\(S.commit)/kustomization.yaml"]
-		},
-		// Nothing of ate-setup's render is left undone.
-		{
-			kind: "Command"
-			inputs: [OutputDir]
-			command: args: ["sh", "-c", """
-				if grep -rnE 'ko://|image: .*[$][{]|gke-managed-otel|kind: PodMonitoring' "$1"; then
-				  echo "an unresolved image, placeholder or GKE object is left in the render" >&2
-				  exit 1
-				fi
-				if grep -rn -A1 'name: ATE_STORAGE_BACKEND' "$1" | grep -n 'value: gcs'; then
-				  echo "an objectstore sidecar is left on the gcs backend" >&2
-				  exit 1
-				fi
-				""", "sh", "\(BuildContext.tempDir)/\(OutputDir)"]
-		},
-	]
-}]
+holos: spec: tasks: {
+	// 1. Upstream's install tree, from the vendored tree at the cluster's
+	// pin. Each commit's input lists its own tree's files, so a commit that
+	// adds or drops one changes no cluster on another commit. The command
+	// runs in the platform root.
+	upstream: {
+		kind:   "Command"
+		output: "upstream.yaml"
+		command: {
+			args: ["kubectl", "kustomize", "--load-restrictor", "LoadRestrictionsNone", "\(BuildContext.leafDir)/upstream/\(S.commit)"]
+			isStdoutOutput: true
+		}
+	}
+	// 2. What ate-setup makes imperatively, and the platform's additions.
+	resources: {
+		kind:        "Resources"
+		output:      "resources.yaml"
+		"resources": _Resources
+	}
+	// 3. ate-setup's render.
+	kustomize: {
+		kind: "Kustomize"
+		inputs: ["upstream.yaml", "resources.yaml"]
+		output: "kustomize-output.yaml"
+		"kustomize": kustomization: {
+			"resources": inputs
+			images:      Images
+			patches:     Patches
+		}
+	}
+	// 4. One file per resource.
+	slice: {
+		kind: "Command"
+		inputs: ["kustomize-output.yaml"]
+		output: OutputDir
+		command: args: ["holos", "kubectl-slice", "--skip-non-k8s", "-f", "\(BuildContext.tempDir)/kustomize-output.yaml", "-o", "\(BuildContext.tempDir)/\(OutputDir)"]
+	}
+	// The cluster's vendored tree is at its pin, as its record says, and
+	// the input of that commit names no other tree. The platform checks the same before
+	// any component compiles (platform/platform.cue); this covers a render
+	// of the component alone.
+	"check-vendor": {
+		kind: "Command"
+		inputs: [OutputDir]
+		command: args: ["sh", "-c", """
+			got=$(sed -n 's/^  "commit": "\\([0-9a-f]*\\)",$/\\1/p' "$2/VENDOR.json")
+			if [ "$got" != "$1" ]; then
+			  echo "$2 is Substrate ${got:-of no commit}, but $3's pins.substrate.commit is $1 (pins/$3.cue): run go generate ./... (cmd/vendor-substrate) from the repository's root" >&2
+			  exit 1
+			fi
+			trees=$(grep -v '^ *#' "$4" | grep -oE 'vendor/substrate[^/]*/([0-9a-f]{40}/)?' | sort -u)
+			if [ "$trees" != "$2/" ]; then
+			  echo "$4 reads $(echo $trees), but $3 renders from $2" >&2
+			  exit 1
+			fi
+			""", "sh", S.commit, S.tree, Cluster.name, "\(BuildContext.leafDir)/upstream/\(S.commit)/kustomization.yaml"]
+	}
+	// Nothing of ate-setup's render is left undone.
+	"check-render": {
+		kind: "Command"
+		inputs: [OutputDir]
+		command: args: ["sh", "-c", """
+			if grep -rnE 'ko://|image: .*[$][{]|gke-managed-otel|kind: PodMonitoring' "$1"; then
+			  echo "an unresolved image, placeholder or GKE object is left in the render" >&2
+			  exit 1
+			fi
+			if grep -rn -A1 'name: ATE_STORAGE_BACKEND' "$1" | grep -n 'value: gcs'; then
+			  echo "an objectstore sidecar is left on the gcs backend" >&2
+			  exit 1
+			fi
+			""", "sh", "\(BuildContext.tempDir)/\(OutputDir)"]
+	}
+	// The render, once both checks pass, as the BuildPlan wrote its
+	// artifact after its validators.
+	deploy: {
+		kind: "Artifact"
+		inputs: [OutputDir]
+		dependsOn: {"check-vendor": {}, "check-render": {}}
+		artifact: path: OutputDir
+	}
+}
 
 _Resources: #Resources & {
 	// The API server's ConfigMaps (EnsureAPIServerPrerequisites).

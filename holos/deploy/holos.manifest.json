@@ -4729,637 +4729,728 @@
       "digest": {
         "sha256": "68438cff40a47b5cf5ddaeae76dc43c6130a4d890ec39ea3e05e3900b00f9563"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/cluster-substrate-db.yaml",
       "digest": {
         "sha256": "ad7008b8bee4808b5fd3501646b3ba87eab740369ab07e7397cdddbbab7dbedb"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/clusterrole-ate-api-server.yaml",
       "digest": {
         "sha256": "98ef409e5c33fffef1af2300608fa73424a84645e03dd5ca3dbd110516cc8e54"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/clusterrole-ate-controller.yaml",
       "digest": {
         "sha256": "242ee4bfffeb29d4a48ab77c2d1295b7a1ebcbf6356d10e86837665fb72e3b5c"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/clusterrole-atelet.yaml",
       "digest": {
         "sha256": "8f6432060375a3eb2eae8ab17a3f576f20d3e0cd3a94dd4998afcd0cdaf38cd9"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/clusterrole-k8s-credential-provider-secret-reader.yaml",
       "digest": {
         "sha256": "1a034c3620da9a8060fb3b5959289a4e396f172ae8c1af586e14006e2e57b7de"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/clusterrole-podcert-ate-dev-signer.yaml",
       "digest": {
         "sha256": "8f0712dbaaad9b554d6ae889583e30258ec5d70b1e53dbb9a632c891f6c3a27d"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/clusterrolebinding-ate-api-server.yaml",
       "digest": {
         "sha256": "532bc49ce2b38b24b6336ce694736ada4295db749b5ba719f58f7533e6e39cfd"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/clusterrolebinding-ate-controller.yaml",
       "digest": {
         "sha256": "79fd74b97cbae6b11144652b25e854640921080020b78f4e88c5d42d8980e9e7"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/clusterrolebinding-atelet.yaml",
       "digest": {
         "sha256": "4d556e5f8e11968c4404f711eb34affa29cefecd01b4550d494bf08c78b13ee0"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/clusterrolebinding-podcert-ate-dev-signer.yaml",
       "digest": {
         "sha256": "b72205766aa19fbd163453124b19b00601c1a4ee337995d7f260f1e6357f050f"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/configmap-ate-api-authentication.yaml",
       "digest": {
         "sha256": "42a88e0f4d8a97b812e4258799f6b2a87044db6e4918c8dc01071358ee978241"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/configmap-ate-api-config.yaml",
       "digest": {
         "sha256": "347a15d26060a5a3d10bf6d59b1338461ee12ea3631537a8d49a1f3f6476e67a"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/configmap-ate-api-server-envvars.yaml",
       "digest": {
         "sha256": "a6f7f256b40486bdc5ffe52bb1ef0b907d2fea2c8fc670f22bda641903b785d5"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/configmap-ate-otel-config.yaml",
       "digest": {
         "sha256": "65f2ef43d5bd0e04e209ea9122014141ec1c90a1f3ab82d5cfffe52077afd8dd"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/configmap-atenet-egress.yaml",
       "digest": {
         "sha256": "cb9f79091f9864929b800bac37e3b054470007083c65c947f68744e30ddaf51b"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/configmap-atenet-router-envoy-config.yaml",
       "digest": {
         "sha256": "81ee687bd1c23d5645eea074aaad9f4f2e024881f60c2e622ef0ed7e06e39b67"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/configmap-k8s-credential-provider-namespace-policy.yaml",
       "digest": {
         "sha256": "92cfc23c68077e9fd60cb283d50e44ad411507ddf4941a94bb425a7ed9caa191"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/configmap-substrate-db-setup.yaml",
       "digest": {
         "sha256": "7ec5fde21c5c550dace4c7e1f79713542d9f65346eb75893f8bcb70bea46aed2"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/customresourcedefinition-sandboxconfigs.ate.dev.yaml",
       "digest": {
         "sha256": "f4f5ef46e4ca8a6f59b1b90d01854dafb407011d736e9510e2526fde5df0a7b3"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/customresourcedefinition-workerpools.ate.dev.yaml",
       "digest": {
         "sha256": "247ad577cc04bca01441a6fadc193da85045045ba90636b9ddc441e932b58ede"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/daemonset-atelet.yaml",
       "digest": {
         "sha256": "5b02bf59079692b705a919655762019124179ae0d8aa34d7989ee36f5b093e2e"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
         "sha256": "abe48f2cecb79293a72009a0e308b499cf69f4843380d87a2562cab2dda0466c"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/deployment-ate-controller.yaml",
       "digest": {
         "sha256": "d9559bcb3101d904fc719cf7620a026c924f618d6c9b7496108e333b78cc4f76"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
         "sha256": "56c40fc0086a803260083d19d853c4a56b3c16b0e0753ccb2c048ddc416e1155"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
         "sha256": "c78209832652fa9c8bf0f4c9fbacd0f85ee309d65e1646d5506fb21a7d851b5d"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/deployment-atenet-router.yaml",
       "digest": {
         "sha256": "23abd0c3a4f657b9314001ac813f2b847270fa4b80770d2e2f951fcca4a2cc3a"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "10b1c76e7c6ba47a5db7e52ce0c5433b3ad394955086973645c58142c9aa3d56"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
         "sha256": "b04d11d5b1ad66a53242d37cfea45bf8d8d294c09cccb7a3984796d2ff10299a"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/externalsecret-ate-api-server-secret-envvars.yaml",
       "digest": {
         "sha256": "91a2268907a569ab11a81446de740032956f778c4f231ab98b7ff589d81164e6"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/externalsecret-rustfs-substrate.yaml",
       "digest": {
         "sha256": "0a377255a59abf68ac610aefb3b28645843890abb73984185fa2d522a04813d7"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/externalsecret-substrate-db-superuser.yaml",
       "digest": {
         "sha256": "c9ba39dcaa675e961f1972097dd335c646cc37accc2a6f12af97b33dd5ff29c4"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/externalsecret-substrate-db-users.yaml",
       "digest": {
         "sha256": "1c9c0e0835e16b5297a7dbf0f29425ff415fbd3b6f5c35bd7407ec54b01a1ceb"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/externalsecret-substrate-db.yaml",
       "digest": {
         "sha256": "895feca57d062d97b94e3dc4aaf66ffa60a45fdfb0cdc196d2c96bb160848e0a"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/job-substrate-db-setup.yaml",
       "digest": {
         "sha256": "4268b581c6543b0f1c4a5d2fb26a5a9a8ce4d97f5e4c8f8ec4aabade053ced43"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/namespace-ate-system.yaml",
       "digest": {
         "sha256": "939161fd7e26eb48ccc0b66e50efd7476de7055b739c41708972c4129a0d3e92"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/namespace-ate-workers.yaml",
       "digest": {
         "sha256": "ffbe996a9b9205c255c427432b33c02e2d54967b5f8b3cc5ea0b0fe138054f59"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/namespace-podcertificate-controller-system.yaml",
       "digest": {
         "sha256": "4e57fcb8292eb075997b440e6dfcbb5ceb9e2db56f19a686e0f282c9a512d8c0"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/networkpolicy-ate-api-server.yaml",
       "digest": {
         "sha256": "1214619eb91785278e0bdf56c90f7222bf60be05e6940cb5c9ade780bad22181"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/networkpolicy-ate-idp-server.yaml",
       "digest": {
         "sha256": "921e573fa549468bdb88091301a4a59bd59a7fc266141e1e67dc9408781689a1"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/networkpolicy-ate-system-observability.yaml",
       "digest": {
         "sha256": "d854fb1a00be0de1bca7e8f47fd6cf236f35e0e9037165fb40f8b3a7471bed33"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/networkpolicy-atelet.yaml",
       "digest": {
         "sha256": "c51495343d5b18184de503fd615a99b33157c765783cbc20b9a05b032b5364bf"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/networkpolicy-atenet-egress.yaml",
       "digest": {
         "sha256": "1f925e973f969d8e2c499f7549a704460a48ee631fdaae438a146c8f22f883bf"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/networkpolicy-atenet-router.yaml",
       "digest": {
         "sha256": "123732d326630715e42d4503411e15cb39bb038ad51cbebdd5ec9affea9fec57"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/networkpolicy-atespace-setup.yaml",
       "digest": {
         "sha256": "61d4a635c7c1484f36e5056bdaa03066198f9a03b4ad13811d692d1bb2779209"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/networkpolicy-default-deny-ingress.yaml",
       "digest": {
         "sha256": "ce6d4601ef7279a6dd1dd631be06119a89e75c9fa18a92cf78db4375b288af65"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/networkpolicy-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "cc61aeaef0e8bcb15127d503b98ba38d4ae9254b39f9ec5ae5ca91085f3b1ef1"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/networkpolicy-substrate-db.yaml",
       "digest": {
         "sha256": "965a37f1a52d78bbae18c0a6ba5d87f7312918e4ebca2c2d28ad543326eb4fe5"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/password-substrate-db-superuser.yaml",
       "digest": {
         "sha256": "19f2ddcc8bc10250c6e7b46596a26e6de14dca24063435c063e348f594ba592e"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/password-substrate-db-users.yaml",
       "digest": {
         "sha256": "1d8c5da43c02e08722afe96e1a0a5c28e64c32264bb31b7015f2f5705669c21d"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/password-substrate-db.yaml",
       "digest": {
         "sha256": "6c7058d91dd8a6ec2ab4d97c0687445ab368c446cdd09dfd219d478d4e551023"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/poddisruptionbudget-ate-api-server.yaml",
       "digest": {
         "sha256": "6b635814665501b7603bb5ed34518f70e809f7ac0d962daaf9e911fa13c02e60"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/poddisruptionbudget-ate-idp-server.yaml",
       "digest": {
         "sha256": "09c226c38621165054fc9f0cfdbe9e23a5c3607cfcb66abddcef35108ae915bf"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/resourcequota-atelet-critical-pods.yaml",
       "digest": {
         "sha256": "d372dc806631b76bae802a89f76b391a5a5378b6c44b684f8267ca4eae270f38"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/role-ate-controller.yaml",
       "digest": {
         "sha256": "c61151479df2d5f32ebf0cbfeaacc091766a43482fa3e06ea2abfd48b326a0d8"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/role-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "ae2e2ebbdccab1e370a0cbd597ad5fcc84994c3c54598fdc0f28bda91db753fe"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/role-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "e4148f33fe5f967aaa4cb29798fd6b48ac33047a70211170c49c013402120079"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/role-atelet-endpointslices.yaml",
       "digest": {
         "sha256": "d572ac14161ae6fa76bf7619cbeb130a0f3d6c2eb6966992212337edc081ac2c"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/role-atenet-router-endpointslices.yaml",
       "digest": {
         "sha256": "c7ac28020bf1b66ed4c7afa918a854644ef745834bd20175492540d47507b15a"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/role-coordinator.yaml",
       "digest": {
         "sha256": "6f934ea4f66d4235c8266d57be5eee5e3311bcb4f157c2da85e7dc387c230980"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/role-seabank-controller-ate-client-token.yaml",
       "digest": {
         "sha256": "0e755f8b9f05df57d50215fc5d92511a2bfe674902379c4ac01e9d77e53176b8"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/rolebinding-ate-controller.yaml",
       "digest": {
         "sha256": "e27e5edd5ad3bca6280ed832e2b3ffb67bd9f3bc127cbf90c6087cb752ffe3d4"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/rolebinding-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "91f7aab82c50e03597914c40cd028207fe5f55d7df0256f477a12cf2a6c0ebf3"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/rolebinding-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "ecc4096812d9c469834b8e2373d3d1ce8b79342b252fd6d21553939c6cd6390b"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/rolebinding-atelet-endpointslices.yaml",
       "digest": {
         "sha256": "6e201854a12141c1c7a32a7125dc789a4eef72509720803ee2fb88f3ee5e31c1"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/rolebinding-atenet-router-endpointslices.yaml",
       "digest": {
         "sha256": "ea2671202e45d3df7e80f1dc9b52dbb3878643f2300e02936c0ec38f2606086e"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/rolebinding-podcertificate-controller-is-a-coordinator.yaml",
       "digest": {
         "sha256": "879b128715ad72f6003bd8a1a771507752556ac342ff14b24e2f996130adc1f8"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/rolebinding-seabank-controller-ate-client-token.yaml",
       "digest": {
         "sha256": "edc4c53366a4e13332c05668886354dd67fae4a5ee565bbf06a30d0632c296af"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/sandboxconfig-gvisor-default.yaml",
       "digest": {
         "sha256": "6037526287ca943ac443c2028f268ff11ee5afc4fe86a3fa73746018b6147341"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/secretstore-rustfs.yaml",
       "digest": {
         "sha256": "b171af0fb8dad52872a03cd8e9980c015047757c5fd3490ac92ef6bd1300b7d3"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/secretstore-substrate-db-users.yaml",
       "digest": {
         "sha256": "072eaa8c33583590936787f873330ae135540b377ddc51f4eb9b3ad9b348c1c2"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/service-api.yaml",
       "digest": {
         "sha256": "ebc801422b6e96209bae9d393013759326287dcaee226abad64c76aacbe93e36"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/service-ate-controller.yaml",
       "digest": {
         "sha256": "6cad27704cfd4daae7043802b8300a4ec6dcd388367b2b89c5a04000cd8832e9"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/service-atenet-egress.yaml",
       "digest": {
         "sha256": "6fd277b70b8b3b2c2da355e05c82c904275f2f34b71bb72d8c41c5d7b14e43d1"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/service-atenet-router.yaml",
       "digest": {
         "sha256": "6d6b274919076005b154d88ebbe2685224e98dcb9f7f0c0489c61b6731cd16f0"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/service-idp.yaml",
       "digest": {
         "sha256": "4997aa9d2eda61bfebb9ea2609b458670556d9f10af5b2b77b1cd4a34ffdad25"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/service-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "1204ab1a837094b428178545c80c5c1c406504d47c0989d2615617358ab01a84"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/serviceaccount-ate-api-server.yaml",
       "digest": {
         "sha256": "3babc89946da86003538b58ced300de0536315073ec88c0949503994295d1f42"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/serviceaccount-ate-client.yaml",
       "digest": {
         "sha256": "66e415149b204685df16e5c48a50f6abe3cc4074bd83beb9d391529248ecf32c"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/serviceaccount-ate-controller.yaml",
       "digest": {
         "sha256": "67db4fe6b5c4286ff5e2e810ef49fe7880cc8f620e9ab5dc6198372cdcc718ad"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/serviceaccount-ate-idp-server.yaml",
       "digest": {
         "sha256": "d87366a79ea1520445315d5de67fd64bae787406d105775191a78f463484cbf1"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/serviceaccount-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "c78a2e9aaec9c86d1c3d0d2e024dbb95991b8deef505545e4671fe0af3aff158"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/serviceaccount-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "48d6e3a48055fc3596dc65eff686fa6e929f10f4ccec0249b950e6229e92d661"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/serviceaccount-atelet.yaml",
       "digest": {
         "sha256": "2ab0d0b575fdbe7e57a84401ec0f3fdb30326981ad65e9944a3787d01365ddde"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/serviceaccount-atenet-egress.yaml",
       "digest": {
         "sha256": "ec509071c7ffdc2a3ce29daa7d487ca4689e8f8c0b65cb3f96c8f3dfb999bb23"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/serviceaccount-atenet-router.yaml",
       "digest": {
         "sha256": "fcf963c39c4e922c1c6fa746911fa5c211f738a5f8980aa118a4407395c89f9d"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/serviceaccount-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "1d298bc6b4e03d9cbf0f145dfeeba7ba82715722fbf28f9b47d39e174fc8a7de"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/serviceaccount-podcertificate-controller.yaml",
       "digest": {
         "sha256": "e4f9918b1aa897ae0632d0cc2488d3e842a3d3a7621e98e80d717d6f60a171eb"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/validatingadmissionpolicy-sandboxconfig-assets.yaml",
       "digest": {
         "sha256": "9c54c6364cf5f7f5626539e5278d60a2510aa6d8b6a56dd0ebb38915b58ca519"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/validatingadmissionpolicybinding-sandboxconfig-assets.yaml",
       "digest": {
         "sha256": "ab52259a0e48f9387b5679690db5ec1f9be783301182a2ad898397a7a4e9ee00"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/substrate/workerpool-gvisor.yaml",
       "digest": {
         "sha256": "a4861c4fc832bd6e6de2b597f1e9685ef33eeb5bc52aceffb3960cfdce3d7950"
       },
-      "component": "ate1:substrate"
+      "component": "ate1:substrate",
+      "task": "ate1:substrate:slice"
     },
     {
       "path": "clusters/ate1/components/trust-manager/certificate-trust-manager.yaml",
@@ -10965,623 +11056,712 @@
       "digest": {
         "sha256": "68438cff40a47b5cf5ddaeae76dc43c6130a4d890ec39ea3e05e3900b00f9563"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/cluster-substrate-db.yaml",
       "digest": {
         "sha256": "ad7008b8bee4808b5fd3501646b3ba87eab740369ab07e7397cdddbbab7dbedb"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/clusterrole-ate-api-server.yaml",
       "digest": {
         "sha256": "98ef409e5c33fffef1af2300608fa73424a84645e03dd5ca3dbd110516cc8e54"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/clusterrole-ate-controller.yaml",
       "digest": {
         "sha256": "242ee4bfffeb29d4a48ab77c2d1295b7a1ebcbf6356d10e86837665fb72e3b5c"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/clusterrole-atelet.yaml",
       "digest": {
         "sha256": "8f6432060375a3eb2eae8ab17a3f576f20d3e0cd3a94dd4998afcd0cdaf38cd9"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/clusterrole-k8s-credential-provider-secret-reader.yaml",
       "digest": {
         "sha256": "1a034c3620da9a8060fb3b5959289a4e396f172ae8c1af586e14006e2e57b7de"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/clusterrole-podcert-ate-dev-signer.yaml",
       "digest": {
         "sha256": "8f0712dbaaad9b554d6ae889583e30258ec5d70b1e53dbb9a632c891f6c3a27d"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/clusterrolebinding-ate-api-server.yaml",
       "digest": {
         "sha256": "532bc49ce2b38b24b6336ce694736ada4295db749b5ba719f58f7533e6e39cfd"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/clusterrolebinding-ate-controller.yaml",
       "digest": {
         "sha256": "79fd74b97cbae6b11144652b25e854640921080020b78f4e88c5d42d8980e9e7"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/clusterrolebinding-atelet.yaml",
       "digest": {
         "sha256": "4d556e5f8e11968c4404f711eb34affa29cefecd01b4550d494bf08c78b13ee0"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/clusterrolebinding-podcert-ate-dev-signer.yaml",
       "digest": {
         "sha256": "b72205766aa19fbd163453124b19b00601c1a4ee337995d7f260f1e6357f050f"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/configmap-ate-api-authentication.yaml",
       "digest": {
         "sha256": "6360ea7d38cb2f3f9de2a2da9d09c1117a9399d6f1b15eff18d86ef7b27f61a7"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/configmap-ate-api-config.yaml",
       "digest": {
         "sha256": "347a15d26060a5a3d10bf6d59b1338461ee12ea3631537a8d49a1f3f6476e67a"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/configmap-ate-api-server-envvars.yaml",
       "digest": {
         "sha256": "a6f7f256b40486bdc5ffe52bb1ef0b907d2fea2c8fc670f22bda641903b785d5"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/configmap-ate-otel-config.yaml",
       "digest": {
         "sha256": "65f2ef43d5bd0e04e209ea9122014141ec1c90a1f3ab82d5cfffe52077afd8dd"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/configmap-atenet-egress.yaml",
       "digest": {
         "sha256": "cb9f79091f9864929b800bac37e3b054470007083c65c947f68744e30ddaf51b"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/configmap-atenet-router-envoy-config.yaml",
       "digest": {
         "sha256": "81ee687bd1c23d5645eea074aaad9f4f2e024881f60c2e622ef0ed7e06e39b67"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/configmap-k8s-credential-provider-namespace-policy.yaml",
       "digest": {
         "sha256": "abf88e47c3a91df70020d2ae301ad3e3b803805e9145a603ddc37b8c77c3a2fc"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/configmap-substrate-db-setup.yaml",
       "digest": {
         "sha256": "7ec5fde21c5c550dace4c7e1f79713542d9f65346eb75893f8bcb70bea46aed2"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/customresourcedefinition-sandboxconfigs.ate.dev.yaml",
       "digest": {
         "sha256": "f4f5ef46e4ca8a6f59b1b90d01854dafb407011d736e9510e2526fde5df0a7b3"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/customresourcedefinition-workerpools.ate.dev.yaml",
       "digest": {
         "sha256": "247ad577cc04bca01441a6fadc193da85045045ba90636b9ddc441e932b58ede"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/daemonset-atelet.yaml",
       "digest": {
         "sha256": "5b02bf59079692b705a919655762019124179ae0d8aa34d7989ee36f5b093e2e"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
         "sha256": "c491a6f4f7a9d5631b866bde956b9b4c9c78a5ddfc289f459d3abdc2d9a5df0e"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/deployment-ate-controller.yaml",
       "digest": {
         "sha256": "d9559bcb3101d904fc719cf7620a026c924f618d6c9b7496108e333b78cc4f76"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
         "sha256": "56c40fc0086a803260083d19d853c4a56b3c16b0e0753ccb2c048ddc416e1155"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
         "sha256": "c78209832652fa9c8bf0f4c9fbacd0f85ee309d65e1646d5506fb21a7d851b5d"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/deployment-atenet-router.yaml",
       "digest": {
         "sha256": "23abd0c3a4f657b9314001ac813f2b847270fa4b80770d2e2f951fcca4a2cc3a"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "83fe9d9562a9e7a9e0a7fda26bd6e18062b921deb33e5597ad46e0c9d4bfbcc6"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
         "sha256": "b04d11d5b1ad66a53242d37cfea45bf8d8d294c09cccb7a3984796d2ff10299a"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/externalsecret-ate-api-server-secret-envvars.yaml",
       "digest": {
         "sha256": "91a2268907a569ab11a81446de740032956f778c4f231ab98b7ff589d81164e6"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/externalsecret-rustfs-substrate.yaml",
       "digest": {
         "sha256": "0a377255a59abf68ac610aefb3b28645843890abb73984185fa2d522a04813d7"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/externalsecret-substrate-db-superuser.yaml",
       "digest": {
         "sha256": "c9ba39dcaa675e961f1972097dd335c646cc37accc2a6f12af97b33dd5ff29c4"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/externalsecret-substrate-db-users.yaml",
       "digest": {
         "sha256": "1c9c0e0835e16b5297a7dbf0f29425ff415fbd3b6f5c35bd7407ec54b01a1ceb"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/externalsecret-substrate-db.yaml",
       "digest": {
         "sha256": "895feca57d062d97b94e3dc4aaf66ffa60a45fdfb0cdc196d2c96bb160848e0a"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/job-substrate-db-setup.yaml",
       "digest": {
         "sha256": "4268b581c6543b0f1c4a5d2fb26a5a9a8ce4d97f5e4c8f8ec4aabade053ced43"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/namespace-ate-system.yaml",
       "digest": {
         "sha256": "939161fd7e26eb48ccc0b66e50efd7476de7055b739c41708972c4129a0d3e92"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/namespace-ate-workers.yaml",
       "digest": {
         "sha256": "ffbe996a9b9205c255c427432b33c02e2d54967b5f8b3cc5ea0b0fe138054f59"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/namespace-podcertificate-controller-system.yaml",
       "digest": {
         "sha256": "4e57fcb8292eb075997b440e6dfcbb5ceb9e2db56f19a686e0f282c9a512d8c0"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/networkpolicy-ate-api-server.yaml",
       "digest": {
         "sha256": "1214619eb91785278e0bdf56c90f7222bf60be05e6940cb5c9ade780bad22181"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/networkpolicy-ate-idp-server.yaml",
       "digest": {
         "sha256": "921e573fa549468bdb88091301a4a59bd59a7fc266141e1e67dc9408781689a1"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/networkpolicy-ate-system-observability.yaml",
       "digest": {
         "sha256": "d854fb1a00be0de1bca7e8f47fd6cf236f35e0e9037165fb40f8b3a7471bed33"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/networkpolicy-atelet.yaml",
       "digest": {
         "sha256": "c51495343d5b18184de503fd615a99b33157c765783cbc20b9a05b032b5364bf"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/networkpolicy-atenet-egress.yaml",
       "digest": {
         "sha256": "1f925e973f969d8e2c499f7549a704460a48ee631fdaae438a146c8f22f883bf"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/networkpolicy-atenet-router.yaml",
       "digest": {
         "sha256": "123732d326630715e42d4503411e15cb39bb038ad51cbebdd5ec9affea9fec57"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/networkpolicy-atespace-setup.yaml",
       "digest": {
         "sha256": "b31fb89282ef7039d36ada2cdf0b562ace5a45f9a70cc9dddf0dcc9dc14d38bd"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/networkpolicy-default-deny-ingress.yaml",
       "digest": {
         "sha256": "ce6d4601ef7279a6dd1dd631be06119a89e75c9fa18a92cf78db4375b288af65"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/networkpolicy-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "cc61aeaef0e8bcb15127d503b98ba38d4ae9254b39f9ec5ae5ca91085f3b1ef1"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/networkpolicy-substrate-db.yaml",
       "digest": {
         "sha256": "965a37f1a52d78bbae18c0a6ba5d87f7312918e4ebca2c2d28ad543326eb4fe5"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/password-substrate-db-superuser.yaml",
       "digest": {
         "sha256": "19f2ddcc8bc10250c6e7b46596a26e6de14dca24063435c063e348f594ba592e"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/password-substrate-db-users.yaml",
       "digest": {
         "sha256": "1d8c5da43c02e08722afe96e1a0a5c28e64c32264bb31b7015f2f5705669c21d"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/password-substrate-db.yaml",
       "digest": {
         "sha256": "6c7058d91dd8a6ec2ab4d97c0687445ab368c446cdd09dfd219d478d4e551023"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/poddisruptionbudget-ate-api-server.yaml",
       "digest": {
         "sha256": "6b635814665501b7603bb5ed34518f70e809f7ac0d962daaf9e911fa13c02e60"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/poddisruptionbudget-ate-idp-server.yaml",
       "digest": {
         "sha256": "09c226c38621165054fc9f0cfdbe9e23a5c3607cfcb66abddcef35108ae915bf"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/resourcequota-atelet-critical-pods.yaml",
       "digest": {
         "sha256": "d372dc806631b76bae802a89f76b391a5a5378b6c44b684f8267ca4eae270f38"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/role-ate-controller.yaml",
       "digest": {
         "sha256": "c61151479df2d5f32ebf0cbfeaacc091766a43482fa3e06ea2abfd48b326a0d8"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/role-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "ae2e2ebbdccab1e370a0cbd597ad5fcc84994c3c54598fdc0f28bda91db753fe"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/role-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "e4148f33fe5f967aaa4cb29798fd6b48ac33047a70211170c49c013402120079"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/role-atelet-endpointslices.yaml",
       "digest": {
         "sha256": "d572ac14161ae6fa76bf7619cbeb130a0f3d6c2eb6966992212337edc081ac2c"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/role-atenet-router-endpointslices.yaml",
       "digest": {
         "sha256": "c7ac28020bf1b66ed4c7afa918a854644ef745834bd20175492540d47507b15a"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/role-coordinator.yaml",
       "digest": {
         "sha256": "6f934ea4f66d4235c8266d57be5eee5e3311bcb4f157c2da85e7dc387c230980"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/rolebinding-ate-controller.yaml",
       "digest": {
         "sha256": "e27e5edd5ad3bca6280ed832e2b3ffb67bd9f3bc127cbf90c6087cb752ffe3d4"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/rolebinding-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "91f7aab82c50e03597914c40cd028207fe5f55d7df0256f477a12cf2a6c0ebf3"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/rolebinding-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "ecc4096812d9c469834b8e2373d3d1ce8b79342b252fd6d21553939c6cd6390b"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/rolebinding-atelet-endpointslices.yaml",
       "digest": {
         "sha256": "6e201854a12141c1c7a32a7125dc789a4eef72509720803ee2fb88f3ee5e31c1"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/rolebinding-atenet-router-endpointslices.yaml",
       "digest": {
         "sha256": "ea2671202e45d3df7e80f1dc9b52dbb3878643f2300e02936c0ec38f2606086e"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/rolebinding-podcertificate-controller-is-a-coordinator.yaml",
       "digest": {
         "sha256": "879b128715ad72f6003bd8a1a771507752556ac342ff14b24e2f996130adc1f8"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/sandboxconfig-gvisor-default.yaml",
       "digest": {
         "sha256": "6037526287ca943ac443c2028f268ff11ee5afc4fe86a3fa73746018b6147341"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/secretstore-rustfs.yaml",
       "digest": {
         "sha256": "b171af0fb8dad52872a03cd8e9980c015047757c5fd3490ac92ef6bd1300b7d3"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/secretstore-substrate-db-users.yaml",
       "digest": {
         "sha256": "072eaa8c33583590936787f873330ae135540b377ddc51f4eb9b3ad9b348c1c2"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/service-api.yaml",
       "digest": {
         "sha256": "ebc801422b6e96209bae9d393013759326287dcaee226abad64c76aacbe93e36"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/service-ate-controller.yaml",
       "digest": {
         "sha256": "6cad27704cfd4daae7043802b8300a4ec6dcd388367b2b89c5a04000cd8832e9"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/service-atenet-egress.yaml",
       "digest": {
         "sha256": "6fd277b70b8b3b2c2da355e05c82c904275f2f34b71bb72d8c41c5d7b14e43d1"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/service-atenet-router.yaml",
       "digest": {
         "sha256": "6d6b274919076005b154d88ebbe2685224e98dcb9f7f0c0489c61b6731cd16f0"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/service-idp.yaml",
       "digest": {
         "sha256": "4997aa9d2eda61bfebb9ea2609b458670556d9f10af5b2b77b1cd4a34ffdad25"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/service-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "1204ab1a837094b428178545c80c5c1c406504d47c0989d2615617358ab01a84"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/serviceaccount-ate-api-server.yaml",
       "digest": {
         "sha256": "3babc89946da86003538b58ced300de0536315073ec88c0949503994295d1f42"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/serviceaccount-ate-client.yaml",
       "digest": {
         "sha256": "66e415149b204685df16e5c48a50f6abe3cc4074bd83beb9d391529248ecf32c"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/serviceaccount-ate-controller.yaml",
       "digest": {
         "sha256": "67db4fe6b5c4286ff5e2e810ef49fe7880cc8f620e9ab5dc6198372cdcc718ad"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/serviceaccount-ate-idp-server.yaml",
       "digest": {
         "sha256": "d87366a79ea1520445315d5de67fd64bae787406d105775191a78f463484cbf1"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/serviceaccount-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "c78a2e9aaec9c86d1c3d0d2e024dbb95991b8deef505545e4671fe0af3aff158"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/serviceaccount-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "48d6e3a48055fc3596dc65eff686fa6e929f10f4ccec0249b950e6229e92d661"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/serviceaccount-atelet.yaml",
       "digest": {
         "sha256": "2ab0d0b575fdbe7e57a84401ec0f3fdb30326981ad65e9944a3787d01365ddde"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/serviceaccount-atenet-egress.yaml",
       "digest": {
         "sha256": "ec509071c7ffdc2a3ce29daa7d487ca4689e8f8c0b65cb3f96c8f3dfb999bb23"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/serviceaccount-atenet-router.yaml",
       "digest": {
         "sha256": "fcf963c39c4e922c1c6fa746911fa5c211f738a5f8980aa118a4407395c89f9d"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/serviceaccount-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "1d298bc6b4e03d9cbf0f145dfeeba7ba82715722fbf28f9b47d39e174fc8a7de"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/serviceaccount-podcertificate-controller.yaml",
       "digest": {
         "sha256": "e4f9918b1aa897ae0632d0cc2488d3e842a3d3a7621e98e80d717d6f60a171eb"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/validatingadmissionpolicy-sandboxconfig-assets.yaml",
       "digest": {
         "sha256": "9c54c6364cf5f7f5626539e5278d60a2510aa6d8b6a56dd0ebb38915b58ca519"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/validatingadmissionpolicybinding-sandboxconfig-assets.yaml",
       "digest": {
         "sha256": "ab52259a0e48f9387b5679690db5ec1f9be783301182a2ad898397a7a4e9ee00"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/substrate/workerpool-gvisor.yaml",
       "digest": {
         "sha256": "a4861c4fc832bd6e6de2b597f1e9685ef33eeb5bc52aceffb3960cfdce3d7950"
       },
-      "component": "cartography:substrate"
+      "component": "cartography:substrate",
+      "task": "cartography:substrate:slice"
     },
     {
       "path": "clusters/cartography/components/toolhive-crds/customresourcedefinition-embeddingservers.toolhive.stacklok.dev.yaml",
@@ -22214,658 +22394,752 @@
       "digest": {
         "sha256": "68438cff40a47b5cf5ddaeae76dc43c6130a4d890ec39ea3e05e3900b00f9563"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/cluster-substrate-db.yaml",
       "digest": {
         "sha256": "ad7008b8bee4808b5fd3501646b3ba87eab740369ab07e7397cdddbbab7dbedb"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/clusterrole-ate-api-server.yaml",
       "digest": {
         "sha256": "98ef409e5c33fffef1af2300608fa73424a84645e03dd5ca3dbd110516cc8e54"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/clusterrole-ate-controller.yaml",
       "digest": {
         "sha256": "242ee4bfffeb29d4a48ab77c2d1295b7a1ebcbf6356d10e86837665fb72e3b5c"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/clusterrole-atelet.yaml",
       "digest": {
         "sha256": "8f6432060375a3eb2eae8ab17a3f576f20d3e0cd3a94dd4998afcd0cdaf38cd9"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/clusterrole-k8s-credential-provider-secret-reader.yaml",
       "digest": {
         "sha256": "1a034c3620da9a8060fb3b5959289a4e396f172ae8c1af586e14006e2e57b7de"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/clusterrole-podcert-ate-dev-signer.yaml",
       "digest": {
         "sha256": "8f0712dbaaad9b554d6ae889583e30258ec5d70b1e53dbb9a632c891f6c3a27d"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/clusterrolebinding-ate-api-server.yaml",
       "digest": {
         "sha256": "532bc49ce2b38b24b6336ce694736ada4295db749b5ba719f58f7533e6e39cfd"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/clusterrolebinding-ate-controller.yaml",
       "digest": {
         "sha256": "79fd74b97cbae6b11144652b25e854640921080020b78f4e88c5d42d8980e9e7"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/clusterrolebinding-atelet.yaml",
       "digest": {
         "sha256": "4d556e5f8e11968c4404f711eb34affa29cefecd01b4550d494bf08c78b13ee0"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/clusterrolebinding-podcert-ate-dev-signer.yaml",
       "digest": {
         "sha256": "b72205766aa19fbd163453124b19b00601c1a4ee337995d7f260f1e6357f050f"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/configmap-ate-api-authentication.yaml",
       "digest": {
         "sha256": "fb18c49675d9bcdd314487e89fe7a98487ac3cc308b8eb9a98f1b0d1f647c42f"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/configmap-ate-api-config.yaml",
       "digest": {
         "sha256": "347a15d26060a5a3d10bf6d59b1338461ee12ea3631537a8d49a1f3f6476e67a"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/configmap-ate-api-server-envvars.yaml",
       "digest": {
         "sha256": "a6f7f256b40486bdc5ffe52bb1ef0b907d2fea2c8fc670f22bda641903b785d5"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/configmap-ate-otel-config.yaml",
       "digest": {
         "sha256": "65f2ef43d5bd0e04e209ea9122014141ec1c90a1f3ab82d5cfffe52077afd8dd"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/configmap-atenet-egress.yaml",
       "digest": {
         "sha256": "cb9f79091f9864929b800bac37e3b054470007083c65c947f68744e30ddaf51b"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/configmap-atenet-router-envoy-config.yaml",
       "digest": {
         "sha256": "81ee687bd1c23d5645eea074aaad9f4f2e024881f60c2e622ef0ed7e06e39b67"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/configmap-k8s-credential-provider-namespace-policy.yaml",
       "digest": {
         "sha256": "fc1545600df289171e48d517716f440fe22181758a7352e8aa09bcb59af7528e"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/configmap-substrate-db-setup.yaml",
       "digest": {
         "sha256": "7ec5fde21c5c550dace4c7e1f79713542d9f65346eb75893f8bcb70bea46aed2"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/customresourcedefinition-sandboxconfigs.ate.dev.yaml",
       "digest": {
         "sha256": "f4f5ef46e4ca8a6f59b1b90d01854dafb407011d736e9510e2526fde5df0a7b3"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/customresourcedefinition-workerpools.ate.dev.yaml",
       "digest": {
         "sha256": "247ad577cc04bca01441a6fadc193da85045045ba90636b9ddc441e932b58ede"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/daemonset-atelet.yaml",
       "digest": {
         "sha256": "8e236e39a291f120e2dbb512d3ffa610e3ab52d4077620d3857c59b3d5646860"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
         "sha256": "4df421502c688e3354d8212b6e5d7de3b0a6bd14e2072a9367ecd8b5e5a50afd"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/deployment-ate-controller.yaml",
       "digest": {
         "sha256": "d9559bcb3101d904fc719cf7620a026c924f618d6c9b7496108e333b78cc4f76"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
         "sha256": "56c40fc0086a803260083d19d853c4a56b3c16b0e0753ccb2c048ddc416e1155"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
         "sha256": "2ba1aa292ee27ff887e3f8b512908a01c1adaa31311c09fde7beaf9fcc7d97b4"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/deployment-atenet-router.yaml",
       "digest": {
         "sha256": "a2375fd9f901caab29f4722629bc5a1d9d00239009ddd26aac43f98276c3b8f4"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "23a326aab40a3e1002b038225d67bcc94765b390c4b698142221aaf6cce64b55"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
         "sha256": "b04d11d5b1ad66a53242d37cfea45bf8d8d294c09cccb7a3984796d2ff10299a"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/externalsecret-ate-api-server-secret-envvars.yaml",
       "digest": {
         "sha256": "91a2268907a569ab11a81446de740032956f778c4f231ab98b7ff589d81164e6"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/externalsecret-rustfs-substrate.yaml",
       "digest": {
         "sha256": "0a377255a59abf68ac610aefb3b28645843890abb73984185fa2d522a04813d7"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/externalsecret-substrate-db-superuser.yaml",
       "digest": {
         "sha256": "c9ba39dcaa675e961f1972097dd335c646cc37accc2a6f12af97b33dd5ff29c4"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/externalsecret-substrate-db-users.yaml",
       "digest": {
         "sha256": "1c9c0e0835e16b5297a7dbf0f29425ff415fbd3b6f5c35bd7407ec54b01a1ceb"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/externalsecret-substrate-db.yaml",
       "digest": {
         "sha256": "895feca57d062d97b94e3dc4aaf66ffa60a45fdfb0cdc196d2c96bb160848e0a"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/job-substrate-db-setup.yaml",
       "digest": {
         "sha256": "4268b581c6543b0f1c4a5d2fb26a5a9a8ce4d97f5e4c8f8ec4aabade053ced43"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/namespace-ate-system.yaml",
       "digest": {
         "sha256": "939161fd7e26eb48ccc0b66e50efd7476de7055b739c41708972c4129a0d3e92"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/namespace-ate-workers.yaml",
       "digest": {
         "sha256": "ffbe996a9b9205c255c427432b33c02e2d54967b5f8b3cc5ea0b0fe138054f59"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/namespace-podcertificate-controller-system.yaml",
       "digest": {
         "sha256": "4e57fcb8292eb075997b440e6dfcbb5ceb9e2db56f19a686e0f282c9a512d8c0"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/networkpolicy-ate-api-server.yaml",
       "digest": {
         "sha256": "1214619eb91785278e0bdf56c90f7222bf60be05e6940cb5c9ade780bad22181"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/networkpolicy-ate-idp-server.yaml",
       "digest": {
         "sha256": "921e573fa549468bdb88091301a4a59bd59a7fc266141e1e67dc9408781689a1"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/networkpolicy-ate-system-observability.yaml",
       "digest": {
         "sha256": "d854fb1a00be0de1bca7e8f47fd6cf236f35e0e9037165fb40f8b3a7471bed33"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/networkpolicy-atelet.yaml",
       "digest": {
         "sha256": "c51495343d5b18184de503fd615a99b33157c765783cbc20b9a05b032b5364bf"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/networkpolicy-atenet-egress.yaml",
       "digest": {
         "sha256": "1f925e973f969d8e2c499f7549a704460a48ee631fdaae438a146c8f22f883bf"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/networkpolicy-atenet-router.yaml",
       "digest": {
         "sha256": "123732d326630715e42d4503411e15cb39bb038ad51cbebdd5ec9affea9fec57"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/networkpolicy-atespace-setup.yaml",
       "digest": {
         "sha256": "61d4a635c7c1484f36e5056bdaa03066198f9a03b4ad13811d692d1bb2779209"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/networkpolicy-default-deny-ingress.yaml",
       "digest": {
         "sha256": "ce6d4601ef7279a6dd1dd631be06119a89e75c9fa18a92cf78db4375b288af65"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/networkpolicy-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "cc61aeaef0e8bcb15127d503b98ba38d4ae9254b39f9ec5ae5ca91085f3b1ef1"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/networkpolicy-substrate-db.yaml",
       "digest": {
         "sha256": "965a37f1a52d78bbae18c0a6ba5d87f7312918e4ebca2c2d28ad543326eb4fe5"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/password-substrate-db-superuser.yaml",
       "digest": {
         "sha256": "19f2ddcc8bc10250c6e7b46596a26e6de14dca24063435c063e348f594ba592e"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/password-substrate-db-users.yaml",
       "digest": {
         "sha256": "1d8c5da43c02e08722afe96e1a0a5c28e64c32264bb31b7015f2f5705669c21d"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/password-substrate-db.yaml",
       "digest": {
         "sha256": "6c7058d91dd8a6ec2ab4d97c0687445ab368c446cdd09dfd219d478d4e551023"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/poddisruptionbudget-ate-api-server.yaml",
       "digest": {
         "sha256": "6b635814665501b7603bb5ed34518f70e809f7ac0d962daaf9e911fa13c02e60"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/poddisruptionbudget-ate-idp-server.yaml",
       "digest": {
         "sha256": "09c226c38621165054fc9f0cfdbe9e23a5c3607cfcb66abddcef35108ae915bf"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/resourcequota-atelet-critical-pods.yaml",
       "digest": {
         "sha256": "d372dc806631b76bae802a89f76b391a5a5378b6c44b684f8267ca4eae270f38"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/role-ate-controller.yaml",
       "digest": {
         "sha256": "c61151479df2d5f32ebf0cbfeaacc091766a43482fa3e06ea2abfd48b326a0d8"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/role-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "ae2e2ebbdccab1e370a0cbd597ad5fcc84994c3c54598fdc0f28bda91db753fe"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/role-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "e4148f33fe5f967aaa4cb29798fd6b48ac33047a70211170c49c013402120079"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/role-atelet-endpointslices.yaml",
       "digest": {
         "sha256": "d572ac14161ae6fa76bf7619cbeb130a0f3d6c2eb6966992212337edc081ac2c"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/role-atenet-router-endpointslices.yaml",
       "digest": {
         "sha256": "c7ac28020bf1b66ed4c7afa918a854644ef745834bd20175492540d47507b15a"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/role-coordinator.yaml",
       "digest": {
         "sha256": "6f934ea4f66d4235c8266d57be5eee5e3311bcb4f157c2da85e7dc387c230980"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/role-seabank-controller-ate-client-token.yaml",
       "digest": {
         "sha256": "0e755f8b9f05df57d50215fc5d92511a2bfe674902379c4ac01e9d77e53176b8"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/rolebinding-ate-controller.yaml",
       "digest": {
         "sha256": "e27e5edd5ad3bca6280ed832e2b3ffb67bd9f3bc127cbf90c6087cb752ffe3d4"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/rolebinding-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "91f7aab82c50e03597914c40cd028207fe5f55d7df0256f477a12cf2a6c0ebf3"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/rolebinding-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "ecc4096812d9c469834b8e2373d3d1ce8b79342b252fd6d21553939c6cd6390b"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/rolebinding-atelet-endpointslices.yaml",
       "digest": {
         "sha256": "6e201854a12141c1c7a32a7125dc789a4eef72509720803ee2fb88f3ee5e31c1"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/rolebinding-atenet-router-endpointslices.yaml",
       "digest": {
         "sha256": "ea2671202e45d3df7e80f1dc9b52dbb3878643f2300e02936c0ec38f2606086e"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/rolebinding-podcertificate-controller-is-a-coordinator.yaml",
       "digest": {
         "sha256": "879b128715ad72f6003bd8a1a771507752556ac342ff14b24e2f996130adc1f8"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/rolebinding-seabank-controller-ate-client-token.yaml",
       "digest": {
         "sha256": "edc4c53366a4e13332c05668886354dd67fae4a5ee565bbf06a30d0632c296af"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/sandboxconfig-gvisor-default.yaml",
       "digest": {
         "sha256": "6037526287ca943ac443c2028f268ff11ee5afc4fe86a3fa73746018b6147341"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/sandboxconfig-microvm.yaml",
       "digest": {
         "sha256": "742efbecd98d1e8d92258796bfc1bb21bd508880a0b88d5d814224c8bcb778bf"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/secretstore-rustfs.yaml",
       "digest": {
         "sha256": "b171af0fb8dad52872a03cd8e9980c015047757c5fd3490ac92ef6bd1300b7d3"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/secretstore-substrate-db-users.yaml",
       "digest": {
         "sha256": "072eaa8c33583590936787f873330ae135540b377ddc51f4eb9b3ad9b348c1c2"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/service-api.yaml",
       "digest": {
         "sha256": "ebc801422b6e96209bae9d393013759326287dcaee226abad64c76aacbe93e36"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/service-ate-controller.yaml",
       "digest": {
         "sha256": "6cad27704cfd4daae7043802b8300a4ec6dcd388367b2b89c5a04000cd8832e9"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/service-atenet-egress.yaml",
       "digest": {
         "sha256": "6fd277b70b8b3b2c2da355e05c82c904275f2f34b71bb72d8c41c5d7b14e43d1"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/service-atenet-router.yaml",
       "digest": {
         "sha256": "6d6b274919076005b154d88ebbe2685224e98dcb9f7f0c0489c61b6731cd16f0"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/service-idp.yaml",
       "digest": {
         "sha256": "4997aa9d2eda61bfebb9ea2609b458670556d9f10af5b2b77b1cd4a34ffdad25"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/service-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "1204ab1a837094b428178545c80c5c1c406504d47c0989d2615617358ab01a84"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/serviceaccount-ate-api-server.yaml",
       "digest": {
         "sha256": "3babc89946da86003538b58ced300de0536315073ec88c0949503994295d1f42"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/serviceaccount-ate-client.yaml",
       "digest": {
         "sha256": "66e415149b204685df16e5c48a50f6abe3cc4074bd83beb9d391529248ecf32c"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/serviceaccount-ate-controller.yaml",
       "digest": {
         "sha256": "67db4fe6b5c4286ff5e2e810ef49fe7880cc8f620e9ab5dc6198372cdcc718ad"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/serviceaccount-ate-idp-server.yaml",
       "digest": {
         "sha256": "d87366a79ea1520445315d5de67fd64bae787406d105775191a78f463484cbf1"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/serviceaccount-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "c78a2e9aaec9c86d1c3d0d2e024dbb95991b8deef505545e4671fe0af3aff158"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/serviceaccount-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "48d6e3a48055fc3596dc65eff686fa6e929f10f4ccec0249b950e6229e92d661"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/serviceaccount-atelet.yaml",
       "digest": {
         "sha256": "2ab0d0b575fdbe7e57a84401ec0f3fdb30326981ad65e9944a3787d01365ddde"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/serviceaccount-atenet-egress.yaml",
       "digest": {
         "sha256": "ec509071c7ffdc2a3ce29daa7d487ca4689e8f8c0b65cb3f96c8f3dfb999bb23"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/serviceaccount-atenet-router.yaml",
       "digest": {
         "sha256": "fcf963c39c4e922c1c6fa746911fa5c211f738a5f8980aa118a4407395c89f9d"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/serviceaccount-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "1d298bc6b4e03d9cbf0f145dfeeba7ba82715722fbf28f9b47d39e174fc8a7de"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/serviceaccount-podcertificate-controller.yaml",
       "digest": {
         "sha256": "e4f9918b1aa897ae0632d0cc2488d3e842a3d3a7621e98e80d717d6f60a171eb"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/validatingadmissionpolicy-sandboxconfig-assets.yaml",
       "digest": {
         "sha256": "9c54c6364cf5f7f5626539e5278d60a2510aa6d8b6a56dd0ebb38915b58ca519"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/validatingadmissionpolicybinding-sandboxconfig-assets.yaml",
       "digest": {
         "sha256": "ab52259a0e48f9387b5679690db5ec1f9be783301182a2ad898397a7a4e9ee00"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/workerpool-gvisor-holos-api.yaml",
       "digest": {
         "sha256": "86c20fabc89b8f64f25622972183b91fb8b3a93afadd66dc018a67030b2f69dc"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/workerpool-gvisor.yaml",
       "digest": {
         "sha256": "e6c6ed7469b574c1cce98eb356540946edefb180be7e6587a3a790344c206501"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/substrate/workerpool-microvm.yaml",
       "digest": {
         "sha256": "5e06a5f54ae42918f6f19fa5636cc1963324ac66df6228e31b03d3145e73408a"
       },
-      "component": "marina:substrate"
+      "component": "marina:substrate",
+      "task": "marina:substrate:slice"
     },
     {
       "path": "clusters/marina/components/toolhive-crds/customresourcedefinition-embeddingservers.toolhive.stacklok.dev.yaml",
@@ -28775,28 +29049,32 @@
       "digest": {
         "sha256": "28e75804cbdb7a861129e366bd4b33c64bacddfa4a913879ddf7b7975893af05"
       },
-      "component": "shipyard:product-buildkit-holos-run"
+      "component": "shipyard:product-buildkit-holos-run",
+      "task": "shipyard:product-buildkit-holos-run:slice"
     },
     {
       "path": "clusters/shipyard/components/product-buildkit-holos-run/job-buildkit-holos-run.yaml",
       "digest": {
         "sha256": "699cddaba8c8eaecefe6602733a71e94e49c5c8d5e5b59b1c3b985ae4bbb1fa8"
       },
-      "component": "shipyard:product-buildkit-holos-run"
+      "component": "shipyard:product-buildkit-holos-run",
+      "task": "shipyard:product-buildkit-holos-run:slice"
     },
     {
       "path": "clusters/shipyard/components/product-buildkit-holos-run/repository-buildkit-check.yaml",
       "digest": {
         "sha256": "3d04083b960021d54667c379f304a5517cac397da9a3f06815a32f15bd363a36"
       },
-      "component": "shipyard:product-buildkit-holos-run"
+      "component": "shipyard:product-buildkit-holos-run",
+      "task": "shipyard:product-buildkit-holos-run:slice"
     },
     {
       "path": "clusters/shipyard/components/product-buildkit-holos-run/repository-buildkit.yaml",
       "digest": {
         "sha256": "45e6999459b7fd9ee964344b06fd4ef00a9f558c6ab3f2c01efc9c484765c997"
       },
-      "component": "shipyard:product-buildkit-holos-run"
+      "component": "shipyard:product-buildkit-holos-run",
+      "task": "shipyard:product-buildkit-holos-run:slice"
     },
     {
       "path": "clusters/shipyard/components/project-holos-run/application-holos-run.yaml",
@@ -31745,651 +32023,744 @@
       "digest": {
         "sha256": "68438cff40a47b5cf5ddaeae76dc43c6130a4d890ec39ea3e05e3900b00f9563"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/cluster-substrate-db.yaml",
       "digest": {
         "sha256": "ad7008b8bee4808b5fd3501646b3ba87eab740369ab07e7397cdddbbab7dbedb"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/clusterrole-ate-api-server.yaml",
       "digest": {
         "sha256": "98ef409e5c33fffef1af2300608fa73424a84645e03dd5ca3dbd110516cc8e54"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/clusterrole-ate-controller.yaml",
       "digest": {
         "sha256": "242ee4bfffeb29d4a48ab77c2d1295b7a1ebcbf6356d10e86837665fb72e3b5c"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/clusterrole-atelet.yaml",
       "digest": {
         "sha256": "8f6432060375a3eb2eae8ab17a3f576f20d3e0cd3a94dd4998afcd0cdaf38cd9"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/clusterrole-k8s-credential-provider-secret-reader.yaml",
       "digest": {
         "sha256": "1a034c3620da9a8060fb3b5959289a4e396f172ae8c1af586e14006e2e57b7de"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/clusterrole-podcert-ate-dev-signer.yaml",
       "digest": {
         "sha256": "8f0712dbaaad9b554d6ae889583e30258ec5d70b1e53dbb9a632c891f6c3a27d"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/clusterrolebinding-ate-api-server.yaml",
       "digest": {
         "sha256": "532bc49ce2b38b24b6336ce694736ada4295db749b5ba719f58f7533e6e39cfd"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/clusterrolebinding-ate-controller.yaml",
       "digest": {
         "sha256": "79fd74b97cbae6b11144652b25e854640921080020b78f4e88c5d42d8980e9e7"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/clusterrolebinding-atelet.yaml",
       "digest": {
         "sha256": "4d556e5f8e11968c4404f711eb34affa29cefecd01b4550d494bf08c78b13ee0"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/clusterrolebinding-podcert-ate-dev-signer.yaml",
       "digest": {
         "sha256": "b72205766aa19fbd163453124b19b00601c1a4ee337995d7f260f1e6357f050f"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/configmap-ate-api-authentication.yaml",
       "digest": {
         "sha256": "9f8e9b6af5a0a7fba2925fc29641180b1e42af0ec645e3edfab7fb24986808c1"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/configmap-ate-api-config.yaml",
       "digest": {
         "sha256": "347a15d26060a5a3d10bf6d59b1338461ee12ea3631537a8d49a1f3f6476e67a"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/configmap-ate-api-server-envvars.yaml",
       "digest": {
         "sha256": "a6f7f256b40486bdc5ffe52bb1ef0b907d2fea2c8fc670f22bda641903b785d5"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/configmap-ate-otel-config.yaml",
       "digest": {
         "sha256": "65f2ef43d5bd0e04e209ea9122014141ec1c90a1f3ab82d5cfffe52077afd8dd"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/configmap-atenet-egress.yaml",
       "digest": {
         "sha256": "cb9f79091f9864929b800bac37e3b054470007083c65c947f68744e30ddaf51b"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/configmap-atenet-router-envoy-config.yaml",
       "digest": {
         "sha256": "81ee687bd1c23d5645eea074aaad9f4f2e024881f60c2e622ef0ed7e06e39b67"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/configmap-k8s-credential-provider-namespace-policy.yaml",
       "digest": {
         "sha256": "db9730ff230ed29d24b4f6ba3221a17feddfa3ca301bc4a9a03f273bdaf75c69"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/configmap-substrate-db-setup.yaml",
       "digest": {
         "sha256": "7ec5fde21c5c550dace4c7e1f79713542d9f65346eb75893f8bcb70bea46aed2"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/customresourcedefinition-sandboxconfigs.ate.dev.yaml",
       "digest": {
         "sha256": "f4f5ef46e4ca8a6f59b1b90d01854dafb407011d736e9510e2526fde5df0a7b3"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/customresourcedefinition-workerpools.ate.dev.yaml",
       "digest": {
         "sha256": "247ad577cc04bca01441a6fadc193da85045045ba90636b9ddc441e932b58ede"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/daemonset-atelet.yaml",
       "digest": {
         "sha256": "5b02bf59079692b705a919655762019124179ae0d8aa34d7989ee36f5b093e2e"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
         "sha256": "3d3240d5c1a6508baf028a6f17c7c6ccc8aae4633aceb3789fa8de49fcfbb0e0"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/deployment-ate-controller.yaml",
       "digest": {
         "sha256": "d9559bcb3101d904fc719cf7620a026c924f618d6c9b7496108e333b78cc4f76"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
         "sha256": "56c40fc0086a803260083d19d853c4a56b3c16b0e0753ccb2c048ddc416e1155"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
         "sha256": "e00ba0548e9061b7fe5f5b9c3b658186f294934913b80959bc38866b157c0681"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/deployment-atenet-router.yaml",
       "digest": {
         "sha256": "81f1b5fd13d0582643dffbaa3f0c8cf440e739d8bdf6b5fdfebbdcc01ee4c7ff"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "88ce857ff5256b65f2b1f10185b8e359ca0bf5f001c80d1c0d9e86cee88566ba"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
         "sha256": "b04d11d5b1ad66a53242d37cfea45bf8d8d294c09cccb7a3984796d2ff10299a"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/externalsecret-ate-api-server-secret-envvars.yaml",
       "digest": {
         "sha256": "91a2268907a569ab11a81446de740032956f778c4f231ab98b7ff589d81164e6"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/externalsecret-rustfs-substrate.yaml",
       "digest": {
         "sha256": "0a377255a59abf68ac610aefb3b28645843890abb73984185fa2d522a04813d7"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/externalsecret-substrate-db-superuser.yaml",
       "digest": {
         "sha256": "c9ba39dcaa675e961f1972097dd335c646cc37accc2a6f12af97b33dd5ff29c4"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/externalsecret-substrate-db-users.yaml",
       "digest": {
         "sha256": "1c9c0e0835e16b5297a7dbf0f29425ff415fbd3b6f5c35bd7407ec54b01a1ceb"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/externalsecret-substrate-db.yaml",
       "digest": {
         "sha256": "895feca57d062d97b94e3dc4aaf66ffa60a45fdfb0cdc196d2c96bb160848e0a"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/job-substrate-db-setup.yaml",
       "digest": {
         "sha256": "4268b581c6543b0f1c4a5d2fb26a5a9a8ce4d97f5e4c8f8ec4aabade053ced43"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/namespace-ate-system.yaml",
       "digest": {
         "sha256": "939161fd7e26eb48ccc0b66e50efd7476de7055b739c41708972c4129a0d3e92"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/namespace-ate-workers.yaml",
       "digest": {
         "sha256": "ffbe996a9b9205c255c427432b33c02e2d54967b5f8b3cc5ea0b0fe138054f59"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/namespace-podcertificate-controller-system.yaml",
       "digest": {
         "sha256": "4e57fcb8292eb075997b440e6dfcbb5ceb9e2db56f19a686e0f282c9a512d8c0"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/networkpolicy-ate-api-server.yaml",
       "digest": {
         "sha256": "1214619eb91785278e0bdf56c90f7222bf60be05e6940cb5c9ade780bad22181"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/networkpolicy-ate-idp-server.yaml",
       "digest": {
         "sha256": "921e573fa549468bdb88091301a4a59bd59a7fc266141e1e67dc9408781689a1"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/networkpolicy-ate-system-observability.yaml",
       "digest": {
         "sha256": "d854fb1a00be0de1bca7e8f47fd6cf236f35e0e9037165fb40f8b3a7471bed33"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/networkpolicy-atelet.yaml",
       "digest": {
         "sha256": "c51495343d5b18184de503fd615a99b33157c765783cbc20b9a05b032b5364bf"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/networkpolicy-atenet-egress.yaml",
       "digest": {
         "sha256": "1f925e973f969d8e2c499f7549a704460a48ee631fdaae438a146c8f22f883bf"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/networkpolicy-atenet-router.yaml",
       "digest": {
         "sha256": "123732d326630715e42d4503411e15cb39bb038ad51cbebdd5ec9affea9fec57"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/networkpolicy-atespace-setup.yaml",
       "digest": {
         "sha256": "61d4a635c7c1484f36e5056bdaa03066198f9a03b4ad13811d692d1bb2779209"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/networkpolicy-default-deny-ingress.yaml",
       "digest": {
         "sha256": "ce6d4601ef7279a6dd1dd631be06119a89e75c9fa18a92cf78db4375b288af65"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/networkpolicy-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "cc61aeaef0e8bcb15127d503b98ba38d4ae9254b39f9ec5ae5ca91085f3b1ef1"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/networkpolicy-substrate-db.yaml",
       "digest": {
         "sha256": "965a37f1a52d78bbae18c0a6ba5d87f7312918e4ebca2c2d28ad543326eb4fe5"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/password-substrate-db-superuser.yaml",
       "digest": {
         "sha256": "19f2ddcc8bc10250c6e7b46596a26e6de14dca24063435c063e348f594ba592e"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/password-substrate-db-users.yaml",
       "digest": {
         "sha256": "1d8c5da43c02e08722afe96e1a0a5c28e64c32264bb31b7015f2f5705669c21d"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/password-substrate-db.yaml",
       "digest": {
         "sha256": "6c7058d91dd8a6ec2ab4d97c0687445ab368c446cdd09dfd219d478d4e551023"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/poddisruptionbudget-ate-api-server.yaml",
       "digest": {
         "sha256": "6b635814665501b7603bb5ed34518f70e809f7ac0d962daaf9e911fa13c02e60"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/poddisruptionbudget-ate-idp-server.yaml",
       "digest": {
         "sha256": "09c226c38621165054fc9f0cfdbe9e23a5c3607cfcb66abddcef35108ae915bf"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/resourcequota-atelet-critical-pods.yaml",
       "digest": {
         "sha256": "d372dc806631b76bae802a89f76b391a5a5378b6c44b684f8267ca4eae270f38"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/role-ate-controller.yaml",
       "digest": {
         "sha256": "c61151479df2d5f32ebf0cbfeaacc091766a43482fa3e06ea2abfd48b326a0d8"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/role-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "ae2e2ebbdccab1e370a0cbd597ad5fcc84994c3c54598fdc0f28bda91db753fe"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/role-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "e4148f33fe5f967aaa4cb29798fd6b48ac33047a70211170c49c013402120079"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/role-atelet-endpointslices.yaml",
       "digest": {
         "sha256": "d572ac14161ae6fa76bf7619cbeb130a0f3d6c2eb6966992212337edc081ac2c"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/role-atenet-router-endpointslices.yaml",
       "digest": {
         "sha256": "c7ac28020bf1b66ed4c7afa918a854644ef745834bd20175492540d47507b15a"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/role-coordinator.yaml",
       "digest": {
         "sha256": "6f934ea4f66d4235c8266d57be5eee5e3311bcb4f157c2da85e7dc387c230980"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/role-seabank-controller-ate-client-token.yaml",
       "digest": {
         "sha256": "0e755f8b9f05df57d50215fc5d92511a2bfe674902379c4ac01e9d77e53176b8"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/rolebinding-ate-controller.yaml",
       "digest": {
         "sha256": "e27e5edd5ad3bca6280ed832e2b3ffb67bd9f3bc127cbf90c6087cb752ffe3d4"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/rolebinding-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "91f7aab82c50e03597914c40cd028207fe5f55d7df0256f477a12cf2a6c0ebf3"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/rolebinding-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "ecc4096812d9c469834b8e2373d3d1ce8b79342b252fd6d21553939c6cd6390b"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/rolebinding-atelet-endpointslices.yaml",
       "digest": {
         "sha256": "6e201854a12141c1c7a32a7125dc789a4eef72509720803ee2fb88f3ee5e31c1"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/rolebinding-atenet-router-endpointslices.yaml",
       "digest": {
         "sha256": "ea2671202e45d3df7e80f1dc9b52dbb3878643f2300e02936c0ec38f2606086e"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/rolebinding-podcertificate-controller-is-a-coordinator.yaml",
       "digest": {
         "sha256": "879b128715ad72f6003bd8a1a771507752556ac342ff14b24e2f996130adc1f8"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/rolebinding-seabank-controller-ate-client-token.yaml",
       "digest": {
         "sha256": "edc4c53366a4e13332c05668886354dd67fae4a5ee565bbf06a30d0632c296af"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/sandboxconfig-gvisor-default.yaml",
       "digest": {
         "sha256": "6037526287ca943ac443c2028f268ff11ee5afc4fe86a3fa73746018b6147341"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/sandboxconfig-microvm.yaml",
       "digest": {
         "sha256": "742efbecd98d1e8d92258796bfc1bb21bd508880a0b88d5d814224c8bcb778bf"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/secretstore-rustfs.yaml",
       "digest": {
         "sha256": "b171af0fb8dad52872a03cd8e9980c015047757c5fd3490ac92ef6bd1300b7d3"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/secretstore-substrate-db-users.yaml",
       "digest": {
         "sha256": "072eaa8c33583590936787f873330ae135540b377ddc51f4eb9b3ad9b348c1c2"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/service-api.yaml",
       "digest": {
         "sha256": "ebc801422b6e96209bae9d393013759326287dcaee226abad64c76aacbe93e36"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/service-ate-controller.yaml",
       "digest": {
         "sha256": "6cad27704cfd4daae7043802b8300a4ec6dcd388367b2b89c5a04000cd8832e9"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/service-atenet-egress.yaml",
       "digest": {
         "sha256": "6fd277b70b8b3b2c2da355e05c82c904275f2f34b71bb72d8c41c5d7b14e43d1"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/service-atenet-router.yaml",
       "digest": {
         "sha256": "6d6b274919076005b154d88ebbe2685224e98dcb9f7f0c0489c61b6731cd16f0"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/service-idp.yaml",
       "digest": {
         "sha256": "4997aa9d2eda61bfebb9ea2609b458670556d9f10af5b2b77b1cd4a34ffdad25"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/service-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "1204ab1a837094b428178545c80c5c1c406504d47c0989d2615617358ab01a84"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/serviceaccount-ate-api-server.yaml",
       "digest": {
         "sha256": "3babc89946da86003538b58ced300de0536315073ec88c0949503994295d1f42"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/serviceaccount-ate-client.yaml",
       "digest": {
         "sha256": "66e415149b204685df16e5c48a50f6abe3cc4074bd83beb9d391529248ecf32c"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/serviceaccount-ate-controller.yaml",
       "digest": {
         "sha256": "67db4fe6b5c4286ff5e2e810ef49fe7880cc8f620e9ab5dc6198372cdcc718ad"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/serviceaccount-ate-idp-server.yaml",
       "digest": {
         "sha256": "d87366a79ea1520445315d5de67fd64bae787406d105775191a78f463484cbf1"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/serviceaccount-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "c78a2e9aaec9c86d1c3d0d2e024dbb95991b8deef505545e4671fe0af3aff158"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/serviceaccount-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "48d6e3a48055fc3596dc65eff686fa6e929f10f4ccec0249b950e6229e92d661"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/serviceaccount-atelet.yaml",
       "digest": {
         "sha256": "2ab0d0b575fdbe7e57a84401ec0f3fdb30326981ad65e9944a3787d01365ddde"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/serviceaccount-atenet-egress.yaml",
       "digest": {
         "sha256": "ec509071c7ffdc2a3ce29daa7d487ca4689e8f8c0b65cb3f96c8f3dfb999bb23"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/serviceaccount-atenet-router.yaml",
       "digest": {
         "sha256": "fcf963c39c4e922c1c6fa746911fa5c211f738a5f8980aa118a4407395c89f9d"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/serviceaccount-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "1d298bc6b4e03d9cbf0f145dfeeba7ba82715722fbf28f9b47d39e174fc8a7de"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/serviceaccount-podcertificate-controller.yaml",
       "digest": {
         "sha256": "e4f9918b1aa897ae0632d0cc2488d3e842a3d3a7621e98e80d717d6f60a171eb"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/validatingadmissionpolicy-sandboxconfig-assets.yaml",
       "digest": {
         "sha256": "9c54c6364cf5f7f5626539e5278d60a2510aa6d8b6a56dd0ebb38915b58ca519"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/validatingadmissionpolicybinding-sandboxconfig-assets.yaml",
       "digest": {
         "sha256": "ab52259a0e48f9387b5679690db5ec1f9be783301182a2ad898397a7a4e9ee00"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/workerpool-gvisor.yaml",
       "digest": {
         "sha256": "a4861c4fc832bd6e6de2b597f1e9685ef33eeb5bc52aceffb3960cfdce3d7950"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/substrate/workerpool-microvm.yaml",
       "digest": {
         "sha256": "5e06a5f54ae42918f6f19fa5636cc1963324ac66df6228e31b03d3145e73408a"
       },
-      "component": "shipyard:substrate"
+      "component": "shipyard:substrate",
+      "task": "shipyard:substrate:slice"
     },
     {
       "path": "clusters/shipyard/components/temporal-worker-controller-crds/customresourcedefinition-clusterconnections.temporal.io.yaml",
@@ -37738,623 +38109,712 @@
       "digest": {
         "sha256": "68438cff40a47b5cf5ddaeae76dc43c6130a4d890ec39ea3e05e3900b00f9563"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/cluster-substrate-db.yaml",
       "digest": {
         "sha256": "1e9bc2b9dcad54da1ef5b0968d53fc5a75d17b94902b01abf9a2ecec2540d1c7"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/clusterrole-ate-api-server.yaml",
       "digest": {
         "sha256": "98ef409e5c33fffef1af2300608fa73424a84645e03dd5ca3dbd110516cc8e54"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/clusterrole-ate-controller.yaml",
       "digest": {
         "sha256": "242ee4bfffeb29d4a48ab77c2d1295b7a1ebcbf6356d10e86837665fb72e3b5c"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/clusterrole-atelet.yaml",
       "digest": {
         "sha256": "8f6432060375a3eb2eae8ab17a3f576f20d3e0cd3a94dd4998afcd0cdaf38cd9"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/clusterrole-k8s-credential-provider-secret-reader.yaml",
       "digest": {
         "sha256": "1a034c3620da9a8060fb3b5959289a4e396f172ae8c1af586e14006e2e57b7de"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/clusterrole-podcert-ate-dev-signer.yaml",
       "digest": {
         "sha256": "8f0712dbaaad9b554d6ae889583e30258ec5d70b1e53dbb9a632c891f6c3a27d"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/clusterrolebinding-ate-api-server.yaml",
       "digest": {
         "sha256": "532bc49ce2b38b24b6336ce694736ada4295db749b5ba719f58f7533e6e39cfd"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/clusterrolebinding-ate-controller.yaml",
       "digest": {
         "sha256": "79fd74b97cbae6b11144652b25e854640921080020b78f4e88c5d42d8980e9e7"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/clusterrolebinding-atelet.yaml",
       "digest": {
         "sha256": "4d556e5f8e11968c4404f711eb34affa29cefecd01b4550d494bf08c78b13ee0"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/clusterrolebinding-podcert-ate-dev-signer.yaml",
       "digest": {
         "sha256": "b72205766aa19fbd163453124b19b00601c1a4ee337995d7f260f1e6357f050f"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/configmap-ate-api-authentication.yaml",
       "digest": {
         "sha256": "73254d313c86995ed685c090029335d53d53079bea8b8f159722fb69ec5ca45b"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/configmap-ate-api-config.yaml",
       "digest": {
         "sha256": "347a15d26060a5a3d10bf6d59b1338461ee12ea3631537a8d49a1f3f6476e67a"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/configmap-ate-api-server-envvars.yaml",
       "digest": {
         "sha256": "a6f7f256b40486bdc5ffe52bb1ef0b907d2fea2c8fc670f22bda641903b785d5"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/configmap-ate-otel-config.yaml",
       "digest": {
         "sha256": "65f2ef43d5bd0e04e209ea9122014141ec1c90a1f3ab82d5cfffe52077afd8dd"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/configmap-atenet-egress.yaml",
       "digest": {
         "sha256": "cb9f79091f9864929b800bac37e3b054470007083c65c947f68744e30ddaf51b"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/configmap-atenet-router-envoy-config.yaml",
       "digest": {
         "sha256": "81ee687bd1c23d5645eea074aaad9f4f2e024881f60c2e622ef0ed7e06e39b67"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/configmap-k8s-credential-provider-namespace-policy.yaml",
       "digest": {
         "sha256": "92cfc23c68077e9fd60cb283d50e44ad411507ddf4941a94bb425a7ed9caa191"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/configmap-substrate-db-setup.yaml",
       "digest": {
         "sha256": "7ec5fde21c5c550dace4c7e1f79713542d9f65346eb75893f8bcb70bea46aed2"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/customresourcedefinition-sandboxconfigs.ate.dev.yaml",
       "digest": {
         "sha256": "f4f5ef46e4ca8a6f59b1b90d01854dafb407011d736e9510e2526fde5df0a7b3"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/customresourcedefinition-workerpools.ate.dev.yaml",
       "digest": {
         "sha256": "247ad577cc04bca01441a6fadc193da85045045ba90636b9ddc441e932b58ede"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/daemonset-atelet.yaml",
       "digest": {
         "sha256": "4a85b765706acc7f33f6556ab3c671f2f542f4b719b498fb90932a36b7533099"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
         "sha256": "3d7782881f6f6bd779b12c691d2b62154828670928f038504448604bcd2b93d9"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/deployment-ate-controller.yaml",
       "digest": {
         "sha256": "d9559bcb3101d904fc719cf7620a026c924f618d6c9b7496108e333b78cc4f76"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
         "sha256": "190b71d05dd05ca9c58526b37285dd9aed142ea1e041e7798b9a92135b344e5e"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
         "sha256": "c4785fb7219b1bbb6bc1d093733ad48f660755bdf5e659d55e7c80ac43adab58"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/deployment-atenet-router.yaml",
       "digest": {
         "sha256": "23abd0c3a4f657b9314001ac813f2b847270fa4b80770d2e2f951fcca4a2cc3a"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "10b1c76e7c6ba47a5db7e52ce0c5433b3ad394955086973645c58142c9aa3d56"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
         "sha256": "b04d11d5b1ad66a53242d37cfea45bf8d8d294c09cccb7a3984796d2ff10299a"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/externalsecret-ate-api-server-secret-envvars.yaml",
       "digest": {
         "sha256": "91a2268907a569ab11a81446de740032956f778c4f231ab98b7ff589d81164e6"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/externalsecret-rustfs-substrate.yaml",
       "digest": {
         "sha256": "0a377255a59abf68ac610aefb3b28645843890abb73984185fa2d522a04813d7"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/externalsecret-substrate-db-superuser.yaml",
       "digest": {
         "sha256": "c9ba39dcaa675e961f1972097dd335c646cc37accc2a6f12af97b33dd5ff29c4"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/externalsecret-substrate-db-users.yaml",
       "digest": {
         "sha256": "1c9c0e0835e16b5297a7dbf0f29425ff415fbd3b6f5c35bd7407ec54b01a1ceb"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/externalsecret-substrate-db.yaml",
       "digest": {
         "sha256": "895feca57d062d97b94e3dc4aaf66ffa60a45fdfb0cdc196d2c96bb160848e0a"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/job-substrate-db-setup.yaml",
       "digest": {
         "sha256": "4268b581c6543b0f1c4a5d2fb26a5a9a8ce4d97f5e4c8f8ec4aabade053ced43"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/namespace-ate-system.yaml",
       "digest": {
         "sha256": "939161fd7e26eb48ccc0b66e50efd7476de7055b739c41708972c4129a0d3e92"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/namespace-ate-workers.yaml",
       "digest": {
         "sha256": "ffbe996a9b9205c255c427432b33c02e2d54967b5f8b3cc5ea0b0fe138054f59"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/namespace-podcertificate-controller-system.yaml",
       "digest": {
         "sha256": "4e57fcb8292eb075997b440e6dfcbb5ceb9e2db56f19a686e0f282c9a512d8c0"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/networkpolicy-ate-api-server.yaml",
       "digest": {
         "sha256": "1214619eb91785278e0bdf56c90f7222bf60be05e6940cb5c9ade780bad22181"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/networkpolicy-ate-idp-server.yaml",
       "digest": {
         "sha256": "921e573fa549468bdb88091301a4a59bd59a7fc266141e1e67dc9408781689a1"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/networkpolicy-ate-system-observability.yaml",
       "digest": {
         "sha256": "d854fb1a00be0de1bca7e8f47fd6cf236f35e0e9037165fb40f8b3a7471bed33"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/networkpolicy-atelet.yaml",
       "digest": {
         "sha256": "c51495343d5b18184de503fd615a99b33157c765783cbc20b9a05b032b5364bf"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/networkpolicy-atenet-egress.yaml",
       "digest": {
         "sha256": "1f925e973f969d8e2c499f7549a704460a48ee631fdaae438a146c8f22f883bf"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/networkpolicy-atenet-router.yaml",
       "digest": {
         "sha256": "123732d326630715e42d4503411e15cb39bb038ad51cbebdd5ec9affea9fec57"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/networkpolicy-atespace-setup.yaml",
       "digest": {
         "sha256": "b31fb89282ef7039d36ada2cdf0b562ace5a45f9a70cc9dddf0dcc9dc14d38bd"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/networkpolicy-default-deny-ingress.yaml",
       "digest": {
         "sha256": "ce6d4601ef7279a6dd1dd631be06119a89e75c9fa18a92cf78db4375b288af65"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/networkpolicy-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "cc61aeaef0e8bcb15127d503b98ba38d4ae9254b39f9ec5ae5ca91085f3b1ef1"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/networkpolicy-substrate-db.yaml",
       "digest": {
         "sha256": "965a37f1a52d78bbae18c0a6ba5d87f7312918e4ebca2c2d28ad543326eb4fe5"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/password-substrate-db-superuser.yaml",
       "digest": {
         "sha256": "19f2ddcc8bc10250c6e7b46596a26e6de14dca24063435c063e348f594ba592e"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/password-substrate-db-users.yaml",
       "digest": {
         "sha256": "1d8c5da43c02e08722afe96e1a0a5c28e64c32264bb31b7015f2f5705669c21d"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/password-substrate-db.yaml",
       "digest": {
         "sha256": "6c7058d91dd8a6ec2ab4d97c0687445ab368c446cdd09dfd219d478d4e551023"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/poddisruptionbudget-ate-api-server.yaml",
       "digest": {
         "sha256": "6b635814665501b7603bb5ed34518f70e809f7ac0d962daaf9e911fa13c02e60"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/poddisruptionbudget-ate-idp-server.yaml",
       "digest": {
         "sha256": "09c226c38621165054fc9f0cfdbe9e23a5c3607cfcb66abddcef35108ae915bf"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/resourcequota-atelet-critical-pods.yaml",
       "digest": {
         "sha256": "d372dc806631b76bae802a89f76b391a5a5378b6c44b684f8267ca4eae270f38"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/role-ate-controller.yaml",
       "digest": {
         "sha256": "c61151479df2d5f32ebf0cbfeaacc091766a43482fa3e06ea2abfd48b326a0d8"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/role-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "ae2e2ebbdccab1e370a0cbd597ad5fcc84994c3c54598fdc0f28bda91db753fe"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/role-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "e4148f33fe5f967aaa4cb29798fd6b48ac33047a70211170c49c013402120079"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/role-atelet-endpointslices.yaml",
       "digest": {
         "sha256": "d572ac14161ae6fa76bf7619cbeb130a0f3d6c2eb6966992212337edc081ac2c"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/role-atenet-router-endpointslices.yaml",
       "digest": {
         "sha256": "c7ac28020bf1b66ed4c7afa918a854644ef745834bd20175492540d47507b15a"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/role-coordinator.yaml",
       "digest": {
         "sha256": "6f934ea4f66d4235c8266d57be5eee5e3311bcb4f157c2da85e7dc387c230980"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/rolebinding-ate-controller.yaml",
       "digest": {
         "sha256": "e27e5edd5ad3bca6280ed832e2b3ffb67bd9f3bc127cbf90c6087cb752ffe3d4"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/rolebinding-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "91f7aab82c50e03597914c40cd028207fe5f55d7df0256f477a12cf2a6c0ebf3"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/rolebinding-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "ecc4096812d9c469834b8e2373d3d1ce8b79342b252fd6d21553939c6cd6390b"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/rolebinding-atelet-endpointslices.yaml",
       "digest": {
         "sha256": "6e201854a12141c1c7a32a7125dc789a4eef72509720803ee2fb88f3ee5e31c1"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/rolebinding-atenet-router-endpointslices.yaml",
       "digest": {
         "sha256": "ea2671202e45d3df7e80f1dc9b52dbb3878643f2300e02936c0ec38f2606086e"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/rolebinding-podcertificate-controller-is-a-coordinator.yaml",
       "digest": {
         "sha256": "879b128715ad72f6003bd8a1a771507752556ac342ff14b24e2f996130adc1f8"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/sandboxconfig-gvisor-default.yaml",
       "digest": {
         "sha256": "6037526287ca943ac443c2028f268ff11ee5afc4fe86a3fa73746018b6147341"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/secretstore-rustfs.yaml",
       "digest": {
         "sha256": "b171af0fb8dad52872a03cd8e9980c015047757c5fd3490ac92ef6bd1300b7d3"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/secretstore-substrate-db-users.yaml",
       "digest": {
         "sha256": "072eaa8c33583590936787f873330ae135540b377ddc51f4eb9b3ad9b348c1c2"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/service-api.yaml",
       "digest": {
         "sha256": "ebc801422b6e96209bae9d393013759326287dcaee226abad64c76aacbe93e36"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/service-ate-controller.yaml",
       "digest": {
         "sha256": "6cad27704cfd4daae7043802b8300a4ec6dcd388367b2b89c5a04000cd8832e9"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/service-atenet-egress.yaml",
       "digest": {
         "sha256": "6fd277b70b8b3b2c2da355e05c82c904275f2f34b71bb72d8c41c5d7b14e43d1"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/service-atenet-router.yaml",
       "digest": {
         "sha256": "6d6b274919076005b154d88ebbe2685224e98dcb9f7f0c0489c61b6731cd16f0"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/service-idp.yaml",
       "digest": {
         "sha256": "4997aa9d2eda61bfebb9ea2609b458670556d9f10af5b2b77b1cd4a34ffdad25"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/service-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "1204ab1a837094b428178545c80c5c1c406504d47c0989d2615617358ab01a84"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/serviceaccount-ate-api-server.yaml",
       "digest": {
         "sha256": "3babc89946da86003538b58ced300de0536315073ec88c0949503994295d1f42"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/serviceaccount-ate-client.yaml",
       "digest": {
         "sha256": "66e415149b204685df16e5c48a50f6abe3cc4074bd83beb9d391529248ecf32c"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/serviceaccount-ate-controller.yaml",
       "digest": {
         "sha256": "67db4fe6b5c4286ff5e2e810ef49fe7880cc8f620e9ab5dc6198372cdcc718ad"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/serviceaccount-ate-idp-server.yaml",
       "digest": {
         "sha256": "d87366a79ea1520445315d5de67fd64bae787406d105775191a78f463484cbf1"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/serviceaccount-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "c78a2e9aaec9c86d1c3d0d2e024dbb95991b8deef505545e4671fe0af3aff158"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/serviceaccount-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "48d6e3a48055fc3596dc65eff686fa6e929f10f4ccec0249b950e6229e92d661"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/serviceaccount-atelet.yaml",
       "digest": {
         "sha256": "2ab0d0b575fdbe7e57a84401ec0f3fdb30326981ad65e9944a3787d01365ddde"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/serviceaccount-atenet-egress.yaml",
       "digest": {
         "sha256": "ec509071c7ffdc2a3ce29daa7d487ca4689e8f8c0b65cb3f96c8f3dfb999bb23"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/serviceaccount-atenet-router.yaml",
       "digest": {
         "sha256": "fcf963c39c4e922c1c6fa746911fa5c211f738a5f8980aa118a4407395c89f9d"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/serviceaccount-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "1d298bc6b4e03d9cbf0f145dfeeba7ba82715722fbf28f9b47d39e174fc8a7de"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/serviceaccount-podcertificate-controller.yaml",
       "digest": {
         "sha256": "e4f9918b1aa897ae0632d0cc2488d3e842a3d3a7621e98e80d717d6f60a171eb"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/validatingadmissionpolicy-sandboxconfig-assets.yaml",
       "digest": {
         "sha256": "9c54c6364cf5f7f5626539e5278d60a2510aa6d8b6a56dd0ebb38915b58ca519"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/validatingadmissionpolicybinding-sandboxconfig-assets.yaml",
       "digest": {
         "sha256": "ab52259a0e48f9387b5679690db5ec1f9be783301182a2ad898397a7a4e9ee00"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/substrate/workerpool-gvisor.yaml",
       "digest": {
         "sha256": "1711f0de1d7ce4d95b33bc2c38aaf279a3d427ec92cb527720ae8c12377e6293"
       },
-      "component": "tidepool:substrate"
+      "component": "tidepool:substrate",
+      "task": "tidepool:substrate:slice"
     },
     {
       "path": "clusters/tidepool/components/trust-manager/certificate-trust-manager.yaml",
@@ -45669,637 +46129,728 @@
       "digest": {
         "sha256": "68438cff40a47b5cf5ddaeae76dc43c6130a4d890ec39ea3e05e3900b00f9563"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/cluster-substrate-db.yaml",
       "digest": {
         "sha256": "ad7008b8bee4808b5fd3501646b3ba87eab740369ab07e7397cdddbbab7dbedb"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/clusterrole-ate-api-server.yaml",
       "digest": {
         "sha256": "98ef409e5c33fffef1af2300608fa73424a84645e03dd5ca3dbd110516cc8e54"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/clusterrole-ate-controller.yaml",
       "digest": {
         "sha256": "242ee4bfffeb29d4a48ab77c2d1295b7a1ebcbf6356d10e86837665fb72e3b5c"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/clusterrole-atelet.yaml",
       "digest": {
         "sha256": "8f6432060375a3eb2eae8ab17a3f576f20d3e0cd3a94dd4998afcd0cdaf38cd9"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/clusterrole-k8s-credential-provider-secret-reader.yaml",
       "digest": {
         "sha256": "1a034c3620da9a8060fb3b5959289a4e396f172ae8c1af586e14006e2e57b7de"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/clusterrole-podcert-ate-dev-signer.yaml",
       "digest": {
         "sha256": "8f0712dbaaad9b554d6ae889583e30258ec5d70b1e53dbb9a632c891f6c3a27d"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/clusterrolebinding-ate-api-server.yaml",
       "digest": {
         "sha256": "532bc49ce2b38b24b6336ce694736ada4295db749b5ba719f58f7533e6e39cfd"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/clusterrolebinding-ate-controller.yaml",
       "digest": {
         "sha256": "79fd74b97cbae6b11144652b25e854640921080020b78f4e88c5d42d8980e9e7"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/clusterrolebinding-atelet.yaml",
       "digest": {
         "sha256": "4d556e5f8e11968c4404f711eb34affa29cefecd01b4550d494bf08c78b13ee0"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/clusterrolebinding-podcert-ate-dev-signer.yaml",
       "digest": {
         "sha256": "b72205766aa19fbd163453124b19b00601c1a4ee337995d7f260f1e6357f050f"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/configmap-ate-api-authentication.yaml",
       "digest": {
         "sha256": "ad6ce84a6fdc80f1d00bc35e02cb0ceda211c0fd87f4b5bc561578ee724d9715"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/configmap-ate-api-config.yaml",
       "digest": {
         "sha256": "347a15d26060a5a3d10bf6d59b1338461ee12ea3631537a8d49a1f3f6476e67a"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/configmap-ate-api-server-envvars.yaml",
       "digest": {
         "sha256": "a6f7f256b40486bdc5ffe52bb1ef0b907d2fea2c8fc670f22bda641903b785d5"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/configmap-ate-otel-config.yaml",
       "digest": {
         "sha256": "65f2ef43d5bd0e04e209ea9122014141ec1c90a1f3ab82d5cfffe52077afd8dd"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/configmap-atenet-egress.yaml",
       "digest": {
         "sha256": "cb9f79091f9864929b800bac37e3b054470007083c65c947f68744e30ddaf51b"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/configmap-atenet-router-envoy-config.yaml",
       "digest": {
         "sha256": "81ee687bd1c23d5645eea074aaad9f4f2e024881f60c2e622ef0ed7e06e39b67"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/configmap-k8s-credential-provider-namespace-policy.yaml",
       "digest": {
         "sha256": "92cfc23c68077e9fd60cb283d50e44ad411507ddf4941a94bb425a7ed9caa191"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/configmap-substrate-db-setup.yaml",
       "digest": {
         "sha256": "7ec5fde21c5c550dace4c7e1f79713542d9f65346eb75893f8bcb70bea46aed2"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/customresourcedefinition-sandboxconfigs.ate.dev.yaml",
       "digest": {
         "sha256": "f4f5ef46e4ca8a6f59b1b90d01854dafb407011d736e9510e2526fde5df0a7b3"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/customresourcedefinition-workerpools.ate.dev.yaml",
       "digest": {
         "sha256": "247ad577cc04bca01441a6fadc193da85045045ba90636b9ddc441e932b58ede"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/daemonset-atelet.yaml",
       "digest": {
         "sha256": "5b02bf59079692b705a919655762019124179ae0d8aa34d7989ee36f5b093e2e"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
         "sha256": "7aa6d20d6c77f270112b4c9c471f3b926dde39235dd2766a22a629b178ff754e"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/deployment-ate-controller.yaml",
       "digest": {
         "sha256": "d9559bcb3101d904fc719cf7620a026c924f618d6c9b7496108e333b78cc4f76"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
         "sha256": "56c40fc0086a803260083d19d853c4a56b3c16b0e0753ccb2c048ddc416e1155"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
         "sha256": "e00ba0548e9061b7fe5f5b9c3b658186f294934913b80959bc38866b157c0681"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/deployment-atenet-router.yaml",
       "digest": {
         "sha256": "81f1b5fd13d0582643dffbaa3f0c8cf440e739d8bdf6b5fdfebbdcc01ee4c7ff"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "10b1c76e7c6ba47a5db7e52ce0c5433b3ad394955086973645c58142c9aa3d56"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
         "sha256": "b04d11d5b1ad66a53242d37cfea45bf8d8d294c09cccb7a3984796d2ff10299a"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/externalsecret-ate-api-server-secret-envvars.yaml",
       "digest": {
         "sha256": "91a2268907a569ab11a81446de740032956f778c4f231ab98b7ff589d81164e6"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/externalsecret-rustfs-substrate.yaml",
       "digest": {
         "sha256": "0a377255a59abf68ac610aefb3b28645843890abb73984185fa2d522a04813d7"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/externalsecret-substrate-db-superuser.yaml",
       "digest": {
         "sha256": "c9ba39dcaa675e961f1972097dd335c646cc37accc2a6f12af97b33dd5ff29c4"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/externalsecret-substrate-db-users.yaml",
       "digest": {
         "sha256": "1c9c0e0835e16b5297a7dbf0f29425ff415fbd3b6f5c35bd7407ec54b01a1ceb"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/externalsecret-substrate-db.yaml",
       "digest": {
         "sha256": "895feca57d062d97b94e3dc4aaf66ffa60a45fdfb0cdc196d2c96bb160848e0a"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/job-substrate-db-setup.yaml",
       "digest": {
         "sha256": "4268b581c6543b0f1c4a5d2fb26a5a9a8ce4d97f5e4c8f8ec4aabade053ced43"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/namespace-ate-system.yaml",
       "digest": {
         "sha256": "939161fd7e26eb48ccc0b66e50efd7476de7055b739c41708972c4129a0d3e92"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/namespace-ate-workers.yaml",
       "digest": {
         "sha256": "ffbe996a9b9205c255c427432b33c02e2d54967b5f8b3cc5ea0b0fe138054f59"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/namespace-podcertificate-controller-system.yaml",
       "digest": {
         "sha256": "4e57fcb8292eb075997b440e6dfcbb5ceb9e2db56f19a686e0f282c9a512d8c0"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/networkpolicy-ate-api-server.yaml",
       "digest": {
         "sha256": "1214619eb91785278e0bdf56c90f7222bf60be05e6940cb5c9ade780bad22181"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/networkpolicy-ate-idp-server.yaml",
       "digest": {
         "sha256": "921e573fa549468bdb88091301a4a59bd59a7fc266141e1e67dc9408781689a1"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/networkpolicy-ate-system-observability.yaml",
       "digest": {
         "sha256": "d854fb1a00be0de1bca7e8f47fd6cf236f35e0e9037165fb40f8b3a7471bed33"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/networkpolicy-atelet.yaml",
       "digest": {
         "sha256": "c51495343d5b18184de503fd615a99b33157c765783cbc20b9a05b032b5364bf"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/networkpolicy-atenet-egress.yaml",
       "digest": {
         "sha256": "1f925e973f969d8e2c499f7549a704460a48ee631fdaae438a146c8f22f883bf"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/networkpolicy-atenet-router.yaml",
       "digest": {
         "sha256": "123732d326630715e42d4503411e15cb39bb038ad51cbebdd5ec9affea9fec57"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/networkpolicy-atespace-setup.yaml",
       "digest": {
         "sha256": "61d4a635c7c1484f36e5056bdaa03066198f9a03b4ad13811d692d1bb2779209"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/networkpolicy-default-deny-ingress.yaml",
       "digest": {
         "sha256": "ce6d4601ef7279a6dd1dd631be06119a89e75c9fa18a92cf78db4375b288af65"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/networkpolicy-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "cc61aeaef0e8bcb15127d503b98ba38d4ae9254b39f9ec5ae5ca91085f3b1ef1"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/networkpolicy-substrate-db.yaml",
       "digest": {
         "sha256": "965a37f1a52d78bbae18c0a6ba5d87f7312918e4ebca2c2d28ad543326eb4fe5"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/password-substrate-db-superuser.yaml",
       "digest": {
         "sha256": "19f2ddcc8bc10250c6e7b46596a26e6de14dca24063435c063e348f594ba592e"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/password-substrate-db-users.yaml",
       "digest": {
         "sha256": "1d8c5da43c02e08722afe96e1a0a5c28e64c32264bb31b7015f2f5705669c21d"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/password-substrate-db.yaml",
       "digest": {
         "sha256": "6c7058d91dd8a6ec2ab4d97c0687445ab368c446cdd09dfd219d478d4e551023"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/poddisruptionbudget-ate-api-server.yaml",
       "digest": {
         "sha256": "6b635814665501b7603bb5ed34518f70e809f7ac0d962daaf9e911fa13c02e60"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/poddisruptionbudget-ate-idp-server.yaml",
       "digest": {
         "sha256": "09c226c38621165054fc9f0cfdbe9e23a5c3607cfcb66abddcef35108ae915bf"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/resourcequota-atelet-critical-pods.yaml",
       "digest": {
         "sha256": "d372dc806631b76bae802a89f76b391a5a5378b6c44b684f8267ca4eae270f38"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/role-ate-controller.yaml",
       "digest": {
         "sha256": "c61151479df2d5f32ebf0cbfeaacc091766a43482fa3e06ea2abfd48b326a0d8"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/role-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "ae2e2ebbdccab1e370a0cbd597ad5fcc84994c3c54598fdc0f28bda91db753fe"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/role-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "e4148f33fe5f967aaa4cb29798fd6b48ac33047a70211170c49c013402120079"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/role-atelet-endpointslices.yaml",
       "digest": {
         "sha256": "d572ac14161ae6fa76bf7619cbeb130a0f3d6c2eb6966992212337edc081ac2c"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/role-atenet-router-endpointslices.yaml",
       "digest": {
         "sha256": "c7ac28020bf1b66ed4c7afa918a854644ef745834bd20175492540d47507b15a"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/role-coordinator.yaml",
       "digest": {
         "sha256": "6f934ea4f66d4235c8266d57be5eee5e3311bcb4f157c2da85e7dc387c230980"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/role-seabank-controller-ate-client-token.yaml",
       "digest": {
         "sha256": "0e755f8b9f05df57d50215fc5d92511a2bfe674902379c4ac01e9d77e53176b8"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/rolebinding-ate-controller.yaml",
       "digest": {
         "sha256": "e27e5edd5ad3bca6280ed832e2b3ffb67bd9f3bc127cbf90c6087cb752ffe3d4"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/rolebinding-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "91f7aab82c50e03597914c40cd028207fe5f55d7df0256f477a12cf2a6c0ebf3"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/rolebinding-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "ecc4096812d9c469834b8e2373d3d1ce8b79342b252fd6d21553939c6cd6390b"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/rolebinding-atelet-endpointslices.yaml",
       "digest": {
         "sha256": "6e201854a12141c1c7a32a7125dc789a4eef72509720803ee2fb88f3ee5e31c1"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/rolebinding-atenet-router-endpointslices.yaml",
       "digest": {
         "sha256": "ea2671202e45d3df7e80f1dc9b52dbb3878643f2300e02936c0ec38f2606086e"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/rolebinding-podcertificate-controller-is-a-coordinator.yaml",
       "digest": {
         "sha256": "879b128715ad72f6003bd8a1a771507752556ac342ff14b24e2f996130adc1f8"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/rolebinding-seabank-controller-ate-client-token.yaml",
       "digest": {
         "sha256": "edc4c53366a4e13332c05668886354dd67fae4a5ee565bbf06a30d0632c296af"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/sandboxconfig-gvisor-default.yaml",
       "digest": {
         "sha256": "6037526287ca943ac443c2028f268ff11ee5afc4fe86a3fa73746018b6147341"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/secretstore-rustfs.yaml",
       "digest": {
         "sha256": "b171af0fb8dad52872a03cd8e9980c015047757c5fd3490ac92ef6bd1300b7d3"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/secretstore-substrate-db-users.yaml",
       "digest": {
         "sha256": "072eaa8c33583590936787f873330ae135540b377ddc51f4eb9b3ad9b348c1c2"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/service-api.yaml",
       "digest": {
         "sha256": "ebc801422b6e96209bae9d393013759326287dcaee226abad64c76aacbe93e36"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/service-ate-controller.yaml",
       "digest": {
         "sha256": "6cad27704cfd4daae7043802b8300a4ec6dcd388367b2b89c5a04000cd8832e9"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/service-atenet-egress.yaml",
       "digest": {
         "sha256": "6fd277b70b8b3b2c2da355e05c82c904275f2f34b71bb72d8c41c5d7b14e43d1"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/service-atenet-router.yaml",
       "digest": {
         "sha256": "6d6b274919076005b154d88ebbe2685224e98dcb9f7f0c0489c61b6731cd16f0"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/service-idp.yaml",
       "digest": {
         "sha256": "4997aa9d2eda61bfebb9ea2609b458670556d9f10af5b2b77b1cd4a34ffdad25"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/service-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "1204ab1a837094b428178545c80c5c1c406504d47c0989d2615617358ab01a84"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/serviceaccount-ate-api-server.yaml",
       "digest": {
         "sha256": "3babc89946da86003538b58ced300de0536315073ec88c0949503994295d1f42"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/serviceaccount-ate-client.yaml",
       "digest": {
         "sha256": "66e415149b204685df16e5c48a50f6abe3cc4074bd83beb9d391529248ecf32c"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/serviceaccount-ate-controller.yaml",
       "digest": {
         "sha256": "67db4fe6b5c4286ff5e2e810ef49fe7880cc8f620e9ab5dc6198372cdcc718ad"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/serviceaccount-ate-idp-server.yaml",
       "digest": {
         "sha256": "d87366a79ea1520445315d5de67fd64bae787406d105775191a78f463484cbf1"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/serviceaccount-ate-system-rustfs-reader.yaml",
       "digest": {
         "sha256": "c78a2e9aaec9c86d1c3d0d2e024dbb95991b8deef505545e4671fe0af3aff158"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/serviceaccount-ate-system-substrate-db-users-reader.yaml",
       "digest": {
         "sha256": "48d6e3a48055fc3596dc65eff686fa6e929f10f4ccec0249b950e6229e92d661"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/serviceaccount-atelet.yaml",
       "digest": {
         "sha256": "2ab0d0b575fdbe7e57a84401ec0f3fdb30326981ad65e9944a3787d01365ddde"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/serviceaccount-atenet-egress.yaml",
       "digest": {
         "sha256": "ec509071c7ffdc2a3ce29daa7d487ca4689e8f8c0b65cb3f96c8f3dfb999bb23"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/serviceaccount-atenet-router.yaml",
       "digest": {
         "sha256": "fcf963c39c4e922c1c6fa746911fa5c211f738a5f8980aa118a4407395c89f9d"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/serviceaccount-k8s-credential-provider.yaml",
       "digest": {
         "sha256": "1d298bc6b4e03d9cbf0f145dfeeba7ba82715722fbf28f9b47d39e174fc8a7de"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/serviceaccount-podcertificate-controller.yaml",
       "digest": {
         "sha256": "e4f9918b1aa897ae0632d0cc2488d3e842a3d3a7621e98e80d717d6f60a171eb"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/validatingadmissionpolicy-sandboxconfig-assets.yaml",
       "digest": {
         "sha256": "9c54c6364cf5f7f5626539e5278d60a2510aa6d8b6a56dd0ebb38915b58ca519"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/validatingadmissionpolicybinding-sandboxconfig-assets.yaml",
       "digest": {
         "sha256": "ab52259a0e48f9387b5679690db5ec1f9be783301182a2ad898397a7a4e9ee00"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/substrate/workerpool-gvisor.yaml",
       "digest": {
         "sha256": "e6c6ed7469b574c1cce98eb356540946edefb180be7e6587a3a790344c206501"
       },
-      "component": "treasury:substrate"
+      "component": "treasury:substrate",
+      "task": "treasury:substrate:slice"
     },
     {
       "path": "clusters/treasury/components/toolhive-crds/customresourcedefinition-embeddingservers.toolhive.stacklok.dev.yaml",

@@ -24,10 +24,10 @@ change to the component. Then update the line numbers and the pin above.
 The stages, in `components/substrate/substrate.cue`:
 
 - **Input**: `upstream/<commit>/kustomization.yaml`, the input of the
-  cluster's pin, built by the Command generator.
-- **CUE**: the Resources generator.
-- **Patch**: the Kustomize transformer's `patches`.
-- **Images**: the Kustomize transformer's `images`.
+  cluster's pin, built by the Command task `upstream`.
+- **CUE**: the Resources task `resources`.
+- **Patch**: the Kustomize task `kustomize`'s `patches`.
+- **Images**: the Kustomize task `kustomize`'s `images`.
 - **Argo CD**: the Application's sync options, retries and health.
 - **By hand**: an imperative step in README.md, Substrate.
 
