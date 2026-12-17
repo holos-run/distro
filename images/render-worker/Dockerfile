@@ -74,6 +74,11 @@ ENV HOME=/home/worker \
     GOFLAGS=-modcacherw \
     GOTOOLCHAIN=local \
     RENDER_WORKER_CLONE=/var/cache/render-worker/distro
+# OpenSSH, which clones the site with its deploy key, refuses to run for a
+# uid with no passwd entry, so the worker's uid gets one, with the home the
+# Deployment mounts.
+RUN echo 'worker:x:65532:65532:render worker:/home/worker:/usr/sbin/nologin' >> /etc/passwd && \
+    echo 'worker:x:65532:' >> /etc/group
 USER 65532:65532
 ENTRYPOINT ["/usr/local/bin/render-worker"]
 ARG VERSION=dev
