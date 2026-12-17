@@ -74,6 +74,46 @@ registry: [...#Registration]
 	// reports out of sync nor heals, such as one a Job writes after the
 	// sync.
 	ignoreDifferences: [...{...}]
+	// siteOnly says the component's directory is a site's, not the
+	// module's: its CUE, and every other file of it, are in the site
+	// directory's cue/components/<component>/, which cmd/render --site-dir
+	// adds to the module (docs/sites.md, A site's own component). Its entry
+	// stays here, so a cluster names it and its sync wave holds its place,
+	// and what other components render for it reads only the module's
+	// part, such as HolosAPI (components/holos-api.cue). The platform
+	// renders it, and argocd-apps gives it an Application, only where the
+	// site lists it in site: components (Rendered, below): a render with no
+	// site renders neither, and leaves its wave unused.
+	siteOnly: *false | true
+}
+
+// site: components names the components whose directories a site directory
+// adds to the module, each an entry of the registry that is siteOnly
+// (#Registration.siteOnly). A render with no site directory lists none. A
+// site lists them beside its clusters, in a file of package holos of its
+// cue/, in this form, which promote reads from the site commit
+// (cmd/promote, A site's own components):
+//
+//	site: components: ["holos-api"]
+site: components: *[] | [...string]
+
+// _siteComponents checks that each component a site lists is an entry of the
+// registry that is siteOnly.
+_siteComponents: {
+	for N in site.components {
+		"site: components names \(N), which is no siteOnly entry of the registry (registry.cue)": len([for C in registry if C.name == N && C.siteOnly {C}]) == 1 & true
+	}
+}
+
+// Rendered is, for each entry of the registry, whether a render renders it:
+// every entry the module has, and a siteOnly entry only where the site lists
+// it in site: components. platform/platform.cue and components/argocd-apps
+// read it, so a site's component has its Application exactly where it
+// renders.
+Rendered: {
+	for C in registry {
+		(C.name): !C.siteOnly || list.Contains(site.components, C.name)
+	}
 }
 
 // #OptionalComponents are the names a cluster may list in

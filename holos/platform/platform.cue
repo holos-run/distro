@@ -5,13 +5,14 @@ import "strings"
 // The platform renders the components each cluster in clusters (clusters.cue)
 // takes, its list in clusterRegistry (registry.cue), into
 // deploy/clusters/<cluster>/components/<name>, from its directory under
-// components/ with its parameters and the cluster's name as CUE tags.
+// components/ with its parameters and the cluster's name as CUE tags, but a
+// site's own component that no site directory adds (Rendered, registry.cue).
 // Inspect the result with `holos show platform`.
 //
 // See https://github.com/holos-run/holos/blob/v0.108.1/doc/hugo/v1beta1/api/author.md#Platform
 platform: name: "distro"
 
-for CLUSTER in clusters for C in clusterRegistry[CLUSTER.name] {
+for CLUSTER in clusters for C in clusterRegistry[CLUSTER.name] if Rendered[C.name] {
 	platform: components: "\(CLUSTER.name):\(C.name)": {
 		name: C.name
 		path: "components/\(C.component)"

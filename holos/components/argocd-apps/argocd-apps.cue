@@ -101,8 +101,11 @@ holos: spec: tasks: (#ResourcesTasks & {
 		// index.
 		//
 		// A render of the cluster's artifacts holds no root Application,
-		// this component's own (Sync.root): bootstrap applies it.
+		// this component's own (Sync.root): bootstrap applies it. A site's
+		// own component has one only where the site adds it (Rendered,
+		// registry.cue), at the wave it holds either way.
 		for WAVE, C in clusterRegistry[Cluster.name]
+		if Rendered[C.name]
 		if Source.root || C.component != "argocd-apps" {
 			// The owner's part of a bound claim's own Application, on that
 			// claim's project-<claim> (OwnerSyncPolicy), and nothing on
