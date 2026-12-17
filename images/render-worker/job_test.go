@@ -28,6 +28,8 @@ type fakeAPI struct {
 	polls   int
 	exit    int
 	message string
+	// initMessage, if set, is the site's init container's, which failed.
+	initMessage string
 }
 
 func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -51,8 +53,12 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewEncoder(w).Encode(map[string]any{"status": st})
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/namespaces/seabank-render/pods":
-		json.NewEncoder(w).Encode(map[string]any{"items": []any{map[string]any{"status": map[string]any{
-			"containerStatuses": []any{map[string]any{"state": map[string]any{"terminated": map[string]any{"exitCode": f.exit, "message": f.message}}}}}}}})
+		status := map[string]any{
+			"containerStatuses": []any{map[string]any{"state": map[string]any{"terminated": map[string]any{"exitCode": f.exit, "message": f.message}}}}}
+		if f.initMessage != "" {
+			status["initContainerStatuses"] = []any{map[string]any{"state": map[string]any{"terminated": map[string]any{"exitCode": 1, "message": f.initMessage}}}}
+		}
+		json.NewEncoder(w).Encode(map[string]any{"items": []any{map[string]any{"status": status}}})
 	case r.Method == http.MethodDelete:
 		f.deleted = append(f.deleted, r.URL.Path+"?"+r.URL.RawQuery)
 		w.Write([]byte("{}"))
@@ -71,7 +77,7 @@ func TestJobRender(t *testing.T) {
 	api := &fakeAPI{message: `{"cluster":"marina"}`}
 	k := newFakeJobs(t, api)
 	beats := 0
-	out, err := k.render(context.Background(), "marina", commitA, func() { beats++ })
+	out, err := k.render(context.Background(), Request{Cluster: "marina", Commit: commitA}, "", func() { beats++ })
 	if err != nil || string(out) != `{"cluster":"marina"}` {
 		t.Fatalf("got %s, %v", out, err)
 	}
@@ -105,7 +111,7 @@ func TestJobRender(t *testing.T) {
 func TestJobRenderFails(t *testing.T) {
 	api := &fakeAPI{exit: 1, message: "apiVersion: v1\nkind: Secret\nrender: the render failed and pruned nothing"}
 	k := newFakeJobs(t, api)
-	_, err := k.render(context.Background(), "marina", commitA, func() {})
+	_, err := k.render(context.Background(), Request{Cluster: "marina", Commit: commitA}, "", func() {})
 	var rf *renderFailed
 	if !errors.As(err, &rf) || rf.msg != "render: the render failed and pruned nothing" {
 		t.Fatalf("got %v", err)
@@ -135,7 +141,7 @@ func TestJobRenderCancelled(t *testing.T) {
 			time.Sleep(time.Millisecond)
 		}
 	}()
-	if _, err := k.render(ctx, "marina", commitA, func() {}); !errors.Is(err, context.Canceled) {
+	if _, err := k.render(ctx, Request{Cluster: "marina", Commit: commitA}, "", func() {}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("got %v", err)
 	}
 	api.mu.Lock()

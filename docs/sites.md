@@ -175,12 +175,11 @@ a site directory in the git checkout, or one whose `cue/` is, links resolved.
    [Render](../holos/README.md#render)).
 
 4. **Know where the render can deploy from.** A public fork cannot deploy
-   its site's values from git today. Every cluster's Argo CD syncs a git
-   repository (`#Source`), and what a public fork commits is the render with
-   the example values; a cluster that synced it would run with them.
-   Deploying the site's render as an artifact, outside git, needs the render
-   worker, which is not built yet ([What the fork commits](#what-the-fork-commits),
-   below). [Adding a cluster](../holos/README.md#adding-a-cluster) renders
+   its site's values from git. What a public fork commits is the render with
+   the example values; a cluster that synced it from git would run with
+   them. Deploying the site's render as an artifact, outside git, takes the
+   render worker and a cluster that promotes from artifacts
+   ([What the fork commits](#what-the-fork-commits), below). [Adding a cluster](../holos/README.md#adding-a-cluster) renders
    with `render.sh`, merges and syncs from git, so its steps 3 and on deploy
    your site's values only from a private fork.
 
@@ -214,14 +213,22 @@ the site directory keeps. So a public fork keeps its committed render as
 the site's render, from `cmd/render --site-dir`, out of git.
 
 Its clusters then deploy the site's render as an artifact, outside git, which
-is the path the garage is taking: a render worker reads the site directory
-with a read credential scoped to the site's repository alone, renders, and
-pushes the render to a registry the cluster's Argo CD reads. The worker is
-planned, not built, and today every cluster's Argo CD syncs a git repository
-(`#Source`, `holos/argocd.cue`).
+is the path the garage takes: the render worker
+([`render-worker.md`](render-worker.md), The site) reads the site directory
+with a read-only deploy key of the site's repository alone, renders a pair
+of a distro commit and a site commit, and pushes the render to the cluster's
+registry, which its Argo CD reads once promote has checked it. A push to the
+site's `main` starts a render, as a push to the distro does. promote checks
+that the site commit is signed by a key the distro trusts and is on the
+site's `main`, and that the render differs from the committed render only
+where the committed render holds an example value, by a value the site's
+files hold. A site's render is never committed, and its digests go only to
+the private registry and its attestations. Only a cluster that promotes from
+artifacts (Promotion, `holos/components/promotion.cue`) takes this path; the
+others sync a git repository (`#Source`, `holos/argocd.cue`).
 
-Until it exists, a fork that has to deploy its site's values from git keeps
-the fork private. Such a fork has no need for a site directory: its values
+A fork with no render worker, that has to deploy its site's values from git,
+keeps the fork private. Such a fork has no need for a site directory: its values
 can be in `holos/clusters.cue` and its committed render. But Argo CD reads a cluster's `repoURL` anonymously, and the platform
 renders no git credential (`#Source`, `holos/argocd.cue`), so a private fork
 needs a repository Secret in Argo CD's namespace, made by hand on each
@@ -235,4 +242,8 @@ the site's values in `cue/`, its node network in `network.json`, and each
 cluster's `talosvm.json` and drop-ins under `clusters/`. `talosvm` reads it
 for every garage cluster. Its clusters' CUE values are still in
 `holos/clusters.cue`, and move to the site directory one cluster at a time,
-each with example defaults left in their place.
+each with example defaults left in their place. The render worker on shipyard
+renders marina with the site directory (`RenderWorker.sites`,
+`holos/components/render-worker.cue`), and a push to the site's `main` starts
+a render of marina; until marina's values move, the site lists marina with no
+value, and the render is the committed one.

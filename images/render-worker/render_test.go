@@ -67,7 +67,7 @@ func TestRenderIn(t *testing.T) {
 	t.Setenv("PIDFILE", pidfile)
 
 	var stderr bytes.Buffer
-	out, err := renderIn(context.Background(), Request{Cluster: "marina", Commit: commit}, src, ws, reg, &stderr)
+	out, err := renderIn(context.Background(), Request{Cluster: "marina", Commit: commit}, src, ws, reg, "", &stderr)
 	if err != nil {
 		t.Fatalf("%v: %s", err, stderr.String())
 	}
@@ -95,10 +95,10 @@ func TestRenderIn(t *testing.T) {
 
 	// A workspace that is not new is refused, and so is a cluster with no
 	// token.
-	if _, err := renderIn(context.Background(), Request{Cluster: "marina", Commit: commit}, src, ws, reg, &stderr); err == nil {
+	if _, err := renderIn(context.Background(), Request{Cluster: "marina", Commit: commit}, src, ws, reg, "", &stderr); err == nil {
 		t.Error("a used workspace accepted")
 	}
-	if _, err := renderIn(context.Background(), Request{Cluster: "other", Commit: commit}, src, t.TempDir(), reg, &stderr); err == nil {
+	if _, err := renderIn(context.Background(), Request{Cluster: "other", Commit: commit}, src, t.TempDir(), reg, "", &stderr); err == nil {
 		t.Error("a cluster with no token accepted")
 	}
 }

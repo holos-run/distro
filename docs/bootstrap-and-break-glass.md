@@ -177,6 +177,14 @@ COSIGN_PASSWORD=$(cat "$bg/cosign.password") SSL_CERT_FILE=$root_ca \
 jq '{builder, promoted, alreadyPromoted, last, refused: [.gates[] | select(.passed | not)]}' "$work/promote.json"
 ```
 
+A cluster that renders with a site directory (`RenderWorker.sites`,
+marina) is rendered and promoted with the site, at a commit of the site's
+`main`, or the floor refuses it once a render with the site was promoted:
+clone the site, whole, outside the distro's checkout, add `--site-dir
+<site clone>` to step 3's `cmd/render`, and `--site-source
+ssh://git@github.com/holos-run/garage-site.git --site <site clone>
+--site-main origin/main` to step 4's `cmd/promote`.
+
 `builder` must read `breakglass`, and `last` names the floor it ordered
 against, with the builder that promoted it. A
 refusal names its gates; `render-worker.md`, A refused promotion, says

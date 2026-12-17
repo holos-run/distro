@@ -2,6 +2,7 @@ package holos
 
 import (
 	"list"
+	"strconv"
 	"strings"
 )
 
@@ -37,11 +38,16 @@ import (
 // <target>-trusted-promote, and promote-worker-key. The namespace keeps
 // them: Argo CD neither prunes nor deletes it, and owns none of them.
 //
-// A site's overlay is not read yet: promote refuses a candidate rendered
-// with a site directory, so the worker renders the distro alone, and holds
-// no overlay credential. The seam is the render Job's clone, which would
-// fetch the site's repository beside the distro's with a read credential
-// mounted like the tokens.
+// A target in sites renders with a site directory (docs/sites.md), the
+// repository sites names (the Private_Site_Overlay planning project,
+// render-on-a-push-to-garage-site): the worker reads it with a read-only
+// deploy key, the Secret site.key, made by hand like the tokens. A render
+// Job clones it in an init container, the only container that mounts the
+// key, beside the distro's clone, and cmd/render renders with --site-dir;
+// promote checks the site commit and the site's values in the render
+// against its own clone. A push to the site's main starts a render of each
+// target that renders with it, as a push to the distro does, through the
+// same hook, with a webhook secret of its own.
 RenderWorker: {
 	namespace: Promotion.worker.namespace
 
@@ -74,6 +80,55 @@ RenderWorker: {
 	// registries is each target's Quay host, which promote's --registry
 	// names: the worker's, never the candidate's.
 	registries: {for T in targets {(T): "quay.\(clusters[T].ingressDomain)"}}
+
+	// sites are the targets that render with a site directory, each with
+	// the repository of its site, an ssh:// URL git reads with site.key.
+	// marina renders with the garage's site; its values are still the
+	// distro's until they move there, so its render is the committed one
+	// until then. Every site is one repository: one deploy key reads it.
+	sites: [T=string]: =~"^ssh://[^ ]+$"
+	sites: marina:     "ssh://git@github.com/holos-run/garage-site.git"
+	for T, _ in sites {
+		_siteIsTarget: (T): list.Contains(targets, T) & true
+	}
+	let SiteURLs = [for U, _ in {for _, U in sites {(U): true}} {U}]
+	_oneSite: len(SiteURLs) <= 1 & true
+
+	// readsSites is whether the pinned image reads sites: 0.4.0 and later.
+	// An older image would run the render Job's site container with no
+	// arguments, so the site wiring below waits for the pin.
+	readsSites: bool | *false
+	if version != _|_ {
+		let V = strings.Split(version, ".")
+		readsSites: strconv.Atoi(V[0])*1000000+strconv.Atoi(V[1])*1000 >= 4000
+	}
+	// renderSites is sites once the image reads them, and empty before.
+	renderSites: {if readsSites {sites}}
+
+	// site is the site repository's read credential and GitHub's host keys.
+	site: {
+		if len(SiteURLs) > 0 {
+			url: SiteURLs[0]
+			// repository is url's owner/name, whose pushes the hook takes.
+			repository: strings.TrimSuffix(strings.TrimPrefix(url, "ssh://git@github.com/"), ".git")
+		}
+		// key is a Secret of type kubernetes.io/ssh-auth, made by hand,
+		// never in git: the private half of a read-only deploy key of the
+		// site's repository alone (docs/render-worker.md, The site).
+		key: {
+			name: "garage-site-read"
+			key:  "ssh-privatekey"
+		}
+		// knownHosts is the ConfigMap of GitHub's SSH host keys, as
+		// https://api.github.com/meta lists them, so ssh checks the host
+		// against these alone.
+		knownHosts: "render-worker-known-hosts"
+		githubHostKeys: [
+			"github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl",
+			"github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=",
+			"github.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk=",
+		]
+	}
 
 	// temporal is the worker's Temporal identity and namespace, a claim's
 	// in shape, with its group under /platform rather than /projects.
@@ -129,8 +184,11 @@ RenderWorker: {
 	// Its egress is DNS and the ingress gateway on 443 for the TLS server
 	// name of Temporal's frontend alone, which Cilium's proxy checks.
 	//
-	// Its webhook secret is made by hand, the Secret secret, never in git,
-	// and set on the repository's webhook.
+	// Its webhook secrets are made by hand, never in git, and set on the
+	// repositories' webhooks: secret for the distro's, and for the site's,
+	// a Secret of its own (sites below), so the hook knows a delivery's
+	// repository by the secret that signed it, and a push to the site's
+	// main asks only the targets that render with it for the heads.
 	hook: {
 		name:      "render-hook"
 		namespace: "\(RenderWorker.namespace)-hook"
@@ -147,6 +205,17 @@ RenderWorker: {
 			name: "render-hook-github"
 			key:  "secret"
 		}
+		// sites is the site's repository, its webhook's secret, and the
+		// targets that render with it.
+		sites: [...{repository: string, secret: {name: string, key: string}, clusters: [...string]}]
+		sites: [if len(renderSites) > 0 {
+			repository: site.repository
+			secret: {
+				name: "render-hook-site"
+				key:  "secret"
+			}
+			clusters: [for T, _ in renderSites {T}]
+		}]
 		temporal: Temporal.#Claim & {
 			name: RenderWorker.namespace
 			worker: {
@@ -177,8 +246,11 @@ RenderWorker: {
 	// Sigstore TUF roots gh verifies with; for a render, Go's module proxy,
 	// the Cloud Storage host it redirects some module zips to, and the
 	// checksum database. Temporal's frontend, the ingress gateway, and
-	// the Kubernetes API are reached by identity, not by name.
+	// the Kubernetes API are reached by identity, not by name. With a site,
+	// both reach GitHub on 22 too, for git over ssh with the deploy key:
+	// sshNames.
 	egress: {
+		sshNames: [if len(renderSites) > 0 {"github.com"}]
 		let Quays = [for T in targets {registries[T]}]
 		promote: list.Concat([Quays, [
 			"github.com",

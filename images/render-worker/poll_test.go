@@ -27,7 +27,7 @@ func TestMovedPast(t *testing.T) {
 		"closed before head":     {commitB, PromoteState{Found: true, LastCommit: commitA}, true},
 		"closed with no attempt": {commitB, PromoteState{Found: true}, true},
 	} {
-		if got := movedPast(tc.head, tc.st); got != tc.want {
+		if got := movedPast(Heads{Commit: tc.head}, tc.st); got != tc.want {
 			t.Errorf("%s: got %v, want %v", name, got, tc.want)
 		}
 	}
@@ -87,15 +87,20 @@ func TestLastRendered(t *testing.T) {
 // runPoll runs PollMain with main's head at head and the cluster's
 // workflow in state st, and reports whether it signalled.
 func runPoll(t *testing.T, head string, st PromoteState) (PollResult, []Request) {
+	return runPollHeads(t, Heads{Commit: head}, st)
+}
+
+// runPollHeads runs PollMain with the heads, main's and the site's.
+func runPollHeads(t *testing.T, heads Heads, st PromoteState) (PollResult, []Request) {
 	t.Helper()
 	var s testsuite.WorkflowTestSuite
 	e := s.NewTestWorkflowEnvironment()
 	var signals []Request
 	e.RegisterWorkflowWithOptions(PollMain, pollWorkflowOptions())
-	e.RegisterActivityWithOptions(func(ctx context.Context) (string, error) { return "", nil }, activity.RegisterOptions{Name: ResolveMainActivity})
+	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) (Heads, error) { return Heads{}, nil }, activity.RegisterOptions{Name: ResolveHeadsActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, c string) (PromoteState, error) { return PromoteState{}, nil }, activity.RegisterOptions{Name: LastRenderedActivity})
 	e.RegisterActivityWithOptions(func(ctx context.Context, r Request) error { return nil }, activity.RegisterOptions{Name: SignalPromoteActivity})
-	e.OnActivity(ResolveMainActivity, mock.Anything).Return(head, nil)
+	e.OnActivity(ResolveHeadsActivity, mock.Anything, Request{Cluster: "marina"}).Return(heads, nil)
 	e.OnActivity(LastRenderedActivity, mock.Anything, "marina").Return(st, nil)
 	e.OnActivity(SignalPromoteActivity, mock.Anything, mock.Anything).Return(func(_ context.Context, r Request) error {
 		signals = append(signals, r)

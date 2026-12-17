@@ -370,7 +370,12 @@ refuses a components artifact that is not exactly its files, byte for byte,
 and an apps artifact that is not exactly its Applications and AppProjects,
 moved to sync from `trusted`. The cluster's source and the host of its Quay
 are promote's flags, `--source` and `--registry`, which the worker sets, and
-a candidate that names others is refused.
+a candidate that names others is refused. For a cluster that renders with a
+site directory, the site's repository and the worker's clone of it are
+promote's flags too, `--site-source` and `--site`: the site commit must be
+signed and on the site's `main`, and the render may differ from the committed
+render only at its example values, by values the site's files hold
+([`render-worker.md`](render-worker.md), The site).
 
 It attests with a cosign key, never with Sigstore's public log, which would
 publish every digest. Two key pairs, made with `cosign generate-key-pair`:

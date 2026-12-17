@@ -174,8 +174,10 @@
 // manifest has no org.opencontainers.image.created. It carries
 // org.opencontainers.image.revision, the commit, org.opencontainers.image.source,
 // the cluster's git source, run.holos.distro.cluster and
-// run.holos.distro.artifact, components or apps, and the apps artifact
-// run.holos.distro.components, the components artifact's digest.
+// run.holos.distro.artifact, components or apps, the apps artifact
+// run.holos.distro.components, the components artifact's digest, and, with a
+// site, both run.holos.distro.site, the site directory's commit, which
+// cmd/promote checks against the commit the render reported.
 //
 // Both artifacts get one tag, which sorts in commit order, as a Warehouse
 // with lexical selection takes the greatest:

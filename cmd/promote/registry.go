@@ -195,8 +195,11 @@ func verifyBundleOf(b rawBundle, keys []committedKey, want digest.Digest) (*veri
 type lastPromoted struct {
 	Tag      string `json:"tag"`
 	Revision string `json:"revision"`
-	Digest   string `json:"digest"`
-	Builder  string `json:"builder"`
+	// SiteRevision is the site commit its attestation names, for a render
+	// with a site directory.
+	SiteRevision string `json:"siteRevision,omitempty"`
+	Digest       string `json:"digest"`
+	Builder      string `json:"builder"`
 }
 
 // errNoFloor is findLastPromoted's error when there is no floor to order
@@ -256,7 +259,7 @@ func findLastPromoted(ctx context.Context, apps repository, keys []committedKey,
 		if err != nil {
 			return nil, fmt.Errorf("trusted apps:%s: %w", tag, err)
 		}
-		return &lastPromoted{Tag: tag, Revision: rev, Digest: desc.Digest.String(), Builder: v.key.name}, nil
+		return &lastPromoted{Tag: tag, Revision: rev, SiteRevision: v.statement.siteRevision(), Digest: desc.Digest.String(), Builder: v.key.name}, nil
 	}
 	return nil, nil
 }

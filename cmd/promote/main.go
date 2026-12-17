@@ -11,9 +11,11 @@
 //
 // promote check-source checks a commit before anything runs its code: the
 // main-head, signed-commit and on-main gates alone, on --revision, with the
-// same flags. The render worker runs it before each render:
+// same flags, and for a cluster that renders with a site directory the site
+// gates on --site-revision. The render worker runs it before each render:
 //
 //	go run ./cmd/promote check-source --source <url> --revision <commit> [--holos holos] [--main origin/main]
+//	  [--site-source <url> --site <dir> --site-revision <commit> [--site-main origin/main]]
 //
 // # Inputs
 //
@@ -38,6 +40,15 @@
 // and, at main's head, the keys. --main names main's head, origin/main by
 // default; fetch it first. It must be the head the cluster's git source
 // names now, read with git ls-remote, so a stale fetch is refused.
+//
+// --site-source and --site name the repository of the site directory the
+// cluster renders with (docs/sites.md) and a full clone of it, with its main
+// fetched as --site-main, origin/main by default. The worker sets them from
+// its own configuration for a target with a site, and break-glass gives them
+// by hand. A candidate rendered with a site directory is refused without
+// them, and, with them, one rendered without is refused: a cluster whose
+// values are in its site would run the example values. promote reads only
+// git objects of the site's clone, never its working tree.
 //
 // --allow-no-floor promotes with nothing to order against, which the
 // newer-than-last-promoted gate otherwise refuses: the first promotion to a
@@ -95,8 +106,12 @@
 //     config and no subject, so the copy takes nothing else, and the files
 //     of the two layers, at clusters/<cluster>/<path>, have the tree digest
 //     the render reported for its holos.manifest.json (holos's: the sha256
-//     of the lines "<sha256>  <path>\n", sorted by path). A candidate rendered with a
-//     site directory is refused: its site commit is not checked yet.
+//     of the lines "<sha256>  <path>\n", sorted by path). For a render with a
+//     site directory, the candidate names its site commit, a commit of
+//     --site, both artifacts' run.holos.distro.site name it, and the tag is
+//     cmd/render's with a site, which names the site commit's count and
+//     hash; a render without one names no site commit. A candidate with a
+//     site is refused without --site-source, and one without with it.
 //  2. committed-render: every file of the two layers is the committed render
 //     of the cluster at the revision, deploy/clusters/<cluster>/ read from
 //     git objects (committed.go): the components artifact is exactly the
@@ -106,7 +121,20 @@
 //     committed document with its source moved to its directory of the
 //     components artifact, at its digest, in trusted, and each AppProject
 //     allowing exactly the trusted repositories, with no signature keys.
-//     Nothing else may differ, and nothing may be added.
+//     Nothing else may differ, and nothing may be added. For a render with a
+//     site directory, a file or a document may differ from the committed one
+//     at an example value the committed one holds, an RFC 5737 or RFC 3849
+//     address or an RFC 2606 name (internal/examplevalue), and nowhere else:
+//     each example value stands for one value in every file of both
+//     artifacts, no two for the same one, and each value in place of one is
+//     of the example's kind and a value the site gives at the site commit,
+//     read from git objects of --site: a string of network.json or of the
+//     cluster's clusters/<cluster>/*.json, or a string literal of
+//     cue/**/*.cue, or an IPv4 address in a first/last or start/stop range
+//     they give, or in a CIDR they give but for its network and broadcast
+//     addresses. A YAML file must also decode to the same data, its scalars
+//     of the same types (substitute.go). Its detail counts the values
+//     replaced, and names none.
 //  3. signed-commit: git verify-commit of the revision, with a keyring of the
 //     keys in holos/signing-keys/ at main's head alone, the maintainer's and
 //     GitHub's web-flow key, so a merge in GitHub's UI passes. gpg's status
@@ -114,6 +142,11 @@
 //  4. on-main: the revision is on the first-parent line of main's head: a
 //     merge or a direct push that was main's head, not a commit of a branch
 //     merged into main, which was never checked as a head.
+//     For a render with a site directory, two gates follow it:
+//     site-signed-commit, git verify-commit of the site commit, in --site,
+//     with the keyring signed-commit reads from the distro's main, GitHub's
+//     web-flow key among them; and site-on-main, the site commit is on the
+//     first-parent line of the site's main, --site-main in --site.
 //  5. newer-than-last-promoted: the floor, the last promoted, is the newest
 //     tag of <host>/trusted/apps, which must have an attestation that
 //     verifies with a key main commits and names that tag, the apps
@@ -124,7 +157,14 @@
 //     refused but with --allow-no-floor. The floor's commit must be on
 //     main's first-parent line, and the revision must descend from it. The same commit passes only
 //     with the same tag and apps digest, and is then already promoted:
-//     nothing new is pushed.
+//     nothing new is pushed. With a site directory, the order is of the
+//     pair: the distro commit descends from the floor's, or is it, and when
+//     the floor's attestation names a site commit, the site commit descends
+//     from it, or is it, and that commit is on the site's main's first-parent
+//     line. A floor with no site admits a candidate with one at the same
+//     distro commit, the first render with the site; a floor with a site
+//     admits no candidate without one. The same pair is already promoted
+//     with the same tag and apps digest.
 //  6. trusted-tag: the tag, in trusted, is free or names the same artifact.
 //     A tag is never moved.
 //  7. pins: verify-pins on the pins of the revision, holos/pins read from
@@ -148,10 +188,11 @@
 //
 //	buildDefinition:
 //	  buildType: https://holos.run/distro/render/v1
-//	  externalParameters: {cluster, artifact: components|apps, tag, source, revision}
+//	  externalParameters: {cluster, artifact: components|apps, tag, source, revision, site: {source, revision}}
 //	  internalParameters: {candidate: <host>/candidates/<artifact>@<digest>, manifest: {sha256, tree}}
 //	  resolvedDependencies:
 //	    - {name: source, uri: git+<source>@refs/heads/main, digest: {gitCommit}}
+//	    - {name: site, uri: git+<site source>@refs/heads/main, digest: {gitCommit}}         with a site only
 //	    - {name: pins, uri: git+<source>@<revision>#holos/pins/<cluster>.cue, digest: {gitBlob}}
 //	    - {name: pins.<cluster>.<pin>, uri: oci://<image>:v<version>, digest: {sha256}}  each image verify-pins verified
 //	    - {name: components, uri: oci://<host>/trusted/components, digest: {sha256}}       on apps only
@@ -180,7 +221,7 @@
 //	  "cluster", "revision", "tag", "main": "<main's head>",
 //	  "builder": "worker" | "breakglass",
 //	  "promoted": true | false, "alreadyPromoted": true,
-//	  "last": {"tag", "revision", "digest", "builder"} | null,
+//	  "last": {"tag", "revision", "siteRevision", "digest", "builder"} | null,
 //	  "gates": [{"gate", "passed", "detail"}, ...],
 //	  "components": {"repository", "digest", "reference", "attestation"},
 //	  "apps": {...}
@@ -208,7 +249,9 @@ const usage = `usage: promote --candidate <file|-> --key <cosign.key> --source <
                [--holos <dir>] [--main <ref>]
                [--candidates-registry-config <file>] [--trusted-registry-config <file>]
                [--invocation <id>] [--allow-no-floor]
+               [--site-source <url> --site <dir> [--site-main <ref>]]
        promote check-source --source <url> --revision <commit> [--holos <dir>] [--main <ref>]
+               [--site-source <url> --site <dir> --site-revision <commit> [--site-main <ref>]]
 
 Checks the gates on the candidate cmd/render --cluster pushed, attests both
 artifacts with the key, and copies them with their attestations to the
@@ -242,6 +285,9 @@ type options struct {
 	trustedConfig    string
 	invocation       string
 	allowNoFloor     bool
+	siteSource       string
+	site             string
+	siteMain         string
 }
 
 // deps are what a test replaces.
@@ -267,6 +313,7 @@ func parse(args []string, stderr io.Writer) (options, error) {
 	fs.StringVar(&o.trustedConfig, "trusted-registry-config", "", "a Docker config file with a credential that writes trusted")
 	fs.StringVar(&o.invocation, "invocation", "", "an id of this run for the attestation, such as the workflow's run id")
 	fs.BoolVar(&o.allowNoFloor, "allow-no-floor", false, "promote with nothing in trusted to order against: the first promotion, or the first after a key rotation; by hand only")
+	siteFlags(fs, &o.siteSource, &o.site, &o.siteMain)
 	fs.Usage = func() {
 		fmt.Fprint(stderr, usage)
 		fs.PrintDefaults()
@@ -282,7 +329,31 @@ func parse(args []string, stderr io.Writer) (options, error) {
 		fs.Usage()
 		return o, errors.New("--candidate, --key, --source and --registry are required")
 	}
+	if (o.siteSource == "") != (o.site == "") {
+		fs.Usage()
+		return o, errors.New("--site-source and --site go together")
+	}
 	return o, nil
+}
+
+// siteFlags are the flags of the site directory's repository a cluster
+// renders with.
+func siteFlags(fs *flag.FlagSet, source, dir, mainRef *string) {
+	fs.StringVar(source, "site-source", "", "the repository of the site directory the cluster renders with, as the attestation names it; a candidate with a site needs it, and one without is then refused")
+	fs.StringVar(dir, "site", "", "a full git clone of --site-source, with its main fetched")
+	fs.StringVar(mainRef, "site-main", "origin/main", "the site's main's head in --site, fetched")
+}
+
+// openSite is the site's repository, or nil with no --site-source.
+func openSite(ctx context.Context, source, dir, mainRef string) (*siteRepo, error) {
+	if source == "" {
+		return nil, nil
+	}
+	co, err := openSiteCheckout(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	return &siteRepo{co: co, source: source, mainRef: mainRef}, nil
 }
 
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string, d deps) error {
@@ -329,6 +400,10 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	if d.wrapTrusted != nil {
 		trusted = d.wrapTrusted(trusted)
 	}
+	site, err := openSite(ctx, o.siteSource, o.site, o.siteMain)
+	if err != nil {
+		return err
+	}
 	p := &promoter{
 		co:           co,
 		source:       o.source,
@@ -342,6 +417,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		now:          d.now,
 		invocation:   o.invocation,
 		allowNoFloor: o.allowNoFloor,
+		site:         site,
 	}
 	if p.pins == nil {
 		p.pins = verifypins.Verify
@@ -366,6 +442,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 // sourceResult is what check-source writes to stdout, as JSON.
 type sourceResult struct {
 	Revision string       `json:"revision"`
+	Site     string       `json:"site,omitempty"`
 	Main     string       `json:"main"`
 	Passed   bool         `json:"passed"`
 	Gates    []gateResult `json:"gates"`
@@ -381,6 +458,9 @@ func checkSource(ctx context.Context, args []string, stdout, stderr io.Writer) e
 	revision := fs.String("revision", "", "the commit to check, a full hash")
 	holos := fs.String("holos", "holos", "the CUE module, in a git checkout of the distro with its history")
 	mainRef := fs.String("main", "origin/main", "main's head in the checkout, fetched")
+	siteRevision := fs.String("site-revision", "", "the site commit to check, a full hash, with --site-source and --site")
+	var siteSource, siteDir, siteMain string
+	siteFlags(fs, &siteSource, &siteDir, &siteMain)
 	fs.Usage = func() {
 		fmt.Fprint(stderr, usage)
 		fs.PrintDefaults()
@@ -392,12 +472,20 @@ func checkSource(ctx context.Context, args []string, stdout, stderr io.Writer) e
 		fs.Usage()
 		return errors.New("check-source needs --source and --revision, a full commit hash")
 	}
+	if (siteSource == "") != (siteDir == "") || (siteSource == "") != (*siteRevision == "") || (*siteRevision != "" && !hexRevision.MatchString(*siteRevision)) {
+		fs.Usage()
+		return errors.New("--site-source, --site and --site-revision, a full commit hash, go together")
+	}
 	co, err := openCheckout(ctx, *holos)
 	if err != nil {
 		return err
 	}
-	p := &promoter{co: co, source: *source, mainRef: *mainRef, stderr: stderr}
-	res, err := p.checkSource(ctx, *revision)
+	site, err := openSite(ctx, siteSource, siteDir, siteMain)
+	if err != nil {
+		return err
+	}
+	p := &promoter{co: co, source: *source, mainRef: *mainRef, stderr: stderr, site: site}
+	res, err := p.checkSource(ctx, *revision, *siteRevision)
 	if res != nil {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")

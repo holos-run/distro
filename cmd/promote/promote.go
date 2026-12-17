@@ -67,6 +67,7 @@ const (
 	clusterAnnotation    = "run.holos.distro.cluster"
 	artifactAnnotation   = "run.holos.distro.artifact"
 	componentsAnnotation = "run.holos.distro.components"
+	siteAnnotation       = "run.holos.distro.site"
 )
 
 // The gates, in the order they run.
@@ -80,6 +81,11 @@ const (
 	gateTrustedTag  = "trusted-tag"
 	gatePins        = "pins"
 	gateAttestation = "attestation"
+
+	// The site gates, for a candidate rendered with a site directory, run
+	// after on-main.
+	gateSiteSigned = "site-signed-commit"
+	gateSiteOnMain = "site-on-main"
 )
 
 // pinsVerifier is verify-pins over a module's pins and a rendered tree, a
@@ -105,6 +111,28 @@ type promoter struct {
 	// allowNoFloor promotes with no floor to order against: the first
 	// promotion to a cluster, or the first after a key rotation.
 	allowNoFloor bool
+	// site is the site directory's repository the cluster renders with, or
+	// nil for a cluster that renders without one.
+	site *siteRepo
+}
+
+// siteRepo is the repository of the site directory a cluster renders with:
+// its URL, which the worker or break-glass gives, never the candidate, and
+// a full clone of it with its main fetched, which promote reads git objects
+// from alone.
+type siteRepo struct {
+	co      *checkout
+	source  string
+	mainRef string
+}
+
+// siteRev is the candidate's site commit, or empty for a render with no
+// site directory.
+func (c candidate) siteRev() string {
+	if c.Site == nil {
+		return ""
+	}
+	return c.Site.Revision
 }
 
 func (p *promoter) logf(format string, args ...any) {
@@ -222,7 +250,8 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 	// cluster at the revision, read from git, so a render step that lied
 	// cannot put anything else in trusted.
 	if candOK {
-		candOK = gate(gateCommitted, p.checkCommitted(ctx, c, arts, host), fmt.Sprintf("both artifacts are the committed render of %s at %s, deploy/clusters/%s/", c.Cluster, short(c.Revision), c.Cluster))
+		detail, err := p.checkCommitted(ctx, c, arts, host)
+		candOK = gate(gateCommitted, err, detail)
 	} else {
 		skip(gateCommitted, "the candidate did not pass")
 	}
@@ -237,6 +266,20 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 		skip(gateOnMain, fmt.Sprintf("the commit %q is not in %s", c.Revision, p.co.top))
 	}
 
+	// The site commit, for a render with a site directory: signed by a key
+	// the distro's main commits, as a distro commit is, and on the
+	// first-parent line of the site's main.
+	if c.Site != nil || p.site != nil {
+		if why := p.siteUnknown(ctx, c); why != "" {
+			skip(gateSiteSigned, why)
+			skip(gateSiteOnMain, why)
+		} else {
+			for _, g := range p.siteGates(ctx, mainRev, c.Site.Revision) {
+				gate(g.Gate, g.err, g.Detail)
+			}
+		}
+	}
+
 	// The order: the last promoted, by the attestation in trusted.
 	trustedApps, err := p.trusted(p.registry + "/" + trustedOrg + "/apps")
 	if err != nil {
@@ -246,11 +289,9 @@ func (p *promoter) promote(ctx context.Context, c candidate) (*result, error) {
 	case !revKnown:
 		skip(gateNewer, fmt.Sprintf("the commit %q is not in %s", c.Revision, p.co.top))
 	default:
-		last, detail, err := p.checkNewer(ctx, trustedApps, keys, c, arts, mainRev)
+		last, already, detail, err := p.checkNewer(ctx, trustedApps, keys, c, arts, mainRev)
 		res.Last = last
-		if err == nil && last != nil && last.Revision == c.Revision {
-			res.AlreadyPromoted = true
-		}
+		res.AlreadyPromoted = err == nil && already
 		gate(gateNewer, err, detail)
 	}
 
@@ -431,8 +472,17 @@ func (p *promoter) checkCandidate(ctx context.Context, c candidate) (artifacts, 
 		{kind: "components", candRepo: c.Components.Repository},
 		{kind: "apps", candRepo: c.Apps.Repository},
 	}
-	if c.Site != nil {
-		return arts, "", errors.New("the candidate is a render with a site directory, whose commit promote does not check yet")
+	switch {
+	case c.Site != nil && p.site == nil:
+		return arts, "", errors.New("the candidate is a render with a site directory, and promote was given none: name the site's repository and its checkout with --site-source and --site")
+	case c.Site == nil && p.site != nil:
+		return arts, "", fmt.Errorf("the candidate is a render with no site directory, and the cluster renders with %s's", p.site.source)
+	case c.Site != nil && !hexRevision.MatchString(c.Site.Revision):
+		return arts, "", fmt.Errorf("the site revision %q is not a full commit hash", c.Site.Revision)
+	case c.Site != nil:
+		if _, err := p.site.co.commitOf(ctx, c.Site.Revision); err != nil {
+			return arts, "", fmt.Errorf("the site commit %s is not in the site's checkout: %w", c.Site.Revision, err)
+		}
 	}
 	if c.Cluster == "" {
 		return arts, "", errors.New("the candidate names no cluster")
@@ -489,6 +539,9 @@ func (p *promoter) checkCandidate(ctx context.Context, c candidate) (artifacts, 
 		if a.kind == "apps" {
 			want[componentsAnnotation] = c.Components.Digest
 		}
+		// A render with a site directory names its site commit, and one
+		// without names none.
+		want[siteAnnotation] = c.siteRev()
 		for k, v := range want {
 			if got := m.Annotations[k]; got != v {
 				return arts, host, fmt.Errorf("%s@%s has %s %q, not %q", a.candRepo, desc.Digest, k, got, v)
@@ -529,7 +582,11 @@ func (p *promoter) checkCandidate(ctx context.Context, c candidate) (artifacts, 
 	if got := treeDigest(entries); got != c.Manifest.Tree {
 		return arts, host, fmt.Errorf("the files of the two artifacts have the tree digest %s, not the render's holos.manifest.json's %s", got, c.Manifest.Tree)
 	}
-	tag, err := p.co.expectedTag(ctx, c.Revision)
+	var siteCo *checkout
+	if c.Site != nil {
+		siteCo = p.site.co
+	}
+	tag, err := p.co.expectedTag(ctx, c.Revision, siteCo, c.siteRev())
 	if err != nil {
 		return arts, host, fmt.Errorf("the commit %s: %w", c.Revision, err)
 	}
@@ -540,66 +597,145 @@ func (p *promoter) checkCandidate(ctx context.Context, c candidate) (artifacts, 
 }
 
 // checkCommitted checks both artifacts' files against the committed render
-// of the cluster at the revision (checkRender).
-func (p *promoter) checkCommitted(ctx context.Context, c candidate, arts artifacts, host string) error {
+// of the cluster at the revision (checkRender). For a render with a site
+// directory, a file may differ from the committed one where it holds an
+// example value, by a value of the site's files at the site commit, read
+// from git objects of the site's checkout (substitute.go). It returns the
+// gate's detail: which commits, and how many example values were replaced,
+// never which.
+func (p *promoter) checkCommitted(ctx context.Context, c candidate, arts artifacts, host string) (string, error) {
 	committed, err := p.co.committedTree(ctx, c.Revision, c.Cluster)
 	if err != nil {
-		return err
+		return "", err
 	}
 	comps, err := layerFiles(arts.comps().layer)
 	if err != nil {
-		return fmt.Errorf("the components artifact's layer: %w", err)
+		return "", fmt.Errorf("the components artifact's layer: %w", err)
 	}
 	apps, err := layerFiles(arts.apps().layer)
 	if err != nil {
-		return fmt.Errorf("the apps artifact's layer: %w", err)
+		return "", fmt.Errorf("the apps artifact's layer: %w", err)
+	}
+	var sub *substitution
+	var values *siteValues
+	if c.Site != nil {
+		files, err := p.site.co.tree(ctx, c.Site.Revision, "network.json", "clusters/"+c.Cluster, "cue")
+		if err != nil {
+			return "", fmt.Errorf("the site's files at %s: %w", short(c.Site.Revision), err)
+		}
+		values, sub = readSiteValues(files, c.Cluster), newSubstitution()
 	}
 	trusted := "oci://" + host + "/" + trustedOrg + "/"
-	return checkRender(committed, comps, apps, renderTarget{
+	err = checkRender(committed, comps, apps, renderTarget{
 		cluster:       c.Cluster,
 		source:        p.source,
 		deployPrefix:  p.co.prefix + "deploy/clusters/" + c.Cluster + "/",
 		componentsURL: trusted + "components",
 		appsURL:       trusted + "apps",
 		digest:        arts.comps().desc.Digest.String(),
-	})
+	}, sub)
+	if err != nil {
+		return "", err
+	}
+	detail := fmt.Sprintf("both artifacts are the committed render of %s at %s, deploy/clusters/%s/", c.Cluster, short(c.Revision), c.Cluster)
+	if sub == nil {
+		return detail, nil
+	}
+	if err := sub.check(values); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s, with %d example values replaced by the site's values at %s", detail, sub.replaced(), short(c.Site.Revision)), nil
 }
 
 // checkNewer passes when trusted holds no promoted artifact, when the
 // candidate's commit is a descendant of the last promoted one, or when it is
-// the same commit with the same artifacts, already promoted.
-func (p *promoter) checkNewer(ctx context.Context, apps repository, keys []committedKey, c candidate, arts artifacts, mainRev string) (*lastPromoted, string, error) {
+// the same commit with the same artifacts, already promoted. With a site
+// directory the order is the pair: the distro commit descends from the
+// floor's, or is it, and, when the floor names a site commit, the site
+// commit descends from the floor's, or is it. A floor rendered with no site
+// directory orders a candidate with one by its distro commit alone, so the
+// first render with a site follows it; a floor with a site directory admits
+// no candidate without one. The same pair is already promoted with the same
+// tag and apps artifact, and refused with any other.
+func (p *promoter) checkNewer(ctx context.Context, apps repository, keys []committedKey, c candidate, arts artifacts, mainRev string) (*lastPromoted, bool, string, error) {
 	last, err := findLastPromoted(ctx, apps, keys, c.Cluster, p.allowNoFloor, p.logf)
 	if err != nil {
-		return nil, "", err
+		return nil, false, "", err
 	}
 	if last == nil {
-		return nil, "no floor: promoted with --allow-no-floor", nil
+		return nil, false, "no floor: promoted with --allow-no-floor", nil
 	}
-	if last.Revision == c.Revision {
-		if last.Tag == c.Tag && last.Digest == arts.apps().desc.Digest.String() {
-			return last, fmt.Sprintf("%s is the last promoted, %s, with the same apps artifact: already promoted", c.Revision, last.Tag), nil
+	siteRev := c.siteRev()
+	// A site commit is ordered only in the site's checkout, given to
+	// promote, and only once it is a full hash of a commit there.
+	if c.Site != nil {
+		if why := p.siteUnknown(ctx, c); why != "" {
+			return last, false, "", fmt.Errorf("the site commit cannot be ordered: %s", why)
 		}
-		return last, "", fmt.Errorf("%s is the commit of the last promoted, %s %s, which is not this candidate's apps artifact %s", c.Revision, last.Tag, last.Digest, arts.apps().desc.Digest)
 	}
-	if _, err := p.co.commitOf(ctx, last.Revision); err != nil {
-		return last, "", fmt.Errorf("the last promoted, %s, is of %s, which is not in %s, so the order is not known: %w", last.Tag, last.Revision, p.co.top, err)
+	if last.SiteRevision != "" && !hexRevision.MatchString(last.SiteRevision) {
+		return last, false, "", fmt.Errorf("the last promoted, %s, names the site commit %q, which is not a full commit hash", last.Tag, last.SiteRevision)
 	}
-	line, err := p.co.firstParent(ctx, mainRev)
+	if last.SiteRevision != "" && siteRev == "" {
+		return last, false, "", fmt.Errorf("the last promoted, %s, is a render with the site commit %s, and this candidate is a render with no site directory", last.Tag, last.SiteRevision)
+	}
+	if last.Revision == c.Revision && last.SiteRevision == siteRev {
+		if last.Tag == c.Tag && last.Digest == arts.apps().desc.Digest.String() {
+			return last, true, fmt.Sprintf("%s is the last promoted, %s, with the same apps artifact: already promoted", c.Revision, last.Tag), nil
+		}
+		return last, false, "", fmt.Errorf("%s is the commit of the last promoted, %s %s, which is not this candidate's apps artifact %s", c.Revision, last.Tag, last.Digest, arts.apps().desc.Digest)
+	}
+	var details []string
+	if last.Revision == c.Revision {
+		details = append(details, fmt.Sprintf("%s is the commit of the last promoted, %s", c.Revision, last.Tag))
+	} else {
+		if err := descends(ctx, p.co, mainRev, last.Revision, c.Revision, last.Tag); err != nil {
+			return last, false, "", err
+		}
+		details = append(details, fmt.Sprintf("%s descends from %s, the commit of the last promoted, %s", c.Revision, last.Revision, last.Tag))
+	}
+	switch {
+	case last.SiteRevision == "":
+		if siteRev != "" {
+			details = append(details, "the last promoted is a render with no site directory")
+		}
+	case last.SiteRevision == siteRev:
+		details = append(details, fmt.Sprintf("its site commit %s is the last promoted's", siteRev))
+	default:
+		siteMain, err := p.site.co.commitOf(ctx, p.site.mainRef)
+		if err != nil {
+			return last, false, "", err
+		}
+		if err := descends(ctx, p.site.co, siteMain, last.SiteRevision, siteRev, last.Tag); err != nil {
+			return last, false, "", fmt.Errorf("the site: %w", err)
+		}
+		details = append(details, fmt.Sprintf("its site commit %s descends from %s, the last promoted's", siteRev, last.SiteRevision))
+	}
+	return last, false, strings.Join(details, "; "), nil
+}
+
+// descends passes when rev descends from floor, the commit of the last
+// promoted, tag, which is on the first-parent line of mainRev, main's head
+// in co.
+func descends(ctx context.Context, co *checkout, mainRev, floor, rev, tag string) error {
+	if _, err := co.commitOf(ctx, floor); err != nil {
+		return fmt.Errorf("the last promoted, %s, is of %s, which is not in %s, so the order is not known: %w", tag, floor, co.top, err)
+	}
+	line, err := co.firstParent(ctx, mainRev)
 	if err != nil {
-		return last, "", err
+		return err
 	}
-	if !line[last.Revision] {
-		return last, "", fmt.Errorf("the last promoted, %s, is of %s, which is not on the first-parent line of main's head %s, so the order is not known", last.Tag, last.Revision, mainRev)
+	if !line[floor] {
+		return fmt.Errorf("the last promoted, %s, is of %s, which is not on the first-parent line of main's head %s, so the order is not known", tag, floor, mainRev)
 	}
-	ok, err := p.co.isAncestor(ctx, last.Revision, c.Revision)
+	ok, err := co.isAncestor(ctx, floor, rev)
 	if err != nil {
-		return last, "", err
+		return err
 	}
 	if !ok {
-		return last, "", fmt.Errorf("%s is not newer than %s, the commit of the last promoted, %s: it is not a descendant of it", c.Revision, last.Revision, last.Tag)
+		return fmt.Errorf("%s is not newer than %s, the commit of the last promoted, %s: it is not a descendant of it", rev, floor, tag)
 	}
-	return last, fmt.Sprintf("%s descends from %s, the commit of the last promoted, %s", c.Revision, last.Revision, last.Tag), nil
+	return nil
 }
 
 // checkTrustedTag refuses a tag in trusted that names another artifact.
@@ -683,8 +819,13 @@ func (p *promoter) attest(ctx context.Context, c candidate, arts artifacts, keys
 	sourceURI := "git+" + p.source
 	deps := []resourceDescriptor{
 		{Name: depSource, URI: sourceURI + "@refs/heads/main", Digest: map[string]string{"gitCommit": c.Revision}},
-		{Name: depPins, URI: sourceURI + "@" + c.Revision + "#" + p.co.prefix + pinsFile, Digest: map[string]string{"gitBlob": strings.TrimSpace(blob)}},
 	}
+	var site *siteParameter
+	if c.Site != nil {
+		site = &siteParameter{Source: p.site.source, Revision: c.Site.Revision}
+		deps = append(deps, resourceDescriptor{Name: depSite, URI: "git+" + p.site.source + "@refs/heads/main", Digest: map[string]string{"gitCommit": c.Site.Revision}})
+	}
+	deps = append(deps, resourceDescriptor{Name: depPins, URI: sourceURI + "@" + c.Revision + "#" + p.co.prefix + pinsFile, Digest: map[string]string{"gitBlob": strings.TrimSpace(blob)}})
 	for _, im := range images {
 		if !slices.Contains(im.Pinned, c.Cluster) {
 			continue
@@ -719,6 +860,7 @@ func (p *promoter) attest(ctx context.Context, c candidate, arts artifacts, keys
 						Tag:      c.Tag,
 						Source:   c.Source,
 						Revision: c.Revision,
+						Site:     site,
 					},
 					InternalParameters: internalParameters{
 						Candidate: a.candRepo + "@" + a.desc.Digest.String(),
@@ -815,12 +957,21 @@ func attests(c candidate, kind string) func(statement) error {
 		if ep.Tag != c.Tag || ep.Artifact != kind || ep.Cluster != c.Cluster || ep.Revision != c.Revision {
 			return fmt.Errorf("it attests %s's %s artifact at %s, %s", ep.Cluster, ep.Artifact, ep.Tag, ep.Revision)
 		}
+		var site string
+		if ep.Site != nil {
+			site = ep.Site.Revision
+		}
+		if site != c.siteRev() || st.siteRevision() != c.siteRev() {
+			return fmt.Errorf("it attests %s's %s artifact at %s with the site commit %q", ep.Cluster, ep.Artifact, ep.Tag, site)
+		}
 		return nil
 	}
 }
 
-// checkSource runs the main-head, signed-commit and on-main gates on rev.
-func (p *promoter) checkSource(ctx context.Context, rev string) (*sourceResult, error) {
+// checkSource runs the main-head, signed-commit and on-main gates on rev,
+// and, for a cluster that renders with a site directory, the site gates on
+// siteRev.
+func (p *promoter) checkSource(ctx context.Context, rev, siteRev string) (*sourceResult, error) {
 	mainRev, err := p.co.commitOf(ctx, p.mainRef)
 	if err != nil {
 		return nil, err
@@ -842,6 +993,17 @@ func (p *promoter) checkSource(ctx context.Context, rev string) (*sourceResult, 
 		fpr, err := p.co.verifyCommit(ctx, mainRev, rev)
 		gate(gateSigned, err, fmt.Sprintf("%s is signed by %s, a key in %s%s/ at main", rev, fpr, p.co.prefix, signingKeysDir))
 		gate(gateOnMain, p.checkOnMain(ctx, rev, mainRev), fmt.Sprintf("%s is on the first-parent line of %s, main's head %s", rev, p.mainRef, mainRev))
+	}
+	if p.site != nil {
+		res.Site = siteRev
+		if _, err := p.site.co.commitOf(ctx, siteRev); err != nil {
+			gate(gateSiteSigned, err, "")
+			gate(gateSiteOnMain, err, "")
+		} else {
+			for _, g := range p.siteGates(ctx, mainRev, siteRev) {
+				gate(g.Gate, g.err, g.Detail)
+			}
+		}
 	}
 	var failed refusedError
 	for _, g := range res.Gates {
@@ -877,17 +1039,61 @@ func (p *promoter) checkMain(ctx context.Context, source, mainRev string) error 
 // a merge or a direct push to main, not a commit of a branch merged into it,
 // which was never main's head and was never checked as one.
 func (p *promoter) checkOnMain(ctx context.Context, rev, mainRev string) error {
-	line, err := p.co.firstParent(ctx, mainRev)
+	return onFirstParent(ctx, p.co, p.mainRef, rev, mainRev)
+}
+
+func onFirstParent(ctx context.Context, co *checkout, mainRef, rev, mainRev string) error {
+	line, err := co.firstParent(ctx, mainRev)
 	if err != nil {
 		return err
 	}
 	if line[rev] {
 		return nil
 	}
-	if ok, err := p.co.isAncestor(ctx, rev, mainRev); err == nil && ok {
-		return fmt.Errorf("%s is reachable from %s, main's head %s, but is not on its first-parent line: it is a commit of a branch merged into main, never main's head", rev, p.mainRef, mainRev)
+	if ok, err := co.isAncestor(ctx, rev, mainRev); err == nil && ok {
+		return fmt.Errorf("%s is reachable from %s, main's head %s, but is not on its first-parent line: it is a commit of a branch merged into main, never main's head", rev, mainRef, mainRev)
 	}
-	return fmt.Errorf("%s is not reachable from %s, main's head %s", rev, p.mainRef, mainRev)
+	return fmt.Errorf("%s is not reachable from %s, main's head %s", rev, mainRef, mainRev)
+}
+
+// siteUnknown is why the site gates cannot run on the candidate's site
+// commit, or empty when they can.
+func (p *promoter) siteUnknown(ctx context.Context, c candidate) string {
+	switch {
+	case c.Site == nil:
+		return "the candidate is a render with no site directory"
+	case p.site == nil:
+		return "promote was given no site"
+	case !hexRevision.MatchString(c.Site.Revision):
+		return fmt.Sprintf("the site revision %q is not a full commit hash", c.Site.Revision)
+	}
+	if _, err := p.site.co.commitOf(ctx, c.Site.Revision); err != nil {
+		return fmt.Sprintf("the site commit %s is not in %s", c.Site.Revision, p.site.co.top)
+	}
+	return ""
+}
+
+// siteGate is a site gate's result, with its error.
+type siteGate struct {
+	gateResult
+	err error
+}
+
+// siteGates checks a site commit as signed-commit and on-main check a
+// distro commit: signed by a key in signing-keys/ as the distro's main
+// holds them at mainRev, the keyring signed-commit reads, GitHub's web-flow
+// key among them, so a merge in GitHub's UI passes; and on the first-parent
+// line of the site's main, in the site's checkout.
+func (p *promoter) siteGates(ctx context.Context, mainRev, siteRev string) []siteGate {
+	var out []siteGate
+	fpr, err := p.co.verifyCommitIn(ctx, p.site.co.top, mainRev, siteRev)
+	out = append(out, siteGate{gateResult{Gate: gateSiteSigned, Detail: fmt.Sprintf("site commit %s is signed by %s, a key in %s%s/ at main", siteRev, fpr, p.co.prefix, signingKeysDir)}, err})
+	siteMain, err := p.site.co.commitOf(ctx, p.site.mainRef)
+	if err == nil {
+		err = onFirstParent(ctx, p.site.co, p.site.mainRef, siteRev, siteMain)
+	}
+	out = append(out, siteGate{gateResult{Gate: gateSiteOnMain, Detail: fmt.Sprintf("site commit %s is on the first-parent line of the site's %s, %s", siteRev, p.site.mainRef, siteMain)}, err})
+	return out
 }
 
 // treeEntry is a file of a render: its path and the hex sha256 of its bytes.
