@@ -372,6 +372,37 @@ func TestExampleDefaultsLabeled(t *testing.T) {
 	}
 }
 
+// TestExampleTreeNote checks that the committed tree of each cluster the
+// render worker renders with a site, whose tree holds example values,
+// carries the README.md that says so (components/argocd-apps), with the text
+// of cluster-readme.md, and that no other cluster's does.
+func TestExampleTreeNote(t *testing.T) {
+	sites := workerSites(t, filepath.Join("..", "..", "holos", "components", "render-worker.cue"))
+	want, err := os.ReadFile(filepath.Join("..", "..", "holos", "components", "argocd-apps", "cluster-readme.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found := examples(string(want)); len(found) > 0 {
+		t.Errorf("cluster-readme.md holds example values %v, which the example check would find in every tree it is in", found)
+	}
+	clusters, err := os.ReadDir(filepath.Join("..", "..", "holos", "deploy", "clusters"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range clusters {
+		note := filepath.Join("..", "..", "holos", "deploy", "clusters", c.Name(), "README.md")
+		got, err := os.ReadFile(note)
+		switch {
+		case sites[c.Name()] && err != nil:
+			t.Errorf("%s holds example values, but has no README.md that says so: %v", c.Name(), err)
+		case sites[c.Name()] && !bytes.Equal(got, want):
+			t.Errorf("%s is not holos/components/argocd-apps/cluster-readme.md", note)
+		case !sites[c.Name()] && err == nil:
+			t.Errorf("%s says its tree holds example values, but the render worker does not render %s with a site", note, c.Name())
+		}
+	}
+}
+
 // workerSites reads the clusters the render worker renders with a site
 // directory, the keys of RenderWorker.sites, each written as
 // sites: <cluster>: "ssh://...", from the file of the render worker's
