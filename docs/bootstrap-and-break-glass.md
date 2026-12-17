@@ -19,6 +19,9 @@ below). It says:
   (Direct pin);
 - how to go back to an older artifact and stay there (Rollback), and how
   to remove a tag that should not be in `trusted` (A rogue tag);
+- where the site directory is, which clusters render with it, and how a
+  laptop gets the same signed commit of it the worker reads (Where the
+  site is);
 - how a rebuilt cluster reaches its first trusted artifact (Bootstrap);
 - how a cluster that syncs git moves to its trusted artifacts, and back
   (Cutover from git, Back to git);
@@ -42,7 +45,10 @@ Break-glass runs the same Go commands the worker runs, `cmd/render` and
 a key of its own that the gates accept and the attestation records
 (Attested_Promotion, interview Q16). Nothing in it skips a gate: the commit
 must still be signed, on `main`'s first-parent line and newer than the last
-one promoted, and its render must be the committed render.
+one promoted, and its render must be the committed render, or, for a
+cluster that renders with a site directory, the committed render with
+only its example values replaced by values of a signed commit of the site
+(Where the site is, below).
 
 [`render-worker.md`](render-worker.md) is the worker's runbook, and
 [`promotion-registry.md`](promotion-registry.md) says what the two
@@ -80,10 +86,80 @@ nothing at rest there: the machine's own access control is what keeps it.
 
 Break-glass needs the target's API server and its Quay. When Quay is down,
 nothing can be promoted, and the cluster can still be fixed by applying the
-committed render of a component by hand, as Bootstrap Argo CD in
-`holos/README.md` applies one. When GitHub is down, promote's main-head gate
+render of a component by hand, as Bootstrap Argo CD in `holos/README.md`
+applies one: the committed render, or, for a cluster that renders with a
+site directory, a render with the site directory (Where the site is,
+below), never the committed tree, which holds example values for it. When GitHub is down, promote's main-head gate
 cannot read `main`, so break-glass refuses; Direct pin, below, needs only
 an artifact already in `trusted`.
+
+## Where the site is
+
+A cluster can keep its real values, its addresses and names, in a site
+directory outside the distro, and example values in the distro
+([`sites.md`](sites.md)). The garage's site directory is the private
+repository holos-run/garage-site. Its `cue/site.cue` lists, in `site:
+clusters`, the clusters it sets values for, and the render worker renders
+each target in `RenderWorker.sites` (`holos/components/render-worker.cue`)
+with it ([`render-worker.md`](render-worker.md), The site). Today both
+name marina alone: shipyard, and every other garage cluster, still renders
+from the distro alone, until its values move to the site.
+
+For a cluster the site lists, every step below that renders, renders with
+the site directory, and every step that applies rendered manifests applies
+that render: once the cluster's values are in the site, its committed tree
+under `holos/deploy/clusters/<cluster>/` holds example addresses, and
+applying it would point Cilium at an example API server. A cluster the site
+does not list renders and applies as before, from the committed tree. The
+commands below choose by the site's list, so they are the same for both.
+Its trusted tags tell the two apart too: a render with a site is tagged
+`<count>.<site count>-<time>-<hash>-<site hash>`, one without
+`<count>-<time>-<hash>`.
+
+The site's values are private: render with it only into a temporary
+directory outside the distro's checkout (`cmd/render` refuses one inside),
+and remove the render when done. Never commit, paste or attach a file of
+it.
+
+**Getting it.** The site is private, so the laptop needs read access to
+holos-run/garage-site, as a member of the organization with it. Clone it
+whole, not shallow, outside the distro's checkout: a site render's tag
+counts the site's commits, and promote reads the site's history from the
+clone. Break-glass, step 2, clones it into `$work/site`:
+
+```bash
+gh repo clone holos-run/garage-site "$work/site"
+git -C "$work/site" fetch origin
+site_rev=$(git -C "$work/site" rev-parse origin/main)
+git -C "$work/site" -c advice.detachedHead=false checkout --detach "$site_rev"
+```
+
+**The commit.** The worker renders with the site's `main` head, as it
+renders the distro's, so break-glass and a bootstrap do too: `$site_rev`
+above. A promotion's floor requires the site commit to descend from the
+last promoted's, which a head of `main` does. The newest trusted tag names
+the site commit last promoted, as its last field, the first 12 hex digits
+of its hash; to see whether the site moved since:
+
+```bash
+git -C "$work/site" log --oneline "$(kubectl -n seabank-promotion get freight \
+  --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].images[0].tag}' |
+  sed 's/.*-//')..$site_rev"
+```
+
+**Its signature.** The worker's promote refuses a site commit that is not
+signed by a key in `holos/signing-keys/` at the distro's `main`, or not on
+the first-parent line of the site's `main`. Break-glass, step 2, checks the
+site commit and the distro commit before anything renders, with the same
+gates the worker runs first, `promote check-source`, which reads the site's
+signature with a keyring of those keys alone (`signed-commit` and
+`site-signed-commit`), so no key of the laptop's own keyring is trusted.
+
+**`HOLOS_SITE_DIR`.** Do not export it in the shell of these steps:
+`cmd/render` reads it as `--site-dir`, so with it set, `cmd/render
+--cluster` of a cluster the site does not list, shipyard today, is refused
+(`--cluster shipyard is not one of the site's clusters`). The steps pass
+`--site-dir` and `talosvm -site-dir` by hand instead.
 
 ## Break-glass
 
@@ -120,18 +196,21 @@ and so do the polls. Nothing is lost: when the worker is back, it renders
 
 ### 2. Set up the shell
 
-Everything from here to step 3 runs in one shell, which holds the
+Everything from here to step 4 runs in one bash shell, which holds the
 variables and a temporary directory, `$work`, that its trap removes when
 the shell exits. Work from a clean, full clone at the commit to promote,
 never a working copy with changes: `cmd/render` refuses a dirty or shallow
-checkout, and renders the commit checked out.
+checkout, and renders the commit checked out. The site is cloned beside
+it, whole, at its `main` head (Where the site is, above), whether or not
+the cluster renders with it: the clone is how the block finds out.
 
-```sh
+```bash
 cluster=marina
 domain=$cluster.bank.internal
 root_ca=$HOME/$cluster-root-ca.pem
 bg=$HOME/.config/holos/breakglass
 export KUBECONFIG=$HOME/.config/holos/talos/$cluster/kubeconfig
+unset HOLOS_SITE_DIR
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -142,7 +221,37 @@ rev=$(git rev-parse origin/main)   # the commit to promote: main's head
 git -c advice.detachedHead=false checkout --detach "$rev"
 holos/tools.sh
 export PATH="$(holos/tools.sh bin):$PATH"   # cue, for promote's pins gate
+
+# The site, private: needs read access to holos-run/garage-site.
+gh repo clone holos-run/garage-site "$work/site"
+git -C "$work/site" fetch origin
+site_rev=$(git -C "$work/site" rev-parse origin/main)   # the site's main head
+git -C "$work/site" -c advice.detachedHead=false checkout --detach "$site_rev"
+
+# A cluster the site lists renders and promotes with it; any other without.
+render_site=() promote_site=() check_site=()
+if cue export --out json -e site.clusters "$work/site/cue/site.cue" |
+   jq -e --arg c "$cluster" 'index($c) != null' >/dev/null; then
+  render_site=(--site-dir "$work/site")
+  promote_site=(--site-source ssh://git@github.com/holos-run/garage-site.git
+    --site "$work/site" --site-main origin/main)
+  check_site=("${promote_site[@]}" --site-revision "$site_rev")
+fi
+echo "site: ${render_site[*]:-none}"
+
+# The worker's first gates, before anything runs the commit's code: both
+# commits signed by a key of holos/signing-keys/ at main, both on their
+# main's first-parent line.
+go run ./cmd/promote check-source --source https://github.com/holos-run/distro.git \
+  --revision "$rev" "${check_site[@]}" | jq '{passed, gates: [.gates[] | {gate, passed}]}'
 ```
+
+`passed` must be `true`. For marina it lists five gates, `main-head`,
+`signed-commit`, `on-main`, `site-signed-commit` and `site-on-main`; for
+a cluster the site does not list, the first three. `--site-source` is the
+URL the worker's configuration gives, which the attestation records, and
+promote reads nothing from it: it reads the site's history from the clone,
+and `--site-main` there is the head just fetched.
 
 ### 3. Render the commit
 
@@ -154,12 +263,15 @@ cd "$work/distro"
    kubectl -n seabank-prj-platform get secret $org-breakglass \
      -o jsonpath='{.data.\.dockerconfigjson}' | base64 -d > "$work/$org.json"
  done)
-SSL_CERT_FILE=$root_ca go run ./cmd/render --cluster $cluster \
+SSL_CERT_FILE=$root_ca go run ./cmd/render --cluster $cluster "${render_site[@]}" \
   --registry-config "$work/candidates.json" > "$work/candidate.json"
-jq '{revision, tag, components: .components.digest, apps: .apps.digest}' "$work/candidate.json"
+jq '{revision, site: .site.revision, tag, components: .components.digest, apps: .apps.digest}' "$work/candidate.json"
 ```
 
-`revision` must be `$rev`.
+`revision` must be `$rev`, and `site` `$site_rev` for a cluster the site
+lists, or `null` for one it does not. A render with the site fails before
+it pushes if a file of the cluster still holds an example value, and
+names the file and line.
 
 `--registry` is left out, so the render pushes to the cluster's own Quay,
 `quay.$domain`, as the worker's does.
@@ -172,18 +284,20 @@ COSIGN_PASSWORD=$(cat "$bg/cosign.password") SSL_CERT_FILE=$root_ca \
   go run ./cmd/promote --candidate "$work/candidate.json" --key "$bg/cosign.key" \
   --source https://github.com/holos-run/distro.git --registry quay.$domain \
   --candidates-registry-config "$work/candidates.json" \
-  --trusted-registry-config "$work/trusted.json" \
+  --trusted-registry-config "$work/trusted.json" "${promote_site[@]}" \
   --invocation "breakglass/$(id -un)/$(date -u +%Y%m%dT%H%M%SZ)" > "$work/promote.json"
 jq '{builder, promoted, alreadyPromoted, last, refused: [.gates[] | select(.passed | not)]}' "$work/promote.json"
 ```
 
-A cluster that renders with a site directory (`RenderWorker.sites`,
-marina) is rendered and promoted with the site, at a commit of the site's
-`main`, or the floor refuses it once a render with the site was promoted:
-clone the site, whole, outside the distro's checkout, add `--site-dir
-<site clone>` to step 3's `cmd/render`, and `--site-source
-ssh://git@github.com/holos-run/garage-site.git --site <site clone>
---site-main origin/main` to step 4's `cmd/promote`.
+A cluster the site lists (marina) is rendered and promoted with the site,
+at the site's `main` head, which step 2's `render_site` and `promote_site`
+add. A plain render of it is refused: once a render with the site was
+promoted, the floor refuses one without, and promote refuses a candidate
+without a site when it is given `--site-source`, and one with a site when
+it is not. With the site, the `committed-render` gate lets the render
+differ from the committed render only where that holds an example value,
+by a value of the site commit, and its detail counts the values replaced:
+0 while the site holds no value of the cluster's.
 
 `builder` must read `breakglass`, and `last` names the floor it ordered
 against, with the builder that promoted it. A
@@ -708,7 +822,13 @@ Two rules hold for every row:
   checked out at that commit. It is what the last good artifact holds: the
   artifact is that directory's render, and its tree digest is checked
   against it at promotion (`promotion-registry.md`, The promote step and
-  its keys).
+  its keys). Once shipyard's values move to the site directory, the
+  committed tree holds example values for it, and the fix source is the
+  render of the last good pair, that commit and the site commit its tag
+  names, with the site directory, as Bootstrap renders it (Where the site
+  is, above): check out both, render with `--site-dir` into a directory
+  outside the checkout, and apply from
+  `<render directory>/clusters/shipyard/components/<component>/`.
 - **Back to git does not help.** The shape policy,
   `trusted-application-sources`, refuses any source but `trusted`, and it is
   a ValidatingAdmissionPolicy in the API server, so it holds with Kyverno,
@@ -982,7 +1102,9 @@ policy and `promote` still verify what it attested, so each cluster keeps
 its floor and its rollback horizon, and the first promotion with the new
 key needs no `--allow-no-floor`. Then bootstrap shipyard as Bootstrap
 says, by break-glass from a laptop, since no worker runs until shipyard's
-own Argo CD has synced it from shipyard's `trusted`; copy the worker's
+own Argo CD has synced it from shipyard's `trusted`. The laptop clones the
+site as Where the site is says: `talosvm` reads shipyard's node network
+from it, and the local render takes it once the site lists shipyard. Copy the worker's
 tokens of every target into its `seabank-render` again
 (`promotion-registry.md`, Copying the worker's tokens to shipyard),
 shipyard's own among them, and its hook's secret. A rebuilt shipyard's own
@@ -999,17 +1121,40 @@ the two organizations, promotes the first artifacts by break-glass with
 artifact. From then on Argo CD and Kargo take over, and they adopt what
 was applied by hand, since every hand apply uses Argo CD's field manager.
 
-The local render is the committed render of the cluster at `main`'s head,
-`holos/deploy/clusters/$cluster/components/`, or a site render's `--out`
-for a site whose cluster is not in the distro. Use the same commit for all
-of it: the first promotion is of that commit.
+The local render is the cluster's render at `main`'s head: for a cluster
+the site lists, a render with the site directory at the site's `main`
+head, and for any other the committed render,
+`holos/deploy/clusters/$cluster/components/` (Where the site is, above).
+Use the same pair of commits for all of it: the first promotion is of that
+pair, and every hand apply must be what the promoted artifact holds.
 
 Run the whole bootstrap in one bash shell that stays open until step 8:
 step 5 writes the candidate and the robots' configs into `$work`, and step
 8 reads them. Start it with Break-glass, step 2, which sets the variables,
-makes `$work`, clones the distro and checks out `main`'s head as `$rev`.
-Steps 1 and 2 then run from `$work/distro/holos`, as Bootstrap Argo CD in
-`holos/README.md` does.
+makes `$work`, clones the distro and checks out `main`'s head as `$rev`,
+clones the site at its `main` head as `$site_rev`, chooses
+`render_site`, and checks both commits. Then make the local render and set
+`d`, the directory every hand apply below reads, and `site`, which
+`talosvm` reads:
+
+```bash
+cd "$work/distro"
+site=$work/site
+if [ ${#render_site[@]} -gt 0 ]; then
+  go run ./cmd/render "${render_site[@]}" --out "$work/render"
+  d=$work/render/clusters/$cluster/components
+else
+  d=$work/distro/holos/deploy/clusters/$cluster/components
+fi
+ls "$d/argocd-apps/application-quay.yaml"
+```
+
+The render with the site writes every cluster the site lists into
+`$work/render/clusters/`, and fails, naming the file and line, if one of
+their files still holds an example value. `d` is absolute, so it holds
+from any directory. Steps 1 and 2 then run from `$work/distro/holos`, as
+Bootstrap Argo CD in `holos/README.md` does, with this `d`: skip the line
+there that sets it.
 
 1. **Build the cluster and bootstrap Argo CD as now.** `holos/README.md`,
    Adding a cluster, steps 8 and 9, and Bootstrap Argo CD as written, up to
@@ -1018,6 +1163,40 @@ Steps 1 and 2 then run from `$work/distro/holos`, as Bootstrap Argo CD in
    `ClusterRoots` stay right. **Stop before the block that applies the
    AppProject and the root:** that root syncs git, which a promoting
    cluster does not.
+
+   Every `talosvm` command of the build, and of a later step that runs
+   one, takes the site directory: the garage's node network and each
+   cluster's `talosvm.json` are only in the site, whether or not the
+   site sets the cluster's render values, and `talosvm` refuses a Proxmox
+   cluster without it. Pass `-site-dir "$site"` to each, from
+   `$work/distro`, with the Proxmox credentials loaded. Bringing a cluster
+   up, in `providers/talos/README.md`, is then:
+
+   ```bash
+   cd "$work/distro"
+   set -a; . ~/.config/holos/proxmox.env; set +a
+   go run ./providers/talos/cmd/talosvm create -cluster "$cluster" -site-dir "$site" -dry-run
+   go run ./providers/talos/cmd/talosvm create -cluster "$cluster" -site-dir "$site"
+   for a in $(go run ./providers/talos/cmd/talosvm list -cluster "$cluster" -site-dir "$site" -json | jq -r '.[].address'); do
+     until talosctl get machinestatus -n "$a" --insecure >/dev/null 2>&1; do sleep 5; done
+   done
+   go run ./providers/talos/cmd/talosvm up -cluster "$cluster" -site-dir "$site"
+   ```
+
+   The wait loop is for new VMs alone, as that README says.
+
+   The same holds for `gen`, `resize` and `restart`: `-site-dir "$site"`
+   on each, never an exported `HOLOS_SITE_DIR` (Where the site is, above).
+   Step 2's hand steps restart the workers for their trust (Trusting the
+   root on the workers, under Quay in `holos/README.md`), and a rebuild
+   that changes the workers' size resizes them:
+
+   ```bash
+   go run ./providers/talos/cmd/talosvm gen -cluster "$cluster" -site-dir "$site"
+   go run ./providers/talos/cmd/talosvm restart -cluster "$cluster" -site-dir "$site" -dry-run
+   go run ./providers/talos/cmd/talosvm restart -cluster "$cluster" -site-dir "$site"
+   go run ./providers/talos/cmd/talosvm resize -cluster "$cluster" -site-dir "$site" -dry-run
+   ```
 
 2. **Apply what Quay needs, by hand, in registry order.** Every component
    up to `quay` in the cluster's `argocd-apps` waves, as the git root would
@@ -1038,9 +1217,9 @@ Steps 1 and 2 then run from `$work/distro/holos`, as Bootstrap Argo CD in
    done | sort -n | awk -v q="$q" '$1 <= q && $2 !~ /^(cilium|coredns|argocd)$/ {print $2}'
    ```
 
-   Today on marina it lists 31, from `cilium-resources` to `quay`, with
-   `management-namespaces`, which step 1 applied, again: a second apply
-   changes nothing.
+   On 2026-12-17 it listed 34 on marina and 31 on shipyard, from
+   `cilium-resources` to `quay`, with `management-namespaces`, which step
+   1 applied, again: a second apply changes nothing.
 
    Apply each in that order, the way Bootstrap Argo CD applies a
    component, with Argo CD's field manager: its namespace files first, then
@@ -1423,7 +1602,13 @@ list and nothing else.
 
 ## Back to git
 
-Written, not run. The git render of a cluster that promotes holds the two
+Written, not run. It is for a cluster the site directory does not list
+(Where the site is, above). Once a cluster's values are in the site, its
+git render holds example values, and a root on git would sync them: such a
+cluster stays on its trusted artifacts, and is fixed by break-glass with
+the site.
+
+The git render of a cluster that promotes holds the two
 policies of the check before the sync (the kyverno component renders them
 wherever the cluster promotes, in both renders, since the components
 artifact is the committed render), and both refuse every git source. So
@@ -1991,3 +2176,33 @@ The rehearsal rolled back to #378's `Freight`, the one before the change it
 moved, rather than to `7a4f694`, so the `Warehouse`'s floor stayed in
 place throughout.
 
+
+## Run on 2026-12-17, marina and shipyard: the bootstrap with the site
+
+A rehearsal, by dry run, of every apply of Bootstrap and of Bootstrap Argo
+CD in `holos/README.md`, from the local render these steps make: the
+distro at `aec659f2` (#478), and for marina the site's `main` head, which
+listed marina with no value yet, so its render was byte for byte the
+committed tree (`diff -r` printed nothing). Each apply ran as written, with
+`--dry-run=server` added, against the running cluster with its admin
+kubeconfig. Nothing was written to a cluster or a registry.
+
+| Step | Command | marina, from `--site-dir` | shipyard, committed tree |
+| --- | --- | --- | --- |
+| Break-glass, step 2 | `promote check-source`, with `check_site` | 5 gates passed, `site-signed-commit` and `site-on-main` among them | 3 gates passed, no site |
+| Local render | `cmd/render --site-dir --out` | 1471 files, no example value left | none: `d` is `holos/deploy/clusters/shipyard/components` |
+| Bootstrap Argo CD | `cilium`, `coredns`, `argocd` (namespace, then directory), `management-namespaces` | 28, 7, 1 and 55, 3 objects; admitted | the same counts; admitted |
+| Bootstrap, step 2 | the listed components, namespaces then the rest, then hooks | 34 components, from `cilium-resources` to `quay`, 645 objects, 4 of them the hooks of `rustfs`, `keycloak-realm` and `substrate`; admitted | 31 components, 643 objects, the same 4 hooks; admitted |
+| Bootstrap, step 4 | `kargo` without its `Project`, `ProjectConfig`, `Warehouse` and `Stage` | 3 namespaces, 62 objects; admitted | the same; admitted |
+| Bootstrap, step 8 | the platform `AppProject` and the root on the running root's digest, with the claims' ignores | admitted, under the shape policy, with 1 ignore | admitted, with 1 ignore |
+
+Step 8's `AppProject` was the git render's, not the apps artifact's, which
+the run did not pull. Break-glass's `cmd/render --cluster` and `cmd/promote`
+were not run: the render pushes to `candidates`, and `promote` has no mode
+that checks the gates without copying, beyond `check-source`. The rest of
+the site's path through them was last run by the worker for the same
+distro commit and site head, which promoted it.
+
+`talosvm list -site-dir` read marina's VMs from the site; `create`,
+`restart` and `resize` were not run, not even with `-dry-run`, and take
+`-site-dir` as the steps pass it (`-h`).

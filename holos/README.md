@@ -11650,12 +11650,42 @@ root then creates the `Application` of every component the cluster takes,
 in registry order, waiting for each to be `Synced` and `Healthy` before the
 next, and takes over the hand-applied components as it goes. Apply from a
 checkout of `main`, since that is what Argo CD will sync, and from this
-directory:
+directory.
+
+`d` is the directory the hand applies read. A cluster on git applies the
+committed tree, which is what its Argo CD syncs:
+
+```sh
+d=deploy/clusters/$cluster/components
+```
+
+A cluster whose values are in a site directory ([A site of your
+own](../docs/sites.md); in the garage, a cluster that
+holos-run/garage-site lists in `site: clusters` of its `cue/site.cue`,
+marina today) applies a render with the site directory instead, at the
+site commit its first promotion will name: its committed tree holds example
+addresses, and applying it would point Cilium at an example API server
+and the load balancer at example pools. Render into a directory outside
+the checkout, and remove it when the bootstrap is done, since it holds the
+site's values. `site` names a clone of the site. Leave `HOLOS_SITE_DIR`
+unset: `cmd/render` reads it as `--site-dir`, and refuses a plain render or
+`--cluster` of a cluster the site does not list when it is set:
+
+```sh
+out=$(mktemp -d)
+(cd .. && go run ./cmd/render --site-dir "$site" --out "$out")
+d=$out/clusters/$cluster/components
+```
+
+Such a cluster promotes from its own `trusted` organization, never from
+git, so it follows this section only as far as
+[`docs/bootstrap-and-break-glass.md`](../docs/bootstrap-and-break-glass.md),
+Bootstrap, says, which also says how a laptop gets the site, at which
+commit, and how its signature is checked (Where the site is, there). Then:
 
 ```sh
 export KUBECONFIG=~/.config/holos/talos/$cluster/kubeconfig
 export TALOSCONFIG=~/.config/holos/talos/$cluster/talosconfig
-d=deploy/clusters/$cluster/components
 
 kubectl apply --server-side --field-manager=argocd-controller -f $d/cilium/
 kubectl -n kube-system rollout status ds/cilium
@@ -11789,7 +11819,8 @@ says what each needs before it).
 
 Argo CD manages itself, `cilium` and `coredns`, so a bad commit to any of the
 three can cut its own path to GitHub; recover by applying them by hand as
-above from a fixed checkout.
+above from a fixed checkout, rendered with the site directory for a cluster
+whose values are in one.
 
 A cluster that promotes, whose Argo CD syncs its own Quay's `trusted`
 organization rather than git, bootstraps differently from the root on: it
