@@ -7,7 +7,7 @@ import "encoding/yaml"
 // ahead of the operator, which watches them, and the toolhive component,
 // which writes an MCPServer, an MCPOIDCConfig and an MCPAuthzConfig. The
 // chart holds nothing but the CRDs.
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: ToolHive.operator.namespace
 	chart: {
 		name:    ToolHive.charts.crds.name
@@ -32,4 +32,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			}
 		})
 	}]
-}).artifact]
+}).tasks

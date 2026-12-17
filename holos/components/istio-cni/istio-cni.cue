@@ -11,7 +11,7 @@ import "strings"
 // spike confirmed its plugin chains into 05-cilium.conflist. The Cilium
 // values need nothing for it (README.md, "Cilium").
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: Istio.namespace
 	chart: {
 		name:    "\(Istio.charts)/cni"
@@ -58,4 +58,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			ambient: dnsCapture: false
 		}
 	}
-}).artifact]
+}).tasks

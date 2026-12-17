@@ -171,7 +171,7 @@ let Restricted = {
 	capabilities: drop: ["ALL"]
 }
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: NS
 	chart: {
 		name:    K.charts.kagent.name
@@ -181,7 +181,7 @@ holos: spec: artifacts: [(#HelmArtifact & {
 	values:    Values
 	resources: _Resources
 	patches:   ClosedPatches
-}).artifact]
+}).tasks
 
 // ClosedPatches drop what the chart renders in this namespace and no value
 // turns off, where it is closed (Closed): the kagent-api RemoteMCPServer,

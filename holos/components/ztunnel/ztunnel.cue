@@ -4,7 +4,7 @@ package holos
 // every ambient pod on its node over HBONE, mutual TLS on port 15008, with
 // the pod's mesh identity. Istio's names are in Istio (istio.cue).
 
-holos: spec: artifacts: [(#HelmArtifact & {
+holos: spec: tasks: (#HelmTasks & {
 	namespace: Istio.namespace
 	chart: {
 		name:    "\(Istio.charts)/ztunnel"
@@ -21,4 +21,4 @@ holos: spec: artifacts: [(#HelmArtifact & {
 			resources: requests: memory: Cluster.sizing.memoryRequests.ztunnel
 		}
 	}
-}).artifact]
+}).tasks
