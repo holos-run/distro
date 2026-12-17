@@ -495,7 +495,9 @@ func (h docHeader) isArgo() bool {
 // splitTree reads every file of a cluster's render in tree and divides them:
 // apps, the files whose documents are Argo CD Applications and AppProjects,
 // and comps, every other file. A file that holds both is refused, since it
-// can go in neither artifact whole. Paths are relative to tree.
+// can go in neither artifact whole. A markdown file, such as the README.md of
+// a tree of example values (components/argocd-apps), is no manifest: Argo CD
+// never reads one, so it goes in comps unread. Paths are relative to tree.
 func splitTree(tree string) (comps, apps []file, err error) {
 	err = filepath.WalkDir(tree, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -513,6 +515,10 @@ func splitTree(tree string) (comps, apps []file, err error) {
 			return err
 		}
 		f := file{path: filepath.ToSlash(rel), data: data}
+		if isNote(f.path) {
+			comps = append(comps, f)
+			return nil
+		}
 		argo, other, err := classify(data)
 		if err != nil {
 			return fmt.Errorf("%s: %w", p, err)
@@ -529,6 +535,11 @@ func splitTree(tree string) (comps, apps []file, err error) {
 	})
 	return comps, apps, err
 }
+
+// isNote is whether the file at p, in a cluster's tree, is a markdown note,
+// which Argo CD never reads: a directory source reads only .yaml, .yml,
+// .json and .jsonnet files.
+func isNote(p string) bool { return path.Ext(p) == ".md" }
 
 // classify reports whether data, YAML, holds an Argo CD Application or
 // AppProject, and whether it holds an object of any other kind. A document

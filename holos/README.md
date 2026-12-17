@@ -4891,9 +4891,8 @@ root `argocd-apps` **and** on `substrate`, `kagent-crds` and `kagent`, and
 keep the root paused until the merge: the root renders the children's
 `syncPolicy`, so restoring it alone re-applies `automated` to them and
 `selfHeal` puts the old pins back within a poll. A merge of a kagent
-bump reaches `$cluster` alone, whose tree is the only one it changes (Versions,
-above), so the others need no pausing. A Substrate bump changes every cluster's
-tree, so pause them all before the merge and roll them one at a time. If `$cluster` is not paused, it
+or Substrate bump reaches `$cluster` alone, whose render is the only one it
+changes (Versions, above), so the others need no pausing. If `$cluster` is not paused, it
 gets the whole bump in one unordered sync. The same goes for merging a revert.
 An edit of the component beside the pins reaches every cluster that takes it,
 so `git status deploy/` names the cluster alone, or each cluster it names is

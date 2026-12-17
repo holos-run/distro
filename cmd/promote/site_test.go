@@ -450,3 +450,48 @@ func TestSubstitutionIPv6(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckRenderNote: a markdown note in the committed render, such as the
+// README.md of a tree of example values, which need not be YAML, is a file
+// of the components artifact, compared unread, byte for byte, and Argo CD
+// never reads it; anywhere else, changed or dropped, it is refused.
+func TestCheckRenderNote(t *testing.T) {
+	const prefix = "holos/deploy/clusters/marina/"
+	t0 := renderTarget{cluster: "marina", source: "https://example.invalid/distro", deployPrefix: prefix,
+		componentsURL: "oci://quay.example/trusted/components", appsURL: "oci://quay.example/trusted/apps", digest: "sha256:abc"}
+	root := "apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata:\n    name: root\nspec:\n    project: platform\n    source:\n        path: " +
+		prefix + "components/argocd-apps\n        repoURL: " + t0.source + "\n        targetRevision: main\n"
+	// Not YAML: a mapping, then a sequence.
+	const note = "# This tree holds example values\n\nSee: docs/sites.md\n- and docs/render-worker.md\n"
+	committed := map[string][]byte{
+		"components/argocd-apps/application-root.yaml": []byte(root),
+		"components/hello/svc.yaml":                    []byte("kind: Service\n"),
+		"README.md":                                    []byte(note),
+	}
+	for name, tc := range map[string]struct {
+		comps, apps map[string][]byte
+		fails       string
+	}{
+		"the same note": {comps: map[string][]byte{"components/hello/svc.yaml": []byte("kind: Service\n"), "README.md": []byte(note)}},
+		"a changed note": {comps: map[string][]byte{"components/hello/svc.yaml": []byte("kind: Service\n"), "README.md": []byte(note + "more\n")},
+			fails: "README.md in the components artifact is not the committed file"},
+		"a dropped note": {comps: map[string][]byte{"components/hello/svc.yaml": []byte("kind: Service\n")},
+			fails: "README.md is committed but not in the components artifact"},
+		"the note in apps": {comps: map[string][]byte{"components/hello/svc.yaml": []byte("kind: Service\n")}, apps: map[string][]byte{"README.md": []byte(note)},
+			fails: "README.md is committed but not in the components artifact"},
+		"a note not committed": {comps: map[string][]byte{"components/hello/svc.yaml": []byte("kind: Service\n"), "README.md": []byte(note), "components/hello/NOTES.md": []byte("x\n")},
+			fails: "components/hello/NOTES.md is in the components artifact but not committed"},
+	} {
+		apps := tc.apps
+		if apps == nil {
+			apps = map[string][]byte{}
+		}
+		err := checkRender(committed, tc.comps, apps, t0, nil)
+		switch {
+		case tc.fails == "" && err != nil:
+			t.Errorf("%s: refused: %v", name, err)
+		case tc.fails != "" && (err == nil || !strings.Contains(err.Error(), tc.fails)):
+			t.Errorf("%s: %v, want a refusal that says %q", name, err, tc.fails)
+		}
+	}
+}

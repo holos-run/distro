@@ -663,10 +663,15 @@ jobs:
       # the apps artifact holds the Applications and no root, each syncing a
       # directory of the components artifact by its digest, and that git
       # status is unchanged.
+      #
+      # TestExampleSite renders a copy of examples/site, the example site
+      # directory an adopter copies, and checks that its render fails the
+      # example check on the site's own values alone, each of which reaches
+      # the render, so the example stays in step with the public CUE.
       - name: site render
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestSiteRender|TestArtifactRender' ./cmd/render
+        run: go test -count=1 -v -run 'TestSiteRender|TestArtifactRender|TestExampleSite' ./cmd/render
 
       # holos/rendertest's TestAdmissionPolicies runs the admission policies of
       # marina's render, the app-definition and kro components', in a real

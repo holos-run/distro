@@ -1,0 +1,17 @@
+{
+  "cluster": "marina",
+  "talosVersion": "v1.14.7",
+  "kubernetesVersion": "1.37.2",
+  "firstAddress": "198.51.100.120",
+  "endpoint": "api.marina.example",
+  "controlPlane": { "count": 1, "cores": 2, "memoryMiB": 8192, "diskGiB": 32 },
+  "pools": [
+    { "name": "general", "count": 3, "cores": 4, "memoryMiB": 16384, "diskGiB": 64 },
+    {
+      "name": "microvm", "count": 2, "cores": 8, "memoryMiB": 16384, "diskGiB": 100,
+      "taints": ["ate.dev/sandboxClass=microvm:NoSchedule"],
+      "labels": ["node.kubernetes.io/exclude-from-external-load-balancers="],
+      "adminLabels": ["node-restriction.kubernetes.io/sandbox-class=microvm"]
+    }
+  ]
+}
