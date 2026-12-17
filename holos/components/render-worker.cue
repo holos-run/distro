@@ -83,11 +83,17 @@ RenderWorker: {
 
 	// sites are the targets that render with a site directory, each with
 	// the repository of its site, an ssh:// URL git reads with site.key.
-	// marina renders with the garage's site, which sets its own values in
-	// place of the module's example defaults. Every site is one repository:
+	// marina and shipyard render with the garage's site, which sets their
+	// own values. marina's are example defaults in the module. shipyard's
+	// are still concrete in the module as well, with the same values as the
+	// site's, until shipyard has run a render with the site: the worker
+	// takes this list from its own configuration, which reaches shipyard
+	// through shipyard's own promotion, so a default before then would
+	// render shipyard with example values. Every site is one repository:
 	// one deploy key reads it.
 	sites: [T=string]: =~"^ssh://[^ ]+$"
 	sites: marina:     "ssh://git@github.com/holos-run/garage-site.git"
+	sites: shipyard:   "ssh://git@github.com/holos-run/garage-site.git"
 	for T, _ in sites {
 		_siteIsTarget: (T): list.Contains(targets, T) & true
 	}
@@ -102,6 +108,7 @@ RenderWorker: {
 		let V = strings.Split(version, ".")
 		readsSites: strconv.Atoi(V[0])*1000000+strconv.Atoi(V[1])*1000 >= 4000
 	}
+
 	// renderSites is sites once the image reads them, and empty before.
 	renderSites: {if readsSites {sites}}
 
@@ -112,6 +119,7 @@ RenderWorker: {
 			// repository is url's owner/name, whose pushes the hook takes.
 			repository: strings.TrimSuffix(strings.TrimPrefix(url, "ssh://git@github.com/"), ".git")
 		}
+
 		// key is a Secret of type kubernetes.io/ssh-auth, made by hand,
 		// never in git: the private half of a read-only deploy key of the
 		// site's repository alone (docs/render-worker.md, The site).
@@ -198,7 +206,7 @@ RenderWorker: {
 		if Takes["render-worker"] {
 			host: IngressGateway.hosts["render-worker"]
 		}
-		port:      8080
+		port: 8080
 		// repository is source's owner/name, whose pushes to main count.
 		repository: strings.TrimSuffix(strings.TrimPrefix(source, "https://github.com/"), ".git")
 		secret: {

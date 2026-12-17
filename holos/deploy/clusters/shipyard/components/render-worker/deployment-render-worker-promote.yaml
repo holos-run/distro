@@ -52,7 +52,7 @@ spec:
                     - name: RENDER_WORKER_JOB_TEMPLATE
                       value: /etc/render-worker/job/job.json
                     - name: RENDER_WORKER_SITES
-                      value: marina=ssh://git@github.com/holos-run/garage-site.git
+                      value: marina=ssh://git@github.com/holos-run/garage-site.git,shipyard=ssh://git@github.com/holos-run/garage-site.git
                     - name: RENDER_WORKER_SITE_CLONES
                       value: /var/cache/render-worker/sites
                     - name: RENDER_WORKER_SITE_KEY
