@@ -1,0 +1,74 @@
+# holos-secrets-manager-namespace-unmanaged keeps the create namespaces grant
+# of holos-namespace-creator from squatting names. RBAC cannot limit
+# create namespaces by name or label, so any Namespace that does not carry the
+# holos labels of an organization or project needs
+# create unmanagednamespaces.secrets.holos.run. Cluster administrators hold it
+# through their wildcard rules; holos-unmanaged-namespace-creator grants it to
+# the users who need it. Organizations and projects are left to
+# holos-secrets-manager-namespace-create.
+#
+# The check holds for every user but ServiceAccounts and the control plane:
+# system:masters, nodes and the controller manager, scheduler and API server.
+# People of any authenticator, whatever their names start with, and users of
+# client certificates need the permission; ServiceAccounts, such as the
+# controllers of a platform that create their own Namespaces, are left to
+# RBAC alone, since only who can drive a ServiceAccount can use its grant.
+#
+# The policy has no param, so the check holds even when the
+# secrets-manager-policy ConfigMap is missing, and a missing param never stops
+# a ServiceAccount, a cluster administrator or the control plane from
+# creating a Namespace: the API server looks up a binding's param before it
+# evaluates the matchConditions, and a label selector cannot select the
+# Namespaces that lack the holos labels. It names the metadata domain itself:
+# keep it equal to the metadataDomain of the param and to the label selectors
+# of the bindings, as TestHardcodedValues checks.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: holos-secrets-manager-namespace-unmanaged
+  labels:
+    app.kubernetes.io/name: secrets-manager
+    app.kubernetes.io/component: policy
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["namespaces"]
+  matchConditions:
+    - name: not-service-account
+      expression: "!request.userInfo.username.startsWith('system:serviceaccount:')"
+    - name: not-control-plane
+      expression: >-
+        !(request.userInfo.username in ['system:apiserver', 'system:kube-controller-manager', 'system:kube-scheduler'] ||
+        request.userInfo.groups.exists(g, g in ['system:masters', 'system:nodes', 'system:serviceaccounts:kube-system']))
+  variables:
+    - name: domain
+      expression: "'holos.run'"
+    - name: labels
+      expression: object.metadata.?labels.orValue({})
+    - name: isHolos
+      expression: >-
+        variables.labels[?'app.kubernetes.io/managed-by'].orValue('') == variables.domain &&
+        variables.labels[?(variables.domain + '/resource-type')].orValue('') in ['organization', 'project']
+  validations:
+    - expression: >-
+        variables.isHolos ||
+        authorizer.group('secrets.holos.run').resource('unmanagednamespaces').check('create').allowed()
+      message: >-
+        a Namespace that is not a holos organization or project needs
+        create unmanagednamespaces.secrets.holos.run
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: holos-secrets-manager-namespace-unmanaged
+  labels:
+    app.kubernetes.io/name: secrets-manager
+    app.kubernetes.io/component: policy
+spec:
+  policyName: holos-secrets-manager-namespace-unmanaged
+  validationActions: [Deny]

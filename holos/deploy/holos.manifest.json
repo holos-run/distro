@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "3c920834c178c42d6e41896b3fa837701ff615ec9404226ce4fc064e4d7f8df8",
+  "tree": "eadb7cb58c5aa6dfa8bdc771f28fe77270b36ec0b163ff8ab41d082243a4599e",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -4895,7 +4895,7 @@
     {
       "path": "clusters/ate1/components/substrate/daemonset-atelet.yaml",
       "digest": {
-        "sha256": "5b02bf59079692b705a919655762019124179ae0d8aa34d7989ee36f5b093e2e"
+        "sha256": "ea0ff2ca1b4dd8e4cfcb2d266cf39bef4ec614195e7b1b7639df6a4ef9197620"
       },
       "component": "ate1:substrate",
       "task": "ate1:substrate:slice"
@@ -4903,7 +4903,7 @@
     {
       "path": "clusters/ate1/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
-        "sha256": "abe48f2cecb79293a72009a0e308b499cf69f4843380d87a2562cab2dda0466c"
+        "sha256": "ef7b5d1aebb1406132bdabdb0345eb66d7cc122731e4611bcacb968a7f902eb4"
       },
       "component": "ate1:substrate",
       "task": "ate1:substrate:slice"
@@ -4911,7 +4911,7 @@
     {
       "path": "clusters/ate1/components/substrate/deployment-ate-controller.yaml",
       "digest": {
-        "sha256": "d9559bcb3101d904fc719cf7620a026c924f618d6c9b7496108e333b78cc4f76"
+        "sha256": "6e6b254f442c32aef674cf3644f5d818738f18314d3bcbea6e0c620841d7a41c"
       },
       "component": "ate1:substrate",
       "task": "ate1:substrate:slice"
@@ -4919,7 +4919,7 @@
     {
       "path": "clusters/ate1/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
-        "sha256": "56c40fc0086a803260083d19d853c4a56b3c16b0e0753ccb2c048ddc416e1155"
+        "sha256": "1b722a1c3f834310e0b7d4f9b5f9dc4d16d385336f94623f332d5b27f4ff5550"
       },
       "component": "ate1:substrate",
       "task": "ate1:substrate:slice"
@@ -4927,7 +4927,7 @@
     {
       "path": "clusters/ate1/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
-        "sha256": "c78209832652fa9c8bf0f4c9fbacd0f85ee309d65e1646d5506fb21a7d851b5d"
+        "sha256": "a0cea62549210c92f050df3e045020b6acb1846c9d256e5e0f1453dcb9e2f0fc"
       },
       "component": "ate1:substrate",
       "task": "ate1:substrate:slice"
@@ -4935,7 +4935,7 @@
     {
       "path": "clusters/ate1/components/substrate/deployment-atenet-router.yaml",
       "digest": {
-        "sha256": "23abd0c3a4f657b9314001ac813f2b847270fa4b80770d2e2f951fcca4a2cc3a"
+        "sha256": "e4edd0d48b979a1df1215c7bf6841872ae864e6c1e2841aaafd87d6850883c1e"
       },
       "component": "ate1:substrate",
       "task": "ate1:substrate:slice"
@@ -4943,7 +4943,7 @@
     {
       "path": "clusters/ate1/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
-        "sha256": "10b1c76e7c6ba47a5db7e52ce0c5433b3ad394955086973645c58142c9aa3d56"
+        "sha256": "04bff3236516b444296b6f2d94b962e514a60bec7bb9e06be2c1d723f1ed5e04"
       },
       "component": "ate1:substrate",
       "task": "ate1:substrate:slice"
@@ -4951,7 +4951,7 @@
     {
       "path": "clusters/ate1/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
-        "sha256": "b04d11d5b1ad66a53242d37cfea45bf8d8d294c09cccb7a3984796d2ff10299a"
+        "sha256": "d86c962e3c04fcceac001510d59822c0ed94b59460e051b29f4c9ace259c6ec7"
       },
       "component": "ate1:substrate",
       "task": "ate1:substrate:slice"
@@ -5271,7 +5271,7 @@
     {
       "path": "clusters/ate1/components/substrate/sandboxconfig-gvisor-default.yaml",
       "digest": {
-        "sha256": "6037526287ca943ac443c2028f268ff11ee5afc4fe86a3fa73746018b6147341"
+        "sha256": "9880886d2ecd509e12d4f2f1cba6375bf113904c62a1dd4d48b062e9eda564fd"
       },
       "component": "ate1:substrate",
       "task": "ate1:substrate:slice"
@@ -5447,7 +5447,7 @@
     {
       "path": "clusters/ate1/components/substrate/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "a4861c4fc832bd6e6de2b597f1e9685ef33eeb5bc52aceffb3960cfdce3d7950"
+        "sha256": "58205a761f01b5cec0b8ecebbc6f96a24e4499821bdbe37a513e57bce3f71084"
       },
       "component": "ate1:substrate",
       "task": "ate1:substrate:slice"
@@ -12097,6 +12097,14 @@
         "sha256": "ac63b25a36248f3f69442b7a91fc84bb964b5bdda7b0ab51e06386c2066afe8a"
       },
       "component": "cartography:project-splunk"
+    },
+    {
+      "path": "clusters/marina/README.md",
+      "digest": {
+        "sha256": "8698bb0318e4e560d8e99fe87cedec1334d0b90d126ff3208ff010a345b1311b"
+      },
+      "component": "marina:argocd-apps",
+      "task": "marina:argocd-apps:readme-file"
     },
     {
       "path": "clusters/marina/components/app-definition/clusterrole-kro:app.yaml",
@@ -28561,14 +28569,6 @@
       "task": "shipyard:management-namespaces:slice"
     },
     {
-      "path": "clusters/shipyard/components/management-namespaces/rolebinding-secrets-manager-secrets.yaml",
-      "digest": {
-        "sha256": "58d625307a944a21a4bfd9a1df944448d933b833a55c3405ca4b0f995888b16c"
-      },
-      "component": "shipyard:management-namespaces",
-      "task": "shipyard:management-namespaces:slice"
-    },
-    {
       "path": "clusters/shipyard/components/metrics-server/apiservice-v1beta1.metrics.k8s.io.yaml",
       "digest": {
         "sha256": "699aae0962ec2dbc8193b9e65fb4f33026ce763217171d3e6dbd3f955b4f6110"
@@ -31240,6 +31240,14 @@
       "task": "shipyard:secrets-manager:slice"
     },
     {
+      "path": "clusters/shipyard/components/secrets-manager/clusterrole-secrets-manager-console-secrets.yaml",
+      "digest": {
+        "sha256": "22c2fa46ec64aa2476c5083683d341a847a67dc58d3a8833664ee55e0f8efbb7"
+      },
+      "component": "shipyard:secrets-manager",
+      "task": "shipyard:secrets-manager:slice"
+    },
+    {
       "path": "clusters/shipyard/components/secrets-manager/clusterrole-secrets-manager-controller-metrics-reader.yaml",
       "digest": {
         "sha256": "074ea9d12512928b911fe53d6312d97ee08e7388428bfd669f40ddda2e70f68e"
@@ -31250,15 +31258,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/clusterrole-secrets-manager-controller.yaml",
       "digest": {
-        "sha256": "8c174ccaed31ed7d0cb22ebb7d3a400d3cf48290c06e8b763b1f84f440b9fa2e"
-      },
-      "component": "shipyard:secrets-manager",
-      "task": "shipyard:secrets-manager:slice"
-    },
-    {
-      "path": "clusters/shipyard/components/secrets-manager/clusterrole-secrets-manager-secrets.yaml",
-      "digest": {
-        "sha256": "30c68c83df68df7ba953093f5d92b7e42b9c65bea4f24cdffed07695a242c1c9"
+        "sha256": "855085bdd3090af0a8899b9427dbcac5bd7ff2bd27f1300a67b9beffb11122a2"
       },
       "component": "shipyard:secrets-manager",
       "task": "shipyard:secrets-manager:slice"
@@ -31322,7 +31322,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/deployment-secrets-manager-controller.yaml",
       "digest": {
-        "sha256": "6d08fa86dee042ae184255559bff347af392f492fe1b3131a6dfdf3aa9929232"
+        "sha256": "45fe6f74734d76c88b3523eae7f8c30913d5ae8f06f3ab4693bd649aae773684"
       },
       "component": "shipyard:secrets-manager",
       "task": "shipyard:secrets-manager:slice"
@@ -31330,7 +31330,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/deployment-secrets-manager.yaml",
       "digest": {
-        "sha256": "2c096424147037dbc6ce9de7b8c491fce7eaf09c6ab016a2e4c34e69d1d09d17"
+        "sha256": "f0c407209af3ca778343b0c5daa635e5474ee99967bcae8c5f573da6b2802d73"
       },
       "component": "shipyard:secrets-manager",
       "task": "shipyard:secrets-manager:slice"
@@ -31426,7 +31426,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-controller-rbac.yaml",
       "digest": {
-        "sha256": "fcf10fb99d52199cf812d17c602f9c78d951137862f1939d72beafffa6f9a99d"
+        "sha256": "d2d34bc023066218fc8618677bbdae4704682dc72f68cd92c7e9d8bf3116f4df"
       },
       "component": "shipyard:secrets-manager",
       "task": "shipyard:secrets-manager:slice"
@@ -31474,7 +31474,7 @@
     {
       "path": "clusters/shipyard/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-rolebinding-subjects.yaml",
       "digest": {
-        "sha256": "37dea3c6454ae16bdd6407fed2e2d0036285e500392805da0a18ba7195ca3ee6"
+        "sha256": "15c36e4ea136b3821003f3bd5e8603688a88a5677bf1dc91d718dc9ee8c2638d"
       },
       "component": "shipyard:secrets-manager",
       "task": "shipyard:secrets-manager:slice"
@@ -31898,7 +31898,7 @@
     {
       "path": "clusters/shipyard/components/substrate/daemonset-atelet.yaml",
       "digest": {
-        "sha256": "5b02bf59079692b705a919655762019124179ae0d8aa34d7989ee36f5b093e2e"
+        "sha256": "ea0ff2ca1b4dd8e4cfcb2d266cf39bef4ec614195e7b1b7639df6a4ef9197620"
       },
       "component": "shipyard:substrate",
       "task": "shipyard:substrate:slice"
@@ -31906,7 +31906,7 @@
     {
       "path": "clusters/shipyard/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
-        "sha256": "3d3240d5c1a6508baf028a6f17c7c6ccc8aae4633aceb3789fa8de49fcfbb0e0"
+        "sha256": "a25aa1b80d5f57a58b5a08d310913303cd8a0553b0387821b4dc60f40fb5ded4"
       },
       "component": "shipyard:substrate",
       "task": "shipyard:substrate:slice"
@@ -31914,7 +31914,7 @@
     {
       "path": "clusters/shipyard/components/substrate/deployment-ate-controller.yaml",
       "digest": {
-        "sha256": "d9559bcb3101d904fc719cf7620a026c924f618d6c9b7496108e333b78cc4f76"
+        "sha256": "6e6b254f442c32aef674cf3644f5d818738f18314d3bcbea6e0c620841d7a41c"
       },
       "component": "shipyard:substrate",
       "task": "shipyard:substrate:slice"
@@ -31922,7 +31922,7 @@
     {
       "path": "clusters/shipyard/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
-        "sha256": "56c40fc0086a803260083d19d853c4a56b3c16b0e0753ccb2c048ddc416e1155"
+        "sha256": "1b722a1c3f834310e0b7d4f9b5f9dc4d16d385336f94623f332d5b27f4ff5550"
       },
       "component": "shipyard:substrate",
       "task": "shipyard:substrate:slice"
@@ -31930,7 +31930,7 @@
     {
       "path": "clusters/shipyard/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
-        "sha256": "e00ba0548e9061b7fe5f5b9c3b658186f294934913b80959bc38866b157c0681"
+        "sha256": "7a69a73bc2eae4dce55d826b68809e5ee04d28e10fe7660a945df095904f1f6d"
       },
       "component": "shipyard:substrate",
       "task": "shipyard:substrate:slice"
@@ -31938,7 +31938,7 @@
     {
       "path": "clusters/shipyard/components/substrate/deployment-atenet-router.yaml",
       "digest": {
-        "sha256": "81f1b5fd13d0582643dffbaa3f0c8cf440e739d8bdf6b5fdfebbdcc01ee4c7ff"
+        "sha256": "a9e1b71b06c16e4d6f802fac3dcdd0ec27b261d745856f8e450994987d59a137"
       },
       "component": "shipyard:substrate",
       "task": "shipyard:substrate:slice"
@@ -31946,7 +31946,7 @@
     {
       "path": "clusters/shipyard/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
-        "sha256": "10b1c76e7c6ba47a5db7e52ce0c5433b3ad394955086973645c58142c9aa3d56"
+        "sha256": "04bff3236516b444296b6f2d94b962e514a60bec7bb9e06be2c1d723f1ed5e04"
       },
       "component": "shipyard:substrate",
       "task": "shipyard:substrate:slice"
@@ -31954,7 +31954,7 @@
     {
       "path": "clusters/shipyard/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
-        "sha256": "b04d11d5b1ad66a53242d37cfea45bf8d8d294c09cccb7a3984796d2ff10299a"
+        "sha256": "d86c962e3c04fcceac001510d59822c0ed94b59460e051b29f4c9ace259c6ec7"
       },
       "component": "shipyard:substrate",
       "task": "shipyard:substrate:slice"
@@ -32274,7 +32274,7 @@
     {
       "path": "clusters/shipyard/components/substrate/sandboxconfig-gvisor-default.yaml",
       "digest": {
-        "sha256": "6037526287ca943ac443c2028f268ff11ee5afc4fe86a3fa73746018b6147341"
+        "sha256": "9880886d2ecd509e12d4f2f1cba6375bf113904c62a1dd4d48b062e9eda564fd"
       },
       "component": "shipyard:substrate",
       "task": "shipyard:substrate:slice"
@@ -32458,7 +32458,7 @@
     {
       "path": "clusters/shipyard/components/substrate/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "a4861c4fc832bd6e6de2b597f1e9685ef33eeb5bc52aceffb3960cfdce3d7950"
+        "sha256": "58205a761f01b5cec0b8ecebbc6f96a24e4499821bdbe37a513e57bce3f71084"
       },
       "component": "shipyard:substrate",
       "task": "shipyard:substrate:slice"
@@ -32466,7 +32466,7 @@
     {
       "path": "clusters/shipyard/components/substrate/workerpool-microvm.yaml",
       "digest": {
-        "sha256": "5e06a5f54ae42918f6f19fa5636cc1963324ac66df6228e31b03d3145e73408a"
+        "sha256": "6bf26ea83924ebfd73c9a20e2b83597feddd022a8e127b541b7d52d1d6bed1f3"
       },
       "component": "shipyard:substrate",
       "task": "shipyard:substrate:slice"
@@ -36260,14 +36260,6 @@
       "task": "tidepool:management-namespaces:slice"
     },
     {
-      "path": "clusters/tidepool/components/management-namespaces/rolebinding-secrets-manager-secrets.yaml",
-      "digest": {
-        "sha256": "58d625307a944a21a4bfd9a1df944448d933b833a55c3405ca4b0f995888b16c"
-      },
-      "component": "tidepool:management-namespaces",
-      "task": "tidepool:management-namespaces:slice"
-    },
-    {
       "path": "clusters/tidepool/components/metrics-server/apiservice-v1beta1.metrics.k8s.io.yaml",
       "digest": {
         "sha256": "699aae0962ec2dbc8193b9e65fb4f33026ce763217171d3e6dbd3f955b4f6110"
@@ -37326,6 +37318,14 @@
       "task": "tidepool:secrets-manager:slice"
     },
     {
+      "path": "clusters/tidepool/components/secrets-manager/clusterrole-secrets-manager-console-secrets.yaml",
+      "digest": {
+        "sha256": "22c2fa46ec64aa2476c5083683d341a847a67dc58d3a8833664ee55e0f8efbb7"
+      },
+      "component": "tidepool:secrets-manager",
+      "task": "tidepool:secrets-manager:slice"
+    },
+    {
       "path": "clusters/tidepool/components/secrets-manager/clusterrole-secrets-manager-controller-metrics-reader.yaml",
       "digest": {
         "sha256": "074ea9d12512928b911fe53d6312d97ee08e7388428bfd669f40ddda2e70f68e"
@@ -37336,15 +37336,7 @@
     {
       "path": "clusters/tidepool/components/secrets-manager/clusterrole-secrets-manager-controller.yaml",
       "digest": {
-        "sha256": "8c174ccaed31ed7d0cb22ebb7d3a400d3cf48290c06e8b763b1f84f440b9fa2e"
-      },
-      "component": "tidepool:secrets-manager",
-      "task": "tidepool:secrets-manager:slice"
-    },
-    {
-      "path": "clusters/tidepool/components/secrets-manager/clusterrole-secrets-manager-secrets.yaml",
-      "digest": {
-        "sha256": "30c68c83df68df7ba953093f5d92b7e42b9c65bea4f24cdffed07695a242c1c9"
+        "sha256": "855085bdd3090af0a8899b9427dbcac5bd7ff2bd27f1300a67b9beffb11122a2"
       },
       "component": "tidepool:secrets-manager",
       "task": "tidepool:secrets-manager:slice"
@@ -37408,7 +37400,7 @@
     {
       "path": "clusters/tidepool/components/secrets-manager/deployment-secrets-manager-controller.yaml",
       "digest": {
-        "sha256": "cd9a1ec78e7555e2702e98e5232d42012f0f5a0457da9d158d6d4117368bfa62"
+        "sha256": "e60ef0793e127b235eabc957ad59f8238b0acc009ea04afba3494c25d2820705"
       },
       "component": "tidepool:secrets-manager",
       "task": "tidepool:secrets-manager:slice"
@@ -37416,7 +37408,7 @@
     {
       "path": "clusters/tidepool/components/secrets-manager/deployment-secrets-manager.yaml",
       "digest": {
-        "sha256": "b319b1b4cc27d7822c90f1d242a463b27198bf0fe9b8634323e72733ce4f03aa"
+        "sha256": "f3c03dc497af31f9598848f77633d0fa434a5993c21cc12c702eb488858a120a"
       },
       "component": "tidepool:secrets-manager",
       "task": "tidepool:secrets-manager:slice"
@@ -37512,7 +37504,7 @@
     {
       "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-controller-rbac.yaml",
       "digest": {
-        "sha256": "fcf10fb99d52199cf812d17c602f9c78d951137862f1939d72beafffa6f9a99d"
+        "sha256": "d2d34bc023066218fc8618677bbdae4704682dc72f68cd92c7e9d8bf3116f4df"
       },
       "component": "tidepool:secrets-manager",
       "task": "tidepool:secrets-manager:slice"
@@ -37560,7 +37552,7 @@
     {
       "path": "clusters/tidepool/components/secrets-manager/validatingadmissionpolicy-holos-secrets-manager-rolebinding-subjects.yaml",
       "digest": {
-        "sha256": "37dea3c6454ae16bdd6407fed2e2d0036285e500392805da0a18ba7195ca3ee6"
+        "sha256": "15c36e4ea136b3821003f3bd5e8603688a88a5677bf1dc91d718dc9ee8c2638d"
       },
       "component": "tidepool:secrets-manager",
       "task": "tidepool:secrets-manager:slice"
@@ -42435,7 +42427,7 @@
     {
       "path": "clusters/treasury/components/kagent/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "a8736e1ac07abad824d2d5708e52c90f5e7af216bcb517746ea1ed1b0f460690"
+        "sha256": "d0b6c96b1980346021b16d6afcca1fa56b9f7501daa092feaa02d7dd497fcb02"
       },
       "component": "treasury:kagent",
       "task": "treasury:kagent:slice"
@@ -46004,7 +45996,7 @@
     {
       "path": "clusters/treasury/components/substrate/daemonset-atelet.yaml",
       "digest": {
-        "sha256": "5b02bf59079692b705a919655762019124179ae0d8aa34d7989ee36f5b093e2e"
+        "sha256": "ea0ff2ca1b4dd8e4cfcb2d266cf39bef4ec614195e7b1b7639df6a4ef9197620"
       },
       "component": "treasury:substrate",
       "task": "treasury:substrate:slice"
@@ -46012,7 +46004,7 @@
     {
       "path": "clusters/treasury/components/substrate/deployment-ate-api-server.yaml",
       "digest": {
-        "sha256": "7aa6d20d6c77f270112b4c9c471f3b926dde39235dd2766a22a629b178ff754e"
+        "sha256": "f831c63a7e10cb3c9501e61ce9a5d0887344b6e4eb7c64af2e4b21b13f9d2a5d"
       },
       "component": "treasury:substrate",
       "task": "treasury:substrate:slice"
@@ -46020,7 +46012,7 @@
     {
       "path": "clusters/treasury/components/substrate/deployment-ate-controller.yaml",
       "digest": {
-        "sha256": "d9559bcb3101d904fc719cf7620a026c924f618d6c9b7496108e333b78cc4f76"
+        "sha256": "6e6b254f442c32aef674cf3644f5d818738f18314d3bcbea6e0c620841d7a41c"
       },
       "component": "treasury:substrate",
       "task": "treasury:substrate:slice"
@@ -46028,7 +46020,7 @@
     {
       "path": "clusters/treasury/components/substrate/deployment-ate-idp-server.yaml",
       "digest": {
-        "sha256": "56c40fc0086a803260083d19d853c4a56b3c16b0e0753ccb2c048ddc416e1155"
+        "sha256": "1b722a1c3f834310e0b7d4f9b5f9dc4d16d385336f94623f332d5b27f4ff5550"
       },
       "component": "treasury:substrate",
       "task": "treasury:substrate:slice"
@@ -46036,7 +46028,7 @@
     {
       "path": "clusters/treasury/components/substrate/deployment-atenet-egress.yaml",
       "digest": {
-        "sha256": "e00ba0548e9061b7fe5f5b9c3b658186f294934913b80959bc38866b157c0681"
+        "sha256": "7a69a73bc2eae4dce55d826b68809e5ee04d28e10fe7660a945df095904f1f6d"
       },
       "component": "treasury:substrate",
       "task": "treasury:substrate:slice"
@@ -46044,7 +46036,7 @@
     {
       "path": "clusters/treasury/components/substrate/deployment-atenet-router.yaml",
       "digest": {
-        "sha256": "81f1b5fd13d0582643dffbaa3f0c8cf440e739d8bdf6b5fdfebbdcc01ee4c7ff"
+        "sha256": "a9e1b71b06c16e4d6f802fac3dcdd0ec27b261d745856f8e450994987d59a137"
       },
       "component": "treasury:substrate",
       "task": "treasury:substrate:slice"
@@ -46052,7 +46044,7 @@
     {
       "path": "clusters/treasury/components/substrate/deployment-k8s-credential-provider.yaml",
       "digest": {
-        "sha256": "10b1c76e7c6ba47a5db7e52ce0c5433b3ad394955086973645c58142c9aa3d56"
+        "sha256": "04bff3236516b444296b6f2d94b962e514a60bec7bb9e06be2c1d723f1ed5e04"
       },
       "component": "treasury:substrate",
       "task": "treasury:substrate:slice"
@@ -46060,7 +46052,7 @@
     {
       "path": "clusters/treasury/components/substrate/deployment-podcertificate-controller.yaml",
       "digest": {
-        "sha256": "b04d11d5b1ad66a53242d37cfea45bf8d8d294c09cccb7a3984796d2ff10299a"
+        "sha256": "d86c962e3c04fcceac001510d59822c0ed94b59460e051b29f4c9ace259c6ec7"
       },
       "component": "treasury:substrate",
       "task": "treasury:substrate:slice"
@@ -46380,7 +46372,7 @@
     {
       "path": "clusters/treasury/components/substrate/sandboxconfig-gvisor-default.yaml",
       "digest": {
-        "sha256": "6037526287ca943ac443c2028f268ff11ee5afc4fe86a3fa73746018b6147341"
+        "sha256": "9880886d2ecd509e12d4f2f1cba6375bf113904c62a1dd4d48b062e9eda564fd"
       },
       "component": "treasury:substrate",
       "task": "treasury:substrate:slice"
@@ -46556,7 +46548,7 @@
     {
       "path": "clusters/treasury/components/substrate/workerpool-gvisor.yaml",
       "digest": {
-        "sha256": "e6c6ed7469b574c1cce98eb356540946edefb180be7e6587a3a790344c206501"
+        "sha256": "b61e0812236dea9be8e19d2d7ff6eb9a88878b14820e7dc8cb05dd23ccf95a8a"
       },
       "component": "treasury:substrate",
       "task": "treasury:substrate:slice"
