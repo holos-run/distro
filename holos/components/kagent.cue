@@ -1,6 +1,9 @@
 package holos
 
-import "list"
+import (
+	"list"
+	"strings"
+)
 
 // Kagent's names that need the ingress Gateway and Keycloak, which only
 // component instances load: its public URL and its Keycloak client, and the
@@ -24,10 +27,11 @@ import "list"
 Kagent: {
 	let Pins = Cluster.pins.kagent
 
-	// commit is the fork's: an upstream release with the fork's one change on
-	// top, the build against the holos-run Substrate fork at e54c359a, which
-	// Substrate.commit is past, where upstream builds against
-	// kagent-dev/substrate (docs/forks.md).
+	// commit is the fork's: an upstream release with the fork's changes on
+	// top, among them the build against the holos-run Substrate fork at
+	// e54c359a, which Substrate.commit is past, where upstream builds against
+	// kagent-dev/substrate, and from holos-2026-12-16 the authorizer
+	// (authorization, below; docs/forks.md).
 	commit: Pins.commit
 	// version is the tag publish-images.yaml published the images and the
 	// charts under. It is also the controller's version.Version, which the
@@ -135,13 +139,64 @@ Kagent: {
 	// editor groups of each of claims, who drive their claim's agent. A
 	// viewer of a claim and a user of the realm in no group are refused at
 	// the login. Only claims with an agent here: an owner of any other claim
-	// would reach kagent's API and no agent of theirs. kagent has no
-	// authorizer of its own, so whoever is admitted may use every agent in
-	// every watched namespace (README.md, kagent).
+	// would reach kagent's API and no agent of theirs. Without the
+	// authorizer (authorization, below) kagent has none of its own, so
+	// whoever is admitted may use every agent in every watched namespace
+	// (README.md, kagent).
 	allowedGroups: list.SortStrings([
 		Keycloak.groups.owners.path,
-		for C in claims for ROLE in ["owner", "editor"] {
+		for C in claims for ROLE in claimRoles {
 			(#ProjectRoleGroupPath & {project: C, role: ROLE}).claim
 		},
 	])
+	// claimRoles are the roles of a claim whose groups drive its agent.
+	claimRoles: ["owner", "editor"]
+
+	// authorization is the controller's group-to-namespace authorizer, from
+	// the fork's b5cc6d46, on a cluster whose pin says its commit carries it
+	// (pins.kagent.authorizer, pins/pins.cue). The controller reads the
+	// policy from ConfigMap configMap in its namespace, key file, and allows
+	// a caller in an admin group everything, and a caller in a claim's
+	// owner or editor group everything in that claim's namespace and
+	// nothing in another's. kagent's own namespace is in no entry, so it is
+	// the platform's owners' alone. With the policy the controller also
+	// verifies the ID token oauth2-proxy forwards: signed by issuer, the
+	// realm's, as tokens carry it in iss, for one of audiences: oauth2-proxy's
+	// client, the only audience oauth2-proxy admits (skip-jwt-bearer-tokens,
+	// components/kagent/kagent.cue). So a pod that reaches the controller
+	// directly cannot claim a group. Where the pin is not set nothing
+	// changes.
+	authorization: {
+		enabled: bool | *false
+		if Pins.authorizer != _|_ {
+			enabled: Pins.authorizer
+		}
+		configMap: "kagent-authorization"
+		file:      "authorization.yaml"
+		issuer:    Keycloak.issuer
+		audiences: [clientId]
+		// policy is the file, as the fork's
+		// docs/architecture/group-namespace-authorization.md has it. The
+		// groups are full paths, as the realm writes them into the groups
+		// claim.
+		policy: {
+			groupsClaim: Keycloak.groupsClaim
+			adminGroups: [Keycloak.groups.owners.path]
+			namespaces: {
+				for C in claims {
+					(C): [for ROLE in claimRoles {(#ProjectRoleGroupPath & {project: C, role: ROLE}).claim}]
+				}
+			}
+		}
+	}
+
+	// A second claim with an agent on a cluster makes kagent cross-tenant
+	// without the authorizer: whoever one claim admits may read and send the
+	// other claim's Secrets through kagent's API (README.md, Products and
+	// bindings). So the render fails on such a cluster unless its pin
+	// carries the authorizer.
+	_secondClaim: "one claim, or the authorizer"
+	if len(claims) > 1 && !authorization.enabled {
+		_secondClaim: "cluster \(Cluster.name) runs kagent agents for \(len(claims)) claims (\(strings.Join(claims, ", "))), which needs kagent's authorizer: set pins.kagent.authorizer on a fork commit that carries it (pins/pins.cue, docs/forks.md)"
+	}
 }

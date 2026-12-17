@@ -5369,10 +5369,13 @@ CRD chart, and `kagent`, the main chart with the CUE-made objects beside it.
   `ghcr.io/holos-run/kagent`, by digest. The fork builds nothing else, so
   `config.harnessImages` (`kagent`, `claude`, `codex`) and
   `config.sandboxes.guestImage` are upstream kagent-dev's
-  `v1.0.1`, the release the fork is cut from: the harnesses by
-  the index digests that release's chart lists in
+  `v1.0.1`, the release the fork's `holos-2026-11-25` is cut from: the
+  harnesses by the index digests that release's chart lists in
   `files/builtin-harness-images.json`, and the guest, which that file does
-  not list, by the index digest of its `sandbox-guest:1.0.1` tag.
+  not list, by the index digest of its `sandbox-guest:1.0.1` tag. marina's
+  pin, on `holos-2026-12-16`, is cut from v1.0.2, whose backports change no
+  Go harness, so it keeps v1.0.1's images, and with them the Planboard agent
+  image built on the Claude harness (docs/forks.md).
   The catalog's fourth key, `release`, stays unset: the controller refuses to
   start when it is set and differs from its own version, which is the
   fork's tag. The tool server and oauth2-proxy images are the subcharts'
@@ -10425,14 +10428,21 @@ builder (`products/buildkit.cue`, The builder, below). The bindings are
 `bindings/choria-planboard.cue`, on marina, and
 `bindings/holos-run-buildkit.cue`, on shipyard.
 
-No cluster takes a second binding of a product that runs kagent, such as
-`planboard`, until the security tech debt
-`security-a-kagent-user-can-send-a-bound-claims-secrets-to` is fixed (The
-agent, below): kagent admits anyone it lets in to every watched claim's
-Secrets, so a second bound claim on a cluster makes that cross-tenant. The rule
-is read per cluster: `splunk` is cartography's one such binding and `choria`
-marina's, so neither cluster takes another. `choria` has no editor for the same reason, since an editor could
-overwrite or take the owner's git credential.
+A cluster takes a second binding of a product that runs kagent, such as
+`planboard`, only where its kagent pin carries the fork's authorizer,
+`pins.kagent.authorizer` (The agent, below): without it kagent admits anyone
+it lets in to every watched claim's Secrets, so a second bound claim on a
+cluster makes that cross-tenant, the security tech debt
+`security-a-kagent-user-can-send-a-bound-claims-secrets-to`. The rule is read
+per cluster, and the render enforces it: the kagent component fails on a
+cluster with agents for two claims and no `authorizer` in its pin
+(`_secondClaim` in `components/kagent.cue`). marina's pin carries it, so marina
+may take a second binding beside `choria`'s; `splunk` is cartography's one such
+binding, and cartography's pin does not carry it, so cartography takes no
+other. `choria` has no editor for the same reason, since an editor could
+overwrite or take the owner's git credential: the authorizer keeps one claim's
+users out of another claim's namespace, not an editor out of its own claim's
+Secrets.
 
 A product that
 renders nothing leaves no directory in `deploy/`, and its `Application` would
@@ -10893,7 +10903,7 @@ callback and on every request with a session, the bearer ID tokens
 in no group, is refused at kagent's login: editors drive the agent, viewers
 only read the board. A claim with no agent on the cluster is in neither. On
 a cluster with no binding nothing changes, and `treasury` renders as before.
-kagent has no authorizer for users (`NoopAuthorizer`), so whoever is admitted
+Upstream kagent has no authorizer for users (`NoopAuthorizer`), so whoever is admitted
 may chat with every agent in every watched namespace, and through its API, in
 a watched claim's namespace: point a `ModelConfig` at that claim's Secrets with a
 base URL of their own; overwrite any Secret there through a `ModelConfig`'s key,
@@ -10903,10 +10913,34 @@ people who already use both Secrets, and an editor gains write on the claim's
 Secrets; a second bound claim makes it cross-tenant. It is high-priority
 security tech debt in the planning board
 (`security-a-kagent-user-can-send-a-bound-claims-secrets-to`), which
-`a-group-to-namespace-authorizer-for-kagent` closes; until then no second binding
-of a product that runs kagent merges on a cluster. The rule is read per cluster:
-`splunk` is cartography's one such binding and `choria` marina's (Products and
-bindings, above).
+`a-group-to-namespace-authorizer-for-kagent` closes: the fork's authorizer
+(docs/forks.md), from holos-2026-12-16 at `92142503`. A cluster turns it on with
+`authorizer: true` in its kagent pin, on that commit or a later one, and only
+such a cluster takes a second binding of a product that runs kagent (Products
+and bindings, above). marina's pin carries it; the others stay on `c1dbae1b`,
+where `splunk` is cartography's one such binding.
+
+With the pin, the kagent component renders ConfigMap `kagent-authorization`
+in `kagent`, whose `authorization.yaml` is `Kagent.authorization.policy`:
+`adminGroups` `/platform/owners`, and under `namespaces` each of
+`Kagent.claims` with its claim's owner and editor groups, full paths. kagent's
+own namespace is in no entry, so only the platform's owners act there. It
+sets the chart's `controller.authorization`: the ConfigMap, and `oidc` with
+the realm's issuer (`Keycloak.issuer`), audience `kagent`, oauth2-proxy's
+client, which is the only audience oauth2-proxy admits, and the private root's
+`private-ca` ConfigMap, key `ca.crt`, to reach the realm through the ingress
+Gateway. The controller then verifies the ID token oauth2-proxy forwards,
+signature, issuer, audience and expiry, so a pod that reaches the controller
+directly cannot claim a group, and grants a caller only the namespaces of its
+claims: an editor of one claim cannot list, chat with or change another
+claim's agents, `ModelConfig`s or Secrets. The policy reloads within ten
+seconds of the kubelet updating the file, so a new binding needs no restart.
+The controller fetches the realm's discovery document at start and fails to
+start if it cannot.
+
+To check it on marina, as an owner or editor of a claim with an agent, with a
+second claim's agent present: list the agents in the UI and see only the
+claim's own; and as `/platform/owners`, see every claim's.
 
 The same holds in `kagent`'s own namespace, which the controller watches too,
 so on a cluster where a binding runs an agent the kagent component closes it

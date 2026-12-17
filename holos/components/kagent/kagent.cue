@@ -42,7 +42,10 @@ import (
 //
 // The controller decodes bearer tokens without verifying them and has no
 // authorizer for users, so oauth2-proxy is the only way in and the network
-// keeps everyone else out (Isolation, below).
+// keeps everyone else out (Isolation, below). Where the cluster's pin carries
+// the fork's authorizer (Kagent.authorization), the controller verifies the
+// token too and grants each claim's groups that claim's namespace alone; the
+// network stays as it is.
 //
 // Where kagent runs a claim's agent the namespace is closed to the claim's
 // users (Closed, below): no default ModelConfig, no tool server, no
@@ -98,8 +101,10 @@ let Secrets = {
 }
 
 // Closed is true where kagent runs a claim's agent (Kagent.claims): the
-// claim's users log in, and kagent has no authorizer, so what its UI offers
-// them in this namespace its API does for them. The platform runs no agent
+// claim's users log in, and without the authorizer (Kagent.authorization)
+// kagent has none, so what its UI offers them in this namespace its API does
+// for them. With it the namespace is the platform's owners' alone, and this
+// stays as a second fence. The platform runs no agent
 // here, so the namespace offers nothing to use or change: the chart's
 // default ModelConfig, the tool server, whose ClusterRole reads pods, logs,
 // ConfigMaps, Services, events and namespaces across the cluster, and the
@@ -214,6 +219,24 @@ let Values = {
 		// optional: trust-manager comes earlier in the registry.
 		volumes: [{name: "private-ca", configMap: name: PrivateCA.bundle}]
 		volumeMounts: [{name: "private-ca", mountPath: CAMount, readOnly: true}]
+
+		// The authorizer, where the pin carries it (Kagent.authorization):
+		// the chart mounts the policy's ConfigMap, below, and passes
+		// --authorization-config, and --oidc-issuer and --oidc-audience,
+		// with --oidc-ca-file from the private root, which the controller
+		// reaches the realm's discovery document and keys through the
+		// ingress Gateway with, as oauth2-proxy does.
+		if K.authorization.enabled {
+			authorization: {
+				configMap: K.authorization.configMap
+				oidc: {
+					issuer:      K.authorization.issuer
+					audiences:   K.authorization.audiences
+					caConfigMap: PrivateCA.bundle
+					caKey:       PrivateCA.bundleKey
+				}
+			}
+		}
 	}
 
 	ui: {
@@ -606,6 +629,16 @@ _Resources: #Resources & {
 				}
 			}
 			data: [{secretKey: "readwrite", remoteRef: {key: Secrets.users, property: R.readwrite.user}}]
+		}
+	}
+
+	// The authorizer's policy (Kagent.authorization), which the controller
+	// reads again when the kubelet updates the mounted file, so a new
+	// binding's claim takes effect with no restart.
+	if K.authorization.enabled {
+		ConfigMap: (K.authorization.configMap): {
+			metadata: namespace:          NS
+			data: (K.authorization.file): yaml.Marshal(K.authorization.policy)
 		}
 	}
 

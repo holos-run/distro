@@ -7,8 +7,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: kagent
     app.kubernetes.io/part-of: kagent
-    app.kubernetes.io/version: 0.0.0-holos.20261125.c1dbae1
-    helm.sh/chart: kagent-0.0.0-holos.20261125.c1dbae1
+    app.kubernetes.io/version: 0.0.0-holos.20261217.9214250
+    helm.sh/chart: kagent-0.0.0-holos.20261217.9214250
   name: kagent-controller
   namespace: kagent
 spec:
@@ -21,7 +21,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/configmap: a9eba40412d6a6eba559809e3ecdeec7d5f92ac7c46cd940b9736291c8b5c3c3
+        checksum/configmap: 736b5493ae0b7473c8751eb9ae4dc3a1aeac75c9fbcc517f9e9b01d7e1338725
       labels:
         app.kubernetes.io/component: controller
         app.kubernetes.io/instance: kagent
@@ -30,6 +30,10 @@ spec:
       containers:
       - args:
         - --config=/etc/kagent/controller.yaml
+        - --authorization-config=/etc/kagent/authorization/authorization.yaml
+        - --oidc-issuer=https://keycloak.marina.bank.internal/realms/default
+        - --oidc-audience=kagent
+        - --oidc-ca-file=/etc/kagent/oidc-ca/ca.crt
         env:
         - name: K8S_POD_NAME
           valueFrom:
@@ -43,7 +47,7 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: spec.nodeName
-        image: ghcr.io/holos-run/kagent/controller:0.0.0-holos.20261125.c1dbae1@sha256:953404be230941ea667307650f7663c49220a89aeaed89790d9c42a9eb3e34c5
+        image: ghcr.io/holos-run/kagent/controller:0.0.0-holos.20261217.9214250@sha256:bedb3d5af502a2f58ae84ab243825d62e206000762a89e7afe7a06c0c179825d
         imagePullPolicy: IfNotPresent
         name: controller
         ports:
@@ -81,6 +85,12 @@ spec:
         - mountPath: /etc/kagent/secrets
           name: controller-secrets
           readOnly: true
+        - mountPath: /etc/kagent/authorization
+          name: controller-authorization
+          readOnly: true
+        - mountPath: /etc/kagent/oidc-ca
+          name: controller-oidc-ca
+          readOnly: true
         - mountPath: /run/substrate-servicedns
           name: substrate-servicedns
           readOnly: true
@@ -112,6 +122,18 @@ spec:
               - key: ownerConnectionString
                 path: database-owner-url
               name: kagent-postgres-owner
+      - configMap:
+          items:
+          - key: authorization.yaml
+            path: authorization.yaml
+          name: kagent-authorization
+        name: controller-authorization
+      - configMap:
+          items:
+          - key: ca.crt
+            path: ca.crt
+          name: private-ca
+        name: controller-oidc-ca
       - name: substrate-servicedns
         projected:
           sources:
