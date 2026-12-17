@@ -6,9 +6,9 @@ token, are in the [glossary](../docs/glossary.md).
 This directory is the distro's platform, Bank of the Salish Sea: CUE that
 renders every component's Kubernetes manifests into `deploy/`, as a v1beta1
 platform of the holos tool, as released in holos v0.108.0 and rendered with
-the v0.108.1 that `tools.sh` pins. The platform's components are moving
-from v1alpha6 BuildPlans to v1beta1 TaskSets, and the `typemeta.yaml` in
-each component's directory says which. Bank of the Salish Sea is the brand,
+the v0.108.1 that `tools.sh` pins. Every one of its components is a
+v1beta1 TaskSet, as the `typemeta.yaml` in each component's directory says.
+Bank of the Salish Sea is the brand,
 `Brand` in `brand.cue`, which every name the distribution chooses for
 itself is built from; a vendor's distribution sets its own there, and the
 names follow. It is its own CUE module
@@ -16,7 +16,7 @@ names follow. It is its own CUE module
 
 ```text
 holos/
-├── cue.mod/        CUE module; the v1alpha6 and v1beta1 schemas holos init platform writes
+├── cue.mod/        CUE module; the schemas holos init platform writes; the platform uses v1beta1
 ├── brand.cue       the distribution's brand, Bank of the Salish Sea, which its own names are built from
 ├── clusters.cue    per-site and per-cluster data
 ├── pins/           every cluster's versions and digests: their schema, and a file per cluster
@@ -32,7 +32,7 @@ holos/
 ├── projects/       the ProjectClaim collection: its schema, and a file per project
 ├── people/         the people collection: its schema, and a file per person
 ├── platform/       the Platform: the registry, rendered per cluster
-├── components/     one directory per component, each producing a BuildPlan
+├── components/     one directory per component, each producing a TaskSet
 ├── vendor/         the Substrate fork's files a component renders from, at the pinned commit (go generate ./...)
 ├── tools.sh        installs the tools a render runs, at their pinned versions
 ├── render.sh       checks the tools, then cue vet and the render
@@ -1215,8 +1215,7 @@ entries have no hand step.
 Helm charts are cached in `components/<name>/vendor/<version>/`, which is
 committed, so a render needs no network and reads the same chart everywhere.
 Versions that different clusters pin sit side by side (Versions, above). A
-component installed from release manifests rather than a chart vendors them in the same place, unmodified, and renders them with `#FileArtifact`, or `#FileTasks` in a
-v1beta1 component.
+component installed from release manifests rather than a chart vendors them in the same place, unmodified, and renders them with `#FileTasks`.
 
 ### Cilium
 
@@ -2667,7 +2666,7 @@ them:
   manifests, `kubernetes/` at tag 26.8.2 of
   https://github.com/keycloak/keycloak-k8s-resources, vendored unmodified
   in `components/keycloak-operator/vendor/<version>/` and rendered with
-  `#FileArtifact`, which gives the namespace-less manifests the namespace as
+  `#FileTasks`, which gives the namespace-less manifests the namespace as
   `kubectl apply -n keycloak` would. It holds all four CRDs, `Keycloak`,
   `KeycloakRealmImport`, `KeycloakOIDCClient` and `KeycloakSAMLClient`: the
   operator starts a controller for each, and one without its CRD stops it.
