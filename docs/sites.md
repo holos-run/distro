@@ -240,10 +240,12 @@ The garage is the site the distro runs at, and it takes the same path, not a
 second one. Its site directory is a private repository with the layout above:
 the site's values in `cue/`, its node network in `network.json`, and each
 cluster's `talosvm.json` and drop-ins under `clusters/`. `talosvm` reads it
-for every garage cluster. Its clusters' CUE values are still in
-`holos/clusters.cue`, and move to the site directory one cluster at a time,
-each with example defaults left in their place. The render worker on shipyard
-renders marina with the site directory (`RenderWorker.sites`,
+for every garage cluster. Its clusters' CUE values move out of
+`holos/clusters.cue` to the site directory one cluster at a time, each with
+example defaults left in their place. marina's have moved: its own addresses
+are example defaults in `holos/clusters.cue` and in its committed tree, and
+the site's `cue/` sets them. The other clusters' values, and the site's
+shared values, are still in `holos/clusters.cue`. The render worker on
+shipyard renders marina with the site directory (`RenderWorker.sites`,
 `holos/components/render-worker.cue`), and a push to the site's `main` starts
-a render of marina; until marina's values move, the site lists marina with no
-value, and the render is the committed one.
+a render of marina.

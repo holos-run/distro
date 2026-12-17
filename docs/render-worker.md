@@ -87,9 +87,10 @@ A target in `RenderWorker.sites` renders with a site directory
 ([`sites.md`](sites.md)), a private repository: marina, with the garage's,
 holos-run/garage-site. Its render is of a pair, a distro commit and a site
 commit, and its tag, its candidate and its attestation name both
-(`cmd/render`, Two artifacts; `cmd/promote`, The attestation). Until marina's
-values move to the site, the site lists marina with no value, and its render
-is byte for byte the committed render.
+(`cmd/render`, Two artifacts; `cmd/promote`, The attestation). The site sets
+marina's own addresses, which the committed render holds only as example
+values, so its render differs from the committed render at those values,
+and promote's `committed-render` gate checks the substitution.
 
 - **The credential.** git reads the site over ssh with a read-only deploy
   key of holos-run/garage-site alone, the Secret `garage-site-read`, and
