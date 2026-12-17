@@ -1,0 +1,28 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Organization
+metadata:
+    labels:
+        holos.run/project: agent-trial
+    name: agent-trial
+    namespace: agent-trial
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    email: quay+agent-trial@bank.internal
+    name: agent-trial
+    syncedTeams:
+        - name: platformowners
+          oidcGroup: /platform/owners
+          role: admin
+        - name: projectowners
+          oidcGroup: /projects/agent-trial/roles/owner
+          role: admin
+        - name: projecteditors
+          oidcGroup: /projects/agent-trial/roles/editor
+          repositoryPermission: write
+          role: creator
+        - name: projectviewers
+          oidcGroup: /projects/agent-trial/roles/viewer
+          repositoryPermission: read
+          role: member

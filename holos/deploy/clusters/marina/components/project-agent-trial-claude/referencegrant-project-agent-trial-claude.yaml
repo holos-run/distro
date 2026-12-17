@@ -1,0 +1,33 @@
+apiVersion: security.holos.run/v1alpha1
+kind: ReferenceGrant
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    labels:
+        holos.run/project: agent-trial-claude
+    name: project-agent-trial-claude
+    namespace: keycloak
+spec:
+    from:
+        - group: keycloak.holos.run
+          kind: Group
+          namespace: agent-trial-claude
+        - group: keycloak.holos.run
+          kind: User
+          namespace: agent-trial-claude
+        - group: keycloak.holos.run
+          kind: GroupMembership
+          namespace: agent-trial-claude
+        - group: keycloak.holos.run
+          kind: Client
+          namespace: agent-trial-claude
+        - group: keycloak.holos.run
+          kind: GroupAttribute
+          namespace: agent-trial-claude
+    to:
+        - group: keycloak.holos.run
+          kind: Instance
+          name: default
+        - group: ""
+          kind: Secret
+          name: seabank-user-noor-haddad

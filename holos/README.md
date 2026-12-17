@@ -1209,7 +1209,7 @@ entries have no hand step.
 | `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root; no API server or UI (Kargo, below) |
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
 | `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (marina), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
-| `console-agent` | On a cluster that names it with `kro` and its pin (marina), the `ResourceGraphDefinition` `console-agent` of the namespaced kind `ConsoleAgent` in `console.holos.run`, vendored from the release of holos-run/console-agent that `pins.consoleAgent` names, whose instance in a claim's own manifests KRO expands into the Holos Console agent in the claim's namespace, with KRO's aggregated roles for the kind and its children's kinds, bind on the agent's `Role` by name, the write guard of those children, and the roles that let a claim's people write and read a `ConsoleAgent` (A claim's own manifests, The Holos Console agent, below) |
+| `console-agent` | On a cluster that names it with `kro` and its pin (marina), the `ResourceGraphDefinition` `console-agent` of the namespaced kind `ConsoleAgent` in `console.holos.run`, vendored from the release of holos-run/console-agent that `pins.consoleAgent` names, whose instance in a claim's own manifests KRO expands into the Holos Console agent in the claim's namespace, with KRO's aggregated roles for the kind and its children's kinds, bind on the agent's `Role` by name, the write guard of those children, and the roles that let a claim's people write and read a `ConsoleAgent`, and read the Holos API's `Stack`s, so an owner may make the agent's `Role` (A claim's own manifests, The Holos Console agent, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
 
@@ -8859,7 +8859,13 @@ write guard that holds each child KRO writes for a `ConsoleAgent` to the
 kind, name, rules and binding the definition renders, in the instance's own
 namespace. KRO refuses to adopt an object of a child's name that it did not
 make, so remove an agent installed with `kubectl apply -n` before adding a
-`ConsoleAgent`. KRO applies the key `Secret` with server-side apply and no
+`ConsoleAgent`. An owner may also install the agent without a
+`ConsoleAgent`, with `kubectl apply -n <name>` of the release's
+`console-agent.yaml`: the agent's `Role` reads `Stack`s, and RBAC lets a
+person make a `Role` only with rules they hold, so the component's
+`ClusterRole` `console-agent-stacks-view` gives the claim's owners and
+editors `get`, `list` and `watch` on `Stack`s in the claim's namespace,
+through `admin`, `edit` and `view`, and nothing else. KRO applies the key `Secret` with server-side apply and no
 data, so it never wipes the key the agent writes, and Argo CD, which syncs
 the `ConsoleAgent` alone, needs no `ignoreDifferences`. On a cluster that
 does not name the component, nothing serves the kind, and the claim's sync
@@ -9239,6 +9245,15 @@ an editor signs in to `kubectl` through `k8s.$domain` as an owner does
   no cluster has a `ClusterSecretStore` or `ClusterGenerator` a namespaced
   object could name. KRO's `edit` role names only the cluster-scoped
   `ResourceGraphDefinition`, which a `RoleBinding` does not grant.
+- read the Holos API's `Stack`s (`stacks.api.holos.run`) in `<name>`, with
+  `get`, `list` and `watch`, where the cluster names the `console-agent`
+  component, whose `ClusterRole` `console-agent-stacks-view` aggregates into
+  `admin`, `edit` and `view`. So `kubectl get stacks -n <name>` works for an
+  owner and an editor, and an owner may make the Holos Console agent's
+  `Role`, which reads `Stack`s (The Holos Console agent, below). Neither
+  changes a `Stack` with `kubectl`: a stack changes only through the Holos
+  API, and a viewer, bound to nothing in Kubernetes, reads stacks through
+  the API alone.
 
 `edit` does not reach the namespace's RBAC, its `ResourceQuota` and
 `LimitRange`, the `Namespace` itself, holos-controller's, Quay's, Substrate's,

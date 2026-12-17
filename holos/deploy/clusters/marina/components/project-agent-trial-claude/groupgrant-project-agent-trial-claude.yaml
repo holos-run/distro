@@ -1,0 +1,13 @@
+apiVersion: authenticator.holos.run/v1alpha1
+kind: GroupGrant
+metadata:
+    labels:
+        holos.run/project: agent-trial-claude
+    name: project-agent-trial-claude
+    namespace: seabank-authenticator
+spec:
+    backendRef:
+        name: kubernetes
+    groups:
+        - oidc:/projects/agent-trial-claude/roles/editor
+        - oidc:/projects/agent-trial-claude/roles/owner

@@ -1,0 +1,32 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+    labels:
+        holos.run/project: agent-trial
+    name: project-agent-trial
+    namespace: substrate-shim
+spec:
+    action: ALLOW
+    rules:
+        - from:
+            - source:
+                requestPrincipals:
+                    - https://keycloak.marina.bank.internal/realms/default/*
+          to:
+            - operation:
+                hosts:
+                    - '*.agent-trial.ate.marina.bank.internal'
+                    - '*.agent-trial.ate.marina.bank.internal:443'
+                notHosts:
+                    - stack-*
+                    - layer-*
+          when:
+            - key: request.auth.claims[groups]
+              values:
+                - /platform/owners
+                - /projects/agent-trial/roles/editor
+                - /projects/agent-trial/roles/owner
+    targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: ate

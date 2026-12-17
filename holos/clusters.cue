@@ -1263,7 +1263,9 @@ clusters: marina: {
 	// Holos_API milestone's stacks run in until it names another.
 	// tax-assistant, whose previews' onyx-workers layer and onyx-app stacks
 	// use it too (components/pr-previews.cue).
-	providers: holosAPI: credentials: "anthropic-api-key": ["hello-two", "tax-assistant"]
+	// agent-trial, noor.haddad's claim, whose previews are onyx-app stacks
+	// too (projects/agent-trial.cue).
+	providers: holosAPI: credentials: "anthropic-api-key": ["agent-trial", "hello-two", "tax-assistant"]
 	// The persistence layer whose live Onyx app the start page links to:
 	// onyx-6fb7-live (components/start).
 	liveLayer: "onyx-6fb7"

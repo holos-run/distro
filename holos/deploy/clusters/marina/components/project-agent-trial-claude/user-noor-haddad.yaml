@@ -1,0 +1,20 @@
+apiVersion: keycloak.holos.run/v1alpha1
+kind: User
+metadata:
+    labels:
+        holos.run/project: agent-trial-claude
+    name: noor-haddad
+    namespace: agent-trial-claude
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    email: noor.haddad@bank.internal
+    firstName: Noor
+    instanceRef:
+        name: default
+        namespace: keycloak
+    lastName: Haddad
+    passwordSecretRef:
+        name: seabank-user-noor-haddad
+        namespace: keycloak
+    username: noor-haddad

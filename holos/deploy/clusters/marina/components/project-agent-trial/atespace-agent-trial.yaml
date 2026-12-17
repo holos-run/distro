@@ -1,0 +1,14 @@
+apiVersion: substrate.holos.run/v1alpha1
+kind: Atespace
+metadata:
+    labels:
+        holos.run/project: agent-trial
+    name: agent-trial
+    namespace: ate-system
+spec:
+    adopt: true
+    deletionPolicy: Orphan
+    editors:
+        - user:system:serviceaccount:holos-api:holos-api
+    owners:
+        - user:system:serviceaccount:agent-trial:ate-client
