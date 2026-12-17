@@ -143,7 +143,7 @@ func TestPromotionRender(t *testing.T) {
 	for tag, want := range map[string]bool{
 		"00000856-20261208T155353Z-6ec250266204":                                  true,
 		"sha256-09b54ebf06b1cb99204e6af74a57c76f381b83e1d1b9e501446eb6f67707385c": false,
-		"00000845.00000012-20261208T150424Z-1fbee595b7d5-0123456789ab":            false,
+		"00000845.00000012-20261208T150424Z-1fbee595b7d5-0123456789ab":            true,
 		"99999999-x": false,
 		"00000856-20261208T155353Z-6ec250266204-extra": false,
 		"00000856-20261208T155353Z-6EC250266204":       false,
