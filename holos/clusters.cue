@@ -196,8 +196,13 @@ import (
 	// ProjectConfig that exists, so the setting takes effect when the
 	// ProjectConfig is created, and a change to it later is applied by hand
 	// (docs/bootstrap-and-break-glass.md, Rollback, Freeze). It has no
-	// effect on a cluster that does not promote.
+	// effect on a cluster that does not promote. A cluster with autoSync
+	// false must set it false: a promotion syncs the root, which such a
+	// cluster does only when someone asks.
 	promotion: autoPromote: bool | *true
+	if !autoSync {
+		promotion: autoPromote: false
+	}
 
 	// providers are the cluster's settings of each deployment provider the
 	// distro defines, by the provider's name (AllProviders,
