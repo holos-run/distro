@@ -4,8 +4,8 @@ metadata:
     name: ate1
 spec:
     blocks:
-        - start: 10.20.0.46
-          stop: 10.20.0.46
+        - start: 203.0.113.80
+          stop: 203.0.113.80
     serviceSelector:
         matchLabels:
             gateway.networking.k8s.io/gateway-name: ingress

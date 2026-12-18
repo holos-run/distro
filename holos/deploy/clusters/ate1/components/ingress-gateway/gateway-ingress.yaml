@@ -8,7 +8,7 @@ metadata:
 spec:
     addresses:
         - type: IPAddress
-          value: 10.20.0.46
+          value: 203.0.113.80
     allowedListeners:
         namespaces:
             from: Same
