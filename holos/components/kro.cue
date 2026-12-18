@@ -69,20 +69,54 @@ KRO: {
 	// ownedChildren. Each gets the verbs a child needs, and the aggregated
 	// role and the write guard both read this list, so no kind is writable
 	// that the guard does not hold.
-	children: list.Concat([[
+	children: list.Concat([genericChildren, [for G, RS in ownedGroups {group: G, resources: [for R, _ in RS {R}]}]])
+
+	// genericChildren are the kinds of children any instance may write,
+	// under kro-child-guard: children but the kinds of ownedChildren. A
+	// provider's kinds guard, which refuses the kinds only its compositions'
+	// children may be to every other instance, leaves these out, and keeps
+	// an owned kind its compositions write, beside the owner's own children
+	// of it (#OwnedChild), so that what it refuses does not depend on the
+	// kro component's render.
+	genericChildren: [
 		{group: "", resources: ["namespaces", "configmaps", "secrets"]},
 		{group: "rbac.authorization.k8s.io", resources: ["roles", "rolebindings", "clusterroles"]},
 		{group: "keycloak.holos.run", resources: ["groups"]},
 		{group: "security.holos.run", resources: ["referencegrants"]},
-	], [for C in ownedChildren {group: C.group, resources: C.resources}]])
+	]
+
+	// ownedGroups are the resources of ownedChildren by API group, each
+	// once, though two kinds of instance may own one, as an OnyxWorkspace
+	// and a HolosAgent both own a NetworkPolicy.
+	ownedGroups: {for C in ownedChildren for R in C.resources {(C.group): (R): true}}
 
 	// ownedChildren are kinds of children that KRO may write for the
-	// instances of one kind alone, instance: on a cluster that names coder,
-	// a Coder workspace's pod, home volume and NetworkPolicy, for an
-	// OnyxWorkspace (Coder.workspace, components/coder.cue). kro-child-guard
-	// matches them whatever instance labels the object carries, an App's
-	// included, and refuses one whose instance is of any other kind, so
-	// that no other definition, the App's among them, writes a pod.
+	// instances of one kind alone, instance, and, where names is not empty,
+	// by those names alone:
+	//
+	//   - on a cluster that names coder, a Coder workspace's pod, home volume
+	//     and NetworkPolicy, for an OnyxWorkspace (Coder.workspace,
+	//     components/coder.cue);
+	//   - on a cluster that runs KRO, the Machine Room agent's
+	//     ServiceAccount, StatefulSet and NetworkPolicy, for a HolosAgent, by
+	//     the agent's fixed name (HolosAgent, components/holos-agent.cue).
+	//
+	// kro-child-guard matches them whatever instance labels the object
+	// carries, an App's included, and refuses one whose instance is of any
+	// other kind, or whose name is not one of names, so that no other
+	// definition, the App's among them, writes a pod. A resource two
+	// entries own is admitted for the instances of either.
+	//
+	// One exception: a provider's compositions may write children of an
+	// owned resource of their own, under their own guard, which holds each
+	// to exactly what its definition renders. The provider's guard entry
+	// names those resources (app.guard, holds), and kro-child-guard leaves
+	// its compositions' children of them, and of them alone, to it. The
+	// App's compositions write ServiceAccounts on every cluster that takes
+	// them, and StatefulSets where the Valkey data service runs; holos-api's
+	// data service graphs write both. No composition writes a NetworkPolicy,
+	// a pod or a PersistentVolumeClaim, so kro-child-guard refuses those for
+	// every composition.
 	ownedChildren: [...{
 		group: string
 		resources: [...string]
@@ -90,18 +124,29 @@ KRO: {
 			kind:  string
 			group: string
 		}
+		names: [...string] | *[]
 	}]
-	ownedChildren: [if Coder.enabled for C in [
+	ownedChildren: list.Concat([[if Coder.enabled for C in [
 		{group: "", resources: ["pods", "persistentvolumeclaims"]},
 		{group: "networking.k8s.io", resources: ["networkpolicies"]},
 	] {
 		C & {instance: {kind: Coder.workspace.kind, group: Coder.workspace.group}}
-	}]
+	}], [if HolosAgent.enabled for C in [
+		{group: "", resources: ["serviceaccounts"]},
+		{group: "apps", resources: ["statefulsets"]},
+		{group: "networking.k8s.io", resources: ["networkpolicies"]},
+	] {
+		C & {
+			instance: {kind: HolosAgent.kind, group: HolosAgent.group}
+			names: [HolosAgent.names.agent]
+		}
+	}]])
 
 	// platformCRDs are the CRDs KRO generates for the platform's
 	// definitions beside the App's (app.crds): the Coder workspace's, on a
-	// cluster that names coder. kro-crd-guard admits them with app.crds.
-	platformCRDs: [if Coder.enabled {Coder.workspace.crd}]
+	// cluster that names coder, and the HolosAgent's, on a cluster that runs
+	// KRO. kro-crd-guard admits them with app.crds.
+	platformCRDs: [if Coder.enabled {Coder.workspace.crd}, if HolosAgent.enabled {HolosAgent.crd}]
 
 	// bindable are the ClusterRoles a child RoleBinding may bind, which KRO
 	// holds bind on by name: admin, which a namespace's owners get. A
@@ -200,8 +245,10 @@ KRO: {
 	// The children of all three are not this component's: the app-definition
 	// component renders the aggregated roles for their kinds and the write
 	// guard that holds them to exactly what each definition renders
-	// (guard.machinesAPI), and the child guard leaves them to it. Everything
-	// else KRO writes stays under the child guard as before.
+	// (guard.machinesAPI), and the child guard leaves them to it, but for
+	// the kinds of ownedChildren the entry does not hold, which stay the
+	// child guard's (holds). Everything else KRO writes stays under the
+	// child guard.
 	app: {
 		enabled:    Takes["app-definition"]
 		kind:       "App"
@@ -231,6 +278,17 @@ KRO: {
 		// compositions they nest, on a cluster that names app-definition,
 		// which renders its policies.
 		//
+		// holds are the resources of ownedChildren, by API group, that the
+		// provider's compositions write children of, exactly: the provider's
+		// guard, policy, matches each of them, so kro-child-guard leaves its
+		// compositions' children of these to it and refuses one of any other
+		// owned resource. Exactly, because each order of a rollout then fails
+		// closed: a resource held here was already in the guard's
+		// matchConstraints before KRO's children gained it, and one the
+		// compositions do not write stays kro-child-guard's. The
+		// app-definition component fails the render where machines-api's
+		// entry differs from what its definitions write.
+		//
 		// platformResources are the resources the provider's compositions'
 		// children may be in its own namespace (platformNamespaces), and crds
 		// the CRDs KRO generates for its compositions' definitions beside
@@ -243,6 +301,7 @@ KRO: {
 			kinds: [...string]
 			platformResources: [...string] | *["configmaps"]
 			crds: [...string] | *[]
+			holds: {[string]: [...string]} | *{}
 			let Kinds = kinds
 			let Group = group
 			child: (#CompositionChild & {kinds: Kinds, group: Group}).out
@@ -254,6 +313,13 @@ KRO: {
 				kindsPolicy: "\(release)-app-kinds-guard"
 				group:       KRO.app.group
 				kinds:       KRO.app.kinds
+				// The claim's ServiceAccounts, and the Valkey data service's
+				// StatefulSet (DataServiceDefinitions,
+				// components/project/data_services.cue).
+				holds: {
+					"": ["serviceaccounts"]
+					if DataServices.kinds.valkey != _|_ {apps: ["statefulsets"]}
+				}
 			}
 		}
 
@@ -357,6 +423,22 @@ KRO: {
 	// own compositions beside them, such as holos-api's data service graphs
 	// (HolosAPI.dataServices), from its guard entry.
 	generatedCRDs: list.Concat([app.crds, for N, _ in ProviderPlatforms if app.guard[N] != _|_ {app.guard[N].crds}])
+}
+
+// #OwnedChild is CEL that is true of a write of a child of a resource of
+// KRO.ownedChildren by an instance of a kind that owns it, by the instance
+// labels KRO stamps, which no definition can set. kro-child-guard holds
+// those; a provider's kinds guard leaves them to it. False where nothing is
+// owned.
+#OwnedChild: {
+	let Labels = "(request.operation == 'DELETE' ? oldObject : object).metadata.?labels"
+	out: [
+		if len(KRO.ownedChildren) > 0 {"(" + strings.Join([for C in KRO.ownedChildren {
+			"(request.resource.group == '\(C.group)' && request.resource.resource in \(json.Marshal(C.resources)) && \(Labels)[?'\(KRO.instanceKindLabel)'].orValue('') == '\(C.instance.kind)' && \(Labels)[?'\(KRO.instanceGroupLabel)'].orValue('') == '\(C.instance.group)')"
+		}], " || ") + ")"
+		},
+		"false",
+	][0]
 }
 
 // #CompositionChild is CEL that is true of a write to a child of an instance

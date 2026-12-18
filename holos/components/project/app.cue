@@ -68,7 +68,6 @@ CreatorClientOwners: {
 // -t app=definition and no project: the registry's entry app-definition.
 AppTag: string | *"" @tag(app)
 
-
 // AppDifferences are the intended differences between an App's children and
 // what a CUE claim of the same name and owner, which opts in to the Machines
 // API, renders on the same cluster. _appDefinition applies them, and
@@ -172,7 +171,7 @@ AppDifferences: {
 	// difference once the expressions are evaluated, but the order
 	// annotations, which the test checks and then leaves out.
 	kro: {
-		namespace: "Every child in the App's namespace sets metadata.namespace to ${<namespace child>.metadata.name}, a reference to the Namespace child, so it is created after the Namespace and deleted before it. The resource id namespace is reserved by KRO, so the Namespace's id is namespaceApp."
+		namespace:  "Every child in the App's namespace sets metadata.namespace to ${<namespace child>.metadata.name}, a reference to the Namespace child, so it is created after the Namespace and deleted before it. The resource id namespace is reserved by KRO, so the Namespace's id is namespaceApp."
 		references: "Where a field names another child, it refers to that child: a binding's roleRef, a GroupMembership's groupRef and a Repository's organizationRef."
 		readyWhen: {
 			kinds: [
@@ -307,6 +306,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 		let D = AppDifferences
 		let K = KRO
 		let KA = K.app
+
 		// MG is machines-api's entry in KRO's guard: its policies' names and
 		// the CEL of a write to a child of its compositions.
 		let MG = KA.guard.machinesAPI
@@ -364,6 +364,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 
 		let NamespaceKey = (KeyOf & {kind: D.kro.order.namespace.kind, name: D.kro.order.namespace.name}).key
 		let NSID = ID[NamespaceKey]
+
 		// The Namespace is the Claim's.
 		_namespaceComposition: CompOf[NamespaceKey] & "claim"
 
@@ -387,6 +388,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			"requests.memory": "quotaRequestsMemory"
 			"limits.memory":   "quotaLimitsMemory"
 		}
+
 		// Expressions are the only ${...} a child may hold: the schema's four,
 		// the Claim's quota figures, and a reference to another child's name.
 		let Expression = #"^\$\{(schema\.metadata\.name|schema\.spec\.creator\.(username|email)|schema\.spec\.namespace|schema\.spec\.(quotaRequestsCPU|quotaRequestsMemory|quotaLimitsMemory)|schema\.metadata\.labels\['kro\.run/instance-kind'\]|[a-z][a-zA-Z0-9]*\.(metadata|spec)\.name)\}$"#
@@ -434,6 +436,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				let FS = [for X in D.fields if X.kind == O.kind {X}]
 				let FOld = [for X in FS {"\"\(X.path[len(X.path)-1])\":\(json.Marshal(X.from))"}]
 				let FNew = [for X in FS {"\"\(X.path[len(X.path)-1])\":\(json.Marshal(X.to))"}]
+
 				// At most two fields of a kind, each found once.
 				_fields: true & len(FS) <= 2
 				let J3a = [if len(FS) >= 1 {strings.Replace(J2, FOld[0], FNew[0], -1)}, J2][0]
@@ -475,6 +478,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					if Ref.path != _|_ if len(Ref.path) == 3 {(#AppSet3 & {in: P, path: Ref.path, value: "${\(ID[Ref.target]).\(Ref.field)}"}).out},
 					P,
 				][0]
+
 				// The ResourceQuota's figures are the kind's, from the
 				// Claim's spec, in place of the placeholder claim's, which are
 				// the cluster's default (QuotaFields). It is the Claim's.
@@ -535,6 +539,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					for X in D.kro.readyWhen.kinds if X.group == G && X.kind == O.kind {
 						readyWhen: [(Ready & {id: I}).out]
 					}
+
 					// The owner group's membership names the creator by
 					// email, whom holos-controller finds in the realm. The
 					// creator client (MachinesAPI.creatorClient) is no person
@@ -551,8 +556,8 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 					// name, and for a binding its roleRef, Kind/name, and its
 					// subjects, Kind/namespace/name, joined by commas.
 					guard: {
-						group:     G
-						resource:  #AppResources[O.kind]
+						group:    G
+						resource: #AppResources[O.kind]
 						namespace: (Pattern & {in: [if O.metadata.namespace != _|_ {O.metadata.namespace}, ""][0]}).out
 						name: (Pattern & {in: O.metadata.name}).out
 						roleRef: [
@@ -562,7 +567,8 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 						subjects: [
 							if O.subjects != _|_ {strings.Join([for S in O.subjects {
 								(Pattern & {in: "\(S.kind)/\([if S.namespace != _|_ {S.namespace}, ""][0])/\(S.name)"}).out
-							}], ",")},
+							}], ",")
+							},
 							"",
 						][0]
 						// rules are a Role's or ClusterRole's rules as the guard
@@ -717,6 +723,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				}
 			}
 		}
+
 		// AppChildren are the App's own children.
 		let AppChildren = (RootChildrenOf & {definition: KA.definition}).out
 
@@ -738,10 +745,10 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				][0] & !~#"\$\{"#
 			}
 			out: {
-				group:     (GroupOf & {apiVersion: T.apiVersion}).group
-				resource:  #AppResources[T.kind]
+				group: (GroupOf & {apiVersion: T.apiVersion}).group
+				resource: #AppResources[T.kind]
 				namespace: (Resolve & {in: T.metadata.namespace}).out
-				name:      T.metadata.name
+				name: T.metadata.name
 				roleRef: [
 					if T.roleRef != _|_ {"\(T.roleRef.kind)/\((Resolve & {in: T.roleRef.name}).out)"},
 					"",
@@ -749,12 +756,14 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				subjects: [
 					if T.subjects != _|_ {strings.Join([for S in T.subjects {
 						"\(S.kind)/\([if S.namespace != _|_ {(Resolve & {in: S.namespace}).out}, ""][0])/\((Resolve & {in: S.name}).out)"
-					}], ",")},
+					}], ",")
+					},
 					"",
 				][0]
 				rules: [if T.rules != _|_ {(#AppRules & {in: T.rules}).out}, ""][0]
 			}
 		}
+
 		// A root's own resources hold no ${ but the root's name, the
 		// namespace its Claim made, another child's name, and the data of
 		// one of the objects the root reads (AppRootRefs), a key of it alone,
@@ -784,6 +793,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				}], [for X in Extras[R.kind] {(ExtraGuard & {kind: R.kind, in: X}).out}]])
 			}
 			for N, X in Nested {(X.kind.kind): [for C in X.children {C.guard}]}
+
 			// The managed data services' children (DataServiceDefinitions,
 			// data_services.cue), by the record's kind.
 			for _, DD in DataServiceDefinitions {
@@ -804,12 +814,27 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 			}
 		}
 
-		// AppOnly are the resources of ByGroup that are not the kro
-		// component's children (KRO.children).
-		let Generic = {for C in K.children for RES in C.resources {(C.group): (RES): true}}
+		// AppOnly are the resources of ByGroup that are not the kinds of
+		// children any instance may write (KRO.genericChildren): an owned
+		// kind the compositions write, such as a ServiceAccount, stays, and
+		// the kinds guard leaves its owner's children of it to kro-child-guard
+		// (#OwnedChild).
+		let Generic = {for C in K.genericChildren for RES in C.resources {(C.group): (RES): true}}
 		let AppOnly = {
 			for G, RS in ByGroup for RES, _ in RS if Generic[G][RES] == _|_ {(G): (RES): true}
 		}
+
+		// The resources of KRO.ownedChildren the compositions write children
+		// of are exactly the ones machines-api's guard entry holds
+		// (KRO.app.guard, holds): kro-child-guard leaves those to this
+		// component's guard, which matches each, and refuses the rest for
+		// the compositions. A difference fails the render: HoldsFailure is
+		// the sentence that conflicts with the guard's failurePolicy.
+		let WritesOwned = strings.Join(list.SortStrings([for G, RS in ByGroup if K.ownedGroups[G] != _|_ for R, _ in RS if K.ownedGroups[G][R] != _|_ {"\(G)/\(R)"}]), ", ")
+		let Holds = strings.Join(list.SortStrings([for G, RS in MG.holds for R in RS {"\(G)/\(R)"}]), ", ")
+		let HoldsFailure = [if WritesOwned != Holds {
+			"the App's compositions write children of the resources [\(WritesOwned)] of KRO.ownedChildren, but machines-api's guard entry holds [\(Holds)]: make KRO.app.guard.machinesAPI.holds name exactly what they write (components/kro.cue)"
+		}, "Fail"][0]
 
 		// Verbs are what KRO does to a child, as for the kro component's
 		// children (components/kro).
@@ -949,6 +974,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 								for PA in AK.parameters {
 									let F = strings.TrimPrefix(PA.field, "spec.")
 									let T = {string: "string", integer: "integer", boolean: "boolean"}[PA.type]
+
 									// A pattern the kind holds the value to
 									// (patterns, components/app-kinds.cue).
 									let Pattern = [if AK.patterns[PA.name] != _|_ {" pattern=\"\(AK.patterns[PA.name])\""}, ""][0]
@@ -1063,6 +1089,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 				spec: {
 					failurePolicy: "Fail"
+					failurePolicy: HoldsFailure
 					matchConstraints: resourceRules: [for GROUP in list.SortStrings([for G, _ in ByGroup {G}]) {
 						apiGroups: [GROUP]
 						apiVersions: ["*"]
@@ -1118,7 +1145,7 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 							expression: json.Marshal(GuardChildren)
 						},
 						{
-							name:       "match"
+							name: "match"
 							// A child of a collection (forEach), whose name is a
 							// prefix and *, matches the prefix and a DNS label.
 							// Only where a managed service's definition has one.
@@ -1251,6 +1278,13 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 							name:       "not-an-app-child"
 							expression: "!(\(strings.Join([MG.child, for N, _ in ProviderPlatforms if N != "machinesAPI" if K.app.guard[N] != _|_ {K.app.guard[N].child}], " || ")))"
 						},
+						// Nor an owned kind's children by an instance of a kind
+						// that owns it, such as a HolosAgent's ServiceAccount,
+						// which kro-child-guard holds (KRO.ownedChildren).
+						if len(K.ownedChildren) > 0 {
+							name:       "not-an-owned-child"
+							expression: "!\(#OwnedChild.out)"
+						},
 					]
 					validations: [{
 						expression:        "false"
@@ -1325,7 +1359,7 @@ let What = #"request.resource.resource + ' ' + (variables.ns != '' ? variables.n
 #AppCreator: {
 	email:    string
 	username: string
-	out:      [if PlatformAuthenticator.oidcNames.released {email}, username][0]
+	out: [if PlatformAuthenticator.oidcNames.released {email}, username][0]
 }
 #AppCreatorPattern: [if PlatformAuthenticator.oidcNames.released {#AppEmailPattern}, #AppUsernamePattern][0]
 
