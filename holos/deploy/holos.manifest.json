@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "b560bae6d67b19e1b5e054bd70181f2e4d69f3a300ce4de6dadaee08db08e63a",
+  "tree": "ad710b2b7a046859e2dd4468b020595c1c16d3782cf33973306023b7932c4595",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -486,7 +486,7 @@
     {
       "path": "clusters/ate1/components/argocd/configmap-argocd-gpg-keys-cm.yaml",
       "digest": {
-        "sha256": "777081803175faa6b94ce7fcde3088eb6ccc77747fb67372d08233eae4ecdd54"
+        "sha256": "78a9b0b831b4509e7d1bcee7918d870732245d3f6f174b0235863d7539edc78d"
       },
       "component": "ate1:argocd",
       "task": "ate1:argocd:slice"
@@ -7174,7 +7174,7 @@
     {
       "path": "clusters/cartography/components/argocd/configmap-argocd-gpg-keys-cm.yaml",
       "digest": {
-        "sha256": "777081803175faa6b94ce7fcde3088eb6ccc77747fb67372d08233eae4ecdd54"
+        "sha256": "78a9b0b831b4509e7d1bcee7918d870732245d3f6f174b0235863d7539edc78d"
       },
       "component": "cartography:argocd",
       "task": "cartography:argocd:slice"
@@ -14166,7 +14166,7 @@
     {
       "path": "clusters/marina/components/argocd/configmap-argocd-gpg-keys-cm.yaml",
       "digest": {
-        "sha256": "777081803175faa6b94ce7fcde3088eb6ccc77747fb67372d08233eae4ecdd54"
+        "sha256": "78a9b0b831b4509e7d1bcee7918d870732245d3f6f174b0235863d7539edc78d"
       },
       "component": "marina:argocd",
       "task": "marina:argocd:slice"
@@ -16302,7 +16302,7 @@
     {
       "path": "clusters/marina/components/holos-agent/resourcegraphdefinition-holos-agent.yaml",
       "digest": {
-        "sha256": "21c8d57d5a5c5e9628b06e551dc6f8938d75a7de7ec97cb6dc778e5740769964"
+        "sha256": "3f6316ae40c0b52c454ecd1cfe845814e775a461abeda6af578d81a59685551a"
       },
       "component": "marina:holos-agent",
       "task": "marina:holos-agent:slice"
@@ -25102,7 +25102,7 @@
     {
       "path": "clusters/shipyard/components/argocd/configmap-argocd-gpg-keys-cm.yaml",
       "digest": {
-        "sha256": "777081803175faa6b94ce7fcde3088eb6ccc77747fb67372d08233eae4ecdd54"
+        "sha256": "78a9b0b831b4509e7d1bcee7918d870732245d3f6f174b0235863d7539edc78d"
       },
       "component": "shipyard:argocd",
       "task": "shipyard:argocd:slice"
@@ -27046,7 +27046,7 @@
     {
       "path": "clusters/shipyard/components/holos-agent/resourcegraphdefinition-holos-agent.yaml",
       "digest": {
-        "sha256": "21c8d57d5a5c5e9628b06e551dc6f8938d75a7de7ec97cb6dc778e5740769964"
+        "sha256": "3f6316ae40c0b52c454ecd1cfe845814e775a461abeda6af578d81a59685551a"
       },
       "component": "shipyard:holos-agent",
       "task": "shipyard:holos-agent:slice"
@@ -34438,7 +34438,7 @@
     {
       "path": "clusters/tidepool/components/argocd/configmap-argocd-gpg-keys-cm.yaml",
       "digest": {
-        "sha256": "777081803175faa6b94ce7fcde3088eb6ccc77747fb67372d08233eae4ecdd54"
+        "sha256": "78a9b0b831b4509e7d1bcee7918d870732245d3f6f174b0235863d7539edc78d"
       },
       "component": "tidepool:argocd",
       "task": "tidepool:argocd:slice"
@@ -40414,7 +40414,7 @@
     {
       "path": "clusters/treasury/components/argocd/configmap-argocd-gpg-keys-cm.yaml",
       "digest": {
-        "sha256": "777081803175faa6b94ce7fcde3088eb6ccc77747fb67372d08233eae4ecdd54"
+        "sha256": "78a9b0b831b4509e7d1bcee7918d870732245d3f6f174b0235863d7539edc78d"
       },
       "component": "treasury:argocd",
       "task": "treasury:argocd:slice"
@@ -42358,7 +42358,7 @@
     {
       "path": "clusters/treasury/components/holos-agent/resourcegraphdefinition-holos-agent.yaml",
       "digest": {
-        "sha256": "21c8d57d5a5c5e9628b06e551dc6f8938d75a7de7ec97cb6dc778e5740769964"
+        "sha256": "3f6316ae40c0b52c454ecd1cfe845814e775a461abeda6af578d81a59685551a"
       },
       "component": "treasury:holos-agent",
       "task": "treasury:holos-agent:slice"
