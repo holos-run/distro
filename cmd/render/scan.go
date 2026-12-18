@@ -18,8 +18,8 @@ import (
 // renders the example, which no real site uses. A default that is not an
 // example value is not found.
 
-// The example values themselves, RFC 5737 and RFC 3849 addresses and RFC 2606
-// names, are internal/examplevalue's, which cmd/promote reads too.
+// The example values themselves, RFC 5737 and RFC 3849 addresses, RFC 2606
+// names and example UUIDs, are internal/examplevalue's, which cmd/promote reads too.
 
 // topKind is a YAML document's top-level kind, at the start of a line.
 var topKind = regexp.MustCompile(`^kind:\s*['"]?([A-Za-z0-9]+)['"]?\s*(?:#.*)?$`)

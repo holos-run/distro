@@ -1078,14 +1078,16 @@ sites: garage: {
 		lastName:  "McCune"
 	}
 	credentialHost: "claude"
-	// The router, an OpenWRT dnsmasq at <resolver address>, serves the zone
-	// (providers/proxmox/README.md, "DNS").
-	dns: forward: resolvers: ["192.168.2.1"]
-	// The Proxmox hosts' Ceph: monitors on the hosts' <ceph mesh subnet>, which
-	// the k8s vnet routes to through the hosts.
+	// The router, an OpenWRT dnsmasq, serves the zone
+	// (providers/proxmox/README.md, "DNS"), and the Proxmox hosts run Ceph,
+	// its monitors on the hosts' Ceph mesh network, which the k8s vnet routes
+	// to through the hosts. Their values here are RFC 5737 example defaults,
+	// and the fsid a UUID of the module's examples (docs/sites.md): the
+	// garage's site directory sets the real ones (cmd/render --site-dir).
+	dns: forward: resolvers: *["192.0.2.53"] | [...string] // example; the garage sets it in holos-run/garage-site
 	ceph: {
-		fsid: "c9eeedfd-1b9d-4796-aff3-1e6a0e994ff1"
-		monitors: ["10.15.15.1:6789", "10.15.15.2:6789", "10.15.15.3:6789"]
+		fsid:     *"00000000-0000-0000-0000-000000000000" | string // example; the garage sets it in holos-run/garage-site
+		monitors: *["192.0.2.61:6789", "192.0.2.62:6789", "192.0.2.63:6789"] | [...string] // example; the garage sets it in holos-run/garage-site
 	}
 }
 
@@ -1179,41 +1181,6 @@ clusters: treasury: {
 	sizing: gvisorWorkerMemory: "16448Mi"
 }
 
-// cartography is the second garage cluster, in slot 2, its nodes on the k8s
-// vnet from its apiServer address, the slot's first: cartography-cp-1 there
-// and cartography-general-1 to -3 on the next three. It takes the second block
-// of the ingress range and every optional component, and shares only the site
-// with treasury.
-clusters: cartography: {
-	site: sites.garage
-	components: [
-		"substrate",
-		"substrate-shim",
-		"kagent-crds",
-		"kagent",
-		"toolhive-crds",
-		"toolhive-operator",
-		"toolhive",
-	]
-	// It syncs holos-run/distro's main, signed with either key.
-	source: upstream
-	// Its images are in its own Quay, and its ingress Gateway is at its
-	// block's first address.
-	registry: quay: {}
-	ingress: loadBalancer: {
-		start: "10.20.0.34"
-		stop:  "10.20.0.37"
-	}
-	// The control plane endpoint, cartography-cp-1.
-	serviceAccountIssuer: "https://10.20.0.60:6443"
-	apiServer: address: "10.20.0.60"
-	// Volumes are images in cartography-rbd, as client.cartography.
-	storage: ceph: {
-		pool: "cartography-rbd"
-		user: "cartography"
-	}
-}
-
 // marina is the third garage cluster, in slot 3, its nodes on the k8s vnet
 // from its apiServer address, the slot's first: marina-cp-1 there,
 // marina-general-1 to -3 on the next three, one worker on each R620, and the
@@ -1224,7 +1191,7 @@ clusters: cartography: {
 // heavy development workspaces of the AI-native lifecycle demo, and the
 // node agents that tolerate it, off it. It takes the third block of the
 // ingress range and every optional component, and shares only the site with
-// the other two. It is the first whose endpoint is a name. It took
+// the other garage clusters. It is the first whose endpoint is a name. It took
 // machines-api first, which is proved here before shipyard runs a release of
 // it (the Machines_Service_On_Marina planning project), and takes Kargo first,
 // where promotion by digest is proved before shipyard moves (the

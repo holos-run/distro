@@ -35,7 +35,7 @@
 //	clusterSelector: matchExpressions: [{
 //		key:      "holos.run/cluster-name"
 //		operator: "In"
-//		values: ["treasury", "cartography"]
+//		values: ["treasury", "marina"]
 //	}]
 //
 // Every cluster carries holos.run/cluster-name and holos.run/site from its

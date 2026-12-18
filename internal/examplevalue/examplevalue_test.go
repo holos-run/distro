@@ -23,3 +23,16 @@ func TestFind(t *testing.T) {
 		t.Errorf("two names: %+v", got)
 	}
 }
+
+func TestFindUUID(t *testing.T) {
+	line := `fsid: 00000000-0000-0000-0000-000000000000, clusterID: "00000000-0000-4000-8000-00000000000A", real: c0ffee00-1b9d-4796-aff3-1e6a0e994ff1, longer: 00000000-0000-0000-0000-0000000000001, part: a00000000-0000-0000-0000-000000000000`
+	want := []string{"00000000-0000-0000-0000-000000000000", "00000000-0000-4000-8000-00000000000A"}
+	if got := Values(line); !reflect.DeepEqual(got, want) {
+		t.Errorf("Values = %q, want %q", got, want)
+	}
+	for _, m := range Find(line) {
+		if m.Kind != UUID {
+			t.Errorf("%q: kind %v, want UUID", line[m.Start:m.End], m.Kind)
+		}
+	}
+}

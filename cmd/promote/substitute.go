@@ -34,7 +34,9 @@ import (
 // value put in place of one is a value the site's files give at the site
 // commit promote checked: a value of a string in network.json or in the
 // cluster's own clusters/<cluster>/*.json, or of a string literal in
-// cue/**/*.cue, never a key, a comment or prose. An IPv4 address passes
+// cue/**/*.cue, never a key, a comment or prose. A UUID, such as a Ceph
+// fsid, passes in place of an example UUID when it is one of those strings'
+// UUIDs. An IPv4 address passes
 // too inside a first/last or start/stop range those strings give, or inside
 // a CIDR they give but for its network and broadcast addresses; a CIDR
 // passes at the same prefix length inside one of theirs. Nothing else may
@@ -55,6 +57,7 @@ const (
 	kindCIDR
 	kindIPv6
 	kindName
+	kindUUID
 )
 
 // substitution is the example values of the committed render and the
@@ -75,13 +78,14 @@ func newSubstitution() *substitution {
 
 // The tokens the candidate may hold in place of an example: a DNS name,
 // dotted labels of letters, digits and hyphens; an IPv4 address, and with a
-// prefix length a CIDR; and an IPv6 address, hex digits and colons.
+// prefix length a CIDR; an IPv6 address, hex digits and colons; and a UUID.
 var (
 	nameToken  = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*`)
 	ip4Token   = regexp.MustCompile(`^[0-9]{1,3}(?:\.[0-9]{1,3}){3}`)
 	cidrToken  = regexp.MustCompile(`^[0-9]{1,3}(?:\.[0-9]{1,3}){3}/[0-9]{1,2}`)
 	ip6Token   = regexp.MustCompile(`^[0-9A-Fa-f:]*:[0-9A-Fa-f:]*`)
 	prefixLen  = regexp.MustCompile(`^/[0-9]{1,2}`)
+	uuidToken  = regexp.MustCompile(`^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}`)
 	dottedName = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$`)
 )
 
@@ -108,6 +112,9 @@ func (s *substitution) match(file string, want, got string) error {
 		case examplevalue.IPv6:
 			kind = kindIPv6
 			n = len(ip6Token.FindString(got[gi:]))
+		case examplevalue.UUID:
+			kind = kindUUID
+			n = len(uuidToken.FindString(got[gi:]))
 		case examplevalue.IPv4:
 			// A CIDR of an example address is one example value, its
 			// prefix length with it.
@@ -286,13 +293,14 @@ func isAre(n int) string {
 	return "are"
 }
 
-// siteValues is what the site's files give as values: the addresses, CIDRs
-// and names in their strings, and their IPv4 ranges.
+// siteValues is what the site's files give as values: the addresses, CIDRs,
+// names and UUIDs in their strings, and their IPv4 ranges.
 type siteValues struct {
 	addrs    map[netip.Addr]bool
 	prefixes []netip.Prefix
 	ranges   [][2]netip.Addr
 	names    map[string]bool // lower case
+	uuids    map[string]bool // lower case
 }
 
 // siteValueFiles is which of the site's files, by their paths from its
@@ -319,6 +327,7 @@ var (
 	ip4InString  = regexp.MustCompile(`(?:^|[^0-9.])([0-9]{1,3}(?:\.[0-9]{1,3}){3})(/[0-9]{1,2})?(?:$|[^0-9./])`)
 	ip6InString  = regexp.MustCompile(`[0-9A-Fa-f]*:[0-9A-Fa-f:]+`)
 	nameInString = regexp.MustCompile(`[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+`)
+	uuidInString = regexp.MustCompile(`(?:^|[^0-9A-Fa-f-])([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})(?:$|[^0-9A-Fa-f-])`)
 	// cueRange is a CUE struct's start and stop, as the module writes an
 	// ingress pool: start: "<address>" then, within a few lines, stop:.
 	cueRange = regexp.MustCompile(`(?s)\bstart:\s*"([0-9.]+)"[^{}]{0,200}?\bstop:\s*"([0-9.]+)"`)
@@ -327,7 +336,7 @@ var (
 // readSiteValues reads the values of the site's files, by their paths, that
 // give cluster's values.
 func readSiteValues(files map[string][]byte, cluster string) *siteValues {
-	v := &siteValues{addrs: map[netip.Addr]bool{}, names: map[string]bool{}}
+	v := &siteValues{addrs: map[netip.Addr]bool{}, names: map[string]bool{}, uuids: map[string]bool{}}
 	for _, p := range sortedKeys(files) {
 		if !siteValueFile(p, cluster) {
 			continue
@@ -374,7 +383,7 @@ func (v *siteValues) json(doc any) {
 }
 
 // add adds the values of a string: its IPv4 addresses and CIDRs, its IPv6
-// addresses, and its dotted names, such as the host of a URL.
+// addresses, its dotted names, such as the host of a URL, and its UUIDs.
 func (v *siteValues) add(s string) {
 	for _, m := range ip4InString.FindAllStringSubmatch(s, -1) {
 		a, err := netip.ParseAddr(m[1])
@@ -399,6 +408,9 @@ func (v *siteValues) add(s string) {
 			continue
 		}
 		v.names[strings.ToLower(t)] = true
+	}
+	for _, m := range uuidInString.FindAllStringSubmatch(s, -1) {
+		v.uuids[strings.ToLower(m[1])] = true
 	}
 }
 
@@ -427,6 +439,8 @@ func (v *siteValues) has(kind valueKind, example, value string) bool {
 	case kindIPv6:
 		a, err := netip.ParseAddr(value)
 		return err == nil && a.Is6() && v.addrs[a]
+	case kindUUID:
+		return uuidToken.MatchString(value) && len(value) == 36 && v.uuids[strings.ToLower(value)]
 	default:
 		l := strings.ToLower(value)
 		if !dottedName.MatchString(l) || ip4Token.MatchString(l) {

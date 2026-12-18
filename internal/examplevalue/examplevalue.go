@@ -1,7 +1,8 @@
 // Package examplevalue finds the public example values the module writes as
 // the defaults of a site's values: IPv4 addresses in RFC 5737's
-// documentation networks, IPv6 addresses in RFC 3849's prefix, and names RFC
-// 2606 reserves for examples. cmd/render fails a site's render that left
+// documentation networks, IPv6 addresses in RFC 3849's prefix, names RFC
+// 2606 reserves for examples, and UUIDs of the module's own examples, whose
+// first twelve hex digits are zero. cmd/render fails a site's render that left
 // one in place, and cmd/promote takes them as the places where a site's
 // render may differ from the committed render (docs/sites.md).
 package examplevalue
@@ -30,6 +31,13 @@ var address6 = regexp.MustCompile(`(?i)(?:^|[^0-9a-f:])(2001:0{0,2}db8:[0-9a-f:]
 // zone, tidepool's among them.
 var name = regexp.MustCompile(`(?i)(?:^|[^a-z0-9.-])((?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|[a-z0-9-]+\.(?:example|test)))(?:$|[^a-z0-9.-]|\.(?:$|[^a-z0-9-]))`)
 
+// uuid is a UUID the module takes as an example, such as the nil UUID a
+// site's Ceph fsid defaults to: no RFC reserves UUIDs for documentation, so
+// the module's examples are those whose first two groups, the first twelve
+// hex digits, are zero, which a random or time-based UUID all but never is.
+// It is not part of a longer run of hex digits and hyphens.
+var uuid = regexp.MustCompile(`(?i)(?:^|[^0-9a-f-])(00000000-0000-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:$|[^0-9a-f-])`)
+
 // Kind is what an example value is.
 type Kind int
 
@@ -37,6 +45,7 @@ const (
 	IPv4 Kind = iota
 	IPv6
 	Name
+	UUID
 )
 
 // Match is an example value in a string: its kind and its byte offsets.
@@ -46,10 +55,10 @@ type Match struct {
 }
 
 // Find is each example value in s, IPv4 addresses, then IPv6 addresses,
-// then names, each kind in the order it appears.
+// then names, then UUIDs, each kind in the order it appears.
 func Find(s string) []Match {
 	var out []Match
-	for k, re := range []*regexp.Regexp{address, address6, name} {
+	for k, re := range []*regexp.Regexp{address, address6, name, uuid} {
 		// The patterns consume the character on either side, so a value
 		// right after another is found by searching again from the value's
 		// own end.

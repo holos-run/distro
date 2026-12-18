@@ -212,7 +212,7 @@ people: "eb-editor@bank.internal": {firstName: "Test", lastName: "Editor"}
 people: "eb-viewer@bank.internal": {firstName: "Test", lastName: "Viewer"}
 `
 
-// editorFixtureClaim is a claim on cartography, which keeps the shared allowlist
+// editorFixtureClaim is a claim on tidepool, which keeps the shared allowlist
 // (no holosAuthenticator.groupGrantsOnly), with an owner, an editor and a
 // viewer, and ownerAccess as given, or the default where it is empty.
 func editorFixtureClaim(ownerAccess string) string {
@@ -223,7 +223,7 @@ func editorFixtureClaim(ownerAccess string) string {
 	return `package projects
 
 projects: "editor-binding-test": {
-	clusterSelector: matchLabels: "holos.run/cluster-name": "cartography"
+	clusterSelector: matchLabels: "holos.run/cluster-name": "tidepool"
 	owners: "eb-owner@bank.internal": _
 	editors: "eb-editor@bank.internal": _
 	viewers: "eb-viewer@bank.internal": _
@@ -232,11 +232,11 @@ projects: "editor-binding-test": {
 `
 }
 
-// TestClaimEditorFixture renders, in a copy of the module, a claim on cartography
+// TestClaimEditorFixture renders, in a copy of the module, a claim on tidepool
 // with an owner, an editor and a viewer: the claim's RoleBinding
 // <claim>-editors binds the editor group to edit, or to view where the claim's
 // ownerAccess is view, and the shared seabank-authenticator's impersonator
-// ClusterRole and Backend, which cartography keeps without groupGrantsOnly, name
+// ClusterRole and Backend, which tidepool keeps without groupGrantsOnly, name
 // the editor's user (oidc:eb-editor, or oidc:eb-editor@bank.internal from
 // 0.25.0, oidcNames) and the editor group, and neither the
 // viewer's user nor the viewer group.
@@ -247,7 +247,7 @@ func TestClaimEditorFixture(t *testing.T) {
 		t.Skipf("set %s=1 to run it, with cue and holos on PATH", toolsVar)
 	}
 	requireTools(t)
-	const claim, cluster = "editor-binding-test", "cartography"
+	const claim, cluster = "editor-binding-test", "tidepool"
 	if pinFlag(t, cluster, "holosAuthenticator", "groupGrantsOnly") {
 		t.Fatalf("%s pins groupGrantsOnly, so it has no shared allowlist to check", cluster)
 	}

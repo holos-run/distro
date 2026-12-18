@@ -11,7 +11,7 @@ metadata:
     release: ceph-csi-rbd
   name: ceph-rbd
 parameters:
-  clusterID: c9eeedfd-1b9d-4796-aff3-1e6a0e994ff1
+  clusterID: 00000000-0000-0000-0000-000000000000
   csi.storage.k8s.io/controller-expand-secret-name: ceph-client-ate1
   csi.storage.k8s.io/controller-expand-secret-namespace: ceph-csi-rbd
   csi.storage.k8s.io/controller-publish-secret-name: ceph-client-ate1

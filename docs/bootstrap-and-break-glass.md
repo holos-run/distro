@@ -169,8 +169,8 @@ own `cmd/promote`, so it trusts that commit's code (Break-glass, step 2).
 
 **`HOLOS_SITE_DIR`.** Do not export it in the shell of these steps:
 `cmd/render` reads it as `--site-dir`, so with it set, `cmd/render
---cluster` of a cluster the site does not list, such as cartography, is
-refused (`--cluster cartography is not one of the site's clusters`). The steps pass
+--cluster` of a cluster the site does not list, such as tidepool, is
+refused (`--cluster tidepool is not one of the site's clusters`). The steps pass
 `--site-dir` and `talosvm -site-dir` by hand instead.
 
 ## Break-glass
