@@ -515,7 +515,7 @@ HolosAPI: #HolosAPI
 	let Server = server
 	actors: {
 		enabled: [if Buckets.enabled {Cluster.pins.holosAPI.actorPlane != _|_ && Cluster.pins.holosAPI.actorPlane}, false][0]
-		port:    8081
+		port: 8081
 		// service is the plane's own Service, which the bucket
 		// endpoints' routes send to, port 80 to port.
 		service:       "\(Server)-actors"
@@ -540,14 +540,14 @@ HolosAPI: #HolosAPI
 		reservedServicePrefix: Server
 
 		credentials: {
-			provider:      "holos-api"
-			port:          8443
-			service:       "\(Server)-credentials"
-			host:          "\(service).\(Namespace2).svc"
-			address:       "\(host):\(port)"
-			gatewayID:     "spiffe://\(Substrate.trustDomain)/ns/\(Substrate.namespace)/sa/atenet-egress"
-			settleSeconds: int & >14 | *30
-			dir:           "/var/run/ate/credentials"
+			provider:       "holos-api"
+			port:           8443
+			service:        "\(Server)-credentials"
+			host:           "\(service).\(Namespace2).svc"
+			address:        "\(host):\(port)"
+			gatewayID:      "spiffe://\(Substrate.trustDomain)/ns/\(Substrate.namespace)/sa/atenet-egress"
+			settleSeconds:  int & >14 | *30
+			dir:            "/var/run/ate/credentials"
 			credentialFile: "credential-bundle.pem"
 			clientCAFile:   "client-ca.pem"
 			store:          "platform"
@@ -709,7 +709,7 @@ HolosAPI: #HolosAPI
 		sessionKeys: {
 			name: "\(Server)-gate-session-keys"
 			keys: ["current", "previous"]
-			dir:  "/var/run/holos-api/gate-session-keys"
+			dir: "/var/run/holos-api/gate-session-keys"
 		}
 		dir:         "/var/run/holos-api/gate"
 		idleTimeout: "5m"
@@ -734,5 +734,14 @@ if HolosAPI.graphs.enabled {
 		kinds:       HolosAPI.graphs.kinds
 		platformResources: []
 		crds: HolosAPI.graphs.crds
+		// The data service graphs' ServiceAccount, and the Valkey graph's
+		// StatefulSet, which the site's holos-api component renders the
+		// guard of (KRO.ownedChildren). The Claude graphs write neither.
+		if HolosAPI.dataServices.enabled {
+			holds: {
+				"": ["serviceaccounts"]
+				apps: ["statefulsets"]
+			}
+		}
 	}
 }

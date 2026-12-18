@@ -124,6 +124,16 @@ import (
 	// hello is the whoami image's.
 	hello: #Image
 
+	// holosAgent is the release of holos-run/agent, without its v, whose
+	// ResourceGraphDefinition of the HolosAgent kind the holos-agent
+	// component installs (components/holos-agent.cue), vendored from the
+	// release's holos-agent-rgd.yaml in
+	// components/holos-agent/vendor/<version>/. The definition pins the
+	// agent's image by digest, so the version is the whole pin. Optional, as
+	// only a cluster that names the component pins it, and cue vet refuses
+	// one that names it without this pin (clusters.cue).
+	holosAgent?: version: #Version
+
 	// holosAuthenticator and holosController are the releases the platform
 	// authenticator and the platform controller run, and whose CRDs their
 	// components vendor: holosController holos-run/controller's, at tag

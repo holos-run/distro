@@ -638,11 +638,17 @@ jobs:
       # Keycloak client, editor membership and GitHub token
       # (docs/pr-previews.md, Deploying); the Go job runs only its check of
       # the committed render.
+      #
+      # TestHolosAgentDefinitionCheck renders the holos-agent component in a
+      # copy of the module with the vendored HolosAgent definition changed,
+      # one change at a time, a second document and a changed sha256 among
+      # them, and checks that the component refuses each, with its sentence
+      # (components/holos-agent).
 
       - name: rendertest
         env:
           RENDERTEST_TOOLS: "1"
-        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels|TestMachinesAPIKindsNamespace|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender' ./holos/rendertest
+        run: go test -count=1 -v -run 'TestClaimSandboxClass|TestSiteData|TestClusterVariants|TestClusterSource|TestClaimReservedNames|TestClaimMachinesAPI|TestClaimTemporal|TestClaimManifests|TestClaimRoute|TestRouterAdmitsProxyClient|TestAppDefinition|TestAppDefinitionRBACAndGuards|TestAppGuardCEL|TestProviderInterface|TestKROProviderGuard|TestAppKindLabels|TestMachinesAPIKindsNamespace|TestPromotionRender|TestSecretsManagerRBACRender|TestSecretsManagerModePins|TestPRPreviewsRender|TestHolosAgentDefinitionCheck' ./holos/rendertest
 
       # cmd/render's TestSiteRender renders a site directory of its own, a
       # test cluster whose values are RFC 5737 and RFC 2606 defaults the site
@@ -682,7 +688,9 @@ jobs:
       # writes it (holos/components/project/app_admission.cue), and the coder
       # component's onyx-workspace-writers policy; TestStacksView checks the
       # claims' read of Stacks (holos/components/project/stacks_view.cue)
-      # there too. setup-envtest, at a
+      # there too, and TestHolosAgentWriters KRO's writes of a HolosAgent's
+      # children and an owner's of a HolosAgent
+      # (holos/components/holos-agent.cue). setup-envtest, at a
       # pinned version, downloads the binaries of the Kubernetes version
       # marina runs into the runner's temporary directory; ADMISSION_ENVTEST=1
       # makes their absence a failure rather than a skip. The Go job skips
@@ -693,7 +701,7 @@ jobs:
         run: |
           KUBEBUILDER_ASSETS="$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-4fe44a3d3877 use 1.37.0 --bin-dir "${RUNNER_TEMP}/envtest" -p path)"
           export KUBEBUILDER_ASSETS
-          go test -count=1 -v -run 'TestAdmissionPolicies|TestAppKindScopeReplaced|TestCoderWorkspaceWriters|TestStacksView' ./holos/rendertest
+          go test -count=1 -v -run 'TestAdmissionPolicies|TestAppKindScopeReplaced|TestCoderWorkspaceWriters|TestStacksView|TestHolosAgentWriters' ./holos/rendertest
 
       # The gate on a change to the App's definition (holos/README.md,
       # Changing the App definition), against the definition in force: main
