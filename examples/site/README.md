@@ -14,7 +14,8 @@ is anyone's network.
 site/
   README.md                    this file, which cmd/render leaves out
   cue/                         CUE files of package holos, which cmd/render adds to holos/
-    site.cue                   site: clusters: ["marina"], the clusters this site sets
+    site.cue                   site: clusters: ["marina"], the clusters this site sets,
+                               and the site's shared values (sites.garage)
     marina.cue                 marina's own values
   network.json                 the site's node network, which talosvm reads
   clusters/marina/
@@ -24,7 +25,9 @@ site/
 It sets `marina`, the distro's cluster whose values moved out of
 `holos/clusters.cue` into the garage's site directory: its ingress
 LoadBalancer block and its API server's address are example defaults there,
-each marked `// example`, and `cue/marina.cue` sets them. So it renders
+each marked `// example`, and `cue/marina.cue` sets them. The garage
+site's shared values, its resolver and its Ceph cluster's fsid and monitors,
+are example defaults there too, and `cue/site.cue` sets them. So it renders
 against the public CUE as it is, with no cluster of its own. A site of your
 own adds its site and clusters to `holos/clusters.cue` with example defaults,
 names them in `site: clusters` and sets their values in its `cue/`, as

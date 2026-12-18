@@ -124,7 +124,8 @@
 //     Nothing else may differ, and nothing may be added. For a render with a
 //     site directory, a file or a document may differ from the committed one
 //     at an example value the committed one holds, an RFC 5737 or RFC 3849
-//     address or an RFC 2606 name (internal/examplevalue), and nowhere else:
+//     address, an RFC 2606 name or an example UUID (internal/examplevalue),
+//     and nowhere else:
 //     each example value stands for one value in every file of both
 //     artifacts, no two for the same one, and each value in place of one is
 //     of the example's kind and a value the site gives at the site commit,

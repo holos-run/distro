@@ -1,6 +1,5 @@
 apiVersion: v1
 data:
-    alex: it is a person's username
     alice: it is a person's username
     api: the platform uses it for a namespace or another name of its own
     app: the platform serves a host of that name
@@ -66,7 +65,6 @@ data:
     management-namespaces: a component of the platform has it
     metrics-server: a component of the platform has it
     microvm-test: an atespace in Substrate has it
-    morgan: it is a person's username
     owen-brandt: it is a person's username
     payments: a project claim of the platform has it
     platform: the platform uses it for a namespace or another name of its own
@@ -90,7 +88,6 @@ data:
     project-previews: a component of the platform has it
     project-previews-team: a component of the platform has it
     project-sample: a component of the platform has it
-    project-splunk: a component of the platform has it
     project-tax-assistant: a component of the platform has it
     project-temporal-smoke: a component of the platform has it
     quay: a component of the platform has it
@@ -103,7 +100,6 @@ data:
     seabank-controller: a component of the platform has it
     secrets: the platform serves a host of that name
     secrets-manager: a component of the platform has it
-    splunk: a project claim of the platform has it
     stacks: the platform serves a host of that name
     start: a component of the platform has it
     substrate: a component of the platform has it

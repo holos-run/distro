@@ -158,4 +158,24 @@ holos: spec: tasks: (#HelmTasks & {
 			},
 		]
 	}
+
+	// The chart annotates the pod template with checksum/config, a hash of
+	// the ConfigMap, to restart CoreDNS when the Corefile changes. Every
+	// server block above loads reload, which picks a new Corefile up in
+	// place, so the restart is not needed, and the hash would carry a site's
+	// values, its resolvers, into the Deployment in a form promote cannot
+	// check: the committed render, with the module's example resolver, would
+	// differ from a site's render outside its example values
+	// (cmd/promote/substitute.go, docs/sites.md). So the annotation is removed.
+	patches: [{
+		target: {
+			group: "apps"
+			kind:  "Deployment"
+			name:  "coredns"
+		}
+		patch: """
+			- op: remove
+			  path: /spec/template/metadata/annotations/checksum~1config
+			"""
+	}]
 }).tasks

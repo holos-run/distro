@@ -15,7 +15,7 @@
 // and renders nothing by themselves: they are on a cluster where a claim that
 // names them lands, or where their own clusterSelector selects it,
 //
-//	clusterSelector: matchLabels: "holos.run/cluster-name": "cartography"
+//	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
 //
 // which puts them in the cluster's realm with a login and no access: a
 // Keycloak User in the Instance's namespace, through the keycloak-realm

@@ -85,9 +85,10 @@
 //     --out/clusters/<c>/, holds an example value, and names its file and
 //     line: an IPv4 address in RFC 5737's documentation networks,
 //     192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24, an IPv6 address in
-//     RFC 3849's, 2001:db8::/32, or a name RFC 2606 reserves for examples,
+//     RFC 3849's, 2001:db8::/32, a name RFC 2606 reserves for examples,
 //     under example.com, example.net or example.org, or in the TLDs .example
-//     and .test.
+//     and .test, or a UUID whose first twelve hex digits are zero, such as
+//     the nil UUID, which no real site's UUID is.
 //
 // The example check depends on the module's defaults being example values.
 // A value a site sets is written in the module as a public example, a
@@ -258,7 +259,7 @@ const usage = `usage: render [--holos <dir>]
 Renders the platform as holos/render.sh does, into holos/deploy. With
 --site-dir, renders the clusters the site lists, with its CUE files, into
 --out, outside the checkout, and fails if their render holds an example
-value (RFC 5737, RFC 3849 or RFC 2606). With --cluster, renders the
+value (RFC 5737, RFC 3849, RFC 2606 or an example UUID). With --cluster, renders the
 cluster into its components and apps artifacts, pushes both to its
 candidates organization, and writes their digests to stdout as JSON.
 

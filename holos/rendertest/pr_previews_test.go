@@ -20,7 +20,7 @@ import (
 //
 // It runs only with RENDERTEST_TOOLS=1, as TestClaimSandboxClass does.
 func TestPRPreviewsRender(t *testing.T) {
-	for _, cluster := range []string{"marina", "shipyard", "treasury", "cartography", "ate1", "tidepool"} {
+	for _, cluster := range []string{"marina", "shipyard", "treasury", "ate1", "tidepool"} {
 		if fileExists(filepath.Join("..", "deploy", "clusters", cluster, "components", "pr-previews")) {
 			pins, err := os.ReadFile(filepath.Join("..", "pins", cluster+".cue"))
 			if err != nil || !strings.Contains(string(pins), "prPreviews") {

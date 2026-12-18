@@ -33,8 +33,9 @@ The forks are public, since a fork of a public repository cannot be private.
 | holos-run/onyx-foss | `holos` | `34bc14633795d55003027362b458554b7c81a477` |
 
 kagent has two rows because a kagent bump moves one cluster at a time:
-cartography still pins `c1dbae1b` on `holos-2026-11-25`, and every other
-cluster pins `92142503` on `holos-2026-12-16`.
+every cluster pins `92142503` on `holos-2026-12-16`, and `c1dbae1b` on
+`holos-2026-11-25` was cartography's, the last cluster on it, which was
+destroyed on 2026-12-09, so no cluster pins it now.
 
 No cluster pins flyctl or onyx-foss. The flyctl row names the commit a person
 builds the demo's `fly` from, and the onyx-foss row the branch a person deploys
@@ -74,10 +75,10 @@ dependencies support Kubernetes 0.38. Until then, read the changes to
 `api/ateapi/v1` on each Substrate bump: the two must stay compatible on the
 wire.
 
-The kagent pin is the commit kagent's images are built from. Every cluster's
-but cartography's, `92142503` on `holos-2026-12-16`, is upstream's tag v1.0.2,
+The kagent pin is the commit kagent's images are built from. Every cluster's,
+`92142503` on `holos-2026-12-16`, is upstream's tag v1.0.2,
 `f718be28e078327d30153460bdda8457232daa05`, with the commits described below.
-cartography's, `c1dbae1b` on `holos-2026-11-25`, is upstream's tag v1.0.1,
+cartography's, `c1dbae1b` on `holos-2026-11-25`, was upstream's tag v1.0.1,
 `558e3d761d8ed2b0d23bfef1867a9d1915210121`, with the replace commit alone. Each
 is cut from a tag rather than the upstream head: the tag is what upstream
 released and tested, against kagent-dev's Substrate v1.0.0. The pairing with

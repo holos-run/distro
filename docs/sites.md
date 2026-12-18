@@ -82,8 +82,10 @@ request, so it stays in step with the public CUE.
    cluster](../holos/README.md#adding-a-cluster) say, with every value the
    site sets written as a default that is an example value: an address in
    RFC 5737's documentation networks, `192.0.2.0/24`, `198.51.100.0/24` and
-   `203.0.113.0/24`, and a name under `example.com`, `example.net`,
-   `example.org` or the TLDs `.example` and `.test` (RFC 2606). A default is
+   `203.0.113.0/24`, a name under `example.com`, `example.net`,
+   `example.org` or the TLDs `.example` and `.test` (RFC 2606), and a UUID
+   whose first twelve hex digits are zero, such as the nil UUID, since no RFC
+   reserves UUIDs for examples (`internal/examplevalue`). A default is
    `*<default> | <type>`. A list takes its default as a whole list, so the
    site's list replaces it. A struct, such as `owners`, adds the site's keys to
    the default's unless the default is closed, so close it:
@@ -175,10 +177,10 @@ request, so it stays in step with the public CUE.
    previous render.
 
    After the render it fails when a file of a site's cluster still holds an
-   example value, an RFC 5737 or RFC 3849 address or an RFC 2606 name, and
-   names the file and the line: a value the site left out renders as the
-   example. It cannot find a default that is not an example value, such as
-   the `fsid` above, so check those by hand. It does not
+   example value, an RFC 5737 or RFC 3849 address, an RFC 2606 name or an
+   example UUID, and names the file and the line: a value the site left out
+   renders as the example. It cannot find a default that is not an example
+   value, so check those by hand. It does not
    read a CustomResourceDefinition, or a name under `.invalid` or
    `.localhost` (`cmd/render/main.go`, A site directory;
    [Render](../holos/README.md#render)).
@@ -373,8 +375,14 @@ and only then did its addresses become example defaults.
 treasury and ate1 moved the same way: first the site's `cue/` set the
 cluster's own addresses, equal to the module's, then the render worker
 rendered the cluster with the site directory, and only then did its
-addresses become example defaults. The other clusters' values, and the
-site's shared values, are still in `holos/clusters.cue`. The render worker
+addresses become example defaults. The site's shared values, its resolver
+and its Ceph cluster's fsid and monitors, moved last, once no garage cluster
+synced the public `main` with the garage's values: they are example
+defaults of `sites.garage` in `holos/clusters.cue`, and the site's
+`cue/site.cue` sets them. The CoreDNS Deployment carries no hash of its
+Corefile, which would hold the resolver in a form promote cannot check
+(`holos/components/coredns/coredns.cue`). The site's owner, its private
+domain and `credentialHost` are still the distro's. The render worker
 on shipyard renders marina, shipyard, treasury and ate1 with the site
 directory (`RenderWorker.sites`, `holos/components/render-worker.cue`), and
 a push to the site's `main` starts a render of each.

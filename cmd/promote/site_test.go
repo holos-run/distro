@@ -451,6 +451,35 @@ func TestSubstitutionIPv6(t *testing.T) {
 	}
 }
 
+// TestSubstitutionUUID: a UUID, such as a Ceph fsid, passes in place of an
+// example UUID only whole and only as a string of the site's CUE gives it,
+// and a Ceph monitor's address passes before its port, as the ceph-csi
+// config renders the site's monitors.
+func TestSubstitutionUUID(t *testing.T) {
+	values := readSiteValues(map[string][]byte{"cue/site.cue": []byte("package holos\n\n" +
+		"// fsid: \"c0ffee00-0000-4000-8000-0000000000cc\" is a comment\n" +
+		"ceph: {fsid: \"C0FFEE00-1B9D-4796-AFF3-1E6A0E994FF1\", monitors: [\"198.51.100.21:6789\"]}\n")}, "marina")
+	committed := "clusterID: 00000000-0000-0000-0000-000000000000\nmonitors: [\"192.0.2.21:6789\"]\nnext: true\n"
+	for got, ok := range map[string]bool{
+		"clusterID: c0ffee00-1b9d-4796-aff3-1e6a0e994ff1\nmonitors: [\"198.51.100.21:6789\"]\nnext: true\n":  true,
+		"clusterID: c0ffee00-1b9d-4796-aff3-1e6a0e994ff1\nmonitors: [\"198.51.100.21:6790\"]\nnext: true\n":  false,
+		"clusterID: c0ffee00-1b9d-4796-aff3-1e6a0e994ff2\nmonitors: [\"198.51.100.21:6789\"]\nnext: true\n":  false,
+		"clusterID: c0ffee00-0000-4000-8000-0000000000cc\nmonitors: [\"198.51.100.21:6789\"]\nnext: true\n":  false,
+		"clusterID: c0ffee00-1b9d-4796-aff3-1e6a0e994ff1a\nmonitors: [\"198.51.100.21:6789\"]\nnext: true\n": false,
+		"clusterID: c0ffee00-1b9d-4796-aff3\nmonitors: [\"198.51.100.21:6789\"]\nnext: true\n":               false,
+		"clusterID: 198.51.100.21\nmonitors: [\"198.51.100.21:6789\"]\nnext: true\n":                         false,
+	} {
+		sub := newSubstitution()
+		err := sub.matchFile("a.yaml", []byte(committed), []byte(got))
+		if err == nil {
+			err = sub.check(values)
+		}
+		if (err == nil) != ok {
+			t.Errorf("%q: %v, want passed %v", got, err, ok)
+		}
+	}
+}
+
 // TestCheckRenderNote: a markdown note in the committed render, such as the
 // README.md of a tree of example values, which need not be YAML, is a file
 // of the components artifact, compared unread, byte for byte, and Argo CD

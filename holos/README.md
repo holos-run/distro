@@ -65,7 +65,7 @@ ceph_user=$cluster
 `root_ca` is the file its private root is exported to (The private CA,
 below). `ceph_pool` and `ceph_user` are its `storage.ceph.pool` and
 `storage.ceph.user` in `clusters.cue`. `ceph_user` is the bare name, as `clusters.cue` has it and
-as the Secret's `userID` holds it: `cartography`, not `client.cartography`.
+as the Secret's `userID` holds it: `marina`, not `client.marina`.
 The commands add `client.` where Ceph wants the full name, and the Secret is
 `ceph-client-$ceph_user`.
 
@@ -210,10 +210,13 @@ job: the Docker Compute provider publishes the ports the cluster's
 
 ### Garage clusters
 
-The garage's ingress range is <gateway address> to .49, five blocks of four
-addresses. `treasury` has the first, <gateway address> to .33, `cartography` the
-second, .34 to .37, `marina` the third, .38 to .41, `shipyard` the fourth,
-.42 to .45, and `ate1` the fifth, .46 to .49, so no block is free. A new cluster takes the next free block, syncs `upstream`, holos-run/distro's `main` signed with either
+The garage's ingress range is five blocks of four addresses, which the
+garage's site directory sets (`docs/sites.md`). `treasury` has the first,
+<treasury ingress block>, `marina` the third, <marina ingress block>,
+`shipyard` the fourth, <shipyard ingress block>, and `ate1` the fifth,
+<ate1 ingress block>. The second, <second ingress block>, was cartography's
+until it was destroyed on 2026-12-09, and is free; the name cartography is not
+used again. A new cluster takes the next free block, syncs `upstream`, holos-run/distro's `main` signed with either
 key (Signed commits, below), and states its control plane's address and its
 Ceph pool and user, which have no defaults:
 
@@ -1082,9 +1085,9 @@ entries have no hand step.
    for the cluster's `talosVersion`, or a plain `talosctl` of that version, and
    refuses any other, printing the install steps, which are also under
    [Bringing a cluster up](../providers/talos/README.md#bringing-a-cluster-up).
-   Clusters can pin different versions: `marina`, `shipyard` and `ate1` are on v1.14.7,
-   `cartography` on v1.14.5 and `treasury` on v1.14.4, so a machine that runs all
-   four keeps `talosctl-v1.14.7` and `talosctl-v1.14.5` beside `talosctl`. On a cluster
+   Clusters can pin different versions: `marina`, `shipyard` and `ate1` are on v1.14.7
+   and `treasury` on v1.14.4, so a machine that runs all four keeps
+   `talosctl-v1.14.7` beside `talosctl`. On a cluster
    whose binary has the version in its name, every `talosctl` run by hand below
    means that binary, and `talosvm restart` is passed it, such as
    `-talosctl talosctl-v1.14.7`.
@@ -2179,8 +2182,7 @@ Proxmox hosts already run (Tentacle, three monitors on the hosts'
 hosts, survives losing one, and follows its pod to any worker.
 `clusters.cue` has the Ceph cluster as the site's (`ceph.fsid`,
 `ceph.monitors`) and the pool and Ceph user as the cluster's
-(`storage.ceph.pool`, `storage.ceph.user`). `cartography` uses pool `cartography-rbd` as
-`client.cartography`, `marina` uses `marina-rbd` as `client.marina`, `shipyard`
+(`storage.ceph.pool`, `storage.ceph.user`). `marina` uses `marina-rbd` as `client.marina`, `shipyard`
 uses `shipyard-rbd` as `client.shipyard`, and `treasury` uses `treasury-rbd` as `client.treasury`.
 A user's caps are `profile rbd`, limited to its own pool on the OSDs and the
 manager. The driver creates no pool and no user, so both are made by hand, once
@@ -8409,7 +8411,7 @@ Several take `matchExpressions`, since `matchLabels` cannot list two values:
 clusterSelector: matchExpressions: [{
 	key:      "holos.run/cluster-name"
 	operator: "In"
-	values: ["treasury", "cartography"]
+	values: ["treasury", "marina"]
 }]
 ```
 
@@ -8523,9 +8525,8 @@ Q66), and on any other cluster it renders nothing:
   `WorkerDeployment`s name (A claim opts in to Temporal, below).
 
 No Secrets Manager project (Q64), and no RBAC for the
-viewer group, whose members have Quay, and nothing else of the project. `projects/` holds ten claims:
-`payments`, `ledger` and `checkout`, each selecting `treasury`, `splunk`,
-selecting `cartography`, `choria`, `hello-app` and `hello-two`, selecting
+viewer group, whose members have Quay, and nothing else of the project. `projects/` holds nine claims:
+`payments`, `ledger` and `checkout`, each selecting `treasury`, `choria`, `hello-app` and `hello-two`, selecting
 `marina`, `holos-run`, selecting `shipyard`, and `sample`, selecting
 `tidepool`. Two have manifests of their own
 and a route, `sample`, in `projects/sample/`, and `hello-two`, in
@@ -8791,7 +8792,7 @@ cluster differs in four places, listed after the steps.
    kubectl --context $cluster-oidc auth can-i create deployments -n default  # no
    ```
 
-On a garage cluster, `treasury`, `cartography`, `marina` or `shipyard`, the steps are the
+On a garage cluster, `treasury`, `marina`, `shipyard` or `ate1`, the steps are the
 same but for four things:
 
 - **The image** goes to the claim's Quay organization,
@@ -9164,7 +9165,7 @@ class beyond its check.
 
 A claim may ask only for a class each cluster it lands on runs, the cluster's
 `sandboxClasses` (`clusters.cue`): marina runs `gvisor` and `microvm`,
-treasury and cartography `gvisor` alone. Anything else fails `cue vet` at
+treasury and ate1 `gvisor` alone. Anything else fails `cue vet` at
 `claimSandboxClasses` (`collections.cue`), with the claim, the class and the
 cluster in the message:
 
@@ -10117,7 +10118,7 @@ A person is on a cluster in one of two ways:
   their `User` in its namespace, with their name and `passwordSecretRef` to
   their Secret in `keycloak`, which the claim's `ReferenceGrant` there names
   (Projects, above). This is what most people are: `alice`, `bob` and
-  `carol` on treasury, `alex` on cartography, `ri-pienaar` and `sam-okafor`
+  `carol` on treasury, `ri-pienaar` and `sam-okafor`
   on marina. A claim may name nobody else but the site's owners, and `cue
   vet` refuses one that does (`claimMembers`, `collections.cue`).
 - **By their own `clusterSelector`**, which selects clusters as a claim's
@@ -10126,8 +10127,8 @@ A person is on a cluster in one of two ways:
   Orphan`, beside their Secret, so no grant. A claim on that cluster that
   names them adopts them and renders them no `User`, since theirs is the one
   in `keycloak` and a second resource would contend for it; it still puts
-  them in the role's group and, as an owner or an editor, on the allowlist. `morgan` on
-  cartography is one.
+  them in the role's group and, as an owner or an editor, on the allowlist. No
+  person in `people/` has a selector of their own today.
 
 A person with neither, on no cluster, fails `cue vet` (`personClusters`,
 `collections.cue`). On a cluster that neither selects they do not exist.
@@ -10171,8 +10172,7 @@ one.
 **A Secret made by hand before generated passwords** keeps its value. A
 person who had a `seabank-user-<username>` made with `kubectl create` or
 `kubectl apply` before `keycloak-realm` generated one, as on marina
-(`ri-pienaar`, `sam-okafor`), treasury (`alice`, `bob`, `carol`) and
-cartography (`alex`, `morgan`), keeps that value: External Secrets labels the
+(`ri-pienaar`, `sam-okafor`) and treasury (`alice`, `bob`, `carol`), keeps that value: External Secrets labels the
 Secret and makes it immutable, but writes its template only into a Secret it
 creates, so the data stays the hand-made one, and an applied one keeps its
 `kubectl.kubernetes.io/last-applied-configuration` annotation. To have a
@@ -10220,7 +10220,7 @@ kubectl -n keycloak delete secret,externalsecret,password.generators.external-se
    access:
 
    ```cue
-   	clusterSelector: matchLabels: "holos.run/cluster-name": "cartography"
+   	clusterSelector: matchLabels: "holos.run/cluster-name": "treasury"
    ```
 
    The username is derived from the email as a member's is (Adding a project,
@@ -10279,7 +10279,7 @@ kubectl -n keycloak delete secret,externalsecret,password.generators.external-se
    The tool that drives a browser from the agent VM reads every
    `seabank-user-<name>` Secret in `keycloak`, each cluster's, and types its
    `password` when given the name `KEYCLOAK_<CLUSTER>_<NAME>`, such as
-   `KEYCLOAK_CARTOGRAPHY_MORGAN`, so a transcript never holds it. It reads them
+   `KEYCLOAK_TREASURY_MORGAN`, so a transcript never holds it. It reads them
    when it starts, so a Secret added or regenerated later needs a new session.
 
 Taking them out of every claim on a cluster, and out of their selector, removes
@@ -10369,8 +10369,8 @@ writes, not even a chart it pulls for a version a site pins, reaches the
 checkout. It refuses a site directory in the git checkout, and an `--out` in
 it, holding it, holding a link, or holding anything but a previous render.
 After the render it fails when a file of a site's cluster holds an example
-value, an RFC 5737 or RFC 3849 address or an RFC 2606 name, with the file and
-the line. The check depends on the module's defaults for a site's values
+value, an RFC 5737 or RFC 3849 address, an RFC 2606 name or an example UUID
+(first twelve hex digits zero), with the file and the line. The check depends on the module's defaults for a site's values
 being example values, such as `*"192.0.2.10" | string`, so that a value the
 site leaves out renders as the example; it cannot find a default that is
 not one. It does not read a

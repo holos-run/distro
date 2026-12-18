@@ -1,7 +1,0 @@
-apiVersion: v1
-data:
-    token: ""
-kind: ConfigMap
-metadata:
-    name: headlamp-api
-    namespace: headlamp

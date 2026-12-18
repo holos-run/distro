@@ -294,7 +294,8 @@ items:
 // renders the module's example defaults for the values the site sets, so its
 // committed render holds example values by design. For such a cluster an
 // example value passes only where it is one of the cluster's example
-// defaults in holos/clusters.cue, or an address in its example
+// defaults in holos/clusters.cue, or one of its site's, such as the
+// garage's resolver and Ceph cluster, or an address in its example
 // ingress.loadBalancer block, from start to stop: anything else, an upstream
 // match among them, still fails. A cluster the worker does not render with
 // a site syncs its committed render, so an example default in its block
@@ -451,7 +452,10 @@ func (e clusterExamples) holds(v string) bool {
 // moduleExamples reads each cluster's example defaults from the file of
 // clusters: the string literals marked as a default, *"<value>", in the
 // block clusters: <name>: { ... } that are example values, and the start
-// and stop of its ingress: loadBalancer: { ... } block among them.
+// and stop of its ingress: loadBalancer: { ... } block among them. A
+// cluster also takes the example defaults of its site's block,
+// sites: <name>: { ... }, which it names as site: sites.<name>: a string
+// default there, or each string of a list default, *["<value>", ...].
 func moduleExamples(t *testing.T, path string) map[string]clusterExamples {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -459,21 +463,54 @@ func moduleExamples(t *testing.T, path string) map[string]clusterExamples {
 		t.Fatal(err)
 	}
 	open := regexp.MustCompile(`^clusters: ([a-z0-9-]+): \{$`)
+	openSite := regexp.MustCompile(`^sites: ([a-z0-9-]+): \{$`)
+	siteOf := regexp.MustCompile(`^\tsite: +sites\.([a-z0-9-]+)$`)
 	def := regexp.MustCompile(`\*"([^"]+)"`)
+	listDef := regexp.MustCompile(`\*\[([^\]]*)\]`)
+	str := regexp.MustCompile(`"([^"]+)"`)
 	bound := regexp.MustCompile(`^\t\t(start|stop): +\*"([^"]+)"`)
 	out := map[string]clusterExamples{}
-	cluster, inLB := "", false
+	siteValues := map[string]map[string]bool{}
+	clusterSite := map[string]string{}
+	cluster, site, inLB := "", "", false
 	for _, line := range strings.Split(string(data), "\n") {
 		if m := open.FindStringSubmatch(line); m != nil {
-			cluster, inLB = m[1], false
+			cluster, site, inLB = m[1], "", false
+			continue
+		}
+		if m := openSite.FindStringSubmatch(line); m != nil {
+			cluster, site, inLB = "", m[1], false
 			continue
 		}
 		if line == "}" {
-			cluster, inLB = "", false
+			cluster, site, inLB = "", "", false
+			continue
+		}
+		if site != "" {
+			var lits []string
+			for _, m := range def.FindAllStringSubmatch(line, -1) {
+				lits = append(lits, m[1])
+			}
+			for _, m := range listDef.FindAllStringSubmatch(line, -1) {
+				for _, q := range str.FindAllStringSubmatch(m[1], -1) {
+					lits = append(lits, q[1])
+				}
+			}
+			for _, l := range lits {
+				for _, v := range examples(l) {
+					if siteValues[site] == nil {
+						siteValues[site] = map[string]bool{}
+					}
+					siteValues[site][v] = true
+				}
+			}
 			continue
 		}
 		if cluster == "" {
 			continue
+		}
+		if m := siteOf.FindStringSubmatch(line); m != nil {
+			clusterSite[cluster] = m[1]
 		}
 		switch line {
 		case "\tingress: loadBalancer: {":
@@ -505,13 +542,28 @@ func moduleExamples(t *testing.T, path string) map[string]clusterExamples {
 			out[cluster] = e
 		}
 	}
+	for c, st := range clusterSite {
+		if len(siteValues[st]) == 0 {
+			continue
+		}
+		e := out[c]
+		if e.values == nil {
+			e.values = map[string]bool{}
+		}
+		for v := range siteValues[st] {
+			e.values[v] = true
+		}
+		out[c] = e
+	}
 	return out
 }
 
 // TestModuleExamples checks what the exemption above reads from a file of
 // clusters: the defaults of each cluster's own block, and a LoadBalancer
 // block of its start and stop alone, so an address between the block and
-// the API server's address is not taken.
+// the API server's address is not taken, and the defaults of the block of
+// the site a cluster names, string and list defaults alike, but not a value
+// of the site that is not a default.
 func TestModuleExamples(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "clusters.cue")
 	if err := os.WriteFile(path, []byte(`clusters: alpha: {
@@ -525,12 +577,38 @@ func TestModuleExamples(t *testing.T) {
 clusters: beta: {
 	apiServer: address: "10.0.0.1"
 }
+sites: lab: {
+	dns: forward: resolvers: *["198.51.100.53"] | [...string]
+	ceph: {
+		fsid:     *"00000000-0000-0000-0000-000000000000" | string
+		monitors: *["198.51.100.61:6789", "198.51.100.62:6789"] | [...string]
+	}
+	emailDomain: "example.org"
+}
+sites: home: {
+	dns: forward: resolvers: ["10.0.0.53"]
+}
+clusters: gamma: {
+	site: sites.lab
+	apiServer: address: "10.0.0.2"
+}
+clusters: delta: {
+	site: sites.home
+}
 `), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	got := moduleExamples(t, path)
-	if len(got) != 1 {
-		t.Fatalf("clusters with example defaults: %v, want alpha alone", got)
+	if len(got) != 2 || got["beta"].values != nil || got["delta"].values != nil {
+		t.Fatalf("clusters with example defaults: %v, want alpha and gamma", got)
+	}
+	for v, want := range map[string]bool{
+		"198.51.100.53": true, "198.51.100.61": true, "198.51.100.62": true,
+		"00000000-0000-0000-0000-000000000000": true, "example.org": false, "198.51.100.63": false,
+	} {
+		if got["gamma"].holds(v) != want {
+			t.Errorf("gamma: holds(%s) = %v, want %v", v, !want, want)
+		}
 	}
 	alpha := got["alpha"]
 	for v, want := range map[string]bool{
