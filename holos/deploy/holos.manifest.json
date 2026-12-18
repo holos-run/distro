@@ -1,8 +1,16 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "27555ce6b8cee1ca42048a712561d8cf08b365b75212f0d15ade980495fa212a",
+  "tree": "ad710b2b7a046859e2dd4468b020595c1c16d3782cf33973306023b7932c4595",
   "entries": [
+    {
+      "path": "clusters/ate1/README.md",
+      "digest": {
+        "sha256": "4adc11027c77ff1f0ff272f6d79f9ed2fbf35403b666f67752f394b744ef902f"
+      },
+      "component": "ate1:argocd-apps",
+      "task": "ate1:argocd-apps:readme-file"
+    },
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
       "digest": {
@@ -13206,7 +13214,7 @@
     {
       "path": "clusters/marina/README.md",
       "digest": {
-        "sha256": "8698bb0318e4e560d8e99fe87cedec1334d0b90d126ff3208ff010a345b1311b"
+        "sha256": "4adc11027c77ff1f0ff272f6d79f9ed2fbf35403b666f67752f394b744ef902f"
       },
       "component": "marina:argocd-apps",
       "task": "marina:argocd-apps:readme-file"
@@ -24286,7 +24294,7 @@
     {
       "path": "clusters/shipyard/README.md",
       "digest": {
-        "sha256": "8698bb0318e4e560d8e99fe87cedec1334d0b90d126ff3208ff010a345b1311b"
+        "sha256": "4adc11027c77ff1f0ff272f6d79f9ed2fbf35403b666f67752f394b744ef902f"
       },
       "component": "shipyard:argocd-apps",
       "task": "shipyard:argocd-apps:readme-file"
@@ -31086,7 +31094,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/deployment-render-hook.yaml",
       "digest": {
-        "sha256": "3b367dc2e04cc7822e85d21212294dcb15239d8eca52a22445b3fc222b63d34a"
+        "sha256": "83e05474834f9db7b6c3063f3036f03b9f85b35956f4f2e395b4574de1ff426d"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"
@@ -31094,7 +31102,7 @@
     {
       "path": "clusters/shipyard/components/render-worker/deployment-render-worker-promote.yaml",
       "digest": {
-        "sha256": "628da615c2b440ab00f955b7f4673c8608aed754b275af1a61e75854b0ebcf14"
+        "sha256": "34cb7dc7763aca1fcf6027aa4fe3b842b0f27b909dc14a246b98288de27e19c4"
       },
       "component": "shipyard:render-worker",
       "task": "shipyard:render-worker:slice"
@@ -39494,7 +39502,7 @@
     {
       "path": "clusters/treasury/README.md",
       "digest": {
-        "sha256": "8698bb0318e4e560d8e99fe87cedec1334d0b90d126ff3208ff010a345b1311b"
+        "sha256": "4adc11027c77ff1f0ff272f6d79f9ed2fbf35403b666f67752f394b744ef902f"
       },
       "component": "treasury:argocd-apps",
       "task": "treasury:argocd-apps:readme-file"

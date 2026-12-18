@@ -354,9 +354,10 @@ example defaults left in their place. marina's, shipyard's and
 treasury's have moved: their own addresses are example defaults in
 `holos/clusters.cue`, each marked `// example`, and in their committed
 trees, and the site's `cue/` sets them. Each committed tree, such as
-`holos/deploy/clusters/marina/`, carries a `README.md` that says its
-values are examples and that the cluster deploys from an artifact rendered
-with its site directory: the
+`holos/deploy/clusters/marina/`, carries a `README.md` that says the
+cluster renders with a site directory, that its values may be examples,
+and that the cluster deploys from an artifact rendered with its site
+directory: the
 argocd-apps component renders it, from
 `holos/components/argocd-apps/cluster-readme.md`, into the tree of each
 cluster in `RenderWorker.sites`, so `render.sh` keeps it and promote's
@@ -373,8 +374,16 @@ and only then did its addresses become example defaults.
 treasury moved the same way: first the site's `cue/` set treasury's own
 addresses, equal to the module's, then the render worker rendered treasury
 with the site directory, and only then did its addresses become example
-defaults. The other clusters' values, and the site's shared values, are
-still in `holos/clusters.cue`. The render worker on shipyard renders
-marina, shipyard and treasury with the site directory
-(`RenderWorker.sites`, `holos/components/render-worker.cue`), and a push
-to the site's `main` starts a render of each.
+defaults.
+
+ate1 is moving the same way. The site's `cue/` sets ate1's own addresses,
+and the render worker renders ate1 with the site directory, but
+`holos/clusters.cue` still holds the same values, not example defaults, so
+ate1's committed tree still holds its real addresses and its render with
+the site is its committed render. Its addresses become example defaults
+only once ate1 has run a render with the site. The other clusters' values,
+and the site's shared values, are still in `holos/clusters.cue`. The
+render worker on shipyard renders marina, shipyard, treasury and ate1 with
+the site directory (`RenderWorker.sites`,
+`holos/components/render-worker.cue`), and a push to the site's `main`
+starts a render of each.

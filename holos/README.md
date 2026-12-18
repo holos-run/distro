@@ -10559,10 +10559,11 @@ d=deploy/clusters/$cluster/components
 A cluster whose values are in a site directory ([A site of your
 own](../docs/sites.md); in the garage, a cluster that
 holos-run/garage-site lists in `site: clusters` of its `cue/site.cue`,
-marina, shipyard and treasury today) applies a render with the site
-directory instead, at the site commit its first promotion will name: its
-committed tree holds example addresses, and applying it would point the
-load balancer and the gateway at example addresses. Render into a directory outside
+marina, shipyard, treasury and ate1 today) applies a render with the site
+directory instead, at the site commit its first promotion will name: once
+its values are example defaults in the distro, its committed tree holds
+example addresses, and applying it would point the load balancer and the
+gateway at example addresses. Render into a directory outside
 the checkout, and remove it when the bootstrap is done, since it holds the
 site's values. `site` names a clone of the site. Leave `HOLOS_SITE_DIR`
 unset: `cmd/render` reads it as `--site-dir`, and refuses a plain render or
