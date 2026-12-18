@@ -6,8 +6,10 @@ package holos
 // RoleBinding to admin, a single-replica StatefulSet whose claim template
 // gives it a volume, an empty status ConfigMap the agent writes, and a
 // NetworkPolicy for its pod. The ResourceGraphDefinition that generates the
-// kind is a later item's; this names the kind and its children so that KRO
-// may write them on every cluster that runs KRO:
+// kind is the holos-agent component's (components/holos-agent), vendored
+// from the release of holos-run/agent each cluster pins (pins.holosAgent),
+// on every cluster that runs KRO (clusters.cue). This names the kind and its
+// children so that KRO may write them there:
 //
 //   - kro-crd-guard admits the kind's CRD (KRO.platformCRDs);
 //   - KRO holds its own access to the kind, and a claim's owners create,

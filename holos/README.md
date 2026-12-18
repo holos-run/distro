@@ -1209,6 +1209,7 @@ entries have no hand step.
 | `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, shipyard and treasury, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root; no API server or UI (Kargo, below) |
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
 | `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (marina), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
+| `holos-agent` | On a cluster that names it with `kro` and its pin (marina, shipyard and treasury), the `ResourceGraphDefinition` `holos-agent` of the namespaced kind `HolosAgent` in `console.holos.run`, vendored unmodified from the release of holos-run/agent that `pins.holosAgent` names, whose instance in a claim's namespace KRO expands into the Machine Room agent; KRO's roles for the kind and the guard of its children are the `kro` component's (KRO, The HolosAgent definition, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
 
@@ -7206,7 +7207,36 @@ the providers break a rule of `apps.#Check`.
   `holos-agent-admin`, which aggregates into `admin` alone and lets a
   claim's owners create, read, change and delete a `HolosAgent` in their
   namespace, but not its status. The kind's `ResourceGraphDefinition` is
-  not in the distro yet.
+  the `holos-agent` component's (The HolosAgent definition, below).
+
+  **The HolosAgent definition.** The `holos-agent` component
+  (`components/holos-agent`) renders the `ResourceGraphDefinition`
+  `holos-agent` of the namespaced kind `HolosAgent`, the release asset
+  `holos-agent-rgd.yaml` of holos-run/agent, vendored unmodified in
+  `components/holos-agent/vendor/<version>/` for the release each cluster
+  pins, `pins.holosAgent.version`, by `vendor.sh <version>`, which prints
+  the file's sha256 for `_holosAgentChecksums` in `holos-agent.cue`: the
+  render refuses a file with any other, and `TestHolosAgentVendorChecksums`
+  compares every vendored file with it. The definition pins
+  the agent's image by digest, so the version is the whole pin. A cluster
+  names `holos-agent` exactly where it names `kro` (marina, shipyard and
+  treasury), with its pin, or cue vet refuses it (`clusters.cue`). The
+  component refuses to render a definition the guard above is not written
+  for: a file of more than one document; one of another name, kind, group,
+  version, plural or scope; resources other than exactly `serviceAccount`,
+  `roleBinding`, `statusConfigMap`, `networkPolicy` and `statefulSet`, with
+  the fixed names `holos-agent` and `holos-agent-status` and no field but
+  `id` and `template`; a template that names a namespace; a RoleBinding of
+  anything but the ClusterRole `admin`, or to anything but the
+  ServiceAccount `holos-agent` in `${schema.metadata.namespace}` alone; a
+  pod spec that is an expression, has no containers or has ephemeral
+  containers; and a container or init container image other than
+  `ghcr.io/holos-run/agent` by digest. Its expressions, in the templates and
+  the status, read the instance and the children, and `kro-child-guard`
+  holds what they write. The release's other assets, `holos-agent.yaml` and
+  `holos-agent-stacks-rbac.yaml`, are not vendored. To move the pin, run
+  `vendor.sh` for the new release, read the new file, add its line to
+  `_holosAgentChecksums`, set each cluster's pin and render.
 
   `kro-crd-guard` holds KRO's writes of CRDs, which the chart's own role
   allows on every CRD, to the ones it labels `kro.run/owned`, and

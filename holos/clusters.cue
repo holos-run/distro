@@ -300,6 +300,20 @@ import (
 		_coderPinned: "\(name) names coder but not kro, which expands its workspaces (components/coder.cue)"
 	}
 
+	// A cluster names holos-agent, the ResourceGraphDefinition of the
+	// HolosAgent kind, if and only if it names kro, and sets its pin,
+	// pins.holosAgent (components/holos-agent.cue): KRO serves the kind and
+	// expands each instance, and the kro component admits the kind and its
+	// children wherever KRO runs (HolosAgent.enabled), so the definition is
+	// there too.
+	_holosAgentPinned: "names holos-agent with its pin where it names kro"
+	if list.Contains(components, "holos-agent") && pins.holosAgent == _|_ {
+		_holosAgentPinned: "\(name) names holos-agent but sets no pins.holosAgent (pins/\(name).cue)"
+	}
+	if list.Contains(components, "holos-agent") != list.Contains(components, "kro") {
+		_holosAgentPinned: "\(name) names one of kro and holos-agent without the other: KRO serves and expands the HolosAgent kind, whose definition holos-agent installs wherever KRO runs (components/holos-agent.cue)"
+	}
+
 	// A cluster that names kargo sets the pin it runs, pins.kargo
 	// (components/kargo.cue): without it the component has no chart or image.
 	_kargoPinned: "names kargo with its pin"
@@ -1079,6 +1093,9 @@ clusters: treasury: {
 		"toolhive",
 		"machines-api",
 		"kro",
+		// The HolosAgent kind's definition, wherever KRO runs
+		// (components/holos-agent.cue).
+		"holos-agent",
 		"app-definition",
 		"kyverno",
 		"kargo",
@@ -1208,6 +1225,9 @@ clusters: marina: {
 		"toolhive",
 		"machines-api",
 		"kro",
+		// The HolosAgent kind's definition, wherever KRO runs
+		// (components/holos-agent.cue).
+		"holos-agent",
 		"app-definition",
 		"kyverno",
 		"kargo",
@@ -1351,6 +1371,9 @@ clusters: shipyard: {
 		"substrate-shim",
 		"machines-api",
 		"kro",
+		// The HolosAgent kind's definition, wherever KRO runs
+		// (components/holos-agent.cue).
+		"holos-agent",
 		"app-definition",
 		"temporal",
 		"temporal-worker-controller-crds",
