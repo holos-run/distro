@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "86e5479c58276f5be733a7e40de41e8ed728b5bfda6a1781eac1058730e1b5fa",
+  "tree": "27555ce6b8cee1ca42048a712561d8cf08b365b75212f0d15ade980495fa212a",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -478,7 +478,7 @@
     {
       "path": "clusters/ate1/components/argocd/configmap-argocd-gpg-keys-cm.yaml",
       "digest": {
-        "sha256": "777081803175faa6b94ce7fcde3088eb6ccc77747fb67372d08233eae4ecdd54"
+        "sha256": "78a9b0b831b4509e7d1bcee7918d870732245d3f6f174b0235863d7539edc78d"
       },
       "component": "ate1:argocd",
       "task": "ate1:argocd:slice"
@@ -7166,7 +7166,7 @@
     {
       "path": "clusters/cartography/components/argocd/configmap-argocd-gpg-keys-cm.yaml",
       "digest": {
-        "sha256": "777081803175faa6b94ce7fcde3088eb6ccc77747fb67372d08233eae4ecdd54"
+        "sha256": "78a9b0b831b4509e7d1bcee7918d870732245d3f6f174b0235863d7539edc78d"
       },
       "component": "cartography:argocd",
       "task": "cartography:argocd:slice"
@@ -14158,7 +14158,7 @@
     {
       "path": "clusters/marina/components/argocd/configmap-argocd-gpg-keys-cm.yaml",
       "digest": {
-        "sha256": "777081803175faa6b94ce7fcde3088eb6ccc77747fb67372d08233eae4ecdd54"
+        "sha256": "78a9b0b831b4509e7d1bcee7918d870732245d3f6f174b0235863d7539edc78d"
       },
       "component": "marina:argocd",
       "task": "marina:argocd:slice"
@@ -25094,7 +25094,7 @@
     {
       "path": "clusters/shipyard/components/argocd/configmap-argocd-gpg-keys-cm.yaml",
       "digest": {
-        "sha256": "777081803175faa6b94ce7fcde3088eb6ccc77747fb67372d08233eae4ecdd54"
+        "sha256": "78a9b0b831b4509e7d1bcee7918d870732245d3f6f174b0235863d7539edc78d"
       },
       "component": "shipyard:argocd",
       "task": "shipyard:argocd:slice"
@@ -34430,7 +34430,7 @@
     {
       "path": "clusters/tidepool/components/argocd/configmap-argocd-gpg-keys-cm.yaml",
       "digest": {
-        "sha256": "777081803175faa6b94ce7fcde3088eb6ccc77747fb67372d08233eae4ecdd54"
+        "sha256": "78a9b0b831b4509e7d1bcee7918d870732245d3f6f174b0235863d7539edc78d"
       },
       "component": "tidepool:argocd",
       "task": "tidepool:argocd:slice"
@@ -40406,7 +40406,7 @@
     {
       "path": "clusters/treasury/components/argocd/configmap-argocd-gpg-keys-cm.yaml",
       "digest": {
-        "sha256": "777081803175faa6b94ce7fcde3088eb6ccc77747fb67372d08233eae4ecdd54"
+        "sha256": "78a9b0b831b4509e7d1bcee7918d870732245d3f6f174b0235863d7539edc78d"
       },
       "component": "treasury:argocd",
       "task": "treasury:argocd:slice"
