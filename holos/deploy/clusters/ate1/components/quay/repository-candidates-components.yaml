@@ -1,0 +1,13 @@
+apiVersion: quay.holos.run/v1alpha1
+kind: Repository
+metadata:
+    name: candidates-components
+    namespace: quay
+spec:
+    credentialsSecretRef:
+        name: seabank-controller-quay-creds
+    deletionPolicy: Orphan
+    description: The components artifact, private (Promotion, components/promotion.cue).
+    name: components
+    organizationRef: candidates
+    visibility: private

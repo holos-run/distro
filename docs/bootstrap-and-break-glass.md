@@ -1649,6 +1649,42 @@ them.
    `Warehouse` finds the newest tag, and the `Stage` promotes it into the
    root. Check as Bootstrap, step 9.
 
+### A cluster with autoSync false (ate1)
+
+ate1 is worked on live, so it sets `autoSync: false` and
+`promotion: autoPromote: false` (`holos/clusters.cue`): no `Application`
+syncs on its own, and no `Freight` is promoted on its own. The cutover is
+the one above, with these differences.
+
+- **The `Stage` stays frozen, by design.** Its `ProjectConfig` renders
+  `autoPromotionEnabled: false`, which the first sync of `kargo` creates.
+  The `kargo` `Application` ignores the field (Rollback, Freeze), so a
+  later render of it is not applied to the `ProjectConfig` that exists: to
+  change it, patch it by hand as the freeze does. A new `Freight` waits
+  until someone asks: each promotion is a `Promotion` made by hand, as in
+  Rollback, Freeze, step 3, with the newest `Freight`, and nothing to
+  unfreeze afterwards.
+- **A Promotion syncs the root once.** Kargo's `argocd-update` starts the
+  root's sync operation itself, as `kargo-controller`, whether or not the
+  root has an automated sync, so the root needs none. A promotion is the
+  request for that one sync.
+- **The children sync only when asked.** The root's sync changes each
+  child's source, but the child does not sync on its own, and Argo CD's
+  health check for an `Application` (`argocd-cm`) holds the root's wave
+  until the child is `Synced` to its new source. So in steps 4 and 5, and
+  in every promotion after them, sync each child by hand as its wave comes
+  up, with Argo CD or with an `operation` patch that leaves its spec alone,
+  which the check before the sync admits. A promotion therefore takes as
+  long as the person syncing, and its `Promotion` may end `Errored` at
+  `argocd-update`'s 20-minute timeout while the root's sync goes on to
+  succeed.
+- **Step 6 leaves the root manual.** Remove the `Prune=false` marks, but
+  do not put back the root's automated sync: the cutover's patch in step 2
+  took it off, and on ate1 it stays off. Sync `kargo` by hand once it
+  syncs the artifact, and check its `Project`, `Warehouse` and `Stage` as
+  Bootstrap, step 9 does, except that the `Stage` promotes nothing until a
+  `Promotion` is made by hand.
+
 ## Back to git
 
 Written, not run. It is for a cluster the site directory does not list

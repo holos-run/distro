@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "6a16fb7148e63033eac2620b4711cc870472043eb5915a2f77ffe61c6a99cd86",
+  "tree": "5f30f72902502c27d5e11a370c277dbc0308103035a3e68b9f2c271a83b5e12b",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -102,7 +102,7 @@
     {
       "path": "clusters/ate1/components/argocd-apps/application-argocd-apps.yaml",
       "digest": {
-        "sha256": "fe66196265d4fe1eca21fa1ea9c6d933815103f925bfc30cc3103eed270ce06d"
+        "sha256": "6383ccfaea7389c89446cf3c03fb307d73d7ee3c9ad87ed05483d9e9c2b3ab4d"
       },
       "component": "ate1:argocd-apps",
       "task": "ate1:argocd-apps:slice"
@@ -228,6 +228,14 @@
       "task": "ate1:argocd-apps:slice"
     },
     {
+      "path": "clusters/ate1/components/argocd-apps/application-kargo.yaml",
+      "digest": {
+        "sha256": "bc79b3c48b186d5b163b561bd5846589774ad8da66ba99fa230e45a422dfd294"
+      },
+      "component": "ate1:argocd-apps",
+      "task": "ate1:argocd-apps:slice"
+    },
+    {
       "path": "clusters/ate1/components/argocd-apps/application-keycloak-operator.yaml",
       "digest": {
         "sha256": "7620a444015ba20d424ee332934d01fc0021a4b80a315361bea5b243f007e5ac"
@@ -247,6 +255,14 @@
       "path": "clusters/ate1/components/argocd-apps/application-keycloak.yaml",
       "digest": {
         "sha256": "ac6fe44b6a4a23f799f58fbe0097887d7ae918ecdb78371f6e6b814b698ab449"
+      },
+      "component": "ate1:argocd-apps",
+      "task": "ate1:argocd-apps:slice"
+    },
+    {
+      "path": "clusters/ate1/components/argocd-apps/application-kyverno.yaml",
+      "digest": {
+        "sha256": "61bd1b608cee7864e20f15a2906d655ef474871a3f73063e95fb6708f66c9a22"
       },
       "component": "ate1:argocd-apps",
       "task": "ate1:argocd-apps:slice"
@@ -294,7 +310,7 @@
     {
       "path": "clusters/ate1/components/argocd-apps/application-project-ateone.yaml",
       "digest": {
-        "sha256": "ffe11e30bb9068e0bd5bea97c3c66ac3347bb3a98fba38076cd53bad3d21abba"
+        "sha256": "0f04bcdb609e84cc6c97f701a0ed692d6e099ee94fed83b108a1c076d538170e"
       },
       "component": "ate1:argocd-apps",
       "task": "ate1:argocd-apps:slice"
@@ -414,7 +430,7 @@
     {
       "path": "clusters/ate1/components/argocd/clusterrole-argocd-server.yaml",
       "digest": {
-        "sha256": "6bdbcf5ce2e793e207db722b38d2e16db5e5eeadb453ef1526813d030240c4ec"
+        "sha256": "5ddb83d3755daffd643ccdcc219bc21aa5a8a7b710fda869a82490e3934be9d5"
       },
       "component": "ate1:argocd",
       "task": "ate1:argocd:slice"
@@ -558,7 +574,7 @@
     {
       "path": "clusters/ate1/components/argocd/deployment-argocd-repo-server.yaml",
       "digest": {
-        "sha256": "cfe3a2d189c03fa5386896c82dc1dd348345e240e42c893e0d5a8b34e4c91744"
+        "sha256": "46d1b03af1f2782973b15f99c706d54f1e7975710ec3fe79eedc855fbcfce92f"
       },
       "component": "ate1:argocd",
       "task": "ate1:argocd:slice"
@@ -2796,6 +2812,526 @@
       "task": "ate1:istiod:slice"
     },
     {
+      "path": "clusters/ate1/components/kargo/certificate-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "7e101bc0b56e62d41b76494bdb59fe15ffcce0b5df0330b54d4943b8fc5a8e92"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrole-kargo-controller-read-secrets.yaml",
+      "digest": {
+        "sha256": "71c1771b586955aa25b5e087e9be53bf06c35df9a0a1b742b9be70b2c86a7942"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrole-kargo-controller.yaml",
+      "digest": {
+        "sha256": "f5351368b6d97792a3aac5198596a37cc3515bb06763dd9143a4d4f06b407b8f"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrole-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "528f2e5edc91f4fef30f061d5cc497d3cf19050fde8a8eb5aa3333040a01514d"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrole-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "44776b93528a769e2797c244f7a97ab2d5bbbd09fcfd2c0ebe1c5afc9e007955"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrole-kargo-project-admin.yaml",
+      "digest": {
+        "sha256": "8718de96aeee30fac2168f9bfcf12e2a6951705149422e019afc8a1d3f7242ba"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrole-kargo-project-secrets-reader.yaml",
+      "digest": {
+        "sha256": "6ca7aa089075ad2b5295fd53613e9b4b86bebcd2d247957d1aad95fb91d09c8f"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrole-kargo-webhooks-server-generic-gc.yaml",
+      "digest": {
+        "sha256": "94bfc94e8581fc756c73c080106216131513903a7ade73aa056cdb9325f3ecdb"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrole-kargo-webhooks-server-ns-controller.yaml",
+      "digest": {
+        "sha256": "d81af3c0dc49087967b20269f8fbf4f6904f3f13616fe32176740e674733d22b"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrole-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "fdd25fa83484692ccde01520b47332742578fb32bdd12d4c58a56ba9095a8815"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrolebinding-kargo-controller.yaml",
+      "digest": {
+        "sha256": "232e47d4efdae7807316c16be79b788e0704c619ec5841ff5d70b57087beadeb"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrolebinding-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "89fbe0844e0127a5428c0f353ced23543865d6b80cee2068c0fafb94c8a37bb4"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrolebinding-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "5c76ba63c544e7b96a24c0c3f85a3b19847c8fcf439d41dbb9ef24013d6d921a"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrolebinding-kargo-webhooks-server-generic-gc.yaml",
+      "digest": {
+        "sha256": "4091c29b9c434b3e8c930750efb5c298ceaa52b6381c7cf51ea5cd335a22da3e"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrolebinding-kargo-webhooks-server-ns-controller.yaml",
+      "digest": {
+        "sha256": "1340e601ee995386d48e906c340442c60ff8f0f4474109ff8c4064dd02ae6a21"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/clusterrolebinding-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "e24c0ec3ed3d6d2efc37f1a5b9844d97f94546819a590efa50f02995c159cd5d"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/configmap-kargo-controller.yaml",
+      "digest": {
+        "sha256": "b6170afcd7cccbfba1dd6527f38a80d1875c11e8e56ff4f1413f1afe7c99aedb"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/configmap-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "243b209ba1f8496fafda1f06d4f015816b47fda4745684192e1e74ff7ecc5ead"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/configmap-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "5a11429c70f1ac596c738006eddf97a92f4bfe73586b8e297cdde0c8259444fb"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/configmap-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "d8ebe1b49a3df1485a3c3e2438242c1dc0791c80c956ba85bbac05efc5d842bc"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/cronjob-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "75b631f1c1cc42c10eb8e1b5ae2276adb2f074f9a2cad620bf663b181147c93c"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/customresourcedefinition-clusterconfigs.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "be88ebb24497ad6778af29d2092b383add921c7380a78d1ed7e95453df8f9591"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/customresourcedefinition-clusterpromotiontasks.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "bf20418afb5fc0cc466bb6befcf8bfb18818a26cfc114465cd8304498a9ac30b"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/customresourcedefinition-freights.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "2e2654e9af56389cb7a3b0bff8c30ef939d0aec7a135291bfc3a30169d8caa7f"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/customresourcedefinition-projectconfigs.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "01ee3acdd5ece58797d0855c8f783f0f33433f7891277366ff3878eaaa02d659"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/customresourcedefinition-projects.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "fe54a40193d94d6ba472c2a1112811876a8131b8f7328685185ee6a877a0ba89"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/customresourcedefinition-promotionrequests.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "133aaedf4e473838d82cf79e68b04d5fc92076510f059e7ad871d4cb09d75c3e"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/customresourcedefinition-promotions.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "7fedcc89aff6bb057337ef0ad325fff5763a91191a7956192751465d9eda3ade"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/customresourcedefinition-promotiontasks.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "8f4248c63d322a1dce3db41a507457d3c37c1819211c15f56f6be9c740431cdb"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/customresourcedefinition-stages.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "fee521bb10f8ae26f056bfd6e119389576cbc1ce64a021e6560afac426ab5f74"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/customresourcedefinition-targets.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "e48aa035d7b102def5eb704d65a289fe18308efc89435d90dc26da7084ab041a"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/customresourcedefinition-warehouses.kargo.akuity.io.yaml",
+      "digest": {
+        "sha256": "4f87b1c4805387f6c669a557161d5824da5eb3dae350fd7b6739eacf4dcc6ecc"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/deployment-kargo-controller.yaml",
+      "digest": {
+        "sha256": "8601d06d190546728e1b015883a45ef1dcc7076d21c3b73ad42e249de977d873"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/deployment-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "8d28af92ba6583a25928d6bef2a3b05426c9f6cb9cc49f55861c883e2949632f"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/deployment-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "0323eb79d73ba30d79148a09ee4ca72a42111384db52932994e61588e53aaa3d"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/mutatingwebhookconfiguration-kargo.yaml",
+      "digest": {
+        "sha256": "198f701715d8e3b7990786b440f83d3d9fa9dfd4a31a2001889b41d4e6faf36b"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/namespace-kargo-shared-resources.yaml",
+      "digest": {
+        "sha256": "849440ed1402b4fd205d259a8d55eb9ba6b920cc47ce07dd4e3c58e85107153d"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/namespace-kargo-system-resources.yaml",
+      "digest": {
+        "sha256": "d81b39b01ca180ff40f726765da13583dee63d78262fbeba1ce42ae1f4e8ef59"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/namespace-kargo.yaml",
+      "digest": {
+        "sha256": "5a66c4a7b4e90bee7285a66408c934237cb111617892c2af689337863f6230bd"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/namespace-seabank-promotion.yaml",
+      "digest": {
+        "sha256": "980ada6f9d473f113485061ed0181410f259e9c84445b29b3958d3a092fecb0d"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/project-seabank-promotion.yaml",
+      "digest": {
+        "sha256": "507dbf94e178dd2f9490d3e0283ff9217a2d054dc23530eecb7bcb50d744ce09"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/projectconfig-seabank-promotion.yaml",
+      "digest": {
+        "sha256": "a62d82a74eee537e0720a56e85f66b1a9ab8d473cd390b7bbf08e180dd157035"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/referencegrant-trusted-sync.yaml",
+      "digest": {
+        "sha256": "b8ef2324dc1a5bfe3cfa64448c641b1fdaeb4f95e6fc54b7000401d7b196642e"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/role-kargo-admin.yaml",
+      "digest": {
+        "sha256": "426854471a2e32251cd960e6d66d9d56733605c903cea9730fe79ed3b6a5f010"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/role-kargo-controller.yaml",
+      "digest": {
+        "sha256": "867a4cbde82662f159668e923a41ae7f93d41310661a283d2df7d50860350adf"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/role-kargo-shared-resources-admin.yaml",
+      "digest": {
+        "sha256": "d8c2d4f3ffe3f17dc7f0bb91d6614565900074fc49c26de80edafef636884779"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/role-kargo-shared-resources-controller-reader.yaml",
+      "digest": {
+        "sha256": "cb1ba4d38c335969ea95804cdd2a31244a42af692c6332a218d8c8fd0ec5e5bc"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/role-kargo-shared-resources-reader.yaml",
+      "digest": {
+        "sha256": "ddef3f9c20fc4d63521b3675dde41d140671d17e8085af5acedb92f76dfe3a8f"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/role-kargo-system-resources-admin.yaml",
+      "digest": {
+        "sha256": "1155fda2ddcd884162c105f88f61d28c2cfb96f10e553a772b0268840aecd7e4"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/role-kargo-system-resources-reader.yaml",
+      "digest": {
+        "sha256": "7648e1d0bb2fc7adc9ed5238ef907096b84d691e40800cce00251fa7c621c6e7"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/rolebinding-kargo-admin.yaml",
+      "digest": {
+        "sha256": "ccc9c80f776f06c4a77492eb28e3514d4518efc4c0cabf9c1ffab543214b0e69"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/rolebinding-kargo-controller-shared-resources-reader.yaml",
+      "digest": {
+        "sha256": "0e2972d495fdc73a28ff2cca7f9d946b1e5b9b3bbdf3ef15ab70d42e11db9585"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/rolebinding-kargo-controller-system-resources-reader.yaml",
+      "digest": {
+        "sha256": "7f52e3cec1864e771643cac1d7ba8bcc2e1bcc7648668fe1f3b5819b674bdbed"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/rolebinding-kargo-controller.yaml",
+      "digest": {
+        "sha256": "3a6d01320656820df948e23b5736ccfd13805d8102590cbcc0d8059a8d3bb8e7"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/rolebinding-kargo-shared-resources-admin.yaml",
+      "digest": {
+        "sha256": "1fe250a7c9e706b47b7d387c60ec41ddcd45bf117bdf4368161a0ba1683b672a"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/rolebinding-kargo-shared-resources-reader.yaml",
+      "digest": {
+        "sha256": "9bdf153ca595f488593f61f4ef63b03553234262fe188d1701f56374cbd9f58a"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/rolebinding-kargo-system-resources-admin.yaml",
+      "digest": {
+        "sha256": "d9f142669b12d07e24c06255dc2d93446876dc6dc74c1ccc7d7cef289424548b"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/service-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "df96448c9615e55d2c89e24d8f351921cc3d7a755da856d1f5116b4a91bb5835"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/serviceaccount-kargo-controller.yaml",
+      "digest": {
+        "sha256": "b13b0e7271fc809fa4ebf3b51830350a05366018f36b675e9c7c0085634b29c1"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/serviceaccount-kargo-garbage-collector.yaml",
+      "digest": {
+        "sha256": "f7c779e527a9389b9f11bf9a1d5b348ddac9c55ef8ab7d392293dd6387f73e38"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/serviceaccount-kargo-management-controller.yaml",
+      "digest": {
+        "sha256": "1341c2db914a952598de71539c306ea90e81b02bcfe238206fd5042c132230a3"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/serviceaccount-kargo-webhooks-server.yaml",
+      "digest": {
+        "sha256": "73fb853da608f7a7494ddf5dc3e9ef9dd65d1ed221f7a584e326194bd1798d43"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/stage-ate1.yaml",
+      "digest": {
+        "sha256": "efc5afcfa3b3cc72dc89fc96faaa94e831ec61fce9c579a1dbe3b9dd0f8e321f"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/validatingwebhookconfiguration-kargo.yaml",
+      "digest": {
+        "sha256": "58cbb27d3438c1c9f79a74ead504cc2917ad4a1bb45a01bfee3a3aec5a13190d"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kargo/warehouse-apps.yaml",
+      "digest": {
+        "sha256": "eb81eabb53911deaf371832f5a2e65fbe8540631677593634f99c5748c146d5e"
+      },
+      "component": "ate1:kargo",
+      "task": "ate1:kargo:slice"
+    },
+    {
       "path": "clusters/ate1/components/keycloak-operator/clusterrole-keycloak-operator-clusterrole.yaml",
       "digest": {
         "sha256": "e9619f9c6f763ae4afe29c5a464e78acce86f07b50037d4589378f97d6ee09fa"
@@ -3228,6 +3764,406 @@
       "task": "ate1:keycloak:slice"
     },
     {
+      "path": "clusters/ate1/components/kyverno/clusterrole-kyverno:admission-controller.yaml",
+      "digest": {
+        "sha256": "15ca36f86307c197fd4230044d12f72b589e5fc6a8333637568abef27ece8eec"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/clusterrole-kyverno:admission-controller:core.yaml",
+      "digest": {
+        "sha256": "0ec2037773ae503b05e9fbff1e232aa37445a201addccfe787d74ee6c8271da2"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/clusterrole-kyverno:rbac:admin:policies.yaml",
+      "digest": {
+        "sha256": "0b07c8f7651534bc19e67f12fbe267184ed734d24428f819d0ac095e04086bc3"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/clusterrole-kyverno:rbac:admin:policyreports.yaml",
+      "digest": {
+        "sha256": "369b8e5aab1fccd3733f3d832e7a5c9a968271a5406f98766bf2363894c4ceff"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/clusterrole-kyverno:rbac:admin:reports.yaml",
+      "digest": {
+        "sha256": "19c99ff7c6e73f2b32db27e771ace5fc52b0fc185862ecd901aa43d0dc5bf3ec"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/clusterrole-kyverno:rbac:admin:updaterequests.yaml",
+      "digest": {
+        "sha256": "2809e7824a18af6e85da8ece5a4f187c64ea0914297ab61be30975039fbfefd0"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/clusterrole-kyverno:rbac:view:policies.yaml",
+      "digest": {
+        "sha256": "8eb4a65ab34b8a994ec92e683ff53aef0646a25e8987a8129089dd69fed4878f"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/clusterrole-kyverno:rbac:view:policyreports.yaml",
+      "digest": {
+        "sha256": "a4b6a48ebd22538fc96c2e364e45fccf003a4cf355656f7bc7e6af440838eb38"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/clusterrole-kyverno:rbac:view:reports.yaml",
+      "digest": {
+        "sha256": "72bc2d085f732627b7ffe4b371d31b25b65c746a69114f3a8a9d091331042a95"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/clusterrole-kyverno:rbac:view:updaterequests.yaml",
+      "digest": {
+        "sha256": "a92fb5ed7d303a5615d20d8ceb20762046fc9bed59f63a888c14a797373671ee"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/clusterrolebinding-kyverno:admission-controller.yaml",
+      "digest": {
+        "sha256": "81f28d12ca0a68745174ca91a91ede22d92775855a8100452fe9e430ed1f0fd9"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/clusterrolebinding-kyverno:admission-controller:view.yaml",
+      "digest": {
+        "sha256": "52c977daedc563e537635289e513d2f0ae0e13a5beaa2c01aa48aeadaa766867"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/configmap-kyverno-metrics.yaml",
+      "digest": {
+        "sha256": "3a1ab0336722343d703a22f6aed5865c00e64bb50bc4bf98e80372758bd075f1"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/configmap-kyverno.yaml",
+      "digest": {
+        "sha256": "58c27fc050c8bac666f7609ba801d16e2a7c4f772f5f5cd8eced01ca8fb6f310"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-cleanuppolicies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "222b8603097d3baa4dacb746446d81599f9cdef9c6804e11c4de66349be3e66d"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-clustercleanuppolicies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "aeff336c9306743f6b65cb855c2c678d42dd4cf29d602a59b560bff3db4bed44"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-clusterephemeralreports.reports.kyverno.io.yaml",
+      "digest": {
+        "sha256": "966c3adbc5b6f88194cef0442b6b138fc23898c8f75adea2180ea212a523fe19"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-clusterpolicies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "42ab9350beba98ac774a36125e225453772d96bc869b2f2bf247d83ab02baa8d"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-clusterpolicyreports.wgpolicyk8s.io.yaml",
+      "digest": {
+        "sha256": "2d7c185aa4e5fd8aa6e77c120b686151ae27e436031f04858d0a4598e247c38f"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-deletingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "3b15ba26a6f98e67963d67697a49ea02f0cb05fdcfb6b16276bd612be642f1a3"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-ephemeralreports.reports.kyverno.io.yaml",
+      "digest": {
+        "sha256": "4ff25168c24b8a591e60bf9cece9bf4000100cefe7a15223c741c4df85475004"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-generatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "cc1144dbd9caec0bef2ad93c12fb4c1d9494d1597a19376cbe712c736865c1d5"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-globalcontextentries.kyverno.io.yaml",
+      "digest": {
+        "sha256": "12e6db8adaa89bb8e840fab89619516c20fb1d6f557ca3847016cfec328d04fa"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-imagevalidatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "6f1d100df3b4f3b6acaad98e3cd516c4ae828895b2ee1050c7a2308822f933bf"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-mutatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "a7b62dc015967a47ccbb06c8d27af1eb57977e07553d6e314d7a4644ae518f1c"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-namespaceddeletingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "5c49a934d70a535c8395eb604f28415da2b8530bc4486e7acccaf96038ad11aa"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-namespacedgeneratingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "ea81e51392d332753b978eac0ade8435ea42afe064573aaefaafe2e19acd765b"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-namespacedimagevalidatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "19ee24aa6fb2d98f305a8f3356a3f199cb747aa727efabe2f7ddc69a358029d3"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-namespacedmutatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "893050be7b297ae94f5882d0c39487c1e1ad8a575c6954ead9e0f38e19c2d9cd"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-namespacedvalidatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "5d163e53379084df4d335ece3776fed50703d9456d1601735925d6a283462b46"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "01760483c8e0effdbb6ac3166fd06fb909dbacb2ca6e867b23344b36dbc3d283"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-policyexceptions.kyverno.io.yaml",
+      "digest": {
+        "sha256": "1752952da8835ac9144f852feb8db90fb03e3d9c5469a7215b0ec7b95cf8ef07"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-policyexceptions.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "55445032be2648c445da951930b9bf61827b36396b72e5e8ad8b1e8af5feb51b"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-policyreports.wgpolicyk8s.io.yaml",
+      "digest": {
+        "sha256": "a55a53c0d6028ae86234c8931c56887c98c588971a1d7794541d214df40b3075"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-updaterequests.kyverno.io.yaml",
+      "digest": {
+        "sha256": "b39c3dd82dd327429b93eee4a2eba72302d4c382906997f0e0e518cfaffe0880"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/customresourcedefinition-validatingpolicies.policies.kyverno.io.yaml",
+      "digest": {
+        "sha256": "1a29482544c22ef6f3114795a6264d4fea02cf7144d2ea5f10f48902fce6ad0a"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/deployment-kyverno-admission-controller.yaml",
+      "digest": {
+        "sha256": "7d5649da44cc53ca31cd0c933c08c076f5976f53246de0bc5d0c08b6cbc9f558"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/imagevalidatingpolicy-trusted-artifacts-attested.yaml",
+      "digest": {
+        "sha256": "1bdd780f01561b6f9495cfbcc771f214d57571f57c0ebb55f8012eaca044cd66"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/namespace-kyverno.yaml",
+      "digest": {
+        "sha256": "a5287213c66a2ac9e9c3ede656389bbc8eb3a88bebfea0fcad3fb7f30c438bb2"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/poddisruptionbudget-kyverno-admission-controller.yaml",
+      "digest": {
+        "sha256": "ca723568e3b6ffdd19cbede8182718d4c32a65261ab1ec9edb8984f7e925ca15"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/referencegrant-trusted-sync.yaml",
+      "digest": {
+        "sha256": "3a7bff12284f774748b77bc1b95be7e40190e251b4d5a1387f418a1264482a55"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/role-kyverno:admission-controller.yaml",
+      "digest": {
+        "sha256": "11804d3bbc7ac4c802760bc57ce738b6f14249ce080cad52001a0e79996b676e"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/rolebinding-kyverno:admission-controller.yaml",
+      "digest": {
+        "sha256": "812057866f3a9b7466820ff83380933b2f365b68b9d18934ee611c26e0883f8b"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/service-kyverno-svc-metrics.yaml",
+      "digest": {
+        "sha256": "9dd564ecd1f128e76c8396a71c313823d0b4bc314a9d303af1e261b8a8a38ac0"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/service-kyverno-svc.yaml",
+      "digest": {
+        "sha256": "9ab0d7c550e706a05354b8b3408ff7158374c94ca9b552f22a944b3fee5c7ce0"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/serviceaccount-kyverno-admission-controller.yaml",
+      "digest": {
+        "sha256": "3e39ecfe92b99a379fe4e200c2caf52aa612e83d0174ef80f11f20419b080288"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/validatingadmissionpolicy-kyverno-guard.yaml",
+      "digest": {
+        "sha256": "24d7e9037600465324d48852eb3d3039f79759557b48939439323567b15bf164"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/validatingadmissionpolicy-trusted-application-sources.yaml",
+      "digest": {
+        "sha256": "cf7b8a3ee80671c6fe1a2582ac246fac788715855ae4f88feff0a79b94444150"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/validatingadmissionpolicybinding-kyverno-guard.yaml",
+      "digest": {
+        "sha256": "432cb4da903762023353914fcc1c1af90be3f59d0dbdaa9baf4c3c5394015469"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
+      "path": "clusters/ate1/components/kyverno/validatingadmissionpolicybinding-trusted-application-sources.yaml",
+      "digest": {
+        "sha256": "038b81cd8de993b0029969d64618820a1328b14170b75bf61f3265b00881fe02"
+      },
+      "component": "ate1:kyverno",
+      "task": "ate1:kyverno:slice"
+    },
+    {
       "path": "clusters/ate1/components/local-path/clusterrole-local-path-provisioner-role.yaml",
       "digest": {
         "sha256": "041051a4efb342ce27bb737c8c43fad0dfef72f9fa431122e4c918561b0f4b3e"
@@ -3452,6 +4388,14 @@
       "task": "ate1:private-ca:slice"
     },
     {
+      "path": "clusters/ate1/components/private-ca/certificaterequestpolicy-private-ca-kargo.yaml",
+      "digest": {
+        "sha256": "88c7e2603a31a77cd63dda16c9321a2f90ff351f3b622aa640341ed7f3e2de20"
+      },
+      "component": "ate1:private-ca",
+      "task": "ate1:private-ca:slice"
+    },
+    {
       "path": "clusters/ate1/components/private-ca/certificaterequestpolicy-private-ca-root.yaml",
       "digest": {
         "sha256": "c164ad1b01479d040276e209b4b88d91421cd30bf10ad4052bc3b81b0f92a689"
@@ -3502,7 +4446,7 @@
     {
       "path": "clusters/ate1/components/private-ca/clusterrole-approver-policy:platform.yaml",
       "digest": {
-        "sha256": "356fd9aa94b8b5086ae59f52e54575beaab3598b9b96c2baeaa14a07ed1fee20"
+        "sha256": "c8976182ccb78c6b901c7a4d1766d758875cef14637ad8dc7119d93300c9e91f"
       },
       "component": "ate1:private-ca",
       "task": "ate1:private-ca:slice"
@@ -3534,7 +4478,7 @@
     {
       "path": "clusters/ate1/components/project-ateone/application-ateone.yaml",
       "digest": {
-        "sha256": "03ce1fccc65ad7a0f5fadd7af7f68c475d2692158d52a251d623a38eb3fbbe68"
+        "sha256": "52ee33ed404184a11deb75052e273233810e5487ba2eed93bf993d5f5b2a5452"
       },
       "component": "ate1:project-ateone",
       "task": "ate1:project-ateone:slice"
@@ -3542,7 +4486,7 @@
     {
       "path": "clusters/ate1/components/project-ateone/appproject-ateone.yaml",
       "digest": {
-        "sha256": "5a509272e6c68c1a1725b28ffd48ad765c42d1ef725ddd097489e7935b786d7f"
+        "sha256": "7741d248197d11b70fcb07b77e620f7c251480017f3f1321f69859b81ecc23fb"
       },
       "component": "ate1:project-ateone",
       "task": "ate1:project-ateone:slice"
@@ -3876,9 +4820,25 @@
       "task": "ate1:quay:slice"
     },
     {
+      "path": "clusters/ate1/components/quay/organization-candidates.yaml",
+      "digest": {
+        "sha256": "2c4c43c1e80d45704dbfc1c68271cb987404c963469cf685989787c921111959"
+      },
+      "component": "ate1:quay",
+      "task": "ate1:quay:slice"
+    },
+    {
       "path": "clusters/ate1/components/quay/organization-demo.yaml",
       "digest": {
         "sha256": "8a866508ba0078d9973486b53ea18ba156bfa410689fd9a7b83ce2c40e3a4d6d"
+      },
+      "component": "ate1:quay",
+      "task": "ate1:quay:slice"
+    },
+    {
+      "path": "clusters/ate1/components/quay/organization-trusted.yaml",
+      "digest": {
+        "sha256": "5d35ff08ba37fb1c99232816899cf0decc2261998971bbc13a337bc2ec577291"
       },
       "component": "ate1:quay",
       "task": "ate1:quay:slice"
@@ -3900,6 +4860,30 @@
       "task": "ate1:quay:slice"
     },
     {
+      "path": "clusters/ate1/components/quay/referencegrant-candidates-breakglass.yaml",
+      "digest": {
+        "sha256": "db86f47d609b01d70b307adf23a753f3d2d19ff459aafc16b7b93b0385f50e9e"
+      },
+      "component": "ate1:quay",
+      "task": "ate1:quay:slice"
+    },
+    {
+      "path": "clusters/ate1/components/quay/referencegrant-candidates-promote.yaml",
+      "digest": {
+        "sha256": "678292022bf476ec582c7d53f35ddc38bbbe2723d7fa7db68a3d67617085d105"
+      },
+      "component": "ate1:quay",
+      "task": "ate1:quay:slice"
+    },
+    {
+      "path": "clusters/ate1/components/quay/referencegrant-candidates-render.yaml",
+      "digest": {
+        "sha256": "5011236324af6128c1533e73326653b003f0d05e1bc601134d4eb095579b4a58"
+      },
+      "component": "ate1:quay",
+      "task": "ate1:quay:slice"
+    },
+    {
       "path": "clusters/ate1/components/quay/referencegrant-quay-clients.yaml",
       "digest": {
         "sha256": "e76d3a908f06d8fb2fef61e7c9667e559a79773bd5e92e2c17c079ea03b574b4"
@@ -3908,9 +4892,65 @@
       "task": "ate1:quay:slice"
     },
     {
+      "path": "clusters/ate1/components/quay/referencegrant-trusted-breakglass.yaml",
+      "digest": {
+        "sha256": "16ea0827015c0fdd3d5294494ed76086bd6da90da4793af29c2fa26c91c24afd"
+      },
+      "component": "ate1:quay",
+      "task": "ate1:quay:slice"
+    },
+    {
+      "path": "clusters/ate1/components/quay/referencegrant-trusted-promote.yaml",
+      "digest": {
+        "sha256": "4faa91f31c5b2028d58cdcf75cd7d055d9cb04a094b6a0bdb00d76c302076a5b"
+      },
+      "component": "ate1:quay",
+      "task": "ate1:quay:slice"
+    },
+    {
+      "path": "clusters/ate1/components/quay/referencegrant-trusted-sync.yaml",
+      "digest": {
+        "sha256": "55a5b106436255005b834c2ef5931857781dcc9c0169f2790f0471effec67772"
+      },
+      "component": "ate1:quay",
+      "task": "ate1:quay:slice"
+    },
+    {
+      "path": "clusters/ate1/components/quay/repository-candidates-apps.yaml",
+      "digest": {
+        "sha256": "ad9129073557826fda51e9be3a1af34a177fb2dd9e77047c6ba505fae3e20ed1"
+      },
+      "component": "ate1:quay",
+      "task": "ate1:quay:slice"
+    },
+    {
+      "path": "clusters/ate1/components/quay/repository-candidates-components.yaml",
+      "digest": {
+        "sha256": "f702df77587a1254878e94d29d9971c440c83f963c0970860afa510d52d61719"
+      },
+      "component": "ate1:quay",
+      "task": "ate1:quay:slice"
+    },
+    {
       "path": "clusters/ate1/components/quay/repository-demo-echo.yaml",
       "digest": {
         "sha256": "e40f2c923f85d15372fc1c8c1d4ad3b67b3988acab309d82009c0bb2ef214c5a"
+      },
+      "component": "ate1:quay",
+      "task": "ate1:quay:slice"
+    },
+    {
+      "path": "clusters/ate1/components/quay/repository-trusted-apps.yaml",
+      "digest": {
+        "sha256": "03ffc62e0221648e2493def78a8968de85af846be1d6ff03d0295a2a85399a24"
+      },
+      "component": "ate1:quay",
+      "task": "ate1:quay:slice"
+    },
+    {
+      "path": "clusters/ate1/components/quay/repository-trusted-components.yaml",
+      "digest": {
+        "sha256": "b25b93bf41c193c698b00d39c80798245ef1aaa052129c45c552c24546c7a6db"
       },
       "component": "ate1:quay",
       "task": "ate1:quay:slice"
