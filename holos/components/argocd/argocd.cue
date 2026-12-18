@@ -20,6 +20,48 @@ let Pins = Cluster.pins.argocd
 
 let ArgoCDImage = "\(Pins.version)@\(Pins.digest)"
 
+// ManualChild is the branch of the Application health check (configs.cm,
+// below) that only a cluster with #Cluster.autoSync false renders, and
+// ManualChildCheck what the check splices in: nothing on every other
+// cluster, so their argocd-cm stays as it was.
+//
+// On such a cluster no child Application has spec.syncPolicy.automated, and
+// the person who works on it syncs each by hand. A child stays OutOfSync
+// after the root applies a new source to it, or when that person has
+// changed what it manages, and without this branch the root's sync, a
+// promotion's among them, would wait at the child's wave until someone
+// synced it, which reverts the change by hand. So a child with no automated
+// sync policy, or one with enabled false, whose own health is Healthy is
+// Healthy to its parent whether it is Synced or OutOfSync, and whatever spec
+// it was compared to. It is placed after the branches for a sync asked for
+// or running, Degraded and a failed sync, which keep their verdicts, and
+// after the one that finds it Healthy and current, so its message is the
+// same as before. A child Missing, Progressing, Suspended or Unknown, or
+// whose comparison failed (sync Unknown), still holds the root: a component
+// new to the cluster is Missing until it is synced by hand.
+let ManualChild = """
+	local function automated(spec)
+	  if spec.syncPolicy == nil or spec.syncPolicy.automated == nil then
+	    return false
+	  end
+	  return spec.syncPolicy.automated.enabled ~= false
+	end
+	if health == "Healthy" and (sync == "OutOfSync" or sync == "Synced") and not automated(obj.spec) then
+	  hs.status = "Healthy"
+	  if sync == "Synced" then
+	    hs.message = "manual: compared to an earlier spec, waiting for a sync by hand"
+	  else
+	    hs.message = "manual: OutOfSync, waiting for a sync by hand"
+	  end
+	  return hs
+	end
+	"""
+
+let ManualChildCheck = {
+	if Cluster.autoSync {out: ""}
+	if !Cluster.autoSync {out: "\n" + ManualChild}
+}.out
+
 // ServerActionGroups are the API groups whose objects the server may delete
 // and patch on a cluster that promotes (server.clusterRoleRules, below):
 // Kubernetes' own groups for workloads, and the groups of the CRDs the
@@ -231,6 +273,11 @@ holos: spec: tasks: (#HelmTasks & {
 				// and project-<claim> on a git cluster. An owner may leave
 				// their claim OutOfSync or broken, and the root waiting on it
 				// would hold back every promotion after it.
+				//
+				// On a cluster with #Cluster.autoSync false the check has one
+				// more branch, ManualChild above: a child synced only by hand
+				// is Healthy to its parent while its own health is Healthy,
+				// Synced or OutOfSync.
 				"resource.customizations.health.argoproj.io_Application": """
 					local hs = {}
 					local function field(s, k)
@@ -304,7 +351,7 @@ holos: spec: tasks: (#HelmTasks & {
 					  hs.status = "Healthy"
 					  hs.message = ""
 					  return hs
-					end
+					end\(ManualChildCheck)
 					hs.status = "Progressing"
 					hs.message = state
 					return hs
