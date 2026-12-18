@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "7b34c009ab4bc81ef2dcea26b5b906dc9eb9ee481c4b675833634dd736179a92",
+  "tree": "289cdca1060f786256c32b11c8fd4a119a47d6578ca673c229e69d76dbbfade0",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -446,7 +446,7 @@
     {
       "path": "clusters/ate1/components/argocd/configmap-argocd-cm.yaml",
       "digest": {
-        "sha256": "96f1bfb3a84d29a99a863dc40ac91b6760719f3b5e1e9d106ffd2993960684e5"
+        "sha256": "2fe411d48d1783b4c2bbc6d56e5b9d9e704b1ea5f7e5dcb2b695013bab7698d6"
       },
       "component": "ate1:argocd",
       "task": "ate1:argocd:slice"
@@ -558,7 +558,7 @@
     {
       "path": "clusters/ate1/components/argocd/deployment-argocd-repo-server.yaml",
       "digest": {
-        "sha256": "caef53ad59d03340f202d4198d53fa8a468e48d3a46f49368fd3e3c4c12976ae"
+        "sha256": "1301b5b42a3b99a58d18d07044621eac8c0ece5e2751b60434c0726560125699"
       },
       "component": "ate1:argocd",
       "task": "ate1:argocd:slice"
@@ -566,7 +566,7 @@
     {
       "path": "clusters/ate1/components/argocd/deployment-argocd-server.yaml",
       "digest": {
-        "sha256": "33565f04ec412a7ba94621deea853fb2f6289cd60d81705c42149a557c6406d8"
+        "sha256": "ba264cb642fa6af50235303ff21390342a608f8c3c4c9f49bffae71d153abf5d"
       },
       "component": "ate1:argocd",
       "task": "ate1:argocd:slice"
@@ -822,7 +822,7 @@
     {
       "path": "clusters/ate1/components/argocd/statefulset-argocd-application-controller.yaml",
       "digest": {
-        "sha256": "d15c67b0591280b23afb0c691478e7dd2edb118801b23303499b75b73133c808"
+        "sha256": "a8e0687688f1933b653dd0e3d55a7d44bc59ae3c52d650dd2913747c2b95a57b"
       },
       "component": "ate1:argocd",
       "task": "ate1:argocd:slice"

@@ -31,14 +31,25 @@ let ArgoCDImage = "\(Pins.version)@\(Pins.digest)"
 // changed what it manages, and without this branch the root's sync, a
 // promotion's among them, would wait at the child's wave until someone
 // synced it, which reverts the change by hand. So a child with no automated
-// sync policy, or one with enabled false, whose own health is Healthy is
-// Healthy to its parent whether it is Synced or OutOfSync, and whatever spec
-// it was compared to. It is placed after the branches for a sync asked for
-// or running, Degraded and a failed sync, which keep their verdicts, and
-// after the one that finds it Healthy and current, so its message is the
-// same as before. A child Missing, Progressing, Suspended or Unknown, or
-// whose comparison failed (sync Unknown), still holds the root: a component
-// new to the cluster is Missing until it is synced by hand.
+// sync policy, or one with enabled false, that has been compared to the
+// source its spec names now is Healthy to its parent when:
+//
+// - its own health is Healthy and it is OutOfSync: "manual: OutOfSync,
+//   waiting for a sync by hand";
+// - it is Missing and OutOfSync and has never been synced (no
+//   operationState), such as a component new to the cluster: "manual: not
+//   yet synced by hand".
+//
+// A comparison of an earlier spec, or one that failed, is still
+// Progressing: the controller compares again as soon as the spec changes,
+// so the root waits seconds, and a new source that cannot be compared does
+// not pass. It is placed after the branches for a sync asked for or
+// running, Degraded and a failed sync, which keep their verdicts, and after
+// the one that finds it Healthy and current. A child Progressing, Suspended
+// or Unknown, or Missing after a sync, such as one whose objects were
+// deleted, still holds the root. The branch takes effect once the cluster's
+// argocd Application has been synced by hand, which a sync of the root does
+// not do.
 let ManualChild = """
 	local function automated(spec)
 	  if spec.syncPolicy == nil or spec.syncPolicy.automated == nil then
@@ -46,14 +57,17 @@ let ManualChild = """
 	  end
 	  return spec.syncPolicy.automated.enabled ~= false
 	end
-	if health == "Healthy" and (sync == "OutOfSync" or sync == "Synced") and not automated(obj.spec) then
-	  hs.status = "Healthy"
-	  if sync == "Synced" then
-	    hs.message = "manual: compared to an earlier spec, waiting for a sync by hand"
-	  else
+	if sync == "OutOfSync" and not automated(obj.spec) and current(obj.spec, compared) then
+	  if health == "Healthy" then
+	    hs.status = "Healthy"
 	    hs.message = "manual: OutOfSync, waiting for a sync by hand"
+	    return hs
 	  end
-	  return hs
+	  if health == "Missing" and op == nil then
+	    hs.status = "Healthy"
+	    hs.message = "manual: not yet synced by hand"
+	    return hs
+	  end
 	end
 	"""
 
@@ -276,8 +290,9 @@ holos: spec: tasks: (#HelmTasks & {
 				//
 				// On a cluster with #Cluster.autoSync false the check has one
 				// more branch, ManualChild above: a child synced only by hand
-				// is Healthy to its parent while its own health is Healthy,
-				// Synced or OutOfSync.
+				// and compared to its current spec is Healthy to its parent
+				// while it is Healthy and OutOfSync, or Missing and never
+				// synced.
 				"resource.customizations.health.argoproj.io_Application": """
 					local hs = {}
 					local function field(s, k)

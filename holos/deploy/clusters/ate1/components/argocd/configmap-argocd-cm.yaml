@@ -95,14 +95,17 @@ data:
       end
       return spec.syncPolicy.automated.enabled ~= false
     end
-    if health == "Healthy" and (sync == "OutOfSync" or sync == "Synced") and not automated(obj.spec) then
-      hs.status = "Healthy"
-      if sync == "Synced" then
-        hs.message = "manual: compared to an earlier spec, waiting for a sync by hand"
-      else
+    if sync == "OutOfSync" and not automated(obj.spec) and current(obj.spec, compared) then
+      if health == "Healthy" then
+        hs.status = "Healthy"
         hs.message = "manual: OutOfSync, waiting for a sync by hand"
+        return hs
       end
-      return hs
+      if health == "Missing" and op == nil then
+        hs.status = "Healthy"
+        hs.message = "manual: not yet synced by hand"
+        return hs
+      end
     end
     hs.status = "Progressing"
     hs.message = state

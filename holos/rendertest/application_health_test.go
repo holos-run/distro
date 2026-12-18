@@ -102,13 +102,14 @@ func healthChild(automated bool, health, sync string, compared string) map[strin
 
 // TestApplicationHealthManualChild runs the committed Application health
 // check of every cluster on sample children. On a cluster that syncs by hand
-// (#Cluster.autoSync false), a child with no automated sync policy whose own
-// health is Healthy is Healthy to its parent even when OutOfSync or compared
-// to an earlier spec, so a promotion's sync of the root does not wait on a
-// child only a person syncs. Everywhere else, and for every other child, the
-// verdicts are as before: an automated child OutOfSync is Progressing, a
-// Degraded one Degraded, a Missing one Progressing, one with a sync running
-// Progressing.
+// (#Cluster.autoSync false), a child with no automated sync policy that is
+// compared to its current spec is Healthy to its parent when it is Healthy
+// and OutOfSync, or Missing, OutOfSync and never synced, so a promotion's
+// sync of the root does not wait on a child only a person syncs. A stale
+// comparison, and a Missing child synced before, still hold the root.
+// Everywhere else, and for every other child, the verdicts are as before: an
+// automated child OutOfSync is Progressing, a Degraded one Degraded, one with
+// a sync running Progressing.
 func TestApplicationHealthManualChild(t *testing.T) {
 	paths, err := filepath.Glob(filepath.Join("..", "deploy", "clusters", "*", "components", "argocd", "configmap-argocd-cm.yaml"))
 	if err != nil {
@@ -136,6 +137,8 @@ func TestApplicationHealthManualChild(t *testing.T) {
 		running["status"].(map[string]any)["operationState"] = map[string]any{"phase": "Running", "message": "wave 1"}
 		failed := healthChild(false, "Healthy", "OutOfSync", "main")
 		failed["status"].(map[string]any)["operationState"] = map[string]any{"phase": "Failed", "message": "boom"}
+		syncedBefore := healthChild(false, "Missing", "OutOfSync", "main")
+		syncedBefore["status"].(map[string]any)["operationState"] = map[string]any{"phase": "Succeeded", "message": "done"}
 		manualHealthy := "Progressing"
 		if manual {
 			manualHealthy = "Healthy"
@@ -146,10 +149,14 @@ func TestApplicationHealthManualChild(t *testing.T) {
 			want string
 		}{
 			{"manual, Healthy, OutOfSync", healthChild(false, "Healthy", "OutOfSync", "main"), manualHealthy},
-			{"manual, Healthy, Synced to an earlier spec", healthChild(false, "Healthy", "Synced", "v1"), manualHealthy},
+			{"manual, Healthy, OutOfSync, compared to an earlier spec", healthChild(false, "Healthy", "OutOfSync", "v1"), "Progressing"},
+			{"manual, Healthy, Synced to an earlier spec", healthChild(false, "Healthy", "Synced", "v1"), "Progressing"},
 			{"manual, Healthy, Synced, current", healthChild(false, "Healthy", "Synced", "main"), "Healthy"},
 			{"manual, Degraded, OutOfSync", healthChild(false, "Degraded", "OutOfSync", "main"), "Degraded"},
-			{"manual, Missing, OutOfSync", healthChild(false, "Missing", "OutOfSync", "main"), "Progressing"},
+			{"manual, Missing, OutOfSync, never synced", healthChild(false, "Missing", "OutOfSync", "main"), manualHealthy},
+			{"manual, Missing, OutOfSync, never synced, compared to an earlier spec", healthChild(false, "Missing", "OutOfSync", "v1"), "Progressing"},
+			{"manual, Missing, OutOfSync, synced before", syncedBefore, "Progressing"},
+			{"automated, Missing, OutOfSync, never synced", healthChild(true, "Missing", "OutOfSync", "main"), "Progressing"},
 			{"manual, Progressing, OutOfSync", healthChild(false, "Progressing", "OutOfSync", "main"), "Progressing"},
 			{"manual, Healthy, sync Unknown", healthChild(false, "Healthy", "Unknown", "main"), "Progressing"},
 			{"manual, sync running", running, "Progressing"},
