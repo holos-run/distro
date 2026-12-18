@@ -136,6 +136,37 @@ _Resources: #Resources & {
 		]
 	}
 
+	// The HolosAgent kind (HolosAgent, components/holos-agent.cue), whose
+	// definition KRO generates the CRD of. KRO holds no access to a kind it
+	// generates in the chart's aggregation mode, so this role gives it what
+	// it does to an instance: it watches the instances and writes their
+	// status, and stamps its labels and finalizer.
+	if HolosAgent.enabled {
+		let A = HolosAgent
+		ClusterRole: "\(K.release):\(A.definition)": {
+			metadata: labels: (K.aggregateLabel): "true"
+			rules: [{
+				apiGroups: [A.group]
+				resources: [A.plural, "\(A.plural)/status"]
+				verbs: ["get", "list", "watch", "update", "patch"]
+			}]
+		}
+
+		// A claim's owners install the agent: a role that aggregates into
+		// admin alone, so its owners, and no editor or viewer, create,
+		// read, change and delete a HolosAgent in their own namespace,
+		// where admin is bound, and in no other. It grants no status, which
+		// KRO writes.
+		ClusterRole: (A.adminRole): {
+			metadata: labels: "rbac.authorization.k8s.io/aggregate-to-admin": "true"
+			rules: [{
+				apiGroups: [A.group]
+				resources: [A.plural]
+				verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+			}]
+		}
+	}
+
 	ValidatingAdmissionPolicy: "\(K.release)-child-guard": spec: {
 		failurePolicy: "Fail"
 		matchConstraints: resourceRules: [for C in K.children {
@@ -155,13 +186,12 @@ _Resources: #Resources & {
 			// definition renders, and not by this one, whose namespaces and
 			// labels they would fail.
 			// The kinds of KRO.ownedChildren stay under this guard even
-			// so, which refuses them for any instance but their own kind's.
-			if len(CompositionChildren) > 0 {
-				name: "not-an-app-child"
-				expression: strings.Join(list.Concat([
-					["!(\(strings.Join(CompositionChildren, " || ")))"],
-					[for C in K.ownedChildren {(#OwnedResource & {child: C}).out}],
-				]), " || ")
+			// so, which refuses them for any instance but their own kind's,
+			// but for the resources a provider's entry holds (holds), whose
+			// children of its compositions its own guard matches.
+			if len(K.guards) > 0 {
+				name:       "not-an-app-child"
+				expression: "!(\(strings.Join([for _, G in K.guards {(#LeftToGuard & {guard: G}).out}], " || ")))"
 			}]
 		variables: [
 			// obj is the object as it is after the write, or as it was
@@ -273,14 +303,40 @@ _Resources: #Resources & {
 				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': Argo CD tracks it'"#
 				reason:            "Forbidden"
 			},
-			// A child of a kind of KRO.ownedChildren is a child of an
-			// instance of that kind's own instance kind, by the instance
+			// A child of a resource of KRO.ownedChildren is a child of an
+			// instance of an owning entry's instance kind, by the instance
 			// labels KRO stamps after the template, which no definition can
-			// set.
-			for C in K.ownedChildren {
+			// set, and of one of the entry's names where it names any. One
+			// validation for each resource, which admits the instances of
+			// every entry that owns it.
+			for _, O in OwnedResources {
+				expression: "!(request.resource.group == '\(O.group)' && request.resource.resource == '\(O.resource)') || \(strings.Join([for C in O.owners {"(\((#OwnedBy & {child: C}).out))"}], " || "))"
+				let Owners = strings.Join([for C in O.owners {(#OwnedBy & {child: C}).what}], ", or of ")
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': only the children of \#(Owners)\#([if len(O.owners) > 1 {","}, ""][0]) may be of this kind'"#
+				reason:            "Forbidden"
+			},
+			// A HolosAgent's children are exactly what its definition
+			// writes (HolosAgent, components/holos-agent.cue): its
+			// ServiceAccount, StatefulSet and NetworkPolicy, which the
+			// validations above hold to their name; its RoleBinding of that
+			// name, which binds admin to the agent's ServiceAccount in the
+			// instance's namespace alone; and its status ConfigMap; each in the
+			// instance's own namespace, never a platform namespace. No other
+			// kind, and no other name.
+			if HolosAgent.enabled {
+				let A = HolosAgent
 				let Labels = "(request.operation == 'DELETE' ? oldObject : object).metadata.?labels"
-				expression:        "!(\((#OwnedResource & {child: C}).out)) || (\(Labels)[?'\(K.instanceKindLabel)'].orValue('') == '\(C.instance.kind)' && \(Labels)[?'\(K.instanceGroupLabel)'].orValue('') == '\(C.instance.group)')"
-				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': only the children of an \#(C.instance.kind) in \#(C.instance.group) may be of this kind'"#
+				let Res = {
+					group:    string
+					resource: string
+					out:      "(request.resource.group == '\(group)' && request.resource.resource == '\(resource)')"
+				}
+				expression: "!(\(Labels)[?'\(K.instanceKindLabel)'].orValue('') == '\(A.kind)' && \(Labels)[?'\(K.instanceGroupLabel)'].orValue('') == '\(A.group)') || (has(request.namespace) && request.namespace != '' && request.namespace == \(Labels)[?'\(K.instanceNamespaceLabel)'].orValue('')) && (" + strings.Join([
+					"((\((Res & {group: "", resource: "serviceaccounts"}).out) || \((Res & {group: "apps", resource: "statefulsets"}).out) || \((Res & {group: "networking.k8s.io", resource: "networkpolicies"}).out)) && request.name == '\(A.names.agent)')",
+					"(\((Res & {group: "", resource: "configmaps"}).out) && request.name == '\(A.names.status)')",
+					"(\((Res & {group: "rbac.authorization.k8s.io", resource: "rolebindings"}).out) && request.name == '\(A.names.agent)' && (request.operation == 'DELETE' || (object.roleRef.apiGroup == 'rbac.authorization.k8s.io' && object.roleRef.kind == 'ClusterRole' && object.roleRef.name == 'admin' && size(object.subjects) == 1 && object.subjects[0].kind == 'ServiceAccount' && object.subjects[0].name == '\(A.names.agent)' && object.subjects[0].?namespace.orValue('') == request.namespace)))",
+				], " || ") + ")"
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': the children of a \#(A.kind) are its ServiceAccount, StatefulSet and NetworkPolicy \#(A.names.agent), its RoleBinding \#(A.names.agent) of the ClusterRole admin to that ServiceAccount in its own namespace alone, and its ConfigMap \#(A.names.status), each in the namespace of the instance'"#
 				reason:            "Forbidden"
 			},
 			// A child ClusterRole aggregates into no other role and
@@ -478,11 +534,24 @@ _Resources: #Resources & {
 	}
 }
 
-// CompositionChildren are CEL, one for each enabled provider whose
-// compositions KRO expands, true of a write to a child of one of them
-// (KRO.app.guard): an entry for a provider the cluster does not enable is
-// never read.
-let CompositionChildren = [for N, _ in ProviderPlatforms if K.app.guard[N] != _|_ {K.app.guard[N].child}]
+// #LeftToGuard is CEL that is true of a write that kro-child-guard leaves to
+// a provider's own guard (KRO.app.guard): a child of one of its
+// compositions, of any resource but one of KRO.ownedChildren the entry does
+// not hold. An entry for a provider the cluster does not enable is never
+// read (KRO.guards).
+#LeftToGuard: {
+	guard: {child: string, holds: {[string]: [...string]}, ...}
+	let Unheld = [
+		for G, RS in KRO.ownedGroups
+		let Held = [if guard.holds[G] != _|_ {guard.holds[G]}, []][0]
+		let Out = [for R, _ in RS if !list.Contains(Held, R) {R}]
+		if len(Out) > 0 {"(request.resource.group == '\(G)' && request.resource.resource in \(json.Marshal(Out)))"},
+	]
+	out: [
+		if len(Unheld) > 0 {"((\(guard.child)) && !(\(strings.Join(Unheld, " || "))))"},
+		"(\(guard.child))",
+	][0]
+}
 
 // UnguardedProviders are the enabled providers with an entry in KRO.app.guard
 // whose component, which renders the entry's policies, the cluster does not
@@ -501,9 +570,32 @@ let NamespaceLabelTest = strings.Join(list.Concat([
 	[for L in K.namespaceLabels {"k == '\(L)'"}],
 ]), " || ")
 
-// #OwnedResource is CEL that is true of a request for a resource of an entry
-// of KRO.ownedChildren.
-#OwnedResource: {
-	child: {group: string, resources: [...string], ...}
-	out: "(request.resource.group == '\(child.group)' && request.resource.resource in \(json.Marshal(child.resources)))"
+// OwnedResources are the resources of KRO.ownedChildren, by group and
+// resource, each with the entries that own it, owners.
+let OwnedResources = {
+	for G, RS in K.ownedGroups for R, _ in RS {
+		"\(G)/\(R)": {
+			group:    G
+			resource: R
+			owners: [for C in K.ownedChildren if C.group == G if list.Contains(C.resources, R) {C}]
+		}
+	}
+}
+
+// #OwnedBy is CEL that is true of a write of a child of an instance of the
+// entry's instance kind, by the instance labels, and by one of its names
+// where it names any; what names such a child in a refusal.
+#OwnedBy: {
+	child: {instance: {kind: string, group: string}, names: [...string], ...}
+	let Labels = "(request.operation == 'DELETE' ? oldObject : object).metadata.?labels"
+	let Instance = "\(Labels)[?'\(KRO.instanceKindLabel)'].orValue('') == '\(child.instance.kind)' && \(Labels)[?'\(KRO.instanceGroupLabel)'].orValue('') == '\(child.instance.group)'"
+	out: [
+		if len(child.names) > 0 {"\(Instance) && request.name in \(json.Marshal(child.names))"},
+		Instance,
+	][0]
+	let Article = [if strings.ContainsAny(strings.SliceRunes(child.instance.kind, 0, 1), "AEIOU") {"an"}, "a"][0]
+	what: [
+		if len(child.names) > 0 {"\(Article) \(child.instance.kind) in \(child.instance.group) named \(strings.Join(child.names, " or "))"},
+		"\(Article) \(child.instance.kind) in \(child.instance.group)",
+	][0]
 }

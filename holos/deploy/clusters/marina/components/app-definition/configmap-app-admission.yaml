@@ -37,6 +37,7 @@ data:
     hello: a component of the platform has it
     hello-app: a project claim of the platform has it
     hello-two: a project claim of the platform has it
+    holos-agent: a component of the platform has it
     holos-api: a component of the platform has it
     holos-run: a project claim of the platform has it
     ingress-gateway: a component of the platform has it

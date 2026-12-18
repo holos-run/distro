@@ -486,8 +486,9 @@ diff shows those, the image and the port. The `Service` keeps port 80, which
 reaches the container's port by its name, `http`, so the route's `port: 80`
 holds. A claim's manifests may be `Deployment`, `StatefulSet`, `Job`,
 `CronJob`, `Service`, `ConfigMap`, `ServiceAccount`, `PersistentVolumeClaim`,
-`HorizontalPodAutoscaler` and `NetworkPolicy`, in the claim's namespace; the
-render refuses anything else with the file in the message.
+`HorizontalPodAutoscaler`, `NetworkPolicy` and, where the cluster runs KRO,
+`HolosAgent`, in the claim's namespace; the render refuses anything else
+with the file in the message.
 
 **5. Render, commit and push.**
 

@@ -1499,6 +1499,25 @@ does, with this `d`: skip the block there that sets it.
    `Application`'s state and holds back neither the bootstrap nor any
    later promotion. Push its image and it syncs.
 
+   On a cluster with `autoSync: false` (`#Cluster.autoSync`,
+   `holos/clusters.cue`), whose `Application`s sync only by hand, the
+   check also reports a platform component's `Application` that has no
+   automated sync policy, and has been compared to the source its spec
+   names now, `Healthy` to its parent when its own health is `Healthy` and
+   it is `OutOfSync` (`manual: OutOfSync, waiting for a sync by hand`), or
+   when it is `Missing`, `OutOfSync` and never synced (`manual: not yet
+   synced by hand`). So a promotion's sync of the root applies each
+   component's new `Application` and walks on, rather than waiting at its
+   wave until someone syncs it, and the changes made by hand on the
+   cluster stay until that person syncs the component. One compared to an
+   earlier spec waits for the controller to compare again, a matter of
+   seconds; one `Degraded`, `Progressing`, `Missing` after a sync, or with
+   a sync running or failed holds the root as on any other cluster. The
+   branch is in the `argocd` component, which a sync of the root does not
+   apply, so it takes effect only once the cluster's `argocd`
+   `Application` has been synced by hand: sync it before the first
+   promotion.
+
    The root is applied as `system:masters` before either policy of the
    check before the sync exists: the root then makes the `kyverno`
    `Application`, which applies the shape policy at its first wave, then

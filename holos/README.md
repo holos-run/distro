@@ -1201,7 +1201,7 @@ entries have no hand step.
 | `kagent` | kagent from the holos-run fork's `kagent` OCI chart, images by digest, in `kagent` (not in the mesh), at `kagent.treasury.bank.internal` behind oauth2-proxy and Keycloak: the controller, the UI, the read-only tool server and oauth2-proxy; its schema and roles in `substrate-db`, with their role Job and passwords in `ate-system`; its Keycloak `Client` `kagent`, the copy of the platform secret `anthropic-api-key`, a zero-replica placeholder `WorkerPool` `gvisor` naming the platform pool, and the NetworkPolicies that admit only the hop before each pod |
 | `quay` | Quay 3.17.6 in the ambient namespace `quay`, at `quay.treasury.bank.internal`: one Deployment, its one-instance CloudNativePG cluster `quay-db`, an ephemeral Redis, blobs in RustFS's bucket `quay`, its Keycloak `Client` `quay`, the platform controller's Quay credential, and on a cluster that names `substrate`, the `Organization` `demo` and its public `Repository` `demo/echo` |
 | `machines-api` | machines-api from holos-run/machines-api-release, the release each cluster's pins name, on marina and shipyard, in the ambient namespace `machines-api`, labeled `ate.dev/api-access`, at `machines-api.<cluster>.bank.internal`: one replica, replaced rather than rolled, which verifies each caller's ServiceAccount token against the cluster's issuer (machines-api, below) |
-| `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
+| `kro` | KRO 0.10.0 from its OCI chart, image by digest, on marina and shipyard, in `kro` (restricted, not in the mesh): its three CRDs, which Argo CD neither prunes nor deletes, the controller with the chart's aggregation RBAC and two ClusterRoles that aggregate into it for its children's kinds alone, the `HolosAgent` kind's roles, KRO's and the one that aggregates into `admin`, and the write guard, three `ValidatingAdmissionPolicy`s in the wave before the rest, that hold KRO's writes to its own instances' children, its CRDs and its own Leases (KRO, below) |
 | `temporal` | The Temporal server 1.32.2 from temporalio's `temporal` chart 1.8.0, images by digest, on shipyard, in the ambient namespace `temporal` (restricted): the frontend, internal frontend, history, matching and worker Deployments, the admin tools, its one-instance CloudNativePG cluster `temporal-db` with the default and visibility databases, the schema Job, an ALLOW `AuthorizationPolicy` on each server service, and the `GroupAttribute` that grants `/platform/owners` the system read role (Temporal, below) |
 | `temporal-worker-controller-crds` | temporal-worker-controller 1.15.0's six `temporal.io` CRDs from its `temporal-worker-controller-crds` OCI chart 0.34.0, on shipyard, which Argo CD neither prunes nor deletes |
 | `temporal-worker-controller` | temporal-worker-controller 1.15.0 from its `temporal-worker-controller` OCI chart 0.34.0, image by digest, on shipyard, in `temporal-worker-controller` (restricted, not in the mesh): two controller replicas, its `WorkerResourceTemplate` webhook with a serving `Certificate` from the private CA, its cluster-wide `ClusterRole`, and its end-user roles, of which those for `WorkerDeployment` and `WorkerResourceTemplate` aggregate into `admin`, `edit` and `view`, and the `Connection` viewer's into `view` alone (Temporal's worker controller, below) |
@@ -1209,6 +1209,7 @@ entries have no hand step.
 | `kargo` | Kargo 1.12.8 from its OCI chart 1.12.8, image by digest, on marina, shipyard, treasury and ate1, in `kargo` (restricted, not in the mesh): its eleven `kargo.akuity.io` CRDs, which Argo CD neither prunes nor deletes, its controller, management controller, webhook server with a serving `Certificate` from the private CA, and garbage collector, and the `Role` in `argocd` that lets the controller patch `Application`s; on a cluster that promotes, its own `Project`, `Warehouse` and `Stage`, which promote the trusted apps artifact into the root; no API server or UI (Kargo, below) |
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
 | `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (marina), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
+| `holos-agent` | On a cluster that names it with `kro` and its pin (marina, shipyard and treasury), the `ResourceGraphDefinition` `holos-agent` of the namespaced kind `HolosAgent` in `console.holos.run`, vendored unmodified from the release of holos-run/agent that `pins.holosAgent` names, whose instance in a claim's namespace KRO expands into the Machine Room agent; KRO's roles for the kind and the guard of its children are the `kro` component's (KRO, The HolosAgent definition, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
 
@@ -1822,8 +1823,24 @@ entry its cluster takes, its list in `clusterRegistry` (The stack, above):
   for generated secrets (External Secrets, below).
 - On a cluster with `autoSync: false` (`#Cluster.autoSync`, `clusters.cue`;
   `ate1` sets it), no `Application` has an `automated` block: it syncs only
-  when asked, and a change made by hand stays until a sync. Every other
-  cluster is as the next item says.
+  when asked, and a change made by hand stays until a sync. Its
+  `argocd-cm` renders one more branch of the `Application` health check: a
+  child with no `automated` block, compared to the source its spec names
+  now, is `Healthy` to its parent when its own health is `Healthy` and it is
+  `OutOfSync` (`manual: OutOfSync, waiting for a sync by hand`), or when it
+  is `Missing`, `OutOfSync` and has never been synced, such as a component
+  new to the cluster (`manual: not yet synced by hand`). So a sync of the
+  root, such as a promotion's, walks past a child that only a person syncs,
+  and does not wait forever on its wave or need the child synced, which
+  would revert what was changed by hand. A child compared to an earlier
+  spec waits the seconds the controller takes to compare again, and one
+  `Degraded`, `Progressing`, `Missing` after a sync, or with a sync running
+  or failed holds the root as on every other cluster. The branch is in the
+  `argocd` component, which a sync of the root does not apply: it takes
+  effect only once the cluster's `argocd` `Application` has been synced by
+  hand, so sync it before the first promotion. Every other cluster's check
+  is unchanged, and every other cluster is as the next item
+  says.
 - Every `Application` syncs automatically, with `prune` and `selfHeal`: a
   change made by hand is reverted, and an object the render no longer has is
   deleted. Pruning considers only objects carrying the `Application`'s
@@ -7168,6 +7185,75 @@ the providers break a rule of `apps.#Check`.
   an App's included, and holds them to the workspace's own namespace; and `KRO.platformCRDs` adds its CRD to the ones
   `kro-crd-guard` admits beside the App's ([docs/coder.md](../docs/coder.md)).
 
+  On every cluster that runs KRO, `KRO.ownedChildren` adds the Machine Room
+  agent's ServiceAccount, StatefulSet and NetworkPolicy, for a `HolosAgent`
+  in `console.holos.run` (`HolosAgent`, `components/holos-agent.cue`), by
+  the agent's fixed name, `holos-agent`, alone: `kro-child-guard` refuses
+  one of another name, in another namespace or for any other kind of
+  instance. A resource two kinds own, the NetworkPolicy on a cluster that
+  names `coder`, is admitted for either. It also holds a `HolosAgent`'s
+  children to exactly those three, its RoleBinding `holos-agent`, which
+  binds the ClusterRole `admin` to the ServiceAccount `holos-agent` in the
+  instance's namespace and to no other subject, and its ConfigMap
+  `holos-agent-status`, and refuses any other kind or name for it.
+
+  A provider's compositions may write an owned resource of their own under
+  their own guard: the provider's entry in `KRO.app.guard` names those
+  resources in `holds`, exactly, and `kro-child-guard` leaves its
+  compositions' children of them, and of no other owned resource, to that
+  guard. The App's compositions write ServiceAccounts on every cluster that
+  takes them and StatefulSets only where the Valkey data service runs
+  (marina, treasury), and the app-definition component fails the render
+  if `KRO.app.guard.machinesAPI.holds` differs from what they write. So on
+  shipyard an App's, a Claim's or a MachinesAPI's StatefulSet is
+  `kro-child-guard`'s, which refuses it, and on marina and treasury
+  `kro-app-guard`'s, which holds it to what the definitions render.
+  holos-api's entry holds ServiceAccounts and StatefulSets where its data
+  service graphs run. No composition writes a NetworkPolicy, a pod or a
+  PersistentVolumeClaim, so those stay `kro-child-guard`'s for every
+  instance. `kro-app-kinds-guard` keeps the owned kinds the App's
+  compositions write, and leaves an owner's own children of them, such as
+  the agent's ServiceAccount, to `kro-child-guard` (`#OwnedChild`).
+
+  The agent's volume is not KRO's write: the StatefulSet controller makes
+  the PersistentVolumeClaim from the claim template, and deletes it with
+  the StatefulSet, each as its own identity, which the guard does not
+  match. `KRO.platformCRDs` adds the kind's CRD, and the component renders
+  `kro:holos-agent`, KRO's access to the kind and its status, and
+  `holos-agent-admin`, which aggregates into `admin` alone and lets a
+  claim's owners create, read, change and delete a `HolosAgent` in their
+  namespace, but not its status. The kind's `ResourceGraphDefinition` is
+  the `holos-agent` component's (The HolosAgent definition, below).
+
+  **The HolosAgent definition.** The `holos-agent` component
+  (`components/holos-agent`) renders the `ResourceGraphDefinition`
+  `holos-agent` of the namespaced kind `HolosAgent`, the release asset
+  `holos-agent-rgd.yaml` of holos-run/agent, vendored unmodified in
+  `components/holos-agent/vendor/<version>/` for the release each cluster
+  pins, `pins.holosAgent.version`, by `vendor.sh <version>`, which prints
+  the file's sha256 for `_holosAgentChecksums` in `holos-agent.cue`: the
+  render refuses a file with any other, and `TestHolosAgentVendorChecksums`
+  compares every vendored file with it. The definition pins
+  the agent's image by digest, so the version is the whole pin. A cluster
+  names `holos-agent` exactly where it names `kro` (marina, shipyard and
+  treasury), with its pin, or cue vet refuses it (`clusters.cue`). The
+  component refuses to render a definition the guard above is not written
+  for: a file of more than one document; one of another name, kind, group,
+  version, plural or scope; resources other than exactly `serviceAccount`,
+  `roleBinding`, `statusConfigMap`, `networkPolicy` and `statefulSet`, with
+  the fixed names `holos-agent` and `holos-agent-status` and no field but
+  `id` and `template`; a template that names a namespace; a RoleBinding of
+  anything but the ClusterRole `admin`, or to anything but the
+  ServiceAccount `holos-agent` in `${schema.metadata.namespace}` alone; a
+  pod spec that is an expression, has no containers or has ephemeral
+  containers; and a container or init container image other than
+  `ghcr.io/holos-run/agent` by digest. Its expressions, in the templates and
+  the status, read the instance and the children, and `kro-child-guard`
+  holds what they write. The release's other assets, `holos-agent.yaml` and
+  `holos-agent-stacks-rbac.yaml`, are not vendored. To move the pin, run
+  `vendor.sh` for the new release, read the new file, add its line to
+  `_holosAgentChecksums`, set each cluster's pin and render.
+
   `kro-crd-guard` holds KRO's writes of CRDs, which the chart's own role
   allows on every CRD, to the ones it labels `kro.run/owned`, and
   `kro-lease-guard` its writes of Leases, which the chart's role allows in
@@ -8764,6 +8850,7 @@ nothing else (`#ProjectKinds` in `manifests.cue`):
 | `PersistentVolumeClaim` | core | Its volume, from the default `StorageClass` |
 | `HorizontalPodAutoscaler` | `autoscaling` | Scales a workload in the namespace |
 | `NetworkPolicy` | `networking.k8s.io` | Narrows what reaches the claim's own pods |
+| `HolosAgent` | `console.holos.run` | The Machine Room agent, which KRO expands in the namespace (KRO, The write guard) |
 
 The claim's `AppProject` allows a longer list (`namespaceResourceWhitelist`),
 and the two lists differ on purpose:
@@ -8828,7 +8915,7 @@ every cluster the claim lands on, with the file in the message
 claim's:
 
 ```
-claimManifests.my-app: conflicting values "claim my-app's manifests (projects/my-app/) hold what a claim may not sync: projects/my-app/secret.yaml: Secret (v1) is not a kind a claim may sync, since a claim's manifests are in a public repository, so keep a secret in the platform's Secrets Manager. A claim may sync Deployment, StatefulSet, Job, CronJob, Service, ConfigMap, ServiceAccount, PersistentVolumeClaim, HorizontalPodAutoscaler, NetworkPolicy (manifests.cue, #ProjectKinds)" and "my-app"
+claimManifests.my-app: conflicting values "claim my-app's manifests (projects/my-app/) hold what a claim may not sync: projects/my-app/secret.yaml: Secret (v1) is not a kind a claim may sync, since a claim's manifests are in a public repository, so keep a secret in the platform's Secrets Manager. A claim may sync Deployment, StatefulSet, Job, CronJob, Service, ConfigMap, ServiceAccount, PersistentVolumeClaim, HorizontalPodAutoscaler, NetworkPolicy, HolosAgent (manifests.cue, #ProjectKinds)" and "my-app"
 ```
 
 The render alone, which sees the platform's objects in the namespace, also

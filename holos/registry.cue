@@ -537,6 +537,14 @@ registry: [
 	// (components/holos-api.cue), which the other components read, so the
 	// committed render holds no file of it, and the site's render adds them.
 	{name: "holos-api", priority: "optional", siteOnly: true},
+	// holos-agent is the ResourceGraphDefinition of the namespaced kind
+	// HolosAgent (components/holos-agent), vendored from a release of
+	// holos-run/agent, which KRO expands into the Machine Room agent in the
+	// instance's namespace. KRO's roles for the kind and the guard of its
+	// children are the kro component's (components/holos-agent.cue). It needs
+	// kro, and comes before the claims, whose own manifests may hold a
+	// HolosAgent. A cluster names it where it names kro, with its pin.
+	{name: "holos-agent", priority: "optional"},
 	// The ProjectClaim collection's components, project-<name>, one per
 	// claim in projects/ (collections.cue), on the clusters the claim
 	// selects, each the project's namespace,
