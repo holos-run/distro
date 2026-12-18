@@ -1,8 +1,9 @@
 package pins
 
 // ate1's versions, from marina's on 2026-12-07. ate1 is Evan's cluster for work on
-// Substrate. It takes Substrate and its shim alone, so the pins of the other
-// optional components are versions only (README.md, Versions).
+// Substrate. It takes Substrate and its shim, and Kyverno and Kargo, through
+// which it promotes; the pins of the other optional components are versions
+// only (README.md, Versions).
 pins: ate1: {
 	approverPolicy: {
 		version: "v0.29.0"
@@ -114,6 +115,29 @@ pins: ate1: {
 			server:   "sha256:3879c623248408de29a5303178b5816c77e8dfef3890c361f8c0bbeaa979ba3b"
 		}
 		postgresql: "18.6-system-trixie"
+	}
+
+	// Kargo 1.12.8, ghcr.io/akuity/kargo and its chart
+	// oci://ghcr.io/akuity/kargo-charts/kargo, as on marina, shipyard and
+	// treasury (the Private_Site_Overlay planning project,
+	// cut-ate1-over-to-its-trusted-artifact).
+	kargo: {
+		version: "1.12.8"
+		digest:  "sha256:dabac45522c7ff54fdf18bb984e3c0b107044b5259fed09be0c066999933a46f"
+		chart:   "sha256:1ff8384afc5799bc915cdf2fb097263407580013ebb16d087ccad6879ffe1da3"
+	}
+
+	// Kyverno 1.20.0, ghcr.io/kyverno/kyverno and ghcr.io/kyverno/kyvernopre,
+	// from its chart oci://ghcr.io/kyverno/charts/kyverno 3.10.0: the engine
+	// of the check before the sync, as on marina, shipyard and treasury.
+	kyverno: {
+		version: "1.20.0"
+		digest:  "sha256:9de49c5416ea536f00a205527197ac048abdf32c5a75d633cd9afff8928f359d"
+		pre:     "sha256:339067e083430e0c97007541bef9cfdbac89bee13f7228772c77ae8aead14b8b"
+		chart: {
+			version: "3.10.0"
+			digest:  "sha256:290ff54d4b7d015ce2ffe5be84b60e2db5a59d8c5dcea772a8f6e32475c2eba2"
+		}
 	}
 
 	// KRO v0.10.0, registry.k8s.io/kro/kro, which the kro component runs

@@ -378,15 +378,25 @@ func attestationKeyCount(t *testing.T) int {
 
 // warnOnly names the clusters whose second check only warns on purpose
 // (#Cluster.promotion.enforce false, holos/clusters.cue), as during a
-// cutover. The change that sets a cluster's floor removes it here.
-var warnOnly = map[string]bool{}
+// cutover. The change that sets a cluster's floor removes it here. ate1's
+// warns for good, so its owner keeps changing its Applications by hand (the
+// Private_Site_Overlay planning project,
+// cut-ate1-over-to-its-trusted-artifact).
+var warnOnly = map[string]bool{"ate1": true}
+
+// byHand names the clusters whose Stage promotes only when someone asks
+// (#Cluster.promotion.autoPromote false, holos/clusters.cue): ate1, which
+// Evan works on live, and whose Applications sync only when asked too.
+var byHand = map[string]bool{"ate1": true}
 
 // TestPromotionEnforcedOnEveryCluster checks the committed render of every
 // cluster that promotes, one with a Kargo Stage of its own name
 // (Promotion.enabled, components/promotion.cue): the second check refuses,
 // with the shape and guard bindings at Deny and the attestation policy at
 // Deny with its webhook failing closed, one attestor for each committed key,
-// and a Warehouse that ignores the tags below the cluster's floor. A cluster with the policy but no Stage is an error too, since the
+// a Warehouse that ignores the tags below the cluster's floor, and a
+// ProjectConfig that promotes on its own unless the cluster promotes by
+// hand. A cluster with the policy but no Stage is an error too, since the
 // Stage is how this test finds a cluster that promotes.
 func TestPromotionEnforcedOnEveryCluster(t *testing.T) {
 	committed, err := filepath.Abs(filepath.Join("..", "deploy", "clusters"))
@@ -433,7 +443,19 @@ func TestPromotionEnforcedOnEveryCluster(t *testing.T) {
 			// A cluster that refuses has a floor its Warehouse keeps
 			// (#Cluster.promotion.floor): no Freight rendered before the
 			// check refused.
-			wh := promotionDocs(t, filepath.Join(comps, "kargo"))["warehouse-apps.yaml"]
+			kargo := promotionDocs(t, filepath.Join(comps, "kargo"))
+			wh := kargo["warehouse-apps.yaml"]
+			// Its Stage promotes on its own unless the cluster promotes
+			// by hand (#Cluster.promotion.autoPromote).
+			for _, pc := range kargo["projectconfig-seabank-promotion.yaml"] {
+				policies, _ := pfield(pc, "spec", "promotionPolicies").([]any)
+				if len(policies) != 1 || pfield(policies[0], "autoPromotionEnabled") != !byHand[name] {
+					t.Errorf("the ProjectConfig's autoPromotionEnabled is not %v: %v", !byHand[name], policies)
+				}
+			}
+			if len(kargo["projectconfig-seabank-promotion.yaml"]) != 1 {
+				t.Errorf("projectconfig-seabank-promotion.yaml: %d documents, want 1", len(kargo["projectconfig-seabank-promotion.yaml"]))
+			}
 			if ig, _ := pfield(wh[0], "spec", "subscriptions").([]any); !warnOnly[name] && (len(ig) != 1 || pfield(ig[0], "image", "ignoreTagsRegexes") == nil) {
 				t.Errorf("the Warehouse ignores no tag below the cluster's floor: %v", pfield(wh[0], "spec", "subscriptions"))
 			}

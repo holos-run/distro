@@ -156,13 +156,17 @@ holos: spec: tasks: {if Cluster.pins.kargo != _|_ {(#HelmTasks & {
 			// The freeze in Rollback (docs/bootstrap-and-break-glass.md)
 			// turns autoPromotionEnabled off here by hand, which the kargo
 			// registry entry's ignoreDifferences keeps self-heal from undoing.
+			// A cluster that promotes only by hand renders it off
+			// (#Cluster.promotion.autoPromote): the same ignoreDifferences
+			// means that value is applied when the ProjectConfig is created,
+			// and a later change to it by hand.
 			ProjectConfig: (P.project): Wave & {
 				#wave:      2
 				apiVersion: "kargo.akuity.io/v1alpha1"
 				metadata: namespace: P.project
 				spec: promotionPolicies: [{
 					stageSelector: name: P.stage
-					autoPromotionEnabled: true
+					autoPromotionEnabled: Cluster.promotion.autoPromote
 				}]
 			}
 			// A Warehouse makes Freight of the newest tag it finds. Tags sort

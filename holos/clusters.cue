@@ -185,6 +185,25 @@ import (
 	// count of its merge commit.
 	promotion: floor?: =~"^[0-9]{8}$"
 
+	// promotion.autoPromote is whether the cluster's Kargo Stage promotes
+	// each new Freight into the root on its own (the ProjectConfig's
+	// autoPromotionEnabled, components/kargo), or only when someone asks,
+	// with a Promotion made by hand. It defaults to promoting on its own,
+	// as every cluster that promotes did first. A cluster handed to someone
+	// who works on it live, one with autoSync false, sets it false too, so
+	// no merge reaches it unasked. The kargo registry entry's
+	// ignoreDifferences (registry.cue) keeps the live value of a
+	// ProjectConfig that exists, so the setting takes effect when the
+	// ProjectConfig is created, and a change to it later is applied by hand
+	// (docs/bootstrap-and-break-glass.md, Rollback, Freeze). It has no
+	// effect on a cluster that does not promote. A cluster with autoSync
+	// false must set it false: a promotion syncs the root, which such a
+	// cluster does only when someone asks.
+	promotion: autoPromote: bool | *true
+	if !autoSync {
+		promotion: autoPromote: false
+	}
+
 	// providers are the cluster's settings of each deployment provider the
 	// distro defines, by the provider's name (AllProviders,
 	// components/providers.cue; providers/apps), each read by that provider
@@ -1433,21 +1452,38 @@ clusters: shipyard: {
 // r620b, and ate1-general-1 to -3 at .101 to .103 on the k8s vnet, one worker
 // on each R620, each 32 GiB. It takes the fifth and last block of the ingress
 // range. It is Evan's cluster for work on Substrate, so it takes Substrate and
-// its shim, runs the gVisor class alone, and takes no other optional
-// component.
+// its shim and runs the gVisor class alone. It takes Kyverno and Kargo too,
+// through which it starts to promote from its own trusted organization, as
+// marina, shipyard and treasury do (the Private_Site_Overlay planning
+// project, cut-ate1-over-to-its-trusted-artifact), but only by hand.
 clusters: ate1: {
 	site: sites.garage
 	components: [
 		"substrate",
 		"substrate-shim",
+		"kyverno",
+		"kargo",
 	]
+	// It promotes from its own trusted organization. The check before the
+	// sync only warns, for good, so its owner can still point an Application
+	// at a branch or a chart and change sync settings in Argo CD's UI (Jeff,
+	// 2026-12-18; the Private_Site_Overlay planning project,
+	// cut-ate1-over-to-its-trusted-artifact). Its Stage never promotes on its
+	// own: each Promotion is a request made by hand, as each sync is
+	// (autoSync, below).
+	promotion: {
+		enforce:     false
+		autoPromote: false
+	}
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.3"
-	// It syncs holos-run/distro's main, signed with either key.
+	// It syncs holos-run/distro's main, signed with either key, until its
+	// cutover to its trusted artifact.
 	source: upstream
 	// Evan works on it live, so no Application syncs on its own: a sync is a
 	// request, and the manifests in holos/deploy/clusters/ate1 are what it
-	// applies.
+	// applies. The root stays so after the cutover: Kargo's Promotion syncs
+	// it once, and each child still syncs only when asked.
 	autoSync: false
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address.

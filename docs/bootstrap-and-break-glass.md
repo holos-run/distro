@@ -1668,6 +1668,47 @@ them.
    `Warehouse` finds the newest tag, and the `Stage` promotes it into the
    root. Check as Bootstrap, step 9.
 
+### A cluster with autoSync false (ate1)
+
+ate1 is worked on live, so it sets `autoSync: false` and
+`promotion: autoPromote: false` (`holos/clusters.cue`): no `Application`
+syncs on its own, and no `Freight` is promoted on its own. The cutover is
+the one above, with these differences.
+
+- **The `Stage` stays frozen, by design.** Its `ProjectConfig` renders
+  `autoPromotionEnabled: false`, which the first sync of `kargo` creates.
+  The `kargo` `Application` ignores the field (Rollback, Freeze), so a
+  later render of it is not applied to the `ProjectConfig` that exists: to
+  change it, patch it by hand as the freeze does. A new `Freight` waits
+  until someone asks: each promotion is a `Promotion` made by hand, as in
+  Rollback, Freeze, step 3, with the newest `Freight`, and nothing to
+  unfreeze afterwards.
+- **A Promotion syncs the root once.** Kargo's `argocd-update` starts the
+  root's sync operation itself, as `kargo-controller`, whether or not the
+  root has an automated sync, so the root needs none. A promotion is the
+  request for that one sync.
+- **The children sync only when asked.** The root's sync changes each
+  child's source, but the child does not sync on its own. On a cluster with
+  `autoSync: false`, Argo CD's health check for an `Application`
+  (`argocd-cm`) counts a manual child that is `Healthy` and `OutOfSync`, or
+  `Missing` and never synced, as `Healthy`, so the root's wave walk passes
+  it: a promotion moves the root, and each child waits for someone to sync
+  it, with Argo CD or with an `operation` patch. Sync `argocd` by hand
+  before the first promotion, since the health check is in its
+  `argocd-cm`; until then, the root waits on every `OutOfSync` child.
+- **The check only warns, for good.** ate1 keeps `promotion: enforce:
+  false` and has no floor (Jeff, 2026-12-18), so its owner can still point
+  an `Application` at a branch or a chart, and change its sync settings,
+  in Argo CD's UI. The check before the sync records and warns about every
+  source that is not an attested digest of its `trusted` organization, and
+  refuses none.
+- **Step 6 leaves the root manual.** Remove the `Prune=false` marks, but
+  do not put back the root's automated sync: the cutover's patch in step 2
+  took it off, and on ate1 it stays off. Sync `kargo` by hand once it
+  syncs the artifact, and check its `Project`, `Warehouse` and `Stage` as
+  Bootstrap, step 9 does, except that the `Stage` promotes nothing until a
+  `Promotion` is made by hand.
+
 ## Back to git
 
 Written, not run. It is for a cluster the site directory does not list

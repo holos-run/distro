@@ -1,0 +1,16 @@
+apiVersion: security.holos.run/v1alpha1
+kind: ReferenceGrant
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  name: trusted-sync
+  namespace: kargo-shared-resources
+spec:
+  from:
+  - group: quay.holos.run
+    kind: Organization
+    namespace: quay
+  to:
+  - group: ""
+    kind: Secret
+    name: trusted-sync

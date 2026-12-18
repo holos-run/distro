@@ -1,0 +1,29 @@
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  name: ate1
+  namespace: seabank-promotion
+spec:
+  promotionTemplate:
+    spec:
+      steps:
+      - config:
+          apps:
+          - name: argocd-apps
+            namespace: argocd
+            sources:
+            - desiredRevision: ${{ imageFrom("quay.ate1.bank.internal/trusted/apps").Digest
+                }}
+              repoURL: oci://quay.ate1.bank.internal/trusted/apps
+              updateTargetRevision: true
+        retry:
+          timeout: 20m
+        uses: argocd-update
+  requestedFreight:
+  - origin:
+      kind: Warehouse
+      name: apps
+    sources:
+      direct: true

@@ -14,8 +14,8 @@ pushes what it renders to `candidates` on the target cluster's Quay, and its
 promote step copies what passed the gates to `trusted`, which the target's
 Kargo and Argo CD read.
 
-marina, shipyard and treasury have them: they render where the cluster runs
-Quay and names `kargo` (`Promotion`, `holos/components/promotion.cue`). The names are
+marina, shipyard, treasury and ate1 have them: they render where the
+cluster runs Quay and names `kargo` (`Promotion`, `holos/components/promotion.cue`). The names are
 reserved wherever Quay runs, so no claim can take them. shipyard's are made
 the same way, and the worker that runs on shipyard renders and promotes
 shipyard too, so its copies of shipyard's robots are copied within the one

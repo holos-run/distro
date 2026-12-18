@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  labels:
+    kubernetes.io/metadata.name: kyverno
+    pod-security.kubernetes.io/enforce: restricted
+  name: kyverno

@@ -70,7 +70,9 @@ Promotion: {
 	// kargo is the cluster's own Kargo Project that promotes its apps
 	// artifact into the root (cut-marina-over-to-its-trusted-artifact): a
 	// Warehouse on trusted's apps repository, and one Stage, named after the
-	// cluster, that auto-promotes each new Freight into the root by digest.
+	// cluster, that promotes each new Freight into the root by digest, on
+	// its own unless the cluster promotes only by hand
+	// (#Cluster.promotion.autoPromote).
 	// The kargo component renders them, into the components artifact. The
 	// root carries the annotation authorized, which lets the Stage alone
 	// move it.
