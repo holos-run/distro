@@ -50,6 +50,13 @@ import (
 //   - HorizontalPodAutoscaler, which scales a workload within the namespace.
 //   - NetworkPolicy, which narrows what reaches the claim's own pods, and
 //     selects nothing outside the namespace.
+//   - HolosAgent, the Machine Room agent (HolosAgent,
+//     components/holos-agent.cue): KRO expands it into the agent's
+//     ServiceAccount, its RoleBinding to admin, its StatefulSet, status
+//     ConfigMap and NetworkPolicy in the claim's namespace, as KRO's own
+//     writes under its child guard, so the claim holds no RoleBinding
+//     itself. On a cluster where nothing serves the kind, the claim's sync
+//     fails on it.
 //
 // Off the list, beside every cluster-scoped kind: Secret, since a claim's
 // manifests are in a public repository; the platform's Secrets Manager holds a
@@ -78,6 +85,7 @@ import (
 	PersistentVolumeClaim: group:   ""
 	HorizontalPodAutoscaler: group: "autoscaling"
 	NetworkPolicy: group:           "networking.k8s.io"
+	HolosAgent: group:              "console.holos.run"
 }
 
 // #ProjectVisibleKinds are on every claim's AppProject list beside

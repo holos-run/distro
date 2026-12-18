@@ -24,6 +24,7 @@ var projectKinds = []string{
 	"/PersistentVolumeClaim",
 	"autoscaling/HorizontalPodAutoscaler",
 	"networking.k8s.io/NetworkPolicy",
+	"console.holos.run/HolosAgent",
 	"apps/ReplicaSet",
 	"/Pod",
 }
@@ -232,6 +233,16 @@ func TestClaimManifests(t *testing.T) {
 			name:  "replicaset",
 			files: map[string]string{"rs.yaml": doc("apps/v1", "ReplicaSet", "rs", "")},
 			want:  prefix + "rs.yaml: ReplicaSet (apps/v1) is not a kind a claim may sync, since the claim's Deployments make them",
+		},
+		{
+			name:    "holos agent",
+			files:   map[string]string{"agent.yaml": doc("console.holos.run/v1alpha1", "HolosAgent", "holos-agent", "spec: {deliveryMode: OverTheAir}\n")},
+			renders: []string{"configmap-project.yaml", "holosagent-holos-agent.yaml"},
+		},
+		{
+			name:  "holos agent, another group",
+			files: map[string]string{"agent.yaml": doc("example.com/v1", "HolosAgent", "holos-agent", "")},
+			want:  prefix + "agent.yaml: HolosAgent (example.com/v1) is not a kind a claim may sync",
 		},
 		{
 			name:  "same kind, another group",
