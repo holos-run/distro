@@ -1448,14 +1448,15 @@ clusters: shipyard: {
 	}
 }
 
-// ate1 is the fifth garage cluster, in slot 5: ate1-cp-1 at 10.20.0.100 on
-// r620b, and ate1-general-1 to -3 at .101 to .103 on the k8s vnet, one worker
-// on each R620, each 32 GiB. It takes the fifth and last block of the ingress
-// range. It is Evan's cluster for work on Substrate, so it takes Substrate and
-// its shim and runs the gVisor class alone. It takes Kyverno and Kargo too,
-// through which it starts to promote from its own trusted organization, as
-// marina, shipyard and treasury do (the Private_Site_Overlay planning
-// project, cut-ate1-over-to-its-trusted-artifact), but only by hand.
+// ate1 is the fifth garage cluster, in slot 5, its nodes on the k8s vnet from
+// its apiServer address, the slot's first: ate1-cp-1 there, on one of the
+// R620s, and ate1-general-1 to -3 on the next three, one worker on each R620,
+// each 32 GiB. It takes the fifth and last block of the ingress range. It is
+// Evan's cluster for work on Substrate, so it takes Substrate and its shim and
+// runs the gVisor class alone. It takes Kyverno and Kargo too, through which
+// it starts to promote from its own trusted organization, as marina, shipyard
+// and treasury do (the Private_Site_Overlay planning project,
+// cut-ate1-over-to-its-trusted-artifact), but only by hand.
 clusters: ate1: {
 	site: sites.garage
 	components: [
@@ -1486,17 +1487,20 @@ clusters: ate1: {
 	// it once, and each child still syncs only when asked.
 	autoSync: false
 	// Its images are in its own Quay, and its ingress Gateway is at its
-	// block's first address.
+	// block's first address. Its addresses here are RFC 5737 example
+	// defaults, apart from marina's, shipyard's and treasury's: the garage's
+	// site directory sets the real ones (cmd/render --site-dir,
+	// docs/sites.md).
 	registry: quay: {}
 	ingress: loadBalancer: {
-		start: "10.20.0.46"
-		stop:  "10.20.0.49"
+		start: *"203.0.113.80" | string // example; the garage sets it in holos-run/garage-site
+		stop:  *"203.0.113.83" | string // example; the garage sets it in holos-run/garage-site
 	}
 	// The control plane endpoint, endpoint in its talosvm.json: a name, which the
 	// router answers with ate1-cp-1's address. apiServer.address stays the
 	// address, for the NetworkPolicies that take an ipBlock.
 	serviceAccountIssuer: "https://api.ate1.bank.internal:6443"
-	apiServer: address: "10.20.0.100"
+	apiServer: address: *"203.0.113.86" | string // example; the garage sets it in holos-run/garage-site
 	// Volumes are images in ate1-rbd, as client.ate1.
 	storage: ceph: {
 		pool: "ate1-rbd"

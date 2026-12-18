@@ -30,10 +30,10 @@ let SyncOptions = ["ServerSideApply=true"]
 // second pass (Sync, components/promotion.cue).
 let Source = Sync
 
-// ExampleTree is whether the cluster renders with a site directory
-// (RenderWorker.sites, components/render-worker.cue), so its committed render
-// may hold example values: those the public CUE holds only as example
-// defaults. Its tree then carries a README.md saying so.
+// ExampleTree is whether the cluster's committed render holds example values:
+// it renders with a site directory (RenderWorker.sites,
+// components/render-worker.cue), whose values the public CUE holds only as
+// example defaults. Its tree then carries a README.md saying so.
 let ExampleTree = RenderWorker.sites[Cluster.name] != _|_
 
 // The note of a tree of example values, cluster-readme.md, written as it is
