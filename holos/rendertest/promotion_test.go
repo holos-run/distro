@@ -378,8 +378,8 @@ func attestationKeyCount(t *testing.T) int {
 
 // warnOnly names the clusters whose second check only warns on purpose
 // (#Cluster.promotion.enforce false, holos/clusters.cue), as during a
-// cutover. The change that sets a cluster's floor removes it here. ate1
-// does until its cutover from git and a promotion has passed the check (the
+// cutover. The change that sets a cluster's floor removes it here. ate1's
+// warns for good, so its owner keeps changing its Applications by hand (the
 // Private_Site_Overlay planning project,
 // cut-ate1-over-to-its-trusted-artifact).
 var warnOnly = map[string]bool{"ate1": true}

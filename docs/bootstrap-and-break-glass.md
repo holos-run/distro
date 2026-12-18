@@ -1669,15 +1669,20 @@ the one above, with these differences.
   root has an automated sync, so the root needs none. A promotion is the
   request for that one sync.
 - **The children sync only when asked.** The root's sync changes each
-  child's source, but the child does not sync on its own, and Argo CD's
-  health check for an `Application` (`argocd-cm`) holds the root's wave
-  until the child is `Synced` to its new source. So in steps 4 and 5, and
-  in every promotion after them, sync each child by hand as its wave comes
-  up, with Argo CD or with an `operation` patch that leaves its spec alone,
-  which the check before the sync admits. A promotion therefore takes as
-  long as the person syncing, and its `Promotion` may end `Errored` at
-  `argocd-update`'s 20-minute timeout while the root's sync goes on to
-  succeed.
+  child's source, but the child does not sync on its own. On a cluster with
+  `autoSync: false`, Argo CD's health check for an `Application`
+  (`argocd-cm`) counts a manual child that is `Healthy` and `OutOfSync`, or
+  `Missing` and never synced, as `Healthy`, so the root's wave walk passes
+  it: a promotion moves the root, and each child waits for someone to sync
+  it, with Argo CD or with an `operation` patch. Sync `argocd` by hand
+  before the first promotion, since the health check is in its
+  `argocd-cm`; until then, the root waits on every `OutOfSync` child.
+- **The check only warns, for good.** ate1 keeps `promotion: enforce:
+  false` and has no floor (Jeff, 2026-12-18), so its owner can still point
+  an `Application` at a branch or a chart, and change its sync settings,
+  in Argo CD's UI. The check before the sync records and warns about every
+  source that is not an attested digest of its `trusted` organization, and
+  refuses none.
 - **Step 6 leaves the root manual.** Remove the `Prune=false` marks, but
   do not put back the root's automated sync: the cutover's patch in step 2
   took it off, and on ate1 it stays off. Sync `kargo` by hand once it

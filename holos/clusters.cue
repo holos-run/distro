@@ -1441,10 +1441,13 @@ clusters: ate1: {
 		"kyverno",
 		"kargo",
 	]
-	// It promotes from its own trusted organization, with the check before
-	// the sync warning only until its cutover from git and a promotion has
-	// passed it. Its Stage never promotes on its own: each Promotion is a
-	// request made by hand, as each sync is (autoSync, below).
+	// It promotes from its own trusted organization. The check before the
+	// sync only warns, for good, so its owner can still point an Application
+	// at a branch or a chart and change sync settings in Argo CD's UI (Jeff,
+	// 2026-12-18; the Private_Site_Overlay planning project,
+	// cut-ate1-over-to-its-trusted-artifact). Its Stage never promotes on its
+	// own: each Promotion is a request made by hand, as each sync is
+	// (autoSync, below).
 	promotion: {
 		enforce:     false
 		autoPromote: false
