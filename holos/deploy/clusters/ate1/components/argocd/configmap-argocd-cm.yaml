@@ -89,6 +89,24 @@ data:
       hs.message = ""
       return hs
     end
+    local function automated(spec)
+      if spec.syncPolicy == nil or spec.syncPolicy.automated == nil then
+        return false
+      end
+      return spec.syncPolicy.automated.enabled ~= false
+    end
+    if sync == "OutOfSync" and not automated(obj.spec) and current(obj.spec, compared) then
+      if health == "Healthy" then
+        hs.status = "Healthy"
+        hs.message = "manual: OutOfSync, waiting for a sync by hand"
+        return hs
+      end
+      if health == "Missing" and op == nil then
+        hs.status = "Healthy"
+        hs.message = "manual: not yet synced by hand"
+        return hs
+      end
+    end
     hs.status = "Progressing"
     hs.message = state
     return hs

@@ -1823,8 +1823,24 @@ entry its cluster takes, its list in `clusterRegistry` (The stack, above):
   for generated secrets (External Secrets, below).
 - On a cluster with `autoSync: false` (`#Cluster.autoSync`, `clusters.cue`;
   `ate1` sets it), no `Application` has an `automated` block: it syncs only
-  when asked, and a change made by hand stays until a sync. Every other
-  cluster is as the next item says.
+  when asked, and a change made by hand stays until a sync. Its
+  `argocd-cm` renders one more branch of the `Application` health check: a
+  child with no `automated` block, compared to the source its spec names
+  now, is `Healthy` to its parent when its own health is `Healthy` and it is
+  `OutOfSync` (`manual: OutOfSync, waiting for a sync by hand`), or when it
+  is `Missing`, `OutOfSync` and has never been synced, such as a component
+  new to the cluster (`manual: not yet synced by hand`). So a sync of the
+  root, such as a promotion's, walks past a child that only a person syncs,
+  and does not wait forever on its wave or need the child synced, which
+  would revert what was changed by hand. A child compared to an earlier
+  spec waits the seconds the controller takes to compare again, and one
+  `Degraded`, `Progressing`, `Missing` after a sync, or with a sync running
+  or failed holds the root as on every other cluster. The branch is in the
+  `argocd` component, which a sync of the root does not apply: it takes
+  effect only once the cluster's `argocd` `Application` has been synced by
+  hand, so sync it before the first promotion. Every other cluster's check
+  is unchanged, and every other cluster is as the next item
+  says.
 - Every `Application` syncs automatically, with `prune` and `selfHeal`: a
   change made by hand is reverted, and an object the render no longer has is
   deleted. Pruning considers only objects carrying the `Application`'s
