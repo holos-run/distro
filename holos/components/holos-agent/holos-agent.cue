@@ -28,8 +28,8 @@ import (
 //
 // The release renders it from holos-run/agent's deploy/holos-agent-rgd.yaml,
 // with the image the release built, pinned by digest, and the component
-// renders the vendored file as it is. v0.2.0 runs
-// ghcr.io/holos-run/agent@sha256:e5f3f34f1e056d69a2a589d282eb64f4756efa47d428d4cce11c297f590b3259,
+// renders the vendored file as it is. v0.5.0 runs
+// ghcr.io/holos-run/agent@sha256:fbcea5ae6fdf0ef5dc16aa71fdd8e8bbb88f63bc267974d96f689c559545d251,
 // whose signature the release's notes say how to verify. Its other assets,
 // holos-agent.yaml, the agent as plain YAML, and
 // holos-agent-stacks-rbac.yaml, are applied by hand and not vendored.
@@ -37,7 +37,7 @@ import (
 // _holosAgentChecksums are the sha256 of each vendored holos-agent-rgd.yaml,
 // by release, as vendor.sh prints them.
 _holosAgentChecksums: {
-	"0.2.0": "sha256:d31ff7d60254543bfe5ca031439554a0437f882a4fe6dd237f68b98c362a614a"
+	"0.5.0": "sha256:8ce28245d0f56307f2a17f4ebc988e1b4a8c9bc7afb4966548ef1fb36e32fbc9"
 }
 
 // Release is the pinned release of holos-run/agent, without its v.
