@@ -20,6 +20,9 @@ package holos
 //   - treasury: the same worker calls treasury's machines-api, since the
 //     demo's layer and previews moved there (MachinesAPI.creatorClient.worker
 //     target). Valid until 2036-12-09.
+//   - ate1: the render worker on shipyard pushes to ate1's Quay and
+//     promotes into it (RenderWorker.targets, components/render-worker.cue),
+//     whose certificate this root issues. Valid until 2036-12-05.
 ClusterRoots: [string]: =~"^-----BEGIN CERTIFICATE-----\n"
 ClusterRoots: shipyard: """
 	-----BEGIN CERTIFICATE-----
@@ -75,5 +78,23 @@ ClusterRoots: treasury: """
 	AAAAAAAAAAAAAAAAAAAAAAAAAAAwCgYIKoZIzj0EAwIDSAAwRQIhAN+qoA5Emw9/
 	CAHQT5YZR6v3Zt7LQlB9aJz7lZmAUjWmAiA6V9rlEt2qRhN5GqESeZ2GiTvvAwVX
 	mlrlQurWTM1WCw==
+	-----END CERTIFICATE-----
+	"""
+ClusterRoots: ate1: """
+	-----BEGIN CERTIFICATE-----
+	MIICkzCCAjigAwIBAgIUeDcoTGM1Nc+vhlO7lVabeZDyCZQwCgYIKoZIzj0EAwIw
+	bDEfMB0GA1UEChMWQmFuayBvZiB0aGUgU2FsaXNoIFNlYTEbMBkGA1UECxMSYXRl
+	MS5iYW5rLmludGVybmFsMSwwKgYDVQQDEyNCYW5rIG9mIHRoZSBTYWxpc2ggU2Vh
+	IGF0ZTEgcm9vdCBDQTAeFw0yNjEyMDgwNjQwNDdaFw0zNjEyMDUwNjQwNDdaMGwx
+	HzAdBgNVBAoTFkJhbmsgb2YgdGhlIFNhbGlzaCBTZWExGzAZBgNVBAsTEmF0ZTEu
+	YmFuay5pbnRlcm5hbDEsMCoGA1UEAxMjQmFuayBvZiB0aGUgU2FsaXNoIFNlYSBh
+	dGUxIHJvb3QgQ0EwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAR0LTSW6tF1fG4t
+	Zdbr4BYuAs1Spo++o4NqSiY0nWZ8ZnHyJMeQcLPDuDATM7j79Do0FxLqEdFWtZhq
+	mrsiQnn9o4G3MIG0MA4GA1UdDwEB/wQEAwICpDAPBgNVHRMBAf8EBTADAQH/MB0G
+	A1UdDgQWBBRxBNfBAgui0wmb6ZU1pTQfWCuFKDByBgNVHR4BAf8EaDBmoDIwFIIS
+	YXRlMS5iYW5rLmludGVybmFsMAWCA3N2YzATghFzdmMuY2x1c3Rlci5sb2NhbKEw
+	MAqHCAAAAAAAAAAAMCKHIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+	MAoGCCqGSM49BAMCA0kAMEYCIQCg6Pnz+yF28xF4RnI8djh5EThAhrFhAE+VP2aq
+	N4+NsQIhAKJdZ7UaWUvBnv/WKfcyFhyE4WgPfjgqDDaiq8Hcq73A
 	-----END CERTIFICATE-----
 	"""

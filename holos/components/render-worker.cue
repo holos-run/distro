@@ -76,8 +76,9 @@ RenderWorker: {
 	// component (docs/bootstrap-and-break-glass.md, The cluster that runs
 	// the worker). treasury is one since it started to promote (the
 	// Private_Site_Overlay planning project,
-	// cut-treasury-over-to-its-trusted-artifact).
-	targets: ["marina", "shipyard", "treasury"]
+	// cut-treasury-over-to-its-trusted-artifact), and ate1 since it did
+	// (cut-ate1-over-to-its-trusted-artifact); ate1 renders with no site.
+	targets: ["marina", "shipyard", "treasury", "ate1"]
 
 	// registries is each target's Quay host, which promote's --registry
 	// names: the worker's, never the candidate's.
