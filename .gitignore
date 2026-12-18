@@ -2,3 +2,5 @@ Planboard
 .claude/
 .tools/
 repos/
+# Binaries go build writes beside a command's main package.
+/cmd/promote/promote
