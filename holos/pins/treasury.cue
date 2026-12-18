@@ -51,8 +51,8 @@ pins: treasury: {
 	}
 
 	// The Machine Room agent's HolosAgent kind, from holos-run/agent's
-	// v0.2.0 (components/holos-agent.cue).
-	holosAgent: version: "0.2.0"
+	// v0.5.0 (components/holos-agent.cue).
+	holosAgent: version: "0.5.0"
 
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
 	// ClusterRole and Atespace were verified Ready here on 2026-11-30, so the

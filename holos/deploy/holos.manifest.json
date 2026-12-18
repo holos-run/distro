@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "b8738aaa131dafe06cb7e0abdbb4afe0dbb667ee7334b05094809b7749119843",
+  "tree": "86e5479c58276f5be733a7e40de41e8ed728b5bfda6a1781eac1058730e1b5fa",
   "entries": [
     {
       "path": "clusters/ate1/components/approver-policy/clusterrole-cert-manager-approver-policy.yaml",
@@ -16294,7 +16294,7 @@
     {
       "path": "clusters/marina/components/holos-agent/resourcegraphdefinition-holos-agent.yaml",
       "digest": {
-        "sha256": "21c8d57d5a5c5e9628b06e551dc6f8938d75a7de7ec97cb6dc778e5740769964"
+        "sha256": "3f6316ae40c0b52c454ecd1cfe845814e775a461abeda6af578d81a59685551a"
       },
       "component": "marina:holos-agent",
       "task": "marina:holos-agent:slice"
@@ -27038,7 +27038,7 @@
     {
       "path": "clusters/shipyard/components/holos-agent/resourcegraphdefinition-holos-agent.yaml",
       "digest": {
-        "sha256": "21c8d57d5a5c5e9628b06e551dc6f8938d75a7de7ec97cb6dc778e5740769964"
+        "sha256": "3f6316ae40c0b52c454ecd1cfe845814e775a461abeda6af578d81a59685551a"
       },
       "component": "shipyard:holos-agent",
       "task": "shipyard:holos-agent:slice"
@@ -42350,7 +42350,7 @@
     {
       "path": "clusters/treasury/components/holos-agent/resourcegraphdefinition-holos-agent.yaml",
       "digest": {
-        "sha256": "21c8d57d5a5c5e9628b06e551dc6f8938d75a7de7ec97cb6dc778e5740769964"
+        "sha256": "3f6316ae40c0b52c454ecd1cfe845814e775a461abeda6af578d81a59685551a"
       },
       "component": "treasury:holos-agent",
       "task": "treasury:holos-agent:slice"
