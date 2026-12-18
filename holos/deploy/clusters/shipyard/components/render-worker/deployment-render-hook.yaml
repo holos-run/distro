@@ -38,7 +38,7 @@ spec:
                     - name: RENDER_HOOK_CLUSTERS
                       value: marina,shipyard,treasury,ate1
                     - name: RENDER_HOOK_SITES
-                      value: '[{"repository":"holos-run/garage-site","secretFile":"/etc/render-hook/sites/render-hook-site/secret","clusters":["marina","shipyard","treasury"]}]'
+                      value: '[{"repository":"holos-run/garage-site","secretFile":"/etc/render-hook/sites/render-hook-site/secret","clusters":["marina","shipyard","treasury","ate1"]}]'
                     - name: RENDER_HOOK_ADDRESS
                       value: :8080
                   image: ghcr.io/holos-run/render-worker:0.4.3@sha256:33b26d36c5b7650abb0836873cba938b1f2dc5203872c33e28f78ae7a622675f

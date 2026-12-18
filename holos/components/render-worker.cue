@@ -77,7 +77,7 @@ RenderWorker: {
 	// the worker). treasury is one since it started to promote (the
 	// Private_Site_Overlay planning project,
 	// cut-treasury-over-to-its-trusted-artifact), and ate1 since it did
-	// (cut-ate1-over-to-its-trusted-artifact); ate1 renders with no site.
+	// (cut-ate1-over-to-its-trusted-artifact).
 	targets: ["marina", "shipyard", "treasury", "ate1"]
 
 	// registries is each target's Quay host, which promote's --registry
@@ -86,13 +86,19 @@ RenderWorker: {
 
 	// sites are the targets that render with a site directory, each with
 	// the repository of its site, an ssh:// URL git reads with site.key.
-	// marina, shipyard and treasury render with the garage's site, which
-	// sets their own values in place of the module's example defaults.
-	// Every site is one repository: one deploy key reads it.
+	// marina, shipyard, treasury and ate1 render with the garage's site,
+	// which sets their own values. marina's, shipyard's and treasury's are
+	// example defaults in the module. ate1's are still concrete in the
+	// module as well, with the same values as the site's, until ate1 has run
+	// a render with the site: the worker takes this list from its own
+	// configuration, which reaches it through shipyard's promotion, so a
+	// default before then would render ate1 with example values. Every site
+	// is one repository: one deploy key reads it.
 	sites: [T=string]: =~"^ssh://[^ ]+$"
 	sites: marina:     "ssh://git@github.com/holos-run/garage-site.git"
 	sites: shipyard:   "ssh://git@github.com/holos-run/garage-site.git"
 	sites: treasury:   "ssh://git@github.com/holos-run/garage-site.git"
+	sites: ate1:       "ssh://git@github.com/holos-run/garage-site.git"
 	for T, _ in sites {
 		_siteIsTarget: (T): list.Contains(targets, T) & true
 	}

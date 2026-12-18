@@ -100,15 +100,20 @@ repository holos-run/garage-site. Its `cue/site.cue` lists, in `site:
 clusters`, the clusters it sets values for, and the render worker renders
 each target in `RenderWorker.sites` (`holos/components/render-worker.cue`)
 with it ([`render-worker.md`](render-worker.md), The site). Today both
-name marina, shipyard and treasury, whose own values are example defaults
-in `holos/clusters.cue`. Every other garage cluster still renders from the
-distro alone, until its values move to the site.
+name marina, shipyard, treasury and ate1. marina's, shipyard's and
+treasury's own values are example defaults in `holos/clusters.cue`. The
+site sets ate1's own values, but `holos/clusters.cue` still holds the same
+values, not example defaults, so ate1's render with the site is its
+committed render, until a later change makes them example defaults. Every
+other garage cluster still renders from the distro alone, until its values
+move to the site.
 
 For a cluster the site lists, every step below that renders, renders with
 the site directory, and every step that applies rendered manifests applies
-that render: its committed tree under `holos/deploy/clusters/<cluster>/`
-holds example addresses, and applying it would point the load balancer
-and the gateway at example addresses. A cluster the site does not list renders and applies as before,
+that render: once the cluster's values are example defaults in the
+distro, its committed tree under `holos/deploy/clusters/<cluster>/` holds
+example addresses, and applying it would point the load balancer and the
+gateway at example addresses. A cluster the site does not list renders and applies as before,
 from the committed tree. The commands below choose by the site's list, so
 they are the same for both.
 Its trusted tags tell the two apart too: a render with a site is tagged
@@ -169,8 +174,8 @@ own `cmd/promote`, so it trusts that commit's code (Break-glass, step 2).
 
 **`HOLOS_SITE_DIR`.** Do not export it in the shell of these steps:
 `cmd/render` reads it as `--site-dir`, so with it set, `cmd/render
---cluster` of a cluster the site does not list, such as ate1, is refused
-(`--cluster ate1 is not one of the site's clusters`). The steps pass
+--cluster` of a cluster the site does not list, such as cartography, is
+refused (`--cluster cartography is not one of the site's clusters`). The steps pass
 `--site-dir` and `talosvm -site-dir` by hand instead.
 
 ## Break-glass
@@ -303,8 +308,8 @@ fi
 echo "site: ${render_site[*]:-none}"
 ```
 
-It prints `site: --site-dir <the clone>` for marina, shipyard and
-treasury, and `site: none` for a cluster the site does not list. A wrong choice still
+It prints `site: --site-dir <the clone>` for marina, shipyard, treasury
+and ate1, and `site: none` for a cluster the site does not list. A wrong choice still
 fails closed later: `cmd/render --cluster` refuses a `--site-dir` whose site does not list the cluster,
 and promote refuses a candidate without a site when given `--site-source`,
 and one with a site when not.
@@ -347,7 +352,7 @@ COSIGN_PASSWORD=$(cat "$bg/cosign.password") SSL_CERT_FILE=$root_ca \
 jq '{builder, promoted, alreadyPromoted, last, refused: [.gates[] | select(.passed | not)]}' "$work/promote.json"
 ```
 
-A cluster the site lists (marina, shipyard, treasury) is rendered and
+A cluster the site lists (marina, shipyard, treasury, ate1) is rendered and
 promoted with the site, at the site's `main` head, which step 2's `render_site` and
 `promote_site` add. A plain render of it is refused: once a render with the site was
 promoted, the floor refuses one without, and promote refuses a candidate
@@ -355,7 +360,8 @@ without a site when it is given `--site-source`, and one with a site when
 it is not. With the site, the `committed-render` gate lets the render
 differ from the committed render only where that holds an example value,
 by a value of the site commit, and its detail counts the values replaced:
-0 while the site holds no value of the cluster's.
+0 while the site holds no value of the cluster's, or, as for ate1 today,
+only values the distro holds too.
 
 `builder` must read `breakglass`, and `last` names the floor it ordered
 against, with the builder that promoted it. A
