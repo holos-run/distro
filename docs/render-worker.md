@@ -25,9 +25,9 @@ The `render-worker` component renders it on shipyard
 `ghcr.io/holos-run/render-worker` pinned by digest in `pins.renderWorker`
 of `holos/pins/shipyard.cue`. The source is
 [`images/render-worker`](../images/render-worker). Its targets,
-`RenderWorker.targets`, are marina, treasury and shipyard itself: the worker
-renders and promotes the cluster it runs on, whose Kargo then promotes the
-worker like every other component
+`RenderWorker.targets`, are marina, treasury, ate1 and shipyard itself: the
+worker renders and promotes the cluster it runs on, whose Kargo then
+promotes the worker like every other component
 ([`bootstrap-and-break-glass.md`](bootstrap-and-break-glass.md), The
 cluster that runs the worker).
 
@@ -94,7 +94,8 @@ attestation name both (`cmd/render`, Two artifacts; `cmd/promote`, The
 attestation). The site sets marina's, shipyard's and treasury's own
 addresses, which the committed render holds only as example values, so its
 render differs from the committed render at those values, and promote's
-`committed-render` gate checks the substitution.
+`committed-render` gate checks the substitution. ate1 renders with no site:
+its values are still the distro's own.
 
 The worker takes `RenderWorker.sites` from its own configuration, the
 environment of its Deployment, never from the commit it renders. A change

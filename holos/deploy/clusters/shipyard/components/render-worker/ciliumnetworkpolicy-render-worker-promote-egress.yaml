@@ -24,6 +24,7 @@ spec:
             - matchName: quay.marina.bank.internal
             - matchName: quay.shipyard.bank.internal
             - matchName: quay.treasury.bank.internal
+            - matchName: quay.ate1.bank.internal
             - matchName: github.com
             - matchName: api.github.com
             - matchName: ghcr.io
