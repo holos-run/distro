@@ -50,6 +50,10 @@ pins: treasury: {
 		digest:  "sha256:200689790a0a0ea48ca45992e0450bc26ccab5307375b41c84dfc4f2475937ab"
 	}
 
+	// The Machine Room agent's HolosAgent kind, from holos-run/agent's
+	// v0.2.0 (components/holos-agent.cue).
+	holosAgent: version: "0.2.0"
+
 	// groupGrantsOnly and atespacesOnly: each claim's GroupGrant, impersonator
 	// ClusterRole and Atespace were verified Ready here on 2026-11-30, so the
 	// shared lists drop the claims' entries and the claims drop the atespace
