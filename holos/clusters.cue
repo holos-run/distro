@@ -1478,8 +1478,7 @@ clusters: ate1: {
 	}
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.3"
-	// It syncs holos-run/distro's main, signed with either key, until its
-	// cutover to its trusted artifact.
+	// It syncs holos-run/distro's main, signed with either key.
 	source: upstream
 	// Evan works on it live, so no Application syncs on its own: a sync is a
 	// request, and the manifests in holos/deploy/clusters/ate1 are what it
