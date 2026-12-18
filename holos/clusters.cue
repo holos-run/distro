@@ -1481,9 +1481,9 @@ clusters: ate1: {
 	// It syncs holos-run/distro's main, signed with either key.
 	source: upstream
 	// Evan works on it live, so no Application syncs on its own: a sync is a
-	// request, and the manifests in holos/deploy/clusters/ate1 are what it
-	// applies. The root stays so after the cutover: Kargo's Promotion syncs
-	// it once, and each child still syncs only when asked.
+	// request, of its trusted artifacts, rendered with the site directory.
+	// The root stays so: Kargo's Promotion syncs it once, and each child
+	// still syncs only when asked.
 	autoSync: false
 	// Its images are in its own Quay, and its ingress Gateway is at its
 	// block's first address. Its addresses here are RFC 5737 example
