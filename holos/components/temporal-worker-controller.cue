@@ -1,5 +1,7 @@
 package holos
 
+import "strings"
+
 // TemporalWorkerController is temporalio's temporal-worker-controller on a
 // cluster that names it (the Temporal planning project): the names the
 // temporal-worker-controller-crds and temporal-worker-controller components
@@ -89,5 +91,19 @@ TemporalWorkerController: {
 		charts: controller: version: P.chart
 		chartDigests: P.charts
 		image: tag: "v\(version)@\(P.digest)"
+	}
+}
+
+// A WorkerDeployment and a WorkerResourceTemplate are contract kinds
+// (Contracts, components/console-project-root.cue) where the cluster runs
+// the controller: the chart's editor role of each aggregates into admin
+// (components/temporal-worker-controller).
+if Cluster.pins.temporalWorkerController != _|_ {
+	for KIND, R in {WorkerDeployment: "workerdeployments", WorkerResourceTemplate: "workerresourcetemplates"} {
+		Contracts: (KIND): {
+			group:     TemporalWorkerController.group
+			resource:  R
+			adminRole: "\(TemporalWorkerController.release)-\(TemporalWorkerController.namespace)-\(strings.ToLower(KIND))-editor-role"
+		}
 	}
 }

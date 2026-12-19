@@ -51,6 +51,7 @@ func TestProjectRootRender(t *testing.T) {
 		"ownerBinding":     "RoleBinding",
 		"projectConfigMap": "ConfigMap",
 		"writesIdentity":   "ClusterRole",
+		"writesBinding":    "RoleBinding",
 	}
 	resources := field(rgd, "spec", "resources").([]any)
 	if len(resources) != len(want) {
@@ -437,6 +438,21 @@ func TestProjectRootPolicies(t *testing.T) {
 		rule("groups", "impersonate:user-info", "oidc:/projects/acme/roles/owner"),
 		rule("userextras/delegated.holos.run/project", "impersonate:user-info"),
 	}
+	// writesBinding is a RoleBinding of role to the ServiceAccount account
+	// of the authenticator's namespace, in acme.
+	writesBinding := func(name, role, account string) map[string]any {
+		return map[string]any{
+			"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding",
+			"metadata": map[string]any{"name": name, "namespace": "acme"},
+			"roleRef":  map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": role},
+			"subjects": []any{map[string]any{"kind": "ServiceAccount", "name": account, "namespace": "seabank-authenticator"}},
+		}
+	}
+	withIdentityLabel := func(o map[string]any) map[string]any {
+		o = copyObject(o)
+		setLabel(o, identityLabel, "true")
+		return o
+	}
 	withSpec := func(o map[string]any, k string, v any) map[string]any {
 		o["spec"].(map[string]any)[k] = v
 		return o
@@ -466,6 +482,8 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"RoleBinding of admin to the owner group", roleBinding("acme-owners", "admin", "oidc:/projects/acme/roles/owner")},
 		{"ReferenceGrant", referenceGrant("acme.project-root", "acme", "default", "Group", "GroupMembership")},
 		{"identity ClusterRole", clusterRole(identity, identityRules...)},
+		{"identity ClusterRole with the label that aggregates it", withIdentityLabel(clusterRole(identity, identityRules...))},
+		{"RoleBinding of the writes impersonator's action role", writesBinding("acme-delegated-writes", "delegated-writes-contracts", "delegated-writes")},
 	} {
 		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, "", false)
 	}
@@ -493,6 +511,11 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"identity ClusterRole on serviceaccounts", children, clusterRole(identity, rule("serviceaccounts", "impersonate:user-info", "default"))},
 		{"identity ClusterRole on other userextras", children, clusterRole(identity, rule("userextras/scopes", "impersonate:user-info"))},
 		{"ClusterRole of another name", children, clusterRole("acme-admin", identityRules...)},
+		{"labelled ClusterRole of another name", children, withIdentityLabel(clusterRole("acme-admin", identityRules...))},
+		{"labelled identity ClusterRole of another verb", children, withIdentityLabel(clusterRole(identity, rule("users", "impersonate", "oidc:ann@example.com")))},
+		{"RoleBinding of the action role to another account", children, writesBinding("acme-delegated-writes", "delegated-writes-contracts", "delegated-first-write")},
+		{"RoleBinding of admin to the writes impersonator", children, writesBinding("acme-delegated-writes", "admin", "delegated-writes")},
+		{"RoleBinding of the action role of another name", children, writesBinding("acme-writes", "delegated-writes-contracts", "delegated-writes")},
 	} {
 		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, c.refuse, false)
 	}
@@ -500,6 +523,16 @@ func TestProjectRootPolicies(t *testing.T) {
 	gm := child(kc("GroupMembership", "acme-roles-owner"), "HolosAgent", "acme")
 	setLabel(gm, "kro.run/instance-namespace", "acme")
 	do("KRO writes another instance's GroupMembership", "POST", gm, false, asKRO, "only the children of a ProjectRoot in console.holos.run | only the children of an App, a Claim or a MachinesAPI", false)
+
+	// Only a root's own children of the grants: another instance's
+	// ClusterRole may not carry the label that aggregates into the writes
+	// impersonator's identity, nor its RoleBinding bind that account's
+	// action role.
+	const grantsOnly = "only a ProjectRoot's identity ClusterRole may carry the label"
+	do("KRO labels another instance's ClusterRole to aggregate into the writes identity", "POST", child(withIdentityLabel(clusterRole("project-root-acme-writes-identity", identityRules...)), "Widget", "acme"), false, asKRO, grantsOnly, false)
+	rb := child(writesBinding("acme-delegated-writes", "delegated-writes-contracts", "delegated-writes"), "HolosAgent", "acme")
+	setLabel(rb, "kro.run/instance-namespace", "acme")
+	do("KRO binds the action role for another instance", "POST", rb, false, asKRO, grantsOnly+" | the children of a HolosAgent are", false)
 
 	// KRO adopts nothing of a root's name: an update of a Namespace, or of
 	// any child, that was not the root's, and a delete of a Namespace not

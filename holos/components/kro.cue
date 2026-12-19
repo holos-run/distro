@@ -158,10 +158,13 @@ KRO: {
 	platformCRDs: [if Coder.enabled {Coder.workspace.crd}, if HolosAgent.enabled {HolosAgent.crd}, if ProjectRoot.enabled {ProjectRoot.crd}]
 
 	// bindable are the ClusterRoles a child RoleBinding may bind, which KRO
-	// holds bind on by name: admin, which a namespace's owners get. A
-	// RoleBinding to any other role is refused unless KRO already holds
-	// every permission the role grants.
-	bindable: ["admin"]
+	// holds bind on by name: admin, which a namespace's owners get, and,
+	// on a cluster that names console-project-root, the writes
+	// impersonator's action role, which a ProjectRoot binds in its own
+	// namespace to that account alone (kro-child-guard). A RoleBinding to
+	// any other role is refused unless KRO already holds every permission
+	// the role grants.
+	bindable: ["admin", if ProjectRoot.enabled {DelegatedWrites.roles.writesContracts}]
 
 	// platformNamespaces are the namespaces outside an instance's own that
 	// its children may be written in, each with the resources a child may be

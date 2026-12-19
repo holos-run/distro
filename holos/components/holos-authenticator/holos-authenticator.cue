@@ -692,10 +692,11 @@ holos: spec: tasks: (#FileTasks & {
 		}
 
 		for K, B in DWB {
-			// The Backend's impersonator. No ClusterRole here: it holds no
-			// right until constrained-grants-for-the-two-impersonators binds
-			// it, so until then the API server refuses every request the
-			// Backend forwards, with 403.
+			// The Backend's impersonator. No ClusterRole here: its
+			// constrained grants are the console-project-root component's
+			// (DelegatedWrites.roles), and on a cluster that does not name
+			// it the API server refuses every request the Backend forwards,
+			// with 403.
 			ServiceAccount: (B.impersonator): metadata: namespace: NS
 
 			// The record's names are kubectl's Backend's: the person is

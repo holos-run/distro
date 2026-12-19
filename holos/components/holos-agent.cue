@@ -56,3 +56,13 @@ HolosAgent: {
 	// claim's owners write a HolosAgent in their namespace.
 	adminRole: "\(definition)-admin"
 }
+
+// A HolosAgent is a contract kind (Contracts, components/console-project-root.cue):
+// a project's owners install the agent in their namespace.
+if HolosAgent.enabled {
+	Contracts: (HolosAgent.kind): {
+		group:     HolosAgent.group
+		resource:  HolosAgent.plural
+		adminRole: HolosAgent.adminRole
+	}
+}

@@ -22,7 +22,10 @@ import "list"
 //   - the ConfigMap project, with the owners key, as a ProjectClaim's has,
 //     which only KRO may write (configMapGuard);
 //   - the writes impersonator's identity grant for the project, a
-//     ClusterRole (identityRole), which nothing binds yet (DelegatedWrites).
+//     ClusterRole (identityRole) that aggregates into the writes account's
+//     identity role, and the RoleBinding of that account's action role in
+//     the namespace (writesBinding): the constrained grants of
+//     DelegatedWrites.roles.
 //
 // The ResourceGraphDefinition, and the policies of who writes a root and
 // which names it may take, are the console-project-root component's
@@ -83,6 +86,7 @@ ProjectRoot: {
 		roleBinding:    "%s-\(role)s"
 		referenceGrant: "%s.project-root"
 		identityRole:   "project-root-%s-writes-identity"
+		writesBinding:  "%s-delegated-writes"
 	}
 
 	// maxOwners is the most owners a root lists: the identity ClusterRole
@@ -149,18 +153,18 @@ ProjectRoot: {
 
 // DelegatedWrites names the accounts and the groups the delegated writes are
 // made with (the Delegated_Writes planning project, sections 4, 5 and 7),
-// which the project root's policies and children name. None of them exists
-// on a cluster yet: the-authenticator-backends-for-delegated-writes makes the
-// two impersonator accounts, and the platform broker its own. They are here,
-// in one place, so that those items fill each in and every policy and child
-// that names one follows. Until then a policy that admits one of them admits
-// nobody, and the identity grant binds nobody.
+// which the project root's policies and children name, and the constrained
+// grants of the two impersonators. The authenticator makes the two
+// impersonator accounts where the cluster turns delegated writes on
+// (components/holos-authenticator), and the platform broker its own; where
+// an account does not exist, a policy that admits it admits nobody, and a
+// binding to it grants nobody anything.
 DelegatedWrites: {
 	// writes is the writes Backend's impersonator account, which may name a
 	// project's owners in its owner group, by the identity grant each root
-	// renders (ProjectRoot.names.identityRole). The binding of each grant to
-	// it is constrained-grants-for-the-two-impersonators', once the account
-	// exists.
+	// renders (ProjectRoot.names.identityRole), aggregated into
+	// roles.writesIdentity, and act as them on the contract kinds alone, in
+	// the root's namespace alone (roles.writesContracts).
 	writes: username: "system:serviceaccount:\(PlatformAuthenticator.namespace):\(PlatformAuthenticator.delegatedWrites.writes.impersonator)"
 
 	// firstWrite is the first-write Backend's impersonator account, which
@@ -221,9 +225,67 @@ DelegatedWrites: {
 		"delegated.holos.run/request-id": "holos_request_id"
 	}
 
+	// roles are the ClusterRoles of the two impersonators' constrained
+	// grants (constrained-grants-for-the-two-impersonators), which the
+	// console-project-root component renders and binds:
+	//
+	//   - writesIdentity is the writes account's identity grant on the whole
+	//     cluster, a ClusterRole that aggregates every root's identity role
+	//     (ProjectRoot.names.identityRole) by identityLabel, bound to the
+	//     writes account. A root's identity role is a child KRO writes and
+	//     binds nothing itself, so KRO needs no bind on it, and a root's
+	//     owners reach the writes account's identity grant only while the
+	//     root lists them.
+	//   - writesContracts is the writes account's action grant, the
+	//     constrained verbs impersonate-on:user-info:<verb> on each contract
+	//     kind (Contracts), which each root binds to the writes account in
+	//     its own namespace alone (ProjectRoot.names.writesBinding).
+	//   - firstWrite is the first-write account's grant, identity and action
+	//     in one ClusterRole: any user, the claimers group and the extras,
+	//     and impersonate-on:user-info:create on the ProjectRoot alone.
+	//   - claimer is what a person in the claimers group may do as
+	//     themselves, impersonated: create a ProjectRoot, which
+	//     project-root-writers holds to one whose first owner they are.
+	roles: {
+		writesIdentity:  "delegated-writes-identity"
+		writesContracts: "delegated-writes-contracts"
+		firstWrite:      "delegated-first-write"
+		claimer:         "project-root-claimer"
+	}
+
+	// identityLabel is the label by which roles.writesIdentity aggregates
+	// each root's identity role. kro-child-guard lets KRO put it on a
+	// root's identity role alone (components/kro).
+	identityLabel: "console.holos.run/aggregate-to-delegated-writes-identity"
+
+	// verbs are the request verbs the writes account may make as an owner
+	// on a contract kind, each granted as impersonate-on:user-info:<verb>,
+	// since constrained impersonation has no wildcard: create, get, patch,
+	// which server-side apply sends, and delete (interview Q8).
+	verbs: ["create", "get", "patch", "delete"]
+
 	// deleters are the groups whose members may delete a root, beside the
 	// broker: the site's owners, and system:masters, the cluster's
 	// break-glass credential. Deleting a root deletes its namespace and
 	// everything in it.
 	deleters: [(PlatformAuthenticator.#Group & {claim: Keycloak.groups.owners.path}).out, "system:masters"]
+}
+
+// Contracts are the contract kinds of the platform (Platform_Broker, section
+// 3): namespaced kinds that a distro package ships, a CRD with its
+// controller or a KRO definition, whose instances a project's owners write
+// and the platform broker writes for them as the person who asked
+// (Delegated_Writes, interview Q8). A component declares each kind it
+// ships, on a cluster that serves it, by its resource in its API group,
+// with the ClusterRole that aggregates its write into admin: an impersonated
+// owner is authorized as themselves, so a contract kind that admin does not
+// write is refused even with the writes account's grant
+// (DelegatedWrites.roles.writesContracts). Nothing but these kinds is
+// delegated: a ConfigMap, a Secret or a RoleBinding in a project's
+// namespace is not.
+Contracts: [KIND=string]: {
+	kind:      KIND
+	group:     string
+	resource:  string
+	adminRole: string
 }

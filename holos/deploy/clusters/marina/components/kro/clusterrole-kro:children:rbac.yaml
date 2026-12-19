@@ -16,6 +16,7 @@ rules:
   - rbac.authorization.k8s.io
   resourceNames:
   - admin
+  - delegated-writes-contracts
   resources:
   - clusterroles
   verbs:

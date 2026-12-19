@@ -274,10 +274,18 @@ spec:
       object.roleRef.name == ''admin'' && size(object.?subjects.orValue([])) == 1
       && object.subjects[0].kind == ''Group'' && object.subjects[0].name == ''oidc:/projects/''
       + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''') +
-      ''/roles/owner''))) || (variables.ns == ''keycloak'' && (request.resource.group
-      == ''security.holos.run'' && request.resource.resource == ''referencegrants'')
-      && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      + ''.project-root'' && (!(request.operation != ''DELETE'') || (size(object.spec.?from.orValue([]))
+      ''/roles/owner''))) || ((variables.namespaced && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
+      && (request.resource.group == ''rbac.authorization.k8s.io'' && request.resource.resource
+      == ''rolebindings'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''-delegated-writes'' && (!(request.operation != ''DELETE'') || (object.roleRef.apiGroup
+      == ''rbac.authorization.k8s.io'' && object.roleRef.kind == ''ClusterRole'' &&
+      object.roleRef.name == ''delegated-writes-contracts'' && size(object.?subjects.orValue([]))
+      == 1 && object.subjects[0].kind == ''ServiceAccount'' && object.subjects[0].?namespace.orValue('''')
+      == ''seabank-authenticator'' && object.subjects[0].name == ''delegated-writes'')))
+      || (variables.ns == ''keycloak'' && (request.resource.group == ''security.holos.run''
+      && request.resource.resource == ''referencegrants'') && request.name == ''''
+      + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''') +
+      ''.project-root'' && (!(request.operation != ''DELETE'') || (size(object.spec.?from.orValue([]))
       == 2 && [''Group'', ''GroupMembership''].all(k, object.spec.from.exists(f, f.?group.orValue('''')
       == ''keycloak.holos.run'' && f.?kind.orValue('''') == k && f.?namespace.orValue('''')
       == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')))
@@ -300,7 +308,8 @@ spec:
       ''/'' : '''') + request.name + '': the children of a ProjectRoot are the Namespace
       of its name, labelled console.holos.run/project-root; in that namespace its
       owner group\''s Group and GroupMembership of the realm\''s Instance, its RoleBinding
-      of admin to the owner group alone and its ConfigMap project; its ReferenceGrant
+      of admin to the owner group alone, its RoleBinding of delegated-writes-contracts
+      to the writes impersonator alone and its ConfigMap project; its ReferenceGrant
       in keycloak from those two kinds there to the realm\''s Instance; and its identity
       ClusterRole of impersonate:user-info alone on its owners, its owner group and
       the delegated writes\'' userextras, each named for the root, and each already
@@ -317,6 +326,25 @@ spec:
       ''/'' : '''') + request.name + '': only the Namespace a ProjectRoot makes may
       carry the label console.holos.run/project-root, with the root\''s name'''
     reason: Forbidden
+  - expression: request.operation == 'DELETE' || (request.resource.resource == 'clusterroles'
+      && (!object.metadata.?labels[?'console.holos.run/aggregate-to-delegated-writes-identity'].hasValue()
+      || ((object.metadata.?labels[?'kro.run/instance-kind'].orValue('') == 'ProjectRoot'
+      && object.metadata.?labels[?'kro.run/instance-group'].orValue('') == 'console.holos.run'
+      && object.metadata.?labels[?'kro.run/instance-name'].orValue('') != '') && request.name
+      == 'project-root-' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
+      + '-writes-identity'))) || (request.resource.resource == 'rolebindings' && (object.roleRef.name
+      != 'delegated-writes-contracts' || ((object.metadata.?labels[?'kro.run/instance-kind'].orValue('')
+      == 'ProjectRoot' && object.metadata.?labels[?'kro.run/instance-group'].orValue('')
+      == 'console.holos.run' && object.metadata.?labels[?'kro.run/instance-name'].orValue('')
+      != '') && request.name == '' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
+      + '-delegated-writes'))) || (request.resource.resource != 'clusterroles' &&
+      request.resource.resource != 'rolebindings')
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': only a ProjectRoot\''s identity ClusterRole
+      may carry the label console.holos.run/aggregate-to-delegated-writes-identity,
+      and only a ProjectRoot\''s RoleBinding of its own name may bind delegated-writes-contracts'''
+    reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'clusterroles'
       || (!has(object.aggregationRule) && !(has(object.metadata.labels) && object.metadata.labels.exists(k,
       k.startsWith('rbac.authorization.k8s.io/aggregate-to-') || k.startsWith('rbac.kro.run/'))))
@@ -326,11 +354,11 @@ spec:
       or be aggregated'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'rolebindings'
-      || (object.roleRef.kind == 'ClusterRole' && object.roleRef.name in ["admin"])
+      || (object.roleRef.kind == 'ClusterRole' && object.roleRef.name in ["admin","delegated-writes-contracts"])
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
       ''/'' : '''') + request.name + '': a RoleBinding KRO writes binds one of the
-      ClusterRoles admin alone'''
+      ClusterRoles admin, delegated-writes-contracts alone'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'namespaces'
       || !(has(object.metadata.labels) && object.metadata.labels.exists(k, k.startsWith('pod-security.kubernetes.io/')
