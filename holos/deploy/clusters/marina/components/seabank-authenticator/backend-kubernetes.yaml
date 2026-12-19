@@ -7,6 +7,8 @@ spec:
   groupMapping:
     anyOf:
     - oidc:/platform/owners
+    noneOf:
+    - oidc:/projects/claimers
   groupsHeaderSeparator: '|'
   host: k8s.marina.bank.internal
   oidc:

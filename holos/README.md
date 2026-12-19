@@ -3434,6 +3434,77 @@ takes this path:
   appends to a client's own `X-Forwarded-For` and the API server records
   every entry in `sourceIPs`.
 
+#### Delegated writes
+
+From 0.26.0, a cluster that sets `delegatedWrites.enabled` in
+`clusters.cue` (`PlatformAuthenticator.delegatedWrites`) has two more
+`Backend`s, for the delegated writes of the Delegated_Writes planning
+project: the platform broker presents a delegation record, an EdDSA JWT the
+Holos Console signs, as its bearer token, and the `Backend` impersonates the
+person it names. It is off everywhere, and `cue vet` refuses it on an older
+release or with the example audience.
+
+- **`delegated-writes`**, on `k8s-delegated-writes.seabank-authenticator.svc`
+  and port 8444, takes a record whose `holos_purpose` is `contract-write` or
+  `contract-delete` (`oidc.requiredClaims`). Its allowlist forwards a
+  project's owner group, `oidc:/projects/<project>/roles/owner`, only by a
+  `GroupGrant` `<project>.delegated-writes`, which `app-groupgrants` admits
+  only with that one group, on a cluster that serves the `ProjectRoot`;
+  its own `anyOf` is one group nobody carries, so the list is never empty.
+- **`delegated-first-write`**, on
+  `k8s-delegated-first-write.seabank-authenticator.svc` and port 8445, takes
+  a `first-write` record and forwards the claimers group,
+  `oidc:/projects/claimers`, alone. No `GroupGrant` may name it.
+
+The claimers group reaches the cluster through the first-write `Backend`
+alone: where the cluster serves the `ProjectRoot` or has these `Backend`s,
+`kubernetes` and `secrets-manager` drop it (`noneOf`). No project or root
+may be named `claimers`, or `holos-broker`, the broker's namespace, whose
+pods alone reach ports 8444 and 8445 (`Projects.reserved`).
+
+Each is built as the Secrets Manager's: its own impersonator, the
+ServiceAccount of its name, which holds no right until
+constrained-grants-for-the-two-impersonators binds it; its own `Service`,
+`Certificate`, listener on the `k8s` Gateway and `DENY`
+`AuthorizationPolicy`; and a `NetworkPolicy` that admits only the broker's
+pods, in `holos-broker` with `app.kubernetes.io/name: holos-broker`
+(`DelegatedWrites.broker`), to its port. The `secrets-manager` policy leaves
+every port but the three restricted ones open; on a cluster without it, the
+`NetworkPolicy` `k8s-open-ports` does. Both name the person
+`oidc:<email>`, with `email_verified` required and `requirePrefix`, never
+forward `/platform/owners`, and map the record's `holos_project`,
+`holos_kind`, `holos_name` and `holos_request_id` to the extras
+`delegated.holos.run/project`, `kind`, `name` and `request-id`, which the
+header carries as `Impersonate-Extra-delegated.holos.run%2F<key>`.
+
+Two site values, under `delegatedWrites` in the cluster's entry, set the
+issuer and the audience: `issuer`, the console's URL,
+`https://console.holos.build` by default, and `audience`, the identifier
+the console's Cluster page shows,
+`organizations/<organization>/clusters/<cluster>`, which is each
+`Backend`'s `oidc.clientID`. The default audience is an example. Set it in
+the site directory (`docs/sites.md`).
+
+**Egress.** Each `Backend` fetches the console's discovery document and keys
+over HTTPS, so the authenticator's pods, in `seabank-authenticator`, must
+reach the issuer's host on 443: check it before turning a cluster on.
+Where egress is blocked, each `Backend` stays `Programmed=False` with reason
+`DiscoveryFailed`, and the manager refuses every record at its host:
+
+```bash
+kubectl -n seabank-authenticator get backend delegated-writes delegated-first-write \
+  -o jsonpath='{range .items[*]}{.metadata.name} {.status.conditions[?(@.type=="Programmed")].reason}{"\n"}{end}'
+```
+
+A refused record is the same 401 whatever the cause. The manager logs each
+refusal at its default level, `denying request: token refused`, with the
+host and a `reason`, such as `token_expired`, `wrong_audience` or
+`required_claim`:
+
+```bash
+kubectl -n seabank-authenticator logs deploy/seabank-authenticator | grep 'token refused'
+```
+
 #### Logging in with kubectl
 
 From a machine that trusts the private root (The private CA, above), with

@@ -20,9 +20,9 @@ spec:
                 - projectroots
                 - projectroots/status
     validations:
-        - expression: request.operation != 'CREATE' || variables.status || ('oidc:/platform/delegated/claimers' in variables.groups && size(object.spec.?owners.orValue([])) > 0 && 'oidc:' + object.spec.?owners.orValue([])[0] == variables.user)
-          message: Only a person in the group oidc:/platform/delegated/claimers may create a ProjectRoot, as its first owner.
-          messageExpression: '''oidc:/platform/delegated/claimers'' in variables.groups ? variables.user + '' may create '' + variables.what + '' only as its first owner: the first of spec.owners is '' + (size(object.spec.?owners.orValue([])) > 0 ? object.spec.?owners.orValue([])[0] : ''missing'') + '', and '' + variables.user + '' is not oidc:'' + (size(object.spec.?owners.orValue([])) > 0 ? object.spec.?owners.orValue([])[0] : ''<email>'') + ''.'' : ''Only a person in the group oidc:/platform/delegated/claimers, through the first-write Backend, may create '' + variables.what + '', and '' + variables.user + '' is not in it.'''
+        - expression: request.operation != 'CREATE' || variables.status || ('oidc:/projects/claimers' in variables.groups && size(object.spec.?owners.orValue([])) > 0 && 'oidc:' + object.spec.?owners.orValue([])[0] == variables.user)
+          message: Only a person in the group oidc:/projects/claimers may create a ProjectRoot, as its first owner.
+          messageExpression: '''oidc:/projects/claimers'' in variables.groups ? variables.user + '' may create '' + variables.what + '' only as its first owner: the first of spec.owners is '' + (size(object.spec.?owners.orValue([])) > 0 ? object.spec.?owners.orValue([])[0] : ''missing'') + '', and '' + variables.user + '' is not oidc:'' + (size(object.spec.?owners.orValue([])) > 0 ? object.spec.?owners.orValue([])[0] : ''<email>'') + ''.'' : ''Only a person in the group oidc:/projects/claimers, through the first-write Backend, may create '' + variables.what + '', and '' + variables.user + '' is not in it.'''
           reason: Forbidden
         - expression: request.operation != 'CREATE' || variables.status || object.spec.?ownersRevision.orValue(0) == 0
           message: A ProjectRoot is created with ownersRevision 0.

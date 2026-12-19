@@ -275,4 +275,61 @@ PlatformAuthenticator: {
 		port:         8443
 		certificate:  service
 	}
+
+	// delegatedWrites are the two Backends of delegated writes (the
+	// Delegated_Writes planning project, sections 4 and 5): the platform
+	// broker presents a delegation record, a JWT the Holos Console signs, as
+	// its bearer token, and the Backend verifies it against the console's
+	// keys, found by OIDC discovery, and impersonates the person it names.
+	// writes is for a contract write or delete as an owner of a project,
+	// and firstWrite for the first write of a project, the creation of its
+	// ProjectRoot, as a person in the claimers group. Each has its own
+	// impersonator, host, listener, port, Certificate, NetworkPolicy and
+	// deny rule, as secretsManager has, since a Backend is chosen by host
+	// alone and only the broker's pods may reach either.
+	//
+	// released is whether the pinned release has oidc.requiredClaims and
+	// extra keys with a '/', 0.26.0 and later: without the first a record
+	// for one Backend would be accepted by the other, and without the second
+	// the Backend refuses DelegatedWrites.extras. enabled is the cluster's
+	// own switch, Cluster.delegatedWrites.enabled, which cue vet refuses on
+	// an older release (clusters.cue). Neither Backend grants anything by
+	// itself: their impersonators hold no rights until
+	// constrained-grants-for-the-two-impersonators binds them.
+	//
+	//   - backend is each Backend's name, which is also its impersonator's,
+	//     the names DelegatedWrites gives the accounts
+	//     (components/console-project-root.cue).
+	//   - service, host, url, listener, port and certificate are as
+	//     secretsManager's, each a port of its own on the same Gateway.
+	//   - purposes are the record's holos_purpose values the Backend takes
+	//     (oidc.requiredClaims), so a record for one is refused at the other,
+	//     and an owner-change record at both.
+	delegatedWrites: {
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
+		released: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 26
+		enabled:  released && Cluster.delegatedWrites.enabled
+
+		writes: #DelegatedBackend & {
+			backend: "delegated-writes"
+			port:    8444
+			purposes: ["contract-write", "contract-delete"]
+		}
+		firstWrite: #DelegatedBackend & {
+			backend: "delegated-first-write"
+			port:    8445
+			purposes: ["first-write"]
+		}
+	}
+	#DelegatedBackend: {
+		backend:      string
+		impersonator: backend
+		service:      "k8s-\(backend)"
+		host:         "\(service).\(Self.namespace).svc"
+		url:          "https://\(host)"
+		listener:     backend
+		port:         int
+		certificate:  service
+		purposes: [...string] & [_, ...]
+	}
 }

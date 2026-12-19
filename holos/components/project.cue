@@ -296,6 +296,17 @@ Projects: {
 		// in.
 		(Temporal.authorization.systemNamespace): true
 
+		// The delegated writes' names (DelegatedWrites,
+		// components/console-project-root.cue), on every cluster. The
+		// broker's namespace: a project of that name would own the broker's
+		// ServiceAccount and pods, and so the only pods the delegated
+		// writes' Backends admit (PlatformAuthenticator.delegatedWrites).
+		// And claimers, the project whose groups would read as the claimers
+		// group's, /projects/claimers, which admits the first write of any
+		// project.
+		(DelegatedWrites.broker.namespace): true
+		claimers:                           true
+
 		// api, on every cluster. A cluster's named API endpoint is api.<cluster>.
 		// <domain> (marina's is api.marina.bank.internal), and its router line
 		// answers that name and every name under it with the control plane, so

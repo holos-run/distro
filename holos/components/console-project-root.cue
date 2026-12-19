@@ -161,33 +161,65 @@ DelegatedWrites: {
 	// renders (ProjectRoot.names.identityRole). The binding of each grant to
 	// it is constrained-grants-for-the-two-impersonators', once the account
 	// exists.
-	writes: username: "system:serviceaccount:\(PlatformAuthenticator.namespace):delegated-writes"
+	writes: username: "system:serviceaccount:\(PlatformAuthenticator.namespace):\(PlatformAuthenticator.delegatedWrites.writes.impersonator)"
 
 	// firstWrite is the first-write Backend's impersonator account, which
 	// may name any person in the claimers group and only create a root.
-	firstWrite: username: "system:serviceaccount:\(PlatformAuthenticator.namespace):delegated-first-write"
+	firstWrite: username: "system:serviceaccount:\(PlatformAuthenticator.namespace):\(PlatformAuthenticator.delegatedWrites.firstWrite.impersonator)"
 
 	// claimers is the one group the first-write Backend forwards, as the
 	// impersonated person carries it: who may create a root, as themselves,
-	// first owner. It exists only as a name the Backend forwards, never a
-	// Keycloak group.
-	claimers: "\(PlatformAuthenticator.groupsPrefix)/platform/delegated/claimers"
+	// first owner. It is the group a first-write record carries,
+	// ClaimersGroup of holos-run/api's delegation package, /projects/claimers,
+	// with the groups prefix. It has two path segments where a project
+	// role's group has four, so no project's group is ever it. It exists
+	// only as a name the Backend forwards, never a Keycloak group.
+	claimers: "\(PlatformAuthenticator.groupsPrefix)/projects/claimers"
+
+	// ownerGroup is the group of a project's owners as a record carries it,
+	// OwnerGroup of the delegation package, /projects/<project>/roles/owner,
+	// with the groups prefix: the one group the writes Backend forwards for
+	// a project, by a GroupGrant <project>.delegated-writes
+	// (components/project/app_admission.cue).
+	#ownerGroup: {
+		project: string
+		out:     "\(PlatformAuthenticator.groupsPrefix)/projects/\(project)/roles/owner"
+	}
+
+	// nobody is the one entry of the writes Backend's own
+	// groupMapping.anyOf: a group no record carries and no binding names.
+	// The list must never be empty, which would forward every group a
+	// record names, /platform/owners included (interview Q4), and the
+	// project owner groups come only from GroupGrants, which widen a
+	// non-empty list alone.
+	nobody: "\(PlatformAuthenticator.groupsPrefix)/platform/delegated/nobody"
 
 	// broker is the platform broker's own account, which alone changes a
 	// root's owners and ownersRevision, as itself
 	// (owners-kept-in-step-by-signed-changes).
-	broker: username: "system:serviceaccount:holos-broker:holos-broker"
+	broker: {
+		namespace: "holos-broker"
+		username:  "system:serviceaccount:\(namespace):holos-broker"
+		// labels select the broker's pods, the only pods the two Backends'
+		// NetworkPolicies admit (components/holos-authenticator). The
+		// platform broker's component must label its pods so.
+		labels: "app.kubernetes.io/name": "holos-broker"
+	}
 
 	// extras are the keys of the impersonation extras the writes Backend
 	// sends, which tie a request to the one object its record names
 	// (interview Q13, admission-policies-for-pairing-and-binding). The
-	// identity grant lets the writes account set them.
-	extras: [
-		"delegated.holos.run/project",
-		"delegated.holos.run/kind",
-		"delegated.holos.run/name",
-		"delegated.holos.run/request-id",
-	]
+	// identity grant lets the writes account set them. claims are the
+	// record's claims each is read from, the delegation package's
+	// ClaimProject, ClaimKind, ClaimName and ClaimRequestID, which each
+	// Backend's oidc.extra maps (components/holos-authenticator).
+	extras: [for K, _ in claims {K}]
+	claims: {
+		"delegated.holos.run/project":    "holos_project"
+		"delegated.holos.run/kind":       "holos_kind"
+		"delegated.holos.run/name":       "holos_name"
+		"delegated.holos.run/request-id": "holos_request_id"
+	}
 
 	// deleters are the groups whose members may delete a root, beside the
 	// broker: the site's owners, and system:masters, the cluster's
