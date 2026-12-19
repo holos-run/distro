@@ -21,6 +21,9 @@ import "list"
 //     GroupMembership name the realm's Instance;
 //   - the ConfigMap project, with the owners key, as a ProjectClaim's has,
 //     which only KRO may write (configMapGuard);
+//   - the GroupGrant <name>.delegated-writes in the authenticator's
+//     namespace, which lets the delegated writes' Backend forward the
+//     owner group, the one group a record for the project carries;
 //   - the writes impersonator's identity grant for the project, a
 //     ClusterRole (identityRole) that aggregates into the writes account's
 //     identity role, and the RoleBinding of that account's action role in
@@ -87,6 +90,7 @@ ProjectRoot: {
 		referenceGrant: "%s.project-root"
 		identityRole:   "project-root-%s-writes-identity"
 		writesBinding:  "%s-delegated-writes"
+		groupGrant:     "%s.\(PlatformAuthenticator.delegatedWrites.writes.backend)"
 	}
 
 	// maxOwners is the most owners a root lists: the identity ClusterRole

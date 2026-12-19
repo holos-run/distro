@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "4bc84f3c75f659eda37c236a3fa3ebdb4e30bceb31b792f9d38e14e8da92050e",
+  "tree": "480bcc29edb13443c1826e9e3efc17749ae20f2bb38a78c269f2b5f5b31105dc",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -6902,7 +6902,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-kro-app-kinds-guard.yaml",
       "digest": {
-        "sha256": "f62a94ce4385026619f4868bc556bc74df92be55b7c9d1ea354bc39655e99207"
+        "sha256": "1f84c09674e72c2ba5a5f0ebc8a5a277902e178f4db7abad1b3ad4fd6710eeb4"
       },
       "component": "marina:app-definition",
       "task": "marina:app-definition:slice"
@@ -9246,7 +9246,7 @@
     {
       "path": "clusters/marina/components/console-project-root/resourcegraphdefinition-project-root.yaml",
       "digest": {
-        "sha256": "8fdd13aec80c8c9f24f247ce5da346b972f3659c75f56bf6f8be7c4c7d2a5f23"
+        "sha256": "c63ef3182e50583f7694e3b635a59c2f4267238b610bdb700e2c3040d0dd8626"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -11822,7 +11822,7 @@
     {
       "path": "clusters/marina/components/kro/clusterrole-kro:children.yaml",
       "digest": {
-        "sha256": "aa35ace7ce0c2050cc931275f9f599bb9312a023f2703bb4dc4ea820cec3c5b1"
+        "sha256": "da365a3fd9c0ebdd69c421d8d3c6c7fc0001c9e13e5866583011d3a845b2998d"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -11926,7 +11926,7 @@
     {
       "path": "clusters/marina/components/kro/validatingadmissionpolicy-kro-child-guard.yaml",
       "digest": {
-        "sha256": "614c8df74db0be728075bbbd859b266544fb4b057be4abd0ebc8c0e35547488a"
+        "sha256": "dc7bc7e6e188f2e43e4b2efea974cb269169112e13790a08856e49f37e841cc4"
       },
       "component": "marina:kro",
       "task": "marina:kro:slice"
@@ -16086,7 +16086,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/customresourcedefinition-backends.authenticator.holos.run.yaml",
       "digest": {
-        "sha256": "ff4325acbabb58783de80611f8f520b7eb0ae804e0220e86e9f8d1153b5612e6"
+        "sha256": "4d02111e35c760dfd04c5ef1916fbdbe54b746e6dd0c32a8882cb61ee7982ded"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -16102,7 +16102,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/deployment-seabank-authenticator.yaml",
       "digest": {
-        "sha256": "d71c4565f0205d9064e04c8a4f532bb0073511a5058f84e1c8cc3e0c75ef97a2"
+        "sha256": "e45db6c128762d1eaae79dae29d8078d612bc82992a43127ed3eb7a416fc3670"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"

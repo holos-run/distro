@@ -40,16 +40,6 @@ spec:
                 - deployments
                 - statefulsets
             - apiGroups:
-                - authenticator.holos.run
-              apiVersions:
-                - '*'
-              operations:
-                - CREATE
-                - UPDATE
-                - DELETE
-              resources:
-                - groupgrants
-            - apiGroups:
                 - cert-manager.io
               apiVersions:
                 - '*'

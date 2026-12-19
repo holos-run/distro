@@ -250,6 +250,28 @@ _Resources: #Resources & {
 					}
 				},
 				{
+					// The owner group, as the delegated writes' Backend
+					// forwards it: its allowlist holds no project's group of
+					// its own, so the root grants its owner group alone
+					// (app-groupgrants holds the name and the group). It is
+					// in the authenticator's namespace, where the Backend is.
+					id: "writesGroupGrant"
+					template: {
+						apiVersion: "authenticator.holos.run/v1alpha1"
+						kind:       "GroupGrant"
+						metadata: {
+							name: (Named & {in: R.names.groupGrant}).out
+							namespace: PA.namespace
+							// After the Namespace, and removed before it.
+							annotations: "\(R.orderAnnotation)projectNamespace": NS
+						}
+						spec: {
+							backendRef: name: PA.delegatedWrites.writes.backend
+							groups: [OwnerSubject]
+						}
+					}
+				},
+				{
 					// The writes impersonator's action grant in this
 					// project's namespace, and in no other: the constrained
 					// verbs on the contract kinds

@@ -123,6 +123,20 @@ spec:
                     - userextras/delegated.holos.run/request-id
                   verbs:
                     - impersonate:user-info
+        - id: writesGroupGrant
+          template:
+            apiVersion: authenticator.holos.run/v1alpha1
+            kind: GroupGrant
+            metadata:
+                annotations:
+                    console.holos.run/after-projectNamespace: ${projectNamespace.metadata.name}
+                name: ${schema.metadata.name}.delegated-writes
+                namespace: seabank-authenticator
+            spec:
+                backendRef:
+                    name: delegated-writes
+                groups:
+                    - oidc:/projects/${schema.metadata.name}/roles/owner
         - id: writesBinding
           template:
             apiVersion: rbac.authorization.k8s.io/v1
