@@ -52,6 +52,7 @@ func TestProjectRootRender(t *testing.T) {
 		"projectConfigMap": "ConfigMap",
 		"writesIdentity":   "ClusterRole",
 		"writesBinding":    "RoleBinding",
+		"writesGroupGrant": "GroupGrant",
 	}
 	resources := field(rgd, "spec", "resources").([]any)
 	if len(resources) != len(want) {
@@ -167,7 +168,7 @@ func TestProjectRootPolicies(t *testing.T) {
 	s := startAPIServer(t, assets)
 
 	kroObjs := committed(t, "kro")
-	for _, o := range ofKind(append(append([]map[string]any{}, kroObjs...), committed(t, "seabank-controller")...), "CustomResourceDefinition") {
+	for _, o := range ofKind(append(append(append([]map[string]any{}, kroObjs...), committed(t, "seabank-controller")...), committed(t, "seabank-authenticator")...), "CustomResourceDefinition") {
 		s.create(o)
 	}
 	s.create(map[string]any{
@@ -176,7 +177,7 @@ func TestProjectRootPolicies(t *testing.T) {
 		"roleRef":  map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "cluster-admin"},
 		"subjects": []any{map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "system:authenticated"}},
 	})
-	for _, ns := range []string{"kro", "keycloak", "plain"} {
+	for _, ns := range []string{"kro", "keycloak", "plain", "seabank-authenticator"} {
 		s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}})
 	}
 	var policies []map[string]any
@@ -448,6 +449,13 @@ func TestProjectRootPolicies(t *testing.T) {
 			"subjects": []any{map[string]any{"kind": "ServiceAccount", "name": account, "namespace": "seabank-authenticator"}},
 		}
 	}
+	groupGrant := func(name, backend string, groups ...any) map[string]any {
+		return map[string]any{
+			"apiVersion": "authenticator.holos.run/v1alpha1", "kind": "GroupGrant",
+			"metadata": map[string]any{"name": name, "namespace": "seabank-authenticator"},
+			"spec":     map[string]any{"backendRef": map[string]any{"name": backend}, "groups": groups},
+		}
+	}
 	withIdentityLabel := func(o map[string]any) map[string]any {
 		o = copyObject(o)
 		setLabel(o, identityLabel, "true")
@@ -484,6 +492,7 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"identity ClusterRole", clusterRole(identity, identityRules...)},
 		{"identity ClusterRole with the label that aggregates it", withIdentityLabel(clusterRole(identity, identityRules...))},
 		{"RoleBinding of the writes impersonator's action role", writesBinding("acme-delegated-writes", "delegated-writes-contracts", "delegated-writes")},
+		{"GroupGrant of the owner group for the delegated writes", groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner")},
 	} {
 		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, "", false)
 	}
@@ -516,6 +525,10 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"RoleBinding of the action role to another account", children, writesBinding("acme-delegated-writes", "delegated-writes-contracts", "delegated-first-write")},
 		{"RoleBinding of admin to the writes impersonator", children, writesBinding("acme-delegated-writes", "admin", "delegated-writes")},
 		{"RoleBinding of the action role of another name", children, writesBinding("acme-writes", "delegated-writes-contracts", "delegated-writes")},
+		{"GroupGrant of another group", children, groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/editor")},
+		{"GroupGrant of two groups", children, groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner", "oidc:/platform/owners")},
+		{"GroupGrant for kubectl's Backend", children, groupGrant("acme.delegated-writes", "kubernetes", "oidc:/projects/acme/roles/owner")},
+		{"GroupGrant of another root's name", children, groupGrant("other.delegated-writes", "delegated-writes", "oidc:/projects/other/roles/owner")},
 	} {
 		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, c.refuse, false)
 	}
@@ -533,6 +546,8 @@ func TestProjectRootPolicies(t *testing.T) {
 	rb := child(writesBinding("acme-delegated-writes", "delegated-writes-contracts", "delegated-writes"), "HolosAgent", "acme")
 	setLabel(rb, "kro.run/instance-namespace", "acme")
 	do("KRO binds the action role for another instance", "POST", rb, false, asKRO, grantsOnly+" | the children of a HolosAgent are", false)
+	gg := child(groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner"), "Widget", "acme")
+	do("KRO writes a GroupGrant for another instance", "POST", gg, false, asKRO, grantsOnly, false)
 
 	// KRO adopts nothing of a root's name: an update of a Namespace, or of
 	// any child, that was not the root's, and a delete of a Namespace not

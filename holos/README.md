@@ -3449,8 +3449,8 @@ release or with the example audience.
   `contract-delete` (`oidc.requiredClaims`). Its allowlist forwards a
   project's owner group, `oidc:/projects/<project>/roles/owner`, only by a
   `GroupGrant` `<project>.delegated-writes`, which `app-groupgrants` admits
-  only with that one group, on a cluster that serves the `ProjectRoot`;
-  its own `anyOf` is one group nobody carries, so the list is never empty.
+  only with that one group, on a cluster that serves the `ProjectRoot`, and
+  which each `ProjectRoot` renders for itself; its own `anyOf` is one group nobody carries, so the list is never empty.
 - **`delegated-first-write`**, on
   `k8s-delegated-first-write.seabank-authenticator.svc` and port 8445, takes
   a `first-write` record and forwards the claimers group,
@@ -7394,7 +7394,9 @@ the providers break a rule of `apps.#Check`.
   impersonator's identity grant, labelled to aggregate into
   `delegated-writes-identity`; and the `RoleBinding`
   `<name>-delegated-writes` of `delegated-writes-contracts` to the writes
-  impersonator (Delegated writes, above). It has no
+  impersonator (Delegated writes, above); and the `GroupGrant`
+  `<name>.delegated-writes` in `seabank-authenticator`, which lets the
+  delegated writes' `Backend` forward the owner group. It has no
   `Claim` child and needs neither machines-api nor Substrate. It is
   cluster-scoped because it makes a Namespace of its own name.
   `project-root-writers` lets only a person in the claimers group create a

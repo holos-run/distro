@@ -58,6 +58,18 @@ rules:
   - patch
   - delete
 - apiGroups:
+  - authenticator.holos.run
+  resources:
+  - groupgrants
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
   - ""
   resources:
   - pods

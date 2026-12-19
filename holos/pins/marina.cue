@@ -89,8 +89,8 @@ pins: marina: {
 	// shared lists drop the claims' entries and the claims drop the atespace
 	// hook Job (pins.cue).
 	holosAuthenticator: {
-		version:         "0.25.1"
-		digest:          "sha256:785901ea6ec62f7db82fd818a5667bec5e26d1ca4299b33f69507805fbd8e1cf"
+		version:         "0.26.0"
+		digest:          "sha256:6dae0c76c1a120e11c93bd9312da27d4bdafee575a4a274cd5cccd15806a4aca"
 		groupGrantsOnly: true
 	}
 
