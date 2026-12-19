@@ -1,0 +1,42 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-root-names
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - console.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+              resources:
+                - projectroots
+    validations:
+        - expression: variables.name.matches('^[a-z0-9]+(-[a-z0-9]+)*$')
+          message: A project's name is lower-case letters and digits, with single dashes between them.
+          messageExpression: '''The name '' + variables.name + '' is not a project name: use lower-case letters and digits, with single dashes between them.'''
+          reason: Invalid
+        - expression: size(variables.name) >= 2 && size(variables.name) <= 54
+          message: A project's name is 2 to 54 characters long.
+          messageExpression: '''The name '' + variables.name + '' is '' + string(size(variables.name)) + '' characters long, and a project\''s name is 2 to 54.'''
+          reason: Invalid
+        - expression: '!variables.prefixes.exists(p, variables.name.startsWith(p))'
+          message: A project's name may not begin with kube-, seabank-, project-, which the platform keeps for its own names.
+          messageExpression: '''The name '' + variables.name + '' begins with '' + variables.prefixes.filter(p, variables.name.startsWith(p))[0] + '', and the platform keeps the prefixes kube-, seabank-, project- for its own names.'''
+          reason: Invalid
+        - expression: '!(variables.name in variables.reserved)'
+          message: The name is taken by the platform.
+          messageExpression: '''The name '' + variables.name + '' is taken by the platform: a component, a namespace, a person or a project claim of the platform has it. Choose another name for the project.'''
+          reason: Invalid
+    variables:
+        - expression: object.metadata.name
+          name: name
+        - expression: '["kube-","seabank-","project-"]'
+          name: prefixes
+        - expression: '["api","app","app-definition","approver-policy","argocd","argocd-apps","ate","ate-system","ate-workers","ateone","candidates","ceph-csi-rbd","cert-manager","checkout","choria","cilium","cilium-resources","cilium-secrets","cloudnative-pg","cnpg-system","coder","coder-agents","console-project-root","coredns","dana-whitfield","default","demo","external-secrets","gateway-api","headlamp","hello","hello-app","hello-two","holos-agent","holos-api","holos-run","ingress-gateway","istio-base","istio-cni","istio-ingress","istio-system","istiod","jeff","k8s","kagent","kagent-crds","kargo","kargo-shared-resources","kargo-system-resources","keycloak","keycloak-operator","keycloak-realm","kro","kyverno","ledger","lee-chen","local-path","local-path-storage","machines-api","management-namespaces","metrics-server","microvm-test","owen-brandt","payments","platform","podcertificate-controller-system","pr-previews","practice-manager","previews","previews-team","private-ca","private-ca-bundle","priya-raman","project-ateone","project-checkout","project-choria","project-hello-app","project-hello-two","project-holos-run","project-ledger","project-payments","project-practice-manager","project-previews","project-previews-team","project-sample","project-tax-assistant","project-temporal-smoke","quay","render-worker","ri-pienaar","rustfs","sam-okafor","sample","seabank-authenticator","seabank-controller","secrets","secrets-manager","stacks","start","substrate","substrate-shim","svc-quay-controller","tax-assistant","temporal","temporal-smoke","temporal-system","temporal-worker-controller","temporal-worker-controller-crds","toolhive","toolhive-crds","toolhive-operator","toolhive-system","trust-manager","trusted","ztunnel"]'
+          name: reserved

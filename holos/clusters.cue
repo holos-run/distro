@@ -333,6 +333,16 @@ import (
 		_holosAgentPinned: "\(name) names one of kro and holos-agent without the other: KRO serves and expands the HolosAgent kind, whose definition holos-agent installs wherever KRO runs (components/holos-agent.cue)"
 	}
 
+	// A cluster that names console-project-root, the
+	// ResourceGraphDefinition of the ProjectRoot kind
+	// (components/console-project-root.cue), names kro, which serves the kind
+	// and expands each root, and whose component admits the kind and holds
+	// its children where the cluster names console-project-root.
+	_projectRootNeedsKRO: "names console-project-root with kro"
+	if list.Contains(components, "console-project-root") && !list.Contains(components, "kro") {
+		_projectRootNeedsKRO: "\(name) names console-project-root but not kro, which serves and expands the ProjectRoot kind (components/console-project-root.cue)"
+	}
+
 	// A cluster that names kargo sets the pin it runs, pins.kargo
 	// (components/kargo.cue): without it the component has no chart or image.
 	_kargoPinned: "names kargo with its pin"
@@ -1086,7 +1096,7 @@ sites: garage: {
 	// garage's site directory sets the real ones (cmd/render --site-dir).
 	dns: forward: resolvers: *["192.0.2.53"] | [...string] // example; the garage sets it in holos-run/garage-site
 	ceph: {
-		fsid:     *"00000000-0000-0000-0000-000000000000" | string // example; the garage sets it in holos-run/garage-site
+		fsid:                                                                              *"00000000-0000-0000-0000-000000000000" | string // example; the garage sets it in holos-run/garage-site
 		monitors: *["192.0.2.61:6789", "192.0.2.62:6789", "192.0.2.63:6789"] | [...string] // example; the garage sets it in holos-run/garage-site
 	}
 }
@@ -1214,6 +1224,10 @@ clusters: marina: {
 		// The HolosAgent kind's definition, wherever KRO runs
 		// (components/holos-agent.cue).
 		"holos-agent",
+		// The ProjectRoot kind of console projects, on marina alone until
+		// the delegated writes are proven there
+		// (components/console-project-root.cue).
+		"console-project-root",
 		"app-definition",
 		"kyverno",
 		"kargo",

@@ -95,3 +95,15 @@ rules:
   - update
   - patch
   - delete
+- apiGroups:
+  - keycloak.holos.run
+  resources:
+  - groupmemberships
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete

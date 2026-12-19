@@ -1,0 +1,140 @@
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "1"
+    name: project-root
+spec:
+    resources:
+        - id: projectNamespace
+          template:
+            apiVersion: v1
+            kind: Namespace
+            metadata:
+                labels:
+                    console.holos.run/project-root: ${schema.metadata.name}
+                name: ${schema.metadata.name}
+        - id: ownerGroup
+          template:
+            apiVersion: keycloak.holos.run/v1alpha1
+            kind: Group
+            metadata:
+                name: ${schema.metadata.name}-roles-owner
+                namespace: ${projectNamespace.metadata.name}
+            spec:
+                instanceRef:
+                    name: default
+                    namespace: keycloak
+                path: projects/${schema.metadata.name}/roles/owner
+        - id: ownerMembership
+          template:
+            apiVersion: keycloak.holos.run/v1alpha1
+            kind: GroupMembership
+            metadata:
+                name: ${schema.metadata.name}-roles-owner
+                namespace: ${projectNamespace.metadata.name}
+            spec:
+                groupRef:
+                    name: ${ownerGroup.metadata.name}
+                instanceRef:
+                    name: default
+                    namespace: keycloak
+                members: '${schema.spec.owners.map(e, {''email'': e})}'
+        - id: referenceGrant
+          template:
+            apiVersion: security.holos.run/v1alpha1
+            kind: ReferenceGrant
+            metadata:
+                name: project-root-${schema.metadata.name}
+                namespace: keycloak
+            spec:
+                from:
+                    - group: keycloak.holos.run
+                      kind: Group
+                      namespace: ${projectNamespace.metadata.name}
+                    - group: keycloak.holos.run
+                      kind: GroupMembership
+                      namespace: ${projectNamespace.metadata.name}
+                to:
+                    - group: keycloak.holos.run
+                      kind: Instance
+                      name: default
+        - id: ownerBinding
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata:
+                name: ${schema.metadata.name}-owners
+                namespace: ${projectNamespace.metadata.name}
+            roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: admin
+            subjects:
+                - apiGroup: rbac.authorization.k8s.io
+                  kind: Group
+                  name: oidc:/projects/${schema.metadata.name}/roles/owner
+        - id: projectConfigMap
+          template:
+            apiVersion: v1
+            data:
+                name: ${schema.metadata.name}
+                ownerGroup: /projects/${schema.metadata.name}/roles/owner
+                owners: ${schema.spec.owners.join('\n')}
+                ownersRevision: ${string(schema.spec.ownersRevision)}
+            kind: ConfigMap
+            metadata:
+                name: project
+                namespace: ${projectNamespace.metadata.name}
+        - id: writesIdentity
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: ClusterRole
+            metadata:
+                name: project-root-${schema.metadata.name}-writes-identity
+            rules:
+                - apiGroups:
+                    - authentication.k8s.io
+                  resourceNames: ${schema.spec.owners.map(e, 'oidc:' + e)}
+                  resources:
+                    - users
+                  verbs:
+                    - impersonate:user-info
+                - apiGroups:
+                    - authentication.k8s.io
+                  resourceNames:
+                    - oidc:/projects/${schema.metadata.name}/roles/owner
+                  resources:
+                    - groups
+                  verbs:
+                    - impersonate:user-info
+                - apiGroups:
+                    - authentication.k8s.io
+                  resources:
+                    - userextras/delegated.holos.run/project
+                    - userextras/delegated.holos.run/kind
+                    - userextras/delegated.holos.run/name
+                    - userextras/delegated.holos.run/request-id
+                  verbs:
+                    - impersonate:user-info
+    schema:
+        additionalPrinterColumns:
+            - jsonPath: .spec.owners
+              name: Owners
+              type: string
+            - jsonPath: .status.state
+              name: State
+              type: string
+            - jsonPath: .metadata.creationTimestamp
+              name: Age
+              type: date
+        apiVersion: v1alpha1
+        group: console.holos.run
+        kind: ProjectRoot
+        plural: projectroots
+        scope: Cluster
+        spec:
+            owners: '[]string | required=true minItems=1 maxItems=64 description="The project''s owners, by email in lower case, each once: the first is the person who created the root. Only the platform broker changes them."'
+            ownersRevision: 'integer | default=0 minimum=0 description="The revision of owners, which only grows: the platform broker raises it with each change of owners, and refuses a change of a lower one."'
+        status:
+            namespace: ${projectNamespace.metadata.name}

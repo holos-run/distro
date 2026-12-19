@@ -1,0 +1,420 @@
+package holos
+
+import (
+	"encoding/json"
+	"list"
+	"strings"
+)
+
+// console-project-root is the ResourceGraphDefinition of the ProjectRoot kind, the
+// root of a console project (ProjectRoot, components/console-project-root.cue), from
+// which KRO generates the kind's CRD and expands each root into the project's
+// Namespace and what the delegated writes need in it, and the admission
+// policies of who writes a root, which names it may take, and who writes the
+// ConfigMap project of the namespace it made.
+//
+// KRO's access to the kind, kro-crd-guard's admission of its CRD and
+// kro-child-guard's hold on its children are the kro component's
+// (components/kro). Nobody holds RBAC to create a root yet: the first-write
+// impersonator's grant is constrained-grants-for-the-two-impersonators'.
+let R = ProjectRoot
+let D = DelegatedWrites
+let K = KRO
+let U = K.admission.users
+let PA = PlatformAuthenticator
+
+// Name is the CEL of a root's name in a child's template, and Named a child's
+// name, with the root's name for %s.
+let Name = "${schema.metadata.name}"
+let Named = {
+	in:  string
+	out: strings.Replace(in, "%s", Name, -1)
+}
+
+// NS is the CEL of the namespace the root made, by its child's id, so that
+// KRO makes each namespaced child after the Namespace.
+let NS = "${projectNamespace.metadata.name}"
+
+// OwnerPath is the owner group's path, as a ProjectClaim's
+// (#ProjectRoleGroupPath, collections.cue), and OwnerSubject the group as
+// holos-authenticator forwards it (PlatformAuthenticator.#Group).
+let OwnerPath = #ProjectRoleGroupPath & {project: Name, role: R.role}
+let OwnerSubject = (PA.#Group & {claim: OwnerPath.claim}).out
+
+// The definition names owners as the authenticator names a person,
+// oidc:<email>, which is the name only where the pinned authenticator has
+// oidcNames (PlatformAuthenticator.oidcNames): before it a person is named by
+// a username the root does not hold.
+let Problems = [if !PA.oidcNames.released {"the project root names an owner as \(PA.usernamePrefix)<email>, which holos-authenticator \(PA.version) on cluster \(Cluster.name) does not: pin 0.25.0 or later (components/console-project-root)"}]
+
+holos: spec: tasks: {
+	if len(Problems) > 0 {"definition-check": strings.Join(Problems, "; ")}
+	if len(Problems) == 0 {(#ResourcesTasks & {resources: _Resources}).tasks}
+}
+
+_Resources: #Resources & {
+	ResourceGraphDefinition: (R.definition): {
+		metadata: annotations: "argocd.argoproj.io/sync-wave": "1"
+		spec: {
+			schema: {
+				apiVersion: R.version
+				kind:       R.kind
+				group:      R.group
+				plural:     R.plural
+				// Cluster-scoped, under exceptions 1 and 2 of the practice
+				// of namespaced kinds (ProjectRoot, components/console-project-root.cue):
+				// a root makes the Namespace of its own name.
+				scope: "Cluster"
+				// The project's name is the root's own, metadata.name, which
+				// becomes the namespace's name and the segment of the owner
+				// group's path: a second copy in the spec could disagree with
+				// it. project-root-names holds it.
+				spec: {
+					owners:         #"[]string | required=true minItems=1 maxItems=\#(R.maxOwners) description="The project's owners, by email in lower case, each once: the first is the person who created the root. Only the platform broker changes them.""#
+					ownersRevision: #"integer | default=0 minimum=0 description="The revision of owners, which only grows: the platform broker raises it with each change of owners, and refuses a change of a lower one.""#
+				}
+				status: namespace: NS
+				additionalPrinterColumns: [
+					{name: "Owners", type: "string", jsonPath: ".spec.owners"},
+					{name: "State", type: "string", jsonPath: ".status.state"},
+					{name: "Age", type: "date", jsonPath: ".metadata.creationTimestamp"},
+				]
+			}
+			// No child has a readyWhen: KRO takes one as ready once it is
+			// applied, so neither a GroupMembership whose owner has no
+			// Keycloak user yet nor a Group the controller has not made
+			// holds the root back.
+			resources: [
+				{
+					id: "projectNamespace"
+					template: {
+						apiVersion: "v1"
+						kind:       "Namespace"
+						metadata: {
+							name: Name
+							labels: (R.namespaceLabel): Name
+						}
+					}
+				},
+				{
+					id: "ownerGroup"
+					template: {
+						apiVersion: "keycloak.holos.run/v1alpha1"
+						kind:       "Group"
+						metadata: {
+							name: (Named & {in: R.names.group}).out
+							namespace: NS
+						}
+						spec: {
+							path:        OwnerPath.path
+							instanceRef: PlatformController.instance
+						}
+					}
+				},
+				{
+					// Each owner a member of the owner group, by email, which
+					// holos-controller finds the user by. An owner with no
+					// Keycloak user reports MemberNotFound on this object
+					// alone.
+					id: "ownerMembership"
+					template: {
+						apiVersion: "keycloak.holos.run/v1alpha1"
+						kind:       "GroupMembership"
+						metadata: {
+							name: (Named & {in: R.names.group}).out
+							namespace: NS
+						}
+						spec: {
+							instanceRef: PlatformController.instance
+							groupRef: name: "${ownerGroup.metadata.name}"
+							members: "${schema.spec.owners.map(e, {'email': e})}"
+						}
+					}
+				},
+				{
+					// The Group and the GroupMembership name the realm's
+					// Instance in keycloak, which holos-controller allows only
+					// with a grant there, from these kinds in the root's
+					// namespace to that one Instance.
+					id: "referenceGrant"
+					template: {
+						apiVersion: "security.holos.run/v1alpha1"
+						kind:       "ReferenceGrant"
+						metadata: {
+							name: (Named & {in: R.names.referenceGrant}).out
+							namespace: PlatformController.instance.namespace
+						}
+						spec: {
+							from: [for KIND in ["Group", "GroupMembership"] {
+								group:     "keycloak.holos.run"
+								kind:      KIND
+								namespace: NS
+							}]
+							to: [{
+								group: "keycloak.holos.run"
+								kind:  "Instance"
+								name:  PlatformController.instance.name
+							}]
+						}
+					}
+				},
+				{
+					// The owners' access to the namespace, and to no other:
+					// the owner group bound to admin, as a ProjectClaim's.
+					id: "ownerBinding"
+					template: {
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "RoleBinding"
+						metadata: {
+							name: (Named & {in: R.names.roleBinding}).out
+							namespace: NS
+						}
+						roleRef: {
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "ClusterRole"
+							name:     "admin"
+						}
+						subjects: [{
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "Group"
+							name:     OwnerSubject
+						}]
+					}
+				},
+				{
+					// The project's ConfigMap, as a ProjectClaim's: the
+					// owners, one email a line, which the pairing policy
+					// reads. Only KRO writes it (project-root-configmap-guard).
+					id: "projectConfigMap"
+					template: {
+						apiVersion: "v1"
+						kind:       "ConfigMap"
+						metadata: {
+							name:      R.configMap
+							namespace: NS
+						}
+						data: {
+							name:           Name
+							owners:         "${schema.spec.owners.join('\\n')}"
+							ownerGroup:     OwnerPath.claim
+							ownersRevision: "${string(schema.spec.ownersRevision)}"
+						}
+					}
+				},
+				{
+					// The writes impersonator's identity grant for this
+					// project (Delegated_Writes, section 5): it may name each
+					// owner, the project's owner group and the extras the
+					// writes Backend sends, under constrained impersonation,
+					// never the classic verb. Nothing binds it yet:
+					// constrained-grants-for-the-two-impersonators binds it to
+					// the writes account (DelegatedWrites.writes) once that
+					// account exists, with the action Role beside it, so
+					// until then it grants nobody anything.
+					id: "writesIdentity"
+					template: {
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "ClusterRole"
+						metadata: name: (Named & {in: R.names.identityRole}).out
+						rules: [
+							{
+								apiGroups: ["authentication.k8s.io"]
+								resources: ["users"]
+								verbs: ["impersonate:user-info"]
+								resourceNames: "${schema.spec.owners.map(e, '\(PA.usernamePrefix)' + e)}"
+							},
+							{
+								apiGroups: ["authentication.k8s.io"]
+								resources: ["groups"]
+								verbs: ["impersonate:user-info"]
+								resourceNames: [OwnerSubject]
+							},
+							{
+								apiGroups: ["authentication.k8s.io"]
+								resources: [for X in D.extras {"userextras/\(X)"}]
+								verbs: ["impersonate:user-info"]
+							},
+						]
+					}
+				},
+			]
+		}
+	}
+
+	// project-root-writers holds who writes a root (Delegated_Writes,
+	// sections 5 and 7):
+	//
+	//   - only a person impersonated in the claimers group, by the
+	//     first-write Backend, creates one, and names themselves its first
+	//     owner;
+	//   - only the platform broker, as itself, changes its owners and
+	//     ownersRevision, and nothing else of it; ownersRevision never goes
+	//     down, and goes up with every change of owners;
+	//   - KRO changes its own keys and finalizers and writes its status, and
+	//     the garbage collector its finalizers;
+	//   - only the broker and the site's owners delete one, which deletes its
+	//     namespace.
+	ValidatingAdmissionPolicy: (R.policies.writers): spec: {
+		failurePolicy: "Fail"
+		matchConstraints: resourceRules: [{
+			apiGroups: [R.group]
+			apiVersions: ["*"]
+			operations: ["CREATE", "UPDATE", "DELETE"]
+			resources: [R.plural, "\(R.plural)/status"]
+		}]
+		let Owners = "object.spec.?owners.orValue([])"
+		let OldOwners = "oldObject.spec.?owners.orValue([])"
+		let Rev = "object.spec.?ownersRevision.orValue(0)"
+		let OldRev = "oldObject.spec.?ownersRevision.orValue(0)"
+		variables: list.Concat([[
+			{name: "user", expression: "request.userInfo.username"},
+			{name: "groups", expression: "request.userInfo.?groups.orValue([])"},
+			{name: "status", expression: "request.?subResource.orValue('') == 'status'"},
+			{name: "what", expression: "'\(R.kind) ' + request.name"},
+			{name: "broker", expression: "variables.user == '\(D.broker.username)'"},
+			// write is a create or an update of the root itself, not of its
+			// status.
+			{name: "write", expression: "request.operation != 'DELETE' && !variables.status"},
+			// keepsMetadata is an update that leaves the root's labels,
+			// annotations, finalizers and owner references as they were:
+			// the broker's change of its spec alone.
+			{name: "keepsMetadata", expression: strings.Join([for F, Z in {labels: "{}", annotations: "{}", finalizers: "[]", ownerReferences: "[]"} {
+				"object.metadata.?\(F).orValue(\(Z)) == oldObject.metadata.?\(F).orValue(\(Z))"
+			}], " && ")
+			},
+		], (#InstanceMetadataOnly & {keys: K.admission.instanceKeys, exact: [K.admission.managedBy]}).variables, #FinalizersOnly.variables])
+		validations: [
+			{
+				expression:        "request.operation != 'CREATE' || variables.status || ('\(D.claimers)' in variables.groups && size(\(Owners)) > 0 && '\(PA.usernamePrefix)' + \(Owners)[0] == variables.user)"
+				message:           "Only a person in the group \(D.claimers) may create a \(R.kind), as its first owner."
+				messageExpression: "'\(D.claimers)' in variables.groups ? variables.user + ' may create ' + variables.what + ' only as its first owner: the first of spec.owners is ' + (size(\(Owners)) > 0 ? \(Owners)[0] : 'missing') + ', and ' + variables.user + ' is not \(PA.usernamePrefix)' + (size(\(Owners)) > 0 ? \(Owners)[0] : '<email>') + '.' : 'Only a person in the group \(D.claimers), through the first-write Backend, may create ' + variables.what + ', and ' + variables.user + ' is not in it.'"
+				reason:            "Forbidden"
+			},
+			{
+				expression:        "request.operation != 'UPDATE' || !variables.status || variables.user == '\(U.kro)'"
+				message:           "Only KRO may write the status of a \(R.kind)."
+				messageExpression: "'Only KRO may write the status of ' + variables.what + ', and ' + variables.user + ' is not KRO.'"
+				reason:            "Forbidden"
+			},
+			{
+				expression:        "request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
+				message:           "Only the platform broker may change the owners of a \(R.kind)."
+				messageExpression: "variables.broker ? 'The platform broker may change only the owners and ownersRevision of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
+				reason:            "Forbidden"
+			},
+			{
+				expression:        "request.operation != 'UPDATE' || variables.status || (\(Rev) >= \(OldRev) && (\(Owners) == \(OldOwners) || \(Rev) > \(OldRev)))"
+				message:           "A \(R.kind)'s ownersRevision never goes down, and goes up with every change of its owners."
+				messageExpression: "'The ownersRevision of ' + variables.what + ' is ' + string(\(OldRev)) + ', and ' + (\(Rev) < \(OldRev) ? 'may not go down to ' + string(\(Rev)) : 'must go up with the change of owners') + ': a change of owners carries a higher revision than the last.'"
+				reason:            "Invalid"
+			},
+			{
+				expression:        "!variables.write || \(Owners).all(e, e.matches('\(R.emailPattern)'))"
+				message:           "Each owner of a \(R.kind) is an email address in lower case."
+				messageExpression: "'The owner ' + \(Owners).filter(e, !e.matches('\(R.emailPattern)'))[0] + ' of ' + variables.what + ' is not an email address in lower case.'"
+				reason:            "Invalid"
+			},
+			{
+				expression:        "!variables.write || \(Owners).all(e, size(\(Owners).filter(x, x == e)) == 1)"
+				message:           "Each owner of a \(R.kind) is listed once."
+				messageExpression: "'The owner ' + \(Owners).filter(e, size(\(Owners).filter(x, x == e)) > 1)[0] + ' of ' + variables.what + ' is listed more than once.'"
+				reason:            "Invalid"
+			},
+			{
+				expression:        "request.operation != 'DELETE' || variables.broker || variables.groups.exists(g, g in \(json.Marshal(D.deleters)))"
+				message:           "Only the platform broker and the platform's owners may delete a \(R.kind). Deleting it deletes its namespace and everything in it."
+				messageExpression: "'Only the platform broker and the platform\\'s owners may delete ' + variables.what + ', and ' + variables.user + ' is neither. Deleting it deletes the namespace ' + request.name + ' and everything in it.'"
+				reason:            "Forbidden"
+			},
+		]
+	}
+
+	// project-root-names holds what a root's name may be, when it is
+	// created, as it cannot change: a ProjectClaim's name, none of the
+	// prefixes the platform keeps, and none of the static reserved names
+	// (ProjectRoot.reserved).
+	ValidatingAdmissionPolicy: (R.policies.names): spec: {
+		failurePolicy: "Fail"
+		matchConstraints: resourceRules: [{
+			apiGroups: [R.group]
+			apiVersions: ["*"]
+			operations: ["CREATE"]
+			resources: [R.plural]
+		}]
+		variables: [
+			{name: "name", expression: "object.metadata.name"},
+			{name: "prefixes", expression: json.Marshal(R.prefixes)},
+			{name: "reserved", expression: json.Marshal(R.reserved)},
+		]
+		validations: [
+			{
+				expression:        "variables.name.matches('\(R.namePattern)')"
+				message:           "A project's name is lower-case letters and digits, with single dashes between them."
+				messageExpression: "'The name ' + variables.name + ' is not a project name: use lower-case letters and digits, with single dashes between them.'"
+				reason:            "Invalid"
+			},
+			{
+				expression:        "size(variables.name) >= \(R.minName) && size(variables.name) <= \(R.maxName)"
+				message:           "A project's name is \(R.minName) to \(R.maxName) characters long."
+				messageExpression: "'The name ' + variables.name + ' is ' + string(size(variables.name)) + ' characters long, and a project\\'s name is \(R.minName) to \(R.maxName).'"
+				reason:            "Invalid"
+			},
+			{
+				expression:        "!variables.prefixes.exists(p, variables.name.startsWith(p))"
+				message:           "A project's name may not begin with \(strings.Join(R.prefixes, ", ")), which the platform keeps for its own names."
+				messageExpression: "'The name ' + variables.name + ' begins with ' + variables.prefixes.filter(p, variables.name.startsWith(p))[0] + ', and the platform keeps the prefixes \(strings.Join(R.prefixes, ", ")) for its own names.'"
+				reason:            "Invalid"
+			},
+			{
+				expression:        "!(variables.name in variables.reserved)"
+				message:           "The name is taken by the platform."
+				messageExpression: "'The name ' + variables.name + ' is taken by the platform: a component, a namespace, a person or a project claim of the platform has it. Choose another name for the project.'"
+				reason:            "Invalid"
+			},
+		]
+	}
+
+	// project-root-configmap-guard lets only KRO write the ConfigMap project
+	// in a namespace that carries a root (ProjectRoot.namespaceLabel), the
+	// list of owners admission reads: the owners hold admin there, which
+	// writes ConfigMaps. The namespace controller deletes it with the
+	// namespace. The binding selects the namespaces by the label.
+	ValidatingAdmissionPolicy: (R.policies.configMap): spec: {
+		failurePolicy: "Fail"
+		matchConstraints: {
+			resourceRules: [{
+				apiGroups: [""]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE", "DELETE"]
+				resources: ["configmaps"]
+			}]
+			namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
+		}
+		matchConditions: [{
+			name:       "project"
+			expression: "request.name == '\(R.configMap)'"
+		}]
+		validations: [{
+			expression:        "request.userInfo.username == '\(U.kro)' || (request.operation == 'DELETE' && request.userInfo.username == '\(U.namespaceController)')"
+			message:           "Only KRO may write the ConfigMap \(R.configMap) of a project's namespace: it lists the project's owners."
+			messageExpression: "'Only KRO may ' + request.operation.lowerAscii() + ' the ConfigMap ' + request.namespace + '/\(R.configMap), which lists the project\\'s owners from its \(R.kind), and ' + request.userInfo.username + ' is not KRO.'"
+			reason:            "Forbidden"
+		}]
+	}
+
+	// Each policy has its binding, in the wave before the definition, so the
+	// policies hold before KRO serves the kind.
+	for P in [R.policies.writers, R.policies.names, R.policies.configMap] {
+		ValidatingAdmissionPolicy: (P): metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+		ValidatingAdmissionPolicyBinding: (P): {
+			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+			spec: {
+				policyName: P
+				validationActions: ["Deny"]
+				if P == R.policies.configMap {
+					matchResources: namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
+				}
+			}
+		}
+	}
+}

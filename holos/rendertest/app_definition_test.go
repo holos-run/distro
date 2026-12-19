@@ -1082,11 +1082,12 @@ func TestAppDefinitionRBACAndGuards(t *testing.T) {
 	// The two guards match disjoint kinds, but for the kinds of
 	// KRO.ownedChildren the App's compositions write
 	// (KRO.app.guard.machinesAPI.holds): the HolosAgent's ServiceAccount and
-	// StatefulSet. kro-app-kinds-guard leaves a HolosAgent's children of
-	// them to kro-child-guard (not-an-owned-child), and kro-child-guard
-	// leaves the compositions' to kro-app-guard (not-an-app-child), so each
-	// write is still under one of them.
-	shared := map[string]bool{"/serviceaccounts": true, "apps/statefulsets": true}
+	// StatefulSet, and a ProjectRoot's GroupMembership. kro-app-kinds-guard
+	// leaves a HolosAgent's and a ProjectRoot's children of them to
+	// kro-child-guard (not-an-owned-child), and kro-child-guard leaves the
+	// compositions' to kro-app-guard (not-an-app-child), so each write is
+	// still under one of them.
+	shared := map[string]bool{"/serviceaccounts": true, "apps/statefulsets": true, "keycloak.holos.run/groupmemberships": true}
 	ownedSplit := false
 	for _, c := range field(findKind(t, component, "ValidatingAdmissionPolicy", "kro-app-kinds-guard"), "spec", "matchConditions").([]any) {
 		if c.(map[string]any)["name"] == "not-an-owned-child" {
