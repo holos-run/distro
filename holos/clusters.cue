@@ -333,6 +333,16 @@ import (
 		_holosAgentPinned: "\(name) names one of kro and holos-agent without the other: KRO serves and expands the HolosAgent kind, whose definition holos-agent installs wherever KRO runs (components/holos-agent.cue)"
 	}
 
+	// A cluster that names console-project-root, the
+	// ResourceGraphDefinition of the ProjectRoot kind
+	// (components/console-project-root.cue), names kro, which serves the kind
+	// and expands each root, and whose component admits the kind and holds
+	// its children where the cluster names console-project-root.
+	_projectRootNeedsKRO: "names console-project-root with kro"
+	if list.Contains(components, "console-project-root") && !list.Contains(components, "kro") {
+		_projectRootNeedsKRO: "\(name) names console-project-root but not kro, which serves and expands the ProjectRoot kind (components/console-project-root.cue)"
+	}
+
 	// A cluster that names kargo sets the pin it runs, pins.kargo
 	// (components/kargo.cue): without it the component has no chart or image.
 	_kargoPinned: "names kargo with its pin"
@@ -1214,6 +1224,10 @@ clusters: marina: {
 		// The HolosAgent kind's definition, wherever KRO runs
 		// (components/holos-agent.cue).
 		"holos-agent",
+		// The ProjectRoot kind of console projects, on marina alone until
+		// the delegated writes are proven there
+		// (components/console-project-root.cue).
+		"console-project-root",
 		"app-definition",
 		"kyverno",
 		"kargo",

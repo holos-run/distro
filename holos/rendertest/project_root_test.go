@@ -1,0 +1,539 @@
+package rendertest
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The ProjectRoot kind (ProjectRoot, components/project-root.cue), the names
+// its policies give, and the accounts they name (DelegatedWrites).
+const (
+	projectRootGroup  = "console.holos.run"
+	projectRootKind   = "ProjectRoot"
+	projectRootPlural = "projectroots"
+	projectRootLabel  = "console.holos.run/project-root"
+	claimersGroup     = "oidc:/platform/delegated/claimers"
+	brokerUser        = "system:serviceaccount:holos-broker:holos-broker"
+)
+
+// TestProjectRootRender checks what the committed render gives the
+// ProjectRoot kind on marina, the one cluster that names console-project-root: a
+// cluster-scoped definition of its own with no Claim child and no readyWhen,
+// whose children are the ones kro-child-guard admits; KRO's role on the kind
+// and its status; the kind's CRD among the ones kro-crd-guard admits; KRO's
+// children's role holding GroupMemberships; and the three policies with
+// their bindings, the ConfigMap guard's selecting the namespaces of a root.
+// shipyard and treasury, which do not name it, render none of it.
+func TestProjectRootRender(t *testing.T) {
+	objs := decodeAll(t, "../deploy/clusters/marina/components/console-project-root")
+
+	rgd := findKind(t, objs, "ResourceGraphDefinition", "project-root")
+	schema := field(rgd, "spec", "schema").(map[string]any)
+	for k, want := range map[string]string{"group": projectRootGroup, "kind": projectRootKind, "plural": projectRootPlural, "scope": "Cluster"} {
+		if schema[k] != want {
+			t.Errorf("the definition's schema.%s is %v, want %s", k, schema[k], want)
+		}
+	}
+	for _, f := range []string{"owners", "ownersRevision"} {
+		if field(schema, "spec", f) == nil {
+			t.Errorf("the definition's spec has no %s", f)
+		}
+	}
+	want := map[string]string{
+		"projectNamespace": "Namespace",
+		"ownerGroup":       "Group",
+		"ownerMembership":  "GroupMembership",
+		"referenceGrant":   "ReferenceGrant",
+		"ownerBinding":     "RoleBinding",
+		"projectConfigMap": "ConfigMap",
+		"writesIdentity":   "ClusterRole",
+	}
+	resources := field(rgd, "spec", "resources").([]any)
+	if len(resources) != len(want) {
+		t.Errorf("the definition has %d children, want %d", len(resources), len(want))
+	}
+	for _, r := range resources {
+		m := r.(map[string]any)
+		id := fmt.Sprint(m["id"])
+		kind := fmt.Sprint(field(m, "template", "kind"))
+		if want[id] != kind {
+			t.Errorf("the definition's child %s is a %s, want %q", id, kind, want[id])
+		}
+		if _, ok := m["readyWhen"]; ok {
+			t.Errorf("the definition's child %s has a readyWhen: no child gates the root's readiness", id)
+		}
+		if kind == "Claim" {
+			t.Errorf("the definition has a Claim child; a ProjectRoot is a composition of its own")
+		}
+		switch id {
+		case "projectNamespace":
+			if got := field(m, "template", "metadata", "labels", projectRootLabel); got != "${schema.metadata.name}" {
+				t.Errorf("the Namespace's %s label is %v, want the root's name", projectRootLabel, got)
+			}
+		case "projectConfigMap":
+			if field(m, "template", "metadata", "name") != "project" || field(m, "template", "data", "owners") == nil {
+				t.Errorf("the ConfigMap is %v with data %v, want project with an owners key", field(m, "template", "metadata", "name"), field(m, "template", "data"))
+			}
+		}
+		switch id {
+		case "ownerGroup", "ownerMembership":
+			// Made after the grant that lets them name the Instance, and
+			// removed before it, as the Claim's.
+			if got := field(m, "template", "metadata", "annotations", "console.holos.run/after-referenceGrant"); got != "${referenceGrant.metadata.name}" {
+				t.Errorf("the %s does not refer to the referenceGrant for its order: %v", id, got)
+			}
+		}
+		switch id {
+		case "ownerMembership":
+			if got := field(m, "template", "spec", "members"); got != "${schema.spec.owners.map(e, {'email': e})}" {
+				t.Errorf("the GroupMembership's members are %v, want each owner by email", got)
+			}
+		}
+	}
+
+	for _, p := range []string{"project-root-writers", "project-root-names", "project-root-configmap-guard"} {
+		findKind(t, objs, "ValidatingAdmissionPolicy", p)
+		b := findKind(t, objs, "ValidatingAdmissionPolicyBinding", p)
+		if got := fmt.Sprint(field(b, "spec", "validationActions")); got != "[Deny]" {
+			t.Errorf("%s's binding acts %s, want [Deny]", p, got)
+		}
+	}
+	sel := field(findKind(t, objs, "ValidatingAdmissionPolicyBinding", "project-root-configmap-guard"), "spec", "matchResources", "namespaceSelector", "matchExpressions")
+	if !strings.Contains(fmt.Sprint(sel), projectRootLabel) {
+		t.Errorf("project-root-configmap-guard's binding selects %v, want the namespaces labelled %s", sel, projectRootLabel)
+	}
+
+	kroObjs := decodeAll(t, "../deploy/clusters/marina/components/kro")
+	role := findKind(t, kroObjs, "ClusterRole", "kro:project-root")
+	if got := resourceRules(t, role["rules"]); !got[projectRootGroup+"/"+projectRootPlural] || !got[projectRootGroup+"/"+projectRootPlural+"/status"] || len(got) != 2 {
+		t.Errorf("kro:project-root grants %v, want projectroots and projectroots/status alone", got)
+	}
+	crdGuard := findKind(t, kroObjs, "ValidatingAdmissionPolicy", "kro-crd-guard")
+	if !strings.Contains(fmt.Sprint(field(crdGuard, "spec", "validations")), `"`+projectRootPlural+"."+projectRootGroup+`"`) {
+		t.Errorf("kro-crd-guard does not admit the CRD %s.%s", projectRootPlural, projectRootGroup)
+	}
+	if !resourceRules(t, findKind(t, kroObjs, "ClusterRole", "kro:children")["rules"])["keycloak.holos.run/groupmemberships"] {
+		t.Errorf("kro:children does not grant groupmemberships")
+	}
+
+	for _, cluster := range []string{"shipyard", "treasury"} {
+		if _, err := os.Stat(filepath.Join("..", "deploy", "clusters", cluster, "components", "console-project-root")); err == nil {
+			t.Errorf("%s renders console-project-root, which it does not name", cluster)
+		}
+		guard, err := os.ReadFile(filepath.Join("..", "deploy", "clusters", cluster, "components", "kro", "validatingadmissionpolicy-kro-child-guard.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(guard), projectRootKind) {
+			t.Errorf("%s's kro-child-guard names %s, which the cluster does not take", cluster, projectRootKind)
+		}
+	}
+}
+
+// TestProjectRootPolicies runs marina's committed KRO policies, kro-app-guard
+// and kro-app-kinds-guard, and the console-project-root component's policies in a
+// real kube-apiserver, where everyone is cluster-admin, so admission alone
+// refuses:
+//
+//   - project-root-writers: only a person in the claimers group creates a
+//     root, as its first owner; only the broker changes its owners, with a
+//     higher ownersRevision, and nothing else of it; KRO changes only its own
+//     keys and the status; owners are lower-case emails, each once; only the
+//     broker and the platform's owners delete one;
+//   - project-root-names: a project's name, none of the platform's prefixes
+//     and no reserved name;
+//   - kro-child-guard: KRO writes exactly the children the definition
+//     renders for a root, and no other child of a root's kinds or names; no
+//     other instance writes a GroupMembership or labels a Namespace as a
+//     root's;
+//   - project-root-configmap-guard: only KRO writes the ConfigMap project in
+//     a root's namespace, and an owner writes any other ConfigMap there;
+//   - kro-crd-guard: KRO generates the kind's CRD.
+//
+// It needs etcd and kube-apiserver, as TestAdmissionPolicies does.
+func TestProjectRootPolicies(t *testing.T) {
+	assets := envtestAssets()
+	if assets == "" {
+		if os.Getenv(envtestVar) == "1" {
+			t.Fatalf("%s=1 and no etcd and kube-apiserver: set KUBEBUILDER_ASSETS (setup-envtest use -p path)", envtestVar)
+		}
+		t.Skipf("no etcd and kube-apiserver: set KUBEBUILDER_ASSETS, or %s=1 to fail", envtestVar)
+	}
+	s := startAPIServer(t, assets)
+
+	kroObjs := committed(t, "kro")
+	for _, o := range ofKind(append(append([]map[string]any{}, kroObjs...), committed(t, "seabank-controller")...), "CustomResourceDefinition") {
+		s.create(o)
+	}
+	s.create(map[string]any{
+		"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRoleBinding",
+		"metadata": map[string]any{"name": "everyone-cluster-admin"},
+		"roleRef":  map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "cluster-admin"},
+		"subjects": []any{map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": "system:authenticated"}},
+	})
+	for _, ns := range []string{"kro", "keycloak", "plain"} {
+		s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": ns}})
+	}
+	var policies []map[string]any
+	for _, o := range kroObjs {
+		switch o["kind"] {
+		case "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding":
+			policies = append(policies, o)
+		}
+	}
+	for _, o := range committed(t, "app-definition") {
+		switch meta(o)["name"] {
+		case "kro-app-guard", "kro-app-kinds-guard":
+			policies = append(policies, o)
+		}
+	}
+	for _, o := range committed(t, "console-project-root") {
+		switch o["kind"] {
+		case "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding":
+			policies = append(policies, o)
+		}
+	}
+	for _, o := range policies {
+		s.create(o)
+	}
+
+	crd := kindCRD(projectRootKind, projectRootPlural)
+	meta(crd)["name"] = projectRootPlural + "." + projectRootGroup
+	crd["spec"].(map[string]any)["group"] = projectRootGroup
+	waitFor(t, "kro-crd-guard to hold", func() bool {
+		other := copyObject(crd)
+		meta(other)["name"] = "widgets." + projectRootGroup
+		other["spec"].(map[string]any)["names"] = map[string]any{"kind": "Widget", "plural": "widgets", "singular": "widget", "listKind": "WidgetList"}
+		code, msg := s.call("POST", objectPath(other, false), other, &asKRO, true)
+		return code == 403 && strings.Contains(msg, "'kro-crd-guard'")
+	})
+	if code, msg := s.call("POST", objectPath(crd, false), crd, &asKRO, false); code != 201 {
+		t.Fatalf("KRO creates the CRD %s: %d %s", meta(crd)["name"], code, msg)
+	}
+	waitFor(t, "the ProjectRoot kind to be served", func() bool {
+		code, _ := s.call("GET", "/apis/"+projectRootGroup+"/v1alpha1/"+projectRootPlural, nil, nil, false)
+		return code == 200
+	})
+
+	ann := identity{user: "oidc:ann@example.com", groups: []string{claimersGroup, "system:authenticated"}}
+	annOwner := identity{user: "oidc:ann@example.com", groups: []string{"oidc:/projects/acme/roles/owner", "system:authenticated"}}
+	bob := identity{user: "oidc:bob@example.com", groups: []string{"system:authenticated"}}
+	broker := identity{user: brokerUser, groups: []string{"system:serviceaccounts", "system:authenticated"}}
+	siteOwner := identity{user: "oidc:jeff@example.com", groups: []string{"oidc:/platform/owners", "system:authenticated"}}
+
+	// do makes one request, dry run unless real, and checks that it is
+	// admitted, or refused with a message holding refuse.
+	do := func(name, method string, o map[string]any, named bool, id identity, refuse string, real bool) {
+		t.Helper()
+		var body any
+		if method != "DELETE" {
+			body = o
+		}
+		path := objectPath(o, named)
+		code, msg := s.call(method, path, body, &id, !real)
+		switch {
+		case refuse == "" && (code < 200 || code >= 300):
+			t.Errorf("%s: refused with %d %s; want admitted", name, code, msg)
+		case refuse != "" && code < 300:
+			t.Errorf("%s: admitted; want refused", name)
+		case refuse != "" && !slices.ContainsFunc(strings.Split(refuse, " | "), func(r string) bool { return strings.Contains(msg, r) }):
+			t.Errorf("%s: refused with %d %q; want %q", name, code, msg, refuse)
+		}
+	}
+	root := func(name string, owners ...string) map[string]any {
+		list := []any{}
+		for _, o := range owners {
+			list = append(list, o)
+		}
+		return map[string]any{
+			"apiVersion": projectRootGroup + "/v1alpha1", "kind": projectRootKind,
+			"metadata": map[string]any{"name": name},
+			"spec":     map[string]any{"owners": list, "ownersRevision": 0},
+		}
+	}
+
+	waitFor(t, "project-root-writers to hold", func() bool {
+		o := root("acme", "bob@example.com")
+		code, msg := s.call("POST", objectPath(o, false), o, &bob, true)
+		return code == 403 && strings.Contains(msg, "'project-root-writers'")
+	})
+
+	// Creating a root.
+	do("a person in the claimers group creates a root as its first owner", "POST", root("acme", "ann@example.com", "carl@example.com"), false, ann, "", true)
+	do("a claimer creates a root whose first owner is another", "POST", root("other", "bob@example.com"), false, ann, "only as its first owner", false)
+	do("a person outside the claimers group creates a root", "POST", root("other", "bob@example.com"), false, bob, "Only a person in the group "+claimersGroup, false)
+	do("the broker creates a root", "POST", root("other", "bob@example.com"), false, broker, "Only a person in the group", false)
+	do("a root with an owner who is not an email", "POST", root("other", "ann@example.com", "Carl"), false, ann, "is not an email address in lower case", false)
+	do("a root with an owner twice", "POST", root("other", "ann@example.com", "carl@example.com", "carl@example.com"), false, ann, "is listed more than once", false)
+	revised := root("other", "ann@example.com")
+	revised["spec"].(map[string]any)["ownersRevision"] = 9223372036854775807
+	do("a root created at a revision above 0", "POST", revised, false, ann, "a root starts at 0", false)
+	for _, c := range []struct {
+		name string
+		set  func(o map[string]any)
+	}{
+		{"a finalizer", func(o map[string]any) { meta(o)["finalizers"] = []any{"example.com/hold"} }},
+		{"an owner reference", func(o map[string]any) {
+			meta(o)["ownerReferences"] = []any{map[string]any{"apiVersion": "v1", "kind": "ConfigMap", "name": "x", "uid": "00000000-0000-0000-0000-000000000001"}}
+		}},
+		{"KRO's label", func(o map[string]any) { setLabel(o, "kro.run/owned", "true") }},
+		{"KRO's annotation", func(o map[string]any) { setAnnotation(o, "internal.kro.run/hash", "x") }},
+		{"a label of its own", func(o map[string]any) { setLabel(o, "example.com/x", "y") }},
+	} {
+		o := root("other", "ann@example.com")
+		c.set(o)
+		do("a root created with "+c.name, "POST", o, false, ann, "a root may not be created with", false)
+	}
+	applied := root("other", "ann@example.com")
+	setAnnotation(applied, "kubectl.kubernetes.io/last-applied-configuration", "{}")
+	do("a root created by kubectl apply", "POST", applied, false, ann, "", false)
+
+	// Its name.
+	do("a root of a name with a reserved prefix", "POST", root("kube-acme", "ann@example.com"), false, ann, "the platform keeps the prefixes", false)
+	do("a root of a component's name", "POST", root("argocd", "ann@example.com"), false, ann, "is taken by the platform", false)
+	do("a root of a ProjectClaim's name", "POST", root("hello-app", "ann@example.com"), false, ann, "is taken by the platform", false)
+	do("a root of a name with two dashes", "POST", root("a--b", "ann@example.com"), false, ann, "is not a project name", false)
+	do("a root of one character", "POST", root("a", "ann@example.com"), false, ann, "characters long", false)
+
+	// Changing it.
+	acme := func() map[string]any { return s.get(root("acme")) }
+	withOwners := func(rev int, owners ...string) map[string]any {
+		o := acme()
+		list := []any{}
+		for _, e := range owners {
+			list = append(list, e)
+		}
+		o["spec"] = map[string]any{"owners": list, "ownersRevision": rev}
+		return o
+	}
+	do("the broker changes the owners with a higher revision", "PUT", withOwners(1, "ann@example.com", "dee@example.com"), true, broker, "", true)
+	do("the broker changes the owners at the same revision", "PUT", withOwners(1, "ann@example.com"), true, broker, "must go up with the change of owners", false)
+	do("the broker lowers the revision", "PUT", withOwners(0, "ann@example.com", "dee@example.com"), true, broker, "may not go down", false)
+	do("the broker adds an owner who is not an email", "PUT", withOwners(2, "ann@example.com", "Dee"), true, broker, "is not an email address", false)
+	labelled := withOwners(2, "ann@example.com")
+	setLabel(labelled, "example.com/x", "y")
+	do("the broker changes a label with the owners", "PUT", labelled, true, broker, "not its metadata", false)
+	do("an owner changes the owners", "PUT", withOwners(2, "ann@example.com", "bob@example.com"), true, ann, "Only the platform broker may change the owners", false)
+	do("KRO changes the owners", "PUT", withOwners(2, "ann@example.com"), true, asKRO, "KRO may change only", false)
+	kroStamp := acme()
+	setLabel(kroStamp, "kro.run/owned", "true")
+	meta(kroStamp)["finalizers"] = []any{"kro.run/finalizer"}
+	do("KRO stamps its label and finalizer", "PUT", kroStamp, true, asKRO, "", true)
+	// The garbage collector takes the finalizer away, and the platform's
+	// owners and the broker take any metadata away, to recover a stuck
+	// root; nobody else does, and they add nothing.
+	unheld := acme()
+	delete(meta(unheld), "finalizers")
+	do("the garbage collector takes a finalizer away", "PUT", unheld, true, asGC, "", false)
+	do("a site owner takes a finalizer away", "PUT", unheld, true, siteOwner, "", false)
+	do("an owner takes a finalizer away", "PUT", unheld, true, annOwner, "Only the platform broker may change the owners", false)
+	bare := acme()
+	delete(meta(bare), "finalizers")
+	delete(meta(bare), "labels")
+	do("the broker takes the finalizer and the labels away", "PUT", bare, true, broker, "", false)
+	added := acme()
+	setLabel(added, "example.com/x", "y")
+	do("a site owner adds a label", "PUT", added, true, siteOwner, "Only the platform broker may change the owners", false)
+	respec := acme()
+	delete(meta(respec), "finalizers")
+	respec["spec"].(map[string]any)["owners"] = []any{"jeff@example.com"}
+	respec["spec"].(map[string]any)["ownersRevision"] = 5
+	do("a site owner changes the owners with the finalizer", "PUT", respec, true, siteOwner, "Only the platform broker may change the owners", false)
+	status := acme()
+	status["status"] = map[string]any{"state": "ACTIVE", "namespace": "acme"}
+	statusPath := objectPath(status, true) + "/status"
+	if code, msg := s.call("PUT", statusPath, status, &asKRO, true); code != 200 {
+		t.Errorf("KRO writes a root's status: %d %s", code, msg)
+	}
+	if code, msg := s.call("PUT", statusPath, status, &annOwner, true); code != 403 || !strings.Contains(msg, "Only KRO may write the status") {
+		t.Errorf("an owner writes a root's status: %d %s; want refused", code, msg)
+	}
+
+	// Deleting it.
+	do("an owner deletes a root", "DELETE", root("acme"), true, annOwner, "Only the platform broker and the platform's owners may delete", false)
+	do("the broker deletes a root", "DELETE", root("acme"), true, broker, "", false)
+	do("a site owner deletes a root", "DELETE", root("acme"), true, siteOwner, "", false)
+
+	// The children, as KRO writes them for the root acme, a cluster-scoped
+	// instance.
+	child := func(o map[string]any, kind, name string) map[string]any {
+		o = copyObject(o)
+		setLabel(o, "applyset.kubernetes.io/part-of", "applyset-"+name+"-v1")
+		setLabel(o, "kro.run/instance-kind", kind)
+		setLabel(o, "kro.run/instance-group", projectRootGroup)
+		setLabel(o, "kro.run/instance-name", name)
+		return o
+	}
+	ofRoot := func(o map[string]any) map[string]any { return child(o, projectRootKind, "acme") }
+	namespace := func(name, label string) map[string]any {
+		o := map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": name}}
+		if label != "" {
+			setLabel(o, projectRootLabel, label)
+		}
+		return o
+	}
+	kc := func(kind, name string) map[string]any {
+		o := map[string]any{
+			"apiVersion": "keycloak.holos.run/v1alpha1", "kind": kind,
+			"metadata": map[string]any{"name": name, "namespace": "acme"},
+			"spec":     map[string]any{"instanceRef": map[string]any{"name": "default", "namespace": "keycloak"}},
+		}
+		if kind == "Group" {
+			o["spec"].(map[string]any)["path"] = "projects/acme/roles/owner"
+		} else {
+			o["spec"].(map[string]any)["groupRef"] = map[string]any{"name": "acme-roles-owner"}
+			o["spec"].(map[string]any)["members"] = []any{map[string]any{"email": "ann@example.com"}}
+		}
+		return o
+	}
+	configMap := func(ns, name string) map[string]any {
+		return map[string]any{"apiVersion": "v1", "kind": "ConfigMap", "metadata": map[string]any{"name": name, "namespace": ns}, "data": map[string]any{"owners": "ann@example.com"}}
+	}
+	roleBinding := func(name, role, group string) map[string]any {
+		return map[string]any{
+			"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding",
+			"metadata": map[string]any{"name": name, "namespace": "acme"},
+			"roleRef":  map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": role},
+			"subjects": []any{map[string]any{"apiGroup": "rbac.authorization.k8s.io", "kind": "Group", "name": group}},
+		}
+	}
+	referenceGrant := func(name, ns, instance string, kinds ...string) map[string]any {
+		from := []any{}
+		for _, k := range kinds {
+			from = append(from, map[string]any{"group": "keycloak.holos.run", "kind": k, "namespace": ns})
+		}
+		return map[string]any{
+			"apiVersion": "security.holos.run/v1alpha1", "kind": "ReferenceGrant",
+			"metadata": map[string]any{"name": name, "namespace": "keycloak"},
+			"spec": map[string]any{
+				"from": from,
+				"to":   []any{map[string]any{"group": "keycloak.holos.run", "kind": "Instance", "name": instance}},
+			},
+		}
+	}
+	rule := func(resource string, verb string, names ...any) map[string]any {
+		r := map[string]any{"apiGroups": []any{"authentication.k8s.io"}, "resources": []any{resource}, "verbs": []any{verb}}
+		if len(names) > 0 {
+			r["resourceNames"] = names
+		}
+		return r
+	}
+	clusterRole := func(name string, rules ...any) map[string]any {
+		return map[string]any{
+			"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "ClusterRole",
+			"metadata": map[string]any{"name": name},
+			"rules":    rules,
+		}
+	}
+	const identity = "project-root-acme-writes-identity"
+	identityRules := []any{
+		rule("users", "impersonate:user-info", "oidc:ann@example.com"),
+		rule("groups", "impersonate:user-info", "oidc:/projects/acme/roles/owner"),
+		rule("userextras/delegated.holos.run/project", "impersonate:user-info"),
+	}
+	withSpec := func(o map[string]any, k string, v any) map[string]any {
+		o["spec"].(map[string]any)[k] = v
+		return o
+	}
+	const children = "the children of a ProjectRoot are the Namespace of its name"
+
+	waitFor(t, "kro-child-guard to hold", func() bool {
+		o := ofRoot(namespace("other", "other"))
+		code, msg := s.call("POST", objectPath(o, false), o, &asKRO, true)
+		return code == 403 && strings.Contains(msg, "'kro-child-guard'")
+	})
+
+	// The Namespace, made for real so that the namespaced children check
+	// who made it.
+	do("KRO writes a root's Namespace", "POST", ofRoot(namespace("acme", "acme")), false, asKRO, "", true)
+	do("KRO writes a root's Namespace of another name", "POST", ofRoot(namespace("other", "other")), false, asKRO, children, false)
+	do("KRO writes a root's Namespace labelled for another root", "POST", ofRoot(namespace("acme2", "other")), false, asKRO, children, false)
+	do("KRO labels another instance's Namespace as a root's", "POST", child(namespace("agent", "agent"), "Widget", "agent"), false, asKRO, "only the Namespace a ProjectRoot makes may carry the label", false)
+
+	for _, c := range []struct {
+		name string
+		o    map[string]any
+	}{
+		{"Group", kc("Group", "acme-roles-owner")},
+		{"GroupMembership", kc("GroupMembership", "acme-roles-owner")},
+		{"ConfigMap project", configMap("acme", "project")},
+		{"RoleBinding of admin to the owner group", roleBinding("acme-owners", "admin", "oidc:/projects/acme/roles/owner")},
+		{"ReferenceGrant", referenceGrant("acme.project-root", "acme", "default", "Group", "GroupMembership")},
+		{"identity ClusterRole", clusterRole(identity, identityRules...)},
+	} {
+		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, "", false)
+	}
+	for _, c := range []struct {
+		name, refuse string
+		o            map[string]any
+	}{
+		{"Group of another name", children, kc("Group", "acme-roles-editor")},
+		{"ConfigMap of another name", children, configMap("acme", "other")},
+		{"RoleBinding to another group", children, roleBinding("acme-owners", "admin", "oidc:/projects/other/roles/owner")},
+		{"RoleBinding of edit", children, roleBinding("acme-owners", "edit", "oidc:/projects/acme/roles/owner")},
+		{"ReferenceGrant of a ProjectClaim's name", children, referenceGrant("project-acme", "acme", "default", "Group", "GroupMembership")},
+		{"ReferenceGrant from another namespace", children, referenceGrant("acme.project-root", "other", "default", "Group", "GroupMembership")},
+		{"ReferenceGrant from another kind", children, referenceGrant("acme.project-root", "acme", "default", "Group", "Client")},
+		{"ReferenceGrant from a third kind", children, referenceGrant("acme.project-root", "acme", "default", "Group", "GroupMembership", "Client")},
+		{"ReferenceGrant to another Instance", children, referenceGrant("acme.project-root", "acme", "other", "Group", "GroupMembership")},
+		{"Group of another path", children, withSpec(kc("Group", "acme-roles-owner"), "path", "platform/owners")},
+		{"Group of another Instance", children, withSpec(kc("Group", "acme-roles-owner"), "instanceRef", map[string]any{"name": "other", "namespace": "keycloak"})},
+		{"GroupMembership of another group", children, withSpec(kc("GroupMembership", "acme-roles-owner"), "groupRef", map[string]any{"name": "platform-owners"})},
+		{"identity ClusterRole of another verb", children, clusterRole(identity, rule("users", "impersonate", "oidc:ann@example.com"))},
+		{"identity ClusterRole on users of no name", children, clusterRole(identity, rule("users", "impersonate:user-info"))},
+		{"identity ClusterRole on a user not named by email", children, clusterRole(identity, rule("users", "impersonate:user-info", "system:serviceaccount:kube-system:default"))},
+		{"identity ClusterRole on another group", children, clusterRole(identity, rule("groups", "impersonate:user-info", "system:masters"))},
+		{"identity ClusterRole on groups of no name", children, clusterRole(identity, rule("groups", "impersonate:user-info"))},
+		{"identity ClusterRole on serviceaccounts", children, clusterRole(identity, rule("serviceaccounts", "impersonate:user-info", "default"))},
+		{"identity ClusterRole on other userextras", children, clusterRole(identity, rule("userextras/scopes", "impersonate:user-info"))},
+		{"ClusterRole of another name", children, clusterRole("acme-admin", identityRules...)},
+	} {
+		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, c.refuse, false)
+	}
+	// A GroupMembership of any other instance, in its own namespace.
+	gm := child(kc("GroupMembership", "acme-roles-owner"), "HolosAgent", "acme")
+	setLabel(gm, "kro.run/instance-namespace", "acme")
+	do("KRO writes another instance's GroupMembership", "POST", gm, false, asKRO, "only the children of a ProjectRoot in console.holos.run | only the children of an App, a Claim or a MachinesAPI", false)
+
+	// KRO adopts nothing of a root's name: an update of a Namespace, or of
+	// any child, that was not the root's, and a delete of a Namespace not
+	// labelled as the root's, are refused.
+	const notApplied = "does not carry the applyset.kubernetes.io/part-of label"
+	s.create(namespace("taken", ""))
+	adopt := child(namespace("taken", "taken"), projectRootKind, "taken")
+	meta(adopt)["resourceVersion"] = meta(s.get(namespace("taken", "")))["resourceVersion"]
+	do("KRO adopts a Namespace of a root's name made by hand", "PUT", adopt, true, asKRO, notApplied, false)
+	// Another instance's Namespace of the same name and ApplySet, such as
+	// an App's: only this guard tells the two apart.
+	s.create(child(namespace("shared", ""), "Widget", "shared"))
+	adopt = child(namespace("shared", "shared"), projectRootKind, "shared")
+	meta(adopt)["resourceVersion"] = meta(s.get(namespace("shared", "")))["resourceVersion"]
+	do("KRO adopts another instance's Namespace of a root's name", "PUT", adopt, true, asKRO, children, false)
+	unlabelled := child(namespace("foreign", ""), projectRootKind, "foreign")
+	s.create(unlabelled)
+	do("KRO deletes a Namespace of a root's name not labelled as its", "DELETE", unlabelled, true, asKRO, children, false)
+	do("KRO deletes a root's own Namespace", "DELETE", ofRoot(namespace("acme", "acme")), true, asKRO, "", false)
+	plainCM := configMap("acme", "adopted")
+	s.create(plainCM)
+	do("KRO adopts a ConfigMap in a root's namespace", "PUT", ofRoot(s.get(plainCM)), true, asKRO, notApplied, false)
+	// The owner group's Group, as the root renders it, but another
+	// instance's of the same ApplySet: refused only for that.
+	otherGroup := child(kc("Group", "acme-roles-owner"), "Widget", "acme")
+	s.create(otherGroup)
+	do("KRO adopts another instance's Group of a root's name", "PUT", ofRoot(s.get(otherGroup)), true, asKRO, children, false)
+
+	// The ConfigMap project in a root's namespace is KRO's alone.
+	do("KRO writes the ConfigMap project", "POST", ofRoot(configMap("acme", "project")), false, asKRO, "", true)
+	project := s.get(configMap("acme", "project"))
+	project["data"] = map[string]any{"owners": "bob@example.com"}
+	do("an owner changes the ConfigMap project in a root's namespace", "PUT", project, true, annOwner, "Only KRO may update the ConfigMap acme/project", false)
+	do("an owner deletes the ConfigMap project in a root's namespace", "DELETE", project, true, annOwner, "Only KRO may delete the ConfigMap acme/project", false)
+	do("KRO changes the ConfigMap project", "PUT", project, true, asKRO, "", false)
+	do("an owner writes the ConfigMap project in a root's namespace", "POST", configMap("acme", "other-project"), false, annOwner, "", false)
+	do("an owner writes another ConfigMap in a root's namespace", "POST", configMap("acme", "other"), false, annOwner, "", false)
+	do("anyone writes the ConfigMap project in a namespace with no root", "POST", configMap("plain", "project"), false, bob, "", false)
+}

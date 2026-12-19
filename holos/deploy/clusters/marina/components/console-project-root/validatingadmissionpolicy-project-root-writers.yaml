@@ -1,0 +1,83 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-root-writers
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        resourceRules:
+            - apiGroups:
+                - console.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - projectroots
+                - projectroots/status
+    validations:
+        - expression: request.operation != 'CREATE' || variables.status || ('oidc:/platform/delegated/claimers' in variables.groups && size(object.spec.?owners.orValue([])) > 0 && 'oidc:' + object.spec.?owners.orValue([])[0] == variables.user)
+          message: Only a person in the group oidc:/platform/delegated/claimers may create a ProjectRoot, as its first owner.
+          messageExpression: '''oidc:/platform/delegated/claimers'' in variables.groups ? variables.user + '' may create '' + variables.what + '' only as its first owner: the first of spec.owners is '' + (size(object.spec.?owners.orValue([])) > 0 ? object.spec.?owners.orValue([])[0] : ''missing'') + '', and '' + variables.user + '' is not oidc:'' + (size(object.spec.?owners.orValue([])) > 0 ? object.spec.?owners.orValue([])[0] : ''<email>'') + ''.'' : ''Only a person in the group oidc:/platform/delegated/claimers, through the first-write Backend, may create '' + variables.what + '', and '' + variables.user + '' is not in it.'''
+          reason: Forbidden
+        - expression: request.operation != 'CREATE' || variables.status || object.spec.?ownersRevision.orValue(0) == 0
+          message: A ProjectRoot is created with ownersRevision 0.
+          messageExpression: 'variables.what + '' is created with ownersRevision '' + string(object.spec.?ownersRevision.orValue(0)) + '', and a root starts at 0: only the platform broker raises it, with each change of owners.'''
+          reason: Invalid
+        - expression: request.operation != 'CREATE' || variables.status || variables.createMetadata
+          message: A ProjectRoot is created with no finalizer, no owner reference and no label or annotation but kubectl.kubernetes.io/last-applied-configuration.
+          messageExpression: 'variables.what + '' is created with finalizers, owner references, labels or annotations a root may not be created with: it may carry no finalizer, no owner reference and no label or annotation but kubectl.kubernetes.io/last-applied-configuration.'''
+          reason: Forbidden
+        - expression: request.operation != 'UPDATE' || !variables.status || variables.user == 'system:serviceaccount:kro:kro'
+          message: Only KRO may write the status of a ProjectRoot.
+          messageExpression: '''Only KRO may write the status of '' + variables.what + '', and '' + variables.user + '' is not KRO.'''
+          reason: Forbidden
+        - expression: request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.deleter && variables.removesMetadata) || (variables.user == 'system:serviceaccount:kro:kro' && variables.metadataOnly) || (variables.user == 'system:serviceaccount:kube-system:generic-garbage-collector' && variables.finalizersOnly)
+          message: Only the platform broker may change the owners of a ProjectRoot.
+          messageExpression: 'variables.broker ? ''The platform broker may change only the owners and ownersRevision of '' + variables.what + '', not its metadata.'' : variables.user == ''system:serviceaccount:kro:kro'' ? ''KRO may change only the finalizers, the status and its own labels and annotations of '' + variables.what + '', not its spec or other metadata.'' : ''Only the platform broker may change the owners of '' + variables.what + '', and '' + variables.user + '' is not it.'''
+          reason: Forbidden
+        - expression: request.operation != 'UPDATE' || variables.status || (object.spec.?ownersRevision.orValue(0) >= oldObject.spec.?ownersRevision.orValue(0) && (object.spec.?owners.orValue([]) == oldObject.spec.?owners.orValue([]) || object.spec.?ownersRevision.orValue(0) > oldObject.spec.?ownersRevision.orValue(0)))
+          message: A ProjectRoot's ownersRevision never goes down, and goes up with every change of its owners.
+          messageExpression: '''The ownersRevision of '' + variables.what + '' is '' + string(oldObject.spec.?ownersRevision.orValue(0)) + '', and '' + (object.spec.?ownersRevision.orValue(0) < oldObject.spec.?ownersRevision.orValue(0) ? ''may not go down to '' + string(object.spec.?ownersRevision.orValue(0)) : ''must go up with the change of owners'') + '': a change of owners carries a higher revision than the last.'''
+          reason: Invalid
+        - expression: '!variables.write || object.spec.?owners.orValue([]).all(e, e.matches(''^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$''))'
+          message: Each owner of a ProjectRoot is an email address in lower case.
+          messageExpression: '''The owner '' + object.spec.?owners.orValue([]).filter(e, !e.matches(''^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$''))[0] + '' of '' + variables.what + '' is not an email address in lower case.'''
+          reason: Invalid
+        - expression: '!variables.write || object.spec.?owners.orValue([]).all(e, size(object.spec.?owners.orValue([]).filter(x, x == e)) == 1)'
+          message: Each owner of a ProjectRoot is listed once.
+          messageExpression: '''The owner '' + object.spec.?owners.orValue([]).filter(e, size(object.spec.?owners.orValue([]).filter(x, x == e)) > 1)[0] + '' of '' + variables.what + '' is listed more than once.'''
+          reason: Invalid
+        - expression: request.operation != 'DELETE' || variables.deleter
+          message: Only the platform broker and the platform's owners may delete a ProjectRoot. Deleting it deletes its namespace and everything in it.
+          messageExpression: '''Only the platform broker and the platform\''s owners may delete '' + variables.what + '', and '' + variables.user + '' is neither. Deleting it deletes the namespace '' + request.name + '' and everything in it.'''
+          reason: Forbidden
+    variables:
+        - expression: request.userInfo.username
+          name: user
+        - expression: request.userInfo.?groups.orValue([])
+          name: groups
+        - expression: request.?subResource.orValue('') == 'status'
+          name: status
+        - expression: '''ProjectRoot '' + request.name'
+          name: what
+        - expression: variables.user == 'system:serviceaccount:holos-broker:holos-broker'
+          name: broker
+        - expression: variables.broker || variables.groups.exists(g, g in ["oidc:/platform/owners","system:masters"])
+          name: deleter
+        - expression: size(object.metadata.?finalizers.orValue([])) == 0 && size(object.metadata.?ownerReferences.orValue([])) == 0 && object.metadata.?labels.orValue({}).all(k, k in []) && object.metadata.?annotations.orValue({}).all(k, k in ["kubectl.kubernetes.io/last-applied-configuration"])
+          name: createMetadata
+        - expression: object.spec == oldObject.spec && object.metadata.?finalizers.orValue([]).all(x, x in oldObject.metadata.?finalizers.orValue([])) && object.metadata.?ownerReferences.orValue([]).all(x, x in oldObject.metadata.?ownerReferences.orValue([])) && object.metadata.?labels.orValue({}).all(k, k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.labels[k] == object.metadata.labels[k]) && object.metadata.?annotations.orValue({}).all(k, k in oldObject.metadata.?annotations.orValue({}) && oldObject.metadata.annotations[k] == object.metadata.annotations[k])
+          name: removesMetadata
+        - expression: request.operation != 'DELETE' && !variables.status
+          name: write
+        - expression: object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({}) && object.metadata.?annotations.orValue({}) == oldObject.metadata.?annotations.orValue({}) && object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([]) && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([])
+          name: keepsMetadata
+        - expression: request.operation == 'UPDATE' && has(object.spec) == has(oldObject.spec) && (!has(object.spec) || object.spec == oldObject.spec) && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) && (object.metadata.?labels.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || (k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.?labels.orValue({})[k] == object.metadata.?labels.orValue({})[k])) && oldObject.metadata.?labels.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || k in object.metadata.?labels.orValue({}))) && (object.metadata.?annotations.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || (k in oldObject.metadata.?annotations.orValue({}) && oldObject.metadata.?annotations.orValue({})[k] == object.metadata.?annotations.orValue({})[k])) && oldObject.metadata.?annotations.orValue({}).all(k, (["kro.run/","internal.kro.run/","applyset.kubernetes.io/"].exists(p, k.startsWith(p)) || k in ["app.kubernetes.io/managed-by"]) || k in object.metadata.?annotations.orValue({})))
+          name: metadataOnly
+        - expression: request.operation == 'UPDATE' && has(object.spec) == has(oldObject.spec) && (!has(object.spec) || object.spec == oldObject.spec) && (object.metadata.?labels.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || (k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.?labels.orValue({})[k] == object.metadata.?labels.orValue({})[k])) && oldObject.metadata.?labels.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || k in object.metadata.?labels.orValue({}))) && (object.metadata.?annotations.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || (k in oldObject.metadata.?annotations.orValue({}) && oldObject.metadata.?annotations.orValue({})[k] == object.metadata.?annotations.orValue({})[k])) && oldObject.metadata.?annotations.orValue({}).all(k, ([].exists(p, k.startsWith(p)) || k in []) || k in object.metadata.?annotations.orValue({})))
+          name: finalizersOnly

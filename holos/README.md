@@ -1213,6 +1213,7 @@ entries have no hand step.
 | `coder` | Upstream Coder's Community edition, Coder v2.39.7 from Coder's own image by digest, on marina, in `coder`, outside the mesh, at `coder.marina.bank.internal`, which Holos neither redistributes nor supports: coderd as one Deployment written in CUE, not Coder's chart, behind its NetworkPolicy, sign-in limited to `/platform/owners` and the workspace claim's groups, its one-instance CloudNativePG cluster `coder-db`, its Keycloak `Client` `coder` with sign-in by OIDC alone, the `ResourceGraphDefinition` `onyx-workspace` of the namespaced kind `OnyxWorkspace` in `workspaces.holos.run`, which KRO expands into a workspace's pod, home volume and NetworkPolicy on the workspace pool, the kind's writers' admission policy and its viewers' aggregated role, the namespace `coder-agents` of the agent token Secrets, and the provisioner's `Role` on that kind alone in `tax-assistant`, its `Role` on Secrets in `coder-agents` and its CRD reader ([docs/coder.md](../docs/coder.md)) |
 | `app-definition` | On a cluster that names it with `kro`, `machines-api` and holos-controller 0.28.0 or later (marina), from `components/project` with the parameter `app`: the `ResourceGraphDefinition` `app` of the cluster-scoped kind `App` in `machines.holos.run`, whose instance KRO expands into what a claim that opts in to the Machines API stands for, with KRO's aggregated roles for the `App` and its children's kinds, the write guard of those children and the admission policies of who writes an App, its name and the kinds it shares with a claim (KRO, The App definition, below) |
 | `holos-agent` | On a cluster that names it with `kro` and its pin (marina, shipyard and treasury), the `ResourceGraphDefinition` `holos-agent` of the namespaced kind `HolosAgent` in `console.holos.run`, vendored unmodified from the release of holos-run/agent that `pins.holosAgent` names, whose instance in a claim's namespace KRO expands into the Machine Room agent; KRO's roles for the kind and the guard of its children are the `kro` component's (KRO, The HolosAgent definition, below) |
+| `console-project-root` | On a cluster that names it with `kro` (marina), the `ResourceGraphDefinition` `project-root` of the cluster-scoped kind `ProjectRoot` in `console.holos.run`, the root of a console project, and its three admission policies; KRO's role for the kind and the guard of its children are the `kro` component's (KRO, The ProjectRoot definition, below) |
 | `project-<name>` | One per ProjectClaim in `projects/` that selects the cluster, from `components/project` (Projects, below): the project's ambient namespace, its Keycloak groups, members and memberships, its Quay `Organization`, the owners' `RoleBinding`, its `AppProject` and `Application`, and on a cluster that names `substrate` and `substrate-shim`, its Substrate atespace with its route through the shim; its zone on the ingress Gateway, a `ListenerSet` with a wildcard of its own; and where it declares a route, the route, its sign-in proxy, the proxy's Keycloak client and the mesh policy in front of its workload (A claim's route, below) |
 | `argocd-apps` | The `platform` `AppProject` and an Argo CD `Application` per component its cluster takes, its own being the root `Application` |
 
@@ -7255,6 +7256,40 @@ the providers break a rule of `apps.#Check`.
   `holos-agent-stacks-rbac.yaml`, are not vendored. To move the pin, run
   `vendor.sh` for the new release, read the new file, add its line to
   `_holosAgentChecksums`, set each cluster's pin and render.
+
+  **The ProjectRoot definition.** The `console-project-root` component
+  (`components/console-project-root`), on a cluster that names it with
+  `kro` (marina), renders the `ResourceGraphDefinition` `project-root` of
+  the cluster-scoped kind `ProjectRoot` in `console.holos.run`, the root of
+  a console project (the Delegated_Writes planning project). Its spec is
+  `owners`, emails, the first the person who created it, and
+  `ownersRevision`, which only goes up. KRO expands a root named for the
+  project into the Namespace of that name, labelled
+  `console.holos.run/project-root`; the owner group's Keycloak `Group` and
+  one `GroupMembership` of every owner by email, which never gates the
+  root's readiness, both made after and removed before the
+  `ReferenceGrant` `<name>.project-root` in `keycloak`, a name no claim's
+  `project-<name>` can take; the `RoleBinding` `<name>-owners` of `admin` to the owner
+  group; the ConfigMap `project` with `owners`, as a claim's has; and the
+  ClusterRole `project-root-<name>-writes-identity`, the writes
+  impersonator's identity grant, which nothing binds yet. It has no
+  `Claim` child and needs neither machines-api nor Substrate. It is
+  cluster-scoped because it makes a Namespace of its own name.
+  `project-root-writers` lets only a person in the claimers group create a
+  root, as its first owner, at `ownersRevision` 0 and with no finalizer,
+  owner reference or label of KRO's; only the platform broker change its
+  owners, with a higher `ownersRevision`; and only the broker and the
+  site's owners delete one or take its metadata away to recover it; `project-root-names` refuses a name a claim may not take;
+  `project-root-configmap-guard` lets only KRO write the ConfigMap
+  `project` in a namespace labelled as a root's. The claimers group and
+  the broker's and the impersonators' accounts are named in
+  `DelegatedWrites` (`components/console-project-root.cue`) and do not
+  exist yet. KRO's role on the kind, the CRD in `kro-crd-guard` and the
+  hold on its children in `kro-child-guard`, which pins their names and
+  the fields that give access and refuses KRO adopting or deleting
+  anything of the root's name that was not the root's, are the `kro`
+  component's;
+  `TestProjectRootPolicies` runs them all in a real kube-apiserver.
 
   `kro-crd-guard` holds KRO's writes of CRDs, which the chart's own role
   allows on every CRD, to the ones it labels `kro.run/owned`, and

@@ -25,6 +25,7 @@ data:
     cnpg-system: the platform uses it for a namespace or another name of its own
     coder: a component of the platform has it
     coder-agents: the platform uses it for a namespace or another name of its own
+    console-project-root: a component of the platform has it
     coredns: a component of the platform has it
     dana-whitfield: it is a person's username
     default: the platform uses it for a namespace or another name of its own

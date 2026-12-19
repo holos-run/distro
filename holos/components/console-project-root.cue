@@ -1,0 +1,197 @@
+package holos
+
+import "list"
+
+// ProjectRoot is the root kind of a console project (the Delegated_Writes
+// planning project, the-project-root-kind-in-its-smallest-form; Platform_Broker
+// interview Q19, Platform_Broker_Agent interview Q8 and Q20): one ProjectRoot,
+// named for the project, which KRO expands into the project's Namespace of
+// the same name and the least the delegated writes need in it. It is a
+// composition of its own, with no Claim child, so it needs neither
+// machines-api nor Substrate:
+//
+//   - the Namespace, labelled with namespaceLabel, which admission policies
+//     select the namespaces that carry a root by;
+//   - the owner group, its Keycloak Group, and the RoleBinding of that group
+//     to the ClusterRole admin in the namespace;
+//   - one GroupMembership that makes each owner a member of the owner group
+//     by email, which never gates the root's readiness: an owner with no
+//     Keycloak user does not hold the project back;
+//   - the ReferenceGrant in keycloak that lets the Group and the
+//     GroupMembership name the realm's Instance;
+//   - the ConfigMap project, with the owners key, as a ProjectClaim's has,
+//     which only KRO may write (configMapGuard);
+//   - the writes impersonator's identity grant for the project, a
+//     ClusterRole (identityRole), which nothing binds yet (DelegatedWrites).
+//
+// The ResourceGraphDefinition, and the policies of who writes a root and
+// which names it may take, are the console-project-root component's
+// (components/console-project-root); KRO's access to the kind, kro-crd-guard's
+// admission of its CRD and kro-child-guard's hold on its children are the
+// kro component's (components/kro), where the cluster names console-project-root.
+//
+// The Platform_Broker_Agent planning project's
+// the-project-root-composition-in-full adds the rest of what a ProjectClaim
+// renders: the GroupGrant for the kubectl Backend, the mesh, the quotas and
+// the AuthorizationPolicy.
+//
+// Cluster-scoped, against the practice of namespaced kinds
+// (library practices/custom-resources.md), under its exceptions 1 and 2: a
+// root makes a Namespace, a cluster-scoped object that a namespaced owner
+// cannot own, and its name becomes that Namespace's name, which must be
+// unique on the whole cluster. project-root-writers and project-root-names
+// hold its writers and its names, as the practice asks of every exception.
+ProjectRoot: {
+	enabled: Takes["console-project-root"]
+
+	group:      "console.holos.run"
+	version:    "v1alpha1"
+	kind:       "ProjectRoot"
+	plural:     "projectroots"
+	definition: "project-root"
+	crd:        "\(plural).\(group)"
+	apiVersion: "\(group)/\(version)"
+
+	// namespaceLabel is the label of the Namespace a root makes, whose value
+	// is the root's name. The admission policies of delegated writes
+	// (admission-policies-for-pairing-and-binding) and the ConfigMap guard
+	// select the namespaces that carry a root by it, so a namespace a
+	// ProjectClaim made in git, which never carries it, is untouched.
+	// kro-child-guard refuses it on a Namespace any other instance writes,
+	// and KRO's own instance labels on the Namespace say the same thing in
+	// labels no definition can set.
+	namespaceLabel: "console.holos.run/project-root"
+
+	// configMap is the ConfigMap in the root's namespace that describes the
+	// project, as a ProjectClaim's does (#ClaimRender, components/project):
+	// name, owners, one email a line, ownerGroup and ownersRevision. The
+	// pairing policy reads its owners.
+	configMap: "project"
+
+	// role is the only role a console project has for now: owner.
+	role: "owner"
+
+	// The names of a root's children, for a root of name %s: the owner
+	// group's Group and GroupMembership, as a ProjectClaim names them
+	// (components/project/claim.cue); the owners' RoleBinding; the
+	// ReferenceGrant in keycloak, whose dot no ProjectClaim's or App's
+	// project-%s can hold, since neither name has one, so a root and a
+	// claim never name the same grant; and the writes impersonator's
+	// identity ClusterRole.
+	names: {
+		group:          "%s-roles-\(role)"
+		roleBinding:    "%s-\(role)s"
+		referenceGrant: "%s.project-root"
+		identityRole:   "project-root-%s-writes-identity"
+	}
+
+	// maxOwners is the most owners a root lists: the identity ClusterRole
+	// names each, and a GroupMembership lists each.
+	maxOwners: 64
+
+	// emailPattern is an owner's email, as a ProjectClaim's member's key
+	// (#Email, projects/projects.cue): lower case, since Keycloak keeps
+	// every email in lower case.
+	emailPattern: "^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$"
+
+	// namePattern, minName and maxName are what a root's name may be, a
+	// ProjectClaim's (#Name, projects/projects.cue), since it becomes the
+	// namespace and the segment of the Keycloak group's path.
+	namePattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+	minName:     2
+	maxName:     54
+
+	// prefixes are the prefixes no root's name may begin with, as no
+	// claim's may (Projects.#Unreserved): kube-, <slug>- and project-.
+	prefixes: ["kube-", "\(Brand.slug)-", "project-"]
+
+	// reserved are the static names no root may take, sorted: every name
+	// no ProjectClaim may take (Projects.reserved: the components, the
+	// platform's namespaces, Quay's organizations and superusers, this
+	// cluster's people, the atespaces and the hosts the platform keeps), and
+	// every ProjectClaim of the collection, whichever cluster it selects.
+	// Admission cannot look up a live Namespace, so a root of the name of
+	// a namespace made some other way, such as an App's, is refused by
+	// kro-child-guard when KRO applies the Namespace, as a condition on the
+	// root.
+	reserved: list.SortStrings([for N, _ in {
+		for N, _ in Projects.reserved {(N): true}
+		for N, _ in projects {(N): true}
+	} {N}])
+
+	// createMetadata are the only label and annotation keys a root may be
+	// created with: none of KRO's own, which would make it look reconciled,
+	// and no finalizer or owner reference, which would hold it or tie its
+	// deletion to another object's. kubectl apply's own annotation is the
+	// one key.
+	createMetadata: {
+		labels: []
+		annotations: ["kubectl.kubernetes.io/last-applied-configuration"]
+	}
+
+	// orderAnnotation is the prefix of the annotations that order a child
+	// after another it does not name by a field, as the Claim's
+	// (components/project/app.cue, kro.order): KRO orders by references and
+	// has no dependsOn.
+	orderAnnotation: "console.holos.run/after-"
+
+	// The policies of the console-project-root component.
+	policies: {
+		// writers holds who creates, changes and deletes a root.
+		writers: "project-root-writers"
+		// names holds what a root's name may be.
+		names: "project-root-names"
+		// configMap lets only KRO write the ConfigMap project in a namespace
+		// that carries a root.
+		configMap: "project-root-configmap-guard"
+	}
+}
+
+// DelegatedWrites names the accounts and the groups the delegated writes are
+// made with (the Delegated_Writes planning project, sections 4, 5 and 7),
+// which the project root's policies and children name. None of them exists
+// on a cluster yet: the-authenticator-backends-for-delegated-writes makes the
+// two impersonator accounts, and the platform broker its own. They are here,
+// in one place, so that those items fill each in and every policy and child
+// that names one follows. Until then a policy that admits one of them admits
+// nobody, and the identity grant binds nobody.
+DelegatedWrites: {
+	// writes is the writes Backend's impersonator account, which may name a
+	// project's owners in its owner group, by the identity grant each root
+	// renders (ProjectRoot.names.identityRole). The binding of each grant to
+	// it is constrained-grants-for-the-two-impersonators', once the account
+	// exists.
+	writes: username: "system:serviceaccount:\(PlatformAuthenticator.namespace):delegated-writes"
+
+	// firstWrite is the first-write Backend's impersonator account, which
+	// may name any person in the claimers group and only create a root.
+	firstWrite: username: "system:serviceaccount:\(PlatformAuthenticator.namespace):delegated-first-write"
+
+	// claimers is the one group the first-write Backend forwards, as the
+	// impersonated person carries it: who may create a root, as themselves,
+	// first owner. It exists only as a name the Backend forwards, never a
+	// Keycloak group.
+	claimers: "\(PlatformAuthenticator.groupsPrefix)/platform/delegated/claimers"
+
+	// broker is the platform broker's own account, which alone changes a
+	// root's owners and ownersRevision, as itself
+	// (owners-kept-in-step-by-signed-changes).
+	broker: username: "system:serviceaccount:holos-broker:holos-broker"
+
+	// extras are the keys of the impersonation extras the writes Backend
+	// sends, which tie a request to the one object its record names
+	// (interview Q13, admission-policies-for-pairing-and-binding). The
+	// identity grant lets the writes account set them.
+	extras: [
+		"delegated.holos.run/project",
+		"delegated.holos.run/kind",
+		"delegated.holos.run/name",
+		"delegated.holos.run/request-id",
+	]
+
+	// deleters are the groups whose members may delete a root, beside the
+	// broker: the site's owners, and system:masters, the cluster's
+	// break-glass credential. Deleting a root deletes its namespace and
+	// everything in it.
+	deleters: [(PlatformAuthenticator.#Group & {claim: Keycloak.groups.owners.path}).out, "system:masters"]
+}

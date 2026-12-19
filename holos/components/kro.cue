@@ -99,7 +99,11 @@ KRO: {
 	//     components/coder.cue);
 	//   - on a cluster that runs KRO, the Machine Room agent's
 	//     ServiceAccount, StatefulSet and NetworkPolicy, for a HolosAgent, by
-	//     the agent's fixed name (HolosAgent, components/holos-agent.cue).
+	//     the agent's fixed name (HolosAgent, components/holos-agent.cue);
+	//   - on a cluster that names console-project-root, the owner group's
+	//     GroupMembership, for a ProjectRoot (ProjectRoot,
+	//     components/console-project-root.cue): a membership makes a person a member
+	//     of a Keycloak group, so no other platform definition writes one.
 	//
 	// kro-child-guard matches them whatever instance labels the object
 	// carries, an App's included, and refuses one whose instance is of any
@@ -140,13 +144,18 @@ KRO: {
 			instance: {kind: HolosAgent.kind, group: HolosAgent.group}
 			names: [HolosAgent.names.agent]
 		}
+	}], [if ProjectRoot.enabled {
+		group: "keycloak.holos.run"
+		resources: ["groupmemberships"]
+		instance: {kind: ProjectRoot.kind, group: ProjectRoot.group}
 	}]])
 
 	// platformCRDs are the CRDs KRO generates for the platform's
 	// definitions beside the App's (app.crds): the Coder workspace's, on a
-	// cluster that names coder, and the HolosAgent's, on a cluster that runs
-	// KRO. kro-crd-guard admits them with app.crds.
-	platformCRDs: [if Coder.enabled {Coder.workspace.crd}, if HolosAgent.enabled {HolosAgent.crd}]
+	// cluster that names coder, the HolosAgent's, on a cluster that runs
+	// KRO, and the ProjectRoot's, on a cluster that names console-project-root.
+	// kro-crd-guard admits them with app.crds.
+	platformCRDs: [if Coder.enabled {Coder.workspace.crd}, if HolosAgent.enabled {HolosAgent.crd}, if ProjectRoot.enabled {ProjectRoot.crd}]
 
 	// bindable are the ClusterRoles a child RoleBinding may bind, which KRO
 	// holds bind on by name: admin, which a namespace's owners get. A
@@ -313,12 +322,14 @@ KRO: {
 				kindsPolicy: "\(release)-app-kinds-guard"
 				group:       KRO.app.group
 				kinds:       KRO.app.kinds
-				// The claim's ServiceAccounts, and the Valkey data service's
+				// The claim's ServiceAccounts, the Valkey data service's
 				// StatefulSet (DataServiceDefinitions,
-				// components/project/data_services.cue).
+				// components/project/data_services.cue), and, where a
+				// ProjectRoot owns them too, the Claim's GroupMemberships.
 				holds: {
 					"": ["serviceaccounts"]
 					if DataServices.kinds.valkey != _|_ {apps: ["statefulsets"]}
+					if ProjectRoot.enabled {"keycloak.holos.run": ["groupmemberships"]}
 				}
 			}
 		}

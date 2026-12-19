@@ -545,6 +545,17 @@ registry: [
 	// kro, and comes before the claims, whose own manifests may hold a
 	// HolosAgent. A cluster names it where it names kro, with its pin.
 	{name: "holos-agent", priority: "optional"},
+	// console-project-root is the ResourceGraphDefinition of the cluster-scoped
+	// kind ProjectRoot, the root of a console project (components/console-project-root),
+	// which KRO expands into the project's namespace, its owner group and
+	// binding, its ConfigMap project and the writes impersonator's identity
+	// grant, and the policies of who writes a root and which names it takes.
+	// KRO's roles for the kind and the guard of its children are the kro
+	// component's (components/console-project-root.cue). It needs kro, and
+	// holos-controller's CRDs and the realm's Instance for its Keycloak
+	// group.
+	// Not project-root: project-<name> is a ProjectClaim's component.
+	{name: "console-project-root", priority: "optional"},
 	// The ProjectClaim collection's components, project-<name>, one per
 	// claim in projects/ (collections.cue), on the clusters the claim
 	// selects, each the project's namespace,

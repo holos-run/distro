@@ -1,0 +1,32 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    name: project-root-configmap-guard
+spec:
+    failurePolicy: Fail
+    matchConditions:
+        - expression: request.name == 'project'
+          name: project
+    matchConstraints:
+        namespaceSelector:
+            matchExpressions:
+                - key: console.holos.run/project-root
+                  operator: Exists
+        resourceRules:
+            - apiGroups:
+                - ""
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+                - DELETE
+              resources:
+                - configmaps
+    validations:
+        - expression: request.userInfo.username == 'system:serviceaccount:kro:kro' || (request.operation == 'DELETE' && request.userInfo.username == 'system:serviceaccount:kube-system:namespace-controller')
+          message: 'Only KRO may write the ConfigMap project of a project''s namespace: it lists the project''s owners.'
+          messageExpression: '''Only KRO may '' + request.operation.lowerAscii() + '' the ConfigMap '' + request.namespace + ''/project, which lists the project\''s owners from its ProjectRoot, and '' + request.userInfo.username + '' is not KRO.'''
+          reason: Forbidden
