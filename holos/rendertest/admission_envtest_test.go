@@ -963,6 +963,34 @@ func TestAdmissionPolicies(t *testing.T) {
 	otherBackend["spec"].(map[string]any)["backendRef"] = map[string]any{"name": "other"}
 	check(write{name: "a GroupGrant for another Backend", as: asArgoCD, method: "POST", obj: otherBackend, refuse: "names the Backend other"})
 	check(write{name: "a GroupGrant not named project-<name>", as: asArgoCD, method: "POST", obj: misnamed, refuse: "A GroupGrant is named project-<name>"})
+	// app-groupgrants and the delegated writes' writes Backend, on marina,
+	// which serves the ProjectRoot: <project>.delegated-writes grants
+	// exactly the project's owner group, and no grant names the first-write
+	// Backend.
+	writesGrant := copyObject(newGrant)
+	meta(writesGrant)["name"] = "web-shop.delegated-writes"
+	writesGrant["spec"].(map[string]any)["backendRef"] = map[string]any{"name": "delegated-writes"}
+	check(write{name: "Argo CD creates a project's grant for the writes Backend", as: asArgoCD, method: "POST", obj: writesGrant})
+	editorGrant := copyObject(writesGrant)
+	meta(editorGrant)["name"] = "web-shop-2.delegated-writes"
+	editorGrant["spec"].(map[string]any)["groups"] = []any{names.group("/projects/web-shop-2/roles/editor")}
+	check(write{name: "a writes grant of an editor group", as: asArgoCD, method: "POST", obj: editorGrant, refuse: "grants exactly " + names.group("/projects/web-shop-2/roles/owner")})
+	twoGroups := copyObject(writesGrant)
+	meta(twoGroups)["name"] = "web-shop-3.delegated-writes"
+	twoGroups["spec"].(map[string]any)["groups"] = []any{names.group("/projects/web-shop-3/roles/owner"), names.group("/platform/owners")}
+	check(write{name: "a writes grant of two groups", as: asArgoCD, method: "POST", obj: twoGroups, refuse: "grants exactly " + names.group("/projects/web-shop-3/roles/owner")})
+	otherProject := copyObject(writesGrant)
+	meta(otherProject)["name"] = "web-shop-4.delegated-writes"
+	check(write{name: "a writes grant of another project's group", as: asArgoCD, method: "POST", obj: otherProject, refuse: "grants exactly " + names.group("/projects/web-shop-4/roles/owner")})
+	claimName := copyObject(writesGrant)
+	meta(claimName)["name"] = "project-web-shop-5"
+	claimName["spec"].(map[string]any)["groups"] = []any{names.group("/projects/web-shop-5/roles/owner")}
+	check(write{name: "a writes grant named as a claim's", as: asArgoCD, method: "POST", obj: claimName, refuse: "A GroupGrant for the Backend delegated-writes is named <project>.delegated-writes"})
+	firstWriteGrant := copyObject(newGrant)
+	meta(firstWriteGrant)["name"] = "project-web-shop-6"
+	firstWriteGrant["spec"].(map[string]any)["groups"] = []any{names.group("/projects/web-shop-6/roles/owner")}
+	firstWriteGrant["spec"].(map[string]any)["backendRef"] = map[string]any{"name": "delegated-first-write"}
+	check(write{name: "a grant for the first-write Backend", as: asArgoCD, method: "POST", obj: firstWriteGrant, refuse: "names the Backend delegated-first-write"})
 	st = current(grant)
 	st["status"] = map[string]any{"observedGeneration": 1}
 	check(write{name: "holos-authenticator writes a GroupGrant's status", as: asAuthn, method: "PUT", obj: st, path: statusPath(grant)})

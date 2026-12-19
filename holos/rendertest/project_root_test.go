@@ -16,7 +16,7 @@ const (
 	projectRootKind   = "ProjectRoot"
 	projectRootPlural = "projectroots"
 	projectRootLabel  = "console.holos.run/project-root"
-	claimersGroup     = "oidc:/platform/delegated/claimers"
+	claimersGroup     = "oidc:/projects/claimers"
 	brokerUser        = "system:serviceaccount:holos-broker:holos-broker"
 )
 

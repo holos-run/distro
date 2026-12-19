@@ -53,6 +53,32 @@ import (
 
 let HA = PlatformAuthenticator
 let SMB = HA.secretsManager
+let DW = HA.delegatedWrites
+let DN = DelegatedWrites
+
+// DWB are the delegated writes' Backends where the cluster has them, by
+// their names in PlatformAuthenticator.delegatedWrites.
+let DWB = {
+	if DW.enabled {
+		writes:     DW.writes
+		firstWrite: DW.firstWrite
+	}
+}
+
+// RestrictedPorts are the gateway's listener ports that a NetworkPolicy
+// admits only some pods to, each a Backend's that only one workload may
+// reach. OpenPorts are every other TCP port, as ranges, which the Secrets
+// Manager's policy admits from every source: NetworkPolicies add up, so a
+// port one policy left open no other could close.
+let RestrictedPorts = list.Sort([if SMB.enabled {SMB.port}, for _, B in DWB {B.port}], list.Ascending)
+let OpenPorts = [
+	for i, P in RestrictedPorts
+	let From = [if i == 0 {1}, RestrictedPorts[i-1] + 1][0]
+	if From < P {{port: From, endPort: P - 1, protocol: "TCP"}},
+	if len(RestrictedPorts) > 0 && RestrictedPorts[len(RestrictedPorts)-1] < 65535 {
+		{port: RestrictedPorts[len(RestrictedPorts)-1] + 1, endPort: 65535, protocol: "TCP"}
+	},
+]
 let GW = HA.gateway
 let IG = IngressGateway
 let NS = HA.namespace
@@ -82,6 +108,15 @@ let Labels = {"app.kubernetes.io/name": Name}
 //	crd/authenticator.holos.run_groupgrants.yaml   sha256:eca341e0759b869b39818be3c0266706c97b37379fda7e9d85da49ccf60d5564
 //
 // 0.25.1's are 0.25.0's, byte for byte: the release only adds a signer.
+//
+// 0.26.0's, from holos-run/authenticator commit c901c13 on its branch
+// delegated-backends, vendored before the tag is pushed: the Backend CRD, with
+// oidc.requiredClaims and extra keys that may hold '/'
+// (PlatformAuthenticator.delegatedWrites), and the GroupGrant CRD, unchanged.
+// Vendor it again from the tag if the release differs:
+//
+//	crd/authenticator.holos.run_backends.yaml      sha256:b35b5ba1efe5948415da3d06db8064970cd680f3120708649b9694d2251da100
+//	crd/authenticator.holos.run_groupgrants.yaml   sha256:eca341e0759b869b39818be3c0266706c97b37379fda7e9d85da49ccf60d5564
 //
 // The manager's Deployment and RBAC are written here rather than vendored
 // from the release's config/deploy, so they carry the brand's names and the
@@ -241,7 +276,7 @@ holos: spec: tasks: (#FileTasks & {
 				{
 					apiGroups: [""]
 					resources: ["serviceaccounts/token"]
-					resourceNames: [HA.impersonator, if SMB.enabled {SMB.impersonator}]
+					resourceNames: [HA.impersonator, if SMB.enabled {SMB.impersonator}, for _, B in DWB {B.impersonator}]
 					verbs: ["create"]
 				},
 			]
@@ -580,10 +615,10 @@ holos: spec: tasks: (#FileTasks & {
 						}]
 						ports: [{port: SMB.port, protocol: "TCP"}]
 					}, {
-						ports: [
-							{port: 1, endPort: SMB.port - 1, protocol: "TCP"},
-							{port: SMB.port + 1, endPort: 65535, protocol: "TCP"},
-						]
+						// Every port but the restricted ones (RestrictedPorts),
+						// the delegated writes' among them, where the cluster
+						// has them.
+						ports: OpenPorts
 					}]
 				}
 			}
@@ -607,6 +642,127 @@ holos: spec: tasks: (#FileTasks & {
 						to: [{operation: {hosts: Hosts, notPorts: ["\(SMB.port)"]}}]
 					}, {
 						to: [{operation: {notHosts: Hosts, ports: ["\(SMB.port)"]}}]
+					}]
+				}
+			}
+		}
+
+		// The delegated writes' two Backends (PlatformAuthenticator.delegatedWrites)
+		// and what serves each: its impersonator, Service, Certificate,
+		// listener, below, and the policies that keep every pod but the
+		// broker's off its host, as the Secrets Manager's are. Each verifies a
+		// delegation record the Holos Console signed for this cluster, with
+		// the keys it finds by OIDC discovery at the console's issuer
+		// (Cluster.delegatedWrites.issuer). The authenticator's pods must
+		// reach that host on 443, or the Backend is Programmed=False with
+		// reason DiscoveryFailed (README.md, holos-authenticator, Delegated
+		// writes).
+		for K, B in DWB {
+			// The Backend's impersonator. No ClusterRole here: it holds no
+			// right until constrained-grants-for-the-two-impersonators binds
+			// it, so until then the API server refuses every request the
+			// Backend forwards, with 403.
+			ServiceAccount: (B.impersonator): metadata: namespace: NS
+
+			// The record's names are kubectl's Backend's: the person is
+			// oidc:<email>, which the Backend takes only with
+			// email_verified true, and the group oidc:<group>, with
+			// requirePrefix refusing a name without its prefix.
+			// requiredClaims takes a record of this Backend's purposes
+			// alone. The group allowlist is never empty, since an empty one
+			// forwards every group a record names: the writes Backend
+			// forwards a project's owner group only by the GroupGrant
+			// <project>.delegated-writes (components/project/app_admission.cue)
+			// beside an entry that names nobody, and the first-write Backend
+			// the claimers group alone, which no GroupGrant may widen.
+			// Neither ever forwards /platform/owners (interview Q4). The
+			// extras carry the record's project, kind, name and request id,
+			// which the binding policy matches against the request
+			// (interview Q13).
+			Backend: (B.backend): {
+				metadata: namespace: NS
+				spec: {
+					host: B.host
+					server: url: "https://\(APIServer.sni)"
+					oidc: {
+						issuerURL:      Cluster.delegatedWrites.issuer
+						clientID:       Cluster.delegatedWrites.audience
+						usernameClaim:  "email"
+						usernamePrefix: HA.usernamePrefix
+						groupsClaim:    "groups"
+						OIDCNames
+						requiredClaims: [{claim: "holos_purpose", values: B.purposes}]
+						extra: [for X, C in DN.claims {key: X, valueClaim: C}]
+					}
+					requirePrefix: true
+					groupMapping: {
+						anyOf: [[if K == "writes" {DN.nobody}, DN.claimers][0]]
+						noneOf: list.SortStrings([
+							(HA.#Group & {claim: Keycloak.groups.owners.path}).out,
+							if K == "writes" {DN.claimers},
+						])
+					}
+					groupsHeaderSeparator: Separator
+					serviceAccountRef: name: B.impersonator
+				}
+			}
+
+			Service: (B.service): {
+				metadata: namespace: NS
+				spec: {
+					selector: "gateway.networking.k8s.io/gateway-name": GW.name
+					ports: [{name: "https", port: 443, targetPort: B.port}]
+				}
+			}
+
+			Certificate: (B.certificate): {
+				metadata: namespace: NS
+				spec: {
+					PrivateCA.requesters[NS][B.certificate]
+					secretName: "\(B.certificate)-tls"
+					privateKey: {
+						algorithm: "ECDSA"
+						size:      256
+					}
+					issuerRef: {
+						group: "cert-manager.io"
+						kind:  "ClusterIssuer"
+						name:  PrivateCA.issuer
+					}
+				}
+			}
+
+			// A record is a bearer token for 10 minutes, so only the
+			// broker's pods may present one at the Backend's port. The
+			// Secrets Manager's policy leaves every other port open and
+			// this one closed (OpenPorts).
+			NetworkPolicy: (B.backend): {
+				metadata: namespace: NS
+				spec: {
+					podSelector: matchLabels: "gateway.networking.k8s.io/gateway-name": GW.name
+					policyTypes: ["Ingress"]
+					ingress: [{
+						from: [{
+							namespaceSelector: matchLabels: "kubernetes.io/metadata.name": DN.broker.namespace
+							podSelector: matchLabels: DN.broker.labels
+						}]
+						ports: [{port: B.port, protocol: "TCP"}]
+					}]
+				}
+			}
+
+			// The Backend's host on its listener alone, and its listener for
+			// its host alone, as the Secrets Manager's.
+			let Hosts = [B.host, "\(B.host):*"]
+			AuthorizationPolicy: (B.backend): {
+				metadata: namespace: NS
+				spec: {
+					targetRefs: [GatewayRef]
+					action: "DENY"
+					rules: [{
+						to: [{operation: {hosts: Hosts, notPorts: ["\(B.port)"]}}]
+					}, {
+						to: [{operation: {notHosts: Hosts, ports: ["\(B.port)"]}}]
 					}]
 				}
 			}
@@ -701,6 +857,19 @@ holos: spec: tasks: (#FileTasks & {
 						kinds: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute"}]
 						namespaces: from: "Same"
 					}
+				}, for _, B in DWB {
+					name:     B.listener
+					hostname: B.host
+					port:     B.port
+					protocol: "HTTPS"
+					tls: {
+						mode: "Terminate"
+						certificateRefs: [{kind: "Secret", name: Certificate[B.certificate].spec.secretName}]
+					}
+					allowedRoutes: {
+						kinds: [{group: "gateway.networking.k8s.io", kind: "HTTPRoute"}]
+						namespaces: from: "Same"
+					}
 				}]
 			}
 		}
@@ -739,7 +908,7 @@ holos: spec: tasks: (#FileTasks & {
 			metadata: namespace: NS
 			spec: {
 				parentRefs: [GatewayRef & {namespace: NS}]
-				hostnames: [HA.host, if SMB.enabled {SMB.host}]
+				hostnames: [HA.host, if SMB.enabled {SMB.host}, for _, B in DWB {B.host}]
 				rules: [{
 					filters: [{
 						type: "RequestHeaderModifier"

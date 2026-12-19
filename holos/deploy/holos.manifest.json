@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "22f8ef2702c12eef815563f1a1d6ef13e38c156fa6c2366ce8b606033ab925d9",
+  "tree": "ad35cc37006e4c9a013f7f9c04a342345688fd014dcfd80cbe96225896ad7272",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -6838,7 +6838,7 @@
     {
       "path": "clusters/marina/components/app-definition/validatingadmissionpolicy-app-groupgrants.yaml",
       "digest": {
-        "sha256": "6821c9b1d6a6fe4f9bddb1d456fce7955192375b446db62dd5ff74476bc42ab4"
+        "sha256": "62c50e5496cc1103333b863dcf4d11fa7ec612ddc61bf99e23a4b0266e503b4c"
       },
       "component": "marina:app-definition",
       "task": "marina:app-definition:slice"
@@ -9214,7 +9214,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
-        "sha256": "0c5043b154952db706c980b92cb8708839bef681aee12ee31792e0361b1b6729"
+        "sha256": "03f302e70f0bcf9a5d0805c4e95fdbf199f386d678d592e52632d4ad2a60c430"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"

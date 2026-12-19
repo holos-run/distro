@@ -579,24 +579,59 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				resource:   "groupgrants"
 				kind:       "GroupGrant"
 				reconciler: U.authenticator
-				// project-<name> grants groups under /projects/<name>/, as the
-				// authenticator forwards them (PlatformAuthenticator.#Group).
+				// A GroupGrant names one of two Backends:
+				//
+				//   - kubectl's, PlatformAuthenticator.backend: project-<name>
+				//     grants groups under /projects/<name>/, as the
+				//     authenticator forwards them (PlatformAuthenticator.#Group).
+				//   - the delegated writes' writes Backend
+				//     (PlatformAuthenticator.delegatedWrites.writes):
+				//     <name>.delegated-writes grants exactly the owner group of
+				//     project <name> (DelegatedWrites.#ownerGroup), the one
+				//     group a record for that project carries. The dot keeps it
+				//     apart from any claim's grant, as project-<name> has none.
+				//
+				// No GroupGrant names the first-write Backend, whose one group
+				// is the claimers group, nor any other: a grant there would let
+				// the Backend forward a group the delegated writes never name,
+				// /platform/owners among them (Delegated_Writes interview Q4).
+				// The second only where the cluster serves the ProjectRoot
+				// (ProjectRoot.enabled), whose roots are the projects of
+				// delegated writes; elsewhere kubectl's alone, as before.
+				let WOn = ProjectRoot.enabled
 				let Under = "'\(PlatformAuthenticator.oidcNames.group)/projects/' + object.metadata.name.substring(8) + '/'"
-				variables: []
+				let W = PlatformAuthenticator.delegatedWrites.writes.backend
+				let WSuffix = ".\(W)"
+				let WProject = "object.metadata.name.substring(0, size(object.metadata.name) - \(len(WSuffix)))"
+				let WGroup = "'\((DelegatedWrites.#ownerGroup & {project: "'+\(WProject)+'"}).out)'"
+				variables: [if WOn {name: "backend", expression: "object.spec.?backendRef.?name.orValue('')"}]
 				// holos-authenticator writes only a GroupGrant's status, and
 				// GroupGrantSpec has no field tagged omitempty.
 				omitEmpty: {}
-				// The Backend is the platform authenticator's one.
-				extra: [{
+				extra: [if WOn {
+					expression:        "variables.backend in ['\(PlatformAuthenticator.backend)', '\(W)']"
+					message:           "A GroupGrant names the Backend \(PlatformAuthenticator.backend), kubectl's, or \(W), the delegated writes'."
+					messageExpression: "'GroupGrant ' + request.name + ' names the Backend ' + variables.backend + ', and a GroupGrant names \(PlatformAuthenticator.backend), kubectl\\'s, or \(W), the delegated writes\\'.'"
+				}, if !WOn {
 					expression:        "object.spec.?backendRef.?name.orValue('') == '\(PlatformAuthenticator.backend)'"
 					message:           "A GroupGrant names the Backend \(PlatformAuthenticator.backend), the platform authenticator's one."
 					messageExpression: "'GroupGrant ' + request.name + ' names the Backend ' + object.spec.?backendRef.?name.orValue('') + ', and a GroupGrant names \(PlatformAuthenticator.backend), the platform authenticator\\'s one.'"
 				}]
-				content: {
-					expression: "object.metadata.name.startsWith('project-') && size(object.metadata.name) > 8 && object.spec.?groups.orValue([]).all(g, g.startsWith(\(Under)) && size(g) > size(\(Under)))"
-					message:    "A GroupGrant is named project-<name> and grants groups under \(PlatformAuthenticator.oidcNames.group)/projects/<name>/ alone."
-					messageExpression: "object.metadata.name.startsWith('project-') && size(object.metadata.name) > 8 ? 'GroupGrant ' + request.name + ' may grant only groups under ' + \(Under) + ', and ' + object.spec.?groups.orValue([]).filter(g, !(g.startsWith(\(Under)) && size(g) > size(\(Under)))).join(', ') + ' is not.' : 'A GroupGrant is named project-<name>, for the project whose groups it grants, and ' + request.name + ' is not.'"
-				}
+				let KubectlOK = "object.metadata.name.startsWith('project-') && size(object.metadata.name) > 8 && object.spec.?groups.orValue([]).all(g, g.startsWith(\(Under)) && size(g) > size(\(Under)))"
+				let KubectlMessage = "object.metadata.name.startsWith('project-') && size(object.metadata.name) > 8 ? 'GroupGrant ' + request.name + ' may grant only groups under ' + \(Under) + ', and ' + object.spec.?groups.orValue([]).filter(g, !(g.startsWith(\(Under)) && size(g) > size(\(Under)))).join(', ') + ' is not.' : 'A GroupGrant is named project-<name>, for the project whose groups it grants, and ' + request.name + ' is not.'"
+				let WNamed = "object.metadata.name.endsWith('\(WSuffix)') && \(WProject).matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')"
+				let WritesOK = "\(WNamed) && object.spec.?groups.orValue([]) == [\(WGroup)]"
+				let WritesMessage = "\(WNamed) ? 'GroupGrant ' + request.name + ' for the Backend \(W) grants exactly ' + \(WGroup) + ', the owner group of project ' + \(WProject) + ', and grants ' + object.spec.?groups.orValue([]).join(', ') + '.' : 'A GroupGrant for the Backend \(W) is named <project>\(WSuffix), and ' + request.name + ' is not.'"
+				if WOn {content: {
+					expression:        "variables.backend == '\(W)' ? (\(WritesOK)) : (\(KubectlOK))"
+					message:           "A GroupGrant is named project-<name> and grants groups under \(PlatformAuthenticator.oidcNames.group)/projects/<name>/ alone, or, for the Backend \(W), is named <name>\(WSuffix) and grants the owner group of project <name> alone."
+					messageExpression: "variables.backend == '\(W)' ? (\(WritesMessage)) : (\(KubectlMessage))"
+				}}
+				if !WOn {content: {
+					expression:        KubectlOK
+					message:           "A GroupGrant is named project-<name> and grants groups under \(PlatformAuthenticator.oidcNames.group)/projects/<name>/ alone."
+					messageExpression: KubectlMessage
+				}}
 			},
 		] {
 			ValidatingAdmissionPolicy: (P.policy): spec: {

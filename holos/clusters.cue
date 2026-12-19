@@ -343,6 +343,38 @@ import (
 		_projectRootNeedsKRO: "\(name) names console-project-root but not kro, which serves and expands the ProjectRoot kind (components/console-project-root.cue)"
 	}
 
+	// delegatedWrites are the cluster's settings of the two authenticator
+	// Backends of delegated writes (PlatformAuthenticator.delegatedWrites,
+	// components/holos-authenticator.cue), which take the delegation records
+	// the Holos Console signs for this cluster.
+	//
+	//   - enabled renders the Backends. Off unless a cluster turns it on, and
+	//     cue vet refuses it on an authenticator before 0.26.0, the first with
+	//     oidc.requiredClaims, or with audience still the example.
+	//   - issuer is the console's URL, the records' iss, from which the
+	//     authenticator fetches the discovery document and the keys. The
+	//     authenticator's pods must reach it on 443 (README.md,
+	//     holos-authenticator, Delegated writes).
+	//   - audience is the identifier the console issued for this cluster, the
+	//     records' aud and each Backend's oidc.clientID:
+	//     organizations/<organization>/clusters/<cluster>, as the console's
+	//     Cluster page shows it. It is a site value: set it in the site
+	//     directory (docs/sites.md). The default is an example, which no
+	//     console issues.
+	delegatedWrites: {
+		enabled:  bool | *false
+		issuer:   =~"^https://[^/]+$" | *"https://console.holos.build"
+		audience: =~"^organizations/[^/]+/clusters/[^/]+$" | *"organizations/example/clusters/\(name)"
+	}
+	_delegatedWrites: "turns on delegated writes with an authenticator that takes them and the console's audience"
+	if delegatedWrites.enabled && !(strconv.Atoi(HAV[0]) > 0 || strconv.Atoi(HAV[1]) >= 26) {
+		_delegatedWrites: "\(name) sets delegatedWrites.enabled but runs holos-authenticator \(pins.holosAuthenticator.version), which has no oidc.requiredClaims: pin 0.26.0 or later (pins/\(name).cue)"
+	}
+	if delegatedWrites.enabled && strings.HasPrefix(delegatedWrites.audience, "organizations/example/") {
+		_delegatedWrites: "\(name) sets delegatedWrites.enabled with the example audience \(delegatedWrites.audience): set delegatedWrites.audience to the identifier the console's Cluster page shows (clusters.cue)"
+	}
+	let HAV = strings.Split(pins.holosAuthenticator.version, ".")
+
 	// A cluster that names kargo sets the pin it runs, pins.kargo
 	// (components/kargo.cue): without it the component has no chart or image.
 	_kargoPinned: "names kargo with its pin"
