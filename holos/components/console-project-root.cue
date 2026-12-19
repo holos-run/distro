@@ -74,12 +74,14 @@ ProjectRoot: {
 	// The names of a root's children, for a root of name %s: the owner
 	// group's Group and GroupMembership, as a ProjectClaim names them
 	// (components/project/claim.cue); the owners' RoleBinding; the
-	// ReferenceGrant in keycloak, prefixed apart from a ProjectClaim's
-	// project-%s; and the writes impersonator's identity ClusterRole.
+	// ReferenceGrant in keycloak, whose dot no ProjectClaim's or App's
+	// project-%s can hold, since neither name has one, so a root and a
+	// claim never name the same grant; and the writes impersonator's
+	// identity ClusterRole.
 	names: {
 		group:          "%s-roles-\(role)"
 		roleBinding:    "%s-\(role)s"
-		referenceGrant: "project-root-%s"
+		referenceGrant: "%s.project-root"
 		identityRole:   "project-root-%s-writes-identity"
 	}
 
@@ -116,6 +118,22 @@ ProjectRoot: {
 		for N, _ in Projects.reserved {(N): true}
 		for N, _ in projects {(N): true}
 	} {N}])
+
+	// createMetadata are the only label and annotation keys a root may be
+	// created with: none of KRO's own, which would make it look reconciled,
+	// and no finalizer or owner reference, which would hold it or tie its
+	// deletion to another object's. kubectl apply's own annotation is the
+	// one key.
+	createMetadata: {
+		labels: []
+		annotations: ["kubectl.kubernetes.io/last-applied-configuration"]
+	}
+
+	// orderAnnotation is the prefix of the annotations that order a child
+	// after another it does not name by a field, as the Claim's
+	// (components/project/app.cue, kro.order): KRO orders by references and
+	// has no dependsOn.
+	orderAnnotation: "console.holos.run/after-"
 
 	// The policies of the console-project-root component.
 	policies: {

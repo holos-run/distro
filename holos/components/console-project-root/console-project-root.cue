@@ -104,6 +104,10 @@ _Resources: #Resources & {
 						metadata: {
 							name: (Named & {in: R.names.group}).out
 							namespace: NS
+							// After the grant, which lets it name the realm's
+							// Instance, and removed before it, once its
+							// finalizer has run, as the Claim's.
+							annotations: "\(R.orderAnnotation)referenceGrant": "${referenceGrant.metadata.name}"
 						}
 						spec: {
 							path:        OwnerPath.path
@@ -123,6 +127,10 @@ _Resources: #Resources & {
 						metadata: {
 							name: (Named & {in: R.names.group}).out
 							namespace: NS
+							// After the grant, which lets it name the realm's
+							// Instance, and removed before it, once its
+							// finalizer has run, as the Claim's.
+							annotations: "\(R.orderAnnotation)referenceGrant": "${referenceGrant.metadata.name}"
 						}
 						spec: {
 							instanceRef: PlatformController.instance
@@ -253,7 +261,10 @@ _Resources: #Resources & {
 	//   - KRO changes its own keys and finalizers and writes its status, and
 	//     the garbage collector its finalizers;
 	//   - only the broker and the site's owners delete one, which deletes its
-	//     namespace.
+	//     namespace, and only they take its finalizers, owner references,
+	//     labels and annotations away, to recover one that is stuck;
+	//   - a root is created at ownersRevision 0, with no finalizer, no owner
+	//     reference and none of KRO's labels or annotations.
 	ValidatingAdmissionPolicy: (R.policies.writers): spec: {
 		failurePolicy: "Fail"
 		matchConstraints: resourceRules: [{
@@ -272,6 +283,31 @@ _Resources: #Resources & {
 			{name: "status", expression: "request.?subResource.orValue('') == 'status'"},
 			{name: "what", expression: "'\(R.kind) ' + request.name"},
 			{name: "broker", expression: "variables.user == '\(D.broker.username)'"},
+			// deleter is whoever may delete a root, who may also take its
+			// metadata away to recover one that is stuck.
+			{name: "deleter", expression: "variables.broker || variables.groups.exists(g, g in \(json.Marshal(D.deleters)))"},
+			// createMetadata is a create with no finalizer, no owner
+			// reference and no label or annotation but the few a root may be
+			// created with (ProjectRoot.createMetadata).
+			{name: "createMetadata", expression: strings.Join([
+				"size(object.metadata.?finalizers.orValue([])) == 0",
+				"size(object.metadata.?ownerReferences.orValue([])) == 0",
+				for F in ["labels", "annotations"] {
+					"object.metadata.?\(F).orValue({}).all(k, k in \(json.Marshal(R.createMetadata[F])))"
+				},
+			], " && ")},
+			// removesMetadata is an update that changes no spec and only
+			// takes finalizers, owner references, labels and annotations
+			// away: what recovers a stuck root.
+			{name: "removesMetadata", expression: strings.Join([
+				"object.spec == oldObject.spec",
+				for F in ["finalizers", "ownerReferences"] {
+					"object.metadata.?\(F).orValue([]).all(x, x in oldObject.metadata.?\(F).orValue([]))"
+				},
+				for F in ["labels", "annotations"] {
+					"object.metadata.?\(F).orValue({}).all(k, k in oldObject.metadata.?\(F).orValue({}) && oldObject.metadata.\(F)[k] == object.metadata.\(F)[k])"
+				},
+			], " && ")},
 			// write is a create or an update of the root itself, not of its
 			// status.
 			{name: "write", expression: "request.operation != 'DELETE' && !variables.status"},
@@ -291,13 +327,25 @@ _Resources: #Resources & {
 				reason:            "Forbidden"
 			},
 			{
+				expression:        "request.operation != 'CREATE' || variables.status || \(Rev) == 0"
+				message:           "A \(R.kind) is created with ownersRevision 0."
+				messageExpression: "variables.what + ' is created with ownersRevision ' + string(\(Rev)) + ', and a root starts at 0: only the platform broker raises it, with each change of owners.'"
+				reason:            "Invalid"
+			},
+			{
+				expression:        "request.operation != 'CREATE' || variables.status || variables.createMetadata"
+				message:           "A \(R.kind) is created with no finalizer, no owner reference and no label or annotation but \(strings.Join(R.createMetadata.annotations, ", "))."
+				messageExpression: "variables.what + ' is created with finalizers, owner references, labels or annotations a root may not be created with: it may carry no finalizer, no owner reference and no label or annotation but \(strings.Join(R.createMetadata.annotations, ", ")).'"
+				reason:            "Forbidden"
+			},
+			{
 				expression:        "request.operation != 'UPDATE' || !variables.status || variables.user == '\(U.kro)'"
 				message:           "Only KRO may write the status of a \(R.kind)."
 				messageExpression: "'Only KRO may write the status of ' + variables.what + ', and ' + variables.user + ' is not KRO.'"
 				reason:            "Forbidden"
 			},
 			{
-				expression:        "request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
+				expression:        "request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.deleter && variables.removesMetadata) || (variables.user == '\(U.kro)' && variables.metadataOnly) || (variables.user == '\(U.garbageCollector)' && variables.finalizersOnly)"
 				message:           "Only the platform broker may change the owners of a \(R.kind)."
 				messageExpression: "variables.broker ? 'The platform broker may change only the owners and ownersRevision of ' + variables.what + ', not its metadata.' : variables.user == '\(U.kro)' ? 'KRO may change only the finalizers, the status and its own labels and annotations of ' + variables.what + ', not its spec or other metadata.' : 'Only the platform broker may change the owners of ' + variables.what + ', and ' + variables.user + ' is not it.'"
 				reason:            "Forbidden"
@@ -321,7 +369,7 @@ _Resources: #Resources & {
 				reason:            "Invalid"
 			},
 			{
-				expression:        "request.operation != 'DELETE' || variables.broker || variables.groups.exists(g, g in \(json.Marshal(D.deleters)))"
+				expression:        "request.operation != 'DELETE' || variables.deleter"
 				message:           "Only the platform broker and the platform's owners may delete a \(R.kind). Deleting it deletes its namespace and everything in it."
 				messageExpression: "'Only the platform broker and the platform\\'s owners may delete ' + variables.what + ', and ' + variables.user + ' is neither. Deleting it deletes the namespace ' + request.name + ' and everything in it.'"
 				reason:            "Forbidden"

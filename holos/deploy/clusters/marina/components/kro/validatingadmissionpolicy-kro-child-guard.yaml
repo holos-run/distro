@@ -238,41 +238,73 @@ spec:
       == ''ProjectRoot'' && variables.obj.metadata.?labels[?''kro.run/instance-group''].orValue('''')
       == ''console.holos.run'') || (variables.obj.metadata.?labels[?''kro.run/instance-namespace''].orValue('''')
       == '''' && variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      != '''' && (((request.resource.group == '''' && request.resource.resource ==
-      ''namespaces'') && request.name == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      && (request.operation == ''DELETE'' || object.metadata.?labels[?''console.holos.run/project-root''].orValue('''')
+      != '''' && (request.operation != ''UPDATE'' || (oldObject.metadata.?labels[?''kro.run/instance-kind''].orValue('''')
+      == ''ProjectRoot'' && oldObject.metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''console.holos.run'' && oldObject.metadata.?labels[?''kro.run/instance-namespace''].orValue('''')
+      == '''' && oldObject.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')))
+      && (((request.resource.group == '''' && request.resource.resource == ''namespaces'')
+      && request.name == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      && variables.obj.metadata.?labels[?''console.holos.run/project-root''].orValue('''')
+      == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      && (request.operation != ''UPDATE'' || oldObject.metadata.?labels[?''console.holos.run/project-root''].orValue('''')
       == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')))
       || ((variables.namespaced && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
-      && ((request.resource.group == ''keycloak.holos.run'' && request.resource.resource
-      == ''groups'') || (request.resource.group == ''keycloak.holos.run'' && request.resource.resource
-      == ''groupmemberships'')) && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      + ''-roles-owner'') || ((variables.namespaced && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
+      && (request.resource.group == ''keycloak.holos.run'' && request.resource.resource
+      == ''groups'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''-roles-owner'' && (!(request.operation != ''DELETE'') || (object.spec.?path.orValue('''')
+      == ''projects/'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''/roles/owner'' && object.spec.?instanceRef.?name.orValue('''') == ''default''
+      && object.spec.?instanceRef.?namespace.orValue('''') == ''keycloak''))) || ((variables.namespaced
+      && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
+      && (request.resource.group == ''keycloak.holos.run'' && request.resource.resource
+      == ''groupmemberships'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''-roles-owner'' && (!(request.operation != ''DELETE'') || (object.spec.?groupRef.?name.orValue('''')
+      == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''-roles-owner'' && object.spec.?instanceRef.?name.orValue('''') == ''default''
+      && object.spec.?instanceRef.?namespace.orValue('''') == ''keycloak''))) || ((variables.namespaced
+      && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
       && (request.resource.group == '''' && request.resource.resource == ''configmaps'')
       && request.name == ''project'') || ((variables.namespaced && request.namespace
       == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
       && (request.resource.group == ''rbac.authorization.k8s.io'' && request.resource.resource
       == ''rolebindings'') && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      + ''-owners'' && (request.operation == ''DELETE'' || (object.roleRef.apiGroup
+      + ''-owners'' && (!(request.operation != ''DELETE'') || (object.roleRef.apiGroup
       == ''rbac.authorization.k8s.io'' && object.roleRef.kind == ''ClusterRole'' &&
       object.roleRef.name == ''admin'' && size(object.?subjects.orValue([])) == 1
       && object.subjects[0].kind == ''Group'' && object.subjects[0].name == ''oidc:/projects/''
       + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''') +
       ''/roles/owner''))) || (variables.ns == ''keycloak'' && (request.resource.group
       == ''security.holos.run'' && request.resource.resource == ''referencegrants'')
-      && request.name == ''project-root-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
-      + '''') || (!variables.namespaced && (request.resource.group == ''rbac.authorization.k8s.io''
-      && request.resource.resource == ''clusterroles'') && request.name == ''project-root-''
-      + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''') +
-      ''-writes-identity'' && (request.operation == ''DELETE'' || object.?rules.orValue([]).all(r,
-      r.?apiGroups.orValue([]) == [''authentication.k8s.io''] && r.?verbs.orValue([])
-      == [''impersonate:user-info''])))))'
+      && request.name == '''' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''.project-root'' && (!(request.operation != ''DELETE'') || (size(object.spec.?from.orValue([]))
+      == 2 && [''Group'', ''GroupMembership''].all(k, object.spec.from.exists(f, f.?group.orValue('''')
+      == ''keycloak.holos.run'' && f.?kind.orValue('''') == k && f.?namespace.orValue('''')
+      == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')))
+      && size(object.spec.?to.orValue([])) == 1 && object.spec.to[0].?group.orValue('''')
+      == ''keycloak.holos.run'' && object.spec.to[0].?kind.orValue('''') == ''Instance''
+      && object.spec.to[0].?name.orValue('''') == ''default''))) || (!variables.namespaced
+      && (request.resource.group == ''rbac.authorization.k8s.io'' && request.resource.resource
+      == ''clusterroles'') && request.name == ''project-root-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''-writes-identity'' && (!(request.operation != ''DELETE'') || (!has(object.aggregationRule)
+      && object.?rules.orValue([]).all(r, r.?apiGroups.orValue([]) == [''authentication.k8s.io'']
+      && r.?verbs.orValue([]) == [''impersonate:user-info''] && !has(r.nonResourceURLs)
+      && size(r.?resources.orValue([])) > 0 && r.resources.all(x, x in [''users'',
+      ''groups''] + ["userextras/delegated.holos.run/project","userextras/delegated.holos.run/kind","userextras/delegated.holos.run/name","userextras/delegated.holos.run/request-id"])
+      && (!(''users'' in r.resources) || (size(r.?resourceNames.orValue([])) > 0 &&
+      r.resourceNames.all(n, n.startsWith(''oidc:'')))) && (!(''groups'' in r.resources)
+      || r.?resourceNames.orValue([]) == [''oidc:/projects/'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''/roles/owner''])))))))'
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
       ''/'' : '''') + request.name + '': the children of a ProjectRoot are the Namespace
       of its name, labelled console.holos.run/project-root; in that namespace its
-      owner group\''s Group and GroupMembership, its RoleBinding of admin to the owner
-      group alone and its ConfigMap project; its ReferenceGrant in keycloak; and its
-      identity ClusterRole of impersonate:user-info alone, each named for the root'''
+      owner group\''s Group and GroupMembership of the realm\''s Instance, its RoleBinding
+      of admin to the owner group alone and its ConfigMap project; its ReferenceGrant
+      in keycloak from those two kinds there to the realm\''s Instance; and its identity
+      ClusterRole of impersonate:user-info alone on its owners, its owner group and
+      the delegated writes\'' userextras, each named for the root, and each already
+      the root\''s if it exists'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'namespaces'
       || !object.metadata.?labels[?'console.holos.run/project-root'].hasValue() ||

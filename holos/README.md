@@ -7267,23 +7267,28 @@ the providers break a rule of `apps.#Check`.
   project into the Namespace of that name, labelled
   `console.holos.run/project-root`; the owner group's Keycloak `Group` and
   one `GroupMembership` of every owner by email, which never gates the
-  root's readiness; the `ReferenceGrant` `project-root-<name>` in
-  `keycloak`; the `RoleBinding` `<name>-owners` of `admin` to the owner
+  root's readiness, both made after and removed before the
+  `ReferenceGrant` `<name>.project-root` in `keycloak`, a name no claim's
+  `project-<name>` can take; the `RoleBinding` `<name>-owners` of `admin` to the owner
   group; the ConfigMap `project` with `owners`, as a claim's has; and the
   ClusterRole `project-root-<name>-writes-identity`, the writes
   impersonator's identity grant, which nothing binds yet. It has no
   `Claim` child and needs neither machines-api nor Substrate. It is
   cluster-scoped because it makes a Namespace of its own name.
   `project-root-writers` lets only a person in the claimers group create a
-  root, as its first owner, only the platform broker change its owners,
-  with a higher `ownersRevision`, and only the broker and the site's owners
-  delete one; `project-root-names` refuses a name a claim may not take;
+  root, as its first owner, at `ownersRevision` 0 and with no finalizer,
+  owner reference or label of KRO's; only the platform broker change its
+  owners, with a higher `ownersRevision`; and only the broker and the
+  site's owners delete one or take its metadata away to recover it; `project-root-names` refuses a name a claim may not take;
   `project-root-configmap-guard` lets only KRO write the ConfigMap
   `project` in a namespace labelled as a root's. The claimers group and
   the broker's and the impersonators' accounts are named in
   `DelegatedWrites` (`components/console-project-root.cue`) and do not
   exist yet. KRO's role on the kind, the CRD in `kro-crd-guard` and the
-  hold on its children in `kro-child-guard` are the `kro` component's;
+  hold on its children in `kro-child-guard`, which pins their names and
+  the fields that give access and refuses KRO adopting or deleting
+  anything of the root's name that was not the root's, are the `kro`
+  component's;
   `TestProjectRootPolicies` runs them all in a real kube-apiserver.
 
   `kro-crd-guard` holds KRO's writes of CRDs, which the chart's own role

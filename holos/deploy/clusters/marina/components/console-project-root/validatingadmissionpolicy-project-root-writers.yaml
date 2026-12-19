@@ -24,11 +24,19 @@ spec:
           message: Only a person in the group oidc:/platform/delegated/claimers may create a ProjectRoot, as its first owner.
           messageExpression: '''oidc:/platform/delegated/claimers'' in variables.groups ? variables.user + '' may create '' + variables.what + '' only as its first owner: the first of spec.owners is '' + (size(object.spec.?owners.orValue([])) > 0 ? object.spec.?owners.orValue([])[0] : ''missing'') + '', and '' + variables.user + '' is not oidc:'' + (size(object.spec.?owners.orValue([])) > 0 ? object.spec.?owners.orValue([])[0] : ''<email>'') + ''.'' : ''Only a person in the group oidc:/platform/delegated/claimers, through the first-write Backend, may create '' + variables.what + '', and '' + variables.user + '' is not in it.'''
           reason: Forbidden
+        - expression: request.operation != 'CREATE' || variables.status || object.spec.?ownersRevision.orValue(0) == 0
+          message: A ProjectRoot is created with ownersRevision 0.
+          messageExpression: 'variables.what + '' is created with ownersRevision '' + string(object.spec.?ownersRevision.orValue(0)) + '', and a root starts at 0: only the platform broker raises it, with each change of owners.'''
+          reason: Invalid
+        - expression: request.operation != 'CREATE' || variables.status || variables.createMetadata
+          message: A ProjectRoot is created with no finalizer, no owner reference and no label or annotation but kubectl.kubernetes.io/last-applied-configuration.
+          messageExpression: 'variables.what + '' is created with finalizers, owner references, labels or annotations a root may not be created with: it may carry no finalizer, no owner reference and no label or annotation but kubectl.kubernetes.io/last-applied-configuration.'''
+          reason: Forbidden
         - expression: request.operation != 'UPDATE' || !variables.status || variables.user == 'system:serviceaccount:kro:kro'
           message: Only KRO may write the status of a ProjectRoot.
           messageExpression: '''Only KRO may write the status of '' + variables.what + '', and '' + variables.user + '' is not KRO.'''
           reason: Forbidden
-        - expression: request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.user == 'system:serviceaccount:kro:kro' && variables.metadataOnly) || (variables.user == 'system:serviceaccount:kube-system:generic-garbage-collector' && variables.finalizersOnly)
+        - expression: request.operation != 'UPDATE' || variables.status || (variables.broker && variables.keepsMetadata) || (variables.deleter && variables.removesMetadata) || (variables.user == 'system:serviceaccount:kro:kro' && variables.metadataOnly) || (variables.user == 'system:serviceaccount:kube-system:generic-garbage-collector' && variables.finalizersOnly)
           message: Only the platform broker may change the owners of a ProjectRoot.
           messageExpression: 'variables.broker ? ''The platform broker may change only the owners and ownersRevision of '' + variables.what + '', not its metadata.'' : variables.user == ''system:serviceaccount:kro:kro'' ? ''KRO may change only the finalizers, the status and its own labels and annotations of '' + variables.what + '', not its spec or other metadata.'' : ''Only the platform broker may change the owners of '' + variables.what + '', and '' + variables.user + '' is not it.'''
           reason: Forbidden
@@ -44,7 +52,7 @@ spec:
           message: Each owner of a ProjectRoot is listed once.
           messageExpression: '''The owner '' + object.spec.?owners.orValue([]).filter(e, size(object.spec.?owners.orValue([]).filter(x, x == e)) > 1)[0] + '' of '' + variables.what + '' is listed more than once.'''
           reason: Invalid
-        - expression: request.operation != 'DELETE' || variables.broker || variables.groups.exists(g, g in ["oidc:/platform/owners","system:masters"])
+        - expression: request.operation != 'DELETE' || variables.deleter
           message: Only the platform broker and the platform's owners may delete a ProjectRoot. Deleting it deletes its namespace and everything in it.
           messageExpression: '''Only the platform broker and the platform\''s owners may delete '' + variables.what + '', and '' + variables.user + '' is neither. Deleting it deletes the namespace '' + request.name + '' and everything in it.'''
           reason: Forbidden
@@ -59,6 +67,12 @@ spec:
           name: what
         - expression: variables.user == 'system:serviceaccount:holos-broker:holos-broker'
           name: broker
+        - expression: variables.broker || variables.groups.exists(g, g in ["oidc:/platform/owners","system:masters"])
+          name: deleter
+        - expression: size(object.metadata.?finalizers.orValue([])) == 0 && size(object.metadata.?ownerReferences.orValue([])) == 0 && object.metadata.?labels.orValue({}).all(k, k in []) && object.metadata.?annotations.orValue({}).all(k, k in ["kubectl.kubernetes.io/last-applied-configuration"])
+          name: createMetadata
+        - expression: object.spec == oldObject.spec && object.metadata.?finalizers.orValue([]).all(x, x in oldObject.metadata.?finalizers.orValue([])) && object.metadata.?ownerReferences.orValue([]).all(x, x in oldObject.metadata.?ownerReferences.orValue([])) && object.metadata.?labels.orValue({}).all(k, k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.labels[k] == object.metadata.labels[k]) && object.metadata.?annotations.orValue({}).all(k, k in oldObject.metadata.?annotations.orValue({}) && oldObject.metadata.annotations[k] == object.metadata.annotations[k])
+          name: removesMetadata
         - expression: request.operation != 'DELETE' && !variables.status
           name: write
         - expression: object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({}) && object.metadata.?annotations.orValue({}) == oldObject.metadata.?annotations.orValue({}) && object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([]) && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([])

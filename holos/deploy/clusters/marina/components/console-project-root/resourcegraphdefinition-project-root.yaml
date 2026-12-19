@@ -19,6 +19,8 @@ spec:
             apiVersion: keycloak.holos.run/v1alpha1
             kind: Group
             metadata:
+                annotations:
+                    console.holos.run/after-referenceGrant: ${referenceGrant.metadata.name}
                 name: ${schema.metadata.name}-roles-owner
                 namespace: ${projectNamespace.metadata.name}
             spec:
@@ -31,6 +33,8 @@ spec:
             apiVersion: keycloak.holos.run/v1alpha1
             kind: GroupMembership
             metadata:
+                annotations:
+                    console.holos.run/after-referenceGrant: ${referenceGrant.metadata.name}
                 name: ${schema.metadata.name}-roles-owner
                 namespace: ${projectNamespace.metadata.name}
             spec:
@@ -45,7 +49,7 @@ spec:
             apiVersion: security.holos.run/v1alpha1
             kind: ReferenceGrant
             metadata:
-                name: project-root-${schema.metadata.name}
+                name: ${schema.metadata.name}.project-root
                 namespace: keycloak
             spec:
                 from:

@@ -1096,7 +1096,7 @@ sites: garage: {
 	// garage's site directory sets the real ones (cmd/render --site-dir).
 	dns: forward: resolvers: *["192.0.2.53"] | [...string] // example; the garage sets it in holos-run/garage-site
 	ceph: {
-		fsid:                                                                              *"00000000-0000-0000-0000-000000000000" | string // example; the garage sets it in holos-run/garage-site
+		fsid:     *"00000000-0000-0000-0000-000000000000" | string // example; the garage sets it in holos-run/garage-site
 		monitors: *["192.0.2.61:6789", "192.0.2.62:6789", "192.0.2.63:6789"] | [...string] // example; the garage sets it in holos-run/garage-site
 	}
 }

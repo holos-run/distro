@@ -356,15 +356,30 @@ _Resources: #Resources & {
 				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': the children of a \#(A.kind) are its ServiceAccount, StatefulSet and NetworkPolicy \#(A.names.agent), its RoleBinding \#(A.names.agent) of the ClusterRole admin to that ServiceAccount in its own namespace alone, and its ConfigMap \#(A.names.status), each in the namespace of the instance'"#
 				reason:            "Forbidden"
 			},
-			// A ProjectRoot's children are exactly what its definition
-			// writes (ProjectRoot, components/console-project-root.cue), each named
-			// for the root, a cluster-scoped instance: the Namespace of its
-			// name, labelled with it; in that namespace, the owner group's
-			// Group and GroupMembership, the RoleBinding of admin to the
-			// owner group alone and the ConfigMap project; the ReferenceGrant
-			// in keycloak; and the writes impersonator's identity
-			// ClusterRole, whose every rule is impersonate:user-info in
-			// authentication.k8s.io. No other kind, and no other name.
+			// A ProjectRoot's children are the kinds and names its definition
+			// writes (ProjectRoot, components/console-project-root.cue), each
+			// named for the root, a cluster-scoped instance, with the fields
+			// that give access pinned:
+			//
+			//   - the Namespace of its name, labelled with it, which KRO
+			//     updates and deletes only where the old Namespace was the
+			//     root's, so a root never adopts, nor deletes, a namespace
+			//     of its name made some other way;
+			//   - in that namespace, the owner group's Group, of the owner
+			//     group's path, and its GroupMembership, of that group, each
+			//     of the realm's Instance; the RoleBinding of admin to the
+			//     owner group alone; and the ConfigMap project;
+			//   - the ReferenceGrant in keycloak, from the Group and the
+			//     GroupMembership in the root's namespace to the realm's
+			//     Instance alone;
+			//   - the writes impersonator's identity ClusterRole, which
+			//     aggregates nothing and whose every rule is
+			//     impersonate:user-info in authentication.k8s.io, on users,
+			//     each named oidc:<email>, on the owner group alone, or on the
+			//     userextras of the delegated writes.
+			//
+			// An update of any of them is of one that was the same root's
+			// child already: KRO adopts nothing of the root's name.
 			if ProjectRoot.enabled {
 				let PR = ProjectRoot
 				let L = "variables.obj.metadata.?labels"
@@ -385,15 +400,21 @@ _Resources: #Resources & {
 				// which #Group's lower-casing would break: a root's name is in
 				// lower case already (project-root-names).
 				let Subject = PlatformAuthenticator.oidcNames.group + (#ProjectRoleGroupPath & {project: "' + \(N) + '", role: PR.role}).claim
-				expression: "!(\(L)[?'\(K.instanceKindLabel)'].orValue('') == '\(PR.kind)' && \(L)[?'\(K.instanceGroupLabel)'].orValue('') == '\(PR.group)') || (\(L)[?'\(K.instanceNamespaceLabel)'].orValue('') == '' && \(N) != '' && (" + strings.Join([
-					"(\((Res & {group: "", resource: "namespaces"}).out) && request.name == \(N) && (request.operation == 'DELETE' || object.metadata.?labels[?'\(PR.namespaceLabel)'].orValue('') == \(N)))",
-					"(\(InRoot) && (\((Res & {group: "keycloak.holos.run", resource: "groups"}).out) || \((Res & {group: "keycloak.holos.run", resource: "groupmemberships"}).out)) && request.name == \((Named & {in: PR.names.group}).out))",
+				let OwnerPath = (#ProjectRoleGroupPath & {project: "' + \(N) + '", role: PR.role}).path
+				let Instance = PlatformController.instance
+				let Old = "oldObject.metadata.?labels"
+				let Write = "request.operation != 'DELETE'"
+				let Extras = json.Marshal([for X in DelegatedWrites.extras {"userextras/\(X)"}])
+				expression: "!(\(L)[?'\(K.instanceKindLabel)'].orValue('') == '\(PR.kind)' && \(L)[?'\(K.instanceGroupLabel)'].orValue('') == '\(PR.group)') || (\(L)[?'\(K.instanceNamespaceLabel)'].orValue('') == '' && \(N) != '' && (request.operation != 'UPDATE' || (\(Old)[?'\(K.instanceKindLabel)'].orValue('') == '\(PR.kind)' && \(Old)[?'\(K.instanceGroupLabel)'].orValue('') == '\(PR.group)' && \(Old)[?'\(K.instanceNamespaceLabel)'].orValue('') == '' && \(Old)[?'\(K.instanceNameLabel)'].orValue('') == \(N))) && (" + strings.Join([
+					"(\((Res & {group: "", resource: "namespaces"}).out) && request.name == \(N) && \(L)[?'\(PR.namespaceLabel)'].orValue('') == \(N) && (request.operation != 'UPDATE' || \(Old)[?'\(PR.namespaceLabel)'].orValue('') == \(N)))",
+					"(\(InRoot) && \((Res & {group: "keycloak.holos.run", resource: "groups"}).out) && request.name == \((Named & {in: PR.names.group}).out) && (!(\(Write)) || (object.spec.?path.orValue('') == '\(OwnerPath)' && object.spec.?instanceRef.?name.orValue('') == '\(Instance.name)' && object.spec.?instanceRef.?namespace.orValue('') == '\(Instance.namespace)')))",
+					"(\(InRoot) && \((Res & {group: "keycloak.holos.run", resource: "groupmemberships"}).out) && request.name == \((Named & {in: PR.names.group}).out) && (!(\(Write)) || (object.spec.?groupRef.?name.orValue('') == \((Named & {in: PR.names.group}).out) && object.spec.?instanceRef.?name.orValue('') == '\(Instance.name)' && object.spec.?instanceRef.?namespace.orValue('') == '\(Instance.namespace)')))",
 					"(\(InRoot) && \((Res & {group: "", resource: "configmaps"}).out) && request.name == '\(PR.configMap)')",
-					"(\(InRoot) && \((Res & {group: "rbac.authorization.k8s.io", resource: "rolebindings"}).out) && request.name == \((Named & {in: PR.names.roleBinding}).out) && (request.operation == 'DELETE' || (object.roleRef.apiGroup == 'rbac.authorization.k8s.io' && object.roleRef.kind == 'ClusterRole' && object.roleRef.name == 'admin' && size(object.?subjects.orValue([])) == 1 && object.subjects[0].kind == 'Group' && object.subjects[0].name == '\(Subject)')))",
-					"(variables.ns == '\(PlatformController.instance.namespace)' && \((Res & {group: "security.holos.run", resource: "referencegrants"}).out) && request.name == \((Named & {in: PR.names.referenceGrant}).out))",
-					"(!variables.namespaced && \((Res & {group: "rbac.authorization.k8s.io", resource: "clusterroles"}).out) && request.name == \((Named & {in: PR.names.identityRole}).out) && (request.operation == 'DELETE' || object.?rules.orValue([]).all(r, r.?apiGroups.orValue([]) == ['authentication.k8s.io'] && r.?verbs.orValue([]) == ['impersonate:user-info'])))",
+					"(\(InRoot) && \((Res & {group: "rbac.authorization.k8s.io", resource: "rolebindings"}).out) && request.name == \((Named & {in: PR.names.roleBinding}).out) && (!(\(Write)) || (object.roleRef.apiGroup == 'rbac.authorization.k8s.io' && object.roleRef.kind == 'ClusterRole' && object.roleRef.name == 'admin' && size(object.?subjects.orValue([])) == 1 && object.subjects[0].kind == 'Group' && object.subjects[0].name == '\(Subject)')))",
+					"(variables.ns == '\(Instance.namespace)' && \((Res & {group: "security.holos.run", resource: "referencegrants"}).out) && request.name == \((Named & {in: PR.names.referenceGrant}).out) && (!(\(Write)) || (size(object.spec.?from.orValue([])) == 2 && ['Group', 'GroupMembership'].all(k, object.spec.from.exists(f, f.?group.orValue('') == 'keycloak.holos.run' && f.?kind.orValue('') == k && f.?namespace.orValue('') == \(N))) && size(object.spec.?to.orValue([])) == 1 && object.spec.to[0].?group.orValue('') == 'keycloak.holos.run' && object.spec.to[0].?kind.orValue('') == 'Instance' && object.spec.to[0].?name.orValue('') == '\(Instance.name)')))",
+					"(!variables.namespaced && \((Res & {group: "rbac.authorization.k8s.io", resource: "clusterroles"}).out) && request.name == \((Named & {in: PR.names.identityRole}).out) && (!(\(Write)) || (!has(object.aggregationRule) && object.?rules.orValue([]).all(r, r.?apiGroups.orValue([]) == ['authentication.k8s.io'] && r.?verbs.orValue([]) == ['impersonate:user-info'] && !has(r.nonResourceURLs) && size(r.?resources.orValue([])) > 0 && r.resources.all(x, x in ['users', 'groups'] + \(Extras)) && (!('users' in r.resources) || (size(r.?resourceNames.orValue([])) > 0 && r.resourceNames.all(n, n.startsWith('\(PlatformAuthenticator.usernamePrefix)')))) && (!('groups' in r.resources) || r.?resourceNames.orValue([]) == ['\(Subject)'])))))",
 				], " || ") + "))"
-				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': the children of a \#(PR.kind) are the Namespace of its name, labelled \#(PR.namespaceLabel); in that namespace its owner group\'s Group and GroupMembership, its RoleBinding of admin to the owner group alone and its ConfigMap \#(PR.configMap); its ReferenceGrant in \#(PlatformController.instance.namespace); and its identity ClusterRole of impersonate:user-info alone, each named for the root'"#
+				messageExpression: #"'KRO may not \#(Op) ' + \#(What) + ': the children of a \#(PR.kind) are the Namespace of its name, labelled \#(PR.namespaceLabel); in that namespace its owner group\'s Group and GroupMembership of the realm\'s Instance, its RoleBinding of admin to the owner group alone and its ConfigMap \#(PR.configMap); its ReferenceGrant in \#(PlatformController.instance.namespace) from those two kinds there to the realm\'s Instance; and its identity ClusterRole of impersonate:user-info alone on its owners, its owner group and the delegated writes\' userextras, each named for the root, and each already the root\'s if it exists'"#
 				reason:            "Forbidden"
 			},
 			// Only a ProjectRoot's own Namespace carries the label
