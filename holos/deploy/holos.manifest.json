@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "ad35cc37006e4c9a013f7f9c04a342345688fd014dcfd80cbe96225896ad7272",
+  "tree": "662d9753c2f7b430c0fb91163a266a349b299f530cb4357da877508eaaf1e243",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -6718,7 +6718,7 @@
     {
       "path": "clusters/marina/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "fc13ab699caecc424b42cc7e6001a4a61bba8b44024729288d0afe3af05de749"
+        "sha256": "14377ffbdd45e9dd756a08fbc1c472b22ab32ba6d03d3cc95d41be59c9c2ec53"
       },
       "component": "marina:app-definition",
       "task": "marina:app-definition:slice"
@@ -9206,7 +9206,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-names.yaml",
       "digest": {
-        "sha256": "0b1c14b879a09c1d0d36710db024bce88a46a4df5adb8d5cd40934e315ef88a8"
+        "sha256": "e78a10605d34970119f30d403516f6ac1e72caa27e054a85d8e37795089183f5"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -15950,7 +15950,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/backend-kubernetes.yaml",
       "digest": {
-        "sha256": "88a75402801363b4d07dfe32de91404cf95154c8ceb79bed12144b3fd2794a11"
+        "sha256": "0531bf22dac5772a0a57ebfd3fb1ef0dcbb0a8d7bca09fb0b5dae3755c3feabc"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -15958,7 +15958,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/backend-secrets-manager.yaml",
       "digest": {
-        "sha256": "46f97390eb1e557b8d691f6b1389aa76bd50563aa66415e771b13390c6a4cc5e"
+        "sha256": "4708265e171a61c4bae61ecdf272ce2ff1da17a7024b21f6e53a23237363c887"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -17862,7 +17862,7 @@
     {
       "path": "clusters/shipyard/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "aef6527313670bd60c034d24bbd6f4ace06ddef75da1a8a186a7ffe8a192e852"
+        "sha256": "e9884fd6011ef08e2aa0aaac07e67a93bc8e98200af26441bbe78c1c32821908"
       },
       "component": "shipyard:app-definition",
       "task": "shipyard:app-definition:slice"
@@ -33070,7 +33070,7 @@
     {
       "path": "clusters/treasury/components/app-definition/configmap-app-admission.yaml",
       "digest": {
-        "sha256": "fc13ab699caecc424b42cc7e6001a4a61bba8b44024729288d0afe3af05de749"
+        "sha256": "14377ffbdd45e9dd756a08fbc1c472b22ab32ba6d03d3cc95d41be59c9c2ec53"
       },
       "component": "treasury:app-definition",
       "task": "treasury:app-definition:slice"

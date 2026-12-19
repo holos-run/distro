@@ -65,6 +65,14 @@ let DWB = {
 	}
 }
 
+// ClaimersOff is whether kubectl's and the Secrets Manager's Backends drop the
+// claimers group (DelegatedWrites.claimers): where the cluster serves the
+// ProjectRoot, whose creation that group admits, or has the delegated
+// writes' Backends. A realm group of that path, or a console role, must not
+// make a person a claimer through either. Elsewhere the group means nothing,
+// and the Backends are unchanged.
+let ClaimersOff = ProjectRoot.enabled || DW.enabled
+
 // RestrictedPorts are the gateway's listener ports that a NetworkPolicy
 // admits only some pods to, each a Backend's that only one workload may
 // reach. OpenPorts are every other TCP port, as ranges, which the Secrets
@@ -109,13 +117,13 @@ let Labels = {"app.kubernetes.io/name": Name}
 //
 // 0.25.1's are 0.25.0's, byte for byte: the release only adds a signer.
 //
-// 0.26.0's, from holos-run/authenticator commit c901c13 on its branch
+// 0.26.0's, from holos-run/authenticator commit 7e9040d on its branch
 // delegated-backends, vendored before the tag is pushed: the Backend CRD, with
 // oidc.requiredClaims and extra keys that may hold '/'
 // (PlatformAuthenticator.delegatedWrites), and the GroupGrant CRD, unchanged.
 // Vendor it again from the tag if the release differs:
 //
-//	crd/authenticator.holos.run_backends.yaml      sha256:b35b5ba1efe5948415da3d06db8064970cd680f3120708649b9694d2251da100
+//	crd/authenticator.holos.run_backends.yaml      sha256:48f81d31ab0ac7af1679ab0a4de49bfd404f28ad2db6edc48f8d7b1f8ace9ea7
 //	crd/authenticator.holos.run_groupgrants.yaml   sha256:eca341e0759b869b39818be3c0266706c97b37379fda7e9d85da49ccf60d5564
 //
 // The manager's Deployment and RBAC are written here rather than vendored
@@ -493,7 +501,12 @@ holos: spec: tasks: (#FileTasks & {
 					if HA.oidcNames.released {OIDCNames}
 				}
 				if HA.oidcNames.released {requirePrefix: true}
-				groupMapping: anyOf: list.SortStrings(HA.groups)
+				groupMapping: {
+					anyOf: list.SortStrings(HA.groups)
+					// The claimers group reaches the cluster through the
+					// first-write Backend alone (ClaimersOff).
+					if ClaimersOff {noneOf: [DN.claimers]}
+				}
 				groupsHeaderSeparator: Separator
 				serviceAccountRef: name: HA.impersonator
 			}
@@ -539,8 +552,9 @@ holos: spec: tasks: (#FileTasks & {
 			// the console's own server requires too, with the console's
 			// roles claim as the groups. The names are kubectl's
 			// Backend's, so one binding serves a person through either.
-			// No groupMapping: every group is forwarded, prefixed, and the
-			// impersonator may impersonate any. spec.impersonation stays
+			// No anyOf: every group is forwarded, prefixed, but the
+			// claimers group where ClaimersOff, and the impersonator may
+			// impersonate any. spec.impersonation stays
 			// unset, which requirePrefix requires.
 			Backend: (SMB.backend): {
 				metadata: namespace: NS
@@ -555,6 +569,9 @@ holos: spec: tasks: (#FileTasks & {
 						groupsClaim:    SecretsManager.rolesClaim
 						OIDCNames
 					}
+					// The claimers group reaches the cluster through the
+					// first-write Backend alone (ClaimersOff).
+					if ClaimersOff {groupMapping: noneOf: [DN.claimers]}
 					requirePrefix:         true
 					groupsHeaderSeparator: Separator
 					serviceAccountRef: name: SMB.impersonator
@@ -657,6 +674,23 @@ holos: spec: tasks: (#FileTasks & {
 		// reach that host on 443, or the Backend is Programmed=False with
 		// reason DiscoveryFailed (README.md, holos-authenticator, Delegated
 		// writes).
+		// Every gateway port but the restricted ones open to every source,
+		// where some port is restricted (RestrictedPorts) and the Secrets
+		// Manager's policy, which holds the same rule where it renders, does
+		// not. A policy that selects a pod refuses whatever no rule admits,
+		// so without this a cluster with the delegated writes' policies and
+		// no Secrets Manager's would close kubectl's 443.
+		if len(RestrictedPorts) > 0 && !SMB.enabled {
+			NetworkPolicy: "k8s-open-ports": {
+				metadata: namespace: NS
+				spec: {
+					podSelector: matchLabels: "gateway.networking.k8s.io/gateway-name": GW.name
+					policyTypes: ["Ingress"]
+					ingress: [{ports: OpenPorts}]
+				}
+			}
+		}
+
 		for K, B in DWB {
 			// The Backend's impersonator. No ClusterRole here: it holds no
 			// right until constrained-grants-for-the-two-impersonators binds

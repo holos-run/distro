@@ -295,6 +295,8 @@ func TestProjectRootPolicies(t *testing.T) {
 	// Its name.
 	do("a root of a name with a reserved prefix", "POST", root("kube-acme", "ann@example.com"), false, ann, "the platform keeps the prefixes", false)
 	do("a root of a component's name", "POST", root("argocd", "ann@example.com"), false, ann, "is taken by the platform", false)
+	do("a root of the broker's namespace", "POST", root("holos-broker", "ann@example.com"), false, ann, "is taken by the platform", false)
+	do("a root named claimers", "POST", root("claimers", "ann@example.com"), false, ann, "is taken by the platform", false)
 	do("a root of a ProjectClaim's name", "POST", root("hello-app", "ann@example.com"), false, ann, "is taken by the platform", false)
 	do("a root of a name with two dashes", "POST", root("a--b", "ann@example.com"), false, ann, "is not a project name", false)
 	do("a root of one character", "POST", root("a", "ann@example.com"), false, ann, "characters long", false)

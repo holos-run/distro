@@ -3456,6 +3456,12 @@ release or with the example audience.
   a `first-write` record and forwards the claimers group,
   `oidc:/projects/claimers`, alone. No `GroupGrant` may name it.
 
+The claimers group reaches the cluster through the first-write `Backend`
+alone: where the cluster serves the `ProjectRoot` or has these `Backend`s,
+`kubernetes` and `secrets-manager` drop it (`noneOf`). No project or root
+may be named `claimers`, or `holos-broker`, the broker's namespace, whose
+pods alone reach ports 8444 and 8445 (`Projects.reserved`).
+
 Each is built as the Secrets Manager's: its own impersonator, the
 ServiceAccount of its name, which holds no right until
 constrained-grants-for-the-two-impersonators binds it; its own `Service`,
@@ -3463,7 +3469,8 @@ constrained-grants-for-the-two-impersonators binds it; its own `Service`,
 `AuthorizationPolicy`; and a `NetworkPolicy` that admits only the broker's
 pods, in `holos-broker` with `app.kubernetes.io/name: holos-broker`
 (`DelegatedWrites.broker`), to its port. The `secrets-manager` policy leaves
-every port but the three restricted ones open. Both name the person
+every port but the three restricted ones open; on a cluster without it, the
+`NetworkPolicy` `k8s-open-ports` does. Both name the person
 `oidc:<email>`, with `email_verified` required and `requirePrefix`, never
 forward `/platform/owners`, and map the record's `holos_project`,
 `holos_kind`, `holos_name` and `holos_request_id` to the extras
