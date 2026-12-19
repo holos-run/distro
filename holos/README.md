@@ -3463,8 +3463,8 @@ may be named `claimers`, or `holos-broker`, the broker's namespace, whose
 pods alone reach ports 8444 and 8445 (`Projects.reserved`).
 
 Each is built as the Secrets Manager's: its own impersonator, the
-ServiceAccount of its name, which holds no right until
-constrained-grants-for-the-two-impersonators binds it; its own `Service`,
+ServiceAccount of its name, which holds only the constrained grants below;
+its own `Service`,
 `Certificate`, listener on the `k8s` Gateway and `DENY`
 `AuthorizationPolicy`; and a `NetworkPolicy` that admits only the broker's
 pods, in `holos-broker` with `app.kubernetes.io/name: holos-broker`
@@ -3503,6 +3503,54 @@ host and a `reason`, such as `token_expired`, `wrong_audience` or
 
 ```bash
 kubectl -n seabank-authenticator logs deploy/seabank-authenticator | grep 'token refused'
+```
+
+**What the two impersonators may do.** Each holds constrained
+impersonation grants alone (KEP-5284, on by default from Kubernetes 1.36),
+never the classic verb `impersonate`, which the API server tries last and
+which would let the account do anything the person may. The
+`console-project-root` component renders them, on a cluster that names it,
+and `TestDelegatedWritesGrants` checks them in kube-apiserver 1.37 with
+RBAC alone:
+
+- **`delegated-writes`** names a person only as an owner of a project with
+  a `ProjectRoot`, in that project's owner group, with the four extras: its
+  `ClusterRole` `delegated-writes-identity` aggregates each root's
+  `project-root-<name>-writes-identity`, which lists the root's owners by
+  name. As them, it may only `create`, `get`, `patch` (server-side apply
+  included) and `delete` a contract kind, and only in the root's namespace:
+  each root binds `delegated-writes-contracts`, the
+  `impersonate-on:user-info:<verb>` verbs on the contract kinds, to the
+  account there, in the `RoleBinding` `<name>-delegated-writes`. A
+  ConfigMap, a list, an update or a write in any other namespace is
+  refused with 403, though the owner may make it themselves.
+- **`delegated-first-write`** names any person, in the claimers group
+  alone, with the extras, and as them may only create a `ProjectRoot`
+  (`ClusterRole` `delegated-first-write`). The claimers group itself may
+  create a `ProjectRoot` and nothing else (`project-root-claimer`), and
+  `project-root-writers` holds that to a root whose first owner is the
+  person.
+
+The two are separate accounts because RBAC unions grants: an account that
+could name any person beside the per-project grants could act as anyone in
+every project. RBAC does not pair a person with a group, so the writes
+account could name an owner of one project with another's owner group;
+the pairing policy of the Delegated_Writes planning project closes that.
+
+A contract kind is a namespaced kind a component ships, a CRD with its
+controller or a KRO definition, that the component declares in
+`Contracts` (`components/console-project-root.cue`), with the
+`ClusterRole` that aggregates its write into `admin`: the impersonated
+owner is authorized as themselves, so a kind `admin` does not write is
+refused. Today they are the `HolosAgent`, on a cluster that runs KRO, and
+Temporal's `WorkerDeployment` and `WorkerResourceTemplate`, where the
+worker controller runs. A cluster below Kubernetes 1.36, or with the
+`ConstrainedImpersonation` gate off, refuses every request of both
+accounts: no classic grant stands behind them.
+
+```bash
+kubectl get clusterrole delegated-writes-identity -o jsonpath='{.rules[*].resourceNames}{"\n"}'
+kubectl auth can-i --as=system:serviceaccount:seabank-authenticator:delegated-writes impersonate users   # no
 ```
 
 #### Logging in with kubectl
@@ -7343,7 +7391,10 @@ the providers break a rule of `apps.#Check`.
   `project-<name>` can take; the `RoleBinding` `<name>-owners` of `admin` to the owner
   group; the ConfigMap `project` with `owners`, as a claim's has; and the
   ClusterRole `project-root-<name>-writes-identity`, the writes
-  impersonator's identity grant, which nothing binds yet. It has no
+  impersonator's identity grant, labelled to aggregate into
+  `delegated-writes-identity`; and the `RoleBinding`
+  `<name>-delegated-writes` of `delegated-writes-contracts` to the writes
+  impersonator (Delegated writes, above). It has no
   `Claim` child and needs neither machines-api nor Substrate. It is
   cluster-scoped because it makes a Namespace of its own name.
   `project-root-writers` lets only a person in the claimers group create a
@@ -7354,12 +7405,17 @@ the providers break a rule of `apps.#Check`.
   `project-root-configmap-guard` lets only KRO write the ConfigMap
   `project` in a namespace labelled as a root's. The claimers group and
   the broker's and the impersonators' accounts are named in
-  `DelegatedWrites` (`components/console-project-root.cue`) and do not
-  exist yet. KRO's role on the kind, the CRD in `kro-crd-guard` and the
+  `DelegatedWrites` (`components/console-project-root.cue`); the
+  impersonators exist where the cluster turns delegated writes on, and the
+  broker's account once the platform broker runs. The component also
+  renders the two impersonators' constrained grants (Delegated writes,
+  above). KRO's role on the kind, the CRD in `kro-crd-guard` and the
   hold on its children in `kro-child-guard`, which pins their names and
   the fields that give access and refuses KRO adopting or deleting
-  anything of the root's name that was not the root's, are the `kro`
-  component's;
+  anything of the root's name that was not the root's, and lets only a
+  root's own identity `ClusterRole` carry the label that aggregates it and
+  only a root's own `RoleBinding` bind `delegated-writes-contracts`, are
+  the `kro` component's, where KRO holds `bind` on that role by name;
   `TestProjectRootPolicies` runs them all in a real kube-apiserver.
 
   `kro-crd-guard` holds KRO's writes of CRDs, which the chart's own role

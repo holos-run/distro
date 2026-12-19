@@ -294,8 +294,9 @@ PlatformAuthenticator: {
 	// the Backend refuses DelegatedWrites.extras. enabled is the cluster's
 	// own switch, Cluster.delegatedWrites.enabled, which cue vet refuses on
 	// an older release (clusters.cue). Neither Backend grants anything by
-	// itself: their impersonators hold no rights until
-	// constrained-grants-for-the-two-impersonators binds them.
+	// itself: their impersonators hold only the constrained grants the
+	// console-project-root component binds to them
+	// (DelegatedWrites.roles), on a cluster that names it.
 	//
 	//   - backend is each Backend's name, which is also its impersonator's,
 	//     the names DelegatedWrites gives the accounts

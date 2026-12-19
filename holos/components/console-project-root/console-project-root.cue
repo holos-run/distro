@@ -15,8 +15,10 @@ import (
 //
 // KRO's access to the kind, kro-crd-guard's admission of its CRD and
 // kro-child-guard's hold on its children are the kro component's
-// (components/kro). Nobody holds RBAC to create a root yet: the first-write
-// impersonator's grant is constrained-grants-for-the-two-impersonators'.
+// (components/kro). The two impersonators' constrained grants are here too
+// (DelegatedWrites.roles): the first-write account may create a root as a
+// person in the claimers group, and the writes account may act as a root's
+// owners on the contract kinds in the root's namespace.
 let R = ProjectRoot
 let D = DelegatedWrites
 let K = KRO
@@ -214,16 +216,18 @@ _Resources: #Resources & {
 					// project (Delegated_Writes, section 5): it may name each
 					// owner, the project's owner group and the extras the
 					// writes Backend sends, under constrained impersonation,
-					// never the classic verb. Nothing binds it yet:
-					// constrained-grants-for-the-two-impersonators binds it to
-					// the writes account (DelegatedWrites.writes) once that
-					// account exists, with the action Role beside it, so
-					// until then it grants nobody anything.
+					// never the classic verb. It binds nothing itself: its
+					// label aggregates it into the writes account's identity
+					// role (DelegatedWrites.roles.writesIdentity), which is
+					// bound to that account, so KRO needs no bind on it.
 					id: "writesIdentity"
 					template: {
 						apiVersion: "rbac.authorization.k8s.io/v1"
 						kind:       "ClusterRole"
-						metadata: name: (Named & {in: R.names.identityRole}).out
+						metadata: {
+							name: (Named & {in: R.names.identityRole}).out
+							labels: (D.identityLabel): "true"
+						}
 						rules: [
 							{
 								apiGroups: ["authentication.k8s.io"]
@@ -245,8 +249,133 @@ _Resources: #Resources & {
 						]
 					}
 				},
+				{
+					// The writes impersonator's action grant in this
+					// project's namespace, and in no other: the constrained
+					// verbs on the contract kinds
+					// (DelegatedWrites.roles.writesContracts), bound to the
+					// writes account. KRO holds bind on that role by name
+					// (KRO.bindable).
+					id: "writesBinding"
+					template: {
+						apiVersion: "rbac.authorization.k8s.io/v1"
+						kind:       "RoleBinding"
+						metadata: {
+							name: (Named & {in: R.names.writesBinding}).out
+							namespace: NS
+						}
+						roleRef: {
+							apiGroup: "rbac.authorization.k8s.io"
+							kind:     "ClusterRole"
+							name:     D.roles.writesContracts
+						}
+						subjects: [{
+							kind:      "ServiceAccount"
+							name:      PA.delegatedWrites.writes.impersonator
+							namespace: PA.namespace
+						}]
+					}
+				},
 			]
 		}
+	}
+
+	// The two impersonators' constrained grants
+	// (constrained-grants-for-the-two-impersonators, Delegated_Writes section
+	// 5, Platform_Broker interview Q17). Neither account holds the classic
+	// verb impersonate anywhere: the API server tries it last, and a caller
+	// that holds it is not limited in what it does as the person. The two
+	// are separate accounts because RBAC unions grants, and the identity and
+	// the action checks are separate authorizer calls: one account that may
+	// name any person beside the per-project grants could act as anyone in
+	// every project.
+	//
+	// The writes account's identity: every root's identity role, by
+	// aggregation.
+	ClusterRole: (D.roles.writesIdentity): {
+		aggregationRule: clusterRoleSelectors: [{matchLabels: (D.identityLabel): "true"}]
+		rules: []
+	}
+	ClusterRoleBinding: (D.roles.writesIdentity): {
+		roleRef: {
+			apiGroup: "rbac.authorization.k8s.io"
+			kind:     "ClusterRole"
+			name:     D.roles.writesIdentity
+		}
+		subjects: [{
+			kind:      "ServiceAccount"
+			name:      PA.delegatedWrites.writes.impersonator
+			namespace: PA.namespace
+		}]
+	}
+
+	// The writes account's action: the constrained verbs on each contract
+	// kind, which binds nobody here. Each root binds it in its own
+	// namespace (ProjectRoot.names.writesBinding). With no contract kind on
+	// the cluster it grants nothing.
+	ClusterRole: (D.roles.writesContracts): rules: [for C in Contracts {
+		apiGroups: [C.group]
+		resources: [C.resource]
+		verbs: [for V in D.verbs {"impersonate-on:user-info:\(V)"}]
+	}]
+
+	// The first-write account: any user, the claimers group alone and the
+	// extras the Backend sends, and only the creation of a root.
+	ClusterRole: (D.roles.firstWrite): rules: [
+		{
+			apiGroups: ["authentication.k8s.io"]
+			resources: ["users"]
+			verbs: ["impersonate:user-info"]
+		},
+		{
+			apiGroups: ["authentication.k8s.io"]
+			resources: ["groups"]
+			verbs: ["impersonate:user-info"]
+			resourceNames: [D.claimers]
+		},
+		{
+			apiGroups: ["authentication.k8s.io"]
+			resources: [for X in D.extras {"userextras/\(X)"}]
+			verbs: ["impersonate:user-info"]
+		},
+		{
+			apiGroups: [R.group]
+			resources: [R.plural]
+			verbs: ["impersonate-on:user-info:create"]
+		},
+	]
+	ClusterRoleBinding: (D.roles.firstWrite): {
+		roleRef: {
+			apiGroup: "rbac.authorization.k8s.io"
+			kind:     "ClusterRole"
+			name:     D.roles.firstWrite
+		}
+		subjects: [{
+			kind:      "ServiceAccount"
+			name:      PA.delegatedWrites.firstWrite.impersonator
+			namespace: PA.namespace
+		}]
+	}
+
+	// The person a first write names is authorized as themselves, in the
+	// claimers group: they may create a root, which project-root-writers
+	// holds to one whose first owner they are, and nothing else.
+	ClusterRole: (D.roles.claimer): rules: [{
+		apiGroups: [R.group]
+		resources: [R.plural]
+		verbs: ["create"]
+	}]
+	ClusterRoleBinding: (D.roles.claimer): {
+		roleRef: {
+			apiGroup: "rbac.authorization.k8s.io"
+			kind:     "ClusterRole"
+			name:     D.roles.claimer
+		}
+		subjects: [{
+			apiGroup: "rbac.authorization.k8s.io"
+			kind:     "Group"
+			name:     D.claimers
+		}]
 	}
 
 	// project-root-writers holds who writes a root (Delegated_Writes,
