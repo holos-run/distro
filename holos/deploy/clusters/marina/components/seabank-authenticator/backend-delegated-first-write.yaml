@@ -24,7 +24,7 @@ spec:
       valueClaim: holos_request_id
     groupsClaim: groups
     groupsPrefix: 'oidc:'
-    issuerURL: https://console.holos.build
+    issuerURL: https://console.stage.holos.run
     lowercaseGroups: true
     lowercaseUsername: true
     requireEmailVerified: true
