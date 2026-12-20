@@ -1342,23 +1342,29 @@ clusters: marina: {
 	]
 	// The microvm pool's nodes run the microVM class beside gVisor.
 	sandboxClasses: ["gvisor", "microvm"]
-	// The delegated writes' Backends, for the Delegated_Writes milestone
-	// "a signed record writes as the person": marina is the cluster
-	// marina of the organization acme on the production console, whose
-	// staff command `console delegation audiences` lists it.
+	// The delegated writes' Backends: marina is the cluster marina of the
+	// test-data organization acme on the staging console, since the
+	// garage clusters are for development (Console_Staging, marina and
+	// shipyard enroll in staging). The console's scripts/staging-enroll
+	// enrolls its broker again after a reset of staging.
 	delegatedWrites: {
 		enabled:  true
+		issuer:   "https://console.stage.holos.run"
 		audience: "organizations/acme/clusters/marina"
 	}
 	// Who may claim a project on marina, and how many, the example of a
 	// claim policy: people of holos.run, three projects each and twenty in
 	// all, each kept one hour after its release, the least hold, so that
-	// the milestone "seeded, released and restored" can wait it out.
-	broker: claimPolicy: {
-		allowedDomains: ["holos.run"]
-		maxProjectsPerPerson: 3
-		maxProjects:          20
-		hold:                 "1h"
+	// the milestone "seeded, released and restored" can wait it out. Its
+	// broker enrolls and replicates through the staging hosts.
+	broker: {
+		endpoints: ["enroll.stage.holos.run", "uplink.stage.holos.run"]
+		claimPolicy: {
+			allowedDomains: ["holos.run"]
+			maxProjectsPerPerson: 3
+			maxProjects:          20
+			hold:                 "1h"
+		}
 	}
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
