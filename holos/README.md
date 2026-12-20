@@ -3436,6 +3436,10 @@ takes this path:
 
 #### Delegated writes
 
+`docs/delegated-writes.md` is the platform team's page: the one rule (bind
+roles to groups, never to a person), how to answer "who made this", which
+side owns each way delegated writes stop, and how to test a `Backend`.
+
 From 0.26.0, a cluster that sets `delegatedWrites.enabled` in
 `clusters.cue` (`PlatformAuthenticator.delegatedWrites`) has two more
 `Backend`s, for the delegated writes of the Delegated_Writes planning
