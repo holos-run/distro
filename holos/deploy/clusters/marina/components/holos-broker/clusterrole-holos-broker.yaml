@@ -8,15 +8,14 @@ metadata:
 rules:
     - apiGroups:
         - ""
-      resourceNames:
-        - kube-system
       resources:
         - namespaces
       verbs:
         - get
-    - apiGroups:
-        - ""
-      resources:
-        - namespaces
-      verbs:
         - patch
+    - apiGroups:
+        - rbac.authorization.k8s.io
+      resources:
+        - clusterroles
+      verbs:
+        - delete
