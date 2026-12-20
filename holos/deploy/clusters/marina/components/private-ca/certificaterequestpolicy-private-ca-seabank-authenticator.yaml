@@ -7,6 +7,8 @@ spec:
         dnsNames:
             required: true
             values:
+                - k8s-delegated-first-write.seabank-authenticator.svc
+                - k8s-delegated-writes.seabank-authenticator.svc
                 - k8s-secrets-manager.seabank-authenticator.svc
                 - k8s.marina.bank.internal
         isCA: false

@@ -66,6 +66,8 @@ rules:
   resourceNames:
   - seabank-authenticator-impersonator
   - seabank-authenticator-secrets-manager-impersonator
+  - delegated-writes
+  - delegated-first-write
   resources:
   - serviceaccounts/token
   verbs:

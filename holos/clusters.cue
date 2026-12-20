@@ -1274,6 +1274,14 @@ clusters: marina: {
 	]
 	// The microvm pool's nodes run the microVM class beside gVisor.
 	sandboxClasses: ["gvisor", "microvm"]
+	// The delegated writes' Backends, for the Delegated_Writes milestone
+	// "a signed record writes as the person": marina is the cluster
+	// marina of the organization acme on the production console, whose
+	// staff command `console delegation audiences` lists it.
+	delegatedWrites: {
+		enabled:  true
+		audience: "organizations/acme/clusters/marina"
+	}
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
 	// It syncs holos-run/distro's main, signed with either key.
