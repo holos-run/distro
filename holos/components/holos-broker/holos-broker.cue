@@ -63,8 +63,17 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		labels:    B.labels
 	}
 
+	// The broker keeps what it holds of each placement here, as JSON under
+	// placements.json. It is made with no data, so a sync leaves what the
+	// broker wrote.
+	ConfigMap: (B.placements): metadata: {
+		namespace: NS
+		labels:    B.labels
+	}
+
 	// In its own namespace the broker reads and deletes its provisioning
-	// Secret, reads and patches its status, and reads its claim policy.
+	// Secret, reads and patches its status and its placements, and reads
+	// its claim policy.
 	Role: (B.ownRole): {
 		metadata: {
 			namespace: NS
@@ -80,7 +89,7 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 			{
 				apiGroups: [""]
 				resources: ["configmaps"]
-				resourceNames: [B.status]
+				resourceNames: [B.status, B.placements]
 				verbs: ["get", "patch"]
 			},
 			{

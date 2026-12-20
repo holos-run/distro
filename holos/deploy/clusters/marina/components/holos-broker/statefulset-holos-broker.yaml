@@ -37,9 +37,15 @@ spec:
                       value: organizations/acme/clusters/marina
                     - name: HOLOS_BROKER_CONSOLE_ISSUER
                       value: https://console.holos.build
+                    - name: HOLOS_BROKER_WRITES_BACKEND
+                      value: https://k8s-delegated-writes.seabank-authenticator.svc
+                    - name: HOLOS_BROKER_FIRST_WRITE_BACKEND
+                      value: https://k8s-delegated-first-write.seabank-authenticator.svc
+                    - name: HOLOS_BROKER_CONSTRAINED_IMPERSONATION
+                      value: "true"
                     - name: HOLOS_BROKER_EMERGENCY_UPDATE
                       value: enabled
-                  image: ghcr.io/holos-run/holos-broker@sha256:639d1568b270c81372a59ab4b391102264b2eaa99402b2e0023359e8247f2c32
+                  image: ghcr.io/holos-run/holos-broker@sha256:8e10ba97673f150e2f73c36bc0a07e15f3f1d15cc0a97901bfda762fa6e32be0
                   name: broker
                   resources:
                     limits:

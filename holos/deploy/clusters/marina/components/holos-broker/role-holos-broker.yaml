@@ -20,6 +20,7 @@ rules:
         - ""
       resourceNames:
         - holos-broker-status
+        - holos-broker-placements
       resources:
         - configmaps
       verbs:

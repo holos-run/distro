@@ -40,7 +40,8 @@ import "strings"
 //     written by server-side apply, through seed, which each root binds
 //     there; no Secret right on the whole cluster;
 //   - in its own namespace, its provisioning Secret, read and deleted once
-//     it enrolled, and its status ConfigMap, read and patched; and the
+//     it enrolled, its status ConfigMap and the ConfigMap of its
+//     placements (placements), read and patched; and the
 //     Namespace kube-system, read, whose UID names the cluster to the
 //     console.
 //
@@ -72,6 +73,12 @@ HolosBroker: {
 	// ConfigMap it writes its conditions to. Both names are the binary's.
 	secret: "holos-broker-provisioning"
 	status: "holos-broker-status"
+	// placements is the ConfigMap the broker keeps what it holds of each
+	// placement in: the counter and purpose of the last claim or release it
+	// acted on, the person who claimed and any refusal, which the contract
+	// asks it to keep in its own state, not on the root alone. A name of the
+	// binary's too.
+	placements: "holos-broker-placements"
 
 	// configDir is Machine Room's configuration directory, and dataDir its
 	// data directory, which Machine Room fixes: both on the one volume, which
@@ -87,12 +94,21 @@ HolosBroker: {
 	// site are the cluster's values the broker reads from its environment:
 	// the identifier the console issued for the cluster and the console's
 	// URL, the issuer of the records it presents and the host it calls, as
-	// the authenticator's Backends take them (Cluster.delegatedWrites); and
+	// the authenticator's Backends take them (Cluster.delegatedWrites); the
+	// base URLs of the two Backends of delegated writes, which the broker
+	// presents a person's records at; whether the cluster's API server has
+	// constrained impersonation, without which the broker creates a root as
+	// itself, for the person it records on it (ProjectRoot.fallback); and
 	// whether it takes the emergency update (Cluster.broker.emergencyUpdate).
-	// v0.6.0 reads none of them yet: the items that act on them do.
+	// The broker acts on claims and owner changes from 0.7.0, where the
+	// first four are set; it reads the emergency update value from the
+	// release of the-emergency-update-path.
 	site: {
-		HOLOS_BROKER_CLUSTER:        Cluster.delegatedWrites.audience
-		HOLOS_BROKER_CONSOLE_ISSUER: Cluster.delegatedWrites.issuer
+		HOLOS_BROKER_CLUSTER:                   Cluster.delegatedWrites.audience
+		HOLOS_BROKER_CONSOLE_ISSUER:            Cluster.delegatedWrites.issuer
+		HOLOS_BROKER_WRITES_BACKEND:            PlatformAuthenticator.delegatedWrites.writes.url
+		HOLOS_BROKER_FIRST_WRITE_BACKEND:       PlatformAuthenticator.delegatedWrites.firstWrite.url
+		HOLOS_BROKER_CONSTRAINED_IMPERSONATION: "\(Cluster.constrainedImpersonation)"
 		HOLOS_BROKER_EMERGENCY_UPDATE: [if Cluster.broker.emergencyUpdate {"enabled"}, "disabled"][0]
 	}
 
