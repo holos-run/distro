@@ -322,6 +322,45 @@ PlatformAuthenticator: {
 			purposes: ["first-write"]
 		}
 	}
+	// holosAPI is the Backend of the Holos API (HolosAPI, the
+	// Delegated_Writes planning project, moving the Holos API to
+	// impersonation), whose server writes the records a request names as
+	// the request's caller: it presents the caller's own access token, whose
+	// aud is the API's (HolosAPI.audience), and the Backend names the
+	// person as kubectl's Backend does, oidc:<email> and their groups, and
+	// impersonates them. It also stamps the user extra extra.key from the
+	// token's azp, the client the person called the API with, which the
+	// API's writers' policy (config/admission/writers.yaml of
+	// holos-run/holos-api) requires of a person's write: kubectl's Backend
+	// stamps no such extra, so the same person with kubectl is refused.
+	// Only this Backend's impersonator may set the extra.
+	//
+	// released is whether the pinned release takes extra keys with a '/',
+	// 0.26.0 and later. enabled is where the cluster enables holos-api and
+	// its pin sets impersonation (pins/pins.cue), with the names of
+	// oidcNames. The server then gets url as --kubernetes-backend-url
+	// (components/holos-api of the site). service, host, url, listener,
+	// port and certificate are as secretsManager's, a port of its own on
+	// the same Gateway, which only the API's pods may reach.
+	holosAPI: {
+		let V = regexp.FindSubmatch(#"^v?([0-9]+)\.([0-9]+)\."#, version)
+		released: strconv.Atoi(V[1]) > 0 || strconv.Atoi(V[2]) >= 26
+		let Pin = [if Cluster.pins.holosAPI.impersonation != _|_ {Cluster.pins.holosAPI.impersonation}, false][0]
+		enabled:      released && oidcNames.released && HolosAPI.enabled && Pin
+		backend:      HolosAPI.server
+		service:      "k8s-\(HolosAPI.server)"
+		host:         "\(service).\(Self.namespace).svc"
+		url:          "https://\(host)"
+		impersonator: "\(Self.name)-\(HolosAPI.server)-impersonator"
+		listener:     HolosAPI.server
+		port:         8446
+		certificate:  service
+		extra: {
+			key:        "api.holos.run/client"
+			valueClaim: "azp"
+		}
+	}
+
 	#DelegatedBackend: {
 		backend:      string
 		impersonator: backend

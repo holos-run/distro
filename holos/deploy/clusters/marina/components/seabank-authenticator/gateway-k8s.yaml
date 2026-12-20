@@ -74,3 +74,18 @@ spec:
       - kind: Secret
         name: k8s-delegated-first-write-tls
       mode: Terminate
+  - allowedRoutes:
+      kinds:
+      - group: gateway.networking.k8s.io
+        kind: HTTPRoute
+      namespaces:
+        from: Same
+    hostname: k8s-holos-api.seabank-authenticator.svc
+    name: holos-api
+    port: 8446
+    protocol: HTTPS
+    tls:
+      certificateRefs:
+      - kind: Secret
+        name: k8s-holos-api-tls
+      mode: Terminate

@@ -3421,6 +3421,28 @@ takes this path:
   3. from the console's pod, the same token on kubectl's listener,
      `curl --connect-to k8s.tidepool.localhost:443:k8s-istio.seabank-authenticator.svc:443 -H 'Host: k8s-secrets-manager.seabank-authenticator.svc' https://k8s.tidepool.localhost/version`,
      gets 403 from the gateway.
+- **The Holos API's Backend.** From 0.26.0, where a cluster enables
+  holos-api and its pin sets `impersonation` (`PlatformAuthenticator.holosAPI`,
+  `pins/pins.cue`), a `Backend` `holos-api` serves the Holos API on its own
+  in-cluster host, `k8s-holos-api.seabank-authenticator.svc`, on port 8446,
+  with its `Certificate`, `Service`, listener, `NetworkPolicy` and `DENY`
+  `AuthorizationPolicy`, as the Secrets Manager's. The Holos API writes the
+  records a request names, an Organization, a Layer, a Stack, a Bucket, a
+  PostgresInstance or a ValkeyInstance, through it as the request's caller
+  (`--kubernetes-backend-url`): it presents the caller's own access token,
+  whose `aud` is `holos-api`, and the Backend names the person as kubectl's
+  does, `oidc:<email>` and `oidc:<group>`, with `requirePrefix`. It stamps
+  the user extra `api.holos.run/client` from the token's `azp`, the client
+  the person called the API with. The writers' policy of `api.holos.run`
+  admits a person's write of those records only with that extra, which this
+  Backend's impersonator alone may set, so the same person with kubectl is
+  still refused. Its impersonator, the ServiceAccount
+  `seabank-authenticator-holos-api-impersonator`, may impersonate any user
+  and any group, and that one extra, and nothing else. The API server then
+  authorizes the write against the person's own rights on the record's kind,
+  which the API's roles grant beside the `<resource>/api` rights its access
+  review checks, and its audit log names the person. Only the holos-api pods
+  reach the port.
 - **Streaming.** `get -w`, `logs -f`, `exec`, `exec -i` and
   `port-forward` work with kubectl 1.37, which upgrades to WebSocket
   (`v5.channel.k8s.io`): Envoy passes WebSocket upgrades and the route has

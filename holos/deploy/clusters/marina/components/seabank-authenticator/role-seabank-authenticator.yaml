@@ -68,6 +68,7 @@ rules:
   - seabank-authenticator-secrets-manager-impersonator
   - delegated-writes
   - delegated-first-write
+  - seabank-authenticator-holos-api-impersonator
   resources:
   - serviceaccounts/token
   verbs:

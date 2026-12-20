@@ -251,10 +251,14 @@ pins: marina: {
 	// Kind's graph) and a stack depend on stacks; the platform's Claude kinds
 	// need an image of e42ce5c or later (claude, below), which it runs.
 	holosAPI: {
-		config:  "e42ce5ce58581b2a32f017aa032ec96b56cfc72d"
+		config:  "62f46813fdda79cd8e92d5d01298ea2db51cb76f"
 		enabled: true
-		version: "e42ce5c"
-		digest:  "sha256:2d5e78d687f4c490bd5befd30aebb1b9c90ab6cb2db0842af0fd4aa7c73d1480"
+		// Writes a request's records as its caller through the
+		// authenticator's Backend of the Holos API (Delegated_Writes,
+		// moving the Holos API to impersonation).
+		impersonation: true
+		version: "62f4681"
+		digest:  "sha256:b8c42465f9758db238e9908d971c1b57f1227f70278d1441324e58dcc7652451"
 		// The API's own Postgres and Valkey instances
 		// (HolosAPI.dataServices), each pinned here apart from any other
 		// component's.
