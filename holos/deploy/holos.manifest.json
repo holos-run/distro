@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "3a1d0c60f3011138825facecd0226e7987cb172f6deb77db7136864fc92d909a",
+  "tree": "b9a4fecbdf9b1360fcc332531d26bca45bd7f9b55175a3933d55a447dcfd6ef1",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9212,6 +9212,14 @@
       "task": "marina:console-project-root:slice"
     },
     {
+      "path": "clusters/marina/components/console-project-root/clusterrole-project-root-broker-owners.yaml",
+      "digest": {
+        "sha256": "b44469f54958048586a64b85e5074c0ebde6eeab9eead66d52b740009fa11d1c"
+      },
+      "component": "marina:console-project-root",
+      "task": "marina:console-project-root:slice"
+    },
+    {
       "path": "clusters/marina/components/console-project-root/clusterrole-project-root-claimer.yaml",
       "digest": {
         "sha256": "a1e595f5c8303cff18af33649ca5bb5b3d24bbb58db7f3d38297ac3a6de66fcb"
@@ -9231,6 +9239,14 @@
       "path": "clusters/marina/components/console-project-root/clusterrolebinding-delegated-writes-identity.yaml",
       "digest": {
         "sha256": "0fad524034f6a5146383a12b5ed4dd4d0d96a7256dee99ca99da4bf7d1d05ca6"
+      },
+      "component": "marina:console-project-root",
+      "task": "marina:console-project-root:slice"
+    },
+    {
+      "path": "clusters/marina/components/console-project-root/clusterrolebinding-project-root-broker-owners.yaml",
+      "digest": {
+        "sha256": "1f7c1ed1333e99010530b6876d2a089a702d5e96f8487aa0215e50f5f71b6492"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"

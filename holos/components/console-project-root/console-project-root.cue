@@ -400,6 +400,28 @@ _Resources: #Resources & {
 		}]
 	}
 
+	// The platform broker applies an owner-change record to a root as
+	// itself: it reads the root, and writes its owners and ownersRevision,
+	// the record's generation, which project-root-writers lets it raise and
+	// nothing else.
+	ClusterRole: (D.roles.brokerOwners): rules: [{
+		apiGroups: [R.group]
+		resources: [R.plural]
+		verbs: ["get", "list", "watch", "update", "patch"]
+	}]
+	ClusterRoleBinding: (D.roles.brokerOwners): {
+		roleRef: {
+			apiGroup: "rbac.authorization.k8s.io"
+			kind:     "ClusterRole"
+			name:     D.roles.brokerOwners
+		}
+		subjects: [{
+			kind:      "ServiceAccount"
+			name:      D.broker.name
+			namespace: D.broker.namespace
+		}]
+	}
+
 	// project-root-writers holds who writes a root (Delegated_Writes,
 	// sections 5 and 7):
 	//
