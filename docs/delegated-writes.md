@@ -1,9 +1,9 @@
-# Delegated writes: the rule, the report and the runbook
+# Delegated writes: bindings, the report and the runbook
 
 This page is for a platform team whose cluster takes delegated writes from
-the Holos Console. It covers the one rule the team must follow for the
-limits to hold, how to answer "who made this", and which side owns each way
-delegated writes can stop.
+the Holos Console. It covers what a role bound to a person does to
+delegated writes, how to answer "who made this", and which side owns each
+way delegated writes can stop.
 
 A delegated write goes like this:
 
@@ -18,30 +18,30 @@ A delegated write goes like this:
 `holos/README.md`, section "Delegated writes", is the reference for the
 parts.
 
-## The rule: bind roles to groups
+## Roles bound to a person
 
-Bind every role to a group, never to a user or an email. Holos does not
-support a RoleBinding or a ClusterRoleBinding whose subject is a person,
-such as `User oidc:jane@example.com`.
+Kubernetes RBAC lets you bind a role to a user, such as
+`User oidc:jane@example.com`, and Holos does not stop you. Know what such a
+binding does to delegated writes.
 
-The reason: an impersonated request carries the person's name as well as
-the one group the record allows. RBAC adds up every role bound to either.
+A delegated write is made as the person, with the one group of the project
+the record is for. RBAC adds up every role bound to the person or the group.
 So a role bound directly to the person applies to every delegated write
-made as them, in every project, and escapes the limit the group puts on
-the write. The admission policies still pair the person with the project
-and bind the record to one object. The role, though, reaches whatever else
-it grants.
+made as them, in every project, as well as to their own kubectl. The
+admission policies still pair the person with the project and bind the
+record to one object. The role, though, reaches whatever else it grants.
 
-The broker reports such bindings. holos-authenticator's Go package
-`go.holos.run/authenticator/delegated` has `ListUserBindings`, which lists
-every binding with a `User` subject named `oidc:<email>`. To check by hand:
+To keep a delegated write limited to its project, bind roles to groups.
+
+The broker can report bindings to a person. holos-authenticator's Go
+package `go.holos.run/authenticator/delegated` has `ListUserBindings`, which
+lists every binding with a `User` subject named `oidc:<email>`. It only
+reports them. To list them by hand:
 
 ```bash
 kubectl get clusterrolebindings,rolebindings -A -o json \
   | jq -r '.items[] | select(any(.subjects[]?; .kind == "User" and (.name | startswith("oidc:")))) | "\(.kind) \(.metadata.namespace // "") \(.metadata.name)"'
 ```
-
-An empty result is what the rule asks for.
 
 ## Who made this
 
