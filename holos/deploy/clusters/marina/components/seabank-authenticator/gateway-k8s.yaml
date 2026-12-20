@@ -44,3 +44,33 @@ spec:
       - kind: Secret
         name: k8s-secrets-manager-tls
       mode: Terminate
+  - allowedRoutes:
+      kinds:
+      - group: gateway.networking.k8s.io
+        kind: HTTPRoute
+      namespaces:
+        from: Same
+    hostname: k8s-delegated-writes.seabank-authenticator.svc
+    name: delegated-writes
+    port: 8444
+    protocol: HTTPS
+    tls:
+      certificateRefs:
+      - kind: Secret
+        name: k8s-delegated-writes-tls
+      mode: Terminate
+  - allowedRoutes:
+      kinds:
+      - group: gateway.networking.k8s.io
+        kind: HTTPRoute
+      namespaces:
+        from: Same
+    hostname: k8s-delegated-first-write.seabank-authenticator.svc
+    name: delegated-first-write
+    port: 8445
+    protocol: HTTPS
+    tls:
+      certificateRefs:
+      - kind: Secret
+        name: k8s-delegated-first-write-tls
+      mode: Terminate

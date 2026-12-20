@@ -1,0 +1,41 @@
+apiVersion: authenticator.holos.run/v1alpha1
+kind: Backend
+metadata:
+  name: delegated-first-write
+  namespace: seabank-authenticator
+spec:
+  groupMapping:
+    anyOf:
+    - oidc:/projects/claimers
+    noneOf:
+    - oidc:/platform/owners
+  groupsHeaderSeparator: '|'
+  host: k8s-delegated-first-write.seabank-authenticator.svc
+  oidc:
+    clientID: organizations/acme/clusters/marina
+    extra:
+    - key: delegated.holos.run/project
+      valueClaim: holos_project
+    - key: delegated.holos.run/kind
+      valueClaim: holos_kind
+    - key: delegated.holos.run/name
+      valueClaim: holos_name
+    - key: delegated.holos.run/request-id
+      valueClaim: holos_request_id
+    groupsClaim: groups
+    groupsPrefix: 'oidc:'
+    issuerURL: https://console.holos.build
+    lowercaseGroups: true
+    lowercaseUsername: true
+    requireEmailVerified: true
+    requiredClaims:
+    - claim: holos_purpose
+      values:
+      - first-write
+    usernameClaim: email
+    usernamePrefix: 'oidc:'
+  requirePrefix: true
+  server:
+    url: https://kubernetes.default.svc
+  serviceAccountRef:
+    name: delegated-first-write

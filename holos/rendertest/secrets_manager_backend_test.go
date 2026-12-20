@@ -198,8 +198,34 @@ func TestSecretsManagerBackend(t *testing.T) {
 				t.Errorf("NetworkPolicy secrets-manager has %d rules with sources, want 1, the console's", consoleRules)
 			}
 			slices.SortFunc(open, func(a, b [2]int) int { return a[0] - b[0] })
-			if want := [][2]int{{1, port - 1}, {port + 1, 65535}}; !slices.Equal(open, want) {
-				t.Errorf("NetworkPolicy secrets-manager admits every source to TCP %v, want every port but %d, %v", open, port, want)
+			// The restricted ports are the Secrets Manager's and, where
+			// the cluster renders them, the delegated writes' Backends'.
+			restricted := []int{port}
+			for _, name := range []string{"delegated-writes", "delegated-first-write"} {
+				if find(auth, "Backend", name) != nil {
+					for _, s := range auth {
+						if s["kind"] == "Service" && meta(s)["name"] == "k8s-"+name {
+							for _, sp := range field(s, "spec", "ports").([]any) {
+								if p, ok := field(sp, "targetPort").(int); ok {
+									restricted = append(restricted, p)
+								}
+							}
+						}
+					}
+				}
+			}
+			slices.Sort(restricted)
+			var wantOpen [][2]int
+			lo := 1
+			for _, p := range restricted {
+				if p > lo {
+					wantOpen = append(wantOpen, [2]int{lo, p - 1})
+				}
+				lo = p + 1
+			}
+			wantOpen = append(wantOpen, [2]int{lo, 65535})
+			if !slices.Equal(open, wantOpen) {
+				t.Errorf("NetworkPolicy secrets-manager admits every source to TCP %v, want every port but %v, %v", open, restricted, wantOpen)
 			}
 
 			// The AuthorizationPolicy refuses the host, with or without a

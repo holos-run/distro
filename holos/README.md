@@ -3441,8 +3441,9 @@ From 0.26.0, a cluster that sets `delegatedWrites.enabled` in
 `Backend`s, for the delegated writes of the Delegated_Writes planning
 project: the platform broker presents a delegation record, an EdDSA JWT the
 Holos Console signs, as its bearer token, and the `Backend` impersonates the
-person it names. It is off everywhere, and `cue vet` refuses it on an older
-release or with the example audience.
+person it names. It is on for marina alone, with the audience of the
+cluster marina of the organization acme on the production console, and
+`cue vet` refuses it on an older release or with the example audience.
 
 - **`delegated-writes`**, on `k8s-delegated-writes.seabank-authenticator.svc`
   and port 8444, takes a record whose `holos_purpose` is `contract-write` or
