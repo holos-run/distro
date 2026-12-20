@@ -17,7 +17,6 @@ spec:
                 - '*'
               operations:
                 - CREATE
-                - UPDATE
               resources:
                 - holosagents
     paramRef:
