@@ -12,6 +12,6 @@ spec:
     allowedDomains:
         - holos.run
     allowedEmails: []
-    hold: 720h
+    hold: 1h
     maxProjects: 20
-    maxProjectsPerPerson: 2
+    maxProjectsPerPerson: 3
