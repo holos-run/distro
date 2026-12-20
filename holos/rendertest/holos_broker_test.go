@@ -29,7 +29,8 @@ var brokerGroups = []string{"system:serviceaccounts", "system:serviceaccounts:" 
 // (create only where the cluster has no constrained impersonation, which
 // marina has); patch Namespaces, which the policy holos-broker-namespace-label
 // holds to one label key; the one Secret holos-agent-provisioning in each
-// root's namespace; its own Secret and status ConfigMap; and kube-system,
+// root's namespace; its own Secret, its status ConfigMap and the ConfigMap
+// of its placements; and kube-system,
 // read. The last line is every authenticated account's, from private-ca:
 // approver-policy's deny-all policy, which approves nothing. Kubernetes' own
 // bindings to system:authenticated and system:serviceaccounts, such as
@@ -40,7 +41,7 @@ var brokerRightsGolden = []string{
 	"cluster: namespaces [kube-system] get",
 	"cluster: namespaces patch",
 	"cluster: policy.cert-manager.io/certificaterequestpolicies [deny-all] use",
-	"holos-broker: configmaps [holos-broker-status] get,patch",
+	"holos-broker: configmaps [holos-broker-status,holos-broker-placements] get,patch",
 	"holos-broker: console.holos.run/claimpolicies get,list,watch",
 	"holos-broker: secrets [holos-broker-provisioning] delete,get",
 }
