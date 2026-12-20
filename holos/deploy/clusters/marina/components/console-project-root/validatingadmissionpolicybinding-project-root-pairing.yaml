@@ -10,6 +10,16 @@ spec:
             matchExpressions:
                 - key: console.holos.run/project-root
                   operator: Exists
+        resourceRules:
+            - apiGroups:
+                - console.holos.run
+              apiVersions:
+                - '*'
+              operations:
+                - CREATE
+                - UPDATE
+              resources:
+                - holosagents
     paramRef:
         name: project
         parameterNotFoundAction: Deny

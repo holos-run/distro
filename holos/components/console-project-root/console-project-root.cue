@@ -750,13 +750,55 @@ _Resources: #Resources & {
 					matchResources: namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
 				}
 				if P == R.policies.pairing {
-					matchResources: namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
+					matchResources: {
+						namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
+						// Writes only: a delete is the next binding's.
+						resourceRules: [for C in Contracts {
+							apiGroups: [C.group]
+							apiVersions: ["*"]
+							operations: ["CREATE", "UPDATE"]
+							resources: [C.resource]
+						}]
+					}
 					// The namespace's own ConfigMap project: no namespace
-					// here means the request's.
+					// here means the request's. A write refused when it is
+					// missing.
 					paramRef: {
 						name:                    R.configMap
 						parameterNotFoundAction: "Deny"
 					}
+				}
+			}
+		}
+	}
+
+	// The pairing policy's binding for a delete. The API server finds a
+	// binding's param before it reads the policy's match conditions, so a
+	// delete when the ConfigMap project is missing is decided here. It is
+	// missing only while the root's namespace is deleted, when the namespace
+	// controller deletes every object of the namespace and the ConfigMap
+	// may go first, or before KRO wrote it, when the namespace holds no
+	// contract object yet. A delete then passes: refusing it would keep a
+	// deleted root's namespace Terminating for ever. A person's delete with
+	// the ConfigMap in place is paired as a write is.
+	if len(Contracts) > 0 {
+		ValidatingAdmissionPolicyBinding: "\(R.policies.pairing)-delete": {
+			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
+			spec: {
+				policyName: R.policies.pairing
+				validationActions: ["Deny"]
+				matchResources: {
+					namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
+					resourceRules: [for C in Contracts {
+						apiGroups: [C.group]
+						apiVersions: ["*"]
+						operations: ["DELETE"]
+						resources: [C.resource]
+					}]
+				}
+				paramRef: {
+					name:                    R.configMap
+					parameterNotFoundAction: "Allow"
 				}
 			}
 		}

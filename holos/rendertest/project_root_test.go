@@ -671,6 +671,16 @@ func TestProjectRootPolicies(t *testing.T) {
 	do("a person writes a contract kind in a namespace with no root", "POST", agent("plain", "holos-agent"), false, bob, "", false)
 	s.create(namespace("noproject", "noproject"))
 	do("an owner writes where the ConfigMap project is missing", "POST", agent("noproject", "holos-agent"), false, annOwner, "project-root-pairing", false)
+	// A delete is paired too, but passes where the ConfigMap is missing:
+	// the namespace controller empties a deleted root's namespace, whose
+	// ConfigMap may go first.
+	s.create(agent("acme", "holos-agent"))
+	do("an owner deletes a contract object in their root's namespace", "DELETE", agent("acme", "holos-agent"), true, annOwner, "", false)
+	do("another person deletes a contract object in a root's namespace", "DELETE", agent("acme", "holos-agent"), true, bob, "pairing:", false)
+	do("an owner deletes it for real", "DELETE", agent("acme", "holos-agent"), true, annOwner, "", true)
+	if code, msg := s.call("DELETE", "/apis/"+projectRootGroup+"/v1alpha1/namespaces/noproject/holosagents", nil, &nsController, true); code != 200 {
+		t.Errorf("the namespace controller deletes every contract object where the ConfigMap project is missing: %d %s", code, msg)
+	}
 
 	// Binding: a request with the delegated writes' extras is for the one
 	// object they name.
