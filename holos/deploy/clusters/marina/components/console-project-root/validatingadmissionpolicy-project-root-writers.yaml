@@ -20,17 +20,21 @@ spec:
                 - projectroots
                 - projectroots/status
     validations:
-        - expression: request.operation != 'CREATE' || variables.status || ('oidc:/projects/claimers' in variables.groups && size(object.spec.?owners.orValue([])) > 0 && 'oidc:' + object.spec.?owners.orValue([])[0] == variables.user)
+        - expression: request.operation != 'CREATE' || variables.status || ('oidc:/projects/claimers' in variables.groups && size(object.spec.?owners.orValue([])) > 0 && 'oidc:' + object.spec.?owners.orValue([])[0] == variables.user) || (variables.fallback && variables.broker && size(object.spec.?owners.orValue([])) > 0 && variables.createdFor == object.spec.?owners.orValue([])[0])
           message: Only a person in the group oidc:/projects/claimers may create a ProjectRoot, as its first owner.
           messageExpression: '''oidc:/projects/claimers'' in variables.groups ? variables.user + '' may create '' + variables.what + '' only as its first owner: the first of spec.owners is '' + (size(object.spec.?owners.orValue([])) > 0 ? object.spec.?owners.orValue([])[0] : ''missing'') + '', and '' + variables.user + '' is not oidc:'' + (size(object.spec.?owners.orValue([])) > 0 ? object.spec.?owners.orValue([])[0] : ''<email>'') + ''.'' : ''Only a person in the group oidc:/projects/claimers, through the first-write Backend, may create '' + variables.what + '', and '' + variables.user + '' is not in it.'''
           reason: Forbidden
+        - expression: '!variables.write || variables.createdFor == '''' || (size(object.spec.?owners.orValue([])) > 0 && variables.createdFor == object.spec.?owners.orValue([])[0] && (request.operation == ''CREATE'' || variables.createdFor == oldObject.metadata.?annotations[?''console.holos.run/created-for''].orValue('''')))'
+          message: A ProjectRoot's console.holos.run/created-for names its first owner, and never changes.
+          messageExpression: 'variables.what + '' says it was created for '' + variables.createdFor + '', which is not its first owner or not what it said: the annotation console.holos.run/created-for names the first owner and never changes.'''
+          reason: Invalid
         - expression: request.operation != 'CREATE' || variables.status || object.spec.?ownersRevision.orValue(0) == 0
           message: A ProjectRoot is created with ownersRevision 0.
           messageExpression: 'variables.what + '' is created with ownersRevision '' + string(object.spec.?ownersRevision.orValue(0)) + '', and a root starts at 0: only the platform broker raises it, with each change of owners.'''
           reason: Invalid
         - expression: request.operation != 'CREATE' || variables.status || variables.createMetadata
-          message: A ProjectRoot is created with no finalizer, no owner reference and no label or annotation but kubectl.kubernetes.io/last-applied-configuration.
-          messageExpression: 'variables.what + '' is created with finalizers, owner references, labels or annotations a root may not be created with: it may carry no finalizer, no owner reference and no label or annotation but kubectl.kubernetes.io/last-applied-configuration.'''
+          message: A ProjectRoot is created with no finalizer, no owner reference and no label or annotation but kubectl.kubernetes.io/last-applied-configuration, console.holos.run/created-for.
+          messageExpression: 'variables.what + '' is created with finalizers, owner references, labels or annotations a root may not be created with: it may carry no finalizer, no owner reference and no label or annotation but kubectl.kubernetes.io/last-applied-configuration, console.holos.run/created-for.'''
           reason: Forbidden
         - expression: request.operation != 'UPDATE' || !variables.status || variables.user == 'system:serviceaccount:kro:kro'
           message: Only KRO may write the status of a ProjectRoot.
@@ -67,9 +71,13 @@ spec:
           name: what
         - expression: variables.user == 'system:serviceaccount:holos-broker:holos-broker'
           name: broker
+        - expression: "false"
+          name: fallback
+        - expression: object.metadata.?annotations[?'console.holos.run/created-for'].orValue('')
+          name: createdFor
         - expression: variables.broker || variables.groups.exists(g, g in ["oidc:/platform/owners","system:masters"])
           name: deleter
-        - expression: size(object.metadata.?finalizers.orValue([])) == 0 && size(object.metadata.?ownerReferences.orValue([])) == 0 && object.metadata.?labels.orValue({}).all(k, k in []) && object.metadata.?annotations.orValue({}).all(k, k in ["kubectl.kubernetes.io/last-applied-configuration"])
+        - expression: size(object.metadata.?finalizers.orValue([])) == 0 && size(object.metadata.?ownerReferences.orValue([])) == 0 && object.metadata.?labels.orValue({}).all(k, k in []) && object.metadata.?annotations.orValue({}).all(k, k in ["kubectl.kubernetes.io/last-applied-configuration","console.holos.run/created-for"])
           name: createMetadata
         - expression: object.spec == oldObject.spec && object.metadata.?finalizers.orValue([]).all(x, x in oldObject.metadata.?finalizers.orValue([])) && object.metadata.?ownerReferences.orValue([]).all(x, x in oldObject.metadata.?ownerReferences.orValue([])) && object.metadata.?labels.orValue({}).all(k, k in oldObject.metadata.?labels.orValue({}) && oldObject.metadata.labels[k] == object.metadata.labels[k]) && object.metadata.?annotations.orValue({}).all(k, k in oldObject.metadata.?annotations.orValue({}) && oldObject.metadata.annotations[k] == object.metadata.annotations[k])
           name: removesMetadata

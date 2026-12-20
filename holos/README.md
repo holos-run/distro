@@ -7402,7 +7402,12 @@ the providers break a rule of `apps.#Check`.
   cluster-scoped because it makes a Namespace of its own name.
   `project-root-writers` lets only a person in the claimers group create a
   root, as its first owner, at `ownersRevision` 0 and with no finalizer,
-  owner reference or label of KRO's; only the platform broker change its
+  owner reference or label of KRO's; a root that carries
+  `console.holos.run/created-for` must name its first owner there, and the
+  annotation never changes; on a cluster with
+  `constrainedImpersonation: false` the platform broker may also create a
+  root as itself, for the person that annotation names (the first write's
+  fallback, which the audit log records as the broker's); only the platform broker change its
   owners, with a higher `ownersRevision`; and only the broker and the
   site's owners delete one or take its metadata away to recover it; the broker
   holds `get`, `list`, `watch`, `update` and `patch` on roots
