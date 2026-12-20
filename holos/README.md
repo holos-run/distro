@@ -7406,7 +7406,16 @@ the providers break a rule of `apps.#Check`.
   owners, with a higher `ownersRevision`; and only the broker and the
   site's owners delete one or take its metadata away to recover it; `project-root-names` refuses a name a claim may not take;
   `project-root-configmap-guard` lets only KRO write the ConfigMap
-  `project` in a namespace labelled as a root's. The claimers group and
+  `project` in a namespace labelled as a root's. `project-root-pairing` lets a
+  person, a name with the `oidc:` prefix, write a contract kind in a
+  namespace labelled as a root's only as an owner its ConfigMap `project`
+  lists, read by `paramRef` and refused when it is missing; it goes by the
+  name alone, so an owner of two projects is refused in neither, and the
+  site's owners and the cluster's own accounts pass. `project-root-binding`
+  holds a request that carries the delegated writes' extras to the one
+  object they name: the namespace, kind and name of a contract kind, or a
+  `ProjectRoot` of the project's name for a first write. Both refusals start
+  with `pairing:` or `binding:` and name what was refused. The claimers group and
   the broker's and the impersonators' accounts are named in
   `DelegatedWrites` (`components/console-project-root.cue`); the
   impersonators exist where the cluster turns delegated writes on, and the

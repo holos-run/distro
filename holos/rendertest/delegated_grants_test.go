@@ -48,8 +48,19 @@ func TestDelegatedWritesGrants(t *testing.T) {
 	s := startAPIServer(t, assets)
 
 	for _, name := range []string{authnNamespace, "acme", "other"} {
-		s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": name}})
+		ns := map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": name}}
+		if name == "acme" {
+			setLabel(ns, projectRootLabel, "acme")
+		}
+		s.create(ns)
 	}
+	// acme carries a root: its ConfigMap project lists its one owner, which
+	// project-root-pairing reads.
+	s.create(map[string]any{
+		"apiVersion": "v1", "kind": "ConfigMap",
+		"metadata": map[string]any{"name": "project", "namespace": "acme"},
+		"data":     map[string]any{"name": "acme", "owners": "ann@example.com", "ownerGroup": "/projects/acme/roles/owner", "ownersRevision": "0"},
+	})
 	for _, name := range []string{writesAccount, firstWriteAccount, "seabank-authenticator-impersonator"} {
 		s.create(map[string]any{"apiVersion": "v1", "kind": "ServiceAccount", "metadata": map[string]any{"name": name, "namespace": authnNamespace}})
 	}
@@ -77,6 +88,11 @@ func TestDelegatedWritesGrants(t *testing.T) {
 		switch o["kind"] {
 		case "ClusterRole", "ClusterRoleBinding":
 			s.create(o)
+		case "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding":
+			switch meta(o)["name"] {
+			case "project-root-pairing", "project-root-binding":
+				s.create(o)
+			}
 		case "ResourceGraphDefinition":
 			definition = o
 		}
@@ -141,7 +157,12 @@ func TestDelegatedWritesGrants(t *testing.T) {
 		"delegated.holos.run/request-id": "0f8e7d6c",
 	}
 	owner := impersonation{user: "oidc:ann@example.com", groups: []string{"oidc:/projects/acme/roles/owner"}, extras: extras}
-	claimer := impersonation{user: "oidc:carl@example.com", groups: []string{claimersGroup}, extras: extras}
+	claimer := impersonation{user: "oidc:carl@example.com", groups: []string{claimersGroup}, extras: map[string]string{
+		"delegated.holos.run/project":    "carl",
+		"delegated.holos.run/kind":       projectRootKind,
+		"delegated.holos.run/name":       "carl",
+		"delegated.holos.run/request-id": "1a2b3c4d",
+	}}
 	with := func(base impersonation, f func(i *impersonation)) impersonation {
 		i := base
 		i.groups = append([]string{}, base.groups...)
@@ -186,6 +207,15 @@ func TestDelegatedWritesGrants(t *testing.T) {
 	const apply = "application/apply-patch+yaml"
 	patch := map[string]any{"metadata": map[string]any{"annotations": map[string]any{"example.com/x": "y"}}}
 
+	// The admission policies hold before the requests below.
+	waitFor(t, "project-root-binding to hold", func() bool {
+		code, msg := impersonate(t, s, writes, "POST", agents("acme")+"?dryRun=All", map[string]any{
+			"apiVersion": projectRootGroup + "/v1alpha1", "kind": "HolosAgent",
+			"metadata": map[string]any{"name": "other", "namespace": "acme"}, "spec": map[string]any{},
+		}, &owner, "")
+		return code == 403 && strings.Contains(msg, "binding:")
+	})
+
 	// The writes account, as acme's owner, on the contract kind in acme.
 	expect("writes creates a HolosAgent as acme's owner in acme", 201, writes, "POST", agents("acme"), agent("acme"), &owner, "")
 	expect("writes gets it", 200, writes, "GET", agents("acme")+"/holos-agent", nil, &owner, "")
@@ -194,6 +224,12 @@ func TestDelegatedWritesGrants(t *testing.T) {
 	expect("writes lists HolosAgents, a verb it may not make", 403, writes, "GET", agents("acme"), nil, &owner, "")
 	expect("writes updates it, a verb it may not make", 403, writes, "PUT", agents("acme")+"/holos-agent", agent("acme"), &owner, "")
 	expect("writes deletes it", 200, writes, "DELETE", agents("acme")+"/holos-agent", nil, &owner, "")
+
+	// Admission holds what RBAC cannot: the record's one object, and the
+	// owners the namespace's root lists.
+	otherAgent := agent("acme")
+	meta(otherAgent)["name"] = "other"
+	expect("writes creates another HolosAgent than its record names", 403, writes, "POST", agents("acme"), otherAgent, &owner, "")
 
 	// Nothing but the contract kind, nowhere but acme, nobody but its owner.
 	expect("writes creates a ConfigMap, not a contract kind, which the owner may", 403, writes, "POST", "/api/v1/namespaces/acme/configmaps", configMap, &owner, "")

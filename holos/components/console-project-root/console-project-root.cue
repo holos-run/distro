@@ -605,9 +605,105 @@ _Resources: #Resources & {
 		}]
 	}
 
+	// project-root-pairing pairs a person with their project
+	// (Delegated_Writes interview Q2): in a namespace that carries a root, a
+	// person writes a contract kind only as an owner the root lists. RBAC
+	// cannot say so: the writes impersonator may name the owners of every
+	// root and the owner group of every root, so it could name an owner of
+	// one project with another's group. Admission sees the impersonated
+	// person, never the impersonator, so the rule holds for a delegated
+	// write and for the person's own kubectl alike: an owner is an owner by
+	// either path. It reads the owners from the namespace's ConfigMap
+	// project, which only KRO writes (project-root-configmap-guard), and
+	// refuses when that ConfigMap is missing. It decides by the person's
+	// name alone, not by their groups, so an owner of two projects, whose
+	// token carries both owner groups, is refused in neither.
+	//
+	// A person is a name with the authenticator's prefix, oidc:. Service
+	// accounts and the cluster's own controllers, which update an
+	// instance's finalizers and status and delete it with its namespace,
+	// are not people. The site's owners, cluster admins whom no delegated
+	// write can name (the writes Backend never forwards their group), are
+	// let through.
+	if len(Contracts) > 0 {
+		let Contract = [for C in Contracts {C}]
+		ValidatingAdmissionPolicy: (R.policies.pairing): spec: {
+			failurePolicy: "Fail"
+			paramKind: {apiVersion: "v1", kind: "ConfigMap"}
+			matchConstraints: {
+				resourceRules: [for C in Contract {
+					apiGroups: [C.group]
+					apiVersions: ["*"]
+					operations: ["CREATE", "UPDATE", "DELETE"]
+					resources: [C.resource]
+				}]
+				namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
+			}
+			matchConditions: [{
+				name:       "person"
+				expression: "request.userInfo.username.startsWith('\(PA.usernamePrefix)') && !('\(D.deleters[0])' in request.userInfo.?groups.orValue([]))"
+			}]
+			variables: [{
+				name:       "owners"
+				expression: "params.?data[?'owners'].orValue('').split('\\n').filter(e, e != '').map(e, '\(PA.usernamePrefix)' + e)"
+			}]
+			validations: [{
+				expression:        "request.userInfo.username in variables.owners"
+				message:           "Only an owner of the project may write its contract kinds."
+				messageExpression: "'pairing: ' + request.userInfo.username + ' is not an owner of project ' + request.namespace + ', so may not ' + request.operation.lowerAscii() + ' ' + request.resource.resource + ' ' + request.name + ' there. The project\\'s owners are listed on its root.'"
+				reason:            "Forbidden"
+			}]
+		}
+
+		// project-root-binding holds a delegated write to the one object
+		// its record names (Delegated_Writes interview Q13): a request that
+		// carries the extras the writes Backend maps from a record's
+		// project, kind, name and request id is for that namespace, kind
+		// and name alone, or it is refused. A request without them, a
+		// person's own kubectl, is not its concern. The record's API group
+		// is not among the extras, and the content of the write is not
+		// bound. A first write, of a ProjectRoot, carries them too: it is
+		// for the root of the project's name alone.
+		ValidatingAdmissionPolicy: (R.policies.binding): spec: {
+			let X = D.claims
+			failurePolicy: "Fail"
+			matchConstraints: resourceRules: list.Concat([[for C in Contract {
+				apiGroups: [C.group]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE", "DELETE"]
+				resources: [C.resource]
+			}], [{
+				apiGroups: [R.group]
+				apiVersions: ["*"]
+				operations: ["CREATE", "UPDATE", "DELETE"]
+				resources: [R.plural]
+			}]])
+			matchConditions: [{
+				name:       "delegated"
+				expression: "\(json.Marshal(D.extras)).exists(k, k in request.userInfo.?extra.orValue({}))"
+			}]
+			variables: [
+				{name: "extra", expression: "request.userInfo.extra"},
+				for XK, _ in X {
+					name:       strings.Replace(strings.Replace(strings.TrimPrefix(XK, "delegated.holos.run/"), "-", "", -1), "/", "", -1)
+					expression: "size(variables.extra[?'\(XK)'].orValue([])) == 1 ? variables.extra['\(XK)'][0] : ''"
+				},
+				// root is a first write, of the project's root, a
+				// cluster-scoped object of the project's name.
+				{name: "root", expression: "request.resource.group == '\(R.group)' && request.resource.resource == '\(R.plural)'"},
+			]
+			validations: [{
+				expression:        "variables.project != '' && variables.kind != '' && variables.name != '' && variables.requestid != '' && variables.kind == request.kind.kind && variables.name == request.name && (variables.root ? variables.project == request.name : variables.project == request.namespace)"
+				message:           "A delegated write is for the one object its record names."
+				messageExpression: "'binding: the record of request ' + variables.requestid + ' is for ' + variables.kind + ' ' + (variables.root ? '' : variables.project + '/') + variables.name + ', not ' + request.kind.kind + ' ' + (request.?namespace.orValue('') != '' ? request.namespace + '/' : '') + request.name + '.'"
+				reason:            "Forbidden"
+			}]
+		}
+	}
+
 	// Each policy has its binding, in the wave before the definition, so the
 	// policies hold before KRO serves the kind.
-	for P in [R.policies.writers, R.policies.names, R.policies.configMap] {
+	for P in [R.policies.writers, R.policies.names, R.policies.configMap, if len(Contracts) > 0 {R.policies.pairing}, if len(Contracts) > 0 {R.policies.binding}] {
 		ValidatingAdmissionPolicy: (P): metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
 		ValidatingAdmissionPolicyBinding: (P): {
 			metadata: annotations: "argocd.argoproj.io/sync-wave": "-1"
@@ -616,6 +712,15 @@ _Resources: #Resources & {
 				validationActions: ["Deny"]
 				if P == R.policies.configMap {
 					matchResources: namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
+				}
+				if P == R.policies.pairing {
+					matchResources: namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
+					// The namespace's own ConfigMap project: no namespace
+					// here means the request's.
+					paramRef: {
+						name:                    R.configMap
+						parameterNotFoundAction: "Deny"
+					}
 				}
 			}
 		}

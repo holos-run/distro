@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "7f68427d7620c36d1eaaf25bd839a1091c7642b20ab56f6c75e8915a0d549188",
+  "tree": "3a1d0c60f3011138825facecd0226e7987cb172f6deb77db7136864fc92d909a",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9252,6 +9252,14 @@
       "task": "marina:console-project-root:slice"
     },
     {
+      "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-binding.yaml",
+      "digest": {
+        "sha256": "d38611b7a76816715ffb69530d2a771983a6f2af29e18c4766a4f6a5d4898582"
+      },
+      "component": "marina:console-project-root",
+      "task": "marina:console-project-root:slice"
+    },
+    {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-configmap-guard.yaml",
       "digest": {
         "sha256": "007fc7734f8a1cdf5f4c522bf85990329c07f5807b621af670c218149a38720f"
@@ -9268,9 +9276,25 @@
       "task": "marina:console-project-root:slice"
     },
     {
+      "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-pairing.yaml",
+      "digest": {
+        "sha256": "b82775a2244e98490e61ea840ff4078d49008f04cee4754df57bb67d2c8ed619"
+      },
+      "component": "marina:console-project-root",
+      "task": "marina:console-project-root:slice"
+    },
+    {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
         "sha256": "03f302e70f0bcf9a5d0805c4e95fdbf199f386d678d592e52632d4ad2a60c430"
+      },
+      "component": "marina:console-project-root",
+      "task": "marina:console-project-root:slice"
+    },
+    {
+      "path": "clusters/marina/components/console-project-root/validatingadmissionpolicybinding-project-root-binding.yaml",
+      "digest": {
+        "sha256": "674dc89851981bb20b6370f64164bc615a58d21bd1e16bf64792597c1e7fdf46"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9287,6 +9311,14 @@
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicybinding-project-root-names.yaml",
       "digest": {
         "sha256": "c26ba1c68f07e2d4edf44758b7c524904c9d7fc758db7c1702a1e48e51b58ade"
+      },
+      "component": "marina:console-project-root",
+      "task": "marina:console-project-root:slice"
+    },
+    {
+      "path": "clusters/marina/components/console-project-root/validatingadmissionpolicybinding-project-root-pairing.yaml",
+      "digest": {
+        "sha256": "ecfa09e148900db40ac83fd5b717be8e54357a2f0e0837106e4c6a0a320878af"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"

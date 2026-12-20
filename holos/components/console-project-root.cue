@@ -152,6 +152,12 @@ ProjectRoot: {
 		// configMap lets only KRO write the ConfigMap project in a namespace
 		// that carries a root.
 		configMap: "project-root-configmap-guard"
+		// pairing lets a person write a contract kind in a root's namespace
+		// only as one of its owners.
+		pairing: "project-root-pairing"
+		// binding holds a delegated write to the one object its record
+		// names.
+		binding: "project-root-binding"
 	}
 }
 
