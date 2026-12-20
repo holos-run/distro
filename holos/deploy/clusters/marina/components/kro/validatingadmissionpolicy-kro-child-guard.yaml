@@ -88,6 +88,17 @@ spec:
       - UPDATE
       - DELETE
       resources:
+      - resourcequotas
+      - limitranges
+    - apiGroups:
+      - ""
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
       - pods
       - persistentvolumeclaims
       - serviceaccounts
@@ -307,9 +318,31 @@ spec:
       == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')))
       && size(object.spec.?to.orValue([])) == 1 && object.spec.to[0].?group.orValue('''')
       == ''keycloak.holos.run'' && object.spec.to[0].?kind.orValue('''') == ''Instance''
-      && object.spec.to[0].?name.orValue('''') == ''default''))) || (!variables.namespaced
-      && (request.resource.group == ''rbac.authorization.k8s.io'' && request.resource.resource
-      == ''clusterroles'') && request.name == ''project-root-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      && object.spec.to[0].?name.orValue('''') == ''default''))) || ((variables.namespaced
+      && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
+      && (request.resource.group == '''' && request.resource.resource == ''resourcequotas'')
+      && request.name == ''platform-quota-ask-site-owners'') || ((variables.namespaced
+      && request.namespace == variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue(''''))
+      && (request.resource.group == '''' && request.resource.resource == ''limitranges'')
+      && request.name == ''platform-default'') || (variables.ns == ''seabank-authenticator''
+      && (request.resource.group == ''authenticator.holos.run'' && request.resource.resource
+      == ''groupgrants'') && request.name == ''project-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + '''' && (!(request.operation != ''DELETE'') || (object.spec.?backendRef.?name.orValue('''')
+      == ''kubernetes'' && object.spec.?groups.orValue([]) == [''oidc:/projects/''
+      + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''') +
+      ''/roles/owner'']))) || (!variables.namespaced && (request.resource.group ==
+      ''rbac.authorization.k8s.io'' && request.resource.resource == ''clusterroles'')
+      && request.name == ''project-root-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''-kubectl-identity'' && (!(request.operation != ''DELETE'') || (!has(object.aggregationRule)
+      && object.?rules.orValue([]).all(r, r.?apiGroups.orValue([]) == [''''] && r.?verbs.orValue([])
+      == [''impersonate''] && !has(r.nonResourceURLs) && ((r.?resources.orValue([])
+      == [''users''] && size(r.?resourceNames.orValue([])) > 0 && r.resourceNames.all(n,
+      n.startsWith(''oidc:'') && n.substring(5).matches(''^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$'')))
+      || (r.?resources.orValue([]) == [''groups''] && r.?resourceNames.orValue([])
+      == [''oidc:/projects/'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
+      + ''/roles/owner''])))))) || (!variables.namespaced && (request.resource.group
+      == ''rbac.authorization.k8s.io'' && request.resource.resource == ''clusterroles'')
+      && request.name == ''project-root-'' + variables.obj.metadata.?labels[?''kro.run/instance-name''].orValue('''')
       + ''-writes-identity'' && (!(request.operation != ''DELETE'') || (!has(object.aggregationRule)
       && object.?rules.orValue([]).all(r, r.?apiGroups.orValue([]) == [''authentication.k8s.io'']
       && r.?verbs.orValue([]) == [''impersonate:user-info''] && !has(r.nonResourceURLs)
@@ -327,10 +360,14 @@ spec:
       of admin to the owner group alone, its RoleBinding of delegated-writes-contracts
       to the writes impersonator alone and its ConfigMap project; its GroupGrant in
       seabank-authenticator of its owner group alone for the Backend delegated-writes;
-      its ReferenceGrant in keycloak from those two kinds there to the realm\''s Instance;
-      and its identity ClusterRole of impersonate:user-info alone on its owners, its
-      owner group and the delegated writes\'' userextras, each named for the root,
-      and each already the root\''s if it exists'''
+      its ResourceQuota platform-quota-ask-site-owners and LimitRange platform-default
+      there; its GroupGrant project-<name> in seabank-authenticator of its owner group
+      alone for the Backend kubernetes; its kubectl identity ClusterRole of impersonate
+      alone on its owners and its owner group; its ReferenceGrant in keycloak from
+      those two kinds there to the realm\''s Instance; and its identity ClusterRole
+      of impersonate:user-info alone on its owners, its owner group and the delegated
+      writes\'' userextras, each named for the root, and each already the root\''s
+      if it exists'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'namespaces'
       || !object.metadata.?labels[?'console.holos.run/project-root'].hasValue() ||
@@ -349,23 +386,39 @@ spec:
       && object.metadata.?labels[?'kro.run/instance-group'].orValue('') == 'console.holos.run'
       && object.metadata.?labels[?'kro.run/instance-name'].orValue('') != '') && request.name
       == 'project-root-' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
-      + '-writes-identity'))) || (request.resource.resource == 'rolebindings' && (object.roleRef.name
-      != 'delegated-writes-contracts' || ((object.metadata.?labels[?'kro.run/instance-kind'].orValue('')
+      + '-writes-identity')) && (!object.metadata.?labels[?'console.holos.run/aggregate-to-kubectl-identity'].hasValue()
+      || ((object.metadata.?labels[?'kro.run/instance-kind'].orValue('') == 'ProjectRoot'
+      && object.metadata.?labels[?'kro.run/instance-group'].orValue('') == 'console.holos.run'
+      && object.metadata.?labels[?'kro.run/instance-name'].orValue('') != '') && request.name
+      == 'project-root-' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
+      + '-kubectl-identity'))) || (request.resource.resource == 'rolebindings' &&
+      (object.roleRef.name != 'delegated-writes-contracts' || ((object.metadata.?labels[?'kro.run/instance-kind'].orValue('')
       == 'ProjectRoot' && object.metadata.?labels[?'kro.run/instance-group'].orValue('')
       == 'console.holos.run' && object.metadata.?labels[?'kro.run/instance-name'].orValue('')
       != '') && request.name == '' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
       + '-delegated-writes'))) || (request.resource.resource == 'groupgrants' && (object.metadata.?labels[?'kro.run/instance-kind'].orValue('')
       == 'ProjectRoot' && object.metadata.?labels[?'kro.run/instance-group'].orValue('')
       == 'console.holos.run' && object.metadata.?labels[?'kro.run/instance-name'].orValue('')
-      != '') && request.name == '' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
-      + '.delegated-writes') || (request.resource.resource != 'clusterroles' && request.resource.resource
+      != '') && request.name in ['' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
+      + '.delegated-writes', 'project-' + object.metadata.?labels[?'kro.run/instance-name'].orValue('')
+      + '']) || (request.resource.resource != 'clusterroles' && request.resource.resource
       != 'rolebindings' && request.resource.resource != 'groupgrants')
     messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
       + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
       ''/'' : '''') + request.name + '': only a ProjectRoot\''s identity ClusterRole
       may carry the label console.holos.run/aggregate-to-delegated-writes-identity,
+      only its kubectl identity ClusterRole the label console.holos.run/aggregate-to-kubectl-identity,
       only a ProjectRoot\''s RoleBinding of its own name may bind delegated-writes-contracts,
       and only a ProjectRoot may write a GroupGrant, its own'''
+    reason: Forbidden
+  - expression: '!(request.resource.group == '''' && request.resource.resource in
+      [''resourcequotas'', ''limitranges'']) || (variables.obj.metadata.?labels[?''kro.run/instance-kind''].orValue('''')
+      == ''ProjectRoot'' && variables.obj.metadata.?labels[?''kro.run/instance-group''].orValue('''')
+      == ''console.holos.run'')'
+    messageExpression: '''KRO may not '' + request.operation.lowerAscii() + '' ''
+      + request.resource.resource + '' '' + (variables.namespaced ? variables.ns +
+      ''/'' : '''') + request.name + '': only a ProjectRoot or an App\''s composition
+      may write a ResourceQuota or a LimitRange'''
     reason: Forbidden
   - expression: request.operation == 'DELETE' || request.resource.resource != 'clusterroles'
       || (!has(object.aggregationRule) && !(has(object.metadata.labels) && object.metadata.labels.exists(k,

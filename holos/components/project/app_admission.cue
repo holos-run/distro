@@ -140,7 +140,7 @@ AppAdmission: {
 	// alone.
 	attachmentsAnnotation: "machines.holos.run/attachments"
 	// argoCDNamespaceGuard is the one that refuses Argo CD's write of any
-	// object in an App's Namespace.
+	// object in an App's Namespace, and in a ProjectRoot's.
 	argoCDNamespaceGuard: "app-argocd-namespace-guard"
 
 	// instanceKeys and managedBy are the keys KRO stamps on an instance
@@ -796,7 +796,20 @@ if ProjectName == "" && PlaceholderTag == "" && AppTag == "definition" {
 				message:           "The object is in the Namespace of an App, which KRO manages; a CUE claim of the same name cannot write in it."
 				messageExpression: "\(Where) + ' is in Namespace ' + request.namespace + ', which belongs to App ' + \(NS)[?'\(L.name)'].orValue('') + ' and KRO manages; a CUE claim of the same name cannot write in it, and Argo CD may not ' + variables.op + ' it. \(Rename)'"
 				reason:            "Forbidden"
-			}]
+			},
+				// The Namespace of a console project's root, a ProjectRoot,
+				// on a cluster that serves the kind: KRO stamps the root's
+				// kind on it, and only a root's Namespace carries
+				// ProjectRoot.namespaceLabel (kro-child-guard). A CUE claim
+				// of the same name, which project-root-names refuses only
+				// while the claim is in the render, cannot write in it.
+				if ProjectRoot.enabled {
+					let PR = ProjectRoot
+					expression:        "!(\(NS)[?'\(L.kind)'].orValue('') == '\(PR.kind)' && \(NS)[?'\(L.group)'].orValue('') == '\(PR.group)') && !(\(NS)[?'\(PR.namespaceLabel)'].hasValue())"
+					message:           "The object is in the Namespace of a console project, a \(PR.kind), which KRO manages; a CUE claim of the same name cannot write in it."
+					messageExpression: "\(Where) + ' is in Namespace ' + request.namespace + ', which belongs to \(PR.kind) ' + request.namespace + ', a console project, and KRO manages; a CUE claim of the same name cannot write in it, and Argo CD may not ' + variables.op + ' it. Rename the claim, or have the project released first.'"
+					reason:            "Forbidden"
+				}]
 		}
 
 		// app-kind-writers holds who writes an AppKind, which registers a

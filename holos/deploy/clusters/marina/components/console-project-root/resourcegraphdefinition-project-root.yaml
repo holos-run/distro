@@ -13,6 +13,8 @@ spec:
             metadata:
                 labels:
                     console.holos.run/project-root: ${schema.metadata.name}
+                    holos.run/project: ${schema.metadata.name}
+                    istio.io/dataplane-mode: ambient
                 name: ${schema.metadata.name}
         - id: ownerGroup
           template:
@@ -90,6 +92,79 @@ spec:
             metadata:
                 name: project
                 namespace: ${projectNamespace.metadata.name}
+        - id: resourceQuota
+          template:
+            apiVersion: v1
+            kind: ResourceQuota
+            metadata:
+                annotations:
+                    console.holos.run/after-limitRange: ${limitRange.metadata.name}
+                    holos.run/ask: 'For other figures, ask the owners of site garage: jeff@bank.internal.'
+                    holos.run/description: The platform's default quota for project ${schema.metadata.name} on cluster marina (claimQuota.default, clusters.cue).
+                name: platform-quota-ask-site-owners
+                namespace: ${projectNamespace.metadata.name}
+            spec:
+                hard:
+                    limits.memory: 8Gi
+                    pods: "20"
+                    requests.cpu: "2"
+                    requests.memory: 4Gi
+        - id: limitRange
+          template:
+            apiVersion: v1
+            kind: LimitRange
+            metadata:
+                annotations:
+                    holos.run/description: The platform's defaults for a container in project ${schema.metadata.name} that states no requests or no memory limit (claimQuota.containerDefaults, clusters.cue).
+                name: platform-default
+                namespace: ${projectNamespace.metadata.name}
+            spec:
+                limits:
+                    - default:
+                        memory: 512Mi
+                      defaultRequest:
+                        cpu: 100m
+                        memory: 128Mi
+                      type: Container
+        - id: kubectlGroupGrant
+          template:
+            apiVersion: authenticator.holos.run/v1alpha1
+            kind: GroupGrant
+            metadata:
+                annotations:
+                    console.holos.run/after-kubectlIdentity: ${kubectlIdentity.metadata.name}
+                    console.holos.run/after-projectNamespace: ${projectNamespace.metadata.name}
+                name: project-${schema.metadata.name}
+                namespace: seabank-authenticator
+            spec:
+                backendRef:
+                    name: kubernetes
+                groups:
+                    - oidc:/projects/${schema.metadata.name}/roles/owner
+        - id: kubectlIdentity
+          template:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: ClusterRole
+            metadata:
+                labels:
+                    console.holos.run/aggregate-to-kubectl-identity: "true"
+                name: project-root-${schema.metadata.name}-kubectl-identity
+            rules:
+                - apiGroups:
+                    - ""
+                  resourceNames: ${schema.spec.owners.map(e, 'oidc:' + e)}
+                  resources:
+                    - users
+                  verbs:
+                    - impersonate
+                - apiGroups:
+                    - ""
+                  resourceNames:
+                    - oidc:/projects/${schema.metadata.name}/roles/owner
+                  resources:
+                    - groups
+                  verbs:
+                    - impersonate
         - id: writesIdentity
           template:
             apiVersion: rbac.authorization.k8s.io/v1
@@ -169,7 +244,10 @@ spec:
         plural: projectroots
         scope: Cluster
         spec:
+            deleteAt: 'string | pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" description="When the platform broker deletes the root, and KRO the namespace, in UTC: releasedAt and the hold the platform sets."'
             owners: '[]string | required=true minItems=1 maxItems=64 description="The project''s owners, by email in lower case, each once: the first is the person who created the root. Only the platform broker changes them."'
             ownersRevision: 'integer | default=0 minimum=0 description="The revision of owners, which only grows: the platform broker raises it with each change of owners, and refuses a change of a lower one."'
+            releasedAt: 'string | pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" description="When the project was released, in UTC: set by the platform broker alone, and cleared when the project is claimed again before deleteAt."'
+            releasedBy: 'string | pattern="^[^@[:space:]A-Z]+@[^@[:space:]A-Z]+[.][^@[:space:]A-Z]+$" description="Who released the project, by email: set by the platform broker alone, with releasedAt."'
         status:
             namespace: ${projectNamespace.metadata.name}

@@ -18,6 +18,10 @@ const (
 	projectRootLabel  = "console.holos.run/project-root"
 	claimersGroup     = "oidc:/projects/claimers"
 	brokerUser        = "system:serviceaccount:holos-broker:holos-broker"
+	// kubectlIdentityLabel aggregates each root's kubectl identity role
+	// into project-root-kubectl-identity, bound to the kubectl
+	// impersonator.
+	kubectlIdentityLabel = "console.holos.run/aggregate-to-kubectl-identity"
 )
 
 // TestProjectRootRender checks what the committed render gives the
@@ -38,21 +42,25 @@ func TestProjectRootRender(t *testing.T) {
 			t.Errorf("the definition's schema.%s is %v, want %s", k, schema[k], want)
 		}
 	}
-	for _, f := range []string{"owners", "ownersRevision"} {
+	for _, f := range []string{"owners", "ownersRevision", "releasedAt", "releasedBy", "deleteAt"} {
 		if field(schema, "spec", f) == nil {
 			t.Errorf("the definition's spec has no %s", f)
 		}
 	}
 	want := map[string]string{
-		"projectNamespace": "Namespace",
-		"ownerGroup":       "Group",
-		"ownerMembership":  "GroupMembership",
-		"referenceGrant":   "ReferenceGrant",
-		"ownerBinding":     "RoleBinding",
-		"projectConfigMap": "ConfigMap",
-		"writesIdentity":   "ClusterRole",
-		"writesBinding":    "RoleBinding",
-		"writesGroupGrant": "GroupGrant",
+		"projectNamespace":  "Namespace",
+		"ownerGroup":        "Group",
+		"ownerMembership":   "GroupMembership",
+		"referenceGrant":    "ReferenceGrant",
+		"ownerBinding":      "RoleBinding",
+		"projectConfigMap":  "ConfigMap",
+		"writesIdentity":    "ClusterRole",
+		"writesBinding":     "RoleBinding",
+		"writesGroupGrant":  "GroupGrant",
+		"resourceQuota":     "ResourceQuota",
+		"limitRange":        "LimitRange",
+		"kubectlGroupGrant": "GroupGrant",
+		"kubectlIdentity":   "ClusterRole",
 	}
 	resources := field(rgd, "spec", "resources").([]any)
 	if len(resources) != len(want) {
@@ -73,8 +81,33 @@ func TestProjectRootRender(t *testing.T) {
 		}
 		switch id {
 		case "projectNamespace":
-			if got := field(m, "template", "metadata", "labels", projectRootLabel); got != "${schema.metadata.name}" {
-				t.Errorf("the Namespace's %s label is %v, want the root's name", projectRootLabel, got)
+			// In the mesh and labelled with the project, as a
+			// ProjectClaim's namespace.
+			for k, v := range map[string]string{projectRootLabel: "${schema.metadata.name}", "holos.run/project": "${schema.metadata.name}", "istio.io/dataplane-mode": "ambient"} {
+				if got := field(m, "template", "metadata", "labels", k); got != v {
+					t.Errorf("the Namespace's %s label is %v, want %s", k, got, v)
+				}
+			}
+		case "resourceQuota":
+			// The figures of a ProjectClaim that asks for none, on marina.
+			for k, v := range map[string]string{"requests.cpu": "2", "requests.memory": "4Gi", "limits.memory": "8Gi", "pods": "20"} {
+				if got := fmt.Sprint(field(m, "template", "spec", "hard", k)); got != v {
+					t.Errorf("the ResourceQuota's %s is %s, want %s", k, got, v)
+				}
+			}
+			if got := field(m, "template", "metadata", "annotations", "console.holos.run/after-limitRange"); got != "${limitRange.metadata.name}" {
+				t.Errorf("the ResourceQuota does not come after the LimitRange: %v", got)
+			}
+		case "kubectlGroupGrant":
+			if got := field(m, "template", "metadata", "annotations", "console.holos.run/after-kubectlIdentity"); got != "${kubectlIdentity.metadata.name}" {
+				t.Errorf("the kubectl GroupGrant does not come after the kubectl identity role: %v", got)
+			}
+			if field(m, "template", "metadata", "name") != "project-${schema.metadata.name}" || field(m, "template", "spec", "backendRef", "name") != "kubernetes" || fmt.Sprint(field(m, "template", "spec", "groups")) != "[oidc:/projects/${schema.metadata.name}/roles/owner]" {
+				t.Errorf("the kubectl GroupGrant is %v with spec %v, want project-<name> of the owner group alone for kubernetes", field(m, "template", "metadata", "name"), field(m, "template", "spec"))
+			}
+		case "kubectlIdentity":
+			if field(m, "template", "metadata", "labels", kubectlIdentityLabel) != "true" {
+				t.Errorf("the kubectl identity role does not carry %s", kubectlIdentityLabel)
 			}
 		case "projectConfigMap":
 			if field(m, "template", "metadata", "name") != "project" || field(m, "template", "data", "owners") == nil {
@@ -107,6 +140,14 @@ func TestProjectRootRender(t *testing.T) {
 	sel := field(findKind(t, objs, "ValidatingAdmissionPolicyBinding", "project-root-configmap-guard"), "spec", "matchResources", "namespaceSelector", "matchExpressions")
 	if !strings.Contains(fmt.Sprint(sel), projectRootLabel) {
 		t.Errorf("project-root-configmap-guard's binding selects %v, want the namespaces labelled %s", sel, projectRootLabel)
+	}
+
+	agg := findKind(t, objs, "ClusterRole", "project-root-kubectl-identity")
+	if !strings.Contains(fmt.Sprint(field(agg, "aggregationRule")), kubectlIdentityLabel) {
+		t.Errorf("project-root-kubectl-identity aggregates %v, want the roles labelled %s", field(agg, "aggregationRule"), kubectlIdentityLabel)
+	}
+	if got := fmt.Sprint(field(findKind(t, objs, "ClusterRoleBinding", "project-root-kubectl-identity"), "subjects")); !strings.Contains(got, "seabank-authenticator-impersonator") {
+		t.Errorf("project-root-kubectl-identity is bound to %s, want the kubectl impersonator", got)
 	}
 
 	kroObjs := decodeAll(t, "../deploy/clusters/marina/components/kro")
@@ -365,6 +406,26 @@ func TestProjectRootPolicies(t *testing.T) {
 		t.Errorf("an owner writes a root's status: %d %s; want refused", code, msg)
 	}
 
+	// Releasing it: the broker alone writes the release fields, together,
+	// and a root is created with none.
+	released := root("other", "ann@example.com")
+	released["spec"].(map[string]any)["releasedAt"] = "2026-12-20T12:00:00Z"
+	released["spec"].(map[string]any)["deleteAt"] = "2026-12-20T13:00:00Z"
+	do("a root created released", "POST", released, false, ann, "a root is created unreleased", false)
+	release := func(fields map[string]any) map[string]any {
+		o := acme()
+		for k, v := range fields {
+			o["spec"].(map[string]any)[k] = v
+		}
+		return o
+	}
+	do("the broker releases a root", "PUT", release(map[string]any{"releasedAt": "2026-12-20T12:00:00Z", "releasedBy": "ann@example.com", "deleteAt": "2026-12-20T13:00:00Z"}), true, broker, "", false)
+	do("the broker releases a root without a delete time", "PUT", release(map[string]any{"releasedAt": "2026-12-20T12:00:00Z"}), true, broker, "are set together", false)
+	do("the broker names who released a root alone", "PUT", release(map[string]any{"releasedBy": "ann@example.com"}), true, broker, "are set together", false)
+	do("the broker releases a root to be deleted before its release", "PUT", release(map[string]any{"releasedAt": "2026-12-20T12:00:00Z", "deleteAt": "2026-12-20T11:00:00Z"}), true, broker, "deleteAt after releasedAt", false)
+	do("an owner releases their root", "PUT", release(map[string]any{"releasedAt": "2026-12-20T12:00:00Z", "deleteAt": "2026-12-20T13:00:00Z"}), true, annOwner, "Only the platform broker may change the owners", false)
+	do("a site owner releases a root", "PUT", release(map[string]any{"releasedAt": "2026-12-20T12:00:00Z", "deleteAt": "2026-12-20T13:00:00Z"}), true, siteOwner, "Only the platform broker may change the owners", false)
+
 	// Deleting it.
 	do("an owner deletes a root", "DELETE", root("acme"), true, annOwner, "Only the platform broker and the platform's owners may delete", false)
 	do("the broker deletes a root", "DELETE", root("acme"), true, broker, "", false)
@@ -464,6 +525,30 @@ func TestProjectRootPolicies(t *testing.T) {
 			"spec":     map[string]any{"backendRef": map[string]any{"name": backend}, "groups": groups},
 		}
 	}
+	core := func(kind, name string) map[string]any {
+		spec := map[string]any{"hard": map[string]any{"pods": "20"}}
+		if kind == "LimitRange" {
+			spec = map[string]any{"limits": []any{map[string]any{"type": "Container", "default": map[string]any{"memory": "512Mi"}}}}
+		}
+		return map[string]any{"apiVersion": "v1", "kind": kind, "metadata": map[string]any{"name": name, "namespace": "acme"}, "spec": spec}
+	}
+	const kubectlName = "project-root-acme-kubectl-identity"
+	coreRule := func(resource string, verb string, names ...any) map[string]any {
+		r := map[string]any{"apiGroups": []any{""}, "resources": []any{resource}, "verbs": []any{verb}}
+		if len(names) > 0 {
+			r["resourceNames"] = names
+		}
+		return r
+	}
+	kubectlRules := []any{
+		coreRule("users", "impersonate", "oidc:ann@example.com", "oidc:carl@example.com"),
+		coreRule("groups", "impersonate", "oidc:/projects/acme/roles/owner"),
+	}
+	withKubectlLabel := func(o map[string]any) map[string]any {
+		o = copyObject(o)
+		setLabel(o, kubectlIdentityLabel, "true")
+		return o
+	}
 	withIdentityLabel := func(o map[string]any) map[string]any {
 		o = copyObject(o)
 		setLabel(o, identityLabel, "true")
@@ -501,6 +586,10 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"identity ClusterRole with the label that aggregates it", withIdentityLabel(clusterRole(identityName, identityRules...))},
 		{"RoleBinding of the writes impersonator's action role", writesBinding("acme-delegated-writes", "delegated-writes-contracts", "delegated-writes")},
 		{"GroupGrant of the owner group for the delegated writes", groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner")},
+		{"ResourceQuota", core("ResourceQuota", "platform-quota-ask-site-owners")},
+		{"LimitRange", core("LimitRange", "platform-default")},
+		{"GroupGrant of the owner group for kubectl", groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner")},
+		{"kubectl identity ClusterRole", withKubectlLabel(clusterRole(kubectlName, kubectlRules...))},
 	} {
 		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, "", false)
 	}
@@ -537,6 +626,19 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"GroupGrant of two groups", children, groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner", "oidc:/platform/owners")},
 		{"GroupGrant for kubectl's Backend", children, groupGrant("acme.delegated-writes", "kubernetes", "oidc:/projects/acme/roles/owner")},
 		{"GroupGrant of another root's name", children, groupGrant("other.delegated-writes", "delegated-writes", "oidc:/projects/other/roles/owner")},
+		{"ResourceQuota of another name", children, core("ResourceQuota", "more")},
+		{"LimitRange of another name", children, core("LimitRange", "none")},
+		{"kubectl GroupGrant of the editor group", children, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/editor")},
+		{"kubectl GroupGrant of the site's owners", children, groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner", "oidc:/platform/owners")},
+		{"kubectl GroupGrant for the delegated writes' Backend", children, groupGrant("project-acme", "delegated-writes", "oidc:/projects/acme/roles/owner")},
+		{"kubectl GroupGrant of another root's name", children, groupGrant("project-other", "kubernetes", "oidc:/projects/other/roles/owner")},
+		{"kubectl identity ClusterRole on another group", children, withKubectlLabel(clusterRole(kubectlName, coreRule("groups", "impersonate", "system:masters")))},
+		{"kubectl identity ClusterRole on users of no name", children, withKubectlLabel(clusterRole(kubectlName, coreRule("users", "impersonate")))},
+		{"kubectl identity ClusterRole on a user not named by email", children, withKubectlLabel(clusterRole(kubectlName, coreRule("users", "impersonate", "system:admin")))},
+		{"kubectl identity ClusterRole on a group named as a user", children, withKubectlLabel(clusterRole(kubectlName, coreRule("users", "impersonate", "oidc:/platform/owners")))},
+		{"kubectl identity ClusterRole on serviceaccounts", children, withKubectlLabel(clusterRole(kubectlName, coreRule("serviceaccounts", "impersonate", "default")))},
+		{"kubectl identity ClusterRole of every verb", children, withKubectlLabel(clusterRole(kubectlName, coreRule("users", "*", "oidc:ann@example.com")))},
+		{"kubectl identity ClusterRole of another name", children, withKubectlLabel(clusterRole("project-root-acme-admin", kubectlRules...))},
 	} {
 		do("KRO writes a root's "+c.name, "POST", ofRoot(c.o), false, asKRO, c.refuse, false)
 	}
@@ -556,6 +658,14 @@ func TestProjectRootPolicies(t *testing.T) {
 	do("KRO binds the action role for another instance", "POST", rb, false, asKRO, grantsOnly+" | the children of a HolosAgent are", false)
 	gg := child(groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner"), "Widget", "acme")
 	do("KRO writes a GroupGrant for another instance", "POST", gg, false, asKRO, grantsOnly, false)
+	do("KRO labels another instance's ClusterRole to aggregate into the kubectl identity", "POST", child(withKubectlLabel(clusterRole(kubectlName, kubectlRules...)), "Widget", "acme"), false, asKRO, grantsOnly, false)
+	widgetQuota := child(core("ResourceQuota", "platform-quota-ask-site-owners"), "Widget", "acme")
+	setLabel(widgetQuota, "kro.run/instance-namespace", "acme")
+	do("KRO writes a ResourceQuota for another instance", "POST", widgetQuota, false, asKRO, "only a ProjectRoot or an App's composition may write a ResourceQuota", false)
+	widgetLimits := child(core("LimitRange", "platform-default"), "Widget", "acme")
+	setLabel(widgetLimits, "kro.run/instance-namespace", "acme")
+	do("KRO writes a LimitRange for another instance", "POST", widgetLimits, false, asKRO, "only a ProjectRoot or an App's composition may write a ResourceQuota", false)
+	do("KRO writes a kubectl GroupGrant for another instance", "POST", child(groupGrant("project-acme", "kubernetes", "oidc:/projects/acme/roles/owner"), "Widget", "acme"), false, asKRO, grantsOnly, false)
 
 	// KRO adopts nothing of a root's name: an update of a Namespace, or of
 	// any child, that was not the root's, and a delete of a Namespace not

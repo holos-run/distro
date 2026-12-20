@@ -24,8 +24,6 @@ spec:
                 - UPDATE
                 - DELETE
               resources:
-                - limitranges
-                - resourcequotas
                 - serviceaccounts
                 - services
             - apiGroups:
