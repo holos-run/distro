@@ -1351,12 +1351,14 @@ clusters: marina: {
 		audience: "organizations/acme/clusters/marina"
 	}
 	// Who may claim a project on marina, and how many, the example of a
-	// claim policy: people of holos.run, two projects each and twenty in
-	// all, each kept 30 days after its release, the default hold.
+	// claim policy: people of holos.run, three projects each and twenty in
+	// all, each kept one hour after its release, the least hold, so that
+	// the milestone "seeded, released and restored" can wait it out.
 	broker: claimPolicy: {
 		allowedDomains: ["holos.run"]
-		maxProjectsPerPerson: 2
+		maxProjectsPerPerson: 3
 		maxProjects:          20
+		hold:                 "1h"
 	}
 	// kubernetesVersion in its talosvm.json.
 	kubernetesVersion: "1.37.2"
