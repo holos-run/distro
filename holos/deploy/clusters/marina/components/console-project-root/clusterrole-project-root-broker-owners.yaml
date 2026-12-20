@@ -1,0 +1,15 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+    name: project-root-broker-owners
+rules:
+    - apiGroups:
+        - console.holos.run
+      resources:
+        - projectroots
+      verbs:
+        - get
+        - list
+        - watch
+        - update
+        - patch

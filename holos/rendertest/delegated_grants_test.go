@@ -64,6 +64,8 @@ func TestDelegatedWritesGrants(t *testing.T) {
 	for _, name := range []string{writesAccount, firstWriteAccount, "seabank-authenticator-impersonator"} {
 		s.create(map[string]any{"apiVersion": "v1", "kind": "ServiceAccount", "metadata": map[string]any{"name": name, "namespace": authnNamespace}})
 	}
+	s.create(map[string]any{"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": "holos-broker"}})
+	s.create(map[string]any{"apiVersion": "v1", "kind": "ServiceAccount", "metadata": map[string]any{"name": "holos-broker", "namespace": "holos-broker"}})
 	for _, c := range []struct{ kind, plural string }{{projectRootKind, projectRootPlural}, {"HolosAgent", "holosagents"}} {
 		crd := kindCRD(c.kind, c.plural)
 		meta(crd)["name"] = c.plural + "." + projectRootGroup
@@ -90,7 +92,7 @@ func TestDelegatedWritesGrants(t *testing.T) {
 			s.create(o)
 		case "ValidatingAdmissionPolicy", "ValidatingAdmissionPolicyBinding":
 			switch meta(o)["name"] {
-			case "project-root-pairing", "project-root-binding":
+			case "project-root-pairing", "project-root-binding", "project-root-writers":
 				s.create(o)
 			}
 		case "ResourceGraphDefinition":
@@ -257,6 +259,27 @@ func TestDelegatedWritesGrants(t *testing.T) {
 	expect("another account creates a root as a claimer", 403, other, "POST", roots, root("dee", "carl@example.com"), &claimer, "")
 	expect("another account creates a HolosAgent as acme's owner", 403, other, "POST", agents("acme"), agent("acme"), &owner, "")
 
+	// The platform broker applies an owner change to a root as itself: it
+	// raises the root's owners and ownersRevision, which project-root-writers
+	// lets it do upward alone, and holds no other right on it or anything
+	// else.
+	broker := tokenIn(t, s, "holos-broker", "holos-broker")
+	ownersPatch := func(rev int, owners ...string) map[string]any {
+		list := []any{}
+		for _, o := range owners {
+			list = append(list, o)
+		}
+		return map[string]any{"spec": map[string]any{"owners": list, "ownersRevision": rev}}
+	}
+	expect("the broker gets a root", 200, broker, "GET", roots+"/carl", nil, nil, "")
+	expect("the broker lists the roots", 200, broker, "GET", roots, nil, nil, "")
+	expect("the broker applies an owner change", 200, broker, "PATCH", roots+"/carl", ownersPatch(1, "carl@example.com", "dee@example.com"), nil, merge)
+	expect("the broker applies an older owner change", 422, broker, "PATCH", roots+"/carl", ownersPatch(0, "carl@example.com"), nil, merge)
+	expect("the broker changes a root's labels", 403, broker, "PATCH", roots+"/carl", map[string]any{"metadata": map[string]any{"labels": map[string]any{"example.com/x": "y"}}}, nil, merge)
+	expect("the broker creates a root as itself", 403, broker, "POST", roots, root("dee", "dee@example.com"), nil, "")
+	expect("the broker writes a contract kind as itself", 403, broker, "POST", agents("acme"), agent("acme"), nil, "")
+	expect("the broker reads a ConfigMap", 403, broker, "GET", "/api/v1/namespaces/acme/configmaps/project", nil, nil, "")
+
 	// Neither account holds the classic verb anywhere: the API server tries
 	// it last, and it is not limited to the contract kinds.
 	for _, account := range []string{writesAccount, firstWriteAccount} {
@@ -338,7 +361,14 @@ func impersonate(t *testing.T, s *apiServer, tok, method, path string, body any,
 // namespace, from the TokenRequest API.
 func token(t *testing.T, s *apiServer, name string) string {
 	t.Helper()
-	code, body := s.call("POST", "/api/v1/namespaces/"+authnNamespace+"/serviceaccounts/"+name+"/token",
+	return tokenIn(t, s, authnNamespace, name)
+}
+
+// tokenIn is a token of the ServiceAccount name in namespace ns, from the
+// TokenRequest API.
+func tokenIn(t *testing.T, s *apiServer, ns, name string) string {
+	t.Helper()
+	code, body := s.call("POST", "/api/v1/namespaces/"+ns+"/serviceaccounts/"+name+"/token",
 		map[string]any{"apiVersion": "authentication.k8s.io/v1", "kind": "TokenRequest", "spec": map[string]any{"expirationSeconds": 3600}}, nil, false)
 	if code != 201 {
 		t.Fatalf("token for %s: %d %s", name, code, body)

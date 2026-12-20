@@ -7404,7 +7404,10 @@ the providers break a rule of `apps.#Check`.
   root, as its first owner, at `ownersRevision` 0 and with no finalizer,
   owner reference or label of KRO's; only the platform broker change its
   owners, with a higher `ownersRevision`; and only the broker and the
-  site's owners delete one or take its metadata away to recover it; `project-root-names` refuses a name a claim may not take;
+  site's owners delete one or take its metadata away to recover it; the broker
+  holds `get`, `list`, `watch`, `update` and `patch` on roots
+  (`project-root-broker-owners`), to apply the console's owner-change
+  records, the root's `ownersRevision` being the record's generation; `project-root-names` refuses a name a claim may not take;
   `project-root-configmap-guard` lets only KRO write the ConfigMap
   `project` in a namespace labelled as a root's. `project-root-pairing` lets a
   person, a name with the `oidc:` prefix, write a contract kind in a

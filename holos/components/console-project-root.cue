@@ -213,7 +213,8 @@ DelegatedWrites: {
 	// (owners-kept-in-step-by-signed-changes).
 	broker: {
 		namespace: "holos-broker"
-		username:  "system:serviceaccount:\(namespace):holos-broker"
+		name:      "holos-broker"
+		username:  "system:serviceaccount:\(namespace):\(name)"
 		// labels select the broker's pods, the only pods the two Backends'
 		// NetworkPolicies admit (components/holos-authenticator). The
 		// platform broker's component must label its pods so.
@@ -261,6 +262,12 @@ DelegatedWrites: {
 		writesContracts: "delegated-writes-contracts"
 		firstWrite:      "delegated-first-write"
 		claimer:         "project-root-claimer"
+		// brokerOwners lets the platform broker read every root and change
+		// its owners, as itself, when it applies an owner-change record
+		// (owners-kept-in-step-by-signed-changes). RBAC cannot grant one
+		// field: project-root-writers lets the broker change the owners
+		// and ownersRevision alone, and only upward.
+		brokerOwners: "project-root-broker-owners"
 	}
 
 	// identityLabel is the label by which roles.writesIdentity aggregates
