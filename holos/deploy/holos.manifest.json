@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "418f6c1fe114f8ad8031fb739f8ebe777037934f16ae5985e01b9ff4d19cb890",
+  "tree": "60ff7703cffa1cf944d3377982b736a033c43e08dfbf51896bee837b26028e67",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9214,7 +9214,7 @@
     {
       "path": "clusters/marina/components/console-project-root/clusterrole-delegated-writes-identity.yaml",
       "digest": {
-        "sha256": "0cb8a3d686240c3cb8b78e3cf85022cccc3445a7ce182af1b9cb14a7ce4e35c9"
+        "sha256": "4a887490d9131dccfb51f47417c243c49e5bd9fd6a9d0bb73d301b38beda3ec7"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
@@ -9238,7 +9238,7 @@
     {
       "path": "clusters/marina/components/console-project-root/clusterrole-project-root-kubectl-identity.yaml",
       "digest": {
-        "sha256": "d36cffa247c8f93d9a3567fd27c96809c45ad6b7dcf05bb634233fc970f1f97c"
+        "sha256": "aa4d2e8ff68610ef186198ce2d610b35f6b3969dc410d7364f635d16dcb58dea"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"
