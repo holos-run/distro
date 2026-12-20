@@ -29,13 +29,14 @@ var brokerGroups = []string{"system:serviceaccounts", "system:serviceaccounts:" 
 // (create only where the cluster has no constrained impersonation, which
 // marina has); patch Namespaces, which the policy holos-broker-namespace-label
 // holds to one label key; the one Secret holos-agent-provisioning in each
-// root's namespace; its own Secret, its status ConfigMap and the ConfigMap
+// root's namespace, and a read of its ConfigMap holos-agent-status there; its own Secret, its status ConfigMap and the ConfigMap
 // of its placements; and kube-system,
 // read. The last line is every authenticated account's, from private-ca:
 // approver-policy's deny-all policy, which approves nothing. Kubernetes' own
 // bindings to system:authenticated and system:serviceaccounts, such as
 // discovery, are not in the render and not here.
 var brokerRightsGolden = []string{
+	"<each root's namespace>: configmaps [holos-agent-status] get",
 	"<each root's namespace>: secrets [holos-agent-provisioning] create,patch",
 	"cluster: console.holos.run/projectroots delete,get,list,patch,watch",
 	"cluster: namespaces [kube-system] get",
@@ -263,6 +264,12 @@ func TestHolosBrokerRights(t *testing.T) {
 	expect("the broker applies another Secret there", 403, "PATCH", secrets("acme")+"/other?fieldManager=holos-broker", secret("acme", "other"), apply, "")
 	expect("the broker applies holos-agent-provisioning in a namespace with no root", 403, "PATCH", secrets("by-hand")+"/holos-agent-provisioning?fieldManager=holos-broker", secret("by-hand", "holos-agent-provisioning"), apply, "")
 	expect("the broker lists Secrets", 403, "GET", "/api/v1/secrets", nil, "", "")
+
+	// The agent's status ConfigMap, read in a root's namespace alone.
+	cms := func(ns string) string { return "/api/v1/namespaces/" + ns + "/configmaps" }
+	expect("the broker reads holos-agent-status in a root's namespace", 404, "GET", cms("acme")+"/holos-agent-status", nil, "", "")
+	expect("the broker reads another ConfigMap there", 403, "GET", cms("acme")+"/other", nil, "", "")
+	expect("the broker reads holos-agent-status in a namespace with no root", 403, "GET", cms("by-hand")+"/holos-agent-status", nil, "", "")
 
 	// The mark, and nothing else of a Namespace.
 	label := func(v any) map[string]any {

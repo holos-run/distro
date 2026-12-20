@@ -132,6 +132,10 @@ HolosBroker: {
 	seed: {
 		role:   "holos-broker-seed"
 		secret: "holos-agent-provisioning"
+		// status is the agent's status ConfigMap, which the broker reads to
+		// tell whether the agent enrolled, so it never seeds an enrolled
+		// agent again (HolosAgent.names.status).
+		status: HolosAgent.names.status
 	}
 
 	// adoptLabel is the one label key the broker may set, change or remove

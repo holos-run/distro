@@ -142,10 +142,11 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 		subjects: [{kind: "ServiceAccount", name: B.name, namespace: NS}]
 	}
 
-	// The project agent's provisioning Secret, by server-side apply, on
-	// that name alone, which binds nobody here: each root binds it to the
-	// broker in its own namespace (ProjectRoot.names.seedBinding), so the
-	// broker holds no Secret right on the whole cluster.
+	// The project agent's provisioning Secret, by server-side apply, and a
+	// read of the agent's status ConfigMap, on those names alone, which
+	// binds nobody here: each root binds it to the broker in its own
+	// namespace (ProjectRoot.names.seedBinding), so the broker holds no
+	// Secret or ConfigMap right on the whole cluster.
 	ClusterRole: (B.seed.role): {
 		metadata: labels: B.labels
 		rules: [{
@@ -153,6 +154,11 @@ holos: spec: tasks: (#ResourcesTasks & {resources: {
 			resources: ["secrets"]
 			resourceNames: [B.seed.secret]
 			verbs: ["create", "patch"]
+		}, {
+			apiGroups: [""]
+			resources: ["configmaps"]
+			resourceNames: [B.seed.status]
+			verbs: ["get"]
 		}]
 	}
 
