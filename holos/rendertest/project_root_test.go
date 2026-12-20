@@ -226,6 +226,7 @@ func TestProjectRootPolicies(t *testing.T) {
 	bob := identity{user: "oidc:bob@example.com", groups: []string{"system:authenticated"}}
 	broker := identity{user: brokerUser, groups: []string{"system:serviceaccounts", "system:authenticated"}}
 	siteOwner := identity{user: "oidc:jeff@example.com", groups: []string{"oidc:/platform/owners", "system:authenticated"}}
+	nsController := identity{user: "system:serviceaccount:kube-system:namespace-controller", groups: []string{"system:serviceaccounts", "system:authenticated"}}
 
 	// do makes one request, dry run unless real, and checks that it is
 	// admitted, or refused with a message holding refuse.
@@ -585,5 +586,15 @@ func TestProjectRootPolicies(t *testing.T) {
 	do("KRO changes the ConfigMap project", "PUT", project, true, asKRO, "", false)
 	do("an owner writes the ConfigMap project in a root's namespace", "POST", configMap("acme", "other-project"), false, annOwner, "", false)
 	do("an owner writes another ConfigMap in a root's namespace", "POST", configMap("acme", "other"), false, annOwner, "", false)
+	// The namespace controller deletes every ConfigMap of a root's
+	// namespace at once when the namespace goes, with no name: the guard
+	// admits it, or the namespace stays Terminating, and refuses the same
+	// delete by an owner, which would take the ConfigMap project with it.
+	if code, msg := s.call("DELETE", "/api/v1/namespaces/acme/configmaps", nil, &nsController, true); code != 200 {
+		t.Errorf("the namespace controller deletes every ConfigMap of a root's namespace: %d %s; want admitted", code, msg)
+	}
+	if code, msg := s.call("DELETE", "/api/v1/namespaces/acme/configmaps", nil, &annOwner, true); code != 403 || !strings.Contains(msg, "project-root-configmap-guard") {
+		t.Errorf("an owner deletes every ConfigMap of a root's namespace: %d %s; want refused by project-root-configmap-guard", code, msg)
+	}
 	do("anyone writes the ConfigMap project in a namespace with no root", "POST", configMap("plain", "project"), false, bob, "", false)
 }

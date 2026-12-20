@@ -7,7 +7,7 @@ metadata:
 spec:
     failurePolicy: Fail
     matchConditions:
-        - expression: request.name == 'project'
+        - expression: request.?name.orValue('') in ['', 'project']
           name: project
     matchConstraints:
         namespaceSelector:
