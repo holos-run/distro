@@ -589,9 +589,13 @@ _Resources: #Resources & {
 			}]
 			namespaceSelector: matchExpressions: [{key: R.namespaceLabel, operator: "Exists"}]
 		}
+		// A delete of every ConfigMap in the namespace, which the
+		// namespace controller sends when the namespace is deleted, carries
+		// no name: it matches too, as it would delete the ConfigMap project,
+		// and only the namespace controller and KRO may send one.
 		matchConditions: [{
 			name:       "project"
-			expression: "request.name == '\(R.configMap)'"
+			expression: "request.?name.orValue('') in ['', '\(R.configMap)']"
 		}]
 		validations: [{
 			expression:        "request.userInfo.username == '\(U.kro)' || (request.operation == 'DELETE' && request.userInfo.username == '\(U.namespaceController)')"
