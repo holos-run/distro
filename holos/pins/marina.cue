@@ -253,6 +253,10 @@ pins: marina: {
 	holosAPI: {
 		config:  "e42ce5ce58581b2a32f017aa032ec96b56cfc72d"
 		enabled: true
+		// Writes a request's records as its caller through the
+		// authenticator's Backend of the Holos API (Delegated_Writes,
+		// moving the Holos API to impersonation).
+		impersonation: true
 		version: "e42ce5c"
 		digest:  "sha256:2d5e78d687f4c490bd5befd30aebb1b9c90ab6cb2db0842af0fd4aa7c73d1480"
 		// The API's own Postgres and Valkey instances

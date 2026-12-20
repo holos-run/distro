@@ -1,0 +1,26 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: holos-api
+  namespace: seabank-authenticator
+spec:
+  action: DENY
+  rules:
+  - to:
+    - operation:
+        hosts:
+        - k8s-holos-api.seabank-authenticator.svc
+        - k8s-holos-api.seabank-authenticator.svc:*
+        notPorts:
+        - "8446"
+  - to:
+    - operation:
+        notHosts:
+        - k8s-holos-api.seabank-authenticator.svc
+        - k8s-holos-api.seabank-authenticator.svc:*
+        ports:
+        - "8446"
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: k8s

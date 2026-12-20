@@ -199,9 +199,10 @@ func TestSecretsManagerBackend(t *testing.T) {
 			}
 			slices.SortFunc(open, func(a, b [2]int) int { return a[0] - b[0] })
 			// The restricted ports are the Secrets Manager's and, where
-			// the cluster renders them, the delegated writes' Backends'.
+			// the cluster renders them, the delegated writes' Backends'
+			// and the Holos API's.
 			restricted := []int{port}
-			for _, name := range []string{"delegated-writes", "delegated-first-write"} {
+			for _, name := range []string{"delegated-writes", "delegated-first-write", "holos-api"} {
 				if find(auth, "Backend", name) != nil {
 					for _, s := range auth {
 						if s["kind"] == "Service" && meta(s)["name"] == "k8s-"+name {

@@ -9,6 +9,7 @@ spec:
   - k8s-secrets-manager.seabank-authenticator.svc
   - k8s-delegated-writes.seabank-authenticator.svc
   - k8s-delegated-first-write.seabank-authenticator.svc
+  - k8s-holos-api.seabank-authenticator.svc
   parentRefs:
   - group: gateway.networking.k8s.io
     kind: Gateway

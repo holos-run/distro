@@ -825,6 +825,13 @@ import (
 		stacks?:     bool
 		gate?:       bool
 		claude?:     bool
+		// impersonation says the pinned image writes a request's records
+		// as the request's caller (--kubernetes-backend-url), through the
+		// authenticator's Backend of the Holos API
+		// (PlatformAuthenticator.holosAPI), which then renders, and that
+		// the vendored config's writers' policy admits such a write.
+		// False or unset writes them as the server's ServiceAccount.
+		impersonation?: bool
 	}
 
 	// trustManager is the chart's version, its image's, and the public CA

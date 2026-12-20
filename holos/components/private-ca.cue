@@ -99,6 +99,12 @@ PrivateCA: requesters: {
 			}
 		}
 	}
+	// The Holos API's host on the same Gateway, a Service name, where the
+	// cluster turns on its impersonated writes (PlatformAuthenticator.holosAPI).
+	(PlatformAuthenticator.namespace): (PlatformAuthenticator.holosAPI.certificate): {
+		_rendered: PlatformAuthenticator.holosAPI.enabled
+		dnsNames: [PlatformAuthenticator.holosAPI.host]
+	}
 	// The ingress Gateway's wildcard (components/ingress-gateway).
 	(IngressGateway.namespace): wildcard: dnsNames: [IngressGateway.wildcard]
 	// Each deployment provider's zone's wildcard on its listener of the

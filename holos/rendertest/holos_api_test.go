@@ -64,6 +64,15 @@ func TestSiteOnlyNotCommitted(t *testing.T) {
 // so binding one to a claim's viewer or editor group (components/project)
 // gives the group nothing in Kubernetes, which TestClaimMachinesAPIRender
 // takes as given. A cluster that renders no holos-api has nothing to check.
+//
+// Where the server writes a request's records as the caller
+// (--kubernetes-backend-url, PlatformAuthenticator.holosAPI), the editor and
+// the admin also hold create, update and delete on the records themselves,
+// since the API server then checks the caller's own rights: an editor's
+// layers, stacks, buckets, postgresinstances and valkeyinstances, and an
+// admin's organizations too, and nothing else. The API's writers' policy
+// refuses those writes to a person without the user extra the API's Backend
+// alone stamps, so they still give the group nothing with kubectl.
 // The server's own ClusterRoles from holos-api's config/rbac, holos-api and
 // holos-api-project-secrets, are bound to its ServiceAccount alone and are
 // not checked here.
@@ -75,20 +84,47 @@ func TestHolosAPIRoles(t *testing.T) {
 	}
 	for _, dir := range dirs {
 		cluster := filepath.Base(filepath.Dir(filepath.Dir(dir)))
+		objs := readRenderedObjects(t, dir)
+		deploy, err := os.ReadFile(filepath.Join(dir, "deployment-holos-api.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		asCaller := strings.Contains(string(deploy), "--kubernetes-backend-url=")
+		records := map[string][]string{
+			"holos-api-editor": {"layers", "stacks", "buckets", "postgresinstances", "valkeyinstances"},
+			"holos-api-admin":  {"layers", "stacks", "buckets", "postgresinstances", "valkeyinstances", "organizations"},
+		}
 		found := map[string]bool{}
-		for _, o := range readRenderedObjects(t, dir) {
+		for _, o := range objs {
 			if o.Kind != "ClusterRole" || !roles[o.Metadata.Name] {
 				continue
 			}
 			found[o.Metadata.Name] = true
+			var direct []string
 			for _, r := range o.Rules {
 				if len(r.APIGroups) != 1 || r.APIGroups[0] != "api.holos.run" {
 					t.Errorf("%s: ClusterRole %s grants on API groups %v, want api.holos.run alone", cluster, o.Metadata.Name, r.APIGroups)
 				}
 				for _, res := range r.Resources {
-					if !strings.HasSuffix(res, "/api") {
-						t.Errorf("%s: ClusterRole %s grants on %s, which is no virtual subresource <resource>/api", cluster, o.Metadata.Name, res)
+					if strings.HasSuffix(res, "/api") {
+						continue
 					}
+					if !asCaller {
+						t.Errorf("%s: ClusterRole %s grants on %s, which is no virtual subresource <resource>/api", cluster, o.Metadata.Name, res)
+						continue
+					}
+					if !slices.Equal(r.Verbs, []string{"create", "update", "delete"}) {
+						t.Errorf("%s: ClusterRole %s grants %v on %s, want create, update and delete alone", cluster, o.Metadata.Name, r.Verbs, res)
+					}
+					direct = append(direct, res)
+				}
+			}
+			if asCaller {
+				want := slices.Clone(records[o.Metadata.Name])
+				slices.Sort(want)
+				slices.Sort(direct)
+				if !slices.Equal(direct, want) {
+					t.Errorf("%s: ClusterRole %s grants the records %v, want %v", cluster, o.Metadata.Name, direct, want)
 				}
 			}
 		}
