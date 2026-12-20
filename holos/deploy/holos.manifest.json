@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "b9a4fecbdf9b1360fcc332531d26bca45bd7f9b55175a3933d55a447dcfd6ef1",
+  "tree": "34b986b4d9a8565168c43bbeb732d037acb3ff82bcfba3ff7661d3d1bc0f7457",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9302,7 +9302,7 @@
     {
       "path": "clusters/marina/components/console-project-root/validatingadmissionpolicy-project-root-writers.yaml",
       "digest": {
-        "sha256": "03f302e70f0bcf9a5d0805c4e95fdbf199f386d678d592e52632d4ad2a60c430"
+        "sha256": "ec9cf9488d3da3d45cf5c77d831e2eeb4c1322aa05e5ea269ccf77e80ca85480"
       },
       "component": "marina:console-project-root",
       "task": "marina:console-project-root:slice"

@@ -404,10 +404,13 @@ _Resources: #Resources & {
 	// itself: it reads the root, and writes its owners and ownersRevision,
 	// the record's generation, which project-root-writers lets it raise and
 	// nothing else.
+	// Where the cluster has no constrained impersonation, the broker also
+	// creates a root as itself, for the person it records on it
+	// (ProjectRoot.fallback).
 	ClusterRole: (D.roles.brokerOwners): rules: [{
 		apiGroups: [R.group]
 		resources: [R.plural]
-		verbs: ["get", "list", "watch", "update", "patch"]
+		verbs: ["get", "list", "watch", "update", "patch", if R.fallback {"create"}]
 	}]
 	ClusterRoleBinding: (D.roles.brokerOwners): {
 		roleRef: {
@@ -456,6 +459,11 @@ _Resources: #Resources & {
 			{name: "status", expression: "request.?subResource.orValue('') == 'status'"},
 			{name: "what", expression: "'\(R.kind) ' + request.name"},
 			{name: "broker", expression: "variables.user == '\(D.broker.username)'"},
+			// fallback is whether the broker may create a root as itself
+			// (ProjectRoot.fallback), and createdFor the person a root names
+			// it was created for.
+			{name: "fallback", expression: "\(R.fallback)"},
+			{name: "createdFor", expression: "object.metadata.?annotations[?'\(R.createdFor)'].orValue('')"},
 			// deleter is whoever may delete a root, who may also take its
 			// metadata away to recover one that is stuck.
 			{name: "deleter", expression: "variables.broker || variables.groups.exists(g, g in \(json.Marshal(D.deleters)))"},
@@ -494,10 +502,16 @@ _Resources: #Resources & {
 		], (#InstanceMetadataOnly & {keys: K.admission.instanceKeys, exact: [K.admission.managedBy]}).variables, #FinalizersOnly.variables])
 		validations: [
 			{
-				expression:        "request.operation != 'CREATE' || variables.status || ('\(D.claimers)' in variables.groups && size(\(Owners)) > 0 && '\(PA.usernamePrefix)' + \(Owners)[0] == variables.user)"
+				expression:        "request.operation != 'CREATE' || variables.status || ('\(D.claimers)' in variables.groups && size(\(Owners)) > 0 && '\(PA.usernamePrefix)' + \(Owners)[0] == variables.user) || (variables.fallback && variables.broker && size(\(Owners)) > 0 && variables.createdFor == \(Owners)[0])"
 				message:           "Only a person in the group \(D.claimers) may create a \(R.kind), as its first owner."
 				messageExpression: "'\(D.claimers)' in variables.groups ? variables.user + ' may create ' + variables.what + ' only as its first owner: the first of spec.owners is ' + (size(\(Owners)) > 0 ? \(Owners)[0] : 'missing') + ', and ' + variables.user + ' is not \(PA.usernamePrefix)' + (size(\(Owners)) > 0 ? \(Owners)[0] : '<email>') + '.' : 'Only a person in the group \(D.claimers), through the first-write Backend, may create ' + variables.what + ', and ' + variables.user + ' is not in it.'"
 				reason:            "Forbidden"
+			},
+			{
+				expression:        "!variables.write || variables.createdFor == '' || (size(\(Owners)) > 0 && variables.createdFor == \(Owners)[0] && (request.operation == 'CREATE' || variables.createdFor == oldObject.metadata.?annotations[?'\(R.createdFor)'].orValue('')))"
+				message:           "A \(R.kind)'s \(R.createdFor) names its first owner, and never changes."
+				messageExpression: "variables.what + ' says it was created for ' + variables.createdFor + ', which is not its first owner or not what it said: the annotation \(R.createdFor) names the first owner and never changes.'"
+				reason:            "Invalid"
 			},
 			{
 				expression:        "request.operation != 'CREATE' || variables.status || \(Rev) == 0"

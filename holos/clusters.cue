@@ -361,6 +361,17 @@ import (
 	//     Cluster page shows it. It is a site value: set it in the site
 	//     directory (docs/sites.md). The default is an example, which no
 	//     console issues.
+	// constrainedImpersonation is whether the cluster's API server has
+	// constrained impersonation (KEP-5284, the ConstrainedImpersonation
+	// gate, on by default from Kubernetes 1.36). Where it is off, the
+	// delegated writes' impersonators' constrained grants do nothing, so
+	// the first write of a project, the creation of its ProjectRoot, falls
+	// back to the platform broker creating it as itself, for the person it
+	// records on the root (components/console-project-root.cue,
+	// Delegated_Writes, the-first-write-for-a-new-person). Every garage
+	// cluster runs 1.37.
+	constrainedImpersonation: bool | *true
+
 	delegatedWrites: {
 		enabled:  bool | *false
 		issuer:   =~"^https://[^/]+$" | *"https://console.holos.build"

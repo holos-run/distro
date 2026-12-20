@@ -134,8 +134,22 @@ ProjectRoot: {
 	// one key.
 	createMetadata: {
 		labels: []
-		annotations: ["kubectl.kubernetes.io/last-applied-configuration"]
+		annotations: ["kubectl.kubernetes.io/last-applied-configuration", createdFor]
 	}
+
+	// createdFor is the annotation of the person a root was created for,
+	// by email: the root's first owner. A root the platform broker creates
+	// as itself, where the cluster has no constrained impersonation
+	// (fallback), must carry it, and a root that carries it at all must
+	// name its first owner.
+	createdFor: "console.holos.run/created-for"
+
+	// fallback is whether the platform broker may create a root as itself,
+	// for the person createdFor names: only on a cluster with no
+	// constrained impersonation, where the first-write Backend cannot write
+	// as the person (Cluster.constrainedImpersonation). The audit log names
+	// the broker for such a claim, not the person.
+	fallback: !Cluster.constrainedImpersonation
 
 	// orderAnnotation is the prefix of the annotations that order a child
 	// after another it does not name by a field, as the Claim's

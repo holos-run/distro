@@ -294,6 +294,13 @@ func TestProjectRootPolicies(t *testing.T) {
 	applied := root("other", "ann@example.com")
 	setAnnotation(applied, "kubectl.kubernetes.io/last-applied-configuration", "{}")
 	do("a root created by kubectl apply", "POST", applied, false, ann, "", false)
+	createdFor := func(o map[string]any, email string) map[string]any {
+		setAnnotation(o, "console.holos.run/created-for", email)
+		return o
+	}
+	do("a root created for its first owner", "POST", createdFor(root("other", "ann@example.com"), "ann@example.com"), false, ann, "", false)
+	do("a root created for another than its first owner", "POST", createdFor(root("other", "ann@example.com", "bob@example.com"), "bob@example.com"), false, ann, "names the first owner", false)
+	do("the broker creates a root for a person where the cluster has constrained impersonation", "POST", createdFor(root("other", "bob@example.com"), "bob@example.com"), false, broker, "Only a person in the group", false)
 
 	// Its name.
 	do("a root of a name with a reserved prefix", "POST", root("kube-acme", "ann@example.com"), false, ann, "the platform keeps the prefixes", false)
@@ -597,6 +604,37 @@ func TestProjectRootPolicies(t *testing.T) {
 		t.Errorf("an owner deletes every ConfigMap of a root's namespace: %d %s; want refused by project-root-configmap-guard", code, msg)
 	}
 	do("anyone writes the ConfigMap project in a namespace with no root", "POST", configMap("plain", "project"), false, bob, "", false)
+
+	// The fallback, on a cluster with no constrained impersonation: the
+	// broker creates a root as itself, for the person it names created-for,
+	// its first owner. Turned on here by the policy's own switch.
+	writers := map[string]any{"apiVersion": "admissionregistration.k8s.io/v1", "kind": "ValidatingAdmissionPolicy", "metadata": map[string]any{"name": "project-root-writers"}}
+	vap := s.get(writers)
+	for _, v := range vap["spec"].(map[string]any)["variables"].([]any) {
+		if v.(map[string]any)["name"] == "fallback" {
+			v.(map[string]any)["expression"] = "true"
+		}
+	}
+	if code, msg := s.call("PUT", objectPath(vap, true), vap, nil, false); code != 200 {
+		t.Fatalf("turn the fallback on: %d %s", code, msg)
+	}
+	waitFor(t, "the fallback to hold", func() bool {
+		o := createdFor(root("fallback", "bob@example.com"), "bob@example.com")
+		code, _ := s.call("POST", objectPath(o, false), o, &broker, true)
+		return code == 201
+	})
+	do("the broker creates a root without saying for whom", "POST", root("fallback", "bob@example.com"), false, broker, "Only a person in the group", false)
+	do("the broker creates a root for another than its first owner", "POST", createdFor(root("fallback", "bob@example.com"), "ann@example.com"), false, broker, "Only a person in the group | names the first owner", false)
+	do("another account creates a root for a person", "POST", createdFor(root("fallback", "bob@example.com"), "bob@example.com"), false, bob, "Only a person in the group", false)
+	vap = s.get(writers)
+	for _, v := range vap["spec"].(map[string]any)["variables"].([]any) {
+		if v.(map[string]any)["name"] == "fallback" {
+			v.(map[string]any)["expression"] = "false"
+		}
+	}
+	if code, msg := s.call("PUT", objectPath(vap, true), vap, nil, false); code != 200 {
+		t.Fatalf("turn the fallback off: %d %s", code, msg)
+	}
 
 	// Pairing: in a root's namespace a person writes a contract kind only
 	// as an owner the ConfigMap project lists, which says ann@example.com.
