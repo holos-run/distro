@@ -36,7 +36,7 @@ spec:
                     - name: HOLOS_BROKER_CLUSTER
                       value: organizations/acme/clusters/marina
                     - name: HOLOS_BROKER_CONSOLE_ISSUER
-                      value: https://console.holos.build
+                      value: https://console.stage.holos.run
                     - name: HOLOS_BROKER_WRITES_BACKEND
                       value: https://k8s-delegated-writes.seabank-authenticator.svc
                     - name: HOLOS_BROKER_FIRST_WRITE_BACKEND

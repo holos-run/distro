@@ -22,9 +22,9 @@ spec:
                 dns:
                     - matchPattern: '*'
         - toFQDNs:
-            - matchName: console.holos.build
-            - matchName: enroll.holos.build
-            - matchName: uplink.holos.build
+            - matchName: console.stage.holos.run
+            - matchName: enroll.stage.holos.run
+            - matchName: uplink.stage.holos.run
           toPorts:
             - ports:
                 - port: "443"

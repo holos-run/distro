@@ -1,7 +1,7 @@
 {
   "apiVersion": "v1beta1",
   "kind": "Manifest",
-  "tree": "1632dc29182865a5987214dcacada3df63ab172e9c074e3fcdfabab9ef48b434",
+  "tree": "6450e68305234ec964865cebe7c65257ae148a21c8db66a3bef30a3c8aa2d506",
   "entries": [
     {
       "path": "clusters/ate1/README.md",
@@ -9974,7 +9974,7 @@
     {
       "path": "clusters/marina/components/holos-broker/ciliumnetworkpolicy-holos-broker-egress.yaml",
       "digest": {
-        "sha256": "258cd5150804214faf1b197068e5f1345589197c8306b3ccb5b69e8c6c9e869e"
+        "sha256": "e4494cdb851fc52b87d3aee3cb28e5737f9c3299859c5f789c06cc88ff074913"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -10086,7 +10086,7 @@
     {
       "path": "clusters/marina/components/holos-broker/statefulset-holos-broker.yaml",
       "digest": {
-        "sha256": "01e456782a68fbb66ddc3690f2b0ce01ce42a7b24c20a03753fb570bfc58185e"
+        "sha256": "3725f8bfa0307d45e82d22e29e8d14933b3bb603bac2d3f07c068fd4dbce39b5"
       },
       "component": "marina:holos-broker",
       "task": "marina:holos-broker:slice"
@@ -16246,7 +16246,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/backend-delegated-first-write.yaml",
       "digest": {
-        "sha256": "809f7fa7d1f34490b0683e955c45c5f71df482cba27f4cd065627ffcbc5505f6"
+        "sha256": "ceeb55da7003efed21c78f1548405424837d8c3e403ba156a26c04dcc776da07"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
@@ -16254,7 +16254,7 @@
     {
       "path": "clusters/marina/components/seabank-authenticator/backend-delegated-writes.yaml",
       "digest": {
-        "sha256": "b61f33188a901e743d4a3c09cc7660a4d69f9f30bca9afd2d17b84d3a397d074"
+        "sha256": "91adbfe13766307e49fe86f967513f8b491925e5eeae83467657507951edf97b"
       },
       "component": "marina:seabank-authenticator",
       "task": "marina:seabank-authenticator:slice"
