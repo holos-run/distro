@@ -164,6 +164,9 @@ func tail(s string, n int) string {
 type identity struct {
 	user   string
 	groups []string
+	// extra are the impersonation extras, each key with one value, sent
+	// escaped as an authenticator Backend sends them.
+	extra map[string]string
 }
 
 var (
@@ -205,6 +208,9 @@ func (s *apiServer) call(method, path string, body any, id *identity, dryRun boo
 		req.Header.Set("Impersonate-User", id.user)
 		for _, g := range id.groups {
 			req.Header.Add("Impersonate-Group", g)
+		}
+		for k, v := range id.extra {
+			req.Header["Impersonate-Extra-"+url.PathEscape(k)] = []string{v}
 		}
 	}
 	resp, err := s.client.Do(req)

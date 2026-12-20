@@ -434,7 +434,7 @@ func TestProjectRootPolicies(t *testing.T) {
 			"rules":    rules,
 		}
 	}
-	const identity = "project-root-acme-writes-identity"
+	const identityName = "project-root-acme-writes-identity"
 	identityRules := []any{
 		rule("users", "impersonate:user-info", "oidc:ann@example.com"),
 		rule("groups", "impersonate:user-info", "oidc:/projects/acme/roles/owner"),
@@ -490,8 +490,8 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"ConfigMap project", configMap("acme", "project")},
 		{"RoleBinding of admin to the owner group", roleBinding("acme-owners", "admin", "oidc:/projects/acme/roles/owner")},
 		{"ReferenceGrant", referenceGrant("acme.project-root", "acme", "default", "Group", "GroupMembership")},
-		{"identity ClusterRole", clusterRole(identity, identityRules...)},
-		{"identity ClusterRole with the label that aggregates it", withIdentityLabel(clusterRole(identity, identityRules...))},
+		{"identity ClusterRole", clusterRole(identityName, identityRules...)},
+		{"identity ClusterRole with the label that aggregates it", withIdentityLabel(clusterRole(identityName, identityRules...))},
 		{"RoleBinding of the writes impersonator's action role", writesBinding("acme-delegated-writes", "delegated-writes-contracts", "delegated-writes")},
 		{"GroupGrant of the owner group for the delegated writes", groupGrant("acme.delegated-writes", "delegated-writes", "oidc:/projects/acme/roles/owner")},
 	} {
@@ -513,16 +513,16 @@ func TestProjectRootPolicies(t *testing.T) {
 		{"Group of another path", children, withSpec(kc("Group", "acme-roles-owner"), "path", "platform/owners")},
 		{"Group of another Instance", children, withSpec(kc("Group", "acme-roles-owner"), "instanceRef", map[string]any{"name": "other", "namespace": "keycloak"})},
 		{"GroupMembership of another group", children, withSpec(kc("GroupMembership", "acme-roles-owner"), "groupRef", map[string]any{"name": "platform-owners"})},
-		{"identity ClusterRole of another verb", children, clusterRole(identity, rule("users", "impersonate", "oidc:ann@example.com"))},
-		{"identity ClusterRole on users of no name", children, clusterRole(identity, rule("users", "impersonate:user-info"))},
-		{"identity ClusterRole on a user not named by email", children, clusterRole(identity, rule("users", "impersonate:user-info", "system:serviceaccount:kube-system:default"))},
-		{"identity ClusterRole on another group", children, clusterRole(identity, rule("groups", "impersonate:user-info", "system:masters"))},
-		{"identity ClusterRole on groups of no name", children, clusterRole(identity, rule("groups", "impersonate:user-info"))},
-		{"identity ClusterRole on serviceaccounts", children, clusterRole(identity, rule("serviceaccounts", "impersonate:user-info", "default"))},
-		{"identity ClusterRole on other userextras", children, clusterRole(identity, rule("userextras/scopes", "impersonate:user-info"))},
+		{"identity ClusterRole of another verb", children, clusterRole(identityName, rule("users", "impersonate", "oidc:ann@example.com"))},
+		{"identity ClusterRole on users of no name", children, clusterRole(identityName, rule("users", "impersonate:user-info"))},
+		{"identity ClusterRole on a user not named by email", children, clusterRole(identityName, rule("users", "impersonate:user-info", "system:serviceaccount:kube-system:default"))},
+		{"identity ClusterRole on another group", children, clusterRole(identityName, rule("groups", "impersonate:user-info", "system:masters"))},
+		{"identity ClusterRole on groups of no name", children, clusterRole(identityName, rule("groups", "impersonate:user-info"))},
+		{"identity ClusterRole on serviceaccounts", children, clusterRole(identityName, rule("serviceaccounts", "impersonate:user-info", "default"))},
+		{"identity ClusterRole on other userextras", children, clusterRole(identityName, rule("userextras/scopes", "impersonate:user-info"))},
 		{"ClusterRole of another name", children, clusterRole("acme-admin", identityRules...)},
 		{"labelled ClusterRole of another name", children, withIdentityLabel(clusterRole("acme-admin", identityRules...))},
-		{"labelled identity ClusterRole of another verb", children, withIdentityLabel(clusterRole(identity, rule("users", "impersonate", "oidc:ann@example.com")))},
+		{"labelled identity ClusterRole of another verb", children, withIdentityLabel(clusterRole(identityName, rule("users", "impersonate", "oidc:ann@example.com")))},
 		{"RoleBinding of the action role to another account", children, writesBinding("acme-delegated-writes", "delegated-writes-contracts", "delegated-first-write")},
 		{"RoleBinding of admin to the writes impersonator", children, writesBinding("acme-delegated-writes", "admin", "delegated-writes")},
 		{"RoleBinding of the action role of another name", children, writesBinding("acme-writes", "delegated-writes-contracts", "delegated-writes")},
@@ -597,4 +597,72 @@ func TestProjectRootPolicies(t *testing.T) {
 		t.Errorf("an owner deletes every ConfigMap of a root's namespace: %d %s; want refused by project-root-configmap-guard", code, msg)
 	}
 	do("anyone writes the ConfigMap project in a namespace with no root", "POST", configMap("plain", "project"), false, bob, "", false)
+
+	// Pairing: in a root's namespace a person writes a contract kind only
+	// as an owner the ConfigMap project lists, which says ann@example.com.
+	agentCRD := kindCRD("HolosAgent", "holosagents")
+	meta(agentCRD)["name"] = "holosagents." + projectRootGroup
+	agentCRD["spec"].(map[string]any)["group"] = projectRootGroup
+	agentCRD["spec"].(map[string]any)["scope"] = "Namespaced"
+	s.create(agentCRD)
+	waitFor(t, "the HolosAgent kind to be served", func() bool {
+		code, _ := s.call("GET", "/apis/"+projectRootGroup+"/v1alpha1/holosagents", nil, nil, false)
+		return code == 200
+	})
+	agent := func(ns, name string) map[string]any {
+		return map[string]any{
+			"apiVersion": projectRootGroup + "/v1alpha1", "kind": "HolosAgent",
+			"metadata": map[string]any{"name": name, "namespace": ns}, "spec": map[string]any{},
+		}
+	}
+	waitFor(t, "project-root-pairing to hold", func() bool {
+		o := agent("acme", "holos-agent")
+		code, msg := s.call("POST", objectPath(o, false), o, &bob, true)
+		return code == 403 && strings.Contains(msg, "'project-root-pairing'")
+	})
+	twoProjects := identity{user: "oidc:ann@example.com", groups: []string{"oidc:/projects/other/roles/owner", "oidc:/projects/acme/roles/owner", "system:authenticated"}}
+	annViewer := identity{user: "oidc:ann@example.com", groups: []string{"system:authenticated"}}
+	do("an owner writes a contract kind in their root's namespace", "POST", agent("acme", "holos-agent"), false, annOwner, "", false)
+	do("an owner of two projects writes in one of them", "POST", agent("acme", "holos-agent"), false, twoProjects, "", false)
+	do("an owner named without the owner group writes", "POST", agent("acme", "holos-agent"), false, annViewer, "", false)
+	do("another person writes a contract kind in a root's namespace", "POST", agent("acme", "holos-agent"), false, bob, "pairing: oidc:bob@example.com is not an owner of project acme", false)
+	bobAsOwner := identity{user: "oidc:bob@example.com", groups: []string{"oidc:/projects/acme/roles/owner", "system:authenticated"}}
+	do("another person named with the owner group writes", "POST", agent("acme", "holos-agent"), false, bobAsOwner, "pairing:", false)
+	do("a site owner writes a contract kind in a root's namespace", "POST", agent("acme", "holos-agent"), false, siteOwner, "", false)
+	do("KRO writes a contract kind in a root's namespace", "POST", agent("acme", "holos-agent"), false, asKRO, "", false)
+	do("a person writes a contract kind in a namespace with no root", "POST", agent("plain", "holos-agent"), false, bob, "", false)
+	s.create(namespace("noproject", "noproject"))
+	do("an owner writes where the ConfigMap project is missing", "POST", agent("noproject", "holos-agent"), false, annOwner, "project-root-pairing", false)
+
+	// Binding: a request with the delegated writes' extras is for the one
+	// object they name.
+	record := func(project, kind, name, id string) map[string]string {
+		x := map[string]string{
+			"delegated.holos.run/project": project, "delegated.holos.run/kind": kind,
+			"delegated.holos.run/name": name, "delegated.holos.run/request-id": id,
+		}
+		for k, v := range x {
+			if v == "" {
+				delete(x, k)
+			}
+		}
+		return x
+	}
+	delegated := func(x map[string]string) identity {
+		return identity{user: "oidc:ann@example.com", groups: []string{"oidc:/projects/acme/roles/owner", "system:authenticated"}, extra: x}
+	}
+	const rid = "6571f678-b799-4a9d-8b70-fe727403bb5e"
+	do("a delegated write of the object its record names", "POST", agent("acme", "holos-agent"), false, delegated(record("acme", "HolosAgent", "holos-agent", rid)), "", false)
+	do("a delegated write of another name", "POST", agent("acme", "other"), false, delegated(record("acme", "HolosAgent", "holos-agent", rid)), "binding: the record of request "+rid+" is for HolosAgent acme/holos-agent, not HolosAgent acme/other.", false)
+	do("a delegated write of another kind", "POST", agent("acme", "holos-agent"), false, delegated(record("acme", "WorkerDeployment", "holos-agent", rid)), "binding:", false)
+	do("a delegated write in another project's namespace", "POST", agent("acme", "holos-agent"), false, delegated(record("other", "HolosAgent", "holos-agent", rid)), "binding:", false)
+	do("a delegated write with no request id", "POST", agent("acme", "holos-agent"), false, delegated(record("acme", "HolosAgent", "holos-agent", "")), "binding:", false)
+	do("a delegated write with the request id alone", "POST", agent("acme", "holos-agent"), false, delegated(record("", "", "", rid)), "binding:", false)
+	// A first write is for the root of its project's name.
+	firstWrite := func(x map[string]string) identity {
+		return identity{user: "oidc:ann@example.com", groups: []string{claimersGroup, "system:authenticated"}, extra: x}
+	}
+	do("a first write of the root its record names", "POST", root("newproj", "ann@example.com"), false, firstWrite(record("newproj", projectRootKind, "newproj", rid)), "", false)
+	do("a first write of another root", "POST", root("other", "ann@example.com"), false, firstWrite(record("newproj", projectRootKind, "newproj", rid)), "binding: the record of request "+rid+" is for ProjectRoot newproj, not ProjectRoot other.", false)
+	do("a first write whose project is not the root's name", "POST", root("newproj", "ann@example.com"), false, firstWrite(record("other", projectRootKind, "newproj", rid)), "binding:", false)
 }
